@@ -32,7 +32,7 @@ export function ConfigPreview() {
     <div className="flex flex-col gap-5">
       {nodes.length > 1 && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-slate-500 dark:text-slate-400">Node:</span>
+          <span className="text-sm text-slate-600 dark:text-slate-400">Node:</span>
           {nodes.length <= 10 ? (
             <div className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
               {nodes.map((n) => (

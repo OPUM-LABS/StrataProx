@@ -1,7 +1,7 @@
-import { AlertTriangle, CheckCircle2, X, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-type Tone = 'error' | 'warning' | 'success';
+type Tone = 'error' | 'warning' | 'success' | 'info';
 
 const TONES: Record<Tone, { box: string; Icon: typeof XCircle }> = {
   error: {
@@ -11,6 +11,10 @@ const TONES: Record<Tone, { box: string; Icon: typeof XCircle }> = {
   warning: {
     box: 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-200',
     Icon: AlertTriangle,
+  },
+  info: {
+    box: 'border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-200',
+    Icon: Info,
   },
   success: {
     box: 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',

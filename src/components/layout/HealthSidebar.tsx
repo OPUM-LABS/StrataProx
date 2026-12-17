@@ -49,7 +49,7 @@ export function HealthSidebar() {
         className="group rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60"
       >
         <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 lg:pointer-events-none">
-          <Activity className="h-4 w-4 text-accent-500" aria-hidden />
+          <Activity className="h-4 w-4 text-accent-700 dark:text-accent-400" aria-hidden />
           <h2 className="flex-1 text-sm font-semibold">Architecture Health</h2>
           <span className="flex gap-1 lg:hidden">
             {counts.critical > 0 && <Chip tone="critical">{counts.critical}</Chip>}
@@ -117,7 +117,7 @@ export function HealthSidebar() {
             <dl className="flex flex-col gap-1.5 text-xs">
               {facts.map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3">
-                  <dt className="text-slate-500 dark:text-slate-400">{k}</dt>
+                  <dt className="text-slate-600 dark:text-slate-400">{k}</dt>
                   <dd translate="no" className="text-right font-mono">
                     {v}
                   </dd>
@@ -163,7 +163,7 @@ function Group({
   if (collapsible) return <Collapsible title={`${title} (${count})`}>{list}</Collapsible>;
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+      <h3 className="text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-400">
         {title} ({count})
       </h3>
       {list}
@@ -174,7 +174,7 @@ function Group({
 function Collapsible({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details className="group/c">
-      <summary className="flex cursor-pointer list-none items-center gap-1 text-xs font-semibold tracking-wide text-slate-500 uppercase hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
+      <summary className="flex cursor-pointer list-none items-center gap-1 text-xs font-semibold tracking-wide text-slate-600 uppercase hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
         <ChevronDown
           className="h-3.5 w-3.5 -rotate-90 transition-transform group-open/c:rotate-0"
           aria-hidden

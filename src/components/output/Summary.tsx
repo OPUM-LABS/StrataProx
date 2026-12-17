@@ -16,9 +16,10 @@ import { goToField } from '../../lib/focusField.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { ScoreRing } from '../health/ScoreRing.tsx';
 import { SEVERITY_STYLE } from '../health/severity.ts';
+import { TopologyDiagram } from '../topology/TopologyDiagram.tsx';
 
 const HA_STYLE = {
-  'not-requested': { icon: ShieldCheck, cls: 'text-slate-500' },
+  'not-requested': { icon: ShieldCheck, cls: 'text-slate-600 dark:text-slate-400' },
   impossible: { icon: ShieldX, cls: 'text-red-500' },
   blocked: { icon: ShieldX, cls: 'text-red-500' },
   'ready-with-warnings': { icon: ShieldAlert, cls: 'text-amber-500' },
@@ -52,13 +53,13 @@ export function Summary() {
             <HaIcon className={`h-8 w-8 shrink-0 ${HA_STYLE[ha.status].cls}`} aria-hidden />
             <div>
               <p className="text-sm font-semibold">{ha.label}</p>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{ha.detail}</p>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{ha.detail}</p>
             </div>
           </div>
         </Card>
         <Card>
           <p className="text-sm font-semibold">Checklist</p>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
             {progress.done} of {progress.total} steps done
           </p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
@@ -69,6 +70,10 @@ export function Summary() {
           </div>
         </Card>
       </div>
+
+      <Card title="Topology">
+        <TopologyDiagram />
+      </Card>
 
       {/* Architecture */}
       <div className="grid gap-4 md:grid-cols-2">
@@ -118,12 +123,14 @@ export function Summary() {
               <li key={f.ruleId} className="text-sm">
                 <p className="font-medium">
                   {f.title}{' '}
-                  <span className="text-xs font-normal text-slate-500">({f.severity})</span>
+                  <span className="text-xs font-normal text-slate-600 dark:text-slate-400">
+                    ({f.severity})
+                  </span>
                 </p>
                 <p className="mt-0.5 text-slate-700 italic dark:text-slate-300">
                   “{f.acceptance?.reason}”
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
                   Accepted {f.acceptance && new Date(f.acceptance.acceptedAt).toLocaleString()}
                 </p>
               </li>
@@ -132,7 +139,7 @@ export function Summary() {
         </section>
       )}
 
-      <p className="text-xs text-slate-500 dark:text-slate-400">
+      <p className="text-xs text-slate-600 dark:text-slate-400">
         {evaluation.passed.length} of {evaluation.passed.length + evaluation.findings.length}{' '}
         best-practice checks passed · {evaluation.counts.info} recommendation
         {evaluation.counts.info === 1 ? '' : 's'} in the health sidebar.
@@ -156,7 +163,7 @@ function FactCard({ title, facts }: { title: string; facts: [string, string][] }
       <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-sm">
         {facts.map(([k, v]) => (
           <div key={k} className="contents">
-            <dt className="text-slate-500 dark:text-slate-400">{k}</dt>
+            <dt className="text-slate-600 dark:text-slate-400">{k}</dt>
             <dd className="min-w-0 break-words">{v}</dd>
           </div>
         ))}

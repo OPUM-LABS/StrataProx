@@ -38,7 +38,7 @@ export function StepRail({ current, onSelect }: StepRailProps) {
                 <span
                   className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-mono text-xs ${
                     active
-                      ? 'border-accent-500 text-accent-500'
+                      ? 'border-accent-500 text-accent-700 dark:text-accent-400'
                       : 'border-slate-300 dark:border-slate-700'
                   }`}
                 >
@@ -58,7 +58,7 @@ export function StepRail({ current, onSelect }: StepRailProps) {
                     <Icon className="h-3.5 w-3.5 opacity-70" aria-hidden />
                     {step.title}
                   </span>
-                  <span className="hidden text-xs text-slate-500 lg:block dark:text-slate-500">
+                  <span className="hidden text-xs text-slate-600 lg:block dark:text-slate-400">
                     {step.summary}
                   </span>
                 </span>

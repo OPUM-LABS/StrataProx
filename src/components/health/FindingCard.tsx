@@ -33,7 +33,7 @@ export function FindingCard({ finding: f, onAccept, onRevoke }: FindingCardProps
           {accepted && f.acceptance && (
             <blockquote className="mt-2 border-l-2 border-amber-500/50 pl-2 text-xs text-slate-700 italic dark:text-slate-300">
               “{f.acceptance.reason}”
-              <span className="mt-0.5 block text-[11px] text-slate-500 not-italic">
+              <span className="mt-0.5 block text-[11px] text-slate-600 dark:text-slate-400 not-italic">
                 Accepted {new Date(f.acceptance.acceptedAt).toLocaleDateString()} · was {f.severity}
               </span>
             </blockquote>

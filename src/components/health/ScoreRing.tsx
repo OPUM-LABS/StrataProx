@@ -9,7 +9,7 @@ interface ScoreRingProps {
 export function ScoreRing({ score, hasCritical }: ScoreRingProps) {
   const r = 26;
   const c = 2 * Math.PI * r;
-  const { color, label } = scoreVerdict(score, hasCritical);
+  const { color, label, text } = scoreVerdict(score, hasCritical);
   return (
     <div className="flex items-center gap-3">
       <svg
@@ -50,10 +50,8 @@ export function ScoreRing({ score, hasCritical }: ScoreRingProps) {
         </text>
       </svg>
       <div>
-        <p className="text-sm font-semibold" style={{ color }}>
-          {label}
-        </p>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Health score / 100</p>
+        <p className={`text-sm font-semibold ${text}`}>{label}</p>
+        <p className="text-xs text-slate-600 dark:text-slate-400">Health score / 100</p>
       </div>
     </div>
   );

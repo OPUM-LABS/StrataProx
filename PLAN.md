@@ -438,7 +438,9 @@ Downloads via `Blob` + `URL.createObjectURL` — works offline and on Pages.
 | M7  | Export & print      | Markdown export, print stylesheet                                                                         | `.md` renders cleanly; PDF looks tidy                                       |
 | M8  | Polish              | Empty/edge states, a11y pass, sample projects ("3-node Ceph", "2-node + QDevice homelab")                 | Lighthouse a11y ≥ 95                                                        |
 
-Suggested later (v1.1+): per-node heterogeneous hardware, custom NIC names, SVG topology diagram, SDN zone generator, Ceph capacity calculator, i18n (DE/EN).
+> **Done.** M1–M8 are implemented. M8 added sample projects ([`src/model/samples.ts`](src/model/samples.ts), snapshot-tested), a first-visit hint, a skip link, and an axe-core WCAG 2 AA pass with no violations in dark and light themes. Also pulled forward from v1.1: the **live SVG topology diagram** ([`src/engine/topology.ts`](src/engine/topology.ts) + [`TopologyDiagram.tsx`](src/components/topology/TopologyDiagram.tsx)), shown on every wizard step and in the summary.
+
+Suggested later (v1.1+): per-node heterogeneous hardware, custom NIC names, SDN zone generator, Ceph capacity calculator, i18n (DE/EN).
 
 ---
 

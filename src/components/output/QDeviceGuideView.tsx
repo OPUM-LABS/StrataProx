@@ -41,12 +41,15 @@ export function QDeviceGuideView() {
     <div className="flex flex-col gap-5">
       <div className={`rounded-xl border p-5 ${tone.cls}`}>
         <div className="flex flex-wrap items-start gap-4">
-          <Vote className="mt-0.5 h-6 w-6 shrink-0 text-accent-500" aria-hidden />
+          <Vote
+            className="mt-0.5 h-6 w-6 shrink-0 text-accent-700 dark:text-accent-400"
+            aria-hidden
+          />
           <div className="min-w-60 flex-1">
             <p className="text-sm font-semibold">{tone.label}</p>
             <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{guide.verdict}</p>
             {guide.applicability !== 'not-applicable' && (
-              <p className="mt-2 font-mono text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-2 font-mono text-xs text-slate-600 dark:text-slate-400">
                 {guide.votes.nodes} nodes + QDevice = {guide.votes.total} votes · quorum{' '}
                 {guide.votes.quorum} · witness <span translate="no">{guide.witness}</span>
               </p>
@@ -57,7 +60,7 @@ export function QDeviceGuideView() {
               href={QDEVICE_DOCS}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-accent-600 hover:underline dark:text-accent-400"
+              className="inline-flex items-center gap-1 text-accent-700 dark:text-accent-400 hover:underline dark:text-accent-400"
             >
               <BookOpen className="h-3.5 w-3.5" aria-hidden /> Proxmox docs
             </a>
@@ -80,7 +83,7 @@ export function QDeviceGuideView() {
           className="rounded-xl border border-slate-200 bg-white px-5 py-4 break-inside-avoid-page dark:border-slate-800 dark:bg-slate-900/60"
         >
           <h2 className="flex items-center gap-3 text-sm font-semibold">
-            <span className="font-mono text-xs text-accent-500">
+            <span className="font-mono text-xs text-accent-700 dark:text-accent-400">
               {String(i + 1).padStart(2, '0')}
             </span>
             {s.title}
@@ -108,7 +111,7 @@ export function QDeviceGuideView() {
             )}
             {s.commands?.map((c, j) => (
               <div key={j}>
-                <p className="mt-1 text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+                <p className="mt-1 text-[11px] font-medium tracking-wide text-slate-600 dark:text-slate-400 uppercase">
                   on{' '}
                   <span translate="no" className="normal-case">
                     {c.on}

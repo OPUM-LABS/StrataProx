@@ -1,0 +1,132 @@
+import { createDefaultConfig } from './defaults.ts';
+import type { ProjectConfig, ProjectData } from './schema.ts';
+
+/**
+ * Sample projects: realistic starting points that show what the planner does. Each one
+ * is built from the defaults, so new schema fields are picked up automatically.
+ */
+
+export interface Sample {
+  id: string;
+  title: string;
+  description: string;
+  tags: string[];
+  build: (now?: Date) => ProjectData;
+}
+
+type Patch = (c: ProjectConfig) => void;
+
+function sample(
+  id: string,
+  title: string,
+  description: string,
+  tags: string[],
+  patch: Patch,
+): Sample {
+  return {
+    id,
+    title,
+    description,
+    tags,
+    build: (now = new Date()) => {
+      const config = createDefaultConfig(now);
+      config.meta.name = title;
+      patch(config);
+      return { config, riskAcceptances: {}, checklistState: {} };
+    },
+  };
+}
+
+export const SAMPLES: Sample[] = [
+  sample(
+    'ceph-3-node',
+    '3-node Ceph cluster',
+    'Hyper-converged HA cluster with redundant switches, LACP bonds and separate Ceph public and cluster networks.',
+    ['Ceph', 'HA', 'MLAG'],
+    (c) => {
+      c.cluster.clusterName = 'pve-ceph';
+      c.network.nicGroups = [
+        { count: 2, speed: '1G' },
+        { count: 4, speed: '25G' },
+      ];
+      c.network.switch = { vlan8021q: true, lacp8023ad: true, redundantSwitches: true };
+      c.storage.dedicatedStorageNetwork = true;
+      c.backup.offsiteCopy = true;
+      c.backup.repository = 'enterprise';
+    },
+  ),
+  sample(
+    'homelab-2-node',
+    '2-node homelab + QDevice',
+    'Two small hosts with ZFS replication, HA thanks to a QDevice on the backup server, no-subscription repository.',
+    ['ZFS', 'QDevice', 'Homelab'],
+    (c) => {
+      c.cluster.nodeCount = 2;
+      c.cluster.clusterName = 'homelab';
+      c.cluster.qdevice = 'available';
+      c.cluster.qdeviceAddress = '10.10.10.5';
+      c.network.nicGroups = [{ count: 2, speed: '2.5G' }];
+      c.network.switch = { vlan8021q: true, lacp8023ad: false, redundantSwitches: false };
+      c.network.jumboFramesStorage = false;
+      c.storage.primary = 'zfs-replication';
+      c.storage.bootDisk = 'single';
+      c.backup.repository = 'no-subscription';
+    },
+  ),
+  sample(
+    'mesh-3-node',
+    '3-node Ceph full mesh (FRR)',
+    'Switchless 25 GbE full mesh for Ceph with FRR OpenFabric; only the 1 GbE ports go to a switch.',
+    ['Ceph', 'Full mesh', 'FRR'],
+    (c) => {
+      c.cluster.clusterName = 'pve-mesh';
+      c.network.nicGroups = [
+        { count: 2, speed: '1G' },
+        { count: 2, speed: '25G' },
+      ];
+      c.storage.storageTopology = 'full-mesh';
+      c.storage.meshMode = 'frr-openfabric';
+      c.storage.dedicatedStorageNetwork = true;
+      c.backup.offsiteCopy = true;
+    },
+  ),
+  sample(
+    'san-4-node',
+    '4-node cluster with iSCSI SAN',
+    'Existing SAN via iSCSI multipath with shared LVM, QDevice for the even node count, PBS plus Veeam.',
+    ['SAN', 'iSCSI', 'Veeam'],
+    (c) => {
+      c.cluster.nodeCount = 4;
+      c.cluster.clusterName = 'pve-san';
+      c.cluster.qdevice = 'available';
+      c.network.nicGroups = [
+        { count: 2, speed: '1G' },
+        { count: 4, speed: '10G' },
+      ];
+      c.network.switch = { vlan8021q: true, lacp8023ad: true, redundantSwitches: true };
+      c.storage.primary = 'shared-block';
+      c.storage.sharedBlockProtocol = 'iscsi';
+      c.storage.multipathPaths = 2;
+      c.storage.dedicatedStorageNetwork = true;
+      c.backup.solution = 'pbs+veeam';
+      c.backup.offsiteCopy = true;
+      c.backup.repository = 'enterprise';
+    },
+  ),
+  sample(
+    'standalone',
+    'Single host',
+    'One Proxmox VE host with a ZFS mirror and backups to a remote Proxmox Backup Server.',
+    ['Standalone', 'ZFS'],
+    (c) => {
+      c.cluster.deployment = 'standalone';
+      c.cluster.nodeCount = 1;
+      c.cluster.haRequired = false;
+      c.network.nicGroups = [{ count: 2, speed: '1G' }];
+      c.network.switch = { vlan8021q: true, lacp8023ad: false, redundantSwitches: false };
+      c.storage.primary = 'zfs-replication';
+      c.backup.pbsPlacement = 'remote';
+      c.backup.repository = 'no-subscription';
+    },
+  ),
+];

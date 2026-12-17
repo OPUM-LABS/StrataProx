@@ -151,7 +151,7 @@ export function ClusterStep() {
                 <a
                   href="#/output/qdevice"
                   onClick={() => window.scrollTo({ top: 0 })}
-                  className="font-medium text-accent-600 hover:underline dark:text-accent-400"
+                  className="font-medium text-accent-700 dark:text-accent-400 hover:underline dark:text-accent-400"
                 >
                   QDevice &amp; 2-node HA guide →
                 </a>

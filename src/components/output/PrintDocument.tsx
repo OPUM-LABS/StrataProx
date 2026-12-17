@@ -37,7 +37,7 @@ export function PrintDocument() {
   return (
     <div className="print-document hidden text-slate-900 print:block">
       <header className="mb-6 border-b border-slate-300 pb-3">
-        <p className="font-mono text-xs text-slate-500">
+        <p className="font-mono text-xs text-slate-600 dark:text-slate-400">
           Proxmox VE {config.meta.pveVersion} deployment plan · {APP_NAME} ·{' '}
           {new Date().toISOString().slice(0, 10)}
         </p>

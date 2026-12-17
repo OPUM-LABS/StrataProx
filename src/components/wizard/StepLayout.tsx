@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, FileText } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { WizardStep } from '../../lib/hashNav.ts';
+import { TopologyPanel } from '../topology/TopologyPanel.tsx';
 import { Button } from '../ui/Button.tsx';
 import { STEP_META } from './steps.ts';
 
@@ -20,11 +21,13 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
   return (
     <div className="flex flex-col gap-4">
       <header>
-        <p className="font-mono text-xs text-accent-500">
+        <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
           Step {index + 1} of {STEP_META.length}
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">{meta.title}</h1>
       </header>
+
+      <TopologyPanel step={step} />
 
       {children}
 

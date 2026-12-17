@@ -20,7 +20,7 @@ export function Toggle({ label, description, checked, onChange, field }: ToggleP
           {label}
         </label>
         {description && (
-          <p id={`${id}-desc`} className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <p id={`${id}-desc`} className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
             {description}
           </p>
         )}

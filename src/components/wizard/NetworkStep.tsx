@@ -60,7 +60,7 @@ export function NetworkStep() {
                 onChange={(count) => updateNicGroup(i, { count })}
                 ariaLabel={`Number of NICs in row ${i + 1}`}
               />
-              <span className="text-sm text-slate-500">×</span>
+              <span className="text-sm text-slate-600 dark:text-slate-400">×</span>
               <select
                 aria-label={`NIC speed in row ${i + 1}`}
                 value={g.speed}
@@ -91,7 +91,7 @@ export function NetworkStep() {
           >
             Add NIC row
           </Button>
-          <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+          <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
             {d.totalNics} NIC{d.totalNics === 1 ? '' : 's'} per node
           </span>
         </div>
@@ -156,7 +156,7 @@ export function NetworkStep() {
         <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-4">
           <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
           <span className="text-sm font-semibold">Advanced: addressing & VLANs</span>
-          <span className="ml-auto text-xs text-slate-500 dark:text-slate-400">
+          <span className="ml-auto text-xs text-slate-600 dark:text-slate-400">
             Used for generated configs
           </span>
         </summary>
@@ -231,7 +231,7 @@ export function NetworkStep() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[440px] table-fixed text-sm">
               <thead>
-                <tr className="text-left text-xs text-slate-500 dark:text-slate-400">
+                <tr className="text-left text-xs text-slate-600 dark:text-slate-400">
                   <th className="w-32 pb-2 font-medium">Traffic</th>
                   <th className="w-28 pb-2 font-medium">VLAN ID</th>
                   <th className="pb-2 font-medium">Subnet</th>
@@ -265,7 +265,7 @@ export function NetworkStep() {
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
               Leave the VLAN ID empty for untagged traffic. Roles that end up on a dedicated NIC
               ignore the VLAN ID.
             </p>

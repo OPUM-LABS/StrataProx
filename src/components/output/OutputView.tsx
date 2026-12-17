@@ -38,7 +38,7 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
   return (
     <div className="flex flex-col gap-4">
       <header>
-        <p className="font-mono text-xs text-accent-500">Deployment plan</p>
+        <p className="font-mono text-xs text-accent-700 dark:text-accent-400">Deployment plan</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">{config.meta.name}</h1>
       </header>
 
@@ -57,7 +57,7 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
             className={`-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors ${
               id === tab
                 ? 'border-accent-500 font-medium text-slate-900 dark:text-white'
-                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
             <Icon className="h-4 w-4" aria-hidden />

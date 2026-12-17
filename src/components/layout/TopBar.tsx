@@ -1,4 +1,13 @@
-import { Download, FileText, Moon, RotateCcw, Sun, Upload, Wand2 } from 'lucide-react';
+import {
+  Download,
+  FileText,
+  LayoutTemplate,
+  Moon,
+  RotateCcw,
+  Sun,
+  Upload,
+  Wand2,
+} from 'lucide-react';
 import { useRef } from 'react';
 import { APP_NAME } from '../../lib/appInfo.ts';
 import { downloadText } from '../../lib/download.ts';
@@ -17,11 +26,12 @@ interface TopBarProps {
   view: View;
   onViewChange: (view: View) => void;
   onImport: (outcome: ImportOutcome) => void;
+  onOpenSamples: () => void;
 }
 
 const parseName = zodParser(MetaSchema.shape.name);
 
-export function TopBar({ view, onViewChange, onImport }: TopBarProps) {
+export function TopBar({ view, onViewChange, onImport, onOpenSamples }: TopBarProps) {
   const name = useProject((s) => s.config.meta.name);
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
   const updateMeta = useProject((s) => s.updateMeta);
@@ -119,6 +129,14 @@ export function TopBar({ view, onViewChange, onImport }: TopBarProps) {
               e.target.value = ''; // allow re-importing the same file
             }}
           />
+          <Button
+            variant="ghost"
+            icon={<LayoutTemplate className="h-4 w-4" />}
+            onClick={onOpenSamples}
+            title="Start from a sample project"
+          >
+            <span className="hidden xl:inline">Samples</span>
+          </Button>
           <Button
             variant="ghost"
             icon={<Upload className="h-4 w-4" />}

@@ -71,7 +71,9 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
           <div className="flex flex-col gap-1.5">
             <label htmlFor="risk-reason" className="text-sm font-medium">
               Justification{' '}
-              <span className="text-slate-500">(required, appears in exported documentation)</span>
+              <span className="text-slate-600 dark:text-slate-400">
+                (required, appears in exported documentation)
+              </span>
             </label>
             <textarea
               id="risk-reason"

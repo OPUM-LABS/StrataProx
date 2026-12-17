@@ -28,7 +28,7 @@ export function Checklist() {
         <div className="min-w-48 flex-1">
           <div className="flex items-baseline justify-between text-sm">
             <span className="font-medium">Deployment progress</span>
-            <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+            <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
               {progress.done} / {progress.total} steps · {progress.percent}%
             </span>
           </div>
@@ -67,12 +67,12 @@ export function Checklist() {
             className="rounded-xl border border-slate-200 bg-white break-inside-avoid-page dark:border-slate-800 dark:bg-slate-900/60"
           >
             <header className="flex items-center gap-3 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
-              <span className="font-mono text-xs text-accent-500">
+              <span className="font-mono text-xs text-accent-700 dark:text-accent-400">
                 {String(pi + 1).padStart(2, '0')}
               </span>
               <h2 className="flex-1 text-sm font-semibold">{phase.title}</h2>
               <span
-                className={`font-mono text-xs ${p.done === p.total ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500'}`}
+                className={`font-mono text-xs ${p.done === p.total ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400'}`}
               >
                 {p.done}/{p.total}
               </span>
@@ -116,7 +116,7 @@ function StepItem({
       <div className="min-w-0 flex-1">
         <label
           htmlFor={id}
-          className={`cursor-pointer text-sm font-medium ${done ? 'text-slate-400 line-through dark:text-slate-500' : ''}`}
+          className={`cursor-pointer text-sm font-medium ${done ? 'text-slate-400 line-through dark:text-slate-400' : ''}`}
         >
           {step.title}
         </label>

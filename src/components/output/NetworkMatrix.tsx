@@ -6,7 +6,7 @@ import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { MESH_MODE_LABEL } from '../../model/labels.ts';
 import { useProject } from '../../store/projectStore.ts';
 
-const th = 'px-3 py-2 text-left text-xs font-medium text-slate-500 dark:text-slate-400';
+const th = 'px-3 py-2 text-left text-xs font-medium text-slate-600 dark:text-slate-400';
 const td = 'px-3 py-2 align-top';
 
 const PURPOSE_LABEL: Record<string, string> = {
@@ -57,7 +57,7 @@ export function NetworkMatrix() {
                 <td translate="no" className={`${td} font-mono text-xs`}>
                   {a.vlan ?? 'untagged'}
                   {a.role === 'vm' && a.vlan !== null && (
-                    <span className="block font-sans text-[11px] text-slate-500">
+                    <span className="block font-sans text-[11px] text-slate-600 dark:text-slate-400">
                       per guest NIC
                     </span>
                   )}
@@ -68,7 +68,7 @@ export function NetworkMatrix() {
                 <td translate="no" className={`${td} font-mono text-xs`}>
                   {a.hostAddressed ? addressRange(config, plan, a.role) : '—'}
                   {a.sharesAddressWith && (
-                    <span className="block font-sans text-[11px] text-slate-500">
+                    <span className="block font-sans text-[11px] text-slate-600 dark:text-slate-400">
                       shares {roleLabel(a.sharesAddressWith)} address
                     </span>
                   )}
@@ -194,7 +194,7 @@ function Section({
           {title}
         </h2>
         {description && (
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{description}</p>
+          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{description}</p>
         )}
       </header>
       <div className="overflow-x-auto">{children}</div>

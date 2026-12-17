@@ -20,7 +20,7 @@ export function Field({ label, hint, children, className = '', field }: FieldPro
       </label>
       {children(id, hintId)}
       {hint && (
-        <p id={hintId} className="text-xs text-slate-500 dark:text-slate-400">
+        <p id={hintId} className="text-xs text-slate-600 dark:text-slate-400">
           {hint}
         </p>
       )}

@@ -19,7 +19,7 @@ const KEYWORDS =
 function highlight(line: string, i: number) {
   if (/^\s*[#!]/.test(line)) {
     return (
-      <span key={i} className="text-slate-500">
+      <span key={i} className="text-slate-600 dark:text-slate-400">
         {line}
       </span>
     );
@@ -29,7 +29,7 @@ function highlight(line: string, i: number) {
     return (
       <span key={i}>
         {m[1]}
-        <span className="text-accent-400">{m[2]}</span>
+        <span className="text-accent-700 dark:text-accent-400">{m[2]}</span>
         {line.slice(m[0].length)}
       </span>
     );
@@ -39,7 +39,7 @@ function highlight(line: string, i: number) {
     return (
       <span key={i}>
         {opt[1]}
-        <span className="text-sky-600 dark:text-sky-300">{opt[2]}</span>
+        <span className="text-sky-700 dark:text-sky-300">{opt[2]}</span>
         {opt[3]}
       </span>
     );
@@ -58,7 +58,7 @@ export function CodeBlock({ title, code, filename, description, scroll }: CodeBl
         <div className="min-w-0 flex-1">
           <p className="truncate font-mono text-xs font-medium">{title}</p>
           {description && (
-            <p className="text-xs text-slate-500 dark:text-slate-400">{description}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400">{description}</p>
           )}
         </div>
         <button
@@ -91,6 +91,8 @@ export function CodeBlock({ title, code, filename, description, scroll }: CodeBl
       </figcaption>
       <pre
         translate="no"
+        tabIndex={scroll ? 0 : undefined}
+        aria-label={scroll ? title : undefined}
         className={`overflow-x-auto bg-white p-4 ${scroll ? 'max-h-[36rem] overflow-y-auto' : ''} font-mono text-xs leading-relaxed text-slate-800 dark:bg-slate-950 dark:text-slate-200 print:whitespace-pre-wrap`}
       >
         <code>

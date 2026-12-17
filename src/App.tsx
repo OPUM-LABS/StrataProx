@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { HealthSidebar } from './components/layout/HealthSidebar.tsx';
+import { SamplesDialog } from './components/layout/SamplesDialog.tsx';
 import { StepRail } from './components/layout/StepRail.tsx';
 import { TopBar, type ImportOutcome } from './components/layout/TopBar.tsx';
 import { OutputView } from './components/output/OutputView.tsx';
@@ -12,7 +13,11 @@ import { StepLayout } from './components/wizard/StepLayout.tsx';
 import { StorageStep } from './components/wizard/StorageStep.tsx';
 import { useRoute, type WizardStep } from './lib/hashNav.ts';
 import { usePrintMode } from './lib/printing.ts';
-import { useProject } from './store/projectStore.ts';
+import { STORAGE_PREFIX } from './lib/appInfo.ts';
+import type { Sample } from './model/samples.ts';
+import { projectStore, useProject } from './store/projectStore.ts';
+
+const WELCOME_KEY = `${STORAGE_PREFIX}:welcome`;
 
 const STEP_COMPONENTS: Record<WizardStep, () => React.JSX.Element> = {
   cluster: ClusterStep,
@@ -27,6 +32,22 @@ export default function App() {
   const restoreError = useProject((s) => s.restoreError);
   const dismissRestoreError = useProject((s) => s.dismissRestoreError);
   const [importOutcome, setImportOutcome] = useState<ImportOutcome | null>(null);
+  const [samplesOpen, setSamplesOpen] = useState(false);
+  const [welcomeDismissed, setWelcomeDismissed] = useState(
+    () => localStorage.getItem(WELCOME_KEY) === 'dismissed',
+  );
+  const pristine = useProject((s) => s.config.meta.createdAt === s.config.meta.updatedAt);
+  const dismissWelcome = () => {
+    localStorage.setItem(WELCOME_KEY, 'dismissed');
+    setWelcomeDismissed(true);
+  };
+  const pickSample = (sample: Sample) => {
+    if (!pristine && !window.confirm(`Replace the current project with "${sample.title}"?`)) return;
+    projectStore.getState().loadProject(sample.build());
+    setSamplesOpen(false);
+    dismissWelcome();
+    navigate({ view: 'wizard', step: 'cluster' });
+  };
 
   const goToStep = (step: WizardStep) => navigate({ view: 'wizard', step });
   const StepComponent = route.view === 'wizard' ? STEP_COMPONENTS[route.step] : null;
@@ -34,6 +55,16 @@ export default function App() {
   return (
     <>
       <div className="flex min-h-screen flex-col print:hidden">
+        <a
+          href="#main"
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById('main')?.focus();
+          }}
+          className="sr-only z-50 rounded-md bg-accent-500 px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        >
+          Skip to content
+        </a>
         <TopBar
           view={route.view}
           onViewChange={(v) =>
@@ -44,6 +75,7 @@ export default function App() {
             )
           }
           onImport={setImportOutcome}
+          onOpenSamples={() => setSamplesOpen(true)}
         />
 
         <div
@@ -59,7 +91,20 @@ export default function App() {
             </div>
           )}
 
-          <main className="flex min-w-0 flex-col gap-4">
+          <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-4 outline-none">
+            {pristine && !welcomeDismissed && route.view === 'wizard' && (
+              <Banner tone="info" title="New here?" onDismiss={dismissWelcome}>
+                Adjust the defaults step by step, or{' '}
+                <button
+                  type="button"
+                  onClick={() => setSamplesOpen(true)}
+                  className="font-medium underline underline-offset-2"
+                >
+                  start from a sample project
+                </button>{' '}
+                (3-node Ceph, 2-node homelab with QDevice, full mesh, SAN…).
+              </Banner>
+            )}
             {restoreError && (
               <Banner
                 tone="warning"
@@ -111,6 +156,7 @@ export default function App() {
           </div>
         </div>
       </div>
+      <SamplesDialog open={samplesOpen} onPick={pickSample} onClose={() => setSamplesOpen(false)} />
       {printing && <PrintDocument />}
     </>
   );

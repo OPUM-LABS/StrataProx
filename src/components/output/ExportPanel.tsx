@@ -88,7 +88,7 @@ function ExportCard({
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/60">
       <h2 className="flex items-center gap-2 text-sm font-semibold">
-        <span className="text-accent-500">{icon}</span>
+        <span className="text-accent-700 dark:text-accent-400">{icon}</span>
         {title}
       </h2>
       <p className="flex-1 text-xs text-slate-600 dark:text-slate-400">{text}</p>

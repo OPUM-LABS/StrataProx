@@ -7,7 +7,22 @@ warnings, a network/VLAN matrix, `/etc/network/interfaces` templates, and an imp
 Everything runs in your browser. No backend, no accounts: projects are stored in `localStorage` and
 can be exported/imported as JSON.
 
-> Status: early development — see [PLAN.md](PLAN.md) for the roadmap.
+**Live:** https://opum-labs.github.io/StrataProx/
+
+## Features
+
+- **Wizard** in four steps — cluster & quorum, networking, storage, backup & operations — with a
+  **live topology diagram** that highlights what the current step changes.
+- **Architecture health** sidebar: 40+ Proxmox best-practice rules (quorum, Corosync, Ceph, single
+  points of failure, backups) with a score. Risky but workable designs can be **accepted with a
+  written reason**; the acceptance is voided when the relevant inputs change.
+- **Deployment plan:** summary with HA readiness, network/VLAN matrix, per-node
+  `/etc/network/interfaces`, FRR configs for switchless full-mesh Ceph (OpenFabric/OSPF) or PVE 9 SDN
+  Fabrics, cluster commands, a tailored implementation checklist, and a **QDevice & 2-node HA guide**.
+- **Export:** Markdown, print/PDF and JSON project files.
+- **Sample projects:** 3-node Ceph, 2-node homelab with QDevice, full mesh, iSCSI SAN, single host.
+
+See [PLAN.md](PLAN.md) for the design and roadmap.
 
 ## Tech stack
 

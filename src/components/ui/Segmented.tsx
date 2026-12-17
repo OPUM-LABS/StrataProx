@@ -76,13 +76,13 @@ export function Segmented<T extends string>({
                     {opt.icon}
                     {opt.label}
                     {opt.badge && (
-                      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-emerald-700 uppercase dark:text-emerald-400">
+                      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-emerald-800 uppercase dark:text-emerald-400">
                         {opt.badge}
                       </span>
                     )}
                   </span>
                   {opt.description && (
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                    <span className="text-xs text-slate-600 dark:text-slate-400">
                       {opt.description}
                     </span>
                   )}
@@ -102,7 +102,7 @@ export function Segmented<T extends string>({
           );
         })}
       </div>
-      {hint && <p className="text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
+      {hint && <p className="text-xs text-slate-600 dark:text-slate-400">{hint}</p>}
     </fieldset>
   );
 }

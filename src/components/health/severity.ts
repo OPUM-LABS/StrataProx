@@ -36,8 +36,15 @@ export const SEVERITY_STYLE: Record<
 };
 
 export function scoreVerdict(score: number, hasCritical: boolean) {
-  if (hasCritical) return { label: 'Critical issues', color: '#ef4444' };
-  if (score >= 85) return { label: 'Healthy', color: '#10b981' };
-  if (score >= 60) return { label: 'Needs attention', color: '#f59e0b' };
-  return { label: 'At risk', color: '#ef4444' };
+  const red = 'text-red-700 dark:text-red-400';
+  if (hasCritical) return { label: 'Critical issues', color: '#ef4444', text: red };
+  if (score >= 85)
+    return { label: 'Healthy', color: '#10b981', text: 'text-emerald-700 dark:text-emerald-400' };
+  if (score >= 60)
+    return {
+      label: 'Needs attention',
+      color: '#f59e0b',
+      text: 'text-amber-700 dark:text-amber-400',
+    };
+  return { label: 'At risk', color: '#ef4444', text: red };
 }

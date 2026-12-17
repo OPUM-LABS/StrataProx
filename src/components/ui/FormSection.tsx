@@ -14,9 +14,9 @@ export function FormSection({ title, description, children, field }: FormSection
       data-field={field}
       className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/60"
     >
-      <h3 className="text-sm font-semibold">{title}</h3>
+      <h2 className="text-sm font-semibold">{title}</h2>
       {description && (
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{description}</p>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{description}</p>
       )}
       <div className="mt-4 flex flex-col gap-5">{children}</div>
     </section>
