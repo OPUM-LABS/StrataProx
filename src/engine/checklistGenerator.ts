@@ -386,13 +386,14 @@ const STEPS: StepDef[] = [
     id: 'storage.ceph-osd',
     phase: 'storage',
     when: (x) => x.ceph,
-    build: () => ({
-      title: 'Create OSDs and the VM pool',
-      detail:
-        'One OSD per data disk, same layout on every node. Keep the default size=3/min_size=2 and the "host" failure domain; let the PG autoscaler manage placement groups.',
-      commands:
-        'ceph-volume lvm zap /dev/<disk> --destroy   # only if the disk was used before\npveceph osd create /dev/<disk>\npveceph pool create vm-pool --add_storages\nceph -s   # expect HEALTH_OK',
-    }),
+    build: (x) => {
+      const ceph = x.c.storage.ceph;
+      return {
+        title: 'Create OSDs and the VM pool',
+        detail: `${ceph.osdsPerNode} OSD${ceph.osdsPerNode === 1 ? '' : 's'} per node, one per data disk, same layout on every node. Pool size=${ceph.replicas}/min_size=2 with the "host" failure domain; let the PG autoscaler manage placement groups.`,
+        commands: `ceph-volume lvm zap /dev/<disk> --destroy   # only if the disk was used before\npveceph osd create /dev/<disk>   # repeat for each of the ${ceph.osdsPerNode} disk${ceph.osdsPerNode === 1 ? '' : 's'} on every node\npveceph pool create vm-pool --size ${ceph.replicas} --min_size 2 --add_storages\nceph -s   # expect HEALTH_OK\nceph df   # check raw and usable capacity`,
+      };
+    },
   },
   {
     id: 'storage.zfs-pools',

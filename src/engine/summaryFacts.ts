@@ -1,4 +1,5 @@
 import { NIC_SPEED_LABEL, describeNics } from '../model/derive.ts';
+import { CEPH_MEDIA_LABEL, cephCapacity, formatTb, pct } from './cephCapacity.ts';
 import {
   BACKUP_SOLUTION_LABEL,
   MESH_MODE_LABEL,
@@ -102,6 +103,7 @@ export function summaryFacts(config: ProjectConfig, plan: NetworkPlan): FactGrou
               ],
             ] as [string, string][])
           : []),
+        ...(storage.primary === 'ceph' ? cephFacts(config) : []),
         ...(storage.primary === 'shared-file'
           ? ([['Protocol', storage.sharedFileProtocol.toUpperCase()]] as [string, string][])
           : []),
@@ -134,5 +136,25 @@ export function summaryFacts(config: ProjectConfig, plan: NetworkPlan): FactGrou
         ['Features', features.join(', ') || 'none'],
       ],
     },
+  ];
+}
+
+function cephFacts(config: ProjectConfig): [string, string][] {
+  const cap = cephCapacity(config);
+  return [
+    [
+      'Ceph OSDs',
+      `${cap.osdCount} × ${formatTb(cap.osdSizeTb)} ${CEPH_MEDIA_LABEL[cap.media]} (${plural(cap.osdsPerNode, 'OSD')} per node)`,
+    ],
+    [
+      'Ceph capacity',
+      `${formatTb(cap.rawTb)} raw · ${formatTb(cap.usableTb)} usable (size ${cap.size}/min ${cap.minSize}) · plan ≤ ${formatTb(cap.recommendedTb)}`,
+    ],
+    ...(cap.plannedTb === null || cap.plannedFill === null
+      ? []
+      : ([['Planned data', `${formatTb(cap.plannedTb)} (${pct(cap.plannedFill)} of usable)`]] as [
+          string,
+          string,
+        ][])),
   ];
 }

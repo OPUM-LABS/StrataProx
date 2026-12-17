@@ -40,7 +40,8 @@ export interface ProjectState extends ProjectData {
   addNicGroup: (group?: NicGroup) => void;
   updateNicGroup: (index: number, patch: Partial<NicGroup>) => void;
   removeNicGroup: (index: number) => void;
-  updateStorage: (patch: Partial<Config['storage']>) => void;
+  updateStorage: (patch: Partial<Omit<Config['storage'], 'ceph'>>) => void;
+  updateCeph: (patch: Partial<Config['storage']['ceph']>) => void;
   updateBackup: (patch: Partial<Omit<Config['backup'], 'features'>>) => void;
   updateFeatures: (patch: Partial<Config['backup']['features']>) => void;
 
@@ -144,6 +145,11 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             ),
           updateStorage: (patch) =>
             setConfig((c) => ({ ...c, storage: { ...c.storage, ...patch } })),
+          updateCeph: (patch) =>
+            setConfig((c) => ({
+              ...c,
+              storage: { ...c.storage, ceph: { ...c.storage.ceph, ...patch } },
+            })),
           updateBackup: (patch) => setConfig((c) => ({ ...c, backup: { ...c.backup, ...patch } })),
           updateFeatures: (patch) =>
             setConfig((c) => ({

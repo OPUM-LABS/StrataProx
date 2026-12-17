@@ -1,5 +1,13 @@
 import { MESH_MODE_LABEL } from '../../model/labels.ts';
-import { DOCS, type Rule } from './types.ts';
+import {
+  CEPH_FULL,
+  CEPH_NEARFULL,
+  CEPH_MEDIA_LABEL,
+  cephCapacity,
+  formatTb,
+  pct,
+} from '../cephCapacity.ts';
+import { DOCS, type Rule, type RuleHit } from './types.ts';
 
 export const storageRules: Rule[] = [
   // --- Ceph ----------------------------------------------------------------
@@ -39,7 +47,7 @@ export const storageRules: Rule[] = [
     step: 'network',
     field: 'network.nicGroups',
     docs: DOCS.ceph,
-    evaluate: ({ d }) => {
+    evaluate: ({ config, d }): RuleHit | null => {
       if (!d.isHyperConverged) return null;
       if (d.fastestNicGbps < 10)
         return {
@@ -50,13 +58,21 @@ export const storageRules: Rule[] = [
           inputs: { fastest: d.fastestNicGbps },
         };
       if (d.fastestNicGbps === 10)
-        return {
-          severity: 'info',
-          title: '10 GbE is the Ceph minimum',
-          detail:
-            'Enough for HDD and SATA SSD OSDs. With NVMe OSDs a single 10 GbE link becomes the bottleneck; 25 GbE or faster is recommended.',
-          inputs: { fastest: 10 },
-        };
+        return config.storage.ceph.media === 'nvme'
+          ? {
+              severity: 'warning',
+              title: 'NVMe OSDs on 10 GbE',
+              detail:
+                'A single NVMe drive can outrun a 10 GbE link, so the network caps write speed and makes recovery slow. Plan 25 GbE or faster for the Ceph network.',
+              inputs: { fastest: 10, media: 'nvme' },
+            }
+          : {
+              severity: 'info',
+              title: '10 GbE is the Ceph minimum',
+              detail:
+                'Enough for HDD and SATA SSD OSDs. With NVMe OSDs a single 10 GbE link becomes the bottleneck; 25 GbE or faster is recommended.',
+              inputs: { fastest: 10 },
+            };
       return null;
     },
   },
@@ -75,6 +91,102 @@ export const storageRules: Rule[] = [
             detail:
               'Ceph replication and recovery share links with VM and Corosync traffic. Recovery bursts then cause VM latency spikes and Corosync token loss. Use dedicated NICs for Ceph (optionally a separate cluster network for OSD replication).',
             inputs: { dedicated: false },
+          }
+        : null,
+  },
+  {
+    id: 'ceph.replicas',
+    category: 'ceph',
+    label: 'Ceph keeps three copies',
+    step: 'storage',
+    field: 'storage.ceph.replicas',
+    docs: DOCS.ceph,
+    evaluate: ({ config, d }) =>
+      d.isHyperConverged && config.storage.ceph.replicas === 2
+        ? {
+            severity: 'critical',
+            title: 'Ceph pool with only 2 copies',
+            detail:
+              'With size=2 a single failed disk leaves one copy. With min_size=2 all I/O on the affected PGs then stops until recovery; lowering min_size to 1 keeps VMs running but risks permanent data loss if that last copy fails or is corrupt. Proxmox recommends size=3/min_size=2.',
+            inputs: { replicas: 2 },
+          }
+        : null,
+  },
+  {
+    id: 'ceph.capacity',
+    category: 'ceph',
+    label: 'Ceph has room for the planned data',
+    step: 'storage',
+    field: 'storage.ceph.plannedDataTb',
+    docs: DOCS.ceph,
+    evaluate: ({ config, d }) => {
+      if (!d.isHyperConverged) return null;
+      const cap = cephCapacity(config);
+      if (cap.plannedTb === null || cap.plannedFill === null) return null;
+      if (cap.plannedTb <= cap.recommendedTb) return null;
+      const inputs = {
+        planned: cap.plannedTb,
+        raw: cap.rawTb,
+        replicas: cap.size,
+        nodes: cap.nodes,
+      };
+      if (cap.plannedFill >= CEPH_NEARFULL)
+        return {
+          severity: 'critical',
+          title:
+            cap.plannedFill >= 1
+              ? `${formatTb(cap.plannedTb)} does not fit into Ceph`
+              : `${formatTb(cap.plannedTb)} fills Ceph to ${pct(cap.plannedFill)}`,
+          detail: `The cluster holds at most ${formatTb(cap.usableTb)} with ${cap.size} copies. Above ${pct(CEPH_NEARFULL)} Ceph warns (nearfull) and at ${pct(CEPH_FULL)} it blocks all writes. Add OSDs or larger disks; plan for at most ${formatTb(cap.recommendedTb)}.`,
+          inputs,
+        };
+      return {
+        severity: 'warning',
+        title: `${formatTb(cap.plannedTb)} leaves too little Ceph headroom`,
+        detail: `It fits (${pct(cap.plannedFill)} of ${formatTb(cap.usableTb)} usable), but ${
+          cap.limit === 'node-loss'
+            ? 'after a node failure the recovered data would push the remaining nodes past nearfull'
+            : cap.limit === 'osd-loss'
+              ? 'after a disk failure the other disks in that node would run past nearfull'
+              : 'there is no room left for growth, snapshots and rebalancing'
+        }. Plan for at most ${formatTb(cap.recommendedTb)}.`,
+        inputs,
+      };
+    },
+  },
+  {
+    id: 'ceph.osd-count',
+    category: 'ceph',
+    label: 'Ceph has several OSDs per node',
+    step: 'storage',
+    field: 'storage.ceph.osdsPerNode',
+    docs: DOCS.ceph,
+    evaluate: ({ config, d }) =>
+      d.isHyperConverged && config.storage.ceph.osdsPerNode === 1
+        ? {
+            severity: 'warning',
+            title: 'One OSD per node',
+            detail:
+              'A single failed disk then takes out a whole node’s copy, and Ceph spreads load over very few drives. Use at least two, ideally four or more OSDs per node of the same size.',
+            inputs: { osds: 1 },
+          }
+        : null,
+  },
+  {
+    id: 'ceph.media',
+    category: 'ceph',
+    label: 'Ceph OSD media suits VM disks',
+    step: 'storage',
+    field: 'storage.ceph.media',
+    docs: DOCS.ceph,
+    evaluate: ({ config, d }) =>
+      d.isHyperConverged && config.storage.ceph.media === 'hdd'
+        ? {
+            severity: 'info',
+            title: `${CEPH_MEDIA_LABEL.hdd} OSDs are slow for VM disks`,
+            detail:
+              'Spinning disks give few IOPS and long recovery times. Put each OSD’s DB/WAL on an enterprise SSD/NVMe, or use HDD pools only for bulk data and backups.',
+            inputs: { media: 'hdd' },
           }
         : null,
   },

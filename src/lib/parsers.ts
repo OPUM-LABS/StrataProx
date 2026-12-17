@@ -26,3 +26,23 @@ export function parseVlanId(text: string): ParseResult<number | null> {
 }
 
 export const formatVlanId = (id: number | null) => (id === null ? '' : String(id));
+
+/**
+ * Decimal number field (accepts `1,92` as well as `1.92`). With `emptyAs`, an empty field
+ * is valid and commits that value (e.g. 0 = "not specified").
+ */
+export function decimalParser(
+  min: number,
+  max: number,
+  { unit = '', emptyAs }: { unit?: string; emptyAs?: number } = {},
+) {
+  return (text: string): ParseResult<number> => {
+    const t = text.trim().replace(',', '.');
+    if (t === '' && emptyAs !== undefined) return { ok: true, value: emptyAs };
+    if (!/^\d+(\.\d+)?$/.test(t)) return { ok: false, error: 'Enter a number, e.g. 1.92' };
+    const n = Number(t);
+    if (n < min || n > max)
+      return { ok: false, error: `Must be between ${min} and ${max}${unit ? ` ${unit}` : ''}` };
+    return { ok: true, value: n };
+  };
+}

@@ -13,6 +13,8 @@ can be exported/imported as JSON.
 
 - **Wizard** in four steps — cluster & quorum, networking, storage, backup & operations — with a
   **live topology diagram** that highlights what the current step changes.
+- **Ceph capacity calculator:** raw, usable and safely usable capacity from the OSD layout and
+  pool size, accounting for the nearfull ratio and for recovery after a disk or node failure.
 - **Architecture health** sidebar: 40+ Proxmox best-practice rules (quorum, Corosync, Ceph, single
   points of failure, backups) with a score. Risky but workable designs can be **accepted with a
   written reason**; the acceptance is voided when the relevant inputs change.

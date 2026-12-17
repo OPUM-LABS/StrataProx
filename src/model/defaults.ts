@@ -1,4 +1,10 @@
-import type { ProjectConfig, ProjectData, TrafficRole, Vlan } from './schema.ts';
+import {
+  DEFAULT_CEPH,
+  type ProjectConfig,
+  type ProjectData,
+  type TrafficRole,
+  type Vlan,
+} from './schema.ts';
 
 /**
  * Default VLAN plan (PLAN.md §7.4). Management is untagged by default so a node is
@@ -63,6 +69,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       dedicatedStorageNetwork: false,
       storageTopology: 'switched',
       meshMode: 'frr-openfabric',
+      ceph: structuredClone(DEFAULT_CEPH),
     },
     backup: {
       solution: 'pbs',

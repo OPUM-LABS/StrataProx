@@ -141,6 +141,36 @@ export const NetworkSchema = z.object({
   }),
 });
 
+export const CEPH_MEDIA = ['nvme', 'ssd', 'hdd'] as const;
+export const CephMediaSchema = z.enum(CEPH_MEDIA);
+export type CephMedia = z.infer<typeof CephMediaSchema>;
+
+export const MAX_OSDS_PER_NODE = 24;
+
+/** Ceph OSD layout and pool settings, used by the capacity calculator. Same layout on every node. */
+export const CephSchema = z.object({
+  osdsPerNode: z.number().int().min(1).max(MAX_OSDS_PER_NODE),
+  /** Size of one OSD disk in decimal TB, as printed on the drive. */
+  osdSizeTb: z
+    .number()
+    .min(0.1, { error: 'At least 0.1 TB' })
+    .max(100, { error: 'At most 100 TB' }),
+  media: CephMediaSchema,
+  /** Replicated pool size (copies); min_size is always 2. */
+  replicas: z.literal([2, 3]),
+  /** Data the cluster must hold, in TB (guest disks incl. growth); 0 = not specified. */
+  plannedDataTb: z.number().min(0).max(100_000),
+});
+export type CephConfig = z.infer<typeof CephSchema>;
+
+export const DEFAULT_CEPH: CephConfig = {
+  osdsPerNode: 4,
+  osdSizeTb: 1.92,
+  media: 'ssd',
+  replicas: 3,
+  plannedDataTb: 0,
+};
+
 export const StorageSchema = z.object({
   primary: PrimaryStorageSchema,
   sharedBlockProtocol: z.enum(['iscsi', 'fc']),
@@ -152,6 +182,8 @@ export const StorageSchema = z.object({
   /** `full-mesh` = storage network cabled directly node-to-node, without a switch. */
   storageTopology: z.enum(['switched', 'full-mesh']),
   meshMode: MeshModeSchema,
+  /** Added in v1.1; older projects get the defaults on load. */
+  ceph: CephSchema.default(() => structuredClone(DEFAULT_CEPH)),
 });
 
 export const BackupSchema = z.object({

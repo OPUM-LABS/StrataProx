@@ -1,4 +1,5 @@
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
+import { cephCapacity, formatTb } from './cephCapacity.ts';
 import { MESH_MODE_LABEL } from '../model/labels.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { WizardStep } from '../lib/hashNav.ts';
@@ -450,6 +451,7 @@ export function buildTopology(
   }
 
   if (storage.primary === 'ceph') {
+    const cap = cephCapacity(config);
     const first = nodes[0]!;
     const last = nodes.at(-1)!;
     boxes.push({
@@ -459,7 +461,7 @@ export function buildTopology(
       w: last.x + last.w - first.x,
       h: 34,
       title: `Ceph cluster · MON/MGR/OSDs on ${d.nodeCount === 1 ? 'the node' : `all ${d.nodeCount} nodes`}`,
-      sub: 'RBD pool, size 3 / min_size 2, failure domain host',
+      sub: `${cap.osdCount} OSDs · ${formatTb(cap.usableTb)} usable · RBD pool size ${cap.size} / min_size ${cap.minSize}, failure domain host`,
       tone: d.nodeCount < 3 ? 'danger' : 'ceph',
       dashed: d.nodeCount < 3,
       steps: ['storage'],

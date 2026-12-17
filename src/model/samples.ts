@@ -41,7 +41,7 @@ export const SAMPLES: Sample[] = [
   sample(
     'ceph-3-node',
     '3-node Ceph cluster',
-    'Hyper-converged HA cluster with redundant switches, LACP bonds and separate Ceph public and cluster networks.',
+    'Hyper-converged HA cluster with 12 NVMe OSDs, redundant switches, LACP bonds and separate Ceph public and cluster networks.',
     ['Ceph', 'HA', 'MLAG'],
     (c) => {
       c.cluster.clusterName = 'pve-ceph';
@@ -51,6 +51,13 @@ export const SAMPLES: Sample[] = [
       ];
       c.network.switch = { vlan8021q: true, lacp8023ad: true, redundantSwitches: true };
       c.storage.dedicatedStorageNetwork = true;
+      c.storage.ceph = {
+        osdsPerNode: 4,
+        osdSizeTb: 3.84,
+        media: 'nvme',
+        replicas: 3,
+        plannedDataTb: 8,
+      };
       c.backup.offsiteCopy = true;
       c.backup.repository = 'enterprise';
     },
@@ -87,6 +94,13 @@ export const SAMPLES: Sample[] = [
       c.storage.storageTopology = 'full-mesh';
       c.storage.meshMode = 'frr-openfabric';
       c.storage.dedicatedStorageNetwork = true;
+      c.storage.ceph = {
+        osdsPerNode: 4,
+        osdSizeTb: 1.92,
+        media: 'ssd',
+        replicas: 3,
+        plannedDataTb: 0,
+      };
       c.backup.offsiteCopy = true;
     },
   ),

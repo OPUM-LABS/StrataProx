@@ -5,6 +5,7 @@ import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { Callout } from './Callout.tsx';
+import { CephCapacitySection } from './CephCapacitySection.tsx';
 
 export function StorageStep() {
   const storage = useProject((s) => s.config.storage);
@@ -92,6 +93,8 @@ export function StorageStep() {
           />
         )}
       </FormSection>
+
+      {storage.primary === 'ceph' && <CephCapacitySection />}
 
       <FormSection title="Boot / OS disks">
         <Segmented
