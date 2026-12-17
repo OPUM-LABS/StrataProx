@@ -1,3 +1,4 @@
+import { useT } from '../../i18n/index.ts';
 import { scoreVerdict } from './severity.ts';
 
 interface ScoreRingProps {
@@ -9,14 +10,16 @@ interface ScoreRingProps {
 export function ScoreRing({ score, hasCritical }: ScoreRingProps) {
   const r = 26;
   const c = 2 * Math.PI * r;
-  const { color, label, text } = scoreVerdict(score, hasCritical);
+  const t = useT();
+  const { color, verdict, text } = scoreVerdict(score, hasCritical);
+  const label = t.health.score.verdict[verdict];
   return (
     <div className="flex items-center gap-3">
       <svg
         viewBox="0 0 64 64"
         className="h-16 w-16 -rotate-90"
         role="img"
-        aria-label={`Health score ${score} of 100: ${label}`}
+        aria-label={t.health.score.ariaLabel(score, label)}
       >
         <circle
           cx="32"
@@ -51,7 +54,7 @@ export function ScoreRing({ score, hasCritical }: ScoreRingProps) {
       </svg>
       <div>
         <p className={`text-sm font-semibold ${text}`}>{label}</p>
-        <p className="text-xs text-slate-600 dark:text-slate-400">Health score / 100</p>
+        <p className="text-xs text-slate-600 dark:text-slate-400">{t.health.score.caption}</p>
       </div>
     </div>
   );

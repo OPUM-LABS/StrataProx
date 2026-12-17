@@ -1,3 +1,5 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
 import type { CephMedia, OsdLayout, ProjectConfig } from '../model/schema.ts';
 
 /** Ceph defaults: `mon_osd_nearfull_ratio` and `mon_osd_full_ratio`. */
@@ -189,18 +191,23 @@ export function cephCapacity(config: ProjectConfig): CephCapacity {
 }
 
 /** Short layout text, e.g. `4 × 3.84 TB NVMe`. */
-export function describeLayout(l: OsdLayout): string {
-  return `${l.osdsPerNode} × ${formatTb(l.osdSizeTb)} ${CEPH_MEDIA_LABEL[l.media]}`;
+export function describeLayout(l: OsdLayout, locale: Locale = 'en'): string {
+  const m = MESSAGES[locale];
+  return m.engine.network.ceph.layout(
+    l.osdsPerNode,
+    m.common.num(formatTb(l.osdSizeTb)),
+    m.common.labels.cephMedia[l.media],
+  );
 }
 
 /**
  * The OSD layout of all nodes, grouping nodes with the same layout:
  * `pve1–pve2: 4 × 3.84 TB NVMe · pve3: 6 × 1.92 TB SATA/SAS SSD`.
  */
-export function describeHosts(cap: CephCapacity): string {
+export function describeHosts(cap: CephCapacity, locale: Locale = 'en'): string {
   const groups: { layout: string; names: string[] }[] = [];
   for (const h of cap.hosts) {
-    const layout = describeLayout(h);
+    const layout = describeLayout(h, locale);
     const last = groups.at(-1);
     if (last?.layout === layout) last.names.push(h.hostname);
     else groups.push({ layout, names: [h.hostname] });
@@ -230,19 +237,22 @@ export function formatTib(tb: number): string {
 export const pct = (ratio: number) => `${Math.round(ratio * 100)} %`;
 
 /** One-sentence explanation of what limits the safe fill level. */
-export function limitExplanation(c: CephCapacity): string {
+export function limitExplanation(c: CephCapacity, locale: Locale = 'en'): string {
+  const t = MESSAGES[locale].engine.network.ceph;
+  const nearfull = pct(CEPH_NEARFULL);
   const host = c.limitingNode;
   switch (c.limit) {
     case 'node-loss':
       return c.uniform || !host
-        ? `If a node fails, Ceph re-creates its copies on the remaining ${c.nodes - 1} nodes; they must still stay below the ${pct(CEPH_NEARFULL)} nearfull mark afterwards.`
-        : `If ${host.hostname} fails, Ceph re-creates its copies on the other nodes; they must still stay below the ${pct(CEPH_NEARFULL)} nearfull mark afterwards.`;
+        ? t.nodeLossUniform(c.nodes - 1, nearfull)
+        : t.nodeLossHost(host.hostname, nearfull);
     case 'osd-loss': {
       const k = (host?.osdsPerNode ?? c.osdsPerNode) - 1;
-      const where = c.uniform || !host ? 'the same node' : host.hostname;
-      return `With ${c.nodes} nodes and ${c.size} copies, a failed disk's data can only move to the other ${k} OSD${k === 1 ? '' : 's'} in ${where}, which must stay below the ${pct(CEPH_NEARFULL)} nearfull mark.`;
+      return c.uniform || !host
+        ? t.osdLossUniform(c.nodes, c.size, k, nearfull)
+        : t.osdLossHost(c.nodes, c.size, k, host.hostname, nearfull);
     }
     default:
-      return `Keeps normal operation below the ${pct(CEPH_NEARFULL)} nearfull warning, with room for growth and rebalancing.`;
+      return t.fillTarget(nearfull);
   }
 }

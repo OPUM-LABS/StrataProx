@@ -115,7 +115,8 @@ describe('project store', () => {
     const storage = memoryStorage({ [STORAGE_KEY]: corrupt });
     const store = createProjectStore(storage, clock);
     expect(store.getState().config.cluster.nodeCount).toBe(3);
-    expect(store.getState().restoreError).toMatch(/could not be restored/);
+    // Only the technical reason is stored; the UI words the message in its language.
+    expect(store.getState().restoreError).toMatch(/cluster/);
     expect(JSON.parse(storage.data[BACKUP_KEY]!)).toEqual({ config: { cluster: 'broken' } });
   });
 

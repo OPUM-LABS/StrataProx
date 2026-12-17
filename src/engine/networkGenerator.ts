@@ -1,5 +1,6 @@
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, type Derived } from '../model/derive.ts';
-import { TRAFFIC_ROLE_LABEL } from '../model/labels.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
 import { namedNics, nodeNicNames, nodesWithOwnNicNames } from '../model/nicNames.ts';
 import type { MeshMode, NicSpeed, ProjectConfig, TrafficRole } from '../model/schema.ts';
 
@@ -124,7 +125,12 @@ const STORAGE_CLASS: ReadonlySet<TrafficRole> = new Set(['storage', 'cephPublic'
  * Plans the network. All nodes share one layout; `node` (1-based) only changes the
  * interface names to that node's own names (see `planForNode`).
  */
-export function planNetwork(config: ProjectConfig, node?: number): NetworkPlan {
+export function planNetwork(
+  config: ProjectConfig,
+  node?: number,
+  locale: Locale = 'en',
+): NetworkPlan {
+  const t = MESSAGES[locale].engine.network.notes;
   const d = derive(config);
   const { network, storage } = config;
   const vlans = network.addressing.vlans;
@@ -149,9 +155,7 @@ export function planNetwork(config: ProjectConfig, node?: number): NetworkPlan {
   if (ethernetSharedStorage) storageRoles.push('storage');
   if (d.isCluster) storageRoles.push('migration');
   if (storage.primary === 'shared-block' && storage.sharedBlockProtocol === 'fc') {
-    notes.push(
-      'Fibre Channel storage runs over the FC fabric (HBAs), not over these Ethernet NICs.',
-    );
+    notes.push(t.fibreChannel);
   }
 
   // --- 1. Full mesh -----------------------------------------------------------------
@@ -164,14 +168,10 @@ export function planNetwork(config: ProjectConfig, node?: number): NetworkPlan {
       const meshRole: TrafficRole = storage.primary === 'ceph' ? 'cephPublic' : 'migration';
       mesh = buildMesh(config, ports, meshRole);
       if (storage.primary === 'shared-block' || storage.primary === 'shared-file') {
-        notes.push(
-          'The mesh only connects the nodes with each other; SAN/NAS traffic still needs a switched network.',
-        );
+        notes.push(t.meshNeedsSwitchedSan);
       }
     } else {
-      notes.push(
-        `A full mesh needs ${meshPorts} ports per node plus at least one for management — only ${pool.length} NICs are available, so a switched layout is generated instead.`,
-      );
+      notes.push(t.meshTooFewNics(meshPorts, pool.length));
     }
   }
 
@@ -251,9 +251,7 @@ export function planNetwork(config: ProjectConfig, node?: number): NetworkPlan {
   for (const l of links) if (l.purposes.length === 0) l.purposes.push('unused');
   const unused = links.filter((l) => l.purposes.includes('unused'));
   if (unused.length > 0) {
-    notes.push(
-      `${unused.map((l) => l.name).join(', ')} ${unused.length === 1 ? 'is' : 'are'} not assigned any traffic — spare capacity, e.g. for a dedicated backup network.`,
-    );
+    notes.push(t.unusedLinks(unused.map((l) => l.name)));
   }
 
   // Bridge on the frontend link.
@@ -293,9 +291,7 @@ export function planNetwork(config: ProjectConfig, node?: number): NetworkPlan {
     if (candidates.length >= 2) roleLinks.set('corosync1', candidates[1]!);
     else {
       roleLinks.set('corosync1', candidates[0]!);
-      notes.push(
-        'Both Corosync links share one physical path; a second NIC or bond would give real link redundancy.',
-      );
+      notes.push(t.corosyncSharedPath);
     }
   }
 
@@ -332,11 +328,9 @@ export function planNetwork(config: ProjectConfig, node?: number): NetworkPlan {
       const owner = taken.get(key);
       if (owner) {
         if (role === 'corosync1' && owner === effectiveOwner(assignments, 'corosync0')) {
-          const i = notes.findIndex((n) => n.startsWith('Both Corosync links share'));
+          const i = notes.indexOf(t.corosyncSharedPath);
           if (i >= 0) notes.splice(i, 1);
-          notes.push(
-            'Corosync link1 is omitted: it would use the same address as link0. Enable 802.1Q or add a NIC.',
-          );
+          notes.push(t.corosyncLink1Omitted);
           continue;
         }
         assignments.push({
@@ -369,9 +363,7 @@ export function planNetwork(config: ProjectConfig, node?: number): NetworkPlan {
 
     if (network.jumboFramesStorage && storageHere) {
       if (mgmtUntaggedHere) {
-        notes.push(
-          `Jumbo frames are not set on ${link.name}: untagged management traffic shares it. Tag management (VLAN ID) or give storage its own link to use MTU 9000.`,
-        );
+        notes.push(t.jumboNotSet(link.name));
       } else {
         link.mtu = 9000;
         if (link.bridge) bridges.find((b) => b.name === link.bridge)!.mtu = 9000;
@@ -397,7 +389,7 @@ export function planNetwork(config: ProjectConfig, node?: number): NetworkPlan {
         hostAddressed: true,
         sharesAddressWith: owner,
         mtu: mesh.mtu,
-        note: `Full mesh (${mesh.ports.join(', ')})`,
+        note: t.fullMesh(mesh.ports.join(', ')),
       });
     }
   }
@@ -414,41 +406,30 @@ export function planNetwork(config: ProjectConfig, node?: number): NetworkPlan {
       hostAddressed: false,
       // Guest NICs default to MTU 1500 even on a jumbo bridge (set mtu=1 on a VM NIC to inherit).
       mtu: 1500,
-      note: br.vlanAware ? 'VLAN set per guest NIC (tag=…)' : 'Untagged guest traffic',
+      note: br.vlanAware ? t.vlanPerGuestNic : t.untaggedGuest,
     });
   }
 
   // Ceph cluster network falls back to the public network.
   if (storage.primary === 'ceph' && !roleLinks.has('cephCluster')) {
-    notes.push(
-      'Ceph uses one network for public and cluster (OSD replication) traffic — fine for most clusters; a separate cluster network needs another fast link.',
-    );
+    notes.push(t.cephSingleNetwork);
   }
   if (d.hasBackup) {
-    notes.push(
-      'Backup traffic to the backup server uses the management network unless you route it elsewhere.',
-    );
+    notes.push(t.backupOnManagement);
   }
   if (
     storage.primary === 'shared-block' &&
     storage.sharedBlockProtocol === 'iscsi' &&
     storage.multipathPaths >= 2
   ) {
-    notes.push(
-      'iSCSI multipath works best with two unbonded interfaces in separate subnets (one per SAN path). Adjust the storage link accordingly if your SAN uses two fabrics.',
-    );
+    notes.push(t.iscsiMultipath);
   }
   const ownNames = nodesWithOwnNicNames(config);
   if (ownNames.length) {
-    const names = ownNames.map((n) => `${network.addressing.nodeNamePrefix}${n}`).join(', ');
-    notes.push(
-      `${names} ${ownNames.length === 1 ? 'uses its' : 'use their'} own interface names; this overview shows the default names, the per-node configs use the real ones.`,
-    );
+    notes.push(t.ownNicNames(ownNames.map((n) => `${network.addressing.nodeNamePrefix}${n}`)));
   }
   if (network.stack === 'sdn') {
-    notes.push(
-      'With Proxmox SDN this file stays the physical layer (bonds, bridges, host addresses); guest networks come from the SDN zone and VNets (see Config preview).',
-    );
+    notes.push(t.sdnPhysicalLayer);
   }
 
   assignments.sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
@@ -521,14 +502,16 @@ export function meshIface(mesh: MeshPlan): string {
 // Presentation helpers shared by the matrix, Markdown export and tests
 // ---------------------------------------------------------------------------------------
 
-export function describeLink(link: Link): string {
-  const speed = NIC_SPEED_LABEL[link.members[0]!.speed];
-  if (link.kind === 'nic') return `${link.name} (${speed})`;
-  return `${link.name} = ${link.members.map((m) => m.name).join(' + ')} (2× ${speed}, ${link.bondMode})`;
+export function describeLink(link: Link, locale: Locale = 'en'): string {
+  const m = MESSAGES[locale];
+  const t = m.engine.network.link;
+  const speed = m.common.num(NIC_SPEED_LABEL[link.members[0]!.speed]);
+  if (link.kind === 'nic') return t.nic(link.name, speed);
+  return t.bond(link.name, link.members.map((x) => x.name).join(' + '), speed, link.bondMode ?? '');
 }
 
-export function roleLabel(role: TrafficRole): string {
-  return TRAFFIC_ROLE_LABEL[role];
+export function roleLabel(role: TrafficRole, locale: Locale = 'en'): string {
+  return MESSAGES[locale].common.labels.trafficRole[role];
 }
 
 /**

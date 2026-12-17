@@ -1,0 +1,80 @@
+/** English texts — namespace "app". Keys are referenced as t.app.<key>. */
+export const app = {
+  wizardSteps: 'Wizard steps',
+  criticalCount: (n: number) => `${n} critical`,
+  warningCount: (n: number) => `${n} warning${n === 1 ? '' : 's'}`,
+  skipToContent: 'Skip to content',
+  replaceProject: (name: string) => `Replace the current project with "${name}"?`,
+  welcome: {
+    title: 'New here?',
+    before: 'Adjust the defaults step by step, or',
+    link: 'start from a sample project',
+    after: '(3-node Ceph, 2-node homelab with QDevice, full mesh, SAN…).',
+  },
+  restoreErrorTitle: 'Saved project not restored',
+  restoreErrorBody: (backupKey: string, reason: string) =>
+    `Your saved project could not be restored, so StrataProx started with defaults. A copy was kept under "${backupKey}" in localStorage. Reason: ${reason}`,
+  imported: (name: string) => `Imported "${name}"`,
+  importFailed: 'Import failed — the current project was not changed',
+  topBar: {
+    projectName: 'Project name',
+    pveVersion: 'Proxmox VE version',
+    wizard: 'Wizard',
+    deploymentPlan: 'Deployment plan',
+    samples: 'Samples',
+    samplesTitle: 'Start from a sample project',
+    import: 'Import',
+    importTitle: 'Import project (JSON)',
+    export: 'Export',
+    exportTitle: 'Export project (JSON)',
+    lightTheme: 'Switch to light theme',
+    darkTheme: 'Switch to dark theme',
+    toggleTheme: 'Toggle theme',
+    reset: 'Reset project',
+    resetConfirm: 'Reset the project to defaults? Your changes are lost — export first if needed.',
+  },
+  samples: {
+    title: 'Start from a sample project',
+    close: 'Close',
+    footer:
+      'Loading a sample replaces the current project. Export it first if you want to keep it.',
+    /** Sample titles/descriptions by sample id; missing ids fall back to the data text. */
+    items: {
+      'ceph-3-node': {
+        title: '3-node Ceph cluster',
+        description:
+          'Hyper-converged HA cluster with 12 NVMe OSDs, redundant switches, LACP bonds and separate Ceph public and cluster networks.',
+      },
+      'homelab-2-node': {
+        title: '2-node homelab + QDevice',
+        description:
+          'Two small hosts with ZFS replication, HA thanks to a QDevice on the backup server, no-subscription repository.',
+      },
+      'mesh-3-node': {
+        title: '3-node Ceph full mesh (FRR)',
+        description:
+          'Switchless 25 GbE full mesh for Ceph with FRR OpenFabric; only the 1 GbE ports go to a switch.',
+      },
+      'san-4-node': {
+        title: '4-node cluster with iSCSI SAN',
+        description:
+          'Existing SAN via iSCSI multipath with shared LVM, QDevice for the even node count, PBS plus Veeam.',
+      },
+      standalone: {
+        title: 'Single host',
+        description:
+          'One Proxmox VE host with a ZFS mirror and backups to a remote Proxmox Backup Server.',
+      },
+    } as Partial<Record<string, { title: string; description: string }>>,
+  },
+  ui: {
+    dismiss: 'Dismiss',
+    copy: 'Copy',
+    copied: 'Copied',
+    commandsLabel: 'Commands',
+    copyCommands: 'Copy commands',
+    download: 'Download',
+    increase: 'Increase',
+    decrease: 'Decrease',
+  },
+};

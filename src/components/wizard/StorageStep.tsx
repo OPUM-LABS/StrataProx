@@ -1,3 +1,4 @@
+import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -14,39 +15,39 @@ export function StorageStep() {
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
   const update = useProject((s) => s.updateStorage);
   const isMesh = isCluster && storage.storageTopology === 'full-mesh';
+  const t = useT();
+  const s = t.storage.step;
+  const labels = t.common.labels;
 
   return (
     <>
-      <FormSection title="Primary VM storage">
+      <FormSection title={s.primaryTitle}>
         <Segmented
           field="storage.primary"
-          label="Where do VM disks live?"
+          label={s.primaryLabel}
           variant="cards"
           value={storage.primary}
           onChange={(primary) => update({ primary })}
           options={[
             {
               value: 'zfs-replication',
-              label: 'Local ZFS + Replication',
-              description:
-                'Each node has its own ZFS pool; pvesr replicates guests asynchronously (≥ 1 min interval). Failover may lose recent writes.',
+              label: labels.primaryStorage['zfs-replication'],
+              description: s.primaryDesc['zfs-replication'],
             },
             {
               value: 'ceph',
-              label: 'Ceph (hyper-converged)',
-              description:
-                'Distributed storage on the cluster nodes themselves. Needs ≥ 3 nodes, fast networking and HBA/IT-mode disks.',
+              label: labels.primaryStorage['ceph'],
+              description: s.primaryDesc['ceph'],
             },
             {
               value: 'shared-block',
-              label: 'Shared block storage (SAN)',
-              description: 'iSCSI or Fibre Channel LUNs with multipath, shared LVM on top.',
+              label: labels.primaryStorage['shared-block'],
+              description: s.primaryDesc['shared-block'],
             },
             {
               value: 'shared-file',
-              label: 'Shared file storage (NAS)',
-              description:
-                'NFS or SMB/CIFS export used by all nodes. Simple, but the NAS must itself be highly available.',
+              label: labels.primaryStorage['shared-file'],
+              description: s.primaryDesc['shared-file'],
             },
           ]}
         />
@@ -54,7 +55,7 @@ export function StorageStep() {
         {storage.primary === 'shared-block' && (
           <div className="grid gap-5 sm:grid-cols-2">
             <Segmented
-              label="SAN protocol"
+              label={s.sanProtocol}
               value={storage.sharedBlockProtocol}
               onChange={(sharedBlockProtocol) => update({ sharedBlockProtocol })}
               options={[
@@ -62,11 +63,7 @@ export function StorageStep() {
                 { value: 'fc', label: 'Fibre Channel' },
               ]}
             />
-            <Field
-              field="storage.multipathPaths"
-              label="Paths to the SAN (multipath)"
-              hint="Independent paths via separate NICs/HBAs and switches/fabrics."
-            >
+            <Field field="storage.multipathPaths" label={s.multipathLabel} hint={s.multipathHint}>
               {(id, hint) => (
                 <NumberStepper
                   id={id}
@@ -83,7 +80,7 @@ export function StorageStep() {
 
         {storage.primary === 'shared-file' && (
           <Segmented
-            label="File protocol"
+            label={s.fileProtocol}
             value={storage.sharedFileProtocol}
             onChange={(sharedFileProtocol) => update({ sharedFileProtocol })}
             options={[
@@ -96,34 +93,34 @@ export function StorageStep() {
 
       {storage.primary === 'ceph' && <CephCapacitySection />}
 
-      <FormSection title="Boot / OS disks">
+      <FormSection title={s.bootTitle}>
         <Segmented
           field="storage.bootDisk"
-          label="Proxmox VE system disk"
+          label={s.bootLabel}
           variant="cards"
           value={storage.bootDisk}
           onChange={(bootDisk) => update({ bootDisk })}
           options={[
             {
               value: 'zfs-mirror',
-              label: 'ZFS RAID1 mirror',
-              description: 'Two disks, selectable in the installer. Survives a disk failure.',
-              badge: 'Recommended',
+              label: s.bootMirror,
+              description: s.bootMirrorDesc,
+              badge: s.recommended,
             },
             {
               value: 'single',
-              label: 'Single disk',
-              description: 'ext4/xfs or ZFS on one disk. A disk failure takes the node down.',
+              label: s.bootSingle,
+              description: s.bootSingleDesc,
             },
           ]}
         />
       </FormSection>
 
-      <FormSection title="Storage network">
+      <FormSection title={s.networkTitle}>
         <Toggle
           field="storage.dedicatedStorageNetwork"
-          label="Dedicated storage network available"
-          description="Separate NICs (and ideally switches) only for storage replication/Ceph/iSCSI/NFS traffic."
+          label={s.dedicatedLabel}
+          description={s.dedicatedDesc}
           checked={storage.dedicatedStorageNetwork}
           onChange={(dedicatedStorageNetwork) => update({ dedicatedStorageNetwork })}
         />
@@ -131,20 +128,20 @@ export function StorageStep() {
         {isCluster && (
           <Segmented
             field="storage.storageTopology"
-            label="Storage network topology"
+            label={s.topologyLabel}
             variant="cards"
             value={storage.storageTopology}
             onChange={(storageTopology) => update({ storageTopology })}
             options={[
               {
                 value: 'switched',
-                label: 'Switched',
-                description: 'Every node connects to storage switches. Scales to any node count.',
+                label: s.switched,
+                description: s.switchedDesc,
               },
               {
                 value: 'full-mesh',
-                label: 'Full mesh (direct-attached)',
-                description: `Nodes cabled directly to each other, no storage switch. Each node needs ${nodeCount - 1} mesh port${nodeCount - 1 === 1 ? '' : 's'}. Typical for 3-node Ceph.`,
+                label: s.fullMesh,
+                description: s.fullMeshDesc(nodeCount - 1),
               },
             ]}
           />
@@ -154,34 +151,31 @@ export function StorageStep() {
           <>
             <Segmented
               field="storage.meshMode"
-              label="Mesh routing method"
+              label={s.meshModeLabel}
               variant="cards"
               value={storage.meshMode}
               onChange={(meshMode) => update({ meshMode })}
               options={[
                 {
                   value: 'frr-openfabric',
-                  label: 'FRR OpenFabric',
-                  badge: 'Recommended',
-                  description:
-                    'Routed mesh with fabricd. Traffic reroutes via the third node if a cable fails.',
+                  label: labels.meshMode['frr-openfabric'],
+                  badge: s.recommended,
+                  description: s.meshModeDesc['frr-openfabric'],
                 },
                 {
                   value: 'frr-ospf',
-                  label: 'FRR OSPF',
-                  description:
-                    'Same resilience using OSPF (ospfd) — familiar to network engineers.',
+                  label: labels.meshMode['frr-ospf'],
+                  description: s.meshModeDesc['frr-ospf'],
                 },
                 {
                   value: 'routed-simple',
-                  label: 'Routed (simple)',
-                  description: 'Static /32 routes per peer. No failover when a cable breaks.',
+                  label: labels.meshMode['routed-simple'],
+                  description: s.meshModeDesc['routed-simple'],
                 },
                 {
                   value: 'broadcast-bond',
-                  label: 'Broadcast bond',
-                  description:
-                    'bond-mode broadcast across mesh ports. Simple, but duplicates every packet.',
+                  label: labels.meshMode['broadcast-bond'],
+                  description: s.meshModeDesc['broadcast-bond'],
                 },
               ]}
               columns={2}
@@ -189,18 +183,16 @@ export function StorageStep() {
             <Callout>
               {pveVersion === 9 ? (
                 <>
-                  Proxmox VE 9 can manage OpenFabric/OSPF meshes natively as an{' '}
-                  <strong>SDN Fabric</strong> (Datacenter → SDN → Fabrics); the plan will include
-                  both GUI steps and the equivalent FRR config.
+                  {s.pve9Before} <strong>{s.pve9Fabric}</strong> {s.pve9After}
                 </>
               ) : (
                 <>
-                  On Proxmox VE 8 the mesh is configured manually: install <code>frr</code>, enable
-                  the daemon in <code>/etc/frr/daemons</code> and deploy a per-node{' '}
-                  <code>/etc/frr/frr.conf</code> (generated in the plan).
+                  {s.pve8Install} <code>frr</code>
+                  {s.pve8Enable} <code>/etc/frr/daemons</code> {s.pve8Deploy}{' '}
+                  <code>/etc/frr/frr.conf</code> {s.pve8After}
                 </>
               )}{' '}
-              Keep Corosync off the mesh-only links.
+              {s.corosyncOff}
             </Callout>
           </>
         )}

@@ -1,12 +1,13 @@
 import { RotateCcw } from 'lucide-react';
 import { useMemo } from 'react';
 import {
-  PHASES,
+  localizedPhases,
   checklistProgress,
   generateChecklist,
   type ChecklistStep,
 } from '../../engine/checklistGenerator.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Commands } from '../ui/Commands.tsx';
@@ -14,22 +15,24 @@ import { InlineCode } from '../ui/InlineCode.tsx';
 
 /** Interactive, ordered implementation checklist (PLAN.md §8). */
 export function Checklist() {
+  const locale = useLocale();
   const config = useProject((s) => s.config);
   const state = useProject((s) => s.checklistState);
   const setStep = useProject((s) => s.setChecklistStep);
   const reset = useProject((s) => s.resetChecklist);
   const plan = useNetworkPlan();
-  const steps = useMemo(() => generateChecklist(config, plan), [config, plan]);
+  const steps = useMemo(() => generateChecklist(config, plan, locale), [config, plan, locale]);
   const progress = checklistProgress(steps, state);
+  const t = useT();
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900/60">
         <div className="min-w-48 flex-1">
           <div className="flex items-baseline justify-between text-sm">
-            <span className="font-medium">Deployment progress</span>
+            <span className="font-medium">{t.output.checklist.progress}</span>
             <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
-              {progress.done} / {progress.total} steps · {progress.percent}%
+              {t.output.checklist.progressText(progress.done, progress.total, progress.percent)}
             </span>
           </div>
           <div
@@ -38,7 +41,7 @@ export function Checklist() {
             aria-valuenow={progress.percent}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label="Checklist progress"
+            aria-label={t.output.checklist.progressLabel}
           >
             <div
               className="h-full rounded-full bg-accent-500 transition-[width] duration-300"
@@ -50,14 +53,14 @@ export function Checklist() {
           variant="ghost"
           icon={<RotateCcw className="h-4 w-4" />}
           disabled={progress.done === 0}
-          onClick={() => window.confirm('Untick all checklist steps?') && reset()}
+          onClick={() => window.confirm(t.output.checklist.confirmReset) && reset()}
           className="print:hidden"
         >
-          Reset progress
+          {t.output.checklist.reset}
         </Button>
       </div>
 
-      {PHASES.map((phase, pi) => {
+      {localizedPhases(locale).map((phase, pi) => {
         const items = steps.filter((s) => s.phase === phase.id);
         if (items.length === 0) return null;
         const p = checklistProgress(items, state);

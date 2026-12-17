@@ -1,3 +1,4 @@
+import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
@@ -8,13 +9,16 @@ export function BackupStep() {
   const update = useProject((s) => s.updateBackup);
   const updateFeatures = useProject((s) => s.updateFeatures);
   const usesPbs = backup.solution === 'pbs' || backup.solution === 'pbs+veeam';
+  const t = useT();
+  const b = t.wizard.backup;
+  const solutionLabel = t.common.labels.backupSolution;
 
   return (
     <>
-      <FormSection title="Backup">
+      <FormSection title={b.title}>
         <Segmented
           field="backup.solution"
-          label="Backup solution"
+          label={b.solution}
           variant="cards"
           columns={2}
           value={backup.solution}
@@ -22,26 +26,23 @@ export function BackupStep() {
           options={[
             {
               value: 'pbs',
-              label: 'Proxmox Backup Server',
-              description:
-                'Native, incremental, deduplicated backups with live-restore and file-level restore.',
+              label: solutionLabel.pbs,
+              description: b.pbsDescription,
             },
             {
               value: 'veeam',
-              label: 'Veeam Backup & Replication',
-              description:
-                'Veeam B&R 12.2+ with the Proxmox VE plug-in; worker VMs run on the cluster.',
+              label: solutionLabel.veeam,
+              description: b.veeamDescription,
             },
             {
               value: 'pbs+veeam',
-              label: 'PBS + Veeam',
-              description:
-                'PBS for fast operational restores, Veeam for existing enterprise backup policies.',
+              label: solutionLabel['pbs+veeam'],
+              description: b.pbsVeeamDescription,
             },
             {
               value: 'none',
-              label: 'No backup planned',
-              description: 'Not recommended for anything but throw-away labs.',
+              label: b.noneLabel,
+              description: b.noneDescription,
             },
           ]}
         />
@@ -49,7 +50,7 @@ export function BackupStep() {
         {usesPbs && (
           <Segmented
             field="backup.pbsPlacement"
-            label="PBS placement"
+            label={b.placement}
             variant="cards"
             columns={3}
             value={backup.pbsPlacement}
@@ -57,18 +58,18 @@ export function BackupStep() {
             options={[
               {
                 value: 'dedicated',
-                label: 'Dedicated server',
-                description: 'Separate physical host — survives a cluster outage.',
+                label: b.dedicatedLabel,
+                description: b.dedicatedDescription,
               },
               {
                 value: 'vm',
-                label: 'VM in this cluster',
-                description: 'Cheap, but lost together with the cluster.',
+                label: b.vmLabel,
+                description: b.vmDescription,
               },
               {
                 value: 'remote',
-                label: 'Remote / offsite',
-                description: 'Different site or hosted PBS.',
+                label: b.remoteLabel,
+                description: b.remoteDescription,
               },
             ]}
           />
@@ -77,61 +78,55 @@ export function BackupStep() {
         {backup.solution !== 'none' && (
           <Toggle
             field="backup.offsiteCopy"
-            label="Offsite copy (3-2-1 rule)"
-            description={
-              usesPbs
-                ? 'A second PBS (or tape/S3 target) at another location, fed by PBS sync jobs.'
-                : 'Backup copy job to a second location or cloud repository.'
-            }
+            label={b.offsiteLabel}
+            description={usesPbs ? b.offsitePbs : b.offsiteOther}
             checked={backup.offsiteCopy}
             onChange={(offsiteCopy) => update({ offsiteCopy })}
           />
         )}
       </FormSection>
 
-      <FormSection title="Package repository">
+      <FormSection title={b.repoTitle}>
         <Segmented
           field="backup.repository"
-          label="Proxmox VE repository"
+          label={b.repoLabel}
           variant="cards"
           value={backup.repository}
           onChange={(repository) => update({ repository })}
           options={[
             {
               value: 'enterprise',
-              label: 'Enterprise (subscription)',
-              description:
-                'Most thoroughly tested updates and access to support. Recommended for production.',
+              label: b.enterpriseLabel,
+              description: b.enterpriseDescription,
             },
             {
               value: 'no-subscription',
-              label: 'No-subscription',
-              description:
-                'Free, publicly available updates; tested less extensively. Fine for labs and homelabs.',
+              label: b.noSubLabel,
+              description: b.noSubDescription,
             },
           ]}
         />
       </FormSection>
 
-      <FormSection title="Optional workloads & features">
+      <FormSection title={b.featuresTitle}>
         <Toggle
           field="backup.features.gpuPassthrough"
-          label="GPU / PCIe passthrough"
-          description="Needs VT-d/AMD-Vi, clean IOMMU groups and vfio. Guests with passthrough cannot live-migrate."
+          label={b.gpuLabel}
+          description={b.gpuDescription}
           checked={backup.features.gpuPassthrough}
           onChange={(gpuPassthrough) => updateFeatures({ gpuPassthrough })}
         />
         <Toggle
           field="backup.features.nestedVirt"
-          label="Nested virtualization"
-          description="Run hypervisors inside VMs (labs, CI). Requires CPU type host, which limits live migration to identical CPUs."
+          label={b.nestedLabel}
+          description={b.nestedDescription}
           checked={backup.features.nestedVirt}
           onChange={(nestedVirt) => updateFeatures({ nestedVirt })}
         />
         <Toggle
           field="backup.features.vlanAwareBridges"
-          label="VLAN-aware VM bridges"
-          description="One bridge carries many VLANs; set the VLAN tag per VM NIC instead of one bridge per VLAN."
+          label={b.vlanAwareLabel}
+          description={b.vlanAwareDescription}
           checked={backup.features.vlanAwareBridges}
           onChange={(vlanAwareBridges) => updateFeatures({ vlanAwareBridges })}
         />

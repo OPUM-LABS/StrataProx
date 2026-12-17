@@ -1,0 +1,136 @@
+import type { network as en } from '../../en/rules/network.ts';
+import type { Translation } from '../../types.ts';
+import { common } from '../common.ts';
+
+const role = (r: keyof typeof common.labels.trafficRole) => common.labels.trafficRole[r];
+
+export const network: Translation<typeof en> = {
+  sdnProblem: (p) => {
+    switch (p.code) {
+      case 'noVnets':
+        return `Zone ${p.zone} hat keine VNets – Gäste können sich nicht damit verbinden`;
+      case 'duplicateId':
+        return `Die VNet-ID ${p.id} wird doppelt verwendet`;
+      case 'duplicateTag':
+        return `${p.id} und ${p.other} verwenden denselben Tag ${p.tag}`;
+      case 'tagRange':
+        return `${p.id}: VLAN-Tag ${p.tag} liegt über 4094 (VLAN-Zonen verwenden 802.1Q-IDs)`;
+      case 'infraVlan':
+        return `${p.id} verwendet VLAN ${p.tag}, das auch den eigenen ${role(p.role)}-Verkehr der Hosts trägt – Gäste wären Teil dieses Netzes`;
+      case 'gatewayWithoutSubnet':
+        return `${p.id}: Ein Gateway benötigt ein Subnetz`;
+      case 'gatewayOutside':
+        return `${p.id}: Gateway ${p.gateway} liegt außerhalb von ${p.subnet}`;
+      case 'gatewayReserved':
+        return `${p.id}: Gateway ${p.gateway} ist die Netz- oder Broadcast-Adresse`;
+      case 'infraOverlap':
+        return `${p.id}: Subnetz ${p.subnet} überschneidet sich mit dem ${role(p.role)}-Netz ${p.infraSubnet}`;
+      case 'vnetOverlap':
+        return `${p.id} und ${p.other} haben sich überschneidende Subnetze`;
+      case 'noGateway':
+        return `${p.id}: ${p.zone === 'simple' ? 'Simple' : p.zone.toUpperCase()}-Zonen routen auf den Knoten – ohne Subnetz und Gateway können ihre Gäste das VNet nicht verlassen`;
+    }
+  },
+  'spof.single-nic': {
+    label: 'Redundante Netzwerkschnittstellen',
+    title: 'Nur eine NIC pro Knoten',
+    detail:
+      'Ein defektes Kabel, ein Port- oder NIC-Ausfall isoliert den Knoten, und der gesamte Verkehr (Management, Corosync, Speicher, VMs) teilt sich denselben Link. Mindestens eine zweite NIC ergänzen.',
+  },
+  'corosync.no-dedicated-link': {
+    label: 'Corosync kann einen eigenen Link erhalten',
+    title: 'Kein dedizierter Corosync-Link',
+    detailHaCeph:
+      'Corosync muss sich die Links mit Ceph teilen. Ceph-Recovery oder -Backfill kann sie auslasten, Corosync-Tokens verzögern und HA-Knoten zum Self-Fencing (Neustart) bringen. Eine eigene NIC für Corosync ergänzen (1 GbE genügt).',
+    detail:
+      'Corosync braucht eine niedrige, stabile Latenz (< 5 ms). Mit ≤ 2 NICs teilt es sich die Links mit Speicher- und Migrationsverkehr, was zu Token-Timeouts führen kann. Empfohlen ist eine eigene NIC – auch 1 GbE – für Corosync link0.',
+  },
+  'corosync.single-link': {
+    label: 'Corosync hat einen redundanten Link',
+    title: 'Nur ein Corosync-Link möglich',
+    detail:
+      'Corosync (kronosnet) unterstützt bis zu 8 Links und schwenkt zwischen ihnen um. Mit nur einer NIC gibt es keinen link1, sodass ein einzelner Port-Ausfall den Knoten aus dem Cluster entfernt.',
+  },
+  'spof.single-switch': {
+    label: 'Switches sind redundant',
+    title: 'Ein einzelner Switch ist ein Single Point of Failure',
+    detail:
+      'Fällt der einzige Switch aus, verlieren alle Knoten gleichzeitig Corosync und der gesamte Cluster steht still, HA eingeschlossen. Zwei Switches (MLAG/Stacking) verwenden oder zumindest Corosync link1 auf einen zweiten, unabhängigen Switch legen.',
+  },
+  'network.no-vlan': {
+    label: 'Verkehr lässt sich trennen',
+    title: 'Zu wenige NICs, um den Verkehr ohne VLANs zu trennen',
+    detail: (needed, nics) =>
+      `Dieses Design braucht ${needed} getrennte Netze (Management/VMs, Corosync, Speicher …), hat aber ${nics} ${nics === 1 ? 'NIC' : 'NICs'} und keine 802.1Q-VLANs. Die Verkehrsarten teilen sich ein ungetaggtes Netz.`,
+  },
+  'network.dedicated-storage-ports': {
+    label: 'Dediziertes Speichernetz hat Ports',
+    title: 'Dediziertes Speichernetz mit zu wenigen NICs',
+    detail: (nics) =>
+      `Ein dediziertes Speichernetz braucht eigene Ports. Mit ${nics} ${nics === 1 ? 'NIC' : 'NICs'} teilt sich der Speicherverkehr entweder die Links mit anderem Verkehr, oder an anderer Stelle geht Redundanz verloren.`,
+  },
+  'network.slow-links': {
+    label: 'Links schnell genug für Migration und Speicher',
+    title: 'Gemeinsamer Speicher über Links unter 10 GbE',
+    detail: (target, gbps) =>
+      `Die gesamte Disk-I/O der Gäste läuft über das Netzwerk zum ${target}. Mit ${gbps} GbE wird das zum Engpass für VMs, Live-Migration und Backups; empfohlen sind 10 GbE oder mehr.`,
+  },
+  'network.lacp-unsupported': {
+    label: 'Bonding-Modus',
+    title: 'Bonds verwenden active-backup',
+    detail:
+      'Ohne LACP (802.3ad) am Switch schwenken Bonds bei einem Ausfall um, bündeln aber keine Bandbreite. active-backup benötigt keine Switch-Konfiguration und funktioniert über zwei unabhängige Switches hinweg.',
+  },
+  'network.mlag-without-lacp': {
+    label: 'Redundante Switches und Bonding passen zusammen',
+    title: 'Redundante Switches ohne LACP',
+    detail:
+      'MLAG/Stacking dient üblicherweise dazu, einen LACP-Bond über beide Switches zu bilden. Ohne LACP jedes Bond-Mitglied an einen anderen Switch anschließen und active-backup verwenden.',
+  },
+  'network.jumbo-frames': {
+    label: 'Jumbo Frames',
+    title: 'MTU 9000 durchgängig prüfen',
+    detail:
+      'Ein einziger Port mit MTU 1500 verursacht schwer zu findende Hänger (kleine Pakete kommen an, große werden verworfen). Nach der Einrichtung jeden Speicherpfad mit `ping -M do -s 8972 <peer>` testen.',
+  },
+  'network.sdn': {
+    label: 'SDN-Voraussetzungen',
+    title: (zone) => `SDN-${zone === 'simple' ? 'Simple' : zone.toUpperCase()}-Zone`,
+    detail: {
+      vlan: 'VLAN-Zonen taggen den Gastverkehr auf der VM-Bridge: Alle VNet-Tags auf den Switch-Ports der Knoten zulassen (Trunk). Änderungen werden erst nach „Anwenden“ wirksam.',
+      vxlan:
+        'VXLAN tunnelt den Gastverkehr zwischen den Knoten über das Management-Netz. Gäste müssen eine MTU 50 Byte unter der des Underlays verwenden (1450 bei einem 1500er-Netz), oder das Underlay braucht Jumbo Frames.',
+      evpn: 'EVPN routet per BGP zwischen den VNets auf den Knoten (Anycast-Gateway). frr-pythontools auf jedem Knoten installieren, die Gast-MTU 50 Byte unter die des Underlays setzen und die Exit-Knoten vom Upstream-Router aus erreichbar machen.',
+      simple:
+        'Simple-Zonen erstellen auf jedem Knoten eine isolierte Bridge: Gäste auf verschiedenen Knoten erreichen einander nicht, und SNAT ist der einzige Weg nach außen. Gut für Testumgebungen, nicht für HA-Gäste.',
+    },
+  },
+  'sdn.config': {
+    label: 'SDN-Zone und VNets sind gültig',
+    title: 'Ungültige SDN-Konfiguration',
+    detail: (problems) => `${problems}.`,
+  },
+  'sdn.overlap': {
+    label: 'Gastnetze sind von der Infrastruktur getrennt',
+    title: 'SDN-Design erfordert Aufmerksamkeit',
+    detail: (problems) => `${problems}.`,
+  },
+  'sdn.vlan-switch': {
+    label: 'VLAN-Zone hat VLAN-Unterstützung am Switch',
+    title: 'SDN-VLAN-Zone ohne VLAN-Unterstützung am Switch',
+    detail:
+      'VNets einer VLAN-Zone senden 802.1Q-getaggte Frames, die ein Switch ohne VLAN-Unterstützung verwirft. VLANs am Switch aktivieren oder eine VXLAN-/EVPN-Zone verwenden, die über das bestehende Netz tunnelt.',
+  },
+  'network.vlan-aware-without-8021q': {
+    label: 'VLAN-aware Bridges haben VLAN-Unterstützung',
+    title: 'VLAN-aware Bridges ohne VLAN-Unterstützung am Switch',
+    detail:
+      'Ein Switch ohne 802.1Q verwirft getaggten Gastverkehr. VLANs auf den Switch-Ports aktivieren (Trunk) oder VLAN-aware Bridges deaktivieren.',
+  },
+  'network.nic-names': {
+    label: 'NIC-Namen sind eindeutig',
+    title: (count) => (count === 1 ? 'Widersprüchlicher NIC-Name' : 'Widersprüchliche NIC-Namen'),
+    detail: (issues) =>
+      `${issues.map((i) => `${i.where}: ${common.validationError(i.message)}`).join('; ')}. Die erzeugte /etc/network/interfaces wäre ungültig.`,
+  },
+};

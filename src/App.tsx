@@ -5,6 +5,7 @@ import { StepRail } from './components/layout/StepRail.tsx';
 import { TopBar, type ImportOutcome } from './components/layout/TopBar.tsx';
 import { OutputView } from './components/output/OutputView.tsx';
 import { PrintDocument } from './components/output/PrintDocument.tsx';
+import { LocaleOverride, useDocumentLang, useT } from './i18n/index.ts';
 import { Banner } from './components/ui/Banner.tsx';
 import { BackupStep } from './components/wizard/BackupStep.tsx';
 import { ClusterStep } from './components/wizard/ClusterStep.tsx';
@@ -15,7 +16,7 @@ import { useRoute, type WizardStep } from './lib/hashNav.ts';
 import { usePrintMode } from './lib/printing.ts';
 import { STORAGE_PREFIX } from './lib/appInfo.ts';
 import type { Sample } from './model/samples.ts';
-import { projectStore, useProject } from './store/projectStore.ts';
+import { BACKUP_KEY, projectStore, useProject } from './store/projectStore.ts';
 
 const WELCOME_KEY = `${STORAGE_PREFIX}:welcome`;
 
@@ -27,6 +28,8 @@ const STEP_COMPONENTS: Record<WizardStep, () => React.JSX.Element> = {
 };
 
 export default function App() {
+  useDocumentLang();
+  const t = useT();
   const [route, navigate] = useRoute();
   const printing = usePrintMode();
   const restoreError = useProject((s) => s.restoreError);
@@ -42,7 +45,11 @@ export default function App() {
     setWelcomeDismissed(true);
   };
   const pickSample = (sample: Sample) => {
-    if (!pristine && !window.confirm(`Replace the current project with "${sample.title}"?`)) return;
+    if (
+      !pristine &&
+      !window.confirm(t.app.replaceProject(t.app.samples.items[sample.id]?.title ?? sample.title))
+    )
+      return;
     projectStore.getState().loadProject(sample.build());
     setSamplesOpen(false);
     dismissWelcome();
@@ -63,7 +70,7 @@ export default function App() {
           }}
           className="sr-only z-50 rounded-md bg-accent-500 px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
         >
-          Skip to content
+          {t.app.skipToContent}
         </a>
         <TopBar
           view={route.view}
@@ -93,43 +100,43 @@ export default function App() {
 
           <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-4 outline-none">
             {pristine && !welcomeDismissed && route.view === 'wizard' && (
-              <Banner tone="info" title="New here?" onDismiss={dismissWelcome}>
-                Adjust the defaults step by step, or{' '}
+              <Banner tone="info" title={t.app.welcome.title} onDismiss={dismissWelcome}>
+                {t.app.welcome.before}{' '}
                 <button
                   type="button"
                   onClick={() => setSamplesOpen(true)}
                   className="font-medium underline underline-offset-2"
                 >
-                  start from a sample project
+                  {t.app.welcome.link}
                 </button>{' '}
-                (3-node Ceph, 2-node homelab with QDevice, full mesh, SAN…).
+                {t.app.welcome.after}
               </Banner>
             )}
             {restoreError && (
               <Banner
                 tone="warning"
-                title="Saved project not restored"
+                title={t.app.restoreErrorTitle}
                 onDismiss={dismissRestoreError}
               >
-                {restoreError}
+                {t.app.restoreErrorBody(BACKUP_KEY, t.common.validationError(restoreError))}
               </Banner>
             )}
             {importOutcome?.ok === true && (
               <Banner
                 tone="success"
-                title={`Imported "${importOutcome.name}"`}
+                title={t.app.imported(importOutcome.name)}
                 onDismiss={() => setImportOutcome(null)}
               />
             )}
             {importOutcome?.ok === false && (
               <Banner
                 tone="error"
-                title="Import failed — the current project was not changed"
+                title={t.app.importFailed}
                 onDismiss={() => setImportOutcome(null)}
               >
                 <ul className="list-disc space-y-0.5 pl-4 font-mono text-xs">
                   {importOutcome.errors.map((e) => (
-                    <li key={e}>{e}</li>
+                    <li key={e}>{t.common.validationError(e)}</li>
                   ))}
                 </ul>
               </Banner>
@@ -157,7 +164,12 @@ export default function App() {
         </div>
       </div>
       <SamplesDialog open={samplesOpen} onPick={pickSample} onClose={() => setSamplesOpen(false)} />
-      {printing && <PrintDocument />}
+      {printing && (
+        // Print/PDF output is always English (like the Markdown export).
+        <LocaleOverride.Provider value="en">
+          <PrintDocument />
+        </LocaleOverride.Provider>
+      )}
     </>
   );
 }

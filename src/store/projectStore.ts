@@ -29,7 +29,10 @@ const MIGRATION_FAILED = '__strataproxMigrationFailed';
 type Config = ProjectConfig;
 
 export interface ProjectState extends ProjectData {
-  /** Set when stored data could not be restored; the app then starts from defaults. */
+  /**
+   * Set when stored data could not be restored; the app then starts from defaults.
+   * Holds the technical reason (English); the UI words the message.
+   */
   restoreError: string | null;
 
   updateMeta: (patch: Partial<Pick<Config['meta'], 'name' | 'pveVersion'>>) => void;
@@ -319,7 +322,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           }
           return {
             ...current,
-            restoreError: `Your saved project could not be restored, so StrataProx started with defaults. A copy was kept under "${BACKUP_KEY}" in localStorage. Reason: ${reason}`,
+            restoreError: reason,
           };
         },
       },

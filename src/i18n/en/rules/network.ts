@@ -1,0 +1,153 @@
+import type { SdnProblemText } from '../../../engine/sdnGenerator.ts';
+import type { SdnZoneType } from '../../../model/schema.ts';
+
+const ZONE: Record<SdnZoneType, string> = {
+  vlan: 'VLAN',
+  vxlan: 'VXLAN',
+  evpn: 'EVPN',
+  simple: 'Simple',
+};
+
+/** One SDN problem as a sentence. The English text is also the acceptance fingerprint. */
+function sdnProblem(p: SdnProblemText): string {
+  switch (p.code) {
+    case 'noVnets':
+      return `Zone ${p.zone} has no VNets — guests cannot attach to it`;
+    case 'duplicateId':
+      return `VNet ID ${p.id} is used twice`;
+    case 'duplicateTag':
+      return `${p.id} and ${p.other} use the same tag ${p.tag}`;
+    case 'tagRange':
+      return `${p.id}: VLAN tag ${p.tag} is above 4094 (VLAN zones use 802.1Q IDs)`;
+    case 'infraVlan':
+      return `${p.id} uses VLAN ${p.tag}, which also carries the host’s own ${p.role} traffic — guests would join that network`;
+    case 'gatewayWithoutSubnet':
+      return `${p.id}: a gateway needs a subnet`;
+    case 'gatewayOutside':
+      return `${p.id}: gateway ${p.gateway} is outside ${p.subnet}`;
+    case 'gatewayReserved':
+      return `${p.id}: gateway ${p.gateway} is the network or broadcast address`;
+    case 'infraOverlap':
+      return `${p.id}: subnet ${p.subnet} overlaps the ${p.role} network ${p.infraSubnet}`;
+    case 'vnetOverlap':
+      return `${p.id} and ${p.other} have overlapping subnets`;
+    case 'noGateway':
+      return `${p.id}: ${ZONE[p.zone]} zones route on the nodes — without a subnet and gateway its guests cannot leave the VNet`;
+  }
+}
+
+/** A NIC name problem: `where` is "pve2 nic3" or "nic3"; `message` the English conflict text. */
+export interface NicNameIssue {
+  where: string;
+  message: string;
+}
+
+/** Texts of the rules in src/engine/rules/network.rules.ts, keyed by rule id (see cluster.ts). */
+export const network = {
+  /** Not a rule: the sentence for one SDN problem (also used by the SDN section). */
+  sdnProblem,
+  'spof.single-nic': {
+    label: 'Redundant network interfaces',
+    title: 'Single NIC per node',
+    detail:
+      'One cable, port or NIC failure isolates the node, and all traffic (management, Corosync, storage, VMs) competes for the same link. Add at least a second NIC.',
+  },
+  'corosync.no-dedicated-link': {
+    label: 'Corosync can get its own link',
+    title: 'No dedicated Corosync link',
+    detailHaCeph:
+      'Corosync must share links with Ceph. Ceph recovery or backfill can saturate them, delay Corosync tokens and make HA nodes self-fence (reboot). Add a NIC (1 GbE is enough) dedicated to Corosync.',
+    detail:
+      'Corosync needs low, stable latency (< 5 ms). With ≤ 2 NICs it shares links with storage and migration traffic, which can cause token timeouts. A separate NIC — even 1 GbE — for Corosync link0 is recommended.',
+  },
+  'corosync.single-link': {
+    label: 'Corosync has a redundant link',
+    title: 'Only one Corosync link possible',
+    detail:
+      'Corosync (kronosnet) supports up to 8 links and fails over between them. With a single NIC there is no link1, so one port failure removes the node from the cluster.',
+  },
+  'spof.single-switch': {
+    label: 'Switches are redundant',
+    title: 'Single switch is a single point of failure',
+    detail:
+      'If the only switch fails, every node loses Corosync at once and the whole cluster stops, HA included. Use two switches (MLAG/stacking) or at least put Corosync link1 on a second, independent switch.',
+  },
+  'network.no-vlan': {
+    label: 'Traffic can be separated',
+    title: 'Not enough NICs to separate traffic without VLANs',
+    detail: (needed: number, nics: number) =>
+      `This design needs ${needed} separate networks (management/VMs, Corosync, storage…) but has ${nics} NIC${nics === 1 ? '' : 's'} and no 802.1Q VLANs. Traffic types will share one untagged network.`,
+  },
+  'network.dedicated-storage-ports': {
+    label: 'Dedicated storage network has ports',
+    title: 'Dedicated storage network with too few NICs',
+    detail: (nics: number) =>
+      `A dedicated storage network needs its own ports. With ${nics} NIC${nics === 1 ? '' : 's'} either storage shares links with other traffic or something else loses redundancy.`,
+  },
+  'network.slow-links': {
+    label: 'Links fast enough for migration and storage',
+    title: 'Shared storage over sub-10 GbE links',
+    detail: (target: 'SAN' | 'NAS', gbps: number) =>
+      `All guest disk I/O goes over the network to the ${target}. At ${gbps} GbE this becomes the bottleneck for VMs, live migration and backups; 10 GbE or more is recommended.`,
+  },
+  'network.lacp-unsupported': {
+    label: 'Bonding mode',
+    title: 'Bonds will use active-backup',
+    detail:
+      'Without LACP (802.3ad) on the switch, bonds fail over but do not aggregate bandwidth. active-backup needs no switch configuration and works across two independent switches.',
+  },
+  'network.mlag-without-lacp': {
+    label: 'Redundant switches and bonding agree',
+    title: 'Redundant switches without LACP',
+    detail:
+      'MLAG/stacking is typically used to build one LACP bond across both switches. Without LACP, connect each bond member to a different switch and use active-backup.',
+  },
+  'network.jumbo-frames': {
+    label: 'Jumbo frames',
+    title: 'Verify MTU 9000 end to end',
+    detail:
+      'A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with `ping -M do -s 8972 <peer>`.',
+  },
+  'network.sdn': {
+    label: 'SDN prerequisites',
+    title: (zone: SdnZoneType) => `SDN ${zone === 'simple' ? 'simple' : zone.toUpperCase()} zone`,
+    detail: {
+      vlan: 'VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the node switch ports (trunk). Changes take effect only after Apply.',
+      vxlan:
+        'VXLAN tunnels guest traffic between the nodes over the management network. Guests must use an MTU 50 bytes below the underlay (1450 on a 1500 network), or the underlay needs jumbo frames.',
+      evpn: 'EVPN routes between VNets on the nodes (anycast gateway) using BGP. Install frr-pythontools on every node, set the guest MTU 50 bytes below the underlay, and make the exit nodes reachable from your upstream router.',
+      simple:
+        'Simple zones create an isolated bridge on every node: guests on different nodes cannot reach each other, and SNAT is the only way out. Good for labs, not for HA guests.',
+    } satisfies Record<SdnZoneType, string>,
+  },
+  'sdn.config': {
+    label: 'SDN zone and VNets are valid',
+    title: 'Invalid SDN configuration',
+    /** `problems`: sentences from sdnProblem(), joined with "; ". */
+    detail: (problems: string) => `${problems}.`,
+  },
+  'sdn.overlap': {
+    label: 'Guest networks are separate from infrastructure',
+    title: 'SDN design needs attention',
+    /** `problems`: sentences from sdnProblem(), joined with "; ". */
+    detail: (problems: string) => `${problems}.`,
+  },
+  'sdn.vlan-switch': {
+    label: 'VLAN zone has switch VLAN support',
+    title: 'SDN VLAN zone without switch VLAN support',
+    detail:
+      'VLAN zone VNets send 802.1Q-tagged frames, which a switch without VLAN support drops. Enable VLANs on the switch, or use a VXLAN/EVPN zone that tunnels over the existing network.',
+  },
+  'network.vlan-aware-without-8021q': {
+    label: 'VLAN-aware bridges have VLAN support',
+    title: 'VLAN-aware bridges without switch VLAN support',
+    detail:
+      'Tagged guest traffic is dropped by a switch without 802.1Q. Enable VLANs on the switch ports (trunk), or turn off VLAN-aware bridges.',
+  },
+  'network.nic-names': {
+    label: 'NIC names are unique',
+    title: (count: number) => `Conflicting NIC name${count === 1 ? '' : 's'}`,
+    detail: (issues: NicNameIssue[]) =>
+      `${issues.map((i) => `${i.where}: ${i.message}`).join('; ')}. The generated /etc/network/interfaces would be invalid.`,
+  },
+};

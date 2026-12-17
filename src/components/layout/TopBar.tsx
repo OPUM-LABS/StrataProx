@@ -9,6 +9,14 @@ import {
   Wand2,
 } from 'lucide-react';
 import { useRef } from 'react';
+import {
+  LOCALES,
+  LOCALE_LABEL,
+  setLocale,
+  useLocale,
+  useT,
+  type Locale,
+} from '../../i18n/index.ts';
 import { APP_NAME } from '../../lib/appInfo.ts';
 import { downloadText } from '../../lib/download.ts';
 import { zodParser } from '../../lib/parsers.ts';
@@ -37,6 +45,8 @@ export function TopBar({ view, onViewChange, onImport, onOpenSamples }: TopBarPr
   const updateMeta = useProject((s) => s.updateMeta);
   const fileInput = useRef<HTMLInputElement>(null);
   const [theme, toggleTheme] = useTheme();
+  const t = useT();
+  const locale = useLocale();
 
   const handleExport = () => {
     const state = projectStore.getState();
@@ -54,18 +64,13 @@ export function TopBar({ view, onViewChange, onImport, onOpenSamples }: TopBarPr
       onImport({ ok: false, errors: result.errors });
       return;
     }
-    if (!window.confirm(`Replace the current project with "${result.project.config.meta.name}"?`))
-      return;
+    if (!window.confirm(t.app.replaceProject(result.project.config.meta.name))) return;
     projectStore.getState().loadProject(result.project);
     onImport({ ok: true, name: result.project.config.meta.name });
   };
 
   const handleReset = () => {
-    if (
-      window.confirm(
-        'Reset the project to defaults? Your changes are lost — export first if needed.',
-      )
-    ) {
+    if (window.confirm(t.app.topBar.resetConfirm)) {
       projectStore.getState().resetProject();
     }
   };
@@ -99,11 +104,11 @@ export function TopBar({ view, onViewChange, onImport, onOpenSamples }: TopBarPr
             value={name}
             parse={parseName}
             onCommit={(n) => updateMeta({ name: n })}
-            ariaLabel="Project name"
+            ariaLabel={t.app.topBar.projectName}
             className="w-full max-w-xs min-w-0"
           />
           <select
-            aria-label="Proxmox VE version"
+            aria-label={t.app.topBar.pveVersion}
             value={pveVersion}
             onChange={(e) => updateMeta({ pveVersion: Number(e.target.value) as 8 | 9 })}
             className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
@@ -114,8 +119,8 @@ export function TopBar({ view, onViewChange, onImport, onOpenSamples }: TopBarPr
         </div>
 
         <div className="inline-flex gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
-          {tab('wizard', 'Wizard', Wand2)}
-          {tab('output', 'Deployment plan', FileText)}
+          {tab('wizard', t.app.topBar.wizard, Wand2)}
+          {tab('output', t.app.topBar.deploymentPlan, FileText)}
         </div>
 
         <div className="flex items-center gap-0.5">
@@ -133,39 +138,51 @@ export function TopBar({ view, onViewChange, onImport, onOpenSamples }: TopBarPr
             variant="ghost"
             icon={<LayoutTemplate className="h-4 w-4" />}
             onClick={onOpenSamples}
-            title="Start from a sample project"
+            title={t.app.topBar.samplesTitle}
           >
-            <span className="hidden xl:inline">Samples</span>
+            <span className="hidden xl:inline">{t.app.topBar.samples}</span>
           </Button>
           <Button
             variant="ghost"
             icon={<Upload className="h-4 w-4" />}
             onClick={() => fileInput.current?.click()}
-            title="Import project (JSON)"
+            title={t.app.topBar.importTitle}
           >
-            <span className="hidden xl:inline">Import</span>
+            <span className="hidden xl:inline">{t.app.topBar.import}</span>
           </Button>
           <Button
             variant="ghost"
             icon={<Download className="h-4 w-4" />}
             onClick={handleExport}
-            title="Export project (JSON)"
+            title={t.app.topBar.exportTitle}
           >
-            <span className="hidden xl:inline">Export</span>
+            <span className="hidden xl:inline">{t.app.topBar.export}</span>
           </Button>
+          <select
+            aria-label={t.common.language}
+            value={locale}
+            onChange={(e) => setLocale(e.target.value as Locale)}
+            className="mx-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+          >
+            {LOCALES.map((l) => (
+              <option key={l} value={l} lang={l}>
+                {l.toUpperCase()} · {LOCALE_LABEL[l]}
+              </option>
+            ))}
+          </select>
           <Button
             variant="ghost"
             icon={theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             onClick={toggleTheme}
-            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            aria-label="Toggle theme"
+            title={theme === 'dark' ? t.app.topBar.lightTheme : t.app.topBar.darkTheme}
+            aria-label={t.app.topBar.toggleTheme}
           />
           <Button
             variant="danger"
             icon={<RotateCcw className="h-4 w-4" />}
             onClick={handleReset}
-            title="Reset project"
-            aria-label="Reset project"
+            title={t.app.topBar.reset}
+            aria-label={t.app.topBar.reset}
           />
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ParseResult } from '../../lib/parsers.ts';
+import { useT } from '../../i18n/index.ts';
 import { inputClass } from './Field.tsx';
 
 interface ValidatedInputProps<T> {
@@ -40,6 +41,7 @@ export function ValidatedInput<T>({
     setDraft(formatted);
   }
 
+  const t = useT();
   const result = parse(draft);
   const error = result.ok ? null : result.error;
   const errorId = id ? `${id}-error` : undefined;
@@ -68,7 +70,7 @@ export function ValidatedInput<T>({
       />
       {error && (
         <p id={errorId} className="mt-1 text-xs text-red-600 dark:text-red-400">
-          {error}
+          {t.common.validationError(error)}
         </p>
       )}
     </div>

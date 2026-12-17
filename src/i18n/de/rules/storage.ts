@@ -1,0 +1,181 @@
+import type { MeshMode } from '../../../model/schema.ts';
+import type { storage as en } from '../../en/rules/storage.ts';
+import type { Translation } from '../../types.ts';
+
+/** Decimal comma for pre-formatted English numbers (`15.4 TB` → `15,4 TB`). */
+const dec = (s: string) => s.replace(/(\d)\.(\d)/g, '$1,$2');
+
+const MESH_TITLE: Record<MeshMode, string> = {
+  'frr-openfabric': 'Mesh mit FRR OpenFabric',
+  'frr-ospf': 'Mesh mit FRR OSPF',
+  'routed-simple': 'Mesh mit einfachem Routing',
+  'broadcast-bond': 'Mesh mit Broadcast-Bond',
+};
+
+export const storage: Translation<typeof en> = {
+  // --- Ceph ----------------------------------------------------------------
+  'ceph.min-nodes': {
+    label: 'Ceph hat genügend Knoten',
+    titleTooFew: (nodes) => `Ceph mit ${nodes} Knoten`,
+    detailTooFew:
+      'Ceph braucht mindestens 3 Knoten (3 MONs für das Quorum, Pools mit size=3/min_size=2 und Host als Failure Domain). Mit weniger Knoten müssen Replikation oder Failure Domain reduziert werden – mit dem Risiko von Datenverlust und blockierter I/O, solange ein Knoten ausgefallen ist. Für 2 Knoten stattdessen ZFS-Replikation verwenden.',
+    titleThree: 'Ceph mit 3 Knoten kann sich nicht selbst heilen',
+    detailThree:
+      'Drei Knoten betreiben Pools mit size=3/min_size=2 problemlos, aber nach dem Ausfall eines Knotens kann Ceph die dritte Kopie nirgends neu anlegen und bleibt degradiert, bis der Knoten zurück ist. Ein 4. Knoten ermöglicht die automatische Wiederherstellung.',
+  },
+  'ceph.network-speed': {
+    label: 'Ceph-Netzwerk ist schnell genug',
+    titleSlow: (gbps) => `Ceph über ${gbps} GbE`,
+    detailSlow:
+      'Jeder Schreibvorgang wird über das Netzwerk auf andere Knoten repliziert. Unter 10 GbE dauert die Wiederherstellung nach einem Platten- oder Knotenausfall Stunden, und die I/O der VMs leidet stark. Proxmox setzt für Ceph mindestens 10 GbE voraus.',
+    titleNvme: 'NVMe-OSDs über 10 GbE',
+    detailNvme:
+      'Ein einzelnes NVMe-Laufwerk kann einen 10-GbE-Link übertreffen, das Netzwerk begrenzt also die Schreibgeschwindigkeit und verlangsamt die Wiederherstellung. Für das Ceph-Netzwerk 25 GbE oder schneller einplanen.',
+    titleMinimum: '10 GbE ist das Minimum für Ceph',
+    detailMinimum:
+      'Ausreichend für HDD- und SATA-SSD-OSDs. Mit NVMe-OSDs wird ein einzelner 10-GbE-Link zum Engpass; 25 GbE oder schneller wird empfohlen.',
+  },
+  'ceph.dedicated-network': {
+    label: 'Ceph-Verkehr ist getrennt',
+    title: 'Ceph ohne eigenes Netzwerk',
+    detail:
+      'Ceph-Replikation und -Wiederherstellung teilen sich die Links mit VM- und Corosync-Verkehr. Lastspitzen bei der Wiederherstellung verursachen dann Latenzspitzen in VMs und Corosync-Token-Verluste. Eigene NICs für Ceph verwenden (optional ein separates Cluster-Netzwerk für die OSD-Replikation).',
+  },
+  'ceph.replicas': {
+    label: 'Ceph hält drei Kopien',
+    title: 'Ceph-Pool mit nur 2 Kopien',
+    detail:
+      'Mit size=2 bleibt nach einem Plattenausfall nur eine Kopie. Mit min_size=2 stoppt dann jede I/O auf den betroffenen PGs bis zur Wiederherstellung; min_size=1 hält die VMs zwar am Laufen, riskiert aber dauerhaften Datenverlust, wenn diese letzte Kopie ausfällt oder beschädigt ist. Proxmox empfiehlt size=3/min_size=2.',
+  },
+  'ceph.capacity': {
+    label: 'Ceph hat Platz für die geplanten Daten',
+    titleNoFit: (planned) => `${dec(planned)} passen nicht in Ceph`,
+    titleFill: (planned, fill) => `${dec(planned)} füllen Ceph zu ${fill}`,
+    detailFull: (usable, copies, nearfull, full, recommended) =>
+      `Der Cluster fasst mit ${copies} Kopien höchstens ${dec(usable)}. Ab ${nearfull} warnt Ceph (nearfull), bei ${full} blockiert es alle Schreibvorgänge. Weitere OSDs oder größere Platten hinzufügen; höchstens ${dec(recommended)} einplanen.`,
+    titleHeadroom: (planned) => `${dec(planned)} lassen Ceph zu wenig Reserve`,
+    detailNodeLoss: (fill, usable, recommended) =>
+      `Die Daten passen (${fill} von ${dec(usable)} nutzbar), aber nach einem Knotenausfall würden die wiederhergestellten Daten die verbleibenden Knoten über nearfull bringen. Höchstens ${dec(recommended)} einplanen.`,
+    detailOsdLoss: (fill, usable, recommended) =>
+      `Die Daten passen (${fill} von ${dec(usable)} nutzbar), aber nach einem Plattenausfall würden die anderen Platten dieses Knotens über nearfull laufen. Höchstens ${dec(recommended)} einplanen.`,
+    detailFillTarget: (fill, usable, recommended) =>
+      `Die Daten passen (${fill} von ${dec(usable)} nutzbar), aber es bleibt kein Platz für Wachstum, Snapshots und Rebalancing. Höchstens ${dec(recommended)} einplanen.`,
+  },
+  'ceph.osd-count': {
+    label: 'Ceph hat mehrere OSDs pro Knoten',
+    titleAll: 'Ein OSD pro Knoten',
+    titleSome: (hostnames) => `Ein OSD auf ${hostnames}`,
+    detail:
+      'Eine einzige ausgefallene Platte kostet dann die Kopie eines ganzen Knotens, und Ceph verteilt die Last auf sehr wenige Laufwerke. Mindestens zwei, idealerweise vier oder mehr gleich große OSDs pro Knoten verwenden.',
+  },
+  'ceph.uneven': {
+    label: 'Ceph-Knoten sind ausgewogen',
+    titleStranded: (stranded) => `${dec(stranded)} der Ceph-Brutto-Kapazität sind nicht nutzbar`,
+    detailStranded: (copies, hosts) =>
+      `Jeder Knoten hält höchstens eine Kopie jedes Objekts, daher lassen sich die größeren Knoten mit ${copies} Kopien nur so weit füllen, wie die kleineren spiegeln können (${dec(hosts)}). Knoten angleichen oder den kleineren Knoten Platten hinzufügen.`,
+    titleUneven: 'Ungleiche Ceph-Knoten',
+    detailUneven: (hosts) =>
+      `${dec(hosts)}. Ceph gewichtet OSDs nach Größe, größere Knoten erhalten also mehr Daten und mehr I/O. Die Ausfallplanung berücksichtigt bereits den Verlust des größten Knotens.`,
+    detailUnevenMixed: (hosts) =>
+      `${dec(hosts)}. Ceph gewichtet OSDs nach Größe, größere Knoten erhalten also mehr Daten und mehr I/O, und bei gemischten Plattentypen geben die langsamsten OSDs das Tempo vor – Device Classes (pveceph pool create … --crush_rule) verwenden, um Pools auf einem Typ zu halten. Die Ausfallplanung berücksichtigt bereits den Verlust des größten Knotens.`,
+  },
+  'ceph.media': {
+    label: 'Ceph-OSD-Medien eignen sich für VM-Disks',
+    title: 'HDD-OSDs sind langsam für VM-Disks',
+    detail:
+      'Rotierende Platten liefern wenige IOPS und lange Wiederherstellungszeiten. DB/WAL jedes OSDs auf eine Enterprise-SSD/NVMe legen oder HDD-Pools nur für Massendaten und Backups verwenden.',
+  },
+  'ceph.hardware': {
+    label: 'Hinweise zur Ceph-Hardware',
+    title: 'Ceph braucht direkten Plattenzugriff',
+    detail:
+      'Einen HBA (oder RAID-Controller im IT-/Passthrough-Modus) verwenden – niemals Hardware-RAID-Volumes als OSDs. Enterprise-SSDs/NVMe mit Power-Loss-Protection bevorzugen und RAM einplanen: etwa 4–8 GiB pro OSD plus MON/MGR.',
+  },
+
+  // --- ZFS replication -----------------------------------------------------
+  'storage.zfs-replication-standalone': {
+    label: 'Replikation hat ein Ziel',
+    title: 'Replikation braucht einen zweiten Knoten',
+    detail:
+      'Die Speicher-Replikation (pvesr) kopiert ZFS-Volumes zwischen Cluster-Knoten. Auf einem einzelnen Host ist das einfach lokales ZFS – Backups sind die einzige Kopie.',
+  },
+  'storage.zfs-replication-rpo': {
+    label: 'Datenverlustfenster der Replikation verstanden',
+    title: 'HA mit ZFS-Replikation kann jüngste Schreibvorgänge verlieren',
+    detail:
+      'Die Replikation ist asynchron (kürzestes Intervall 1 Minute). Stellt HA einen Gast auf einem anderen Knoten wieder her, startet er vom zuletzt replizierten Snapshot; Änderungen seitdem gehen verloren. Geeignet, wo ein RPO von einigen Minuten akzeptabel ist.',
+  },
+  'storage.zfs-replication-scale': {
+    label: 'Replikation passt zur Clustergröße',
+    title: (nodes) => `ZFS-Replikation über ${nodes} Knoten`,
+    detail:
+      'Jeder Replikationsjob zielt auf bestimmte Knoten, und jeder Gast muss auf jeden Knoten repliziert werden, auf den HA ihn verschieben darf. Das wächst schnell und verschwendet Kapazität; für größere Cluster eignen sich Ceph oder gemeinsamer Speicher besser.',
+  },
+
+  // --- Shared storage ------------------------------------------------------
+  'storage.multipath': {
+    label: 'SAN hat mehrere Pfade',
+    title: 'Nur ein Pfad zum SAN',
+    detail:
+      'Der Ausfall eines einzigen Kabels, HBAs, Switches oder Controller-Ports lässt alle LUNs verschwinden und friert alle Gäste ein. Mindestens zwei unabhängige Pfade mit multipath-tools konfigurieren.',
+  },
+  'storage.shared-lvm': {
+    label: 'Einschränkungen von Shared LVM',
+    title: 'Thick-LVM auf gemeinsamen LUNs verwenden',
+    detailPve9:
+      'Eine gemeinsame (Thick-)LVM-Volume-Group auf dem Multipath-Gerät anlegen – LVM-thin ist nicht clustersicher. PVE 9 bietet Snapshots auf Shared LVM als Technology Preview (Volume Chains); bei älteren Installationen gibt es auf diesem Speicher keine VM-Snapshots.',
+    detailPve8:
+      'Eine gemeinsame (Thick-)LVM-Volume-Group auf dem Multipath-Gerät anlegen – LVM-thin ist nicht clustersicher. Shared LVM unterstützt unter PVE 8 keine VM-Snapshots.',
+  },
+  'spof.nas': {
+    label: 'Gemeinsamer Speicher ist kein Single Point of Failure',
+    titleNas: 'Das NAS ist ein Single Point of Failure',
+    titleSan: 'Das SAN ist ein Single Point of Failure',
+    detail:
+      'HA schützt vor Knotenausfällen, aber jede Gast-Disk liegt auf einem einzigen externen System. Sicherstellen, dass es redundante Controller, Stromversorgung und Netzwerkpfade hat – sonst legt sein Ausfall den ganzen Cluster still.',
+  },
+
+  // --- Boot disk -----------------------------------------------------------
+  'spof.boot-disk': {
+    label: 'Boot-Disk ist gespiegelt',
+    title: 'Einzelne Boot-Disk',
+    detailCluster:
+      'Eine ausgefallene OS-Disk legt den Knoten lahm und erfordert Neuinstallation und erneuten Cluster-Beitritt. Ein ZFS-RAID1-Mirror (im Installer auswählbar) verhindert das für den Preis einer zweiten kleinen SSD.',
+    detailStandalone:
+      'Eine ausgefallene OS-Disk legt den einzigen Host und alle Gäste darauf lahm. Einen ZFS-RAID1-Mirror verwenden (im Installer auswählbar).',
+  },
+
+  // --- Full mesh -----------------------------------------------------------
+  'mesh.port-count': {
+    label: 'Genügend Ports für das Mesh',
+    title: 'Nicht genügend NICs für ein Full Mesh',
+    detail: (meshPorts, total, planned) =>
+      `Jeder Knoten braucht ${meshPorts} Ports für das Mesh plus mindestens einen für Management-, VM- und Corosync-Verkehr – insgesamt ${total}, geplant sind aber nur ${planned}.`,
+  },
+  'mesh.node-count': {
+    label: 'Größe des Mesh',
+    title: (nodes) => `Full Mesh mit ${nodes} Knoten`,
+    detail: (cables, ports) =>
+      `Ein Full Mesh braucht ${cables} direkte Kabel und ${ports} Ports pro Knoten. Es ist das dokumentierte Muster für 3 Knoten und wird darüber unpraktikabel – Storage-Switches verwenden.`,
+  },
+  'mesh.routing-mode': {
+    label: 'Mesh übersteht einen Kabelausfall',
+    title: (mode) => MESH_TITLE[mode],
+    detailRouted:
+      'Mit statischen Routen trennt ein defektes Kabel die beiden Knoten voneinander; der Verkehr wird nicht über den dritten Knoten umgeleitet. FRR (OpenFabric oder OSPF) leitet automatisch um.',
+    detailBroadcast:
+      'Ein Broadcast-Bond sendet jedes Paket über alle Mesh-Ports und halbiert so die nutzbare Bandbreite. FRR (OpenFabric oder OSPF) nutzt jeden Link Punkt-zu-Punkt und leitet bei Ausfällen um.',
+  },
+  'mesh.external-storage': {
+    label: 'Mesh passt zum Speichertyp',
+    title: 'Ein Mesh zwischen den Knoten erreicht keinen externen Speicher',
+    detail:
+      'Ein Full Mesh verbindet nur die Cluster-Knoten untereinander (Ceph, ZFS-Replikation, Migration). Ein SAN oder NAS braucht ein geswitchtes Speichernetzwerk.',
+  },
+  'mesh.corosync': {
+    label: 'Betriebshinweise zum Mesh',
+    title: 'Full Mesh: Wachstum einplanen und Corosync getrennt halten',
+    detail:
+      'Einen Knoten später hinzuzufügen bedeutet, auf Switches umzuverkabeln. Corosync nicht ausschließlich über das Mesh betreiben – höchstens als zusätzlichen Link neben einem geswitchten Corosync-Netzwerk.',
+  },
+};

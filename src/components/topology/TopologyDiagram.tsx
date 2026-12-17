@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { buildTopology, type Tone, type TopoBox, type TopoNode } from '../../engine/topology.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -47,9 +48,11 @@ interface Props {
 
 /** Live topology of the planned cluster, redrawn from the store on every change. */
 export function TopologyDiagram({ focus = null }: Props) {
+  const locale = useLocale();
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
-  const topo = useMemo(() => buildTopology(config, plan), [config, plan]);
+  const topo = useMemo(() => buildTopology(config, plan, locale), [config, plan, locale]);
+  const t = useT();
   const dim = (steps: WizardStep[]) =>
     focus && !steps.includes(focus) ? 'opacity-25' : 'opacity-100';
 
@@ -59,7 +62,7 @@ export function TopologyDiagram({ focus = null }: Props) {
         viewBox={`0 0 ${topo.width} ${topo.height}`}
         className="h-auto w-full font-sans"
         role="img"
-        aria-label={`Topology diagram: ${topo.caption}`}
+        aria-label={t.wizard.topology.diagramAria(topo.caption)}
       >
         <g fill="none" strokeLinecap="round">
           {topo.edges.map((e) => (

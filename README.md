@@ -27,6 +27,9 @@ can be exported/imported as JSON.
   `/etc/network/interfaces`, FRR configs for switchless full-mesh Ceph (OpenFabric/OSPF) or PVE 9 SDN
   Fabrics, cluster commands, a tailored implementation checklist, and a **QDevice & 2-node HA guide**.
 - **Export:** Markdown, print/PDF and JSON project files.
+- **English and German:** follows the browser language, switchable in the top bar. Everything is
+  translated, including health checks, the checklist, the QDevice guide and the comments in
+  generated configs (commands stay unchanged). Markdown and print/PDF exports are always English.
 - **Sample projects:** 3-node Ceph, 2-node homelab with QDevice, full mesh, iSCSI SAN, single host.
 
 See [PLAN.md](PLAN.md) for the design and roadmap.
@@ -68,6 +71,7 @@ src/
   engine/    rulesEngine, networkGenerator,
              checklistGenerator, markdownExporter (M4–M7)
   components/ wizard, output dashboard, UI kit    (M3+)
+  i18n/      typed EN/DE catalogs (see src/i18n/README.md)
 ```
 
 ## Disclaimer

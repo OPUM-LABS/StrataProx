@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { derive } from '../../model/derive.ts';
 import { ClusterSchema, MAX_NODES } from '../../model/schema.ts';
@@ -21,28 +22,28 @@ export function ClusterStep() {
   const d = useMemo(() => derive(config), [config]);
   const isCluster = cluster.deployment === 'cluster';
   const showQDevice = isCluster && (d.isEvenNodeCount || cluster.qdevice === 'available');
+  const t = useT();
+  const c = t.wizard.cluster;
 
   return (
     <>
-      <FormSection title="Deployment type">
+      <FormSection title={c.deploymentType}>
         <Segmented
           field="cluster.deployment"
-          label="How many Proxmox VE hosts?"
+          label={c.howManyHosts}
           variant="cards"
           value={cluster.deployment}
           onChange={(deployment) => update({ deployment })}
           options={[
             {
               value: 'standalone',
-              label: 'Standalone node',
-              description:
-                'A single host. No Corosync, no quorum, no live migration between hosts.',
+              label: c.standaloneLabel,
+              description: c.standaloneDescription,
             },
             {
               value: 'cluster',
-              label: 'Multi-node cluster',
-              description:
-                'Hosts joined with pvecm. Shared configuration (pmxcfs), live migration, optional HA.',
+              label: c.clusterLabel,
+              description: c.clusterDescription,
             },
           ]}
         />
@@ -51,12 +52,8 @@ export function ClusterStep() {
           <div className="grid gap-5 sm:grid-cols-2">
             <Field
               field="cluster.nodeCount"
-              label="Number of nodes"
-              hint={
-                cluster.nodeCount > 16
-                  ? 'Large cluster: Corosync needs dedicated, redundant links and careful tuning.'
-                  : 'Odd node counts (3, 5, 7…) keep a clear majority without a QDevice.'
-              }
+              label={c.nodeCount}
+              hint={cluster.nodeCount > 16 ? c.nodeCountHintLarge : c.nodeCountHintOdd}
             >
               {(id, hint) => (
                 <NumberStepper
@@ -69,10 +66,7 @@ export function ClusterStep() {
                 />
               )}
             </Field>
-            <Field
-              label="Cluster name"
-              hint="Max. 15 characters; cannot be changed after creation."
-            >
+            <Field label={c.clusterName} hint={c.clusterNameHint}>
               {(id, hint) => (
                 <ValidatedInput
                   id={id}
@@ -88,11 +82,11 @@ export function ClusterStep() {
         )}
       </FormSection>
 
-      <FormSection title="High availability">
+      <FormSection title={c.highAvailability}>
         <Toggle
           field="cluster.haRequired"
-          label="High Availability (HA) required"
-          description="ha-manager restarts guests on surviving nodes after a node failure. Needs a quorate cluster (≥ 3 votes), fencing via watchdog, and shared or replicated storage."
+          label={c.haRequired}
+          description={c.haDescription}
           checked={cluster.haRequired}
           onChange={(haRequired) => update({ haRequired })}
         />
@@ -100,18 +94,14 @@ export function ClusterStep() {
         {showQDevice && (
           <Segmented
             field="cluster.qdevice"
-            label="External QDevice / witness available?"
+            label={c.qdeviceAvailable}
             value={cluster.qdevice}
             onChange={(qdevice) => update({ qdevice })}
             options={[
-              { value: 'available', label: 'Yes, available' },
-              { value: 'none', label: 'No' },
+              { value: 'available', label: c.qdeviceYes },
+              { value: 'none', label: c.qdeviceNo },
             ]}
-            hint={
-              d.isEvenNodeCount
-                ? 'With an even number of nodes a split leaves both halves without a majority. A small external host running corosync-qnetd (VM elsewhere, Raspberry Pi, PBS host) adds the tie-breaking vote.'
-                : 'With an odd node count a QDevice is not recommended — it adds no tie-break value.'
-            }
+            hint={d.isEvenNodeCount ? c.qdeviceHintEven : c.qdeviceHintOdd}
           />
         )}
 
@@ -119,8 +109,8 @@ export function ClusterStep() {
           <div className="grid gap-5 sm:grid-cols-2">
             <Field
               field="cluster.qdeviceAddress"
-              label="Witness (QDevice) IP"
-              hint="Optional. Fills the commands in the QDevice guide and checklist."
+              label={c.qdeviceAddress}
+              hint={c.qdeviceAddressHint}
             >
               {(id, hint) => (
                 <ValidatedInput
@@ -129,7 +119,7 @@ export function ClusterStep() {
                   value={cluster.qdeviceAddress}
                   parse={parseQdeviceAddress}
                   onCommit={(qdeviceAddress) => update({ qdeviceAddress })}
-                  placeholder="e.g. 10.10.10.5"
+                  placeholder={c.qdeviceAddressPlaceholder}
                   mono
                 />
               )}
@@ -139,12 +129,10 @@ export function ClusterStep() {
 
         {isCluster && (
           <Callout>
-            <strong>Quorum:</strong> {d.expectedVotes} votes{d.hasQDevice ? ' (incl. QDevice)' : ''}
-            , {d.quorum} needed for quorum — the cluster survives{' '}
-            <strong>
-              {d.toleratedNodeFailures} node failure{d.toleratedNodeFailures === 1 ? '' : 's'}
-            </strong>
-            .
+            <strong>{c.quorumLabel}</strong>{' '}
+            {c.quorumVotes(d.expectedVotes, d.hasQDevice, d.quorum)}{' '}
+            <strong>{c.nodeFailures(d.toleratedNodeFailures)}</strong>
+            {c.quorumEnd}
             {showQDevice && (
               <>
                 {' '}
@@ -153,7 +141,7 @@ export function ClusterStep() {
                   onClick={() => window.scrollTo({ top: 0 })}
                   className="font-medium text-accent-700 dark:text-accent-400 hover:underline dark:text-accent-400"
                 >
-                  QDevice &amp; 2-node HA guide →
+                  {c.qdeviceGuide}
                 </a>
               </>
             )}

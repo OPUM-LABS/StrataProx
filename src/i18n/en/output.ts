@@ -1,0 +1,119 @@
+import type { LinkPurpose } from '../../engine/networkGenerator.ts';
+import type { QDeviceApplicability } from '../../engine/qdeviceGuide.ts';
+import type { OutputTab } from '../../lib/hashNav.ts';
+
+/** English texts — namespace "output". Keys are referenced as t.output.<key>. */
+export const output = {
+  view: {
+    eyebrow: 'Deployment plan',
+    sections: 'Deployment plan sections',
+    tabs: {
+      summary: 'Summary',
+      network: 'Network matrix',
+      config: 'Config preview',
+      checklist: 'Checklist',
+      qdevice: 'QDevice guide',
+      export: 'Export',
+    } satisfies Record<OutputTab, string>,
+  },
+  summary: {
+    checklist: 'Checklist',
+    stepsDone: (done: number, total: number) => `${done} of ${total} steps done`,
+    topology: 'Topology',
+    openIssues: (n: number) => `Open issues (${n})`,
+    noOpenIssues: 'No open critical issues or warnings.',
+    acceptedRisks: (n: number) => `Accepted risks (${n}) — this design deviates from best practice`,
+    acceptedAt: (date: string) => `Accepted ${date}`,
+    checksPassed: (passed: number, total: number, info: number) =>
+      `${passed} of ${total} best-practice checks passed · ${info} recommendation${info === 1 ? '' : 's'} in the health sidebar.`,
+  },
+  network: {
+    trafficTitle: 'Traffic & VLAN allocation',
+    trafficDescription:
+      'Which interface carries each traffic type, identical on every node; addresses increment per node.',
+    colTraffic: 'Traffic',
+    colInterface: 'Interface',
+    colCarrier: 'Physical carrier',
+    colVlan: 'VLAN',
+    colSubnet: 'Subnet',
+    colAddresses: 'Node addresses',
+    colMtu: 'MTU',
+    fullMesh: (ports: string) => `Full mesh: ${ports}`,
+    untagged: 'untagged',
+    perGuestNic: 'per guest NIC',
+    sharesAddress: (role: string) => `shares ${role} address`,
+    portsTitle: 'Physical ports (per node)',
+    colNic: 'NIC',
+    colSpeed: 'Speed',
+    colMemberOf: 'Member of',
+    colPurpose: 'Purpose',
+    meshLink: 'Direct node-to-node link (see cabling)',
+    purpose: {
+      frontend: 'VM bridge (vmbr0)',
+      storage: 'Storage / migration',
+      cephCluster: 'Ceph cluster network',
+      management: 'Management',
+      corosync: 'Corosync (dedicated)',
+      unused: 'Unused',
+    } satisfies Record<LinkPurpose, string>,
+    cablingTitle: (mode: string) => `Mesh cabling — ${mode}`,
+    cablingDescription: 'Connect these ports directly with DAC/fibre cables; no switch in between.',
+    colCable: 'Cable',
+    colFrom: 'From',
+    colTo: 'To',
+    notesTitle: 'Notes on this layout',
+  },
+  config: {
+    node: 'Node',
+    nodeLabel: 'Node:',
+    interfacesDescription:
+      'Apply with `ifreload -a` (from the console, not over SSH on the interface you are changing).',
+    sdnFabric: 'SDN Fabric (Proxmox VE 9, recommended)',
+    manualAlternative: ' (manual alternative)',
+    hostsTitle: '/etc/hosts (all nodes)',
+    clusterTitle: 'Cluster creation & join',
+    cephTitle: 'Ceph initialisation',
+    sdnZonesTitle: 'SDN zones & VNets (cluster-wide)',
+    sdnZonesDescription:
+      'Run after the cluster is created. Equivalent to Datacenter → SDN in the GUI.',
+  },
+  checklist: {
+    progress: 'Deployment progress',
+    progressText: (done: number, total: number, percent: number) =>
+      `${done} / ${total} steps · ${percent}%`,
+    progressLabel: 'Checklist progress',
+    confirmReset: 'Untick all checklist steps?',
+    reset: 'Reset progress',
+  },
+  qdevice: {
+    tone: {
+      required: 'Needed for your 2-node cluster',
+      recommended: 'Recommended for your even node count',
+      discouraged: 'Not recommended for your odd node count',
+      'not-applicable': 'Not applicable to a standalone node',
+    } satisfies Record<QDeviceApplicability, string>,
+    /** Text before the witness name, e.g. "2 nodes + QDevice = 3 votes · quorum 2 · witness ". */
+    votes: (nodes: number, total: number, quorum: number) =>
+      `${nodes} nodes + QDevice = ${total} votes · quorum ${quorum} · witness `,
+    docs: 'Proxmox docs',
+    changeSettings: 'Change QDevice settings',
+    on: 'on',
+  },
+  export: {
+    markdownText:
+      'The full plan for a wiki, Git repository or ticket: summary, review, network, configs, guide and checklist with ticks.',
+    downloadMd: 'Download .md',
+    printTitle: 'Print / PDF',
+    printText:
+      'A print layout of all sections and every node. Choose "Save as PDF" as the printer to get a PDF.',
+    print: 'Print…',
+    jsonTitle: 'Project file (JSON)',
+    jsonText:
+      'Everything you entered, incl. accepted risks and checklist ticks. Re-import it via the top bar on any device.',
+    downloadJson: 'Download .json',
+    englishOnly: 'Exports are always in English.',
+    includeConfigs: 'Include per-node config files in the Markdown',
+    includeConfigsDescription: 'Turn off for a shorter document on large clusters.',
+    preview: (file: string) => `${file} — preview`,
+  },
+};

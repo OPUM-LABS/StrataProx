@@ -13,6 +13,7 @@ import { summaryFacts } from '../../engine/summaryFacts.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { goToField } from '../../lib/focusField.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { ScoreRing } from '../health/ScoreRing.tsx';
 import { SEVERITY_STYLE } from '../health/severity.ts';
@@ -28,15 +29,17 @@ const HA_STYLE = {
 
 /** Architecture summary (PLAN.md §9). */
 export function Summary() {
+  const locale = useLocale();
   const config = useProject((s) => s.config);
   const checklistState = useProject((s) => s.checklistState);
   const evaluation = useEvaluation();
   const plan = useNetworkPlan();
   const d = plan.derived;
-  const ha = haReadiness(config, d, evaluation);
+  const ha = haReadiness(config, d, evaluation, locale);
   const HaIcon = HA_STYLE[ha.status].icon;
-  const steps = useMemo(() => generateChecklist(config, plan), [config, plan]);
+  const steps = useMemo(() => generateChecklist(config, plan, locale), [config, plan, locale]);
   const progress = checklistProgress(steps, checklistState);
+  const t = useT();
 
   const open = evaluation.findings.filter((f) => f.status === 'open' && f.severity !== 'info');
   const accepted = evaluation.findings.filter((f) => f.status === 'accepted');
@@ -58,9 +61,9 @@ export function Summary() {
           </div>
         </Card>
         <Card>
-          <p className="text-sm font-semibold">Checklist</p>
+          <p className="text-sm font-semibold">{t.output.summary.checklist}</p>
           <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-            {progress.done} of {progress.total} steps done
+            {t.output.summary.stepsDone(progress.done, progress.total)}
           </p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
             <div
@@ -71,22 +74,22 @@ export function Summary() {
         </Card>
       </div>
 
-      <Card title="Topology">
+      <Card title={t.output.summary.topology}>
         <TopologyDiagram />
       </Card>
 
       {/* Architecture */}
       <div className="grid gap-4 md:grid-cols-2">
-        {summaryFacts(config, plan).map((g) => (
+        {summaryFacts(config, plan, locale).map((g) => (
           <FactCard key={g.title} title={g.title} facts={g.facts} />
         ))}
       </div>
 
       {/* Findings */}
-      <Card title={`Open issues (${open.length})`}>
+      <Card title={t.output.summary.openIssues(open.length)}>
         {open.length === 0 ? (
           <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-300">
-            <CheckCircle2 className="h-4 w-4" aria-hidden /> No open critical issues or warnings.
+            <CheckCircle2 className="h-4 w-4" aria-hidden /> {t.output.summary.noOpenIssues}
           </p>
         ) : (
           <ul className="flex flex-col gap-1.5">
@@ -96,7 +99,7 @@ export function Summary() {
                 <li key={f.ruleId} className="flex items-start gap-2 text-sm">
                   <Icon
                     className={`mt-0.5 h-4 w-4 shrink-0 ${SEVERITY_STYLE[f.severity].text}`}
-                    aria-label={SEVERITY_STYLE[f.severity].label}
+                    aria-label={t.common.labels.severity[f.severity]}
                   />
                   <button
                     type="button"
@@ -116,7 +119,7 @@ export function Summary() {
         <section className="rounded-xl border border-amber-400/60 bg-amber-50 p-5 dark:border-amber-500/40 dark:bg-amber-950/30">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200">
             <ShieldAlert className="h-4 w-4" aria-hidden />
-            Accepted risks ({accepted.length}) — this design deviates from best practice
+            {t.output.summary.acceptedRisks(accepted.length)}
           </h2>
           <ul className="mt-3 flex flex-col gap-3">
             {accepted.map((f) => (
@@ -124,14 +127,17 @@ export function Summary() {
                 <p className="font-medium">
                   {f.title}{' '}
                   <span className="text-xs font-normal text-slate-600 dark:text-slate-400">
-                    ({f.severity})
+                    ({t.common.labels.severity[f.severity]})
                   </span>
                 </p>
                 <p className="mt-0.5 text-slate-700 italic dark:text-slate-300">
                   “{f.acceptance?.reason}”
                 </p>
                 <p className="text-xs text-slate-600 dark:text-slate-400">
-                  Accepted {f.acceptance && new Date(f.acceptance.acceptedAt).toLocaleString()}
+                  {f.acceptance &&
+                    t.output.summary.acceptedAt(
+                      new Date(f.acceptance.acceptedAt).toLocaleString(locale),
+                    )}
                 </p>
               </li>
             ))}
@@ -140,9 +146,11 @@ export function Summary() {
       )}
 
       <p className="text-xs text-slate-600 dark:text-slate-400">
-        {evaluation.passed.length} of {evaluation.passed.length + evaluation.findings.length}{' '}
-        best-practice checks passed · {evaluation.counts.info} recommendation
-        {evaluation.counts.info === 1 ? '' : 's'} in the health sidebar.
+        {t.output.summary.checksPassed(
+          evaluation.passed.length,
+          evaluation.passed.length + evaluation.findings.length,
+          evaluation.counts.info,
+        )}
       </p>
     </div>
   );

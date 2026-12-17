@@ -1,6 +1,7 @@
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { cephCapacity, formatTb } from './cephCapacity.ts';
-import { MESH_MODE_LABEL } from '../model/labels.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { WizardStep } from '../lib/hashNav.ts';
 import { planNetwork, type Link, type LinkPurpose, type NetworkPlan } from './networkGenerator.ts';
@@ -86,15 +87,6 @@ const PURPOSE_TONE: Record<LinkPurpose, Tone> = {
   unused: 'muted',
 };
 
-const PURPOSE_SHORT: Record<LinkPurpose, string> = {
-  frontend: 'vmbr0 · VMs',
-  storage: 'storage',
-  cephCluster: 'Ceph cluster',
-  management: 'management',
-  corosync: 'Corosync',
-  unused: 'unused',
-};
-
 const PURPOSE_STEPS: Record<LinkPurpose, WizardStep[]> = {
   frontend: ['network'],
   storage: ['network', 'storage'],
@@ -104,6 +96,8 @@ const PURPOSE_STEPS: Record<LinkPurpose, WizardStep[]> = {
   unused: ['network'],
 };
 
+type TopologyTexts = (typeof MESSAGES)['en']['engine']['topology'];
+
 const linkTone = (l: Link): Tone => PURPOSE_TONE[l.purposes[0] ?? 'unused'];
 
 function linkLabel(l: Link): string {
@@ -112,20 +106,24 @@ function linkLabel(l: Link): string {
 }
 
 /** Roles each link carries, short (for the row detail). */
-function linkDetail(l: Link, plan: NetworkPlan): string {
-  const parts = l.purposes.map((p) => PURPOSE_SHORT[p]);
+function linkDetail(l: Link, plan: NetworkPlan, t: TopologyTexts): string {
+  const parts = l.purposes.map((p) => t.purpose[p]);
   const extra = plan.assignments
     .filter((a) => a.link === l.name && (a.role === 'corosync0' || a.role === 'corosync1'))
     .map((a) => (a.role === 'corosync0' ? 'link0' : 'link1'));
   const roles = [...new Set(parts)];
-  if (extra.length && !l.purposes.includes('corosync')) roles.push(`Corosync ${extra.join('+')}`);
+  if (extra.length && !l.purposes.includes('corosync'))
+    roles.push(t.corosyncLinks(extra.join('+')));
   return roles.join(', ');
 }
 
 export function buildTopology(
   config: ProjectConfig,
   plan: NetworkPlan = planNetwork(config),
+  locale: Locale = 'en',
 ): Topology {
+  const t = MESSAGES[locale].engine.topology;
+  const num = MESSAGES[locale].common.num;
   const d = plan.derived;
   const allHosts = allNodes(config);
   const { storage, backup, network, cluster } = config;
@@ -143,8 +141,8 @@ export function buildTopology(
       y: SWITCH_Y,
       w: sideW,
       h: SWITCH_H,
-      title: d.hasQDevice ? 'QDevice witness' : 'No QDevice',
-      sub: d.hasQDevice ? cluster.qdeviceAddress || 'corosync-qnetd' : 'tie-break vote missing',
+      title: d.hasQDevice ? t.qdevice.title : t.qdevice.missingTitle,
+      sub: d.hasQDevice ? cluster.qdeviceAddress || 'corosync-qnetd' : t.qdevice.missingSub,
       tone: d.hasQDevice ? 'witness' : 'danger',
       dashed: !d.hasQDevice,
       steps: ['cluster'],
@@ -159,13 +157,13 @@ export function buildTopology(
       y: 0,
       w: sideW,
       h: 0,
-      title: placement === 'vm' ? 'PBS as VM' : 'Backup Server',
+      title: placement === 'vm' ? t.pbs.vmTitle : t.pbs.title,
       sub:
         placement === 'vm'
-          ? 'runs on this cluster'
+          ? t.pbs.vmSub
           : placement === 'remote'
-            ? 'PBS · remote site'
-            : 'PBS · dedicated host',
+            ? t.pbs.remoteSub
+            : t.pbs.dedicatedSub,
       tone: placement === 'vm' ? 'danger' : 'backup',
       dashed: placement === 'vm',
       steps: ['backup'],
@@ -178,8 +176,8 @@ export function buildTopology(
       y: 0,
       w: sideW,
       h: 0,
-      title: 'Veeam B&R',
-      sub: 'Proxmox VE plug-in',
+      title: t.veeam.title,
+      sub: t.veeam.sub,
       tone: 'backup',
       steps: ['backup'],
     });
@@ -191,8 +189,8 @@ export function buildTopology(
       y: 0,
       w: sideW,
       h: 0,
-      title: 'No backup',
-      sub: 'nothing protects the data',
+      title: t.noBackup.title,
+      sub: t.noBackup.sub,
       tone: 'danger',
       dashed: true,
       steps: ['backup'],
@@ -213,7 +211,7 @@ export function buildTopology(
       y: last.y + last.h + 22,
       w: sideW - 20,
       h: 26,
-      title: 'Offsite copy',
+      title: t.offsite,
       tone: 'backup',
       dashed: true,
       steps: ['backup'],
@@ -236,8 +234,8 @@ export function buildTopology(
   const swTotal = swW * swCount + swGap * (swCount - 1);
   const swX0 = midL + (midR - midL - swTotal) / 2;
   const caps = [
-    network.switch.vlan8021q ? '802.1Q' : 'no VLANs',
-    network.switch.lacp8023ad ? 'LACP' : 'no LACP',
+    network.switch.vlan8021q ? t.switchCaps.vlan : t.switchCaps.noVlan,
+    network.switch.lacp8023ad ? t.switchCaps.lacp : t.switchCaps.noLacp,
   ].join(' · ');
   const switches: TopoBox[] = Array.from({ length: swCount }, (_, i) => ({
     id: `switch${i}`,
@@ -245,8 +243,8 @@ export function buildTopology(
     y: SWITCH_Y,
     w: swW,
     h: SWITCH_H,
-    title: swCount === 2 ? `Switch ${'AB'[i]}` : 'Switch',
-    sub: swCount === 2 ? `${caps} · MLAG/stack` : caps,
+    title: swCount === 2 ? t.switchTitleRedundant('AB'[i]!) : t.switchTitle,
+    sub: swCount === 2 ? t.switchSubRedundant(caps) : caps,
     tone: 'muted',
     steps: ['network'],
   }));
@@ -302,19 +300,23 @@ export function buildTopology(
   const rows: TopoRow[] = [
     ...uplinks.map((l) => ({
       label: linkLabel(l),
-      detail: linkDetail(l, plan),
+      detail: linkDetail(l, plan, t),
       tone: linkTone(l),
     })),
     ...(plan.mesh
       ? [
           {
             label: plan.mesh.ports.join(' '),
-            detail: `mesh · ${plan.mesh.role === 'cephPublic' ? 'Ceph' : 'storage'}`,
+            detail: plan.mesh.role === 'cephPublic' ? t.meshRow.ceph : t.meshRow.storage,
             tone: 'ceph' as Tone,
           },
         ]
       : []),
-    ...unused.map((l) => ({ label: linkLabel(l), detail: 'unused', tone: 'muted' as Tone })),
+    ...unused.map((l) => ({
+      label: linkLabel(l),
+      detail: t.purpose.unused,
+      tone: 'muted' as Tone,
+    })),
   ];
   const nodeH = 40 + rows.length * ROW_H + 6;
 
@@ -338,7 +340,7 @@ export function buildTopology(
       y: NODE_Y,
       w: nodeW,
       h: nodeH,
-      title: `+${hiddenNodes} more`,
+      title: t.moreNodes(hiddenNodes),
       sub: `… ${last.hostname}`,
       tone: 'muted',
       dashed: true,
@@ -416,7 +418,7 @@ export function buildTopology(
       y,
       w: WIDTH - 2 * PAD,
       h: 0,
-      title: `Full mesh · ${MESH_MODE_LABEL[plan.mesh.mode]} · direct cables, no switch`,
+      title: t.meshLabel(MESSAGES[locale].common.labels.meshMode[plan.mesh.mode]),
       tone: 'ceph',
       steps: ['storage', 'network'],
     });
@@ -443,7 +445,7 @@ export function buildTopology(
       y,
       w: WIDTH - 2 * PAD,
       h: 0,
-      title: 'Local ZFS on every node · asynchronous replication between nodes',
+      title: t.replicationLabel,
       tone: 'storage',
       steps: ['storage'],
     });
@@ -460,8 +462,8 @@ export function buildTopology(
       y,
       w: last.x + last.w - first.x,
       h: 34,
-      title: `Ceph cluster · MON/MGR/OSDs on ${d.nodeCount === 1 ? 'the node' : `all ${d.nodeCount} nodes`}`,
-      sub: `${cap.osdCount} OSDs · ${formatTb(cap.usableTb)} usable · RBD pool size ${cap.size} / min_size ${cap.minSize}, failure domain host`,
+      title: t.cephTitle(d.nodeCount),
+      sub: t.cephSub(cap.osdCount, num(formatTb(cap.usableTb)), cap.size, cap.minSize),
       tone: d.nodeCount < 3 ? 'danger' : 'ceph',
       dashed: d.nodeCount < 3,
       steps: ['storage'],
@@ -493,8 +495,11 @@ export function buildTopology(
       h: 40,
       title: block ? 'SAN' : 'NAS',
       sub: block
-        ? `${storage.sharedBlockProtocol === 'fc' ? 'Fibre Channel' : 'iSCSI'} · ${storage.multipathPaths} path${storage.multipathPaths === 1 ? '' : 's'} · shared LVM`
-        : `${storage.sharedFileProtocol.toUpperCase()} share`,
+        ? t.sanSub(
+            storage.sharedBlockProtocol === 'fc' ? 'Fibre Channel' : 'iSCSI',
+            storage.multipathPaths,
+          )
+        : t.nasSub(storage.sharedFileProtocol.toUpperCase()),
       tone: 'storage',
       steps: ['storage'],
     });
@@ -522,7 +527,7 @@ export function buildTopology(
       y,
       w: WIDTH - 2 * PAD,
       h: 0,
-      title: 'Local ZFS on the node · no replication target',
+      title: t.localLabel,
       tone: 'muted',
       steps: ['storage'],
     });
@@ -535,18 +540,18 @@ export function buildTopology(
   if (plan.mesh || storage.primary === 'ceph') tonesUsed.add('ceph');
   if (storage.primary !== 'ceph') tonesUsed.add('storage');
   const LEGEND: { tone: Tone; label: string }[] = [
-    { tone: 'vm', label: 'VM / frontend' },
-    { tone: 'management', label: 'Management' },
-    { tone: 'corosync', label: 'Corosync' },
-    { tone: 'storage', label: 'Storage / migration' },
-    { tone: 'ceph', label: 'Ceph / mesh' },
+    { tone: 'vm', label: t.legend.vm },
+    { tone: 'management', label: t.legend.management },
+    { tone: 'corosync', label: t.legend.corosync },
+    { tone: 'storage', label: t.legend.storage },
+    { tone: 'ceph', label: t.legend.ceph },
   ];
 
   const caption = [
     d.isCluster
-      ? `${d.nodeCount}-node cluster · ${d.expectedVotes} votes, quorum ${d.quorum}, tolerates ${d.toleratedNodeFailures} node failure${d.toleratedNodeFailures === 1 ? '' : 's'}`
-      : 'Standalone node',
-    `${swCount === 2 ? 'redundant switches' : 'single switch'}`,
+      ? t.captionCluster(d.nodeCount, d.expectedVotes, d.quorum, d.toleratedNodeFailures)
+      : t.captionStandalone,
+    swCount === 2 ? t.redundantSwitches : t.singleSwitch,
   ].join(' · ');
 
   return {

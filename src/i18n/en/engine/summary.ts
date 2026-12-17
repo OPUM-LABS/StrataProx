@@ -1,0 +1,107 @@
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** Texts produced by src/engine/summaryFacts.ts and src/engine/haReadiness.ts. */
+export const summary = {
+  dash: '—',
+  groups: {
+    cluster: 'Cluster & compute',
+    network: 'Network',
+    storage: 'Storage',
+    backup: 'Backup & operations',
+  },
+  labels: {
+    topology: 'Topology',
+    nodes: 'Nodes',
+    quorum: 'Quorum',
+    toleratedFailures: 'Tolerated failures',
+    pve: 'Proxmox VE',
+    nicsPerNode: 'NICs per node',
+    bonds: 'Bonds',
+    vlans: 'VLANs',
+    corosync: 'Corosync',
+    stack: 'Stack',
+    sdn: 'SDN',
+    primary: 'Primary',
+    san: 'SAN',
+    protocol: 'Protocol',
+    storageNetwork: 'Storage network',
+    bootDisks: 'Boot disks',
+    cephOsds: 'Ceph OSDs',
+    cephCapacity: 'Ceph capacity',
+    plannedData: 'Planned data',
+    backup: 'Backup',
+    pbsPlacement: 'PBS placement',
+    offsiteCopy: 'Offsite copy',
+    features: 'Features',
+  },
+  values: {
+    cluster: (nodes: number, name: string) => `${nodes}-node cluster “${name}”`,
+    standalone: 'Standalone node',
+    /** `address` is empty when no QDevice address is known. */
+    quorum: (votes: number, hasQDevice: boolean, address: string, required: number) =>
+      `${votes} votes${hasQDevice ? ` (incl. QDevice${address ? ` ${address}` : ''})` : ''}, ${required} required`,
+    nodeCount: (n: number) => plural(n, 'node'),
+    pve: (version: number, enterprise: boolean) =>
+      `${version}.x · ${enterprise ? 'enterprise' : 'no-subscription'} repository`,
+    bond: (name: string, speed: string, mode: string) => `${name} (2× ${speed}, ${mode})`,
+    none: 'none',
+    noneUsed: 'none used',
+    notAvailable: 'not available',
+    /** `link` is `link0` or `link1`. */
+    corosyncOn: (link: string, iface: string) => `${link} on ${iface}`,
+    stackSdn: 'Proxmox SDN on Linux bridges',
+    stackLinux: 'Linux bridges & bonds',
+    san: (protocol: string, paths: number) => `${protocol}, ${plural(paths, 'path')}`,
+    fullMesh: (mode: string) => `Full mesh, ${mode}`,
+    dedicated: 'Dedicated',
+    shared: 'Shared with other traffic',
+    bootZfsMirror: 'ZFS RAID1 mirror',
+    bootSingle: 'Single disk',
+    yes: 'Yes',
+    no: 'No',
+    gpuPassthrough: 'GPU passthrough',
+    nestedVirt: 'nested virtualization',
+    vlanAwareBridges: 'VLAN-aware bridges',
+    osdsUniform: (count: number, size: string, media: string, perNode: number) =>
+      `${count} × ${size} ${media} (${plural(perNode, 'OSD')} per node)`,
+    osdsMixed: (count: number, hosts: string) => `${count} OSDs — ${hosts}`,
+    /** `stranded` is null when no raw capacity is stranded. */
+    cephCapacity: (
+      raw: string,
+      usable: string,
+      size: number,
+      minSize: number,
+      plan: string,
+      stranded: string | null,
+    ) =>
+      `${raw} raw · ${usable} usable (size ${size}/min ${minSize}) · plan ≤ ${plan}${stranded ? ` · ${stranded} raw unusable (uneven nodes)` : ''}`,
+    plannedData: (tb: string, fill: string) => `${tb} (${fill} of usable)`,
+  },
+  ha: {
+    notRequested: {
+      label: 'HA not requested',
+      detail: 'Guests are not restarted automatically after a node failure.',
+    },
+    impossible: {
+      label: 'HA not possible',
+      detailCluster: (votes: number) =>
+        `${votes} votes cannot keep quorum after a node failure — add a node or a QDevice.`,
+      detailStandalone: 'A standalone node cannot fail over to anything.',
+    },
+    blocked: {
+      label: 'HA at risk',
+      detail: (critical: number) =>
+        `${critical} critical issue${critical === 1 ? '' : 's'} must be resolved or explicitly accepted.`,
+    },
+    readyWithWarnings: {
+      label: 'HA ready, with warnings',
+      detail: (failures: number, warnings: number) =>
+        `Survives ${failures} node failure${failures === 1 ? '' : 's'}; ${warnings} warning${warnings === 1 ? '' : 's'} remain.`,
+    },
+    ready: {
+      label: 'HA ready',
+      detail: (failures: number) =>
+        `Survives ${failures} node failure${failures === 1 ? '' : 's'} with quorum.`,
+    },
+  },
+};

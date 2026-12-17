@@ -1,4 +1,5 @@
 import { useEvaluation } from '../../engine/useEvaluation.ts';
+import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { STEP_META } from '../wizard/steps.ts';
 
@@ -10,8 +11,9 @@ interface StepRailProps {
 /** Vertical step list on large screens, horizontal scrollable stepper on small ones. */
 export function StepRail({ current, onSelect }: StepRailProps) {
   const { byStep } = useEvaluation();
+  const t = useT();
   return (
-    <nav aria-label="Wizard steps" className="print:hidden">
+    <nav aria-label={t.app.wizardSteps} className="print:hidden">
       <ol className="flex gap-1 overflow-x-auto lg:flex-col">
         {STEP_META.map((step, i) => {
           const active = step.id === current;
@@ -19,9 +21,17 @@ export function StepRail({ current, onSelect }: StepRailProps) {
           const issues = byStep[step.id];
           const badge =
             issues.critical > 0
-              ? { n: issues.critical, cls: 'bg-red-500', label: 'critical' }
+              ? {
+                  n: issues.critical,
+                  cls: 'bg-red-500',
+                  label: t.app.criticalCount(issues.critical),
+                }
               : issues.warning > 0
-                ? { n: issues.warning, cls: 'bg-amber-500', label: 'warning' }
+                ? {
+                    n: issues.warning,
+                    cls: 'bg-amber-500',
+                    label: t.app.warningCount(issues.warning),
+                  }
                 : null;
           return (
             <li key={step.id} className="shrink-0">
@@ -46,7 +56,7 @@ export function StepRail({ current, onSelect }: StepRailProps) {
                   {badge && (
                     <span
                       className={`absolute -top-1.5 -right-1.5 min-w-4 rounded-full px-1 text-center font-mono text-[10px] leading-4 font-semibold text-white ${badge.cls}`}
-                      aria-label={`${badge.n} ${badge.label}${badge.n === 1 ? '' : 's'}`}
+                      aria-label={badge.label}
                     >
                       {badge.n}
                     </span>
@@ -56,10 +66,10 @@ export function StepRail({ current, onSelect }: StepRailProps) {
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
                     <Icon className="h-3.5 w-3.5 opacity-70" aria-hidden />
-                    {step.title}
+                    {t.common.steps[step.id].title}
                   </span>
                   <span className="hidden text-xs text-slate-600 lg:block dark:text-slate-400">
-                    {step.summary}
+                    {t.common.steps[step.id].summary}
                   </span>
                 </span>
               </button>

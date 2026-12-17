@@ -4,17 +4,15 @@ export const backupRules: Rule[] = [
   {
     id: 'backup.none',
     category: 'backup',
-    label: 'Backups are planned',
     step: 'backup',
     field: 'backup.solution',
     docs: DOCS.backup,
-    evaluate: ({ config }) =>
+    evaluate: ({ config, t }) =>
       config.backup.solution === 'none'
         ? {
             severity: 'critical',
-            title: 'No backup planned',
-            detail:
-              'HA, RAID, Ceph replication and snapshots protect against hardware failure — not against deletion, corruption, ransomware or a lost cluster. Plan Proxmox Backup Server or another backup target.',
+            title: t.backup['backup.none'].title,
+            detail: t.backup['backup.none'].detail,
             inputs: { solution: 'none' },
           }
         : null,
@@ -22,17 +20,15 @@ export const backupRules: Rule[] = [
   {
     id: 'backup.pbs-in-cluster',
     category: 'backup',
-    label: 'Backup server independent of the cluster',
     step: 'backup',
     field: 'backup.pbsPlacement',
     docs: DOCS.pbs,
-    evaluate: ({ config, d }) =>
+    evaluate: ({ config, d, t }) =>
       d.usesPbs && config.backup.pbsPlacement === 'vm'
         ? {
             severity: 'warning',
-            title: 'PBS runs inside the cluster it backs up',
-            detail:
-              'If the cluster or its storage is lost, the backups go with it, exactly when you need them. Run PBS on separate hardware, or at least sync its datastore to a remote PBS.',
+            title: t.backup['backup.pbs-in-cluster'].title,
+            detail: t.backup['backup.pbs-in-cluster'].detail,
             inputs: { placement: 'vm', offsite: config.backup.offsiteCopy },
           }
         : null,
@@ -40,18 +36,16 @@ export const backupRules: Rule[] = [
   {
     id: 'backup.no-offsite',
     category: 'backup',
-    label: 'Offsite copy (3-2-1)',
     step: 'backup',
     field: 'backup.offsiteCopy',
     docs: DOCS.pbs,
-    evaluate: ({ config, d }) => {
+    evaluate: ({ config, d, t }) => {
       if (!d.hasBackup || config.backup.offsiteCopy) return null;
       if (d.usesPbs && !d.usesVeeam && config.backup.pbsPlacement === 'remote') return null;
       return {
         severity: 'warning',
-        title: 'No offsite backup copy',
-        detail:
-          'All backups are in the same place as the cluster. Fire, theft or ransomware can destroy both. Follow 3-2-1: add a PBS sync job to a remote PBS (or a Veeam backup copy job) at another site.',
+        title: t.backup['backup.no-offsite'].title,
+        detail: t.backup['backup.no-offsite'].detail,
         inputs: { offsite: false, solution: config.backup.solution },
       };
     },
@@ -59,17 +53,15 @@ export const backupRules: Rule[] = [
   {
     id: 'backup.veeam',
     category: 'backup',
-    label: 'Veeam integration notes',
     step: 'backup',
     field: 'backup.solution',
     docs: DOCS.backup,
-    evaluate: ({ d }) =>
+    evaluate: ({ d, t }) =>
       d.usesVeeam
         ? {
             severity: 'info',
-            title: 'Veeam needs its plug-in and workers',
-            detail:
-              'Veeam Backup & Replication 12.2 or later with the Proxmox VE plug-in. It deploys small worker VMs on the cluster that read guest disks; give them network access to the Veeam repository.',
+            title: t.backup['backup.veeam'].title,
+            detail: t.backup['backup.veeam'].detail,
             inputs: {},
           }
         : null,
@@ -77,17 +69,15 @@ export const backupRules: Rule[] = [
   {
     id: 'operations.no-subscription',
     category: 'operations',
-    label: 'Repository suits production',
     step: 'backup',
     field: 'backup.repository',
     docs: DOCS.repos,
-    evaluate: ({ config, d }) =>
+    evaluate: ({ config, d, t }) =>
       config.backup.repository === 'no-subscription' && d.isCluster && config.cluster.haRequired
         ? {
             severity: 'info',
-            title: 'No-subscription repository on an HA cluster',
-            detail:
-              'Updates from pve-no-subscription are tested less thoroughly than the enterprise repository, and there is no vendor support. For production HA clusters a subscription is recommended.',
+            title: t.backup['operations.no-subscription'].title,
+            detail: t.backup['operations.no-subscription'].detail,
             inputs: {},
           }
         : null,
@@ -95,17 +85,15 @@ export const backupRules: Rule[] = [
   {
     id: 'operations.gpu-ha',
     category: 'operations',
-    label: 'Passthrough guests and HA',
     step: 'backup',
     field: 'backup.features.gpuPassthrough',
     docs: DOCS.passthrough,
-    evaluate: ({ config, d }) =>
+    evaluate: ({ config, d, t }) =>
       config.backup.features.gpuPassthrough && d.isCluster && config.cluster.haRequired
         ? {
             severity: 'warning',
-            title: 'GPU passthrough guests cannot live-migrate',
-            detail:
-              'A VM bound to a physical PCIe device cannot be live-migrated. HA can only restart it on another node that has an equivalent device — define PCI resource mappings on every candidate node.',
+            title: t.backup['operations.gpu-ha'].title,
+            detail: t.backup['operations.gpu-ha'].detail,
             inputs: { gpu: true, ha: true },
           }
         : null,
@@ -113,17 +101,15 @@ export const backupRules: Rule[] = [
   {
     id: 'operations.gpu-iommu',
     category: 'operations',
-    label: 'Passthrough prerequisites',
     step: 'backup',
     field: 'backup.features.gpuPassthrough',
     docs: DOCS.passthrough,
-    evaluate: ({ config }) =>
+    evaluate: ({ config, t }) =>
       config.backup.features.gpuPassthrough
         ? {
             severity: 'info',
-            title: 'Passthrough needs IOMMU and vfio',
-            detail:
-              'Enable VT-d / AMD-Vi in the BIOS, verify IOMMU groups (`pvesh get /nodes/<node>/hardware/pci --pci-class-blacklist ""`), load the vfio modules and keep host drivers off the GPU.',
+            title: t.backup['operations.gpu-iommu'].title,
+            detail: t.backup['operations.gpu-iommu'].detail,
             inputs: {},
           }
         : null,
@@ -131,17 +117,15 @@ export const backupRules: Rule[] = [
   {
     id: 'operations.nested-virt',
     category: 'operations',
-    label: 'Nested virtualization and migration',
     step: 'backup',
     field: 'backup.features.nestedVirt',
     docs: DOCS.nested,
-    evaluate: ({ config, d }) =>
+    evaluate: ({ config, d, t }) =>
       config.backup.features.nestedVirt && d.isCluster
         ? {
             severity: 'info',
-            title: 'Nested virtualization requires CPU type host',
-            detail:
-              'Nested guests need CPU type `host`, which exposes the exact host CPU. Live migration then only works between nodes with identical CPUs.',
+            title: t.backup['operations.nested-virt'].title,
+            detail: t.backup['operations.nested-virt'].detail,
             inputs: {},
           }
         : null,

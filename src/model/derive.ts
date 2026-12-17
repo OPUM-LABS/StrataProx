@@ -1,3 +1,5 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
 import type { NicSpeed, ProjectConfig } from './schema.ts';
 
 export const NIC_SPEED_GBPS: Record<NicSpeed, number> = {
@@ -84,6 +86,9 @@ export function derive(config: ProjectConfig): Derived {
   };
 }
 
-export function describeNics(config: ProjectConfig): string {
-  return config.network.nicGroups.map((g) => `${g.count}× ${NIC_SPEED_LABEL[g.speed]}`).join(' + ');
+export function describeNics(config: ProjectConfig, locale: Locale = 'en'): string {
+  const m = MESSAGES[locale];
+  return config.network.nicGroups
+    .map((g) => m.engine.network.nicGroup(g.count, m.common.num(NIC_SPEED_LABEL[g.speed])))
+    .join(' + ');
 }

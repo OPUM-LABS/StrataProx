@@ -1,0 +1,97 @@
+import type { summary as en } from '../../en/engine/summary.ts';
+import type { Translation } from '../../types.ts';
+
+export const summary: Translation<typeof en> = {
+  dash: '—',
+  groups: {
+    cluster: 'Cluster & Compute',
+    network: 'Netzwerk',
+    storage: 'Speicher',
+    backup: 'Backup & Betrieb',
+  },
+  labels: {
+    topology: 'Topologie',
+    nodes: 'Knoten',
+    quorum: 'Quorum',
+    toleratedFailures: 'Tolerierte Ausfälle',
+    pve: 'Proxmox VE',
+    nicsPerNode: 'NICs pro Knoten',
+    bonds: 'Bonds',
+    vlans: 'VLANs',
+    corosync: 'Corosync',
+    stack: 'Netzwerk-Stack',
+    sdn: 'SDN',
+    primary: 'Primärer Speicher',
+    san: 'SAN',
+    protocol: 'Protokoll',
+    storageNetwork: 'Speichernetzwerk',
+    bootDisks: 'Bootdisks',
+    cephOsds: 'Ceph-OSDs',
+    cephCapacity: 'Ceph-Kapazität',
+    plannedData: 'Geplante Daten',
+    backup: 'Backup',
+    pbsPlacement: 'PBS-Platzierung',
+    offsiteCopy: 'Externe Kopie',
+    features: 'Funktionen',
+  },
+  values: {
+    cluster: (nodes, name) => `${nodes}-Knoten-Cluster „${name}“`,
+    standalone: 'Einzelner Knoten',
+    quorum: (votes, hasQDevice, address, required) =>
+      `${votes} Stimmen${hasQDevice ? ` (inkl. QDevice${address ? ` ${address}` : ''})` : ''}, ${required} erforderlich`,
+    nodeCount: (n) => `${n} Knoten`,
+    pve: (version, enterprise) =>
+      `${version}.x · ${enterprise ? 'Enterprise' : 'No-Subscription'}-Repository`,
+    bond: (name, speed, mode) => `${name} (2× ${speed}, ${mode})`,
+    none: 'keine',
+    noneUsed: 'keine verwendet',
+    notAvailable: 'nicht verfügbar',
+    corosyncOn: (link, iface) => `${link} auf ${iface}`,
+    stackSdn: 'Proxmox SDN auf Linux-Bridges',
+    stackLinux: 'Linux-Bridges & Bonds',
+    san: (protocol, paths) => `${protocol}, ${paths} ${paths === 1 ? 'Pfad' : 'Pfade'}`,
+    fullMesh: (mode) => `Full Mesh, ${mode}`,
+    dedicated: 'Dediziert',
+    shared: 'Gemeinsam mit anderem Verkehr',
+    bootZfsMirror: 'ZFS-RAID1-Spiegel',
+    bootSingle: 'Einzelne Disk',
+    yes: 'Ja',
+    no: 'Nein',
+    gpuPassthrough: 'GPU-Passthrough',
+    nestedVirt: 'verschachtelte Virtualisierung',
+    vlanAwareBridges: 'VLAN-fähige Bridges',
+    osdsUniform: (count, size, media, perNode) =>
+      `${count} × ${size} ${media} (${perNode} ${perNode === 1 ? 'OSD' : 'OSDs'} pro Knoten)`,
+    osdsMixed: (count, hosts) => `${count} OSDs – ${hosts}`,
+    cephCapacity: (raw, usable, size, minSize, plan, stranded) =>
+      `${raw} brutto · ${usable} nutzbar (size ${size}/min ${minSize}) · Planung ≤ ${plan}${stranded ? ` · ${stranded} brutto nicht nutzbar (ungleiche Knoten)` : ''}`,
+    plannedData: (tb, fill) => `${tb} (${fill} der nutzbaren Kapazität)`,
+  },
+  ha: {
+    notRequested: {
+      label: 'HA nicht gewünscht',
+      detail: 'Gäste werden nach einem Knotenausfall nicht automatisch neu gestartet.',
+    },
+    impossible: {
+      label: 'HA nicht möglich',
+      detailCluster: (votes) =>
+        `${votes} Stimmen können das Quorum nach einem Knotenausfall nicht halten – einen Knoten oder ein QDevice ergänzen.`,
+      detailStandalone: 'Ein einzelner Knoten hat nichts, worauf er ausweichen kann.',
+    },
+    blocked: {
+      label: 'HA gefährdet',
+      detail: (critical) =>
+        `${critical} ${critical === 1 ? 'kritisches Problem muss' : 'kritische Probleme müssen'} behoben oder ausdrücklich akzeptiert werden.`,
+    },
+    readyWithWarnings: {
+      label: 'HA bereit, mit Warnungen',
+      detail: (failures, warnings) =>
+        `Übersteht ${failures} ${failures === 1 ? 'Knotenausfall' : 'Knotenausfälle'}; ${warnings} ${warnings === 1 ? 'Warnung bleibt' : 'Warnungen bleiben'} offen.`,
+    },
+    ready: {
+      label: 'HA bereit',
+      detail: (failures) =>
+        `Übersteht ${failures} ${failures === 1 ? 'Knotenausfall' : 'Knotenausfälle'} mit Quorum.`,
+    },
+  },
+};

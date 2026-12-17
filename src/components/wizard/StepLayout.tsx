@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, FileText } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { TopologyPanel } from '../topology/TopologyPanel.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -17,14 +18,17 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
   const meta = STEP_META[index]!;
   const prev = STEP_META[index - 1];
   const next = STEP_META[index + 1];
+  const t = useT();
 
   return (
     <div className="flex flex-col gap-4">
       <header>
         <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
-          Step {index + 1} of {STEP_META.length}
+          {t.common.stepOf(index + 1, STEP_META.length)}
         </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{meta.title}</h1>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+          {t.common.steps[meta.id].title}
+        </h1>
       </header>
 
       <TopologyPanel step={step} />
@@ -34,19 +38,19 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
       <footer className="flex items-center justify-between gap-3 pt-2">
         {prev ? (
           <Button icon={<ArrowLeft className="h-4 w-4" />} onClick={() => onNavigate(prev.id)}>
-            {prev.title}
+            {t.common.steps[prev.id].title}
           </Button>
         ) : (
           <span />
         )}
         {next ? (
           <Button variant="primary" onClick={() => onNavigate(next.id)}>
-            {next.title}
+            {t.common.steps[next.id].title}
             <ArrowRight className="h-4 w-4" />
           </Button>
         ) : (
           <Button variant="primary" icon={<FileText className="h-4 w-4" />} onClick={onFinish}>
-            View deployment plan
+            {t.common.viewDeploymentPlan}
           </Button>
         )}
       </footer>

@@ -1,5 +1,6 @@
 import { Check, Copy, Download } from 'lucide-react';
 import { useState } from 'react';
+import { useT } from '../../i18n/index.ts';
 import { copyText } from '../../lib/clipboard.ts';
 import { downloadText } from '../../lib/download.ts';
 
@@ -50,6 +51,7 @@ function highlight(line: string, i: number) {
 /** Read-only code/config viewer with copy and download. */
 export function CodeBlock({ title, code, filename, description, scroll }: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
+  const t = useT();
   const lines = code.replace(/\n$/, '').split('\n');
 
   return (
@@ -76,7 +78,7 @@ export function CodeBlock({ title, code, filename, description, scroll }: CodeBl
           ) : (
             <Copy className="h-3.5 w-3.5" />
           )}
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? t.app.ui.copied : t.app.ui.copy}
         </button>
         {filename && (
           <button
@@ -85,14 +87,15 @@ export function CodeBlock({ title, code, filename, description, scroll }: CodeBl
             className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800 print:hidden"
           >
             <Download className="h-3.5 w-3.5" />
-            Download
+            {t.app.ui.download}
           </button>
         )}
       </figcaption>
       <pre
         translate="no"
-        tabIndex={scroll ? 0 : undefined}
-        aria-label={scroll ? title : undefined}
+        // Long lines scroll sideways in every block, so keyboard users must be able to reach it.
+        tabIndex={0}
+        aria-label={title}
         className={`overflow-x-auto bg-white p-4 ${scroll ? 'max-h-[36rem] overflow-y-auto' : ''} font-mono text-xs leading-relaxed text-slate-800 dark:bg-slate-950 dark:text-slate-200 print:whitespace-pre-wrap`}
       >
         <code>

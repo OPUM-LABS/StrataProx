@@ -5,9 +5,11 @@ import { backupRules } from './rules/backup.rules.ts';
 import { clusterRules } from './rules/cluster.rules.ts';
 import { networkRules } from './rules/network.rules.ts';
 import { storageRules } from './rules/storage.rules.ts';
-import type { Finding, Rule, RuleHit, Severity } from './rules/types.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import type { Finding, PassedCheck, Rule, RuleHit, Severity } from './rules/types.ts';
 
-export type { Finding, Rule, Severity } from './rules/types.ts';
+export type { Finding, PassedCheck, Rule, Severity } from './rules/types.ts';
 
 /**
  * All rules, in display order within a severity. To add a rule, append it to the matching
@@ -28,7 +30,7 @@ export const PENALTY: Record<Severity, number> = { critical: 25, warning: 8, inf
 export interface Evaluation {
   findings: Finding[];
   /** Rules that ran and reported nothing. */
-  passed: Rule[];
+  passed: PassedCheck[];
   score: number;
   counts: { critical: number; warning: number; info: number; accepted: number };
   /** Open critical/warning counts per wizard step (for step badges). */
@@ -42,19 +44,36 @@ export function fingerprint(severity: Severity, inputs: RuleHit['inputs']): stri
   return [`severity=${severity}`, ...parts].join(';');
 }
 
+const labelOf = (entry: unknown): string | undefined =>
+  entry && typeof entry === 'object' && 'label' in entry && typeof entry.label === 'string'
+    ? entry.label
+    : undefined;
+
 export function evaluate(
   config: ProjectConfig,
   acceptances: Record<string, RiskAcceptance> = {},
   rules: readonly Rule[] = registry,
+  locale: Locale = 'en',
 ): Evaluation {
   const d = derive(config);
+  const t = MESSAGES[locale].rules;
+  const texts: Record<string, unknown> = {
+    ...t.cluster,
+    ...t.network,
+    ...t.storage,
+    ...t.backup,
+  };
   const findings: Finding[] = [];
-  const passed: Rule[] = [];
+  const passed: PassedCheck[] = [];
 
   for (const rule of rules) {
-    const hit = rule.evaluate({ config, d });
+    const hit = rule.evaluate({ config, d, t });
     if (!hit) {
-      passed.push(rule);
+      passed.push({
+        id: rule.id,
+        category: rule.category,
+        label: labelOf(texts[rule.id]) ?? rule.id,
+      });
       continue;
     }
     const fp = fingerprint(hit.severity, hit.inputs);

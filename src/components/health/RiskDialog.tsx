@@ -1,6 +1,7 @@
 import { ShieldAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Finding } from '../../engine/rulesEngine.ts';
+import { useT } from '../../i18n/index.ts';
 import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
@@ -16,6 +17,7 @@ const MIN_REASON = 3;
 
 /** Modal "I understand the risk" dialog (PLAN.md §6.1). Uses native <dialog> for focus trapping. */
 export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState('');
   const [understood, setUnderstood] = useState(false);
@@ -58,9 +60,11 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" aria-hidden />
             <div>
               <h2 id="risk-dialog-title" className="text-base font-semibold">
-                Accept risk: {finding.title}
+                {t.health.dialog.title(finding.title)}
               </h2>
-              <p className={`mt-0.5 text-xs font-medium ${style.text}`}>{style.label}</p>
+              <p className={`mt-0.5 text-xs font-medium ${style.text}`}>
+                {t.common.labels.severity[finding.severity]}
+              </p>
             </div>
           </header>
 
@@ -70,9 +74,9 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="risk-reason" className="text-sm font-medium">
-              Justification{' '}
+              {t.health.dialog.justification}{' '}
               <span className="text-slate-600 dark:text-slate-400">
-                (required, appears in exported documentation)
+                {t.health.dialog.justificationHint}
               </span>
             </label>
             <textarea
@@ -81,7 +85,7 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
               onChange={(e) => setReason(e.target.value)}
               rows={3}
               maxLength={1000}
-              placeholder="e.g. Homelab only — no production data; downtime acceptable."
+              placeholder={t.health.dialog.placeholder}
               className={inputClass}
             />
           </div>
@@ -93,22 +97,19 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
               onChange={(e) => setUnderstood(e.target.checked)}
               className="mt-0.5 h-4 w-4 accent-amber-500"
             />
-            <span>
-              I understand this configuration is not recommended and may cause data loss or
-              downtime. The finding will reappear if the related settings change.
-            </span>
+            <span>{t.health.dialog.understood}</span>
           </label>
 
           <footer className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => ref.current?.close()}>
-              Cancel
+              {t.health.dialog.cancel}
             </Button>
             <button
               type="submit"
               disabled={!valid}
               className="inline-flex items-center gap-1.5 rounded-md bg-amber-500 px-3 py-1.5 text-sm font-medium text-slate-950 hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Accept risk
+              {t.health.dialog.confirm}
             </button>
           </footer>
         </form>

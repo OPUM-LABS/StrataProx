@@ -1,5 +1,6 @@
 import type { WizardStep } from '../../lib/hashNav.ts';
 import type { Derived } from '../../model/derive.ts';
+import type { Messages } from '../../i18n/messages.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 
 export type Severity = 'critical' | 'warning' | 'info';
@@ -15,9 +16,14 @@ export type RuleCategory =
   | 'backup'
   | 'operations';
 
+/** Health-check texts of the active language (src/i18n/<lang>/rules). */
+export type RuleTexts = Messages['rules'];
+
 export interface RuleContext {
   config: ProjectConfig;
   d: Derived;
+  /** Texts for the findings, in the language being evaluated. */
+  t: RuleTexts;
 }
 
 /** What a rule reports when it fires. */
@@ -39,8 +45,6 @@ export interface Rule {
   /** Stable id, `category.short-name`. Used as the key for risk acceptances — never rename. */
   id: string;
   category: RuleCategory;
-  /** Short neutral label, shown in the "passed checks" list. */
-  label: string;
   /** Wizard step and `data-field` that resolve the finding. */
   step: WizardStep;
   field?: string;
@@ -51,6 +55,13 @@ export interface Rule {
    */
   overridable?: boolean;
   evaluate: (ctx: RuleContext) => RuleHit | null;
+}
+
+/** A rule that ran and reported nothing, with its label in the evaluated language. */
+export interface PassedCheck {
+  id: string;
+  category: RuleCategory;
+  label: string;
 }
 
 export interface Finding {

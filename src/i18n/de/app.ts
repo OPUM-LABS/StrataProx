@@ -1,0 +1,82 @@
+import type { app as en } from '../en/app.ts';
+import type { Translation } from '../types.ts';
+
+export const app: Translation<typeof en> = {
+  wizardSteps: 'Wizard-Schritte',
+  criticalCount: (n) => `${n} kritisch`,
+  warningCount: (n) => `${n} ${n === 1 ? 'Warnung' : 'Warnungen'}`,
+  skipToContent: 'Zum Inhalt springen',
+  replaceProject: (name) => `Aktuelles Projekt durch „${name}“ ersetzen?`,
+  welcome: {
+    title: 'Neu hier?',
+    before: 'Die Vorgaben Schritt für Schritt anpassen oder',
+    link: 'mit einem Beispielprojekt beginnen',
+    after: '(3-Knoten-Ceph, 2-Knoten-Homelab mit QDevice, Full Mesh, SAN …).',
+  },
+  restoreErrorTitle: 'Gespeichertes Projekt nicht wiederhergestellt',
+  restoreErrorBody: (backupKey, reason) =>
+    `Das gespeicherte Projekt ließ sich nicht wiederherstellen, deshalb startet StrataProx mit den Vorgaben. Eine Kopie liegt unter „${backupKey}“ im localStorage. Grund: ${reason}`,
+  imported: (name) => `„${name}“ importiert`,
+  importFailed: 'Import fehlgeschlagen – das aktuelle Projekt wurde nicht geändert',
+  topBar: {
+    projectName: 'Projektname',
+    pveVersion: 'Proxmox-VE-Version',
+    wizard: 'Wizard',
+    deploymentPlan: 'Bereitstellungsplan',
+    samples: 'Beispiele',
+    samplesTitle: 'Mit einem Beispielprojekt beginnen',
+    import: 'Importieren',
+    importTitle: 'Projekt importieren (JSON)',
+    export: 'Exportieren',
+    exportTitle: 'Projekt exportieren (JSON)',
+    lightTheme: 'Zum hellen Design wechseln',
+    darkTheme: 'Zum dunklen Design wechseln',
+    toggleTheme: 'Design umschalten',
+    reset: 'Projekt zurücksetzen',
+    resetConfirm:
+      'Projekt auf die Vorgaben zurücksetzen? Alle Änderungen gehen verloren – bei Bedarf vorher exportieren.',
+  },
+  samples: {
+    title: 'Mit einem Beispielprojekt beginnen',
+    close: 'Schließen',
+    footer:
+      'Ein Beispiel ersetzt das aktuelle Projekt. Zum Behalten das Projekt vorher exportieren.',
+    items: {
+      'ceph-3-node': {
+        title: '3-Knoten-Ceph-Cluster',
+        description:
+          'Hyperkonvergenter HA-Cluster mit 12 NVMe-OSDs, redundanten Switches, LACP-Bonds und getrennten Ceph-Public- und -Cluster-Netzwerken.',
+      },
+      'homelab-2-node': {
+        title: '2-Knoten-Homelab + QDevice',
+        description:
+          'Zwei kleine Hosts mit ZFS-Replikation, HA dank QDevice auf dem Backup-Server, No-Subscription-Repository.',
+      },
+      'mesh-3-node': {
+        title: '3-Knoten-Ceph-Full-Mesh (FRR)',
+        description:
+          'Switchloses 25-GbE-Full-Mesh für Ceph mit FRR OpenFabric; nur die 1-GbE-Ports gehen an einen Switch.',
+      },
+      'san-4-node': {
+        title: '4-Knoten-Cluster mit iSCSI-SAN',
+        description:
+          'Vorhandenes SAN per iSCSI-Multipath mit gemeinsamem LVM, QDevice wegen der geraden Knotenzahl, PBS plus Veeam.',
+      },
+      standalone: {
+        title: 'Einzelner Host',
+        description:
+          'Ein Proxmox-VE-Host mit ZFS-Mirror und Backups auf einen entfernten Proxmox Backup Server.',
+      },
+    },
+  },
+  ui: {
+    dismiss: 'Schließen',
+    copy: 'Kopieren',
+    copied: 'Kopiert',
+    commandsLabel: 'Befehle',
+    copyCommands: 'Befehle kopieren',
+    download: 'Herunterladen',
+    increase: 'Erhöhen',
+    decrease: 'Verringern',
+  },
+};

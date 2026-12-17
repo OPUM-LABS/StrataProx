@@ -7,35 +7,34 @@ import {
 } from '../../engine/qdeviceGuide.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { goToField } from '../../lib/focusField.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Commands } from '../ui/Commands.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 
-const TONE: Record<QDeviceApplicability, { label: string; cls: string }> = {
+const TONE: Record<QDeviceApplicability, { cls: string }> = {
   required: {
-    label: 'Needed for your 2-node cluster',
     cls: 'border-amber-400/60 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-950/30',
   },
   recommended: {
-    label: 'Recommended for your even node count',
     cls: 'border-sky-400/60 bg-sky-50 dark:border-sky-500/40 dark:bg-sky-950/30',
   },
   discouraged: {
-    label: 'Not recommended for your odd node count',
     cls: 'border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/60',
   },
   'not-applicable': {
-    label: 'Not applicable to a standalone node',
     cls: 'border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/60',
   },
 };
 
 /** QDevice / 2-node HA guide tab. */
 export function QDeviceGuideView() {
+  const locale = useLocale();
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
-  const guide = useMemo(() => qdeviceGuide(config, plan), [config, plan]);
+  const guide = useMemo(() => qdeviceGuide(config, plan, locale), [config, plan, locale]);
   const tone = TONE[guide.applicability];
+  const t = useT();
 
   return (
     <div className="flex flex-col gap-5">
@@ -46,12 +45,12 @@ export function QDeviceGuideView() {
             aria-hidden
           />
           <div className="min-w-60 flex-1">
-            <p className="text-sm font-semibold">{tone.label}</p>
+            <p className="text-sm font-semibold">{t.output.qdevice.tone[guide.applicability]}</p>
             <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{guide.verdict}</p>
             {guide.applicability !== 'not-applicable' && (
               <p className="mt-2 font-mono text-xs text-slate-600 dark:text-slate-400">
-                {guide.votes.nodes} nodes + QDevice = {guide.votes.total} votes · quorum{' '}
-                {guide.votes.quorum} · witness <span translate="no">{guide.witness}</span>
+                {t.output.qdevice.votes(guide.votes.nodes, guide.votes.total, guide.votes.quorum)}
+                <span translate="no">{guide.witness}</span>
               </p>
             )}
           </div>
@@ -62,7 +61,7 @@ export function QDeviceGuideView() {
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-accent-700 dark:text-accent-400 hover:underline dark:text-accent-400"
             >
-              <BookOpen className="h-3.5 w-3.5" aria-hidden /> Proxmox docs
+              <BookOpen className="h-3.5 w-3.5" aria-hidden /> {t.output.qdevice.docs}
             </a>
             {config.cluster.deployment === 'cluster' && (
               <button
@@ -70,7 +69,7 @@ export function QDeviceGuideView() {
                 onClick={() => goToField('cluster', 'cluster.qdevice')}
                 className="text-slate-600 hover:underline dark:text-slate-400"
               >
-                Change QDevice settings
+                {t.output.qdevice.changeSettings}
               </button>
             )}
           </div>
@@ -112,7 +111,7 @@ export function QDeviceGuideView() {
             {s.commands?.map((c, j) => (
               <div key={j}>
                 <p className="mt-1 text-[11px] font-medium tracking-wide text-slate-600 dark:text-slate-400 uppercase">
-                  on{' '}
+                  {t.output.qdevice.on}{' '}
                   <span translate="no" className="normal-case">
                     {c.on}
                   </span>

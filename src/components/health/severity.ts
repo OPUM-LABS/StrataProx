@@ -1,6 +1,10 @@
 import { AlertOctagon, AlertTriangle, Info, ShieldCheck, type LucideIcon } from 'lucide-react';
 import type { Severity } from '../../engine/rulesEngine.ts';
 
+/**
+ * Icons and colours per severity. `label` is the English name, kept for callers not yet
+ * translated; UI code should use `t.common.labels.severity` / `t.health.acceptedRisk`.
+ */
 export const SEVERITY_STYLE: Record<
   Severity | 'accepted',
   { icon: LucideIcon; label: string; text: string; border: string; chip: string }
@@ -35,16 +39,18 @@ export const SEVERITY_STYLE: Record<
   },
 };
 
-export function scoreVerdict(score: number, hasCritical: boolean) {
+export type ScoreVerdict = 'critical' | 'healthy' | 'attention' | 'atRisk';
+
+/** Verdict key (label: `t.health.score.verdict[verdict]`) and colours for a health score. */
+export function scoreVerdict(
+  score: number,
+  hasCritical: boolean,
+): { verdict: ScoreVerdict; color: string; text: string } {
   const red = 'text-red-700 dark:text-red-400';
-  if (hasCritical) return { label: 'Critical issues', color: '#ef4444', text: red };
+  if (hasCritical) return { verdict: 'critical', color: '#ef4444', text: red };
   if (score >= 85)
-    return { label: 'Healthy', color: '#10b981', text: 'text-emerald-700 dark:text-emerald-400' };
+    return { verdict: 'healthy', color: '#10b981', text: 'text-emerald-700 dark:text-emerald-400' };
   if (score >= 60)
-    return {
-      label: 'Needs attention',
-      color: '#f59e0b',
-      text: 'text-amber-700 dark:text-amber-400',
-    };
-  return { label: 'At risk', color: '#ef4444', text: red };
+    return { verdict: 'attention', color: '#f59e0b', text: 'text-amber-700 dark:text-amber-400' };
+  return { verdict: 'atRisk', color: '#ef4444', text: red };
 }

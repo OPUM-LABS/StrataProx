@@ -8,6 +8,7 @@ import {
   type SdnProblem,
   usesVni,
 } from '../../engine/sdnGenerator.ts';
+import { useT } from '../../i18n/index.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { hostIp } from '../../lib/ipv4.ts';
 import { zodParser, type ParseResult } from '../../lib/parsers.ts';
@@ -46,15 +47,6 @@ function intParser(min: number, max: number, what: string) {
 const parseAsn = intParser(1, 4_294_967_295, 'AS number');
 const parseVni = intParser(1, MAX_VNI, 'VNI');
 
-const ZONE_DESCRIPTION: Record<SdnZoneType, string> = {
-  vlan: 'Tags guest traffic with 802.1Q VLANs on the VM bridge. Simplest choice when the switches carry the VLANs.',
-  vxlan:
-    'Layer-2 tunnels between the nodes over the existing network; no switch VLANs needed. Guests need a 50-byte smaller MTU.',
-  evpn: 'VXLAN plus BGP-EVPN: routed VNets with an anycast gateway on every node. For larger multi-tenant setups.',
-  simple:
-    'An isolated bridge per node with optional SNAT. No cross-node traffic — for labs and single hosts.',
-};
-
 export function SdnSection() {
   const config = useProject((s) => s.config);
   const updateSdn = useProject((s) => s.updateSdn);
@@ -63,29 +55,27 @@ export function SdnSection() {
   const sdn = config.network.sdn;
   const sdnPlan = useMemo(() => planSdn(config, plan), [config, plan]);
   const problems = useMemo(() => sdnProblems(config, plan), [config, plan]);
+  const t = useT();
+  const s = t.wizard.sdn;
 
   return (
-    <FormSection
-      field="network.sdn"
-      title="SDN zone & VNets"
-      description="Guest networks managed cluster-wide by Proxmox SDN. The commands are generated in the Config preview."
-    >
+    <FormSection field="network.sdn" title={s.title} description={s.description}>
       <Segmented
-        label="Zone type"
+        label={s.zoneType}
         variant="cards"
         columns={4}
         value={sdn.zoneType}
         onChange={(zoneType) => updateSdn({ zoneType })}
-        options={SDN_ZONE_TYPES.map((t) => ({
-          value: t,
-          label: SDN_ZONE_LABEL[t],
-          description: ZONE_DESCRIPTION[t],
-          badge: t === 'vlan' ? 'Recommended' : undefined,
+        options={SDN_ZONE_TYPES.map((z) => ({
+          value: z,
+          label: SDN_ZONE_LABEL[z],
+          description: s.zoneDescription[z],
+          badge: z === 'vlan' ? s.recommended : undefined,
         }))}
       />
 
       <div className="grid gap-5 sm:grid-cols-3">
-        <Field label="Zone ID" hint="Up to 8 lowercase letters/digits.">
+        <Field label={s.zoneId} hint={s.zoneIdHint}>
           {(id, hint) => (
             <ValidatedInput
               id={id}
@@ -99,7 +89,7 @@ export function SdnSection() {
         </Field>
         {sdn.zoneType === 'evpn' && (
           <>
-            <Field label="BGP AS number" hint="Private range 64512–65534 or 4200000000+.">
+            <Field label={s.asn} hint={s.asnHint}>
               {(id, hint) => (
                 <ValidatedInput
                   id={id}
@@ -111,7 +101,7 @@ export function SdnSection() {
                 />
               )}
             </Field>
-            <Field label="VRF VNI" hint="Routes between the VNets; must differ from VNet VNIs.">
+            <Field label={s.vrfVni} hint={s.vrfVniHint}>
               {(id, hint) => (
                 <ValidatedInput
                   id={id}
@@ -131,30 +121,29 @@ export function SdnSection() {
         <p className="text-xs text-slate-600 dark:text-slate-400">
           {sdnPlan.type === 'vlan' && (
             <>
-              VNets are created on <code translate="no">{sdnPlan.bridge}</code>; allow their VLAN
-              tags on the switch ports.
+              {s.vlanBefore}
+              <code translate="no">{sdnPlan.bridge}</code>
+              {s.vlanAfter}
             </>
           )}
           {usesVni(sdnPlan.type) && (
             <>
-              Tunnels run between the management addresses{' '}
-              <code translate="no">{sdnPlan.peers.join(', ')}</code>; guest MTU{' '}
-              <strong>{sdnPlan.mtu}</strong>.
-              {sdnPlan.type === 'evpn' &&
-                ` Exit nodes: ${sdnPlan.exitNodes.join(', ')} (route traffic out of the overlay).`}
+              {s.tunnelsBefore}
+              <code translate="no">{sdnPlan.peers.join(', ')}</code>
+              {s.tunnelsMtu}
+              <strong>{sdnPlan.mtu}</strong>
+              {s.tunnelsEnd}
+              {sdnPlan.type === 'evpn' && s.exitNodes(sdnPlan.exitNodes.join(', '))}
             </>
           )}
-          {sdnPlan.type === 'simple' &&
-            'Each node gets its own isolated bridge; the gateway lives on the node itself.'}
+          {sdnPlan.type === 'simple' && s.simpleNote}
         </p>
       )}
 
       <div className="flex flex-col gap-3">
-        <h3 className="text-sm font-medium text-slate-700 dark:text-slate-200">VNets</h3>
+        <h3 className="text-sm font-medium text-slate-700 dark:text-slate-200">{s.vnets}</h3>
         {sdn.vnets.length === 0 && (
-          <p className="text-sm text-slate-600 dark:text-slate-400">
-            No VNets yet — add one for each guest network.
-          </p>
+          <p className="text-sm text-slate-600 dark:text-slate-400">{s.noVnets}</p>
         )}
         <ul className="flex flex-col gap-3">
           {sdn.vnets.map((v, i) => (
@@ -173,7 +162,7 @@ export function SdnSection() {
             onClick={() => addVnet()}
             disabled={sdn.vnets.length >= MAX_VNETS}
           >
-            Add VNet
+            {s.addVnet}
           </Button>
         </div>
       </div>
@@ -182,7 +171,7 @@ export function SdnSection() {
         <Callout>
           {problems
             .filter((p) => !p.vnet)
-            .map((p) => p.message)
+            .map((p) => t.rules.network.sdnProblem(p.text))
             .join('; ')}
         </Callout>
       )}
@@ -204,13 +193,14 @@ function VnetRow({
   const updateVnet = useProject((s) => s.updateVnet);
   const removeVnet = useProject((s) => s.removeVnet);
   const base = useId();
+  const t = useT();
+  const s = t.wizard.sdn;
   const update = (patch: Partial<Vnet>) => updateVnet(index, patch);
   const vni = usesVni(zoneType);
   const parseTag = useMemo(
     () => (vni ? intParser(1, MAX_VNI, 'VNI') : intParser(1, 4094, 'VLAN tag')),
     [vni],
   );
-  const label = (s: string) => `${s} of VNet ${index + 1}`;
   const cell = 'flex flex-col gap-1';
   const head = 'text-xs text-slate-600 dark:text-slate-400';
 
@@ -219,7 +209,7 @@ function VnetRow({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-[7rem_1fr_6rem] lg:grid-cols-[7rem_1fr_6rem_10rem_9rem_auto]">
         <div className={cell}>
           <label htmlFor={`${base}-id`} className={head}>
-            VNet ID
+            {s.vnetId}
           </label>
           <ValidatedInput
             id={`${base}-id`}
@@ -231,20 +221,20 @@ function VnetRow({
         </div>
         <div className={cell}>
           <label htmlFor={`${base}-alias`} className={head}>
-            Description
+            {s.vnetDescription}
           </label>
           <ValidatedInput
             id={`${base}-alias`}
             value={vnet.alias}
             parse={parseAlias}
             onCommit={(alias) => update({ alias })}
-            placeholder="Servers"
+            placeholder={s.aliasPlaceholder}
           />
         </div>
         {zoneType !== 'simple' ? (
           <div className={cell}>
             <label htmlFor={`${base}-tag`} className={head}>
-              {vni ? 'VNI' : 'VLAN tag'}
+              {vni ? s.vni : s.vlanTag}
             </label>
             <ValidatedInput
               id={`${base}-tag`}
@@ -259,7 +249,7 @@ function VnetRow({
         )}
         <div className={cell}>
           <label htmlFor={`${base}-subnet`} className={head}>
-            Subnet (optional)
+            {s.subnetOptional}
           </label>
           <ValidatedInput
             id={`${base}-subnet`}
@@ -272,7 +262,7 @@ function VnetRow({
         </div>
         <div className={cell}>
           <label htmlFor={`${base}-gw`} className={head}>
-            Gateway{routesOnNode(zoneType) ? '' : ' (IPAM only)'}
+            {routesOnNode(zoneType) ? s.gateway : s.gatewayIpamOnly}
           </label>
           <ValidatedInput
             id={`${base}-gw`}
@@ -297,7 +287,7 @@ function VnetRow({
           )}
           <Button
             variant="ghost"
-            aria-label={label('Remove')}
+            aria-label={s.removeVnetAria(index + 1)}
             icon={<Trash2 className="h-4 w-4" />}
             onClick={() => removeVnet(index)}
           />
@@ -314,7 +304,7 @@ function VnetRow({
                   : 'text-amber-800 dark:text-amber-400'
               }
             >
-              {p.message}
+              {t.rules.network.sdnProblem(p.text)}
             </li>
           ))}
         </ul>

@@ -1,5 +1,6 @@
 import { Minus, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { useT } from '../../i18n/index.ts';
 
 interface NumberStepperProps {
   id?: string;
@@ -31,6 +32,7 @@ export function NumberStepper({
     setDraft(String(value));
   }
 
+  const t = useT();
   const commit = (n: number) => onChange(Math.min(max, Math.max(min, n)));
 
   return (
@@ -40,7 +42,7 @@ export function NumberStepper({
         className={btn}
         onClick={() => commit(value - 1)}
         disabled={value <= min}
-        aria-label="Decrease"
+        aria-label={t.app.ui.decrease}
       >
         <Minus className="h-3.5 w-3.5" />
       </button>
@@ -66,7 +68,7 @@ export function NumberStepper({
         className={btn}
         onClick={() => commit(value + 1)}
         disabled={value >= max}
-        aria-label="Increase"
+        aria-label={t.app.ui.increase}
       >
         <Plus className="h-3.5 w-3.5" />
       </button>

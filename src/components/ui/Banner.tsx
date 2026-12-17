@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useT } from '../../i18n/index.ts';
 
 type Tone = 'error' | 'warning' | 'success' | 'info';
 
@@ -31,6 +32,7 @@ interface BannerProps {
 
 export function Banner({ tone, title, children, onDismiss }: BannerProps) {
   const { box, Icon } = TONES[tone];
+  const t = useT();
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
@@ -46,7 +48,7 @@ export function Banner({ tone, title, children, onDismiss }: BannerProps) {
           type="button"
           onClick={onDismiss}
           className="h-fit rounded p-0.5 opacity-70 hover:opacity-100"
-          aria-label="Dismiss"
+          aria-label={t.app.ui.dismiss}
         >
           <X className="h-4 w-4" />
         </button>

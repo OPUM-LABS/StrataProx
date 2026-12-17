@@ -1,6 +1,7 @@
 import { FileJson, FileText, Printer } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { exportMarkdown, markdownFileName } from '../../engine/markdownExport.ts';
+import { useT } from '../../i18n/index.ts';
 import { downloadText } from '../../lib/download.ts';
 import { printPlan } from '../../lib/printing.ts';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
@@ -20,6 +21,7 @@ export function ExportPanel() {
     [config, riskAcceptances, checklistState, includeConfigs],
   );
   const mdName = markdownFileName(config.meta.name);
+  const t = useT();
 
   return (
     <div className="flex flex-col gap-5">
@@ -27,25 +29,23 @@ export function ExportPanel() {
         <ExportCard
           icon={<FileText className="h-5 w-5" aria-hidden />}
           title="Markdown"
-          text="The full plan for a wiki, Git repository or ticket: summary, review, network, configs, guide and checklist with ticks."
+          text={t.output.export.markdownText}
         >
           <Button onClick={() => downloadText(mdName, markdown, 'text/markdown')}>
-            Download .md
+            {t.output.export.downloadMd}
           </Button>
         </ExportCard>
         <ExportCard
           icon={<Printer className="h-5 w-5" aria-hidden />}
-          title="Print / PDF"
-          text={
-            'A print layout of all sections and every node. Choose "Save as PDF" as the printer to get a PDF.'
-          }
+          title={t.output.export.printTitle}
+          text={t.output.export.printText}
         >
-          <Button onClick={printPlan}>Print…</Button>
+          <Button onClick={printPlan}>{t.output.export.print}</Button>
         </ExportCard>
         <ExportCard
           icon={<FileJson className="h-5 w-5" aria-hidden />}
-          title="Project file (JSON)"
-          text="Everything you entered, incl. accepted risks and checklist ticks. Re-import it via the top bar on any device."
+          title={t.output.export.jsonTitle}
+          text={t.output.export.jsonText}
         >
           <Button
             variant="ghost"
@@ -57,19 +57,21 @@ export function ExportPanel() {
               )
             }
           >
-            Download .json
+            {t.output.export.downloadJson}
           </Button>
         </ExportCard>
       </div>
 
+      <p className="text-xs text-slate-600 dark:text-slate-400">{t.output.export.englishOnly}</p>
+
       <Toggle
-        label="Include per-node config files in the Markdown"
-        description="Turn off for a shorter document on large clusters."
+        label={t.output.export.includeConfigs}
+        description={t.output.export.includeConfigsDescription}
         checked={includeConfigs}
         onChange={setIncludeConfigs}
       />
 
-      <CodeBlock title={`${mdName} — preview`} code={markdown} scroll />
+      <CodeBlock title={t.output.export.preview(mdName)} code={markdown} scroll />
     </div>
   );
 }

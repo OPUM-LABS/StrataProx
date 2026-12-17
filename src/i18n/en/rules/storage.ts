@@ -1,0 +1,181 @@
+import { MESH_MODE_LABEL } from '../../../model/labels.ts';
+import type { MeshMode } from '../../../model/schema.ts';
+
+/**
+ * Texts of the rules in src/engine/rules/storage.rules.ts, keyed by rule id (see cluster.ts).
+ * Sizes and percentages arrive pre-formatted (`15.4 TB`, `85 %`); host layouts come from
+ * describeHosts() (`pve1–pve3: 4 × 3.84 TB NVMe`).
+ */
+export const storage = {
+  // --- Ceph ----------------------------------------------------------------
+  'ceph.min-nodes': {
+    label: 'Ceph has enough nodes',
+    titleTooFew: (nodes: number) => `Ceph with ${nodes} node${nodes === 1 ? '' : 's'}`,
+    detailTooFew:
+      'Ceph needs at least 3 nodes (3 MONs for quorum, size=3/min_size=2 pools with host failure domain). With fewer nodes you must lower replication or failure domain, risking data loss and I/O freezes when a node is down. Use ZFS replication for 2 nodes instead.',
+    titleThree: '3-node Ceph cannot self-heal',
+    detailThree:
+      'Three nodes run size=3/min_size=2 pools fine, but after a node failure Ceph has nowhere to re-create the third copy and stays degraded until the node returns. A 4th node allows automatic recovery.',
+  },
+  'ceph.network-speed': {
+    label: 'Ceph network is fast enough',
+    titleSlow: (gbps: number) => `Ceph on ${gbps} GbE`,
+    detailSlow:
+      'Every write is replicated to other nodes over the network. Below 10 GbE, recovery after a disk or node failure takes hours and VM I/O suffers severely. Proxmox requires at least 10 GbE for Ceph.',
+    titleNvme: 'NVMe OSDs on 10 GbE',
+    detailNvme:
+      'A single NVMe drive can outrun a 10 GbE link, so the network caps write speed and makes recovery slow. Plan 25 GbE or faster for the Ceph network.',
+    titleMinimum: '10 GbE is the Ceph minimum',
+    detailMinimum:
+      'Enough for HDD and SATA SSD OSDs. With NVMe OSDs a single 10 GbE link becomes the bottleneck; 25 GbE or faster is recommended.',
+  },
+  'ceph.dedicated-network': {
+    label: 'Ceph traffic is separated',
+    title: 'Ceph without a dedicated network',
+    detail:
+      'Ceph replication and recovery share links with VM and Corosync traffic. Recovery bursts then cause VM latency spikes and Corosync token loss. Use dedicated NICs for Ceph (optionally a separate cluster network for OSD replication).',
+  },
+  'ceph.replicas': {
+    label: 'Ceph keeps three copies',
+    title: 'Ceph pool with only 2 copies',
+    detail:
+      'With size=2 a single failed disk leaves one copy. With min_size=2 all I/O on the affected PGs then stops until recovery; lowering min_size to 1 keeps VMs running but risks permanent data loss if that last copy fails or is corrupt. Proxmox recommends size=3/min_size=2.',
+  },
+  'ceph.capacity': {
+    label: 'Ceph has room for the planned data',
+    titleNoFit: (planned: string) => `${planned} does not fit into Ceph`,
+    titleFill: (planned: string, fill: string) => `${planned} fills Ceph to ${fill}`,
+    detailFull: (
+      usable: string,
+      copies: number,
+      nearfull: string,
+      full: string,
+      recommended: string,
+    ) =>
+      `The cluster holds at most ${usable} with ${copies} copies. Above ${nearfull} Ceph warns (nearfull) and at ${full} it blocks all writes. Add OSDs or larger disks; plan for at most ${recommended}.`,
+    titleHeadroom: (planned: string) => `${planned} leaves too little Ceph headroom`,
+    detailNodeLoss: (fill: string, usable: string, recommended: string) =>
+      `It fits (${fill} of ${usable} usable), but after a node failure the recovered data would push the remaining nodes past nearfull. Plan for at most ${recommended}.`,
+    detailOsdLoss: (fill: string, usable: string, recommended: string) =>
+      `It fits (${fill} of ${usable} usable), but after a disk failure the other disks in that node would run past nearfull. Plan for at most ${recommended}.`,
+    detailFillTarget: (fill: string, usable: string, recommended: string) =>
+      `It fits (${fill} of ${usable} usable), but there is no room left for growth, snapshots and rebalancing. Plan for at most ${recommended}.`,
+  },
+  'ceph.osd-count': {
+    label: 'Ceph has several OSDs per node',
+    titleAll: 'One OSD per node',
+    titleSome: (hostnames: string) => `One OSD on ${hostnames}`,
+    detail:
+      'A single failed disk then takes out a whole node’s copy, and Ceph spreads load over very few drives. Use at least two, ideally four or more OSDs per node of the same size.',
+  },
+  'ceph.uneven': {
+    label: 'Ceph nodes are balanced',
+    titleStranded: (stranded: string) => `${stranded} of Ceph raw capacity is unusable`,
+    detailStranded: (copies: number, hosts: string) =>
+      `Each node holds at most one copy of every object, so with ${copies} copies the larger nodes cannot be filled beyond what the smaller ones can mirror (${hosts}). Even out the nodes or add disks to the smaller ones.`,
+    titleUneven: 'Uneven Ceph nodes',
+    detailUneven: (hosts: string) =>
+      `${hosts}. Ceph weights OSDs by size, so larger nodes get more data and more I/O. Failure planning already accounts for losing the largest node.`,
+    detailUnevenMixed: (hosts: string) =>
+      `${hosts}. Ceph weights OSDs by size, so larger nodes get more data and more I/O, and mixed disk types make the slowest OSDs set the pace — use device classes (pveceph pool create … --crush_rule) to keep pools on one type. Failure planning already accounts for losing the largest node.`,
+  },
+  'ceph.media': {
+    label: 'Ceph OSD media suits VM disks',
+    title: 'HDD OSDs are slow for VM disks',
+    detail:
+      'Spinning disks give few IOPS and long recovery times. Put each OSD’s DB/WAL on an enterprise SSD/NVMe, or use HDD pools only for bulk data and backups.',
+  },
+  'ceph.hardware': {
+    label: 'Ceph hardware guidance',
+    title: 'Ceph needs raw disks',
+    detail:
+      'Use an HBA (or RAID controller in IT/passthrough mode) — never hardware RAID volumes as OSDs. Prefer enterprise SSDs/NVMe with power-loss protection, and plan RAM: roughly 4–8 GiB per OSD plus MON/MGR.',
+  },
+
+  // --- ZFS replication -----------------------------------------------------
+  'storage.zfs-replication-standalone': {
+    label: 'Replication has a target',
+    title: 'Replication needs a second node',
+    detail:
+      'Storage replication (pvesr) copies ZFS volumes between cluster nodes. On a standalone host this is plain local ZFS — backups are the only copy.',
+  },
+  'storage.zfs-replication-rpo': {
+    label: 'Replication data-loss window understood',
+    title: 'HA with ZFS replication may lose recent writes',
+    detail:
+      'Replication is asynchronous (shortest interval 1 minute). When HA recovers a guest on another node it starts from the last replicated snapshot; changes since then are lost. Suitable where an RPO of minutes is acceptable.',
+  },
+  'storage.zfs-replication-scale': {
+    label: 'Replication fits cluster size',
+    title: (nodes: number) => `ZFS replication across ${nodes} nodes`,
+    detail:
+      'Each replication job targets specific nodes and each guest must be replicated to every node HA may move it to. This grows quickly and wastes capacity; for larger clusters Ceph or shared storage is a better fit.',
+  },
+
+  // --- Shared storage ------------------------------------------------------
+  'storage.multipath': {
+    label: 'SAN has multiple paths',
+    title: 'Single path to the SAN',
+    detail:
+      'One cable, HBA, switch or controller port failure makes every LUN disappear and freezes all guests. Configure at least two independent paths with multipath-tools.',
+  },
+  'storage.shared-lvm': {
+    label: 'Shared LVM limitations',
+    title: 'Use thick LVM on shared LUNs',
+    detailPve9:
+      'Put a shared (thick) LVM volume group on the multipath device — LVM-thin is not cluster-safe. PVE 9 adds snapshots on shared LVM as a technology preview (volume chains); on older setups there are no VM snapshots on this storage.',
+    detailPve8:
+      'Put a shared (thick) LVM volume group on the multipath device — LVM-thin is not cluster-safe. Shared LVM on PVE 8 does not support VM snapshots.',
+  },
+  'spof.nas': {
+    label: 'Shared storage is not a single point of failure',
+    titleNas: 'The NAS is a single point of failure',
+    titleSan: 'The SAN is a single point of failure',
+    detail:
+      'HA protects against node failures, but every guest disk lives on one external system. Make sure it has redundant controllers, power and network paths — otherwise its outage stops the whole cluster.',
+  },
+
+  // --- Boot disk -----------------------------------------------------------
+  'spof.boot-disk': {
+    label: 'Boot disk is mirrored',
+    title: 'Single boot disk',
+    detailCluster:
+      'A failed OS disk takes the node down and requires a reinstall and re-join. A ZFS RAID1 mirror (selectable in the installer) avoids this for the price of a second small SSD.',
+    detailStandalone:
+      'A failed OS disk takes down the only host and every guest on it. Use a ZFS RAID1 mirror (selectable in the installer).',
+  },
+
+  // --- Full mesh -----------------------------------------------------------
+  'mesh.port-count': {
+    label: 'Enough ports for the mesh',
+    title: 'Not enough NICs for a full mesh',
+    detail: (meshPorts: number, total: number, planned: number) =>
+      `Each node needs ${meshPorts} ports for the mesh plus at least one for management/VM/Corosync traffic — ${total} in total, but only ${planned} are planned.`,
+  },
+  'mesh.node-count': {
+    label: 'Mesh size',
+    title: (nodes: number) => `Full mesh with ${nodes} nodes`,
+    detail: (cables: number, ports: number) =>
+      `A full mesh needs ${cables} direct cables and ${ports} ports per node. It is the documented pattern for 3 nodes and gets impractical beyond that — use storage switches.`,
+  },
+  'mesh.routing-mode': {
+    label: 'Mesh survives a cable failure',
+    title: (mode: MeshMode) => `${MESH_MODE_LABEL[mode]} mesh`,
+    detailRouted:
+      'With static routes a broken cable cuts the two nodes off from each other; traffic is not rerouted via the third node. FRR (OpenFabric or OSPF) reroutes automatically.',
+    detailBroadcast:
+      'A broadcast bond sends every packet on all mesh ports, halving usable bandwidth. FRR (OpenFabric or OSPF) uses each link point-to-point and reroutes on failure.',
+  },
+  'mesh.external-storage': {
+    label: 'Mesh fits the storage type',
+    title: 'A node-to-node mesh cannot reach external storage',
+    detail:
+      'A full mesh only connects the cluster nodes with each other (Ceph, ZFS replication, migration). A SAN or NAS needs a switched storage network.',
+  },
+  'mesh.corosync': {
+    label: 'Mesh operating notes',
+    title: 'Full mesh: plan for growth and keep Corosync separate',
+    detail:
+      'Adding a node later means re-cabling to switches. Do not run Corosync only over the mesh — use it at most as an additional link besides a switched Corosync network.',
+  },
+};

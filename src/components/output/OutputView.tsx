@@ -7,6 +7,7 @@ import {
   Vote,
   type LucideIcon,
 } from 'lucide-react';
+import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { ConfigPreview } from './ConfigPreview.tsx';
 import { Checklist } from './Checklist.tsx';
@@ -16,13 +17,13 @@ import { QDeviceGuideView } from './QDeviceGuideView.tsx';
 import { Summary } from './Summary.tsx';
 import type { OutputTab } from '../../lib/hashNav.ts';
 
-const TABS: { id: OutputTab; label: string; icon: LucideIcon }[] = [
-  { id: 'summary', label: 'Summary', icon: LayoutDashboard },
-  { id: 'network', label: 'Network matrix', icon: Network },
-  { id: 'config', label: 'Config preview', icon: Code2 },
-  { id: 'checklist', label: 'Checklist', icon: ClipboardList },
-  { id: 'qdevice', label: 'QDevice guide', icon: Vote },
-  { id: 'export', label: 'Export', icon: Download },
+const TABS: { id: OutputTab; icon: LucideIcon }[] = [
+  { id: 'summary', icon: LayoutDashboard },
+  { id: 'network', icon: Network },
+  { id: 'config', icon: Code2 },
+  { id: 'checklist', icon: ClipboardList },
+  { id: 'qdevice', icon: Vote },
+  { id: 'export', icon: Download },
 ];
 
 interface OutputViewProps {
@@ -33,21 +34,23 @@ interface OutputViewProps {
 /** Deployment plan dashboard. */
 export function OutputView({ tab, onTabChange }: OutputViewProps) {
   const config = useProject((s) => s.config);
-  const current = TABS.find((t) => t.id === tab)!;
+  const t = useT();
 
   return (
     <div className="flex flex-col gap-4">
       <header>
-        <p className="font-mono text-xs text-accent-700 dark:text-accent-400">Deployment plan</p>
+        <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
+          {t.output.view.eyebrow}
+        </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">{config.meta.name}</h1>
       </header>
 
       <div
         role="tablist"
-        aria-label="Deployment plan sections"
+        aria-label={t.output.view.sections}
         className="flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800"
       >
-        {TABS.map(({ id, label, icon: Icon }) => (
+        {TABS.map(({ id, icon: Icon }) => (
           <button
             key={id}
             role="tab"
@@ -61,12 +64,12 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
             }`}
           >
             <Icon className="h-4 w-4" aria-hidden />
-            {label}
+            {t.output.view.tabs[id]}
           </button>
         ))}
       </div>
 
-      <section role="tabpanel" aria-label={current.label}>
+      <section role="tabpanel" aria-label={t.output.view.tabs[tab]}>
         {tab === 'summary' ? (
           <Summary />
         ) : tab === 'checklist' ? (

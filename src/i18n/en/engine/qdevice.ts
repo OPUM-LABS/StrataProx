@@ -1,0 +1,98 @@
+/** Texts produced by src/engine/qdeviceGuide.ts. */
+export const qdevice = {
+  /** Shown as the place where a command runs ("On `witness`:"). */
+  witnessHost: 'witness',
+  verdict: {
+    notApplicable:
+      'A standalone node has no quorum to protect — this guide applies to clusters only.',
+    discouraged: (nodes: number) =>
+      `With ${nodes} nodes the cluster already has a clear majority. A QDevice would get ${nodes - 1} votes (LMS algorithm) and become a single point of failure — the Proxmox docs advise against it.`,
+    required: (ha: boolean) =>
+      `A 2-node cluster loses quorum as soon as one node is down: /etc/pve turns read-only, guests cannot be started${ha ? ' and HA cannot fail anything over' : ''}. A QDevice adds the third vote.`,
+    recommended: (nodes: number) =>
+      `With ${nodes} nodes a split into two equal halves leaves neither side quorate. A QDevice breaks the tie (ffsplit algorithm, 1 vote).`,
+  },
+  how: {
+    title: 'How it works',
+    daemon:
+      'The QDevice is not a cluster member: it runs no guests and stores no data. Each node runs the corosync-qdevice daemon, which talks to corosync-qnetd on the external witness over TCP port 5403 and adds its vote to the cluster.',
+    votes: (nodes: number, total: number, quorum: number, twoNode: boolean) =>
+      `With ${nodes} nodes + QDevice there are ${total} votes and ${quorum} are needed for quorum.${twoNode ? ' The cluster stays quorate when either one node or the witness fails — but not when one node and the witness fail at the same time.' : ''}`,
+    latency:
+      'The witness only needs a reliable network path to the nodes; unlike Corosync itself it tolerates higher latency, so it can live in another room or site.',
+  },
+  witness: {
+    title: 'Choose the witness host',
+    intro: 'Any small, always-on Debian-based machine that is independent from the cluster:',
+    pbs: 'Your Proxmox Backup Server host — a common and supported choice, it is already always-on.',
+    pi: 'A Raspberry Pi or small mini-PC running Debian.',
+    vm: 'A VM on a NAS or another hypervisor — never a VM on this cluster itself, it would go down with it.',
+    power: 'Ideally on separate power and a different switch than at least one of the nodes.',
+    missingIp:
+      'Enter the witness IP in the wizard (Cluster & Compute) to fill it into the commands below.',
+  },
+  witnessInstall: {
+    title: 'Prepare the witness',
+    intro:
+      'Install the qnetd server and allow TCP 5403 from the nodes. The setup command logs in as root via SSH once to exchange certificates; afterwards only port 5403 is used, so you can disable root SSH again.',
+    sshComment: (host: string) => `# give ${host} root SSH access to the witness (key-based)`,
+    sshCheckComment: '# must succeed without a password prompt',
+    firewall: (ips: string) => `Firewall on the witness: allow TCP 5403 from ${ips}.`,
+  },
+  nodesInstall: {
+    title: 'Install the client on every node',
+    intro: 'The corosync-qdevice package must be installed on all cluster nodes before the setup.',
+  },
+  setup: {
+    title: 'Connect the QDevice',
+    intro:
+      'Run the setup once, from any one node, while all nodes are online and the cluster is quorate. It creates the TLS certificates, distributes them and starts corosync-qdevice on every node.',
+  },
+  verify: {
+    title: 'Verify',
+    intro: 'The QDevice now appears as an extra vote. Check on any node and on the witness:',
+    expectedComment: '# expected (excerpt):',
+    membershipComment: '#   Membership: each node shows "A,V,NMW" in the Qdevice column,',
+    qdeviceLineComment: '#   plus a line "0x00000000  1  Qdevice"',
+    qnetdToolComment: '# lists the cluster and all nodes',
+  },
+  ha: {
+    titleTwoNode: 'HA with two nodes',
+    title: 'Configure HA',
+    intro:
+      'HA needs storage that is available on the surviving node and a working fence mechanism. Proxmox fences with a watchdog (softdog by default): a node with active HA guests that loses quorum resets itself after about a minute, so the other side can safely take over.',
+    replication:
+      'ZFS replication: replicate every HA guest to the other node (Guest → Replication). On failover the guest starts from the last replica — changes since then are lost, so choose a short schedule (e.g. */5).',
+    cephTwoNode:
+      'Ceph with two nodes cannot keep 3 replicas or 3 monitors — use ZFS replication or shared storage for a 2-node cluster.',
+    shared:
+      'Shared storage: the guest disks are reachable from both nodes, failover loses no data.',
+    resourcesPve9:
+      'Add the guests as HA resources (Datacenter → HA → Resources); node preferences are set with HA rules (node affinity).',
+    resources:
+      'Add the guests as HA resources (Datacenter → HA → Resources), optionally with an HA group for node preferences.',
+    shutdownPolicy:
+      'Set "ha: shutdown_policy=migrate" so planned reboots move HA guests away first.',
+    watchdog:
+      'Optional: use the BMC hardware watchdog instead of softdog — WATCHDOG_MODULE=ipmi_watchdog in /etc/default/pve-ha-manager, then reboot.',
+  },
+  test: {
+    title: 'Test failure scenarios',
+    intro: 'Test each case once before going into production, and note how long recovery took:',
+    witnessDown: (remaining: number, total: number) =>
+      `Witness down (stop corosync-qnetd): the cluster stays quorate with ${remaining} of ${total} votes.`,
+    nodeDown: (other: string, first: string, ha: boolean) =>
+      `${other} hard-off (via BMC): ${first} stays quorate with the witness${ha ? `; after the fencing delay (~2–3 min) HA guests start on ${first}` : ''}.`,
+    nodeAndWitnessDown: (other: string, first: string, ha: boolean) =>
+      `${other} and the witness down together: ${first} loses quorum${ha ? ' and, if it runs HA guests, fences itself (reboot)' : ''}. This is expected — avoid planned work on the witness while a node is down.`,
+  },
+  maintenance: {
+    title: 'Maintenance and changes',
+    updates: 'Updates on the witness can be done any time both nodes are up.',
+    nodeChanges:
+      'Before adding or removing a cluster node, remove the QDevice first and set it up again afterwards (only if the new node count is even).',
+    move: 'To move the witness: pvecm qdevice remove, then pvecm qdevice setup <new IP>.',
+    emergency:
+      'Emergency only: if a single node is left and the witness is gone, "pvecm expected 1" makes it quorate again. Use it only when you are certain the other node is really off — otherwise both sides can write and you risk split-brain.',
+  },
+};

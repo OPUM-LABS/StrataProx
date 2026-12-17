@@ -2,8 +2,8 @@ import { Activity, CheckCircle2, ChevronDown } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import { derive, describeNics } from '../../model/derive.ts';
-import { PRIMARY_STORAGE_LABEL } from '../../model/labels.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { FindingCard } from '../health/FindingCard.tsx';
 import { RiskDialog } from '../health/RiskDialog.tsx';
@@ -12,6 +12,8 @@ import { SEVERITY_STYLE } from '../health/severity.ts';
 
 /** Live "Architecture Health & Warnings" sidebar. */
 export function HealthSidebar() {
+  const locale = useLocale();
+  const t = useT();
   const evaluation = useEvaluation();
   const config = useProject((s) => s.config);
   const acceptRisk = useProject((s) => s.acceptRisk);
@@ -29,28 +31,34 @@ export function HealthSidebar() {
 
   const cardProps = { onAccept: setAccepting, onRevoke: revokeRisk };
 
+  const tf = t.health.sidebar.facts;
   const facts: [string, string][] = [
-    ['Topology', d.isCluster ? `${d.nodeCount}-node cluster` : 'Standalone node'],
+    [tf.topology, d.isCluster ? tf.nodeCluster(d.nodeCount) : tf.standalone],
     [
-      'Corosync votes',
-      d.isCluster ? `${d.expectedVotes}${d.hasQDevice ? ' (incl. QDevice)' : ''}` : '—',
+      tf.corosyncVotes,
+      d.isCluster
+        ? d.hasQDevice
+          ? tf.votesInclQDevice(d.expectedVotes)
+          : String(d.expectedVotes)
+        : '—',
     ],
-    ['Quorum', d.isCluster ? `${d.quorum} votes` : '—'],
-    ['Tolerated node failures', String(d.toleratedNodeFailures)],
-    ['HA capable', d.haCapable ? 'Yes' : 'No'],
-    ['NICs per node', `${d.totalNics} (${describeNics(config)})`],
-    ['Primary storage', PRIMARY_STORAGE_LABEL[config.storage.primary]],
+    [tf.quorum, d.isCluster ? tf.votes(d.quorum) : '—'],
+    [tf.toleratedFailures, String(d.toleratedNodeFailures)],
+    [tf.haCapable, d.haCapable ? t.common.yes : t.common.no],
+    [tf.nicsPerNode, `${d.totalNics} (${describeNics(config, locale)})`],
+    [tf.primaryStorage, t.common.labels.primaryStorage[config.storage.primary]],
   ];
+  const ts = t.health.sidebar;
 
   return (
-    <aside aria-label="Architecture health" className="print:hidden">
+    <aside aria-label={ts.ariaLabel} className="print:hidden">
       <details
         open
         className="group rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60"
       >
         <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 lg:pointer-events-none">
           <Activity className="h-4 w-4 text-accent-700 dark:text-accent-400" aria-hidden />
-          <h2 className="flex-1 text-sm font-semibold">Architecture Health</h2>
+          <h2 className="flex-1 text-sm font-semibold">{ts.title}</h2>
           <span className="flex gap-1 lg:hidden">
             {counts.critical > 0 && <Chip tone="critical">{counts.critical}</Chip>}
             {counts.warning > 0 && <Chip tone="warning">{counts.warning}</Chip>}
@@ -65,44 +73,44 @@ export function HealthSidebar() {
           <div className="flex flex-col gap-3">
             <ScoreRing score={score} hasCritical={counts.critical > 0} />
             <div className="flex flex-wrap gap-1.5" aria-live="polite">
-              <Chip tone="critical">{counts.critical} critical</Chip>
-              <Chip tone="warning">
-                {counts.warning} warning{counts.warning === 1 ? '' : 's'}
-              </Chip>
-              <Chip tone="info">{counts.info} tips</Chip>
-              {counts.accepted > 0 && <Chip tone="accepted">{counts.accepted} accepted</Chip>}
+              <Chip tone="critical">{ts.criticalCount(counts.critical)}</Chip>
+              <Chip tone="warning">{ts.warningCount(counts.warning)}</Chip>
+              <Chip tone="info">{ts.tipCount(counts.info)}</Chip>
+              {counts.accepted > 0 && (
+                <Chip tone="accepted">{ts.acceptedCount(counts.accepted)}</Chip>
+              )}
             </div>
           </div>
 
           {critical.length + warnings.length === 0 && (
             <p className="flex items-center gap-2 rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="h-4 w-4" aria-hidden />
-              No open critical issues or warnings.
+              {ts.allClear}
             </p>
           )}
 
-          <Group title="Critical" count={critical.length}>
+          <Group title={ts.groupCritical} count={critical.length}>
             {critical.map((f) => (
               <FindingCard key={f.ruleId} finding={f} {...cardProps} />
             ))}
           </Group>
-          <Group title="Warnings" count={warnings.length}>
+          <Group title={ts.groupWarnings} count={warnings.length}>
             {warnings.map((f) => (
               <FindingCard key={f.ruleId} finding={f} {...cardProps} />
             ))}
           </Group>
-          <Group title="Accepted risks" count={accepted.length}>
+          <Group title={ts.groupAccepted} count={accepted.length}>
             {accepted.map((f) => (
               <FindingCard key={f.ruleId} finding={f} {...cardProps} />
             ))}
           </Group>
-          <Group title="Recommendations" count={infos.length} collapsible>
+          <Group title={ts.groupRecommendations} count={infos.length} collapsible>
             {infos.map((f) => (
               <FindingCard key={f.ruleId} finding={f} {...cardProps} />
             ))}
           </Group>
 
-          <Collapsible title={`Passed checks (${passed.length})`}>
+          <Collapsible title={ts.passedChecks(passed.length)}>
             <ul className="flex flex-col gap-1 text-xs text-slate-600 dark:text-slate-400">
               {passed.map((r) => (
                 <li key={r.id} className="flex items-center gap-1.5">
@@ -113,7 +121,7 @@ export function HealthSidebar() {
             </ul>
           </Collapsible>
 
-          <Collapsible title="Cluster facts">
+          <Collapsible title={ts.clusterFacts}>
             <dl className="flex flex-col gap-1.5 text-xs">
               {facts.map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3">
@@ -158,13 +166,15 @@ function Group({
   collapsible?: boolean;
   children: ReactNode;
 }) {
+  const t = useT();
   if (count === 0) return null;
   const list = <ul className="flex flex-col gap-2">{children}</ul>;
-  if (collapsible) return <Collapsible title={`${title} (${count})`}>{list}</Collapsible>;
+  if (collapsible)
+    return <Collapsible title={t.health.sidebar.withCount(title, count)}>{list}</Collapsible>;
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-400">
-        {title} ({count})
+        {t.health.sidebar.withCount(title, count)}
       </h3>
       {list}
     </section>

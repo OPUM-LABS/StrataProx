@@ -1,5 +1,8 @@
+import { rules as enRules } from '../i18n/en/rules/index.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
 import { containsIp, ipToInt, networkCidr, parseCidr } from '../lib/ipv4.ts';
-import type { ProjectConfig, SdnZoneType, Vnet } from '../model/schema.ts';
+import type { ProjectConfig, SdnZoneType, TrafficRole, Vnet } from '../model/schema.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp } from './networkRenderer.ts';
 
@@ -32,10 +35,26 @@ export interface SdnPlan {
   vnets: Vnet[];
 }
 
+/** What is wrong, as data; each language turns it into a sentence (t.rules.network.sdnProblem). */
+export type SdnProblemText =
+  | { code: 'noVnets'; zone: string }
+  | { code: 'duplicateId'; id: string }
+  | { code: 'duplicateTag'; id: string; other: string; tag: number }
+  | { code: 'tagRange'; id: string; tag: number }
+  | { code: 'infraVlan'; id: string; tag: number; role: TrafficRole }
+  | { code: 'gatewayWithoutSubnet'; id: string }
+  | { code: 'gatewayOutside'; id: string; gateway: string; subnet: string }
+  | { code: 'gatewayReserved'; id: string; gateway: string }
+  | { code: 'infraOverlap'; id: string; subnet: string; role: TrafficRole; infraSubnet: string }
+  | { code: 'vnetOverlap'; id: string; other: string }
+  | { code: 'noGateway'; id: string; zone: SdnZoneType };
+
 export interface SdnProblem {
   /** `critical` = the configuration cannot be applied as is; `warning` = risky. */
   severity: 'critical' | 'warning';
   vnet?: string;
+  text: SdnProblemText;
+  /** English sentence; also part of the acceptance fingerprint, so it must stay English. */
   message: string;
 }
 
@@ -75,12 +94,12 @@ export function sdnProblems(config: ProjectConfig, plan: NetworkPlan): SdnProble
   if (config.network.stack !== 'sdn') return [];
   const { zoneType, zoneId, vnets } = config.network.sdn;
   const problems: SdnProblem[] = [];
-  const crit = (message: string, vnet?: string) =>
-    problems.push({ severity: 'critical', message, vnet });
-  const warn = (message: string, vnet?: string) =>
-    problems.push({ severity: 'warning', message, vnet });
+  const add = (severity: SdnProblem['severity'], text: SdnProblemText, vnet?: string) =>
+    problems.push({ severity, text, message: enRules.network.sdnProblem(text), vnet });
+  const crit = (text: SdnProblemText, vnet?: string) => add('critical', text, vnet);
+  const warn = (text: SdnProblemText, vnet?: string) => add('warning', text, vnet);
 
-  if (vnets.length === 0) crit(`Zone ${zoneId} has no VNets — guests cannot attach to it`);
+  if (vnets.length === 0) crit({ code: 'noVnets', zone: zoneId });
 
   const seenIds = new Set<string>();
   const seenTags = new Map<number, string>();
@@ -91,30 +110,30 @@ export function sdnProblems(config: ProjectConfig, plan: NetworkPlan): SdnProble
   );
 
   for (const v of vnets) {
-    if (seenIds.has(v.id)) crit(`VNet ID ${v.id} is used twice`, v.id);
+    if (seenIds.has(v.id)) crit({ code: 'duplicateId', id: v.id }, v.id);
     seenIds.add(v.id);
 
     if (zoneType !== 'simple') {
       const other = seenTags.get(v.tag);
-      if (other) crit(`${v.id} and ${other} use the same tag ${v.tag}`, v.id);
+      if (other) crit({ code: 'duplicateTag', id: v.id, other, tag: v.tag }, v.id);
       seenTags.set(v.tag, v.id);
       if (zoneType === 'vlan' && v.tag > 4094)
-        crit(`${v.id}: VLAN tag ${v.tag} is above 4094 (VLAN zones use 802.1Q IDs)`, v.id);
+        crit({ code: 'tagRange', id: v.id, tag: v.tag }, v.id);
       if (zoneType === 'vlan' && infraVlans.has(v.tag))
-        warn(
-          `${v.id} uses VLAN ${v.tag}, which also carries the host’s own ${infraVlans.get(v.tag)} traffic — guests would join that network`,
-          v.id,
-        );
+        warn({ code: 'infraVlan', id: v.id, tag: v.tag, role: infraVlans.get(v.tag)! }, v.id);
     }
 
-    if (v.gateway && !v.subnet) crit(`${v.id}: a gateway needs a subnet`, v.id);
+    if (v.gateway && !v.subnet) crit({ code: 'gatewayWithoutSubnet', id: v.id }, v.id);
     if (v.subnet && v.gateway) {
       const { network, size } = parseCidr(v.subnet);
       const g = ipToInt(v.gateway);
       if (!containsIp(v.subnet, v.gateway))
-        crit(`${v.id}: gateway ${v.gateway} is outside ${networkCidr(v.subnet)}`, v.id);
+        crit(
+          { code: 'gatewayOutside', id: v.id, gateway: v.gateway, subnet: networkCidr(v.subnet) },
+          v.id,
+        );
       else if (size > 2 && (g === network || g === network + size - 1))
-        crit(`${v.id}: gateway ${v.gateway} is the network or broadcast address`, v.id);
+        crit({ code: 'gatewayReserved', id: v.id, gateway: v.gateway }, v.id);
     }
     if (v.subnet) {
       const clash = infra.find(
@@ -122,18 +141,21 @@ export function sdnProblems(config: ProjectConfig, plan: NetworkPlan): SdnProble
       );
       if (clash)
         warn(
-          `${v.id}: subnet ${networkCidr(v.subnet)} overlaps the ${clash.role} network ${networkCidr(clash.subnet)}`,
+          {
+            code: 'infraOverlap',
+            id: v.id,
+            subnet: networkCidr(v.subnet),
+            role: clash.role,
+            infraSubnet: networkCidr(clash.subnet),
+          },
           v.id,
         );
       const twin = vnets.find((o) => o !== v && o.subnet && overlaps(o.subnet, v.subnet));
       if (twin && vnets.indexOf(twin) > vnets.indexOf(v))
-        crit(`${v.id} and ${twin.id} have overlapping subnets`, v.id);
+        crit({ code: 'vnetOverlap', id: v.id, other: twin.id }, v.id);
     }
     if (routesOnNode(zoneType) && (!v.subnet || !v.gateway))
-      warn(
-        `${v.id}: ${SDN_ZONE_LABEL[zoneType]} zones route on the nodes — without a subnet and gateway its guests cannot leave the VNet`,
-        v.id,
-      );
+      warn({ code: 'noGateway', id: v.id, zone: zoneType }, v.id);
   }
   return problems;
 }
@@ -141,27 +163,32 @@ export function sdnProblems(config: ProjectConfig, plan: NetworkPlan): SdnProble
 const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 /** `pvesh` commands that create the zone, VNets and subnets, then apply the config. */
-export function renderSdnCommands(config: ProjectConfig, plan: NetworkPlan): string | null {
+export function renderSdnCommands(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale = 'en',
+): string | null {
+  const t = MESSAGES[locale].engine.network.sdn;
   const sdn = planSdn(config, plan);
   if (!sdn) return null;
   const nodes = allNodes(config);
   const lines: string[] = [
-    `# Proxmox SDN — ${SDN_ZONE_LABEL[sdn.type]} zone "${sdn.zoneId}" with ${sdn.vnets.length} VNet${sdn.vnets.length === 1 ? '' : 's'}`,
-    `# Cluster-wide: run once on any node (or use Datacenter → SDN in the GUI).`,
+    t.header(SDN_ZONE_LABEL[sdn.type], sdn.zoneId, sdn.vnets.length),
+    t.clusterWide,
   ];
 
   if (sdn.type === 'evpn') {
     lines.push(
       '',
-      `# EVPN needs FRR's python tools on every node:`,
-      `apt install frr-pythontools   # on ${nodes.length === 1 ? 'the node' : nodes.map((n) => n.hostname).join(', ')}`,
+      t.evpnTools,
+      `apt install frr-pythontools   ${t.onNodes(nodes.map((n) => n.hostname))}`,
       '',
-      `# BGP-EVPN controller (peers = all nodes' management addresses)`,
+      t.evpnController,
       `pvesh create /cluster/sdn/controllers --controller ${EVPN_CONTROLLER_ID} --type evpn --asn ${config.network.sdn.evpnAsn} --peers ${sdn.peers.join(',')}`,
     );
   }
 
-  lines.push('', '# Zone');
+  lines.push('', t.zone);
   const zoneOpts: string[] = [`--zone ${sdn.zoneId}`, `--type ${sdn.type}`];
   if (sdn.type === 'vlan') zoneOpts.push(`--bridge ${sdn.bridge}`);
   if (sdn.type === 'vxlan') zoneOpts.push(`--peers ${sdn.peers.join(',')}`);
@@ -189,25 +216,28 @@ export function renderSdnCommands(config: ProjectConfig, plan: NetworkPlan): str
     }
   }
 
-  lines.push(
-    '',
-    '# Apply (reloads the network on every node), then check the status',
-    'pvesh set /cluster/sdn',
-    'pvesh get /cluster/resources --type sdn',
-  );
+  lines.push('', t.apply, 'pvesh set /cluster/sdn', 'pvesh get /cluster/resources --type sdn');
   return lines.join('\n') + '\n';
 }
 
 /** One line for the summary, e.g. “VLAN zone guests on vmbr0 · 2 VNets (100, 200)”. */
-export function describeSdn(config: ProjectConfig, plan: NetworkPlan): string | null {
+export function describeSdn(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale = 'en',
+): string | null {
+  const t = MESSAGES[locale].engine.network.sdn;
   const sdn = planSdn(config, plan);
   if (!sdn) return null;
-  const where =
-    sdn.type === 'vlan'
-      ? ` on ${sdn.bridge}`
-      : sdn.type === 'simple'
-        ? ' (per node)'
-        : ` over ${sdn.peers.length} peer${sdn.peers.length === 1 ? '' : 's'}, MTU ${sdn.mtu}`;
-  const tags = sdn.type === 'simple' ? '' : ` (${sdn.vnets.map((v) => v.tag).join(', ')})`;
-  return `${SDN_ZONE_LABEL[sdn.type]} zone ${sdn.zoneId}${where} · ${sdn.vnets.length} VNet${sdn.vnets.length === 1 ? '' : 's'}${tags}`;
+  const zone = SDN_ZONE_LABEL[sdn.type];
+  const count = sdn.vnets.length;
+  const tags = sdn.vnets.map((v) => v.tag).join(', ');
+  switch (sdn.type) {
+    case 'vlan':
+      return t.summaryVlan(zone, sdn.zoneId, sdn.bridge, count, tags);
+    case 'simple':
+      return t.summarySimple(zone, sdn.zoneId, count);
+    default:
+      return t.summaryOverlay(zone, sdn.zoneId, sdn.peers.length, sdn.mtu, count, tags);
+  }
 }

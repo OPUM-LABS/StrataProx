@@ -1,49 +1,45 @@
 import { Cable, Info } from 'lucide-react';
 import { addressRange } from '../../engine/networkRenderer.ts';
-import { describeLink, roleLabel } from '../../engine/networkGenerator.ts';
+import { describeLink } from '../../engine/networkGenerator.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
-import { MESH_MODE_LABEL } from '../../model/labels.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 
 const th = 'px-3 py-2 text-left text-xs font-medium text-slate-600 dark:text-slate-400';
 const td = 'px-3 py-2 align-top';
 
-const PURPOSE_LABEL: Record<string, string> = {
-  frontend: 'VM bridge (vmbr0)',
-  storage: 'Storage / migration',
-  cephCluster: 'Ceph cluster network',
-  management: 'Management',
-  corosync: 'Corosync (dedicated)',
-  unused: 'Unused',
-};
-
 /** Network & VLAN allocation matrix (PLAN.md §9). */
 export function NetworkMatrix() {
+  const locale = useLocale();
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
+  const t = useT();
+  const roleLabel = (role: keyof typeof t.common.labels.trafficRole) =>
+    t.common.labels.trafficRole[role];
   const linkLabel = (name: string) => {
-    if (name === 'mesh') return plan.mesh ? `Full mesh: ${plan.mesh.ports.join(' + ')}` : 'mesh';
+    if (name === 'mesh')
+      return plan.mesh ? t.output.network.fullMesh(plan.mesh.ports.join(' + ')) : 'mesh';
     const l = plan.links.find((x) => x.name === name);
-    return l ? describeLink(l) : name;
+    return l ? describeLink(l, locale) : name;
   };
 
   return (
     <div className="flex flex-col gap-6">
       <Section
-        title="Traffic & VLAN allocation"
-        description="Which interface carries each traffic type, identical on every node; addresses increment per node."
+        title={t.output.network.trafficTitle}
+        description={t.output.network.trafficDescription}
       >
         <table className="w-full min-w-[760px] text-sm">
           <thead className="border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className={th}>Traffic</th>
-              <th className={th}>Interface</th>
-              <th className={th}>Physical carrier</th>
-              <th className={th}>VLAN</th>
-              <th className={th}>Subnet</th>
-              <th className={th}>Node addresses</th>
-              <th className={th}>MTU</th>
+              <th className={th}>{t.output.network.colTraffic}</th>
+              <th className={th}>{t.output.network.colInterface}</th>
+              <th className={th}>{t.output.network.colCarrier}</th>
+              <th className={th}>{t.output.network.colVlan}</th>
+              <th className={th}>{t.output.network.colSubnet}</th>
+              <th className={th}>{t.output.network.colAddresses}</th>
+              <th className={th}>{t.output.network.colMtu}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
@@ -55,10 +51,10 @@ export function NetworkMatrix() {
                 </td>
                 <td className={`${td} text-xs`}>{linkLabel(a.link)}</td>
                 <td translate="no" className={`${td} font-mono text-xs`}>
-                  {a.vlan ?? 'untagged'}
+                  {a.vlan ?? t.output.network.untagged}
                   {a.role === 'vm' && a.vlan !== null && (
                     <span className="block font-sans text-[11px] text-slate-600 dark:text-slate-400">
-                      per guest NIC
+                      {t.output.network.perGuestNic}
                     </span>
                   )}
                 </td>
@@ -69,7 +65,7 @@ export function NetworkMatrix() {
                   {a.hostAddressed ? addressRange(config, plan, a.role) : '—'}
                   {a.sharesAddressWith && (
                     <span className="block font-sans text-[11px] text-slate-600 dark:text-slate-400">
-                      shares {roleLabel(a.sharesAddressWith)} address
+                      {t.output.network.sharesAddress(roleLabel(a.sharesAddressWith))}
                     </span>
                   )}
                 </td>
@@ -82,15 +78,15 @@ export function NetworkMatrix() {
         </table>
       </Section>
 
-      <Section title="Physical ports (per node)">
+      <Section title={t.output.network.portsTitle}>
         <table className="w-full min-w-[560px] text-sm">
           <thead className="border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className={th}>NIC</th>
-              <th className={th}>Speed</th>
-              <th className={th}>Member of</th>
-              <th className={th}>Purpose</th>
-              <th className={th}>MTU</th>
+              <th className={th}>{t.output.network.colNic}</th>
+              <th className={th}>{t.output.network.colSpeed}</th>
+              <th className={th}>{t.output.network.colMemberOf}</th>
+              <th className={th}>{t.output.network.colPurpose}</th>
+              <th className={th}>{t.output.network.colMtu}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
@@ -114,8 +110,8 @@ export function NetworkMatrix() {
                   </td>
                   <td className={`${td} text-xs`}>
                     {inMesh
-                      ? 'Direct node-to-node link (see cabling)'
-                      : link?.purposes.map((p) => PURPOSE_LABEL[p]).join(', ')}
+                      ? t.output.network.meshLink
+                      : link?.purposes.map((p) => t.output.network.purpose[p]).join(', ')}
                   </td>
                   <td translate="no" className={`${td} font-mono text-xs`}>
                     {inMesh ? plan.mesh!.mtu : (link?.mtu ?? 1500)}
@@ -129,16 +125,16 @@ export function NetworkMatrix() {
 
       {plan.mesh && (
         <Section
-          title={`Mesh cabling — ${MESH_MODE_LABEL[plan.mesh.mode]}`}
-          description="Connect these ports directly with DAC/fibre cables; no switch in between."
+          title={t.output.network.cablingTitle(t.common.labels.meshMode[plan.mesh.mode])}
+          description={t.output.network.cablingDescription}
           icon={<Cable className="h-4 w-4" aria-hidden />}
         >
           <table className="w-full min-w-[420px] text-sm">
             <thead className="border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className={th}>Cable</th>
-                <th className={th}>From</th>
-                <th className={th}>To</th>
+                <th className={th}>{t.output.network.colCable}</th>
+                <th className={th}>{t.output.network.colFrom}</th>
+                <th className={th}>{t.output.network.colTo}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
@@ -163,7 +159,10 @@ export function NetworkMatrix() {
       )}
 
       {plan.notes.length > 0 && (
-        <Section title="Notes on this layout" icon={<Info className="h-4 w-4" aria-hidden />}>
+        <Section
+          title={t.output.network.notesTitle}
+          icon={<Info className="h-4 w-4" aria-hidden />}
+        >
           <ul className="list-disc space-y-1.5 px-8 py-3 text-sm text-slate-700 dark:text-slate-300">
             {plan.notes.map((n) => (
               <li key={n}>{n}</li>

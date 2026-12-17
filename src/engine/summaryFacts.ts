@@ -1,166 +1,183 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_LABEL, describeNics } from '../model/derive.ts';
 import { describeSdn } from './sdnGenerator.ts';
-import { CEPH_MEDIA_LABEL, cephCapacity, describeHosts, formatTb, pct } from './cephCapacity.ts';
-import {
-  BACKUP_SOLUTION_LABEL,
-  MESH_MODE_LABEL,
-  PBS_PLACEMENT_LABEL,
-  PRIMARY_STORAGE_LABEL,
-} from '../model/labels.ts';
+import { cephCapacity, describeHosts, formatTb, pct } from './cephCapacity.ts';
 import type { ProjectConfig } from '../model/schema.ts';
-import { roleLabel, type NetworkPlan } from './networkGenerator.ts';
+import type { NetworkPlan } from './networkGenerator.ts';
 
 export interface FactGroup {
   title: string;
   facts: [string, string][];
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
 /** Architecture facts shown in the Summary tab and in exports. */
-export function summaryFacts(config: ProjectConfig, plan: NetworkPlan): FactGroup[] {
+export function summaryFacts(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale = 'en',
+): FactGroup[] {
+  const m = MESSAGES[locale];
+  const t = m.engine.summary;
+  const L = t.labels;
+  const v = t.values;
+  const labels = m.common.labels;
   const d = plan.derived;
   const { cluster, network, storage, backup } = config;
   const prefix = network.addressing.nodeNamePrefix;
   const bonds = plan.links.filter((l) => l.kind === 'bond');
   const vlanIds = [
-    ...new Set(plan.assignments.map((a) => a.vlan).filter((v): v is number => v !== null)),
+    ...new Set(plan.assignments.map((a) => a.vlan).filter((id): id is number => id !== null)),
   ].sort((a, b) => a - b);
   const corosync = plan.assignments.filter((a) => a.role.startsWith('corosync'));
   const features = [
-    backup.features.gpuPassthrough && 'GPU passthrough',
-    backup.features.nestedVirt && 'nested virtualization',
-    backup.features.vlanAwareBridges && 'VLAN-aware bridges',
+    backup.features.gpuPassthrough && v.gpuPassthrough,
+    backup.features.nestedVirt && v.nestedVirt,
+    backup.features.vlanAwareBridges && v.vlanAwareBridges,
   ].filter(Boolean);
 
   return [
     {
-      title: 'Cluster & compute',
+      title: t.groups.cluster,
       facts: [
+        [L.topology, d.isCluster ? v.cluster(d.nodeCount, cluster.clusterName) : v.standalone],
         [
-          'Topology',
-          d.isCluster ? `${d.nodeCount}-node cluster “${cluster.clusterName}”` : 'Standalone node',
-        ],
-        [
-          'Nodes',
+          L.nodes,
           `${prefix}1${d.nodeCount > 1 ? ` … ${prefix}${d.nodeCount}` : ''}.${network.addressing.domain}`,
         ],
         [
-          'Quorum',
+          L.quorum,
           d.isCluster
-            ? `${d.expectedVotes} votes${d.hasQDevice ? ` (incl. QDevice${cluster.qdeviceAddress ? ` ${cluster.qdeviceAddress}` : ''})` : ''}, ${d.quorum} required`
-            : '—',
+            ? v.quorum(d.expectedVotes, d.hasQDevice, cluster.qdeviceAddress, d.quorum)
+            : t.dash,
         ],
-        ['Tolerated failures', plural(d.toleratedNodeFailures, 'node')],
-        [
-          'Proxmox VE',
-          `${config.meta.pveVersion}.x · ${backup.repository === 'enterprise' ? 'enterprise' : 'no-subscription'} repository`,
-        ],
+        [L.toleratedFailures, v.nodeCount(d.toleratedNodeFailures)],
+        [L.pve, v.pve(config.meta.pveVersion, backup.repository === 'enterprise')],
       ],
     },
     {
-      title: 'Network',
+      title: t.groups.network,
       facts: [
-        ['NICs per node', describeNics(config)],
+        [L.nicsPerNode, describeNics(config, locale)],
         [
-          'Bonds',
+          L.bonds,
           bonds.length
             ? bonds
-                .map((b) => `${b.name} (2× ${NIC_SPEED_LABEL[b.members[0]!.speed]}, ${b.bondMode})`)
+                .map((b) =>
+                  v.bond(
+                    b.name,
+                    m.common.num(NIC_SPEED_LABEL[b.members[0]!.speed]),
+                    b.bondMode ?? '',
+                  ),
+                )
                 .join(', ')
-            : 'none',
+            : v.none,
         ],
         [
-          'VLANs',
+          L.vlans,
           network.switch.vlan8021q
             ? vlanIds.length
               ? vlanIds.join(', ')
-              : 'none used'
-            : 'not available',
+              : v.noneUsed
+            : v.notAvailable,
         ],
         [
-          'Corosync',
+          L.corosync,
           corosync.length
             ? corosync
-                .map((a) => `${roleLabel(a.role).replace('Corosync ', '')} on ${a.iface}`)
+                .map((a) => v.corosyncOn(a.role === 'corosync0' ? 'link0' : 'link1', a.iface))
                 .join(', ')
-            : '—',
+            : t.dash,
         ],
-        [
-          'Stack',
-          network.stack === 'sdn' ? 'Proxmox SDN on Linux bridges' : 'Linux bridges & bonds',
-        ],
+        [L.stack, network.stack === 'sdn' ? v.stackSdn : v.stackLinux],
         ...(network.stack === 'sdn'
-          ? ([['SDN', describeSdn(config, plan) ?? '—']] as [string, string][])
+          ? ([[L.sdn, describeSdn(config, plan, locale) ?? t.dash]] as [string, string][])
           : []),
       ],
     },
     {
-      title: 'Storage',
+      title: t.groups.storage,
       facts: [
-        ['Primary', PRIMARY_STORAGE_LABEL[storage.primary]],
+        [L.primary, labels.primaryStorage[storage.primary]],
         ...(storage.primary === 'shared-block'
           ? ([
               [
-                'SAN',
-                `${storage.sharedBlockProtocol === 'fc' ? 'Fibre Channel' : 'iSCSI'}, ${plural(storage.multipathPaths, 'path')}`,
+                L.san,
+                v.san(
+                  storage.sharedBlockProtocol === 'fc' ? 'Fibre Channel' : 'iSCSI',
+                  storage.multipathPaths,
+                ),
               ],
             ] as [string, string][])
           : []),
-        ...(storage.primary === 'ceph' ? cephFacts(config) : []),
+        ...(storage.primary === 'ceph' ? cephFacts(config, locale) : []),
         ...(storage.primary === 'shared-file'
-          ? ([['Protocol', storage.sharedFileProtocol.toUpperCase()]] as [string, string][])
+          ? ([[L.protocol, storage.sharedFileProtocol.toUpperCase()]] as [string, string][])
           : []),
         [
-          'Storage network',
+          L.storageNetwork,
           plan.mesh
-            ? `Full mesh, ${MESH_MODE_LABEL[plan.mesh.mode]}`
+            ? v.fullMesh(labels.meshMode[plan.mesh.mode])
             : storage.dedicatedStorageNetwork
-              ? 'Dedicated'
-              : 'Shared with other traffic',
+              ? v.dedicated
+              : v.shared,
         ],
-        ['Boot disks', storage.bootDisk === 'zfs-mirror' ? 'ZFS RAID1 mirror' : 'Single disk'],
+        [L.bootDisks, storage.bootDisk === 'zfs-mirror' ? v.bootZfsMirror : v.bootSingle],
       ],
     },
     {
-      title: 'Backup & operations',
+      title: t.groups.backup,
       facts: [
-        ['Backup', BACKUP_SOLUTION_LABEL[backup.solution]],
+        [L.backup, labels.backupSolution[backup.solution]],
         ...(d.usesPbs
-          ? ([['PBS placement', PBS_PLACEMENT_LABEL[backup.pbsPlacement]]] as [string, string][])
+          ? ([[L.pbsPlacement, labels.pbsPlacement[backup.pbsPlacement]]] as [string, string][])
           : []),
         [
-          'Offsite copy',
+          L.offsiteCopy,
           backup.solution === 'none'
-            ? '—'
+            ? t.dash
             : backup.offsiteCopy || (d.usesPbs && backup.pbsPlacement === 'remote')
-              ? 'Yes'
-              : 'No',
+              ? v.yes
+              : v.no,
         ],
-        ['Features', features.join(', ') || 'none'],
+        [L.features, features.join(', ') || v.none],
       ],
     },
   ];
 }
 
-function cephFacts(config: ProjectConfig): [string, string][] {
+function cephFacts(config: ProjectConfig, locale: Locale): [string, string][] {
+  const m = MESSAGES[locale];
+  const t = m.engine.summary;
+  const tb = (x: number) => m.common.num(formatTb(x));
   const cap = cephCapacity(config);
   return [
     [
-      'Ceph OSDs',
+      t.labels.cephOsds,
       cap.uniform
-        ? `${cap.osdCount} × ${formatTb(cap.osdSizeTb)} ${CEPH_MEDIA_LABEL[cap.media]} (${plural(cap.osdsPerNode, 'OSD')} per node)`
-        : `${cap.osdCount} OSDs — ${describeHosts(cap)}`,
+        ? t.values.osdsUniform(
+            cap.osdCount,
+            tb(cap.osdSizeTb),
+            m.common.labels.cephMedia[cap.media],
+            cap.osdsPerNode,
+          )
+        : t.values.osdsMixed(cap.osdCount, describeHosts(cap, locale)),
     ],
     [
-      'Ceph capacity',
-      `${formatTb(cap.rawTb)} raw · ${formatTb(cap.usableTb)} usable (size ${cap.size}/min ${cap.minSize}) · plan ≤ ${formatTb(cap.recommendedTb)}${cap.strandedTb > 0.01 ? ` · ${formatTb(cap.strandedTb)} raw unusable (uneven nodes)` : ''}`,
+      t.labels.cephCapacity,
+      t.values.cephCapacity(
+        tb(cap.rawTb),
+        tb(cap.usableTb),
+        cap.size,
+        cap.minSize,
+        tb(cap.recommendedTb),
+        cap.strandedTb > 0.01 ? tb(cap.strandedTb) : null,
+      ),
     ],
     ...(cap.plannedTb === null || cap.plannedFill === null
       ? []
-      : ([['Planned data', `${formatTb(cap.plannedTb)} (${pct(cap.plannedFill)} of usable)`]] as [
-          string,
-          string,
-        ][])),
+      : ([
+          [t.labels.plannedData, t.values.plannedData(tb(cap.plannedTb), pct(cap.plannedFill))],
+        ] as [string, string][])),
   ];
 }

@@ -1,5 +1,6 @@
 import { LayoutTemplate, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { useT } from '../../i18n/index.ts';
 import { SAMPLES, type Sample } from '../../model/samples.ts';
 
 interface SamplesDialogProps {
@@ -11,6 +12,7 @@ interface SamplesDialogProps {
 /** "Start from a sample" picker. Native <dialog> for focus trapping and Esc. */
 export function SamplesDialog({ open, onPick, onClose }: SamplesDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const t = useT();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -30,44 +32,47 @@ export function SamplesDialog({ open, onPick, onClose }: SamplesDialogProps) {
       <div className="flex items-center gap-2 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
         <LayoutTemplate className="h-4 w-4 text-accent-700 dark:text-accent-400" aria-hidden />
         <h2 id="samples-title" className="flex-1 text-sm font-semibold">
-          Start from a sample project
+          {t.app.samples.title}
         </h2>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={t.app.samples.close}
           className="rounded p-1 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
       <ul className="grid gap-3 p-5 sm:grid-cols-2">
-        {SAMPLES.map((s) => (
-          <li key={s.id}>
-            <button
-              type="button"
-              onClick={() => onPick(s)}
-              className="flex h-full w-full flex-col gap-1.5 rounded-lg border border-slate-200 p-4 text-left transition-colors hover:border-accent-500 hover:bg-accent-500/5 focus-visible:border-accent-500 dark:border-slate-700"
-            >
-              <span className="text-sm font-semibold">{s.title}</span>
-              <span className="text-xs text-slate-600 dark:text-slate-400">{s.description}</span>
-              <span className="mt-auto flex flex-wrap gap-1 pt-1">
-                {s.tags.map((t) => (
-                  <span
-                    key={t}
-                    className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                  >
-                    {t}
-                  </span>
-                ))}
-              </span>
-            </button>
-          </li>
-        ))}
+        {SAMPLES.map((s) => {
+          const text = t.app.samples.items[s.id] ?? s;
+          return (
+            <li key={s.id}>
+              <button
+                type="button"
+                onClick={() => onPick(s)}
+                className="flex h-full w-full flex-col gap-1.5 rounded-lg border border-slate-200 p-4 text-left transition-colors hover:border-accent-500 hover:bg-accent-500/5 focus-visible:border-accent-500 dark:border-slate-700"
+              >
+                <span className="text-sm font-semibold">{text.title}</span>
+                <span className="text-xs text-slate-600 dark:text-slate-400">
+                  {text.description}
+                </span>
+                <span className="mt-auto flex flex-wrap gap-1 pt-1">
+                  {s.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
-      <p className="px-5 pb-4 text-xs text-slate-600 dark:text-slate-400">
-        Loading a sample replaces the current project. Export it first if you want to keep it.
-      </p>
+      <p className="px-5 pb-4 text-xs text-slate-600 dark:text-slate-400">{t.app.samples.footer}</p>
     </dialog>
   );
 }
