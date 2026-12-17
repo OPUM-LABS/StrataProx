@@ -1,0 +1,449 @@
+# StrataProx — Implementation Plan
+
+> Proxmox VE Infrastructure Planner & Deployment Assistant
+> Local-first SPA · React + TypeScript + Tailwind (Vite) · deployed to GitHub Pages
+
+---
+
+## 1. Goals & Non-Goals
+
+**Goals**
+
+- Guided 4-step wizard that captures hardware and infrastructure constraints.
+- A pure, testable rule engine that validates the design against Proxmox VE best practices in real time.
+- Deterministic generators for: network role/VLAN matrix, `/etc/network/interfaces`, implementation checklist, Markdown report.
+- 100 % client-side: `localStorage` persistence, JSON import/export, print/PDF stylesheet.
+- Zero-config deployment to GitHub Pages.
+
+**Non-Goals (v1)**
+
+- No backend, no accounts, no telemetry.
+- No direct API calls to a real Proxmox host.
+- No per-node heterogeneous hardware (all nodes assumed identical in v1 — see §11).
+
+**Target platform:** Proxmox VE 9.x (Debian 13 "Trixie", Ceph Squid, deb822 `.sources` repo format). A `pveVersion` field (`8` | `9`) is kept in the model so generators can emit PVE 8 / Bookworm syntax too (see open question Q1).
+
+---
+
+## 2. Tech Stack
+
+| Concern                    | Choice                                                        | Why                                                                     |
+| -------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Build                      | Vite + React 19 + TypeScript (strict)                         | Fast, static output for Pages                                           |
+| Styling                    | Tailwind CSS v4 (`@tailwindcss/vite`)                         | Dark-first via `class` strategy, `print:` variant                       |
+| State                      | Zustand + `persist` middleware                                | Tiny, selector-based, built-in `localStorage` with versioned migrations |
+| Schema / import validation | Zod                                                           | One schema → TS types + safe JSON import                                |
+| Icons                      | `lucide-react`                                                | Clean infra-dashboard look                                              |
+| Code highlighting          | Small custom tokenizer for `interfaces` syntax (no heavy dep) | Keeps bundle small; syntax is simple                                    |
+| Tests                      | Vitest                                                        | Rule engine + generators are pure functions → snapshot & unit tests     |
+| Lint/format                | ESLint (flat config) + Prettier                               |                                                                         |
+
+No router library. Navigation = React state, mirrored to `location.hash` (`#/wizard/2`, `#/output/network`) so reload/deep-link works on GitHub Pages without 404s.
+
+---
+
+## 3. Project Structure
+
+```
+strataprox/
+├─ .github/workflows/deploy.yml
+├─ index.html
+├─ vite.config.ts                # base: './'
+├─ README.md
+├─ src/
+│  ├─ main.tsx / App.tsx
+│  ├─ model/
+│  │  ├─ schema.ts               # Zod schema + inferred ProjectConfig type
+│  │  ├─ defaults.ts             # default project + VLAN/IP defaults
+│  │  └─ migrations.ts           # schemaVersion upgrades for persisted/imported data
+│  ├─ store/
+│  │  └─ projectStore.ts         # Zustand store (config, checklist state, ui state)
+│  ├─ engine/
+│  │  ├─ rules/
+│  │  │  ├─ types.ts             # Rule, Finding, Severity
+│  │  │  ├─ cluster.rules.ts     # quorum, QDevice, HA
+│  │  │  ├─ network.rules.ts     # corosync, bonding, SPOF, switch
+│  │  │  ├─ storage.rules.ts     # ceph, zfs, shared storage
+│  │  │  ├─ backup.rules.ts      # PBS/Veeam, repos
+│  │  │  └─ features.rules.ts    # GPU, nested virt
+│  │  ├─ rulesEngine.ts          # registry + evaluate()
+│  │  ├─ networkGenerator.ts     # NIC → role/bond/bridge/VLAN plan + interfaces text
+│  │  ├─ checklistGenerator.ts   # conditional, ordered checklist
+│  │  └─ markdownExporter.ts     # full plan → Markdown
+│  ├─ components/
+│  │  ├─ layout/ (AppShell, TopBar, HealthSidebar)
+│  │  ├─ wizard/ (WizardNav, StepCluster, StepNetwork, StepStorage, StepBackup)
+│  │  ├─ output/ (Summary, NetworkMatrix, ConfigPreview, Checklist, ExportPanel)
+│  │  └─ ui/ (Card, Toggle, Segmented, NumberStepper, Badge, CodeBlock, Tooltip)
+│  ├─ lib/ (download.ts, hashNav.ts, clipboard.ts)
+│  └─ styles/ (index.css, print.css)
+└─ tests/ (rules.*.test.ts, networkGenerator.test.ts, checklist.test.ts)
+```
+
+---
+
+## 4. Data Model (`ProjectConfig`)
+
+```ts
+type NicSpeed = '1G' | '2.5G' | '10G' | '25G' | '40G' | '100G';
+
+interface ProjectConfig {
+  schemaVersion: 1;
+  meta: { name: string; pveVersion: 8 | 9; createdAt: string; updatedAt: string };
+
+  cluster: {
+    deployment: 'standalone' | 'cluster';
+    nodeCount: number; // 1..32 (UI: 1–16 stepper + "16+" free entry)
+    haRequired: boolean;
+    qdevice: 'none' | 'available'; // only prompted when nodeCount is even
+    clusterName: string; // default 'pve-cluster'
+  };
+
+  network: {
+    nicGroups: { count: number; speed: NicSpeed }[]; // e.g. [{2,'1G'},{2,'10G'}]
+    switch: {
+      vlan8021q: boolean;
+      lacp8023ad: boolean;
+      redundantSwitches: boolean; /* MLAG/stack */
+    };
+    stack: 'linux' | 'sdn';
+    jumboFramesStorage: boolean;
+    storageTopology: 'switched' | 'full-mesh'; // full-mesh = nodes directly cabled (no storage switch)
+    meshMode?: 'frr-openfabric' | 'frr-ospf' | 'routed-simple' | 'broadcast-bond';
+    addressing: {
+      // editable defaults, used by the generator
+      mgmtSubnet: string; // 10.10.10.0/24
+      gateway: string;
+      nodeNamePrefix: string; // pve
+      vlans: Record<TrafficRole, { id: number; subnet: string }>;
+    };
+  };
+
+  storage: {
+    primary: 'zfs-replication' | 'ceph' | 'shared-block' | 'shared-file';
+    sharedBlockProtocol?: 'iscsi' | 'fc';
+    sharedFileProtocol?: 'nfs' | 'smb';
+    bootDisk: 'single' | 'zfs-mirror';
+    dedicatedStorageNetwork: boolean;
+  };
+
+  backup: {
+    solution: 'none' | 'pbs' | 'veeam' | 'pbs+veeam';
+    pbsPlacement?: 'dedicated' | 'vm' | 'remote';
+    offsiteCopy: boolean;
+    repository: 'enterprise' | 'no-subscription';
+    features: { gpuPassthrough: boolean; nestedVirt: boolean; vlanAwareBridges: boolean };
+  };
+}
+
+type TrafficRole =
+  | 'management'
+  | 'corosync0'
+  | 'corosync1'
+  | 'vm'
+  | 'storage'
+  | 'cephPublic'
+  | 'cephCluster'
+  | 'migration'
+  | 'backup';
+```
+
+- Risk acceptances live next to the config (see §6.1):
+  `riskAcceptances: Record<ruleId, { reason: string; acceptedAt: string; fingerprint: string }>`.
+- Store persists `{ config, riskAcceptances, checklistState: Record<stepId, boolean>, ui: { step, tab } }` under key `strataprox:v1`.
+- JSON export = `{ app: 'strataprox', schemaVersion, config, riskAcceptances, checklistState }`. Import runs `migrations.ts` → Zod `safeParse` → shows a readable error list on failure (never partially applies).
+- Derived values (`isCluster`, `isEvenNodeCount`, `totalNics`, `fastestSpeed`, `hasRedundantNics`) live in one `derive(config)` helper so rules and generators share logic.
+
+---
+
+## 5. UI / UX
+
+**Layout (desktop ≥ 1280 px)** — three zones, dark-first (slate/zinc base, one accent colour, mono font for technical values):
+
+```
+┌──────────── TopBar: project name · Wizard | Output tabs · Import · Export · theme ─────────────┐
+│ Step rail │          Active step form / output view          │  Architecture Health sidebar   │
+│ 1 Cluster │                                                    │  Score ring (e.g. 72/100)      │
+│ 2 Network │                                                    │  ● 2 Critical  ● 3 Warnings     │
+│ 3 Storage │                                                    │  ● 4 Passed                     │
+│ 4 Backup  │                                                    │  [finding cards, grouped]       │
+└───────────┴────────────────────────────────────────────────────┴────────────────────────────────┘
+```
+
+- Tablet/mobile: step rail becomes top stepper; health sidebar becomes a collapsible bottom drawer with a severity badge.
+- Each step shows a per-step badge (red/yellow/green) based on findings whose `step` matches.
+- Conditional fields: QDevice question appears only when `deployment=cluster && nodeCount % 2 === 0`; node count locked to 1 for standalone; Ceph-specific hints appear only when Ceph is chosen.
+- NIC builder: rows of `[count] × [speed]` with add/remove; live total ("4 NICs: 2×1 GbE + 2×10 GbE").
+- Finding cards: severity icon, title, 1–2 line explanation, "Why it matters" expandable, a **"Fix" link** that jumps to the relevant step/field, and a docs link to the Proxmox wiki/admin guide.
+- Output view is available at any time ("live preview"); a banner shows if criticals remain.
+- Accessibility: keyboard-navigable controls, visible focus rings, colour + icon (not colour alone) for severity.
+
+---
+
+## 6. Rule Engine (`rulesEngine.ts`)
+
+```ts
+type Severity = 'critical' | 'warning' | 'info';
+interface Finding {
+  ruleId: string; severity: Severity; title: string; detail: string;
+  step: 1 | 2 | 3 | 4; field?: string; docs?: string;
+}
+interface Rule {
+  id: string; category: 'quorum' | 'network' | 'storage' | 'spof' | 'backup' | 'features';
+  appliesTo?: (c: ProjectConfig) => boolean;
+  evaluate: (c: ProjectConfig, d: Derived) => Finding[];
+}
+export const registry: Rule[] = [...clusterRules, ...networkRules, ...];
+export function evaluate(c): { findings: Finding[]; passed: string[]; score: number };
+```
+
+Adding a rule = add an object to a category file; it auto-registers. Score = 100 − (25 × critical) − (8 × warning), floored at 0. Evaluation is memoised on config identity (cheap anyway — dozens of rules).
+
+### Initial rule set
+
+| ID                               | Sev.                                         | Condition                                | Message (gist)                                                                                |
+| -------------------------------- | -------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `quorum.even-no-qdevice`         | ⚠ / 🔴 if 2 nodes + HA                       | cluster, even nodes, HA, no QDevice      | Losing half the votes loses quorum; add a QDevice (`corosync-qnetd` on an external host).     |
+| `quorum.two-node-ha`             | 🔴                                           | 2 nodes, HA, no QDevice                  | HA needs a majority; with 2 votes one failure stops HA entirely.                              |
+| `quorum.qdevice-odd`             | ⚠                                            | QDevice with odd node count              | Not recommended on odd clusters — adds no tie-break value and can reduce availability.        |
+| `quorum.ha-standalone`           | 🔴                                           | HA required + standalone/1 node          | HA requires ≥ 3 votes (3 nodes, or 2 + QDevice).                                              |
+| `quorum.large-cluster`           | ℹ / ⚠ >20                                    | nodes > 16                               | Corosync scale: dedicated redundant links mandatory, tune `token` timeouts.                   |
+| `ceph.min-nodes`                 | 🔴 <3, ⚠ =3                                  | Ceph                                     | Needs ≥ 3 nodes for `size=3/min_size=2`; 4+ allows self-healing after a node loss.            |
+| `ceph.network-speed`             | 🔴 <10G, ⚠ =10G with NVMe-style expectations | Ceph                                     | ≥ 10 GbE required; 25 GbE+ recommended.                                                       |
+| `ceph.dedicated-network`         | ⚠                                            | Ceph without dedicated storage net       | Ceph traffic sharing with VM/Corosync causes latency and fencing risk.                        |
+| `ceph.hw-raid`                   | ℹ                                            | Ceph                                     | Use HBA/IT-mode, no HW RAID; enterprise SSDs with PLP.                                        |
+| `corosync.no-dedicated-link`     | ⚠ (🔴 with HA + Ceph/ZFS on same link)       | cluster, no NIC dedicated to corosync    | Corosync needs low, stable latency (< 5 ms); storage/migration bursts cause HA self-fencing.  |
+| `corosync.no-redundant-link`     | ⚠                                            | cluster, only one corosync link possible | Configure link0 + link1 (knet) on separate physical NICs/switches.                            |
+| `corosync.on-bond-lacp`          | ℹ                                            | corosync only via LACP bond              | Prefer separate knet links over a bond; if bonded, use active-backup.                         |
+| `spof.single-nic`                | 🔴 with HA, ⚠ otherwise                      | total NICs = 1                           | Single NIC = network SPOF; also forces all traffic on one link.                               |
+| `spof.single-switch`             | ⚠                                            | cluster + HA, no redundant switches      | Switch failure takes down the whole cluster.                                                  |
+| `spof.boot-disk`                 | ⚠ (🔴 with HA)                               | bootDisk = single                        | Use ZFS RAID1 mirror for the OS.                                                              |
+| `spof.no-shared-storage-ha`      | 🔴                                           | HA + no shared/replicated storage path   | HA needs Ceph, shared storage, or ZFS replication.                                            |
+| `spof.shared-file-nas`           | ⚠                                            | NFS/SMB primary                          | The NAS itself is a SPOF unless it is HA.                                                     |
+| `storage.zfs-replication-rpo`    | ℹ                                            | zfs-replication + HA                     | Async: failover loses data since the last sync (min. interval 1 min).                         |
+| `storage.zfs-replication-nodes`  | ⚠                                            | zfs-replication on > 3–4 nodes           | Replication is pairwise; scales poorly — consider Ceph.                                       |
+| `storage.shared-block-multipath` | ⚠                                            | iSCSI/FC with < 2 paths                  | Configure `multipath-tools` with ≥ 2 paths; LVM (thick) on top, not LVM-thin.                 |
+| `storage.shared-block-snapshots` | ℹ                                            | shared-block                             | Shared LVM snapshots are limited (PVE 9: volume-chain snapshots tech preview).                |
+| `network.lacp-unsupported`       | ⚠                                            | bonds planned, switch lacks LACP         | Generator falls back to `active-backup`.                                                      |
+| `network.no-vlan`                | ⚠                                            | no 802.1Q                                | Traffic separation requires one NIC per role.                                                 |
+| `network.mtu-storage`            | ℹ                                            | dedicated storage net                    | Consider MTU 9000 end-to-end (switch + all nodes).                                            |
+| `network.sdn-prereqs`            | ℹ                                            | SDN                                      | SDN still needs underlying `interfaces`; EVPN needs FRR; VLAN zones need a VLAN-aware bridge. |
+| `backup.none`                    | 🔴                                           | no backup solution                       | No backup = no recovery.                                                                      |
+| `backup.pbs-vm-on-cluster`       | ⚠                                            | PBS as VM inside same cluster            | Cluster loss also loses backups; add sync to remote PBS.                                      |
+| `backup.no-offsite`              | ⚠                                            | no offsite copy                          | 3-2-1 rule.                                                                                   |
+| `backup.veeam-info`              | ℹ                                            | Veeam                                    | Requires Veeam B&R 12.2+ with Proxmox VE plugin; workers deployed as VMs on PVE.              |
+| `repo.no-subscription-prod`      | ℹ                                            | no-subscription + HA/production-size     | No-sub repo is less tested; enterprise recommended for production.                            |
+| `features.gpu-ha`                | ⚠                                            | GPU passthrough + HA                     | PCI passthrough VMs cannot live-migrate; use resource mappings and plan relocation.           |
+| `features.gpu-iommu`             | ℹ                                            | GPU passthrough                          | Enable VT-d/AMD-Vi in BIOS, IOMMU groups, vfio modules.                                       |
+| `features.nested-migration`      | ℹ                                            | nested virt                              | Requires CPU type `host` → live migration needs identical CPUs.                               |
+
+| `mesh.node-count` | ⚠ >3, 🔴 >5 | full-mesh | Each node needs (n−1) storage ports; mesh is the documented pattern for 3 nodes and does not scale — use switches. |
+| `mesh.port-count` | 🔴 | full-mesh, not enough NICs for (n−1) mesh ports + other roles | Not enough ports for a full mesh. |
+| `mesh.frr-recommended` | ℹ | full-mesh, mode ≠ FRR | Routed via FRR (OpenFabric/OSPF) survives a broken cable by rerouting via the third node; `routed-simple` and `broadcast-bond` do not. |
+| `mesh.expandability` | ℹ | full-mesh | Adding a 4th node later requires re-cabling and a switched storage network. |
+
+Every rule has unit tests for: fires / does not fire / severity escalation.
+
+### 6.1 Risk override ("I understand the risk")
+
+Not-recommended setups (2-node Ceph, Ceph on 1 GbE, no QDevice, single boot disk…) may still work for labs, so **the wizard never blocks input**. Instead, each finding can be **accepted**:
+
+- Finding card → "Accept risk" → dialog showing the full risk explanation, a mandatory free-text justification, and a confirm checkbox ("I understand this configuration is not supported/recommended and may cause data loss or downtime").
+- Rule metadata: `overridable: boolean` (default `true`). Findings that are physically impossible rather than risky (e.g. HA on a single node, mesh without enough ports) are `overridable: false` — they can't be accepted, only fixed.
+- An acceptance stores a **fingerprint** of the inputs that triggered it (e.g. `nodes=2,speed=1G`). If those inputs change, the acceptance is invalidated and the finding reappears — so accepting "Ceph on 2 nodes" doesn't silently cover "Ceph on 1 node".
+- Accepted findings move to an **"Accepted risks"** section in the sidebar (amber outline, not hidden), count half towards the score penalty, and are **listed prominently in the Summary, Markdown export and PDF** with the user's justification — the generated docs always show that the design deviates from best practice.
+- Generators still produce output for overridden configs (e.g. Ceph pool with `size=2/min_size=2` comment explaining why `min_size=1` is never generated).
+
+### 6.2 Direct-connected hyper-converged (full-mesh) networking
+
+For small hyper-converged clusters (typically 3 nodes, Ceph) the storage network is often cabled **directly node-to-node without a switch**. The Storage step offers "Storage network topology: Switched / Full mesh (direct-attached)", and the generator supports the methods from the Proxmox "Full Mesh Network for Ceph Server" guide:
+
+| Mode                             | How                                                                                                        | Notes                                                                                                                                                                             |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **FRR OpenFabric** (recommended) | `frr` + `fabricd`, IPv4/IPv6 loopback per node (`/32`), mesh ports as point-to-point, `frr.conf` generated | Reroutes over the third node on link failure; PVE 9 offers this natively as an **SDN Fabric** (OpenFabric/OSPF) — generator emits GUI steps for PVE 9 and an `frr.conf` for PVE 8 |
+| **FRR OSPF**                     | `ospfd`, point-to-point interfaces                                                                         | Same resilience, more familiar to network engineers                                                                                                                               |
+| Routed (simple)                  | static `/32` routes per peer in `interfaces`                                                               | No failover if a cable breaks                                                                                                                                                     |
+| Broadcast bond                   | `bond-mode broadcast` over mesh ports                                                                      | Simple, but wastes bandwidth and no rerouting                                                                                                                                     |
+
+Generator output for mesh mode: per-node `interfaces` stanzas for the mesh ports (MTU 9000), loopback address, `/etc/frr/daemons` change (`fabricd=yes` / `ospfd=yes`), `/etc/frr/frr.conf`, `pveceph init --network <mesh subnet>`, and checklist steps (install/enable `frr`, `vtysh -c 'show openfabric topology'`, cable-pull test). Corosync must **not** run solely over the mesh; the rule engine flags this.
+
+---
+
+## 7. Network Generator (`networkGenerator.ts`)
+
+Two stages, both pure:
+
+1. **`planNetwork(config) → NetworkPlan`** — role assignment
+2. **`renderInterfaces(plan, nodeIndex) → string`** — `/etc/network/interfaces` text (ifupdown2 syntax)
+
+### 7.1 NIC naming
+
+NICs are named `nic0 … nicN` (ordered fastest-last from the user's groups). PVE 9 can pin names to exactly this scheme (`pve-network-interface-pinning generate`); for PVE 8 the preview notes "replace with your actual names (`ip link`)". A mapping table in the UI lets users rename them (e.g. `eno1`, `enp65s0f0np0`) — optional, v1.1.
+
+### 7.2 Role-assignment algorithm (deterministic)
+
+1. Group NICs by speed; pair identical-speed NICs into bond candidates.
+2. Decide bond mode: `802.3ad` if switch LACP (+ `redundantSwitches` for cross-switch MLAG), else `active-backup`.
+3. Assign roles by priority:
+   - **Corosync link0** → slowest dedicated NIC if ≥ 3 NICs, else VLAN on mgmt.
+   - **Corosync link1** → a different physical path from link0 (other NIC/bond).
+   - **Storage / Ceph** → fastest bond (or fastest NIC); Ceph public + cluster on separate VLANs/bonds when enough NICs.
+   - **VM traffic + Management** → `vmbr0` on remaining bond (VLAN-aware if enabled).
+   - **Migration** → fastest non-storage path (or VLAN on storage bond), set via `datacenter.cfg`.
+4. Without 802.1Q, every role needs its own interface; unmet roles produce findings fed back to the rule engine.
+
+Pre-built profiles cover the common cases and are covered by snapshot tests:
+
+| NICs                | Layout                                                                                                               |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 1×any               | `vmbr0` on nic0, VLAN-aware; mgmt untagged, corosync/storage as VLANs (🔴 SPOF)                                      |
+| 2× same             | `bond0` (nic0+nic1) → `vmbr0` VLAN-aware; corosync link0 on VLAN, link1 on mgmt                                      |
+| 2×1G + 2×10G        | nic0 → corosync link0 (dedicated); nic1 → mgmt + corosync link1; `bond0`(10G) → `vmbr0` VM + storage/migration VLANs |
+| 4×10G+              | `bond0` → `vmbr0` (mgmt+VM); `bond1` → storage/Ceph + migration; corosync link0/1 as VLANs on both bonds             |
+| 2×1G + 4×25G (Ceph) | nic0/nic1 → corosync link0/link1; `bond0` → `vmbr0`; `bond1` → Ceph public+cluster (MTU 9000)                        |
+
+### 7.3 Output template (example for 2×1G + 2×10G, LACP, VLAN-aware)
+
+```
+auto lo
+iface lo inet loopback
+
+iface nic0 inet manual
+iface nic1 inet manual
+iface nic2 inet manual
+iface nic3 inet manual
+
+# Corosync link0 – dedicated
+auto nic0
+iface nic0 inet static
+        address 10.10.20.11/24
+
+auto bond0
+iface bond0 inet manual
+        bond-slaves nic2 nic3
+        bond-miimon 100
+        bond-mode 802.3ad
+        bond-xmit-hash-policy layer3+4
+
+auto vmbr0
+iface vmbr0 inet static
+        address 10.10.10.11/24
+        gateway 10.10.10.1
+        bridge-ports bond0
+        bridge-stp off
+        bridge-fd 0
+        bridge-vlan-aware yes
+        bridge-vids 2-4094
+
+# Storage VLAN 30
+auto vmbr0.30
+iface vmbr0.30 inet static
+        address 10.10.30.11/24
+        mtu 9000
+```
+
+The preview has a node selector (pve1…pveN, IPs increment), copy button, download-as-file, and inline comments explaining each block. Also generated: `datacenter.cfg` migration line, `pvecm create/add` commands with `--link0/--link1`, and (SDN) zone/VNet suggestions.
+
+### 7.4 VLAN / addressing defaults (editable)
+
+| Role                  | VLAN          | Subnet        |
+| --------------------- | ------------- | ------------- |
+| Management            | untagged / 10 | 10.10.10.0/24 |
+| Corosync link0        | 20            | 10.10.20.0/24 |
+| Corosync link1        | 21            | 10.10.21.0/24 |
+| Storage / Ceph public | 30            | 10.10.30.0/24 |
+| Ceph cluster          | 31            | 10.10.31.0/24 |
+| Migration             | 40            | 10.10.40.0/24 |
+| Backup                | 50            | 10.10.50.0/24 |
+| VM networks           | 100+          | user-defined  |
+
+---
+
+## 8. Checklist Generator (`checklistGenerator.ts`)
+
+```ts
+interface ChecklistStep {
+  id: string; // stable → persisted checked state survives regeneration
+  phase: 'prep' | 'install' | 'network' | 'cluster' | 'storage' | 'ha' | 'backup' | 'validate';
+  title: string;
+  detail: string;
+  commands?: string[];
+  when?: (c: ProjectConfig, d: Derived) => boolean;
+}
+```
+
+Phases & sample steps (filtered by `when`):
+
+1. **Prep** — firmware/BIOS updates; VT-x/AMD-V (+VT-d/IOMMU for GPU); HBA in IT mode (ZFS/Ceph); verify enterprise SSDs with PLP; cabling & switch port config (LACP/MLAG, VLAN trunks, MTU).
+2. **Install** — Proxmox VE ISO, ZFS RAID1 boot (if chosen), hostname/FQDN, static IP.
+3. **Repos & updates** — enterprise key _or_ disable enterprise + add `pve-no-subscription` (deb822 `.sources` on PVE 9), same for Ceph repo; `apt update && apt full-upgrade`.
+4. **Network** — NIC pinning, deploy generated `interfaces`, `ifreload -a`, verify with `ip -br a`, MTU ping test (`ping -M do -s 8972`).
+5. **Cluster** — NTP/chrony check, `pvecm create <name> --link0 … --link1 …`, `pvecm add`, `pvecm status`; QDevice: install `corosync-qnetd` on witness, `corosync-qdevice` on nodes, `pvecm qdevice setup <ip>`.
+6. **Storage** — ZFS pools + replication jobs / `pveceph install`, `pveceph init --network`, MONs ×3, MGRs, OSDs, pools (`size 3/min_size 2`) / iSCSI + `multipath-tools` + shared LVM / NFS-SMB storage add.
+7. **HA** — migration network in `datacenter.cfg`, HA rules/groups, test fencing by pulling a node.
+8. **Backup** — PBS install, datastore, add PBS storage (fingerprint), backup jobs, prune/GC/verify jobs, remote sync; or Veeam PVE plugin + workers.
+9. **Features** — GPU: IOMMU, `vfio` modules, resource mapping; nested: `options kvm_intel nested=1` / `kvm_amd nested=1`.
+10. **Validate** — failover test, restore test, document.
+
+UI: grouped by phase, progress bar, checkbox state persisted, copy-able commands, "reset progress".
+
+---
+
+## 9. Output Dashboard & Export
+
+Tabs: **Summary · Network Matrix · Config Preview · Checklist · Export**
+
+- **Summary** — cluster topology card (nodes, votes, quorum math e.g. "3 votes, tolerates 1 failure"), HA readiness verdict, storage/backup summary, findings list incl. "resolved" items (rules that passed).
+- **Network Matrix** — table: Node NIC · Speed · Bond · Bridge · VLAN · Subnet · Traffic role · MTU. Plus a small SVG diagram (NICs → bonds → bridges → VLANs) — v1.1 if time is short.
+- **Config Preview** — per node, syntax highlighted, copy/download.
+- **Checklist** — interactive (§8).
+- **Export**
+  - Markdown (`markdownExporter.ts` reuses all generators → one `.md` with tables + fenced code).
+  - JSON export/import (§4).
+  - Print / Save as PDF: `print.css` hides nav/sidebar, forces light theme, expands all tabs into one long document, `break-inside: avoid` on tables and code blocks.
+
+Downloads via `Blob` + `URL.createObjectURL` — works offline and on Pages.
+
+---
+
+## 10. GitHub Pages Deployment
+
+- `vite.config.ts`: `base: './'`.
+- Hash-based navigation only (§2) → no 404 on reload.
+- `.github/workflows/deploy.yml`: trigger `push` to `main` + `workflow_dispatch`; `permissions: { contents: read, pages: write, id-token: write }`; `concurrency: pages`; jobs `build` (`actions/checkout`, `actions/setup-node` with Node LTS + npm cache, `npm ci`, `npm test`, `npm run build`, `actions/upload-pages-artifact` with `path: dist`) → `deploy` (`actions/deploy-pages`, environment `github-pages`). Action major versions are pinned to the latest at implementation time.
+- `README.md`: local dev (`npm i`, `npm run dev`, `npm test`, `npm run build`), and the 3-step Pages guide (push to GitHub → Settings → Pages → Source: **GitHub Actions** → push to `main`).
+
+---
+
+## 11. Milestones
+
+| #   | Milestone           | Contents                                                                                                  | Done when                                                                   |
+| --- | ------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| M1  | Scaffold            | Vite/TS/Tailwind, ESLint/Prettier, Vitest, `deploy.yml`, README, `git init`                               | `npm run build` + empty app deploys                                         |
+| M2  | Model & store       | Zod schema, defaults, Zustand persist, migrations, JSON import/export                                     | Reload keeps state; bad JSON rejected with message                          |
+| M3  | Wizard UI           | AppShell, step rail, 4 steps with conditional fields, hash nav                                            | All inputs editable on desktop & mobile                                     |
+| M4  | Rule engine         | Registry, ~35 rules, health sidebar with score, "Fix" jump links, risk acceptance dialog + fingerprinting | Rule unit tests green; accepted risks invalidate on input change            |
+| M5  | Network generator   | Planner, profiles, interfaces renderer, full-mesh/FRR output, matrix + preview tabs                       | Snapshot tests for 5 profiles + 3-node FRR mesh; output reviewed for syntax |
+| M6  | Checklist & summary | Generator, interactive checklist, summary tab                                                             | Steps change with config; state persists                                    |
+| M7  | Export & print      | Markdown export, print stylesheet                                                                         | `.md` renders cleanly; PDF looks tidy                                       |
+| M8  | Polish              | Empty/edge states, a11y pass, sample projects ("3-node Ceph", "2-node + QDevice homelab")                 | Lighthouse a11y ≥ 95                                                        |
+
+Suggested later (v1.1+): per-node heterogeneous hardware, custom NIC names, SVG topology diagram, SDN zone generator, Ceph capacity calculator, i18n (DE/EN).
+
+---
+
+## 12. Testing Strategy
+
+- **Unit:** each rule (fires / doesn't / escalates); `derive()` helpers; migrations.
+- **Snapshot:** `renderInterfaces` for each profile + node index; Markdown export for sample projects.
+- **Property-style:** for random valid configs, generator never throws, every NIC is used at most once, every required role is assigned or produces a finding.
+- **Manual:** paste generated `interfaces` into a PVE 9 VM and run `ifreload -a` (one-off validation of syntax accuracy).
+
+---
+
+## 13. Open Questions
+
+1. **PVE version** — target PVE 9 only, or offer a PVE 8 / 9 toggle (affects repo file format, NIC pinning, Ceph release names)? _Proposed: toggle, default 9._
+2. **Addressing inputs** — the spec doesn't include IP/VLAN inputs, but realistic `interfaces` output needs them. _Proposed: editable defaults on the Network step ("Advanced: Addressing & VLANs", collapsed) rather than a 5th step._
+3. **Veeam + PBS together** — allow both at once (e.g. PBS for fast restores, Veeam for enterprise backup policy)? _Proposed: yes._
+4. **Max nodes** — cap the "16+" input at 32 (practical Corosync limit) with a warning above 16? _Proposed: yes._

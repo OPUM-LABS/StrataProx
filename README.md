@@ -1,0 +1,55 @@
+# StrataProx
+
+**Proxmox VE Infrastructure Planner & Deployment Assistant** — a local-first web app that turns your
+hardware and infrastructure constraints into a validated Proxmox VE design: architecture health
+warnings, a network/VLAN matrix, `/etc/network/interfaces` templates, and an implementation checklist.
+
+Everything runs in your browser. No backend, no accounts: projects are stored in `localStorage` and
+can be exported/imported as JSON.
+
+> Status: early development — see [PLAN.md](PLAN.md) for the roadmap.
+
+## Tech stack
+
+React · TypeScript · Tailwind CSS v4 · Vite · Zustand · Zod · Vitest
+
+## Local development
+
+Requires Node.js 20.19+ or 22.12+ (current LTS recommended).
+
+```bash
+npm install        # install dependencies
+npm run dev        # start dev server at http://localhost:5173
+npm test           # run unit tests (Vitest)
+npm run lint       # ESLint
+npm run build      # type-check and build to dist/
+npm run preview    # serve the production build locally
+```
+
+## Deploy to GitHub Pages
+
+The workflow in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) lints, tests, builds
+and publishes `dist/` on every push to `main`. Assets use relative paths (`base: './'`) and the app
+uses hash-based navigation, so it works under `https://<user>.github.io/<repo>/` without 404s on reload.
+
+1. **Push** this project to a GitHub repository (default branch `main`).
+2. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+3. **Push to `main`** (or run the workflow manually under **Actions**). After it finishes, the site is
+   live at `https://<user>.github.io/<repo>/`.
+
+## Project layout
+
+```
+src/
+  model/     schema, defaults, migrations        (M2)
+  store/     Zustand store with persistence      (M2)
+  engine/    rulesEngine, networkGenerator,
+             checklistGenerator, markdownExporter (M4–M7)
+  components/ wizard, output dashboard, UI kit    (M3+)
+```
+
+## Disclaimer
+
+StrataProx produces planning aids and templates. Always review generated configuration against the
+official [Proxmox VE documentation](https://pve.proxmox.com/pve-docs/) before applying it to
+production systems.
