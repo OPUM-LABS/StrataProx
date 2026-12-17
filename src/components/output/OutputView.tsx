@@ -8,7 +8,9 @@ import {
 } from 'lucide-react';
 import { useProject } from '../../store/projectStore.ts';
 import { ConfigPreview } from './ConfigPreview.tsx';
+import { Checklist } from './Checklist.tsx';
 import { NetworkMatrix } from './NetworkMatrix.tsx';
+import { Summary } from './Summary.tsx';
 import type { OutputTab } from '../../lib/hashNav.ts';
 
 const TABS: { id: OutputTab; label: string; icon: LucideIcon; milestone: string }[] = [
@@ -61,7 +63,11 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
       </div>
 
       <section role="tabpanel" aria-label={current.label}>
-        {tab === 'network' ? (
+        {tab === 'summary' ? (
+          <Summary />
+        ) : tab === 'checklist' ? (
+          <Checklist />
+        ) : tab === 'network' ? (
           <NetworkMatrix />
         ) : tab === 'config' ? (
           <ConfigPreview />
@@ -72,16 +78,6 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               Generated from your wizard inputs — coming in milestone {current.milestone}.
             </p>
-            {tab === 'summary' && (
-              <details className="mx-auto mt-6 max-w-2xl text-left">
-                <summary className="cursor-pointer text-sm text-slate-500 dark:text-slate-400">
-                  Raw configuration (JSON)
-                </summary>
-                <pre className="mt-3 max-h-96 overflow-auto rounded-md bg-slate-100 p-3 font-mono text-xs dark:bg-slate-950">
-                  {JSON.stringify(config, null, 2)}
-                </pre>
-              </details>
-            )}
           </div>
         )}
       </section>

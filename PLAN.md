@@ -367,6 +367,8 @@ The preview has a node selector (pve1…pveN, IPs increment), copy button, downl
 
 ## 8. Checklist Generator (`checklistGenerator.ts`)
 
+> **Implemented in M6.** [`src/engine/checklistGenerator.ts`](src/engine/checklistGenerator.ts) declares ~45 steps in 10 phases with stable ids and `when` conditions; commands use the project's real hostnames and IPs. PVE 9 gets deb822 repo files and HA rules, PVE 8 one-line repos and HA groups. Ticks live in `checklistState`; progress counts only steps that currently apply. The Summary tab adds an HA-readiness verdict ([`src/engine/haReadiness.ts`](src/engine/haReadiness.ts)).
+
 ```ts
 interface ChecklistStep {
   id: string; // stable → persisted checked state survives regeneration

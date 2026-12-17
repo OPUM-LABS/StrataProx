@@ -118,7 +118,9 @@ export function HealthSidebar() {
               {facts.map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3">
                   <dt className="text-slate-500 dark:text-slate-400">{k}</dt>
-                  <dd className="text-right font-mono">{v}</dd>
+                  <dd translate="no" className="text-right font-mono">
+                    {v}
+                  </dd>
                 </div>
               ))}
             </dl>

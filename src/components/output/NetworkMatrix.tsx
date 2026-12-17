@@ -50,9 +50,11 @@ export function NetworkMatrix() {
             {plan.assignments.map((a) => (
               <tr key={a.role}>
                 <td className={`${td} font-medium whitespace-nowrap`}>{roleLabel(a.role)}</td>
-                <td className={`${td} font-mono text-xs`}>{a.iface}</td>
+                <td translate="no" className={`${td} font-mono text-xs`}>
+                  {a.iface}
+                </td>
                 <td className={`${td} text-xs`}>{linkLabel(a.link)}</td>
-                <td className={`${td} font-mono text-xs`}>
+                <td translate="no" className={`${td} font-mono text-xs`}>
                   {a.vlan ?? 'untagged'}
                   {a.role === 'vm' && a.vlan !== null && (
                     <span className="block font-sans text-[11px] text-slate-500">
@@ -60,8 +62,10 @@ export function NetworkMatrix() {
                     </span>
                   )}
                 </td>
-                <td className={`${td} font-mono text-xs`}>{a.subnet}</td>
-                <td className={`${td} font-mono text-xs`}>
+                <td translate="no" className={`${td} font-mono text-xs`}>
+                  {a.subnet}
+                </td>
+                <td translate="no" className={`${td} font-mono text-xs`}>
                   {a.hostAddressed ? addressRange(config, plan, a.role) : '—'}
                   {a.sharesAddressWith && (
                     <span className="block font-sans text-[11px] text-slate-500">
@@ -69,7 +73,9 @@ export function NetworkMatrix() {
                     </span>
                   )}
                 </td>
-                <td className={`${td} font-mono text-xs`}>{a.mtu}</td>
+                <td translate="no" className={`${td} font-mono text-xs`}>
+                  {a.mtu}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -93,9 +99,11 @@ export function NetworkMatrix() {
               const inMesh = plan.mesh?.ports.includes(nic.name);
               return (
                 <tr key={nic.name}>
-                  <td className={`${td} font-mono text-xs`}>{nic.name}</td>
+                  <td translate="no" className={`${td} font-mono text-xs`}>
+                    {nic.name}
+                  </td>
                   <td className={`${td} text-xs`}>{NIC_SPEED_LABEL[nic.speed]}</td>
-                  <td className={`${td} font-mono text-xs`}>
+                  <td translate="no" className={`${td} font-mono text-xs`}>
                     {inMesh
                       ? 'mesh'
                       : link?.kind === 'bond'
@@ -109,7 +117,7 @@ export function NetworkMatrix() {
                       ? 'Direct node-to-node link (see cabling)'
                       : link?.purposes.map((p) => PURPOSE_LABEL[p]).join(', ')}
                   </td>
-                  <td className={`${td} font-mono text-xs`}>
+                  <td translate="no" className={`${td} font-mono text-xs`}>
                     {inMesh ? plan.mesh!.mtu : (link?.mtu ?? 1500)}
                   </td>
                 </tr>
@@ -136,12 +144,14 @@ export function NetworkMatrix() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
               {plan.mesh.cabling.map((c, i) => (
                 <tr key={i}>
-                  <td className={`${td} font-mono text-xs`}>#{i + 1}</td>
-                  <td className={`${td} font-mono text-xs`}>
+                  <td translate="no" className={`${td} font-mono text-xs`}>
+                    #{i + 1}
+                  </td>
+                  <td translate="no" className={`${td} font-mono text-xs`}>
                     {config.network.addressing.nodeNamePrefix}
                     {c.a.node}:{c.a.port}
                   </td>
-                  <td className={`${td} font-mono text-xs`}>
+                  <td translate="no" className={`${td} font-mono text-xs`}>
                     {config.network.addressing.nodeNamePrefix}
                     {c.b.node}:{c.b.port}
                   </td>

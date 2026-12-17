@@ -87,7 +87,10 @@ export function CodeBlock({ title, code, filename, description }: CodeBlockProps
           </button>
         )}
       </figcaption>
-      <pre className="overflow-x-auto bg-white p-4 font-mono text-xs leading-relaxed text-slate-800 dark:bg-slate-950 dark:text-slate-200 print:whitespace-pre-wrap">
+      <pre
+        translate="no"
+        className="overflow-x-auto bg-white p-4 font-mono text-xs leading-relaxed text-slate-800 dark:bg-slate-950 dark:text-slate-200 print:whitespace-pre-wrap"
+      >
         <code>
           {lines.map((l, i) => (
             <span key={i} className="block">
