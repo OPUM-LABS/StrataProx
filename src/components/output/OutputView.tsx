@@ -4,21 +4,25 @@ import {
   Download,
   LayoutDashboard,
   Network,
+  Vote,
   type LucideIcon,
 } from 'lucide-react';
 import { useProject } from '../../store/projectStore.ts';
 import { ConfigPreview } from './ConfigPreview.tsx';
 import { Checklist } from './Checklist.tsx';
+import { ExportPanel } from './ExportPanel.tsx';
 import { NetworkMatrix } from './NetworkMatrix.tsx';
+import { QDeviceGuideView } from './QDeviceGuideView.tsx';
 import { Summary } from './Summary.tsx';
 import type { OutputTab } from '../../lib/hashNav.ts';
 
-const TABS: { id: OutputTab; label: string; icon: LucideIcon; milestone: string }[] = [
-  { id: 'summary', label: 'Summary', icon: LayoutDashboard, milestone: 'M6' },
-  { id: 'network', label: 'Network matrix', icon: Network, milestone: 'M5' },
-  { id: 'config', label: 'Config preview', icon: Code2, milestone: 'M5' },
-  { id: 'checklist', label: 'Checklist', icon: ClipboardList, milestone: 'M6' },
-  { id: 'export', label: 'Export', icon: Download, milestone: 'M7' },
+const TABS: { id: OutputTab; label: string; icon: LucideIcon }[] = [
+  { id: 'summary', label: 'Summary', icon: LayoutDashboard },
+  { id: 'network', label: 'Network matrix', icon: Network },
+  { id: 'config', label: 'Config preview', icon: Code2 },
+  { id: 'checklist', label: 'Checklist', icon: ClipboardList },
+  { id: 'qdevice', label: 'QDevice guide', icon: Vote },
+  { id: 'export', label: 'Export', icon: Download },
 ];
 
 interface OutputViewProps {
@@ -26,7 +30,7 @@ interface OutputViewProps {
   onTabChange: (tab: OutputTab) => void;
 }
 
-/** Deployment plan dashboard. Tabs are wired up; their generators arrive in M5–M7. */
+/** Deployment plan dashboard. */
 export function OutputView({ tab, onTabChange }: OutputViewProps) {
   const config = useProject((s) => s.config);
   const current = TABS.find((t) => t.id === tab)!;
@@ -69,16 +73,12 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
           <Checklist />
         ) : tab === 'network' ? (
           <NetworkMatrix />
+        ) : tab === 'qdevice' ? (
+          <QDeviceGuideView />
         ) : tab === 'config' ? (
           <ConfigPreview />
         ) : (
-          <div className="rounded-xl border border-dashed border-slate-300 px-6 py-12 text-center dark:border-slate-700">
-            <current.icon className="mx-auto h-8 w-8 text-slate-400" aria-hidden />
-            <h2 className="mt-3 text-sm font-semibold">{current.label}</h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Generated from your wizard inputs — coming in milestone {current.milestone}.
-            </p>
-          </div>
+          <ExportPanel />
         )}
       </section>
     </div>

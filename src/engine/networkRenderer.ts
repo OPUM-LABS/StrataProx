@@ -426,7 +426,7 @@ export function renderClusterCommands(config: ProjectConfig, plan: NetworkPlan):
       '#    on every cluster node:',
       'apt install corosync-qdevice',
       '#    then on one cluster node:',
-      'pvecm qdevice setup <QDEVICE-IP>',
+      `pvecm qdevice setup ${config.cluster.qdeviceAddress || '<QDEVICE-IP>'}   # see the QDevice guide tab`,
     );
   }
   return lines.join('\n') + '\n';

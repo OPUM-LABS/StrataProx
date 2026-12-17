@@ -9,7 +9,14 @@ import { useCallback, useSyncExternalStore } from 'react';
 export const WIZARD_STEPS = ['cluster', 'network', 'storage', 'backup'] as const;
 export type WizardStep = (typeof WIZARD_STEPS)[number];
 
-export const OUTPUT_TABS = ['summary', 'network', 'config', 'checklist', 'export'] as const;
+export const OUTPUT_TABS = [
+  'summary',
+  'network',
+  'config',
+  'checklist',
+  'qdevice',
+  'export',
+] as const;
 export type OutputTab = (typeof OUTPUT_TABS)[number];
 
 export type Route = { view: 'wizard'; step: WizardStep } | { view: 'output'; tab: OutputTab };

@@ -1,5 +1,5 @@
-import { Check, Copy, RotateCcw } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
+import { useMemo } from 'react';
 import {
   PHASES,
   checklistProgress,
@@ -7,9 +7,9 @@ import {
   type ChecklistStep,
 } from '../../engine/checklistGenerator.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { copyText } from '../../lib/clipboard.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
+import { Commands } from '../ui/Commands.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 
 /** Interactive, ordered implementation checklist (PLAN.md §8). */
@@ -126,37 +126,5 @@ function StepItem({
         {step.commands && <Commands text={step.commands} />}
       </div>
     </li>
-  );
-}
-
-function Commands({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="group relative mt-2">
-      <pre
-        translate="no"
-        className="overflow-x-auto rounded-md bg-slate-100 px-3 py-2 pr-16 font-mono text-[11px] leading-relaxed text-slate-800 dark:bg-slate-950 dark:text-slate-200 print:whitespace-pre-wrap"
-      >
-        {text.split('\n').map((line, i) => (
-          <span key={i} className={`block ${/^\s*#/.test(line) ? 'text-slate-500' : ''}`}>
-            {line || ' '}
-          </span>
-        ))}
-      </pre>
-      <button
-        type="button"
-        onClick={async () => {
-          if (await copyText(text)) {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          }
-        }}
-        className="absolute top-1.5 right-1.5 inline-flex items-center gap-1 rounded bg-white/80 px-1.5 py-0.5 text-[11px] text-slate-600 opacity-70 hover:opacity-100 dark:bg-slate-800/80 dark:text-slate-300 print:hidden"
-        aria-label="Copy commands"
-      >
-        {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-        {copied ? 'Copied' : 'Copy'}
-      </button>
-    </div>
   );
 }

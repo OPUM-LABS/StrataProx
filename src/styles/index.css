@@ -1,7 +1,13 @@
 @import 'tailwindcss';
 
-/* Dark-first: the `dark` class on <html> drives dark mode (toggle comes in M3). */
-@custom-variant dark (&:where(.dark, .dark *));
+/* Dark-first: the `dark` class on <html> drives dark mode — on screen only, print is always light. */
+@custom-variant dark {
+  @media screen {
+    &:where(.dark, .dark *) {
+      @slot;
+    }
+  }
+}
 
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -18,10 +24,37 @@
   }
 }
 
+@page {
+  size: A4;
+  margin: 14mm 12mm;
+}
+
 @media print {
-  html {
+  html,
+  body {
     background: white !important;
     color: black !important;
+    font-size: 11px;
+  }
+  /* Tables and code fit the page instead of scrolling. */
+  .print-document table {
+    min-width: 0 !important;
+  }
+  .print-document .overflow-x-auto {
+    overflow: visible !important;
+  }
+  .print-document pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .print-document tr,
+  .print-document figure,
+  .print-document li {
+    break-inside: avoid;
+  }
+  .print-document h2,
+  .print-document header {
+    break-after: avoid;
   }
 }
 

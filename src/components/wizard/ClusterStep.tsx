@@ -12,6 +12,7 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { Callout } from './Callout.tsx';
 
 const parseClusterName = zodParser(ClusterSchema.shape.clusterName);
+const parseQdeviceAddress = zodParser(ClusterSchema.shape.qdeviceAddress);
 
 export function ClusterStep() {
   const config = useProject((s) => s.config);
@@ -114,6 +115,28 @@ export function ClusterStep() {
           />
         )}
 
+        {showQDevice && cluster.qdevice === 'available' && (
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field
+              field="cluster.qdeviceAddress"
+              label="Witness (QDevice) IP"
+              hint="Optional. Fills the commands in the QDevice guide and checklist."
+            >
+              {(id, hint) => (
+                <ValidatedInput
+                  id={id}
+                  describedBy={hint}
+                  value={cluster.qdeviceAddress}
+                  parse={parseQdeviceAddress}
+                  onCommit={(qdeviceAddress) => update({ qdeviceAddress })}
+                  placeholder="e.g. 10.10.10.5"
+                  mono
+                />
+              )}
+            </Field>
+          </div>
+        )}
+
         {isCluster && (
           <Callout>
             <strong>Quorum:</strong> {d.expectedVotes} votes{d.hasQDevice ? ' (incl. QDevice)' : ''}
@@ -122,6 +145,18 @@ export function ClusterStep() {
               {d.toleratedNodeFailures} node failure{d.toleratedNodeFailures === 1 ? '' : 's'}
             </strong>
             .
+            {showQDevice && (
+              <>
+                {' '}
+                <a
+                  href="#/output/qdevice"
+                  onClick={() => window.scrollTo({ top: 0 })}
+                  className="font-medium text-accent-600 hover:underline dark:text-accent-400"
+                >
+                  QDevice &amp; 2-node HA guide →
+                </a>
+              </>
+            )}
           </Callout>
         )}
       </FormSection>

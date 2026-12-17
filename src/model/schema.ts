@@ -111,6 +111,8 @@ export const ClusterSchema = z.object({
   haRequired: z.boolean(),
   /** External QDevice/witness (corosync-qnetd). Asked for when the node count is even. */
   qdevice: z.enum(['none', 'available']),
+  /** IPv4 of the QDevice/witness host; empty = not decided yet (guides show a placeholder). */
+  qdeviceAddress: z.union([z.ipv4({ error: 'Enter an IPv4 address' }), z.literal('')]).default(''),
   clusterName,
 });
 

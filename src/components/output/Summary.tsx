@@ -9,17 +9,10 @@ import {
 import { useMemo, type ReactNode } from 'react';
 import { checklistProgress, generateChecklist } from '../../engine/checklistGenerator.ts';
 import { haReadiness } from '../../engine/haReadiness.ts';
-import { roleLabel } from '../../engine/networkGenerator.ts';
+import { summaryFacts } from '../../engine/summaryFacts.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { goToField } from '../../lib/focusField.ts';
-import { NIC_SPEED_LABEL, describeNics } from '../../model/derive.ts';
-import {
-  BACKUP_SOLUTION_LABEL,
-  MESH_MODE_LABEL,
-  PBS_PLACEMENT_LABEL,
-  PRIMARY_STORAGE_LABEL,
-} from '../../model/labels.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { ScoreRing } from '../health/ScoreRing.tsx';
 import { SEVERITY_STYLE } from '../health/severity.ts';
@@ -46,12 +39,6 @@ export function Summary() {
 
   const open = evaluation.findings.filter((f) => f.status === 'open' && f.severity !== 'info');
   const accepted = evaluation.findings.filter((f) => f.status === 'accepted');
-  const { cluster, network, storage, backup } = config;
-  const bonds = plan.links.filter((l) => l.kind === 'bond');
-  const vlanIds = [
-    ...new Set(plan.assignments.map((a) => a.vlan).filter((v): v is number => v !== null)),
-  ].sort((a, b) => a - b);
-  const corosyncLinks = plan.assignments.filter((a) => a.role.startsWith('corosync'));
 
   return (
     <div className="flex flex-col gap-5">
@@ -85,128 +72,9 @@ export function Summary() {
 
       {/* Architecture */}
       <div className="grid gap-4 md:grid-cols-2">
-        <FactCard
-          title="Cluster & compute"
-          facts={[
-            [
-              'Topology',
-              d.isCluster
-                ? `${d.nodeCount}-node cluster “${cluster.clusterName}”`
-                : 'Standalone node',
-            ],
-            [
-              'Nodes',
-              `${network.addressing.nodeNamePrefix}1${d.nodeCount > 1 ? ` … ${network.addressing.nodeNamePrefix}${d.nodeCount}` : ''}.${network.addressing.domain}`,
-            ],
-            [
-              'Quorum',
-              d.isCluster
-                ? `${d.expectedVotes} votes${d.hasQDevice ? ' (incl. QDevice)' : ''}, ${d.quorum} required`
-                : '—',
-            ],
-            [
-              'Tolerated failures',
-              `${d.toleratedNodeFailures} node${d.toleratedNodeFailures === 1 ? '' : 's'}`,
-            ],
-            [
-              'Proxmox VE',
-              `${config.meta.pveVersion}.x · ${backup.repository === 'enterprise' ? 'enterprise' : 'no-subscription'} repository`,
-            ],
-          ]}
-        />
-        <FactCard
-          title="Network"
-          facts={[
-            ['NICs per node', describeNics(config)],
-            [
-              'Bonds',
-              bonds.length
-                ? bonds
-                    .map(
-                      (b) =>
-                        `${b.name} (2× ${NIC_SPEED_LABEL[b.members[0]!.speed]}, ${b.bondMode})`,
-                    )
-                    .join(', ')
-                : 'none',
-            ],
-            [
-              'VLANs',
-              network.switch.vlan8021q
-                ? vlanIds.length
-                  ? vlanIds.join(', ')
-                  : 'none used'
-                : 'not available',
-            ],
-            [
-              'Corosync',
-              corosyncLinks.length
-                ? corosyncLinks
-                    .map((a) => `${roleLabel(a.role).replace('Corosync ', '')} on ${a.iface}`)
-                    .join(', ')
-                : '—',
-            ],
-            [
-              'Stack',
-              network.stack === 'sdn' ? 'Proxmox SDN on Linux bridges' : 'Linux bridges & bonds',
-            ],
-          ]}
-        />
-        <FactCard
-          title="Storage"
-          facts={[
-            ['Primary', PRIMARY_STORAGE_LABEL[storage.primary]],
-            ...(storage.primary === 'shared-block'
-              ? ([
-                  [
-                    'SAN',
-                    `${storage.sharedBlockProtocol === 'fc' ? 'Fibre Channel' : 'iSCSI'}, ${storage.multipathPaths} path${storage.multipathPaths === 1 ? '' : 's'}`,
-                  ],
-                ] as [string, string][])
-              : []),
-            ...(storage.primary === 'shared-file'
-              ? ([['Protocol', storage.sharedFileProtocol.toUpperCase()]] as [string, string][])
-              : []),
-            [
-              'Storage network',
-              plan.mesh
-                ? `Full mesh, ${MESH_MODE_LABEL[plan.mesh.mode]}`
-                : storage.dedicatedStorageNetwork
-                  ? 'Dedicated'
-                  : 'Shared with other traffic',
-            ],
-            ['Boot disks', storage.bootDisk === 'zfs-mirror' ? 'ZFS RAID1 mirror' : 'Single disk'],
-          ]}
-        />
-        <FactCard
-          title="Backup & operations"
-          facts={[
-            ['Backup', BACKUP_SOLUTION_LABEL[backup.solution]],
-            ...(d.usesPbs
-              ? ([['PBS placement', PBS_PLACEMENT_LABEL[backup.pbsPlacement]]] as [
-                  string,
-                  string,
-                ][])
-              : []),
-            [
-              'Offsite copy',
-              backup.solution === 'none'
-                ? '—'
-                : backup.offsiteCopy || (d.usesPbs && backup.pbsPlacement === 'remote')
-                  ? 'Yes'
-                  : 'No',
-            ],
-            [
-              'Features',
-              [
-                backup.features.gpuPassthrough && 'GPU passthrough',
-                backup.features.nestedVirt && 'nested virtualization',
-                backup.features.vlanAwareBridges && 'VLAN-aware bridges',
-              ]
-                .filter(Boolean)
-                .join(', ') || 'none',
-            ],
-          ]}
-        />
+        {summaryFacts(config, plan).map((g) => (
+          <FactCard key={g.title} title={g.title} facts={g.facts} />
+        ))}
       </div>
 
       {/* Findings */}

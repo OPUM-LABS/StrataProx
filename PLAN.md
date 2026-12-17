@@ -399,6 +399,8 @@ UI: grouped by phase, progress bar, checkbox state persisted, copy-able commands
 
 ## 9. Output Dashboard & Export
 
+> **Implemented in M7.** Markdown export in [`src/engine/markdownExport.ts`](src/engine/markdownExport.ts) (deterministic, optional per-node configs); print/PDF via a print-only document ([`PrintDocument.tsx`](src/components/output/PrintDocument.tsx)) mounted on `beforeprint`, with an A4 `@page` stylesheet and light colours in print. Added in M7 on request: a **QDevice & 2-node HA guide** ([`src/engine/qdeviceGuide.ts`](src/engine/qdeviceGuide.ts), tab `#/output/qdevice`) and an optional `cluster.qdeviceAddress` field (defaults to empty, so older project files still load).
+
 Tabs: **Summary · Network Matrix · Config Preview · Checklist · Export**
 
 - **Summary** — cluster topology card (nodes, votes, quorum math e.g. "3 votes, tolerates 1 failure"), HA readiness verdict, storage/backup summary, findings list incl. "resolved" items (rules that passed).

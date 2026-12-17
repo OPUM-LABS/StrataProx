@@ -34,6 +34,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       nodeCount: 3,
       haRequired: true,
       qdevice: 'none',
+      qdeviceAddress: '',
       clusterName: 'pve-cluster',
     },
     network: {

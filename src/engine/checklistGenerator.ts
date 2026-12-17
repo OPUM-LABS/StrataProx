@@ -125,7 +125,7 @@ const STEPS: StepDef[] = [
     phase: 'prep',
     build: (x) => ({
       title: 'Reserve IPs, create DNS records, provide NTP',
-      detail: `Create A/PTR records for ${nodeList(x)} in ${x.c.network.addressing.domain} and make sure an NTP source is reachable — Corosync${x.ceph ? ' and Ceph' : ''} need accurate time.`,
+      detail: `Create A/PTR records for ${nodeList(x)} in ${x.c.network.addressing.domain} and make sure an NTP source is reachable — Corosync${x.ceph ? ' and Ceph need' : ' needs'} accurate time.`,
     }),
   },
   {
@@ -332,12 +332,11 @@ const STEPS: StepDef[] = [
     id: 'cluster.qdevice',
     phase: 'cluster',
     when: (x) => x.d.hasQDevice,
-    build: () => ({
+    build: (x) => ({
       title: 'Add the QDevice',
       detail:
-        'Install corosync-qnetd on the witness and corosync-qdevice on every node, then run the setup once from any node.',
-      commands:
-        '# on the witness host\napt install corosync-qnetd\n# on every cluster node\napt install corosync-qdevice\n# once, on one node\npvecm qdevice setup <QDEVICE-IP>\npvecm status   # Qdevice listed, expected votes +1',
+        'Install corosync-qnetd on the witness and corosync-qdevice on every node, then run the setup once from any node. The QDevice guide tab has the full walkthrough incl. SSH, firewall and failover tests.',
+      commands: `# on the witness host\napt install corosync-qnetd\n# on every cluster node\napt install corosync-qdevice\n# once, on one node\npvecm qdevice setup ${x.c.cluster.qdeviceAddress || '<QDEVICE-IP>'}\npvecm status   # Qdevice listed, expected votes +1`,
     }),
   },
   {

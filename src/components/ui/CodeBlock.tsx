@@ -9,6 +9,8 @@ interface CodeBlockProps {
   /** Download file name; omit to hide the download button. */
   filename?: string;
   description?: string;
+  /** Limit the height and scroll inside (long previews). */
+  scroll?: boolean;
 }
 
 const KEYWORDS =
@@ -46,7 +48,7 @@ function highlight(line: string, i: number) {
 }
 
 /** Read-only code/config viewer with copy and download. */
-export function CodeBlock({ title, code, filename, description }: CodeBlockProps) {
+export function CodeBlock({ title, code, filename, description, scroll }: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
   const lines = code.replace(/\n$/, '').split('\n');
 
@@ -89,7 +91,7 @@ export function CodeBlock({ title, code, filename, description }: CodeBlockProps
       </figcaption>
       <pre
         translate="no"
-        className="overflow-x-auto bg-white p-4 font-mono text-xs leading-relaxed text-slate-800 dark:bg-slate-950 dark:text-slate-200 print:whitespace-pre-wrap"
+        className={`overflow-x-auto bg-white p-4 ${scroll ? 'max-h-[36rem] overflow-y-auto' : ''} font-mono text-xs leading-relaxed text-slate-800 dark:bg-slate-950 dark:text-slate-200 print:whitespace-pre-wrap`}
       >
         <code>
           {lines.map((l, i) => (
