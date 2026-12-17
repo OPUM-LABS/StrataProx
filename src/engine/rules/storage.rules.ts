@@ -4,6 +4,7 @@ import {
   CEPH_NEARFULL,
   CEPH_MEDIA_LABEL,
   cephCapacity,
+  describeHosts,
   formatTb,
   pct,
 } from '../cephCapacity.ts';
@@ -58,7 +59,7 @@ export const storageRules: Rule[] = [
           inputs: { fastest: d.fastestNicGbps },
         };
       if (d.fastestNicGbps === 10)
-        return config.storage.ceph.media === 'nvme'
+        return cephCapacity(config).mediaUsed.includes('nvme')
           ? {
               severity: 'warning',
               title: 'NVMe OSDs on 10 GbE',
@@ -161,16 +162,52 @@ export const storageRules: Rule[] = [
     step: 'storage',
     field: 'storage.ceph.osdsPerNode',
     docs: DOCS.ceph,
-    evaluate: ({ config, d }) =>
-      d.isHyperConverged && config.storage.ceph.osdsPerNode === 1
-        ? {
-            severity: 'warning',
-            title: 'One OSD per node',
-            detail:
-              'A single failed disk then takes out a whole node’s copy, and Ceph spreads load over very few drives. Use at least two, ideally four or more OSDs per node of the same size.',
-            inputs: { osds: 1 },
-          }
-        : null,
+    evaluate: ({ config, d }) => {
+      if (!d.isHyperConverged) return null;
+      const single = cephCapacity(config).hosts.filter((h) => h.osdsPerNode === 1);
+      if (!single.length) return null;
+      return {
+        severity: 'warning',
+        title:
+          single.length === d.nodeCount
+            ? 'One OSD per node'
+            : `One OSD on ${single.map((h) => h.hostname).join(', ')}`,
+        detail:
+          'A single failed disk then takes out a whole node’s copy, and Ceph spreads load over very few drives. Use at least two, ideally four or more OSDs per node of the same size.',
+        inputs: { nodes: single.map((h) => h.node).join(',') },
+      };
+    },
+  },
+  {
+    id: 'ceph.uneven',
+    category: 'ceph',
+    label: 'Ceph nodes are balanced',
+    step: 'storage',
+    field: 'storage.ceph.nodes',
+    docs: DOCS.ceph,
+    evaluate: ({ config, d }): RuleHit | null => {
+      if (!d.isHyperConverged) return null;
+      const cap = cephCapacity(config);
+      if (cap.nodes < cap.size) return null;
+      const raws = cap.hosts.map((h) => h.rawTb);
+      const spread = Math.max(...raws) / Math.min(...raws);
+      const stranded = cap.strandedTb / cap.rawTb;
+      if (stranded >= 0.05)
+        return {
+          severity: 'warning',
+          title: `${formatTb(cap.strandedTb)} of Ceph raw capacity is unusable`,
+          detail: `Each node holds at most one copy of every object, so with ${cap.size} copies the larger nodes cannot be filled beyond what the smaller ones can mirror (${describeHosts(cap)}). Even out the nodes or add disks to the smaller ones.`,
+          inputs: { raws: raws.join(','), size: cap.size },
+        };
+      if (spread > 1.2 || cap.mediaUsed.length > 1)
+        return {
+          severity: 'info',
+          title: 'Uneven Ceph nodes',
+          detail: `${describeHosts(cap)}. Ceph weights OSDs by size, so larger nodes get more data and more I/O${cap.mediaUsed.length > 1 ? ', and mixed disk types make the slowest OSDs set the pace — use device classes (pveceph pool create … --crush_rule) to keep pools on one type' : ''}. Failure planning already accounts for losing the largest node.`,
+          inputs: { raws: raws.join(','), media: cap.mediaUsed.join(',') },
+        };
+      return null;
+    },
   },
   {
     id: 'ceph.media',
@@ -180,7 +217,7 @@ export const storageRules: Rule[] = [
     field: 'storage.ceph.media',
     docs: DOCS.ceph,
     evaluate: ({ config, d }) =>
-      d.isHyperConverged && config.storage.ceph.media === 'hdd'
+      d.isHyperConverged && cephCapacity(config).mediaUsed.includes('hdd')
         ? {
             severity: 'info',
             title: `${CEPH_MEDIA_LABEL.hdd} OSDs are slow for VM disks`,

@@ -81,6 +81,9 @@ const dnsDomain = z
     },
   );
 
+/** Node number (1-based) as a record key. */
+const NodeKeySchema = z.string().regex(/^[1-9]\d*$/);
+
 export const VlanSchema = z.object({
   /** 802.1Q VLAN ID; `null` = untagged / native VLAN. */
   id: z.number().int().min(1).max(4094).nullable(),
@@ -202,6 +205,16 @@ export const NetworkSchema = z.object({
     redundantSwitches: z.boolean(),
   }),
   stack: z.enum(['linux', 'sdn']),
+  /**
+   * Per-node interface names that differ from `nicGroups[].names`, keyed by node number:
+   * `[group][position]`, '' = use the default name. Nodes beyond the node count are ignored.
+   */
+  nodeNicNames: z
+    .record(
+      NodeKeySchema,
+      z.array(z.array(z.union([IfaceNameSchema, z.literal('')])).max(MAX_NICS_PER_GROUP)),
+    )
+    .optional(),
   /** Zones and VNets generated when `stack` is 'sdn'. Added in v1.1 (defaults on load). */
   sdn: SdnSchema.default(() => structuredClone(DEFAULT_SDN)),
   jumboFramesStorage: z.boolean(),
@@ -226,8 +239,8 @@ export type CephMedia = z.infer<typeof CephMediaSchema>;
 
 export const MAX_OSDS_PER_NODE = 24;
 
-/** Ceph OSD layout and pool settings, used by the capacity calculator. Same layout on every node. */
-export const CephSchema = z.object({
+/** OSD disks of one node. */
+export const OsdLayoutSchema = z.object({
   osdsPerNode: z.number().int().min(1).max(MAX_OSDS_PER_NODE),
   /** Size of one OSD disk in decimal TB, as printed on the drive. */
   osdSizeTb: z
@@ -235,6 +248,17 @@ export const CephSchema = z.object({
     .min(0.1, { error: 'At least 0.1 TB' })
     .max(100, { error: 'At most 100 TB' }),
   media: CephMediaSchema,
+});
+export type OsdLayout = z.infer<typeof OsdLayoutSchema>;
+
+/** Ceph OSD layout and pool settings, used by the capacity calculator. */
+export const CephSchema = z.object({
+  ...OsdLayoutSchema.shape,
+  /**
+   * Nodes whose disks differ from the default layout above, keyed by node number.
+   * Entries for nodes beyond the node count are kept but ignored.
+   */
+  nodes: z.record(NodeKeySchema, OsdLayoutSchema).optional(),
   /** Replicated pool size (copies); min_size is always 2. */
   replicas: z.literal([2, 3]),
   /** Data the cluster must hold, in TB (guest disks incl. growth); 0 = not specified. */

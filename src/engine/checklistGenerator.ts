@@ -1,8 +1,10 @@
 import type { Derived } from '../model/derive.ts';
 import { derive } from '../model/derive.ts';
+import { nodesWithOwnNicNames } from '../model/nicNames.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, roleSubnet, type NodeInfo } from './networkRenderer.ts';
+import { cephCapacity, describeHosts, describeLayout } from './cephCapacity.ts';
 import { SDN_ZONE_LABEL, renderSdnCommands } from './sdnGenerator.ts';
 
 /**
@@ -207,18 +209,24 @@ const STEPS: StepDef[] = [
     id: 'network.pinning',
     phase: 'network',
     build: (x) => {
+      const own = nodesWithOwnNicNames(x.c).map(
+        (n) => `${x.c.network.addressing.nodeNamePrefix}${n}`,
+      );
+      const ownNote = own.length
+        ? ` ${own.join(', ')} ${own.length === 1 ? 'uses' : 'use'} ${own.length === 1 ? 'its' : 'their'} own names (see each node's config).`
+        : '';
       const auto = x.plan.nics.filter((n) => n.name === n.slot);
       const identify = 'ip -br link\nethtool -P <iface>   # permanent MAC, to label ports';
       if (auto.length === 0)
         return {
           title: 'Verify NIC names',
-          detail: `The generated config uses the interface names you entered (${x.plan.nics.map((n) => n.name).join(', ')}). Check that every node has exactly these names and that each is cabled as planned.`,
+          detail: `The generated config uses the interface names you entered (${x.plan.nics.map((n) => n.name).join(', ')}). Check that every node has exactly these names and that each is cabled as planned.${ownNote}`,
           commands: identify,
         };
       if (auto.length < x.plan.nics.length)
         return {
           title: 'Map the remaining NIC names',
-          detail: `Some NICs have no name yet. Identify the ports and replace ${auto.map((n) => n.name).join(', ')} in the generated config (or enter the names in the Networking step).`,
+          detail: `Some NICs have no name yet. Identify the ports and replace ${auto.map((n) => n.name).join(', ')} in the generated config (or enter the names in the Networking step).${ownNote}`,
           commands: identify,
         };
       return {
@@ -405,10 +413,21 @@ const STEPS: StepDef[] = [
     when: (x) => x.ceph,
     build: (x) => {
       const ceph = x.c.storage.ceph;
+      const cap = cephCapacity(x.c);
+      const disks = (k: number) => `${k} disk${k === 1 ? '' : 's'}`;
+      const perNode = cap.uniform
+        ? `#   repeat for each of the ${disks(ceph.osdsPerNode)} on every node`
+        : cap.hosts
+            .map((h) => `#   ${h.hostname}: ${disks(h.osdsPerNode)} (${describeLayout(h)})`)
+            .join('\n');
       return {
         title: 'Create OSDs and the VM pool',
-        detail: `${ceph.osdsPerNode} OSD${ceph.osdsPerNode === 1 ? '' : 's'} per node, one per data disk, same layout on every node. Pool size=${ceph.replicas}/min_size=2 with the "host" failure domain; let the PG autoscaler manage placement groups.`,
-        commands: `ceph-volume lvm zap /dev/<disk> --destroy   # only if the disk was used before\npveceph osd create /dev/<disk>   # repeat for each of the ${ceph.osdsPerNode} disk${ceph.osdsPerNode === 1 ? '' : 's'} on every node\npveceph pool create vm-pool --size ${ceph.replicas} --min_size 2 --add_storages\nceph -s   # expect HEALTH_OK\nceph df   # check raw and usable capacity`,
+        detail: `${
+          cap.uniform
+            ? `${ceph.osdsPerNode} OSD${ceph.osdsPerNode === 1 ? '' : 's'} per node, one per data disk, same layout on every node.`
+            : `One OSD per data disk: ${describeHosts(cap)}.`
+        } Pool size=${ceph.replicas}/min_size=2 with the "host" failure domain; let the PG autoscaler manage placement groups.`,
+        commands: `ceph-volume lvm zap /dev/<disk> --destroy   # only if the disk was used before\npveceph osd create /dev/<disk>\n${perNode}\npveceph pool create vm-pool --size ${ceph.replicas} --min_size 2 --add_storages\nceph -s   # expect HEALTH_OK\nceph df   # check raw and usable capacity`,
       };
     },
   },

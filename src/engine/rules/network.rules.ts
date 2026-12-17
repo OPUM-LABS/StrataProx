@@ -324,8 +324,13 @@ export const networkRules: Rule[] = [
       return {
         severity: 'critical',
         title: `Conflicting NIC name${problems.length === 1 ? '' : 's'}`,
-        detail: `${problems.map((p) => `${p.nic.slot}: ${p.message}`).join('; ')}. The generated /etc/network/interfaces would be invalid.`,
-        inputs: { names: problems.map((p) => p.nic.name).join(',') },
+        detail: `${problems
+          .map(
+            (p) =>
+              `${p.node === null ? '' : `${config.network.addressing.nodeNamePrefix}${p.node} `}${p.nic.slot}: ${p.message}`,
+          )
+          .join('; ')}. The generated /etc/network/interfaces would be invalid.`,
+        inputs: { names: problems.map((p) => `${p.node ?? '*'}:${p.nic.name}`).join(',') },
       };
     },
   },

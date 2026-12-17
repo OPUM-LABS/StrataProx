@@ -16,9 +16,10 @@ can be exported/imported as JSON.
 - **SDN zone generator:** VLAN, VXLAN, EVPN or simple zones with VNets and subnets, rendered as
   `pvesh` commands and checked for tag, subnet and gateway conflicts.
 - **Real interface names:** optionally map nic0 … nicN to the names on the hosts (`eno1`,
-  `enp65s0f0np0`); they are used in every generated config.
+  `enp65s0f0np0`), for all nodes or per node; they are used in every generated config.
 - **Ceph capacity calculator:** raw, usable and safely usable capacity from the OSD layout and
-  pool size, accounting for the nearfull ratio and for recovery after a disk or node failure.
+  pool size — per node if the nodes differ — accounting for the nearfull ratio and for recovery
+  after a disk or node failure.
 - **Architecture health** sidebar: 40+ Proxmox best-practice rules (quorum, Corosync, Ceph, single
   points of failure, backups) with a score. Risky but workable designs can be **accepted with a
   written reason**; the acceptance is voided when the relevant inputs change.

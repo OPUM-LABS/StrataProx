@@ -55,7 +55,7 @@ export function PrintDocument() {
       <Chapter title="Configuration" breakBefore>
         <div className="flex flex-col gap-4">
           {nodes.map((n) => {
-            const frr = renderFrr(plan, n);
+            const frr = renderFrr(plan, n, config);
             return (
               <div key={n.index} className="flex flex-col gap-4">
                 <CodeBlock

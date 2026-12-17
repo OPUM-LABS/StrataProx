@@ -19,7 +19,7 @@
 
 - No backend, no accounts, no telemetry.
 - No direct API calls to a real Proxmox host.
-- No per-node heterogeneous hardware (all nodes assumed identical in v1 — see §11).
+- No per-node heterogeneous hardware (all nodes assumed identical in v1 — see §11). v1.1 adds per-node Ceph disks and interface names; NIC count and speed stay identical across nodes because bonds, the mesh and Corosync links need matching ports.
 
 **Target platform:** Proxmox VE 9.x (Debian 13 "Trixie", Ceph Squid, deb822 `.sources` repo format). A `pveVersion` field (`8` | `9`) is kept in the model so generators can emit PVE 8 / Bookworm syntax too (see open question Q1).
 
@@ -440,7 +440,9 @@ Downloads via `Blob` + `URL.createObjectURL` — works offline and on Pages.
 
 > **Done.** M1–M8 are implemented. M8 added sample projects ([`src/model/samples.ts`](src/model/samples.ts), snapshot-tested), a first-visit hint, a skip link, and an axe-core WCAG 2 AA pass with no violations in dark and light themes. Also pulled forward from v1.1: the **live SVG topology diagram** ([`src/engine/topology.ts`](src/engine/topology.ts) + [`TopologyDiagram.tsx`](src/components/topology/TopologyDiagram.tsx)), shown on every wizard step and in the summary.
 
-Suggested later (v1.1+): per-node heterogeneous hardware, ~~custom NIC names~~, ~~SDN zone generator~~, ~~Ceph capacity calculator~~, i18n (DE/EN).
+Suggested later (v1.1+): ~~per-node heterogeneous hardware~~ (disks and NIC names), ~~custom NIC names~~, ~~SDN zone generator~~, ~~Ceph capacity calculator~~, i18n (DE/EN).
+
+> **v1.1 — Per-node hardware (done, scoped).** Nodes may differ in Ceph disks (`storage.ceph.nodes`, keyed by node number) and interface names (`network.nodeNicNames`, `[group][position]`); NIC count and speed stay shared. Capacity uses `maxData` = min over k < size of (sum of all but the k largest hosts) / (size − k): each host holds at most one copy per object, so uneven hosts strand raw capacity. Node loss is evaluated per node (largest first); OSD loss per node when nodes = copies. Per-node names flow into that node's interfaces, FRR config, SDN fabric steps and the mesh cabling plan. Rules: `ceph.uneven` (stranded capacity ≥ 5 % → warning; uneven sizes or mixed media → info); OSD-count, media and NIC-name rules now evaluate per node.
 
 > **v1.1 — SDN zone generator (done).** With the Proxmox SDN stack selected, `network.sdn` describes one zone (VLAN on the VM bridge, VXLAN or EVPN over the management network with MTU − 50, or simple) and its VNets (ID, alias, VLAN tag/VNI, optional subnet, gateway, SNAT); older projects get a default VLAN zone. [`src/engine/sdnGenerator.ts`](src/engine/sdnGenerator.ts) renders `pvesh` commands (EVPN: frr-pythontools, controller, VRF VNI, exit nodes) shown in the Config preview, checklist and exports. Rules: `sdn.config` (duplicate IDs/tags, VLAN tag > 4094, gateway outside the subnet, overlapping VNet subnets — not overridable), `sdn.overlap` (VNet tag or subnet collides with host networks; routed zones without a gateway), `sdn.vlan-switch`, and a zone-specific `network.sdn` note.
 

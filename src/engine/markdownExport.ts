@@ -178,7 +178,7 @@ export function exportMarkdown(project: ProjectData, options: MarkdownOptions = 
     for (const node of nodes) {
       h(3, `${node.fqdn}`);
       p('`/etc/network/interfaces`', code(renderInterfaces(config, plan, node)));
-      const frr = renderFrr(plan, node);
+      const frr = renderFrr(plan, node, config);
       if (frr) p('`/etc/frr/frr.conf`', code(frr.frrConf), code(frr.daemonsCommand, 'sh'));
     }
     h(3, 'Cluster-wide');

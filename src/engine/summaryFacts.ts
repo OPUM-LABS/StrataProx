@@ -1,6 +1,6 @@
 import { NIC_SPEED_LABEL, describeNics } from '../model/derive.ts';
 import { describeSdn } from './sdnGenerator.ts';
-import { CEPH_MEDIA_LABEL, cephCapacity, formatTb, pct } from './cephCapacity.ts';
+import { CEPH_MEDIA_LABEL, cephCapacity, describeHosts, formatTb, pct } from './cephCapacity.ts';
 import {
   BACKUP_SOLUTION_LABEL,
   MESH_MODE_LABEL,
@@ -148,11 +148,13 @@ function cephFacts(config: ProjectConfig): [string, string][] {
   return [
     [
       'Ceph OSDs',
-      `${cap.osdCount} × ${formatTb(cap.osdSizeTb)} ${CEPH_MEDIA_LABEL[cap.media]} (${plural(cap.osdsPerNode, 'OSD')} per node)`,
+      cap.uniform
+        ? `${cap.osdCount} × ${formatTb(cap.osdSizeTb)} ${CEPH_MEDIA_LABEL[cap.media]} (${plural(cap.osdsPerNode, 'OSD')} per node)`
+        : `${cap.osdCount} OSDs — ${describeHosts(cap)}`,
     ],
     [
       'Ceph capacity',
-      `${formatTb(cap.rawTb)} raw · ${formatTb(cap.usableTb)} usable (size ${cap.size}/min ${cap.minSize}) · plan ≤ ${formatTb(cap.recommendedTb)}`,
+      `${formatTb(cap.rawTb)} raw · ${formatTb(cap.usableTb)} usable (size ${cap.size}/min ${cap.minSize}) · plan ≤ ${formatTb(cap.recommendedTb)}${cap.strandedTb > 0.01 ? ` · ${formatTb(cap.strandedTb)} raw unusable (uneven nodes)` : ''}`,
     ],
     ...(cap.plannedTb === null || cap.plannedFill === null
       ? []

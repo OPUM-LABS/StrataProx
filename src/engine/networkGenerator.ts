@@ -1,6 +1,6 @@
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, type Derived } from '../model/derive.ts';
 import { TRAFFIC_ROLE_LABEL } from '../model/labels.ts';
-import { namedNics } from '../model/nicNames.ts';
+import { namedNics, nodeNicNames, nodesWithOwnNicNames } from '../model/nicNames.ts';
 import type { MeshMode, NicSpeed, ProjectConfig, TrafficRole } from '../model/schema.ts';
 
 /**
@@ -120,7 +120,11 @@ const ROLE_PRIORITY: TrafficRole[] = [
 
 const STORAGE_CLASS: ReadonlySet<TrafficRole> = new Set(['storage', 'cephPublic', 'cephCluster']);
 
-export function planNetwork(config: ProjectConfig): NetworkPlan {
+/**
+ * Plans the network. All nodes share one layout; `node` (1-based) only changes the
+ * interface names to that node's own names (see `planForNode`).
+ */
+export function planNetwork(config: ProjectConfig, node?: number): NetworkPlan {
   const d = derive(config);
   const { network, storage } = config;
   const vlans = network.addressing.vlans;
@@ -128,7 +132,7 @@ export function planNetwork(config: ProjectConfig): NetworkPlan {
   const notes: string[] = [];
 
   // --- NIC inventory, slowest first -----------------------------------------------
-  const nics: PlanNic[] = namedNics(config).map((n) => ({
+  const nics: PlanNic[] = namedNics(config, node).map((n) => ({
     name: n.name,
     slot: n.slot,
     speed: n.speed,
@@ -434,6 +438,13 @@ export function planNetwork(config: ProjectConfig): NetworkPlan {
       'iSCSI multipath works best with two unbonded interfaces in separate subnets (one per SAN path). Adjust the storage link accordingly if your SAN uses two fabrics.',
     );
   }
+  const ownNames = nodesWithOwnNicNames(config);
+  if (ownNames.length) {
+    const names = ownNames.map((n) => `${network.addressing.nodeNamePrefix}${n}`).join(', ');
+    notes.push(
+      `${names} ${ownNames.length === 1 ? 'uses its' : 'use their'} own interface names; this overview shows the default names, the per-node configs use the real ones.`,
+    );
+  }
   if (network.stack === 'sdn') {
     notes.push(
       'With Proxmox SDN this file stays the physical layer (bonds, bridges, host addresses); guest networks come from the SDN zone and VNets (see Config preview).',
@@ -468,12 +479,17 @@ function buildMesh(config: ProjectConfig, ports: PlanNic[], role: TrafficRole): 
   const peers = Array.from({ length: n }, (_, i) =>
     Array.from({ length: n }, (_, j) => j + 1).filter((j) => j !== i + 1),
   );
+  // Cables connect physical ports, so each end uses that node's own interface name.
+  const portName = (node: number, k: number) => {
+    const slot = ports[k]!.slot;
+    return namedNics(config, node).find((x) => x.slot === slot)!.name;
+  };
   const cabling: MeshCable[] = [];
   for (let a = 1; a <= n; a++) {
     for (let b = a + 1; b <= n; b++) {
       cabling.push({
-        a: { node: a, port: ports[peers[a - 1]!.indexOf(b)]!.name },
-        b: { node: b, port: ports[peers[b - 1]!.indexOf(a)]!.name },
+        a: { node: a, port: portName(a, peers[a - 1]!.indexOf(b)) },
+        b: { node: b, port: portName(b, peers[b - 1]!.indexOf(a)) },
       });
     }
   }
@@ -513,4 +529,13 @@ export function describeLink(link: Link): string {
 
 export function roleLabel(role: TrafficRole): string {
   return TRAFFIC_ROLE_LABEL[role];
+}
+
+/**
+ * The plan with node `node`'s own interface names (same layout as `base`). Returns `base`
+ * when the node uses the default names.
+ */
+export function planForNode(config: ProjectConfig, node: number, base: NetworkPlan): NetworkPlan {
+  const own = nodeNicNames(config, node);
+  return own?.some((g) => g.some((name) => name !== '')) ? planNetwork(config, node) : base;
 }

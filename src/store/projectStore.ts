@@ -16,6 +16,7 @@ import {
   type RiskAcceptance,
   type TrafficRole,
   type Vlan,
+  type OsdLayout,
   type Vnet,
 } from '../model/schema.ts';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
@@ -48,8 +49,12 @@ export interface ProjectState extends ProjectData {
   removeVnet: (index: number) => void;
   /** Sets the custom name of NIC `position` in group `group`; '' = automatic name. */
   setNicName: (group: number, position: number, name: string) => void;
+  /** Sets node `node`'s own name for a NIC; '' = use the default name. */
+  setNodeNicName: (node: number, group: number, position: number, name: string) => void;
   updateStorage: (patch: Partial<Omit<Config['storage'], 'ceph'>>) => void;
-  updateCeph: (patch: Partial<Config['storage']['ceph']>) => void;
+  updateCeph: (patch: Partial<Omit<Config['storage']['ceph'], 'nodes'>>) => void;
+  /** Gives node `node` (1-based) its own OSD layout, or `null` to use the default again. */
+  setCephNode: (node: number, layout: OsdLayout | null) => void;
   updateBackup: (patch: Partial<Omit<Config['backup'], 'features'>>) => void;
   updateFeatures: (patch: Partial<Config['backup']['features']>) => void;
 
@@ -217,6 +222,32 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               ...c,
               storage: { ...c.storage, ceph: { ...c.storage.ceph, ...patch } },
             })),
+          setCephNode: (node, layout) =>
+            setConfig((c) => {
+              const nodes = { ...c.storage.ceph.nodes };
+              if (layout) nodes[String(node)] = layout;
+              else delete nodes[String(node)];
+              const ceph = { ...c.storage.ceph, nodes };
+              if (Object.keys(nodes).length === 0) Reflect.deleteProperty(ceph, 'nodes');
+              return { ...c, storage: { ...c.storage, ceph } };
+            }),
+          setNodeNicName: (node, group, position, name) =>
+            setConfig((c) => {
+              const all = { ...c.network.nodeNicNames };
+              const groups = (all[String(node)] ?? []).map((g) => [...g]);
+              while (groups.length <= group) groups.push([]);
+              const names = groups[group]!;
+              while (names.length <= position) names.push('');
+              names[position] = name;
+              // Drop trailing empties so "all default" leaves no trace.
+              for (const g of groups) while (g.length && g.at(-1) === '') g.pop();
+              while (groups.length && groups.at(-1)!.length === 0) groups.pop();
+              if (groups.length) all[String(node)] = groups;
+              else delete all[String(node)];
+              const network = { ...c.network, nodeNicNames: all };
+              if (Object.keys(all).length === 0) Reflect.deleteProperty(network, 'nodeNicNames');
+              return { ...c, network };
+            }),
           updateBackup: (patch) => setConfig((c) => ({ ...c, backup: { ...c.backup, ...patch } })),
           updateFeatures: (patch) =>
             setConfig((c) => ({

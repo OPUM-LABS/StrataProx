@@ -1,7 +1,12 @@
 import { hostCidr, hostIp, intToIp, ipToInt, networkCidr } from '../lib/ipv4.ts';
 import { TRAFFIC_ROLE_LABEL } from '../model/labels.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
-import type { Link, NetworkPlan, RoleAssignment } from './networkGenerator.ts';
+import {
+  planForNode,
+  type Link,
+  type NetworkPlan,
+  type RoleAssignment,
+} from './networkGenerator.ts';
 
 /**
  * Renders a NetworkPlan into the files and commands an engineer applies on each node:
@@ -69,7 +74,12 @@ function roleNames(roles: TrafficRole[]): string {
 // /etc/network/interfaces
 // ---------------------------------------------------------------------------------------
 
-export function renderInterfaces(config: ProjectConfig, plan: NetworkPlan, node: NodeInfo): string {
+export function renderInterfaces(
+  config: ProjectConfig,
+  basePlan: NetworkPlan,
+  node: NodeInfo,
+): string {
+  const plan = planForNode(config, node.index, basePlan);
   const { gateway } = config.network.addressing;
   const out: string[] = [];
   const hostAssignments = plan.assignments.filter((a) => a.hostAddressed && a.link !== 'mesh');
@@ -296,7 +306,13 @@ export function openFabricNet(ip: string): string {
   return `49.0001.${digits.slice(0, 4)}.${digits.slice(4, 8)}.${digits.slice(8, 12)}.00`;
 }
 
-export function renderFrr(plan: NetworkPlan, node: NodeInfo): FrrFiles | null {
+/** FRR files for `node`. Pass `config` so the node's own interface names are used. */
+export function renderFrr(
+  basePlan: NetworkPlan,
+  node: NodeInfo,
+  config?: ProjectConfig,
+): FrrFiles | null {
+  const plan = config ? planForNode(config, node.index, basePlan) : basePlan;
   const mesh = plan.mesh;
   if (!mesh || (mesh.mode !== 'frr-openfabric' && mesh.mode !== 'frr-ospf')) return null;
   const ip = hostIp(mesh.subnet, node.hostId) ?? '0.0.0.0';
@@ -369,7 +385,7 @@ export function renderSdnFabricSteps(config: ProjectConfig, plan: NetworkPlan): 
       `# Then add every node to the fabric:`,
       ...nodes.map(
         (n) =>
-          `#   ${n.hostname}: router IP ${hostIp(mesh.subnet, n.hostId)}  interfaces ${mesh.ports.join(', ')}`,
+          `#   ${n.hostname}: router IP ${hostIp(mesh.subnet, n.hostId)}  interfaces ${planForNode(config, n.index, plan).mesh!.ports.join(', ')}`,
       ),
       `# Finally: Datacenter → SDN → Apply. Do not also deploy a manual frr.conf.`,
     ].join('\n') + '\n'

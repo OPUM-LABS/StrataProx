@@ -23,7 +23,7 @@ export function ConfigPreview() {
   const node = nodes[Math.min(selected, nodes.length) - 1]!;
 
   const interfaces = renderInterfaces(config, plan, node);
-  const frr = renderFrr(plan, node);
+  const frr = renderFrr(plan, node, config);
   const sdn = renderSdnFabricSteps(config, plan);
   const cluster = renderClusterCommands(config, plan);
   const datacenter = renderDatacenterCfg(config, plan);

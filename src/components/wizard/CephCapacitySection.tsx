@@ -1,9 +1,11 @@
+import { ChevronRight } from 'lucide-react';
 import { useMemo } from 'react';
 import {
   CEPH_FULL,
   CEPH_MEDIA_LABEL,
   CEPH_NEARFULL,
   cephCapacity,
+  describeLayout,
   formatTb,
   formatTib,
   limitExplanation,
@@ -11,8 +13,14 @@ import {
   type CephCapacity,
 } from '../../engine/cephCapacity.ts';
 import { decimalParser } from '../../lib/parsers.ts';
-import { MAX_OSDS_PER_NODE } from '../../model/schema.ts';
+import {
+  CEPH_MEDIA,
+  MAX_OSDS_PER_NODE,
+  type CephMedia,
+  type OsdLayout,
+} from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { Button } from '../ui/Button.tsx';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
@@ -32,12 +40,12 @@ export function CephCapacitySection() {
   return (
     <FormSection
       title="Ceph disks & capacity"
-      description="Same OSD layout on every node. The calculator uses a replicated pool with the host failure domain."
+      description="The default OSD layout applies to every node unless a node has its own below. The calculator uses a replicated pool with the host failure domain."
     >
       <div className="grid gap-5 sm:grid-cols-2">
         <Field
           field="storage.ceph.osdsPerNode"
-          label="OSD disks per node"
+          label={ceph.nodes ? 'OSD disks per node (default)' : 'OSD disks per node'}
           hint="One OSD per data disk; not counting the boot disks."
         >
           {(id, hint) => (
@@ -113,6 +121,8 @@ export function CephCapacitySection() {
         )}
       </Field>
 
+      {cap.nodes > 1 && <PerNodeDisks cap={cap} />}
+
       <CapacityCard cap={cap} />
     </FormSection>
   );
@@ -146,7 +156,11 @@ function CapacityCard({ cap }: { cap: CephCapacity }) {
         <Stat
           label="Raw"
           value={formatTb(cap.rawTb)}
-          sub={`${cap.osdCount} OSDs × ${formatTb(cap.osdSizeTb)}`}
+          sub={
+            cap.uniform
+              ? `${cap.osdCount} OSDs × ${formatTb(cap.osdSizeTb)}`
+              : `${cap.osdCount} OSDs on ${cap.nodes} nodes`
+          }
         />
         <Stat
           label="Usable"
@@ -208,7 +222,133 @@ function CapacityCard({ cap }: { cap: CephCapacity }) {
         {!cap.selfHealing &&
           cap.nodes >= cap.size &&
           `With ${cap.nodes} nodes and ${cap.size} copies a failed node cannot be re-created elsewhere; data stays degraded until it returns.`}
+        {cap.strandedTb > 0.01 &&
+          ` ${formatTb(cap.strandedTb)} of raw capacity on the larger nodes can never be used: each node holds at most one copy of every object.`}
       </p>
     </div>
+  );
+}
+
+function PerNodeDisks({ cap }: { cap: CephCapacity }) {
+  const setCephNode = useProject((s) => s.setCephNode);
+  const custom = cap.hosts.filter((h) => h.custom).length;
+  return (
+    <details
+      data-field="storage.ceph.nodes"
+      open={custom > 0 || undefined}
+      className="group rounded-lg border border-slate-200 dark:border-slate-800"
+    >
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium">
+        <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
+        Nodes with different disks
+        <span className="ml-auto text-xs font-normal text-slate-600 dark:text-slate-400">
+          {custom ? `${custom} of ${cap.nodes} customised` : 'all nodes use the default'}
+        </span>
+      </summary>
+      <div className="overflow-x-auto border-t border-slate-200 px-3 py-2 dark:border-slate-800">
+        <table className="w-full min-w-[36rem] text-sm">
+          <thead>
+            <tr className="text-left text-xs text-slate-600 dark:text-slate-400">
+              <th scope="col" className="py-1.5 pr-3 font-medium">
+                Node
+              </th>
+              <th scope="col" className="py-1.5 pr-3 font-medium">
+                OSD disks
+              </th>
+              <th scope="col" className="py-1.5 pr-3 font-medium">
+                Size (TB)
+              </th>
+              <th scope="col" className="py-1.5 pr-3 font-medium">
+                Type
+              </th>
+              <th scope="col" className="py-1.5 pr-3 text-right font-medium">
+                Raw
+              </th>
+              <th scope="col" className="py-1.5 font-medium">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {cap.hosts.map((h) => {
+              const set = (patch: Partial<OsdLayout>) =>
+                setCephNode(h.node, {
+                  osdsPerNode: h.osdsPerNode,
+                  osdSizeTb: h.osdSizeTb,
+                  media: h.media,
+                  ...patch,
+                });
+              return (
+                <tr
+                  key={h.node}
+                  className="border-t border-slate-100 align-middle dark:border-slate-800/60"
+                >
+                  <td className="py-1.5 pr-3 font-mono" translate="no">
+                    {h.hostname}
+                  </td>
+                  {h.custom ? (
+                    <>
+                      <td className="py-1.5 pr-3">
+                        <NumberStepper
+                          value={h.osdsPerNode}
+                          min={1}
+                          max={MAX_OSDS_PER_NODE}
+                          onChange={(osdsPerNode) => set({ osdsPerNode })}
+                          ariaLabel={`OSD disks on ${h.hostname}`}
+                        />
+                      </td>
+                      <td className="py-1.5 pr-3">
+                        <ValidatedInput
+                          value={h.osdSizeTb}
+                          parse={parseOsdSize}
+                          onCommit={(osdSizeTb) => set({ osdSizeTb })}
+                          ariaLabel={`Disk size on ${h.hostname} in TB`}
+                          className="w-24"
+                          mono
+                        />
+                      </td>
+                      <td className="py-1.5 pr-3">
+                        <select
+                          aria-label={`Disk type on ${h.hostname}`}
+                          value={h.media}
+                          onChange={(e) => set({ media: e.target.value as CephMedia })}
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-accent-500 focus:ring-1 focus:ring-accent-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
+                        >
+                          {CEPH_MEDIA.map((m) => (
+                            <option key={m} value={m}>
+                              {CEPH_MEDIA_LABEL[m]}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                    </>
+                  ) : (
+                    <td colSpan={3} className="py-1.5 pr-3 text-slate-600 dark:text-slate-400">
+                      Default · {describeLayout(h)}
+                    </td>
+                  )}
+                  <td className="py-1.5 pr-3 text-right font-mono tabular-nums">
+                    {formatTb(h.rawTb)}
+                  </td>
+                  <td className="py-1.5 text-right">
+                    <Button
+                      variant="ghost"
+                      onClick={() => (h.custom ? setCephNode(h.node, null) : set({}))}
+                      aria-label={
+                        h.custom
+                          ? `Use default disks for ${h.hostname}`
+                          : `Customise disks of ${h.hostname}`
+                      }
+                    >
+                      {h.custom ? 'Use default' : 'Customise'}
+                    </Button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }
