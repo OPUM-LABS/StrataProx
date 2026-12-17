@@ -88,6 +88,33 @@ export const wizard: Translation<typeof en> = {
     vlanTableNote:
       'VLAN-ID für ungetaggten Verkehr leer lassen. Rollen auf einer eigenen NIC ignorieren die VLAN-ID.',
   },
+  portLayout: {
+    title: 'Port-Zuweisung',
+    description: 'Welcher Port welchen Verkehr trägt. Ports am selben Link werden gebündelt.',
+    modeLabel: 'Zuweisung',
+    auto: 'Automatisch',
+    autoDesc: 'Bündelt gleich schnelle Ports und verteilt den Verkehr.',
+    manual: 'Manuell',
+    manualDesc:
+      'Sie wählen den Link für jeden Port; Ausgangspunkt ist die automatische Aufteilung.',
+    colPort: 'Port',
+    colSpeed: 'Geschwindigkeit',
+    colLink: 'Link',
+    linkOption: (n, name) => `Link ${n} (${name})`,
+    newLink: 'Neuer Link',
+    meshPort: 'Full-Mesh-Port',
+    notUsed: 'Nicht genutzt',
+    linkAria: (port) => `Link für ${port}`,
+    linkTitle: (n) => `Link ${n}`,
+    meshTitle: 'Full-Mesh-Ports',
+    traffic: 'Verkehr',
+    carries: (roles) => `Trägt: ${roles}`,
+    noTraffic: 'Trägt keinen Verkehr.',
+    bondMode: 'Bond-Modus',
+    lacp: 'LACP (802.3ad)',
+    activeBackup: 'Active-Backup',
+    switchNoLacp: 'Der Switch kann kein LACP.',
+  },
   nicNames: {
     title: 'Interface-Namen (optional)',
     descriptionPve9:

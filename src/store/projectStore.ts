@@ -18,6 +18,7 @@ import {
   type Vlan,
   type OsdLayout,
   type Vnet,
+  type PortLink,
 } from '../model/schema.ts';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 
@@ -45,7 +46,10 @@ export interface ProjectState extends ProjectData {
   updateVlan: (role: TrafficRole, patch: Partial<Vlan>) => void;
   addNicGroup: (group?: NicGroup) => void;
   updateNicGroup: (index: number, patch: Partial<NicGroup>) => void;
+  /** Removes NIC group `index`; port layout and per-node names of later groups move up. */
   removeNicGroup: (index: number) => void;
+  /** Sets the manual port assignment; `undefined` = automatic. */
+  setPortLayout: (layout: PortLink[] | undefined) => void;
   updateSdn: (patch: Partial<Omit<Config['network']['sdn'], 'vnets'>>) => void;
   addVnet: () => void;
   updateVnet: (index: number, patch: Partial<Vnet>) => void;
@@ -207,17 +211,41 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               },
             })),
           removeNicGroup: (index) =>
-            setConfig((c) =>
-              c.network.nicGroups.length <= 1
-                ? c
-                : {
-                    ...c,
-                    network: {
-                      ...c.network,
-                      nicGroups: c.network.nicGroups.filter((_, i) => i !== index),
-                    },
-                  },
-            ),
+            setConfig((c) => {
+              if (c.network.nicGroups.length <= 1) return c;
+              const network = {
+                ...c.network,
+                nicGroups: c.network.nicGroups.filter((_, i) => i !== index),
+              };
+              // Port references are `group.position`: drop the group, shift the later ones.
+              if (c.network.portLayout) {
+                network.portLayout = c.network.portLayout
+                  .map((link) => ({
+                    ...link,
+                    ports: link.ports.flatMap((ref) => {
+                      const [g, p] = ref.split('.').map(Number) as [number, number];
+                      if (g === index) return [];
+                      return [`${g > index ? g - 1 : g}.${p}`];
+                    }),
+                  }))
+                  .filter((link) => link.ports.length > 0);
+              }
+              if (c.network.nodeNicNames) {
+                network.nodeNicNames = Object.fromEntries(
+                  Object.entries(c.network.nodeNicNames).map(([node, groups]) => [
+                    node,
+                    groups.filter((_, i) => i !== index),
+                  ]),
+                );
+              }
+              return { ...c, network };
+            }),
+          setPortLayout: (layout) =>
+            setConfig((c) => {
+              const network = { ...c.network, portLayout: layout };
+              if (!layout) Reflect.deleteProperty(network, 'portLayout');
+              return { ...c, network };
+            }),
           updateStorage: (patch) =>
             setConfig((c) => ({ ...c, storage: { ...c.storage, ...patch } })),
           updateCeph: (patch) =>

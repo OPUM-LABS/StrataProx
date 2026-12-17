@@ -2,7 +2,14 @@ import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, type Derived } from '../model/
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { namedNics, nodeNicNames, nodesWithOwnNicNames } from '../model/nicNames.ts';
-import type { MeshMode, NicSpeed, ProjectConfig, TrafficRole } from '../model/schema.ts';
+import type {
+  MeshMode,
+  NicSpeed,
+  PortLink,
+  PortRole,
+  ProjectConfig,
+  TrafficRole,
+} from '../model/schema.ts';
 
 /**
  * Network planner: turns the NIC inventory and constraints into a concrete layout of
@@ -33,6 +40,8 @@ export interface PlanNic {
   name: string;
   /** Automatic name `nicN` (position in plan order, slowest first). */
   slot: string;
+  /** Position in the inventory as `group.position` (what `network.portLayout` refers to). */
+  ref: string;
   speed: NicSpeed;
   gbps: number;
 }
@@ -141,10 +150,10 @@ export function planNetwork(
   const nics: PlanNic[] = namedNics(config, node).map((n) => ({
     name: n.name,
     slot: n.slot,
+    ref: `${n.group}.${n.position}`,
     speed: n.speed,
     gbps: NIC_SPEED_GBPS[n.speed],
   }));
-  let pool = [...nics];
 
   // --- Which traffic exists? --------------------------------------------------------
   const ethernetSharedStorage =
@@ -158,96 +167,14 @@ export function planNetwork(
     notes.push(t.fibreChannel);
   }
 
-  // --- 1. Full mesh -----------------------------------------------------------------
-  let mesh: MeshPlan | undefined;
-  if (d.isFullMesh) {
-    const meshPorts = d.nodeCount - 1;
-    if (pool.length >= meshPorts + 1) {
-      const ports = pool.slice(-meshPorts);
-      pool = pool.slice(0, -meshPorts);
-      const meshRole: TrafficRole = storage.primary === 'ceph' ? 'cephPublic' : 'migration';
-      mesh = buildMesh(config, ports, meshRole);
-      if (storage.primary === 'shared-block' || storage.primary === 'shared-file') {
-        notes.push(t.meshNeedsSwitchedSan);
-      }
-    } else {
-      notes.push(t.meshTooFewNics(meshPorts, pool.length));
-    }
-  }
-
-  // --- 2. Dedicated Corosync NIC ----------------------------------------------------
-  let corosyncNic: PlanNic | undefined;
-  if (d.isCluster && pool.length >= 3) {
-    const slowest = pool[0]!;
-    const fastest = pool.at(-1)!;
-    if (slowest.gbps < fastest.gbps || pool.length % 2 === 1) {
-      corosyncNic = slowest;
-      pool = pool.slice(1);
-    }
-  }
-
-  // --- 3. Pair NICs into links ------------------------------------------------------
+  // --- 1.–4. Links and their purposes: automatic, or as the user assigned them -----
   const bondMode: BondMode = network.switch.lacp8023ad ? '802.3ad' : 'active-backup';
-  const rawLinks: Omit<Link, 'name'>[] = [];
-  const bySpeed = new Map<number, PlanNic[]>();
-  for (const nic of pool) bySpeed.set(nic.gbps, [...(bySpeed.get(nic.gbps) ?? []), nic]);
-  for (const [gbps, group] of bySpeed) {
-    for (let i = 0; i < group.length; i += 2) {
-      const members = group.slice(i, i + 2);
-      rawLinks.push({
-        kind: members.length === 2 ? 'bond' : 'nic',
-        members,
-        gbps,
-        bondMode: members.length === 2 ? bondMode : undefined,
-        purposes: [],
-        mtu: 1500,
-      });
-    }
-  }
-  // Fastest first; among equals, bonds before single NICs.
-  rawLinks.sort((a, b) => b.gbps - a.gbps || b.members.length - a.members.length);
+  const ctx: LayoutContext = { config, d, nics, storageRoles, bondMode, notes, t };
+  const { mesh, links, frontend, storageLink, cephClusterLink, mgmtLink } = network.portLayout
+    ? manualLayout(ctx, network.portLayout)
+    : autoLayout(ctx);
+  if (network.portLayout) notes.push(t.manualLayout);
 
-  // --- 4. Purposes -------------------------------------------------------------------
-  const frontend = rawLinks[0];
-  const spare = () => rawLinks.filter((l) => l.purposes.length === 0);
-  if (frontend) frontend.purposes.push('frontend');
-
-  const needsStorageLink =
-    storageRoles.some((r) => r !== 'migration') ||
-    (storage.primary === 'zfs-replication' && d.isCluster);
-  let storageLink: Omit<Link, 'name'> | undefined;
-  if (frontend && !mesh && needsStorageLink) {
-    storageLink = spare().find((l) => l.gbps >= Math.min(10, frontend.gbps));
-    if (storageLink) storageLink.purposes.push('storage');
-  }
-
-  let cephClusterLink: Omit<Link, 'name'> | undefined;
-  if (storage.primary === 'ceph' && !mesh && storageLink) {
-    cephClusterLink = spare().find((l) => l.gbps >= 10);
-    if (cephClusterLink) cephClusterLink.purposes.push('cephCluster');
-  }
-
-  const spares = spare();
-  const mgmtLink = spares.length > 0 ? spares[spares.length - 1] : frontend;
-  if (mgmtLink && mgmtLink !== frontend) mgmtLink.purposes.push('management');
-
-  // Name links: bonds bond0.., single NICs keep their NIC name.
-  let bondIndex = 0;
-  const links: Link[] = rawLinks.map((l) => {
-    const link = l as Link;
-    link.name = l.kind === 'bond' ? `bond${bondIndex++}` : l.members[0]!.name;
-    return link;
-  });
-  if (corosyncNic) {
-    links.push({
-      name: corosyncNic.name,
-      kind: 'nic',
-      members: [corosyncNic],
-      gbps: corosyncNic.gbps,
-      purposes: ['corosync'],
-      mtu: 1500,
-    });
-  }
   for (const l of links) if (l.purposes.length === 0) l.purposes.push('unused');
   const unused = links.filter((l) => l.purposes.includes('unused'));
   if (unused.length > 0) {
@@ -434,6 +361,290 @@ export function planNetwork(
 
   assignments.sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
   return { nics, links, bridges, assignments, mesh, notes, derived: d };
+}
+
+/**
+ * The plan's links as a manual port layout: the starting point when the user switches to
+ * manual assignment. Bond modes are left to follow the switch setting.
+ */
+export function portLayoutFromPlan(plan: NetworkPlan): PortLink[] {
+  const ref = (name: string) => plan.nics.find((n) => n.name === name)!.ref;
+  const links: PortLink[] = plan.links.map((l) => ({
+    ports: l.members.map((m) => m.ref),
+    roles: l.purposes.filter((p): p is PortRole => p !== 'unused'),
+  }));
+  if (plan.mesh) links.push({ ports: plan.mesh.ports.map(ref), roles: [], mesh: true });
+  return links;
+}
+
+/** Why a manual port layout does not add up (see the `network.port-layout` rule). */
+export type PortLayoutProblem =
+  | { code: 'missingPorts'; count: number }
+  | { code: 'noFrontend' }
+  | { code: 'mixedSpeeds'; link: string }
+  | { code: 'meshPorts'; expected: number; got: number }
+  | { code: 'lacpUnsupported'; links: string[] };
+
+/** Problems of the manual port layout; empty when the layout is automatic or consistent. */
+export function portLayoutProblems(
+  config: ProjectConfig,
+  plan: NetworkPlan = planNetwork(config),
+): PortLayoutProblem[] {
+  const layout = config.network.portLayout;
+  if (!layout) return [];
+  const d = plan.derived;
+  const refs = new Set(plan.nics.map((n) => n.ref));
+  const problems: PortLayoutProblem[] = [];
+  const missing = layout.flatMap((l) => l.ports).filter((r) => !refs.has(r)).length;
+  if (missing) problems.push({ code: 'missingPorts', count: missing });
+  const live = layout.filter((l) => l.ports.some((r) => refs.has(r)));
+  if (!live.some((l) => !(l.mesh && d.isFullMesh) && l.roles.includes('frontend'))) {
+    problems.push({ code: 'noFrontend' });
+  }
+  for (const link of plan.links) {
+    if (link.kind === 'bond' && new Set(link.members.map((m) => m.gbps)).size > 1)
+      problems.push({ code: 'mixedSpeeds', link: link.name });
+  }
+  if (d.isFullMesh) {
+    const got = live
+      .filter((l) => l.mesh)
+      .flatMap((l) => l.ports)
+      .filter((r) => refs.has(r)).length;
+    if (got !== d.nodeCount - 1)
+      problems.push({ code: 'meshPorts', expected: d.nodeCount - 1, got });
+  }
+  if (!config.network.switch.lacp8023ad) {
+    const lacp = plan.links.filter((l) => l.bondMode === '802.3ad').map((l) => l.name);
+    if (lacp.length) problems.push({ code: 'lacpUnsupported', links: lacp });
+  }
+  return problems;
+}
+
+type NoteTexts = (typeof MESSAGES)['en']['engine']['network']['notes'];
+
+interface LayoutContext {
+  config: ProjectConfig;
+  d: Derived;
+  nics: PlanNic[];
+  storageRoles: TrafficRole[];
+  bondMode: BondMode;
+  notes: string[];
+  t: NoteTexts;
+}
+
+interface Layout {
+  mesh?: MeshPlan;
+  links: Link[];
+  frontend?: Link;
+  storageLink?: Link;
+  cephClusterLink?: Link;
+  /** Link holding the management address (the frontend link when there is no other). */
+  mgmtLink?: Link;
+}
+
+/** Role that the mesh addresses come from. */
+const meshRoleOf = (config: ProjectConfig): TrafficRole =>
+  config.storage.primary === 'ceph' ? 'cephPublic' : 'migration';
+
+/** Automatic allocation (PLAN.md §7.2), steps 1–4 of the strategy described above. */
+function autoLayout({ config, d, nics, storageRoles, bondMode, notes, t }: LayoutContext): Layout {
+  const { storage } = config;
+  let pool = [...nics];
+
+  // --- 1. Full mesh -----------------------------------------------------------------
+  let mesh: MeshPlan | undefined;
+  if (d.isFullMesh) {
+    const meshPorts = d.nodeCount - 1;
+    if (pool.length >= meshPorts + 1) {
+      const ports = pool.slice(-meshPorts);
+      pool = pool.slice(0, -meshPorts);
+      mesh = buildMesh(config, ports, meshRoleOf(config));
+      if (storage.primary === 'shared-block' || storage.primary === 'shared-file') {
+        notes.push(t.meshNeedsSwitchedSan);
+      }
+    } else {
+      notes.push(t.meshTooFewNics(meshPorts, pool.length));
+    }
+  }
+
+  // --- 2. Dedicated Corosync NIC ----------------------------------------------------
+  let corosyncNic: PlanNic | undefined;
+  if (d.isCluster && pool.length >= 3) {
+    const slowest = pool[0]!;
+    const fastest = pool.at(-1)!;
+    if (slowest.gbps < fastest.gbps || pool.length % 2 === 1) {
+      corosyncNic = slowest;
+      pool = pool.slice(1);
+    }
+  }
+
+  // --- 3. Pair NICs into links ------------------------------------------------------
+  const rawLinks: Omit<Link, 'name'>[] = [];
+  const bySpeed = new Map<number, PlanNic[]>();
+  for (const nic of pool) bySpeed.set(nic.gbps, [...(bySpeed.get(nic.gbps) ?? []), nic]);
+  for (const [gbps, group] of bySpeed) {
+    for (let i = 0; i < group.length; i += 2) {
+      const members = group.slice(i, i + 2);
+      rawLinks.push({
+        kind: members.length === 2 ? 'bond' : 'nic',
+        members,
+        gbps,
+        bondMode: members.length === 2 ? bondMode : undefined,
+        purposes: [],
+        mtu: 1500,
+      });
+    }
+  }
+  // Fastest first; among equals, bonds before single NICs.
+  rawLinks.sort((a, b) => b.gbps - a.gbps || b.members.length - a.members.length);
+
+  // --- 4. Purposes -------------------------------------------------------------------
+  const frontend = rawLinks[0];
+  const spare = () => rawLinks.filter((l) => l.purposes.length === 0);
+  if (frontend) frontend.purposes.push('frontend');
+
+  const needsStorageLink =
+    storageRoles.some((r) => r !== 'migration') ||
+    (storage.primary === 'zfs-replication' && d.isCluster);
+  let storageLink: Omit<Link, 'name'> | undefined;
+  if (frontend && !mesh && needsStorageLink) {
+    storageLink = spare().find((l) => l.gbps >= Math.min(10, frontend.gbps));
+    if (storageLink) storageLink.purposes.push('storage');
+  }
+
+  let cephClusterLink: Omit<Link, 'name'> | undefined;
+  if (storage.primary === 'ceph' && !mesh && storageLink) {
+    cephClusterLink = spare().find((l) => l.gbps >= 10);
+    if (cephClusterLink) cephClusterLink.purposes.push('cephCluster');
+  }
+
+  const spares = spare();
+  const mgmtLink = spares.length > 0 ? spares[spares.length - 1] : frontend;
+  if (mgmtLink && mgmtLink !== frontend) mgmtLink.purposes.push('management');
+
+  // Name links: bonds bond0.., single NICs keep their NIC name.
+  let bondIndex = 0;
+  const links: Link[] = rawLinks.map((l) => {
+    const link = l as Link;
+    link.name = l.kind === 'bond' ? `bond${bondIndex++}` : l.members[0]!.name;
+    return link;
+  });
+  if (corosyncNic) {
+    links.push({
+      name: corosyncNic.name,
+      kind: 'nic',
+      members: [corosyncNic],
+      gbps: corosyncNic.gbps,
+      purposes: ['corosync'],
+      mtu: 1500,
+    });
+  }
+  return {
+    mesh,
+    links,
+    frontend: frontend as Link | undefined,
+    storageLink: storageLink as Link | undefined,
+    cephClusterLink: cephClusterLink as Link | undefined,
+    mgmtLink: mgmtLink as Link | undefined,
+  };
+}
+
+/**
+ * The user's own assignment (`network.portLayout`). Ports that no longer exist are skipped,
+ * ports in no link stay unused; roles the project has no traffic for are dropped.
+ * portLayoutProblems() reports what does not add up.
+ */
+function manualLayout(
+  { config, d, nics, storageRoles, bondMode }: LayoutContext,
+  layout: PortLink[],
+): Layout {
+  const byRef = new Map(nics.map((n) => [n.ref, n]));
+  const taken = new Set<string>();
+  const portsOf = (link: PortLink) =>
+    link.ports.flatMap((ref) => {
+      const nic = byRef.get(ref);
+      if (!nic || taken.has(ref)) return [];
+      taken.add(ref);
+      return [nic];
+    });
+  const relevant = (role: PortRole) =>
+    role === 'storage'
+      ? storageRoles.length > 0
+      : role === 'cephCluster'
+        ? config.storage.primary === 'ceph'
+        : role === 'corosync'
+          ? d.isCluster
+          : true;
+
+  let mesh: MeshPlan | undefined;
+  const meshPorts: PlanNic[] = [];
+  const links: Link[] = [];
+  let bondIndex = 0;
+  for (const def of layout) {
+    const members = portsOf(def);
+    if (members.length === 0) continue;
+    if (def.mesh && d.isFullMesh) {
+      meshPorts.push(...members);
+      continue;
+    }
+    const bond = members.length > 1;
+    links.push({
+      name: bond ? `bond${bondIndex++}` : members[0]!.name,
+      kind: bond ? 'bond' : 'nic',
+      members,
+      gbps: Math.min(...members.map((m) => m.gbps)),
+      bondMode: bond ? (def.bondMode ?? bondMode) : undefined,
+      purposes: def.mesh ? [] : [...new Set(def.roles.filter(relevant))],
+      mtu: 1500,
+    });
+  }
+  if (meshPorts.length === d.nodeCount - 1 && d.isFullMesh) {
+    mesh = buildMesh(config, meshPorts, meshRoleOf(config));
+  } else {
+    // Wrong number of mesh ports: they carry nothing (reported by portLayoutProblems).
+    for (const nic of meshPorts) {
+      links.push({
+        name: nic.name,
+        kind: 'nic',
+        members: [nic],
+        gbps: nic.gbps,
+        purposes: [],
+        mtu: 1500,
+      });
+    }
+  }
+  for (const nic of nics) {
+    if (!taken.has(nic.ref)) {
+      links.push({
+        name: nic.name,
+        kind: 'nic',
+        members: [nic],
+        gbps: nic.gbps,
+        purposes: [],
+        mtu: 1500,
+      });
+    }
+  }
+
+  const withPurpose = (p: LinkPurpose) => links.find((l) => l.purposes.includes(p));
+  // Without a VM bridge the plan still needs one: use the fastest link carrying anything.
+  let frontend = withPurpose('frontend');
+  if (!frontend) {
+    frontend = [...links]
+      .filter((l) => l.purposes.length > 0)
+      .concat(links)
+      .sort((a, b) => b.gbps - a.gbps)[0];
+    frontend?.purposes.unshift('frontend');
+  }
+  const storageLink = mesh ? undefined : withPurpose('storage');
+  return {
+    mesh,
+    links,
+    frontend,
+    storageLink,
+    cephClusterLink: mesh ? undefined : withPurpose('cephCluster'),
+    mgmtLink: withPurpose('management') ?? frontend,
+  };
 }
 
 const ROLE_ORDER: TrafficRole[] = [

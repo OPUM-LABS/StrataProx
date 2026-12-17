@@ -67,6 +67,29 @@ describe('project store', () => {
     expect(store.getState().config.network.nicGroups).toHaveLength(1);
   });
 
+  it('moves port assignments and per-node names up when a NIC group is removed', () => {
+    const store = createProjectStore(memoryStorage(), clock);
+    const s = store.getState();
+    s.updateNicGroup(0, { count: 2 });
+    s.addNicGroup({ count: 2, speed: '10G' });
+    s.addNicGroup({ count: 1, speed: '25G' });
+    s.setNodeNicName(1, 2, 0, 'ens1f0');
+    s.setPortLayout([
+      { ports: ['0.0', '1.0'], roles: ['management'] },
+      { ports: ['1.1', '2.0'], roles: ['frontend'] },
+      { ports: ['1.0'], roles: [] },
+    ]);
+    store.getState().removeNicGroup(1);
+    const { network } = store.getState().config;
+    expect(network.portLayout).toEqual([
+      { ports: ['0.0'], roles: ['management'] },
+      { ports: ['1.0'], roles: ['frontend'] },
+    ]);
+    expect(network.nodeNicNames?.['1']).toEqual([[], ['ens1f0']]);
+    store.getState().setPortLayout(undefined);
+    expect('portLayout' in store.getState().config.network).toBe(false);
+  });
+
   it('accepts and revokes risks', () => {
     const store = createProjectStore(memoryStorage(), clock);
     store

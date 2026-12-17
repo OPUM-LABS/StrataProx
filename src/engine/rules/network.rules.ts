@@ -1,5 +1,5 @@
 import { nicNameProblems } from '../../model/nicNames.ts';
-import { planNetwork } from '../networkGenerator.ts';
+import { planNetwork, portLayoutProblems } from '../networkGenerator.ts';
 import { sdnProblems } from '../sdnGenerator.ts';
 import { DOCS, type Rule } from './types.ts';
 
@@ -306,6 +306,26 @@ export const networkRules: Rule[] = [
           })),
         ),
         inputs: { names: problems.map((p) => `${p.node ?? '*'}:${p.nic.name}`).join(',') },
+      };
+    },
+  },
+  {
+    id: 'network.port-layout',
+    category: 'network',
+    step: 'network',
+    field: 'network.portLayout',
+    docs: DOCS.bond,
+    overridable: false,
+    evaluate: ({ config, t }) => {
+      const problems = portLayoutProblems(config);
+      if (problems.length === 0) return null;
+      return {
+        severity: problems.some((p) => p.code === 'noFrontend' || p.code === 'missingPorts')
+          ? 'critical'
+          : 'warning',
+        title: t.network['network.port-layout'].title,
+        detail: t.network['network.port-layout'].detail(problems),
+        inputs: { problems: problems.map((p) => JSON.stringify(p)).join(',') },
       };
     },
   },

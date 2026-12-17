@@ -9,6 +9,8 @@
 export const network = {
   /** Plan notes (NetworkPlan.notes) and per-role notes. */
   notes: {
+    manualLayout:
+      'Ports are assigned manually (Networking → Port assignment); automatic placement is off.',
     fibreChannel:
       'Fibre Channel storage runs over the FC fabric (HBAs), not over these Ethernet NICs.',
     meshNeedsSwitchedSan:

@@ -133,4 +133,27 @@ export const network: Translation<typeof en> = {
     detail: (issues) =>
       `${issues.map((i) => `${i.where}: ${common.validationError(i.message)}`).join('; ')}. Die erzeugte /etc/network/interfaces wäre ungültig.`,
   },
+  'network.port-layout': {
+    label: 'Manuelle Port-Zuweisung ist stimmig',
+    title: 'Manuelle Port-Zuweisung prüfen',
+    detail: (problems) =>
+      problems
+        .map((p) => {
+          switch (p.code) {
+            case 'missingPorts':
+              return p.count === 1
+                ? 'Ein zugewiesener Port existiert nicht mehr (NICs wurden entfernt); die aktuellen Ports neu zuweisen.'
+                : `${p.count} zugewiesene Ports existieren nicht mehr (NICs wurden entfernt); die aktuellen Ports neu zuweisen.`;
+            case 'noFrontend':
+              return 'Kein Link trägt die VM-Bridge (vmbr0); dafür wird der schnellste Link verwendet.';
+            case 'mixedSpeeds':
+              return `${p.link} bündelt Ports unterschiedlicher Geschwindigkeit; LACP fasst nur gleich schnelle Ports zusammen.`;
+            case 'meshPorts':
+              return `Das Full Mesh braucht ${p.expected} Mesh-Ports pro Knoten, zugewiesen ${p.got === 1 ? 'ist' : 'sind'} ${p.got}; Mesh-Verkehr läuft stattdessen über das geswitchte Netz.`;
+            case 'lacpUnsupported':
+              return `${p.links.join(', ')} ${p.links.length === 1 ? 'nutzt' : 'nutzen'} LACP, der Switch kann aber kein LACP; active-backup wählen oder LACP am Switch aktivieren.`;
+          }
+        })
+        .join(' '),
+  },
 };

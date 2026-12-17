@@ -1,3 +1,4 @@
+import type { PortLayoutProblem } from '../../../engine/networkGenerator.ts';
 import type { SdnProblemText } from '../../../engine/sdnGenerator.ts';
 import type { SdnZoneType } from '../../../model/schema.ts';
 
@@ -149,5 +150,26 @@ export const network = {
     title: (count: number) => `Conflicting NIC name${count === 1 ? '' : 's'}`,
     detail: (issues: NicNameIssue[]) =>
       `${issues.map((i) => `${i.where}: ${i.message}`).join('; ')}. The generated /etc/network/interfaces would be invalid.`,
+  },
+  'network.port-layout': {
+    label: 'Manual port assignment is consistent',
+    title: 'Manual port assignment needs attention',
+    detail: (problems: PortLayoutProblem[]) =>
+      problems
+        .map((p) => {
+          switch (p.code) {
+            case 'missingPorts':
+              return `${p.count} assigned port${p.count === 1 ? ' no longer exists' : 's no longer exist'} (NICs were removed); assign the current ports again.`;
+            case 'noFrontend':
+              return 'No link carries the VM bridge (vmbr0); the fastest link is used for it.';
+            case 'mixedSpeeds':
+              return `${p.link} bonds ports of different speeds; LACP only aggregates ports of the same speed.`;
+            case 'meshPorts':
+              return `The full mesh needs ${p.expected} mesh port${p.expected === 1 ? '' : 's'} per node, ${p.got} ${p.got === 1 ? 'is' : 'are'} assigned; mesh traffic falls back to the switched network.`;
+            case 'lacpUnsupported':
+              return `${p.links.join(', ')} ${p.links.length === 1 ? 'uses' : 'use'} LACP, but the switch has no LACP; use active-backup or enable LACP on the switch.`;
+          }
+        })
+        .join(' '),
   },
 };

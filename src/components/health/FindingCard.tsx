@@ -54,7 +54,7 @@ export function FindingCard({ finding: f, onAccept, onRevoke }: FindingCardProps
           <div className="mt-2 flex flex-wrap gap-1">
             <button type="button" className={action} onClick={() => goToField(f.step, f.field)}>
               <ArrowRight className="h-3 w-3" aria-hidden />
-              Go to setting
+              {t.health.card.goToSetting}
             </button>
             {f.docs && (
               <a className={action} href={f.docs} target="_blank" rel="noopener noreferrer">

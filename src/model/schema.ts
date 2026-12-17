@@ -196,6 +196,26 @@ export const DEFAULT_SDN: SdnConfig = {
   evpnVrfVni: 10000,
 };
 
+/** Traffic a manually assigned link can carry (see networkGenerator.ts `LinkPurpose`). */
+export const PORT_ROLES = ['frontend', 'management', 'storage', 'cephCluster', 'corosync'] as const;
+export const PortRoleSchema = z.enum(PORT_ROLES);
+export type PortRole = z.infer<typeof PortRoleSchema>;
+
+/** A physical port, as `group.position` in `nicGroups` (stable when names or order change). */
+export const PortRefSchema = z.string().regex(/^\d+\.\d+$/);
+
+/**
+ * One manually defined link: a single port, or a bond when it has several ports.
+ * `mesh` marks the ports as direct full-mesh ports instead (no bond, no roles).
+ */
+export const PortLinkSchema = z.object({
+  ports: z.array(PortRefSchema).min(1).max(MAX_NICS_PER_GROUP),
+  roles: z.array(PortRoleSchema).max(PORT_ROLES.length),
+  bondMode: z.enum(['802.3ad', 'active-backup']).optional(),
+  mesh: z.boolean().optional(),
+});
+export type PortLink = z.infer<typeof PortLinkSchema>;
+
 export const NetworkSchema = z.object({
   nicGroups: z.array(NicGroupSchema).min(1).max(MAX_NIC_GROUPS),
   switch: z.object({
@@ -214,6 +234,14 @@ export const NetworkSchema = z.object({
       NodeKeySchema,
       z.array(z.array(z.union([IfaceNameSchema, z.literal('')])).max(MAX_NICS_PER_GROUP)),
     )
+    .optional(),
+  /**
+   * Manual port assignment (v1.2). Absent = the planner assigns ports automatically.
+   * Ports not listed in any link stay unused.
+   */
+  portLayout: z
+    .array(PortLinkSchema)
+    .max(MAX_NIC_GROUPS * MAX_NICS_PER_GROUP)
     .optional(),
   /** Zones and VNets generated when `stack` is 'sdn'. Added in v1.1 (defaults on load). */
   sdn: SdnSchema.default(() => structuredClone(DEFAULT_SDN)),

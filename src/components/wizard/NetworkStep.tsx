@@ -22,6 +22,7 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NicNamesSection } from './NicNamesSection.tsx';
+import { PortLayoutSection } from './PortLayoutSection.tsx';
 import { SdnSection } from './SdnSection.tsx';
 
 const A = NetworkSchema.shape.addressing.shape;
@@ -99,6 +100,8 @@ export function NetworkStep() {
       </FormSection>
 
       <NicNamesSection />
+
+      <PortLayoutSection />
 
       <FormSection title={n.switchTitle}>
         <Toggle

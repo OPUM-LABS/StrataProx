@@ -444,7 +444,7 @@ Suggested later (v1.1+): ~~per-node heterogeneous hardware~~ (disks and NIC name
 
 **v1.2 backlog** (requested 2026-12-18):
 
-1. **NIC role assignment per NIC** — let the user choose which physical NIC (group/port) carries which traffic, overriding the automatic role assignment of §7.2.
+1. ~~**NIC role assignment per NIC**~~ (done; `network.portLayout`, Networking → Port assignment: per port a link, ports on one link form a bond with LACP or active-backup, traffic toggles per link, full-mesh ports; the `network.port-layout` rule reports missing ports, no VM bridge, mixed-speed bonds, LACP without switch support and a wrong mesh port count) — let the user choose which physical NIC (group/port) carries which traffic, overriding the automatic role assignment of §7.2.
 2. ~~**Boot disks: "Hardware RAID / boot kit"**~~ (done) — a third boot-disk option for servers with a preconfigured RAID 1 boot device (e.g. BOSS cards); rules must treat it as redundant, but not as ZFS.
 3. ~~**Samples show only recommended settings**~~ (done; SAN sample records its accepted risk) — every sample project should pass its own rules where possible (e.g. redundant switches enabled); any deliberate deviation must be explained in the sample description.
 4. ~~**Redundant switches on by default**~~ (done) — `network.switch.redundant` defaults to `true`.
