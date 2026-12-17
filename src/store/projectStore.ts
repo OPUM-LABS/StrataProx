@@ -1,0 +1,240 @@
+import { useStore } from 'zustand';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import { createStore } from 'zustand/vanilla';
+import { createDefaultProject } from '../model/defaults.ts';
+import { migrateProjectData } from '../model/migrations.ts';
+import { formatIssues } from '../model/projectFile.ts';
+import {
+  MAX_NIC_GROUPS,
+  MAX_NODES,
+  ProjectDataSchema,
+  SCHEMA_VERSION,
+  type NicGroup,
+  type ProjectConfig,
+  type ProjectData,
+  type RiskAcceptance,
+  type TrafficRole,
+  type Vlan,
+} from '../model/schema.ts';
+import { STORAGE_PREFIX } from '../lib/appInfo.ts';
+
+export const STORAGE_KEY = `${STORAGE_PREFIX}:project`;
+export const BACKUP_KEY = `${STORAGE_KEY}:backup`;
+const DEFAULT_NIC_GROUP: NicGroup = { count: 2, speed: '10G' };
+const MIGRATION_FAILED = '__strataproxMigrationFailed';
+
+type Config = ProjectConfig;
+
+export interface ProjectState extends ProjectData {
+  /** Set when stored data could not be restored; the app then starts from defaults. */
+  restoreError: string | null;
+
+  updateMeta: (patch: Partial<Pick<Config['meta'], 'name' | 'pveVersion'>>) => void;
+  updateCluster: (patch: Partial<Config['cluster']>) => void;
+  updateNetwork: (
+    patch: Partial<Omit<Config['network'], 'nicGroups' | 'switch' | 'addressing'>>,
+  ) => void;
+  updateSwitch: (patch: Partial<Config['network']['switch']>) => void;
+  updateAddressing: (patch: Partial<Omit<Config['network']['addressing'], 'vlans'>>) => void;
+  updateVlan: (role: TrafficRole, patch: Partial<Vlan>) => void;
+  addNicGroup: (group?: NicGroup) => void;
+  updateNicGroup: (index: number, patch: Partial<NicGroup>) => void;
+  removeNicGroup: (index: number) => void;
+  updateStorage: (patch: Partial<Config['storage']>) => void;
+  updateBackup: (patch: Partial<Omit<Config['backup'], 'features'>>) => void;
+  updateFeatures: (patch: Partial<Config['backup']['features']>) => void;
+
+  acceptRisk: (ruleId: string, acceptance: Omit<RiskAcceptance, 'acceptedAt'>) => void;
+  revokeRisk: (ruleId: string) => void;
+
+  setChecklistStep: (stepId: string, done: boolean) => void;
+  resetChecklist: () => void;
+
+  /** Replaces the whole project (used by JSON import). Input must already be validated. */
+  loadProject: (project: ProjectData) => void;
+  resetProject: () => void;
+  dismissRestoreError: () => void;
+}
+
+/** Keeps deployment type and node count consistent whichever of the two was changed. */
+export function normalizeCluster(cluster: Config['cluster'], patch: Partial<Config['cluster']>) {
+  const next = { ...cluster, ...patch };
+  if (patch.nodeCount !== undefined) {
+    next.nodeCount = clamp(Math.round(patch.nodeCount), 1, MAX_NODES);
+    if (patch.deployment === undefined)
+      next.deployment = next.nodeCount === 1 ? 'standalone' : 'cluster';
+  }
+  if (next.deployment === 'standalone') next.nodeCount = 1;
+  if (next.deployment === 'cluster' && next.nodeCount < 2) next.nodeCount = 3;
+  return next;
+}
+
+export function pickProjectData(state: ProjectData): ProjectData {
+  return {
+    config: state.config,
+    riskAcceptances: state.riskAcceptances,
+    checklistState: state.checklistState,
+  };
+}
+
+export function createProjectStore(storage?: StateStorage, now: () => Date = () => new Date()) {
+  const backend = () => storage ?? localStorage;
+  return createStore<ProjectState>()(
+    persist(
+      (set): ProjectState => {
+        /** Applies a config change and bumps `meta.updatedAt`. */
+        const setConfig = (fn: (c: Config) => Config) =>
+          set((s) => {
+            const next = fn(s.config);
+            return { config: { ...next, meta: { ...next.meta, updatedAt: now().toISOString() } } };
+          });
+
+        return {
+          ...createDefaultProject(now()),
+          restoreError: null,
+
+          updateMeta: (patch) => setConfig((c) => ({ ...c, meta: { ...c.meta, ...patch } })),
+          updateCluster: (patch) =>
+            setConfig((c) => ({ ...c, cluster: normalizeCluster(c.cluster, patch) })),
+          updateNetwork: (patch) =>
+            setConfig((c) => ({ ...c, network: { ...c.network, ...patch } })),
+          updateSwitch: (patch) =>
+            setConfig((c) => ({
+              ...c,
+              network: { ...c.network, switch: { ...c.network.switch, ...patch } },
+            })),
+          updateAddressing: (patch) =>
+            setConfig((c) => ({
+              ...c,
+              network: { ...c.network, addressing: { ...c.network.addressing, ...patch } },
+            })),
+          updateVlan: (role, patch) =>
+            setConfig((c) => {
+              const a = c.network.addressing;
+              const vlans = { ...a.vlans, [role]: { ...a.vlans[role], ...patch } };
+              return { ...c, network: { ...c.network, addressing: { ...a, vlans } } };
+            }),
+          addNicGroup: (group = DEFAULT_NIC_GROUP) =>
+            setConfig((c) =>
+              c.network.nicGroups.length >= MAX_NIC_GROUPS
+                ? c
+                : { ...c, network: { ...c.network, nicGroups: [...c.network.nicGroups, group] } },
+            ),
+          updateNicGroup: (index, patch) =>
+            setConfig((c) => ({
+              ...c,
+              network: {
+                ...c.network,
+                nicGroups: c.network.nicGroups.map((g, i) =>
+                  i === index ? { ...g, ...patch } : g,
+                ),
+              },
+            })),
+          removeNicGroup: (index) =>
+            setConfig((c) =>
+              c.network.nicGroups.length <= 1
+                ? c
+                : {
+                    ...c,
+                    network: {
+                      ...c.network,
+                      nicGroups: c.network.nicGroups.filter((_, i) => i !== index),
+                    },
+                  },
+            ),
+          updateStorage: (patch) =>
+            setConfig((c) => ({ ...c, storage: { ...c.storage, ...patch } })),
+          updateBackup: (patch) => setConfig((c) => ({ ...c, backup: { ...c.backup, ...patch } })),
+          updateFeatures: (patch) =>
+            setConfig((c) => ({
+              ...c,
+              backup: { ...c.backup, features: { ...c.backup.features, ...patch } },
+            })),
+
+          acceptRisk: (ruleId, acceptance) =>
+            set((s) => ({
+              riskAcceptances: {
+                ...s.riskAcceptances,
+                [ruleId]: {
+                  ...acceptance,
+                  reason: acceptance.reason.trim(),
+                  acceptedAt: now().toISOString(),
+                },
+              },
+            })),
+          revokeRisk: (ruleId) =>
+            set((s) => {
+              const rest = { ...s.riskAcceptances };
+              delete rest[ruleId];
+              return { riskAcceptances: rest };
+            }),
+
+          setChecklistStep: (stepId, done) =>
+            set((s) => ({ checklistState: { ...s.checklistState, [stepId]: done } })),
+          resetChecklist: () => set({ checklistState: {} }),
+
+          loadProject: (project) => set({ ...project, restoreError: null }),
+          resetProject: () => set({ ...createDefaultProject(now()), restoreError: null }),
+          dismissRestoreError: () => set({ restoreError: null }),
+        };
+      },
+      {
+        name: STORAGE_KEY,
+        version: SCHEMA_VERSION,
+        storage: createJSONStorage(backend),
+        partialize: pickProjectData,
+        migrate: (persisted, version) => {
+          try {
+            return migrateProjectData(persisted, version) as ProjectData;
+          } catch (e) {
+            // Hand the failure to `merge` so it can back up the data and report it.
+            return {
+              [MIGRATION_FAILED]: (e as Error).message,
+              raw: persisted,
+            } as unknown as ProjectData;
+          }
+        },
+        // Validate what comes out of storage: corrupt, hand-edited or newer-version data must
+        // never crash the app. Unrestorable data is copied to a backup key before defaults are
+        // used, because the next state change would otherwise overwrite it.
+        merge: (persisted, current) => {
+          // zustand also calls merge on a first visit, with nothing stored.
+          if (persisted === undefined || persisted === null) return current;
+          const failed = isRecord(persisted) && MIGRATION_FAILED in persisted;
+          const result = failed ? null : ProjectDataSchema.safeParse(persisted);
+          if (result?.success) return { ...current, ...result.data };
+
+          const reason = failed
+            ? String((persisted as Record<string, unknown>)[MIGRATION_FAILED])
+            : formatIssues(result!.error, 3).join('; ');
+          try {
+            const raw = failed ? (persisted as Record<string, unknown>).raw : persisted;
+            backend().setItem(BACKUP_KEY, JSON.stringify(raw));
+          } catch {
+            // Storage full or unavailable: nothing more we can do.
+          }
+          return {
+            ...current,
+            restoreError: `Your saved project could not be restored, so StrataProx started with defaults. A copy was kept under "${BACKUP_KEY}" in localStorage. Reason: ${reason}`,
+          };
+        },
+      },
+    ),
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
+export const projectStore = createProjectStore();
+export type ProjectStore = typeof projectStore;
+
+/** React hook: `useProject((s) => s.config.cluster)`. */
+export function useProject<T>(selector: (state: ProjectState) => T): T {
+  return useStore(projectStore, selector);
+}

@@ -1,0 +1,221 @@
+import { z } from 'zod';
+
+/**
+ * Single source of truth for the StrataProx project model.
+ * Every TypeScript type used by the store, rule engine and generators is inferred from here,
+ * and the same schemas validate persisted state and imported JSON files.
+ *
+ * Design choice: fields that only matter for some selections (e.g. `sharedBlockProtocol`)
+ * are always present with a sensible default instead of being optional. Switching a choice
+ * back and forth therefore never loses what the user entered, and generators never have
+ * to deal with `undefined`.
+ */
+
+export const SCHEMA_VERSION = 1 as const;
+export const MAX_NODES = 32;
+export const MAX_NICS_PER_GROUP = 16;
+export const MAX_NIC_GROUPS = 8;
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+export const NIC_SPEEDS = ['1G', '2.5G', '10G', '25G', '40G', '100G'] as const;
+export const NicSpeedSchema = z.enum(NIC_SPEEDS);
+export type NicSpeed = z.infer<typeof NicSpeedSchema>;
+
+export const TRAFFIC_ROLES = [
+  'management',
+  'corosync0',
+  'corosync1',
+  'vm',
+  'storage',
+  'cephPublic',
+  'cephCluster',
+  'migration',
+  'backup',
+] as const;
+export const TrafficRoleSchema = z.enum(TRAFFIC_ROLES);
+export type TrafficRole = z.infer<typeof TrafficRoleSchema>;
+
+export const PrimaryStorageSchema = z.enum([
+  'zfs-replication',
+  'ceph',
+  'shared-block',
+  'shared-file',
+]);
+export type PrimaryStorage = z.infer<typeof PrimaryStorageSchema>;
+
+export const MeshModeSchema = z.enum([
+  'frr-openfabric',
+  'frr-ospf',
+  'routed-simple',
+  'broadcast-bond',
+]);
+export type MeshMode = z.infer<typeof MeshModeSchema>;
+
+export const BackupSolutionSchema = z.enum(['none', 'pbs', 'veeam', 'pbs+veeam']);
+export type BackupSolution = z.infer<typeof BackupSolutionSchema>;
+
+// ---------------------------------------------------------------------------
+// Reusable field validators
+// ---------------------------------------------------------------------------
+
+const isoDate = z.iso.datetime({ offset: true });
+
+/** Proxmox cluster names: letters, digits and dashes, at most 15 characters. */
+const clusterName = z.string().regex(/^[A-Za-z0-9-]{1,15}$/, {
+  error: 'Use 1–15 letters, digits or dashes (Proxmox cluster name rules)',
+});
+
+const hostnamePrefix = z.string().regex(/^[a-z][a-z0-9-]{0,30}$/, {
+  error: 'Lowercase letters, digits and dashes; must start with a letter',
+});
+
+const dnsDomain = z
+  .string()
+  .regex(
+    /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/,
+    {
+      error: 'Enter a valid DNS domain, e.g. home.arpa',
+    },
+  );
+
+export const VlanSchema = z.object({
+  /** 802.1Q VLAN ID; `null` = untagged / native VLAN. */
+  id: z.number().int().min(1).max(4094).nullable(),
+  subnet: z.cidrv4({ error: 'Enter an IPv4 subnet in CIDR notation, e.g. 10.10.20.0/24' }),
+});
+export type Vlan = z.infer<typeof VlanSchema>;
+
+export const NicGroupSchema = z.object({
+  count: z.number().int().min(1).max(MAX_NICS_PER_GROUP),
+  speed: NicSpeedSchema,
+});
+export type NicGroup = z.infer<typeof NicGroupSchema>;
+
+// ---------------------------------------------------------------------------
+// Config sections
+// ---------------------------------------------------------------------------
+
+export const MetaSchema = z.object({
+  name: z.string().trim().min(1, { error: 'Project name is required' }).max(80),
+  pveVersion: z.literal([8, 9]),
+  createdAt: isoDate,
+  updatedAt: isoDate,
+});
+
+export const ClusterSchema = z.object({
+  deployment: z.enum(['standalone', 'cluster']),
+  nodeCount: z.number().int().min(1).max(MAX_NODES),
+  haRequired: z.boolean(),
+  /** External QDevice/witness (corosync-qnetd). Asked for when the node count is even. */
+  qdevice: z.enum(['none', 'available']),
+  clusterName,
+});
+
+export const NetworkSchema = z.object({
+  nicGroups: z.array(NicGroupSchema).min(1).max(MAX_NIC_GROUPS),
+  switch: z.object({
+    vlan8021q: z.boolean(),
+    lacp8023ad: z.boolean(),
+    /** Redundant switches with MLAG/MC-LAG or stacking (bonds can span both switches). */
+    redundantSwitches: z.boolean(),
+  }),
+  stack: z.enum(['linux', 'sdn']),
+  jumboFramesStorage: z.boolean(),
+  addressing: z.object({
+    gateway: z.ipv4({ error: 'Enter an IPv4 address' }),
+    dnsServer: z.ipv4({ error: 'Enter an IPv4 address' }),
+    domain: dnsDomain,
+    nodeNamePrefix: hostnamePrefix,
+    /** Host part of the first node's addresses; node n gets firstHostId + n - 1. */
+    firstHostId: z
+      .number()
+      .int()
+      .min(1)
+      .max(254 - MAX_NODES),
+    vlans: z.record(TrafficRoleSchema, VlanSchema),
+  }),
+});
+
+export const StorageSchema = z.object({
+  primary: PrimaryStorageSchema,
+  sharedBlockProtocol: z.enum(['iscsi', 'fc']),
+  /** Number of independent paths to the SAN (multipath). */
+  multipathPaths: z.number().int().min(1).max(8),
+  sharedFileProtocol: z.enum(['nfs', 'smb']),
+  bootDisk: z.enum(['single', 'zfs-mirror']),
+  dedicatedStorageNetwork: z.boolean(),
+  /** `full-mesh` = storage network cabled directly node-to-node, without a switch. */
+  storageTopology: z.enum(['switched', 'full-mesh']),
+  meshMode: MeshModeSchema,
+});
+
+export const BackupSchema = z.object({
+  solution: BackupSolutionSchema,
+  pbsPlacement: z.enum(['dedicated', 'vm', 'remote']),
+  offsiteCopy: z.boolean(),
+  repository: z.enum(['enterprise', 'no-subscription']),
+  features: z.object({
+    gpuPassthrough: z.boolean(),
+    nestedVirt: z.boolean(),
+    vlanAwareBridges: z.boolean(),
+  }),
+});
+
+export const ProjectConfigSchema = z
+  .object({
+    meta: MetaSchema,
+    cluster: ClusterSchema,
+    network: NetworkSchema,
+    storage: StorageSchema,
+    backup: BackupSchema,
+  })
+  .superRefine((c, ctx) => {
+    // Structural consistency only. Risky-but-possible designs are the rule engine's job
+    // (and may be accepted by the user), so they are never rejected here.
+    if (c.cluster.deployment === 'standalone' && c.cluster.nodeCount !== 1) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['cluster', 'nodeCount'],
+        message: 'A standalone deployment has exactly one node',
+      });
+    }
+    if (c.cluster.deployment === 'cluster' && c.cluster.nodeCount < 2) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['cluster', 'nodeCount'],
+        message: 'A cluster needs at least two nodes',
+      });
+    }
+  });
+export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
+
+// ---------------------------------------------------------------------------
+// Data stored alongside the config
+// ---------------------------------------------------------------------------
+
+export const RiskAcceptanceSchema = z.object({
+  reason: z.string().trim().min(3, { error: 'Give a short justification' }).max(1000),
+  acceptedAt: isoDate,
+  /** Fingerprint of the inputs that triggered the finding; a mismatch voids the acceptance. */
+  fingerprint: z.string().min(1),
+});
+export type RiskAcceptance = z.infer<typeof RiskAcceptanceSchema>;
+
+export const ProjectDataSchema = z.object({
+  config: ProjectConfigSchema,
+  riskAcceptances: z.record(z.string(), RiskAcceptanceSchema),
+  checklistState: z.record(z.string(), z.boolean()),
+});
+export type ProjectData = z.infer<typeof ProjectDataSchema>;
+
+/** Envelope of an exported `.strataprox.json` file. */
+export const ProjectFileSchema = z.object({
+  app: z.literal('strataprox'),
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  exportedAt: isoDate,
+  project: ProjectDataSchema,
+});
+export type ProjectFile = z.infer<typeof ProjectFileSchema>;

@@ -1,0 +1,102 @@
+import { Check, Copy, Download } from 'lucide-react';
+import { useState } from 'react';
+import { copyText } from '../../lib/clipboard.ts';
+import { downloadText } from '../../lib/download.ts';
+
+interface CodeBlockProps {
+  title: string;
+  code: string;
+  /** Download file name; omit to hide the download button. */
+  filename?: string;
+  description?: string;
+}
+
+const KEYWORDS =
+  /^(\s*)(auto|iface|interface|router|hostname|frr|log|ip|no|service|line|net|ospf|pvecm|pveceph|apt|sed|migration:)\b/;
+
+function highlight(line: string, i: number) {
+  if (/^\s*[#!]/.test(line)) {
+    return (
+      <span key={i} className="text-slate-500">
+        {line}
+      </span>
+    );
+  }
+  const m = KEYWORDS.exec(line);
+  if (m) {
+    return (
+      <span key={i}>
+        {m[1]}
+        <span className="text-accent-400">{m[2]}</span>
+        {line.slice(m[0].length)}
+      </span>
+    );
+  }
+  const opt = /^(\s+)([a-z0-9-]+)(\s.*)?$/.exec(line);
+  if (opt) {
+    return (
+      <span key={i}>
+        {opt[1]}
+        <span className="text-sky-600 dark:text-sky-300">{opt[2]}</span>
+        {opt[3]}
+      </span>
+    );
+  }
+  return <span key={i}>{line}</span>;
+}
+
+/** Read-only code/config viewer with copy and download. */
+export function CodeBlock({ title, code, filename, description }: CodeBlockProps) {
+  const [copied, setCopied] = useState(false);
+  const lines = code.replace(/\n$/, '').split('\n');
+
+  return (
+    <figure className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+      <figcaption className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 dark:border-slate-800 dark:bg-slate-900">
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-mono text-xs font-medium">{title}</p>
+          {description && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">{description}</p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={async () => {
+            if (await copyText(code)) {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }
+          }}
+          className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800 print:hidden"
+        >
+          {copied ? (
+            <Check className="h-3.5 w-3.5 text-emerald-500" />
+          ) : (
+            <Copy className="h-3.5 w-3.5" />
+          )}
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+        {filename && (
+          <button
+            type="button"
+            onClick={() => downloadText(filename, code)}
+            className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800 print:hidden"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Download
+          </button>
+        )}
+      </figcaption>
+      <pre className="overflow-x-auto bg-white p-4 font-mono text-xs leading-relaxed text-slate-800 dark:bg-slate-950 dark:text-slate-200 print:whitespace-pre-wrap">
+        <code>
+          {lines.map((l, i) => (
+            <span key={i} className="block">
+              {highlight(l, i)}
+              {'\n'}
+            </span>
+          ))}
+        </code>
+      </pre>
+    </figure>
+  );
+}

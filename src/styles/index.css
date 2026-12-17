@@ -24,3 +24,18 @@
     color: black !important;
   }
 }
+
+/* Highlight a field after jumping to it from a finding. */
+@keyframes field-flash {
+  0%,
+  60% {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent-500) 70%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+.field-flash {
+  border-radius: 0.5rem;
+  animation: field-flash 2s ease-out;
+}

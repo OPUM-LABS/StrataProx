@@ -1,0 +1,44 @@
+import { createDefaultConfig } from '../src/model/defaults.ts';
+import type { ProjectConfig } from '../src/model/schema.ts';
+
+type DeepPartial<T> = {
+  [K in keyof T]?: T[K] extends object ? (T[K] extends unknown[] ? T[K] : DeepPartial<T[K]>) : T[K];
+};
+
+function merge<T>(base: T, patch: DeepPartial<T>): T {
+  const out = structuredClone(base) as Record<string, unknown>;
+  for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
+    out[k] =
+      v && typeof v === 'object' && !Array.isArray(v)
+        ? merge(out[k], v as DeepPartial<unknown>)
+        : v;
+  }
+  return out as T;
+}
+
+/**
+ * A "clean" baseline that triggers no critical/warning findings: 3-node Ceph with HA,
+ * 2×1G + 4×25G, redundant switches, dedicated storage net, PBS on dedicated HW with offsite copy.
+ */
+export function cleanConfig(patch: DeepPartial<ProjectConfig> = {}): ProjectConfig {
+  const base = merge(createDefaultConfig(new Date('2026-01-01T00:00:00Z')), {
+    network: {
+      nicGroups: [
+        { count: 2, speed: '1G' },
+        { count: 4, speed: '25G' },
+      ],
+      switch: { vlan8021q: true, lacp8023ad: true, redundantSwitches: true },
+    },
+    storage: { dedicatedStorageNetwork: true },
+    backup: { offsiteCopy: true, repository: 'enterprise' },
+  });
+  return merge(base, patch);
+}
+
+/** Shorthand to build a cluster/standalone patch with a consistent node count. */
+export function nodes(
+  n: number,
+  extra: DeepPartial<ProjectConfig['cluster']> = {},
+): DeepPartial<ProjectConfig> {
+  return { cluster: { deployment: n === 1 ? 'standalone' : 'cluster', nodeCount: n, ...extra } };
+}

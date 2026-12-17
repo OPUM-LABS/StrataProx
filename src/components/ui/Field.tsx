@@ -1,0 +1,32 @@
+import { useId, type ReactNode } from 'react';
+
+interface FieldProps {
+  label: string;
+  hint?: ReactNode;
+  /** Render prop receiving the input id and the id of the hint (for aria-describedby). */
+  children: (id: string, describedBy: string | undefined) => ReactNode;
+  className?: string;
+  /** Anchor for “Go to setting” links from findings. */
+  field?: string;
+}
+
+export function Field({ label, hint, children, className = '', field }: FieldProps) {
+  const id = useId();
+  const hintId = hint ? `${id}-hint` : undefined;
+  return (
+    <div data-field={field} className={`flex flex-col gap-1.5 ${className}`}>
+      <label htmlFor={id} className="text-sm font-medium text-slate-700 dark:text-slate-200">
+        {label}
+      </label>
+      {children(id, hintId)}
+      {hint && (
+        <p id={hintId} className="text-xs text-slate-500 dark:text-slate-400">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export const inputClass =
+  'w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-accent-500 focus:ring-1 focus:ring-accent-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100';

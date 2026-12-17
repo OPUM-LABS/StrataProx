@@ -1,0 +1,72 @@
+import { useEvaluation } from '../../engine/useEvaluation.ts';
+import type { WizardStep } from '../../lib/hashNav.ts';
+import { STEP_META } from '../wizard/steps.ts';
+
+interface StepRailProps {
+  current: WizardStep | null;
+  onSelect: (step: WizardStep) => void;
+}
+
+/** Vertical step list on large screens, horizontal scrollable stepper on small ones. */
+export function StepRail({ current, onSelect }: StepRailProps) {
+  const { byStep } = useEvaluation();
+  return (
+    <nav aria-label="Wizard steps" className="print:hidden">
+      <ol className="flex gap-1 overflow-x-auto lg:flex-col">
+        {STEP_META.map((step, i) => {
+          const active = step.id === current;
+          const Icon = step.icon;
+          const issues = byStep[step.id];
+          const badge =
+            issues.critical > 0
+              ? { n: issues.critical, cls: 'bg-red-500', label: 'critical' }
+              : issues.warning > 0
+                ? { n: issues.warning, cls: 'bg-amber-500', label: 'warning' }
+                : null;
+          return (
+            <li key={step.id} className="shrink-0">
+              <button
+                type="button"
+                onClick={() => onSelect(step.id)}
+                aria-current={active ? 'step' : undefined}
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-accent-500 ${
+                  active
+                    ? 'bg-slate-200/70 text-slate-900 dark:bg-slate-800 dark:text-white'
+                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900'
+                }`}
+              >
+                <span
+                  className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-mono text-xs ${
+                    active
+                      ? 'border-accent-500 text-accent-500'
+                      : 'border-slate-300 dark:border-slate-700'
+                  }`}
+                >
+                  {i + 1}
+                  {badge && (
+                    <span
+                      className={`absolute -top-1.5 -right-1.5 min-w-4 rounded-full px-1 text-center font-mono text-[10px] leading-4 font-semibold text-white ${badge.cls}`}
+                      aria-label={`${badge.n} ${badge.label}${badge.n === 1 ? '' : 's'}`}
+                    >
+                      {badge.n}
+                    </span>
+                  )}
+                </span>
+
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
+                    <Icon className="h-3.5 w-3.5 opacity-70" aria-hidden />
+                    {step.title}
+                  </span>
+                  <span className="hidden text-xs text-slate-500 lg:block dark:text-slate-500">
+                    {step.summary}
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}

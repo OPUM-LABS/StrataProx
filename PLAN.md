@@ -84,6 +84,8 @@ strataprox/
 
 ## 4. Data Model (`ProjectConfig`)
 
+> **Implemented in M2.** The authoritative model is [`src/model/schema.ts`](src/model/schema.ts) (Zod). It differs from the sketch below in a few places: fields such as `sharedBlockProtocol`, `pbsPlacement` and `meshMode` are always present with defaults instead of optional; `storageTopology`, `meshMode` and `multipathPaths` live under `storage`; addressing has `gateway`, `dnsServer`, `domain`, `nodeNamePrefix`, `firstHostId`, and the management subnet is `vlans.management` (VLAN `id: null` = untagged).
+
 ```ts
 type NicSpeed = '1G' | '2.5G' | '10G' | '25G' | '40G' | '100G';
 
@@ -201,6 +203,8 @@ Adding a rule = add an object to a category file; it auto-registers. Score = 100
 
 ### Initial rule set
 
+> **Implemented in M4** — 41 rules in [`src/engine/rules/`](src/engine/rules/), each covered by tests in [`tests/rules.test.ts`](tests/rules.test.ts). Deviations from the table below after review: 3-node Ceph and Ceph on exactly 10 GbE are _info_ (3 nodes is the documented minimum; disk type is unknown), a single boot disk is a _warning_ regardless of HA (HA already covers node loss), and the fingerprint includes the severity, so an escalation voids an earlier acceptance.
+
 | ID                               | Sev.                                         | Condition                                | Message (gist)                                                                                |
 | -------------------------------- | -------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `quorum.even-no-qdevice`         | ⚠ / 🔴 if 2 nodes + HA                       | cluster, even nodes, HA, no QDevice      | Losing half the votes loses quorum; add a QDevice (`corosync-qnetd` on an external host).     |
@@ -270,6 +274,8 @@ Generator output for mesh mode: per-node `interfaces` stanzas for the mesh ports
 ---
 
 ## 7. Network Generator (`networkGenerator.ts`)
+
+> **Implemented in M5.** Planning lives in [`src/engine/networkGenerator.ts`](src/engine/networkGenerator.ts); rendering of `interfaces`, FRR, `/etc/hosts`, `pvecm`, `datacenter.cfg` and `pveceph init` in [`src/engine/networkRenderer.ts`](src/engine/networkRenderer.ts). Tests: 10 snapshot profiles, layout-decision tests and 300 generated configs checked for invariants ([`tests/networkGenerator.test.ts`](tests/networkGenerator.test.ts)). Differences from the sketch below: FC traffic is not placed on Ethernet; ZFS replication rides on the migration network (as Proxmox does); jumbo frames are skipped (with a note) on links where untagged management shares the storage traffic; guest NICs stay at MTU 1500.
 
 Two stages, both pure:
 

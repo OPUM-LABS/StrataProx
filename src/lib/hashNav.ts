@@ -1,0 +1,52 @@
+import { useCallback, useSyncExternalStore } from 'react';
+
+/**
+ * Hash-based navigation (`#/wizard/network`, `#/output/checklist`).
+ * GitHub Pages serves only index.html, so path-based routing would 404 on reload;
+ * the hash never reaches the server.
+ */
+
+export const WIZARD_STEPS = ['cluster', 'network', 'storage', 'backup'] as const;
+export type WizardStep = (typeof WIZARD_STEPS)[number];
+
+export const OUTPUT_TABS = ['summary', 'network', 'config', 'checklist', 'export'] as const;
+export type OutputTab = (typeof OUTPUT_TABS)[number];
+
+export type Route = { view: 'wizard'; step: WizardStep } | { view: 'output'; tab: OutputTab };
+
+export const DEFAULT_ROUTE: Route = { view: 'wizard', step: 'cluster' };
+
+export function parseHash(hash: string): Route {
+  const [view, sub] = hash.replace(/^#\/?/, '').split('/');
+  if (view === 'wizard' && isOneOf(WIZARD_STEPS, sub)) return { view, step: sub };
+  if (view === 'wizard') return DEFAULT_ROUTE;
+  if (view === 'output') return { view, tab: isOneOf(OUTPUT_TABS, sub) ? sub : 'summary' };
+  return DEFAULT_ROUTE;
+}
+
+export function toHash(route: Route): string {
+  return route.view === 'wizard' ? `#/wizard/${route.step}` : `#/output/${route.tab}`;
+}
+
+function isOneOf<T extends string>(list: readonly T[], value: string | undefined): value is T {
+  return value !== undefined && (list as readonly string[]).includes(value);
+}
+
+function subscribe(onChange: () => void) {
+  window.addEventListener('hashchange', onChange);
+  return () => window.removeEventListener('hashchange', onChange);
+}
+
+const getHash = () => window.location.hash;
+
+export function useRoute(): [Route, (route: Route) => void] {
+  const hash = useSyncExternalStore(subscribe, getHash, () => '');
+  const navigate = useCallback((route: Route) => {
+    const next = toHash(route);
+    if (window.location.hash !== next) {
+      window.location.hash = next;
+      window.scrollTo({ top: 0 });
+    }
+  }, []);
+  return [parseHash(hash), navigate];
+}

@@ -1,0 +1,75 @@
+import { Minus, Plus } from 'lucide-react';
+import { useState } from 'react';
+
+interface NumberStepperProps {
+  id?: string;
+  value: number;
+  min: number;
+  max: number;
+  onChange: (value: number) => void;
+  ariaLabel?: string;
+  describedBy?: string;
+}
+
+const btn =
+  'flex h-8 w-8 items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-slate-300 dark:hover:bg-slate-800';
+
+export function NumberStepper({
+  id,
+  value,
+  min,
+  max,
+  onChange,
+  ariaLabel,
+  describedBy,
+}: NumberStepperProps) {
+  // Local draft so the field can be cleared while typing without committing an invalid value.
+  const [draft, setDraft] = useState(String(value));
+  const [prev, setPrev] = useState(value);
+  if (prev !== value) {
+    setPrev(value);
+    setDraft(String(value));
+  }
+
+  const commit = (n: number) => onChange(Math.min(max, Math.max(min, n)));
+
+  return (
+    <div className="inline-flex w-fit items-center overflow-hidden rounded-md border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950">
+      <button
+        type="button"
+        className={btn}
+        onClick={() => commit(value - 1)}
+        disabled={value <= min}
+        aria-label="Decrease"
+      >
+        <Minus className="h-3.5 w-3.5" />
+      </button>
+      <input
+        id={id}
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        value={draft}
+        aria-label={ariaLabel}
+        aria-describedby={describedBy}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          const n = Number(e.target.value);
+          if (e.target.value !== '' && Number.isInteger(n) && n >= min && n <= max) onChange(n);
+        }}
+        onBlur={() => setDraft(String(value))}
+        className="h-8 w-12 border-x border-slate-300 bg-transparent text-center font-mono text-sm [appearance:textfield] focus:outline-none dark:border-slate-700 [&::-webkit-inner-spin-button]:appearance-none"
+      />
+      <button
+        type="button"
+        className={btn}
+        onClick={() => commit(value + 1)}
+        disabled={value >= max}
+        aria-label="Increase"
+      >
+        <Plus className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}

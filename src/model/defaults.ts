@@ -1,0 +1,78 @@
+import type { ProjectConfig, ProjectData, TrafficRole, Vlan } from './schema.ts';
+
+/**
+ * Default VLAN plan (PLAN.md §7.4). Management is untagged by default so a node is
+ * reachable on a plain access port during installation.
+ */
+export const DEFAULT_VLANS: Record<TrafficRole, Vlan> = {
+  management: { id: null, subnet: '10.10.10.0/24' },
+  corosync0: { id: 20, subnet: '10.10.20.0/24' },
+  corosync1: { id: 21, subnet: '10.10.21.0/24' },
+  storage: { id: 30, subnet: '10.10.30.0/24' },
+  cephPublic: { id: 30, subnet: '10.10.30.0/24' },
+  cephCluster: { id: 31, subnet: '10.10.31.0/24' },
+  migration: { id: 40, subnet: '10.10.40.0/24' },
+  backup: { id: 50, subnet: '10.10.50.0/24' },
+  vm: { id: 100, subnet: '10.10.100.0/24' },
+};
+
+/**
+ * A sensible starting point: a 3-node hyper-converged Ceph cluster with 2×1 GbE + 2×10 GbE.
+ * The rule engine will point out what to improve, which doubles as onboarding.
+ */
+export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
+  const timestamp = now.toISOString();
+  return {
+    meta: {
+      name: 'New Proxmox VE project',
+      pveVersion: 9,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
+    cluster: {
+      deployment: 'cluster',
+      nodeCount: 3,
+      haRequired: true,
+      qdevice: 'none',
+      clusterName: 'pve-cluster',
+    },
+    network: {
+      nicGroups: [
+        { count: 2, speed: '1G' },
+        { count: 2, speed: '10G' },
+      ],
+      switch: { vlan8021q: true, lacp8023ad: true, redundantSwitches: false },
+      stack: 'linux',
+      jumboFramesStorage: true,
+      addressing: {
+        gateway: '10.10.10.1',
+        dnsServer: '10.10.10.1',
+        domain: 'home.arpa',
+        nodeNamePrefix: 'pve',
+        firstHostId: 11,
+        vlans: structuredClone(DEFAULT_VLANS),
+      },
+    },
+    storage: {
+      primary: 'ceph',
+      sharedBlockProtocol: 'iscsi',
+      multipathPaths: 2,
+      sharedFileProtocol: 'nfs',
+      bootDisk: 'zfs-mirror',
+      dedicatedStorageNetwork: false,
+      storageTopology: 'switched',
+      meshMode: 'frr-openfabric',
+    },
+    backup: {
+      solution: 'pbs',
+      pbsPlacement: 'dedicated',
+      offsiteCopy: false,
+      repository: 'no-subscription',
+      features: { gpuPassthrough: false, nestedVirt: false, vlanAwareBridges: true },
+    },
+  };
+}
+
+export function createDefaultProject(now: Date = new Date()): ProjectData {
+  return { config: createDefaultConfig(now), riskAcceptances: {}, checklistState: {} };
+}
