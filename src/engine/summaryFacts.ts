@@ -1,4 +1,5 @@
 import { NIC_SPEED_LABEL, describeNics } from '../model/derive.ts';
+import { describeSdn } from './sdnGenerator.ts';
 import { CEPH_MEDIA_LABEL, cephCapacity, formatTb, pct } from './cephCapacity.ts';
 import {
   BACKUP_SOLUTION_LABEL,
@@ -89,6 +90,9 @@ export function summaryFacts(config: ProjectConfig, plan: NetworkPlan): FactGrou
           'Stack',
           network.stack === 'sdn' ? 'Proxmox SDN on Linux bridges' : 'Linux bridges & bonds',
         ],
+        ...(network.stack === 'sdn'
+          ? ([['SDN', describeSdn(config, plan) ?? '—']] as [string, string][])
+          : []),
       ],
     },
     {

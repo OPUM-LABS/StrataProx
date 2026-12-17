@@ -3,6 +3,7 @@ import { derive } from '../model/derive.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, roleSubnet, type NodeInfo } from './networkRenderer.ts';
+import { SDN_ZONE_LABEL, renderSdnCommands } from './sdnGenerator.ts';
 
 /**
  * Implementation checklist generator (PLAN.md §8).
@@ -600,11 +601,14 @@ const STEPS: StepDef[] = [
     id: 'features.sdn',
     phase: 'features',
     when: (x) => x.c.network.stack === 'sdn',
-    build: () => ({
-      title: 'Create SDN zones and VNets',
-      detail:
-        'Datacenter → SDN: add a VLAN zone on vmbr0 (or VXLAN/EVPN as designed), create VNets with tags, then Apply. EVPN additionally needs the frr-pythontools package.',
-    }),
+    build: (x) => {
+      const sdn = x.c.network.sdn;
+      return {
+        title: 'Create SDN zones and VNets',
+        detail: `Create the ${SDN_ZONE_LABEL[sdn.zoneType]} zone “${sdn.zoneId}” and its ${sdn.vnets.length} VNet${sdn.vnets.length === 1 ? '' : 's'} (full commands in the Config preview, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of vmbr0 with a VLAN tag.`,
+        commands: renderSdnCommands(x.c, x.plan) ?? undefined,
+      };
+    },
   },
 
   // ------------------------------------------------------------------ validate

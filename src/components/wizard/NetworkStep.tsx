@@ -22,6 +22,7 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NicNamesSection } from './NicNamesSection.tsx';
+import { SdnSection } from './SdnSection.tsx';
 
 const A = NetworkSchema.shape.addressing.shape;
 const parseIp = zodParser(A.gateway);
@@ -154,6 +155,8 @@ export function NetworkStep() {
           onChange={(jumboFramesStorage) => updateNetwork({ jumboFramesStorage })}
         />
       </FormSection>
+
+      {network.stack === 'sdn' && <SdnSection />}
 
       <details className="group rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60">
         <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-4">

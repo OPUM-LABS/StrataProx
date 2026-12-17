@@ -13,6 +13,8 @@ can be exported/imported as JSON.
 
 - **Wizard** in four steps — cluster & quorum, networking, storage, backup & operations — with a
   **live topology diagram** that highlights what the current step changes.
+- **SDN zone generator:** VLAN, VXLAN, EVPN or simple zones with VNets and subnets, rendered as
+  `pvesh` commands and checked for tag, subnet and gateway conflicts.
 - **Real interface names:** optionally map nic0 … nicN to the names on the hosts (`eno1`,
   `enp65s0f0np0`); they are used in every generated config.
 - **Ceph capacity calculator:** raw, usable and safely usable capacity from the OSD layout and

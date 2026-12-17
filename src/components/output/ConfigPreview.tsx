@@ -9,6 +9,7 @@ import {
   renderInterfaces,
   renderSdnFabricSteps,
 } from '../../engine/networkRenderer.ts';
+import { renderSdnCommands } from '../../engine/sdnGenerator.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
@@ -27,6 +28,7 @@ export function ConfigPreview() {
   const cluster = renderClusterCommands(config, plan);
   const datacenter = renderDatacenterCfg(config, plan);
   const ceph = renderCephInit(config, plan);
+  const sdnZones = renderSdnCommands(config, plan);
 
   return (
     <div className="flex flex-col gap-5">
@@ -97,6 +99,14 @@ export function ConfigPreview() {
       )}
       {datacenter && <CodeBlock title="/etc/pve/datacenter.cfg" code={datacenter} />}
       {ceph && <CodeBlock title="Ceph initialisation" code={ceph} />}
+      {sdnZones && (
+        <CodeBlock
+          title="SDN zones & VNets (cluster-wide)"
+          description="Run after the cluster is created. Equivalent to Datacenter → SDN in the GUI."
+          code={sdnZones}
+          filename="sdn-setup.sh"
+        />
+      )}
     </div>
   );
 }

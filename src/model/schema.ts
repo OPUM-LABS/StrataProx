@@ -134,6 +134,65 @@ export const ClusterSchema = z.object({
   clusterName,
 });
 
+// ---------------------------------------------------------------------------
+// Proxmox SDN (zones and VNets for guest networks)
+// ---------------------------------------------------------------------------
+
+export const SDN_ZONE_TYPES = ['vlan', 'vxlan', 'evpn', 'simple'] as const;
+export const SdnZoneTypeSchema = z.enum(SDN_ZONE_TYPES);
+export type SdnZoneType = z.infer<typeof SdnZoneTypeSchema>;
+export const MAX_VNETS = 32;
+/** VXLAN network identifier range (24 bit). */
+export const MAX_VNI = 16_777_215;
+
+/** Proxmox SDN zone and VNet IDs: up to 8 letters/digits, starting with a letter. */
+export const SdnIdSchema = z.string().regex(/^[a-z][a-z0-9]{0,7}$/, {
+  error: 'Up to 8 lowercase letters or digits, starting with a letter',
+});
+
+export const VnetSchema = z.object({
+  id: SdnIdSchema,
+  /** Description shown in the GUI; Proxmox allows letters, digits, spaces and ( ) - _ . */
+  alias: z
+    .string()
+    .trim()
+    .max(64)
+    .regex(/^[\w\s().-]*$/, { error: 'Letters, digits, spaces and ( ) - _ . only' }),
+  /** VLAN ID (VLAN zone) or VNI (VXLAN/EVPN); ignored by simple zones. */
+  tag: z.number().int().min(1).max(MAX_VNI),
+  /** Optional guest subnet (IPAM, DHCP, gateway); '' = layer 2 only. */
+  subnet: z.union([
+    z.cidrv4({ error: 'Enter an IPv4 subnet in CIDR notation, e.g. 10.20.0.0/24' }),
+    z.literal(''),
+  ]),
+  /** Gateway in the subnet; required by EVPN and simple zones to route. '' = none. */
+  gateway: z.union([z.ipv4({ error: 'Enter an IPv4 address' }), z.literal('')]),
+  /** Source NAT for outbound traffic (simple and EVPN zones). */
+  snat: z.boolean(),
+});
+export type Vnet = z.infer<typeof VnetSchema>;
+
+export const SdnSchema = z.object({
+  zoneType: SdnZoneTypeSchema,
+  zoneId: SdnIdSchema,
+  vnets: z.array(VnetSchema).max(MAX_VNETS),
+  /** BGP AS number of the EVPN controller (private range by default). */
+  evpnAsn: z.number().int().min(1).max(4_294_967_295),
+  /** VNI of the EVPN zone's VRF (layer-3 routing between VNets). */
+  evpnVrfVni: z.number().int().min(1).max(MAX_VNI),
+});
+export type SdnConfig = z.infer<typeof SdnSchema>;
+
+export const DEFAULT_SDN: SdnConfig = {
+  zoneType: 'vlan',
+  zoneId: 'guests',
+  vnets: [
+    { id: 'vnet100', alias: 'VMs', tag: 100, subnet: '10.10.100.0/24', gateway: '', snat: false },
+  ],
+  evpnAsn: 65000,
+  evpnVrfVni: 10000,
+};
+
 export const NetworkSchema = z.object({
   nicGroups: z.array(NicGroupSchema).min(1).max(MAX_NIC_GROUPS),
   switch: z.object({
@@ -143,6 +202,8 @@ export const NetworkSchema = z.object({
     redundantSwitches: z.boolean(),
   }),
   stack: z.enum(['linux', 'sdn']),
+  /** Zones and VNets generated when `stack` is 'sdn'. Added in v1.1 (defaults on load). */
+  sdn: SdnSchema.default(() => structuredClone(DEFAULT_SDN)),
   jumboFramesStorage: z.boolean(),
   addressing: z.object({
     gateway: z.ipv4({ error: 'Enter an IPv4 address' }),

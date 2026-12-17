@@ -436,7 +436,7 @@ export function planNetwork(config: ProjectConfig): NetworkPlan {
   }
   if (network.stack === 'sdn') {
     notes.push(
-      'With Proxmox SDN, keep this file for the physical layer; create zones/VNets on top of vmbr0 under Datacenter → SDN.',
+      'With Proxmox SDN this file stays the physical layer (bonds, bridges, host addresses); guest networks come from the SDN zone and VNets (see Config preview).',
     );
   }
 

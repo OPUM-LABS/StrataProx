@@ -16,6 +16,7 @@ import {
   renderInterfaces,
   renderSdnFabricSteps,
 } from './networkRenderer.ts';
+import { renderSdnCommands } from './sdnGenerator.ts';
 import { qdeviceGuide } from './qdeviceGuide.ts';
 import { evaluate } from './rulesEngine.ts';
 import { summaryFacts } from './summaryFacts.ts';
@@ -190,6 +191,8 @@ export function exportMarkdown(project: ProjectData, options: MarkdownOptions = 
     if (dc) p('**/etc/pve/datacenter.cfg**', code(dc));
     const ceph = renderCephInit(config, plan);
     if (ceph) p('**Ceph initialisation**', code(ceph, 'sh'));
+    const sdnZones = renderSdnCommands(config, plan);
+    if (sdnZones) p('**SDN zones & VNets**', code(sdnZones, 'sh'));
   }
 
   // ---- QDevice guide (only where it applies)

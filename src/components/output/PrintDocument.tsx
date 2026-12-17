@@ -10,6 +10,7 @@ import {
   renderInterfaces,
   renderSdnFabricSteps,
 } from '../../engine/networkRenderer.ts';
+import { renderSdnCommands } from '../../engine/sdnGenerator.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { APP_NAME } from '../../lib/appInfo.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -33,6 +34,7 @@ export function PrintDocument() {
   const cluster = renderClusterCommands(config, plan);
   const datacenter = renderDatacenterCfg(config, plan);
   const ceph = renderCephInit(config, plan);
+  const sdnZones = renderSdnCommands(config, plan);
 
   return (
     <div className="print-document hidden text-slate-900 print:block">
@@ -71,6 +73,7 @@ export function PrintDocument() {
           {cluster && <CodeBlock title="Cluster creation & join" code={cluster} />}
           {datacenter && <CodeBlock title="/etc/pve/datacenter.cfg" code={datacenter} />}
           {ceph && <CodeBlock title="Ceph initialisation" code={ceph} />}
+          {sdnZones && <CodeBlock title="SDN zones & VNets" code={sdnZones} />}
         </div>
       </Chapter>
       {showGuide && (

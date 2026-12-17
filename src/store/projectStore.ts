@@ -6,6 +6,7 @@ import { migrateProjectData } from '../model/migrations.ts';
 import { formatIssues } from '../model/projectFile.ts';
 import {
   MAX_NIC_GROUPS,
+  MAX_VNETS,
   MAX_NODES,
   ProjectDataSchema,
   SCHEMA_VERSION,
@@ -15,6 +16,7 @@ import {
   type RiskAcceptance,
   type TrafficRole,
   type Vlan,
+  type Vnet,
 } from '../model/schema.ts';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 
@@ -40,6 +42,10 @@ export interface ProjectState extends ProjectData {
   addNicGroup: (group?: NicGroup) => void;
   updateNicGroup: (index: number, patch: Partial<NicGroup>) => void;
   removeNicGroup: (index: number) => void;
+  updateSdn: (patch: Partial<Omit<Config['network']['sdn'], 'vnets'>>) => void;
+  addVnet: () => void;
+  updateVnet: (index: number, patch: Partial<Vnet>) => void;
+  removeVnet: (index: number) => void;
   /** Sets the custom name of NIC `position` in group `group`; '' = automatic name. */
   setNicName: (group: number, position: number, name: string) => void;
   updateStorage: (patch: Partial<Omit<Config['storage'], 'ceph'>>) => void;
@@ -146,6 +152,50 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                   while (names.length > 0 && names.at(-1) === '') names.pop();
                   return names.length ? { ...g, names } : { count: g.count, speed: g.speed };
                 }),
+              },
+            })),
+          updateSdn: (patch) =>
+            setConfig((c) => ({
+              ...c,
+              network: { ...c.network, sdn: { ...c.network.sdn, ...patch } },
+            })),
+          addVnet: () =>
+            setConfig((c) => {
+              const sdn = c.network.sdn;
+              if (sdn.vnets.length >= MAX_VNETS) return c;
+              const tags = sdn.vnets.map((v) => v.tag);
+              const ids = new Set(sdn.vnets.map((v) => v.id));
+              // Next free tag in steps of 10 above the highest one (100, 110, …).
+              let tag = tags.length ? Math.max(...tags) + 10 : 100;
+              if (sdn.zoneType === 'vlan' && tag > 4094) {
+                tag = 2;
+                while (tags.includes(tag)) tag++;
+              }
+              let id = `vnet${tag}`.slice(0, 8);
+              for (let n = 1; ids.has(id); n++) id = `vnet${n}`;
+              const vnet: Vnet = { id, alias: '', tag, subnet: '', gateway: '', snat: false };
+              return {
+                ...c,
+                network: { ...c.network, sdn: { ...sdn, vnets: [...sdn.vnets, vnet] } },
+              };
+            }),
+          updateVnet: (index, patch) =>
+            setConfig((c) => ({
+              ...c,
+              network: {
+                ...c.network,
+                sdn: {
+                  ...c.network.sdn,
+                  vnets: c.network.sdn.vnets.map((v, i) => (i === index ? { ...v, ...patch } : v)),
+                },
+              },
+            })),
+          removeVnet: (index) =>
+            setConfig((c) => ({
+              ...c,
+              network: {
+                ...c.network,
+                sdn: { ...c.network.sdn, vnets: c.network.sdn.vnets.filter((_, i) => i !== index) },
               },
             })),
           removeNicGroup: (index) =>

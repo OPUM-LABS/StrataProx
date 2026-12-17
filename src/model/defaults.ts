@@ -1,5 +1,6 @@
 import {
   DEFAULT_CEPH,
+  DEFAULT_SDN,
   type ProjectConfig,
   type ProjectData,
   type TrafficRole,
@@ -50,6 +51,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       ],
       switch: { vlan8021q: true, lacp8023ad: true, redundantSwitches: false },
       stack: 'linux',
+      sdn: structuredClone(DEFAULT_SDN),
       jumboFramesStorage: true,
       addressing: {
         gateway: '10.10.10.1',

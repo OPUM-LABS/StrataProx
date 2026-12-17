@@ -1,4 +1,6 @@
 import { nicNameProblems } from '../../model/nicNames.ts';
+import { planNetwork } from '../networkGenerator.ts';
+import { sdnProblems } from '../sdnGenerator.ts';
 import { DOCS, type Rule } from './types.ts';
 
 /** Number of separate networks a design wants when VLANs are unavailable. */
@@ -208,15 +210,85 @@ export const networkRules: Rule[] = [
     category: 'network',
     label: 'SDN prerequisites',
     step: 'network',
-    field: 'network.stack',
+    field: 'network.sdn',
+    docs: DOCS.sdn,
+    evaluate: ({ config }) => {
+      if (config.network.stack !== 'sdn') return null;
+      const type = config.network.sdn.zoneType;
+      const detail = {
+        vlan: 'VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the node switch ports (trunk). Changes take effect only after Apply.',
+        vxlan:
+          'VXLAN tunnels guest traffic between the nodes over the management network. Guests must use an MTU 50 bytes below the underlay (1450 on a 1500 network), or the underlay needs jumbo frames.',
+        evpn: 'EVPN routes between VNets on the nodes (anycast gateway) using BGP. Install frr-pythontools on every node, set the guest MTU 50 bytes below the underlay, and make the exit nodes reachable from your upstream router.',
+        simple:
+          'Simple zones create an isolated bridge on every node: guests on different nodes cannot reach each other, and SNAT is the only way out. Good for labs, not for HA guests.',
+      }[type];
+      return {
+        severity: 'info',
+        title: `SDN ${type === 'simple' ? 'simple' : type.toUpperCase()} zone`,
+        detail,
+        inputs: { zone: type },
+      };
+    },
+  },
+  {
+    id: 'sdn.config',
+    category: 'network',
+    label: 'SDN zone and VNets are valid',
+    step: 'network',
+    field: 'network.sdn',
+    docs: DOCS.sdn,
+    overridable: false,
+    evaluate: ({ config }) => {
+      const problems = sdnProblems(config, planNetwork(config)).filter(
+        (p) => p.severity === 'critical',
+      );
+      if (!problems.length) return null;
+      return {
+        severity: 'critical',
+        title: `Invalid SDN configuration`,
+        detail: `${problems.map((p) => p.message).join('; ')}.`,
+        inputs: { problems: problems.map((p) => p.message).join('|') },
+      };
+    },
+  },
+  {
+    id: 'sdn.overlap',
+    category: 'network',
+    label: 'Guest networks are separate from infrastructure',
+    step: 'network',
+    field: 'network.sdn',
+    docs: DOCS.sdn,
+    evaluate: ({ config }) => {
+      const problems = sdnProblems(config, planNetwork(config)).filter(
+        (p) => p.severity === 'warning',
+      );
+      if (!problems.length) return null;
+      return {
+        severity: 'warning',
+        title: `SDN design needs attention`,
+        detail: `${problems.map((p) => p.message).join('; ')}.`,
+        inputs: { problems: problems.map((p) => p.message).join('|') },
+      };
+    },
+  },
+  {
+    id: 'sdn.vlan-switch',
+    category: 'network',
+    label: 'VLAN zone has switch VLAN support',
+    step: 'network',
+    field: 'network.switch.vlan8021q',
     docs: DOCS.sdn,
     evaluate: ({ config }) =>
-      config.network.stack === 'sdn'
+      config.network.stack === 'sdn' &&
+      config.network.sdn.zoneType === 'vlan' &&
+      !config.network.switch.vlan8021q
         ? {
-            severity: 'info',
-            title: 'SDN builds on the node network config',
-            detail: `SDN zones and VNets sit on top of bridges/bonds defined per node in /etc/network/interfaces. VLAN zones need a VLAN-aware bridge${config.network.switch.vlan8021q ? '' : ' and 802.1Q on the switch'}; EVPN zones need the frr-pythontools package. Changes take effect only after "Apply" in Datacenter → SDN.`,
-            inputs: { vlan: config.network.switch.vlan8021q },
+            severity: 'warning',
+            title: 'SDN VLAN zone without switch VLAN support',
+            detail:
+              'VLAN zone VNets send 802.1Q-tagged frames, which a switch without VLAN support drops. Enable VLANs on the switch, or use a VXLAN/EVPN zone that tunnels over the existing network.',
+            inputs: { zone: 'vlan', vlan: false },
           }
         : null,
   },
