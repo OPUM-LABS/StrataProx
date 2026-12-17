@@ -23,6 +23,9 @@ export const storage: Translation<typeof en> = {
     bootMirrorDesc: 'Zwei Disks, im Installer auswählbar. Übersteht einen Disk-Ausfall.',
     bootSingle: 'Einzelne Disk',
     bootSingleDesc: 'ext4/xfs oder ZFS auf einer Disk. Ein Disk-Ausfall legt den Knoten lahm.',
+    bootHwRaid: 'Hardware-RAID 1 / Boot-Kit',
+    bootHwRaidDesc:
+      'Gespiegeltes Boot-Laufwerk des Herstellers (z. B. Dell BOSS, HPE NS204i). Darauf ext4/xfs installieren – kein ZFS auf Hardware-RAID – und den Controller überwachen.',
     recommended: 'Empfohlen',
     networkTitle: 'Speichernetzwerk',
     dedicatedLabel: 'Eigenes Speichernetzwerk vorhanden',

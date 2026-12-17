@@ -48,7 +48,7 @@ export const app = {
       'homelab-2-node': {
         title: '2-node homelab + QDevice',
         description:
-          'Two small hosts with ZFS replication, HA thanks to a QDevice on the backup server, no-subscription repository.',
+          'Two small hosts with ZFS replication and mirrored boot disks, HA thanks to a QDevice on the backup server, a separate Corosync link, two switches and an offsite backup copy.',
       },
       'mesh-3-node': {
         title: '3-node Ceph full mesh (FRR)',
@@ -58,7 +58,7 @@ export const app = {
       'san-4-node': {
         title: '4-node cluster with iSCSI SAN',
         description:
-          'Existing SAN via iSCSI multipath with shared LVM, QDevice for the even node count, PBS plus Veeam.',
+          'Existing dual-controller SAN via iSCSI multipath with shared LVM, QDevice for the even node count, PBS plus Veeam.',
       },
       standalone: {
         title: 'Single host',

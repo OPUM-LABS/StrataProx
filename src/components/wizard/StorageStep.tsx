@@ -108,6 +108,11 @@ export function StorageStep() {
               badge: s.recommended,
             },
             {
+              value: 'hw-raid',
+              label: s.bootHwRaid,
+              description: s.bootHwRaidDesc,
+            },
+            {
               value: 'single',
               label: s.bootSingle,
               description: s.bootSingleDesc,

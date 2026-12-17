@@ -20,11 +20,16 @@ describe('sample projects', () => {
         expect(ProjectDataSchema.safeParse(project).success).toBe(true);
       });
 
-      it('has no critical findings', () => {
-        const e = evaluate(project.config);
-        expect(e.findings.filter((f) => f.severity === 'critical').map((f) => f.ruleId)).toEqual(
-          [],
-        );
+      it('follows the recommendations (no open warnings or critical findings)', () => {
+        const e = evaluate(project.config, project.riskAcceptances);
+        const open = e.findings.filter((f) => f.severity !== 'info' && f.status === 'open');
+        expect(open.map((f) => f.ruleId)).toEqual([]);
+      });
+
+      it('explains every deliberate deviation', () => {
+        const e = evaluate(project.config, project.riskAcceptances);
+        for (const id of Object.keys(project.riskAcceptances))
+          expect(e.findings.find((f) => f.ruleId === id)?.status, id).toBe('accepted');
       });
 
       it('plans the network without fallbacks', () => {

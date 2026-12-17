@@ -24,7 +24,7 @@ export const networkRules: Rule[] = [
     category: 'spof',
     step: 'network',
     field: 'network.nicGroups',
-    docs: DOCS.network,
+    docs: DOCS.bond,
     evaluate: ({ config, d, t }) =>
       d.totalNics === 1
         ? {
@@ -40,7 +40,7 @@ export const networkRules: Rule[] = [
     category: 'corosync',
     step: 'network',
     field: 'network.nicGroups',
-    docs: DOCS.cluster,
+    docs: DOCS.clusterNetwork,
     evaluate: ({ config, d, t }) => {
       if (!d.isCluster || d.totalNics >= 3) return null;
       const severe = config.cluster.haRequired && d.isHyperConverged;
@@ -59,7 +59,7 @@ export const networkRules: Rule[] = [
     category: 'corosync',
     step: 'network',
     field: 'network.nicGroups',
-    docs: DOCS.cluster,
+    docs: DOCS.corosyncRedundancy,
     evaluate: ({ d, t }) =>
       d.isCluster && d.totalNics === 1
         ? {
@@ -75,7 +75,7 @@ export const networkRules: Rule[] = [
     category: 'spof',
     step: 'network',
     field: 'network.switch.redundantSwitches',
-    docs: DOCS.network,
+    docs: DOCS.corosyncRedundancy,
     evaluate: ({ config, d, t }) =>
       d.isCluster && config.cluster.haRequired && !config.network.switch.redundantSwitches
         ? {
@@ -91,7 +91,7 @@ export const networkRules: Rule[] = [
     category: 'network',
     step: 'network',
     field: 'network.switch.vlan8021q',
-    docs: DOCS.network,
+    docs: DOCS.vlan,
     evaluate: (ctx) => {
       const { config, d, t } = ctx;
       const needed = requiredNetworks(ctx);
@@ -110,7 +110,7 @@ export const networkRules: Rule[] = [
     category: 'network',
     step: 'network',
     field: 'network.nicGroups',
-    docs: DOCS.network,
+    docs: DOCS.networkChoice,
     evaluate: ({ config, d, t }) =>
       config.storage.dedicatedStorageNetwork && d.totalNics < 3 && !d.isFullMesh
         ? {
@@ -126,7 +126,7 @@ export const networkRules: Rule[] = [
     category: 'network',
     step: 'network',
     field: 'network.nicGroups',
-    docs: DOCS.network,
+    docs: DOCS.migrationNetwork,
     evaluate: ({ config, d, t }) =>
       d.isCluster &&
       !d.isHyperConverged &&
@@ -148,7 +148,7 @@ export const networkRules: Rule[] = [
     category: 'network',
     step: 'network',
     field: 'network.switch.lacp8023ad',
-    docs: DOCS.network,
+    docs: DOCS.bond,
     evaluate: ({ config, d, t }) =>
       d.totalNics >= 2 && !config.network.switch.lacp8023ad
         ? {
@@ -164,7 +164,7 @@ export const networkRules: Rule[] = [
     category: 'network',
     step: 'network',
     field: 'network.switch.lacp8023ad',
-    docs: DOCS.network,
+    docs: DOCS.bond,
     evaluate: ({ config, t }) =>
       config.network.switch.redundantSwitches && !config.network.switch.lacp8023ad
         ? {
@@ -180,7 +180,7 @@ export const networkRules: Rule[] = [
     category: 'network',
     step: 'network',
     field: 'network.jumboFramesStorage',
-    docs: DOCS.network,
+    docs: DOCS.networkConfig,
     evaluate: ({ config, d, t }) =>
       config.network.jumboFramesStorage &&
       (d.isCluster || config.storage.primary.startsWith('shared'))
@@ -197,7 +197,7 @@ export const networkRules: Rule[] = [
     category: 'network',
     step: 'network',
     field: 'network.sdn',
-    docs: DOCS.sdn,
+    docs: DOCS.sdnZones,
     evaluate: ({ config, t }) => {
       if (config.network.stack !== 'sdn') return null;
       const type = config.network.sdn.zoneType;
@@ -214,7 +214,7 @@ export const networkRules: Rule[] = [
     category: 'network',
     step: 'network',
     field: 'network.sdn',
-    docs: DOCS.sdn,
+    docs: DOCS.sdnVnets,
     overridable: false,
     evaluate: ({ config, t }) => {
       const problems = sdnProblems(config, planNetwork(config)).filter(
@@ -236,7 +236,7 @@ export const networkRules: Rule[] = [
     category: 'network',
     step: 'network',
     field: 'network.sdn',
-    docs: DOCS.sdn,
+    docs: DOCS.sdnSubnets,
     evaluate: ({ config, t }) => {
       const problems = sdnProblems(config, planNetwork(config)).filter(
         (p) => p.severity === 'warning',
@@ -257,7 +257,7 @@ export const networkRules: Rule[] = [
     category: 'network',
     step: 'network',
     field: 'network.switch.vlan8021q',
-    docs: DOCS.sdn,
+    docs: DOCS.sdnVlanZone,
     evaluate: ({ config, t }) =>
       config.network.stack === 'sdn' &&
       config.network.sdn.zoneType === 'vlan' &&
@@ -275,7 +275,7 @@ export const networkRules: Rule[] = [
     category: 'network',
     step: 'backup',
     field: 'backup.features.vlanAwareBridges',
-    docs: DOCS.network,
+    docs: DOCS.vlan,
     evaluate: ({ config, t }) =>
       config.backup.features.vlanAwareBridges && !config.network.switch.vlan8021q
         ? {
@@ -291,7 +291,7 @@ export const networkRules: Rule[] = [
     category: 'network',
     step: 'network',
     field: 'network.nicNames',
-    docs: DOCS.network,
+    docs: DOCS.nicNames,
     overridable: false,
     evaluate: ({ config, t }) => {
       const problems = nicNameProblems(config);

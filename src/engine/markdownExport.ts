@@ -50,6 +50,8 @@ function code(text: string, lang = ''): string {
   return `${fence}${lang}\n${text.replace(/\n$/, '')}\n${fence}`;
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 export function exportMarkdown(project: ProjectData, options: MarkdownOptions = {}): string {
   const { config, riskAcceptances, checklistState } = project;
   const now = options.now ?? new Date();
@@ -86,7 +88,7 @@ export function exportMarkdown(project: ProjectData, options: MarkdownOptions = 
   const accepted = evaluation.findings.filter((f) => f.status === 'accepted');
   h(2, 'Architecture review');
   p(
-    `${evaluation.passed.length} of ${evaluation.passed.length + evaluation.findings.length} checks passed · ${evaluation.counts.critical} critical · ${evaluation.counts.warning} warnings · ${evaluation.counts.info} recommendations · ${accepted.length} accepted risks`,
+    `${evaluation.passed.length} of ${evaluation.passed.length + evaluation.findings.length} checks passed · ${evaluation.counts.critical} critical · ${plural(evaluation.counts.warning, 'warning')} · ${plural(evaluation.counts.info, 'recommendation')} · ${plural(accepted.length, 'accepted risk')}`,
   );
   for (const [sev, title] of [
     ['critical', 'Critical'],

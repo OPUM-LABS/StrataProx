@@ -55,6 +55,7 @@ export const summary: Translation<typeof en> = {
     shared: 'Gemeinsam mit anderem Verkehr',
     bootZfsMirror: 'ZFS-RAID1-Spiegel',
     bootSingle: 'Einzelne Disk',
+    bootHwRaid: 'Hardware-RAID 1 (Boot-Kit)',
     yes: 'Ja',
     no: 'Nein',
     gpuPassthrough: 'GPU-Passthrough',

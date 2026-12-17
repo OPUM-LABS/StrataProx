@@ -54,7 +54,7 @@ describe('project store', () => {
     expect(config.network.switch).toEqual({
       vlan8021q: true,
       lacp8023ad: false,
-      redundantSwitches: false,
+      redundantSwitches: true,
     });
     expect(config.network.addressing.vlans.storage).toEqual({ id: 33, subnet: '10.10.30.0/24' });
     expect(config.meta.updatedAt).toBe('2026-06-01T12:00:00.000Z');

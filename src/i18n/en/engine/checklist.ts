@@ -1,4 +1,13 @@
 import type { PhaseId } from '../../../engine/checklistGenerator.ts';
+import type { ProjectConfig } from '../../../model/schema.ts';
+
+type BootDisk = ProjectConfig['storage']['bootDisk'];
+
+const BOOT_TARGET: Record<BootDisk, string> = {
+  'zfs-mirror': 'Options → ZFS (RAID1) across both boot disks',
+  single: 'single disk (ext4 or ZFS RAID0)',
+  'hw-raid': 'the RAID 1 volume of the boot kit, with ext4 or xfs (not ZFS on hardware RAID)',
+};
 
 const disks = (k: number) => `${k} disk${k === 1 ? '' : 's'}`;
 
@@ -71,8 +80,8 @@ export const checklist = {
   },
   'install.nodes': {
     title: (nodes: string) => `Install Proxmox VE on ${nodes}`,
-    detail: (zfsMirror: boolean) =>
-      `Target disk: ${zfsMirror ? 'Options → ZFS (RAID1) across both boot disks' : 'single disk (ext4 or ZFS RAID0)'}. Use the FQDN and management IP of each node; the installer creates a simple vmbr0 that the generated network config replaces later.`,
+    detail: (bootDisk: BootDisk) =>
+      `Target disk: ${BOOT_TARGET[bootDisk]}. Use the FQDN and management IP of each node; the installer creates a simple vmbr0 that the generated network config replaces later.`,
   },
 
   // ---------------------------------------------------------------- repos

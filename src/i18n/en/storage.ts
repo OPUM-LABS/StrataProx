@@ -21,6 +21,9 @@ export const storage = {
     bootMirrorDesc: 'Two disks, selectable in the installer. Survives a disk failure.',
     bootSingle: 'Single disk',
     bootSingleDesc: 'ext4/xfs or ZFS on one disk. A disk failure takes the node down.',
+    bootHwRaid: 'Hardware RAID 1 / boot kit',
+    bootHwRaidDesc:
+      'Mirrored boot device from the vendor (e.g. Dell BOSS, HPE NS204i). Install ext4/xfs on it — no ZFS on hardware RAID — and monitor the controller.',
     recommended: 'Recommended',
     networkTitle: 'Storage network',
     dedicatedLabel: 'Dedicated storage network available',

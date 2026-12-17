@@ -1,9 +1,13 @@
+import { evaluate } from '../engine/rulesEngine.ts';
 import { createDefaultConfig } from './defaults.ts';
-import type { ProjectConfig, ProjectData } from './schema.ts';
+import type { ProjectConfig, ProjectData, RiskAcceptance } from './schema.ts';
 
 /**
  * Sample projects: realistic starting points that show what the planner does. Each one
  * is built from the defaults, so new schema fields are picked up automatically.
+ *
+ * Samples follow the recommendations: they raise no warnings or critical findings. A
+ * deliberate deviation is recorded as an accepted risk with its reason (`accept`).
  */
 
 export interface Sample {
@@ -22,6 +26,8 @@ function sample(
   description: string,
   tags: string[],
   patch: Patch,
+  /** Rule id → reason, for findings the sample deliberately accepts. */
+  accept: Record<string, string> = {},
 ): Sample {
   return {
     id,
@@ -32,7 +38,17 @@ function sample(
       const config = createDefaultConfig(now);
       config.meta.name = title;
       patch(config);
-      return { config, riskAcceptances: {}, checklistState: {} };
+      const riskAcceptances: Record<string, RiskAcceptance> = {};
+      for (const f of evaluate(config).findings) {
+        const reason = accept[f.ruleId];
+        if (reason)
+          riskAcceptances[f.ruleId] = {
+            reason,
+            acceptedAt: now.toISOString(),
+            fingerprint: f.fingerprint,
+          };
+      }
+      return { config, riskAcceptances, checklistState: {} };
     },
   };
 }
@@ -65,18 +81,22 @@ export const SAMPLES: Sample[] = [
   sample(
     'homelab-2-node',
     '2-node homelab + QDevice',
-    'Two small hosts with ZFS replication, HA thanks to a QDevice on the backup server, no-subscription repository.',
+    'Two small hosts with ZFS replication and mirrored boot disks, HA thanks to a QDevice on the backup server, a separate Corosync link, two switches and an offsite backup copy.',
     ['ZFS', 'QDevice', 'Homelab'],
     (c) => {
       c.cluster.nodeCount = 2;
       c.cluster.clusterName = 'homelab';
       c.cluster.qdevice = 'available';
       c.cluster.qdeviceAddress = '10.10.10.5';
-      c.network.nicGroups = [{ count: 2, speed: '2.5G' }];
-      c.network.switch = { vlan8021q: true, lacp8023ad: false, redundantSwitches: false };
+      c.network.nicGroups = [
+        { count: 2, speed: '1G' },
+        { count: 2, speed: '2.5G' },
+      ];
+      c.network.switch = { vlan8021q: true, lacp8023ad: true, redundantSwitches: true };
       c.network.jumboFramesStorage = false;
       c.storage.primary = 'zfs-replication';
-      c.storage.bootDisk = 'single';
+      c.storage.bootDisk = 'zfs-mirror';
+      c.backup.offsiteCopy = true;
       c.backup.repository = 'no-subscription';
     },
   ),
@@ -107,7 +127,7 @@ export const SAMPLES: Sample[] = [
   sample(
     'san-4-node',
     '4-node cluster with iSCSI SAN',
-    'Existing SAN via iSCSI multipath with shared LVM, QDevice for the even node count, PBS plus Veeam.',
+    'Existing dual-controller SAN via iSCSI multipath with shared LVM, QDevice for the even node count, PBS plus Veeam.',
     ['SAN', 'iSCSI', 'Veeam'],
     (c) => {
       c.cluster.nodeCount = 4;
@@ -126,6 +146,10 @@ export const SAMPLES: Sample[] = [
       c.backup.offsiteCopy = true;
       c.backup.repository = 'enterprise';
     },
+    {
+      'spof.nas':
+        'Dual-controller SAN with redundant power, connected over two independent fabrics.',
+    },
   ),
   sample(
     'standalone',
@@ -137,7 +161,7 @@ export const SAMPLES: Sample[] = [
       c.cluster.nodeCount = 1;
       c.cluster.haRequired = false;
       c.network.nicGroups = [{ count: 2, speed: '1G' }];
-      c.network.switch = { vlan8021q: true, lacp8023ad: false, redundantSwitches: false };
+      c.network.switch = { vlan8021q: true, lacp8023ad: true, redundantSwitches: true };
       c.storage.primary = 'zfs-replication';
       c.backup.pbsPlacement = 'remote';
       c.backup.repository = 'no-subscription';

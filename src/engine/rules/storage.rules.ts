@@ -15,7 +15,7 @@ export const storageRules: Rule[] = [
     category: 'ceph',
     step: 'cluster',
     field: 'cluster.nodeCount',
-    docs: DOCS.ceph,
+    docs: DOCS.cephRecommendations,
     evaluate: ({ d, t }) => {
       if (!d.isHyperConverged) return null;
       if (d.nodeCount < 3)
@@ -41,7 +41,7 @@ export const storageRules: Rule[] = [
     category: 'ceph',
     step: 'network',
     field: 'network.nicGroups',
-    docs: DOCS.ceph,
+    docs: DOCS.cephRecommendations,
     evaluate: ({ config, d, t }): RuleHit | null => {
       if (!d.isHyperConverged) return null;
       if (d.fastestNicGbps < 10)
@@ -73,7 +73,7 @@ export const storageRules: Rule[] = [
     category: 'ceph',
     step: 'storage',
     field: 'storage.dedicatedStorageNetwork',
-    docs: DOCS.ceph,
+    docs: DOCS.cephRecommendations,
     evaluate: ({ config, d, t }) =>
       d.isHyperConverged && d.isCluster && !config.storage.dedicatedStorageNetwork && !d.isFullMesh
         ? {
@@ -89,7 +89,7 @@ export const storageRules: Rule[] = [
     category: 'ceph',
     step: 'storage',
     field: 'storage.ceph.replicas',
-    docs: DOCS.ceph,
+    docs: DOCS.cephPools,
     evaluate: ({ config, d, t }) =>
       d.isHyperConverged && config.storage.ceph.replicas === 2
         ? {
@@ -105,7 +105,7 @@ export const storageRules: Rule[] = [
     category: 'ceph',
     step: 'storage',
     field: 'storage.ceph.plannedDataTb',
-    docs: DOCS.ceph,
+    docs: DOCS.cephPools,
     evaluate: ({ config, d, t }) => {
       if (!d.isHyperConverged) return null;
       const cap = cephCapacity(config);
@@ -154,7 +154,7 @@ export const storageRules: Rule[] = [
     category: 'ceph',
     step: 'storage',
     field: 'storage.ceph.osdsPerNode',
-    docs: DOCS.ceph,
+    docs: DOCS.cephOsds,
     evaluate: ({ config, d, t }) => {
       if (!d.isHyperConverged) return null;
       const single = cephCapacity(config).hosts.filter((h) => h.osdsPerNode === 1);
@@ -175,7 +175,7 @@ export const storageRules: Rule[] = [
     category: 'ceph',
     step: 'storage',
     field: 'storage.ceph.nodes',
-    docs: DOCS.ceph,
+    docs: DOCS.cephDeviceClasses,
     evaluate: ({ config, d, t }): RuleHit | null => {
       if (!d.isHyperConverged) return null;
       const cap = cephCapacity(config);
@@ -208,7 +208,7 @@ export const storageRules: Rule[] = [
     category: 'ceph',
     step: 'storage',
     field: 'storage.ceph.media',
-    docs: DOCS.ceph,
+    docs: DOCS.cephOsds,
     evaluate: ({ config, d, t }) =>
       d.isHyperConverged && cephCapacity(config).mediaUsed.includes('hdd')
         ? {
@@ -224,7 +224,7 @@ export const storageRules: Rule[] = [
     category: 'ceph',
     step: 'storage',
     field: 'storage.primary',
-    docs: DOCS.ceph,
+    docs: DOCS.cephRecommendations,
     evaluate: ({ d, t }) =>
       d.isHyperConverged
         ? {
@@ -242,7 +242,7 @@ export const storageRules: Rule[] = [
     category: 'storage',
     step: 'storage',
     field: 'storage.primary',
-    docs: DOCS.replication,
+    docs: DOCS.replicationJobs,
     evaluate: ({ config, d, t }) =>
       config.storage.primary === 'zfs-replication' && !d.isCluster
         ? {
@@ -258,7 +258,7 @@ export const storageRules: Rule[] = [
     category: 'storage',
     step: 'storage',
     field: 'storage.primary',
-    docs: DOCS.replication,
+    docs: DOCS.replicationSchedule,
     evaluate: ({ config, d, t }) =>
       config.storage.primary === 'zfs-replication' && d.isCluster && config.cluster.haRequired
         ? {
@@ -274,7 +274,7 @@ export const storageRules: Rule[] = [
     category: 'storage',
     step: 'storage',
     field: 'storage.primary',
-    docs: DOCS.replication,
+    docs: DOCS.replicationNetwork,
     evaluate: ({ config, d, t }) =>
       config.storage.primary === 'zfs-replication' && d.nodeCount > 4
         ? {
@@ -308,7 +308,7 @@ export const storageRules: Rule[] = [
     category: 'storage',
     step: 'storage',
     field: 'storage.primary',
-    docs: DOCS.storage,
+    docs: DOCS.sharedLvm,
     evaluate: ({ config, t }) =>
       config.storage.primary === 'shared-block'
         ? {
@@ -327,7 +327,7 @@ export const storageRules: Rule[] = [
     category: 'spof',
     step: 'storage',
     field: 'storage.primary',
-    docs: DOCS.storage,
+    docs: DOCS.storageTypes,
     evaluate: ({ config, d, t }) =>
       (config.storage.primary === 'shared-file' || config.storage.primary === 'shared-block') &&
       d.isCluster &&
@@ -350,7 +350,7 @@ export const storageRules: Rule[] = [
     category: 'spof',
     step: 'storage',
     field: 'storage.bootDisk',
-    docs: DOCS.zfs,
+    docs: DOCS.installerZfs,
     evaluate: ({ config, d, t }) =>
       config.storage.bootDisk === 'single'
         ? {
@@ -406,7 +406,7 @@ export const storageRules: Rule[] = [
     category: 'mesh',
     step: 'storage',
     field: 'storage.meshMode',
-    docs: DOCS.fullMesh,
+    docs: DOCS.fullMeshFailures,
     evaluate: ({ config, d, t }) => {
       const mode = config.storage.meshMode;
       if (!d.isFullMesh || d.nodeCount < 3 || mode.startsWith('frr')) return null;
@@ -443,7 +443,7 @@ export const storageRules: Rule[] = [
     category: 'mesh',
     step: 'storage',
     field: 'storage.storageTopology',
-    docs: DOCS.fullMesh,
+    docs: DOCS.clusterNetwork,
     evaluate: ({ d, t }) =>
       d.isFullMesh
         ? {

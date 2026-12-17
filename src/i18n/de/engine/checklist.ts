@@ -1,5 +1,14 @@
 import type { checklist as en } from '../../en/engine/checklist.ts';
 import type { Translation } from '../../types.ts';
+import type { ProjectConfig } from '../../../model/schema.ts';
+
+type BootDisk = ProjectConfig['storage']['bootDisk'];
+
+const BOOT_TARGET: Record<BootDisk, string> = {
+  'zfs-mirror': 'Options → ZFS (RAID1) über beide Boot-Disks',
+  single: 'einzelne Disk (ext4 oder ZFS RAID0)',
+  'hw-raid': 'das RAID-1-Volume des Boot-Kits, mit ext4 oder xfs (kein ZFS auf Hardware-RAID)',
+};
 
 const disks = (k: number) => `${k} ${k === 1 ? 'Disk' : 'Disks'}`;
 
@@ -67,8 +76,8 @@ export const checklist: Translation<typeof en> = {
   },
   'install.nodes': {
     title: (nodes: string) => `Proxmox VE auf ${nodes} installieren`,
-    detail: (zfsMirror: boolean) =>
-      `Zieldisk: ${zfsMirror ? 'Options → ZFS (RAID1) über beide Boot-Disks' : 'einzelne Disk (ext4 oder ZFS RAID0)'}. FQDN und Management-IP des jeweiligen Knotens verwenden; der Installer legt eine einfache vmbr0 an, die später durch die generierte Netzwerkkonfiguration ersetzt wird.`,
+    detail: (bootDisk) =>
+      `Zieldisk: ${BOOT_TARGET[bootDisk]}. FQDN und Management-IP des jeweiligen Knotens verwenden; der Installer legt eine einfache vmbr0 an, die später durch die generierte Netzwerkkonfiguration ersetzt wird.`,
   },
 
   // ---------------------------------------------------------------- repos

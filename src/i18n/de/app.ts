@@ -50,7 +50,7 @@ export const app: Translation<typeof en> = {
       'homelab-2-node': {
         title: '2-Knoten-Homelab + QDevice',
         description:
-          'Zwei kleine Hosts mit ZFS-Replikation, HA dank QDevice auf dem Backup-Server, No-Subscription-Repository.',
+          'Zwei kleine Hosts mit ZFS-Replikation und gespiegelten Boot-Disks, HA dank QDevice auf dem Backup-Server, eigenem Corosync-Link, zwei Switches und externer Backup-Kopie.',
       },
       'mesh-3-node': {
         title: '3-Knoten-Ceph-Full-Mesh (FRR)',
@@ -60,7 +60,7 @@ export const app: Translation<typeof en> = {
       'san-4-node': {
         title: '4-Knoten-Cluster mit iSCSI-SAN',
         description:
-          'Vorhandenes SAN per iSCSI-Multipath mit gemeinsamem LVM, QDevice wegen der geraden Knotenzahl, PBS plus Veeam.',
+          'Vorhandenes Dual-Controller-SAN per iSCSI-Multipath mit gemeinsamem LVM, QDevice wegen der geraden Knotenzahl, PBS plus Veeam.',
       },
       standalone: {
         title: 'Einzelner Host',

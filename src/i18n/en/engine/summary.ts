@@ -57,6 +57,7 @@ export const summary = {
     shared: 'Shared with other traffic',
     bootZfsMirror: 'ZFS RAID1 mirror',
     bootSingle: 'Single disk',
+    bootHwRaid: 'Hardware RAID 1 (boot kit)',
     yes: 'Yes',
     no: 'No',
     gpuPassthrough: 'GPU passthrough',

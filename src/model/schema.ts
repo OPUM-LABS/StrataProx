@@ -280,7 +280,8 @@ export const StorageSchema = z.object({
   /** Number of independent paths to the SAN (multipath). */
   multipathPaths: z.number().int().min(1).max(8),
   sharedFileProtocol: z.enum(['nfs', 'smb']),
-  bootDisk: z.enum(['single', 'zfs-mirror']),
+  /** `hw-raid`: a preconfigured hardware RAID 1 boot device (boot kit such as Dell BOSS). */
+  bootDisk: z.enum(['single', 'zfs-mirror', 'hw-raid']),
   dedicatedStorageNetwork: z.boolean(),
   /** `full-mesh` = storage network cabled directly node-to-node, without a switch. */
   storageTopology: z.enum(['switched', 'full-mesh']),

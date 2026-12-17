@@ -6,7 +6,7 @@ export const backupRules: Rule[] = [
     category: 'backup',
     step: 'backup',
     field: 'backup.solution',
-    docs: DOCS.backup,
+    docs: DOCS.backupJobs,
     evaluate: ({ config, t }) =>
       config.backup.solution === 'none'
         ? {
@@ -22,7 +22,7 @@ export const backupRules: Rule[] = [
     category: 'backup',
     step: 'backup',
     field: 'backup.pbsPlacement',
-    docs: DOCS.pbs,
+    docs: DOCS.pbsOnPve,
     evaluate: ({ config, d, t }) =>
       d.usesPbs && config.backup.pbsPlacement === 'vm'
         ? {
@@ -38,7 +38,7 @@ export const backupRules: Rule[] = [
     category: 'backup',
     step: 'backup',
     field: 'backup.offsiteCopy',
-    docs: DOCS.pbs,
+    docs: DOCS.pbsSync,
     evaluate: ({ config, d, t }) => {
       if (!d.hasBackup || config.backup.offsiteCopy) return null;
       if (d.usesPbs && !d.usesVeeam && config.backup.pbsPlacement === 'remote') return null;
@@ -55,7 +55,7 @@ export const backupRules: Rule[] = [
     category: 'backup',
     step: 'backup',
     field: 'backup.solution',
-    docs: DOCS.backup,
+    docs: DOCS.veeam,
     evaluate: ({ d, t }) =>
       d.usesVeeam
         ? {
@@ -71,7 +71,7 @@ export const backupRules: Rule[] = [
     category: 'operations',
     step: 'backup',
     field: 'backup.repository',
-    docs: DOCS.repos,
+    docs: DOCS.noSubscription,
     evaluate: ({ config, d, t }) =>
       config.backup.repository === 'no-subscription' && d.isCluster && config.cluster.haRequired
         ? {
@@ -87,7 +87,7 @@ export const backupRules: Rule[] = [
     category: 'operations',
     step: 'backup',
     field: 'backup.features.gpuPassthrough',
-    docs: DOCS.passthrough,
+    docs: DOCS.passthroughClusters,
     evaluate: ({ config, d, t }) =>
       config.backup.features.gpuPassthrough && d.isCluster && config.cluster.haRequired
         ? {
@@ -103,7 +103,7 @@ export const backupRules: Rule[] = [
     category: 'operations',
     step: 'backup',
     field: 'backup.features.gpuPassthrough',
-    docs: DOCS.passthrough,
+    docs: DOCS.passthroughRequirements,
     evaluate: ({ config, t }) =>
       config.backup.features.gpuPassthrough
         ? {

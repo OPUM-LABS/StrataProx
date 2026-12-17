@@ -174,7 +174,7 @@ const STEPS: StepDef[] = [
     phase: 'install',
     build: (x) => ({
       title: x.t['install.nodes'].title(nodeList(x)),
-      detail: x.t['install.nodes'].detail(x.c.storage.bootDisk === 'zfs-mirror'),
+      detail: x.t['install.nodes'].detail(x.c.storage.bootDisk),
       commands: x.nodes
         .map(
           (n) =>

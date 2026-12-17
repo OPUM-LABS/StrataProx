@@ -6,7 +6,7 @@ export const clusterRules: Rule[] = [
     category: 'quorum',
     step: 'cluster',
     field: 'cluster.deployment',
-    docs: DOCS.ha,
+    docs: DOCS.haRequirements,
     overridable: false,
     evaluate: ({ config, d, t }) =>
       config.cluster.haRequired && !d.isCluster
@@ -23,7 +23,7 @@ export const clusterRules: Rule[] = [
     category: 'quorum',
     step: 'cluster',
     field: 'cluster.qdevice',
-    docs: DOCS.cluster,
+    docs: DOCS.qdevice,
     evaluate: ({ config, d, t }) =>
       d.isCluster && d.nodeCount === 2 && !d.hasQDevice
         ? {
@@ -41,7 +41,7 @@ export const clusterRules: Rule[] = [
     category: 'quorum',
     step: 'cluster',
     field: 'cluster.qdevice',
-    docs: DOCS.cluster,
+    docs: DOCS.qdevice,
     evaluate: ({ config, d, t }) =>
       d.isCluster && d.nodeCount >= 4 && d.isEvenNodeCount && !d.hasQDevice
         ? {
@@ -57,7 +57,7 @@ export const clusterRules: Rule[] = [
     category: 'quorum',
     step: 'cluster',
     field: 'cluster.qdevice',
-    docs: DOCS.cluster,
+    docs: DOCS.qdeviceSupported,
     evaluate: ({ d, t }) =>
       d.hasQDevice && !d.isEvenNodeCount
         ? {
@@ -73,7 +73,7 @@ export const clusterRules: Rule[] = [
     category: 'quorum',
     step: 'cluster',
     field: 'cluster.qdevice',
-    docs: DOCS.cluster,
+    docs: DOCS.qdeviceSetup,
     evaluate: ({ d, t }) =>
       d.hasQDevice && d.isEvenNodeCount
         ? {
@@ -89,7 +89,7 @@ export const clusterRules: Rule[] = [
     category: 'quorum',
     step: 'cluster',
     field: 'cluster.nodeCount',
-    docs: DOCS.cluster,
+    docs: DOCS.clusterNetwork,
     evaluate: ({ d, t }) =>
       d.nodeCount > 16
         ? {

@@ -82,21 +82,51 @@ export interface Finding {
   acceptanceVoided: boolean;
 }
 
-/** Proxmox documentation links used by the rules. */
+const PVE = 'https://pve.proxmox.com/pve-docs/';
+const PBS = 'https://pbs.proxmox.com/docs/';
+const WIKI = 'https://pve.proxmox.com/wiki/';
+
+/**
+ * Documentation links used by the rules. Every link points to the exact section, never to a
+ * chapter start or a home page; anchors were checked against the PVE 9.3 / PBS 4.2 docs.
+ * tests/docsLinks.test.ts rejects links without an anchor.
+ */
 export const DOCS = {
-  cluster: 'https://pve.proxmox.com/pve-docs/chapter-pvecm.html',
-  ha: 'https://pve.proxmox.com/pve-docs/chapter-ha-manager.html',
-  ceph: 'https://pve.proxmox.com/pve-docs/chapter-pveceph.html',
-  replication: 'https://pve.proxmox.com/pve-docs/chapter-pvesr.html',
-  storage: 'https://pve.proxmox.com/pve-docs/chapter-pvesm.html',
-  network: 'https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration',
-  repos: 'https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_package_repositories',
-  zfs: 'https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#chapter_zfs',
-  sdn: 'https://pve.proxmox.com/pve-docs/chapter-pvesdn.html',
-  fullMesh: 'https://pve.proxmox.com/wiki/Full_Mesh_Network_for_Ceph_Server',
-  multipath: 'https://pve.proxmox.com/wiki/ISCSI_Multipath',
-  passthrough: 'https://pve.proxmox.com/pve-docs/chapter-qm.html#qm_pci_passthrough',
-  nested: 'https://pve.proxmox.com/wiki/Nested_Virtualization',
-  pbs: 'https://pbs.proxmox.com/docs/',
-  backup: 'https://pve.proxmox.com/pve-docs/chapter-vzdump.html',
+  haRequirements: `${PVE}chapter-ha-manager.html#_requirements`,
+  qdevice: `${PVE}chapter-pvecm.html#_corosync_external_vote_support`,
+  qdeviceSupported: `${PVE}chapter-pvecm.html#_supported_setups`,
+  qdeviceSetup: `${PVE}chapter-pvecm.html#_qdevice_net_setup`,
+  clusterNetwork: `${PVE}chapter-pvecm.html#pvecm_cluster_network_requirements`,
+  corosyncRedundancy: `${PVE}chapter-pvecm.html#pvecm_redundancy`,
+  migrationNetwork: `${PVE}chapter-pvecm.html#pvecm_migration_network`,
+  bond: `${PVE}chapter-sysadmin.html#sysadmin_network_bond`,
+  vlan: `${PVE}chapter-sysadmin.html#sysadmin_network_vlan`,
+  networkChoice: `${PVE}chapter-sysadmin.html#_choosing_a_network_configuration`,
+  networkConfig: `${PVE}chapter-sysadmin.html#sysadmin_network_configuration`,
+  nicNames: `${PVE}chapter-sysadmin.html#_naming_conventions`,
+  noSubscription: `${PVE}chapter-sysadmin.html#sysadmin_no_subscription_repo`,
+  sdnZones: `${PVE}chapter-pvesdn.html#pvesdn_config_zone`,
+  sdnVnets: `${PVE}chapter-pvesdn.html#pvesdn_config_vnet`,
+  sdnSubnets: `${PVE}chapter-pvesdn.html#pvesdn_config_subnet`,
+  sdnVlanZone: `${PVE}chapter-pvesdn.html#pvesdn_zone_plugin_vlan`,
+  cephRecommendations: `${PVE}chapter-pveceph.html#_recommendations_for_a_healthy_ceph_cluster`,
+  cephPools: `${PVE}chapter-pveceph.html#pve_ceph_pools`,
+  cephOsds: `${PVE}chapter-pveceph.html#pve_ceph_osds`,
+  cephDeviceClasses: `${PVE}chapter-pveceph.html#pve_ceph_device_classes`,
+  replicationJobs: `${PVE}chapter-pvesr.html#_managing_jobs`,
+  replicationSchedule: `${PVE}chapter-pvesr.html#pvesr_schedule_time_format`,
+  replicationNetwork: `${PVE}chapter-pvesr.html#_network`,
+  storageTypes: `${PVE}chapter-pvesm.html#_storage_types`,
+  multipath: `${PVE}chapter-pvesm.html#storage_multipath`,
+  sharedLvm: `${PVE}chapter-pvesm.html#storage_multipath_setup`,
+  installerZfs: `${PVE}chapter-pve-installation.html#advanced_zfs_options`,
+  passthroughRequirements: `${PVE}chapter-qm.html#_general_requirements`,
+  passthroughClusters: `${PVE}chapter-qm.html#_use_in_clusters`,
+  backupJobs: `${PVE}chapter-vzdump.html#vzdump_jobs`,
+  pbsOnPve: `${PBS}installation.html#install-proxmox-backup-server-on-proxmox-ve`,
+  pbsSync: `${PBS}managing-remotes.html#sync-jobs`,
+  veeam: 'https://helpcenter.veeam.com/docs/vbr/userguide/pve_system_requirements.html',
+  fullMesh: `${WIKI}Full_Mesh_Network_for_Ceph_Server#Introduction`,
+  fullMeshFailures: `${WIKI}Full_Mesh_Network_for_Ceph_Server#Failure_Scenarios`,
+  nested: `${WIKI}Nested_Virtualization#Enable_Nested_Hardware-assisted_Virtualization`,
 } as const;

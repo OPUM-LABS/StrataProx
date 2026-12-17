@@ -122,7 +122,14 @@ export function summaryFacts(
               ? v.dedicated
               : v.shared,
         ],
-        [L.bootDisks, storage.bootDisk === 'zfs-mirror' ? v.bootZfsMirror : v.bootSingle],
+        [
+          L.bootDisks,
+          storage.bootDisk === 'zfs-mirror'
+            ? v.bootZfsMirror
+            : storage.bootDisk === 'hw-raid'
+              ? v.bootHwRaid
+              : v.bootSingle,
+        ],
       ],
     },
     {
