@@ -1,3 +1,4 @@
+import { nicNameProblems } from '../../model/nicNames.ts';
 import { DOCS, type Rule } from './types.ts';
 
 /** Number of separate networks a design wants when VLANs are unavailable. */
@@ -236,5 +237,24 @@ export const networkRules: Rule[] = [
             inputs: { vlanAware: true, vlan: false },
           }
         : null,
+  },
+  {
+    id: 'network.nic-names',
+    category: 'network',
+    label: 'NIC names are unique',
+    step: 'network',
+    field: 'network.nicNames',
+    docs: DOCS.network,
+    overridable: false,
+    evaluate: ({ config }) => {
+      const problems = nicNameProblems(config);
+      if (problems.length === 0) return null;
+      return {
+        severity: 'critical',
+        title: `Conflicting NIC name${problems.length === 1 ? '' : 's'}`,
+        detail: `${problems.map((p) => `${p.nic.slot}: ${p.message}`).join('; ')}. The generated /etc/network/interfaces would be invalid.`,
+        inputs: { names: problems.map((p) => p.nic.name).join(',') },
+      };
+    },
   },
 ];

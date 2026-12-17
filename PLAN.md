@@ -284,7 +284,7 @@ Two stages, both pure:
 
 ### 7.1 NIC naming
 
-NICs are named `nic0 … nicN` (ordered fastest-last from the user's groups). PVE 9 can pin names to exactly this scheme (`pve-network-interface-pinning generate`); for PVE 8 the preview notes "replace with your actual names (`ip link`)". A mapping table in the UI lets users rename them (e.g. `eno1`, `enp65s0f0np0`) — optional, v1.1.
+NICs are named `nic0 … nicN` (ordered fastest-last from the user's groups). PVE 9 can pin names to exactly this scheme (`pve-network-interface-pinning generate`); for PVE 8 the preview notes "replace with your actual names (`ip link`)". A mapping table in the UI lets users rename them (e.g. `eno1`, `enp65s0f0np0`) — optional, v1.1 (done: names are stored per NIC group in `nicGroups[].names`, so they follow their group when other groups change; [`src/model/nicNames.ts`](src/model/nicNames.ts) resolves them and the `network.nic-names` rule blocks duplicates and clashes with `bondN`/`vmbrN`/`lo`).
 
 ### 7.2 Role-assignment algorithm (deterministic)
 
@@ -440,7 +440,7 @@ Downloads via `Blob` + `URL.createObjectURL` — works offline and on Pages.
 
 > **Done.** M1–M8 are implemented. M8 added sample projects ([`src/model/samples.ts`](src/model/samples.ts), snapshot-tested), a first-visit hint, a skip link, and an axe-core WCAG 2 AA pass with no violations in dark and light themes. Also pulled forward from v1.1: the **live SVG topology diagram** ([`src/engine/topology.ts`](src/engine/topology.ts) + [`TopologyDiagram.tsx`](src/components/topology/TopologyDiagram.tsx)), shown on every wizard step and in the summary.
 
-Suggested later (v1.1+): per-node heterogeneous hardware, custom NIC names, SDN zone generator, ~~Ceph capacity calculator~~, i18n (DE/EN).
+Suggested later (v1.1+): per-node heterogeneous hardware, ~~custom NIC names~~, SDN zone generator, ~~Ceph capacity calculator~~, i18n (DE/EN).
 
 > **v1.1 — Ceph capacity calculator (done).** `storage.ceph` (OSDs per node, disk size in TB, media, pool size 2/3, planned data) is added with a schema default, so older projects load unchanged without a version bump. [`src/engine/cephCapacity.ts`](src/engine/cephCapacity.ts) computes raw → usable (÷ copies) → safe capacity, the strictest of: the 80 % planning target; `0.85 × (n−1)/n` when more nodes than copies exist (re-creating a lost node's copies must stay below nearfull); `0.85 × (k−1)/k` when nodes = copies (a failed disk's data can only move to the other k−1 OSDs of the same host). New rules: `ceph.capacity` (warning above the safe value, critical above nearfull), `ceph.replicas` (size=2), `ceph.osd-count` (1 OSD per node), `ceph.media` (HDD); `ceph.network-speed` escalates NVMe on 10 GbE to a warning. Shown in the Storage step, Summary/exports, checklist (`--size/--min_size`) and topology.
 

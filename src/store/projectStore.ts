@@ -40,6 +40,8 @@ export interface ProjectState extends ProjectData {
   addNicGroup: (group?: NicGroup) => void;
   updateNicGroup: (index: number, patch: Partial<NicGroup>) => void;
   removeNicGroup: (index: number) => void;
+  /** Sets the custom name of NIC `position` in group `group`; '' = automatic name. */
+  setNicName: (group: number, position: number, name: string) => void;
   updateStorage: (patch: Partial<Omit<Config['storage'], 'ceph'>>) => void;
   updateCeph: (patch: Partial<Config['storage']['ceph']>) => void;
   updateBackup: (patch: Partial<Omit<Config['backup'], 'features'>>) => void;
@@ -129,6 +131,21 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 nicGroups: c.network.nicGroups.map((g, i) =>
                   i === index ? { ...g, ...patch } : g,
                 ),
+              },
+            })),
+          setNicName: (group, position, name) =>
+            setConfig((c) => ({
+              ...c,
+              network: {
+                ...c.network,
+                nicGroups: c.network.nicGroups.map((g, i) => {
+                  if (i !== group) return g;
+                  const names = [...(g.names ?? [])];
+                  while (names.length <= position) names.push('');
+                  names[position] = name;
+                  while (names.length > 0 && names.at(-1) === '') names.pop();
+                  return names.length ? { ...g, names } : { count: g.count, speed: g.speed };
+                }),
               },
             })),
           removeNicGroup: (index) =>

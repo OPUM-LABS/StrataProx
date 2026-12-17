@@ -21,6 +21,7 @@ import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { NicNamesSection } from './NicNamesSection.tsx';
 
 const A = NetworkSchema.shape.addressing.shape;
 const parseIp = zodParser(A.gateway);
@@ -96,6 +97,8 @@ export function NetworkStep() {
           </span>
         </div>
       </FormSection>
+
+      <NicNamesSection />
 
       <FormSection title="Switch capabilities">
         <Toggle

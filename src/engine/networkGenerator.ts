@@ -1,5 +1,6 @@
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, type Derived } from '../model/derive.ts';
 import { TRAFFIC_ROLE_LABEL } from '../model/labels.ts';
+import { namedNics } from '../model/nicNames.ts';
 import type { MeshMode, NicSpeed, ProjectConfig, TrafficRole } from '../model/schema.ts';
 
 /**
@@ -27,7 +28,10 @@ import type { MeshMode, NicSpeed, ProjectConfig, TrafficRole } from '../model/sc
 export type BondMode = '802.3ad' | 'active-backup' | 'broadcast';
 
 export interface PlanNic {
+  /** Interface name in the generated configs: the user's name, else `slot`. */
   name: string;
+  /** Automatic name `nicN` (position in plan order, slowest first). */
+  slot: string;
   speed: NicSpeed;
   gbps: number;
 }
@@ -124,10 +128,12 @@ export function planNetwork(config: ProjectConfig): NetworkPlan {
   const notes: string[] = [];
 
   // --- NIC inventory, slowest first -----------------------------------------------
-  const nics: PlanNic[] = network.nicGroups
-    .flatMap((g) => Array.from({ length: g.count }, () => g.speed))
-    .sort((a, b) => NIC_SPEED_GBPS[a] - NIC_SPEED_GBPS[b])
-    .map((speed, i) => ({ name: `nic${i}`, speed, gbps: NIC_SPEED_GBPS[speed] }));
+  const nics: PlanNic[] = namedNics(config).map((n) => ({
+    name: n.name,
+    slot: n.slot,
+    speed: n.speed,
+    gbps: NIC_SPEED_GBPS[n.speed],
+  }));
   let pool = [...nics];
 
   // --- Which traffic exists? --------------------------------------------------------

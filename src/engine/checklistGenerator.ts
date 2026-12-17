@@ -205,15 +205,31 @@ const STEPS: StepDef[] = [
   {
     id: 'network.pinning',
     phase: 'network',
-    build: (x) => ({
-      title: x.pve9 ? 'Pin NIC names' : 'Map NIC names',
-      detail: x.pve9
-        ? 'Pin stable interface names so they match the generated config (nic0 … nicN, ordered slowest to fastest — check the mapping before rebooting).'
-        : 'Identify each port (`ip -br link`, `ethtool <if>`) and replace nic0 … nicN in the generated config with the real names.',
-      commands: x.pve9
-        ? 'pve-network-interface-pinning generate\n# review /etc/systemd/network/*.link, then reboot'
-        : 'ip -br link\nethtool -P <iface>   # permanent MAC, to label ports',
-    }),
+    build: (x) => {
+      const auto = x.plan.nics.filter((n) => n.name === n.slot);
+      const identify = 'ip -br link\nethtool -P <iface>   # permanent MAC, to label ports';
+      if (auto.length === 0)
+        return {
+          title: 'Verify NIC names',
+          detail: `The generated config uses the interface names you entered (${x.plan.nics.map((n) => n.name).join(', ')}). Check that every node has exactly these names and that each is cabled as planned.`,
+          commands: identify,
+        };
+      if (auto.length < x.plan.nics.length)
+        return {
+          title: 'Map the remaining NIC names',
+          detail: `Some NICs have no name yet. Identify the ports and replace ${auto.map((n) => n.name).join(', ')} in the generated config (or enter the names in the Networking step).`,
+          commands: identify,
+        };
+      return {
+        title: x.pve9 ? 'Pin NIC names' : 'Map NIC names',
+        detail: x.pve9
+          ? 'Pin stable interface names so they match the generated config (nic0 … nicN, ordered slowest to fastest — check the mapping before rebooting). Alternatively enter the real names in the Networking step.'
+          : 'Identify each port (`ip -br link`, `ethtool <if>`) and replace nic0 … nicN in the generated config with the real names — or enter them in the Networking step.',
+        commands: x.pve9
+          ? 'pve-network-interface-pinning generate\n# review /etc/systemd/network/*.link, then reboot'
+          : identify,
+      };
+    },
   },
   {
     id: 'network.deploy',

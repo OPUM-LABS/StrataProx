@@ -88,9 +88,27 @@ export const VlanSchema = z.object({
 });
 export type Vlan = z.infer<typeof VlanSchema>;
 
+/**
+ * Linux interface name as used in /etc/network/interfaces: 1–15 characters, starting with a
+ * letter. Dots are excluded because ifupdown2 reads `name.N` as a VLAN interface.
+ */
+export const IFACE_NAME_RE = /^[a-zA-Z][a-zA-Z0-9_-]{0,14}$/;
+export const IfaceNameSchema = z.string().regex(IFACE_NAME_RE, {
+  error: 'Use 1–15 letters, digits, - or _, starting with a letter',
+});
+
 export const NicGroupSchema = z.object({
   count: z.number().int().min(1).max(MAX_NICS_PER_GROUP),
   speed: NicSpeedSchema,
+  /**
+   * Optional real interface names (`eno1`, `enp65s0f0np0`) for the NICs of this group, in
+   * order; '' or missing = automatic `nicN`. Kept with the group so they follow it when
+   * other groups change. Entries beyond `count` are kept but unused.
+   */
+  names: z
+    .array(z.union([IfaceNameSchema, z.literal('')]))
+    .max(MAX_NICS_PER_GROUP)
+    .optional(),
 });
 export type NicGroup = z.infer<typeof NicGroupSchema>;
 
