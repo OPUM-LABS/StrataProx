@@ -17,6 +17,7 @@ import { allNodes, renderInterfaces } from '../src/engine/networkRenderer.ts';
 import { renderSetupScript, sq } from '../src/engine/setupScript.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
+import { SCRIPT_TEST } from './helpers.ts';
 
 const NOW = new Date('2026-12-17T12:00:00Z');
 const sample = (id: string) => SAMPLES.find((s) => s.id === id)!.build(NOW).config;
@@ -35,7 +36,7 @@ function run(code: string, args: string[]) {
   return spawnSync('bash', [file, ...args], { encoding: 'utf8', input: '' });
 }
 
-describe('setup script', () => {
+describe('setup script', SCRIPT_TEST, () => {
   it('quotes values for bash', () => {
     expect(sq("it's")).toBe(`'it'\\''s'`);
   });

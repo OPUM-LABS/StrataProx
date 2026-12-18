@@ -42,3 +42,9 @@ export function nodes(
 ): DeepPartial<ProjectConfig> {
   return { cluster: { deployment: n === 1 ? 'standalone' : 'cluster', nodeCount: n, ...extra } };
 }
+
+/**
+ * Time limit for tests that run the generated bash scripts in a sandbox. They take 2–4 s on
+ * a fast machine and several times that on a shared CI runner, past vitest's 5 s default.
+ */
+export const SCRIPT_TEST = { timeout: 30_000 };

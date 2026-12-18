@@ -11,6 +11,7 @@ import { ProjectDataSchema, type ProjectConfig } from '../src/model/schema.ts';
 import { EMPTY_LIVE, type ServerFacts, type ServerIface } from '../src/model/serverFacts.ts';
 import { createProjectStore } from '../src/store/projectStore.ts';
 import { runCollectorSandbox } from './collectorSandbox.ts';
+import { SCRIPT_TEST } from './helpers.ts';
 
 const NOW = new Date('2026-12-18T12:00:00Z');
 
@@ -117,7 +118,7 @@ const fails = (r: ReturnType<typeof check>) =>
     .filter((l) => l.state === 'fail')
     .map((l) => l.text);
 
-describe('checking the setup against the plan', () => {
+describe('checking the setup against the plan', SCRIPT_TEST, () => {
   for (const s of SAMPLES) {
     it(`${s.id}: a setup as planned passes every check and proves its steps`, () => {
       const config = named(s.id);

@@ -8,6 +8,7 @@ import { SAMPLES } from '../src/model/samples.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
 import { EMPTY_LIVE, type ServerDisk, type ServerFacts } from '../src/model/serverFacts.ts';
 import { clusterSandbox, type ClusterSandbox } from './clusterSandbox.ts';
+import { SCRIPT_TEST } from './helpers.ts';
 
 const NOW = new Date('2026-12-18T12:00:00Z');
 /** Yes to every question the script asks. */
@@ -68,7 +69,7 @@ afterEach(() => {
   box = null;
 });
 
-describe('cluster & storage script', () => {
+describe('cluster & storage script', SCRIPT_TEST, () => {
   for (const s of SAMPLES) {
     it(`${s.id}: is valid bash, or not needed for a single server without Ceph`, () => {
       const config = s.build(NOW).config;

@@ -20,7 +20,7 @@ import { SAMPLES } from '../src/model/samples.ts';
 import { ProjectDataSchema, type ProjectConfig } from '../src/model/schema.ts';
 import type { ServerFacts } from '../src/model/serverFacts.ts';
 import { runCollectorSandbox } from './collectorSandbox.ts';
-import { cleanConfig } from './helpers.ts';
+import { cleanConfig, SCRIPT_TEST } from './helpers.ts';
 
 const facts = (text: string): ServerFacts => {
   const r = parseCollected(text);
@@ -151,7 +151,7 @@ function fakeCollected(config: ProjectConfig, node: number): string {
   });
 }
 
-describe('collector script', () => {
+describe('collector script', SCRIPT_TEST, () => {
   it('is valid bash', () => {
     execFileSync('bash', ['-n'], { input: COLLECTOR_SCRIPT });
   });
@@ -271,7 +271,7 @@ describe('collector parser', () => {
   });
 });
 
-describe('collected servers against the plan', () => {
+describe('collected servers against the plan', SCRIPT_TEST, () => {
   it('lists differences, applies them and then matches', () => {
     const config = cleanConfig({ network: { nicGroups: [{ count: 4, speed: '10G' }] } });
     const f = facts(runCollectorSandbox());
