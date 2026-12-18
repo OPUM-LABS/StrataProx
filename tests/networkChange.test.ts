@@ -190,6 +190,94 @@ describe('the network safety net (v1.9 item 3)', () => {
   });
 });
 
+describe('new and removed VLANs and VNets (v1.9 item 4)', () => {
+  const change = (before: ProjectConfig, target: ProjectConfig) =>
+    buildChangePlan(target, { name: 'test', startedAt: NOW.toISOString(), before }).change;
+  const withVnet = (c: ProjectConfig) => {
+    const t = structuredClone(c);
+    t.network.sdn.vnets.push({
+      id: 'vnet300',
+      alias: 'Lab',
+      tag: 300,
+      subnet: '10.10.30.0/24',
+      gateway: '10.10.30.1',
+      snat: false,
+    });
+    return t;
+  };
+
+  it('adds a VNet: the trunks first, then once for the cluster, applied', () => {
+    const before = sample('ceph-3-node');
+    const steps = change(before, withVnet(before));
+    expect(steps.map((s) => s.id)).toEqual(['change.vlans.switch-add', 'change.vnets']);
+    expect(steps[0]!.commands).toMatch(/: VLAN 300$/m);
+    expect(steps[0]!.commands).toContain('pve1');
+    const vnets = steps[1]!.commands!;
+    expect(vnets).toContain('pvesh create /cluster/sdn/vnets --vnet vnet300 --zone');
+    expect(vnets).toContain(
+      'pvesh create /cluster/sdn/vnets/vnet300/subnets --subnet 10.10.30.0/24 --type subnet --gateway 10.10.30.1',
+    );
+    expect(vnets).toMatch(/pvesh set \/cluster\/sdn /);
+  });
+
+  it('removes a VNet only once no guest uses it, and the trunks last', () => {
+    const target = sample('ceph-3-node');
+    const before = withVnet(target);
+    const steps = change(before, target);
+    expect(steps.map((s) => s.id)).toEqual(['change.vnets', 'change.vlans.switch-remove']);
+    const lines = steps[0]!.commands!.split('\n');
+    const at = (re: RegExp) => lines.findIndex((l) => re.test(l));
+    expect(lines[at(/^grep /)]).toContain('"bridge=vnet300(,|$)"');
+    expect(at(/^grep /)).toBeLessThan(
+      at(/^pvesh delete \/cluster\/sdn\/vnets\/vnet300\/subnets\//),
+    );
+    expect(lines[at(/subnets\//)]).toMatch(/subnets\/\w+-10\.10\.30\.0-24$/);
+    expect(at(/subnets\//)).toBeLessThan(at(/^pvesh delete \/cluster\/sdn\/vnets\/vnet300$/));
+    expect(steps[1]!.commands).toMatch(/: VLAN 300$/m);
+  });
+
+  it('creates the zone and every VNet when a cluster moves to SDN', () => {
+    const before = sample('ceph-3-node');
+    before.network.stack = 'linux';
+    const target = sample('ceph-3-node');
+    const ids = change(before, target).map((s) => s.id);
+    expect(ids.at(-1)).toBe('change.vnets');
+    expect(ids.filter((id) => id.startsWith('change.net.'))).toHaveLength(3);
+    const vnets = change(before, target).find((s) => s.id === 'change.vnets')!.commands!;
+    expect(vnets).toContain('pvesh create /cluster/sdn/zones');
+    expect(vnets).toMatch(/qm set <VMID> --net0 virtio,bridge=vnet\d+/);
+  });
+
+  it('moves guests to the new tag when the guest VLAN changes without SDN', () => {
+    const before = sample('ceph-3-node');
+    before.network.stack = 'linux';
+    const target = structuredClone(before);
+    const old = before.network.addressing.vlans.vm!;
+    target.network.addressing.vlans.vm = { ...old, id: 301 };
+    const steps = change(before, target);
+    const guests = steps.find((s) => s.id === 'change.vlans.guests')!;
+    expect(guests.commands).toContain(`grep -lE "tag=${old.id}([,]|$)"`);
+    expect(guests.commands).toContain('tag=301');
+    const ids = steps.map((s) => s.id);
+    expect(ids.indexOf('change.vlans.switch-add')).toBeLessThan(ids.indexOf('change.vlans.guests'));
+    expect(ids.indexOf('change.vlans.guests')).toBeLessThan(
+      ids.indexOf('change.vlans.switch-remove'),
+    );
+  });
+
+  it('puts a new host VLAN on the trunks before the servers use it', () => {
+    const before = sample('ceph-3-node');
+    const target = structuredClone(before);
+    const m = before.network.addressing.vlans.migration;
+    expect(m).toBeDefined();
+    target.network.addressing.vlans.migration = { ...m!, id: 77 };
+    const ids = change(before, target).map((s) => s.id);
+    expect(ids[0]).toBe('change.vlans.switch-add');
+    expect(ids.slice(1, 4)).toEqual(['change.net.pve1', 'change.net.pve2', 'change.net.pve3']);
+    expect(ids.at(-1)).toBe('change.vlans.switch-remove');
+  });
+});
+
 function memory() {
   const data: Record<string, string> = {};
   return {

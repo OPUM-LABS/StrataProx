@@ -235,6 +235,37 @@ export const change = {
       `This step is different in the target. Only the difference is listed: the lines to run now, and the lines no longer planned as comments; a file is shown whole. Objects that exist already are changed (pvesh set, or in the GUI), not created a second time. The step as planned: ${detail}`,
     removed: (line: string) => `# no longer planned: ${line}`,
   },
+  vlans: {
+    trunkLine: (sw: string, host: string, port: string, bond: string, vlans: string) =>
+      `# switch ${sw}, ${port}${bond ? ` (${bond})` : ''} to ${host}: VLAN ${vlans}`,
+    switchAddTitle: 'Add the new VLANs on the switch trunks',
+    switchAddDetail:
+      'Before any server or guest uses a new VLAN, allow it as tagged on every trunk to the servers, on both switches. For an LACP bond, on its port-channel, not on the member ports. The port plan of the target lists every port with its VLANs.',
+    switchRemoveTitle: 'Remove the old VLANs from the switch trunks',
+    switchRemoveDetail:
+      'Last: once no server and no guest uses these VLANs any more, take them off the trunks to the servers.',
+    sdnTitle: 'Create the SDN zone and its VNets',
+    sdnDetail:
+      'Once for the whole cluster: the zone, its VNets and subnets, then applied to every server. Then move the network device of each guest from the bridge to its VNet, one guest at a time; its network is gone for a moment.',
+    moveGuests:
+      '# then, per guest, its network device on the VNet (or in the GUI: Hardware → Network Device):',
+    moveGuest: '# same model and MAC as before: see qm config <VMID>',
+    vnetsTitle: 'Create, change or remove the VNets',
+    vnetsDetail:
+      'Once for the whole cluster, applied to every server at the end. A VNet is removed only once no guest uses it: the search before it must print nothing.',
+    vnetAdd: (id: string) => `# new VNet ${id}:`,
+    vnetChange: (id: string) => `# VNet ${id} changes:`,
+    subnetChange: (id: string) =>
+      `# its subnet or gateway changes too: Datacenter → SDN → VNets → ${id} → Subnets`,
+    vnetRemove: (id: string) => `# VNet ${id} goes:`,
+    unused: '# must print nothing: no guest uses it any more',
+    apply: '# applies it to every server',
+    guestsTitle: (tag: number) => `Move the guests off VLAN ${tag}`,
+    guestsDetail: (tag: number, next: number | null) =>
+      `VLAN ${tag} goes${next ? `; guests get VLAN ${next} instead` : ''}. Find every guest that still uses it and change its network device${next ? ' to the new tag' : ''}, one guest at a time.`,
+    onTag: (tag: number) => `# guests on VLAN ${tag}`,
+    retag: '# per guest; same model and MAC as before: see qm config <VMID>',
+  },
   network: {
     risk: {
       none: 'No interruption',
@@ -250,6 +281,7 @@ export const change = {
     pending:
       'StrataProx does not plan these steps yet (v1.9): do them by hand, one server at a time, with console access and a copy of /etc/network/interfaces.',
     planned: 'Planned below: one step per server, each with a safety net.',
+    plannedNone: 'Planned below: the switch trunks first, then the guest networks.',
     stepTitle: (host: string) => `New network on ${host}`,
     stepDetail: (host: string, minutes: number) =>
       `Only once the server before it is back and healthy. Before ${host} reloads its network, a copy of the file is kept and a timer started: if ${host} loses its network, the timer puts the old file back after ${minutes} minutes and ${host} comes back by itself. Once every check passes, stop the timer to keep the new network. If a check fails, do nothing and wait, or put the old network back at once with systemctl start strataprox-netback.service.`,

@@ -260,7 +260,12 @@ function OpenChange({
                     {e.network.risk[r]}
                   </span>{' '}
                   <span className="text-xs text-slate-600 dark:text-slate-400">
-                    {e.network.riskHint[r]} {r === 'server' ? e.network.planned : e.network.pending}
+                    {e.network.riskHint[r]}{' '}
+                    {r === 'server'
+                      ? e.network.planned
+                      : r === 'none'
+                        ? e.network.plannedNone
+                        : e.network.pending}
                   </span>
                 </p>
                 {r === 'server' && (

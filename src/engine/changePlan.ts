@@ -7,7 +7,13 @@ import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
 import type { FailureScenario } from './failures.ts';
 import { diffNetwork, type ClassifiedChange, type UnplannedNetwork } from './networkChange.ts';
-import { switchPortPlan, switchPortTables, type SwitchPortPlan } from './switchPortPlan.ts';
+import {
+  switchPortPlan,
+  switchPortTables,
+  type SwitchPortPlan,
+  type SwitchPortRow,
+} from './switchPortPlan.ts';
+import { planSdn, renderSdnCommands, subnetId, vnetCreate } from './sdnGenerator.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, renderInterfaces, roleIp, type NodeInfo } from './networkRenderer.ts';
 
@@ -354,6 +360,7 @@ export function buildChangePlan(
   }
 
   const removes = gone.length ? removeSteps(gone) : [];
+  const trunks = trunkSteps();
   const repair = change.repair ? repairSteps(change.repair) : [];
   // A QDevice has to go before servers join or leave, and is set up again afterwards.
   const membership =
@@ -399,7 +406,10 @@ export function buildChangePlan(
     ...(serverRepair ? qdeviceOff : []),
     ...repair,
     ...upgrade,
+    ...trunks.add,
     ...networkSteps(),
+    ...vlanSteps(),
+    ...trunks.remove,
     ...(serverRepair ? [] : qdeviceOff),
     ...create,
     ...joins,
@@ -409,6 +419,142 @@ export function buildChangePlan(
     ...qdeviceOn,
     ...updates,
   ];
+
+  /**
+   * VLANs on the switch trunks to the servers that stay (v1.9 item 4): new ones before the
+   * servers use them, old ones only after nothing uses them any more. One line per trunk:
+   * the LACP port-channel when the port is in one, else the port.
+   */
+  function trunkSteps(): { add: PlanStep[]; remove: PlanStep[] } {
+    const x = t.vlans;
+    const was = switchPortPlan(before, planNetwork(before));
+    const now = switchPortPlan(target, plan);
+    if (!was || !now) return { add: [], remove: [] };
+    const keep = new Set(allNodes(before).map((n) => n.hostname));
+    const trunk = (sw: string, r: SwitchPortRow) =>
+      `${sw}|${r.host}|${r.lag ?? r.port}|${r.lag ? r.link : ''}`;
+    const tagged = (p: SwitchPortPlan) => {
+      const m = new Map<string, Set<number>>();
+      for (const sw of p.switches)
+        for (const r of sw.rows) {
+          if (!keep.has(r.host)) continue;
+          const k = trunk(sw.letter, r);
+          m.set(k, new Set([...(m.get(k) ?? []), ...r.tagged]));
+        }
+      return m;
+    };
+    const old = tagged(was);
+    const neu = tagged(now);
+    const lines = (from: Map<string, Set<number>>, to: Map<string, Set<number>>) =>
+      [...to].flatMap(([k, tags]) => {
+        const more = [...tags].filter((v) => !(from.get(k) ?? new Set()).has(v));
+        if (!more.length || !from.has(k)) return [];
+        const [sw, host, port, bond] = k.split('|') as [string, string, string, string];
+        return [x.trunkLine(sw, host, port, bond, more.join(', '))];
+      });
+    const adds = lines(old, neu);
+    const removes = lines(neu, old);
+    return {
+      add: adds.length
+        ? [step('change.vlans.switch-add', 'prep', x.switchAddTitle, x.switchAddDetail, adds)]
+        : [],
+      remove: removes.length
+        ? [
+            step(
+              'change.vlans.switch-remove',
+              'prep',
+              x.switchRemoveTitle,
+              x.switchRemoveDetail,
+              removes,
+            ),
+          ]
+        : [],
+    };
+  }
+
+  /**
+   * Guest networks (v1.9 item 4): VNets created, changed or removed once for the whole
+   * cluster with SDN; without SDN the bridges carry every VLAN already, so only guests that
+   * used a tag that goes away need another. Nothing is removed while a guest still uses it.
+   */
+  function vlanSteps(): PlanStep[] {
+    const x = t.vlans;
+    const net = diff.items.flatMap((i) => (i.kind === 'network' ? [i.change] : []));
+    const out: PlanStep[] = [];
+    const sdn = planSdn(target, plan);
+    const toSdn = net.some((c) => c.area === 'stack' && c.to === 'sdn');
+    if (sdn && toSdn) {
+      out.push(
+        step('change.vnets', 'network', x.sdnTitle, x.sdnDetail, [
+          ...(renderSdnCommands(target, plan, locale) ?? '').trimEnd().split('\n'),
+          '',
+          x.moveGuests,
+          `qm set <VMID> --net0 virtio,bridge=${sdn.vnets[0]?.id ?? '<VNET>'}   ${x.moveGuest}`,
+        ]),
+      );
+    } else if (sdn && net.some((c) => c.area === 'vnet')) {
+      const oldVnets = new Map(before.network.sdn.vnets.map((v) => [v.id, v]));
+      const lines: string[] = [];
+      for (const c of net) {
+        if (c.area !== 'vnet') continue;
+        const v = sdn.vnets.find((w) => w.id === c.id);
+        if (c.op === 'add' && v) lines.push(x.vnetAdd(c.id), ...vnetCreate(sdn, v));
+        if (c.op === 'change' && v) {
+          const opts = [
+            ...(sdn.type !== 'simple' ? [`--tag ${v.tag}`] : []),
+            `--alias ${v.alias ? `'${v.alias.replace(/'/g, `'\\''`)}'` : "''"}`,
+          ];
+          lines.push(x.vnetChange(c.id), `pvesh set /cluster/sdn/vnets/${c.id} ${opts.join(' ')}`);
+          const was = oldVnets.get(c.id);
+          if ((was?.subnet ?? '') !== v.subnet || (was?.gateway ?? '') !== v.gateway)
+            lines.push(x.subnetChange(c.id));
+        }
+        if (c.op === 'remove') {
+          const was = oldVnets.get(c.id);
+          lines.push(
+            x.vnetRemove(c.id),
+            `grep -lE "bridge=${c.id}(,|$)" /etc/pve/nodes/*/qemu-server/*.conf /etc/pve/nodes/*/lxc/*.conf   ${x.unused}`,
+            ...(was?.subnet
+              ? [
+                  `pvesh delete /cluster/sdn/vnets/${c.id}/subnets/${subnetId(before.network.sdn.zoneId, was.subnet)}`,
+                ]
+              : []),
+            `pvesh delete /cluster/sdn/vnets/${c.id}`,
+          );
+        }
+      }
+      out.push(
+        step('change.vnets', 'network', x.vnetsTitle, x.vnetsDetail, [
+          ...lines,
+          '',
+          `pvesh set /cluster/sdn   ${x.apply}`,
+          'pvesh get /cluster/resources --type sdn',
+        ]),
+      );
+    }
+
+    // Without SDN: the guest VLAN of the plan gets another tag, or goes.
+    const guest = net.find((c) => c.area === 'vlan' && c.role === 'vm' && c.op !== 'add');
+    const oldTag = before.network.addressing.vlans.vm?.id;
+    if (target.network.stack === 'linux' && guest && oldTag) {
+      const newTag = target.network.addressing.vlans.vm?.id;
+      out.push(
+        step(
+          'change.vlans.guests',
+          'network',
+          x.guestsTitle(oldTag),
+          x.guestsDetail(oldTag, newTag ?? null),
+          [
+            `grep -lE "tag=${oldTag}([,]|$)" /etc/pve/nodes/*/qemu-server/*.conf /etc/pve/nodes/*/lxc/*.conf   ${x.onTag(oldTag)}`,
+            ...(newTag
+              ? [`qm set <VMID> --net0 virtio,bridge=vmbr0,tag=${newTag}   ${x.retag}`]
+              : []),
+          ],
+        ),
+      );
+    }
+    return out;
+  }
 
   /**
    * The network of each server that stays, one server at a time (v1.9 item 3), when a change

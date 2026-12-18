@@ -176,6 +176,26 @@ export function sdnProblems(config: ProjectConfig, plan: NetworkPlan): SdnProble
 
 const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
+/** `pvesh` commands that create one VNet of the zone and its subnet (not yet applied). */
+export function vnetCreate(sdn: SdnPlan, v: Vnet): string[] {
+  const opts = [`--vnet ${v.id}`, `--zone ${sdn.zoneId}`];
+  if (sdn.type !== 'simple') opts.push(`--tag ${v.tag}`);
+  if (v.alias) opts.push(`--alias ${shellQuote(v.alias)}`);
+  const lines = [`pvesh create /cluster/sdn/vnets ${opts.join(' ')}`];
+  if (v.subnet) {
+    const sub = [`--subnet ${networkCidr(v.subnet)}`, '--type subnet'];
+    if (v.gateway) sub.push(`--gateway ${v.gateway}`);
+    if (v.snat && routesOnNode(sdn.type)) sub.push('--snat 1');
+    lines.push(`pvesh create /cluster/sdn/vnets/${v.id}/subnets ${sub.join(' ')}`);
+  }
+  return lines;
+}
+
+/** The ID Proxmox gives a VNet's subnet: `<zone>-<network>-<prefix>`. */
+export function subnetId(zoneId: string, subnet: string): string {
+  return `${zoneId}-${networkCidr(subnet).replace('/', '-')}`;
+}
+
 /** `pvesh` commands that create the zone, VNets and subnets, then apply the config. */
 export function renderSdnCommands(
   config: ProjectConfig,
@@ -216,19 +236,8 @@ export function renderSdnCommands(
   zoneOpts.push('--ipam pve');
   lines.push(`pvesh create /cluster/sdn/zones ${zoneOpts.join(' ')}`);
 
-  for (const v of sdn.vnets) {
-    lines.push('', `# VNet ${v.id}${v.alias ? ` — ${v.alias}` : ''}`);
-    const opts = [`--vnet ${v.id}`, `--zone ${sdn.zoneId}`];
-    if (sdn.type !== 'simple') opts.push(`--tag ${v.tag}`);
-    if (v.alias) opts.push(`--alias ${shellQuote(v.alias)}`);
-    lines.push(`pvesh create /cluster/sdn/vnets ${opts.join(' ')}`);
-    if (v.subnet) {
-      const sub = [`--subnet ${networkCidr(v.subnet)}`, '--type subnet'];
-      if (v.gateway) sub.push(`--gateway ${v.gateway}`);
-      if (v.snat && routesOnNode(sdn.type)) sub.push('--snat 1');
-      lines.push(`pvesh create /cluster/sdn/vnets/${v.id}/subnets ${sub.join(' ')}`);
-    }
-  }
+  for (const v of sdn.vnets)
+    lines.push('', `# VNet ${v.id}${v.alias ? ` — ${v.alias}` : ''}`, ...vnetCreate(sdn, v));
 
   lines.push('', t.apply, 'pvesh set /cluster/sdn', 'pvesh get /cluster/resources --type sdn');
   return lines.join('\n') + '\n';

@@ -237,6 +237,37 @@ export const change: Translation<typeof en> = {
       `Dieser Schritt ist im Ziel anders. Nur der Unterschied steht hier: die Zeilen, die jetzt auszuführen sind, und die nicht mehr geplanten als Kommentar; eine Datei steht ganz da. Was schon besteht, wird geändert (pvesh set oder in der GUI), nicht ein zweites Mal angelegt. Der Schritt wie geplant: ${detail}`,
     removed: (line) => `# nicht mehr geplant: ${line}`,
   },
+  vlans: {
+    trunkLine: (sw, host, port, bond, vlans) =>
+      `# Switch ${sw}, ${port}${bond ? ` (${bond})` : ''} zu ${host}: VLAN ${vlans}`,
+    switchAddTitle: 'Die neuen VLANs auf den Switch-Trunks hinzufügen',
+    switchAddDetail:
+      'Bevor ein Server oder Gast ein neues VLAN nutzt, es auf jedem Trunk zu den Servern als tagged erlauben, auf beiden Switches. Bei einem LACP-Bond auf seinem Port-Channel, nicht auf den einzelnen Ports. Der Port-Plan des Ziels listet jeden Port mit seinen VLANs.',
+    switchRemoveTitle: 'Die alten VLANs von den Switch-Trunks entfernen',
+    switchRemoveDetail:
+      'Zuletzt: sobald kein Server und kein Gast diese VLANs mehr nutzt, sie von den Trunks zu den Servern nehmen.',
+    sdnTitle: 'Die SDN-Zone und ihre VNets anlegen',
+    sdnDetail:
+      'Einmal für den ganzen Cluster: die Zone, ihre VNets und Subnetze, dann auf jeden Server angewendet. Danach das Netzwerkgerät jedes Gasts von der Bridge auf sein VNet umstellen, ein Gast nach dem anderen; sein Netzwerk ist kurz weg.',
+    moveGuests:
+      '# dann pro Gast sein Netzwerkgerät auf das VNet (oder in der GUI: Hardware → Netzwerkgerät):',
+    moveGuest: '# gleiches Modell und gleiche MAC wie vorher: siehe qm config <VMID>',
+    vnetsTitle: 'Die VNets anlegen, ändern oder entfernen',
+    vnetsDetail:
+      'Einmal für den ganzen Cluster, am Ende auf jeden Server angewendet. Ein VNet wird erst entfernt, wenn kein Gast es mehr nutzt: die Suche davor darf nichts ausgeben.',
+    vnetAdd: (id) => `# neues VNet ${id}:`,
+    vnetChange: (id) => `# VNet ${id} ändert sich:`,
+    subnetChange: (id) =>
+      `# auch sein Subnetz oder Gateway ändert sich: Rechenzentrum → SDN → VNets → ${id} → Subnetze`,
+    vnetRemove: (id) => `# VNet ${id} fällt weg:`,
+    unused: '# darf nichts ausgeben: kein Gast nutzt es mehr',
+    apply: '# wendet es auf jeden Server an',
+    guestsTitle: (tag) => `Die Gäste von VLAN ${tag} wegziehen`,
+    guestsDetail: (tag, next) =>
+      `VLAN ${tag} fällt weg${next ? `; Gäste bekommen stattdessen VLAN ${next}` : ''}. Jeden Gast finden, der es noch nutzt, und sein Netzwerkgerät ${next ? 'auf das neue Tag ' : ''}ändern, ein Gast nach dem anderen.`,
+    onTag: (tag) => `# Gäste in VLAN ${tag}`,
+    retag: '# pro Gast; gleiches Modell und gleiche MAC wie vorher: siehe qm config <VMID>',
+  },
   network: {
     risk: {
       none: 'Ohne Unterbrechung',
@@ -251,6 +282,7 @@ export const change: Translation<typeof en> = {
         'Jeder Server ist beteiligt und das Quorum steht auf dem Spiel: ein Wartungsfenster planen.',
     },
     planned: 'Unten geplant: ein Schritt pro Server, jeder mit Sicherheitsnetz.',
+    plannedNone: 'Unten geplant: zuerst die Switch-Trunks, dann die Gastnetze.',
     stepTitle: (host) => `Neues Netzwerk auf ${host}`,
     stepDetail: (host, minutes) =>
       `Erst, wenn der Server davor wieder da und gesund ist. Bevor ${host} sein Netzwerk neu lädt, wird eine Kopie der Datei behalten und ein Timer gestartet: verliert ${host} sein Netzwerk, legt der Timer nach ${minutes} Minuten die alte Datei zurück und ${host} kommt von selbst wieder. Sind alle Prüfungen bestanden, den Timer stoppen, um das neue Netzwerk zu behalten. Scheitert eine Prüfung, nichts tun und warten, oder das alte Netzwerk sofort zurückholen mit systemctl start strataprox-netback.service.`,
