@@ -1,0 +1,279 @@
+import { describe, expect, it } from 'vitest';
+import { readCollectorFile } from '../src/engine/collector.ts';
+import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
+import { planForNode, planNetwork } from '../src/engine/networkGenerator.ts';
+import { allNodes, nodeInfo } from '../src/engine/networkRenderer.ts';
+import { checkCommand, checkPeers, verifyServers } from '../src/engine/verifyServers.ts';
+import { hostCidr, hostIp } from '../src/lib/ipv4.ts';
+import { createDefaultProject } from '../src/model/defaults.ts';
+import { SAMPLES } from '../src/model/samples.ts';
+import { ProjectDataSchema, type ProjectConfig } from '../src/model/schema.ts';
+import { EMPTY_LIVE, type ServerFacts, type ServerIface } from '../src/model/serverFacts.ts';
+import { createProjectStore } from '../src/store/projectStore.ts';
+import { runCollectorSandbox } from './collectorSandbox.ts';
+
+const NOW = new Date('2026-12-18T12:00:00Z');
+
+/** A sample with real port names (as after reading the servers). */
+function named(id: string): ProjectConfig {
+  const c = SAMPLES.find((s) => s.id === id)!.build(NOW).config;
+  c.network.nicGroups = c.network.nicGroups.map((g, gi) => ({
+    ...g,
+    names: Array.from({ length: g.count }, (_, i) => `ens${gi + 1}f${i}`),
+  }));
+  return c;
+}
+
+/** What the collector reads from server `node` once it is set up exactly as planned. */
+function asPlanned(config: ProjectConfig, node: number): ServerFacts {
+  const base = planNetwork(config);
+  const plan = planForNode(config, node, base);
+  const info = nodeInfo(config, node);
+  const ifaces = new Map<string, ServerIface>();
+  const put = (name: string, kind: ServerIface['kind'], extra: Partial<ServerIface> = {}) =>
+    ifaces.set(name, {
+      name,
+      kind,
+      master: '',
+      up: true,
+      mtu: 1500,
+      addrs: [],
+      ...ifaces.get(name),
+      ...extra,
+    });
+  for (const l of plan.links) {
+    if (l.kind === 'bond') put(l.name, 'bond', { mtu: l.mtu, master: l.bridge ?? '' });
+    for (const m of l.members)
+      put(m.name, 'nic', { mtu: l.mtu, master: l.kind === 'bond' ? l.name : (l.bridge ?? '') });
+  }
+  for (const b of plan.bridges) put(b.name, 'bridge', { mtu: b.mtu });
+  for (const a of plan.assignments) {
+    if (!a.hostAddressed || a.sharesAddressWith) continue;
+    if (a.link === 'mesh' && plan.mesh) {
+      put('lo', 'other', { addrs: [`${hostIp(plan.mesh.subnet, info.hostId)}/32`] });
+      continue;
+    }
+    const known = ifaces.get(a.iface);
+    put(a.iface, known?.kind ?? (a.iface.includes('.') ? 'vlan' : 'other'), {
+      addrs: [...(known?.addrs ?? []), hostCidr(a.subnet, info.hostId)!],
+      mtu: known?.mtu ?? a.mtu,
+    });
+  }
+  const own = [...ifaces.values()].flatMap((i) => i.addrs.map((x) => x.split('/')[0]));
+  const nodes = allNodes(config);
+  return {
+    collectedAt: '2026-12-18T11:00:00Z',
+    host: info.hostname,
+    fqdn: info.fqdn,
+    hardware: { vendor: '', product: '', serial: '', board: '', bios: '' },
+    pveVersion: '9.1.2',
+    cpu: null,
+    memGib: null,
+    uefi: true,
+    virtualization: true,
+    iommu: true,
+    nics: plan.nics.map((n) => ({
+      name: n.name,
+      speedMbps: n.gbps * 1000,
+      maxMbps: n.gbps * 1000,
+      state: 'up',
+      mac: '',
+      driver: '',
+      firmware: '',
+    })),
+    disks: [],
+    management: null,
+    dns: null,
+    bootDisk: null,
+    cluster:
+      nodes.length > 1
+        ? { name: config.cluster.clusterName, nodes: nodes.map((n) => n.hostname) }
+        : null,
+    ceph: config.storage.primary === 'ceph',
+    storages: [],
+    guests: { count: 0, vcpu: 0, ramGb: 0 },
+    repository: config.backup.repository,
+    live: {
+      ifaces: [...ifaces.values()],
+      quorate: nodes.length > 1 ? true : null,
+      online: nodes.length > 1 ? nodes.map((n) => n.hostname) : null,
+      corosyncDown: nodes.length > 1 ? 0 : null,
+      cephHealth: config.storage.primary === 'ceph' ? 'HEALTH_OK' : null,
+      timeSynced: true,
+      storageStatus: [{ id: 'backup', type: 'pbs', active: true }],
+      pings: checkPeers(config, base)
+        .map((p) => ({ target: p.split(':')[0]!, mtu: Number(p.split(':')[1] ?? 1500), ok: true }))
+        .filter((p) => !own.includes(p.target)),
+    },
+  };
+}
+
+const allRead = (config: ProjectConfig) =>
+  Object.fromEntries(allNodes(config).map((n) => [String(n.index), asPlanned(config, n.index)]));
+const check = (config: ProjectConfig, servers: Record<string, ServerFacts>) =>
+  verifyServers(config, planNetwork(config), servers);
+const fails = (r: ReturnType<typeof check>) =>
+  [...r.cluster, ...r.servers.flatMap((s) => s.lines)]
+    .filter((l) => l.state === 'fail')
+    .map((l) => l.text);
+
+describe('checking the setup against the plan', () => {
+  for (const s of SAMPLES) {
+    it(`${s.id}: a setup as planned passes every check and proves its steps`, () => {
+      const config = named(s.id);
+      const r = check(config, allRead(config));
+      expect(fails(r)).toEqual([]);
+      expect(r.failing).toEqual([]);
+      const keys = new Set(
+        Object.values(buildDeploymentPlan(config, planNetwork(config)))
+          .filter(Array.isArray)
+          .flat(2)
+          .map((x: { key?: string }) => x.key)
+          .filter(Boolean),
+      );
+      // Every per-server network step of the plan is proven.
+      for (const k of keys)
+        if (/^network\.(deploy|bonds|mtu)@|^repos\.time@|^cluster\.verify$/.test(k!))
+          expect(r.passing, k).toContain(k);
+    });
+  }
+
+  it('finds a port at the wrong speed, a missing address and a jumbo ping that fails', () => {
+    const config = named('ceph-3-node');
+    const servers = allRead(config);
+    const pve2 = servers['2']!;
+    const bonded = pve2.live.ifaces.find((i) => i.kind === 'nic' && i.master.startsWith('bond'))!;
+    pve2.nics.find((n) => n.name === bonded.name)!.speedMbps = 10000;
+    const vlan = pve2.live.ifaces.find((i) => i.kind === 'vlan' && i.addrs.length > 0)!;
+    vlan.addrs = [];
+    const jumbo = pve2.live.pings!.find((p) => p.mtu === 9000)!;
+    jumbo.ok = false;
+    const r = check(config, servers);
+    expect(fails(r)).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(new RegExp(`${bonded.name} runs at 10 GbE, the plan 25 GbE`)),
+        expect.stringMatching(new RegExp(`${vlan.name} has none, the plan`)),
+        `No answer from ${jumbo.target} with 9000-byte packets (check the MTU on the switch and on ${jumbo.target})`,
+      ]),
+    );
+    expect(r.failing).toEqual(
+      expect.arrayContaining(['network.bonds@2', 'network.deploy@2', 'network.mtu@2']),
+    );
+    expect(r.passing).toContain('network.deploy@1');
+  });
+
+  it('proves no jumbo frames without pings, and asks for a new read of old reads', () => {
+    const config = named('ceph-3-node');
+    const servers = allRead(config);
+    servers['1']!.live.pings = null;
+    servers['2']!.live = structuredClone(EMPTY_LIVE);
+    const r = check(config, servers);
+    expect(r.passing).not.toContain('network.mtu@1');
+    expect(r.failing).not.toContain('network.mtu@1');
+    expect(r.servers[1]!.lines.map((l) => l.state)).toEqual(['unknown']);
+  });
+
+  it('reports the cluster: membership, quorum, servers online, Corosync links, Ceph', () => {
+    const config = named('ceph-3-node');
+    const servers = allRead(config);
+    servers['3']!.live.online = ['pve1', 'pve2'];
+    servers['1']!.live.corosyncDown = 2;
+    servers['1']!.live.cephHealth = 'HEALTH_WARN';
+    const r = check(config, servers);
+    expect(r.cluster.filter((l) => l.state === 'fail').map((l) => l.text)).toEqual([
+      'Only 2 of 3 servers online',
+      '2 Corosync links are not connected',
+      'Ceph: HEALTH_WARN',
+    ]);
+    expect(r.failing).toContain('cluster.verify');
+    delete servers['3'];
+    expect(check(config, servers).cluster[0]).toEqual({
+      state: 'unknown',
+      text: '2 of 3 servers read',
+    });
+  });
+
+  it('builds the command with every planned address and its MTU', () => {
+    const config = named('ceph-3-node');
+    const cmd = checkCommand(config, planNetwork(config), 'strataprox-collect.sh');
+    expect(cmd).toMatch(/^bash strataprox-collect\.sh --cluster --peers \S+$/);
+    expect(cmd).toContain('10.10.10.11,');
+    expect(cmd).toMatch(/:9000/);
+    expect(cmd.endsWith(`,${config.network.addressing.gateway}`)).toBe(true);
+  });
+
+  it('reads the checks from the collector in the sandbox', () => {
+    const [one] = readCollectorFile(
+      runCollectorSandbox(['--stdout', '--peers', '10.10.10.11,10.10.20.12:9000,10.10.10.13'], {
+        cluster: true,
+      }),
+    );
+    if (!one?.parse.ok) throw new Error('not read');
+    expect(one.parse.value.live).toMatchObject({
+      quorate: true,
+      online: ['pve1', 'pve2'],
+      corosyncDown: 1,
+      timeSynced: true,
+      storageStatus: [
+        { id: 'local', type: 'dir', active: true },
+        { id: 'backup', type: 'pbs', active: true },
+      ],
+      // Its own address is left out.
+      pings: [
+        { target: '10.10.20.12', mtu: 9000, ok: true },
+        { target: '10.10.10.13', mtu: 1500, ok: false },
+      ],
+    });
+    expect(
+      one.parse.value.live.ifaces.map((i) => `${i.name}:${i.kind}:${i.master}:${i.up}`),
+    ).toEqual(['eno1:nic:vmbr0:true', 'eno2:nic::false', 'vmbr0:bridge::true']);
+  });
+
+  it('pings from every server of a bundle, each leaving out its own address', () => {
+    const items = readCollectorFile(
+      runCollectorSandbox(
+        ['--stdout', '--cluster', '--peers', '10.10.10.11,10.10.10.12,10.10.20.11:9000'],
+        {
+          cluster: true,
+        },
+      ),
+    );
+    const pings = items.map((i) => (i.parse.ok ? i.parse.value.live.pings : i.parse.error));
+    expect(pings).toEqual([
+      [
+        { target: '10.10.10.12', mtu: 1500, ok: true },
+        { target: '10.10.20.11', mtu: 9000, ok: true },
+      ],
+      [
+        { target: '10.10.10.11', mtu: 1500, ok: true },
+        { target: '10.10.20.11', mtu: 9000, ok: false },
+      ],
+      'unreachable',
+    ]);
+  });
+
+  it('refuses peers that are not IPv4 addresses', () => {
+    expect(() => runCollectorSandbox(['--stdout', '--peers', '10.0.0.1;reboot'])).toThrow(
+      /--peers takes IPv4/,
+    );
+  });
+
+  it('keeps a later read without changing the plan, and loads reads stored before v1.5', () => {
+    const config = named('ceph-3-node');
+    const data: Record<string, string> = {};
+    const store = createProjectStore({
+      getItem: (k) => data[k] ?? null,
+      setItem: (k, v) => void (data[k] = v),
+      removeItem: (k) => void delete data[k],
+    });
+    store.getState().loadProject({ ...createDefaultProject(), config });
+    store.getState().storeServer(1, asPlanned(config, 1));
+    expect(store.getState().config).toBe(config);
+    expect(store.getState().servers['1']?.host).toBe('pve1');
+    const old = JSON.parse(
+      JSON.stringify({ ...createDefaultProject(), servers: { '1': asPlanned(config, 1) } }),
+    );
+    delete old.servers['1'].live;
+    expect(ProjectDataSchema.parse(old).servers['1']?.live).toEqual(EMPTY_LIVE);
+  });
+});

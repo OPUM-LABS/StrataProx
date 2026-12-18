@@ -2,6 +2,22 @@ import type { output as en } from '../en/output.ts';
 import type { Translation } from '../types.ts';
 
 export const output: Translation<typeof en> = {
+  check: {
+    title: 'Den Aufbau gegen den Plan prüfen',
+    intro:
+      'Wenn der Aufbau fertig ist, dies auf einem Server als root ausführen. Es liest jeden Server erneut und pingt jede geplante Adresse mit ihrer MTU an; es ändert nichts. Die Datei, die es schreibt, hier laden: Sie sehen, was dem Plan entspricht, und können die belegten Schritte abhaken.',
+    scriptHint:
+      'Der Collector aus dem Schritt Server; neu herunterladen, wenn Ihrer älter ist als diese Version.',
+    state: { pass: 'bestanden', fail: 'nicht bestanden', unknown: 'nicht geprüft' },
+    loaded: (host, node) => (host === node ? `${host} gelesen` : `${host} gelesen als ${node}`),
+    unmatched: (host) => `${host} ist keiner der geplanten Server (nach Hostname oder Nummer).`,
+    cluster: 'Cluster',
+    readAt: (when) => `gelesen ${when}`,
+    notRead: 'noch nicht gelesen',
+    failing: (steps) => `Nicht wie geplant: ${steps}`,
+    tick: (n) => (n === 1 ? '1 bestandenen Schritt abhaken' : `${n} bestandene Schritte abhaken`),
+    allTicked: 'Jeder Schritt, den die Prüfung belegt, ist abgehakt.',
+  },
   view: {
     alreadyDone: {
       title: 'Weggelassen: auf den Servern bereits erledigt',

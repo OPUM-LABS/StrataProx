@@ -120,7 +120,8 @@ case "$target" in
   bad*|10.10.10.13) echo "ssh: connect to host $target port 22: No route to host" >&2; exit 255 ;;
   10.10.10.1?) target=pve\${target: -1} ;;
 esac
-STRATAPROX_FAKE_HOST=$target exec bash -s -- --stdout`,
+# Run the remote command as ssh would, as that host.
+STRATAPROX_FAKE_HOST=$target exec bash -c "\${@: -1}"`,
     );
     stub('id', 'echo 0');
     stub('pveversion', 'echo "pve-manager/8.4.1/2a5fa54a8503f96d (running kernel: 6.8.12-9-pve)"');
@@ -165,11 +166,27 @@ J`,
     );
     stub(
       'ip',
-      `case "$*" in
-  "-j -d link") echo '[{"ifname":"lo","link_type":"loopback"},{"ifname":"eno1","master":"vmbr0","mtu":1500},{"ifname":"vmbr0","mtu":1500,"linkinfo":{"info_kind":"bridge"}}]' ;;
-  "-j addr") echo '[{"ifname":"vmbr0","addr_info":[{"family":"inet","local":"10.10.10.11","prefixlen":24}]}]' ;;
-  "-j route") echo '[{"dst":"default","gateway":"10.10.10.1","dev":"vmbr0"},{"dst":"10.10.10.0/24","dev":"vmbr0","prefsrc":"10.10.10.11"}]' ;;
+      `n=\${STRATAPROX_FAKE_HOST:-pve1}; ip=10.10.10.1\${n#pve}
+case "$*" in
+  "-j -d link") echo '[{"ifname":"lo","link_type":"loopback"},{"ifname":"eno1","link_type":"ether","master":"vmbr0","mtu":1500,"operstate":"UP"},{"ifname":"eno2","link_type":"ether","mtu":1500,"operstate":"DOWN"},{"ifname":"vmbr0","link_type":"ether","mtu":1500,"flags":["BROADCAST","UP","LOWER_UP"],"linkinfo":{"info_kind":"bridge"}}]' ;;
+  "-j addr") echo '[{"ifname":"vmbr0","addr_info":[{"family":"inet","local":"'$ip'","prefixlen":24}]}]' ;;
+  "-j route") echo '[{"dst":"default","gateway":"10.10.10.1","dev":"vmbr0"},{"dst":"10.10.10.0/24","dev":"vmbr0","prefsrc":"'$ip'"}]' ;;
+  "-o -4 addr show") echo "5: vmbr0    inet $ip/24 brd 10.10.10.255 scope global vmbr0" ;;
 esac`,
+    );
+    // 10.10.10.13 is off; 10.10.20.x drops jumbo frames from pve2.
+    stub(
+      'ping',
+      `case "$*" in
+  *10.10.10.13*) exit 1 ;;
+  *"-s 8972"*10.10.20.*) [ "\${STRATAPROX_FAKE_HOST:-pve1}" = pve2 ] && exit 1 ;;
+esac
+exit 0`,
+    );
+    stub(
+      'corosync-cfgtool',
+      `[ -n "\${STRATAPROX_FAKE_CLUSTER:-}" ] || exit 1
+printf 'Local node ID 1, transport knet\nLINK ID 0 udp\n\taddr\t= 10.10.10.11\n\tstatus:\n\t\tnodeid:          1:\tlocalhost\n\t\tnodeid:          2:\tconnected\n\t\tnodeid:          3:\tdisconnected\n'`,
     );
     stub(
       'zpool',
@@ -184,11 +201,12 @@ esac`,
   /storage) echo '[{"storage":"local","type":"dir"},{"storage":"local-zfs","type":"zfspool"}]' ;;
   /cluster/status)
     if [ -n "\${STRATAPROX_FAKE_CLUSTER:-}" ]; then
-      echo '[{"type":"cluster","name":"lab","nodes":3},{"type":"node","name":"pve1","ip":"10.10.10.11","local":1},{"type":"node","name":"pve2","ip":"10.10.10.12","local":0},{"type":"node","name":"pve3","ip":"10.10.10.13","local":0}]'
+      echo '[{"type":"cluster","name":"lab","nodes":3,"quorate":1},{"type":"node","name":"pve1","ip":"10.10.10.11","local":1,"online":1},{"type":"node","name":"pve2","ip":"10.10.10.12","local":0,"online":1},{"type":"node","name":"pve3","ip":"10.10.10.13","local":0,"online":0}]'
     else
       echo '[{"type":"node","name":"pve1","ip":"10.10.10.11","local":1,"online":1}]'
     fi ;;
   /cluster/resources) echo '[]' ;;
+  /nodes/*/storage) echo '[{"storage":"local","type":"dir","active":1},{"storage":"backup","type":"pbs","active":1}]' ;;
 esac`,
     );
     stub('pvesubscription', 'echo "status: notfound"');

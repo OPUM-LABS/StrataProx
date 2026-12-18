@@ -2,6 +2,7 @@ import { ArrowRight, BookOpen, ShieldAlert, Undo2 } from 'lucide-react';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
+import { useProject } from '../../store/projectStore.ts';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { SEVERITY_STYLE } from './severity.ts';
 
@@ -17,6 +18,7 @@ const action =
 export function FindingCard({ finding: f, onAccept, onRevoke }: FindingCardProps) {
   const t = useT();
   const locale = useLocale();
+  const mode = useProject((s) => s.config.meta.mode);
   const accepted = f.status === 'accepted';
   const label = accepted ? t.health.acceptedRisk : t.common.labels.severity[f.severity];
   const style = SEVERITY_STYLE[accepted ? 'accepted' : f.severity];
@@ -52,7 +54,11 @@ export function FindingCard({ finding: f, onAccept, onRevoke }: FindingCardProps
           )}
 
           <div className="mt-2 flex flex-wrap gap-1">
-            <button type="button" className={action} onClick={() => goToField(f.step, f.field)}>
+            <button
+              type="button"
+              className={action}
+              onClick={() => goToField(f.step, f.field, mode)}
+            >
               <ArrowRight className="h-3 w-3" aria-hidden />
               {t.health.card.goToSetting}
             </button>

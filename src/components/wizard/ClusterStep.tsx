@@ -1,19 +1,18 @@
 import { ModeQuestion } from './ModeQuestion.tsx';
+import { ServerCountQuestion } from './ServerCountQuestion.tsx';
 import { useMemo } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { integerParser, zodParser } from '../../lib/parsers.ts';
 import { derive } from '../../model/derive.ts';
-import { ClusterSchema, MAX_NODES, type ComputeConfig } from '../../model/schema.ts';
+import { ClusterSchema, type ComputeConfig } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
-const parseClusterName = zodParser(ClusterSchema.shape.clusterName);
 const parseQdeviceAddress = zodParser(ClusterSchema.shape.qdeviceAddress);
 
 /** The compute fields: 0 means "not specified" and shows as an empty field. */
@@ -45,48 +44,13 @@ export function ClusterStep() {
 
   return (
     <>
-      {config.meta.mode === 'new' && <ModeQuestion />}
-      <FormSection field="cluster.deployment" title={g.questions.servers} terms={['quorum']}>
-        <div className="flex flex-wrap items-start gap-x-8 gap-y-5">
-          <Field
-            field="cluster.nodeCount"
-            label={c.nodeCount}
-            hint={isCluster && cluster.nodeCount > 16 ? c.nodeCountHintLarge : c.nodeCountHintOdd}
-          >
-            {(id, hint) => (
-              <NumberStepper
-                id={id}
-                describedBy={hint}
-                value={isCluster ? cluster.nodeCount : 1}
-                min={1}
-                max={MAX_NODES}
-                onChange={(n) =>
-                  update(
-                    n === 1
-                      ? { deployment: 'standalone' }
-                      : { deployment: 'cluster', nodeCount: n },
-                  )
-                }
-              />
-            )}
-          </Field>
-          {isCluster && (
-            <Field label={c.clusterName} hint={c.clusterNameHint}>
-              {(id, hint) => (
-                <ValidatedInput
-                  id={id}
-                  describedBy={hint}
-                  value={cluster.clusterName}
-                  parse={parseClusterName}
-                  onCommit={(clusterName) => update({ clusterName })}
-                  mono
-                />
-              )}
-            </Field>
-          )}
-        </div>
-        <Outcomes items={outcomes.servers} />
-      </FormSection>
+      {/* Existing servers: these two open the Servers step instead. */}
+      {config.meta.mode === 'new' && (
+        <>
+          <ServerCountQuestion />
+          <ModeQuestion />
+        </>
+      )}
 
       <FormSection title={g.questions.ha} terms={showQDevice ? ['ha', 'qdevice'] : ['ha']}>
         <Segmented

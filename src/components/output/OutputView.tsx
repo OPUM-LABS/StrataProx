@@ -9,6 +9,7 @@ import { useT } from '../../i18n/index.ts';
 import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
+import { CheckPanel } from './CheckPanel.tsx';
 import { ExportPanel } from './ExportPanel.tsx';
 import { EmbedFold, PlanSteps, ScriptCard } from './PlanSteps.tsx';
 import { stageText } from './planStages.ts';
@@ -100,7 +101,12 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
           <PlanSteps steps={plan.cluster} />
         </>
       )}
-      {tab === 'verify' && <PlanSteps steps={plan.verify} />}
+      {tab === 'verify' && (
+        <>
+          <CheckPanel />
+          <PlanSteps steps={plan.verify} />
+        </>
+      )}
       {tab === 'export' && <ExportPanel />}
 
       {next && (

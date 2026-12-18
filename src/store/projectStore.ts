@@ -66,6 +66,8 @@ export interface ProjectState extends ProjectData {
   updateCeph: (patch: Partial<Omit<Config['storage']['ceph'], 'nodes'>>) => void;
   /** Applies a collected server to the plan and keeps its facts as server `node`. */
   applyServer: (node: number, facts: ServerFacts) => void;
+  /** Keeps a later read of server `node` without changing the plan (the check after setup). */
+  storeServer: (node: number, facts: ServerFacts) => void;
   /** Forgets the collected facts of server `node` (the plan stays as it is). */
   forgetServer: (node: number) => void;
   /** Gives node `node` (1-based) its own OSD layout, or `null` to use the default again. */
@@ -328,6 +330,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             setConfig((c) => applyServer(c, node, facts, get().servers));
             set((s) => ({ servers: { ...s.servers, [String(node)]: facts } }));
           },
+          storeServer: (node, facts) =>
+            set((s) => ({ servers: { ...s.servers, [String(node)]: facts } })),
           forgetServer: (node) =>
             set((s) => {
               const servers = { ...s.servers };

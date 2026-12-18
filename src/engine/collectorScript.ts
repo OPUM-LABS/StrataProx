@@ -19,6 +19,8 @@ export const COLLECTOR_SCRIPT = `#!/bin/bash
 #   bash ${COLLECTOR_FILENAME}                   writes /root/strataprox-<host>.json
 #   bash ${COLLECTOR_FILENAME} --cluster         also reads every other server of this cluster
 #   bash ${COLLECTOR_FILENAME} --hosts a,b,...   also reads these servers (name, address or user@host)
+#   bash ${COLLECTOR_FILENAME} --peers a:9000,b  also pings these addresses, with the MTU given
+#                                                (default 1500) and fragmentation off
 #   bash ${COLLECTOR_FILENAME} --stdout          prints the JSON instead
 #   bash ${COLLECTOR_FILENAME} --out FILE        writes FILE
 #
@@ -37,6 +39,7 @@ OUT=
 STDOUT=0
 HOSTS=
 CLUSTER=0
+PEERS=
 SELF=\${BASH_SOURCE[0]:-$0}
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -44,11 +47,13 @@ while [ $# -gt 0 ]; do
     --out) shift; OUT=\${1:-} ;;
     --hosts) shift; HOSTS=\${1:-} ;;
     --cluster) CLUSTER=1 ;;
-    -h|--help) sed -n '2,20p' "$SELF"; exit 0 ;;
+    --peers) shift; PEERS=\${1:-} ;;
+    -h|--help) sed -n '2,22p' "$SELF"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
   shift
 done
+case "$PEERS" in *[!0-9.:,]*) echo "--peers takes IPv4 addresses, each with an optional :MTU, separated by commas." >&2; exit 2 ;; esac
 command -v perl >/dev/null 2>&1 && perl -MJSON::PP -e 1 2>/dev/null || {
   echo "perl with JSON::PP is needed (it comes with Proxmox VE)." >&2; exit 1; }
 [ "$(id -u)" = 0 ] || [ -n "\${STRATAPROX_SYS:-}" ] ||
@@ -115,6 +120,25 @@ nics() {
   printf ']'
 }
 
+# Pings to --peers: does each planned address answer at its MTU, unfragmented?
+pings() {
+  [ -n "$PEERS" ] || { echo null; return; }
+  local p t m ok first=1 own list
+  own=$(run ip -o -4 addr show | awk '{print $4}' | cut -d/ -f1)
+  IFS=',' read -ra list <<< "$PEERS"
+  printf '['
+  for p in \${list[@]+"\${list[@]}"}; do
+    [ -n "$p" ] || continue
+    t=\${p%%:*}; m=\${p#*:}; [ "$m" = "$p" ] && m=1500
+    case "$m" in ''|*[!0-9]*) m=1500 ;; esac
+    printf '%s\\n' "$own" | grep -qxF "$t" && continue
+    if run ping -n -q -c 2 -i 0.2 -W 1 -M do -s $((m - 28)) "$t" >/dev/null; then ok=true; else ok=false; fi
+    [ $first = 1 ] || printf ','; first=0
+    printf '{"target":%s,"mtu":%s,"ok":%s}' "$(s "$t")" "$m" "$ok"
+  done
+  printf ']'
+}
+
 ceph_json() {
   if [ -r "$ROOT/etc/pve/ceph.conf" ] && have ceph; then json ceph "$@" -f json; else echo null; fi
 }
@@ -151,7 +175,7 @@ if [ -n "$HOSTS" ] || [ "$CLUSTER" = 1 ]; then
   DIR=$(mktemp -d 2>/dev/null || { mkdir -p "/tmp/strataprox-$$" && echo "/tmp/strataprox-$$"; })
   trap 'rm -rf "$DIR"' EXIT
   echo "Reading $HOST ..." >&2
-  bash "$SELF" --stdout > "$DIR/0.json" 2> "$DIR/0.err"
+  bash "$SELF" --stdout \${PEERS:+--peers "$PEERS"} > "$DIR/0.json" 2> "$DIR/0.err"
   printf '%s\\t%s\\n' "$HOST" 0 > "$DIR/list"
   i=0
   for t in \${TARGETS[@]+"\${TARGETS[@]}"}; do
@@ -159,7 +183,7 @@ if [ -n "$HOSTS" ] || [ "$CLUSTER" = 1 ]; then
     label=\${t%% *}; addr=\${t#* }
     case "$addr" in *@*) ;; *) addr="root@$addr" ;; esac
     echo "Reading $label over SSH ($addr) ..." >&2
-    ssh -o ConnectTimeout=10 "$addr" "bash -s -- --stdout" < "$SELF" > "$DIR/$i.json" 2> "$DIR/$i.err"
+    ssh -o ConnectTimeout=10 "$addr" "bash -s -- --stdout \${PEERS:+--peers $PEERS}" < "$SELF" > "$DIR/$i.json" 2> "$DIR/$i.err"
     printf '%s\\t%s\\n' "$label" "$i" >> "$DIR/list"
   done
   OUT=\${OUT:-$ROOT/root/strataprox-$NAME-all.json}
@@ -229,6 +253,12 @@ trap 'rm -f "$TMP"' EXIT
   printf '"sources":%s,' "$(files '/etc/apt/sources.list /etc/apt/sources.list.d/*')"
   printf '"subscription":%s,' "$(text pvesubscription get)"
   printf '"timeSync":%s' "$(text chronyc tracking)"
+  printf '},'
+  printf '"checks":{'
+  printf '"peers":%s,' "$(pings)"
+  printf '"corosync":%s,' "$(text corosync-cfgtool -s)"
+  printf '"storageStatus":%s,' "$(json pvesh get "/nodes/$HOST/storage" --output-format json)"
+  printf '"bonding":%s' "$(files '/proc/net/bonding/*')"
   printf '}}\\n'
 } > "$TMP"
 

@@ -1,6 +1,7 @@
 import { checklist } from './checklist.ts';
 import { install } from './install.ts';
 import { inventory } from './inventory.ts';
+import { verify } from './verify.ts';
 import { network } from './network.ts';
 import { qdevice } from './qdevice.ts';
 import { script } from './script.ts';
@@ -17,4 +18,5 @@ export const engine = {
   script,
   summary,
   topology,
+  verify,
 };

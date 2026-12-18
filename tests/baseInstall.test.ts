@@ -5,7 +5,7 @@ import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import { ProjectDataSchema, type ProjectConfig } from '../src/model/schema.ts';
-import type { ServerFacts } from '../src/model/serverFacts.ts';
+import { EMPTY_LIVE, type ServerFacts } from '../src/model/serverFacts.ts';
 
 const NOW = new Date('2026-12-18T12:00:00Z');
 const sample = (id: string) => SAMPLES.find((s) => s.id === id)!.build(NOW).config;
@@ -35,6 +35,7 @@ function server(host: string, extra: Partial<ServerFacts> = {}): ServerFacts {
     storages: [],
     guests: { count: 0, vcpu: 0, ramGb: 0 },
     repository: 'enterprise',
+    live: structuredClone(EMPTY_LIVE),
     ...extra,
   };
 }

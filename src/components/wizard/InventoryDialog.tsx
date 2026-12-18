@@ -1,4 +1,4 @@
-import { ArrowRight, Check, FileUp, Info, ServerCog, X } from 'lucide-react';
+import { ArrowRight, Check, Info, ServerCog, X } from 'lucide-react';
 import { useId, useMemo, useRef, useState } from 'react';
 import { readCollectorFile, type CollectorParse } from '../../engine/collector.ts';
 import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from '../../engine/collectorScript.ts';
@@ -11,7 +11,7 @@ import type { ServerFacts } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
-import { inputClass } from '../ui/Field.tsx';
+import { CollectorInput } from './CollectorInput.tsx';
 
 const LINE_ICON: Record<InventoryLine['kind'], { icon: typeof Check; className: string }> = {
   change: { icon: ArrowRight, className: 'text-accent-600 dark:text-accent-400' },
@@ -88,10 +88,6 @@ export function CollectorPanel() {
   const updateCluster = useProject((st) => st.updateCluster);
   const nodes = useMemo(() => allNodes(config), [config]);
   const [loaded, setLoaded] = useState<Loaded[]>([]);
-  const [paste, setPaste] = useState('');
-  const [dragging, setDragging] = useState(false);
-  const fileId = useId();
-  const pasteId = useId();
 
   const add = (items: { source: string; text: string }[]) =>
     setLoaded((prev) => {
@@ -109,11 +105,6 @@ export function CollectorPanel() {
       }
       return next;
     });
-
-  const addFiles = async (files: FileList | null) => {
-    if (!files) return;
-    add(await Promise.all([...files].map(async (f) => ({ source: f.name, text: await f.text() }))));
-  };
 
   const update = (id: number, patch: Partial<Loaded>) =>
     setLoaded((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
@@ -186,69 +177,7 @@ export function CollectorPanel() {
         foldable
       />
 
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          void addFiles(e.dataTransfer.files);
-        }}
-        className={`flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-5 text-center text-sm ${
-          dragging
-            ? 'border-accent-500 bg-accent-50 dark:bg-accent-950/30'
-            : 'border-slate-300 dark:border-slate-700'
-        }`}
-      >
-        <FileUp className="h-5 w-5 text-slate-500" aria-hidden />
-        <p>{s.drop}</p>
-        <label
-          htmlFor={fileId}
-          className="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium hover:bg-slate-100 focus-within:outline-2 focus-within:outline-accent-500 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
-        >
-          {s.choose}
-          <input
-            id={fileId}
-            type="file"
-            accept=".json,application/json"
-            multiple
-            className="sr-only"
-            onChange={(e) => {
-              void addFiles(e.target.files);
-              e.target.value = '';
-            }}
-          />
-        </label>
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={pasteId} className="text-sm font-medium">
-          {s.paste}
-        </label>
-        <textarea
-          id={pasteId}
-          value={paste}
-          onChange={(e) => setPaste(e.target.value)}
-          rows={3}
-          spellCheck={false}
-          placeholder='{"strataprox":"collector", …}'
-          className={`${inputClass} font-mono text-xs`}
-        />
-        <div>
-          <Button
-            disabled={paste.trim() === ''}
-            onClick={() => {
-              add([{ source: s.pasted, text: paste }]);
-              setPaste('');
-            }}
-          >
-            {s.read}
-          </Button>
-        </div>
-      </div>
+      <CollectorInput onLoad={add} />
 
       {wanted > nodes.length && (
         <div className="flex flex-wrap items-center gap-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

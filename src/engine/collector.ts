@@ -1,4 +1,10 @@
-import type { ServerDisk, ServerFacts, ServerNic } from '../model/serverFacts.ts';
+import type {
+  ServerDisk,
+  ServerFacts,
+  ServerIface,
+  ServerLive,
+  ServerNic,
+} from '../model/serverFacts.ts';
 import { COLLECTOR_VERSION } from './collectorScript.ts';
 
 /**
@@ -123,7 +129,86 @@ function toFacts(root: Record<string, Json>): ServerFacts {
       .filter((s) => s.id),
     guests: readGuests(root.guests),
     repository: readRepository(str(obj(root.operations).sources)),
+    live: readLive(root),
   };
+}
+
+function readLive(root: Record<string, Json>): ServerLive {
+  const network = obj(root.network);
+  const checks = obj(root.checks);
+  const status = arr(obj(root.cluster).status).map(obj);
+  const clusterEntry = status.find((i) => str(i.type) === 'cluster');
+  const corosync = str(checks.corosync);
+  const chrony = str(obj(root.operations).timeSync);
+  const health = obj(obj(obj(root.storage).cephStatus).health);
+  return {
+    ifaces: readIfaces(
+      network.links,
+      network.addresses,
+      arr(network.nics).map((n) => str(obj(n).name)),
+    ),
+    quorate: clusterEntry ? flag(clusterEntry.quorate) : null,
+    online: clusterEntry
+      ? status.filter((i) => str(i.type) === 'node' && flag(i.online)).map((i) => str(i.name))
+      : null,
+    corosyncDown: corosync
+      ? [...corosync.matchAll(/nodeid:?\s+\d+:?\s+(\w+)/g)].filter(
+          (m) => m[1] !== 'localhost' && m[1] !== 'connected',
+        ).length
+      : null,
+    cephHealth: str(health.status) || null,
+    timeSynced: chrony ? /^Leap status\s*:\s*Normal/m.test(chrony) : null,
+    storageStatus: Array.isArray(checks.storageStatus)
+      ? arr(checks.storageStatus)
+          .map(obj)
+          .map((s) => ({ id: str(s.storage), type: str(s.type), active: flag(s.active) }))
+          .filter((s) => s.id)
+      : null,
+    pings: Array.isArray(checks.peers)
+      ? arr(checks.peers)
+          .map(obj)
+          .map((p) => ({ target: str(p.target), mtu: num(p.mtu) ?? 1500, ok: p.ok === true }))
+          .filter((p) => p.target)
+      : null,
+  };
+}
+
+const KINDS = new Set(['bond', 'bridge', 'vlan']);
+
+/** `ip -j -d link` and `ip -j addr`: every interface but loopback, with its IPv4 addresses. */
+function readIfaces(links: Json, addresses: Json, nics: string[]): ServerIface[] {
+  const addrs = new Map(
+    arr(addresses)
+      .map(obj)
+      .map((a) => [
+        str(a.ifname),
+        arr(a.addr_info)
+          .map(obj)
+          .filter((i) => str(i.family) === 'inet')
+          .map((i) => `${str(i.local)}/${str(i.prefixlen)}`),
+      ]),
+  );
+  return arr(links)
+    .map(obj)
+    .filter((l) => str(l.ifname) && str(l.link_type) !== 'loopback')
+    .map((l) => {
+      const name = str(l.ifname);
+      const kind = str(obj(l.linkinfo).info_kind);
+      const flags = arr(l.flags).map(str);
+      return {
+        name,
+        kind: KINDS.has(kind)
+          ? (kind as ServerIface['kind'])
+          : nics.includes(name)
+            ? 'nic'
+            : 'other',
+        master: str(l.master),
+        up: flags.length > 0 ? flags.includes('LOWER_UP') : str(l.operstate) === 'UP',
+        mtu: num(l.mtu) ?? 0,
+        addrs: addrs.get(name) ?? [],
+      };
+    })
+    .sort((a, b) => natural(a.name, b.name));
 }
 
 /** lscpu -J: flat (old) or nested under `children` (util-linux 2.38+). */

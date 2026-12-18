@@ -33,6 +33,55 @@ export type ServerDisk = z.infer<typeof ServerDiskSchema>;
 
 const text = (max = 256) => z.string().max(max);
 
+/** A network interface as `ip -d link` and `ip addr` show it (loopback left out). */
+export const ServerIfaceSchema = z.object({
+  name: text(64),
+  kind: z.enum(['nic', 'bond', 'bridge', 'vlan', 'other']),
+  /** Bond or bridge this interface is a member of; '' for none. */
+  master: text(64),
+  /** Carrier is up. */
+  up: z.boolean(),
+  mtu: z.number().int().min(0),
+  /** IPv4 addresses with prefix, e.g. 10.10.10.11/24. */
+  addrs: z.array(text(64)).max(64),
+});
+export type ServerIface = z.infer<typeof ServerIfaceSchema>;
+
+/**
+ * State of the running server (PLAN.md v1.5 item 3): what a read after the setup is checked
+ * against. Null = not read (command missing, or not in a cluster).
+ */
+export const ServerLiveSchema = z.object({
+  ifaces: z.array(ServerIfaceSchema).max(512),
+  quorate: z.boolean().nullable(),
+  /** Cluster members Proxmox VE sees as online. */
+  online: z.array(text(64)).max(64).nullable(),
+  /** Corosync link entries to other servers that are not connected. */
+  corosyncDown: z.number().int().min(0).nullable(),
+  cephHealth: text(32).nullable(),
+  timeSynced: z.boolean().nullable(),
+  storageStatus: z
+    .array(z.object({ id: text(64), type: text(32), active: z.boolean() }))
+    .max(128)
+    .nullable(),
+  /** Answers to --peers; null when the read was made without it. */
+  pings: z
+    .array(z.object({ target: text(64), mtu: z.number().int().min(0), ok: z.boolean() }))
+    .max(1024)
+    .nullable(),
+});
+export type ServerLive = z.infer<typeof ServerLiveSchema>;
+export const EMPTY_LIVE: ServerLive = {
+  ifaces: [],
+  quorate: null,
+  online: null,
+  corosyncDown: null,
+  cephHealth: null,
+  timeSynced: null,
+  storageStatus: null,
+  pings: null,
+};
+
 export const ServerFactsSchema = z.object({
   collectedAt: text(64),
   host: text(253),
@@ -76,5 +125,7 @@ export const ServerFactsSchema = z.object({
     ramGb: z.number().min(0),
   }),
   repository: z.enum(['enterprise', 'no-subscription']).nullable(),
+  /** Added in v1.5 (empty for reads stored before). */
+  live: ServerLiveSchema.default(() => structuredClone(EMPTY_LIVE)),
 });
 export type ServerFacts = z.infer<typeof ServerFactsSchema>;

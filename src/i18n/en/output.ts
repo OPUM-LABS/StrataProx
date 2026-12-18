@@ -5,6 +5,24 @@ import type { OutputTab } from '../../lib/hashNav.ts';
 
 /** English texts — namespace "output". Keys are referenced as t.output.<key>. */
 export const output = {
+  check: {
+    title: 'Check the setup against the plan',
+    intro:
+      'When the setup is done, run this on one server as root. It reads every server again and pings each planned address at its MTU; it changes nothing. Load the file it writes here: you see what matches the plan, and the steps it proves can be ticked.',
+    scriptHint:
+      'The collector from the Servers step; download it again if yours is older than this version.',
+    state: { pass: 'passes', fail: 'fails', unknown: 'not checked' },
+    loaded: (host: string, node: string) =>
+      host === node ? `${host} read` : `${host} read as ${node}`,
+    unmatched: (host: string) =>
+      `${host} is not one of the planned servers (by host name or number).`,
+    cluster: 'Cluster',
+    readAt: (when: string) => `read ${when}`,
+    notRead: 'not read yet',
+    failing: (steps: string) => `Not done as planned: ${steps}`,
+    tick: (n: number) => (n === 1 ? 'Tick 1 step that passes' : `Tick ${n} steps that pass`),
+    allTicked: 'Every step the check proves is ticked.',
+  },
   view: {
     alreadyDone: {
       title: 'Left out: already done on the servers',

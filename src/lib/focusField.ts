@@ -5,8 +5,24 @@ import { toHash, type WizardStep } from './hashNav.ts';
  * Polls briefly because the step renders after the hash change (timers, not animation
  * frames, so it also works in background tabs).
  */
-export function goToField(step: WizardStep, field?: string): void {
-  const hash = toHash({ view: 'wizard', step });
+/** Fields of the server count question, which opens the Servers step for existing servers. */
+const SERVER_COUNT_FIELDS = new Set(['cluster.deployment', 'cluster.nodeCount']);
+
+/** The step that shows `field`: the server count moves to the Servers step for existing servers. */
+export function stepOfField(
+  step: WizardStep,
+  field: string | undefined,
+  mode: 'new' | 'existing',
+): WizardStep {
+  return mode === 'existing' && field && SERVER_COUNT_FIELDS.has(field) ? 'servers' : step;
+}
+
+export function goToField(
+  step: WizardStep,
+  field?: string,
+  mode: 'new' | 'existing' = 'new',
+): void {
+  const hash = toHash({ view: 'wizard', step: stepOfField(step, field, mode) });
   if (window.location.hash !== hash) window.location.hash = hash;
   if (!field) {
     window.scrollTo({ top: 0, behavior: 'smooth' });

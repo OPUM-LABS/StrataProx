@@ -440,3 +440,13 @@ describe('project mode', () => {
     expect(parseHash('#/wizard/servers')).toEqual({ view: 'wizard', step: 'servers' });
   });
 });
+
+describe('server count question', () => {
+  it('opens the Servers step for existing servers, the Cluster step otherwise', async () => {
+    const { stepOfField } = await import('../src/lib/focusField.ts');
+    expect(stepOfField('cluster', 'cluster.nodeCount', 'existing')).toBe('servers');
+    expect(stepOfField('cluster', 'cluster.deployment', 'existing')).toBe('servers');
+    expect(stepOfField('cluster', 'cluster.nodeCount', 'new')).toBe('cluster');
+    expect(stepOfField('cluster', 'cluster.haRequired', 'existing')).toBe('cluster');
+  });
+});
