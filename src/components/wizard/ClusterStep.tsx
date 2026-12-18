@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { useT } from '../../i18n/index.ts';
-import { zodParser } from '../../lib/parsers.ts';
+import { integerParser, zodParser } from '../../lib/parsers.ts';
 import { derive } from '../../model/derive.ts';
-import { ClusterSchema, MAX_NODES } from '../../model/schema.ts';
+import { ClusterSchema, MAX_NODES, type ComputeConfig } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -15,9 +15,24 @@ import { useOutcomes } from './useOutcomes.ts';
 const parseClusterName = zodParser(ClusterSchema.shape.clusterName);
 const parseQdeviceAddress = zodParser(ClusterSchema.shape.qdeviceAddress);
 
+/** The compute fields: 0 means "not specified" and shows as an empty field. */
+const COMPUTE_FIELDS: {
+  key: keyof ComputeConfig;
+  max: number;
+  label: 'cores' | 'ram' | 'vcpu' | 'guestRam';
+  hint?: 'coresHint' | 'vcpuHint' | 'guestRamHint';
+}[] = [
+  { key: 'coresPerNode', max: 1024, label: 'cores', hint: 'coresHint' },
+  { key: 'ramPerNodeGb', max: 65_536, label: 'ram' },
+  { key: 'plannedVcpu', max: 1_000_000, label: 'vcpu', hint: 'vcpuHint' },
+  { key: 'plannedRamGb', max: 10_000_000, label: 'guestRam', hint: 'guestRamHint' },
+];
+const formatOptional = (n: number) => (n === 0 ? '' : String(n));
+
 export function ClusterStep() {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updateCluster);
+  const updateCompute = useProject((s) => s.updateCompute);
   const { cluster } = config;
   const d = useMemo(() => derive(config), [config]);
   const isCluster = cluster.deployment === 'cluster';
@@ -130,6 +145,33 @@ export function ClusterStep() {
             {c.qdeviceGuide}
           </a>
         )}
+      </FormSection>
+
+      <FormSection title={g.questions.compute} description={t.wizard.compute.description}>
+        <div className="grid gap-5 sm:grid-cols-2">
+          {COMPUTE_FIELDS.map((f) => (
+            <Field
+              key={f.key}
+              field={`cluster.compute.${f.key}`}
+              label={t.wizard.compute[f.label]}
+              hint={f.hint && t.wizard.compute[f.hint]}
+            >
+              {(id, hint) => (
+                <ValidatedInput
+                  id={id}
+                  describedBy={hint}
+                  value={cluster.compute[f.key]}
+                  parse={integerParser(0, f.max, { emptyAs: 0 })}
+                  format={formatOptional}
+                  onCommit={(v) => updateCompute({ [f.key]: v })}
+                  className="max-w-40"
+                  mono
+                />
+              )}
+            </Field>
+          ))}
+        </div>
+        <Outcomes items={outcomes.compute} />
       </FormSection>
     </>
   );

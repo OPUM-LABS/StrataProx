@@ -61,6 +61,12 @@ export const SAMPLES: Sample[] = [
     ['Ceph', 'HA', 'MLAG'],
     (c) => {
       c.cluster.clusterName = 'pve-ceph';
+      c.cluster.compute = {
+        coresPerNode: 32,
+        ramPerNodeGb: 384,
+        plannedVcpu: 192,
+        plannedRamGb: 500,
+      };
       c.network.nicGroups = [
         { count: 2, speed: '1G' },
         { count: 4, speed: '25G' },
@@ -86,6 +92,7 @@ export const SAMPLES: Sample[] = [
     (c) => {
       c.cluster.nodeCount = 2;
       c.cluster.clusterName = 'homelab';
+      c.cluster.compute = { coresPerNode: 8, ramPerNodeGb: 64, plannedVcpu: 24, plannedRamGb: 40 };
       c.cluster.qdevice = 'available';
       c.cluster.qdeviceAddress = '10.10.10.5';
       c.network.nicGroups = [

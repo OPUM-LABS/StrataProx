@@ -42,4 +42,27 @@ export const cluster = {
     detail:
       'Corosync traffic and membership changes grow with every node. Beyond ~16 nodes use dedicated, redundant Corosync links on their own switches and consider splitting into several clusters.',
   },
+  'compute.ram-fit': {
+    label: 'Planned guest RAM fits the servers',
+    titleNoFit: (planned: string, available: string) =>
+      `${planned} of guest RAM does not fit (${available} available)`,
+    titleTight: (use: string) => `Guest RAM is ${use} full`,
+    detail: (reserved: string) =>
+      `Each server keeps about ${reserved} for Proxmox VE, the ZFS cache and Ceph; the rest is for guests. Plan more RAM or fewer guests. Ballooning and KSM only reclaim memory that guests do not actually use.`,
+  },
+  'compute.ha-headroom': {
+    label: 'Guests fit with one server down',
+    titleNoFit: (use: string) => `With one server down, guests need ${use} of the remaining RAM`,
+    detailNoFit:
+      'HA restarts the failed server’s guests on the others. Without enough free RAM some of them cannot start. Add RAM or a server, or plan fewer guests.',
+    titleTight: (use: string) => `Little RAM left with one server down (${use})`,
+    detailTight:
+      'After a failure the guests still fit, but with almost no room for peaks or growth. Plan about 10 % headroom.',
+  },
+  'compute.vcpu-ratio': {
+    label: 'vCPUs per physical core are moderate',
+    title: (ratio: string) => `${ratio} vCPUs per physical core`,
+    detail: (afterFailure: boolean) =>
+      `${afterFailure ? 'With one server down, each' : 'Each'} physical core carries this many vCPUs. Up to about 4 : 1 is common for mixed workloads; CPU-heavy guests need less. Check the guests’ real CPU use.`,
+  },
 };

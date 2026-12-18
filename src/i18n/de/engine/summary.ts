@@ -14,6 +14,10 @@ export const summary: Translation<typeof en> = {
     nodes: 'Knoten',
     quorum: 'Quorum',
     toleratedFailures: 'Tolerierte Ausfälle',
+    perServer: 'Pro Server',
+    plannedLoad: 'Geplante Last',
+    guestRam: 'Gast-RAM',
+    vcpuRatio: 'vCPU pro Kern',
     pve: 'Proxmox VE',
     nicsPerNode: 'NICs pro Knoten',
     bonds: 'Bonds',
@@ -35,6 +39,10 @@ export const summary: Translation<typeof en> = {
     features: 'Funktionen',
   },
   values: {
+    hardware: (cores, ram) => `${cores} Kerne · ${ram} RAM`,
+    load: (vcpu, ram) => `${vcpu} vCPU · ${ram} RAM`,
+    ramUse: (use, after) => `${use} belegt${after ? ` · ${after} mit 1 ausgefallenen Server` : ''}`,
+    ratio: (ratio, after) => `${ratio}${after ? ` · ${after} mit 1 ausgefallenen Server` : ''}`,
     cluster: (nodes, name) => `${nodes}-Knoten-Cluster „${name}“`,
     standalone: 'Einzelner Knoten',
     quorum: (votes, hasQDevice, address, required) =>

@@ -23,6 +23,17 @@ export const wizard = {
     qdeviceAddressPlaceholder: 'e.g. 10.10.10.5',
     qdeviceGuide: 'QDevice & 2-node HA guide →',
   },
+  compute: {
+    description: 'Optional. Totals are enough; leave a field empty if you do not know it yet.',
+    cores: 'CPU cores per server',
+    coresHint: 'Physical cores, all sockets together (not threads).',
+    ram: 'RAM per server (GB)',
+    vcpu: 'vCPUs of all guests',
+    vcpuHint: 'VMs and containers together.',
+    guestRam: 'RAM of all guests (GB)',
+    guestRamHint: 'Configured memory, VMs and containers together.',
+    unit: 'GB',
+  },
   network: {
     nicsDescription:
       'All nodes are assumed to have the same NICs. Add one row per speed class, e.g. 2× 1 GbE onboard + 2× 10 GbE add-in card.',
@@ -80,6 +91,13 @@ export const wizard = {
       backup: 'How you get data back after a mistake or a failure.',
     },
     outcome: {
+      computeUnknown: 'Enter hardware and load to check the fit',
+      ramFits: (use: string) => `RAM ${use} used`,
+      ramNoFit: (use: string) => `RAM does not fit (${use})`,
+      fitsAfterFailure: (use: string) => `Fits with 1 server down (RAM ${use})`,
+      noFitAfterFailure: (use: string) => `Does not fit with 1 server down (RAM ${use})`,
+      vcpu: (ratio: string) => `vCPU ${ratio}`,
+      reserved: (gb: string) => `${gb} per server kept for the host`,
       singleServer: 'Single server: no cluster',
       survives: (n: number) =>
         n === 0
@@ -151,6 +169,7 @@ export const wizard = {
       storage: 'Where should VM disks live?',
       boot: 'How are the boot disks set up?',
       backup: 'How do you back up?',
+      compute: 'How much will run on it?',
     },
   },
   portLayout: {

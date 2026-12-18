@@ -100,6 +100,7 @@ export const common: Translation<typeof en> = {
 };
 
 const FIXED: Record<string, string> = {
+  'Enter a whole number': 'Ganze Zahl eingeben',
   'Use 1–15 letters, digits or dashes (Proxmox cluster name rules)':
     '1–15 Buchstaben, Ziffern oder Bindestriche (Regeln für Proxmox-Clusternamen)',
   'Lowercase letters, digits and dashes; must start with a letter':

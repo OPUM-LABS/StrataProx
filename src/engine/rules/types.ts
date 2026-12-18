@@ -120,6 +120,8 @@ export const DOCS = {
   multipath: `${PVE}chapter-pvesm.html#storage_multipath`,
   sharedLvm: `${PVE}chapter-pvesm.html#storage_multipath_setup`,
   installerZfs: `${PVE}chapter-pve-installation.html#advanced_zfs_options`,
+  qmMemory: `${PVE}chapter-qm.html#qm_memory`,
+  qmCpu: `${PVE}chapter-qm.html#qm_cpu`,
   passthroughRequirements: `${PVE}chapter-qm.html#_general_requirements`,
   passthroughClusters: `${PVE}chapter-qm.html#_use_in_clusters`,
   backupJobs: `${PVE}chapter-vzdump.html#vzdump_jobs`,

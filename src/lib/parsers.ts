@@ -46,3 +46,15 @@ export function decimalParser(
     return { ok: true, value: n };
   };
 }
+
+/** Whole numbers in a range; with `emptyAs`, an empty field means that value. */
+export function integerParser(min: number, max: number, { emptyAs }: { emptyAs?: number } = {}) {
+  return (text: string): ParseResult<number> => {
+    const t = text.trim();
+    if (t === '' && emptyAs !== undefined) return { ok: true, value: emptyAs };
+    if (!/^\d+$/.test(t)) return { ok: false, error: 'Enter a whole number' };
+    const n = Number(t);
+    if (n < min || n > max) return { ok: false, error: `Must be between ${min} and ${max}` };
+    return { ok: true, value: n };
+  };
+}

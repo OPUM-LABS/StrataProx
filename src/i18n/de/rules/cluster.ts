@@ -40,4 +40,27 @@ export const cluster: Translation<typeof en> = {
     detail:
       'Corosync-Verkehr und Mitgliedschaftsänderungen wachsen mit jedem Knoten. Ab etwa 16 Knoten eigene, redundante Corosync-Links auf eigenen Switches nutzen und eine Aufteilung in mehrere Cluster erwägen.',
   },
+  'compute.ram-fit': {
+    label: 'Geplanter Gast-RAM passt auf die Server',
+    titleNoFit: (planned, available) => `${planned} Gast-RAM passen nicht (${available} verfügbar)`,
+    titleTight: (use) => `Gast-RAM zu ${use} belegt`,
+    detail: (reserved) =>
+      `Jeder Server behält etwa ${reserved} für Proxmox VE, den ZFS-Cache und Ceph; der Rest steht den Gästen zur Verfügung. Mehr RAM oder weniger Gäste einplanen. Ballooning und KSM holen nur Speicher zurück, den Gäste nicht wirklich nutzen.`,
+  },
+  'compute.ha-headroom': {
+    label: 'Gäste passen auch mit einem ausgefallenen Server',
+    titleNoFit: (use) =>
+      `Mit einem ausgefallenen Server brauchen die Gäste ${use} des verbleibenden RAM`,
+    detailNoFit:
+      'HA startet die Gäste des ausgefallenen Servers auf den anderen neu. Ohne genug freien RAM lassen sich einige nicht starten. RAM oder einen Server ergänzen oder weniger Gäste einplanen.',
+    titleTight: (use) => `Wenig RAM übrig mit einem ausgefallenen Server (${use})`,
+    detailTight:
+      'Nach einem Ausfall passen die Gäste noch, aber fast ohne Reserve für Spitzen oder Wachstum. Etwa 10 % Reserve einplanen.',
+  },
+  'compute.vcpu-ratio': {
+    label: 'vCPUs pro physischem Kern sind moderat',
+    title: (ratio) => `${ratio} vCPUs pro physischem Kern`,
+    detail: (afterFailure) =>
+      `${afterFailure ? 'Mit einem ausgefallenen Server trägt jeder' : 'Jeder'} physische Kern so viele vCPUs. Bis etwa 4 : 1 ist bei gemischter Last üblich; CPU-lastige Gäste brauchen weniger. Die tatsächliche CPU-Last der Gäste prüfen.`,
+  },
 };

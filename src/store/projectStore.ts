@@ -37,7 +37,8 @@ export interface ProjectState extends ProjectData {
   restoreError: string | null;
 
   updateMeta: (patch: Partial<Pick<Config['meta'], 'name' | 'pveVersion'>>) => void;
-  updateCluster: (patch: Partial<Config['cluster']>) => void;
+  updateCluster: (patch: Partial<Omit<Config['cluster'], 'compute'>>) => void;
+  updateCompute: (patch: Partial<Config['cluster']['compute']>) => void;
   updateNetwork: (
     patch: Partial<Omit<Config['network'], 'nicGroups' | 'switch' | 'addressing'>>,
   ) => void;
@@ -117,6 +118,11 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           updateMeta: (patch) => setConfig((c) => ({ ...c, meta: { ...c.meta, ...patch } })),
           updateCluster: (patch) =>
             setConfig((c) => ({ ...c, cluster: normalizeCluster(c.cluster, patch) })),
+          updateCompute: (patch) =>
+            setConfig((c) => ({
+              ...c,
+              cluster: { ...c.cluster, compute: { ...c.cluster.compute, ...patch } },
+            })),
           updateNetwork: (patch) =>
             setConfig((c) => ({ ...c, network: { ...c.network, ...patch } })),
           updateSwitch: (patch) =>

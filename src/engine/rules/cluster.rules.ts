@@ -1,3 +1,12 @@
+import {
+  computeSizing,
+  formatGb,
+  formatRatio,
+  formatShare,
+  RAM_TIGHT,
+  VCPU_HIGH,
+  VCPU_NOTE,
+} from '../computeSizing.ts';
 import { DOCS, type Rule } from './types.ts';
 
 export const clusterRules: Rule[] = [
@@ -99,5 +108,82 @@ export const clusterRules: Rule[] = [
             inputs: { nodes: d.nodeCount },
           }
         : null,
+  },
+  {
+    id: 'compute.ram-fit',
+    category: 'operations',
+    step: 'cluster',
+    field: 'cluster.compute.plannedRamGb',
+    docs: DOCS.qmMemory,
+    evaluate: ({ config, t }) => {
+      const s = computeSizing(config);
+      if (s.ramUse === null || s.ramUse <= RAM_TIGHT) return null;
+      const r = t.cluster['compute.ram-fit'];
+      const planned = config.cluster.compute.plannedRamGb;
+      return {
+        severity: s.ramUse > 1 ? 'critical' : 'warning',
+        title:
+          s.ramUse > 1
+            ? r.titleNoFit(formatGb(planned), formatGb(s.guestRamGb))
+            : r.titleTight(formatShare(s.ramUse)),
+        detail: r.detail(formatGb(s.reservedGb)),
+        inputs: {
+          planned,
+          ram: config.cluster.compute.ramPerNodeGb,
+          nodes: s.nodes,
+          reserved: s.reservedGb,
+        },
+      };
+    },
+  },
+  {
+    id: 'compute.ha-headroom',
+    category: 'operations',
+    step: 'cluster',
+    field: 'cluster.compute.plannedRamGb',
+    docs: DOCS.haRequirements,
+    evaluate: ({ config, t }) => {
+      const s = computeSizing(config);
+      // Only when the load fits at all (compute.ram-fit reports that case).
+      if (!s.ha || s.ramUse === null || s.ramUse > 1) return null;
+      const after = s.ramUseAfterFailure;
+      if (after === null || after <= RAM_TIGHT) return null;
+      const r = t.cluster['compute.ha-headroom'];
+      return {
+        severity: after > 1 ? 'critical' : 'warning',
+        title: after > 1 ? r.titleNoFit(formatShare(after)) : r.titleTight(formatShare(after)),
+        detail: after > 1 ? r.detailNoFit : r.detailTight,
+        inputs: {
+          planned: config.cluster.compute.plannedRamGb,
+          ram: config.cluster.compute.ramPerNodeGb,
+          nodes: s.nodes,
+          reserved: s.reservedGb,
+        },
+      };
+    },
+  },
+  {
+    id: 'compute.vcpu-ratio',
+    category: 'operations',
+    step: 'cluster',
+    field: 'cluster.compute.plannedVcpu',
+    docs: DOCS.qmCpu,
+    evaluate: ({ config, t }) => {
+      const s = computeSizing(config);
+      const ratio = s.ha ? s.vcpuRatioAfterFailure : s.vcpuRatio;
+      if (ratio === null || ratio <= VCPU_NOTE) return null;
+      const r = t.cluster['compute.vcpu-ratio'];
+      return {
+        severity: ratio > VCPU_HIGH ? 'warning' : 'info',
+        title: r.title(formatRatio(ratio)),
+        detail: r.detail(s.ha),
+        inputs: {
+          vcpu: config.cluster.compute.plannedVcpu,
+          cores: config.cluster.compute.coresPerNode,
+          nodes: s.nodes,
+          ha: s.ha,
+        },
+      };
+    },
   },
 ];

@@ -3,6 +3,7 @@ import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_LABEL, describeNics } from '../model/derive.ts';
 import { describeSdn } from './sdnGenerator.ts';
 import { cephCapacity, describeHosts, formatTb, pct } from './cephCapacity.ts';
+import { computeSizing, formatGb, formatRatio, formatShare } from './computeSizing.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 
@@ -52,6 +53,7 @@ export function summaryFacts(
             : t.dash,
         ],
         [L.toleratedFailures, v.nodeCount(d.toleratedNodeFailures)],
+        ...computeFacts(config, locale),
         [L.pve, v.pve(config.meta.pveVersion, backup.repository === 'enterprise')],
       ],
     },
@@ -187,4 +189,50 @@ function cephFacts(config: ProjectConfig, locale: Locale): [string, string][] {
           [t.labels.plannedData, t.values.plannedData(tb(cap.plannedTb), pct(cap.plannedFill))],
         ] as [string, string][])),
   ];
+}
+
+/** Compute sizing rows; only those whose inputs were given. */
+function computeFacts(config: ProjectConfig, locale: Locale): [string, string][] {
+  const m = MESSAGES[locale];
+  const L = m.engine.summary.labels;
+  const v = m.engine.summary.values;
+  const dash = m.engine.summary.dash;
+  const c = config.cluster.compute;
+  const s = computeSizing(config);
+  const out: [string, string][] = [];
+  const num = m.common.num;
+  if (c.coresPerNode || c.ramPerNodeGb)
+    out.push([
+      L.perServer,
+      v.hardware(
+        c.coresPerNode ? String(c.coresPerNode) : dash,
+        c.ramPerNodeGb ? formatGb(c.ramPerNodeGb) : dash,
+      ),
+    ]);
+  if (c.plannedVcpu || c.plannedRamGb)
+    out.push([
+      L.plannedLoad,
+      v.load(
+        c.plannedVcpu ? String(c.plannedVcpu) : dash,
+        c.plannedRamGb ? formatGb(c.plannedRamGb) : dash,
+      ),
+    ]);
+  if (s.ramUse !== null)
+    out.push([
+      L.guestRam,
+      v.ramUse(
+        formatShare(s.ramUse),
+        s.ha && s.ramUseAfterFailure !== null ? formatShare(s.ramUseAfterFailure) : null,
+      ),
+    ]);
+  const ratio = s.vcpuRatio;
+  if (ratio !== null)
+    out.push([
+      L.vcpuRatio,
+      v.ratio(
+        num(formatRatio(ratio)),
+        s.ha && s.vcpuRatioAfterFailure !== null ? num(formatRatio(s.vcpuRatioAfterFailure)) : null,
+      ),
+    ]);
+  return out;
 }

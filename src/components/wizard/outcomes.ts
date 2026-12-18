@@ -1,4 +1,12 @@
 import { cephCapacity, formatTb } from '../../engine/cephCapacity.ts';
+import {
+  computeSizing,
+  formatGb,
+  formatRatio,
+  formatShare,
+  RAM_TIGHT,
+  VCPU_HIGH,
+} from '../../engine/computeSizing.ts';
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
 import type { Messages } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
@@ -96,7 +104,52 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
             : { tone: 'warn' as const, text: o.noOffsite },
         ];
 
-  return { servers, ha, ports, switches, primary, boot, backup: backupOut };
+  return {
+    servers,
+    ha,
+    compute: computeOutcomes(config, t),
+    ports,
+    switches,
+    primary,
+    boot,
+    backup: backupOut,
+  };
+}
+
+/** Fit of the planned load: RAM in normal operation and with one server down, vCPU ratio. */
+function computeOutcomes(config: ProjectConfig, t: Messages): Outcome[] {
+  const o = t.wizard.guide.outcome;
+  const num = t.common.num;
+  const s = computeSizing(config);
+  const out: Outcome[] = [];
+  if (s.ramUse !== null) {
+    const after = s.ha ? s.ramUseAfterFailure : null;
+    if (s.ramUse > 1) out.push({ tone: 'warn', text: o.ramNoFit(formatShare(s.ramUse)) });
+    else if (after !== null)
+      out.push(
+        after > 1
+          ? { tone: 'warn', text: o.noFitAfterFailure(formatShare(after)) }
+          : {
+              tone: after > RAM_TIGHT ? 'warn' : 'good',
+              text: o.fitsAfterFailure(formatShare(after)),
+            },
+      );
+    else
+      out.push({
+        tone: s.ramUse > RAM_TIGHT ? 'warn' : 'good',
+        text: o.ramFits(formatShare(s.ramUse)),
+      });
+  }
+  const ratio = s.ha ? s.vcpuRatioAfterFailure : s.vcpuRatio;
+  if (ratio !== null)
+    out.push({
+      tone: ratio > VCPU_HIGH ? 'warn' : 'neutral',
+      text: o.vcpu(num(formatRatio(ratio))),
+    });
+  if (config.cluster.compute.ramPerNodeGb > 0)
+    out.push({ tone: 'neutral', text: o.reserved(num(formatGb(s.reservedGb))) });
+  if (out.length === 0) out.push({ tone: 'neutral', text: o.computeUnknown });
+  return out;
 }
 
 /** One line per step for the step rail: the result so far, not a description. */

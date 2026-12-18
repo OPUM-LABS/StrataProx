@@ -126,6 +126,26 @@ export const MetaSchema = z.object({
   updatedAt: isoDate,
 });
 
+/** Hardware per server and the planned guest load, for the compute sizing (0 = not specified). */
+export const ComputeSchema = z.object({
+  /** Physical CPU cores per server, all sockets together (not threads). */
+  coresPerNode: z.number().int().min(0).max(1024),
+  /** RAM per server in GB. */
+  ramPerNodeGb: z.number().int().min(0).max(65_536),
+  /** vCPUs of all guests together. */
+  plannedVcpu: z.number().int().min(0).max(1_000_000),
+  /** RAM of all guests together, in GB. */
+  plannedRamGb: z.number().int().min(0).max(10_000_000),
+});
+export type ComputeConfig = z.infer<typeof ComputeSchema>;
+
+export const DEFAULT_COMPUTE: ComputeConfig = {
+  coresPerNode: 0,
+  ramPerNodeGb: 0,
+  plannedVcpu: 0,
+  plannedRamGb: 0,
+};
+
 export const ClusterSchema = z.object({
   deployment: z.enum(['standalone', 'cluster']),
   nodeCount: z.number().int().min(1).max(MAX_NODES),
@@ -135,6 +155,8 @@ export const ClusterSchema = z.object({
   /** IPv4 of the QDevice/witness host; empty = not decided yet (guides show a placeholder). */
   qdeviceAddress: z.union([z.ipv4({ error: 'Enter an IPv4 address' }), z.literal('')]).default(''),
   clusterName,
+  /** Added in v1.3; older projects get "not specified" on load. */
+  compute: ComputeSchema.default(() => ({ ...DEFAULT_COMPUTE })),
 });
 
 // ---------------------------------------------------------------------------

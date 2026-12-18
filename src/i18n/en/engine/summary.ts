@@ -14,6 +14,10 @@ export const summary = {
     nodes: 'Nodes',
     quorum: 'Quorum',
     toleratedFailures: 'Tolerated failures',
+    perServer: 'Per server',
+    plannedLoad: 'Planned load',
+    guestRam: 'Guest RAM',
+    vcpuRatio: 'vCPU per core',
     pve: 'Proxmox VE',
     nicsPerNode: 'NICs per node',
     bonds: 'Bonds',
@@ -35,6 +39,12 @@ export const summary = {
     features: 'Features',
   },
   values: {
+    hardware: (cores: string, ram: string) => `${cores} cores · ${ram} RAM`,
+    load: (vcpu: string, ram: string) => `${vcpu} vCPU · ${ram} RAM`,
+    ramUse: (use: string, after: string | null) =>
+      `${use} used${after ? ` · ${after} with 1 server down` : ''}`,
+    ratio: (ratio: string, after: string | null) =>
+      `${ratio}${after ? ` · ${after} with 1 server down` : ''}`,
     cluster: (nodes: number, name: string) => `${nodes}-node cluster “${name}”`,
     standalone: 'Standalone node',
     /** `address` is empty when no QDevice address is known. */

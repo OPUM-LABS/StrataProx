@@ -1,5 +1,6 @@
 import {
   DEFAULT_CEPH,
+  DEFAULT_COMPUTE,
   DEFAULT_SDN,
   type ProjectConfig,
   type ProjectData,
@@ -43,6 +44,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       qdevice: 'none',
       qdeviceAddress: '',
       clusterName: 'pve-cluster',
+      compute: { ...DEFAULT_COMPUTE },
     },
     network: {
       nicGroups: [

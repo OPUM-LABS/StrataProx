@@ -23,6 +23,18 @@ export const wizard: Translation<typeof en> = {
     qdeviceAddressPlaceholder: 'z. B. 10.10.10.5',
     qdeviceGuide: 'Anleitung QDevice & 2-Knoten-HA →',
   },
+  compute: {
+    description:
+      'Optional. Summen genügen; ein Feld leer lassen, wenn Sie den Wert noch nicht kennen.',
+    cores: 'CPU-Kerne pro Server',
+    coresHint: 'Physische Kerne, alle Sockel zusammen (keine Threads).',
+    ram: 'RAM pro Server (GB)',
+    vcpu: 'vCPUs aller Gäste',
+    vcpuHint: 'VMs und Container zusammen.',
+    guestRam: 'RAM aller Gäste (GB)',
+    guestRamHint: 'Konfigurierter Speicher, VMs und Container zusammen.',
+    unit: 'GB',
+  },
   network: {
     nicsDescription:
       'Es wird angenommen, dass alle Knoten dieselben NICs haben. Eine Zeile pro Geschwindigkeitsklasse hinzufügen, z. B. 2× 1 GbE onboard + 2× 10 GbE Steckkarte.',
@@ -79,6 +91,13 @@ export const wizard: Translation<typeof en> = {
       backup: 'Wie Sie Daten nach einem Fehler oder Ausfall zurückbekommen.',
     },
     outcome: {
+      computeUnknown: 'Hardware und Last eintragen, um die Passung zu prüfen',
+      ramFits: (use) => `RAM zu ${use} belegt`,
+      ramNoFit: (use) => `RAM reicht nicht (${use})`,
+      fitsAfterFailure: (use) => `Passt auch mit 1 ausgefallenen Server (RAM ${use})`,
+      noFitAfterFailure: (use) => `Passt nicht mit 1 ausgefallenen Server (RAM ${use})`,
+      vcpu: (ratio) => `vCPU ${ratio}`,
+      reserved: (gb) => `${gb} pro Server bleiben für den Host`,
       singleServer: 'Einzelner Server: kein Cluster',
       survives: (n) =>
         n === 0
@@ -150,6 +169,7 @@ export const wizard: Translation<typeof en> = {
       storage: 'Wo sollen die VM-Disks liegen?',
       boot: 'Wie sind die Boot-Disks eingerichtet?',
       backup: 'Wie sichern Sie?',
+      compute: 'Wie viel soll darauf laufen?',
     },
   },
   portLayout: {
