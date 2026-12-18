@@ -1,5 +1,6 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import { isMetro, isNvme, isTwoSites, siteOf, SITE_LETTER } from '../model/derive.ts';
+import { hasCeph, holdsDisks, planStorages, type PlanStorage } from '../model/extraStorage.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { Change, ProjectConfig, Repair } from '../model/schema.ts';
 import { CEPH_MIN_SIZE, osdLayout } from './cephCapacity.ts';
@@ -442,6 +443,7 @@ export function buildChangePlan(
         ]
       : [];
 
+  const extra = extraSteps();
   const cephAdd = cephHosts.length ? [cephStep(cephHosts)] : [];
   // A replacement comes first (after the QDevice is off when a server leaves and rejoins):
   // the cluster is whole again before anything else changes.
@@ -470,8 +472,11 @@ export function buildChangePlan(
     ...sharedSteps(),
     ...mirrorSteps(),
     ...setupSteps(),
+    ...extra.add,
+    ...extra.settings,
     ...moveSteps(),
     ...retireSteps(),
+    ...extra.remove,
     ...qdeviceOn,
     ...siteSteps(),
     ...updates,
@@ -1551,7 +1556,7 @@ export function buildChangePlan(
    */
   function retireSteps(): PlanStep[] {
     const moves = diff.items.flatMap((i) =>
-      i.kind === 'storage' && i.class === 'move' ? [i.change] : [],
+      i.kind === 'storage' && i.class === 'move' && i.change.area !== 'extra' ? [i.change] : [],
     );
     if (moves.length === 0) return [];
     const x = t.retire;
@@ -1599,7 +1604,7 @@ export function buildChangePlan(
    */
   function moveSteps(): PlanStep[] {
     const moves = diff.items.flatMap((i) =>
-      i.kind === 'storage' && i.class === 'move' ? [i.change] : [],
+      i.kind === 'storage' && i.class === 'move' && i.change.area !== 'extra' ? [i.change] : [],
     );
     if (moves.length === 0) return [];
     const x = t.moves;
@@ -1636,6 +1641,208 @@ export function buildChangePlan(
         `pvesm list ${from}   ${x.empty}`,
       ]),
     ];
+  }
+
+  /**
+   * Extra storages (v1.13 item 6). Added: its setup step from the deployment plan (for an
+   * extra Ceph the Ceph steps, unless Ceph runs already), then a check on every server;
+   * nothing moves. Changed: its content or SAN paths, checked. Removed: what still uses it,
+   * its guests, files and backups moved away, then it leaves Proxmox VE and the servers,
+   * with a check at every step.
+   */
+  function extraSteps(): { add: PlanStep[]; settings: PlanStep[]; remove: PlanStep[] } {
+    const x = t.extra;
+    const items = diff.items.flatMap((i) => (i.kind === 'storage' ? [i.change] : []));
+    const hosts = allNodes(target).map((n) => n.hostname);
+    const onEvery = (cmd: string) => hosts.map((h) => `${t.shared.onHost(h)}\n${cmd}`);
+    const source = generateChecklist(target, plan, locale);
+    const add: PlanStep[] = [];
+    const settings: PlanStep[] = [];
+    const remove: PlanStep[] = [];
+    const after = planStorages(target);
+    const was = planStorages(before);
+    const added = new Set(
+      items.flatMap((c) => (c.area === 'extra' && c.op === 'add' ? [c.id] : [])),
+    );
+    // Where content goes when its storage leaves: a storage added for it, else one kept.
+    const home = (content: PlanStorage['content'][number], gone: string) =>
+      [...after]
+        .sort((a, b) => Number(added.has(b.id)) - Number(added.has(a.id)))
+        .find((p) => p.id !== gone && p.content.includes(content))?.id;
+
+    for (const c of items) {
+      if (c.area === 'extra' && c.op === 'add') {
+        const ids =
+          c.kind === 'ceph'
+            ? hasCeph(before)
+              ? []
+              : ['storage.ceph-install', 'storage.ceph-init', 'storage.ceph-osd']
+            : [`storage.extra.${c.id}`];
+        const steps = ids.flatMap((id) => {
+          const s = source.find((y) => y.id === id);
+          return s
+            ? [
+                step(
+                  `change.extra.${c.id}.${id.startsWith('storage.extra.') ? 'setup' : id.replace('storage.', '')}`,
+                  'storage',
+                  s.title,
+                  s.detail,
+                  s.commands ? [s.commands] : [],
+                ),
+              ]
+            : [];
+        });
+        if (steps[0])
+          steps[0].detail += ` ${c.kind === 'ceph' || c.kind.startsWith('local') ? t.retire.newDisks : t.shared.newStorage}`;
+        add.push(
+          ...steps,
+          step(`change.extra.${c.id}.check`, 'storage', t.shared.checkTitle(c.id), x.checkDetail, [
+            ...(c.kind === 'ceph' ? [`ceph -s   ${t.cephAdd.watch}`] : []),
+            `pvesm status --storage ${c.id}   ${t.shared.active}`,
+            ...onEvery(`pvesm status --storage ${c.id}`),
+          ]),
+        );
+      } else if (c.area === 'extraContent') {
+        const dropped = c.from.filter((k) => !c.to.includes(k));
+        settings.push(
+          step(
+            `change.extra.${c.id}.content`,
+            'storage',
+            x.contentTitle(c.id),
+            dropped.length ? x.contentDetailDropped : x.contentDetail,
+            [
+              ...(dropped.length
+                ? [`pvesm list ${c.id} --content ${dropped.join(',')}   ${x.nothingLeft}`]
+                : []),
+              `pvesm set ${c.id} --content ${c.to.join(',')}`,
+              `pvesm status --storage ${c.id}   ${t.shared.active}`,
+            ],
+          ),
+        );
+      } else if (c.area === 'extraPaths') {
+        const p = after.find((y) => y.id === c.id);
+        const nvme = p !== undefined && isNvme(p.blockProtocol);
+        settings.push(
+          step(
+            `change.extra.${c.id}.paths`,
+            'storage',
+            x.pathsTitle(c.id, c.from, c.to),
+            t.shared.pathsDetail,
+            onEvery(
+              nvme
+                ? `nvme list-subsys   ${t.shared.paths(c.to)}`
+                : `multipath -ll   ${t.shared.paths(c.to)}`,
+            ),
+          ),
+        );
+      } else if (c.area === 'extra' && c.op === 'remove') {
+        const p = was.find((y) => y.id === c.id);
+        if (p) remove.push(...removeExtra(p, home));
+      }
+    }
+    return { add, settings, remove };
+  }
+
+  /** An extra storage taken away: what uses it, moved away, then removed and checked. */
+  function removeExtra(
+    p: PlanStorage,
+    home: (content: PlanStorage['content'][number], gone: string) => string | undefined,
+  ): PlanStep[] {
+    const x = t.extra;
+    const m = t.moves;
+    const id = p.id;
+    const hosts = allNodes(target).map((n) => n.hostname);
+    const onEvery = (cmd: string) => hosts.map((h) => `${t.shared.onHost(h)}\n${cmd}`);
+    const out: PlanStep[] = [
+      step(`change.extra.${id}.uses`, 'storage', x.usesTitle(id), x.usesDetail, [
+        `pvesm list ${id}   ${x.everything}`,
+        `grep -l '${id}:' /etc/pve/nodes/*/qemu-server/*.conf /etc/pve/nodes/*/lxc/*.conf   ${x.guests}`,
+        `grep -n 'storage ${id}$' /etc/pve/jobs.cfg   ${x.jobs}`,
+      ]),
+    ];
+    if (holdsDisks(p)) {
+      const to = home('images', id) ?? home('rootdir', id) ?? '<STORAGE>';
+      out.push(
+        step(`change.extra.${id}.guests`, 'storage', m.guestTitle(id, to), m.guestDetail, [
+          m.vm,
+          `qm config <VMID> | grep '${id}:'   ${m.disks}`,
+          `qm disk move <VMID> <DISK> ${to} --delete 0   ${m.perDisk}`,
+          `qm config <VMID> | grep '${to}:'   ${m.check}`,
+          `qm disk unlink <VMID> --idlist unused0   ${m.unlink}`,
+          m.ct,
+          'pct shutdown <CTID>',
+          `pct move-volume <CTID> <VOLUME> ${to} --delete 0   ${m.perVolume}`,
+          'pct start <CTID>',
+          `pct config <CTID> | grep '${to}:'   ${m.check}`,
+          `pct set <CTID> --delete unused0   ${m.unlink}`,
+          `pvesm list ${id} --content images,rootdir   ${x.nothingLeft}`,
+        ]),
+      );
+    }
+    const files = p.content.filter((k) => k === 'iso' || k === 'vztmpl' || k === 'snippets');
+    if (files.length) {
+      const to = home(files[0]!, id);
+      out.push(
+        step(`change.extra.${id}.files`, 'storage', x.filesTitle(id), x.filesDetail(to ?? null), [
+          `pvesm list ${id} --content ${files.join(',')}   ${x.fileList}`,
+          ...(files.includes('iso') ? [`qm set <VMID> --ide2 none,media=cdrom   ${x.eject}`] : []),
+          ...(to ? [`pvesm path ${to}:iso/<FILE>   ${x.target}`] : []),
+          `grep -l '${id}:' /etc/pve/nodes/*/qemu-server/*.conf /etc/pve/nodes/*/lxc/*.conf   ${x.noneLeft}`,
+        ]),
+      );
+    }
+    if (p.content.includes('backup')) {
+      const to =
+        home('backup', id) ??
+        (target.backup.solution.includes('pbs') ? 'pbs1' : '<BACKUP-STORAGE>');
+      out.push(
+        step(`change.extra.${id}.backups`, 'storage', x.backupsTitle(id, to), x.backupsDetail, [
+          `grep -B1 -A9 'storage ${id}$' /etc/pve/jobs.cfg   ${x.jobs}`,
+          `pvesh set /cluster/backup/<JOB-ID> --storage ${to}   ${x.perJob}`,
+          `grep -n 'storage ${id}$' /etc/pve/jobs.cfg   ${x.nothingLeft}`,
+          `pvesm list ${id} --content backup   ${x.oldBackups}`,
+        ]),
+      );
+    }
+    const vg = `vg-${id}`;
+    const commands =
+      p.kind === 'ceph'
+        ? [
+            `ceph df   ${x.cephDf(id)}`,
+            `pveceph pool destroy ${id} --remove_storages   ${x.cephStays}`,
+          ]
+        : p.kind === 'shared-file'
+          ? [`pvesm remove ${id}   ${t.retire.nas}`]
+          : p.kind === 'shared-block'
+            ? [
+                `pvesm remove ${id}`,
+                `vgremove ${vg}   ${t.retire.vg}`,
+                ...(p.blockProtocol === 'iscsi' ? [`pvesm remove ${id}-iscsi`] : []),
+                ...(isNvme(p.blockProtocol)
+                  ? onEvery(`nvme disconnect -n <SUBSYSTEM-NQN>   ${t.retire.nvmeDisconnect}`)
+                  : onEvery(`multipath -f <${id}-mpath>   ${x.unmap}`)),
+              ]
+            : p.kind === 'local-zfs'
+              ? [`pvesm remove ${id}`, ...onEvery(`zpool destroy ${id}   ${x.freesDisks}`)]
+              : [
+                  `pvesm remove ${id}`,
+                  ...onEvery(`lvremove -y ${vg}/data && vgremove ${vg}   ${x.freesDisks}`),
+                ];
+    out.push(
+      step(
+        `change.extra.${id}.remove`,
+        'storage',
+        t.retire.title(id),
+        x.removeDetail[
+          p.kind === 'ceph' ? 'ceph' : p.kind.startsWith('local') ? 'local' : 'shared'
+        ],
+        [`pvesm list ${id}   ${t.retire.empty}`, ...commands],
+      ),
+      step(`change.extra.${id}.gone`, 'storage', x.goneTitle(id), x.goneDetail, [
+        ...onEvery(`pvesm status | grep -w ${id}   ${x.nothing}`),
+      ]),
+    );
+    return out;
   }
 
   function cephStep(

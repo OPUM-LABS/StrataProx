@@ -1,4 +1,5 @@
-import type { PrimaryStorage, ProjectConfig } from '../model/schema.ts';
+import type { PrimaryStorage, ProjectConfig, StorageContent } from '../model/schema.ts';
+import { holdsDisks, planStorages, type PlanStorage } from '../model/extraStorage.ts';
 import { isMetro } from '../model/derive.ts';
 import { CEPH_FULL, cephCapacity, osdLayout } from './cephCapacity.ts';
 import { changedWhereActive, fullMeshInEffect } from '../model/inactive.ts';
@@ -30,7 +31,20 @@ export type StorageChange =
   /** OSDs added, removed or replaced on these servers (planned since v1.8). */
   | { area: 'osds'; hosts: string[] }
   /** One SAN array becomes a mirrored pair, or the pair one array (v1.12 item 6). */
-  | { area: 'mirror'; to: 'metro' | 'single' };
+  | { area: 'mirror'; to: 'metro' | 'single' }
+  /** An extra storage added or removed (v1.13 item 6), by its storage ID. */
+  | {
+      area: 'extra';
+      op: 'add' | 'remove';
+      id: string;
+      kind: PlanStorage['kind'];
+      /** It holds disks of guests (VMs or containers). */
+      disks: boolean;
+    }
+  /** What an extra storage holds. */
+  | { area: 'extraContent'; id: string; from: StorageContent[]; to: StorageContent[] }
+  /** The number of paths to an extra SAN. */
+  | { area: 'extraPaths'; id: string; from: number; to: number };
 
 /**
  * Whether the data fits where it goes, with Ceph's margins: `ok` up to the recommended fill
@@ -49,7 +63,7 @@ export interface ClassifiedStorageChange {
 }
 
 /** Storage differences StrataProx does not plan, each with its reason. */
-export type UnplannedStorage = 'storageNetwork' | 'sanMirror';
+export type UnplannedStorage = 'storageNetwork' | 'sanMirror' | 'extraReplaced';
 
 export interface StorageDiff {
   changes: ClassifiedStorageChange[];
@@ -60,7 +74,12 @@ export function classOf(change: StorageChange): StorageClass {
   switch (change.area) {
     case 'multipath':
     case 'mirror':
+    case 'extraContent':
+    case 'extraPaths':
       return 'settings';
+    case 'extra':
+      // Taking away a storage with guest disks moves them first; anything else moves nothing.
+      return change.op === 'remove' && change.disks ? 'move' : 'settings';
     case 'replicas':
     case 'osds':
       return 'rewrite';
@@ -152,13 +171,58 @@ export function diffStorage(before: ProjectConfig, after: ProjectConfig): Storag
     else if (is && b.sanMirror.vendor !== a.sanMirror.vendor) unplanned.push('sanMirror');
   }
 
+  extraChanges(before, after, changes, unplanned);
+
   return {
     changes: changes.map((change) => {
       const cls = classOf(change);
       return cls === 'settings'
         ? { change, class: cls }
-        : { change, class: cls, space: spaceCheck(before, after) };
+        : {
+            change,
+            class: cls,
+            space:
+              change.area === 'extra'
+                ? { state: 'unknown', reason: 'notModelled' }
+                : spaceCheck(before, after),
+          };
     }),
     unplanned,
   };
+}
+
+/**
+ * Extra storages (v1.13 item 6), matched by storage ID: added, removed, or holding other
+ * content or another number of SAN paths. The same ID on another kind or protocol is another
+ * storage under an old name: not planned (remove it, then add the new one under its own ID).
+ */
+function extraChanges(
+  before: ProjectConfig,
+  after: ProjectConfig,
+  changes: StorageChange[],
+  unplanned: UnplannedStorage[],
+) {
+  const extras = (c: ProjectConfig) => planStorages(c).filter((p) => !p.main);
+  const was = extras(before);
+  const is = extras(after);
+  for (const p of is) {
+    const old = was.find((x) => x.id === p.id);
+    if (!old) {
+      changes.push({ area: 'extra', op: 'add', id: p.id, kind: p.kind, disks: holdsDisks(p) });
+      continue;
+    }
+    const protocol = (x: PlanStorage) =>
+      x.kind === 'shared-file' ? x.fileProtocol : x.kind === 'shared-block' ? x.blockProtocol : '';
+    if (old.kind !== p.kind || protocol(old) !== protocol(p)) {
+      if (!unplanned.includes('extraReplaced')) unplanned.push('extraReplaced');
+      continue;
+    }
+    if (old.content.join() !== p.content.join())
+      changes.push({ area: 'extraContent', id: p.id, from: old.content, to: p.content });
+    if (p.kind === 'shared-block' && old.paths !== p.paths)
+      changes.push({ area: 'extraPaths', id: p.id, from: old.paths, to: p.paths });
+  }
+  for (const p of was)
+    if (!is.some((x) => x.id === p.id))
+      changes.push({ area: 'extra', op: 'remove', id: p.id, kind: p.kind, disks: holdsDisks(p) });
 }

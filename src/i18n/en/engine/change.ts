@@ -1,7 +1,14 @@
 import type { SpaceCheck, StorageChange, StorageClass } from '../../../engine/storageChange.ts';
 import type { NetworkChange } from '../../../engine/networkChange.ts';
+import { storage } from '../storage.ts';
 
 /** Texts of the change plan for a running cluster (src/engine/changePlan.ts, v1.8 item 4). */
+const ex = storage.step.extra;
+const contentNames = (list: readonly (keyof typeof ex.contents)[]) =>
+  list.map((c) => ex.contents[c]).join(', ');
+const kindName = (kind: string, primary: Record<string, string>) =>
+  (ex.kinds as Record<string, string>)[kind] ?? primary[kind] ?? kind;
+
 export const change = {
   before: {
     backup: {
@@ -79,6 +86,51 @@ export const change = {
     pathsDetail:
       'Connect or remove the paths at the SAN and the fabric first (cables, zoning, target portals); multipathd picks them up by itself. The guests keep running all the while.',
     paths: (n: number) => `# ${n} paths per LUN, each active ready running`,
+  },
+  extra: {
+    checkDetail:
+      'Every server must see it as active before anything is put on it; a server without it could not run guests whose disks are there.',
+    contentTitle: (id: string) => `Change what ${id} holds`,
+    contentDetail:
+      'Nothing moves: Proxmox VE only offers the storage for other content from now on.',
+    contentDetailDropped:
+      'First make sure nothing of the content it gives up is left on it (move it, as for a storage taken away), then change the content types.',
+    nothingLeft: '# nothing left',
+    pathsTitle: (id: string, from: number, to: number) => `Paths to ${id}: ${from} → ${to}`,
+    usesTitle: (id: string) => `Find what still uses ${id}`,
+    usesDetail:
+      'Before it goes: everything stored on it, the guests whose configuration names it (disks, an inserted ISO image) and the backup jobs writing to it. The next steps move each of them away.',
+    everything: '# everything on it: disks, ISO images, templates, backups',
+    guests: '# guests with a disk or an ISO image on it',
+    jobs: '# backup jobs that write to it',
+    filesTitle: (id: string) => `Move the ISO images and templates off ${id}`,
+    filesDetail: (to: string | null) =>
+      to
+        ? `Copy what you still need to ${to} (into the path pvesm path shows) and eject the ISO images guests still have inserted from it.`
+        : 'No other storage holds ISO images or templates: copy what you still need elsewhere first, and eject the ISO images guests still have inserted from it.',
+    fileList: '# the files on it',
+    eject: '# once per VM with an ISO image from it',
+    target: '# where the copied file goes',
+    noneLeft: '# no guest names it any more',
+    backupsTitle: (id: string, to: string) => `Send the backups to ${to} instead of ${id}`,
+    backupsDetail:
+      'Point every backup job at the other storage and run one backup there before this one goes. The old backups go with it: keep it until they have expired, or copy those you must keep.',
+    perJob: '# once per backup job',
+    oldBackups: '# the old backups: kept or copied?',
+    cephDf: (pool: string) => `# ${pool}: STORED 0`,
+    cephStays: '# Ceph itself (OSDs, monitors) stays',
+    unmap: '# then unmap the LUN on the array',
+    freesDisks: '# on every server: frees its disks',
+    removeDetail: {
+      ceph: 'Only once nothing is left on it. The pool and its storage go; Ceph itself (OSDs, monitors) stays until you remove it on purpose.',
+      local:
+        'Only once nothing is left on it. The storage leaves Proxmox VE, then every server deletes its pool, which frees the disks.',
+      shared:
+        'Only once nothing is left on it. The storage leaves Proxmox VE; the data on the SAN or NAS stays until you delete it there.',
+    },
+    goneTitle: (id: string) => `Check that ${id} is gone everywhere`,
+    goneDetail: 'No server lists it any more, so nothing can be put on it by mistake.',
+    nothing: '# no output',
   },
   retire: {
     newDisks:
@@ -353,6 +405,12 @@ export const change = {
           return c.to === 'metro'
             ? 'SAN: one array → mirrored pair'
             : 'SAN: mirrored pair → one array';
+        case 'extra':
+          return `${c.op === 'add' ? 'Storage added' : 'Storage removed'}: ${c.id} (${kindName(c.kind, primary)})`;
+        case 'extraContent':
+          return `${c.id} holds: ${contentNames(c.from)} → ${contentNames(c.to)}`;
+        case 'extraPaths':
+          return `Paths to ${c.id}: ${c.from} → ${c.to}`;
       }
     },
     space: (s: SpaceCheck, tb: (n: number) => string) =>
@@ -564,6 +622,8 @@ export const change = {
       'The switches change between VLANs and no VLANs: every network of every server changes at once. Plan it as a new cluster, or keep the switch setting.',
     storageNetwork:
       'The storage network (a separate network, or the full mesh and its routing): it changes the cabling and moves the storage traffic. Not planned by StrataProx; with Ceph it moves the monitors too.',
+    extraReplaced:
+      'An extra storage keeps its ID but changes its type or protocol: that is another storage under the old name. Remove the old one first (its guests and backups moved away), then add the new one under an ID of its own.',
     sanMirror:
       'The mirrored pair changes to another mirroring feature: that means other arrays. Plan it as a new SAN with its own protocol or name, and move the guests to it.',
     clusterName:
