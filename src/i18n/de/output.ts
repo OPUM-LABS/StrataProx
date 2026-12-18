@@ -64,6 +64,9 @@ export const output: Translation<typeof en> = {
       copy: '# auf den Server kopieren',
       dryRun: '# auf dem Server: anzeigen, was sich ändern würde',
       apply: '# Änderungen vornehmen',
+      clusterTitle: (host) => `Cluster- und Speicher-Skript, auf ${host} ausführen`,
+      clusterText:
+        'Führt die mit „Skript“ markierten Schritte vom ersten Server aus, nachdem jeder Server sein Setup-Skript angewendet hat. Es legt den Cluster an und hält an, bis die anderen Server beigetreten sind; dann für Ceph erneut ausführen. Ohne Optionen zeigt es nur, was es tun würde; mit `--apply` tut es es und fragt vor jeder OSD-Disk. Es löscht nie eine Disk mit Daten.',
       badge: 'Skript',
       badgeTitle: 'Wird vom Einrichtungsskript erledigt',
     },

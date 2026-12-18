@@ -1,3 +1,4 @@
+import { renderClusterScript } from './clusterScript.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -67,6 +68,8 @@ export interface DeploymentPlan {
   perNode: PlanStep[][];
   /** Setup script per node (same order as `nodes`). */
   scripts: SetupScript[];
+  /** Cluster & storage script, run on the first server; null for a single server without Ceph. */
+  clusterScript: SetupScript | null;
   cluster: PlanStep[];
   verify: PlanStep[];
 }
@@ -214,8 +217,11 @@ export function buildDeploymentPlan(
     ...clusterSteps.filter((s) => s.id === 'network.mesh'),
     ...clusterSteps.filter((s) => s.phase !== 'cluster' && s.id !== 'network.mesh'),
   ];
+  const clusterScript = renderClusterScript(config, plan, servers, locale);
+  const clusterCovered = new Set(clusterScript?.covers ?? []);
   const cluster = ordered.map((s) => {
     const step = plain(s);
+    if (clusterCovered.has(s.id)) step.scripted = true;
     if (s.id === 'network.mesh' && fabric) {
       step.files.push({
         name: ct['network.mesh'].fabricFile,
@@ -241,6 +247,7 @@ export function buildDeploymentPlan(
     prepare,
     perNode,
     scripts,
+    clusterScript,
     cluster,
     verify: byStage('verify').map((s) => plain(s)),
   });

@@ -1,4 +1,5 @@
 import { checklist } from './checklist.ts';
+import { clusterScript } from './clusterScript.ts';
 import { install } from './install.ts';
 import { inventory } from './inventory.ts';
 import { verify } from './verify.ts';
@@ -11,6 +12,7 @@ import { topology } from './topology.ts';
 /** Texts the planning engine writes (checklist, guide, summary, topology, configs). */
 export const engine = {
   checklist,
+  clusterScript,
   install,
   inventory,
   network,

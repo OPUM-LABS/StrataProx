@@ -98,6 +98,14 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
       {tab === 'cluster' && (
         <>
           <AlreadyDone steps={plan.alreadyDone.filter((d) => d.reason === 'cluster')} />
+          {plan.clusterScript && plan.nodes[0] && (
+            <ScriptCard
+              cluster
+              script={plan.clusterScript}
+              host={plan.nodes[0].hostname}
+              address={roleIp(network, 'management', plan.nodes[0])}
+            />
+          )}
           <PlanSteps steps={plan.cluster} />
         </>
       )}

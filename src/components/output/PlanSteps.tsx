@@ -129,10 +129,13 @@ export function ScriptCard({
   script,
   host,
   address,
+  cluster = false,
 }: {
   script: SetupScript;
   host: string;
   address: string | null;
+  /** The cluster & storage script instead of a server's setup script. */
+  cluster?: boolean;
 }) {
   const t = useT();
   const s = t.output.view.script;
@@ -152,9 +155,11 @@ export function ScriptCard({
           aria-hidden
         />
         <div>
-          <h2 className="text-sm font-semibold">{s.title(host)}</h2>
+          <h2 className="text-sm font-semibold">
+            {cluster ? s.clusterTitle(host) : s.title(host)}
+          </h2>
           <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-            <InlineCode text={s.text} />
+            <InlineCode text={cluster ? s.clusterText : s.text} />
           </p>
         </div>
       </div>

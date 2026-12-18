@@ -1,4 +1,5 @@
 import { checklist } from './checklist.ts';
+import { clusterScript } from './clusterScript.ts';
 import { install } from './install.ts';
 import { inventory } from './inventory.ts';
 import { verify } from './verify.ts';
@@ -12,6 +13,7 @@ import type { Translation } from '../../types.ts';
 
 export const engine: Translation<typeof en> = {
   checklist,
+  clusterScript,
   install,
   inventory,
   network,

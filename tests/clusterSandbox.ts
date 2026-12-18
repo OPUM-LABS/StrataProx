@@ -1,0 +1,140 @@
+/// <reference types="node" />
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+/**
+ * A fake three-server cluster for the cluster & storage script. The Proxmox VE and Ceph
+ * commands are stubs that keep their state in files, so a second run sees what the first
+ * one did. Every command that changes something is logged as "<host>: <command>".
+ * Disks per server: nvme0n1 and nvme1n1 (serials S<n>0, S<n>1); `withData` puts a partition
+ * on a disk, e.g. { pve2: 'nvme1n1' }.
+ */
+export interface ClusterSandbox {
+  run: (args: string[]) => { out: string; code: number };
+  log: () => string[];
+  /** Let the other servers join the cluster. */
+  join: (...hosts: string[]) => void;
+  /** Addresses that do not answer pings. */
+  down: (...ips: string[]) => void;
+  /** Sets a state file of the fake cluster (e.g. `cluster` holds its name). */
+  write: (file: string, content: string) => void;
+  cleanup: () => void;
+}
+
+export function clusterSandbox(
+  script: string,
+  withData: Record<string, string> = {},
+): ClusterSandbox {
+  const root = mkdtempSync(join(tmpdir(), 'strataprox-cluster-'));
+  const state = join(root, 'state');
+  const bin = join(root, 'bin');
+  mkdirSync(state, { recursive: true });
+  mkdirSync(bin, { recursive: true });
+  mkdirSync(join(root, 'etc/pve'), { recursive: true });
+  writeFileSync(
+    join(state, 'data'),
+    Object.entries(withData)
+      .map(([h, d]) => `${h} ${d}`)
+      .join('\n') + '\n',
+  );
+  writeFileSync(join(state, 'log'), '');
+  const stub = (name: string, body: string) => {
+    writeFileSync(
+      join(bin, name),
+      `#!/bin/bash\nS=${state}\nH=\${STRATAPROX_FAKE_HOST:-pve1}\nlog() { echo "$H: ${name} $*" >> "$S/log"; }\n${body}\n`,
+    );
+    chmodSync(join(bin, name), 0o755);
+  };
+  stub('hostname', 'echo "$H"');
+  stub('id', 'echo 0');
+  stub('pveversion', 'echo "pve-manager/9.1.2/abc (running kernel: 6.14.8-2-pve)"');
+  stub(
+    'pvecm',
+    `case "$1" in
+  status) [ -f "$S/cluster" ] || exit 2; echo "Name:             $(cat "$S/cluster")" ;;
+  create) log "$@"; echo "$2" > "$S/cluster"; echo pve1 > "$S/members" ;;
+  nodes) [ -f "$S/members" ] || exit 2
+    echo "Membership information"; echo "    Nodeid      Votes Name"
+    i=0; while read -r m; do i=$((i + 1)); echo "         $i          1 $m"; done < "$S/members" ;;
+esac`,
+  );
+  stub(
+    'pvesh',
+    `case "$1" in
+  get) printf '{"migration":%s,"ha":%s}' "$(cat "$S/migration" 2>/dev/null || echo null)" "$(cat "$S/ha" 2>/dev/null || echo null)" ;;
+  set) log "$@"
+    case "$4" in
+      secure,network=*) printf '{"type": "secure", "network": "%s"}' "\${4#*=}" > "$S/migration" ;;
+      shutdown_policy=*) printf '{"shutdown_policy": "%s"}' "\${4#*=}" > "$S/ha" ;;
+    esac ;;
+esac`,
+  );
+  stub('ping', 'for a; do t=$a; done; grep -qx "$t" "$S/down" 2>/dev/null && exit 1; exit 0');
+  stub(
+    'ssh',
+    `t="\${@: -2:1}"; t=\${t#root@}; host=pve\${t: -1}
+STRATAPROX_FAKE_HOST=$host exec bash -c "\${@: -1}"`,
+  );
+  stub('dpkg', '[ -f "$S/ceph-$H" ]');
+  stub(
+    'pveceph',
+    `log "$@"
+case "$1 \${2:-}" in
+  "install "*) touch "$S/ceph-$H" ;;
+  "init "*) touch "${root}/etc/pve/ceph.conf" ;;
+  "mon create") echo "$H" >> "$S/mons" ;;
+  "mgr create") touch "$S/mgr" ;;
+  "osd create") echo "$H \${3#/dev/}" >> "$S/osds" ;;
+  "pool create") echo "$3" >> "$S/pools" ;;
+esac`,
+  );
+  stub(
+    'ceph',
+    `case "$1 $2" in
+  "mon dump") printf '{"mons":['; sep=; while read -r m; do printf '%s{"name":"%s"}' "$sep" "$m"; sep=,; done < <(cat "$S/mons" 2>/dev/null); printf ']}' ;;
+  "mgr stat") [ -f "$S/mgr" ] && echo '{"available": true}' || echo '{"available": false}' ;;
+  "osd pool") cat "$S/pools" 2>/dev/null; true ;;
+esac`,
+  );
+  stub(
+    'lsblk',
+    `n=\${H#pve}
+case "$*" in
+  "-dn -o NAME,SERIAL") echo "nvme0n1 S\${n}0"; echo "nvme1n1 S\${n}1" ;;
+  "-n -o NAME /dev/"*) d=\${4#/dev/}; echo "$d"
+    grep -qx "$H $d" "$S/osds" 2>/dev/null && echo "└─ceph--1234--osd--block"
+    grep -qx "$H $d" "$S/data" && echo "├─\${d}p1"; true ;;
+  "-dn -o FSTYPE /dev/"*) echo "" ;;
+esac`,
+  );
+
+  const file = join(root, 'strataprox-cluster.sh');
+  writeFileSync(file, script);
+  return {
+    run: (args) => {
+      const r = spawnSync('bash', [file, ...args], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { PATH: `${bin}:/usr/bin:/bin`, STRATAPROX_ROOT: root, HOME: root },
+      });
+      return { out: `${r.stdout}${r.stderr}`, code: r.status ?? -1 };
+    },
+    log: () => readFileSync(join(state, 'log'), 'utf8').split('\n').filter(Boolean),
+    join: (...hosts) => writeFileSync(join(state, 'members'), `pve1\n${hosts.join('\n')}\n`),
+    down: (...ips) => writeFileSync(join(state, 'down'), ips.join('\n') + '\n'),
+    write: (f, content) => writeFileSync(join(state, f), content),
+    cleanup: () => {
+      if (existsSync(root)) rmSync(root, { recursive: true, force: true });
+    },
+  };
+}
