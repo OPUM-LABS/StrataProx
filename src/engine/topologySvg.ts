@@ -34,8 +34,10 @@ const SUBTEXT = '#71717a';
 const LINE = '#d4d4d8';
 const RED_TEXT = '#dc2626';
 const RED_TINT = '#fef2f2';
-const SANS = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace";
+const SANS =
+  "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const MONO =
+  "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace";
 const ROW_H = 17;
 
 /** Truncate text to roughly fit a width (SVG text does not wrap). */

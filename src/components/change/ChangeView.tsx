@@ -289,7 +289,7 @@ function OpenChange({
                       max={60}
                       value={change.safetyMinutes ?? DEFAULT_SAFETY_MINUTES}
                       onChange={(ev) => setMinutes(Number(ev.target.value))}
-                      className="w-16 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-950"
+                      className="w-16 rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-sm dark:border-slate-700 dark:bg-slate-950"
                     />
                   </label>
                 )}
