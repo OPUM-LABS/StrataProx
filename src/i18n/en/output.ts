@@ -1,23 +1,45 @@
 import type { LinkPurpose } from '../../engine/networkGenerator.ts';
 import type { QDeviceApplicability } from '../../engine/qdeviceGuide.ts';
+import type { PlanEmbed } from '../../engine/deploymentPlan.ts';
 import type { OutputTab } from '../../lib/hashNav.ts';
 
 /** English texts — namespace "output". Keys are referenced as t.output.<key>. */
 export const output = {
   view: {
     eyebrow: 'Deployment plan',
-    sections: 'Deployment plan sections',
-    tabs: {
-      summary: 'Summary',
-      network: 'Network matrix',
-      config: 'Config preview',
-      checklist: 'Checklist',
-      qdevice: 'QDevice guide',
-      export: 'Export',
-    } satisfies Record<OutputTab, string>,
+    sections: 'Deployment plan stages',
+    stages: {
+      overview: { title: 'Overview', intro: 'What you are building, at a glance.' },
+      prepare: { title: 'Prepare', intro: 'Before any server is installed.' },
+      node: {
+        title: 'Per server',
+        intro: 'The same steps on every server, with that server’s own files.',
+      },
+      cluster: { title: 'Cluster & storage', intro: 'Once all servers run Proxmox VE.' },
+      verify: { title: 'Verify', intro: 'Prove that failures are survived and backups restore.' },
+      export: { title: 'Export', intro: 'The whole plan as a document or project file.' },
+    } satisfies Record<OutputTab, { title: string; intro: string }>,
+    /** Intro of the cluster stage for a single server. */
+    standaloneIntro: 'Storage and backup, once the server runs Proxmox VE.',
+    standaloneTitle: 'Storage & backup',
+    overviewRail: 'Diagram, key numbers',
+    exportRail: 'PDF, Markdown, project file',
+    progress: (done: number, total: number) => `${done} of ${total} done`,
+    totalProgress: (done: number, total: number) => `${done} of ${total} steps done`,
+    server: 'Server',
+    next: (stage: string) => `Next: ${stage}`,
+    nothingToDo: 'Nothing to do in this stage for your design.',
+    lines: (n: number) => `${n} line${n === 1 ? '' : 's'}`,
+    show: 'Show',
+    hide: 'Hide',
+    commands: 'Commands',
+    embeds: {
+      'network-matrix': 'Port and VLAN plan',
+      'qdevice-guide': 'QDevice guide',
+    } satisfies Record<PlanEmbed, string>,
   },
   summary: {
-    checklist: 'Checklist',
+    checklist: 'Progress',
     stepsDone: (done: number, total: number) => `${done} of ${total} steps done`,
     topology: 'Topology',
     openIssues: (n: number) => `Open issues (${n})`,
@@ -62,20 +84,6 @@ export const output = {
     colFrom: 'From',
     colTo: 'To',
     notesTitle: 'Notes on this layout',
-  },
-  config: {
-    node: 'Node',
-    nodeLabel: 'Node:',
-    interfacesDescription:
-      'Apply with `ifreload -a` (from the console, not over SSH on the interface you are changing).',
-    sdnFabric: 'SDN Fabric (Proxmox VE 9, recommended)',
-    manualAlternative: ' (manual alternative)',
-    hostsTitle: '/etc/hosts (all nodes)',
-    clusterTitle: 'Cluster creation & join',
-    cephTitle: 'Ceph initialisation',
-    sdnZonesTitle: 'SDN zones & VNets (cluster-wide)',
-    sdnZonesDescription:
-      'Run after the cluster is created. Equivalent to Datacenter → SDN in the GUI.',
   },
   checklist: {
     progress: 'Deployment progress',

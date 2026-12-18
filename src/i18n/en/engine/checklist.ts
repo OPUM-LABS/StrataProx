@@ -49,7 +49,7 @@ export const checklist = {
   },
   'prep.switches': {
     title: 'Configure switch ports',
-    vlanTrunks: 'VLAN trunks with the VLANs from the network matrix',
+    vlanTrunks: 'VLAN trunks with the VLANs from the port and VLAN plan',
     lacp: 'LACP port-channels (802.3ad) for each bond',
     mlag: 'MLAG/MC-LAG or stacking across both switches',
     jumbo: 'MTU 9000 (jumbo frames) on all storage ports',
@@ -129,7 +129,7 @@ export const checklist = {
   'network.deploy': {
     title: 'Deploy /etc/network/interfaces on every node',
     detail:
-      'Copy each node’s file from the Config preview tab. Apply from the console or BMC, not over an SSH session on the interface being changed.',
+      'Each node gets its own generated file. Apply from the console or BMC, not over an SSH session on the interface being changed.',
     pasteComment: '# paste the generated file',
   },
   'network.hosts': {
@@ -152,10 +152,11 @@ export const checklist = {
     titleFabric: 'Create the mesh as an SDN Fabric',
     titleFrr: 'Install and configure FRR for the mesh',
     detailFabric:
-      'Datacenter → SDN → Fabrics: add the fabric and all nodes as shown in the Config preview, then Apply. Verify that every node reaches the others’ router IPs.',
+      'Datacenter → SDN → Fabrics: add the fabric and all nodes with the settings listed in the plan, then Apply. Verify that every node reaches the others’ router IPs.',
     detailFrr:
       'Install FRR, enable the routing daemon, deploy each node’s frr.conf and restart FRR.',
     frrComment: '# enable the daemon in /etc/frr/daemons, deploy frr.conf',
+    fabricFile: 'SDN fabric settings',
   },
 
   // ---------------------------------------------------------------- cluster
@@ -177,7 +178,7 @@ export const checklist = {
   'cluster.qdevice': {
     title: 'Add the QDevice',
     detail:
-      'Install corosync-qnetd on the witness and corosync-qdevice on every node, then run the setup once from any node. The QDevice guide tab has the full walkthrough incl. SSH, firewall and failover tests.',
+      'Install corosync-qnetd on the witness and corosync-qdevice on every node, then run the setup once from any node. The QDevice guide has the full walkthrough incl. SSH, firewall and failover tests.',
     onWitness: '# on the witness host',
     onEveryNode: '# on every cluster node',
     onceOnOneNode: '# once, on one node',
@@ -307,7 +308,7 @@ export const checklist = {
   'features.sdn': {
     title: 'Create SDN zones and VNets',
     detail: (zone: string, zoneId: string, vnets: number) =>
-      `Create the ${zone} zone “${zoneId}” and its ${vnets} VNet${vnets === 1 ? '' : 's'} (full commands in the Config preview, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of vmbr0 with a VLAN tag.`,
+      `Create the ${zone} zone “${zoneId}” and its ${vnets} VNet${vnets === 1 ? '' : 's'} (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of vmbr0 with a VLAN tag.`,
   },
 
   // ---------------------------------------------------------------- validate

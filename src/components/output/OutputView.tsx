@@ -1,89 +1,170 @@
-import {
-  ClipboardList,
-  Code2,
-  Download,
-  LayoutDashboard,
-  Network,
-  Vote,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { planProgress, stepsProgress } from '../../engine/deploymentPlan.ts';
+import { qdeviceGuide } from '../../engine/qdeviceGuide.ts';
+import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
+import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { ConfigPreview } from './ConfigPreview.tsx';
-import { Checklist } from './Checklist.tsx';
+import { Button } from '../ui/Button.tsx';
 import { ExportPanel } from './ExportPanel.tsx';
-import { NetworkMatrix } from './NetworkMatrix.tsx';
-import { QDeviceGuideView } from './QDeviceGuideView.tsx';
+import { EmbedFold, PlanSteps } from './PlanSteps.tsx';
+import { stageText } from './planStages.ts';
 import { Summary } from './Summary.tsx';
-import type { OutputTab } from '../../lib/hashNav.ts';
-
-const TABS: { id: OutputTab; icon: LucideIcon }[] = [
-  { id: 'summary', icon: LayoutDashboard },
-  { id: 'network', icon: Network },
-  { id: 'config', icon: Code2 },
-  { id: 'checklist', icon: ClipboardList },
-  { id: 'qdevice', icon: Vote },
-  { id: 'export', icon: Download },
-];
 
 interface OutputViewProps {
   tab: OutputTab;
   onTabChange: (tab: OutputTab) => void;
 }
 
-/** Deployment plan dashboard. */
+/** Deployment plan: one ordered path from overview to verification (PLAN.md v1.2 item 8). */
 export function OutputView({ tab, onTabChange }: OutputViewProps) {
   const config = useProject((s) => s.config);
+  const state = useProject((s) => s.checklistState);
+  const reset = useProject((s) => s.resetChecklist);
+  const plan = useDeploymentPlan();
+  const network = useNetworkPlan();
+  const [selected, setSelected] = useState(1);
   const t = useT();
+  const isCluster = plan.nodes.length > 1;
+  const stage = stageText(t, tab, isCluster);
+  const total = planProgress(plan, state);
+  const nodeIndex = Math.min(selected, plan.nodes.length);
+  const guide = useMemo(() => qdeviceGuide(config, network), [config, network]);
+  const suggestGuide =
+    !network.derived.hasQDevice &&
+    (guide.applicability === 'required' || guide.applicability === 'recommended');
+  const next = OUTPUT_TABS[OUTPUT_TABS.indexOf(tab) + 1];
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <header>
         <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
-          {t.output.view.eyebrow}
+          {t.output.view.eyebrow} · {config.meta.name} ·{' '}
+          {t.output.view.totalProgress(total.done, total.total)}
         </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{config.meta.name}</h1>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{stage.title}</h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{stage.intro}</p>
       </header>
 
-      <div
-        role="tablist"
-        aria-label={t.output.view.sections}
-        className="flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800"
-      >
-        {TABS.map(({ id, icon: Icon }) => (
+      {tab === 'overview' && (
+        <>
+          <Summary
+            progress={total}
+            onResetProgress={() => window.confirm(t.output.checklist.confirmReset) && reset()}
+          />
+          {suggestGuide && <EmbedFold embed="qdevice-guide" />}
+        </>
+      )}
+      {tab === 'prepare' && <PlanSteps steps={plan.prepare} />}
+      {tab === 'node' && (
+        <>
+          {plan.nodes.length > 1 && (
+            <NodePicker
+              nodes={plan.nodes.map((n, i) => ({
+                index: n.index,
+                hostname: n.hostname,
+                progress: stepsProgress(plan.perNode[i]!, state),
+              }))}
+              selected={nodeIndex}
+              onSelect={setSelected}
+            />
+          )}
+          <PlanSteps key={nodeIndex} steps={plan.perNode[nodeIndex - 1] ?? []} />
+        </>
+      )}
+      {tab === 'cluster' && <PlanSteps steps={plan.cluster} />}
+      {tab === 'verify' && <PlanSteps steps={plan.verify} />}
+      {tab === 'export' && <ExportPanel />}
+
+      {next && (
+        <div>
+          <Button
+            variant={tab === 'overview' ? 'primary' : 'secondary'}
+            icon={<ArrowRight className="h-4 w-4" />}
+            onClick={() => onTabChange(next)}
+          >
+            {t.output.view.next(stageText(t, next, isCluster).title)}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface PickerNode {
+  index: number;
+  hostname: string;
+  progress: { done: number; total: number };
+}
+
+/** Which server's steps and files are shown; each shows its own progress. */
+function NodePicker({
+  nodes,
+  selected,
+  onSelect,
+}: {
+  nodes: PickerNode[];
+  selected: number;
+  onSelect: (index: number) => void;
+}) {
+  const t = useT();
+  if (nodes.length > 10)
+    return (
+      <label className="flex items-center gap-2 text-sm">
+        <span className="text-slate-600 dark:text-slate-400">{t.output.view.server}</span>
+        <select
+          value={selected}
+          onChange={(e) => onSelect(Number(e.target.value))}
+          className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono text-sm dark:border-slate-700 dark:bg-slate-900"
+        >
+          {nodes.map((n) => (
+            <option key={n.index} value={n.index}>
+              {n.hostname} ({n.progress.done}/{n.progress.total})
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  return (
+    <div
+      role="group"
+      aria-label={t.output.view.server}
+      className="flex flex-wrap items-center gap-2"
+    >
+      <span className="text-sm text-slate-600 dark:text-slate-400" aria-hidden>
+        {t.output.view.server}
+      </span>
+      {nodes.map((n) => {
+        const on = n.index === selected;
+        const complete = n.progress.total > 0 && n.progress.done === n.progress.total;
+        return (
           <button
-            key={id}
-            role="tab"
+            key={n.index}
             type="button"
-            aria-selected={id === tab}
-            onClick={() => onTabChange(id)}
-            className={`-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors ${
-              id === tab
-                ? 'border-accent-500 font-medium text-slate-900 dark:text-white'
-                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+            aria-pressed={on}
+            onClick={() => onSelect(n.index)}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 font-mono text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent-500 ${
+              on
+                ? 'border-accent-500 bg-accent-500/10 font-semibold'
+                : 'border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-900'
             }`}
           >
-            <Icon className="h-4 w-4" aria-hidden />
-            {t.output.view.tabs[id]}
+            {n.hostname}
+            <span
+              className={`text-xs font-normal ${complete ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400'}`}
+            >
+              <span aria-hidden>
+                {n.progress.done}/{n.progress.total}
+              </span>
+              <span className="sr-only">
+                {t.output.view.progress(n.progress.done, n.progress.total)}
+              </span>
+            </span>
           </button>
-        ))}
-      </div>
-
-      <section role="tabpanel" aria-label={t.output.view.tabs[tab]}>
-        {tab === 'summary' ? (
-          <Summary />
-        ) : tab === 'checklist' ? (
-          <Checklist />
-        ) : tab === 'network' ? (
-          <NetworkMatrix />
-        ) : tab === 'qdevice' ? (
-          <QDeviceGuideView />
-        ) : tab === 'config' ? (
-          <ConfigPreview />
-        ) : (
-          <ExportPanel />
-        )}
-      </section>
+        );
+      })}
     </div>
   );
 }

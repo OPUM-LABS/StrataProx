@@ -45,7 +45,7 @@ export const checklist: Translation<typeof en> = {
   },
   'prep.switches': {
     title: 'Switch-Ports konfigurieren',
-    vlanTrunks: 'VLAN-Trunks mit den VLANs aus der Netzwerkmatrix',
+    vlanTrunks: 'VLAN-Trunks mit den VLANs aus dem Port- und VLAN-Plan',
     lacp: 'LACP-Port-Channels (802.3ad) für jeden Bond',
     mlag: 'MLAG/MC-LAG oder Stacking über beide Switches',
     jumbo: 'MTU 9000 (Jumbo Frames) auf allen Storage-Ports',
@@ -124,7 +124,7 @@ export const checklist: Translation<typeof en> = {
   'network.deploy': {
     title: '/etc/network/interfaces auf jedem Knoten einspielen',
     detail:
-      'Die Datei jedes Knotens aus dem Tab Konfiguration kopieren. Über die Konsole oder das BMC anwenden, nicht über eine SSH-Sitzung auf dem Interface, das gerade geändert wird.',
+      'Jeder Knoten bekommt seine eigene, generierte Datei. Über die Konsole oder das BMC anwenden, nicht über eine SSH-Sitzung auf dem Interface, das gerade geändert wird.',
     pasteComment: '# generierte Datei einfügen',
   },
   'network.hosts': {
@@ -147,10 +147,11 @@ export const checklist: Translation<typeof en> = {
     titleFabric: 'Mesh als SDN-Fabric anlegen',
     titleFrr: 'FRR für das Mesh installieren und konfigurieren',
     detailFabric:
-      'Rechenzentrum → SDN → Fabrics: die Fabric und alle Knoten wie im Tab Konfiguration anlegen, dann Anwenden. Prüfen, dass jeder Knoten die Router-IPs der anderen erreicht.',
+      'Rechenzentrum → SDN → Fabrics: die Fabric und alle Knoten mit den im Plan aufgeführten Einstellungen anlegen, dann Anwenden. Prüfen, dass jeder Knoten die Router-IPs der anderen erreicht.',
     detailFrr:
       'FRR installieren, den Routing-Daemon aktivieren, die frr.conf jedes Knotens einspielen und FRR neu starten.',
     frrComment: '# Daemon in /etc/frr/daemons aktivieren, frr.conf einspielen',
+    fabricFile: 'SDN-Fabric-Einstellungen',
   },
 
   // ---------------------------------------------------------------- cluster
@@ -173,7 +174,7 @@ export const checklist: Translation<typeof en> = {
   'cluster.qdevice': {
     title: 'QDevice hinzufügen',
     detail:
-      'corosync-qnetd auf dem Witness und corosync-qdevice auf jedem Knoten installieren, dann das Setup einmal von einem beliebigen Knoten ausführen. Der Tab QDevice-Anleitung enthält die vollständige Anleitung inkl. SSH, Firewall und Ausfalltests.',
+      'corosync-qnetd auf dem Witness und corosync-qdevice auf jedem Knoten installieren, dann das Setup einmal von einem beliebigen Knoten ausführen. Die QDevice-Anleitung enthält die vollständige Anleitung inkl. SSH, Firewall und Ausfalltests.',
     onWitness: '# auf dem Witness-Host',
     onEveryNode: '# auf jedem Cluster-Knoten',
     onceOnOneNode: '# einmal, auf einem Knoten',
@@ -310,7 +311,7 @@ export const checklist: Translation<typeof en> = {
   'features.sdn': {
     title: 'SDN-Zonen und VNets anlegen',
     detail: (zone: string, zoneId: string, vnets: number) =>
-      `Die ${zone}-Zone „${zoneId}“ und ${vnets === 1 ? 'ihr VNet' : `ihre ${vnets} VNets`} anlegen (vollständige Befehle im Tab Konfiguration oder in der GUI unter Rechenzentrum → SDN), dann Anwenden. Gäste an die VNets anbinden statt an vmbr0 mit VLAN-Tag.`,
+      `Die ${zone}-Zone „${zoneId}“ und ${vnets === 1 ? 'ihr VNet' : `ihre ${vnets} VNets`} anlegen (vollständige Befehle unten oder in der GUI unter Rechenzentrum → SDN), dann Anwenden. Gäste an die VNets anbinden statt an vmbr0 mit VLAN-Tag.`,
   },
 
   // ---------------------------------------------------------------- validate

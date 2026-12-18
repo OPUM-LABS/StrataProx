@@ -220,7 +220,7 @@ apt install corosync-qnetd
 #    on every cluster node:
 apt install corosync-qdevice
 #    then on one cluster node:
-pvecm qdevice setup 10.10.10.5   # see the QDevice guide tab
+pvecm qdevice setup 10.10.10.5   # see the QDevice guide in the deployment plan
 \`\`\`
 
 **/etc/pve/datacenter.cfg**
@@ -370,7 +370,7 @@ pvecm qdevice setup 10.10.10.5
 
 - [ ] **Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **Configure switch ports** — Prepare: VLAN trunks with the VLANs from the network matrix; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; port descriptions with node and NIC names.
+- [ ] **Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; port descriptions with node and NIC names.
 
 - [ ] **Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve2 in home.arpa and make sure an NTP source is reachable — Corosync needs accurate time.
 
@@ -426,7 +426,7 @@ pvecm qdevice setup 10.10.10.5
   # review /etc/systemd/network/*.link, then reboot
   \`\`\`
 
-- [ ] **Deploy /etc/network/interfaces on every node** — Copy each node’s file from the Config preview tab. Apply from the console or BMC, not over an SSH session on the interface being changed.
+- [ ] **Deploy /etc/network/interfaces on every node** — Each node gets its own generated file. Apply from the console or BMC, not over an SSH session on the interface being changed.
 
   \`\`\`sh
   cp /etc/network/interfaces /etc/network/interfaces.bak
@@ -464,7 +464,7 @@ pvecm qdevice setup 10.10.10.5
   corosync-cfgtool -s
   \`\`\`
 
-- [ ] **Add the QDevice** — Install corosync-qnetd on the witness and corosync-qdevice on every node, then run the setup once from any node. The QDevice guide tab has the full walkthrough incl. SSH, firewall and failover tests.
+- [ ] **Add the QDevice** — Install corosync-qnetd on the witness and corosync-qdevice on every node, then run the setup once from any node. The QDevice guide has the full walkthrough incl. SSH, firewall and failover tests.
 
   \`\`\`sh
   # on the witness host
@@ -925,7 +925,7 @@ pveceph init --network 10.10.30.0/24
 
 - [ ] **Put disk controllers in HBA / IT mode** — Ceph needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection for OSDs.
 
-- [ ] **Configure switch ports** — Prepare: VLAN trunks with the VLANs from the network matrix; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; MTU 9000 (jumbo frames) on all storage ports; port descriptions with node and NIC names.
+- [ ] **Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; MTU 9000 (jumbo frames) on all storage ports; port descriptions with node and NIC names.
 
 - [ ] **Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve3 in home.arpa and make sure an NTP source is reachable — Corosync and Ceph need accurate time.
 
@@ -972,7 +972,7 @@ pveceph init --network 10.10.30.0/24
   # review /etc/systemd/network/*.link, then reboot
   \`\`\`
 
-- [ ] **Deploy /etc/network/interfaces on every node** — Copy each node’s file from the Config preview tab. Apply from the console or BMC, not over an SSH session on the interface being changed.
+- [ ] **Deploy /etc/network/interfaces on every node** — Each node gets its own generated file. Apply from the console or BMC, not over an SSH session on the interface being changed.
 
   \`\`\`sh
   cp /etc/network/interfaces /etc/network/interfaces.bak
@@ -1558,7 +1558,7 @@ pveceph init --network 10.10.30.0/24
 
 - [ ] **Put disk controllers in HBA / IT mode** — Ceph needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection for OSDs.
 
-- [ ] **Configure switch ports** — Prepare: VLAN trunks with the VLANs from the network matrix; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; port descriptions with node and NIC names.
+- [ ] **Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; port descriptions with node and NIC names.
 
 - [ ] **Cable the full mesh** — Connect the mesh ports directly (DAC/fibre), no switch in between:
 
@@ -1628,7 +1628,7 @@ pveceph init --network 10.10.30.0/24
   # review /etc/systemd/network/*.link, then reboot
   \`\`\`
 
-- [ ] **Deploy /etc/network/interfaces on every node** — Copy each node’s file from the Config preview tab. Apply from the console or BMC, not over an SSH session on the interface being changed.
+- [ ] **Deploy /etc/network/interfaces on every node** — Each node gets its own generated file. Apply from the console or BMC, not over an SSH session on the interface being changed.
 
   \`\`\`sh
   cp /etc/network/interfaces /etc/network/interfaces.bak
@@ -1651,7 +1651,7 @@ pveceph init --network 10.10.30.0/24
   ping -M do -s 8972 -c 3 10.10.30.12
   \`\`\`
 
-- [ ] **Create the mesh as an SDN Fabric** — Datacenter → SDN → Fabrics: add the fabric and all nodes as shown in the Config preview, then Apply. Verify that every node reaches the others’ router IPs.
+- [ ] **Create the mesh as an SDN Fabric** — Datacenter → SDN → Fabrics: add the fabric and all nodes with the settings listed in the plan, then Apply. Verify that every node reaches the others’ router IPs.
 
   \`\`\`sh
   ping -c 3 10.10.30.12
@@ -2215,7 +2215,7 @@ apt install corosync-qnetd
 #    on every cluster node:
 apt install corosync-qdevice
 #    then on one cluster node:
-pvecm qdevice setup <QDEVICE-IP>   # see the QDevice guide tab
+pvecm qdevice setup <QDEVICE-IP>   # see the QDevice guide in the deployment plan
 \`\`\`
 
 **/etc/pve/datacenter.cfg**
@@ -2375,7 +2375,7 @@ pvecm qdevice setup <QDEVICE-IP>
 
 - [ ] **Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **Configure switch ports** — Prepare: VLAN trunks with the VLANs from the network matrix; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; MTU 9000 (jumbo frames) on all storage ports; port descriptions with node and NIC names.
+- [ ] **Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; MTU 9000 (jumbo frames) on all storage ports; port descriptions with node and NIC names.
 
 - [ ] **Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve4 in home.arpa and make sure an NTP source is reachable — Corosync needs accurate time.
 
@@ -2425,7 +2425,7 @@ pvecm qdevice setup <QDEVICE-IP>
   # review /etc/systemd/network/*.link, then reboot
   \`\`\`
 
-- [ ] **Deploy /etc/network/interfaces on every node** — Copy each node’s file from the Config preview tab. Apply from the console or BMC, not over an SSH session on the interface being changed.
+- [ ] **Deploy /etc/network/interfaces on every node** — Each node gets its own generated file. Apply from the console or BMC, not over an SSH session on the interface being changed.
 
   \`\`\`sh
   cp /etc/network/interfaces /etc/network/interfaces.bak
@@ -2472,7 +2472,7 @@ pvecm qdevice setup <QDEVICE-IP>
   corosync-cfgtool -s
   \`\`\`
 
-- [ ] **Add the QDevice** — Install corosync-qnetd on the witness and corosync-qdevice on every node, then run the setup once from any node. The QDevice guide tab has the full walkthrough incl. SSH, firewall and failover tests.
+- [ ] **Add the QDevice** — Install corosync-qnetd on the witness and corosync-qdevice on every node, then run the setup once from any node. The QDevice guide has the full walkthrough incl. SSH, firewall and failover tests.
 
   \`\`\`sh
   # on the witness host
@@ -2706,7 +2706,7 @@ iface vmbr0 inet static
 
 - [ ] **Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **Configure switch ports** — Prepare: VLAN trunks with the VLANs from the network matrix; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; port descriptions with node and NIC names.
+- [ ] **Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; port descriptions with node and NIC names.
 
 - [ ] **Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 in home.arpa and make sure an NTP source is reachable — Corosync needs accurate time.
 
@@ -2759,7 +2759,7 @@ iface vmbr0 inet static
   # review /etc/systemd/network/*.link, then reboot
   \`\`\`
 
-- [ ] **Deploy /etc/network/interfaces on every node** — Copy each node’s file from the Config preview tab. Apply from the console or BMC, not over an SSH session on the interface being changed.
+- [ ] **Deploy /etc/network/interfaces on every node** — Each node gets its own generated file. Apply from the console or BMC, not over an SSH session on the interface being changed.
 
   \`\`\`sh
   cp /etc/network/interfaces /etc/network/interfaces.bak

@@ -196,7 +196,15 @@ function Section({
           <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{description}</p>
         )}
       </header>
-      <div className="overflow-x-auto">{children}</div>
+      {/* Wide tables scroll sideways, so keyboard users must be able to reach them. */}
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label={title}
+        className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-accent-500"
+      >
+        {children}
+      </div>
     </section>
   );
 }

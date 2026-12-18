@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
 /**
- * Hash-based navigation (`#/wizard/network`, `#/output/checklist`).
+ * Hash-based navigation (`#/wizard/network`, `#/output/prepare`).
  * GitHub Pages serves only index.html, so path-based routing would 404 on reload;
  * the hash never reaches the server.
  */
@@ -9,15 +9,18 @@ import { useCallback, useSyncExternalStore } from 'react';
 export const WIZARD_STEPS = ['cluster', 'network', 'storage', 'backup'] as const;
 export type WizardStep = (typeof WIZARD_STEPS)[number];
 
-export const OUTPUT_TABS = [
-  'summary',
-  'network',
-  'config',
-  'checklist',
-  'qdevice',
-  'export',
-] as const;
+/** Deployment plan stages in order, then the export page. */
+export const OUTPUT_TABS = ['overview', 'prepare', 'node', 'cluster', 'verify', 'export'] as const;
 export type OutputTab = (typeof OUTPUT_TABS)[number];
+
+/** Tabs of the pre-1.2 deployment plan, so old links and bookmarks still land somewhere useful. */
+const LEGACY_TABS: Record<string, OutputTab> = {
+  summary: 'overview',
+  network: 'prepare',
+  checklist: 'prepare',
+  config: 'node',
+  qdevice: 'cluster',
+};
 
 export type Route = { view: 'wizard'; step: WizardStep } | { view: 'output'; tab: OutputTab };
 
@@ -27,7 +30,15 @@ export function parseHash(hash: string): Route {
   const [view, sub] = hash.replace(/^#\/?/, '').split('/');
   if (view === 'wizard' && isOneOf(WIZARD_STEPS, sub)) return { view, step: sub };
   if (view === 'wizard') return DEFAULT_ROUTE;
-  if (view === 'output') return { view, tab: isOneOf(OUTPUT_TABS, sub) ? sub : 'summary' };
+  if (view === 'output')
+    return {
+      view,
+      tab: isOneOf(OUTPUT_TABS, sub)
+        ? sub
+        : sub && Object.hasOwn(LEGACY_TABS, sub)
+          ? LEGACY_TABS[sub]!
+          : 'overview',
+    };
   return DEFAULT_ROUTE;
 }
 

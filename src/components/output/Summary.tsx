@@ -2,6 +2,7 @@ import {
   AlertOctagon,
   AlertTriangle,
   CheckCircle2,
+  RotateCcw,
   ShieldAlert,
   ShieldCheck,
   ShieldX,
@@ -27,8 +28,15 @@ const HA_STYLE = {
   ready: { icon: ShieldCheck, cls: 'text-emerald-500' },
 } as const;
 
+interface SummaryProps {
+  /** Progress to show; defaults to the checklist's (print document). */
+  progress?: { done: number; total: number };
+  /** Shows a reset button under the progress bar. */
+  onResetProgress?: () => void;
+}
+
 /** Architecture summary (PLAN.md §9). */
-export function Summary() {
+export function Summary({ progress: given, onResetProgress }: SummaryProps = {}) {
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const checklistState = useProject((s) => s.checklistState);
@@ -38,7 +46,12 @@ export function Summary() {
   const ha = haReadiness(config, d, evaluation, locale);
   const HaIcon = HA_STYLE[ha.status].icon;
   const steps = useMemo(() => generateChecklist(config, plan, locale), [config, plan, locale]);
-  const progress = checklistProgress(steps, checklistState);
+  const progress = given
+    ? {
+        ...given,
+        percent: given.total ? Math.round((given.done / given.total) * 100) : 0,
+      }
+    : checklistProgress(steps, checklistState);
   const t = useT();
 
   const open = evaluation.findings.filter((f) => f.status === 'open' && f.severity !== 'info');
@@ -71,6 +84,16 @@ export function Summary() {
               style={{ width: `${progress.percent}%` }}
             />
           </div>
+          {onResetProgress && progress.done > 0 && (
+            <button
+              type="button"
+              onClick={onResetProgress}
+              className="mt-2 inline-flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-white print:hidden"
+            >
+              <RotateCcw className="h-3 w-3" aria-hidden />
+              {t.output.checklist.reset}
+            </button>
+          )}
         </Card>
       </div>
 

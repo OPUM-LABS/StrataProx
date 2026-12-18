@@ -238,7 +238,7 @@ export const wizard = {
   sdn: {
     title: 'SDN zone & VNets',
     description:
-      'Guest networks managed cluster-wide by Proxmox SDN. The commands are generated in the Config preview.',
+      'Guest networks managed cluster-wide by Proxmox SDN. The commands are part of the deployment plan.',
     zoneType: 'Zone type',
     zoneDescription: {
       vlan: 'Tags guest traffic with 802.1Q VLANs on the VM bridge. Simplest choice when the switches carry the VLANs.',

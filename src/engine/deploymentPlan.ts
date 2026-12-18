@@ -1,0 +1,219 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import type { ProjectConfig } from '../model/schema.ts';
+import { generateChecklist, type ChecklistStep } from './checklistGenerator.ts';
+import type { NetworkPlan } from './networkGenerator.ts';
+import {
+  allNodes,
+  renderDatacenterCfg,
+  renderFrr,
+  renderHosts,
+  renderInterfaces,
+  renderSdnFabricSteps,
+  roleIp,
+  type NodeInfo,
+} from './networkRenderer.ts';
+
+/**
+ * Deployment plan as one ordered path (PLAN.md v1.2 item 8):
+ * Overview → Prepare → Per server → Cluster & storage → Verify.
+ *
+ * Built from the checklist steps; each step carries the files it needs. Steps of the
+ * "Per server" stage exist once per node, with that node's own files and commands, and
+ * their ticks are stored per node (`<step id>@<node number>`).
+ */
+
+export const PLAN_STAGES = ['overview', 'prepare', 'node', 'cluster', 'verify'] as const;
+export type PlanStage = (typeof PLAN_STAGES)[number];
+export type WorkStage = Exclude<PlanStage, 'overview'>;
+
+export interface PlanFile {
+  /** Path or name shown in the header, e.g. /etc/network/interfaces. */
+  name: string;
+  code: string;
+  /** Download file name. */
+  download: string;
+}
+
+/** A React view shown folded inside a step. */
+export type PlanEmbed = 'network-matrix' | 'qdevice-guide';
+
+export interface PlanStep extends ChecklistStep {
+  /** Key of the tick in `checklistState`. */
+  key: string;
+  files: PlanFile[];
+  embed?: PlanEmbed;
+}
+
+export interface DeploymentPlan {
+  nodes: NodeInfo[];
+  prepare: PlanStep[];
+  /** Steps per node, in node order (same length as `nodes`). */
+  perNode: PlanStep[][];
+  cluster: PlanStep[];
+  verify: PlanStep[];
+}
+
+const PREPARE = new Set(['install.iso']);
+const PER_NODE_PHASES = new Set(['repos', 'network']);
+const PER_NODE = new Set(['install.nodes', 'features.iommu', 'features.nested']);
+
+function stageOf(step: ChecklistStep, fabric: boolean): WorkStage {
+  if (step.phase === 'prep' || PREPARE.has(step.id)) return 'prepare';
+  if (step.phase === 'validate') return 'verify';
+  // A PVE 9 SDN fabric is configured once, cluster-wide, after the cluster exists.
+  if (step.id === 'network.mesh' && fabric) return 'cluster';
+  if (PER_NODE.has(step.id) || PER_NODE_PHASES.has(step.phase)) return 'node';
+  return 'cluster';
+}
+
+const plain = (s: ChecklistStep, key = s.id): PlanStep => ({ ...s, key, files: [] });
+
+export function nodeStepKey(stepId: string, node: number): string {
+  return `${stepId}@${node}`;
+}
+
+export function buildDeploymentPlan(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale = 'en',
+): DeploymentPlan {
+  const steps = generateChecklist(config, plan, locale);
+  const nodes = allNodes(config);
+  const ct = MESSAGES[locale].engine.checklist;
+  const fabric = renderSdnFabricSteps(config, plan, locale);
+  const byStage = (stage: WorkStage) => steps.filter((s) => stageOf(s, fabric !== null) === stage);
+
+  // ------------------------------------------------------------- prepare
+  const prepare = byStage('prepare').map((s) => {
+    const step = plain(s);
+    if (s.id === 'prep.switches') step.embed = 'network-matrix';
+    return step;
+  });
+
+  // ------------------------------------------------------------- per node
+  const hosts = renderHosts(config, plan, locale);
+  const nodeSteps = byStage('node');
+  const meshRole = plan.mesh?.role;
+  const jumboRole =
+    meshRole ?? plan.assignments.find((a) => a.mtu === 9000 && a.hostAddressed)?.role;
+  const perNode = nodes.map((n) => {
+    const peer = n.index === 1 ? nodes[1] : nodes[0];
+    return nodeSteps.map((s) => {
+      const step = plain(s, nodeStepKey(s.id, n.index));
+      switch (s.id) {
+        case 'install.nodes': {
+          step.title = ct['install.nodes'].title(n.hostname);
+          const line = s.commands
+            ?.split('\n')
+            .find((l) => l.startsWith(`# ${n.fqdn} `) || l === `# ${n.fqdn}`);
+          step.commands = line;
+          break;
+        }
+        case 'network.deploy':
+          step.files.push({
+            name: '/etc/network/interfaces',
+            code: renderInterfaces(config, plan, n, locale),
+            download: `interfaces.${n.hostname}`,
+          });
+          break;
+        case 'network.hosts':
+          step.files.push({ name: '/etc/hosts', code: hosts, download: 'hosts' });
+          break;
+        case 'network.mtu': {
+          const ip = peer && jumboRole ? roleIp(plan, jumboRole, peer) : null;
+          if (ip) step.commands = `ping -M do -s 8972 -c 3 ${ip}`;
+          break;
+        }
+        case 'network.mesh': {
+          const frr = renderFrr(plan, n, config, locale);
+          if (frr) {
+            step.files.push(
+              {
+                name: '/etc/frr/frr.conf',
+                code: frr.frrConf,
+                download: `frr.conf.${n.hostname}`,
+              },
+              {
+                name: '/etc/frr/daemons',
+                code: `${frr.daemonsCommand}\nsystemctl restart frr\n`,
+                download: `frr-daemons.${n.hostname}.sh`,
+              },
+            );
+          }
+          break;
+        }
+      }
+      return step;
+    });
+  });
+
+  // ------------------------------------------------------------- cluster
+  const datacenter = renderDatacenterCfg(config, plan, locale);
+  const clusterSteps = byStage('cluster');
+  // The fabric step follows cluster formation and precedes storage.
+  const ordered = [
+    ...clusterSteps.filter((s) => s.phase === 'cluster'),
+    ...clusterSteps.filter((s) => s.id === 'network.mesh'),
+    ...clusterSteps.filter((s) => s.phase !== 'cluster' && s.id !== 'network.mesh'),
+  ];
+  const cluster = ordered.map((s) => {
+    const step = plain(s);
+    if (s.id === 'network.mesh' && fabric) {
+      step.files.push({
+        name: ct['network.mesh'].fabricFile,
+        code: fabric,
+        download: 'sdn-fabric.txt',
+      });
+    }
+    if (s.id === 'cluster.migration-net' && datacenter) {
+      step.files.push({
+        name: '/etc/pve/datacenter.cfg',
+        code: datacenter,
+        download: 'datacenter.cfg',
+      });
+      step.commands = undefined;
+    }
+    if (s.id === 'cluster.qdevice') step.embed = 'qdevice-guide';
+    return step;
+  });
+
+  return {
+    nodes,
+    prepare,
+    perNode,
+    cluster,
+    verify: byStage('verify').map((s) => plain(s)),
+  };
+}
+
+/** Whether a tick is set. Per-node keys fall back to the step's old, node-less tick. */
+export function isDone(state: Record<string, boolean>, key: string): boolean {
+  const own = state[key];
+  if (own !== undefined) return own;
+  const at = key.lastIndexOf('@');
+  return at > 0 && state[key.slice(0, at)] === true;
+}
+
+export interface Progress {
+  done: number;
+  total: number;
+}
+
+export function stepsProgress(steps: PlanStep[], state: Record<string, boolean>): Progress {
+  return { done: steps.filter((s) => isDone(state, s.key)).length, total: steps.length };
+}
+
+export function stageProgress(
+  plan: DeploymentPlan,
+  stage: WorkStage,
+  state: Record<string, boolean>,
+): Progress {
+  const steps = stage === 'node' ? plan.perNode.flat() : plan[stage];
+  return stepsProgress(steps, state);
+}
+
+export function planProgress(plan: DeploymentPlan, state: Record<string, boolean>): Progress {
+  const all = [plan.prepare, ...plan.perNode, plan.cluster, plan.verify].flat();
+  return stepsProgress(all, state);
+}

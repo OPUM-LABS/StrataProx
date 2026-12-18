@@ -4,6 +4,7 @@ import { SamplesDialog } from './components/layout/SamplesDialog.tsx';
 import { StepRail } from './components/layout/StepRail.tsx';
 import { TopBar, type ImportOutcome } from './components/layout/TopBar.tsx';
 import { OutputView } from './components/output/OutputView.tsx';
+import { PlanRail } from './components/output/PlanRail.tsx';
 import { PrintDocument } from './components/output/PrintDocument.tsx';
 import { LocaleOverride, useDocumentLang, useT } from './i18n/index.ts';
 import { Banner } from './components/ui/Banner.tsx';
@@ -78,25 +79,21 @@ export default function App() {
             navigate(
               v === 'wizard'
                 ? { view: 'wizard', step: 'cluster' }
-                : { view: 'output', tab: 'summary' },
+                : { view: 'output', tab: 'overview' },
             )
           }
           onImport={setImportOutcome}
           onOpenSamples={() => setSamplesOpen(true)}
         />
 
-        <div
-          className={`mx-auto grid w-full max-w-[1600px] flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 ${
-            route.view === 'wizard'
-              ? 'lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_340px]'
-              : 'lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px]'
-          }`}
-        >
-          {route.view === 'wizard' && (
-            <div className="lg:sticky lg:top-20 lg:self-start">
+        <div className="mx-auto grid w-full max-w-[1600px] flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_340px]">
+          <div className="lg:sticky lg:top-20 lg:self-start">
+            {route.view === 'wizard' ? (
               <StepRail current={route.step} onSelect={goToStep} />
-            </div>
-          )}
+            ) : (
+              <PlanRail current={route.tab} onSelect={(tab) => navigate({ view: 'output', tab })} />
+            )}
+          </div>
 
           <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-4 outline-none">
             {pristine && !welcomeDismissed && route.view === 'wizard' && (
@@ -146,7 +143,7 @@ export default function App() {
               <StepLayout
                 step={route.step}
                 onNavigate={goToStep}
-                onFinish={() => navigate({ view: 'output', tab: 'summary' })}
+                onFinish={() => navigate({ view: 'output', tab: 'overview' })}
               >
                 <StepComponent />
               </StepLayout>

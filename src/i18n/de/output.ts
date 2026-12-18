@@ -4,18 +4,45 @@ import type { Translation } from '../types.ts';
 export const output: Translation<typeof en> = {
   view: {
     eyebrow: 'Bereitstellungsplan',
-    sections: 'Abschnitte des Bereitstellungsplans',
-    tabs: {
-      summary: 'Übersicht',
-      network: 'Netzwerkmatrix',
-      config: 'Konfiguration',
-      checklist: 'Checkliste',
-      qdevice: 'QDevice-Anleitung',
-      export: 'Export',
+    sections: 'Etappen des Bereitstellungsplans',
+    stages: {
+      overview: { title: 'Übersicht', intro: 'Was Sie aufbauen, auf einen Blick.' },
+      prepare: { title: 'Vorbereiten', intro: 'Bevor der erste Server installiert wird.' },
+      node: {
+        title: 'Pro Server',
+        intro: 'Auf jedem Server dieselben Schritte, mit den eigenen Dateien des Servers.',
+      },
+      cluster: {
+        title: 'Cluster & Speicher',
+        intro: 'Sobald auf allen Servern Proxmox VE läuft.',
+      },
+      verify: {
+        title: 'Prüfen',
+        intro:
+          'Nachweisen, dass Ausfälle überstanden werden und Backups sich zurückspielen lassen.',
+      },
+      export: { title: 'Export', intro: 'Der ganze Plan als Dokument oder Projektdatei.' },
+    },
+    standaloneIntro: 'Speicher und Backup, sobald auf dem Server Proxmox VE läuft.',
+    standaloneTitle: 'Speicher & Backup',
+    overviewRail: 'Diagramm, Kennzahlen',
+    exportRail: 'PDF, Markdown, Projektdatei',
+    progress: (done, total) => `${done} von ${total} erledigt`,
+    totalProgress: (done, total) => `${done} von ${total} Schritten erledigt`,
+    server: 'Server',
+    next: (stage) => `Weiter: ${stage}`,
+    nothingToDo: 'In dieser Etappe ist für Ihr Design nichts zu tun.',
+    lines: (n) => `${n} ${n === 1 ? 'Zeile' : 'Zeilen'}`,
+    show: 'Anzeigen',
+    hide: 'Ausblenden',
+    commands: 'Befehle',
+    embeds: {
+      'network-matrix': 'Port- und VLAN-Plan',
+      'qdevice-guide': 'QDevice-Anleitung',
     },
   },
   summary: {
-    checklist: 'Checkliste',
+    checklist: 'Fortschritt',
     stepsDone: (done, total) => `${done} von ${total} Schritten erledigt`,
     topology: 'Topologie',
     openIssues: (n) => `Offene Befunde (${n})`,
@@ -61,20 +88,6 @@ export const output: Translation<typeof en> = {
     colFrom: 'Von',
     colTo: 'Nach',
     notesTitle: 'Hinweise zu diesem Layout',
-  },
-  config: {
-    node: 'Knoten',
-    nodeLabel: 'Knoten:',
-    interfacesDescription:
-      'Mit `ifreload -a` anwenden (über die Konsole, nicht per SSH über das geänderte Interface).',
-    sdnFabric: 'SDN Fabric (Proxmox VE 9, empfohlen)',
-    manualAlternative: ' (manuelle Alternative)',
-    hostsTitle: '/etc/hosts (alle Knoten)',
-    clusterTitle: 'Cluster erstellen & beitreten',
-    cephTitle: 'Ceph-Initialisierung',
-    sdnZonesTitle: 'SDN-Zonen & VNets (clusterweit)',
-    sdnZonesDescription:
-      'Nach dem Erstellen des Clusters ausführen. Entspricht Rechenzentrum → SDN in der GUI.',
   },
   checklist: {
     progress: 'Fortschritt der Bereitstellung',

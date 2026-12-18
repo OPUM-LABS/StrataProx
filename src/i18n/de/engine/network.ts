@@ -30,7 +30,7 @@ export const network: Translation<typeof en> = {
     ownNicNames: (nodes) =>
       `${nodes.join(', ')} ${plural(nodes.length, 'verwendet eigene', 'verwenden eigene')} Interface-Namen; diese Übersicht zeigt die Standardnamen, die Konfigurationen pro Knoten nutzen die echten.`,
     sdnPhysicalLayer:
-      'Mit Proxmox SDN bleibt diese Datei die physische Ebene (Bonds, Bridges, Host-Adressen); Gastnetze kommen aus der SDN-Zone und den VNets (siehe Konfigurationsvorschau).',
+      'Mit Proxmox SDN bleibt diese Datei die physische Ebene (Bonds, Bridges, Host-Adressen); Gastnetze kommen aus der SDN-Zone und den VNets (siehe Schritt SDN-Zonen).',
     fullMesh: (ports) => `Full Mesh (${ports})`,
     vlanPerGuestNic: 'VLAN pro Gast-NIC gesetzt (tag=…)',
     untaggedGuest: 'Ungetaggter Gastverkehr',
@@ -80,7 +80,7 @@ export const network: Translation<typeof en> = {
     qdeviceWitness: '# 4) QDevice — auf dem externen Witness-Host:',
     qdeviceEveryNode: '#    auf jedem Cluster-Knoten:',
     qdeviceOneNode: '#    danach auf einem Cluster-Knoten:',
-    qdeviceGuideTab: '# siehe Tab „QDevice-Anleitung“',
+    qdeviceGuideTab: '# siehe QDevice-Anleitung im Bereitstellungsplan',
     datacenterHeader:
       '# /etc/pve/datacenter.cfg — oder Rechenzentrum → Optionen → Migrationseinstellungen',
     migrationAndReplication: '# Live-Migration und Speicher-Replikation nutzen dieses Netz:',

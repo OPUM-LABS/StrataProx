@@ -7,16 +7,23 @@ describe('hash navigation', () => {
     ['#', DEFAULT_ROUTE],
     ['#/wizard/storage', { view: 'wizard', step: 'storage' }],
     ['#/wizard/unknown', DEFAULT_ROUTE],
-    ['#/output', { view: 'output', tab: 'summary' }],
-    ['#/output/checklist', { view: 'output', tab: 'checklist' }],
-    ['#/output/nope', { view: 'output', tab: 'summary' }],
+    ['#/output', { view: 'output', tab: 'overview' }],
+    ['#/output/node', { view: 'output', tab: 'node' }],
+    ['#/output/nope', { view: 'output', tab: 'overview' }],
+    // Tabs of the old deployment plan
+    ['#/output/summary', { view: 'output', tab: 'overview' }],
+    ['#/output/checklist', { view: 'output', tab: 'prepare' }],
+    ['#/output/config', { view: 'output', tab: 'node' }],
+    ['#/output/qdevice', { view: 'output', tab: 'cluster' }],
+    ['#/output/', { view: 'output', tab: 'overview' }],
+    ['#/output/constructor', { view: 'output', tab: 'overview' }],
     ['#/somewhere/else', DEFAULT_ROUTE],
   ])('parses %j', (hash, route) => expect(parseHash(hash)).toEqual(route));
 
   it('round-trips every route', () => {
     const routes: Route[] = [
       { view: 'wizard', step: 'backup' },
-      { view: 'output', tab: 'config' },
+      { view: 'output', tab: 'cluster' },
     ];
     for (const r of routes) expect(parseHash(toHash(r))).toEqual(r);
   });

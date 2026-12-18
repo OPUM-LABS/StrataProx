@@ -1,5 +1,5 @@
-import { Check, Copy, Download } from 'lucide-react';
-import { useState } from 'react';
+import { Check, ChevronDown, Copy, Download } from 'lucide-react';
+import { useId, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { copyText } from '../../lib/clipboard.ts';
 import { downloadText } from '../../lib/download.ts';
@@ -12,6 +12,8 @@ interface CodeBlockProps {
   description?: string;
   /** Limit the height and scroll inside (long previews). */
   scroll?: boolean;
+  /** Start folded to the header (name, line count, show/copy/download). */
+  foldable?: boolean;
 }
 
 const KEYWORDS =
@@ -49,20 +51,51 @@ function highlight(line: string, i: number) {
 }
 
 /** Read-only code/config viewer with copy and download. */
-export function CodeBlock({ title, code, filename, description, scroll }: CodeBlockProps) {
+export function CodeBlock({
+  title,
+  code,
+  filename,
+  description,
+  scroll,
+  foldable,
+}: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(!foldable);
+  const bodyId = useId();
   const t = useT();
   const lines = code.replace(/\n$/, '').split('\n');
 
   return (
     <figure className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
-      <figcaption className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 dark:border-slate-800 dark:bg-slate-900">
+      <figcaption
+        className={`flex flex-wrap items-center gap-2 border-slate-200 bg-slate-50 px-4 py-2 dark:border-slate-800 dark:bg-slate-900 ${open ? 'border-b' : ''}`}
+      >
         <div className="min-w-0 flex-1">
           <p className="truncate font-mono text-xs font-medium">{title}</p>
           {description && (
             <p className="text-xs text-slate-600 dark:text-slate-400">{description}</p>
           )}
         </div>
+        {foldable && (
+          <>
+            <span className="text-xs text-slate-600 dark:text-slate-400">
+              {t.output.view.lines(lines.length)}
+            </span>
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={bodyId}
+              onClick={() => setOpen((o) => !o)}
+              className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800 print:hidden"
+            >
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`}
+                aria-hidden
+              />
+              {open ? t.output.view.hide : t.output.view.show}
+            </button>
+          </>
+        )}
         <button
           type="button"
           onClick={async () => {
@@ -92,6 +125,8 @@ export function CodeBlock({ title, code, filename, description, scroll }: CodeBl
         )}
       </figcaption>
       <pre
+        id={bodyId}
+        hidden={!open}
         translate="no"
         // Long lines scroll sideways in every block, so keyboard users must be able to reach it.
         tabIndex={0}
