@@ -14,6 +14,7 @@ import { osdLayout } from './cephCapacity.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { switchPortPlan } from './switchPortPlan.ts';
+import { hasCeph, onHba, planStorages } from '../model/extraStorage.ts';
 
 /**
  * What to order for the plan (PLAN.md v1.6 item 3): counts only, no prices, each with the
@@ -78,7 +79,7 @@ export function billOfMaterials(
   else add('boot', 'servers', n, t.bootKit, t.bootKitReason);
 
   // ---- Disks: Ceph OSDs, grouped by kind and size
-  if (config.storage.primary === 'ceph') {
+  if (hasCeph(config)) {
     const groups = new Map<string, { media: CephMedia; sizeTb: number; perNode: number[] }>();
     for (const node of nodes) {
       const layout = osdLayout(config, node.index);
@@ -130,31 +131,34 @@ export function billOfMaterials(
         t.meshReason(n),
       );
   }
-  const hba = config.storage.primary === 'shared-block' ? sanPortSpeed(config.storage) : null;
-  const san = config.storage.primary === 'shared-block' ? config.storage.sharedBlockProtocol : null;
-  if (hba && (san === 'fc' || san === 'nvme-fc'))
-    add(
-      san,
-      'network',
-      n * config.storage.multipathPaths,
-      san === 'fc' ? t.fcPorts(hba.speed) : t.nvmeFcPorts(hba.speed),
-      t.fcReason(config.storage.multipathPaths, isMetro(config.storage)),
-    );
-  if (hba && config.storage.sharedBlockProtocol === 'sas') {
-    add(
-      'sas',
-      'network',
-      n * config.storage.multipathPaths,
-      t.sasPorts(hba.speed),
-      t.fcReason(config.storage.multipathPaths, isMetro(config.storage)),
-    );
-    add(
-      'sas-cable',
-      'network',
-      n * config.storage.multipathPaths,
-      t.sasCable(hba.speed),
-      t.sasCableReason,
-    );
+  // HBA ports and cables of every SAN on FC or SAS: the main one, then the extra ones.
+  for (const p of planStorages(config).filter(onHba)) {
+    const hba = sanPortSpeed({
+      sharedBlockProtocol: p.blockProtocol,
+      sanPortSpeed: p.sanPortSpeed,
+    })!;
+    const san = p.blockProtocol;
+    const metro = p.main && isMetro(config.storage);
+    const why = (reason: string) => (p.main ? reason : t.forStorage(p.id, reason));
+    const id = (base: string) => (p.main ? base : `${base}-${p.id}`);
+    if (san === 'fc' || san === 'nvme-fc')
+      add(
+        id(san),
+        'network',
+        n * p.paths,
+        san === 'fc' ? t.fcPorts(hba.speed) : t.nvmeFcPorts(hba.speed),
+        why(t.fcReason(p.paths, metro)),
+      );
+    if (san === 'sas') {
+      add(
+        id('sas'),
+        'network',
+        n * p.paths,
+        t.sasPorts(hba.speed),
+        why(t.fcReason(p.paths, metro)),
+      );
+      add(id('sas-cable'), 'network', n * p.paths, t.sasCable(hba.speed), why(t.sasCableReason));
+    }
   }
 
   // ---- Other machines: witness, backup, shared storage
@@ -174,6 +178,21 @@ export function billOfMaterials(
     } else add('san', 'other', 1, t.san, t.sharedReason);
   }
   if (config.storage.primary === 'shared-file') add('nas', 'other', 1, t.nas, t.sharedReason);
+  // Extra storages (v1.13 item 4): another array or NAS, or disks for local storage.
+  for (const p of planStorages(config).filter((x) => !x.main)) {
+    const holds = p.content.map((c) => MESSAGES[locale].storage.step.extra.contents[c]).join(', ');
+    if (p.kind === 'shared-block') add(`san-${p.id}`, 'other', 1, t.san, t.forStorage(p.id, holds));
+    else if (p.kind === 'shared-file')
+      add(`nas-${p.id}`, 'other', 1, t.nas, t.forStorage(p.id, holds));
+    else if (p.kind === 'local-zfs' || p.kind === 'local-lvm')
+      add(
+        `local-${p.id}`,
+        'disks',
+        n,
+        p.kind === 'local-zfs' ? t.localZfs : t.localLvm,
+        t.forStorage(p.id, t.localReason(holds)),
+      );
+  }
 
   return lines;
 }

@@ -1,6 +1,10 @@
 /** Texts produced by src/engine/topology.ts (live topology diagram). Keep box labels short. */
 export const topology = {
   /** Short role names in a node's NIC rows. */
+  extraTitle: (kind: string, id: string) => `${kind} ${id}`,
+  extraCephTitle: (id: string, nodes: number) => `Ceph ${id} – OSDs on all ${nodes} servers`,
+  extraLocal: (id: string, kind: string, holds: string) =>
+    `${id}: ${kind} on each server · ${holds}`,
   purpose: {
     frontend: 'vmbr0 · VMs',
     storage: 'storage',

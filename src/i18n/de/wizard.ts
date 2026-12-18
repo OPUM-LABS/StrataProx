@@ -11,7 +11,7 @@ export const wizard: Translation<typeof en> = {
       'Hier ohne Wirkung: Ein Full Mesh trägt Ceph oder ZFS-Replikation zwischen den Servern; ein SAN oder NAS braucht geswitchte Pfade.',
     standalone: 'Hier ohne Wirkung: Ein einzelner Server hat keinen anderen Server zum Verbinden.',
     sasOneArray:
-      'Hier ohne Wirkung: SAS ist an ein Array angeschlossen, es gibt also kein gespiegeltes Paar.',
+      'Hier ohne Wirkung: Ein gespiegeltes Paar (z. B. HyperMetro) braucht die Server über FC oder Ethernet, über zwei Switches zu beiden Arrays; SAS verbindet einen Server direkt mit einem Array.',
   },
   cluster: {
     nodeCount: 'Anzahl Knoten',

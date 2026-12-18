@@ -1,4 +1,5 @@
 import { sanPortSpeed } from '../model/derive.ts';
+import { hasCeph, onHba, planStorages } from '../model/extraStorage.ts';
 import type { NicSpeed, ProjectConfig, SanPortSpeed } from '../model/schema.ts';
 import { planForNode, planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { portLost, type LostParts } from './lostParts.ts';
@@ -31,6 +32,8 @@ export interface StripPort {
   width: number;
   /** Down in the simulated failure, or with nothing left to reach (v1.13 item 2). */
   lost?: boolean;
+  /** The storage an HBA port reaches, by its storage ID. */
+  storage?: string;
 }
 
 export interface StripRow {
@@ -44,22 +47,34 @@ export interface StripRow {
 export const portWidth = (gbps: number): number =>
   Math.round(10 + 6 * Math.log2(Math.max(gbps, 1)));
 
-/** One HBA port per multipath path for a Fibre Channel or SAS SAN; none for iSCSI. */
+/**
+ * One HBA port per multipath path for every SAN on Fibre Channel or SAS, the main one and the
+ * extra ones (v1.13 item 4), numbered on across them (`fc0`, `fc1`, then `fc2` for the second
+ * SAN); none for iSCSI or NVMe/TCP.
+ */
 function hbaPorts(config: ProjectConfig): StripPort[] {
-  const { storage } = config;
-  const hba = storage.primary === 'shared-block' ? sanPortSpeed(storage) : null;
-  if (!hba) return [];
-  return Array.from({ length: storage.multipathPaths }, (_, i) => ({
-    kind: 'hba',
-    name: `${storage.sharedBlockProtocol === 'sas' ? 'sas' : 'fc'}${i}`,
-    speed: hba.speed,
-    speedLabel: hba.label,
-    gbps: hba.gbps,
-    rdma: false,
-    traffic: ['storage'],
-    link: 'san',
-    width: portWidth(hba.gbps),
-  }));
+  const count: Record<'fc' | 'sas', number> = { fc: 0, sas: 0 };
+  return planStorages(config)
+    .filter(onHba)
+    .flatMap((p) => {
+      const hba = sanPortSpeed({
+        sharedBlockProtocol: p.blockProtocol,
+        sanPortSpeed: p.sanPortSpeed,
+      })!;
+      const prefix = p.blockProtocol === 'sas' ? 'sas' : 'fc';
+      return Array.from({ length: p.paths }, (): StripPort => ({
+        kind: 'hba',
+        name: `${prefix}${count[prefix]++}`,
+        speed: hba.speed,
+        speedLabel: hba.label,
+        gbps: hba.gbps,
+        rdma: false,
+        traffic: ['storage'],
+        link: 'san',
+        width: portWidth(hba.gbps),
+        storage: p.id,
+      }));
+    });
 }
 
 function portsOf(plan: NetworkPlan, cephPublic: boolean): StripPort[] {
@@ -94,7 +109,7 @@ export function portStrip(
   plan: NetworkPlan = planNetwork(config),
   lost?: LostParts,
 ): StripRow[] {
-  const cephPublic = config.storage.primary === 'ceph';
+  const cephPublic = hasCeph(config);
   return allNodes(config).map((n) => {
     const own = planForNode(config, n.index, plan);
     const ports = [...portsOf(own, cephPublic), ...hbaPorts(config)];

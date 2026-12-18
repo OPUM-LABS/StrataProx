@@ -24,6 +24,7 @@ import {
   type FailureSim,
 } from './failures.ts';
 import { QDEVICE_SWITCH, backupSwitch, switchCabling, switchesOf } from './switchFailure.ts';
+import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
 
 /**
  * Layout model for the live topology diagram. Pure: positions are computed here (and
@@ -210,9 +211,20 @@ function linkLabel(l: Link): string {
 }
 
 /** Roles each link carries, short (for the row detail). */
-function linkDetail(l: Link, plan: NetworkPlan, t: TopologyTexts, sdnTags: string): string {
+function linkDetail(
+  l: Link,
+  plan: NetworkPlan,
+  t: TopologyTexts,
+  sdnTags: string,
+  /** The storages sharing the storage traffic, named when there are several (v1.13 item 4). */
+  storageNames = '',
+): string {
   const parts = l.purposes.map((p) =>
-    p === 'frontend' && sdnTags ? `${t.purpose[p]} (${t.sdnVlans(sdnTags)})` : t.purpose[p],
+    p === 'frontend' && sdnTags
+      ? `${t.purpose[p]} (${t.sdnVlans(sdnTags)})`
+      : p === 'storage' && storageNames
+        ? `${t.purpose[p]} (${storageNames})`
+        : t.purpose[p],
   );
   const extra = plan.assignments
     .filter((a) => a.link === l.name && (a.role === 'corosync0' || a.role === 'corosync1'))
@@ -256,7 +268,10 @@ export function buildTopology(
   const junctions: TopoJunction[] = [];
   const uplinks = plan.links.filter((l) => !l.purposes.includes('unused'));
   const unused = plan.links.filter((l) => l.purposes.includes('unused'));
-  const cephPublic = storage.primary === 'ceph';
+  const cephPublic = hasCeph(config);
+  const storages = planStorages(config);
+  const ethernet = storages.filter(onEthernet);
+  const storageNames = ethernet.length > 1 ? ethernet.map((p) => p.id).join(', ') : '';
 
   // ---- Side boxes: the witness, the backup target(s) and the offsite copy
   const showWitness = d.isCluster && (d.hasQDevice || d.isEvenNodeCount);
@@ -480,7 +495,7 @@ export function buildTopology(
   const rows: TopoRow[] = [
     ...uplinks.map((l) => ({
       label: linkLabel(l),
-      detail: linkDetail(l, plan, t, sdnTags),
+      detail: linkDetail(l, plan, t, sdnTags, storageNames),
       tone: linkTone(l),
       traffic: linkTraffic(l, plan, cephPublic),
       link: l.name,
@@ -607,7 +622,7 @@ export function buildTopology(
       x1,
       x2,
       label: wide ? linkLabel(link) : link.name,
-      detail: wide ? linkDetail(link, plan, t, sdnTags) : undefined,
+      detail: wide ? linkDetail(link, plan, t, sdnTags, storageNames) : undefined,
       tone: linkTone(link),
       traffic: linkTraffic(link, plan, cephPublic),
       link: link.name,
@@ -617,7 +632,14 @@ export function buildTopology(
 
   // ---- Below the servers: mesh, replication, Ceph, SAN/NAS (straight lines only)
   const bottom = nodeY + nodeH;
-  let y = bottom + 16;
+  // Extra storages with paths (v1.13 item 4) get a bus each right under the servers; the
+  // main storage's drawing starts below that band.
+  const pathExtras = storages.filter(
+    (p) => !p.main && (p.kind === 'shared-file' || p.kind === 'shared-block' || p.kind === 'ceph'),
+  );
+  const band = pathExtras.length ? 4 + pathExtras.length * 6 : 0;
+  const busY = (k: number) => bottom + 6 + k * 6;
+  let y = bottom + 16 + band;
   const center = (n: TopoNode) => n.x + n.w / 2;
 
   // Two sites: a label under each site's servers; the 'more' box belongs to site B.
@@ -632,7 +654,7 @@ export function buildTopology(
       boxes.push({
         id: `site-${site}`,
         x,
-        y: bottom + 6,
+        y: bottom + 6 + band,
         w,
         h: 0,
         title: t.siteLabel(SITE_LETTER[site], serversAt(config, site).length),
@@ -640,7 +662,7 @@ export function buildTopology(
         steps: ['cluster'],
       });
     });
-    y = bottom + 30;
+    y = bottom + 30 + band;
   }
 
   if (plan.mesh) {
@@ -652,7 +674,7 @@ export function buildTopology(
       const b = drawnNodes[c.b.node - 1]!;
       const ax = portX(a.x, a.w, Math.max(0, mesh.ports.indexOf(c.a.port)), np);
       const bx = portX(b.x, b.w, Math.max(0, mesh.ports.indexOf(c.b.port)), np);
-      const ty = bottom + 14 + i * 10;
+      const ty = bottom + band + 14 + i * 10;
       edges.push({
         id: `mesh-${mesh.cabling.indexOf(c)}`,
         link: 'mesh',
@@ -662,7 +684,7 @@ export function buildTopology(
         steps: ['storage', 'network'],
       });
     });
-    y = bottom + 14 + Math.max(1, pairs.length) * 10 + 8;
+    y = bottom + band + 14 + Math.max(1, pairs.length) * 10 + 8;
     boxes.push({
       id: 'mesh-label',
       x: PAD,
@@ -711,7 +733,8 @@ export function buildTopology(
     return { x: l.x, w: r.x + r.w - l.x };
   };
 
-  if (storage.primary === 'ceph') {
+  /** The Ceph box: the OSDs of each server in a cell under it, then the pool. */
+  const cephBox = (at: number, title?: string): TopoBox => {
     const cap = cephCapacity(config);
     const { x, w } = span();
     const cells: TopoCell[] = nodes.map((n, i) => {
@@ -723,19 +746,22 @@ export function buildTopology(
         text: t.osdCell(n.title, layout.osdsPerNode, num(formatTb(layout.osdSizeTb))),
       };
     });
-    boxes.push({
+    return {
       id: 'ceph',
       x,
-      y,
+      y: at,
       w,
       h: 70,
       cells,
-      title: t.cephTitle(d.nodeCount),
+      title: title ?? t.cephTitle(d.nodeCount),
       sub: t.cephSub(cap.osdCount, num(formatTb(cap.usableTb)), cap.size, cap.minSize),
       tone: d.nodeCount < 3 ? 'danger' : 'ceph',
       dashed: d.nodeCount < 3,
       steps: ['storage'],
-    });
+    };
+  };
+  if (storage.primary === 'ceph') {
+    boxes.push(cephBox(y));
     // With a mesh the cabling already shows the Ceph network; skip the OSD drop lines.
     if (!plan.mesh)
       drawnNodes.forEach((n) =>
@@ -883,6 +909,90 @@ export function buildTopology(
       w: W - 2 * PAD,
       h: 0,
       title: t.localLabel,
+      tone: 'muted',
+      steps: ['storage'],
+    });
+    y += 20;
+  }
+
+  // ---- Extra storages (v1.13 item 4): a bus each under the servers, a trunk down the margin
+  // left of them, and a box below everything else, so no path crosses another storage's box.
+  const ex = MESSAGES[locale].storage.step.extra;
+  if (drawnNodes.length > 0) {
+    const left = drawnNodes[0]!.x;
+    pathExtras.forEach((p, k) => {
+      const tone: Tone = p.kind === 'ceph' ? 'ceph' : 'storage';
+      const by = busY(k);
+      const tx = left - 10 - k * 7;
+      const dropX = (n: TopoNode) => n.x + 8 + k * 6;
+      const holds = p.content.map((c) => ex.contents[c]).join(', ');
+      const at = y + 8;
+      const box: TopoBox =
+        p.kind === 'ceph'
+          ? cephBox(at, t.extraCephTitle(p.id, d.nodeCount))
+          : {
+              id: `extra-${p.index}`,
+              ...span(),
+              y: at,
+              h: 40,
+              title: t.extraTitle(ex.kinds[p.kind as 'shared-file' | 'shared-block'], p.id),
+              sub: `${
+                p.kind === 'shared-block'
+                  ? t.sanSub(
+                      sanLabel({
+                        sharedBlockProtocol: p.blockProtocol,
+                        sanPortSpeed: p.sanPortSpeed,
+                      }),
+                      p.paths,
+                    )
+                  : t.nasSub(p.fileProtocol === 'nfs' ? 'NFS' : 'SMB')
+              } · ${holds}`,
+              tone,
+              steps: ['storage'],
+            };
+      boxes.push(box);
+      const carries = { traffic: [tone as Traffic] };
+      for (const n of drawnNodes)
+        edges.push({
+          ...carries,
+          id: `${n.id}-extra-${p.index}`,
+          d: `M${dropX(n)} ${bottom} V${by}`,
+          tone,
+          width: 1.25,
+          steps: ['storage'],
+        });
+      edges.push({
+        ...carries,
+        id: `extra-${p.index}-bus`,
+        d: `M${tx} ${by} H${dropX(drawnNodes.at(-1)!)}`,
+        tone,
+        width: 1.25,
+        steps: ['storage'],
+      });
+      edges.push({
+        ...carries,
+        id: `extra-${p.index}-trunk`,
+        d: `M${tx} ${by} V${box.y + 20} H${box.x}`,
+        tone,
+        width: 1.25,
+        steps: ['storage'],
+      });
+      y = box.y + box.h + 6;
+    });
+    if (pathExtras.length) y += 8;
+  }
+  for (const p of storages.filter((x) => x.kind === 'local-zfs' || x.kind === 'local-lvm')) {
+    boxes.push({
+      id: `extra-${p.index}`,
+      x: PAD,
+      y,
+      w: W - 2 * PAD,
+      h: 0,
+      title: t.extraLocal(
+        p.id,
+        ex.kinds[p.kind as 'local-zfs' | 'local-lvm'],
+        p.content.map((c) => ex.contents[c]).join(', '),
+      ),
       tone: 'muted',
       steps: ['storage'],
     });

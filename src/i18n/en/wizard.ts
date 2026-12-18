@@ -12,7 +12,8 @@ export const wizard = {
     meshNeedsCephOrZfs:
       'No effect here: a full mesh carries Ceph or ZFS replication between the servers; a SAN or NAS needs switched paths.',
     standalone: 'No effect here: a single server has no other server to connect to.',
-    sasOneArray: 'No effect here: SAS is cabled to one array, so there is no mirrored pair.',
+    sasOneArray:
+      'No effect here: a mirrored pair (e.g. HyperMetro) needs the servers on FC or Ethernet, through two switches to both arrays; SAS connects a server straight to one array.',
   },
   cluster: {
     nodeCount: 'Number of nodes',

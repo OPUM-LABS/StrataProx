@@ -138,3 +138,72 @@ export function idProblem(config: ProjectConfig, index: number): 'reserved' | 'd
 
 export const canAddExtra = (config: ProjectConfig) =>
   config.storage.extra.length < MAX_EXTRA_STORAGES;
+
+/**
+ * Every storage of the plan, the main one first, in one shape (v1.13 item 4), so the network,
+ * the ports, the parts and the drawings ask what any storage needs. An extra storage that is
+ * not possible (a second Ceph, Ceph on a single server) is left out; a finding says so.
+ */
+export interface PlanStorage {
+  id: string;
+  main: boolean;
+  /** Index in `storage.extra`, for an extra storage. */
+  index?: number;
+  kind: ProjectConfig['storage']['primary'] | 'local-zfs' | 'local-lvm';
+  fileProtocol: 'nfs' | 'smb';
+  blockProtocol: ExtraStorage['blockProtocol'];
+  sanPortSpeed: ExtraStorage['sanPortSpeed'];
+  paths: number;
+  content: StorageContent[];
+}
+
+const MAIN_ID: Record<ProjectConfig['storage']['primary'], string> = {
+  ceph: 'vm-pool',
+  'shared-block': 'san-lvm',
+  'shared-file': 'nas-vm',
+  'zfs-replication': 'local-zfs',
+};
+
+export function planStorages(config: ProjectConfig): PlanStorage[] {
+  const s = config.storage;
+  const main: PlanStorage = {
+    id: MAIN_ID[s.primary],
+    main: true,
+    kind: s.primary,
+    fileProtocol: s.sharedFileProtocol,
+    blockProtocol: s.sharedBlockProtocol,
+    sanPortSpeed: s.sanPortSpeed,
+    paths: s.multipathPaths,
+    content: ['images', 'rootdir'],
+  };
+  const extra = s.extra.flatMap((e, index): PlanStorage[] =>
+    kindBlocked(config, e.kind, index)
+      ? []
+      : [
+          {
+            id: e.id,
+            main: false,
+            index,
+            kind: e.kind,
+            fileProtocol: e.fileProtocol,
+            blockProtocol: e.blockProtocol,
+            sanPortSpeed: e.sanPortSpeed,
+            paths: e.multipathPaths,
+            content: contentOf(e),
+          },
+        ],
+  );
+  return [main, ...extra];
+}
+
+/** Whether the plan runs Ceph, as its main storage or as an extra one. */
+export const hasCeph = (config: ProjectConfig): boolean =>
+  planStorages(config).some((p) => p.kind === 'ceph');
+
+/** A storage reached over the Ethernet storage network: a NAS, or a SAN on iSCSI or NVMe/TCP/RoCE. */
+export const onEthernet = (p: PlanStorage): boolean =>
+  p.kind === 'shared-file' || (p.kind === 'shared-block' && !usesHba(p.blockProtocol));
+
+/** A SAN on HBAs of its own (FC, SAS, NVMe/FC). */
+export const onHba = (p: PlanStorage): boolean =>
+  p.kind === 'shared-block' && usesHba(p.blockProtocol);

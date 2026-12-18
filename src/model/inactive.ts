@@ -1,3 +1,4 @@
+import { onEthernet, planStorages } from './extraStorage.ts';
 import type { ProjectConfig } from './schema.ts';
 
 /**
@@ -18,12 +19,10 @@ export type InactiveOption =
 const isCluster = (c: ProjectConfig) => c.cluster.deployment === 'cluster';
 const HBA = new Set(['fc', 'sas', 'nvme-fc']);
 
-/** Storage traffic on Ethernet, between the servers or to a storage. */
+/** Storage traffic on Ethernet, between the servers or to a storage (any of them, v1.13). */
 function ethernetStorage(c: ProjectConfig): boolean {
-  const { primary, sharedBlockProtocol } = c.storage;
-  if (primary === 'ceph' || primary === 'shared-file') return true;
-  if (primary === 'zfs-replication') return isCluster(c);
-  return !HBA.has(sharedBlockProtocol);
+  if (c.storage.primary === 'zfs-replication' && isCluster(c)) return true;
+  return planStorages(c).some((p) => p.kind === 'ceph' || onEthernet(p));
 }
 
 /** A full mesh can carry the storage: Ceph or ZFS replication between the servers. */

@@ -2,6 +2,9 @@ import type { topology as en } from '../../en/engine/topology.ts';
 import type { Translation } from '../../types.ts';
 
 export const topology: Translation<typeof en> = {
+  extraTitle: (kind, id) => `${kind} ${id}`,
+  extraCephTitle: (id, nodes) => `Ceph ${id} – OSDs auf allen ${nodes} Servern`,
+  extraLocal: (id, kind, holds) => `${id}: ${kind} auf jedem Server · ${holds}`,
   purpose: {
     frontend: 'vmbr0 · VMs',
     storage: 'Speicher',

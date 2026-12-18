@@ -1,5 +1,4 @@
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, type Derived } from '../model/derive.ts';
-import { usesHba } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { namedNics, nodeNicNames, nodesWithOwnNicNames } from '../model/nicNames.ts';
@@ -12,6 +11,7 @@ import type {
   TrafficRole,
 } from '../model/schema.ts';
 import { jumboInEffect } from '../model/inactive.ts';
+import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
 
 /**
  * Network planner: turns the NIC inventory and constraints into a concrete layout of
@@ -161,19 +161,20 @@ export function planNetwork(
   }));
 
   // --- Which traffic exists? --------------------------------------------------------
-  const ethernetSharedStorage =
-    storage.primary === 'shared-file' ||
-    (storage.primary === 'shared-block' && !usesHba(storage.sharedBlockProtocol));
+  // Every storage of the plan, the main one and the extra ones (v1.13 item 4).
+  const storages = planStorages(config);
+  const ceph = hasCeph(config);
+  const ethernetSharedStorage = storages.some(onEthernet);
   const storageRoles: TrafficRole[] = [];
-  if (storage.primary === 'ceph') storageRoles.push('cephPublic');
+  if (ceph) storageRoles.push('cephPublic');
   if (ethernetSharedStorage) storageRoles.push('storage');
   if (d.isCluster) storageRoles.push('migration');
-  const san = storage.primary === 'shared-block' ? storage.sharedBlockProtocol : null;
-  if (san === 'fc' || san === 'nvme-fc') notes.push(t.fibreChannel);
-  if (san === 'nvme-roce') notes.push(t.roceNics);
-  if (storage.primary === 'shared-block' && storage.sharedBlockProtocol === 'sas') {
-    notes.push(t.sasStorage);
-  }
+  const sans = new Set(
+    storages.filter((p) => p.kind === 'shared-block').map((p) => p.blockProtocol),
+  );
+  if (sans.has('fc') || sans.has('nvme-fc')) notes.push(t.fibreChannel);
+  if (sans.has('nvme-roce')) notes.push(t.roceNics);
+  if (sans.has('sas')) notes.push(t.sasStorage);
 
   // --- 1.–4. Links and their purposes: automatic, or as the user assigned them -----
   const bondMode: BondMode = network.switch.lacp8023ad ? '802.3ad' : 'active-backup';
@@ -211,8 +212,7 @@ export function planNetwork(
     else if (storageLink) roleLinks.set(role, storageLink as Link);
     else if (fe) roleLinks.set(role, fe);
   }
-  if (storage.primary === 'ceph' && cephClusterLink)
-    roleLinks.set('cephCluster', cephClusterLink as Link);
+  if (ceph && cephClusterLink) roleLinks.set('cephCluster', cephClusterLink as Link);
 
   if (d.isCluster && fe) {
     const candidates: Link[] = [];
@@ -346,16 +346,14 @@ export function planNetwork(
   }
 
   // Ceph cluster network falls back to the public network.
-  if (storage.primary === 'ceph' && !roleLinks.has('cephCluster')) {
+  if (ceph && !roleLinks.has('cephCluster')) {
     notes.push(t.cephSingleNetwork);
   }
   if (d.hasBackup) {
     notes.push(t.backupOnManagement);
   }
   if (
-    storage.primary === 'shared-block' &&
-    storage.sharedBlockProtocol === 'iscsi' &&
-    storage.multipathPaths >= 2
+    storages.some((p) => p.kind === 'shared-block' && p.blockProtocol === 'iscsi' && p.paths >= 2)
   ) {
     notes.push(t.iscsiMultipath);
   }
@@ -518,7 +516,7 @@ function autoLayout({ config, d, nics, storageRoles, bondMode, notes, t }: Layou
   }
 
   let cephClusterLink: Omit<Link, 'name'> | undefined;
-  if (storage.primary === 'ceph' && !mesh && storageLink) {
+  if (hasCeph(config) && !mesh && storageLink) {
     cephClusterLink = spare().find((l) => l.gbps >= 10);
     if (cephClusterLink) cephClusterLink.purposes.push('cephCluster');
   }
@@ -576,7 +574,7 @@ function manualLayout(
     role === 'storage'
       ? storageRoles.length > 0
       : role === 'cephCluster'
-        ? config.storage.primary === 'ceph'
+        ? hasCeph(config)
         : role === 'corosync'
           ? d.isCluster
           : true;

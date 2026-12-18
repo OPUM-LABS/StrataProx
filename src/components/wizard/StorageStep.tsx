@@ -36,6 +36,7 @@ import { useOutcomes } from './useOutcomes.ts';
 import { useInactive } from './useInactive.ts';
 import { CephCapacitySection } from './CephCapacitySection.tsx';
 import { ExtraStorageSection } from './ExtraStorageSection.tsx';
+import { hasCeph } from '../../model/extraStorage.ts';
 
 export function StorageStep() {
   const storage = useProject((s) => s.config.storage);
@@ -43,6 +44,7 @@ export function StorageStep() {
   const nodeCount = useProject((s) => s.config.cluster.nodeCount);
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
   const update = useProject((s) => s.updateStorage);
+  const ceph = useProject((s) => hasCeph(s.config));
   const nvme = isNvme(storage.sharedBlockProtocol);
   const mirror = storage.sanMirror;
   const metro = isMetro(storage);
@@ -222,7 +224,7 @@ export function StorageStep() {
         </SubPanel>
       </FormSection>
 
-      {storage.primary === 'ceph' && <CephCapacitySection />}
+      {ceph && <CephCapacitySection />}
 
       <ExtraStorageSection />
 

@@ -53,7 +53,7 @@ export function PortStrip({ simulated = true }: { simulated?: boolean }) {
 
   const describe = (p: StripPort) =>
     ts.portTitle(
-      p.name,
+      p.storage ? `${p.name} (${p.storage})` : p.name,
       p.speedLabel,
       (p.traffic.length ? p.traffic.map((x) => legend[x]).join(', ') : ts.portUnused) +
         (p.lost ? `, ${ts.portLost}` : ''),
@@ -220,7 +220,7 @@ export function PortStrip({ simulated = true }: { simulated?: boolean }) {
             <svg width="8" height="8" aria-hidden>
               <rect width="8" height="8" fill={`url(#${hatch})`} />
             </svg>
-            {ts.hbaLegend(hbas[0]!.speedLabel)}
+            {ts.hbaLegend([...new Set(hbas.map((p) => p.speedLabel))].join(', '))}
           </li>
         )}
       </ul>
