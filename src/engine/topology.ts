@@ -1,11 +1,20 @@
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
-import { cephCapacity, formatTb } from './cephCapacity.ts';
+import { cephCapacity, formatTb, osdLayout } from './cephCapacity.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { WizardStep } from '../lib/hashNav.ts';
 import { planNetwork, type Link, type LinkPurpose, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp } from './networkRenderer.ts';
+import {
+  QDEVICE_SWITCH,
+  backupSwitch,
+  simulateSwitchFailure,
+  switchCabling,
+  switchLetter,
+  switchesOf,
+  type SwitchFailure,
+} from './switchFailure.ts';
 
 /**
  * Layout model for the live topology diagram. Pure: positions are computed here (and
@@ -21,12 +30,42 @@ export interface Pt {
   y: number;
 }
 
-interface Tagged {
+/** Kinds of traffic the diagram can be filtered by (the legend's entries). */
+export type Traffic = 'vm' | 'management' | 'corosync' | 'storage' | 'ceph' | 'backup' | 'witness';
+export const TRAFFIC: readonly Traffic[] = [
+  'vm',
+  'management',
+  'corosync',
+  'storage',
+  'ceph',
+  'backup',
+  'witness',
+];
+const isTraffic = (tone: Tone): tone is Traffic => (TRAFFIC as readonly string[]).includes(tone);
+
+/** What a part carries, for the traffic filter and hover highlighting. */
+export interface Carries {
+  /** Traffic it carries; defaults to its tone (a bond can carry several). */
+  traffic?: Traffic[];
+  /** The uplink (or `mesh`) it belongs to, so hovering one highlights all of its lines. */
+  link?: string;
+}
+
+/** The traffic a part carries: its own list, else its tone when that is a kind of traffic. */
+export function trafficOf(part: Carries & { tone: Tone }): Traffic[] {
+  return part.traffic ?? (isTraffic(part.tone) ? [part.tone] : []);
+}
+
+interface Tagged extends Carries {
   steps: WizardStep[];
+  /** Cut off by the simulated switch failure: drawn red and dashed. */
+  failed?: boolean;
 }
 
 export interface TopoBox extends Tagged {
   id: string;
+  /** Parts aligned under the servers (the Ceph box's OSDs per server). */
+  cells?: TopoCell[];
   x: number;
   y: number;
   w: number;
@@ -38,7 +77,7 @@ export interface TopoBox extends Tagged {
   dashed?: boolean;
 }
 
-export interface TopoRow {
+export interface TopoRow extends Carries {
   label: string;
   detail: string;
   tone: Tone;
@@ -46,6 +85,10 @@ export interface TopoRow {
 
 export interface TopoNode extends TopoBox {
   rows: TopoRow[];
+  /** Uplink ports on the top edge, one per lane. */
+  ports: TopoPort[];
+  /** Narrow card: the address goes under the name instead of beside it. */
+  stacked?: boolean;
 }
 
 export interface TopoEdge extends Tagged {
@@ -58,25 +101,75 @@ export interface TopoEdge extends Tagged {
   label?: { at: Pt; text: string };
 }
 
+/**
+ * One uplink (a bond or a port) as a horizontal lane between the switches and the servers:
+ * the switches drop onto it, every server rises to it from its port. Only straight lines.
+ */
+export interface TopoLane extends Tagged {
+  id: string;
+  y: number;
+  /** Where the line starts (right of its label) and ends. */
+  x1: number;
+  x2: number;
+  /** e.g. `bond1 2×25G`; `detail` lists what it carries (wide layout only). */
+  label: string;
+  detail?: string;
+  tone: Tone;
+  dashed?: boolean;
+}
+
+/** A connection point: a dot where a drop or riser meets a lane. */
+export interface TopoJunction extends Tagged {
+  x: number;
+  y: number;
+  tone: Tone;
+}
+
+/** A port on the top edge of a server card, where its riser starts. */
+export interface TopoPort extends Carries {
+  failed?: boolean;
+  x: number;
+  label: string;
+  tone: Tone;
+}
+
+/** A part of a box aligned under one server (e.g. its OSDs in the Ceph box). */
+export interface TopoCell {
+  x: number;
+  w: number;
+  text: string;
+}
+
 export interface Topology {
   width: number;
   height: number;
+  /** Wide layout: lane labels say what they carry, side boxes sit next to the switches. */
+  wide: boolean;
   boxes: TopoBox[];
   nodes: TopoNode[];
   edges: TopoEdge[];
+  lanes: TopoLane[];
+  junctions: TopoJunction[];
   /** Nodes not drawn individually (large clusters). */
   hiddenNodes: number;
+  /** One entry per switch, for the "switch fails" buttons. */
+  switchFailures: { index: number; label: string }[];
+  /** The simulated failure, when one was asked for. */
+  failure?: SwitchFailure;
   caption: string;
-  legend: { tone: Tone; label: string }[];
+  legend: { tone: Traffic; label: string }[];
 }
 
-const WIDTH = 760;
 const PAD = 16;
-const SWITCH_Y = 16;
 const SWITCH_H = 48;
-const NODE_Y = 150;
+const SIDE_H = 40;
+const LANE_GAP = 26;
 const ROW_H = 17;
 const MAX_DRAWN = 4;
+/** Narrowest server card (wide / narrow layout); below this fewer servers are drawn. */
+const MIN_NODE_W = { wide: 112, narrow: 84 };
+/** From this width lane labels say what each lane carries and side boxes flank the switches. */
+const WIDE = 680;
 
 const PURPOSE_TONE: Record<LinkPurpose, Tone> = {
   frontend: 'vm',
@@ -117,120 +210,155 @@ function linkDetail(l: Link, plan: NetworkPlan, t: TopologyTexts): string {
   return roles.join(', ');
 }
 
+export interface TopologyOptions {
+  /** Width to lay out for, in CSS pixels (the diagram's real width, so text keeps its size). */
+  width?: number;
+  /** Simulate this switch (0 = A) failing. */
+  failedSwitch?: number | null;
+}
+
 export function buildTopology(
   config: ProjectConfig,
   plan: NetworkPlan = planNetwork(config),
   locale: Locale = 'en',
+  { width = 760, failedSwitch = null }: TopologyOptions = {},
 ): Topology {
+  const W = Math.max(360, Math.round(width));
+  const wide = W >= WIDE;
   const t = MESSAGES[locale].engine.topology;
   const num = MESSAGES[locale].common.num;
   const d = plan.derived;
   const allHosts = allNodes(config);
   const { storage, backup, network, cluster } = config;
   const redundant = network.switch.redundantSwitches;
+  const swCount = redundant ? 2 : 1;
   const boxes: TopoBox[] = [];
   const edges: TopoEdge[] = [];
+  const lanes: TopoLane[] = [];
+  const junctions: TopoJunction[] = [];
+  const uplinks = plan.links.filter((l) => !l.purposes.includes('unused'));
+  const unused = plan.links.filter((l) => l.purposes.includes('unused'));
+  const cephPublic = storage.primary === 'ceph';
 
-  // ---- Side columns: witness on the left, backup on the right of the switch row
-  const sideW = 150;
+  // ---- Side boxes: the witness, the backup target(s) and the offsite copy
   const showWitness = d.isCluster && (d.hasQDevice || d.isEvenNodeCount);
-  if (showWitness) {
-    boxes.push({
-      id: 'qdevice',
-      x: PAD,
-      y: SWITCH_Y,
-      w: sideW,
-      h: SWITCH_H,
-      title: d.hasQDevice ? t.qdevice.title : t.qdevice.missingTitle,
-      sub: d.hasQDevice ? cluster.qdeviceAddress || 'corosync-qnetd' : t.qdevice.missingSub,
-      tone: d.hasQDevice ? 'witness' : 'danger',
-      dashed: !d.hasQDevice,
-      steps: ['cluster'],
-    });
-  }
-  const backupBoxes: TopoBox[] = [];
+  const witness: TopoBox | null = showWitness
+    ? {
+        id: 'qdevice',
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+        title: d.hasQDevice ? t.qdevice.title : t.qdevice.missingTitle,
+        sub: d.hasQDevice ? cluster.qdeviceAddress || 'corosync-qnetd' : t.qdevice.missingSub,
+        tone: d.hasQDevice ? 'witness' : 'danger',
+        traffic: ['witness'],
+        dashed: !d.hasQDevice,
+        steps: ['cluster'],
+      }
+    : null;
+  const backups: TopoBox[] = [];
+  const side = (id: string, title: string, sub: string, tone: Tone, dashed = false): TopoBox => ({
+    id,
+    x: 0,
+    y: 0,
+    w: 0,
+    h: 0,
+    title,
+    sub,
+    tone,
+    traffic: ['backup'],
+    dashed,
+    steps: ['backup'],
+  });
   if (d.usesPbs) {
     const placement = backup.pbsPlacement;
-    backupBoxes.push({
-      id: 'pbs',
-      x: 0,
-      y: 0,
-      w: sideW,
-      h: 0,
-      title: placement === 'vm' ? t.pbs.vmTitle : t.pbs.title,
-      sub:
-        placement === 'vm'
-          ? t.pbs.vmSub
-          : placement === 'remote'
-            ? t.pbs.remoteSub
-            : t.pbs.dedicatedSub,
-      tone: placement === 'vm' ? 'danger' : 'backup',
-      dashed: placement === 'vm',
-      steps: ['backup'],
-    });
+    const vm = placement === 'vm';
+    backups.push(
+      side(
+        'pbs',
+        vm ? t.pbs.vmTitle : t.pbs.title,
+        vm ? t.pbs.vmSub : placement === 'remote' ? t.pbs.remoteSub : t.pbs.dedicatedSub,
+        vm ? 'danger' : 'backup',
+        vm,
+      ),
+    );
   }
-  if (d.usesVeeam) {
-    backupBoxes.push({
-      id: 'veeam',
-      x: 0,
-      y: 0,
-      w: sideW,
-      h: 0,
-      title: t.veeam.title,
-      sub: t.veeam.sub,
-      tone: 'backup',
-      steps: ['backup'],
-    });
-  }
-  if (!d.hasBackup) {
-    backupBoxes.push({
-      id: 'no-backup',
-      x: 0,
-      y: 0,
-      w: sideW,
-      h: 0,
-      title: t.noBackup.title,
-      sub: t.noBackup.sub,
-      tone: 'danger',
-      dashed: true,
-      steps: ['backup'],
-    });
-  }
-  const bh = backupBoxes.length > 1 ? 30 : SWITCH_H;
-  backupBoxes.forEach((b, i) => {
-    b.x = WIDTH - PAD - sideW;
-    b.y = SWITCH_Y + i * (bh + 6);
-    b.h = bh;
-    boxes.push(b);
-  });
-  if (d.hasBackup && backup.offsiteCopy) {
-    const last = backupBoxes.at(-1)!;
-    boxes.push({
-      id: 'offsite',
-      x: last.x + 20,
-      y: last.y + last.h + 22,
-      w: sideW - 20,
-      h: 26,
-      title: t.offsite,
-      tone: 'backup',
-      dashed: true,
-      steps: ['backup'],
-    });
-    edges.push({
-      id: 'offsite-sync',
-      d: `M${last.x + 30} ${last.y + last.h} V${last.y + last.h + 22}`,
-      tone: 'backup',
-      dashed: true,
-      steps: ['backup'],
-    });
-  }
+  if (d.usesVeeam) backups.push(side('veeam', t.veeam.title, t.veeam.sub, 'backup'));
+  if (!d.hasBackup)
+    backups.push(side('no-backup', t.noBackup.title, t.noBackup.sub, 'danger', true));
+  const offsite: TopoBox | null =
+    d.hasBackup && backup.offsiteCopy
+      ? { ...side('offsite', t.offsite, '', 'backup', true), sub: undefined }
+      : null;
+  /** Backup boxes that are reached over the network (not a VM, not "no backup"). */
+  const linked = (b: TopoBox) =>
+    b.id !== 'no-backup' && !(b.id === 'pbs' && backup.pbsPlacement === 'vm');
 
-  // ---- Switches in the middle
-  const midL = PAD + (showWitness ? sideW + 24 : 0);
-  const midR = WIDTH - PAD - (backupBoxes.length ? sideW + 24 : 0);
-  const swCount = redundant ? 2 : 1;
-  const swGap = 24;
-  const swW = Math.min(220, (midR - midL - swGap * (swCount - 1)) / swCount);
+  // ---- Vertical bands: (narrow: side row) · switches · lanes · servers · storage
+  let top = 16;
+  const narrowSides = !wide && (witness !== null || backups.length > 0);
+  if (narrowSides) {
+    const row = [...(witness ? [witness] : []), ...backups, ...(offsite ? [offsite] : [])];
+    const gap = 12;
+    const bw = (W - 2 * PAD - gap * (row.length - 1)) / row.length;
+    row.forEach((b, i) => Object.assign(b, { x: PAD + i * (bw + gap), y: top, w: bw, h: SIDE_H }));
+    boxes.push(...row);
+    if (offsite) {
+      const from = backups.at(-1)!;
+      edges.push({
+        id: 'offsite-sync',
+        d: `M${from.x + from.w} ${from.y + from.h / 2} H${offsite.x}`,
+        tone: 'backup',
+        dashed: true,
+        steps: ['backup'],
+      });
+    }
+    top += SIDE_H + 26;
+  }
+  const switchY = top;
+  const gutter = wide ? 150 : 54;
+  const areaL = PAD + gutter;
+  const areaR = W - PAD;
+
+  // ---- Switches (wide: witness to the left, backups to the right)
+  const sideW = 150;
+  let midL = areaL;
+  let midR = areaR;
+  if (wide) {
+    if (witness) {
+      Object.assign(witness, { x: PAD, y: switchY, w: sideW, h: SWITCH_H });
+      boxes.push(witness);
+      midL = Math.max(areaL, PAD + sideW + 28);
+    }
+    if (backups.length) {
+      const bh = backups.length > 1 ? 30 : SWITCH_H;
+      backups.forEach((b, i) =>
+        Object.assign(b, { x: W - PAD - sideW, y: switchY + i * (bh + 6), w: sideW, h: bh }),
+      );
+      boxes.push(...backups);
+      midR = W - PAD - sideW - 28;
+      if (offsite) {
+        const last = backups.at(-1)!;
+        Object.assign(offsite, {
+          x: last.x + 20,
+          y: last.y + last.h + 22,
+          w: sideW - 20,
+          h: 26,
+        });
+        boxes.push(offsite);
+        edges.push({
+          id: 'offsite-sync',
+          d: `M${last.x + 30} ${last.y + last.h} V${offsite.y}`,
+          tone: 'backup',
+          dashed: true,
+          steps: ['backup'],
+        });
+      }
+    }
+  }
+  const swGap = 28;
+  const swW = Math.min(230, (midR - midL - swGap * (swCount - 1)) / swCount);
   const swTotal = swW * swCount + swGap * (swCount - 1);
   const swX0 = midL + (midR - midL - swTotal) / 2;
   const caps = [
@@ -240,7 +368,7 @@ export function buildTopology(
   const switches: TopoBox[] = Array.from({ length: swCount }, (_, i) => ({
     id: `switch${i}`,
     x: swX0 + i * (swW + swGap),
-    y: SWITCH_Y,
+    y: switchY,
     w: swW,
     h: SWITCH_H,
     title: swCount === 2 ? t.switchTitleRedundant('AB'[i]!) : t.switchTitle,
@@ -259,49 +387,81 @@ export function buildTopology(
       steps: ['network'],
     });
   }
-  // Witness and backup hang off the switch row.
-  if (showWitness) {
-    const q = boxes.find((b) => b.id === 'qdevice')!;
-    edges.push({
-      id: 'qdevice-link',
-      d: `M${q.x + q.w} ${q.y + q.h / 2} H${switches[0]!.x}`,
-      tone: d.hasQDevice ? 'witness' : 'danger',
-      dashed: !d.hasQDevice,
-      steps: ['cluster'],
-      label: d.hasQDevice
-        ? { at: { x: (q.x + q.w + switches[0]!.x) / 2, y: q.y + q.h / 2 - 5 }, text: 'TCP 5403' }
-        : undefined,
-    });
+
+  // Witness and backups reach the switches: beside them (wide) or from the row above.
+  const first = switches[0]!;
+  const last = switches.at(-1)!;
+  if (witness) {
+    const tone = d.hasQDevice ? 'witness' : 'danger';
+    const dashed = !d.hasQDevice;
+    if (wide)
+      edges.push({
+        id: 'qdevice-link',
+        d: `M${witness.x + witness.w} ${switchY + SWITCH_H / 2} H${first.x}`,
+        tone,
+        traffic: ['witness'],
+        dashed,
+        steps: ['cluster'],
+      });
+    else {
+      const cx = witness.x + witness.w / 2;
+      const tx = Math.min(Math.max(cx, first.x + 14), first.x + first.w - 14);
+      edges.push({
+        id: 'qdevice-link',
+        d: `M${cx} ${witness.y + witness.h} V${switchY - 16} H${tx} V${switchY}`,
+        tone,
+        traffic: ['witness'],
+        dashed,
+        steps: ['cluster'],
+      });
+    }
   }
-  backupBoxes
-    .filter((b) => b.id !== 'no-backup' && !(b.id === 'pbs' && backup.pbsPlacement === 'vm'))
-    .forEach((b) => {
-      const sw = switches.at(-1)!;
+  backups.filter(linked).forEach((b, i) => {
+    if (wide) {
       edges.push({
         id: `${b.id}-link`,
-        d: `M${b.x} ${b.y + b.h / 2} H${sw.x + sw.w}`,
+        // A lower box still meets the switch's side, not the empty space below it.
+        d: `M${b.x} ${Math.min(b.y + b.h / 2, switchY + SWITCH_H - 8)} H${last.x + last.w}`,
         tone: 'backup',
         dashed: b.id === 'pbs' && backup.pbsPlacement === 'remote',
         steps: ['backup'],
       });
+      return;
+    }
+    const cx = b.x + b.w / 2;
+    const tx = Math.min(Math.max(cx, last.x + 14 + i * 8), last.x + last.w - 14 - i * 8);
+    edges.push({
+      id: `${b.id}-link`,
+      d: `M${cx} ${b.y + b.h} V${switchY - 9} H${tx} V${switchY}`,
+      tone: 'backup',
+      dashed: b.id === 'pbs' && backup.pbsPlacement === 'remote',
+      steps: ['backup'],
     });
+  });
 
-  // ---- Nodes
-  const drawnCount = d.nodeCount > MAX_DRAWN ? MAX_DRAWN - 1 : d.nodeCount;
-  const hosts = allHosts.slice(0, drawnCount);
+  // ---- Lanes, one per uplink
+  // Below the switches and anything beside them (the offsite copy hangs lower).
+  const laneTop = Math.max(switchY + SWITCH_H, ...boxes.map((b) => b.y + b.h)) + 28;
+  const laneY = (li: number) => laneTop + li * LANE_GAP;
+  const nodeY = uplinks.length ? laneY(uplinks.length - 1) + 32 : switchY + SWITCH_H + 40;
+
+  // ---- Servers
+  const gap = wide ? 20 : 12;
+  const minW = wide ? MIN_NODE_W.wide : MIN_NODE_W.narrow;
+  const fits = Math.floor((areaR - areaL + gap) / (minW + gap));
+  const maxDrawn = Math.max(2, Math.min(MAX_DRAWN, fits));
+  const drawnCount = d.nodeCount > maxDrawn ? maxDrawn - 1 : d.nodeCount;
   const hiddenNodes = d.nodeCount - drawnCount;
   const slots = drawnCount + (hiddenNodes > 0 ? 1 : 0);
-  const gap = 24;
-  const nodeW = Math.min(230, (WIDTH - 2 * PAD - gap * (slots - 1)) / slots);
-  const rowX0 = (WIDTH - (nodeW * slots + gap * (slots - 1))) / 2;
-  const uplinks = plan.links.filter((l) => !l.purposes.includes('unused'));
-  const unused = plan.links.filter((l) => l.purposes.includes('unused'));
-
+  const nodeW = Math.min(240, (areaR - areaL - gap * (slots - 1)) / slots);
+  const rowX0 = areaL + (areaR - areaL - (nodeW * slots + gap * (slots - 1))) / 2;
   const rows: TopoRow[] = [
     ...uplinks.map((l) => ({
       label: linkLabel(l),
       detail: linkDetail(l, plan, t),
       tone: linkTone(l),
+      traffic: linkTraffic(l, plan, cephPublic),
+      link: l.name,
     })),
     ...(plan.mesh
       ? [
@@ -309,6 +469,7 @@ export function buildTopology(
             label: plan.mesh.ports.join(' '),
             detail: plan.mesh.role === 'cephPublic' ? t.meshRow.ceph : t.meshRow.storage,
             tone: 'ceph' as Tone,
+            link: 'mesh',
           },
         ]
       : []),
@@ -318,150 +479,212 @@ export function buildTopology(
       tone: 'muted' as Tone,
     })),
   ];
-  const nodeH = 40 + rows.length * ROW_H + 6;
-
-  const nodes: TopoNode[] = hosts.map((h, i) => ({
-    id: `node${h.index}`,
-    x: rowX0 + i * (nodeW + gap),
-    y: NODE_Y,
-    w: nodeW,
-    h: nodeH,
-    title: h.hostname,
-    sub: roleIp(plan, 'management', h) ?? '',
-    tone: 'muted',
-    rows,
-    steps: ['cluster'],
-  }));
+  const stacked = nodeW < 150;
+  const nodeH = 40 + (stacked ? 12 : 0) + rows.length * ROW_H + 6;
+  const portX = (x: number, w: number, i: number, n: number) => x + ((i + 1) * w) / (n + 1);
+  const nodes: TopoNode[] = allHosts.slice(0, drawnCount).map((h, i) => {
+    const x = rowX0 + i * (nodeW + gap);
+    return {
+      id: `node${h.index}`,
+      x,
+      y: nodeY,
+      w: nodeW,
+      h: nodeH,
+      title: h.hostname,
+      sub: roleIp(plan, 'management', h) ?? '',
+      tone: 'muted',
+      rows,
+      stacked,
+      ports: uplinks.map((l, li) => ({
+        x: portX(x, nodeW, li, uplinks.length),
+        label: l.name,
+        tone: linkTone(l),
+        traffic: linkTraffic(l, plan, cephPublic),
+        link: l.name,
+      })),
+      steps: ['cluster'],
+    };
+  });
+  const drawnNodes = [...nodes];
   if (hiddenNodes > 0) {
-    const last = allHosts.at(-1)!;
     nodes.push({
       id: 'more',
       x: rowX0 + drawnCount * (nodeW + gap),
-      y: NODE_Y,
+      y: nodeY,
       w: nodeW,
       h: nodeH,
       title: t.moreNodes(hiddenNodes),
-      sub: `… ${last.hostname}`,
+      sub: `… ${allHosts.at(-1)!.hostname}`,
       tone: 'muted',
       dashed: true,
       rows: [],
+      ports: [],
       steps: ['cluster'],
     });
   }
 
-  // Uplinks: one line per link and switch it reaches (bonds split across both switches).
-  const drawnNodes = nodes.filter((n) => n.id !== 'more');
-  const perSwitch = new Map<number, number>();
-  const targets: { node: TopoNode; li: number; link: Link; sw: number }[] = [];
-  drawnNodes.forEach((node) => {
-    uplinks.forEach((link, li) => {
-      const sws =
-        swCount === 2 && link.kind === 'bond' && link.members.length > 1 ? [0, 1] : [li % swCount];
-      for (const sw of sws) {
-        targets.push({ node, li, link, sw });
-        perSwitch.set(sw, (perSwitch.get(sw) ?? 0) + 1);
-      }
+  // ---- Wiring: switch drops and server risers, all straight
+  const nodePortXs = drawnNodes.flatMap((n) => n.ports.map((p) => p.x));
+  /** Moves a switch port off any server port, so a drop never hides a riser. */
+  const clear = (x: number, min: number, max: number) => {
+    let out = x;
+    for (let k = 0; k < 8 && nodePortXs.some((p) => Math.abs(p - out) < 5); k++)
+      out = out + 7 <= max ? out + 7 : Math.max(min, out - 14);
+    return out;
+  };
+  // The cabling the plan prescribes (prep.switches), so the failure simulation is real.
+  const cabling = switchCabling(config, plan);
+  const reach = uplinks.map((l) => switchesOf(cabling, l.name));
+  const laneXs: number[][] = uplinks.map(() => []);
+  switches.forEach((s, si) => {
+    const mine = uplinks.map((_, li) => li).filter((li) => reach[li]!.includes(si));
+    mine.forEach((li, k) => {
+      const link = uplinks[li]!;
+      const x = clear(portX(s.x, s.w, k, mine.length), s.x + 8, s.x + s.w - 8);
+      const y = laneY(li);
+      const steps = linkSteps(link);
+      const carries = { traffic: linkTraffic(link, plan, cephPublic), link: link.name };
+      edges.push({
+        ...carries,
+        id: `sw${si}-${link.name}`,
+        d: `M${x} ${s.y + s.h} V${y}`,
+        tone: linkTone(link),
+        dashed: link.bondMode === 'active-backup' && si === 1,
+        width: link.kind === 'bond' ? 2 : 1.5,
+        steps,
+      });
+      junctions.push({ x, y, tone: linkTone(link), steps, ...carries });
+      laneXs[li]!.push(x);
     });
   });
-  const used = new Map<number, number>();
-  // Sort by x so lines into each switch do not cross more than necessary.
-  const portX = (node: TopoNode, li: number) => node.x + ((li + 1) * node.w) / (uplinks.length + 1);
-  targets
-    .sort((a, b) => portX(a.node, a.li) - portX(b.node, b.li))
-    .forEach(({ node, li, link, sw }) => {
-      const s = switches[sw]!;
-      const n = perSwitch.get(sw)!;
-      const k = used.get(sw) ?? 0;
-      used.set(sw, k + 1);
-      const tx = s.x + 10 + ((k + 0.5) * (s.w - 20)) / n;
-      const ty = s.y + s.h;
-      const px = portX(node, li);
-      const py = node.y;
-      const my = (ty + py) / 2;
+  drawnNodes.forEach((n) =>
+    uplinks.forEach((link, li) => {
+      const x = n.ports[li]!.x;
+      const y = laneY(li);
+      const steps = linkSteps(link);
+      const carries = { traffic: linkTraffic(link, plan, cephPublic), link: link.name };
       edges.push({
-        id: `${node.id}-${link.name}-sw${sw}`,
-        d: `M${px} ${py} C${px} ${my} ${tx} ${my} ${tx} ${ty}`,
+        ...carries,
+        id: `${n.id}-${link.name}`,
+        d: `M${x} ${n.y} V${y}`,
         tone: linkTone(link),
-        dashed: link.bondMode === 'active-backup' && sw === 1,
         width: link.kind === 'bond' ? 2 : 1.5,
-        steps: [...new Set(link.purposes.flatMap((p) => PURPOSE_STEPS[p]))],
+        steps,
       });
+      junctions.push({ x, y, tone: linkTone(link), steps, ...carries });
+      laneXs[li]!.push(x);
+    }),
+  );
+  const more = nodes.find((n) => n.id === 'more');
+  uplinks.forEach((link, li) => {
+    const x1 = PAD + gutter - 6;
+    const x2 = Math.max(x1 + 12, ...laneXs[li]!, more ? more.x + 24 : 0);
+    lanes.push({
+      id: `lane-${link.name}`,
+      y: laneY(li),
+      x1,
+      x2,
+      label: wide ? linkLabel(link) : link.name,
+      detail: wide ? linkDetail(link, plan, t) : undefined,
+      tone: linkTone(link),
+      traffic: linkTraffic(link, plan, cephPublic),
+      link: link.name,
+      steps: linkSteps(link),
     });
+  });
 
-  // ---- Below the nodes: mesh, replication, Ceph, SAN/NAS
-  let y = NODE_Y + nodeH + 14;
+  // ---- Below the servers: mesh, replication, Ceph, SAN/NAS (straight lines only)
+  const bottom = nodeY + nodeH;
+  let y = bottom + 16;
   const center = (n: TopoNode) => n.x + n.w / 2;
 
   if (plan.mesh) {
-    const depthStep = 16;
-    const pairs = plan.mesh.cabling.filter((c) => c.a.node <= drawnCount && c.b.node <= drawnCount);
+    const mesh = plan.mesh;
+    const np = mesh.ports.length;
+    const pairs = mesh.cabling.filter((c) => c.a.node <= drawnCount && c.b.node <= drawnCount);
     pairs.forEach((c, i) => {
       const a = drawnNodes[c.a.node - 1]!;
       const b = drawnNodes[c.b.node - 1]!;
-      const span = c.b.node - c.a.node;
-      const ax = center(a) - 12 + (c.a.node % 3) * 8;
-      const bx = center(b) - 12 + (c.b.node % 3) * 8;
-      const depth = 14 + span * depthStep;
+      const ax = portX(a.x, a.w, Math.max(0, mesh.ports.indexOf(c.a.port)), np);
+      const bx = portX(b.x, b.w, Math.max(0, mesh.ports.indexOf(c.b.port)), np);
+      const ty = bottom + 14 + i * 10;
       edges.push({
         id: `mesh-${i}`,
-        d: `M${ax} ${NODE_Y + nodeH} C${ax} ${NODE_Y + nodeH + depth} ${bx} ${NODE_Y + nodeH + depth} ${bx} ${NODE_Y + nodeH}`,
+        link: 'mesh',
+        d: `M${ax} ${bottom} V${ty} H${bx} V${bottom}`,
         tone: 'ceph',
         width: 2,
         steps: ['storage', 'network'],
       });
     });
-    const maxSpan = Math.max(1, ...pairs.map((c) => c.b.node - c.a.node));
-    y = NODE_Y + nodeH + 14 + maxSpan * depthStep + 10;
+    y = bottom + 14 + Math.max(1, pairs.length) * 10 + 8;
     boxes.push({
       id: 'mesh-label',
       x: PAD,
       y,
-      w: WIDTH - 2 * PAD,
+      w: W - 2 * PAD,
       h: 0,
-      title: t.meshLabel(MESSAGES[locale].common.labels.meshMode[plan.mesh.mode]),
+      title: t.meshLabel(MESSAGES[locale].common.labels.meshMode[mesh.mode]),
       tone: 'ceph',
       steps: ['storage', 'network'],
     });
-    y += 16;
+    y += 20;
   }
 
   if (storage.primary === 'zfs-replication' && d.isCluster && drawnNodes.length > 1) {
+    const a = drawnNodes[0]!;
     for (let i = 1; i < drawnNodes.length; i++) {
-      const a = drawnNodes[0]!;
       const b = drawnNodes[i]!;
-      const depth = 12 + i * 12;
+      const ax = center(a) + 12 + (i - 1) * 8;
+      const bx = center(b) - 12;
+      const ty = y + i * 10;
       edges.push({
         id: `repl-${i}`,
-        d: `M${center(a) + 20} ${NODE_Y + nodeH} C${center(a) + 20} ${y + depth} ${center(b) - 20} ${y + depth} ${center(b) - 20} ${NODE_Y + nodeH}`,
+        d: `M${ax} ${bottom} V${ty} H${bx} V${bottom}`,
         tone: 'storage',
         dashed: true,
         steps: ['storage'],
       });
     }
-    y += 12 + drawnNodes.length * 12;
+    y += drawnNodes.length * 10 + 6;
     boxes.push({
       id: 'repl-label',
       x: PAD,
       y,
-      w: WIDTH - 2 * PAD,
+      w: W - 2 * PAD,
       h: 0,
       title: t.replicationLabel,
       tone: 'storage',
       steps: ['storage'],
     });
-    y += 16;
+    y += 20;
   }
+
+  const span = () => {
+    const l = nodes[0]!;
+    const r = nodes.at(-1)!;
+    return { x: l.x, w: r.x + r.w - l.x };
+  };
 
   if (storage.primary === 'ceph') {
     const cap = cephCapacity(config);
-    const first = nodes[0]!;
-    const last = nodes.at(-1)!;
+    const { x, w } = span();
+    const cells: TopoCell[] = nodes.map((n, i) => {
+      if (n.id === 'more') return { x: n.x + 6, w: n.w - 12, text: '…' };
+      const layout = osdLayout(config, i + 1);
+      return {
+        x: n.x + 6,
+        w: n.w - 12,
+        text: t.osdCell(n.title, layout.osdsPerNode, num(formatTb(layout.osdSizeTb))),
+      };
+    });
     boxes.push({
       id: 'ceph',
-      x: first.x,
+      x,
       y,
-      w: last.x + last.w - first.x,
-      h: 34,
+      w,
+      h: 70,
+      cells,
       title: t.cephTitle(d.nodeCount),
       sub: t.cephSub(cap.osdCount, num(formatTb(cap.usableTb)), cap.size, cap.minSize),
       tone: d.nodeCount < 3 ? 'danger' : 'ceph',
@@ -473,23 +696,22 @@ export function buildTopology(
       drawnNodes.forEach((n) =>
         edges.push({
           id: `${n.id}-osd`,
-          d: `M${center(n)} ${NODE_Y + nodeH} V${y}`,
+          d: `M${center(n)} ${bottom} V${y}`,
           tone: 'ceph',
-          width: 1,
+          width: 1.5,
           steps: ['storage'],
         }),
       );
-    y += 34 + 14;
+    y += 70 + 14;
   }
 
   if (storage.primary === 'shared-block' || storage.primary === 'shared-file') {
     const block = storage.primary === 'shared-block';
-    const w = 260;
-    const bx = (WIDTH - w) / 2;
-    const by = y + 26;
+    const { x, w } = span();
+    const by = y + 22;
     boxes.push({
       id: 'shared-storage',
-      x: bx,
+      x,
       y: by,
       w,
       h: 40,
@@ -503,14 +725,13 @@ export function buildTopology(
       tone: 'storage',
       steps: ['storage'],
     });
-    drawnNodes.forEach((n, i) => {
-      const tx = bx + ((i + 0.5) * w) / drawnNodes.length;
-      const paths = block ? Math.min(storage.multipathPaths, 2) : 1;
+    const paths = block ? Math.min(storage.multipathPaths, 2) : 1;
+    drawnNodes.forEach((n) => {
       for (let p = 0; p < paths; p++) {
         const px = center(n) + (p - (paths - 1) / 2) * 10;
         edges.push({
           id: `${n.id}-san-${p}`,
-          d: `M${px} ${NODE_Y + nodeH} C${px} ${by - 10} ${tx + p * 6} ${y} ${tx + p * 6} ${by}`,
+          d: `M${px} ${bottom} V${by}`,
           tone: 'storage',
           width: 1.5,
           steps: ['storage'],
@@ -525,27 +746,49 @@ export function buildTopology(
       id: 'local-label',
       x: PAD,
       y,
-      w: WIDTH - 2 * PAD,
+      w: W - 2 * PAD,
       h: 0,
       title: t.localLabel,
       tone: 'muted',
       steps: ['storage'],
     });
-    y += 16;
+    y += 20;
   }
 
-  const height = Math.max(y + 8, NODE_Y + nodeH + 24);
+  const sideBottom = Math.max(0, ...boxes.map((b) => b.y + b.h));
+  const height = Math.max(y + 8, bottom + 24, sideBottom + 12);
 
-  const tonesUsed = new Set<Tone>(uplinks.map(linkTone));
-  if (plan.mesh || storage.primary === 'ceph') tonesUsed.add('ceph');
-  if (storage.primary !== 'ceph') tonesUsed.add('storage');
-  const LEGEND: { tone: Tone; label: string }[] = [
-    { tone: 'vm', label: t.legend.vm },
-    { tone: 'management', label: t.legend.management },
-    { tone: 'corosync', label: t.legend.corosync },
-    { tone: 'storage', label: t.legend.storage },
-    { tone: 'ceph', label: t.legend.ceph },
-  ];
+  // The legend lists (and filters by) only the traffic something in the drawing carries.
+  const used = new Set<Traffic>(
+    [...lanes, ...edges, ...boxes, ...nodes.flatMap((n) => n.rows)].flatMap(trafficOf),
+  );
+
+  // ---- Simulated switch failure: mark what it cuts off
+  const failure =
+    failedSwitch !== null && failedSwitch >= 0 && failedSwitch < swCount
+      ? simulateSwitchFailure(config, plan, failedSwitch, locale)
+      : undefined;
+  if (failure) {
+    const f = failure.failed;
+    Object.assign(switches[f]!, { failed: true, sub: t.failure.failedSub });
+    const cut = new Set<string>(['isl']);
+    if (f === QDEVICE_SWITCH) cut.add('qdevice-link');
+    if (f === backupSwitch(config)) for (const b of backups) cut.add(`${b.id}-link`);
+    const down = (link?: string) => link !== undefined && failure.links[link] === 'down';
+    for (const e of edges)
+      if (cut.has(e.id) || e.id.startsWith(`sw${f}-`) || down(e.link)) e.failed = true;
+    for (const j of junctions) if (down(j.link)) j.failed = true;
+    for (const n of nodes) for (const p of n.ports) if (down(p.link)) p.failed = true;
+    for (const lane of lanes) {
+      const link = uplinks.find((l) => l.name === lane.link);
+      if (!link) continue;
+      if (failure.links[link.name] === 'down') {
+        lane.failed = true;
+        lane.detail = t.failure.laneDown;
+      } else if (failure.links[link.name] === 'degraded')
+        lane.detail = t.failure.laneDegraded(failure.left[link.name]!, link.members.length);
+    }
+  }
 
   const caption = [
     d.isCluster
@@ -555,13 +798,47 @@ export function buildTopology(
   ].join(' · ');
 
   return {
-    width: WIDTH,
+    width: W,
     height,
+    wide,
     boxes,
     nodes,
     edges,
+    lanes,
+    junctions,
     hiddenNodes,
+    switchFailures: switches.map((_, i) => ({
+      index: i,
+      label: swCount === 1 ? t.failure.failsSingle : t.failure.fails(switchLetter(i)),
+    })),
+    failure,
     caption,
-    legend: LEGEND.filter((l) => tonesUsed.has(l.tone)),
+    legend: TRAFFIC.filter((tone) => used.has(tone)).map((tone) => ({
+      tone,
+      label: t.legend[tone],
+    })),
   };
+}
+
+/** Every kind of traffic a link carries (a bond often carries several). */
+function linkTraffic(link: Link, plan: NetworkPlan, cephPublic: boolean): Traffic[] {
+  const own = link.purposes.map((p) => PURPOSE_TONE[p]).filter((t): t is Traffic => isTraffic(t));
+  // A Corosync ring can ride on a link whose main purpose is something else (link1 on mgmt).
+  const ring = plan.assignments.some(
+    (a) => a.link === link.name && (a.role === 'corosync0' || a.role === 'corosync1'),
+  );
+  // With Ceph as primary storage the storage network is Ceph's public network.
+  const ceph = cephPublic && link.purposes.includes('storage');
+  return [
+    ...new Set<Traffic>([
+      ...own,
+      ...(ring ? (['corosync'] as const) : []),
+      ...(ceph ? (['ceph'] as const) : []),
+    ]),
+  ];
+}
+
+/** Wizard steps a link belongs to. */
+function linkSteps(link: Link): WizardStep[] {
+  return [...new Set(link.purposes.flatMap((p) => PURPOSE_STEPS[p]))];
 }

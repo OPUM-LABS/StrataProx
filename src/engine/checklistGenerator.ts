@@ -6,6 +6,7 @@ import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, roleSubnet, type NodeInfo } from './networkRenderer.ts';
 import { cephCapacity, describeHosts, describeLayout } from './cephCapacity.ts';
 import { SDN_ZONE_LABEL, renderSdnCommands } from './sdnGenerator.ts';
+import { switchCabling, switchLetter, uplinksOf } from './switchFailure.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 
@@ -114,9 +115,19 @@ const STEPS: StepDef[] = [
         x.plan.links.some((l) => l.mtu === 9000) && t.jumbo,
         t.portDescriptions,
       ].filter((i): i is string => typeof i === 'string');
+      if (!x.c.network.switch.redundantSwitches) return { title: t.title, detail: t.detail(items) };
+      // The cabling rule the topology diagram's failure simulation relies on.
+      const cabling = switchCabling(x.c, x.plan);
       return {
         title: t.title,
-        detail: t.detail(items),
+        detail: `${t.detail(items)} ${t.cablingNote}`,
+        commands: uplinksOf(x.plan)
+          .flatMap((l) =>
+            l.members.map((m, i) =>
+              t.cable(m.name, l.kind === 'bond' ? l.name : '', switchLetter(cabling[l.name]![i]!)),
+            ),
+          )
+          .join('\n'),
       };
     },
   },

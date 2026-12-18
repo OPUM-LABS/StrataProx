@@ -1,0 +1,168 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
+import type { Link, NetworkPlan } from './networkGenerator.ts';
+
+/**
+ * Which switch every uplink port goes to, and what a switch failure does to the cluster.
+ * Pure. The cabling rule is the one the plan tells the user to follow (prep.switches), so
+ * the failure simulation in the topology diagram matches the real cabling.
+ */
+
+/** The uplinks: every link that carries something (unused ports stay unplugged). */
+export const uplinksOf = (plan: NetworkPlan): Link[] =>
+  plan.links.filter((l) => !l.purposes.includes('unused'));
+
+export const switchCount = (config: ProjectConfig): number =>
+  config.network.switch.redundantSwitches ? 2 : 1;
+
+/** Switch letter (A, B) for a switch index. */
+export const switchLetter = (index: number): string => 'AB'[index] ?? String(index + 1);
+
+/**
+ * Switch index per member of every uplink, in member order.
+ *
+ * - One switch: everything goes to it.
+ * - Two switches: bond members alternate A, B, A, B (each bond survives either switch).
+ *   Single ports carrying the two Corosync rings go to different switches (link0 on A,
+ *   link1 on B), so one ring always survives. The other single ports are spread evenly.
+ */
+export function switchCabling(config: ProjectConfig, plan: NetworkPlan): Record<string, number[]> {
+  const out: Record<string, number[]> = {};
+  const uplinks = uplinksOf(plan);
+  if (switchCount(config) === 1) {
+    for (const l of uplinks) out[l.name] = l.members.map(() => 0);
+    return out;
+  }
+  const singles: Link[] = [];
+  for (const l of uplinks) {
+    if (l.members.length > 1) out[l.name] = l.members.map((_, i) => i % 2);
+    else singles.push(l);
+  }
+  const ringLink = (role: TrafficRole) => plan.assignments.find((a) => a.role === role)?.link;
+  const ring0 = ringLink('corosync0');
+  const ring1 = ringLink('corosync1');
+  const load = [0, 0];
+  const place = (l: Link, sw: number) => {
+    out[l.name] = [sw];
+    load[sw]!++;
+  };
+  const single0 = singles.find((l) => l.name === ring0);
+  const single1 = singles.find((l) => l.name === ring1 && l !== single0);
+  if (single0) place(single0, 0);
+  if (single1) place(single1, 1);
+  for (const l of singles)
+    if (l !== single0 && l !== single1) place(l, load[1]! < load[0]! ? 1 : 0);
+  return out;
+}
+
+/** Switches a link reaches (sorted, unique). */
+export const switchesOf = (cabling: Record<string, number[]>, link: string): number[] =>
+  [...new Set(cabling[link] ?? [])].sort();
+
+/** The external hosts' switch: the QDevice on A, the backup server on the last switch. */
+export const QDEVICE_SWITCH = 0;
+export const backupSwitch = (config: ProjectConfig): number => switchCount(config) - 1;
+
+export type LinkState = 'up' | 'degraded' | 'down';
+export type Severity = 'critical' | 'warning' | 'info';
+
+export interface FailureEffect {
+  severity: Severity;
+  text: string;
+}
+
+export interface SwitchFailure {
+  failed: number;
+  /** State of every uplink, by link name. */
+  links: Record<string, LinkState>;
+  /** Members left per link (for "1 of 2"). */
+  left: Record<string, number>;
+  /** outage: something stops; degraded: runs with less redundancy; ok: nothing changes. */
+  verdict: 'ok' | 'degraded' | 'outage';
+  effects: FailureEffect[];
+}
+
+/** What happens when switch `failed` (0 = A) goes down. */
+export function simulateSwitchFailure(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  failed: number,
+  locale: Locale = 'en',
+): SwitchFailure {
+  const t = MESSAGES[locale].engine.topology.failure;
+  const cabling = switchCabling(config, plan);
+  const links: Record<string, LinkState> = {};
+  const left: Record<string, number> = {};
+  for (const l of uplinksOf(plan)) {
+    const sw = cabling[l.name] ?? [];
+    const alive = sw.filter((s) => s !== failed).length;
+    left[l.name] = alive;
+    links[l.name] = alive === 0 ? 'down' : alive < sw.length ? 'degraded' : 'up';
+  }
+  // A role on the mesh (or on a link not in the plan) never depends on a switch.
+  const roleDown = (role: TrafficRole) => {
+    const a = plan.assignments.find((x) => x.role === role);
+    return a !== undefined && links[a.link] === 'down' ? a.link : null;
+  };
+  const effects: FailureEffect[] = [];
+  const add = (severity: Severity, text: string) => {
+    if (!effects.some((e) => e.text === text)) effects.push({ severity, text });
+  };
+
+  const ceph = config.storage.primary === 'ceph';
+  const cluster = config.cluster.nodeCount > 1;
+
+  let link = roleDown('vm');
+  if (link) add('critical', t.vmDown(link));
+  link = roleDown('cephPublic');
+  if (link) add('critical', t.cephPublicDown(link));
+  link = roleDown('cephCluster');
+  if (link) add('critical', t.cephClusterDown(link));
+  link = roleDown('storage');
+  if (link) add('critical', t.storageDown(link));
+
+  if (cluster) {
+    const rings = (['corosync0', 'corosync1'] as const)
+      .map((role) => plan.assignments.find((a) => a.role === role))
+      .filter((a) => a !== undefined);
+    const alive = rings.filter((a) => links[a.link] !== 'down');
+    if (rings.length > 0 && alive.length === 0)
+      add('critical', t.corosyncDown(config.cluster.haRequired));
+    else if (alive.length < rings.length)
+      add('info', t.corosyncOneLeft(alive.map((a) => a.link).join(', ')));
+  }
+
+  link = roleDown('management');
+  if (link) add('warning', t.managementDown(link));
+  link = roleDown('migration');
+  if (link) add('warning', t.migrationDown(link));
+  link = roleDown('backup');
+  if (link) add('warning', t.backupNetworkDown(link));
+
+  // External hosts are connected to one switch each (see the diagram).
+  const letter = switchLetter(failed);
+  if (cluster && config.cluster.qdevice === 'available' && failed === QDEVICE_SWITCH)
+    add('warning', t.qdeviceDown(letter));
+  // Veeam, or a PBS that is its own machine (a PBS VM moves with the cluster).
+  const { solution, pbsPlacement } = config.backup;
+  const backupHost =
+    solution.includes('veeam') || (solution.includes('pbs') && pbsPlacement !== 'vm');
+  if (backupHost && failed === backupSwitch(config)) add('warning', t.backupHostDown(letter));
+
+  for (const l of uplinksOf(plan))
+    if (links[l.name] === 'degraded')
+      add('warning', t.degraded(l.name, left[l.name]!, l.members.length));
+
+  if (plan.mesh && ceph) add('info', t.meshUnaffected);
+
+  const verdict = effects.some((e) => e.severity === 'critical')
+    ? 'outage'
+    : effects.some((e) => e.severity === 'warning')
+      ? 'degraded'
+      : 'ok';
+  // Most severe first.
+  const rank: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
+  effects.sort((a, b) => rank[a.severity] - rank[b.severity]);
+  return { failed, links, left, verdict, effects };
+}

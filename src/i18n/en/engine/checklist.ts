@@ -55,6 +55,10 @@ export const checklist = {
     jumbo: 'MTU 9000 (jumbo frames) on all storage ports',
     portDescriptions: 'port descriptions with node and NIC names',
     detail: (items: string[]) => `Prepare: ${items.join('; ')}.`,
+    cablingNote:
+      'Cable every server the same way, so each bond and one Corosync ring survive either switch failing:',
+    cable: (port: string, link: string, letter: string) =>
+      `${port.padEnd(14)} ${link.padEnd(7)} → Switch ${letter}`,
   },
   'prep.mesh-cabling': {
     title: 'Cable the full mesh',

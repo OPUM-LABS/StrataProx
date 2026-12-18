@@ -1,5 +1,24 @@
-import { useMemo } from 'react';
-import { buildTopology, type Tone, type TopoBox, type TopoNode } from '../../engine/topology.ts';
+import { CircleAlert, CircleCheck, Info, TriangleAlert, Unplug } from 'lucide-react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { Severity, SwitchFailure } from '../../engine/switchFailure.ts';
+import {
+  buildTopology,
+  trafficOf,
+  type Carries,
+  type Traffic,
+  type Tone,
+  type TopoBox,
+  type TopoLane,
+  type TopoNode,
+  type TopoPort,
+  type TopoRow,
+} from '../../engine/topology.ts';
+
+const ROW_H = 17;
+/** A part cut off by the simulated switch failure is drawn red and dashed. */
+const tone = (part: { tone: Tone; failed?: boolean }): Tone => (part.failed ? 'danger' : part.tone);
+const dash = (part: { dashed?: boolean; failed?: boolean }) =>
+  part.failed ? '4 3' : part.dashed ? '5 4' : undefined;
 import { useLocale, useT } from '../../i18n/index.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
@@ -51,27 +70,85 @@ export function TopologyDiagram({ focus = null }: Props) {
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
-  const topo = useMemo(() => buildTopology(config, plan, locale), [config, plan, locale]);
+  // Laid out for the real width, so text keeps its size in the narrow wizard column too.
+  const figure = useRef<HTMLElement>(null);
+  const [width, setWidth] = useState(760);
+  const [failedSwitch, setFailedSwitch] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = figure.current;
+    if (!el) return;
+    const measure = () => {
+      const w = Math.round(el.clientWidth);
+      // Only re-layout on a real change (scrollbars can make it flicker by a pixel or two).
+      if (w > 0) setWidth((old) => (Math.abs(old - w) > 8 ? w : old));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const topo = useMemo(
+    () => buildTopology(config, plan, locale, { width, failedSwitch }),
+    [config, plan, locale, width, failedSwitch],
+  );
   const t = useT();
-  const dim = (steps: WizardStep[]) =>
-    focus && !steps.includes(focus) ? 'opacity-25' : 'opacity-100';
+
+  // Highlighting: a link under the pointer wins over a previewed (hovered or focused)
+  // legend entry, which wins over the pinned one. Without any, the wizard step's focus dims.
+  const [pinnedTone, setPinned] = useState<Traffic | null>(null);
+  const [preview, setPreview] = useState<Traffic | null>(null);
+  const [hoverLink, setHoverLink] = useState<string | null>(null);
+  const pinned = topo.legend.some((l) => l.tone === pinnedTone) ? pinnedTone : null;
+  const traffic = preview ?? pinned;
+  const highlighting = hoverLink !== null || traffic !== null;
+  const lit = (part: Carries & { tone: Tone }) => {
+    if (hoverLink !== null) return part.link === hoverLink;
+    if (traffic !== null) return trafficOf(part).includes(traffic);
+    return true;
+  };
+  /** Opacity class of a part: highlighting first, else the wizard step's focus. */
+  const shade = (part: Carries & { tone: Tone; steps: WizardStep[] }) => {
+    if (highlighting) {
+      // Neutral parts (switches, labels) stay as they are; the lines are what lights up.
+      if (!part.link && trafficOf(part).length === 0) return 'opacity-100';
+      return lit(part) ? 'opacity-100' : 'opacity-15';
+    }
+    return focus && !part.steps.includes(focus) ? 'opacity-25' : 'opacity-100';
+  };
+  const portShade = (part: Carries & { tone: Tone }) => shade({ ...part, steps: ['network'] });
+  const rowShade = (part: Carries & { tone: Tone }) =>
+    highlighting && (part.link || trafficOf(part).length) && !lit(part) ? 'opacity-25' : '';
 
   return (
-    <figure className="flex flex-col gap-2">
+    <figure ref={figure} className="flex flex-col gap-2">
       <svg
         viewBox={`0 0 ${topo.width} ${topo.height}`}
         className="h-auto w-full font-sans"
         role="img"
         aria-label={t.wizard.topology.diagramAria(topo.caption)}
+        // One handler for the whole drawing: whatever carries a link highlights it.
+        onPointerOver={(e) => {
+          const el = (e.target as Element).closest('[data-link]');
+          setHoverLink(el?.getAttribute('data-link') ?? null);
+        }}
+        onPointerLeave={() => setHoverLink(null)}
       >
         <g fill="none" strokeLinecap="round">
           {topo.edges.map((e) => (
-            <g key={e.id} className={`transition-opacity duration-300 ${dim(e.steps)}`}>
+            <g
+              key={e.id}
+              data-link={e.link}
+              className={`transition-opacity duration-300 ${shade(e)}`}
+            >
+              {e.link && (
+                // A wider invisible stroke, so thin lines are easy to point at.
+                <path d={e.d} stroke="transparent" strokeWidth={10} />
+              )}
               <path
                 d={e.d}
-                className={STROKE[e.tone]}
+                className={STROKE[tone(e)]}
                 strokeWidth={e.width ?? 1.5}
-                strokeDasharray={e.dashed ? '5 4' : undefined}
+                strokeDasharray={dash(e)}
               />
               {e.label && (
                 <text
@@ -88,23 +165,101 @@ export function TopologyDiagram({ focus = null }: Props) {
           ))}
         </g>
 
+        {topo.lanes.map((l) => (
+          <Lane key={l.id} lane={l} className={shade(l)} />
+        ))}
+        {topo.junctions.map((j, i) => (
+          <circle
+            key={i}
+            cx={j.x}
+            cy={j.y}
+            r={3}
+            data-link={j.link}
+            className={`${FILL[tone(j)]} transition-opacity duration-300 ${shade(j)}`}
+          />
+        ))}
+
         {topo.boxes.map((b) => (
-          <Box key={b.id} box={b} className={dim(b.steps)} />
+          <Box key={b.id} box={b} className={shade(b)} />
         ))}
         {topo.nodes.map((n) => (
-          <Node key={n.id} node={n} />
+          <Node key={n.id} node={n} portShade={portShade} rowShade={rowShade} />
         ))}
       </svg>
-      <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+      <figcaption className="flex flex-col gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
         <span>{topo.caption}</span>
-        {topo.legend.map((l) => (
-          <span key={l.tone} className="inline-flex items-center gap-1.5">
-            <svg width="16" height="6" aria-hidden>
-              <line x1="0" y1="3" x2="16" y2="3" strokeWidth="2.5" className={STROKE[l.tone]} />
-            </svg>
-            {l.label}
-          </span>
-        ))}
+        {topo.legend.length > 0 && (
+          <div
+            role="group"
+            aria-label={t.wizard.topology.filterLabel}
+            title={t.wizard.topology.filterHint}
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            {topo.legend.map((l) => {
+              const on = pinned === l.tone;
+              return (
+                <button
+                  key={l.tone}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setPinned(on ? null : l.tone)}
+                  onPointerEnter={() => setPreview(l.tone)}
+                  onPointerLeave={() => setPreview(null)}
+                  onFocus={() => setPreview(l.tone)}
+                  onBlur={() => setPreview(null)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 transition-colors ${
+                    on
+                      ? 'border-slate-500 bg-slate-200 font-semibold text-slate-900 dark:border-slate-400 dark:bg-slate-700 dark:text-white'
+                      : 'border-slate-200 hover:border-slate-300 hover:text-slate-800 dark:border-slate-700 dark:hover:border-slate-600 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <svg width="16" height="6" aria-hidden>
+                    <line
+                      x1="0"
+                      y1="3"
+                      x2="16"
+                      y2="3"
+                      strokeWidth="2.5"
+                      className={STROKE[l.tone]}
+                    />
+                  </svg>
+                  {l.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {topo.switchFailures.length > 0 && (
+          <div
+            role="group"
+            aria-label={t.engine.topology.failure.simulate}
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            <span className="mr-1 font-medium">{t.engine.topology.failure.simulate}:</span>
+            {topo.switchFailures.map((f) => {
+              const on = topo.failure?.failed === f.index;
+              return (
+                <button
+                  key={f.index}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setFailedSwitch(on ? null : f.index)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 transition-colors ${
+                    on
+                      ? 'border-red-500 bg-red-50 font-semibold text-red-800 dark:border-red-400 dark:bg-red-950/60 dark:text-red-200'
+                      : 'border-slate-200 hover:border-slate-300 hover:text-slate-800 dark:border-slate-700 dark:hover:border-slate-600 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Unplug className="h-3 w-3" aria-hidden />
+                  {f.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <div role="status" aria-live="polite">
+          {topo.failure && <FailureReport failure={topo.failure} />}
+        </div>
       </figcaption>
     </figure>
   );
@@ -123,6 +278,7 @@ function Box({ box: b, className }: { box: TopoBox; className: string }) {
       </text>
     );
   }
+  if (b.cells) return <CellBox box={b} className={className} />;
   const small = b.h < 40;
   return (
     <g className={`transition-opacity duration-300 ${className}`}>
@@ -132,9 +288,9 @@ function Box({ box: b, className }: { box: TopoBox; className: string }) {
         width={b.w}
         height={b.h}
         rx={8}
-        className={`${TINT[b.tone]} ${STROKE[b.tone]}`}
-        strokeWidth={1.25}
-        strokeDasharray={b.dashed ? '5 4' : undefined}
+        className={`${TINT[tone(b)]} ${STROKE[tone(b)]}`}
+        strokeWidth={b.failed ? 2 : 1.25}
+        strokeDasharray={dash(b)}
       />
       <text
         x={b.x + b.w / 2}
@@ -158,7 +314,98 @@ function Box({ box: b, className }: { box: TopoBox; className: string }) {
   );
 }
 
-function Node({ node: n }: { node: TopoNode }) {
+/** A box with a part under every server (Ceph: the OSDs of each), then its title. */
+function CellBox({ box: b, className }: { box: TopoBox; className: string }) {
+  return (
+    <g className={`transition-opacity duration-300 ${className}`}>
+      <rect
+        x={b.x}
+        y={b.y}
+        width={b.w}
+        height={b.h}
+        rx={10}
+        className={`${TINT[b.tone]} ${STROKE[b.tone]}`}
+        strokeWidth={1.25}
+        strokeDasharray={b.dashed ? '5 4' : undefined}
+      />
+      {b.cells!.map((c, i) => (
+        <g key={i}>
+          <rect
+            x={c.x}
+            y={b.y + 8}
+            width={c.w}
+            height={20}
+            rx={6}
+            className="fill-white/70 stroke-slate-300 dark:fill-slate-900/70 dark:stroke-slate-600"
+            strokeWidth={1}
+          />
+          <text
+            x={c.x + c.w / 2}
+            y={b.y + 21.5}
+            textAnchor="middle"
+            className={`${TEXT} font-mono text-[9.5px]`}
+          >
+            {fit(c.text, c.w - 8, 5.6)}
+          </text>
+        </g>
+      ))}
+      <text x={b.x + 12} y={b.y + 46} className={`${TEXT} text-[11px] font-semibold`}>
+        {fit(b.title, b.w - 24, 6)}
+      </text>
+      {b.sub && (
+        <text x={b.x + 12} y={b.y + 60} className={`${SUBTEXT} text-[9.5px]`}>
+          {fit(b.sub, b.w - 24, 5)}
+        </text>
+      )}
+    </g>
+  );
+}
+
+/** An uplink lane: its label on the left, then the line the drops and risers meet. */
+function Lane({ lane: l, className }: { lane: TopoLane; className: string }) {
+  return (
+    <g data-link={l.link} className={`transition-opacity duration-300 ${className}`}>
+      <rect x={16} y={l.y - 12} width={l.x2 - 16} height={24} fill="transparent" />
+      <line
+        x1={l.x1}
+        y1={l.y}
+        x2={l.x2}
+        y2={l.y}
+        className={STROKE[tone(l)]}
+        strokeWidth={2.5}
+        strokeLinecap="round"
+        strokeDasharray={dash(l)}
+      />
+      <circle cx={16 + 4} cy={l.y - (l.detail ? 4 : 0)} r={3.5} className={FILL[tone(l)]} />
+      <text
+        x={16 + 12}
+        y={l.y - (l.detail ? 1 : -3)}
+        className={`${TEXT} font-mono text-[10px] font-semibold`}
+      >
+        {fit(l.label, l.x1 - 34, 6)}
+      </text>
+      {l.detail && (
+        <text
+          x={16 + 12}
+          y={l.y + 11}
+          className={`${l.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : SUBTEXT} text-[9px]`}
+        >
+          {fit(l.detail, l.x1 - 34, 4.7)}
+        </text>
+      )}
+    </g>
+  );
+}
+
+function Node({
+  node: n,
+  portShade,
+  rowShade,
+}: {
+  node: TopoNode;
+  portShade: (part: TopoPort) => string;
+  rowShade: (part: TopoRow) => string;
+}) {
   return (
     <g>
       <rect
@@ -171,29 +418,77 @@ function Node({ node: n }: { node: TopoNode }) {
         strokeWidth={1.25}
         strokeDasharray={n.dashed ? '5 4' : undefined}
       />
-      <text x={n.x + 10} y={n.y + 18} className={`${TEXT} text-[12px] font-semibold`}>
+      {n.ports.map((p) => {
+        // The name when it fits between its neighbours, else just a port in the lane's colour
+        // (the rows of the card name every port anyway).
+        const spacing = n.ports.length > 1 ? n.ports[1]!.x - n.ports[0]!.x : n.w;
+        const full = p.label.length * 5.4 + 16;
+        const named = full <= spacing - 3;
+        const w = named ? full : 11;
+        return (
+          <g
+            key={p.label}
+            data-link={p.link}
+            className={`transition-opacity duration-300 ${portShade(p)}`}
+          >
+            <rect
+              x={p.x - w / 2}
+              y={n.y - (named ? 8 : 5.5)}
+              width={w}
+              height={named ? 15 : 11}
+              rx={named ? 4 : 3}
+              className="fill-white stroke-slate-300 dark:fill-slate-900 dark:stroke-slate-600"
+              strokeWidth={1}
+            />
+            <circle
+              cx={named ? p.x - w / 2 + 6 : p.x}
+              cy={n.y - 0.5 + (named ? 0 : 0.5)}
+              r={2.5}
+              className={FILL[tone(p)]}
+            />
+            {named && (
+              <text
+                x={p.x + 3}
+                y={n.y + 3}
+                textAnchor="middle"
+                className={`${TEXT} font-mono text-[8.5px] font-semibold`}
+              >
+                {p.label}
+              </text>
+            )}
+          </g>
+        );
+      })}
+      <text x={n.x + 10} y={n.y + 24} className={`${TEXT} text-[12px] font-semibold`}>
         {n.title}
       </text>
       <text
-        x={n.x + n.w - 10}
-        y={n.y + 18}
-        textAnchor="end"
+        x={n.stacked ? n.x + 10 : n.x + n.w - 10}
+        y={n.y + (n.stacked ? 37 : 24)}
+        textAnchor={n.stacked ? 'start' : 'end'}
         className={`${SUBTEXT} font-mono text-[9px]`}
       >
         {n.sub}
       </text>
       {n.rows.map((r, i) => {
-        const y = n.y + 38 + i * 17;
+        const y = n.y + 44 + (n.stacked ? 12 : 0) + i * 17;
         const labelW = r.label.length * 5.6 + 8;
         return (
-          <g key={i}>
+          <g
+            key={i}
+            data-link={r.link}
+            className={`transition-opacity duration-300 ${rowShade(r)}`}
+          >
+            <rect x={n.x + 4} y={y - 11} width={n.w - 8} height={ROW_H} fill="transparent" />
             <circle cx={n.x + 13} cy={y - 3} r={3.5} className={FILL[r.tone]} />
             <text x={n.x + 22} y={y} className={`${TEXT} font-mono text-[9.5px]`}>
-              {r.label}
+              {fit(r.label, n.w - 28, 5.7)}
             </text>
-            <text x={n.x + 22 + labelW} y={y} className={`${SUBTEXT} text-[9px]`}>
-              {fit(r.detail, n.w - 30 - labelW, 4.6)}
-            </text>
+            {n.w - 30 - labelW >= 28 && (
+              <text x={n.x + 22 + labelW} y={y} className={`${SUBTEXT} text-[9px]`}>
+                {fit(r.detail, n.w - 30 - labelW, 4.6)}
+              </text>
+            )}
           </g>
         );
       })}
@@ -205,4 +500,47 @@ function Node({ node: n }: { node: TopoNode }) {
 function fit(text: string, width: number, charW: number): string {
   const max = Math.max(4, Math.floor(width / charW));
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+const SEVERITY_ICON: Record<Severity, { icon: typeof Info; className: string }> = {
+  critical: { icon: CircleAlert, className: 'text-red-600 dark:text-red-400' },
+  warning: { icon: TriangleAlert, className: 'text-amber-600 dark:text-amber-400' },
+  info: { icon: Info, className: 'text-sky-600 dark:text-sky-400' },
+};
+
+/** What the simulated switch failure does: the verdict, then each effect, worst first. */
+function FailureReport({ failure }: { failure: SwitchFailure }) {
+  const t = useT().engine.topology.failure;
+  const ok = failure.verdict === 'ok';
+  const box =
+    failure.verdict === 'outage'
+      ? 'border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/40'
+      : failure.verdict === 'degraded'
+        ? 'border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40'
+        : 'border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40';
+  const Head = ok ? CircleCheck : failure.verdict === 'outage' ? CircleAlert : TriangleAlert;
+  return (
+    <div className={`rounded-lg border px-3 py-2 text-xs ${box}`}>
+      <p className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
+        <Head className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        {t.verdict[failure.verdict]}
+      </p>
+      {failure.effects.length > 0 && (
+        <ul className="mt-1.5 flex flex-col gap-1 text-slate-700 dark:text-slate-300">
+          {failure.effects.map((e) => {
+            const { icon: Icon, className } = SEVERITY_ICON[e.severity];
+            return (
+              <li key={e.text} className="flex items-start gap-1.5">
+                <Icon className={`mt-px h-3.5 w-3.5 shrink-0 ${className}`} aria-hidden />
+                <span>
+                  <span className="sr-only">{t.severity[e.severity]} </span>
+                  {e.text}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
 }

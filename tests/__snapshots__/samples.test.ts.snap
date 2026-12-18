@@ -227,7 +227,14 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; port descriptions with node and NIC names.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; port descriptions with node and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing:
+
+  \`\`\`sh
+  nic2           bond0   → Switch A
+  nic3           bond0   → Switch B
+  nic1                   → Switch B
+  nic0                   → Switch A
+  \`\`\`
 
   See Network in the overview.
 
@@ -1383,7 +1390,16 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — Ceph needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection for OSDs.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; MTU 9000 (jumbo frames) on all storage ports; port descriptions with node and NIC names.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; MTU 9000 (jumbo frames) on all storage ports; port descriptions with node and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing:
+
+  \`\`\`sh
+  nic2           bond0   → Switch A
+  nic3           bond0   → Switch B
+  nic4           bond1   → Switch A
+  nic5           bond1   → Switch B
+  nic1                   → Switch B
+  nic0                   → Switch A
+  \`\`\`
 
   See Network in the overview.
 
@@ -3108,7 +3124,12 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — Ceph needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection for OSDs.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; port descriptions with node and NIC names.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; port descriptions with node and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing:
+
+  \`\`\`sh
+  nic0           bond0   → Switch A
+  nic1           bond0   → Switch B
+  \`\`\`
 
   See Network in the overview.
 
@@ -4981,7 +5002,16 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; MTU 9000 (jumbo frames) on all storage ports; port descriptions with node and NIC names.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; MTU 9000 (jumbo frames) on all storage ports; port descriptions with node and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing:
+
+  \`\`\`sh
+  nic2           bond0   → Switch A
+  nic3           bond0   → Switch B
+  nic4           bond1   → Switch A
+  nic5           bond1   → Switch B
+  nic1                   → Switch B
+  nic0                   → Switch A
+  \`\`\`
 
   See Network in the overview.
 
@@ -7059,7 +7089,12 @@ _Before any server is installed._
 
 - [ ] **3. Put disk controllers in HBA / IT mode** — ZFS needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection.
 
-- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; port descriptions with node and NIC names.
+- [ ] **4. Configure switch ports** — Prepare: VLAN trunks with the VLANs from the port and VLAN plan; LACP port-channels (802.3ad) for each bond; MLAG/MC-LAG or stacking across both switches; port descriptions with node and NIC names. Cable every server the same way, so each bond and one Corosync ring survive either switch failing:
+
+  \`\`\`sh
+  nic0           bond0   → Switch A
+  nic1           bond0   → Switch B
+  \`\`\`
 
   See Network in the overview.
 

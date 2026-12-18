@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { simulateSwitchFailure, switchCabling, uplinksOf } from '../src/engine/switchFailure.ts';
+import { buildTopology } from '../src/engine/topology.ts';
+import { SAMPLES } from '../src/model/samples.ts';
+import { cleanConfig, nodes } from './helpers.ts';
+
+describe('switch cabling', () => {
+  it('splits every bond over both switches and the Corosync rings too', () => {
+    const c = cleanConfig();
+    const plan = planNetwork(c);
+    const cabling = switchCabling(c, plan);
+    for (const l of uplinksOf(plan))
+      if (l.members.length > 1) expect(new Set(cabling[l.name])).toEqual(new Set([0, 1]));
+    const ring = (role: 'corosync0' | 'corosync1') =>
+      plan.assignments.find((a) => a.role === role)!.link;
+    const r0 = ring('corosync0');
+    const r1 = ring('corosync1');
+    if (r0 !== r1 && cabling[r0]!.length === 1 && cabling[r1]!.length === 1)
+      expect(cabling[r0]).not.toEqual(cabling[r1]);
+  });
+
+  it('puts everything on the only switch', () => {
+    const c = cleanConfig({ network: { switch: { redundantSwitches: false } } });
+    const plan = planNetwork(c);
+    for (const ports of Object.values(switchCabling(c, plan)))
+      expect(ports.every((s) => s === 0)).toBe(true);
+  });
+});
+
+describe('switch failure', () => {
+  it('keeps every sample with two switches running', () => {
+    for (const sample of SAMPLES) {
+      const c = sample.build().config;
+      if (!c.network.switch.redundantSwitches) continue;
+      const plan = planNetwork(c);
+      for (const failed of [0, 1]) {
+        const f = simulateSwitchFailure(c, plan, failed);
+        expect(f.verdict, `${sample.id}, switch ${failed}`).not.toBe('outage');
+        // Single ports on the failed switch go down; bonds only lose a member.
+        for (const l of uplinksOf(plan))
+          if (l.members.length > 1) expect(f.links[l.name]).toBe('degraded');
+      }
+    }
+  });
+
+  it('stops everything when the only switch fails', () => {
+    const c = cleanConfig({ network: { switch: { redundantSwitches: false } } });
+    const f = simulateSwitchFailure(c, planNetwork(c), 0);
+    expect(f.verdict).toBe('outage');
+    expect(Object.values(f.links).every((s) => s === 'down')).toBe(true);
+    expect(f.effects[0]!.severity).toBe('critical');
+    expect(f.effects.some((e) => e.text.includes('lose quorum'))).toBe(true);
+  });
+
+  it('names the external hosts on the failed switch', () => {
+    const c = cleanConfig(nodes(2, { qdevice: 'available', qdeviceAddress: '10.10.10.5' }));
+    const plan = planNetwork(c);
+    expect(simulateSwitchFailure(c, plan, 0).effects.map((e) => e.text)).toEqual(
+      expect.arrayContaining([expect.stringContaining('QDevice (connected to Switch A)')]),
+    );
+    expect(simulateSwitchFailure(c, plan, 1).effects.map((e) => e.text)).toEqual(
+      expect.arrayContaining([expect.stringContaining('backup server (connected to Switch B)')]),
+    );
+  });
+
+  it('marks the failed switch and its lines in the diagram', () => {
+    const c = cleanConfig();
+    const t = buildTopology(c, undefined, 'en', { failedSwitch: 0 });
+    expect(t.failure?.failed).toBe(0);
+    expect(t.boxes.find((b) => b.id === 'switch0')?.failed).toBe(true);
+    expect(t.boxes.find((b) => b.id === 'switch1')?.failed).toBeUndefined();
+    const drops = t.edges.filter((e) => e.id.startsWith('sw0-'));
+    expect(drops.length).toBeGreaterThan(0);
+    expect(drops.every((e) => e.failed)).toBe(true);
+    expect(t.edges.filter((e) => e.id.startsWith('sw1-')).some((e) => e.failed)).toBe(false);
+    // No failure asked for: nothing is marked.
+    const plain = buildTopology(c);
+    expect(plain.failure).toBeUndefined();
+    expect([...plain.edges, ...plain.lanes, ...plain.boxes].some((p) => p.failed)).toBe(false);
+    expect(plain.switchFailures.map((s) => s.label)).toEqual(['Switch A fails', 'Switch B fails']);
+  });
+
+  it('draws a single switch failure as everything down', () => {
+    const c = cleanConfig({ network: { switch: { redundantSwitches: false } } });
+    const t = buildTopology(c, undefined, 'en', { failedSwitch: 0 });
+    expect(t.lanes.every((l) => l.failed)).toBe(true);
+    expect(t.switchFailures.map((s) => s.label)).toEqual(['The switch fails']);
+  });
+});

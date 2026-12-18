@@ -412,6 +412,8 @@ export const wizard = {
       storage: 'Highlighted: storage paths, mesh cabling, Ceph and shared storage.',
       backup: 'Highlighted: backup targets and the offsite copy.',
     } satisfies Record<WizardStep, string>,
+    filterLabel: 'Highlight traffic',
+    filterHint: 'Hover or focus a kind of traffic to highlight it; click to keep it highlighted.',
     diagramAria: (caption: string) => `Topology diagram: ${caption}`,
   },
 };

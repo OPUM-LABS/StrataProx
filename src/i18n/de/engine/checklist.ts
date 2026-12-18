@@ -51,6 +51,9 @@ export const checklist: Translation<typeof en> = {
     jumbo: 'MTU 9000 (Jumbo Frames) auf allen Storage-Ports',
     portDescriptions: 'Port-Beschreibungen mit Knoten- und NIC-Namen',
     detail: (items: string[]) => `Vorbereiten: ${items.join('; ')}.`,
+    cablingNote:
+      'Jeden Server gleich verkabeln, damit jeder Bond und ein Corosync-Ring den Ausfall eines Switches überstehen:',
+    cable: (port, link, letter) => `${port.padEnd(14)} ${link.padEnd(7)} → Switch ${letter}`,
   },
   'prep.mesh-cabling': {
     title: 'Full Mesh verkabeln',

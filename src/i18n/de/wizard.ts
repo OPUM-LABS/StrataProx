@@ -415,6 +415,9 @@ export const wizard: Translation<typeof en> = {
       storage: 'Hervorgehoben: Speicherpfade, Mesh-Verkabelung, Ceph und gemeinsamer Speicher.',
       backup: 'Hervorgehoben: Backup-Ziele und die externe Kopie.',
     },
+    filterLabel: 'Verkehr hervorheben',
+    filterHint:
+      'Eine Verkehrsart überfahren oder fokussieren hebt sie hervor; ein Klick hält sie fest.',
     diagramAria: (caption) => `Topologiediagramm: ${caption}`,
   },
 };
