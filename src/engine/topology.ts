@@ -1179,6 +1179,11 @@ export function buildTopology(
       for (const e of edges)
         if (e.id === `extra-${p.index!}-bus` || e.id === `extra-${p.index!}-trunk`) e.failed = true;
     }
+    // A storage cut off by a switch failure (on one switch only) is out of reach, not broken.
+    if (sc?.kind === 'switch')
+      for (const b of boxes)
+        if (b.failed && (b.id === 'shared-storage' || /^extra-\d+$/.test(b.id)))
+          b.sub = t.failure.unreachableSub;
     for (const site of lost.sites) {
       const label = box(`site-${site}`);
       if (label) Object.assign(label, { failed: true, tone: 'danger' });

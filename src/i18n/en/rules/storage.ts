@@ -132,6 +132,12 @@ export const storage = {
     detail:
       'Their traffic competes: a backup to a NAS or a Ceph recovery slows the VM disks of the other storage. Give each storage NICs of its own, or limit the bandwidth of backups and migrations.',
   },
+  'storage.shared-single-uplink': {
+    label: 'Shared storage on both switches',
+    title: (ids: string) => `${ids} hangs on one switch`,
+    detail:
+      'If that switch fails, the storage is cut off and every VM disk on it stalls, although the servers still run. Cable the storage to both switches (Storage → Advanced → Shared storage on both switches).',
+  },
   'storage.metro-witness': {
     label: 'The mirrored arrays have a witness',
     title: 'The mirrored arrays have no witness',

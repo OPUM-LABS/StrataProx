@@ -457,6 +457,12 @@ export const StorageSchema = z.object({
   /** `hw-raid`: a preconfigured hardware RAID 1 boot device (boot kit such as Dell BOSS). */
   bootDisk: z.enum(['single', 'zfs-mirror', 'hw-raid']),
   dedicatedStorageNetwork: z.boolean(),
+  /**
+   * Every NAS and Ethernet SAN (iSCSI, NVMe/TCP) has ports on both switches, so a switch
+   * failure does not cut it off. Only with redundant switches, and the default there
+   * (`storage.shared-single-uplink` warns without it). Added in v1.13.
+   */
+  sharedDualUplink: z.boolean().default(true),
   /** `full-mesh` = storage network cabled directly node-to-node, without a switch. */
   storageTopology: z.enum(['switched', 'full-mesh']),
   meshMode: MeshModeSchema,

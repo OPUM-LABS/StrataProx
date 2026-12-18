@@ -1,3 +1,4 @@
+import { switchCount, switchedStorages } from '../../engine/switchFailure.ts';
 import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { isMetro, isNvme, METRO_NAMES, sanPortSpeed, usesHba } from '../../model/derive.ts';
@@ -45,6 +46,10 @@ export function StorageStep() {
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
   const update = useProject((s) => s.updateStorage);
   const ceph = useProject((s) => hasCeph(s.config));
+  // A NAS or Ethernet SAN with two switches to connect it to.
+  const switched = useProject(
+    (s) => switchCount(s.config) > 1 && switchedStorages(s.config).length > 0,
+  );
   const nvme = isNvme(storage.sharedBlockProtocol);
   const mirror = storage.sanMirror;
   const metro = isMetro(storage);
@@ -268,6 +273,15 @@ export function StorageStep() {
             onChange={(dedicatedStorageNetwork) => update({ dedicatedStorageNetwork })}
             inactive={off('storage.dedicatedStorageNetwork')}
           />
+          {switched && (
+            <Toggle
+              field="storage.sharedDualUplink"
+              label={s.sharedDualLabel}
+              description={s.sharedDualDesc}
+              checked={storage.sharedDualUplink}
+              onChange={(sharedDualUplink) => update({ sharedDualUplink })}
+            />
+          )}
 
           {isCluster && (
             <Segmented

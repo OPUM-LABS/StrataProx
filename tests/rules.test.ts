@@ -403,6 +403,26 @@ const cases: Case[] = [
     'backup.single-uplink',
     undefined,
   ],
+  [
+    'NAS on one switch',
+    cleanConfig({ storage: { primary: 'shared-file', sharedDualUplink: false } }),
+    'storage.shared-single-uplink',
+    'warning',
+  ],
+  [
+    'NAS on both switches',
+    cleanConfig({ storage: { primary: 'shared-file' } }),
+    'storage.shared-single-uplink',
+    undefined,
+  ],
+  [
+    'FC SAN needs no switch',
+    cleanConfig({
+      storage: { primary: 'shared-block', sharedBlockProtocol: 'fc', sharedDualUplink: false },
+    }),
+    'storage.shared-single-uplink',
+    undefined,
+  ],
   ['Veeam note', cleanConfig({ backup: { solution: 'pbs+veeam' } }), 'backup.veeam', 'info'],
   [
     'no-subscription + HA',

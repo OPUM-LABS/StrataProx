@@ -136,6 +136,10 @@
     /* Numbers line up in columns everywhere: counts, sizes, addresses, progress. */
     font-variant-numeric: tabular-nums;
   }
+  /* The page is wide on big screens; running text still wraps at a readable length. */
+  p {
+    max-width: 110ch;
+  }
 }
 
 @page {

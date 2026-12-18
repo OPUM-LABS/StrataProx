@@ -121,7 +121,7 @@ export default function App() {
         />
 
         <div
-          className={`mx-auto grid w-full max-w-[1600px] flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 ${fullWidth ? '' : 'lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_340px]'}`}
+          className={`mx-auto grid w-full max-w-[1920px] flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 ${fullWidth ? '' : 'lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_340px] 2xl:grid-cols-[260px_minmax(0,1fr)_380px]'}`}
         >
           {!fullWidth && (
             <div className="lg:sticky lg:top-20 lg:self-start">
@@ -253,7 +253,7 @@ export default function App() {
             </div>
           )}
         </div>
-        <AppFooter className="mx-auto w-full max-w-[1600px] px-4 py-4 sm:px-6" />
+        <AppFooter className="mx-auto w-full max-w-[1920px] px-4 py-4 sm:px-6" />
       </div>
       <SamplesDialog open={samplesOpen} onPick={pickSample} onClose={() => setSamplesOpen(false)} />
       {printing && (

@@ -57,6 +57,7 @@ export const bom = {
   veeam: 'Veeam Backup & Replication server',
   veeamReason: 'runs Veeam and its Proxmox VE worker VMs',
   dualNics: 'two NICs, one per switch',
+  bothSwitches: 'ports on both switches',
   offsite: 'Offsite backup target',
   offsiteReason: 'second PBS or storage for the offsite copy',
   san: 'SAN with 2 controllers',

@@ -106,6 +106,10 @@ export const topology = {
     backupNetworkDown: (link: string) => `${link} is down: backups stop.`,
     qdeviceDown: (letter: string) =>
       `The QDevice (connected to Switch ${letter}) is unreachable: no tie-break vote until it is back.`,
+    storageHostDown: (ids: string, letter: string) =>
+      `${ids} (connected to Switch ${letter}) is unreachable: VM disks there stall.`,
+    storageOtherSwitch: (ids: string, letter: string) =>
+      `${ids} keeps serving over its ports on Switch ${letter}.`,
     qdeviceOtherSwitch: (letter: string) =>
       `The QDevice keeps its vote over its NIC on Switch ${letter}.`,
     backupHostDown: (letter: string) =>

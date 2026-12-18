@@ -11,7 +11,15 @@ import { cephCapacity } from './cephCapacity.ts';
 import type { FailureScenario } from './failures.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
-import { switchCabling, uplinksOf, type LinkState } from './switchFailure.ts';
+import {
+  STORAGE_SWITCH,
+  storageDualHomed,
+  switchCabling,
+  switchCount,
+  switchedStorages,
+  uplinksOf,
+  type LinkState,
+} from './switchFailure.ts';
 
 /**
  * Everything a simulated failure takes down (PLAN.md v1.13 item 2), so the live topology and
@@ -186,6 +194,11 @@ export function lostParts(
           for (const node of range(n)) lost.cutOff.push({ node, why: 'quorum' });
       }
       if (hasCeph(config) && roleDown('cephPublic')) cephDown(config, lost);
+      // A NAS or Ethernet SAN on Switch A alone is cut off with it.
+      if (scenario.index === STORAGE_SWITCH && !storageDualHomed(config) && switchCount(config) > 1)
+        for (const p of switchedStorages(config))
+          if (p.main) storageStops(config, lost, ['shared']);
+          else extraStops(config, lost, p);
       // The storage network carries every NAS and every iSCSI or NVMe/TCP/RoCE SAN.
       if (roleDown('storage'))
         for (const p of planStorages(config).filter(onEthernet))

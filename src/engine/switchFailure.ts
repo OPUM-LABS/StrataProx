@@ -1,4 +1,5 @@
-import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
+import { hasCeph, onEthernet, planStorages, type PlanStorage } from '../model/extraStorage.ts';
+import { isMetro } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
@@ -65,6 +66,20 @@ export const switchesOf = (cabling: Record<string, number[]>, link: string): num
 /** The external hosts' switch: the QDevice on A, the backup server on the last switch. */
 export const QDEVICE_SWITCH = 0;
 export const backupSwitch = (config: ProjectConfig): number => switchCount(config) - 1;
+
+/** The switch a NAS or Ethernet SAN hangs on when it has ports on one switch only. */
+export const STORAGE_SWITCH = 0;
+
+/**
+ * NAS and Ethernet SANs (iSCSI, NVMe/TCP), main or extra: reached over the switches. A metro
+ * pair is left out: its arrays stand at their own sites with their own paths.
+ */
+export const switchedStorages = (config: ProjectConfig): PlanStorage[] =>
+  planStorages(config).filter((p) => onEthernet(p) && !(p.main && isMetro(config.storage)));
+
+/** Whether those storages have ports on both switches (`storage.sharedDualUplink`). */
+export const storageDualHomed = (config: ProjectConfig): boolean =>
+  config.storage.sharedDualUplink && switchCount(config) > 1;
 
 /** Whether the QDevice also has a NIC on the last switch (`cluster.qdeviceDualUplink`). */
 export const qdeviceDualHomed = (config: ProjectConfig): boolean =>
@@ -178,6 +193,15 @@ export function simulateSwitchFailure(
 
   // External hosts are connected to one switch each (see the diagram).
   const letter = switchLetter(failed);
+  // A NAS or Ethernet SAN with ports on both switches keeps serving; on one, Switch A takes
+  // it with it.
+  const stored = switchedStorages(config).map((p) => p.id);
+  if (stored.length && switchCount(config) > 1) {
+    if (storageDualHomed(config))
+      add('info', t.storageOtherSwitch(stored.join(', '), switchLetter(failed === 0 ? 1 : 0)));
+    else if (failed === STORAGE_SWITCH)
+      add('critical', t.storageHostDown(stored.join(', '), letter));
+  }
   // A QDevice with a second NIC keeps its vote over the other switch, whichever fails.
   if (cluster && qdeviceDualHomed(config))
     add('info', t.qdeviceOtherSwitch(switchLetter(failed === 0 ? 1 : 0)));

@@ -83,6 +83,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       sharedFileProtocol: 'nfs',
       bootDisk: 'zfs-mirror',
       dedicatedStorageNetwork: false,
+      sharedDualUplink: true,
       storageTopology: 'switched',
       meshMode: 'frr-openfabric',
       ceph: structuredClone(DEFAULT_CEPH),

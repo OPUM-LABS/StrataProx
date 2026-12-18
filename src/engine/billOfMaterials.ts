@@ -14,7 +14,12 @@ import { osdLayout } from './cephCapacity.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { switchPortPlan } from './switchPortPlan.ts';
-import { dualHomed, qdeviceDualHomed } from './switchFailure.ts';
+import {
+  dualHomed,
+  qdeviceDualHomed,
+  storageDualHomed,
+  switchedStorages,
+} from './switchFailure.ts';
 import { hasCeph, onHba, planStorages } from '../model/extraStorage.ts';
 
 /**
@@ -185,6 +190,13 @@ export function billOfMaterials(
     );
   if (d.usesVeeam) add('veeam', 'other', 1, t.veeam, nics('veeam', t.veeamReason));
   if (d.hasBackup && offsiteCopy) add('offsite', 'other', 1, t.offsite, t.offsiteReason);
+  // A NAS or Ethernet SAN cabled to both switches says so (storage.sharedDualUplink).
+  const switched = storageDualHomed(config)
+    ? new Set(switchedStorages(config).map((p) => p.id))
+    : new Set<string>();
+  const cabled = (id: string, reason: string) =>
+    switched.has(id) ? `${reason}; ${t.bothSwitches}` : reason;
+  const mainId = planStorages(config)[0]!.id;
   if (config.storage.primary === 'shared-block') {
     const m = config.storage.sanMirror;
     const names = METRO_NAMES[m.vendor];
@@ -192,15 +204,17 @@ export function billOfMaterials(
       add('san', 'other', 2, t.san, t.sanMetroReason(names?.feature ?? t.metroOther));
       if (m.witness)
         add('metro-witness', 'other', 1, names?.witness ?? t.metroWitness, t.metroWitnessReason);
-    } else add('san', 'other', 1, t.san, t.sharedReason);
+    } else add('san', 'other', 1, t.san, cabled(mainId, t.sharedReason));
   }
-  if (config.storage.primary === 'shared-file') add('nas', 'other', 1, t.nas, t.sharedReason);
+  if (config.storage.primary === 'shared-file')
+    add('nas', 'other', 1, t.nas, cabled(mainId, t.sharedReason));
   // Extra storages (v1.13 item 4): another array or NAS, or disks for local storage.
   for (const p of planStorages(config).filter((x) => !x.main)) {
     const holds = p.content.map((c) => MESSAGES[locale].storage.step.extra.contents[c]).join(', ');
-    if (p.kind === 'shared-block') add(`san-${p.id}`, 'other', 1, t.san, t.forStorage(p.id, holds));
+    if (p.kind === 'shared-block')
+      add(`san-${p.id}`, 'other', 1, t.san, cabled(p.id, t.forStorage(p.id, holds)));
     else if (p.kind === 'shared-file')
-      add(`nas-${p.id}`, 'other', 1, t.nas, t.forStorage(p.id, holds));
+      add(`nas-${p.id}`, 'other', 1, t.nas, cabled(p.id, t.forStorage(p.id, holds)));
     else if (p.kind === 'local-zfs' || p.kind === 'local-lvm')
       add(
         `local-${p.id}`,

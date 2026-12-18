@@ -133,6 +133,12 @@ export const storage: Translation<typeof en> = {
     detail:
       'Ihr Verkehr konkurriert: Ein Backup auf ein NAS oder eine Ceph-Recovery bremst die VM-Disks des anderen Speichers. Jedem Speicher eigene NICs geben oder die Bandbreite von Backups und Migrationen begrenzen.',
   },
+  'storage.shared-single-uplink': {
+    label: 'Gemeinsamer Speicher an beiden Switches',
+    title: (ids) => `${ids} hängt an einem Switch`,
+    detail:
+      'Fällt dieser Switch aus, ist der Speicher abgeschnitten und jede VM-Disk darauf hängt, obwohl die Server weiterlaufen. Verkable den Speicher mit beiden Switches (Speicher → Erweitert → Gemeinsamer Speicher an beiden Switches).',
+  },
   'storage.metro-witness': {
     label: 'Die gespiegelten Arrays haben einen Witness',
     title: 'Die gespiegelten Arrays haben keinen Witness',

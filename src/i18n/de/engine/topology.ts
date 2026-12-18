@@ -106,6 +106,9 @@ export const topology: Translation<typeof en> = {
     backupNetworkDown: (link) => `${link} ist ausgefallen: Backups stehen.`,
     qdeviceDown: (letter) =>
       `Das QDevice (an Switch ${letter}) ist nicht erreichbar: keine Tie-Break-Stimme, bis es zurück ist.`,
+    storageHostDown: (ids, letter) =>
+      `${ids} (an Switch ${letter}) ist nicht erreichbar: VM-Disks dort hängen.`,
+    storageOtherSwitch: (ids, letter) => `${ids} läuft über die Ports an Switch ${letter} weiter.`,
     qdeviceOtherSwitch: (letter) =>
       `Das QDevice behält seine Stimme über seine NIC an Switch ${letter}.`,
     backupHostDown: (letter) =>

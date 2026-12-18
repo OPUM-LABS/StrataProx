@@ -102,7 +102,7 @@ export function TopBar({
 
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950 print:hidden">
-      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
+      <div className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
         <div className="flex items-center gap-2.5">
           <img src="./favicon.svg" alt="" className="h-7 w-7" />
           <span className="text-base font-semibold tracking-tight">{APP_NAME}</span>

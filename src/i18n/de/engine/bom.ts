@@ -59,6 +59,7 @@ export const bom: Translation<typeof en> = {
   veeam: 'Veeam-Backup-&-Replication-Server',
   veeamReason: 'betreibt Veeam und seine Proxmox-VE-Worker-VMs',
   dualNics: 'zwei NICs, eine pro Switch',
+  bothSwitches: 'Ports an beiden Switches',
   offsite: 'Externes Backup-Ziel',
   offsiteReason: 'zweiter PBS oder Speicher für die externe Kopie',
   san: 'SAN mit 2 Controllern',

@@ -1,3 +1,4 @@
+import { storageDualHomed, switchCount, switchedStorages } from '../switchFailure.ts';
 import { planNetwork, type Link, type NetworkPlan } from '../networkGenerator.ts';
 import { isMetro, isTwoSites, METRO_NAMES, SAN_PROTOCOL_LABEL } from '../../model/derive.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
@@ -583,6 +584,25 @@ export const storageRules: Rule[] = [
         title: t.storage['storage.shared-storage-link'].title(links),
         detail: t.storage['storage.shared-storage-link'].detail,
         inputs: { links },
+      };
+    },
+  },
+  {
+    // With two switches, a NAS or Ethernet SAN on one switch is cut off when that one fails.
+    id: 'storage.shared-single-uplink',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.sharedDualUplink',
+    docs: DOCS.storageTypes,
+    evaluate: ({ config, t }) => {
+      if (switchCount(config) < 2 || storageDualHomed(config)) return null;
+      const ids = switchedStorages(config).map((p) => p.id);
+      if (!ids.length) return null;
+      return {
+        severity: 'warning',
+        title: t.storage['storage.shared-single-uplink'].title(ids.join(', ')),
+        detail: t.storage['storage.shared-single-uplink'].detail,
+        inputs: { ids: ids.join(', '), sharedDualUplink: false },
       };
     },
   },

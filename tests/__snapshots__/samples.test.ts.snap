@@ -73,7 +73,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-72 of 76 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
+73 of 77 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -1828,7 +1828,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-72 of 76 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
+73 of 77 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -4095,7 +4095,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-70 of 76 checks passed · 0 critical · 0 warnings · 6 recommendations · 0 accepted risks
+71 of 77 checks passed · 0 critical · 0 warnings · 6 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -6352,11 +6352,11 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 | 1× | Proxmox Backup Server | dedicated host with its own disks; two NICs, one per switch |
 | 1× | Veeam Backup & Replication server | runs Veeam and its Proxmox VE worker VMs; two NICs, one per switch |
 | 1× | Offsite backup target | second PBS or storage for the offsite copy |
-| 1× | SAN with 2 controllers | shared storage for the VM disks |
+| 1× | SAN with 2 controllers | shared storage for the VM disks; ports on both switches |
 
 ### Architecture review
 
-70 of 76 checks passed · 0 critical · 0 warnings · 5 recommendations · 1 accepted risk
+71 of 77 checks passed · 0 critical · 0 warnings · 5 recommendations · 1 accepted risk
 
 #### Recommendations
 
@@ -8915,7 +8915,7 @@ When the setup is done, run this on one server and load the file it writes in St
 bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11,10.10.30.11:9000,10.10.40.11:9000,10.10.10.12,10.10.20.12,10.10.21.12,10.10.30.12:9000,10.10.40.12:9000,10.10.10.13,10.10.20.13,10.10.21.13,10.10.30.13:9000,10.10.40.13:9000,10.10.10.14,10.10.20.14,10.10.21.14,10.10.30.14:9000,10.10.40.14:9000,10.10.10.1
 \`\`\`
 
-- [ ] **1. Failover test: Switch A fails** — In a maintenance window, power Switch A off (or pull all its server cables). Expect: bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. Corosync keeps quorum over nic1. The QDevice keeps its vote over its NIC on Switch B. The backup server keeps running over its NIC on Switch B. Power Switch A back on and check that every bond is back on all its ports and both Corosync links are connected.
+- [ ] **1. Failover test: Switch A fails** — In a maintenance window, power Switch A off (or pull all its server cables). Expect: bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. Corosync keeps quorum over nic1. san-lvm keeps serving over its ports on Switch B. The QDevice keeps its vote over its NIC on Switch B. The backup server keeps running over its NIC on Switch B. Power Switch A back on and check that every bond is back on all its ports and both Corosync links are connected.
 
   \`\`\`sh
   # on pve1
@@ -8926,7 +8926,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
   cat /proc/net/bonding/bond1
   \`\`\`
 
-- [ ] **2. Failover test: Switch B fails** — In a maintenance window, power Switch B off (or pull all its server cables). Expect: nic1 is down: web UI, SSH and API are unreachable. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. Corosync keeps quorum over nic0. The QDevice keeps its vote over its NIC on Switch A. The backup server keeps running over its NIC on Switch A. Power Switch B back on and check that every bond is back on all its ports and both Corosync links are connected.
+- [ ] **2. Failover test: Switch B fails** — In a maintenance window, power Switch B off (or pull all its server cables). Expect: nic1 is down: web UI, SSH and API are unreachable. bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. Corosync keeps quorum over nic0. san-lvm keeps serving over its ports on Switch A. The QDevice keeps its vote over its NIC on Switch A. The backup server keeps running over its NIC on Switch A. Power Switch B back on and check that every bond is back on all its ports and both Corosync links are connected.
 
   \`\`\`sh
   # on pve1, from its BMC console (management is down)
@@ -9108,7 +9108,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-75 of 76 checks passed · 0 critical · 0 warnings · 1 recommendation · 0 accepted risks
+76 of 77 checks passed · 0 critical · 0 warnings · 1 recommendation · 0 accepted risks
 
 #### Recommendations
 
