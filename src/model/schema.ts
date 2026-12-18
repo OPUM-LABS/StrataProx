@@ -164,6 +164,10 @@ export const SiteNameSchema = z
   });
 
 /** A room for the servers and what they need: A or B. */
+/** A switch by letter (Switch A, Switch B), for a host or storage cabled to one of them. */
+export const UplinkSwitchSchema = z.enum(['a', 'b']);
+export type UplinkSwitch = z.infer<typeof UplinkSwitchSchema>;
+
 export const ServerRoomSchema = z.enum(['a', 'b']);
 export type ServerRoom = z.infer<typeof ServerRoomSchema>;
 /** The QDevice's room: A or B, or room C, which is kept for it. */
@@ -222,6 +226,8 @@ export const ClusterSchema = z.object({
    * (`quorum.qdevice-single-uplink` warns without it). Added in v1.13.
    */
   qdeviceDualUplink: z.boolean().default(true),
+  /** The one switch without a second NIC; null = the switch in its room. Added in v1.14. */
+  qdeviceUplink: UplinkSwitchSchema.nullable().default(null),
   clusterName,
   /** Added in v1.3; older projects get "not specified" on load. */
   compute: ComputeSchema.default(() => ({ ...DEFAULT_COMPUTE })),
@@ -530,6 +536,8 @@ export const StorageSchema = z.object({
    * (`storage.shared-single-uplink` warns without it). Added in v1.13.
    */
   sharedDualUplink: z.boolean().default(true),
+  /** The one switch with a single uplink; null = the switch in its room. Added in v1.14. */
+  sharedUplink: UplinkSwitchSchema.nullable().default(null),
   /** `full-mesh` = storage network cabled directly node-to-node, without a switch. */
   storageTopology: z.enum(['switched', 'full-mesh']),
   meshMode: MeshModeSchema,
@@ -573,6 +581,8 @@ export const BackupSchema = z.object({
    * (`backup.single-uplink` warns without it). Added in v1.13.
    */
   dualUplink: z.boolean().default(true),
+  /** The one switch without a second NIC; null = the switch in its room. Added in v1.14. */
+  uplink: UplinkSwitchSchema.nullable().default(null),
   /** When the backup job runs (Proxmox calendar event). Added in v1.7 (defaults on load). */
   schedule: CalendarEventSchema.default('21:00'),
   retention: RetentionSchema.default(() => ({ ...DEFAULT_RETENTION })),

@@ -1,5 +1,5 @@
 import { roleSubnet } from '../../engine/networkRenderer.ts';
-import { backupHosts } from '../../engine/switchFailure.ts';
+import { backupHosts, backupSwitch } from '../../engine/switchFailure.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
@@ -14,6 +14,7 @@ import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { BackupPlanSection } from './BackupPlanSection.tsx';
+import { UplinkSwitches } from './UplinkSwitches.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
 const splitList = (s: string) => s.split(/[\s,;]+/).filter(Boolean);
@@ -117,12 +118,13 @@ export function BackupStep() {
           )}
           {canDualUplink && (
             <PanelRow cols={1}>
-              <Toggle
+              <UplinkSwitches
                 field="backup.dualUplink"
                 label={b.dualUplinkLabel}
-                description={b.dualUplinkDescription}
-                checked={backup.dualUplink}
-                onChange={(dualUplink) => update({ dualUplink })}
+                hint={b.dualUplinkDescription}
+                dual={backup.dualUplink}
+                current={backupSwitch(config)}
+                onChange={({ dual, pick }) => update({ dualUplink: dual, uplink: pick })}
               />
             </PanelRow>
           )}

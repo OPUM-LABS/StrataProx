@@ -8,8 +8,9 @@ import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
-import { Toggle } from '../ui/Toggle.tsx';
+import { qdeviceSwitch } from '../../engine/switchFailure.ts';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { UplinkSwitches } from './UplinkSwitches.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
 const parseClusterName = zodParser(ClusterSchema.shape.clusterName);
@@ -107,12 +108,15 @@ export function ServerCountQuestion() {
           </PanelRow>
           {cluster.qdevice === 'available' && config.network.switch.redundantSwitches && (
             <PanelRow cols={1}>
-              <Toggle
+              <UplinkSwitches
                 field="cluster.qdeviceDualUplink"
                 label={c.qdeviceDualLabel}
-                description={c.qdeviceDualDescription}
-                checked={cluster.qdeviceDualUplink}
-                onChange={(qdeviceDualUplink) => update({ qdeviceDualUplink })}
+                hint={c.qdeviceDualDescription}
+                dual={cluster.qdeviceDualUplink}
+                current={qdeviceSwitch(config)}
+                onChange={({ dual, pick }) =>
+                  update({ qdeviceDualUplink: dual, qdeviceUplink: pick })
+                }
               />
             </PanelRow>
           )}

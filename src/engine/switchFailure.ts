@@ -9,7 +9,7 @@ import {
 } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
+import type { ProjectConfig, TrafficRole, UplinkSwitch } from '../model/schema.ts';
 import type { Link, NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
@@ -82,20 +82,31 @@ function switchIn(config: ProjectConfig, room: Room | null): number | null {
   return null;
 }
 
+/** The switch picked for a single uplink, when there are two switches to pick from. */
+const picked = (config: ProjectConfig, dual: boolean, pick: UplinkSwitch | null): number | null =>
+  !dual && pick !== null && switchCount(config) > 1 ? (pick === 'b' ? 1 : 0) : null;
+
 /**
- * The external hosts' switch: one in their own room, else the QDevice on A and the backup
- * server on the last switch. A second NIC goes to the other switch.
+ * The external hosts' switch: the one picked for a single uplink, else one in their own room,
+ * else the QDevice on A and the backup server on the last switch. A second NIC goes to the
+ * other switch.
  */
 export const qdeviceSwitch = (config: ProjectConfig): number =>
-  switchIn(config, qdeviceRoom(config)) ?? 0;
+  picked(config, config.cluster.qdeviceDualUplink, config.cluster.qdeviceUplink) ??
+  switchIn(config, qdeviceRoom(config)) ??
+  0;
 export const backupSwitch = (config: ProjectConfig): number =>
-  switchIn(config, backupRoom(config)) ?? switchCount(config) - 1;
+  picked(config, config.backup.dualUplink, config.backup.uplink) ??
+  switchIn(config, backupRoom(config)) ??
+  switchCount(config) - 1;
 /** The other switch, for a second NIC (with two switches). */
 export const otherSwitch = (index: number): number => (index === 0 ? 1 : 0);
 
 /** The switch a NAS or Ethernet SAN hangs on when it has ports on one switch only. */
 export const storageSwitch = (config: ProjectConfig): number =>
-  switchIn(config, storageRoom(config)) ?? 0;
+  picked(config, config.storage.sharedDualUplink, config.storage.sharedUplink) ??
+  switchIn(config, storageRoom(config)) ??
+  0;
 
 /**
  * NAS and Ethernet SANs (iSCSI, NVMe/TCP), main or extra: reached over the switches. A metro

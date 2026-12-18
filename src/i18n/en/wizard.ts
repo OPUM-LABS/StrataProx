@@ -4,6 +4,9 @@ import type { WizardStep } from '../../lib/hashNav.ts';
 /** English texts — namespace "wizard". Keys are referenced as t.wizard.<key>. */
 export const wizard = {
   /** Why an option does nothing with the current choices (v1.13 item 1). */
+  uplinks: {
+    option: (sw: string, room: string) => `Switch ${sw} · ${room}`,
+  },
   inactive: {
     noStorageTraffic: 'No effect here: no storage traffic runs over the network in this plan.',
     hbaOnly:
@@ -34,9 +37,9 @@ export const wizard = {
     qdeviceAddressHint: 'Optional. Fills the commands in the QDevice guide and checklist.',
     qdeviceAddressPlaceholder: 'e.g. 10.10.10.5',
     qdeviceGuide: 'QDevice & 2-node HA guide →',
-    qdeviceDualLabel: 'QDevice on both switches',
+    qdeviceDualLabel: 'QDevice connected to',
     qdeviceDualDescription:
-      'A second NIC on the other switch: a switch failure does not cost the tie-break vote.',
+      'Both picked: a second NIC on the other switch, so a switch failure does not cost the tie-break vote.',
     sites: {
       title: 'Rooms',
       description:
@@ -489,9 +492,9 @@ export const wizard = {
     vmDescription: 'Cheap, but lost together with the cluster.',
     remoteLabel: 'Remote / offsite',
     remoteDescription: 'Different site or hosted PBS.',
-    dualUplinkLabel: 'Backup server on both switches',
+    dualUplinkLabel: 'Backup server connected to',
     dualUplinkDescription:
-      'A second NIC on the other switch: a switch failure does not cut off the backup server.',
+      'Both picked: a second NIC on the other switch, so a switch failure does not cut off the backup server.',
     offsiteLabel: 'Offsite copy (3-2-1 rule)',
     offsitePbs: 'A second PBS (or tape/S3 target) at another location, fed by PBS sync jobs.',
     offsiteOther: 'Backup copy job to a second location or cloud repository.',

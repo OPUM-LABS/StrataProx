@@ -119,9 +119,9 @@ export const storage = {
     dedicatedDesc:
       'Separate NICs (and ideally switches) only for storage replication/Ceph/iSCSI/NFS traffic.',
     sharedDualLabel: (nas: boolean, san: boolean) =>
-      `${nas && san ? 'NAS and SAN' : san ? 'SAN' : 'NAS'} on both switches (two uplinks)`,
+      `${nas && san ? 'NAS and SAN' : san ? 'SAN' : 'NAS'} connected to`,
     sharedDualDesc:
-      'Every NAS and iSCSI or NVMe/TCP SAN has a port on each switch: a switch failure does not cut it off. With one uplink it hangs on Switch A only.',
+      'Both picked: every NAS and iSCSI or NVMe/TCP SAN has a port on each switch, so a switch failure does not cut it off.',
     topologyLabel: 'Storage network topology',
     switched: 'Switched',
     switchedDesc: 'Every node connects to storage switches. Scales to any node count.',

@@ -2,6 +2,9 @@ import type { wizard as en } from '../en/wizard.ts';
 import type { Translation } from '../types.ts';
 
 export const wizard: Translation<typeof en> = {
+  uplinks: {
+    option: (sw, room) => `Switch ${sw} · ${room}`,
+  },
   inactive: {
     noStorageTraffic: 'Hier ohne Wirkung: In diesem Plan läuft kein Speicherverkehr über das Netz.',
     hbaOnly:
@@ -33,9 +36,9 @@ export const wizard: Translation<typeof en> = {
     qdeviceAddressHint: 'Optional. Ergänzt die Befehle in der QDevice-Anleitung und Checkliste.',
     qdeviceAddressPlaceholder: 'z. B. 10.10.10.5',
     qdeviceGuide: 'Anleitung QDevice & 2-Knoten-HA →',
-    qdeviceDualLabel: 'QDevice an beiden Switches',
+    qdeviceDualLabel: 'QDevice angeschlossen an',
     qdeviceDualDescription:
-      'Eine zweite NIC am anderen Switch: Fällt ein Switch aus, bleibt die Tie-Break-Stimme erhalten.',
+      'Beide gewählt: eine zweite NIC am anderen Switch, so bleibt die Tie-Break-Stimme bei einem Switch-Ausfall erhalten.',
     sites: {
       title: 'Räume',
       description:
@@ -490,9 +493,9 @@ export const wizard: Translation<typeof en> = {
     vmDescription: 'Günstig, geht aber mit dem Cluster verloren.',
     remoteLabel: 'Entfernt / extern',
     remoteDescription: 'Anderer Standort oder gehosteter PBS.',
-    dualUplinkLabel: 'Backup-Server an beiden Switches',
+    dualUplinkLabel: 'Backup-Server angeschlossen an',
     dualUplinkDescription:
-      'Eine zweite NIC am anderen Switch: Fällt ein Switch aus, bleibt der Backup-Server erreichbar.',
+      'Beide gewählt: eine zweite NIC am anderen Switch, so bleibt der Backup-Server bei einem Switch-Ausfall erreichbar.',
     offsiteLabel: 'Externe Kopie (3-2-1-Regel)',
     offsitePbs:
       'Ein zweiter PBS (oder Band-/S3-Ziel) an einem anderen Standort, befüllt per PBS-Sync-Jobs.',

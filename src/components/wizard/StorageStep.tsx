@@ -1,4 +1,4 @@
-import { switchCount, switchedStorages } from '../../engine/switchFailure.ts';
+import { storageSwitch, switchCount, switchedStorages } from '../../engine/switchFailure.ts';
 import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import {
@@ -40,6 +40,7 @@ import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { Callout } from './Callout.tsx';
+import { UplinkSwitches } from './UplinkSwitches.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 import { useInactive } from './useInactive.ts';
 import { CephCapacitySection } from './CephCapacitySection.tsx';
@@ -47,6 +48,7 @@ import { ExtraStorageSection } from './ExtraStorageSection.tsx';
 import { hasCeph } from '../../model/extraStorage.ts';
 
 export function StorageStep() {
+  const config = useProject((s) => s.config);
   const storage = useProject((s) => s.config.storage);
   const isCluster = useProject((s) => s.config.cluster.deployment === 'cluster');
   const nodeCount = useProject((s) => s.config.cluster.nodeCount);
@@ -89,12 +91,13 @@ export function StorageStep() {
   const nas = switched.includes('shared-file');
   const san = switched.includes('shared-block');
   const dualUplink = (
-    <Toggle
+    <UplinkSwitches
       field="storage.sharedDualUplink"
       label={s.sharedDualLabel(nas, san)}
-      description={s.sharedDualDesc}
-      checked={storage.sharedDualUplink}
-      onChange={(sharedDualUplink) => update({ sharedDualUplink })}
+      hint={s.sharedDualDesc}
+      dual={storage.sharedDualUplink}
+      current={storageSwitch(config)}
+      onChange={({ dual, pick }) => update({ sharedDualUplink: dual, sharedUplink: pick })}
     />
   );
 

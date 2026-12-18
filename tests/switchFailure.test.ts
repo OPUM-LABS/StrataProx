@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
-import { simulateSwitchFailure, switchCabling, uplinksOf } from '../src/engine/switchFailure.ts';
+import {
+  backupSwitch,
+  qdeviceSwitch,
+  simulateSwitchFailure,
+  storageSwitch,
+  switchCabling,
+  uplinksOf,
+} from '../src/engine/switchFailure.ts';
 import { buildTopology } from '../src/engine/topology.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import { cleanConfig, nodes } from './helpers.ts';
@@ -64,6 +71,28 @@ describe('switch failure', () => {
     expect(simulateSwitchFailure(c, plan, 1).effects.map((e) => e.text)).toEqual(
       expect.arrayContaining([expect.stringContaining('backup server (connected to Switch B)')]),
     );
+  });
+
+  it('hangs a single uplink on the switch picked for it', () => {
+    const c = cleanConfig(nodes(2, { qdevice: 'available', qdeviceAddress: '10.10.10.5' }));
+    Object.assign(c.backup, { solution: 'pbs', pbsPlacement: 'dedicated' });
+    c.storage.primary = 'shared-file';
+    // Both switches picked: the pick is only kept for later.
+    c.cluster.qdeviceUplink = 'b';
+    expect(qdeviceSwitch(c)).toBe(0);
+    Object.assign(c.cluster, { qdeviceDualUplink: false, qdeviceUplink: 'b' });
+    Object.assign(c.backup, { dualUplink: false, uplink: 'a' });
+    Object.assign(c.storage, { sharedDualUplink: false, sharedUplink: 'b' });
+    expect([qdeviceSwitch(c), backupSwitch(c), storageSwitch(c)]).toEqual([1, 0, 1]);
+    const texts = (sw: number) =>
+      simulateSwitchFailure(c, planNetwork(c), sw)
+        .effects.map((e) => e.text)
+        .join(' ');
+    expect(texts(1)).toContain('QDevice (connected to Switch B)');
+    expect(texts(0)).toContain('backup server (connected to Switch A)');
+    // One switch: everything on it, whatever was picked.
+    c.network.switch.redundantSwitches = false;
+    expect([qdeviceSwitch(c), backupSwitch(c), storageSwitch(c)]).toEqual([0, 0, 0]);
   });
 
   it('marks the failed switch and its lines in the diagram', () => {
