@@ -1,4 +1,5 @@
 import { checklist } from './checklist.ts';
+import { inventory } from './inventory.ts';
 import { network } from './network.ts';
 import { qdevice } from './qdevice.ts';
 import { script } from './script.ts';
@@ -9,6 +10,7 @@ import type { Translation } from '../../types.ts';
 
 export const engine: Translation<typeof en> = {
   checklist,
+  inventory,
   network,
   qdevice,
   script,

@@ -23,6 +23,31 @@ export const wizard: Translation<typeof en> = {
     qdeviceAddressPlaceholder: 'z. B. 10.10.10.5',
     qdeviceGuide: 'Anleitung QDevice & 2-Knoten-HA →',
   },
+  inventory: {
+    open: 'Vom Server lesen …',
+    title: 'Hardware von einem Server lesen',
+    intro:
+      'Den Befehl auf jedem Server ausführen, die Ausgabe einfügen und die Unterschiede prüfen, bevor Sie sie übernehmen. Ports und ihre Namen gehen in den Netzwerkplan, freie Disks in die Ceph-Disks.',
+    server: 'Server',
+    command: 'Inventar-Befehl',
+    commandHint:
+      'Als root in der Shell des Servers ausführen. Er liest nur: /sys, ethtool und lsblk.',
+    paste: (host) => `Ausgabe von ${host}`,
+    placeholder: 'strataprox-inventory 1 host="…"',
+    kind: { change: 'Änderung', same: 'Passt', note: 'Hinweis' },
+    errors: {
+      notInventory:
+        'Das ist nicht die Ausgabe des Inventar-Befehls. Alles kopieren, was er ausgegeben hat, ab „strataprox-inventory“.',
+      version:
+        'Diese Ausgabe stammt von einer anderen Version des Befehls. Den oben gezeigten Befehl erneut ausführen.',
+      noNics: 'Die Ausgabe enthält keine Netzwerk-Ports. Lief der Befehl auf dem Proxmox-Server?',
+    },
+    apply: (n) => `${n} ${n === 1 ? 'Änderung' : 'Änderungen'} übernehmen`,
+    nothingToApply: 'Nichts zu übernehmen',
+    applied: (host) =>
+      `Für ${host} übernommen. Die Ausgabe des nächsten Servers einfügen oder schließen.`,
+    close: 'Schließen',
+  },
   compute: {
     description:
       'Optional. Summen genügen; ein Feld leer lassen, wenn Sie den Wert noch nicht kennen.',

@@ -23,6 +23,29 @@ export const wizard = {
     qdeviceAddressPlaceholder: 'e.g. 10.10.10.5',
     qdeviceGuide: 'QDevice & 2-node HA guide →',
   },
+  inventory: {
+    open: 'Read from server…',
+    title: 'Read the hardware from a server',
+    intro:
+      'Run the command on each server, paste its output and check the differences before you apply them. Ports and their names apply to the network plan; free disks to the Ceph disks.',
+    server: 'Server',
+    command: 'Inventory command',
+    commandHint: 'Run as root in the server’s shell. It only reads: /sys, ethtool and lsblk.',
+    paste: (host: string) => `Output from ${host}`,
+    placeholder: 'strataprox-inventory 1 host="…"',
+    kind: { change: 'Change', same: 'Matches', note: 'Note' },
+    errors: {
+      notInventory:
+        'This is not the output of the inventory command. Copy everything it printed, starting with “strataprox-inventory”.',
+      version:
+        'This output comes from another version of the command. Run the command shown above again.',
+      noNics: 'The output lists no network ports. Did the command run on the Proxmox server?',
+    },
+    apply: (n: number) => `Apply ${n} ${n === 1 ? 'change' : 'changes'}`,
+    nothingToApply: 'Nothing to apply',
+    applied: (host: string) => `Applied to ${host}. Paste the next server’s output, or close.`,
+    close: 'Close',
+  },
   compute: {
     description: 'Optional. Totals are enough; leave a field empty if you do not know it yet.',
     cores: 'CPU cores per server',

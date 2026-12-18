@@ -1,3 +1,4 @@
+import { applyInventory, type Inventory } from '../engine/inventory.ts';
 import { useStore } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
@@ -61,6 +62,8 @@ export interface ProjectState extends ProjectData {
   setNodeNicName: (node: number, group: number, position: number, name: string) => void;
   updateStorage: (patch: Partial<Omit<Config['storage'], 'ceph'>>) => void;
   updateCeph: (patch: Partial<Omit<Config['storage']['ceph'], 'nodes'>>) => void;
+  /** Applies a server's pasted hardware inventory (ports, names, Ceph disks) to the plan. */
+  applyInventory: (node: number, inventory: Inventory) => void;
   /** Gives node `node` (1-based) its own OSD layout, or `null` to use the default again. */
   setCephNode: (node: number, layout: OsdLayout | null) => void;
   updateBackup: (patch: Partial<Omit<Config['backup'], 'features'>>) => void;
@@ -314,6 +317,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             set((s) => ({ checklistState: { ...s.checklistState, [stepId]: done } })),
           resetChecklist: () => set({ checklistState: {} }),
 
+          applyInventory: (node, inventory) => setConfig((c) => applyInventory(c, node, inventory)),
           loadProject: (project) => set({ ...project, restoreError: null }),
           resetProject: () => set({ ...createDefaultProject(now()), restoreError: null }),
           dismissRestoreError: () => set({ restoreError: null }),

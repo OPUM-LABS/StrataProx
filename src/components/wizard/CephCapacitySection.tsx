@@ -1,3 +1,4 @@
+import { InventoryButton } from './InventoryDialog.tsx';
 import { ChevronRight } from 'lucide-react';
 import { useMemo } from 'react';
 import {
@@ -111,6 +112,10 @@ export function CephCapacitySection() {
           />
         )}
       </Field>
+
+      <div>
+        <InventoryButton />
+      </div>
 
       {cap.nodes > 1 && <PerNodeDisks cap={cap} />}
 

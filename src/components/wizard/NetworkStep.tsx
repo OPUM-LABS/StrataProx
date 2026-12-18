@@ -1,3 +1,4 @@
+import { InventoryButton } from './InventoryDialog.tsx';
 import { Plus, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
 import { useT } from '../../i18n/index.ts';
@@ -107,6 +108,7 @@ export function NetworkStep() {
             {n.nicsPerNode(d.totalNics)}
           </span>
         </div>
+        <InventoryButton />
         <Outcomes items={outcomes.ports} />
       </FormSection>
 
