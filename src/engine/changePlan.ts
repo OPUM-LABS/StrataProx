@@ -452,7 +452,9 @@ export function buildChangePlan(
     ...disks,
     ...replicaSteps(),
     ...sharedSteps(),
+    ...setupSteps(),
     ...moveSteps(),
+    ...retireSteps(),
     ...qdeviceOn,
     ...updates,
   ];
@@ -1300,6 +1302,91 @@ export function buildChangePlan(
       ]),
     );
     return steps;
+  }
+
+  /**
+   * A new primary storage set up before the first guest moves (v1.10 item 6): for Ceph or
+   * ZFS the deployment plan's own steps for the target, on new disks only (decision (a)).
+   * A SAN or NAS comes from sharedSteps.
+   */
+  function setupSteps(): PlanStep[] {
+    const primary = diff.items.find((i) => i.kind === 'storage' && i.change.area === 'primary');
+    if (!primary || primary.kind !== 'storage' || primary.change.area !== 'primary') return [];
+    const to = primary.change.to;
+    const ids =
+      to === 'ceph'
+        ? ['storage.ceph-install', 'storage.ceph-init', 'storage.ceph-osd']
+        : to === 'zfs-replication'
+          ? ['storage.zfs-pools']
+          : [];
+    const source = generateChecklist(target, plan, locale);
+    const steps = ids.flatMap((id) => {
+      const s = source.find((c) => c.id === id);
+      return s
+        ? [
+            step(
+              `change.setup.${id.replace('storage.', '')}`,
+              'storage',
+              s.title,
+              s.detail,
+              s.commands ? [s.commands] : [],
+            ),
+          ]
+        : [];
+    });
+    if (steps.length === 0) return [];
+    steps[0]!.detail += ` ${t.retire.newDisks}`;
+    const id = storageId(target, null);
+    steps.push(
+      step('change.setup.check', 'storage', t.shared.checkTitle(id), t.shared.checkDetail, [
+        ...(to === 'ceph' ? [`ceph -s   ${t.cephAdd.watch}`] : []),
+        ...allNodes(target).map(
+          (n) => `${t.shared.onHost(n.hostname)}\npvesm status --storage ${id}`,
+        ),
+      ]),
+    );
+    return steps;
+  }
+
+  /**
+   * The old storage taken out of use once the last guest has left it (v1.10 item 6). What
+   * stays on purpose: the boot pool behind local-zfs, Ceph's daemons, the data on the SAN
+   * or NAS itself; each step says so.
+   */
+  function retireSteps(): PlanStep[] {
+    const moves = diff.items.flatMap((i) =>
+      i.kind === 'storage' && i.class === 'move' ? [i.change] : [],
+    );
+    if (moves.length === 0) return [];
+    const x = t.retire;
+    const from = storageId(before, null);
+    const empty = `pvesm list ${from}   ${x.empty}`;
+    const b = before.storage;
+    const commands =
+      b.primary === 'ceph'
+        ? [empty, `ceph df   ${x.cephDf}`, `pveceph pool destroy ${CEPH_POOL} --remove_storages`]
+        : b.primary === 'zfs-replication'
+          ? [empty, `pvesr list   ${x.noJobs}`, `pvesm set ${from} --disable 1   ${x.zfsKeep}`]
+          : b.primary === 'shared-block'
+            ? [
+                empty,
+                `pvesm remove ${from}`,
+                `vgremove vg-san   ${x.vg}`,
+                ...(b.sharedBlockProtocol === 'iscsi' ? ['pvesm remove san-iscsi'] : []),
+                `multipath -ll   ${x.lun}`,
+              ]
+            : [empty, `pvesm remove ${from}   ${x.nas}`];
+    return [
+      step(
+        'change.retire',
+        'storage',
+        x.title(from),
+        x.detail[
+          b.primary === 'ceph' ? 'ceph' : b.primary === 'zfs-replication' ? 'zfs' : 'shared'
+        ],
+        commands,
+      ),
+    ];
   }
 
   /**

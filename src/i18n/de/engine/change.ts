@@ -79,6 +79,24 @@ export const change: Translation<typeof en> = {
       'Die Pfade zuerst am SAN und in der Fabric anschließen oder entfernen (Kabel, Zoning, Target-Portale); multipathd übernimmt sie selbst. Die Gäste laufen die ganze Zeit weiter.',
     paths: (n) => `# ${n} Pfade pro LUN, jeder active ready running`,
   },
+  retire: {
+    newDisks:
+      'Nur auf neuen Disks: nie auf denen, auf denen die Gäste noch laufen, denn das Löschen (zap) zerstört, was darauf ist.',
+    title: (from) => `${from} außer Betrieb nehmen`,
+    detail: {
+      ceph: 'Erst wenn kein Gast mehr darauf ist. Der Pool und sein Speicher gehen; Ceph selbst (OSDs, Monitore) bleibt, bis du es bewusst entfernst (pveceph osd destroy, pveceph mon destroy, pveceph purge), was seine Disks freigibt.',
+      zfs: 'Erst wenn kein Gast mehr darauf ist. Der Speicher wird abgeschaltet, nicht gelöscht: sein Pool ist der Boot-Pool der Server (rpool), der bleibt.',
+      shared:
+        'Erst wenn kein Gast mehr darauf ist. Der Speicher verlässt Proxmox VE; die Daten auf dem SAN oder NAS bleiben, bis du sie dort löschst.',
+    },
+    empty: '# nichts mehr übrig',
+    cephDf: '# vm-pool: STORED 0',
+    noJobs: '# kein Replikationsjob mehr',
+    zfsKeep: '# für Gäste aus; der Pool bleibt',
+    vg: '# auf einem Server: die LUN ist danach frei',
+    lun: '# auf jedem Server: danach die LUN am SAN abmelden und ihre WWID entfernen (multipath -w <WWID>)',
+    nas: '# der Export auf dem NAS bleibt: dort löschen, wenn er nicht mehr gebraucht wird',
+  },
   moves: {
     listTitle: (from) => `Die Gäste auf ${from} auflisten`,
     listDetail:
@@ -307,10 +325,6 @@ export const change: Translation<typeof en> = {
       move: 'Gast-Disks ziehen auf anderen Speicher um, ein Gast nach dem anderen; die alte Kopie bleibt, bis der Gast geprüft ist.',
     },
     planned: 'Unten geplant.',
-    movesPlanned:
-      'Unten geplant: der neue Speicher, die Gäste einer nach dem anderen verschoben, dann die alten Kopien freigegeben. Den alten Speicher selbst zu entfernen, ist noch nicht geplant.',
-    setupPending:
-      'Das Verschieben der Gäste ist unten geplant; den neuen Speicher einzurichten noch nicht: von Hand erledigen, bevor der erste Gast umzieht.',
     describe: (c, primary) => {
       const proto = { iscsi: 'iSCSI', fc: 'Fibre Channel', nfs: 'NFS', smb: 'SMB' } as Record<
         string,

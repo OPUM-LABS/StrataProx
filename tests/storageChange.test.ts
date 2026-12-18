@@ -256,3 +256,69 @@ describe('guests moved to the new storage (v1.10 item 5)', () => {
     expect(change(before, target).some((s) => s.id.startsWith('change.moves.'))).toBe(false);
   });
 });
+
+describe('a new primary storage as one plan (v1.10 item 6)', () => {
+  const change = (before: ProjectConfig, target: ProjectConfig) =>
+    buildChangePlan(target, { name: 'test', startedAt: NOW.toISOString(), before }).change;
+  const storageIds = (steps: { id: string }[]) =>
+    steps.map((s) => s.id).filter((id) => /^change\.(setup|shared|moves|retire)/.test(id));
+
+  it('ZFS → Ceph: Ceph ready and checked, then the guests, then ZFS out of use', () => {
+    const before = sample('ceph-3-node');
+    before.storage.primary = 'zfs-replication';
+    const target = sample('ceph-3-node');
+    const steps = change(before, target);
+    expect(storageIds(steps)).toEqual([
+      'change.setup.ceph-install',
+      'change.setup.ceph-init',
+      'change.setup.ceph-osd',
+      'change.setup.check',
+      'change.moves.list',
+      'change.moves.guest',
+      'change.moves.cleanup',
+      'change.retire',
+    ]);
+    const osd = steps.find((s) => s.id === 'change.setup.ceph-install')!;
+    expect(osd.detail).toMatch(/On new disks only/);
+    expect(steps.find((s) => s.id === 'change.setup.ceph-osd')!.commands).toContain(
+      'pveceph pool create vm-pool',
+    );
+    const check = steps.find((s) => s.id === 'change.setup.check')!;
+    expect(check.commands).toMatch(/^ceph -s /);
+    expect(check.commands!.match(/^pvesm status --storage vm-pool$/gm)).toHaveLength(3);
+    const retire = steps.find((s) => s.id === 'change.retire')!;
+    expect(retire.title).toBe('Take local-zfs out of use');
+    expect(retire.commands).toContain('pvesm set local-zfs --disable 1');
+    expect(retire.commands).not.toMatch(/zpool destroy|rpool/);
+  });
+
+  it('Ceph → NAS: the pool goes last, Ceph itself stays', () => {
+    const before = sample('ceph-3-node');
+    const target = structuredClone(before);
+    target.storage.primary = 'shared-file';
+    const steps = change(before, target);
+    expect(storageIds(steps)).toEqual([
+      'change.shared.nas',
+      'change.shared.check',
+      'change.moves.list',
+      'change.moves.guest',
+      'change.moves.cleanup',
+      'change.retire',
+    ]);
+    const retire = steps.find((s) => s.id === 'change.retire')!;
+    const lines = retire.commands!.split('\n');
+    expect(lines[0]).toMatch(/^pvesm list vm-pool /);
+    expect(lines.at(-1)).toBe('pveceph pool destroy vm-pool --remove_storages');
+    expect(retire.detail).toMatch(/Ceph itself \(OSDs, monitors\) stays/);
+  });
+
+  it('iSCSI → FC: the old SAN storage leaves after its guests', () => {
+    const before = sample('san-4-node');
+    const target = structuredClone(before);
+    target.storage.sharedBlockProtocol = 'fc';
+    const retire = change(before, target).find((s) => s.id === 'change.retire')!;
+    expect(retire.commands).toContain('pvesm remove san-lvm');
+    expect(retire.commands).toContain('pvesm remove san-iscsi');
+    expect(retire.commands).not.toContain('san-lvm-fc');
+  });
+});

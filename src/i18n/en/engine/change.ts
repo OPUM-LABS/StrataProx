@@ -80,6 +80,24 @@ export const change = {
       'Connect or remove the paths at the SAN and the fabric first (cables, zoning, target portals); multipathd picks them up by itself. The guests keep running all the while.',
     paths: (n: number) => `# ${n} paths per LUN, each active ready running`,
   },
+  retire: {
+    newDisks:
+      'On new disks only: never the disks the guests still run on, as zapping a disk destroys what is on it.',
+    title: (from: string) => `Take ${from} out of use`,
+    detail: {
+      ceph: 'Only once no guest is left on it. The pool and its storage go; Ceph itself (OSDs, monitors) stays until you remove it on purpose (pveceph osd destroy, pveceph mon destroy, pveceph purge), which frees its disks.',
+      zfs: 'Only once no guest is left on it. The storage is switched off, not deleted: its pool is the servers’ boot pool (rpool), which stays.',
+      shared:
+        'Only once no guest is left on it. The storage leaves Proxmox VE; the data on the SAN or NAS stays until you delete it there.',
+    },
+    empty: '# nothing left',
+    cephDf: '# vm-pool: STORED 0',
+    noJobs: '# no replication job left',
+    zfsKeep: '# off for guests; the pool stays',
+    vg: '# on one server: the LUN is free afterwards',
+    lun: '# on every server: then unmap the LUN at the SAN, and remove its WWID (multipath -w <WWID>)',
+    nas: '# the export on the NAS stays: delete it there when no longer needed',
+  },
   moves: {
     listTitle: (from: string) => `List the guests on ${from}`,
     listDetail:
@@ -305,10 +323,6 @@ export const change = {
       move: 'Guest disks move to other storage, one guest at a time, the old copy kept until the guest is checked.',
     } satisfies Record<StorageClass, string>,
     planned: 'Planned below.',
-    movesPlanned:
-      'Planned below: the new storage, the guests moved one at a time, then the old copies freed. Removing the old storage itself is not planned yet.',
-    setupPending:
-      'The guest moves are planned below; setting up the new storage is not planned yet: do it by hand before the first guest moves.',
     describe: (c: StorageChange, primary: Record<string, string>) => {
       const proto = { iscsi: 'iSCSI', fc: 'Fibre Channel', nfs: 'NFS', smb: 'SMB' } as Record<
         string,
