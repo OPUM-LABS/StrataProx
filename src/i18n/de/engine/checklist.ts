@@ -315,10 +315,32 @@ export const checklist: Translation<typeof en> = {
       'Nur auf EINEM Knoten, dann den Speicher als gemeinsam hinzufügen. Den stabilen Namen des Namespace (EUI) verwenden, da sich die Nummern /dev/nvmeXnY zwischen den Knoten unterscheiden. Thick-LVM – nicht LVM-thin.',
     euiComment: '# der stabile Name des Namespace',
   },
+  'storage.metro-arrays': {
+    title: (feature) => `Die Arrays mit ${feature} koppeln`,
+    other: 'der Metro-Spiegelung',
+    witness: 'den Witness',
+    detail: (witness) =>
+      `Auf den Arrays, bevor sich ein Host verbindet: die Spiegelverbindung zwischen ihnen einrichten, die gespiegelte LUN bzw. den Namespace auf beiden anlegen und jedem Knoten von beiden Arrays mit derselben Identität bereitstellen. ${witness ? `${witness} an einem dritten Standort betreiben, von beiden Arrays erreichbar und nicht über eines von ihnen.` : 'Es ist kein Witness geplant: vorab festlegen, welches Array anhält, wenn die Spiegelverbindung ausfällt.'} Dann festlegen, welches Array jeder Host bevorzugt.`,
+  },
+  'storage.metro-alua': {
+    title: 'Die vom Array als beste markierten Pfade bevorzugen (ALUA)',
+    detail:
+      'Auf jedem Knoten. Pfadgruppen nach ALUA-Priorität: I/O läuft über die Pfade des bevorzugten Arrays, die Pfade des anderen warten in einer zweiten Gruppe und übernehmen zurück, sobald das bevorzugte Array wieder da ist. `overrides` geht den eingebauten Einstellungen für das Array vor.',
+    groupsComment: '# zwei Gruppen pro LUN: „active“ (bevorzugtes Array), „enabled“ (das andere)',
+  },
+  'storage.metro-ana': {
+    title: 'Die bevorzugten Pfade prüfen (ANA)',
+    detail:
+      'Auf jedem Knoten. NVMe übernimmt die Bevorzugung von den Arrays (ANA): Pfade zum bevorzugten Array sind „optimized“, die anderen „non-optimized“, und natives Multipath nutzt die optimierten.',
+    anaComment: '# Pfade zu beiden Arrays: „optimized“ zum bevorzugten',
+    policyComment: '# numa oder round-robin: beide bleiben bei optimierten Pfaden',
+  },
   'storage.multipath': {
     title: 'Multipath konfigurieren',
     detail: (paths: number) =>
       `multipath-tools installieren, die WWIDs der LUNs hinzufügen und ${paths} aktive Pfade pro LUN prüfen.`,
+    detailMetro: (paths: number) =>
+      `multipath-tools installieren, die WWIDs der LUNs hinzufügen und ${paths * 2} Pfade pro LUN prüfen: ${paths} zu jedem Array.`,
     wwidComment: '# WWID',
   },
   'storage.shared-lvm': {

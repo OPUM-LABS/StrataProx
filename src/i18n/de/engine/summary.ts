@@ -58,6 +58,9 @@ export const summary: Translation<typeof en> = {
     stackSdn: 'Proxmox SDN auf Linux-Bridges',
     stackLinux: 'Linux-Bridges & Bonds',
     san: (protocol, paths) => `${protocol}, ${paths} ${paths === 1 ? 'Pfad' : 'Pfade'}`,
+    sanMetro: (protocol, feature, paths) =>
+      `${protocol}, zwei gespiegelte Arrays (${feature}), ${paths} ${paths === 1 ? 'Pfad' : 'Pfade'} zu jedem`,
+    metroOther: 'Metro',
     fullMesh: (mode) => `Full Mesh, ${mode}`,
     dedicated: 'Dediziert',
     shared: 'Gemeinsam mit anderem Verkehr',

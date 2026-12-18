@@ -318,10 +318,32 @@ export const checklist = {
       'On ONE node only, then add the storage as shared. Use the namespace’s stable name (EUI), as the /dev/nvmeXnY numbers differ between nodes. Thick LVM — not LVM-thin.',
     euiComment: '# the namespace’s stable name',
   },
+  'storage.metro-arrays': {
+    title: (feature: string) => `Pair the arrays with ${feature}`,
+    other: 'the metro mirroring',
+    witness: 'the witness',
+    detail: (witness: string | null): string =>
+      `On the arrays, before any host connects: set up the mirror link between them, create the mirrored LUN or namespace on both, and present it to every node from both arrays with the same identity. ${witness ? `Run ${witness} at a third site, reachable from both arrays and not through either of them.` : 'No witness is planned: decide in advance which array stops when the mirror link fails.'} Then set which array each host prefers.`,
+  },
+  'storage.metro-alua': {
+    title: 'Prefer the paths the array marks best (ALUA)',
+    detail:
+      'On every node. Path groups by ALUA priority: I/O goes to the preferred array’s paths, the other array’s paths wait in a second group, and return when the preferred array is back. `overrides` takes precedence over the built-in settings for the array.',
+    groupsComment: '# two groups per LUN: “active” (preferred array), “enabled” (the other)',
+  },
+  'storage.metro-ana': {
+    title: 'Check the preferred paths (ANA)',
+    detail:
+      'On every node. NVMe takes the preference from the arrays (ANA): paths to the preferred array are “optimized”, the others “non-optimized”, and native multipath uses the optimized ones.',
+    anaComment: '# paths to both arrays: “optimized” to the preferred one',
+    policyComment: '# numa or round-robin: either keeps to optimized paths',
+  },
   'storage.multipath': {
     title: 'Configure multipath',
     detail: (paths: number) =>
       `Install multipath-tools, add the LUN WWIDs and verify ${paths} active paths per LUN.`,
+    detailMetro: (paths: number) =>
+      `Install multipath-tools, add the LUN WWIDs and verify ${paths * 2} paths per LUN: ${paths} to each array.`,
     wwidComment: '# WWID',
   },
   'storage.shared-lvm': {

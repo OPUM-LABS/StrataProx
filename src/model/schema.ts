@@ -351,6 +351,31 @@ export type HbaProtocol = keyof typeof SAN_PORT_SPEEDS;
 export const SanPortSpeedSchema = z.enum(['12G', '16G', '24G', '32G', '64G']);
 export type SanPortSpeed = z.infer<typeof SanPortSpeedSchema>;
 
+/** Array features that mirror a LUN synchronously between two arrays (metro / active-active). */
+export const METRO_VENDORS = [
+  'huawei-hypermetro',
+  'ibm-hyperswap',
+  'dell-powerstore-metro',
+  'netapp-smas',
+  'pure-activecluster',
+  'other',
+] as const;
+export type MetroVendor = (typeof METRO_VENDORS)[number];
+
+/**
+ * A SAN of one array, or of two arrays mirrored synchronously and shown to the hosts as one
+ * LUN or namespace with paths to both (v1.12 item 4). `multipathPaths` then counts the paths
+ * to each array.
+ */
+export const SanMirrorSchema = z.object({
+  mode: z.enum(['single', 'metro']),
+  vendor: z.enum(METRO_VENDORS),
+  /** An arbitration witness (quorum server, mediator) at a third site. */
+  witness: z.boolean(),
+});
+export type SanMirror = z.infer<typeof SanMirrorSchema>;
+export const DEFAULT_SAN_MIRROR: SanMirror = { mode: 'single', vendor: 'other', witness: true };
+
 export const StorageSchema = z.object({
   primary: PrimaryStorageSchema,
   sharedBlockProtocol: z.enum(SAN_PROTOCOLS),
@@ -359,6 +384,8 @@ export const StorageSchema = z.object({
    * does not offer falls back to its default (see `sanPortSpeed`). Default for older projects.
    */
   sanPortSpeed: SanPortSpeedSchema.default('32G'),
+  /** One array or a mirrored pair. Default for older projects: one array. */
+  sanMirror: SanMirrorSchema.default(() => ({ ...DEFAULT_SAN_MIRROR })),
   /** Number of independent paths to the SAN (multipath). */
   multipathPaths: z.number().int().min(1).max(8),
   sharedFileProtocol: z.enum(['nfs', 'smb']),

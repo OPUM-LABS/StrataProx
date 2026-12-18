@@ -13,6 +13,21 @@ export const storage: Translation<typeof en> = {
       'shared-file':
         'NFS- oder SMB/CIFS-Freigabe für alle Knoten. Einfach, aber das NAS muss selbst hochverfügbar sein.',
     },
+    metro: {
+      arrays: 'Arrays',
+      single: 'Ein Array',
+      metro: 'Gespiegeltes Paar (Metro)',
+      hint: 'Zwei Arrays spiegeln jeden Schreibvorgang synchron und zeigen den Hosts eine LUN bzw. einen Namespace, mit Pfaden zu beiden. Fällt ein Array aus, übernimmt das andere ohne Neustart.',
+      vendor: 'Spiegelungsfunktion',
+      other: 'Andere (Metro / Active-Active)',
+      witness: (name) => `${name} an einem dritten Standort`,
+      witnessOther: 'Witness',
+      witnessDesc:
+        'Entscheidet, welches Array weiterläuft, wenn sich die beiden nicht mehr sehen. Ohne ihn halten beide an oder laufen beide weiter: Die Daten stehen still oder laufen auseinander.',
+      pathsLabel: 'Pfade zu jedem Array',
+      pathsHint:
+        'Jeder Server erreicht beide Arrays: so viele Pfade zu jedem, insgesamt also doppelt so viele.',
+    },
     sanFamily: 'SAN-Protokoll',
     sanFamilies: { scsi: 'SCSI', nvme: 'NVMe over Fabrics' },
     sanTransport: 'Transport',

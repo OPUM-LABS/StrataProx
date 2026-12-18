@@ -45,7 +45,7 @@ export interface ClassifiedStorageChange {
 }
 
 /** Storage differences StrataProx does not plan, each with its reason. */
-export type UnplannedStorage = 'storageNetwork';
+export type UnplannedStorage = 'storageNetwork' | 'sanMirror';
 
 export interface StorageDiff {
   changes: ClassifiedStorageChange[];
@@ -134,6 +134,14 @@ export function diffStorage(before: ProjectConfig, after: ProjectConfig): Storag
     (a.storageTopology === 'full-mesh' && b.meshMode !== a.meshMode)
   )
     unplanned.push('storageNetwork');
+  // One array ↔ a mirrored pair, or another mirroring feature: planned in v1.12 item 6.
+  if (
+    b.primary === 'shared-block' &&
+    a.primary === 'shared-block' &&
+    (b.sanMirror.mode !== a.sanMirror.mode ||
+      (a.sanMirror.mode === 'metro' && b.sanMirror.vendor !== a.sanMirror.vendor))
+  )
+    unplanned.push('sanMirror');
 
   return {
     changes: changes.map((change) => {

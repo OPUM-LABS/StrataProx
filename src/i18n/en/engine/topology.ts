@@ -47,6 +47,10 @@ export const topology = {
     `Ceph cluster · MON/MGR/OSDs on ${nodeCount === 1 ? 'the node' : `all ${nodeCount} nodes`}`,
   cephSub: (osds: number, usable: string, size: number, minSize: number) =>
     `${osds} OSDs · ${usable} usable · RBD pool size ${size} / min_size ${minSize}, failure domain host`,
+  sanMetroTitle: (side: string) => `SAN ${side}`,
+  sanMirror: 'mirror',
+  sanWitness: 'Witness',
+  sanWitnessSub: 'third site',
   sanSub: (protocol: string, paths: number) =>
     `${protocol} · ${paths} path${paths === 1 ? '' : 's'} · shared LVM`,
   nasSub: (protocol: string) => `${protocol} share`,

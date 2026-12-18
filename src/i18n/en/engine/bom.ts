@@ -47,7 +47,8 @@ export const bom = {
   sasPorts: (speed: string) => `SAS HBA port (external), ${speed}`,
   sasCable: (speed: string) => `External SAS cable (Mini-SAS HD), ${speed}`,
   sasCableReason: 'One per HBA port, to one array controller; mind the short maximum length',
-  fcReason: (paths: number) => `${paths} per server, one per path to the SAN`,
+  fcReason: (paths: number, metro: boolean) =>
+    `${paths} per server, one per path to the SAN${metro ? ', each zoned to both arrays' : ''}`,
   qdevice: 'QDevice host',
   qdeviceReason: 'tie-break vote; any small Linux machine outside the cluster',
   pbs: 'Proxmox Backup Server',
@@ -60,4 +61,8 @@ export const bom = {
   san: 'SAN with 2 controllers',
   nas: 'NAS',
   sharedReason: 'shared storage for the VM disks',
+  sanMetroReason: (feature: string) => `two arrays mirrored with ${feature}, one per site`,
+  metroOther: 'metro mirroring',
+  metroWitness: 'Witness for the mirrored arrays',
+  metroWitnessReason: 'at a third site: decides which array carries on when the mirror link fails',
 };

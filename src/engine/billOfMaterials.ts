@@ -1,7 +1,14 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { csvFile } from '../lib/csv.ts';
-import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, sanPortSpeed } from '../model/derive.ts';
+import {
+  NIC_SPEED_GBPS,
+  NIC_SPEED_LABEL,
+  derive,
+  isMetro,
+  METRO_NAMES,
+  sanPortSpeed,
+} from '../model/derive.ts';
 import type { CephMedia, NicSpeed, ProjectConfig } from '../model/schema.ts';
 import { osdLayout } from './cephCapacity.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
@@ -131,7 +138,7 @@ export function billOfMaterials(
       'network',
       n * config.storage.multipathPaths,
       san === 'fc' ? t.fcPorts(hba.speed) : t.nvmeFcPorts(hba.speed),
-      t.fcReason(config.storage.multipathPaths),
+      t.fcReason(config.storage.multipathPaths, isMetro(config.storage)),
     );
   if (hba && config.storage.sharedBlockProtocol === 'sas') {
     add(
@@ -139,7 +146,7 @@ export function billOfMaterials(
       'network',
       n * config.storage.multipathPaths,
       t.sasPorts(hba.speed),
-      t.fcReason(config.storage.multipathPaths),
+      t.fcReason(config.storage.multipathPaths, isMetro(config.storage)),
     );
     add(
       'sas-cable',
@@ -157,7 +164,15 @@ export function billOfMaterials(
     add('pbs', 'other', 1, t.pbs, pbsPlacement === 'remote' ? t.pbsRemote : t.pbsDedicated);
   if (d.usesVeeam) add('veeam', 'other', 1, t.veeam, t.veeamReason);
   if (d.hasBackup && offsiteCopy) add('offsite', 'other', 1, t.offsite, t.offsiteReason);
-  if (config.storage.primary === 'shared-block') add('san', 'other', 1, t.san, t.sharedReason);
+  if (config.storage.primary === 'shared-block') {
+    const m = config.storage.sanMirror;
+    const names = METRO_NAMES[m.vendor];
+    if (isMetro(config.storage)) {
+      add('san', 'other', 2, t.san, t.sanMetroReason(names?.feature ?? t.metroOther));
+      if (m.witness)
+        add('metro-witness', 'other', 1, names?.witness ?? t.metroWitness, t.metroWitnessReason);
+    } else add('san', 'other', 1, t.san, t.sharedReason);
+  }
   if (config.storage.primary === 'shared-file') add('nas', 'other', 1, t.nas, t.sharedReason);
 
   return lines;

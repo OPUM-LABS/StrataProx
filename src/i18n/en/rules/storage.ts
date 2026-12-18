@@ -93,6 +93,18 @@ export const storage = {
   },
 
   // --- ZFS replication -----------------------------------------------------
+  'storage.metro-witness': {
+    label: 'The mirrored arrays have a witness',
+    title: 'The mirrored arrays have no witness',
+    detail: (witness: string | null) =>
+      `When the mirror link between the arrays fails, each sees only itself. Without ${witness ?? 'a witness'} at a third site, they either both stop (the storage is down) or both carry on (the data diverges), depending on the setting. Plan the witness, or set in advance which array stops.`,
+  },
+  'storage.metro-paths': {
+    label: 'Each array has two paths',
+    title: 'One path to each mirrored array',
+    detail:
+      'With one path to each array, a failed cable or switch port sends the server’s I/O to the other array, across the sites. Plan two paths to each array, one through each switch or fabric.',
+  },
   'storage.nvme-speed': {
     label: 'NVMe over Ethernet has the bandwidth',
     title: (protocol: string, gbps: number) => `${protocol} on ${gbps} GbE`,

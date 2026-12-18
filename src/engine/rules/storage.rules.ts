@@ -1,5 +1,5 @@
 import { planNetwork, type Link, type NetworkPlan } from '../networkGenerator.ts';
-import { SAN_PROTOCOL_LABEL } from '../../model/derive.ts';
+import { isMetro, METRO_NAMES, SAN_PROTOCOL_LABEL } from '../../model/derive.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import {
   CEPH_FULL,
@@ -333,6 +333,7 @@ export const storageRules: Rule[] = [
     docs: DOCS.storageTypes,
     evaluate: ({ config, d, t }) =>
       (config.storage.primary === 'shared-file' || config.storage.primary === 'shared-block') &&
+      !isMetro(config.storage) &&
       d.isCluster &&
       config.cluster.haRequired
         ? {
@@ -477,6 +478,39 @@ export const storageRules: Rule[] = [
         title: t.storage['storage.roce-rdma'].title(links.map((l) => l.name).join(', ')),
         detail: t.storage['storage.roce-rdma'].detail(missing.join(', ')),
         inputs: { ports: missing.join(',') },
+      };
+    },
+  },
+  {
+    id: 'storage.metro-witness',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.sanMirror.witness',
+    docs: DOCS.storageTypes,
+    evaluate: ({ config, t }) => {
+      if (!isMetro(config.storage) || config.storage.sanMirror.witness) return null;
+      const names = METRO_NAMES[config.storage.sanMirror.vendor];
+      return {
+        severity: 'warning',
+        title: t.storage['storage.metro-witness'].title,
+        detail: t.storage['storage.metro-witness'].detail(names?.witness ?? null),
+        inputs: { vendor: config.storage.sanMirror.vendor },
+      };
+    },
+  },
+  {
+    id: 'storage.metro-paths',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.multipathPaths',
+    docs: DOCS.storageTypes,
+    evaluate: ({ config, t }) => {
+      if (!isMetro(config.storage) || config.storage.multipathPaths >= 2) return null;
+      return {
+        severity: 'warning',
+        title: t.storage['storage.metro-paths'].title,
+        detail: t.storage['storage.metro-paths'].detail,
+        inputs: { paths: config.storage.multipathPaths },
       };
     },
   },

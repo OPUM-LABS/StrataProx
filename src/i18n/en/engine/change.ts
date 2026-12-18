@@ -521,6 +521,8 @@ export const change = {
       'The switches change between VLANs and no VLANs: every network of every server changes at once. Plan it as a new cluster, or keep the switch setting.',
     storageNetwork:
       'The storage network (a separate network, or the full mesh and its routing): it changes the cabling and moves the storage traffic. Not planned by StrataProx; with Ceph it moves the monitors too.',
+    sanMirror:
+      'The SAN changes between one array and a mirrored pair (or another mirroring feature): not planned by StrataProx yet. The mirror is set up on the arrays first, then the paths to the second array are added one server at a time.',
     clusterName:
       'The cluster name: a Proxmox VE cluster cannot be renamed. Keep the old name, or build a new cluster and move the guests.',
     downgrade:

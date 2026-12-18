@@ -1,4 +1,4 @@
-import { sanLabel } from '../model/derive.ts';
+import { isMetro, METRO_NAMES, sanLabel } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_LABEL, describeNics } from '../model/derive.ts';
@@ -103,7 +103,18 @@ export function summaryFacts(
       facts: [
         [L.primary, labels.primaryStorage[storage.primary]],
         ...(storage.primary === 'shared-block'
-          ? ([[L.san, v.san(sanLabel(storage), storage.multipathPaths)]] as [string, string][])
+          ? ([
+              [
+                L.san,
+                isMetro(storage)
+                  ? v.sanMetro(
+                      sanLabel(storage),
+                      METRO_NAMES[storage.sanMirror.vendor]?.feature ?? v.metroOther,
+                      storage.multipathPaths,
+                    )
+                  : v.san(sanLabel(storage), storage.multipathPaths),
+              ],
+            ] as [string, string][])
           : []),
         ...(storage.primary === 'ceph' ? cephFacts(config, locale) : []),
         ...(storage.primary === 'shared-file'

@@ -1,4 +1,4 @@
-import { sanLabel } from '../model/derive.ts';
+import { isMetro, METRO_NAMES, sanLabel } from '../model/derive.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { cephCapacity, formatTb, osdLayout } from './cephCapacity.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -715,7 +715,90 @@ export function buildTopology(
     y += 70 + 14;
   }
 
-  if (storage.primary === 'shared-block' || storage.primary === 'shared-file') {
+  if (isMetro(storage)) {
+    // Two mirrored arrays: every server reaches both through one bus; the mirror link joins
+    // them, the witness sits below at a third site.
+    const { x, w } = span();
+    const gap = 48;
+    const bw = (w - gap) / 2;
+    const bus = y + 14;
+    const by = bus + 22;
+    const m = storage.sanMirror;
+    const names = METRO_NAMES[m.vendor];
+    (['a', 'b'] as const).forEach((side, i) => {
+      const bx = x + i * (bw + gap);
+      boxes.push({
+        id: `san-${side}`,
+        x: bx,
+        y: by,
+        w: bw,
+        h: 40,
+        title: t.sanMetroTitle(side.toUpperCase()),
+        sub: t.sanSub(sanLabel(storage), storage.multipathPaths),
+        tone: 'storage',
+        steps: ['storage'],
+      });
+      edges.push({
+        id: `san-bus-${side}`,
+        d: `M${bx + bw / 2} ${bus} V${by}`,
+        tone: 'storage',
+        width: 1.5,
+        steps: ['storage'],
+      });
+    });
+    const first = center(drawnNodes[0]!);
+    const last = center(drawnNodes.at(-1)!);
+    edges.push({
+      id: 'san-bus',
+      d: `M${Math.min(first, x + bw / 2)} ${bus} H${Math.max(last, x + bw + gap + bw / 2)}`,
+      tone: 'storage',
+      width: 1.5,
+      steps: ['storage'],
+    });
+    drawnNodes.forEach((n) =>
+      edges.push({
+        id: `${n.id}-san`,
+        d: `M${center(n)} ${bottom} V${bus}`,
+        tone: 'storage',
+        width: 1.5,
+        steps: ['storage'],
+      }),
+    );
+    const mid = x + bw + gap / 2;
+    edges.push({
+      id: 'san-mirror',
+      d: `M${x + bw} ${by + 20} H${x + bw + gap}`,
+      tone: 'storage',
+      width: 3,
+      steps: ['storage'],
+      label: { at: { x: mid, y: by + 14 }, text: names?.short ?? t.sanMirror },
+    });
+    y = by + 40 + 14;
+    if (m.witness) {
+      const ww = Math.min(220, w / 2);
+      boxes.push({
+        id: 'san-witness',
+        x: mid - ww / 2,
+        y: y + 8,
+        w: ww,
+        h: 34,
+        title: names?.witness ?? t.sanWitness,
+        sub: t.sanWitnessSub,
+        tone: 'witness',
+        dashed: true,
+        steps: ['storage'],
+      });
+      edges.push({
+        id: 'san-witness-link',
+        d: `M${mid} ${by + 20} V${y + 8}`,
+        tone: 'witness',
+        dashed: true,
+        width: 1,
+        steps: ['storage'],
+      });
+      y += 8 + 34 + 14;
+    }
+  } else if (storage.primary === 'shared-block' || storage.primary === 'shared-file') {
     const block = storage.primary === 'shared-block';
     const { x, w } = span();
     const by = y + 22;

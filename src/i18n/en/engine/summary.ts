@@ -62,6 +62,9 @@ export const summary = {
     stackSdn: 'Proxmox SDN on Linux bridges',
     stackLinux: 'Linux bridges & bonds',
     san: (protocol: string, paths: number) => `${protocol}, ${plural(paths, 'path')}`,
+    sanMetro: (protocol: string, feature: string, paths: number) =>
+      `${protocol}, two arrays mirrored (${feature}), ${plural(paths, 'path')} to each`,
+    metroOther: 'metro',
     fullMesh: (mode: string) => `Full mesh, ${mode}`,
     dedicated: 'Dedicated',
     shared: 'Shared with other traffic',

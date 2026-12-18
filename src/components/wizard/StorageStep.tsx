@@ -1,7 +1,12 @@
 import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { isNvme, sanPortSpeed, usesHba } from '../../model/derive.ts';
-import { SAN_PORT_SPEEDS, type SanProtocol } from '../../model/schema.ts';
+import { isMetro, isNvme, METRO_NAMES, sanPortSpeed, usesHba } from '../../model/derive.ts';
+import {
+  METRO_VENDORS,
+  SAN_PORT_SPEEDS,
+  type MetroVendor,
+  type SanProtocol,
+} from '../../model/schema.ts';
 
 const SCSI_PROTOCOLS = ['iscsi', 'fc', 'sas'] as const satisfies readonly SanProtocol[];
 const NVME_PROTOCOLS = [
@@ -36,6 +41,8 @@ export function StorageStep() {
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
   const update = useProject((s) => s.updateStorage);
   const nvme = isNvme(storage.sharedBlockProtocol);
+  const mirror = storage.sanMirror;
+  const metro = isMetro(storage);
   const hba = usesHba(storage.sharedBlockProtocol) ? storage.sharedBlockProtocol : null;
   /** A new protocol; on HBAs, a port speed it offers (the default when the old one does not fit). */
   const setProtocol = (sharedBlockProtocol: SanProtocol) =>
@@ -111,7 +118,11 @@ export function StorageStep() {
                 }))}
               />
             </div>
-            <Field field="storage.multipathPaths" label={s.multipathLabel} hint={s.multipathHint}>
+            <Field
+              field="storage.multipathPaths"
+              label={metro ? s.metro.pathsLabel : s.multipathLabel}
+              hint={metro ? s.metro.pathsHint : s.multipathHint}
+            >
               {(id, hint) => (
                 <NumberStepper
                   id={id}
@@ -132,6 +143,52 @@ export function StorageStep() {
                 onChange={(sanPortSpeed) => update({ sanPortSpeed })}
                 options={SAN_PORT_SPEEDS[hba].map((v) => ({ value: v, label: v }))}
               />
+            )}
+            {storage.sharedBlockProtocol !== 'sas' && (
+              <Segmented
+                field="storage.sanMirror"
+                label={s.metro.arrays}
+                hint={metro ? s.metro.hint : undefined}
+                value={mirror.mode}
+                onChange={(mode) => update({ sanMirror: { ...mirror, mode } })}
+                options={[
+                  { value: 'single', label: s.metro.single },
+                  { value: 'metro', label: s.metro.metro },
+                ]}
+              />
+            )}
+            {metro && (
+              <div className="flex flex-col gap-4">
+                <Field label={s.metro.vendor} field="storage.sanMirror.vendor">
+                  {(id) => (
+                    <select
+                      id={id}
+                      value={mirror.vendor}
+                      onChange={(e) =>
+                        update({
+                          sanMirror: { ...mirror, vendor: e.target.value as MetroVendor },
+                        })
+                      }
+                      className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    >
+                      {METRO_VENDORS.map((v) => (
+                        <option key={v} value={v}>
+                          {METRO_NAMES[v]?.feature ?? s.metro.other}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+                <Toggle
+                  field="storage.sanMirror.witness"
+                  label={s.metro.witness(
+                    METRO_NAMES[mirror.vendor]?.witness ?? s.metro.witnessOther,
+                  )}
+                  description={s.metro.witnessDesc}
+                  checked={mirror.witness}
+                  onChange={(witness) => update({ sanMirror: { ...mirror, witness } })}
+                />
+              </div>
             )}
           </div>
         )}

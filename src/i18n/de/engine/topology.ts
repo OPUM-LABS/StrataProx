@@ -48,6 +48,10 @@ export const topology: Translation<typeof en> = {
     `Ceph-Cluster · MON/MGR/OSDs auf ${nodeCount === 1 ? 'dem Knoten' : `allen ${nodeCount} Knoten`}`,
   cephSub: (osds: number, usable: string, size: number, minSize: number) =>
     `${osds} OSDs · ${usable} nutzbar · RBD-Pool size ${size} / min_size ${minSize}, Failure Domain host`,
+  sanMetroTitle: (side) => `SAN ${side}`,
+  sanMirror: 'Spiegel',
+  sanWitness: 'Witness',
+  sanWitnessSub: 'dritter Standort',
   sanSub: (protocol: string, paths: number) =>
     `${protocol} · ${paths} ${paths === 1 ? 'Pfad' : 'Pfade'} · gemeinsames LVM`,
   nasSub: (protocol: string) => `${protocol}-Freigabe`,

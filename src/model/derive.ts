@@ -3,6 +3,7 @@ import type { Locale } from '../i18n/types.ts';
 import {
   SAN_PORT_SPEEDS,
   type HbaProtocol,
+  type MetroVendor,
   type NicSpeed,
   type ProjectConfig,
   type SanPortSpeed,
@@ -65,6 +66,48 @@ export function sanLabel(storage: ProjectConfig['storage']): string {
   const speed = sanPortSpeed(storage);
   return `${SAN_PROTOCOL_LABEL[storage.sharedBlockProtocol]}${speed ? ` ${speed.speed}` : ''}`;
 }
+
+/**
+ * The array feature of a metro pair and its witness, by vendor; null for `other`, whose
+ * names come from the texts.
+ */
+export const METRO_NAMES: Record<
+  MetroVendor,
+  { feature: string; short: string; witness: string } | null
+> = {
+  'huawei-hypermetro': {
+    feature: 'Huawei HyperMetro',
+    short: 'HyperMetro',
+    witness: 'HyperMetro quorum server',
+  },
+  'ibm-hyperswap': {
+    feature: 'IBM HyperSwap',
+    short: 'HyperSwap',
+    witness: 'IP quorum application',
+  },
+  'dell-powerstore-metro': {
+    feature: 'Dell PowerStore Metro Volume',
+    short: 'Metro',
+    witness: 'Metro Witness',
+  },
+  'netapp-smas': {
+    feature: 'NetApp SnapMirror active sync',
+    short: 'SM-as',
+    witness: 'ONTAP Mediator',
+  },
+  'pure-activecluster': {
+    feature: 'Pure Storage ActiveCluster',
+    short: 'ActiveCluster',
+    witness: 'Pure mediator',
+  },
+  other: null,
+};
+
+/** A SAN of two mirrored arrays (metro pair). Not over SAS: it is cabled to one array. */
+export const isMetro = (storage: ProjectConfig['storage']): boolean =>
+  storage.primary === 'shared-block' &&
+  storage.sharedBlockProtocol !== 'sas' &&
+  storage.sanMirror.mode === 'metro';
 
 export interface Derived {
   isCluster: boolean;

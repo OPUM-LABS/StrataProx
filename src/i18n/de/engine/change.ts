@@ -515,6 +515,8 @@ export const change: Translation<typeof en> = {
       'Die Switches wechseln zwischen VLANs und keinen VLANs: jedes Netz jedes Servers ändert sich auf einmal. Als neuen Cluster planen oder die Switch-Einstellung behalten.',
     storageNetwork:
       'Das Speichernetz (ein eigenes Netz, oder der Full Mesh und sein Routing): es ändert die Verkabelung und verlegt den Speicherverkehr. Nicht von StrataProx geplant; mit Ceph zieht es auch die Monitore um.',
+    sanMirror:
+      'Das SAN wechselt zwischen einem Array und einem gespiegelten Paar (oder einer anderen Spiegelungsfunktion): noch nicht von StrataProx geplant. Die Spiegelung wird zuerst auf den Arrays eingerichtet, dann werden die Pfade zum zweiten Array Server für Server ergänzt.',
     clusterName:
       'Der Cluster-Name: Ein Proxmox-VE-Cluster lässt sich nicht umbenennen. Den alten Namen behalten oder einen neuen Cluster bauen und die Gäste umziehen.',
     downgrade:

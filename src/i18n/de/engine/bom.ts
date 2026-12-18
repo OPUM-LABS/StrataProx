@@ -49,7 +49,8 @@ export const bom: Translation<typeof en> = {
   sasPorts: (speed) => `SAS-HBA-Port (extern), ${speed}`,
   sasCable: (speed) => `Externes SAS-Kabel (Mini-SAS HD), ${speed}`,
   sasCableReason: 'Eines pro HBA-Port, zu einem Array-Controller; die kurze Maximallänge beachten',
-  fcReason: (paths) => `${paths} pro Server, einer pro Pfad zum SAN`,
+  fcReason: (paths, metro) =>
+    `${paths} pro Server, einer pro Pfad zum SAN${metro ? ', jeder zu beiden Arrays gezont' : ''}`,
   qdevice: 'QDevice-Host',
   qdeviceReason: 'Tie-Break-Stimme; jede kleine Linux-Maschine außerhalb des Clusters',
   pbs: 'Proxmox Backup Server',
@@ -62,4 +63,9 @@ export const bom: Translation<typeof en> = {
   san: 'SAN mit 2 Controllern',
   nas: 'NAS',
   sharedReason: 'gemeinsamer Speicher für die VM-Disks',
+  sanMetroReason: (feature) => `zwei Arrays gespiegelt mit ${feature}, eines pro Standort`,
+  metroOther: 'Metro-Spiegelung',
+  metroWitness: 'Witness für die gespiegelten Arrays',
+  metroWitnessReason:
+    'an einem dritten Standort: entscheidet, welches Array weiterläuft, wenn die Spiegelverbindung ausfällt',
 };

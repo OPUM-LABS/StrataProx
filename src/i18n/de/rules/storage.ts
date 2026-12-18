@@ -93,6 +93,18 @@ export const storage: Translation<typeof en> = {
   },
 
   // --- ZFS replication -----------------------------------------------------
+  'storage.metro-witness': {
+    label: 'Die gespiegelten Arrays haben einen Witness',
+    title: 'Die gespiegelten Arrays haben keinen Witness',
+    detail: (witness) =>
+      `Fällt die Spiegelverbindung zwischen den Arrays aus, sieht jedes nur noch sich selbst. Ohne ${witness ?? 'einen Witness'} an einem dritten Standort halten je nach Einstellung beide an (der Speicher steht) oder laufen beide weiter (die Daten laufen auseinander). Den Witness einplanen oder vorab festlegen, welches Array anhält.`,
+  },
+  'storage.metro-paths': {
+    label: 'Jedes Array hat zwei Pfade',
+    title: 'Ein Pfad zu jedem gespiegelten Array',
+    detail:
+      'Mit einem Pfad zu jedem Array schickt ein defektes Kabel oder ein ausgefallener Switch-Port den I/O des Servers zum anderen Array, über die Standorte hinweg. Zwei Pfade zu jedem Array einplanen, einen über jeden Switch bzw. jede Fabric.',
+  },
   'storage.nvme-speed': {
     label: 'NVMe über Ethernet hat die Bandbreite',
     title: (protocol, gbps) => `${protocol} auf ${gbps} GbE`,

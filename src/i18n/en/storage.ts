@@ -11,6 +11,21 @@ export const storage = {
       'shared-file':
         'NFS or SMB/CIFS export used by all nodes. Simple, but the NAS must itself be highly available.',
     },
+    metro: {
+      arrays: 'Arrays',
+      single: 'One array',
+      metro: 'Mirrored pair (metro)',
+      hint: 'Two arrays mirror every write synchronously and show the hosts one LUN or namespace, with paths to both. A failed array is taken over by the other without a restart.',
+      vendor: 'Mirroring feature',
+      other: 'Other (metro / active-active)',
+      witness: (name: string) => `${name} at a third site`,
+      witnessOther: 'Witness',
+      witnessDesc:
+        'Decides which array carries on when the two lose sight of each other. Without it, both stop or both carry on: data stops, or diverges.',
+      pathsLabel: 'Paths to each array',
+      pathsHint:
+        'Every server reaches both arrays: this many paths to each, so twice as many in all.',
+    },
     sanFamily: 'SAN protocol',
     sanFamilies: { scsi: 'SCSI', nvme: 'NVMe over Fabrics' },
     sanTransport: 'Transport',

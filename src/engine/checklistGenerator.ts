@@ -1,5 +1,5 @@
 import type { Derived } from '../model/derive.ts';
-import { isNvme } from '../model/derive.ts';
+import { isMetro, isNvme, METRO_NAMES } from '../model/derive.ts';
 
 import { derive } from '../model/derive.ts';
 import { nodesWithOwnNicNames } from '../model/nicNames.ts';
@@ -22,6 +22,10 @@ const nvmeSan = (c: ProjectConfig): SanProtocol | null =>
   c.storage.primary === 'shared-block' && isNvme(c.storage.sharedBlockProtocol)
     ? c.storage.sharedBlockProtocol
     : null;
+
+/** Paths per LUN on each server: to one array, or to both arrays of a metro pair. */
+const sanPaths = (c: ProjectConfig): number =>
+  c.storage.multipathPaths * (isMetro(c.storage) ? 2 : 1);
 
 /**
  * Implementation checklist generator (PLAN.md §8).
@@ -486,6 +490,20 @@ const STEPS: StepDef[] = [
     }),
   },
   {
+    id: 'storage.metro-arrays',
+    phase: 'storage',
+    when: (x) => isMetro(x.c.storage),
+    build: ({ c, t }) => {
+      const m = c.storage.sanMirror;
+      const names = METRO_NAMES[m.vendor];
+      const tt = t['storage.metro-arrays'];
+      return {
+        title: tt.title(names?.feature ?? tt.other),
+        detail: tt.detail(m.witness ? (names?.witness ?? tt.witness) : null),
+      };
+    },
+  },
+  {
     id: 'storage.iscsi',
     phase: 'storage',
     when: (x) =>
@@ -564,12 +582,12 @@ const STEPS: StepDef[] = [
         };
       const transport = p === 'nvme-roce' ? 'rdma' : 'tcp';
       const portals = Array.from(
-        { length: x.c.storage.multipathPaths },
+        { length: sanPaths(x.c) },
         (_, i) => `-t ${transport} -a <PORTAL-IP-${i + 1}> -s 8009`,
       );
       return {
         title: tt.title(p === 'nvme-roce' ? 'RoCE' : 'TCP'),
-        detail: tt.detail(x.c.storage.multipathPaths),
+        detail: tt.detail(sanPaths(x.c)),
         commands: [
           `nvme discover ${portals[0]}`,
           `cat >> /etc/nvme/discovery.conf <<'EOF'`,
@@ -589,7 +607,17 @@ const STEPS: StepDef[] = [
     build: (x) => ({
       title: x.t['storage.nvme-multipath'].title,
       detail: x.t['storage.nvme-multipath'].detail,
-      commands: `cat /sys/module/nvme_core/parameters/multipath   ${x.t['storage.nvme-multipath'].nativeComment}\nnvme list-subsys   ${x.t['storage.nvme-multipath'].pathsComment(x.c.storage.multipathPaths)}`,
+      commands: `cat /sys/module/nvme_core/parameters/multipath   ${x.t['storage.nvme-multipath'].nativeComment}\nnvme list-subsys   ${x.t['storage.nvme-multipath'].pathsComment(sanPaths(x.c))}`,
+    }),
+  },
+  {
+    id: 'storage.metro-ana',
+    phase: 'storage',
+    when: (x) => isMetro(x.c.storage) && nvmeSan(x.c) !== null,
+    build: ({ t }) => ({
+      title: t['storage.metro-ana'].title,
+      detail: t['storage.metro-ana'].detail,
+      commands: `nvme list-subsys   ${t['storage.metro-ana'].anaComment}\ncat /sys/class/nvme-subsystem/nvme-subsys*/iopolicy   ${t['storage.metro-ana'].policyComment}`,
     }),
   },
   {
@@ -608,8 +636,20 @@ const STEPS: StepDef[] = [
     when: (x) => x.c.storage.primary === 'shared-block' && !isNvme(x.c.storage.sharedBlockProtocol),
     build: (x) => ({
       title: x.t['storage.multipath'].title,
-      detail: x.t['storage.multipath'].detail(x.c.storage.multipathPaths),
+      detail: isMetro(x.c.storage)
+        ? x.t['storage.multipath'].detailMetro(x.c.storage.multipathPaths)
+        : x.t['storage.multipath'].detail(sanPaths(x.c)),
       commands: `apt install multipath-tools\n/lib/udev/scsi_id -g -u -d /dev/sdX   ${x.t['storage.multipath'].wwidComment}\nmultipath -a <WWID>\nsystemctl restart multipathd\nmultipath -ll`,
+    }),
+  },
+  {
+    id: 'storage.metro-alua',
+    phase: 'storage',
+    when: (x) => isMetro(x.c.storage) && nvmeSan(x.c) === null,
+    build: ({ t }) => ({
+      title: t['storage.metro-alua'].title,
+      detail: t['storage.metro-alua'].detail,
+      commands: `cat > /etc/multipath/conf.d/metro.conf <<'EOF'\noverrides {\n    path_grouping_policy group_by_prio\n    prio alua\n    failback immediate\n}\nEOF\nmultipathd reconfigure\nmultipath -ll   ${t['storage.metro-alua'].groupsComment}`,
     }),
   },
   {
