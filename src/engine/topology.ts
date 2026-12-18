@@ -1,4 +1,12 @@
-import { isMetro, METRO_NAMES, sanLabel } from '../model/derive.ts';
+import {
+  isMetro,
+  isTwoSites,
+  METRO_NAMES,
+  sanLabel,
+  serversAt,
+  serversAtA,
+  SITE_LETTER,
+} from '../model/derive.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { cephCapacity, formatTb, osdLayout } from './cephCapacity.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -463,8 +471,12 @@ export function buildTopology(
   const drawnCount = d.nodeCount > maxDrawn ? maxDrawn - 1 : d.nodeCount;
   const hiddenNodes = d.nodeCount - drawnCount;
   const slots = drawnCount + (hiddenNodes > 0 ? 1 : 0);
-  const nodeW = Math.min(240, (areaR - areaL - gap * (slots - 1)) / slots);
-  const rowX0 = areaL + (areaR - areaL - (nodeW * slots + gap * (slots - 1))) / 2;
+  // Two sites: a wider gap before the first server of site B, when it is drawn.
+  const splitAt = isTwoSites(config) ? serversAtA(config) : Infinity;
+  const siteGap = splitAt < slots ? gap * 2 : 0;
+  const nodeW = Math.min(240, (areaR - areaL - gap * (slots - 1) - siteGap) / slots);
+  const rowX0 = areaL + (areaR - areaL - (nodeW * slots + gap * (slots - 1) + siteGap)) / 2;
+  const slotX = (i: number) => rowX0 + i * (nodeW + gap) + (i >= splitAt ? siteGap : 0);
   const rows: TopoRow[] = [
     ...uplinks.map((l) => ({
       label: linkLabel(l),
@@ -493,7 +505,7 @@ export function buildTopology(
   const nodeH = 40 + (stacked ? 12 : 0) + rows.length * ROW_H + 6;
   const portX = (x: number, w: number, i: number, n: number) => x + ((i + 1) * w) / (n + 1);
   const nodes: TopoNode[] = allHosts.slice(0, drawnCount).map((h, i) => {
-    const x = rowX0 + i * (nodeW + gap);
+    const x = slotX(i);
     return {
       id: `node${h.index}`,
       x,
@@ -519,7 +531,7 @@ export function buildTopology(
   if (hiddenNodes > 0) {
     nodes.push({
       id: 'more',
-      x: rowX0 + drawnCount * (nodeW + gap),
+      x: slotX(drawnCount),
       y: nodeY,
       w: nodeW,
       h: nodeH,
@@ -607,6 +619,29 @@ export function buildTopology(
   const bottom = nodeY + nodeH;
   let y = bottom + 16;
   const center = (n: TopoNode) => n.x + n.w / 2;
+
+  // Two sites: a label under each site's servers; the 'more' box belongs to site B.
+  const siteSpans: { x: number; w: number }[] = [];
+  if (isTwoSites(config)) {
+    ([0, 1] as const).forEach((site) => {
+      const group = nodes.filter((n, i) => (i >= splitAt || n.id === 'more' ? 1 : 0) === site);
+      if (!group.length) return;
+      const x = group[0]!.x;
+      const w = group.at(-1)!.x + group.at(-1)!.w - x;
+      siteSpans[site] = { x, w };
+      boxes.push({
+        id: `site-${site}`,
+        x,
+        y: bottom + 6,
+        w,
+        h: 0,
+        title: t.siteLabel(SITE_LETTER[site], serversAt(config, site).length),
+        tone: 'muted',
+        steps: ['cluster'],
+      });
+    });
+    y = bottom + 30;
+  }
 
   if (plan.mesh) {
     const mesh = plan.mesh;
@@ -721,12 +756,16 @@ export function buildTopology(
     const { x, w } = span();
     const gap = 48;
     const bw = (w - gap) / 2;
+    // With two sites each array stands under its own site's servers.
+    const sideX = siteSpans.length === 2 ? siteSpans.map((s) => s.x) : [x, x + bw + gap];
+    const sideW = siteSpans.length === 2 ? siteSpans.map((s) => s.w) : [bw, bw];
     const bus = y + 14;
     const by = bus + 22;
     const m = storage.sanMirror;
     const names = METRO_NAMES[m.vendor];
     (['a', 'b'] as const).forEach((side, i) => {
-      const bx = x + i * (bw + gap);
+      const bx = sideX[i]!;
+      const bw = sideW[i]!;
       boxes.push({
         id: `san-${side}`,
         x: bx,
@@ -750,7 +789,7 @@ export function buildTopology(
     const last = center(drawnNodes.at(-1)!);
     edges.push({
       id: 'san-bus',
-      d: `M${Math.min(first, x + bw / 2)} ${bus} H${Math.max(last, x + bw + gap + bw / 2)}`,
+      d: `M${Math.min(first, sideX[0]! + sideW[0]! / 2)} ${bus} H${Math.max(last, sideX[1]! + sideW[1]! / 2)}`,
       tone: 'storage',
       width: 1.5,
       steps: ['storage'],
@@ -764,14 +803,19 @@ export function buildTopology(
         steps: ['storage'],
       }),
     );
-    const mid = x + bw + gap / 2;
+    const aEnd = sideX[0]! + sideW[0]!;
+    const mid = (aEnd + sideX[1]!) / 2;
     edges.push({
       id: 'san-mirror',
-      d: `M${x + bw} ${by + 20} H${x + bw + gap}`,
+      d: `M${aEnd} ${by + 20} H${sideX[1]!}`,
       tone: 'storage',
       width: 3,
       steps: ['storage'],
-      label: { at: { x: mid, y: by + 14 }, text: names?.short ?? t.sanMirror },
+      // Between two sites the gap is narrow: the name goes above the arrays.
+      label: {
+        at: { x: mid, y: siteSpans.length === 2 ? by - 5 : by + 14 },
+        text: names?.short ?? t.sanMirror,
+      },
     });
     y = by + 40 + 14;
     if (m.witness) {
@@ -914,6 +958,39 @@ export function buildTopology(
     if (n && link && lane) {
       const left = degradedDetail(link.members.length - 1, link.members.length);
       lane.detail = wide ? `${n.title}: ${left}` : left;
+    }
+  }
+  if (sc?.kind === 'site') {
+    const lost = new Set(serversAt(config, sc.site).map((n) => `node${n}`));
+    for (const n of nodes) {
+      if (!lost.has(n.id) && !(n.id === 'more' && sc.site === 1)) continue;
+      Object.assign(n, { failed: true, sub: t.failure.failedNode });
+      for (const p of n.ports) p.failed = true;
+      for (const e of edges) if (e.id.startsWith(`${n.id}-`)) e.failed = true;
+    }
+    plan.mesh?.cabling.forEach((c, i) => {
+      if (!lost.has(`node${c.a.node}`) && !lost.has(`node${c.b.node}`)) return;
+      const e = edges.find((x) => x.id === `mesh-${i}`);
+      if (e) e.failed = true;
+    });
+    serversAt(config, sc.site).forEach((node) => {
+      const cell = cephCell(node);
+      if (cell) cell.failed = true;
+    });
+    const label = boxes.find((b) => b.id === `site-${sc.site}`);
+    if (label) Object.assign(label, { failed: true, tone: 'danger' });
+    // The storage that stands there: its array of a metro pair, or the single SAN/NAS at A.
+    const side = sc.site === 0 ? 'a' : 'b';
+    const array = boxes.find((b) => b.id === `san-${side}`);
+    if (array) {
+      array.failed = true;
+      for (const e of edges)
+        if (e.id === `san-bus-${side}` || e.id === 'san-mirror') e.failed = true;
+    }
+    const single = boxes.find((b) => b.id === 'shared-storage');
+    if (single && sc.site === 0) {
+      single.failed = true;
+      for (const e of edges) if (/-san-\d+$/.test(e.id)) e.failed = true;
     }
   }
   if (sc?.kind === 'mesh-cable') {

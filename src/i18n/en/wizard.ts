@@ -22,6 +22,15 @@ export const wizard = {
     qdeviceAddressHint: 'Optional. Fills the commands in the QDevice guide and checklist.',
     qdeviceAddressPlaceholder: 'e.g. 10.10.10.5',
     qdeviceGuide: 'QDevice & 2-node HA guide →',
+    sites: {
+      title: 'Sites',
+      description:
+        'Servers in two rooms or buildings, each with its own power, so that the cluster survives losing one. A QDevice then stands at a third site.',
+      one: 'One site',
+      two: 'Two sites',
+      inA: 'Servers at site A',
+      split: (a: string, b: string) => `Site A: ${a} · Site B: ${b}`,
+    },
   },
   serverMark: {
     from: 'from server',

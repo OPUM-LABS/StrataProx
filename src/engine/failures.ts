@@ -1,5 +1,6 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
+import { isMetro, isTwoSites, serversAt, SITE_LETTER } from '../model/derive.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { CEPH_FULL, CEPH_NEARFULL, cephCapacity, maxData, pct } from './cephCapacity.ts';
 import { RAM_TIGHT, VCPU_HIGH, computeSizing, formatRatio } from './computeSizing.ts';
@@ -26,7 +27,8 @@ export type FailureScenario =
   | { kind: 'server'; node: number }
   | { kind: 'disk'; node: number }
   | { kind: 'bond-cable'; node: number; link: string }
-  | { kind: 'mesh-cable'; cable: number };
+  | { kind: 'mesh-cable'; cable: number }
+  | { kind: 'site'; site: 0 | 1 };
 
 export type Verdict = 'ok' | 'degraded' | 'outage';
 
@@ -100,6 +102,8 @@ export function simulateFailure(
       return finish(scenario, plan, bondCableEffects(config, plan, scenario, locale));
     case 'mesh-cable':
       return finish(scenario, plan, meshCableEffects(config, plan, scenario.cable, locale));
+    case 'site':
+      return finish(scenario, plan, siteEffects(config, plan, scenario.site, locale));
   }
 }
 
@@ -253,6 +257,85 @@ function meshCableEffects(
     : [{ severity: 'critical', text: ceph ? t.cable.meshCutCeph(a, b) : t.cable.meshCut(a, b) }];
 }
 
+/**
+ * A whole site down (v1.12 item 5): its servers, and the storage that stands there. A
+ * QDevice stands at a third site and keeps its vote; a single SAN or NAS stands at site A.
+ */
+function siteEffects(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  site: 0 | 1,
+  locale: Locale,
+): FailureEffect[] {
+  const t = MESSAGES[locale].engine.topology.failure;
+  const d = plan.derived;
+  const lost = serversAt(config, site);
+  const name = t.site.name(SITE_LETTER[site]);
+  const other = SITE_LETTER[site === 0 ? 1 : 0];
+  const effects: FailureEffect[] = [];
+  const add = (severity: Severity, text: string) => effects.push({ severity, text });
+  const hosts = allNodes(config);
+  add('info', t.site.down(name, lost.map((n) => hosts[n - 1]?.hostname ?? `#${n}`).join(', ')));
+
+  // Quorum: the QDevice at the third site keeps its vote.
+  const votes = d.expectedVotes - lost.length;
+  const quorate = votes >= d.quorum;
+  if (quorate) add('info', t.server.quorumHolds(votes, d.expectedVotes, d.quorum));
+  else add('critical', t.server.quorumLost(votes, d.quorum, config.cluster.haRequired));
+
+  // Storage that stands at the lost site.
+  const { storage } = config;
+  let storageLost = false;
+  if (isMetro(storage)) {
+    if (storage.sanMirror.witness) add('info', t.site.metroTakesOver(other));
+    else {
+      add('critical', t.site.metroNoWitness(other));
+      storageLost = true;
+    }
+  } else if (
+    (storage.primary === 'shared-block' || storage.primary === 'shared-file') &&
+    site === 0
+  ) {
+    add('critical', t.site.storageLost(storage.primary === 'shared-block' ? 'SAN' : 'NAS'));
+    storageLost = true;
+  }
+
+  // HA restarts the guests at the other site, if they fit.
+  if (quorate && !storageLost) {
+    if (config.cluster.haRequired) {
+      const s = computeSizing(config);
+      const c = config.cluster.compute;
+      const left = s.hosts.filter((h) => !lost.includes(h.node)).reduce((a, h) => a + h.guestGb, 0);
+      if (!s.ramKnown) add('info', t.server.haUnknown(name));
+      else {
+        const use = left > 0 ? c.plannedRamGb / left : Infinity;
+        if (use > 1) add('critical', t.server.haNoRoom(name, pct(use)));
+        else if (use > RAM_TIGHT) add('warning', t.server.haTight(name, pct(use)));
+        else add('info', t.server.haRestarts(name, pct(use)));
+      }
+      if (s.cpuKnown) {
+        const cpu = c.plannedVcpu / (c.coresPerNode * (d.nodeCount - lost.length));
+        if (cpu > VCPU_HIGH) add('warning', t.server.vcpuHigh(formatRatio(cpu)));
+      }
+    } else add('warning', t.server.noHa(name));
+  }
+
+  if (storage.primary === 'ceph') {
+    const cap = cephCapacity(config);
+    const leftHosts = cap.nodes - lost.length;
+    if (leftHosts >= cap.size) add('warning', t.site.cephRebuilds(name));
+    else if (leftHosts >= cap.minSize)
+      add('warning', t.server.cephDegraded(name, leftHosts, cap.size));
+    else add('critical', t.server.cephStops(leftHosts, cap.minSize));
+    const mons = Math.min(3, cap.nodes);
+    const monsLeft = mons - lost.filter((n) => n <= mons).length;
+    if (monsLeft * 2 > mons) add('info', t.server.monsLeft(monsLeft, mons));
+    else add('critical', t.site.monsLost(monsLeft, mons));
+  } else if (storage.primary === 'zfs-replication' && config.cluster.haRequired && quorate)
+    add('warning', t.server.zfsReplica(name));
+  return effects;
+}
+
 /** Whether the scenario exists in this plan (a server, bond or cable it really has). */
 export function scenarioFits(
   config: ProjectConfig,
@@ -274,6 +357,8 @@ export function scenarioFits(
       );
     case 'mesh-cable':
       return plan.mesh !== undefined && s.cable >= 0 && s.cable < plan.mesh.cabling.length;
+    case 'site':
+      return isTwoSites(config) && (s.site === 0 || s.site === 1);
   }
 }
 
@@ -298,6 +383,9 @@ export function failureOptions(
         scenario: { kind: 'switch', index: i },
         label: swCount === 1 ? t.failsSingle : t.fails(switchLetter(i)),
       });
+  if (isTwoSites(config))
+    for (const site of [0, 1] as const)
+      out.push({ scenario: { kind: 'site', site }, label: t.site.label(SITE_LETTER[site]) });
   const worst = worstServer(config);
   const host = nodes[worst - 1]?.hostname ?? '';
   out.push({ scenario: { kind: 'server', node: worst }, label: t.server.label(host) });

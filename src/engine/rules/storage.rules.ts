@@ -1,5 +1,5 @@
 import { planNetwork, type Link, type NetworkPlan } from '../networkGenerator.ts';
-import { isMetro, METRO_NAMES, SAN_PROTOCOL_LABEL } from '../../model/derive.ts';
+import { isMetro, isTwoSites, METRO_NAMES, SAN_PROTOCOL_LABEL } from '../../model/derive.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import {
   CEPH_FULL,
@@ -480,6 +480,41 @@ export const storageRules: Rule[] = [
         inputs: { ports: missing.join(',') },
       };
     },
+  },
+  {
+    id: 'storage.sites-single-array',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.sanMirror',
+    docs: DOCS.storageTypes,
+    evaluate: ({ config, t }) => {
+      const { primary } = config.storage;
+      if (!isTwoSites(config) || isMetro(config.storage)) return null;
+      if (primary !== 'shared-block' && primary !== 'shared-file') return null;
+      const kind = primary === 'shared-block' ? 'SAN' : 'NAS';
+      return {
+        severity: 'warning',
+        title: t.storage['storage.sites-single-array'].title(kind),
+        detail: t.storage['storage.sites-single-array'].detail(kind),
+        inputs: { kind },
+      };
+    },
+  },
+  {
+    id: 'storage.sites-ceph',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.primary',
+    docs: DOCS.cephRecommendations,
+    evaluate: ({ config, t }) =>
+      isTwoSites(config) && config.storage.primary === 'ceph'
+        ? {
+            severity: 'warning',
+            title: t.storage['storage.sites-ceph'].title,
+            detail: t.storage['storage.sites-ceph'].detail,
+            inputs: { nodes: config.cluster.nodeCount },
+          }
+        : null,
   },
   {
     id: 'storage.metro-witness',

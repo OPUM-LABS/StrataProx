@@ -47,6 +47,8 @@ export const topology = {
     `Ceph cluster · MON/MGR/OSDs on ${nodeCount === 1 ? 'the node' : `all ${nodeCount} nodes`}`,
   cephSub: (osds: number, usable: string, size: number, minSize: number) =>
     `${osds} OSDs · ${usable} usable · RBD pool size ${size} / min_size ${minSize}, failure domain host`,
+  siteLabel: (letter: string, servers: number) =>
+    `Site ${letter} · ${servers} server${servers === 1 ? '' : 's'}`,
   sanMetroTitle: (side: string) => `SAN ${side}`,
   sanMirror: 'mirror',
   sanWitness: 'Witness',
@@ -135,6 +137,21 @@ export const topology = {
         `HA restarts ${host}'s guests from the last ZFS replica: changes since the last replication are lost.`,
       meshCut: (host: string) =>
         `${host}'s mesh cables carry nothing; the others keep their direct cables.`,
+    },
+    site: {
+      label: (letter: string) => `Site ${letter} fails`,
+      name: (letter: string) => `Site ${letter}`,
+      down: (site: string, hosts: string) => `${site} is down: ${hosts}.`,
+      metroTakesOver: (other: string) =>
+        `The array at site ${other} carries on alone: the witness gives it the go-ahead, and the paths to it take over.`,
+      metroNoWitness: (other: string) =>
+        `The array at site ${other} cannot tell a lost site from a lost mirror link: without a witness it stops (or carries on only if it was set to win).`,
+      storageLost: (kind: string) =>
+        `The ${kind} stands at site A: every guest disk is gone until the site is back.`,
+      cephRebuilds: (site: string) =>
+        `Ceph re-creates ${site}'s copies at the other site: a long recovery across the sites, and Ceph across two sites needs a stretch setup StrataProx does not plan.`,
+      monsLost: (left: number, total: number) =>
+        `Only ${left} of ${total} Ceph monitors remain: Ceph loses its own quorum and all I/O stops.`,
     },
     disk: {
       labelOsd: (host: string) => `An OSD on ${host} fails`,

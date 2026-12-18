@@ -93,6 +93,18 @@ export const storage = {
   },
 
   // --- ZFS replication -----------------------------------------------------
+  'storage.sites-single-array': {
+    label: 'The storage survives losing a site',
+    title: (kind: string) => `One ${kind} for two sites`,
+    detail: (kind: string) =>
+      `The ${kind} stands at one site (site A in this plan): losing that site stops every guest at both sites. Plan a mirrored pair of arrays, one per site.`,
+  },
+  'storage.sites-ceph': {
+    label: 'Ceph stays at one site',
+    title: 'Ceph across two sites',
+    detail:
+      'Ceph spread over two sites needs a stretch setup: four copies, two per site, and a tiebreaker monitor at a third site. StrataProx does not plan it: losing a site here can stop Ceph, and recovery crosses the sites. Keep Ceph at one site, or use a mirrored SAN pair for two sites.',
+  },
   'storage.metro-witness': {
     label: 'The mirrored arrays have a witness',
     title: 'The mirrored arrays have no witness',

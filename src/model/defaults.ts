@@ -8,6 +8,7 @@ import {
   DEFAULT_COMPUTE,
   DEFAULT_SDN,
   DEFAULT_SAN_MIRROR,
+  DEFAULT_SITES,
   type ProjectConfig,
   type ProjectData,
   type TrafficRole,
@@ -52,6 +53,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       qdeviceAddress: '',
       clusterName: 'pve-cluster',
       compute: { ...DEFAULT_COMPUTE },
+      sites: { ...DEFAULT_SITES },
     },
     network: {
       nicGroups: [

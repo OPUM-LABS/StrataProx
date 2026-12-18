@@ -1,7 +1,7 @@
 import { createDefaultConfig } from '../src/model/defaults.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
 
-type DeepPartial<T> = {
+export type DeepPartial<T> = {
   [K in keyof T]?: T[K] extends object ? (T[K] extends unknown[] ? T[K] : DeepPartial<T[K]>) : T[K];
 };
 

@@ -154,6 +154,17 @@ export const DEFAULT_COMPUTE: ComputeConfig = {
   plannedRamGb: 0,
 };
 
+/**
+ * One site, or two sites with the first `inA` servers at site A and the rest at site B
+ * (v1.12 item 5). A QDevice of a two-site cluster stands at a third site.
+ */
+export const SitesSchema = z.object({
+  mode: z.enum(['one', 'two']),
+  inA: z.number().int().min(1).max(MAX_NODES),
+});
+export type Sites = z.infer<typeof SitesSchema>;
+export const DEFAULT_SITES: Sites = { mode: 'one', inA: 1 };
+
 export const ClusterSchema = z.object({
   deployment: z.enum(['standalone', 'cluster']),
   nodeCount: z.number().int().min(1).max(MAX_NODES),
@@ -165,6 +176,8 @@ export const ClusterSchema = z.object({
   clusterName,
   /** Added in v1.3; older projects get "not specified" on load. */
   compute: ComputeSchema.default(() => ({ ...DEFAULT_COMPUTE })),
+  /** Added in v1.12; older projects are one site. */
+  sites: SitesSchema.default(() => ({ ...DEFAULT_SITES })),
 });
 
 // ---------------------------------------------------------------------------

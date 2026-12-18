@@ -2,6 +2,17 @@ import type { cluster as en } from '../../en/rules/cluster.ts';
 import type { Translation } from '../../types.ts';
 
 export const cluster: Translation<typeof en> = {
+  'quorum.site-loss': {
+    label: 'Der Cluster übersteht den Verlust eines Standorts',
+    titleBoth: 'Der Verlust jedes Standorts stoppt den Cluster',
+    detailBothNoQdevice:
+      'Mit gleich verteilten Servern hat kein Standort allein die Mehrheit: Fällt ein Standort aus oder nur die Verbindung zwischen ihnen, steht der ganze Cluster. Ein QDevice an einem dritten Standort hinzufügen, von beiden Standorten über einen eigenen Weg erreichbar.',
+    detailBoth:
+      'Kein Standort behält allein die Mehrheit der Stimmen, auch nicht mit dem QDevice. Server so verschieben, dass die Standorte gleich groß sind und das QDevice am dritten Standort entscheidet.',
+    titleOne: (letter) => `Der Verlust von Standort ${letter} stoppt den Cluster`,
+    detailOne: (letter) =>
+      `Standort ${letter} hält die Mehrheit der Stimmen: Der Cluster übersteht nur den Verlust des kleineren Standorts. Um jeden Standort zu überstehen, die Server gleich verteilen und ein QDevice an einem dritten Standort hinzufügen.`,
+  },
   'quorum.ha-single-node': {
     label: 'HA hat einen Cluster zur Verfügung',
     title: 'HA erfordert einen Cluster',

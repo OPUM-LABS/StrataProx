@@ -4,6 +4,17 @@
  * Backticks mark inline code (rendered by InlineCode) and must be kept in translations.
  */
 export const cluster = {
+  'quorum.site-loss': {
+    label: 'The cluster survives losing a site',
+    titleBoth: 'Losing either site stops the cluster',
+    detailBothNoQdevice:
+      'With the servers split evenly, neither site holds a majority alone: losing a site, or only the link between the sites, stops the whole cluster. Add a QDevice at a third site, reachable from both sites on its own path.',
+    detailBoth:
+      'Neither site keeps a majority of the votes on its own, even with the QDevice. Move servers so that the sites are even and the QDevice at a third site decides.',
+    titleOne: (letter: string) => `Losing site ${letter} stops the cluster`,
+    detailOne: (letter: string) =>
+      `Site ${letter} holds the majority of the votes: the other site survives only the loss of the smaller one. To survive either site, split the servers evenly and add a QDevice at a third site.`,
+  },
   'quorum.ha-single-node': {
     label: 'HA has a cluster to run on',
     title: 'HA requires a cluster',

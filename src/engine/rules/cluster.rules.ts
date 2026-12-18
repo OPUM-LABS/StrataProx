@@ -7,9 +7,42 @@ import {
   VCPU_HIGH,
   VCPU_NOTE,
 } from '../computeSizing.ts';
+import { isTwoSites, serversAt, SITE_LETTER } from '../../model/derive.ts';
 import { DOCS, type Rule } from './types.ts';
 
 export const clusterRules: Rule[] = [
+  {
+    id: 'quorum.site-loss',
+    category: 'quorum',
+    step: 'cluster',
+    field: 'cluster.sites',
+    docs: DOCS.qdevice,
+    evaluate: ({ config, d, t }) => {
+      if (!isTwoSites(config)) return null;
+      // The QDevice stands at a third site and keeps its vote when a site fails.
+      const stops = ([0, 1] as const).filter(
+        (s) => d.expectedVotes - serversAt(config, s).length < d.quorum,
+      );
+      const tt = t.cluster['quorum.site-loss'];
+      if (stops.length === 2)
+        return {
+          severity: 'critical',
+          title: tt.titleBoth,
+          detail: d.hasQDevice ? tt.detailBoth : tt.detailBothNoQdevice,
+          inputs: { a: serversAt(config, 0).length, b: serversAt(config, 1).length },
+        };
+      if (stops.length === 1) {
+        const letter = SITE_LETTER[stops[0]!];
+        return {
+          severity: config.cluster.haRequired ? 'warning' : 'info',
+          title: tt.titleOne(letter),
+          detail: tt.detailOne(letter),
+          inputs: { a: serversAt(config, 0).length, b: serversAt(config, 1).length },
+        };
+      }
+      return null;
+    },
+  },
   {
     id: 'quorum.ha-single-node',
     category: 'quorum',
@@ -34,7 +67,7 @@ export const clusterRules: Rule[] = [
     field: 'cluster.qdevice',
     docs: DOCS.qdevice,
     evaluate: ({ config, d, t }) =>
-      d.isCluster && d.nodeCount === 2 && !d.hasQDevice
+      d.isCluster && d.nodeCount === 2 && !d.hasQDevice && !isTwoSites(config)
         ? {
             severity: config.cluster.haRequired ? 'critical' : 'warning',
             title: t.cluster['quorum.two-node-no-qdevice'].title,
@@ -52,7 +85,7 @@ export const clusterRules: Rule[] = [
     field: 'cluster.qdevice',
     docs: DOCS.qdevice,
     evaluate: ({ config, d, t }) =>
-      d.isCluster && d.nodeCount >= 4 && d.isEvenNodeCount && !d.hasQDevice
+      d.isCluster && d.nodeCount >= 4 && d.isEvenNodeCount && !d.hasQDevice && !isTwoSites(config)
         ? {
             severity: config.cluster.haRequired ? 'warning' : 'info',
             title: t.cluster['quorum.even-no-qdevice'].title(d.nodeCount),

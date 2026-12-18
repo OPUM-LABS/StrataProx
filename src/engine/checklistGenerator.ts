@@ -1,5 +1,5 @@
 import type { Derived } from '../model/derive.ts';
-import { isMetro, isNvme, METRO_NAMES } from '../model/derive.ts';
+import { isMetro, isNvme, isTwoSites, METRO_NAMES, serversAt } from '../model/derive.ts';
 
 import { derive } from '../model/derive.ts';
 import { nodesWithOwnNicNames } from '../model/nicNames.ts';
@@ -342,6 +342,21 @@ const STEPS: StepDef[] = [
 
   // ------------------------------------------------------------------ cluster
   {
+    id: 'cluster.sites-latency',
+    phase: 'cluster',
+    when: (x) => isTwoSites(x.c),
+    build: (x) => {
+      const b = x.nodes[serversAt(x.c, 1)[0]! - 1]!;
+      const ip = roleIp(x.plan, 'corosync0', b) ?? roleIp(x.plan, 'management', b) ?? '<IP>';
+      const t = x.t['cluster.sites-latency'];
+      return {
+        title: t.title,
+        detail: t.detail,
+        commands: `ping -c 100 -i 0.2 ${ip}   ${t.fromTo(x.first.hostname, b.hostname)}`,
+      };
+    },
+  },
+  {
     id: 'cluster.create',
     phase: 'cluster',
     when: (x) => x.d.isCluster,
@@ -397,7 +412,7 @@ const STEPS: StepDef[] = [
       const t = x.t['cluster.qdevice'];
       return {
         title: t.title,
-        detail: t.detail,
+        detail: isTwoSites(x.c) ? `${t.detail} ${t.thirdSite}` : t.detail,
         commands: `${t.onWitness}\napt install corosync-qnetd\n${t.onEveryNode}\napt install corosync-qdevice\n${t.onceOnOneNode}\npvecm qdevice setup ${x.c.cluster.qdeviceAddress || '<QDEVICE-IP>'}\npvecm status   ${t.statusComment}`,
       };
     },
@@ -493,13 +508,27 @@ const STEPS: StepDef[] = [
     id: 'storage.metro-arrays',
     phase: 'storage',
     when: (x) => isMetro(x.c.storage),
-    build: ({ c, t }) => {
+    build: ({ c, t, nodes }) => {
       const m = c.storage.sanMirror;
       const names = METRO_NAMES[m.vendor];
       const tt = t['storage.metro-arrays'];
       return {
         title: tt.title(names?.feature ?? tt.other),
-        detail: tt.detail(m.witness ? (names?.witness ?? tt.witness) : null),
+        detail: [
+          tt.detail(m.witness ? (names?.witness ?? tt.witness) : null),
+          ...(isTwoSites(c)
+            ? [
+                tt.sites(
+                  serversAt(c, 0)
+                    .map((n) => nodes[n - 1]?.hostname ?? `#${n}`)
+                    .join(', '),
+                  serversAt(c, 1)
+                    .map((n) => nodes[n - 1]?.hostname ?? `#${n}`)
+                    .join(', '),
+                ),
+              ]
+            : []),
+        ].join(' '),
       };
     },
   },

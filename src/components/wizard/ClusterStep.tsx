@@ -3,7 +3,9 @@ import { ServerCountQuestion } from './ServerCountQuestion.tsx';
 import { useMemo } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { integerParser, zodParser } from '../../lib/parsers.ts';
-import { derive } from '../../model/derive.ts';
+import { derive, isTwoSites, serversAt, serversAtA } from '../../model/derive.ts';
+import { allNodes } from '../../engine/networkRenderer.ts';
+import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { ClusterSchema, type ComputeConfig } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
@@ -37,6 +39,8 @@ export function ClusterStep() {
   const d = useMemo(() => derive(config), [config]);
   const isCluster = cluster.deployment === 'cluster';
   const showQDevice = isCluster && (d.isEvenNodeCount || cluster.qdevice === 'available');
+  const twoSites = isTwoSites(config);
+  const hostName = (n: number) => allNodes(config)[n - 1]?.hostname ?? `#${n}`;
   const t = useT();
   const c = t.wizard.cluster;
   const g = t.wizard.guide;
@@ -112,6 +116,57 @@ export function ClusterStep() {
           </a>
         )}
       </FormSection>
+
+      {isCluster && cluster.nodeCount >= 2 && (
+        <FormSection title={c.sites.title} description={c.sites.description}>
+          <Segmented
+            field="cluster.sites"
+            label={c.sites.title}
+            hideLabel
+            value={cluster.sites.mode}
+            onChange={(mode) =>
+              update({
+                sites: {
+                  mode,
+                  inA:
+                    mode === 'two' && cluster.sites.mode === 'one'
+                      ? Math.ceil(cluster.nodeCount / 2)
+                      : cluster.sites.inA,
+                },
+              })
+            }
+            options={[
+              { value: 'one', label: c.sites.one },
+              { value: 'two', label: c.sites.two },
+            ]}
+          />
+          {twoSites && (
+            <Field
+              field="cluster.sites.inA"
+              label={c.sites.inA}
+              hint={c.sites.split(
+                serversAt(config, 0)
+                  .map((n) => hostName(n))
+                  .join(', '),
+                serversAt(config, 1)
+                  .map((n) => hostName(n))
+                  .join(', '),
+              )}
+            >
+              {(id, hint) => (
+                <NumberStepper
+                  id={id}
+                  describedBy={hint}
+                  value={serversAtA(config)}
+                  min={1}
+                  max={cluster.nodeCount - 1}
+                  onChange={(inA) => update({ sites: { ...cluster.sites, inA } })}
+                />
+              )}
+            </Field>
+          )}
+        </FormSection>
+      )}
 
       <FormSection title={g.questions.compute} description={t.wizard.compute.description}>
         <div className="grid gap-5 sm:grid-cols-2">

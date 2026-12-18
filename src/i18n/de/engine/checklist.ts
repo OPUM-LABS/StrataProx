@@ -191,6 +191,12 @@ export const checklist: Translation<typeof en> = {
   },
 
   // ---------------------------------------------------------------- cluster
+  'cluster.sites-latency': {
+    title: 'Die Latenz zwischen den Standorten prüfen',
+    detail:
+      'Corosync braucht LAN-Latenz auf jedem Link zwischen den Standorten: die Umlaufzeit deutlich unter 5 ms halten, am besten unter 2 ms, ohne Verluste. Vor dem Anlegen des Clusters testen, auf jedem Corosync-Link.',
+    fromTo: (from, to) => `# auf ${from}, zu ${to} an Standort B: avg und max, 0 % Verlust`,
+  },
   'cluster.create': {
     title: (host: string) => `Cluster auf ${host} erstellen`,
     detail:
@@ -215,6 +221,8 @@ export const checklist: Translation<typeof en> = {
     onEveryNode: '# auf jedem Cluster-Knoten',
     onceOnOneNode: '# einmal, auf einem Knoten',
     statusComment: '# Qdevice aufgeführt, erwartete Stimmen +1',
+    thirdSite:
+      'Mit zwei Standorten steht der Witness an einem dritten Standort, von beiden Standorten erreichbar, ohne durch einen von ihnen zu laufen.',
   },
   'cluster.migration-net': {
     title: 'Migrationsnetz festlegen',
@@ -318,9 +326,11 @@ export const checklist: Translation<typeof en> = {
   'storage.metro-arrays': {
     title: (feature) => `Die Arrays mit ${feature} koppeln`,
     other: 'der Metro-Spiegelung',
+    sites: (a, b) =>
+      `Jeder Server bevorzugt das Array an seinem eigenen Standort: ${a} das Array an Standort A, ${b} das an Standort B (die Standort- bzw. Pfadpräferenz des Hosts auf dem Array).`,
     witness: 'den Witness',
     detail: (witness) =>
-      `Auf den Arrays, bevor sich ein Host verbindet: die Spiegelverbindung zwischen ihnen einrichten, die gespiegelte LUN bzw. den Namespace auf beiden anlegen und jedem Knoten von beiden Arrays mit derselben Identität bereitstellen. ${witness ? `${witness} an einem dritten Standort betreiben, von beiden Arrays erreichbar und nicht über eines von ihnen.` : 'Es ist kein Witness geplant: vorab festlegen, welches Array anhält, wenn die Spiegelverbindung ausfällt.'} Dann festlegen, welches Array jeder Host bevorzugt.`,
+      `Auf den Arrays, bevor sich ein Host verbindet: die Spiegelverbindung zwischen ihnen einrichten, die gespiegelte LUN bzw. den Namespace auf beiden anlegen und jedem Knoten von beiden Arrays mit derselben Identität bereitstellen. ${witness ? `${witness.charAt(0).toUpperCase()}${witness.slice(1)} an einem dritten Standort betreiben, von beiden Arrays erreichbar und nicht über eines von ihnen.` : 'Es ist kein Witness geplant: vorab festlegen, welches Array anhält, wenn die Spiegelverbindung ausfällt.'} Dann festlegen, welches Array jeder Host bevorzugt.`,
   },
   'storage.metro-alua': {
     title: 'Die vom Array als beste markierten Pfade bevorzugen (ALUA)',

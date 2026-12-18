@@ -93,6 +93,18 @@ export const storage: Translation<typeof en> = {
   },
 
   // --- ZFS replication -----------------------------------------------------
+  'storage.sites-single-array': {
+    label: 'Der Speicher übersteht den Verlust eines Standorts',
+    title: (kind) => `Ein ${kind} für zwei Standorte`,
+    detail: (kind) =>
+      `Das ${kind} steht an einem Standort (in diesem Plan Standort A): Fällt dieser aus, stehen alle Gäste an beiden Standorten. Ein gespiegeltes Array-Paar einplanen, eines pro Standort.`,
+  },
+  'storage.sites-ceph': {
+    label: 'Ceph bleibt an einem Standort',
+    title: 'Ceph über zwei Standorte',
+    detail:
+      'Ceph über zwei Standorte braucht ein Stretch-Setup: vier Kopien, zwei pro Standort, und einen Tiebreaker-Monitor an einem dritten Standort. StrataProx plant das nicht: Der Verlust eines Standorts kann Ceph hier stoppen, und die Wiederherstellung läuft über die Standorte. Ceph an einem Standort lassen oder für zwei Standorte ein gespiegeltes SAN-Paar nutzen.',
+  },
   'storage.metro-witness': {
     label: 'Die gespiegelten Arrays haben einen Witness',
     title: 'Die gespiegelten Arrays haben keinen Witness',

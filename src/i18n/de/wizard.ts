@@ -22,6 +22,15 @@ export const wizard: Translation<typeof en> = {
     qdeviceAddressHint: 'Optional. Ergänzt die Befehle in der QDevice-Anleitung und Checkliste.',
     qdeviceAddressPlaceholder: 'z. B. 10.10.10.5',
     qdeviceGuide: 'Anleitung QDevice & 2-Knoten-HA →',
+    sites: {
+      title: 'Standorte',
+      description:
+        'Server in zwei Räumen oder Gebäuden, jeder mit eigener Stromversorgung, damit der Cluster den Verlust eines Standorts übersteht. Ein QDevice steht dann an einem dritten Standort.',
+      one: 'Ein Standort',
+      two: 'Zwei Standorte',
+      inA: 'Server an Standort A',
+      split: (a, b) => `Standort A: ${a} · Standort B: ${b}`,
+    },
   },
   serverMark: {
     from: 'vom Server',

@@ -103,6 +103,28 @@ export const METRO_NAMES: Record<
   other: null,
 };
 
+/** A cluster on two sites: at least two servers, at least one at each site. */
+export const isTwoSites = (config: ProjectConfig): boolean =>
+  config.cluster.deployment === 'cluster' &&
+  config.cluster.nodeCount >= 2 &&
+  config.cluster.sites.mode === 'two';
+
+/** Servers at site A, kept so that each site has at least one. */
+export const serversAtA = (config: ProjectConfig): number =>
+  Math.min(Math.max(1, config.cluster.sites.inA), config.cluster.nodeCount - 1);
+
+/** The site of a server (1-based): 0 for A, 1 for B; always 0 on one site. */
+export const siteOf = (config: ProjectConfig, node: number): 0 | 1 =>
+  isTwoSites(config) && node > serversAtA(config) ? 1 : 0;
+
+/** The servers (1-based) at a site. */
+export const serversAt = (config: ProjectConfig, site: 0 | 1): number[] =>
+  Array.from({ length: config.cluster.nodeCount }, (_, i) => i + 1).filter(
+    (n) => siteOf(config, n) === site,
+  );
+
+export const SITE_LETTER = ['A', 'B'] as const;
+
 /** A SAN of two mirrored arrays (metro pair). Not over SAS: it is cabled to one array. */
 export const isMetro = (storage: ProjectConfig['storage']): boolean =>
   storage.primary === 'shared-block' &&

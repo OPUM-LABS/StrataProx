@@ -48,6 +48,7 @@ export const topology: Translation<typeof en> = {
     `Ceph-Cluster · MON/MGR/OSDs auf ${nodeCount === 1 ? 'dem Knoten' : `allen ${nodeCount} Knoten`}`,
   cephSub: (osds: number, usable: string, size: number, minSize: number) =>
     `${osds} OSDs · ${usable} nutzbar · RBD-Pool size ${size} / min_size ${minSize}, Failure Domain host`,
+  siteLabel: (letter, servers) => `Standort ${letter} · ${servers} Server`,
   sanMetroTitle: (side) => `SAN ${side}`,
   sanMirror: 'Spiegel',
   sanWitness: 'Witness',
@@ -137,6 +138,21 @@ export const topology: Translation<typeof en> = {
         `HA startet die Gäste von ${host} vom letzten ZFS-Replikat: Änderungen seit der letzten Replikation gehen verloren.`,
       meshCut: (host) =>
         `Die Mesh-Kabel von ${host} tragen nichts mehr; die anderen behalten ihre direkten Kabel.`,
+    },
+    site: {
+      label: (letter) => `Standort ${letter} fällt aus`,
+      name: (letter) => `Standort ${letter}`,
+      down: (site, hosts) => `${site} ist ausgefallen: ${hosts}.`,
+      metroTakesOver: (other) =>
+        `Das Array an Standort ${other} läuft allein weiter: Der Witness gibt ihm grünes Licht, und die Pfade dorthin übernehmen.`,
+      metroNoWitness: (other) =>
+        `Das Array an Standort ${other} kann einen verlorenen Standort nicht von einer verlorenen Spiegelverbindung unterscheiden: Ohne Witness hält es an (oder läuft nur weiter, wenn es als Gewinner eingestellt ist).`,
+      storageLost: (kind) =>
+        `Das ${kind} steht an Standort A: Alle Gast-Disks sind weg, bis der Standort wieder da ist.`,
+      cephRebuilds: (site) =>
+        `Ceph legt die Kopien von ${site} am anderen Standort neu an: eine lange Wiederherstellung über die Standorte hinweg, und Ceph über zwei Standorte braucht ein Stretch-Setup, das StrataProx nicht plant.`,
+      monsLost: (left, total) =>
+        `Nur ${left} von ${total} Ceph-Monitoren bleiben: Ceph verliert sein eigenes Quorum, und alle I/O stoppt.`,
     },
     disk: {
       labelOsd: (host) => `Ein OSD auf ${host} fällt aus`,
