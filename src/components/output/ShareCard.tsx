@@ -1,4 +1,4 @@
-import { Check, Link2 } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { copyText } from '../../lib/clipboard.ts';
@@ -35,11 +35,8 @@ export function ShareCard() {
   }, [state, servers, hasServers]);
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/60">
-      <h2 className="flex items-center gap-2 text-sm font-semibold">
-        <Link2 className="h-5 w-5 text-accent-700 dark:text-accent-400" aria-hidden />
-        {s.title}
-      </h2>
+    <section className="flex flex-col gap-3 border-t border-slate-200 py-5 dark:border-slate-800">
+      <h2 className="flex items-center gap-2 text-sm font-semibold">{s.title}</h2>
       <p className="text-xs text-slate-600 dark:text-slate-400">{s.text}</p>
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={linkId} className="sr-only">

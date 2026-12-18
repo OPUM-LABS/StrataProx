@@ -18,7 +18,7 @@ export function BomCard() {
   return (
     <section
       aria-labelledby="bom-title"
-      className="rounded-xl border border-slate-200 bg-white p-5 break-inside-avoid dark:border-slate-800 dark:bg-slate-900/60"
+      className="border-t border-slate-200 py-5 break-inside-avoid dark:border-slate-800"
     >
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>

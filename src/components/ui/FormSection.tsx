@@ -16,10 +16,7 @@ interface FormSectionProps {
 export function FormSection({ title, description, children, field, terms }: FormSectionProps) {
   const t = useT();
   return (
-    <section
-      data-field={field}
-      className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/60"
-    >
+    <section data-field={field} className="border-t border-slate-200 py-5 dark:border-slate-800">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <span className="flex flex-wrap items-center gap-2">
           <h2 className="text-base font-semibold">{title}</h2>
@@ -38,7 +35,7 @@ export function FormSection({ title, description, children, field, terms }: Form
       {description && (
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{description}</p>
       )}
-      <div className="mt-4 flex flex-col gap-5">{children}</div>
+      <div className="mt-3 flex flex-col gap-4">{children}</div>
     </section>
   );
 }

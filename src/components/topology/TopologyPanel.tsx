@@ -1,4 +1,4 @@
-import { ChevronDown, Workflow } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
@@ -17,14 +17,13 @@ export function TopologyPanel({ step }: { step: WizardStep }) {
   };
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60">
+    <section className="border-t border-slate-200 dark:border-slate-800">
       <button
         type="button"
         onClick={toggle}
         aria-expanded={open}
         className="flex w-full items-center gap-2 px-4 py-2.5 text-left"
       >
-        <Workflow className="h-4 w-4 text-accent-700 dark:text-accent-400" aria-hidden />
         <span className="text-sm font-semibold">{t.wizard.topology.title}</span>
         <span className="hidden flex-1 truncate text-xs text-slate-600 sm:block dark:text-slate-400">
           {open ? t.wizard.topology.hint[step] : t.wizard.topology.collapsedHint}

@@ -1,4 +1,4 @@
-import { Activity, CheckCircle2, ChevronDown } from 'lucide-react';
+import { CheckCircle2, ChevronDown } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
@@ -65,7 +65,6 @@ export function HealthSidebar({ step }: { step?: WizardStep }) {
         className="group rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60"
       >
         <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 lg:pointer-events-none">
-          <Activity className="h-4 w-4 text-accent-700 dark:text-accent-400" aria-hidden />
           <h2 className="flex-1 text-sm font-semibold">{ts.title}</h2>
           <span className="flex gap-1 lg:hidden">
             {counts.critical > 0 && <Chip tone="critical">{counts.critical}</Chip>}

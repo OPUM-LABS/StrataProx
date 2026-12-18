@@ -15,6 +15,7 @@ import { SEVERITY_STYLE } from '../health/severity.ts';
 import { PlanSteps } from '../output/PlanSteps.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
 
 interface ChangeViewProps {
   onEditTarget: () => void;
@@ -100,7 +101,7 @@ function StartChange({ initial }: { initial?: Repair | undefined }) {
     'rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950';
   return (
     <form
-      className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+      className="flex flex-col gap-2 border-t border-slate-200 py-4 dark:border-slate-800"
       onSubmit={(e) => {
         e.preventDefault();
         const r = parseName.safeParse(
@@ -114,17 +115,12 @@ function StartChange({ initial }: { initial?: Repair | undefined }) {
       }}
     >
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          {c.kindLabel}
-          <select value={kind} onChange={(e) => setKind(e.target.value as Kind)} className={select}>
-            <option value="plan">{c.kinds.plan}</option>
-            {kinds.map((k) => (
-              <option key={k} value={k}>
-                {c.kinds[k]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Segmented
+          label={c.kindLabel}
+          value={kind}
+          options={(['plan', ...kinds] as Kind[]).map((k) => ({ value: k, label: c.kinds[k] }))}
+          onChange={setKind}
+        />
         {repair && (
           <label className="flex flex-col gap-1 text-sm font-medium">
             {c.serverLabel}
@@ -249,7 +245,7 @@ function OpenChange({
         </Banner>
       )}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      <section className="border-t border-slate-200 py-4 dark:border-slate-800">
         <h2 className="text-sm font-semibold">{c.differs}</h2>
         {plan.change.length === 0 && network.length === 0 && storage.length === 0 ? (
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{c.nothing}</p>

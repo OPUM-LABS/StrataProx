@@ -79,7 +79,7 @@ export function QDeviceGuideView() {
       {guide.sections.map((s, i) => (
         <section
           key={s.id}
-          className="rounded-xl border border-slate-200 bg-white px-5 py-4 break-inside-avoid-page dark:border-slate-800 dark:bg-slate-900/60"
+          className="border-t border-slate-200 py-4 break-inside-avoid-page dark:border-slate-800"
         >
           <h2 className="flex items-center gap-3 text-sm font-semibold">
             <span className="font-mono text-xs text-accent-700 dark:text-accent-400">

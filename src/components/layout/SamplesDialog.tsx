@@ -1,4 +1,4 @@
-import { LayoutTemplate, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { SAMPLES, type Sample } from '../../model/samples.ts';
@@ -30,7 +30,6 @@ export function SamplesDialog({ open, onPick, onClose }: SamplesDialogProps) {
       className="m-auto w-[min(44rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-0 text-slate-900 backdrop:bg-slate-950/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
     >
       <div className="flex items-center gap-2 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
-        <LayoutTemplate className="h-4 w-4 text-accent-700 dark:text-accent-400" aria-hidden />
         <h2 id="samples-title" className="flex-1 text-sm font-semibold">
           {t.app.samples.title}
         </h2>

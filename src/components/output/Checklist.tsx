@@ -27,7 +27,7 @@ export function Checklist() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900/60">
+      <div className="flex flex-wrap items-center gap-4 border-t border-slate-200 py-4 dark:border-slate-800">
         <div className="min-w-48 flex-1">
           <div className="flex items-baseline justify-between text-sm">
             <span className="font-medium">{t.output.checklist.progress}</span>
@@ -67,7 +67,7 @@ export function Checklist() {
         return (
           <section
             key={phase.id}
-            className="rounded-xl border border-slate-200 bg-white break-inside-avoid-page dark:border-slate-800 dark:bg-slate-900/60"
+            className="border-t border-slate-200 break-inside-avoid-page dark:border-slate-800"
           >
             <header className="flex items-center gap-3 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
               <span className="font-mono text-xs text-accent-700 dark:text-accent-400">

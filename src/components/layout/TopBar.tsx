@@ -17,6 +17,7 @@ import { MetaSchema } from '../../model/schema.ts';
 import { projectLibrary, type LibraryResult } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { ProjectMenu } from './ProjectMenu.tsx';
 
@@ -133,15 +134,18 @@ export function TopBar({
             ariaLabel={t.app.topBar.projectName}
             className="w-full max-w-xs min-w-0"
           />
-          <select
-            aria-label={t.app.topBar.pveVersion}
-            value={pveVersion}
-            onChange={(e) => updateMeta({ pveVersion: Number(e.target.value) as 8 | 9 })}
-            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
-          >
-            <option value={9}>PVE 9</option>
-            <option value={8}>PVE 8</option>
-          </select>
+          <Segmented
+            label={t.app.topBar.pveVersion}
+            hideLabel
+            size="sm"
+            mono
+            value={String(pveVersion) as '9' | '8'}
+            options={[
+              { value: '9', label: 'PVE 9' },
+              { value: '8', label: 'PVE 8' },
+            ]}
+            onChange={(v) => updateMeta({ pveVersion: Number(v) as 8 | 9 })}
+          />
         </div>
 
         <div className="inline-flex gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
@@ -151,18 +155,21 @@ export function TopBar({
         </div>
 
         <div className="flex items-center gap-0.5">
-          <select
-            aria-label={t.common.language}
-            value={locale}
-            onChange={(e) => setLocale(e.target.value as Locale)}
-            className="mx-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
-          >
-            {LOCALES.map((l) => (
-              <option key={l} value={l} lang={l}>
-                {l.toUpperCase()} · {LOCALE_LABEL[l]}
-              </option>
-            ))}
-          </select>
+          <div className="mx-1">
+            <Segmented
+              label={t.common.language}
+              hideLabel
+              size="sm"
+              value={locale}
+              options={LOCALES.map((l) => ({
+                value: l,
+                label: l.toUpperCase(),
+                ariaLabel: LOCALE_LABEL[l],
+                lang: l,
+              }))}
+              onChange={(l: Locale) => setLocale(l)}
+            />
+          </div>
           <Button
             variant="ghost"
             icon={theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}

@@ -133,7 +133,7 @@ function ExportCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/60">
+    <section className="flex flex-col gap-3 border-t border-slate-200 py-5 dark:border-slate-800">
       <h2 className="flex items-center gap-2 text-sm font-semibold">
         <span className="text-accent-700 dark:text-accent-400">{icon}</span>
         {title}

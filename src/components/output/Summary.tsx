@@ -197,7 +197,7 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
 
 function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 break-inside-avoid dark:border-slate-800 dark:bg-slate-900/60">
+    <section className="border-t border-slate-200 py-5 break-inside-avoid dark:border-slate-800">
       {title && <h2 className="mb-3 text-sm font-semibold">{title}</h2>}
       {children}
     </section>

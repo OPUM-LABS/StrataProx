@@ -6,6 +6,10 @@ export interface SegmentedOption<T extends string> {
   description?: ReactNode;
   badge?: string;
   icon?: ReactNode;
+  /** Full name for screen readers when the visible label is short (e.g. `EN`). */
+  ariaLabel?: string;
+  /** Language of the label, for a language switch. */
+  lang?: string;
 }
 
 interface SegmentedProps<T extends string> {
@@ -20,6 +24,9 @@ interface SegmentedProps<T extends string> {
   field?: string;
   /** Keep the label for screen readers only (when a question above already says it). */
   hideLabel?: boolean;
+  /** `sm` = toolbar and table size; `mono` = technical values. */
+  size?: 'sm';
+  mono?: boolean;
 }
 
 const COLS = { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-2 xl:grid-cols-4' };
@@ -38,6 +45,8 @@ export function Segmented<T extends string>({
   hint,
   field,
   hideLabel,
+  size,
+  mono,
 }: SegmentedProps<T>) {
   const name = useId();
   const isCards = variant === 'cards';
@@ -55,7 +64,7 @@ export function Segmented<T extends string>({
         className={
           isCards
             ? `grid grid-cols-1 gap-2 ${COLS[columns]}`
-            : 'inline-flex w-fit flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-950'
+            : `inline-flex w-fit flex-wrap rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950 ${size === 'sm' ? 'gap-0.5 p-0.5' : 'gap-1 p-1'}`
         }
       >
         {options.map((opt) => {
@@ -68,7 +77,7 @@ export function Segmented<T extends string>({
                 value={opt.value}
                 checked={checked}
                 onChange={() => onChange(opt.value)}
-                aria-label={opt.label}
+                aria-label={opt.ariaLabel ?? opt.label}
                 className="peer sr-only"
               />
               {isCards ? (
@@ -96,7 +105,8 @@ export function Segmented<T extends string>({
                 </span>
               ) : (
                 <span
-                  className={`block rounded-md px-3 py-1 text-sm transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-accent-500 ${
+                  lang={opt.lang}
+                  className={`block rounded-md transition-colors ${size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-sm'} ${mono ? 'font-mono' : ''} peer-focus-visible:outline-2 peer-focus-visible:outline-accent-500 ${
                     checked
                       ? 'bg-white font-medium text-slate-900 dark:bg-slate-800 dark:text-white'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'

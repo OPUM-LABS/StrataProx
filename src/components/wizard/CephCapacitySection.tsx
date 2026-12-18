@@ -307,18 +307,17 @@ function PerNodeDisks({ cap }: { cap: CephCapacity }) {
                         />
                       </td>
                       <td className="py-1.5 pr-3">
-                        <select
-                          aria-label={c.typeOn(h.hostname)}
+                        <Segmented
+                          label={c.typeOn(h.hostname)}
+                          hideLabel
+                          size="sm"
                           value={h.media}
-                          onChange={(e) => set({ media: e.target.value as CephMedia })}
-                          className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-accent-500 focus:ring-1 focus:ring-accent-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
-                        >
-                          {CEPH_MEDIA.map((m) => (
-                            <option key={m} value={m}>
-                              {t.common.labels.cephMedia[m]}
-                            </option>
-                          ))}
-                        </select>
+                          options={CEPH_MEDIA.map((m) => ({
+                            value: m,
+                            label: t.common.labels.cephMedia[m],
+                          }))}
+                          onChange={(media: CephMedia) => set({ media })}
+                        />
                       </td>
                     </>
                   ) : (
