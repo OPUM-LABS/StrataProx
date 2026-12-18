@@ -34,7 +34,7 @@ export const network = {
     ownNicNames: (nodes: string[]) =>
       `${nodes.join(', ')} ${nodes.length === 1 ? 'uses its' : 'use their'} own interface names; this overview shows the default names, the per-node configs use the real ones.`,
     sdnPhysicalLayer:
-      'With Proxmox SDN this file stays the physical layer (bonds, bridges, host addresses); guest networks come from the SDN zone and VNets (see the SDN zone step).',
+      'With Proxmox SDN this file stays the physical layer (bonds, bridges, host addresses). The guest VLANs are not set up here: they are the VNets of the SDN zone, defined once for the cluster and written to every server when the SDN configuration is applied.',
     /** RoleAssignment.note */
     fullMesh: (ports: string) => `Full mesh (${ports})`,
     vlanPerGuestNic: 'VLAN set per guest NIC (tag=…)',

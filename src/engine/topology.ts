@@ -201,8 +201,10 @@ function linkLabel(l: Link): string {
 }
 
 /** Roles each link carries, short (for the row detail). */
-function linkDetail(l: Link, plan: NetworkPlan, t: TopologyTexts): string {
-  const parts = l.purposes.map((p) => t.purpose[p]);
+function linkDetail(l: Link, plan: NetworkPlan, t: TopologyTexts, sdnTags: string): string {
+  const parts = l.purposes.map((p) =>
+    p === 'frontend' && sdnTags ? `${t.purpose[p]} (${t.sdnVlans(sdnTags)})` : t.purpose[p],
+  );
   const extra = plan.assignments
     .filter((a) => a.link === l.name && (a.role === 'corosync0' || a.role === 'corosync1'))
     .map((a) => (a.role === 'corosync0' ? 'link0' : 'link1'));
@@ -232,6 +234,11 @@ export function buildTopology(
   const d = plan.derived;
   const allHosts = allNodes(config);
   const { storage, backup, network, cluster } = config;
+  /** VLAN tags of an SDN VLAN zone, shown on the lane that carries the guests. */
+  const sdnTags =
+    network.stack === 'sdn' && network.sdn.zoneType === 'vlan'
+      ? network.sdn.vnets.map((v) => v.tag).join(', ')
+      : '';
   const redundant = network.switch.redundantSwitches;
   const swCount = redundant ? 2 : 1;
   const boxes: TopoBox[] = [];
@@ -460,7 +467,7 @@ export function buildTopology(
   const rows: TopoRow[] = [
     ...uplinks.map((l) => ({
       label: linkLabel(l),
-      detail: linkDetail(l, plan, t),
+      detail: linkDetail(l, plan, t, sdnTags),
       tone: linkTone(l),
       traffic: linkTraffic(l, plan, cephPublic),
       link: l.name,
@@ -587,7 +594,7 @@ export function buildTopology(
       x1,
       x2,
       label: wide ? linkLabel(link) : link.name,
-      detail: wide ? linkDetail(link, plan, t) : undefined,
+      detail: wide ? linkDetail(link, plan, t, sdnTags) : undefined,
       tone: linkTone(link),
       traffic: linkTraffic(link, plan, cephPublic),
       link: link.name,

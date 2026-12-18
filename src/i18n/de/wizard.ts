@@ -142,10 +142,12 @@ export const wizard: Translation<typeof en> = {
     stackLabel: 'Bevorzugte Konfigurationsart',
     linuxLabel: 'Linux-Bridges & -Bonds',
     linuxDescription:
-      'Klassisch über /etc/network/interfaces (ifupdown2). Einfach, bewährt, funktioniert überall.',
+      'Gast-VLANs auf jedem Server in /etc/network/interfaces eingerichtet. Einfach und genug für einen einzelnen Server.',
     sdnLabel: 'Proxmox SDN',
+    recommendedCluster: 'Empfohlen für einen Cluster',
+    recommendedSingle: 'Empfohlen für einen Server',
     sdnDescription:
-      'Zonen, VNets und Subnetze clusterweit in der GUI verwaltet. Baut weiterhin auf Bridges/Bonds pro Knoten auf.',
+      'Gast-VLANs einmal für den ganzen Cluster festgelegt und auf jeden Server geschrieben, sodass jeder Server dieselben Netze anbietet. Bonds, Bridges und Host-Adressen bleiben in der Datei jedes Servers.',
     jumboLabel: 'Jumbo Frames (MTU 9000) für Speicherverkehr',
     jumboDescription:
       'Weniger CPU-Last für Ceph/iSCSI/NFS. Muss durchgängig konfiguriert sein: NICs, Bonds, Bridges und jeder Switch-Port.',

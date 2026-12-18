@@ -18,7 +18,7 @@ import { cleanConfig, nodes } from './helpers.ts';
 const PROFILES: Record<string, ProjectConfig> = {
   'single NIC standalone': cleanConfig({
     ...nodes(1, { haRequired: false }),
-    network: { nicGroups: [{ count: 1, speed: '1G' }] },
+    network: { nicGroups: [{ count: 1, speed: '1G' }], stack: 'linux' },
     storage: { primary: 'zfs-replication' },
   }),
   '2× same speed (ZFS replication)': cleanConfig({
@@ -68,6 +68,7 @@ const PROFILES: Record<string, ProjectConfig> = {
     network: {
       switch: { vlan8021q: false, lacp8023ad: false },
       nicGroups: [{ count: 2, speed: '10G' }],
+      stack: 'linux',
     },
     storage: { primary: 'shared-file' },
     backup: { features: { vlanAwareBridges: false } },

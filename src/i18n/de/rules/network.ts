@@ -115,6 +115,12 @@ export const network: Translation<typeof en> = {
     title: 'SDN-Design erfordert Aufmerksamkeit',
     detail: (problems) => `${problems}.`,
   },
+  'network.sdn-for-cluster': {
+    label: 'Cluster legt seine Gastnetze mit SDN fest',
+    title: 'Gastnetze pro Server festgelegt',
+    detail:
+      'Mit Linux-Bridges wird jedes Gast-VLAN auf jedem Server von Hand eingerichtet, und ein Server, dem eines fehlt, kann die Gäste darin nicht ausführen – Migration und HA brechen. Proxmox SDN legt die VLANs einmal für den ganzen Cluster fest und schreibt sie auf jeden Server (Rechenzentrum → SDN). Auswählbar unter Netzwerk → Erweitert → Netzwerk-Stack.',
+  },
   'sdn.vlan-switch': {
     label: 'VLAN-Zone hat VLAN-Unterstützung am Switch',
     title: 'SDN-VLAN-Zone ohne VLAN-Unterstützung am Switch',

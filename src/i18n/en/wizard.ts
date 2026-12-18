@@ -143,10 +143,12 @@ export const wizard = {
     stackLabel: 'Preferred configuration approach',
     linuxLabel: 'Linux bridges & bonds',
     linuxDescription:
-      'Classic /etc/network/interfaces (ifupdown2). Simple, well understood, works everywhere.',
+      'Guest VLANs set up on each server in /etc/network/interfaces. Simple and enough for a single server.',
     sdnLabel: 'Proxmox SDN',
     sdnDescription:
-      'Zones, VNets and subnets managed cluster-wide in the GUI. Still built on bridges/bonds defined per node.',
+      'Guest VLANs defined once for the whole cluster and written to every server, so each server offers the same networks. Bonds, bridges and host addresses stay in each server’s file.',
+    recommendedCluster: 'Recommended for a cluster',
+    recommendedSingle: 'Recommended for one server',
     jumboLabel: 'Jumbo frames (MTU 9000) for storage traffic',
     jumboDescription:
       'Lower CPU overhead for Ceph/iSCSI/NFS. Must be configured end to end: NICs, bonds, bridges and every switch port.',

@@ -5,11 +5,13 @@ import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import {
   describeSdn,
+  guestVnet,
   planSdn,
   renderSdnCommands,
   sdnProblems,
 } from '../src/engine/sdnGenerator.ts';
 import { summaryFacts } from '../src/engine/summaryFacts.ts';
+import { buildTopology } from '../src/engine/topology.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import {
   ProjectConfigSchema,
@@ -53,6 +55,7 @@ const problems = (c: ProjectConfig) => sdnProblems(c, planNetwork(c));
 describe('planSdn', () => {
   it('is off for the Linux stack', () => {
     const c = cleanConfig();
+    c.network.stack = 'linux';
     expect(planSdn(c, planNetwork(c))).toBeNull();
     expect(renderSdnCommands(c, planNetwork(c))).toBeNull();
   });
@@ -224,5 +227,53 @@ describe('SDN in other outputs', () => {
     };
     delete legacy.config.network.sdn;
     expect(ProjectDataSchema.parse(legacy).config.network.sdn.vnets[0]?.id).toBe('vnet100');
+  });
+});
+
+describe('SDN by default for clusters (v1.8)', () => {
+  it('starts new projects, which are clusters, on SDN with the guest VLAN as VNet', () => {
+    const c = createDefaultProject().config;
+    expect(c.cluster.nodeCount).toBeGreaterThan(1);
+    expect(c.network.stack).toBe('sdn');
+    expect(c.network.sdn.vnets).toEqual([guestVnet(c.network.addressing.vlans)]);
+  });
+
+  it('builds the VNet from the guest VLAN', () => {
+    const c = cleanConfig();
+    c.network.addressing.vlans.vm = { id: 230, subnet: '10.1.230.0/24' };
+    expect(guestVnet(c.network.addressing.vlans)).toMatchObject({
+      id: 'vnet230',
+      tag: 230,
+      subnet: '10.1.230.0/24',
+    });
+  });
+
+  it('recommends SDN for a cluster on Linux bridges, not for one server', () => {
+    const hit = (c: ProjectConfig) =>
+      evaluate(c, {}).findings.find((f) => f.ruleId === 'network.sdn-for-cluster');
+    const c = cleanConfig();
+    c.network.stack = 'linux';
+    expect(hit(c)?.severity).toBe('info');
+    c.network.stack = 'sdn';
+    expect(hit(c)).toBeUndefined();
+    const one = cleanConfig({
+      cluster: { deployment: 'standalone', nodeCount: 1, haRequired: false },
+    });
+    one.network.stack = 'linux';
+    expect(hit(one)).toBeUndefined();
+  });
+
+  it('shows the VNet tags on the lane that carries the guests', () => {
+    const c = cleanConfig();
+    c.network.stack = 'sdn';
+    c.network.sdn = {
+      ...c.network.sdn,
+      zoneType: 'vlan',
+      vnets: [vnet({ id: 'a', tag: 100 }), vnet({ id: 'b', tag: 200 })],
+    };
+    const lanes = JSON.stringify(buildTopology(c));
+    expect(lanes).toContain('SDN VLAN 100, 200');
+    c.network.stack = 'linux';
+    expect(JSON.stringify(buildTopology(c))).not.toContain('SDN VLAN');
   });
 });

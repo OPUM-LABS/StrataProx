@@ -11,6 +11,7 @@ export const topology: Translation<typeof en> = {
     unused: 'ungenutzt',
   },
   corosyncLinks: (links: string) => `Corosync ${links}`,
+  sdnVlans: (tags) => `SDN-VLAN ${tags}`,
   meshRow: {
     ceph: 'Mesh · Ceph',
     storage: 'Mesh · Speicher',

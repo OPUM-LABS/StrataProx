@@ -30,7 +30,7 @@ export const network: Translation<typeof en> = {
     ownNicNames: (nodes) =>
       `${nodes.join(', ')} ${plural(nodes.length, 'verwendet eigene', 'verwenden eigene')} Interface-Namen; diese Übersicht zeigt die Standardnamen, die Konfigurationen pro Knoten nutzen die echten.`,
     sdnPhysicalLayer:
-      'Mit Proxmox SDN bleibt diese Datei die physische Ebene (Bonds, Bridges, Host-Adressen); Gastnetze kommen aus der SDN-Zone und den VNets (siehe Schritt SDN-Zonen).',
+      'Mit Proxmox SDN bleibt diese Datei die physische Ebene (Bonds, Bridges, Host-Adressen). Die Gast-VLANs werden nicht hier eingerichtet: Sie sind die VNets der SDN-Zone, einmal für den Cluster festgelegt und beim Anwenden der SDN-Konfiguration auf jeden Server geschrieben.',
     fullMesh: (ports) => `Full Mesh (${ports})`,
     vlanPerGuestNic: 'VLAN pro Gast-NIC gesetzt (tag=…)',
     untaggedGuest: 'Ungetaggter Gastverkehr',

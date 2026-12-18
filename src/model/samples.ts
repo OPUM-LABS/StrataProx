@@ -185,6 +185,7 @@ export const SAMPLES: Sample[] = [
       c.cluster.nodeCount = 1;
       c.cluster.haRequired = false;
       c.network.nicGroups = [{ count: 2, speed: '1G' }];
+      c.network.stack = 'linux';
       c.network.switch = {
         ...c.network.switch,
         vlan8021q: true,

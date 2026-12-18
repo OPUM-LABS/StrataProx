@@ -133,6 +133,12 @@ export const network = {
     /** `problems`: sentences from sdnProblem(), joined with "; ". */
     detail: (problems: string) => `${problems}.`,
   },
+  'network.sdn-for-cluster': {
+    label: 'Cluster defines its guest networks with SDN',
+    title: 'Guest networks defined per server',
+    detail:
+      'With Linux bridges every guest VLAN is set up on each server by hand, and a server that misses one cannot run the guests that use it, which breaks migration and HA. Proxmox SDN defines the VLANs once for the whole cluster and writes them to every server (Datacenter → SDN). Choose it under Networking → Advanced → Network stack.',
+  },
   'sdn.vlan-switch': {
     label: 'VLAN zone has switch VLAN support',
     title: 'SDN VLAN zone without switch VLAN support',

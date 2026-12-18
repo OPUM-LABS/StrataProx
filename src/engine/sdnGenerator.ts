@@ -58,6 +58,20 @@ export interface SdnProblem {
   message: string;
 }
 
+/** A VNet for the plan's guest VLAN: what a cluster switching to SDN starts with. */
+export function guestVnet(vlans: ProjectConfig['network']['addressing']['vlans']): Vnet {
+  const vm = vlans.vm;
+  const tag = vm?.id ?? 100;
+  return {
+    id: `vnet${tag}`,
+    alias: 'VMs',
+    tag,
+    subnet: vm?.subnet ?? '',
+    gateway: '',
+    snat: false,
+  };
+}
+
 /** True for zones whose VNet tag is a VXLAN VNI rather than an 802.1Q VLAN ID. */
 export const usesVni = (type: SdnZoneType) => type === 'vxlan' || type === 'evpn';
 /** Zones in which the Proxmox nodes route for the guests (gateway on the node). */

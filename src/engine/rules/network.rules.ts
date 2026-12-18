@@ -254,6 +254,22 @@ export const networkRules: Rule[] = [
     },
   },
   {
+    id: 'network.sdn-for-cluster',
+    category: 'network',
+    step: 'network',
+    field: 'network.stack',
+    docs: DOCS.sdnZones,
+    evaluate: ({ config, t }) =>
+      config.cluster.nodeCount > 1 && config.network.stack !== 'sdn'
+        ? {
+            severity: 'info',
+            title: t.network['network.sdn-for-cluster'].title,
+            detail: t.network['network.sdn-for-cluster'].detail,
+            inputs: { stack: config.network.stack, cluster: true },
+          }
+        : null,
+  },
+  {
     id: 'sdn.vlan-switch',
     category: 'network',
     step: 'network',

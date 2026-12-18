@@ -16,6 +16,7 @@ import {
   type NicSpeed,
 } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { guestVnet } from '../../engine/sdnGenerator.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field } from '../ui/Field.tsx';
 import { Advanced } from '../ui/Advanced.tsx';
@@ -167,17 +168,25 @@ export function NetworkStep() {
             label={n.stackLabel}
             variant="cards"
             value={network.stack}
-            onChange={(stack) => updateNetwork({ stack })}
+            onChange={(stack) =>
+              updateNetwork(
+                stack === 'sdn' && network.sdn.vnets.length === 0
+                  ? { stack, sdn: { ...network.sdn, vnets: [guestVnet(network.addressing.vlans)] } }
+                  : { stack },
+              )
+            }
             options={[
               {
                 value: 'linux',
                 label: n.linuxLabel,
                 description: n.linuxDescription,
+                badge: d.nodeCount > 1 ? undefined : n.recommendedSingle,
               },
               {
                 value: 'sdn',
                 label: n.sdnLabel,
                 description: n.sdnDescription,
+                badge: d.nodeCount > 1 ? n.recommendedCluster : undefined,
               },
             ]}
           />

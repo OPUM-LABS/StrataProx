@@ -10,6 +10,7 @@ export const topology = {
     unused: 'unused',
   },
   corosyncLinks: (links: string) => `Corosync ${links}`,
+  sdnVlans: (tags: string) => `SDN VLAN ${tags}`,
   meshRow: {
     ceph: 'mesh · Ceph',
     storage: 'mesh · storage',
