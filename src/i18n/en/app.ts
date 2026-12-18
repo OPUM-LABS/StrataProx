@@ -4,6 +4,11 @@ export const app = {
   criticalCount: (n: number) => `${n} critical`,
   warningCount: (n: number) => `${n} warning${n === 1 ? '' : 's'}`,
   skipToContent: 'Skip to content',
+  footer: {
+    madeBy: 'Made by',
+    disclaimer:
+      'StrataProx comes with no warranty. Check every generated command before you run it: you use the plans at your own risk.',
+  },
   welcome: {
     title: 'New here?',
     before: 'Adjust the defaults step by step, or',

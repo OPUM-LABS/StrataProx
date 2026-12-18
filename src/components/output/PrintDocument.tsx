@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { AppFooter } from '../layout/AppFooter.tsx';
 import { qdeviceGuide } from '../../engine/qdeviceGuide.ts';
 import { roleIp } from '../../engine/networkRenderer.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
@@ -104,6 +105,7 @@ export function PrintDocument() {
         <Chapter n={6} title={stage('operate').title} intro={stage('operate').intro}>
           <PlanSteps steps={plan.operate} />
         </Chapter>
+        <AppFooter className="mt-8 pt-3" />
       </div>
     </ExpandCode.Provider>
   );

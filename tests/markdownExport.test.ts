@@ -3,6 +3,7 @@ import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
 import { exportMarkdown, markdownFileName } from '../src/engine/markdownExport.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import type { ProjectData } from '../src/model/schema.ts';
+import { SAMPLES } from '../src/model/samples.ts';
 import { cleanConfig, nodes } from './helpers.ts';
 
 const NOW = new Date('2026-12-17T12:00:00Z');
@@ -147,5 +148,22 @@ describe('Markdown export', () => {
   it('builds a safe file name', () => {
     expect(markdownFileName('Lab Cluster (Zürich) 2026')).toBe('lab-cluster-zurich-2026.md');
     expect(markdownFileName('!!!')).toBe('proxmox-plan.md');
+  });
+});
+
+describe('footer (v1.11 item 1)', () => {
+  it('ends every exported plan with the credit and the disclaimer, in both languages', () => {
+    const project = SAMPLES[0]!.build(new Date('2026-12-18T10:00:00Z'));
+    const en = exportMarkdown(project);
+    expect(en.trimEnd().split('\n').slice(-5)).toEqual([
+      '---',
+      '',
+      'Made by Michel Perrin [@OPUM-Labs](https://github.com/OPUM-LABS)',
+      '',
+      '_StrataProx comes with no warranty. Check every generated command before you run it: you use the plans at your own risk._',
+    ]);
+    const de = exportMarkdown(project, { locale: 'de' });
+    expect(de).toContain('Gemacht von Michel Perrin [@OPUM-Labs](https://github.com/OPUM-LABS)');
+    expect(de).toMatch(/_StrataProx kommt ohne Gewährleistung\./);
   });
 });

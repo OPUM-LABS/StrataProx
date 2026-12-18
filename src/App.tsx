@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { HealthSidebar } from './components/layout/HealthSidebar.tsx';
 import { SamplesDialog } from './components/layout/SamplesDialog.tsx';
 import { StepRail } from './components/layout/StepRail.tsx';
+import { AppFooter } from './components/layout/AppFooter.tsx';
 import { ChangeRail } from './components/layout/ChangeRail.tsx';
 import { TopBar, type ImportOutcome } from './components/layout/TopBar.tsx';
 import { ChangeView } from './components/change/ChangeView.tsx';
@@ -252,6 +253,7 @@ export default function App() {
             </div>
           )}
         </div>
+        <AppFooter className="mx-auto w-full max-w-[1600px] px-4 py-4 sm:px-6" />
       </div>
       <SamplesDialog open={samplesOpen} onPick={pickSample} onClose={() => setSamplesOpen(false)} />
       {printing && (

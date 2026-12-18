@@ -6,6 +6,11 @@ export const app: Translation<typeof en> = {
   criticalCount: (n) => `${n} kritisch`,
   warningCount: (n) => `${n} ${n === 1 ? 'Warnung' : 'Warnungen'}`,
   skipToContent: 'Zum Inhalt springen',
+  footer: {
+    madeBy: 'Gemacht von',
+    disclaimer:
+      'StrataProx kommt ohne Gewährleistung. Prüfe jeden erzeugten Befehl, bevor du ihn ausführst: du nutzt die Pläne auf eigenes Risiko.',
+  },
   welcome: {
     title: 'Neu hier?',
     before: 'Die Vorgaben Schritt für Schritt anpassen oder',

@@ -1,4 +1,8 @@
 export const APP_NAME = 'StrataProx';
+/** Credit in the footer and the exported plans (v1.11 item 1). */
+export const APP_AUTHOR = 'Michel Perrin';
+export const APP_ORG = '@OPUM-Labs';
+export const APP_ORG_URL = 'https://github.com/OPUM-LABS';
 export const APP_TAGLINE = 'Proxmox VE Infrastructure Planner & Deployment Assistant';
 
 /** Storage key prefix for everything StrataProx keeps in localStorage. */

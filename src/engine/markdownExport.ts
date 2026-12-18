@@ -1,6 +1,6 @@
 import { MESSAGES, type Locale } from '../i18n/index.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
-import { APP_NAME } from '../lib/appInfo.ts';
+import { APP_AUTHOR, APP_NAME, APP_ORG, APP_ORG_URL } from '../lib/appInfo.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { MESH_MODE_LABEL } from '../model/labels.ts';
 import type { ProjectData } from '../model/schema.ts';
@@ -288,6 +288,10 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
   h(2, `6. ${v.stages.operate.title}`);
   p(`_${v.stages.operate.intro}_`);
   steps(dp.operate);
+
+  // ---------------------------------------------------------------- footer
+  const f = M.app.footer;
+  p('---', '', `${f.madeBy} ${APP_AUTHOR} [${APP_ORG}](${APP_ORG_URL})`, '', `_${f.disclaimer}_`);
 
   return (
     out
