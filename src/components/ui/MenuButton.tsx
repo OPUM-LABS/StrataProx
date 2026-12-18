@@ -1,0 +1,118 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+
+export interface MenuItem {
+  key: string;
+  label: ReactNode;
+  /** Muted text after the label, e.g. where the item is now. */
+  sub?: string;
+  /** A short warning badge, e.g. another speed. */
+  warn?: string;
+  onSelect: () => void;
+}
+
+interface MenuButtonProps {
+  label: ReactNode;
+  ariaLabel?: string;
+  items: MenuItem[];
+  /** Shown in the menu when there is nothing to pick. */
+  empty: string;
+  icon?: ReactNode;
+}
+
+/**
+ * A small button that opens a menu of choices under it (Escape or a click outside closes it,
+ * arrow keys move between the choices). For short lists such as the ports to add to a link.
+ */
+export function MenuButton({ label, ariaLabel, items, empty, icon }: MenuButtonProps) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const id = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+
+  const move = (step: number) => {
+    const all = [...(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
+    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    all[(at + step + all.length) % all.length]?.focus();
+  };
+
+  return (
+    <div ref={box} className="relative inline-block">
+      <button
+        ref={button}
+        type="button"
+        aria-label={ariaLabel}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex items-center gap-1 rounded-sm border border-dashed border-slate-300 px-2 py-0.5 text-xs whitespace-nowrap text-slate-700 hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:text-slate-300"
+      >
+        {icon}
+        {label}
+      </button>
+      {open && (
+        <div
+          ref={menu}
+          id={id}
+          role="menu"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setOpen(false);
+              button.current?.focus();
+            } else if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              move(1);
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              move(-1);
+            }
+          }}
+          className="absolute left-0 z-20 mt-1 w-max min-w-56 rounded-sm border border-slate-200 bg-white py-1 shadow-sm dark:border-slate-800 dark:bg-slate-950"
+        >
+          {items.length === 0 ? (
+            <p className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{empty}</p>
+          ) : (
+            items.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  button.current?.focus();
+                  item.onSelect();
+                }}
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-slate-100 focus-visible:bg-slate-100 focus-visible:outline-none dark:hover:bg-slate-800 dark:focus-visible:bg-slate-800"
+              >
+                <span className="font-mono whitespace-nowrap tabular-nums" translate="no">
+                  {item.label}
+                </span>
+                {item.sub && (
+                  <span className="whitespace-nowrap text-slate-600 dark:text-slate-400">
+                    {item.sub}
+                  </span>
+                )}
+                {item.warn && (
+                  <span className="ml-auto rounded-sm bg-amber-500/15 px-1.5 text-[11px] whitespace-nowrap text-amber-800 dark:text-amber-300">
+                    {item.warn}
+                  </span>
+                )}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,4 +1,4 @@
-import type { SdnZoneType } from '../../model/schema.ts';
+import type { PortRole, SdnZoneType } from '../../model/schema.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 
 /** English texts — namespace "wizard". Keys are referenced as t.wizard.<key>. */
@@ -301,15 +301,7 @@ export const wizard = {
     autoDesc: 'Bonds ports of the same speed and spreads the traffic.',
     manual: 'Manual',
     manualDesc: 'You pick the link for each port; starts from the automatic layout.',
-    colPort: 'Port',
-    colSpeed: 'Speed',
-    colLink: 'Link',
-    linkOption: (n: number, name: string) => `Link ${n} (${name})`,
-    newLink: 'New link',
     meshPort: 'Full-mesh port',
-    notUsed: 'Not used',
-    linkAria: (port: string) => `Link for ${port}`,
-    linkTitle: (n: number) => `Link ${n}`,
     meshTitle: 'Full-mesh ports',
     traffic: 'Traffic',
     carries: (roles: string) => `Carries: ${roles}`,
@@ -318,6 +310,33 @@ export const wizard = {
     lacp: 'LACP (802.3ad)',
     activeBackup: 'Active-backup',
     switchNoLacp: 'The switch has no LACP.',
+    newLink: 'New link / bond',
+    summary: (bonds: number, single: number, mesh: boolean) =>
+      [
+        ...(bonds ? [bonds === 1 ? '1 bond' : `${bonds} bonds`] : []),
+        ...(single ? [`${single} standalone`] : []),
+        ...(mesh ? ['full mesh'] : []),
+      ].join(' · ') || 'no links',
+    portsOf: (iface: string) => `Ports of ${iface}`,
+    addPort: 'Add port',
+    addPortAria: (iface: string) => `Add port to ${iface}`,
+    removePortAria: (port: string, iface: string) => `Remove ${port} from ${iface}`,
+    noPortsLeft: 'No other ports',
+    otherSpeed: 'other speed',
+    unassigned: 'unassigned',
+    unassignedLabel: 'Unassigned:',
+    mixed: (speeds: string) => `${speeds} in one bond: it runs at the slowest port's speed.`,
+    singlePort: 'Single port',
+    meshMode: 'Direct cables, no switch',
+    roleShort: {
+      frontend: 'VM (vmbr0)',
+      management: 'Mgmt',
+      storage: 'Storage',
+      cephCluster: 'Ceph cluster',
+      corosync: 'Corosync',
+    } satisfies Record<PortRole, string>,
+    autoTag: (role: string) => `+ ${role} (auto)`,
+    autoHint: 'Placed here by the plan because no link carries it on its own.',
   },
   nicNames: {
     title: 'Interface names (optional)',

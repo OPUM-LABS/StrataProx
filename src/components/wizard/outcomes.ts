@@ -52,7 +52,6 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
   const frontend = plan.bridges[0]?.port;
   const storageLinks = plan.assignments.filter((a) => STORAGE_ROLES.has(a.role)).map((a) => a.link);
   const ports: Outcome[] = [];
-  if (bonds > 0) ports.push({ tone: 'neutral', text: o.bonds(bonds) });
   if (d.isCluster) {
     ports.push(
       plan.links.some((l) => l.purposes.includes('corosync'))

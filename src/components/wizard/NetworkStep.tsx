@@ -113,7 +113,7 @@ export function NetworkStep() {
             </li>
           ))}
         </ul>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             icon={<Plus className="h-4 w-4" />}
             onClick={() => addNicGroup()}
@@ -121,13 +121,12 @@ export function NetworkStep() {
           >
             {n.addNicRow}
           </Button>
-          <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
+          <InventoryButton />
+          <span className="ml-auto font-mono text-xs text-slate-600 tabular-nums dark:text-slate-400">
             {n.nicsPerNode(d.totalNics)}
           </span>
         </div>
-        <InventoryButton />
-        <PortLayoutSection />
-        <Outcomes items={outcomes.ports} />
+        <PortLayoutSection outcomes={outcomes.ports} />
       </FormSection>
 
       <FormSection title={g.questions.switches} terms={['vlan', 'lacp', 'mlag']}>
