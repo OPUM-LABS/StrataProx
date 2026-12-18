@@ -1,6 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { planProgress, stepsProgress } from '../../engine/deploymentPlan.ts';
+import { roleIp } from '../../engine/networkRenderer.ts';
 import { qdeviceGuide } from '../../engine/qdeviceGuide.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -9,7 +10,7 @@ import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { ExportPanel } from './ExportPanel.tsx';
-import { EmbedFold, PlanSteps } from './PlanSteps.tsx';
+import { EmbedFold, PlanSteps, ScriptCard } from './PlanSteps.tsx';
 import { stageText } from './planStages.ts';
 import { Summary } from './Summary.tsx';
 
@@ -69,6 +70,13 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
               }))}
               selected={nodeIndex}
               onSelect={setSelected}
+            />
+          )}
+          {plan.scripts[nodeIndex - 1] && (
+            <ScriptCard
+              script={plan.scripts[nodeIndex - 1]!}
+              host={plan.nodes[nodeIndex - 1]!.hostname}
+              address={roleIp(network, 'management', plan.nodes[nodeIndex - 1]!)}
             />
           )}
           <PlanSteps key={nodeIndex} steps={plan.perNode[nodeIndex - 1] ?? []} />

@@ -13,6 +13,7 @@ import {
   roleIp,
   type NodeInfo,
 } from './networkRenderer.ts';
+import { renderSetupScript, type SetupScript } from './setupScript.ts';
 
 /**
  * Deployment plan as one ordered path (PLAN.md v1.2 item 8):
@@ -43,6 +44,8 @@ export interface PlanStep extends ChecklistStep {
   key: string;
   files: PlanFile[];
   embed?: PlanEmbed;
+  /** The server's setup script carries this step out. */
+  scripted?: boolean;
 }
 
 export interface DeploymentPlan {
@@ -50,6 +53,8 @@ export interface DeploymentPlan {
   prepare: PlanStep[];
   /** Steps per node, in node order (same length as `nodes`). */
   perNode: PlanStep[][];
+  /** Setup script per node (same order as `nodes`). */
+  scripts: SetupScript[];
   cluster: PlanStep[];
   verify: PlanStep[];
 }
@@ -97,10 +102,13 @@ export function buildDeploymentPlan(
   const meshRole = plan.mesh?.role;
   const jumboRole =
     meshRole ?? plan.assignments.find((a) => a.mtu === 9000 && a.hostAddressed)?.role;
-  const perNode = nodes.map((n) => {
+  const scripts = nodes.map((n) => renderSetupScript(config, plan, n, locale));
+  const perNode = nodes.map((n, i) => {
     const peer = n.index === 1 ? nodes[1] : nodes[0];
+    const covered = new Set(scripts[i]!.covers);
     return nodeSteps.map((s) => {
       const step = plain(s, nodeStepKey(s.id, n.index));
+      if (covered.has(s.id)) step.scripted = true;
       switch (s.id) {
         case 'install.nodes': {
           step.title = ct['install.nodes'].title(n.hostname);
@@ -182,6 +190,7 @@ export function buildDeploymentPlan(
     nodes,
     prepare,
     perNode,
+    scripts,
     cluster,
     verify: byStage('verify').map((s) => plain(s)),
   };

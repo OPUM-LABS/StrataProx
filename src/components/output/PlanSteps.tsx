@@ -1,6 +1,7 @@
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, TerminalSquare } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { isDone, type PlanEmbed, type PlanStep } from '../../engine/deploymentPlan.ts';
+import type { SetupScript } from '../../engine/setupScript.ts';
 import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
@@ -70,6 +71,15 @@ function PlanStepItem({
             </span>
             {step.title}
           </label>
+          {step.scripted && (
+            <span
+              title={t.output.view.script.badgeTitle}
+              className="ml-2 inline-flex items-center gap-1 rounded bg-accent-500/10 px-1.5 py-0.5 align-middle font-mono text-[10px] font-medium text-accent-700 dark:text-accent-400"
+            >
+              <TerminalSquare className="h-3 w-3" aria-hidden />
+              {t.output.view.script.badge}
+            </span>
+          )}
           <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
             <InlineCode text={step.detail} />
           </p>
@@ -111,5 +121,45 @@ export function EmbedFold({ embed }: { embed: PlanEmbed }) {
       </summary>
       <div className="p-4">{body[embed]()}</div>
     </details>
+  );
+}
+
+/** The server's setup script: how to run it, and the script itself folded. */
+export function ScriptCard({
+  script,
+  host,
+  address,
+}: {
+  script: SetupScript;
+  host: string;
+  address: string | null;
+}) {
+  const t = useT();
+  const s = t.output.view.script;
+  const usage = [
+    s.copy,
+    `scp ${script.filename} root@${address ?? host}:`,
+    s.dryRun,
+    `bash ${script.filename}`,
+    s.apply,
+    `bash ${script.filename} --apply`,
+  ].join('\n');
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-accent-500/40 bg-accent-500/5 p-4">
+      <div className="flex items-start gap-3">
+        <TerminalSquare
+          className="mt-0.5 h-5 w-5 shrink-0 text-accent-700 dark:text-accent-400"
+          aria-hidden
+        />
+        <div>
+          <h2 className="text-sm font-semibold">{s.title(host)}</h2>
+          <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+            <InlineCode text={s.text} />
+          </p>
+        </div>
+      </div>
+      <Commands text={usage} />
+      <CodeBlock foldable title={script.filename} code={script.code} filename={script.filename} />
+    </section>
   );
 }

@@ -1,0 +1,334 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import type { ProjectConfig } from '../model/schema.ts';
+import type { NetworkPlan } from './networkGenerator.ts';
+import { allNodes, renderFrr, renderInterfaces, roleIp, type NodeInfo } from './networkRenderer.ts';
+
+/**
+ * Per-server setup script (PLAN.md v1.2 item 6).
+ *
+ * A bash script that writes this server's generated files and runs the commands that go
+ * with them. Without options it is a dry run that prints a diff per file; `--apply` keeps a
+ * backup of every replaced file and asks before reloading the network. It covers the
+ * checklist steps listed in `covers`; everything else stays manual.
+ */
+
+export interface SetupScript {
+  filename: string;
+  code: string;
+  /** Checklist step ids the script carries out. */
+  covers: string[];
+}
+
+const EOF = 'STRATAPROX_EOF';
+const SOURCES = '/etc/apt/sources.list.d';
+const KEYRING = 'Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg';
+
+/** Single-quote a value for bash. */
+export function sq(s: string): string {
+  return `'${s.replace(/'/g, `'\\''`)}'`;
+}
+
+export function setupScriptName(node: NodeInfo): string {
+  return `strataprox-${node.hostname}.sh`;
+}
+
+export function renderSetupScript(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  node: NodeInfo,
+  locale: Locale = 'en',
+): SetupScript {
+  const t = MESSAGES[locale].engine.script;
+  const m = t.msg;
+  const pve = config.meta.pveVersion;
+  const ceph = config.storage.primary === 'ceph';
+  const cluster = config.cluster.deployment === 'cluster';
+  const filename = setupScriptName(node);
+  const covers: string[] = [];
+  const msg = (format: string, ...args: string[]) => ['msg', sq(format), ...args].join(' ');
+  const heredoc = (target: string, content: string) => [
+    `put_file ${target} <<'${EOF}'`,
+    content.replace(/\n$/, ''),
+    EOF,
+  ];
+  const section = (title: string) => ['', `# --- ${title}`, `section ${sq(title)}`];
+
+  const out: string[] = [
+    '#!/usr/bin/env bash',
+    `# ${t.title(node.hostname, node.fqdn)}`,
+    `# ${t.project(config.meta.name.replace(/\s+/g, ' '), pve)}`,
+    '#',
+    ...t.intro.map((l) => `# ${l}`),
+    '#',
+    `#   bash ${filename}`,
+    `#   bash ${filename} --apply`,
+    'set -euo pipefail',
+    '',
+    `HOST=${sq(node.hostname)}`,
+    `PVE=${sq(String(pve))}`,
+    'APPLY=0 UPGRADE=0 YES=0 FORCE=0',
+    'STAMP="$(date +%Y%m%d-%H%M%S)"',
+    'PENDING=()',
+    '',
+    'usage() {',
+    `  cat <<'STRATAPROX_USAGE'`,
+    `${t.usage}: bash ${filename} [--apply] [--upgrade] [--yes] [--force]`,
+    `  --apply    ${t.options.apply}`,
+    `  --upgrade  ${t.options.upgrade}`,
+    `  --yes      ${t.options.yes}`,
+    `  --force    ${t.options.force}`,
+    'STRATAPROX_USAGE',
+    '}',
+    '',
+    '# printf-style message: msg FORMAT [VALUE...]',
+    `msg() { local f="$1"; shift; printf "$f\\n" "$@"; }`,
+    `section() { printf '\\n== %s ==\\n' "$1"; }`,
+    `fail() { msg "$@" >&2; exit 1; }`,
+    '',
+    'for arg in "$@"; do',
+    '  case "$arg" in',
+    '    --apply) APPLY=1 ;;',
+    '    --upgrade) UPGRADE=1 ;;',
+    '    --yes) YES=1 ;;',
+    '    --force) FORCE=1 ;;',
+    '    -h | --help) usage; exit 0 ;;',
+    `    *) msg ${sq(m.unknownOption)} "$arg" >&2; usage >&2; exit 2 ;;`,
+    '  esac',
+    'done',
+    '',
+    'confirm() {',
+    '  if [ "$YES" -eq 1 ]; then return 0; fi',
+    '  local reply',
+    `  read -r -p "$1 ${t.ask} " reply || return 1`,
+    `  [[ "$reply" =~ ^[${t.yes}] ]]`,
+    '}',
+    '',
+    '# put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.',
+    'put_file() {',
+    '  local path="$1" tmp old',
+    '  tmp="$(mktemp)"',
+    '  cat >"$tmp"',
+    '  if [ -f "$path" ] && cmp -s "$tmp" "$path"; then',
+    `    ${msg(m.unchanged, '"$path"')}`,
+    '    rm -f "$tmp"',
+    '    return 0',
+    '  fi',
+    '  PENDING+=("$path")',
+    '  if [ "$APPLY" -eq 0 ]; then',
+    `    ${msg(m.wouldChange, '"$path"')}`,
+    '    old=/dev/null',
+    '    if [ -f "$path" ]; then old="$path"; fi',
+    `    diff -u -L "$path" -L "$path (StrataProx)" "$old" "$tmp" | sed 's/^/    /' || true`,
+    '    rm -f "$tmp"',
+    '    return 0',
+    '  fi',
+    '  if [ -f "$path" ] && [ ! -e "$path.strataprox-$STAMP.bak" ]; then',
+    '    cp -a "$path" "$path.strataprox-$STAMP.bak"',
+    `    ${msg(m.backup, '"$path.strataprox-$STAMP.bak"')}`,
+    '  fi',
+    '  mkdir -p "$(dirname "$path")"',
+    '  install -m 0644 "$tmp" "$path"',
+    '  rm -f "$tmp"',
+    `  ${msg(m.written, '"$path"')}`,
+    '}',
+    '',
+    'pending() {',
+    '  local p',
+    '  for p in ${PENDING[@]+"${PENDING[@]}"}; do',
+    '    if [ "$p" = "$1" ]; then return 0; fi',
+    '  done',
+    '  return 1',
+    '}',
+    '',
+    '# run CMD...: show it in a dry run, run it with --apply.',
+    'run() {',
+    '  if [ "$APPLY" -eq 0 ]; then',
+    `    ${msg(m.wouldRun, '"$*"')}`,
+    '    return 0',
+    '  fi',
+    `  ${msg(m.running, '"$*"')}`,
+    '  "$@"',
+    '}',
+    '',
+    '# Disable a repository file that points to the enterprise repository.',
+    'disable_enterprise() {',
+    '  local f="$1"',
+    '  if [ ! -f "$f" ] || ! grep -q "enterprise.proxmox.com" "$f"; then return 0; fi',
+    '  case "$f" in',
+    `    *.sources) if ! grep -q '^Enabled: no' "$f"; then { cat "$f"; echo 'Enabled: no'; } | put_file "$f"; fi ;;`,
+    `    *.list) sed 's/^deb/# deb/' "$f" | put_file "$f" ;;`,
+    '  esac',
+    '}',
+    '',
+    '# Collect hosts missing from /etc/hosts; add_hosts writes them in one change.',
+    "HOSTS_ADD=''",
+    'ensure_host() {',
+    '  local ip="$1" fqdn="$2" short="$3" current',
+    `  current="$(awk -v f="$fqdn" '$1 !~ /^#/ { for (i = 2; i <= NF; i++) if ($i == f) { print $1; exit } }' /etc/hosts)"`,
+    '  if [ "$current" = "$ip" ]; then return 0; fi',
+    '  if [ -n "$current" ]; then',
+    `    ${msg(m.hostDiffers, '"$fqdn"')}`,
+    '    return 0',
+    '  fi',
+    `  HOSTS_ADD="$HOSTS_ADD$(printf '%s  %s %s' "$ip" "$fqdn" "$short")"$'\\n'`,
+    '}',
+    'add_hosts() {',
+    '  if [ -z "$HOSTS_ADD" ]; then',
+    `    ${msg(m.unchanged, '/etc/hosts')}`,
+    '    return 0',
+    '  fi',
+    `  { cat /etc/hosts; printf '%s' "$HOSTS_ADD"; } | put_file /etc/hosts`,
+    '}',
+  ];
+
+  // ------------------------------------------------------------------ checks
+  out.push(
+    ...section(t.sections.checks),
+    'if [ "$APPLY" -eq 1 ] && [ "$(id -u)" -ne 0 ]; then',
+    `  fail ${sq(m.needRoot)}`,
+    'fi',
+    'if [ "$FORCE" -eq 0 ]; then',
+    `  command -v pveversion >/dev/null 2>&1 || fail ${sq(m.notPve)}`,
+    `  [ "$(hostname -s)" = "$HOST" ] || fail ${sq(m.wrongHost)} "$HOST" "$(hostname -s)"`,
+    `  pveversion | grep -q "pve-manager/$PVE\\." || fail ${sq(m.wrongVersion)} "$PVE" "$(pveversion)"`,
+    'fi',
+    'if [ "$APPLY" -eq 1 ]; then',
+    `  ${msg(m.modeApply)}`,
+    'else',
+    `  ${msg(m.modeDry)}`,
+    'fi',
+  );
+
+  // ------------------------------------------------------------------ repos
+  out.push(...section(t.sections.repos));
+  if (config.backup.repository === 'no-subscription') {
+    covers.push('repos.configure');
+    const suite = pve === 9 ? 'trixie' : 'bookworm';
+    out.push('BEFORE=${#PENDING[@]}');
+    if (pve === 9) {
+      out.push(
+        ...heredoc(
+          `${SOURCES}/proxmox.sources`,
+          [
+            'Types: deb',
+            'URIs: http://download.proxmox.com/debian/pve',
+            `Suites: ${suite}`,
+            'Components: pve-no-subscription',
+            KEYRING,
+          ].join('\n'),
+        ),
+        `disable_enterprise ${SOURCES}/pve-enterprise.sources`,
+      );
+      if (ceph)
+        out.push(
+          ...heredoc(
+            `${SOURCES}/ceph.sources`,
+            [
+              'Types: deb',
+              'URIs: http://download.proxmox.com/debian/ceph-squid',
+              `Suites: ${suite}`,
+              'Components: no-subscription',
+              KEYRING,
+            ].join('\n'),
+          ),
+        );
+      else out.push(`disable_enterprise ${SOURCES}/ceph.sources`);
+    } else {
+      out.push(
+        `disable_enterprise ${SOURCES}/pve-enterprise.list`,
+        ...heredoc(
+          `${SOURCES}/pve-no-subscription.list`,
+          `deb http://download.proxmox.com/debian/pve ${suite} pve-no-subscription`,
+        ),
+      );
+      if (ceph)
+        out.push(
+          ...heredoc(
+            `${SOURCES}/ceph.list`,
+            `deb http://download.proxmox.com/debian/ceph-squid ${suite} no-subscription`,
+          ),
+        );
+      else out.push(`disable_enterprise ${SOURCES}/ceph.list`);
+    }
+    out.push('if [ "${#PENDING[@]}" -gt "$BEFORE" ]; then run apt-get update; fi');
+  } else {
+    out.push(msg(m.subscription));
+  }
+
+  // ------------------------------------------------------------------ hosts
+  if (cluster) {
+    covers.push('network.hosts');
+    out.push(...section(t.sections.hosts));
+    for (const n of allNodes(config)) {
+      const ip = roleIp(plan, 'management', n);
+      if (ip) out.push(`ensure_host ${sq(ip)} ${sq(n.fqdn)} ${sq(n.hostname)}`);
+    }
+    out.push('add_hosts');
+  }
+
+  // ------------------------------------------------------------------ network
+  covers.push('network.deploy');
+  out.push(
+    ...section(t.sections.network),
+    ...heredoc('/etc/network/interfaces', renderInterfaces(config, plan, node, locale)),
+    'if pending /etc/network/interfaces; then',
+    '  if [ "$APPLY" -eq 0 ]; then',
+    `    ${msg(m.wouldRun, sq('ifreload -a'))}`,
+    '  else',
+    '    if [ -n "${SSH_CONNECTION:-}" ]; then',
+    `      ${msg(m.sshWarning)}`,
+    '    fi',
+    `    if confirm ${sq(m.askReload)}; then`,
+    '      run ifreload -a',
+    '    else',
+    `      ${msg(m.reloadLater)}`,
+    '    fi',
+    '  fi',
+    'fi',
+  );
+
+  // ------------------------------------------------------------------ frr (PVE 8 mesh)
+  const frr = pve === 8 ? renderFrr(plan, node, config, locale) : null;
+  if (frr) {
+    covers.push('network.mesh');
+    out.push(
+      ...section(t.sections.frr),
+      'RESTART_FRR=0',
+      'if ! dpkg -s frr >/dev/null 2>&1; then run apt-get install -y frr; fi',
+      ...heredoc('/etc/frr/frr.conf', frr.frrConf),
+      `if ! grep -q '^${frr.daemon}=yes' /etc/frr/daemons 2>/dev/null; then`,
+      `  run ${frr.daemonsCommand}`,
+      '  RESTART_FRR=1',
+      'fi',
+      'if pending /etc/frr/frr.conf || [ "$RESTART_FRR" -eq 1 ]; then run systemctl restart frr; fi',
+    );
+  }
+
+  // ------------------------------------------------------------------ upgrade
+  // Not listed in `covers`: updates run only with --upgrade.
+  out.push(
+    ...section(t.sections.upgrade),
+    'if [ "$UPGRADE" -eq 1 ]; then',
+    '  run apt-get update',
+    '  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi',
+    'else',
+    `  ${msg(m.upgradeHint)}`,
+    'fi',
+  );
+
+  // ------------------------------------------------------------------ result
+  out.push(
+    ...section(t.sections.done),
+    'if [ "${#PENDING[@]}" -eq 0 ]; then',
+    `  ${msg(m.nothingChanged)}`,
+    'elif [ "$APPLY" -eq 1 ]; then',
+    `  ${msg(m.changed, '"${PENDING[*]}"')}`,
+    `  ${msg(m.tick)}`,
+    'else',
+    `  ${msg(m.modeDry)}`,
+    'fi',
+  );
+
+  return { filename, code: out.join('\n') + '\n', covers };
+}

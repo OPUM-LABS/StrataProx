@@ -36,6 +36,15 @@ export const output: Translation<typeof en> = {
     show: 'Anzeigen',
     hide: 'Ausblenden',
     commands: 'Befehle',
+    script: {
+      title: (host) => `Einrichtungsskript für ${host}`,
+      text: 'Erledigt die mit „Skript“ markierten Schritte in einem Durchgang. Ohne Optionen zeigt es nur, was sich ändern würde; mit `--apply` sichert es jede ersetzte Datei und fragt, bevor es das Netzwerk neu lädt.',
+      copy: '# auf den Server kopieren',
+      dryRun: '# auf dem Server: anzeigen, was sich ändern würde',
+      apply: '# Änderungen vornehmen',
+      badge: 'Skript',
+      badgeTitle: 'Wird vom Einrichtungsskript erledigt',
+    },
     embeds: {
       'network-matrix': 'Port- und VLAN-Plan',
       'qdevice-guide': 'QDevice-Anleitung',

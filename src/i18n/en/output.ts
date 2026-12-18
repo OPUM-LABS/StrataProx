@@ -33,6 +33,15 @@ export const output = {
     show: 'Show',
     hide: 'Hide',
     commands: 'Commands',
+    script: {
+      title: (host: string) => `Setup script for ${host}`,
+      text: 'Carries out the steps marked “Script” in one go. Without options it only shows what would change; with `--apply` it keeps a backup of every replaced file and asks before reloading the network.',
+      copy: '# copy it to the server',
+      dryRun: '# on the server: show what would change',
+      apply: '# make the changes',
+      badge: 'Script',
+      badgeTitle: 'Carried out by the setup script',
+    },
     embeds: {
       'network-matrix': 'Port and VLAN plan',
       'qdevice-guide': 'QDevice guide',
