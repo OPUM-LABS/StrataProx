@@ -868,7 +868,7 @@ export function buildTopology(
 }
 
 /** Every kind of traffic a link carries (a bond often carries several). */
-function linkTraffic(link: Link, plan: NetworkPlan, cephPublic: boolean): Traffic[] {
+export function linkTraffic(link: Link, plan: NetworkPlan, cephPublic: boolean): Traffic[] {
   const own = link.purposes.map((p) => PURPOSE_TONE[p]).filter((t): t is Traffic => isTraffic(t));
   // A Corosync ring can ride on a link whose main purpose is something else (link1 on mgmt).
   const ring = plan.assignments.some(

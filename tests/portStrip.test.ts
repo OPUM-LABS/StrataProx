@@ -1,0 +1,60 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { portStrip, portWidth } from '../src/engine/portStrip.ts';
+import { TRAFFIC_COLOR } from '../src/engine/trafficColors.ts';
+import { TRAFFIC } from '../src/engine/topology.ts';
+import { cleanConfig, nodes } from './helpers.ts';
+
+describe('port strip', () => {
+  it('has one row per server, each with every NIC port', () => {
+    const rows = portStrip(cleanConfig());
+    expect(rows.map((r) => r.hostname)).toEqual(['pve1', 'pve2', 'pve3']);
+    const nics = planNetwork(cleanConfig()).nics.length;
+    for (const r of rows) expect(r.ports).toHaveLength(nics);
+    expect(portStrip(cleanConfig(nodes(5)))).toHaveLength(5);
+  });
+
+  it('sizes a block by speed', () => {
+    expect(portWidth(1)).toBe(10);
+    expect(portWidth(10)).toBeLessThan(portWidth(25));
+    expect(portWidth(100)).toBe(50);
+    const [row] = portStrip(cleanConfig());
+    const byGbps = [...row!.ports].sort((a, b) => a.gbps - b.gbps);
+    expect(byGbps[0]!.gbps).toBeLessThan(byGbps.at(-1)!.gbps);
+    expect(byGbps[0]!.width).toBeLessThan(byGbps.at(-1)!.width);
+    for (const p of row!.ports) expect(p.width).toBe(portWidth(p.gbps));
+  });
+
+  it('colours a port by what its link carries, and every port of a bond alike', () => {
+    const [row] = portStrip(cleanConfig());
+    for (const p of row!.ports) expect(p.traffic.length > 0 || p.link === null).toBe(true);
+    const all = row!.ports.flatMap((p) => p.traffic);
+    expect(all).toContain('vm');
+    expect(all).toContain('corosync');
+    const bond = row!.ports.filter((p) => p.link === 'bond0');
+    expect(new Set(bond.map((p) => p.traffic.join()))).toHaveProperty('size', 1);
+  });
+
+  it('follows a change of NIC speed at once', () => {
+    const before = portStrip(cleanConfig())[0]!.ports.map((p) => p.width);
+    const faster = cleanConfig({
+      network: {
+        nicGroups: [
+          { count: 2, speed: '1G' },
+          { count: 2, speed: '100G' },
+        ],
+      },
+    });
+    const after = portStrip(faster)[0]!.ports.map((p) => p.width);
+    expect(after).not.toEqual(before);
+    expect(Math.max(...after)).toBe(50);
+  });
+});
+
+describe('traffic colours', () => {
+  it('match the theme tokens in index.css', () => {
+    const css = readFileSync('src/styles/index.css', 'utf8');
+    for (const t of TRAFFIC) expect(css).toContain(`--color-traffic-${t}: ${TRAFFIC_COLOR[t]};`);
+  });
+});

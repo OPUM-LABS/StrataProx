@@ -56,6 +56,15 @@
   --color-emerald-900: #183c2a;
   --color-emerald-950: #0d2318;
 
+  /* Traffic colours of the topology and the port strip; same values as engine/trafficColors.ts. */
+  --color-traffic-vm: #e57000;
+  --color-traffic-management: #a0853a;
+  --color-traffic-corosync: #c9557e;
+  --color-traffic-storage: #3d86c6;
+  --color-traffic-ceph: #8a72d0;
+  --color-traffic-backup: #2e9c9c;
+  --color-traffic-witness: #9a8c7a;
+
   /* Sharp edges: 2–4px at most. Circles (dots, the score ring) use rounded-full. */
   --radius-xs: 1px;
   --radius-sm: 2px;

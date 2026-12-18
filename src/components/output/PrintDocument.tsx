@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { AppFooter } from '../layout/AppFooter.tsx';
+import { PortStrip } from '../layout/PortStrip.tsx';
 import { qdeviceGuide } from '../../engine/qdeviceGuide.ts';
 import { roleIp } from '../../engine/networkRenderer.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
@@ -52,6 +53,7 @@ export function PrintDocument() {
             <AlreadyDone steps={plan.alreadyDone} />
             <h3 className="text-base font-semibold">{md.network}</h3>
             <NetworkMatrix />
+            <PortStrip />
             {showGuide && (
               <>
                 <h3 className="text-base font-semibold">{md.qdevice}</h3>

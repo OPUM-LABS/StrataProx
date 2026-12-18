@@ -11,6 +11,7 @@ import {
   type Topology,
 } from './topology.ts';
 
+import { TRAFFIC_COLOR } from './trafficColors.ts';
 /**
  * The topology as one standalone SVG file (PLAN.md v1.6 item 6): the same layout as the live
  * diagram, in fixed light colours for print, with the caption and the legend as text under
@@ -19,13 +20,7 @@ import {
  */
 
 const COLOR: Record<Tone, string> = {
-  vm: '#f97316',
-  storage: '#0ea5e9',
-  ceph: '#8b5cf6',
-  management: '#10b981',
-  corosync: '#ec4899',
-  backup: '#14b8a6',
-  witness: '#f59e0b',
+  ...TRAFFIC_COLOR,
   muted: '#a1a1aa',
   danger: '#dc2626',
 };

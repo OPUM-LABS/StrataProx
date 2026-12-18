@@ -14,6 +14,11 @@ export const health = {
     otherSteps: (critical: number, warnings: number) =>
       `Other steps: ${[critical && `${critical} critical`, warnings && `${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`].filter(Boolean).join(', ')}`,
     allClear: 'No open critical issues or warnings.',
+    ports: 'Ports per server',
+    portsHint: 'Width = speed, colour = what the port carries.',
+    portUnused: 'not used',
+    portTitle: (name: string, speed: string, carries: string) => `${name} · ${speed} · ${carries}`,
+    portsRow: (host: string, ports: string) => `${host}: ${ports}`,
     groupCritical: 'Critical',
     groupWarnings: 'Warnings',
     groupAccepted: 'Accepted risks',

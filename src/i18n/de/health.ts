@@ -16,6 +16,11 @@ export const health: Translation<typeof en> = {
     otherSteps: (critical, warnings) =>
       `Andere Schritte: ${[critical && `${critical} kritisch`, warnings && `${warnings} ${warnings === 1 ? 'Warnung' : 'Warnungen'}`].filter(Boolean).join(', ')}`,
     allClear: 'Keine offenen kritischen Probleme oder Warnungen.',
+    ports: 'Ports pro Server',
+    portsHint: 'Breite = Geschwindigkeit, Farbe = was der Port trägt.',
+    portUnused: 'nicht genutzt',
+    portTitle: (name, speed, carries) => `${name} · ${speed} · ${carries}`,
+    portsRow: (host, ports) => `${host}: ${ports}`,
     groupCritical: 'Kritisch',
     groupWarnings: 'Warnungen',
     groupAccepted: 'Akzeptierte Risiken',

@@ -2,6 +2,7 @@ import { CheckCircle2, ChevronDown } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
+import { PortStrip } from './PortStrip.tsx';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { derive, describeNics } from '../../model/derive.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
@@ -88,6 +89,8 @@ export function HealthSidebar({ step }: { step?: WizardStep }) {
               )}
             </div>
           </div>
+
+          <PortStrip />
 
           {critical.length + warnings.length === 0 ? (
             <p className="flex items-center gap-2 rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300">
