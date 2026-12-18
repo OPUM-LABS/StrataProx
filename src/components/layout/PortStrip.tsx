@@ -22,12 +22,17 @@ const FILL: Record<Traffic, string> = {
   witness: 'fill-traffic-witness',
 };
 
-const ROW = 18;
-const BLOCK = 14;
+/** Blocks are drawn this much wider than portStrip gives them, for legible numbers. */
+const SCALE = 1.4;
+const ROW = 26;
+const BLOCK = 20;
 const GAP = 3;
-const LABEL = 40;
+const LABEL = 46;
 /** Extra space between the Ethernet ports and the SAN's HBA ports. */
-const HBA_GAP = 6;
+const HBA_GAP = 8;
+/** Height of the hatched band that marks an HBA port, under its number. */
+const HBA_BAND = 5;
+const w = (p: StripPort) => p.width * SCALE;
 
 /**
  * One row per server, one block per NIC port (PLAN.md v1.11 item 6): width by speed, colour
@@ -64,7 +69,7 @@ export function PortStrip({ simulated = true }: { simulated?: boolean }) {
   const width =
     LABEL +
     (hbas.length ? HBA_GAP : 0) +
-    Math.max(0, ...rows.map((r) => r.ports.reduce((w, p) => w + p.width + GAP, 0)));
+    Math.max(0, ...rows.map((r) => r.ports.reduce((sum, p) => sum + w(p) + GAP, 0)));
   const used = [
     ...new Set(
       rows.flatMap((r) => r.ports.filter((p) => p.kind === 'nic').flatMap((p) => p.traffic)),
@@ -111,8 +116,8 @@ export function PortStrip({ simulated = true }: { simulated?: boolean }) {
             <g key={r.node} transform={`translate(0 ${i * ROW})`}>
               <text
                 x={0}
-                y={BLOCK - 3}
-                className={`font-mono text-[10px] ${
+                y={BLOCK / 2 + 4}
+                className={`font-mono text-[11px] ${
                   r.lost
                     ? 'fill-red-600 font-semibold dark:fill-red-400'
                     : 'fill-slate-600 dark:fill-slate-400'
@@ -123,20 +128,37 @@ export function PortStrip({ simulated = true }: { simulated?: boolean }) {
               {r.ports.map((p, k) => {
                 if (p.kind === 'hba' && r.ports[k - 1]?.kind === 'nic') x += HBA_GAP;
                 const at = x;
-                x += p.width + GAP;
+                const pw = w(p);
+                x += pw + GAP;
                 const band = BLOCK / Math.max(1, p.traffic.length);
                 return (
                   <g key={p.name}>
                     <title>{describe(p)}</title>
                     {p.kind === 'hba' ? (
-                      <rect x={at} y={0} width={p.width} height={BLOCK} fill={`url(#${hatch})`} />
+                      // Solid behind the number, hatched only in a band below it.
+                      <>
+                        <rect
+                          x={at}
+                          y={0}
+                          width={pw}
+                          height={BLOCK}
+                          className="fill-traffic-storage"
+                        />
+                        <rect
+                          x={at}
+                          y={BLOCK - HBA_BAND}
+                          width={pw}
+                          height={HBA_BAND}
+                          fill={`url(#${hatch})`}
+                        />
+                      </>
                     ) : p.traffic.length ? (
                       p.traffic.map((tr, k) => (
                         <rect
                           key={tr}
                           x={at}
                           y={k * band}
-                          width={p.width}
+                          width={pw}
                           height={band}
                           className={FILL[tr]}
                         />
@@ -145,7 +167,7 @@ export function PortStrip({ simulated = true }: { simulated?: boolean }) {
                       <rect
                         x={at + 0.5}
                         y={0.5}
-                        width={p.width - 1}
+                        width={pw - 1}
                         height={BLOCK - 1}
                         className="fill-none stroke-slate-400 dark:stroke-slate-600"
                         strokeDasharray="2 2"
@@ -155,7 +177,7 @@ export function PortStrip({ simulated = true }: { simulated?: boolean }) {
                       <rect
                         x={at + 0.75}
                         y={0.75}
-                        width={p.width - 1.5}
+                        width={pw - 1.5}
                         height={BLOCK - 1.5}
                         className="fill-red-500 stroke-red-700 dark:stroke-red-300"
                         strokeWidth={1.5}
@@ -164,22 +186,20 @@ export function PortStrip({ simulated = true }: { simulated?: boolean }) {
                     )}
                     {p.rdma && (
                       <path
-                        d={`M${at + p.width - 5} 0 H${at + p.width} V5 Z`}
+                        d={`M${at + pw - 6} 0 H${at + pw} V6 Z`}
                         className="fill-slate-950 dark:fill-slate-50"
                       />
                     )}
                     <text
-                      x={at + p.width / 2}
-                      y={BLOCK / 2 + 3}
+                      x={at + pw / 2}
+                      y={(p.kind === 'hba' ? BLOCK - HBA_BAND : BLOCK) / 2 + 3.5}
                       textAnchor="middle"
                       aria-hidden
-                      className={`font-mono text-[8px] font-semibold ${
-                        p.traffic.length || p.lost
+                      className={`font-mono text-[10px] font-semibold ${
+                        p.traffic.length || p.lost || p.kind === 'hba'
                           ? 'fill-[#0d0d0f]'
                           : 'fill-slate-500 dark:fill-slate-400'
-                      } ${p.kind === 'hba' && !p.lost ? 'stroke-traffic-storage' : ''}`}
-                      strokeWidth={p.kind === 'hba' && !p.lost ? 2.5 : 0}
-                      paintOrder="stroke"
+                      }`}
                     >
                       {p.gbps}
                     </text>

@@ -71,11 +71,32 @@ export const projects: Translation<typeof en> = {
   change: {
     banner: (name) => `Änderung „${name}“ ist offen`,
     bannerText:
-      'Der Wizard bearbeitet jetzt das Ziel: wie der Cluster nach der Änderung aussehen soll. Der Änderungsplan listet, was auf dem laufenden Cluster zu tun ist.',
+      'Der Wizard bearbeitet das Ziel: wie der Cluster danach aussehen soll, nicht den Cluster, wie er heute läuft.',
+    tabOpen: 'eine Änderung ist offen',
     open: 'Änderungsplan öffnen',
     title: 'Einen laufenden Cluster ändern',
     intro:
       'Server hinzufügen oder entfernen, Ceph-Disks ändern oder Proxmox VE aktualisieren, auf einem Cluster mit laufenden Gästen. Das Projekt, wie es jetzt ist, bleibt als Stand vor der Änderung erhalten; du bearbeitest das Projekt zum Ziel, und StrataProx plant den Weg vom einen zum anderen, mit Prüfungen davor und danach.',
+    quickTitle: 'Eine häufige Änderung beginnen',
+    quickHint:
+      'Beginnt die Änderung, nimmt die Anpassung im Ziel vor und öffnet die Einstellung, wo du sie anpassen kannst.',
+    quick: {
+      'add-server': (host) => `Einen Server hinzufügen (${host})`,
+      'remove-server': (host) => `Einen Server entfernen (${host})`,
+      upgrade: () => 'Auf Proxmox VE 9 aktualisieren',
+      qdevice: () => 'Ein QDevice einrichten',
+      'ceph-disks': () => 'Die Ceph-Disks ändern',
+      storage: () => 'Einen Speicher hinzufügen',
+    },
+    quickName: {
+      'add-server': (host) => `${host} hinzufügen`,
+      'remove-server': (host) => `${host} entfernen`,
+      upgrade: () => 'Auf Proxmox VE 9 aktualisieren',
+      qdevice: () => 'QDevice einrichten',
+      'ceph-disks': () => 'Ceph-Disks ändern',
+      storage: () => 'Speicher hinzufügen',
+    },
+    ownTitle: 'Oder deine eigene Änderung beschreiben',
     kindLabel: 'Art der Änderung',
     kinds: {
       plan: 'Den Plan ändern',

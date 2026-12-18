@@ -423,6 +423,12 @@ export const wizard = {
     asnHint: 'Private range 64512–65534 or 4200000000+.',
     vrfVni: 'VRF VNI',
     vrfVniHint: 'Routes between the VNets; must differ from VNet VNIs.',
+    corePeers: 'Core routers (BGP)',
+    corePeersHint:
+      'Up to 4 addresses, separated by commas. The exit nodes announce the VNet subnets to them. Empty = no peering.',
+    coreAsn: 'AS number of the core',
+    coreAsnHint: 'Different from the cluster’s = eBGP, the same = iBGP.',
+    corePeersError: 'Enter up to 4 IPv4 addresses, separated by commas',
     vlanBefore: 'VNets are created on ',
     vlanAfter: '; allow their VLAN tags on the switch ports.',
     tunnelsBefore: 'Tunnels run between the management addresses ',

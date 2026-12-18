@@ -49,7 +49,6 @@ export default function App() {
   const [importOutcome, setImportOutcome] = useState<ImportOutcome | null>(null);
   const [samplesOpen, setSamplesOpen] = useState(false);
   const [libraryError, setLibraryError] = useState<string | null>(null);
-  const changeName = useProject((s) => s.change?.name ?? null);
   const [welcomeDismissed, setWelcomeDismissed] = useState(
     () => localStorage.getItem(WELCOME_KEY) === 'dismissed',
   );
@@ -124,7 +123,7 @@ export default function App() {
           className={`mx-auto grid w-full max-w-[1920px] flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 ${fullWidth ? '' : 'lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_340px] 2xl:grid-cols-[260px_minmax(0,1fr)_380px]'}`}
         >
           {!fullWidth && (
-            <div className="lg:sticky lg:top-20 lg:self-start">
+            <div className="lg:sticky lg:top-[calc(var(--header-h,4rem)+1rem)] lg:self-start">
               {route.view === 'wizard' ? (
                 <StepRail current={step} onSelect={goToStep} />
               ) : route.view === 'change' ? (
@@ -167,14 +166,6 @@ export default function App() {
                 onDismiss={dismissRestoreError}
               >
                 {t.app.restoreErrorBody(BACKUP_KEY, t.common.validationError(restoreError))}
-              </Banner>
-            )}
-            {changeName && route.view !== 'change' && (
-              <Banner tone="info" title={t.projects.change.banner(changeName)}>
-                <span className="mt-1 mb-1 block">{t.projects.change.bannerText}</span>
-                <Button variant="primary" onClick={() => navigate({ view: 'change' })}>
-                  {t.projects.change.open}
-                </Button>
               </Banner>
             )}
             {libraryError && (
@@ -248,7 +239,7 @@ export default function App() {
           </main>
 
           {!fullWidth && (
-            <div className="lg:sticky lg:top-20 lg:self-start">
+            <div className="lg:sticky lg:top-[calc(var(--header-h,4rem)+1rem)] lg:self-start">
               <HealthSidebar step={step ?? undefined} />
             </div>
           )}

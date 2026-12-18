@@ -68,11 +68,32 @@ export const projects = {
   change: {
     banner: (name: string) => `Change “${name}” is open`,
     bannerText:
-      'The wizard now edits the target: how the cluster should look after the change. The change plan lists what to do on the running cluster.',
+      'The wizard edits the target: how the cluster should look afterwards, not the cluster as it runs today.',
+    tabOpen: 'a change is open',
     open: 'Open the change plan',
     title: 'Change a running cluster',
     intro:
       'Add or remove servers, change Ceph disks or upgrade Proxmox VE on a cluster that runs guests. The project as it is now is kept as the state before the change; you edit the project into the target, and StrataProx plans the way from one to the other, with checks before and after.',
+    quickTitle: 'Start a common change',
+    quickHint:
+      'Starts the change, makes the edit in the target and opens the setting, where you can adjust it.',
+    quick: {
+      'add-server': (host: string) => `Add a server (${host})`,
+      'remove-server': (host: string) => `Remove a server (${host})`,
+      upgrade: () => 'Upgrade to Proxmox VE 9',
+      qdevice: () => 'Set up a QDevice',
+      'ceph-disks': () => 'Change the Ceph disks',
+      storage: () => 'Add a storage',
+    },
+    quickName: {
+      'add-server': (host: string) => `Add ${host}`,
+      'remove-server': (host: string) => `Remove ${host}`,
+      upgrade: () => 'Upgrade to Proxmox VE 9',
+      qdevice: () => 'Set up a QDevice',
+      'ceph-disks': () => 'Change the Ceph disks',
+      storage: () => 'Add a storage',
+    },
+    ownTitle: 'Or describe your own change',
     kindLabel: 'Kind of change',
     kinds: {
       plan: 'Change the plan',

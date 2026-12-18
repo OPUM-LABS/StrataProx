@@ -2,7 +2,8 @@ import { MESSAGES } from '../i18n/messages.ts';
 import { isMetro, isNvme, isTwoSites, siteOf, SITE_LETTER } from '../model/derive.ts';
 import { hasCeph, holdsDisks, planStorages, type PlanStorage } from '../model/extraStorage.ts';
 import type { Locale } from '../i18n/types.ts';
-import type { Change, ProjectConfig, Repair } from '../model/schema.ts';
+import { MAX_NODES, type Change, type ProjectConfig, type Repair } from '../model/schema.ts';
+import type { WizardStep } from '../lib/hashNav.ts';
 import { CEPH_MIN_SIZE, osdLayout } from './cephCapacity.ts';
 import { CEPH_POOL } from './clusterScript.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
@@ -96,6 +97,37 @@ export function repairKinds(c: ProjectConfig): Repair['kind'][] {
     ...(c.storage.primary === 'ceph' ? (['osd'] as const) : []),
     ...(c.storage.bootDisk === 'zfs-mirror' ? (['boot-disk'] as const) : []),
     'server',
+  ];
+}
+
+/** Common planned changes the Change page offers to start in one click. */
+export type QuickChange =
+  'add-server' | 'remove-server' | 'upgrade' | 'qdevice' | 'ceph-disks' | 'storage';
+
+/** Where each quick change is edited: the wizard step and field it opens. */
+export const QUICK_CHANGE_FIELD: Record<QuickChange, { step: WizardStep; field?: string }> = {
+  'add-server': { step: 'cluster', field: 'cluster.nodeCount' },
+  'remove-server': { step: 'cluster', field: 'cluster.nodeCount' },
+  // The version is switched in the header; the plan shows the upgrade straight away.
+  upgrade: { step: 'cluster' },
+  qdevice: { step: 'cluster', field: 'cluster.qdevice' },
+  'ceph-disks': { step: 'storage', field: 'storage.ceph.osdsPerNode' },
+  storage: { step: 'storage', field: 'storage.extra' },
+};
+
+/** The quick changes that make sense for this project, in the order they are offered. */
+export function quickChanges(c: ProjectConfig): QuickChange[] {
+  const cluster = c.cluster.deployment === 'cluster';
+  return [
+    ...(c.cluster.nodeCount < MAX_NODES ? (['add-server'] as const) : []),
+    ...(cluster && c.cluster.nodeCount > 1 ? (['remove-server'] as const) : []),
+    ...(c.meta.pveVersion === 8 ? (['upgrade'] as const) : []),
+    // A witness helps an even number of servers; an odd one has a tie-breaker already.
+    ...(cluster && c.cluster.qdevice === 'none' && c.cluster.nodeCount % 2 === 0
+      ? (['qdevice'] as const)
+      : []),
+    ...(hasCeph(c) ? (['ceph-disks'] as const) : []),
+    'storage',
   ];
 }
 

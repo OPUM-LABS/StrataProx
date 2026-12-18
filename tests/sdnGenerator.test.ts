@@ -107,6 +107,51 @@ describe('renderSdnCommands', () => {
     expect(text).not.toMatch(/dmz\/subnets .*--snat/);
   });
 
+  it('peers the exit nodes with the core routers over BGP', () => {
+    const c = sdn({
+      zoneType: 'evpn',
+      evpnAsn: 65010,
+      vnets: TWO,
+      corePeers: ['10.10.10.2', '10.10.10.3'],
+      coreAsn: 65001,
+    });
+    const text = renderSdnCommands(c, planNetwork(c))!;
+    for (const host of ['pve1', 'pve2'])
+      expect(text).toContain(
+        `pvesh create /cluster/sdn/controllers --controller bgp${host} --type bgp --node ${host} --asn 65010 --peers 10.10.10.2,10.10.10.3 --ebgp 1\n`,
+      );
+    expect(text).toContain('remote AS 65010');
+    expect(text).toContain('10.10.10.11, 10.10.10.12');
+    // Same AS = iBGP; a core outside the management subnet needs more than one hop.
+    c.network.sdn.coreAsn = 65010;
+    expect(renderSdnCommands(c, planNetwork(c))).not.toContain('--ebgp');
+    c.network.sdn.coreAsn = 65001;
+    c.network.sdn.corePeers = ['192.0.2.1'];
+    expect(renderSdnCommands(c, planNetwork(c))).toContain('--ebgp 1 --ebgp-multihop 2');
+  });
+
+  it('warns when EVPN subnets have no way to the core', () => {
+    const c = sdn({ zoneType: 'evpn', vnets: TWO });
+    const hit = problems(c).find((p) => p.text.code === 'noCoreRoute');
+    expect(hit?.severity).toBe('warning');
+    expect(hit?.message).toContain('10.20.0.0/24, 10.21.0.0/24');
+    c.network.sdn.corePeers = ['10.10.10.2'];
+    expect(problems(c).some((p) => p.text.code === 'noCoreRoute')).toBe(false);
+    c.network.sdn.corePeers = [];
+    c.network.sdn.vnets = TWO.map((v) => ({ ...v, snat: true }));
+    expect(problems(c).some((p) => p.text.code === 'noCoreRoute')).toBe(false);
+  });
+
+  it('loads an older project without core peers', () => {
+    const c = createDefaultProject().config;
+    const old: Partial<SdnConfig> = { ...c.network.sdn };
+    delete old.corePeers;
+    delete old.coreAsn;
+    const parsed = ProjectConfigSchema.parse({ ...c, network: { ...c.network, sdn: old } });
+    expect(parsed.network.sdn.corePeers).toEqual([]);
+    expect(parsed.network.sdn.coreAsn).toBe(65001);
+  });
+
   it('renders VXLAN peers and simple zones without tags', () => {
     const vx = sdn({ zoneType: 'vxlan', vnets: TWO });
     expect(renderSdnCommands(vx, planNetwork(vx))).toContain(

@@ -354,6 +354,14 @@ export function StorageStep() {
                 />
               </PanelRow>
               <PanelRow cols={1}>
+                <div className="text-xs text-slate-600 dark:text-slate-400">
+                  <p className="font-medium text-slate-700 dark:text-slate-200">
+                    {s.meshCompareTitle}
+                  </p>
+                  <p className="mt-0.5">{s.meshCompare}</p>
+                </div>
+              </PanelRow>
+              <PanelRow cols={1}>
                 <Callout>
                   {pveVersion === 9 ? (
                     <>

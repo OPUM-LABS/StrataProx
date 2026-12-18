@@ -1,7 +1,15 @@
 import { CircleAlert, CircleCheck, Pencil, Undo2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
-import { buildChangePlan, DEFAULT_SAFETY_MINUTES, repairKinds } from '../../engine/changePlan.ts';
-import { allNodes } from '../../engine/networkRenderer.ts';
+import {
+  buildChangePlan,
+  DEFAULT_SAFETY_MINUTES,
+  QUICK_CHANGE_FIELD,
+  quickChanges,
+  repairKinds,
+  type QuickChange,
+} from '../../engine/changePlan.ts';
+import { goToField } from '../../lib/focusField.ts';
+import { allNodes, nodeInfo } from '../../engine/networkRenderer.ts';
 import type { NetworkRisk } from '../../engine/networkChange.ts';
 import type { StorageClass } from '../../engine/storageChange.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
@@ -100,72 +108,116 @@ function StartChange({ initial }: { initial?: Repair | undefined }) {
   const select =
     'rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950';
   return (
-    <form
-      className="flex flex-col gap-2 border-t border-slate-200 py-4 dark:border-slate-800"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const r = parseName.safeParse(
-          name.trim() || (repair ? c.repairName(repair.kind, host) : ''),
-        );
-        if (!r.success) {
-          setError(t.common.validationError(r.error.issues[0]?.message ?? ''));
-          return;
-        }
-        start(r.data, repair);
-      }}
-    >
-      <div className="flex flex-wrap items-end gap-3">
-        <Segmented
-          label={c.kindLabel}
-          value={kind}
-          options={(['plan', ...kinds] as Kind[]).map((k) => ({ value: k, label: c.kinds[k] }))}
-          onChange={setKind}
-        />
+    <>
+      <QuickStart />
+      <form
+        className="flex flex-col gap-2 border-t border-slate-200 py-4 dark:border-slate-800"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const r = parseName.safeParse(
+            name.trim() || (repair ? c.repairName(repair.kind, host) : ''),
+          );
+          if (!r.success) {
+            setError(t.common.validationError(r.error.issues[0]?.message ?? ''));
+            return;
+          }
+          start(r.data, repair);
+        }}
+      >
+        <h2 className="text-sm font-semibold">{c.ownTitle}</h2>
+        <div className="flex flex-wrap items-end gap-3">
+          <Segmented
+            label={c.kindLabel}
+            value={kind}
+            options={(['plan', ...kinds] as Kind[]).map((k) => ({ value: k, label: c.kinds[k] }))}
+            onChange={setKind}
+          />
+          {repair && (
+            <label className="flex flex-col gap-1 text-sm font-medium">
+              {c.serverLabel}
+              <select
+                value={node}
+                onChange={(e) => setNode(Number(e.target.value))}
+                className={select}
+              >
+                {nodes.map((n) => (
+                  <option key={n.index} value={n.index}>
+                    {n.hostname}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
         {repair && (
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {c.serverLabel}
-            <select
-              value={node}
-              onChange={(e) => setNode(Number(e.target.value))}
-              className={select}
-            >
-              {nodes.map((n) => (
-                <option key={n.index} value={n.index}>
-                  {n.hostname}
-                </option>
-              ))}
-            </select>
-          </label>
+          <p className="text-sm text-slate-600 dark:text-slate-400">{c.repairText[repair.kind]}</p>
         )}
-      </div>
-      {repair && (
-        <p className="text-sm text-slate-600 dark:text-slate-400">{c.repairText[repair.kind]}</p>
-      )}
-      <label htmlFor={id} className="text-sm font-medium">
-        {c.nameLabel}
-      </label>
+        <label htmlFor={id} className="text-sm font-medium">
+          {c.nameLabel}
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <input
+            id={id}
+            value={name}
+            maxLength={80}
+            placeholder={repair ? c.repairName(repair.kind, host) : c.namePlaceholder}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={`${id}-hint`}
+            onChange={(e) => {
+              setName(e.target.value);
+              setError(null);
+            }}
+            className="min-w-64 flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+          />
+          <Button type="submit" variant="primary">
+            {c.start}
+          </Button>
+        </div>
+        <p id={`${id}-hint`} className="text-xs text-slate-600 dark:text-slate-400">
+          {error ?? c.nameHint}
+        </p>
+      </form>
+    </>
+  );
+}
+
+/** One click for the common planned changes: start, make the edit, open the setting. */
+function QuickStart() {
+  const config = useProject((s) => s.config);
+  const start = useProject((s) => s.startChange);
+  const updateCluster = useProject((s) => s.updateCluster);
+  const updateMeta = useProject((s) => s.updateMeta);
+  const t = useT();
+  const c = t.projects.change;
+  const n = config.cluster.nodeCount;
+  // The server a change adds or removes: the next one, or the last one.
+  const hostOf = (q: QuickChange) =>
+    q === 'add-server'
+      ? nodeInfo(config, n + 1).hostname
+      : q === 'remove-server'
+        ? nodeInfo(config, n).hostname
+        : '';
+  const run = (q: QuickChange) => {
+    start(c.quickName[q](hostOf(q)));
+    if (q === 'add-server') updateCluster({ nodeCount: n + 1 });
+    if (q === 'remove-server') updateCluster({ nodeCount: n - 1 });
+    if (q === 'upgrade') updateMeta({ pveVersion: 9 });
+    if (q === 'qdevice') updateCluster({ qdevice: 'available' });
+    const target = QUICK_CHANGE_FIELD[q];
+    if (target.field) goToField(target.step, target.field, config.meta.mode);
+  };
+  return (
+    <section className="flex flex-col gap-2 border-t border-slate-200 py-4 dark:border-slate-800">
+      <h2 className="text-sm font-semibold">{c.quickTitle}</h2>
       <div className="flex flex-wrap gap-2">
-        <input
-          id={id}
-          value={name}
-          maxLength={80}
-          placeholder={repair ? c.repairName(repair.kind, host) : c.namePlaceholder}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={`${id}-hint`}
-          onChange={(e) => {
-            setName(e.target.value);
-            setError(null);
-          }}
-          className="min-w-64 flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
-        />
-        <Button type="submit" variant="primary">
-          {c.start}
-        </Button>
+        {quickChanges(config).map((q) => (
+          <Button key={q} onClick={() => run(q)}>
+            {c.quick[q](hostOf(q))}
+          </Button>
+        ))}
       </div>
-      <p id={`${id}-hint`} className="text-xs text-slate-600 dark:text-slate-400">
-        {error ?? c.nameHint}
-      </p>
-    </form>
+      <p className="text-xs text-slate-600 dark:text-slate-400">{c.quickHint}</p>
+    </section>
   );
 }
 

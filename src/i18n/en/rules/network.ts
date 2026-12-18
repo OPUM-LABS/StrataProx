@@ -34,6 +34,8 @@ function sdnProblem(p: SdnProblemText): string {
       return `${p.id} and ${p.other} have overlapping subnets`;
     case 'noGateway':
       return `${p.id}: ${ZONE[p.zone]} zones route on the nodes — without a subnet and gateway its guests cannot leave the VNet`;
+    case 'noCoreRoute':
+      return `EVPN zone ${p.zone}: no BGP peering with the core routers, so the network outside the cluster does not know ${p.subnets} — add the core routers, set static routes on the core towards the exit nodes, or enable SNAT`;
   }
 }
 

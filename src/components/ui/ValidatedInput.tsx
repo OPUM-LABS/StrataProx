@@ -69,7 +69,7 @@ export function ValidatedInput<T>({
         }`}
       />
       {error && (
-        <p id={errorId} className="mt-1 text-xs text-red-600 dark:text-red-400">
+        <p id={errorId} className="mt-1 text-xs text-red-700 dark:text-red-400">
           {t.common.validationError(error)}
         </p>
       )}

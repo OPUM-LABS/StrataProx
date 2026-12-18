@@ -17,6 +17,7 @@ import {
   MAX_VNI,
   SDN_ZONE_TYPES,
   SdnIdSchema,
+  SdnSchema,
   VnetSchema,
   type SdnZoneType,
   type Vnet,
@@ -46,6 +47,13 @@ function intParser(min: number, max: number, what: string) {
 }
 const parseAsn = intParser(1, 4_294_967_295, 'AS number');
 const parseVni = intParser(1, MAX_VNI, 'VNI');
+const peerSchema = SdnSchema.shape.corePeers;
+/** Core router addresses: a comma- or space-separated list; empty = none. */
+function parsePeers(text: string, error: string): ParseResult<string[]> {
+  const list = text.split(/[\s,;]+/).filter(Boolean);
+  const r = peerSchema.safeParse(list);
+  return r.success ? { ok: true, value: [...new Set(r.data)] } : { ok: false, error };
+}
 
 export function SdnSection() {
   const config = useProject((s) => s.config);
@@ -116,6 +124,40 @@ export function SdnSection() {
           </>
         )}
       </div>
+      {sdn.zoneType === 'evpn' && (
+        <div className="grid gap-5 sm:grid-cols-3">
+          <div className="sm:col-span-2">
+            <Field field="network.sdn.corePeers" label={s.corePeers} hint={s.corePeersHint}>
+              {(id, hint) => (
+                <ValidatedInput
+                  id={id}
+                  describedBy={hint}
+                  value={sdn.corePeers}
+                  parse={(text) => parsePeers(text, s.corePeersError)}
+                  format={(peers) => peers.join(', ')}
+                  onCommit={(corePeers) => updateSdn({ corePeers })}
+                  placeholder="10.10.10.2, 10.10.10.3"
+                  mono
+                />
+              )}
+            </Field>
+          </div>
+          {sdn.corePeers.length > 0 && (
+            <Field label={s.coreAsn} hint={s.coreAsnHint}>
+              {(id, hint) => (
+                <ValidatedInput
+                  id={id}
+                  describedBy={hint}
+                  value={sdn.coreAsn}
+                  parse={parseAsn}
+                  onCommit={(coreAsn) => updateSdn({ coreAsn })}
+                  mono
+                />
+              )}
+            </Field>
+          )}
+        </div>
+      )}
 
       {sdnPlan && (
         <p className="text-xs text-slate-600 dark:text-slate-400">

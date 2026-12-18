@@ -47,7 +47,8 @@ export type SdnProblemText =
   | { code: 'gatewayReserved'; id: string; gateway: string }
   | { code: 'infraOverlap'; id: string; subnet: string; role: TrafficRole; infraSubnet: string }
   | { code: 'vnetOverlap'; id: string; other: string }
-  | { code: 'noGateway'; id: string; zone: SdnZoneType };
+  | { code: 'noGateway'; id: string; zone: SdnZoneType }
+  | { code: 'noCoreRoute'; zone: string; subnets: string };
 
 export interface SdnProblem {
   /** `critical` = the configuration cannot be applied as is; `warning` = risky. */
@@ -171,6 +172,12 @@ export function sdnProblems(config: ProjectConfig, plan: NetworkPlan): SdnProble
     if (routesOnNode(zoneType) && (!v.subnet || !v.gateway))
       warn({ code: 'noGateway', id: v.id, zone: zoneType }, v.id);
   }
+  // EVPN routes its VNets on the nodes: without BGP to the core (or SNAT), nothing outside
+  // the cluster knows where their subnets are.
+  if (zoneType === 'evpn' && config.network.sdn.corePeers.length === 0) {
+    const routed = vnets.filter((v) => v.subnet && v.gateway && !v.snat).map((v) => v.subnet);
+    if (routed.length) warn({ code: 'noCoreRoute', zone: zoneId, subnets: routed.join(', ') });
+  }
   return problems;
 }
 
@@ -196,6 +203,10 @@ export function subnetId(zoneId: string, subnet: string): string {
   return `${zoneId}-${networkCidr(subnet).replace('/', '-')}`;
 }
 
+/** ID of the BGP controller of an exit node: letters and digits only, e.g. `bgppve1`. */
+export const bgpControllerId = (host: string) =>
+  `bgp${host.toLowerCase().replace(/[^a-z0-9]/g, '')}`.slice(0, 20);
+
 /** `pvesh` commands that create the zone, VNets and subnets, then apply the config. */
 export function renderSdnCommands(
   config: ProjectConfig,
@@ -220,6 +231,29 @@ export function renderSdnCommands(
       t.evpnController,
       `pvesh create /cluster/sdn/controllers --controller ${EVPN_CONTROLLER_ID} --type evpn --asn ${config.network.sdn.evpnAsn} --peers ${sdn.peers.join(',')}`,
     );
+  }
+
+  // The exit nodes announce the VNet subnets to the core routers (one BGP controller each).
+  const core = config.network.sdn;
+  if (sdn.type === 'evpn' && core.corePeers.length) {
+    const ebgp = core.coreAsn !== core.evpnAsn;
+    const mgmt = plan.assignments.find((a) => a.role === 'management');
+    const remote = mgmt && core.corePeers.some((ip) => !containsIp(mgmt.subnet, ip));
+    lines.push('', t.coreController(core.corePeers.join(', '), core.coreAsn, ebgp));
+    for (const host of sdn.exitNodes)
+      lines.push(
+        [
+          `pvesh create /cluster/sdn/controllers --controller ${bgpControllerId(host)} --type bgp`,
+          `--node ${host} --asn ${core.evpnAsn} --peers ${core.corePeers.join(',')}`,
+          ...(ebgp ? ['--ebgp 1'] : []),
+          ...(ebgp && remote ? ['--ebgp-multihop 2'] : []),
+        ].join(' '),
+      );
+    const exits = nodes
+      .filter((n) => sdn.exitNodes.includes(n.hostname))
+      .map((n) => roleIp(plan, 'management', n))
+      .filter((ip): ip is string => !!ip);
+    lines.push(t.coreSide(exits.join(', '), core.evpnAsn));
   }
 
   lines.push('', t.zone);

@@ -1,5 +1,5 @@
 import { FileText, GitCompareArrows, Moon, Sun, Wand2 } from 'lucide-react';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   LOCALES,
   LOCALE_LABEL,
@@ -47,8 +47,22 @@ export function TopBar({
 }: TopBarProps) {
   const name = useProject((s) => s.config.meta.name);
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
+  const changeName = useProject((s) => s.change?.name ?? null);
   const updateMeta = useProject((s) => s.updateMeta);
   const fileInput = useRef<HTMLInputElement>(null);
+  const header = useRef<HTMLElement>(null);
+  // The header's height (it grows with the change strip and when it wraps), for what sticks
+  // below it and for anchors scrolled into view.
+  useEffect(() => {
+    const el = header.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const set = () => root.style.setProperty('--header-h', `${el.offsetHeight}px`);
+    set();
+    const observer = new ResizeObserver(set);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const [theme, toggleTheme] = useTheme();
   const t = useT();
   const locale = useLocale();
@@ -97,11 +111,20 @@ export function TopBar({
     >
       <Icon className="h-3.5 w-3.5" aria-hidden />
       {label}
+      {v === 'change' && changeName && (
+        <>
+          <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden />
+          <span className="sr-only">({t.projects.change.tabOpen})</span>
+        </>
+      )}
     </button>
   );
 
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950 print:hidden">
+    <header
+      ref={header}
+      className="sticky top-0 z-20 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950 print:hidden"
+    >
       <div className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
         <div className="flex items-center gap-2.5">
           <img src="./favicon.svg" alt="" className="h-7 w-7" />
@@ -179,6 +202,25 @@ export function TopBar({
           />
         </div>
       </div>
+      {changeName && (
+        // Stays in view on every page while a change is open: what the wizard edits now.
+        <div className="border-t border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+          <p className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-1.5 text-sm sm:px-6">
+            <GitCompareArrows className="h-4 w-4 shrink-0" aria-hidden />
+            <strong className="font-semibold">{t.projects.change.banner(changeName)}</strong>
+            <span>{t.projects.change.bannerText}</span>
+            {view !== 'change' && (
+              <button
+                type="button"
+                onClick={onPlanChange}
+                className="font-medium underline underline-offset-2"
+              >
+                {t.projects.change.open}
+              </button>
+            )}
+          </p>
+        </div>
+      )}
     </header>
   );
 }

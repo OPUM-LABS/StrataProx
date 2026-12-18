@@ -422,6 +422,12 @@ export const wizard: Translation<typeof en> = {
     asnHint: 'Privater Bereich 64512–65534 oder ab 4200000000.',
     vrfVni: 'VRF-VNI',
     vrfVniHint: 'Routet zwischen den VNets; muss sich von den VNIs der VNets unterscheiden.',
+    corePeers: 'Core-Router (BGP)',
+    corePeersHint:
+      'Bis zu 4 Adressen, durch Kommas getrennt. Die Exit-Knoten melden ihnen die VNet-Subnetze. Leer = kein Peering.',
+    coreAsn: 'AS-Nummer des Core',
+    coreAsnHint: 'Anders als die des Clusters = eBGP, gleich = iBGP.',
+    corePeersError: 'Bis zu 4 IPv4-Adressen eingeben, durch Kommas getrennt',
     vlanBefore: 'VNets werden auf ',
     vlanAfter: ' angelegt; ihre VLAN-Tags auf den Switch-Ports zulassen.',
     tunnelsBefore: 'Die Tunnel verlaufen zwischen den Management-Adressen ',

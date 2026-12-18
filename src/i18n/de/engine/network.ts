@@ -97,6 +97,10 @@ export const network: Translation<typeof en> = {
     evpnTools: '# EVPN braucht die Python-Tools von FRR auf jedem Knoten:',
     onNodes: (hosts) => `# auf ${hosts.length === 1 ? 'dem Knoten' : hosts.join(', ')}`,
     evpnController: '# BGP-EVPN-Controller (Peers = Management-Adressen aller Knoten)',
+    coreController: (peers, asn, ebgp) =>
+      `# BGP zu den Core-Routern ${peers} (AS ${asn}, ${ebgp ? 'eBGP' : 'iBGP'}): die Exit-Knoten melden die VNet-Subnetze`,
+    coreSide: (exits, asn) =>
+      `# Auf den Core-Routern: ein BGP-Nachbar je Exit-Knoten (${exits}), Remote-AS ${asn}`,
     zone: '# Zone',
     apply: '# Anwenden (lädt das Netzwerk auf jedem Knoten neu), danach Status prüfen',
     summaryVlan: (zoneType, zoneId, bridge, vnets, tags) =>

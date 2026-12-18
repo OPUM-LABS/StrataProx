@@ -109,6 +109,10 @@ export const network = {
     /** Trailing comment after `apt install frr-pythontools`. */
     onNodes: (hosts: string[]) => `# on ${hosts.length === 1 ? 'the node' : hosts.join(', ')}`,
     evpnController: `# BGP-EVPN controller (peers = all nodes' management addresses)`,
+    coreController: (peers: string, asn: number, ebgp: boolean) =>
+      `# BGP to the core routers ${peers} (AS ${asn}, ${ebgp ? 'eBGP' : 'iBGP'}): the exit nodes announce the VNet subnets`,
+    coreSide: (exits: string, asn: number) =>
+      `# On the core routers: a BGP neighbour for each exit node (${exits}), remote AS ${asn}`,
     zone: '# Zone',
     apply: '# Apply (reloads the network on every node), then check the status',
     summaryVlan: (zoneType: string, zoneId: string, bridge: string, vnets: number, tags: string) =>

@@ -137,7 +137,7 @@ function ExtraPanel({
                 className="max-w-60"
               />
               {problem && (
-                <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
+                <p role="alert" className="mt-1 text-xs text-red-700 dark:text-red-400">
                   {x.idProblem[problem](entry.id)}
                 </p>
               )}

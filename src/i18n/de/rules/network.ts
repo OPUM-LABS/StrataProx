@@ -29,6 +29,8 @@ export const network: Translation<typeof en> = {
         return `${p.id} und ${p.other} haben sich überschneidende Subnetze`;
       case 'noGateway':
         return `${p.id}: ${p.zone === 'simple' ? 'Simple' : p.zone.toUpperCase()}-Zonen routen auf den Knoten – ohne Subnetz und Gateway können ihre Gäste das VNet nicht verlassen`;
+      case 'noCoreRoute':
+        return `EVPN-Zone ${p.zone}: kein BGP zu den Core-Routern, also kennt das Netz außerhalb des Clusters ${p.subnets} nicht – trage die Core-Router ein, setze auf dem Core statische Routen zu den Exit-Knoten oder schalte SNAT ein`;
     }
   },
   'spof.single-nic': {

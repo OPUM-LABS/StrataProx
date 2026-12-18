@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildChangePlan, diffProjects, repairFor, repairKinds } from '../src/engine/changePlan.ts';
+import {
+  buildChangePlan,
+  diffProjects,
+  quickChanges,
+  repairFor,
+  repairKinds,
+} from '../src/engine/changePlan.ts';
 import { parseHash, toHash } from '../src/lib/hashNav.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import { ProjectDataSchema, type ProjectConfig, type Repair } from '../src/model/schema.ts';
@@ -426,6 +432,19 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
   it('installs a single server again and restores it', () => {
     const p = repair(sample('standalone'), { kind: 'server', node: 1 });
     expect(p.change.map((s) => s.id)).toEqual(['change.repair.pve1.reinstall']);
+  });
+
+  it('offers the common planned changes that fit the project', () => {
+    const ceph = sample('ceph-3-node');
+    ceph.meta.pveVersion = 9;
+    expect(quickChanges(ceph)).toEqual(['add-server', 'remove-server', 'ceph-disks', 'storage']);
+    const two = sample('homelab-2-node');
+    two.cluster.qdevice = 'none';
+    two.meta.pveVersion = 8;
+    expect(quickChanges(two)).toEqual(
+      expect.arrayContaining(['add-server', 'remove-server', 'upgrade', 'qdevice']),
+    );
+    expect(quickChanges(sample('standalone'))).not.toContain('remove-server');
   });
 
   it('offers what this project can replace, and links a simulated failure to it', () => {

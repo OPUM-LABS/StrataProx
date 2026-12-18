@@ -133,12 +133,16 @@ export const storage: Translation<typeof en> = {
     meshModeLabel: 'Routing-Methode im Mesh',
     meshModeDesc: {
       'frr-openfabric':
-        'Geroutetes Mesh mit fabricd. Fällt ein Kabel aus, läuft der Verkehr über den dritten Knoten.',
-      'frr-ospf': 'Gleiche Ausfallsicherheit mit OSPF (ospfd) — vertraut für Netzwerker.',
+        'Ein Routing-Protokoll für kleine Fabrics (IS-IS-Familie, FRR fabricd). Jeder Server meldet eine Adresse, die Kabel brauchen keine. Bricht ein Kabel, läuft der Verkehr innerhalb von Sekunden über den dritten Server.',
+      'frr-ospf':
+        'Das Routing-Protokoll, das die meisten Netzwerk-Teams schon betreiben (FRR ospfd). Gleiches Ergebnis wie OpenFabric, aber jeder Mesh-Port trägt zusätzlich die Adresse des Servers; nur IPv4.',
       'routed-simple': 'Statische /32-Routen je Gegenstelle. Kein Failover bei einem Kabelbruch.',
       'broadcast-bond':
         'bond-mode broadcast über die Mesh-Ports. Einfach, aber jedes Paket wird dupliziert.',
     },
+    meshCompareTitle: 'OpenFabric oder OSPF?',
+    meshCompare:
+      'Beide routen das Mesh mit FRR und verhalten sich für den Speicher- und Migrationsverkehr darauf gleich: Jeder Server ist unter einer Adresse erreichbar, und ein gebrochenes Kabel wird über den dritten Server umgangen. OpenFabric braucht weniger Konfiguration und ist, was die Proxmox-Anleitungen verwenden, deshalb die Voreinstellung. Nimm OSPF, wenn dein Team es kennt und seine gewohnten Werkzeuge nutzen will oder das Mesh in ein bestehendes OSPF-Netz passen muss. Statische Routen und der Broadcast-Bond haben kein solches Failover. FRR für die VM-Netze Richtung Core ist etwas anderes: eine EVPN-Zone (Netzwerk → Netzwerk-Stack).',
     pve9Before: 'Proxmox VE 9 kann OpenFabric-/OSPF-Meshes nativ als',
     pve9Fabric: 'SDN-Fabric',
     pve9After:

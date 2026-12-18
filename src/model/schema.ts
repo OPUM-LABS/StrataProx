@@ -232,6 +232,13 @@ export const SdnSchema = z.object({
   evpnAsn: z.number().int().min(1).max(4_294_967_295),
   /** VNI of the EVPN zone's VRF (layer-3 routing between VNets). */
   evpnVrfVni: z.number().int().min(1).max(MAX_VNI),
+  /**
+   * EVPN: core routers the exit nodes peer with over BGP, so the core learns the VNet
+   * subnets. Empty = no peering (the core needs static routes). Added in v1.13.
+   */
+  corePeers: z.array(z.ipv4()).max(4).default([]),
+  /** AS number of the core routers; a different one than `evpnAsn` means eBGP. */
+  coreAsn: z.number().int().min(1).max(4_294_967_295).default(65001),
 });
 export type SdnConfig = z.infer<typeof SdnSchema>;
 
@@ -243,6 +250,8 @@ export const DEFAULT_SDN: SdnConfig = {
   ],
   evpnAsn: 65000,
   evpnVrfVni: 10000,
+  corePeers: [],
+  coreAsn: 65001,
 };
 
 /** Traffic a manually assigned link can carry (see networkGenerator.ts `LinkPurpose`). */
