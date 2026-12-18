@@ -1,0 +1,187 @@
+import { describe, expect, it } from 'vitest';
+import { createDefaultProject } from '../src/model/defaults.ts';
+import { SAMPLES } from '../src/model/samples.ts';
+import { createProjectLibrary, LIBRARY_KEY, projectKey } from '../src/store/projectLibrary.ts';
+import { createProjectStore, STORAGE_KEY } from '../src/store/projectStore.ts';
+
+const NOW = new Date('2026-12-18T12:00:00Z');
+
+/** In-memory storage that can list its keys and be told to fail when full. */
+function memory(initial: Record<string, string> = {}) {
+  const data: Record<string, string> = { ...initial };
+  let full = false;
+  return {
+    data,
+    fill: (v: boolean) => void (full = v),
+    getItem: (k: string) => data[k] ?? null,
+    setItem: (k: string, v: string) => {
+      if (full) throw new Error('QuotaExceededError');
+      data[k] = v;
+    },
+    removeItem: (k: string) => void delete data[k],
+    keys: () => Object.keys(data),
+  };
+}
+
+function setup(initial: Record<string, string> = {}) {
+  const storage = memory(initial);
+  const store = createProjectStore(storage, () => NOW);
+  let n = 0;
+  const lib = createProjectLibrary(
+    store,
+    storage,
+    () => `p${++n}`,
+    () => NOW,
+  );
+  return { storage, store, lib };
+}
+
+describe('project library', () => {
+  it('turns the single saved project into the first entry, without moving it', () => {
+    const first = setup();
+    first.store.getState().updateMeta({ name: 'Lab' });
+    const saved = first.storage.data[STORAGE_KEY]!;
+    // Start again with only that project saved (as before the list existed).
+    const { lib, store } = setup({ [STORAGE_KEY]: saved });
+    expect(store.getState().config.meta.name).toBe('Lab');
+    expect(lib.list().map((p) => [p.id, p.name])).toEqual([['p1', 'Lab']]);
+    expect(lib.getIndex().activeId).toBe('p1');
+  });
+
+  it('switches between projects without losing changes on either side', () => {
+    const { lib, store } = setup();
+    store.getState().updateMeta({ name: 'A' });
+    expect(lib.create().ok).toBe(true);
+    store.getState().updateMeta({ name: 'B' });
+    store.getState().updateCluster({ nodeCount: 5 });
+    expect(lib.switchTo('p1').ok).toBe(true);
+    expect(store.getState().config.meta.name).toBe('A');
+    store.getState().updateCluster({ nodeCount: 4 });
+    expect(lib.switchTo('p2').ok).toBe(true);
+    expect(store.getState().config.meta.name).toBe('B');
+    expect(store.getState().config.cluster.nodeCount).toBe(5);
+    expect(lib.switchTo('p1').ok).toBe(true);
+    expect(store.getState().config.cluster.nodeCount).toBe(4);
+    expect(lib.list().map((p) => p.name)).toEqual(['A', 'B']);
+  });
+
+  it('keeps ticks, accepted risks and read servers with each project', () => {
+    const { lib, store } = setup();
+    store.getState().setChecklistStep('prepare.firmware', true);
+    lib.create();
+    expect(store.getState().checklistState).toEqual({});
+    lib.switchTo('p1');
+    expect(store.getState().checklistState).toEqual({ 'prepare.firmware': true });
+  });
+
+  it('changes nothing when the open project cannot be saved', () => {
+    const { lib, store, storage } = setup();
+    store.getState().updateMeta({ name: 'A' });
+    lib.create();
+    store.getState().updateMeta({ name: 'B' });
+    storage.fill(true);
+    const r = lib.switchTo('p1');
+    expect(r).toEqual({ ok: false, error: 'QuotaExceededError' });
+    expect(store.getState().config.meta.name).toBe('B');
+    expect(lib.getIndex().activeId).toBe('p2');
+  });
+
+  it('changes nothing when the other project is damaged', () => {
+    const { lib, store, storage } = setup();
+    lib.create();
+    store.getState().updateMeta({ name: 'B' });
+    storage.data[projectKey('p1')] = '{"app":"strataprox","schemaVersion":1,"project":{}}';
+    expect(lib.switchTo('p1').ok).toBe(false);
+    expect(store.getState().config.meta.name).toBe('B');
+    expect(lib.getIndex().activeId).toBe('p2');
+  });
+
+  it('duplicates the open project as a variant with its own name', () => {
+    const { lib, store } = setup();
+    store.getState().loadProject(SAMPLES[0]!.build(NOW));
+    store.getState().setChecklistStep('x', true);
+    expect(lib.duplicate('Variant B').ok).toBe(true);
+    expect(store.getState().config.meta.name).toBe('Variant B');
+    expect(store.getState().checklistState).toEqual({ x: true });
+    store.getState().updateCluster({ nodeCount: 5 });
+    expect(lib.read('p1')!.config.cluster.nodeCount).toBe(
+      SAMPLES[0]!.build(NOW).config.cluster.nodeCount,
+    );
+    expect(lib.read('p2')!.config.cluster.nodeCount).toBe(5);
+  });
+
+  it('adds an import as a new project and keeps the open one', () => {
+    const { lib, store } = setup();
+    store.getState().updateMeta({ name: 'Mine' });
+    const imported = createDefaultProject(NOW);
+    imported.config.meta.name = 'Imported';
+    lib.add(imported);
+    expect(store.getState().config.meta.name).toBe('Imported');
+    expect(lib.read('p1')!.config.meta.name).toBe('Mine');
+  });
+
+  it('renames and deletes, never the last project', () => {
+    const { lib, store, storage } = setup();
+    expect(lib.remove('p1').ok).toBe(false);
+    lib.create();
+    expect(lib.rename('p1', 'Old').ok).toBe(true);
+    expect(lib.read('p1')!.config.meta.name).toBe('Old');
+    lib.rename('p2', 'Open');
+    expect(store.getState().config.meta.name).toBe('Open');
+    // Deleting the open project opens the other one first.
+    expect(lib.remove('p2').ok).toBe(true);
+    expect(store.getState().config.meta.name).toBe('Old');
+    expect(lib.list().map((p) => p.id)).toEqual(['p1']);
+    expect(storage.data[projectKey('p2')]).toBeUndefined();
+  });
+
+  it('rebuilds a broken index from the saved projects', () => {
+    const { lib, storage } = setup();
+    lib.create();
+    storage.data[LIBRARY_KEY] = 'not json';
+    const again = createProjectLibrary(
+      createProjectStore(storage, () => NOW),
+      storage,
+      () => 'new',
+      () => NOW,
+    );
+    expect(
+      again
+        .list()
+        .map((p) => p.id)
+        .sort(),
+    ).toEqual(['new', 'p1', 'p2']);
+    // The open project gets a new entry; both saved copies stay listed, none overwritten.
+    expect(again.getIndex().activeId).toBe('new');
+  });
+
+  it('keeps two tabs from overwriting each other', async () => {
+    const storage = memory();
+    let n = 0;
+    const id = () => `p${++n}`;
+    // Two tabs: each its own store and library over the same storage.
+    const storeA = createProjectStore(storage, () => NOW);
+    const tabA = createProjectLibrary(storeA, storage, id, () => NOW);
+    storeA.getState().updateMeta({ name: 'X' });
+    const storeB = createProjectStore(storage, () => NOW);
+    const tabB = createProjectLibrary(storeB, storage, id, () => NOW);
+    expect(tabB.getIndex()).toEqual(tabA.getIndex());
+
+    // Tab A opens a new project Y; the browser tells tab B.
+    tabA.create();
+    storeA.getState().updateMeta({ name: 'Y' });
+    tabB.externalChange(LIBRARY_KEY);
+    tabB.externalChange(STORAGE_KEY);
+    await Promise.resolve();
+    expect(tabB.getIndex().activeId).toBe('p2');
+    expect(storeB.getState().config.meta.name).toBe('Y');
+
+    // An edit in tab B now goes to Y, and X is untouched.
+    storeB.getState().updateCluster({ nodeCount: 5 });
+    tabA.externalChange(STORAGE_KEY);
+    await Promise.resolve();
+    expect(storeA.getState().config.cluster.nodeCount).toBe(5);
+    expect(tabA.read('p1')!.config.meta.name).toBe('X');
+    expect(tabA.read('p1')!.config.cluster.nodeCount).not.toBe(5);
+  });
+});

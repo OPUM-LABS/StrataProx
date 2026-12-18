@@ -4,7 +4,6 @@ export const app = {
   criticalCount: (n: number) => `${n} critical`,
   warningCount: (n: number) => `${n} warning${n === 1 ? '' : 's'}`,
   skipToContent: 'Skip to content',
-  replaceProject: (name: string) => `Replace the current project with "${name}"?`,
   welcome: {
     title: 'New here?',
     before: 'Adjust the defaults step by step, or',
@@ -14,7 +13,6 @@ export const app = {
   restoreErrorTitle: 'Saved project not restored',
   restoreErrorBody: (backupKey: string, reason: string) =>
     `Your saved project could not be restored, so StrataProx started with defaults. A copy was kept under "${backupKey}" in localStorage. Reason: ${reason}`,
-  imported: (name: string) => `Imported "${name}"`,
   importFailed: 'Import failed — the current project was not changed',
   topBar: {
     projectName: 'Project name',
@@ -36,8 +34,7 @@ export const app = {
   samples: {
     title: 'Start from a sample project',
     close: 'Close',
-    footer:
-      'Loading a sample replaces the current project. Export it first if you want to keep it.',
+    footer: 'A sample opens as a new project; the current one stays in your projects.',
     /** Sample titles/descriptions by sample id; missing ids fall back to the data text. */
     items: {
       'ceph-3-node': {

@@ -22,7 +22,8 @@ const LEGACY_TABS: Record<string, OutputTab> = {
   qdevice: 'cluster',
 };
 
-export type Route = { view: 'wizard'; step: WizardStep } | { view: 'output'; tab: OutputTab };
+export type Route =
+  { view: 'wizard'; step: WizardStep } | { view: 'output'; tab: OutputTab } | { view: 'compare' };
 
 export const DEFAULT_ROUTE: Route = { view: 'wizard', step: 'cluster' };
 
@@ -30,6 +31,7 @@ export function parseHash(hash: string): Route {
   const [view, sub] = hash.replace(/^#\/?/, '').split('/');
   if (view === 'wizard' && isOneOf(WIZARD_STEPS, sub)) return { view, step: sub };
   if (view === 'wizard') return DEFAULT_ROUTE;
+  if (view === 'compare') return { view };
   if (view === 'output')
     return {
       view,
@@ -43,6 +45,7 @@ export function parseHash(hash: string): Route {
 }
 
 export function toHash(route: Route): string {
+  if (route.view === 'compare') return '#/compare';
   return route.view === 'wizard' ? `#/wizard/${route.step}` : `#/output/${route.tab}`;
 }
 

@@ -6,7 +6,6 @@ export const app: Translation<typeof en> = {
   criticalCount: (n) => `${n} kritisch`,
   warningCount: (n) => `${n} ${n === 1 ? 'Warnung' : 'Warnungen'}`,
   skipToContent: 'Zum Inhalt springen',
-  replaceProject: (name) => `Aktuelles Projekt durch „${name}“ ersetzen?`,
   welcome: {
     title: 'Neu hier?',
     before: 'Die Vorgaben Schritt für Schritt anpassen oder',
@@ -16,7 +15,6 @@ export const app: Translation<typeof en> = {
   restoreErrorTitle: 'Gespeichertes Projekt nicht wiederhergestellt',
   restoreErrorBody: (backupKey, reason) =>
     `Das gespeicherte Projekt ließ sich nicht wiederherstellen, deshalb startet StrataProx mit den Vorgaben. Eine Kopie liegt unter „${backupKey}“ im localStorage. Grund: ${reason}`,
-  imported: (name) => `„${name}“ importiert`,
   importFailed: 'Import fehlgeschlagen – das aktuelle Projekt wurde nicht geändert',
   topBar: {
     projectName: 'Projektname',
@@ -40,7 +38,7 @@ export const app: Translation<typeof en> = {
     title: 'Mit einem Beispielprojekt beginnen',
     close: 'Schließen',
     footer:
-      'Ein Beispiel ersetzt das aktuelle Projekt. Zum Behalten das Projekt vorher exportieren.',
+      'Ein Beispiel öffnet sich als neues Projekt; das aktuelle bleibt unter Projekte erhalten.',
     items: {
       'ceph-3-node': {
         title: '3-Knoten-Ceph-Cluster',

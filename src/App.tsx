@@ -3,6 +3,7 @@ import { HealthSidebar } from './components/layout/HealthSidebar.tsx';
 import { SamplesDialog } from './components/layout/SamplesDialog.tsx';
 import { StepRail } from './components/layout/StepRail.tsx';
 import { TopBar, type ImportOutcome } from './components/layout/TopBar.tsx';
+import { CompareView } from './components/compare/CompareView.tsx';
 import { OutputView } from './components/output/OutputView.tsx';
 import { PlanRail } from './components/output/PlanRail.tsx';
 import { PrintDocument } from './components/output/PrintDocument.tsx';
@@ -20,6 +21,7 @@ import { useRoute, type WizardStep } from './lib/hashNav.ts';
 import { usePrintMode, usePrintOptions } from './lib/printing.ts';
 import { STORAGE_PREFIX } from './lib/appInfo.ts';
 import type { Sample } from './model/samples.ts';
+import { projectLibrary } from './store/projectLibrary.ts';
 import { BACKUP_KEY, projectStore, useProject } from './store/projectStore.ts';
 
 const WELCOME_KEY = `${STORAGE_PREFIX}:welcome`;
@@ -42,6 +44,7 @@ export default function App() {
   const dismissRestoreError = useProject((s) => s.dismissRestoreError);
   const [importOutcome, setImportOutcome] = useState<ImportOutcome | null>(null);
   const [samplesOpen, setSamplesOpen] = useState(false);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
   const [welcomeDismissed, setWelcomeDismissed] = useState(
     () => localStorage.getItem(WELCOME_KEY) === 'dismissed',
   );
@@ -51,12 +54,14 @@ export default function App() {
     setWelcomeDismissed(true);
   };
   const pickSample = (sample: Sample) => {
-    if (
-      !pristine &&
-      !window.confirm(t.app.replaceProject(t.app.samples.items[sample.id]?.title ?? sample.title))
-    )
-      return;
-    projectStore.getState().loadProject(sample.build());
+    // An untouched project is simply replaced; otherwise the sample becomes a project of its
+    // own and the open one stays in the list.
+    if (pristine) projectStore.getState().loadProject(sample.build());
+    else {
+      const added = projectLibrary().add(sample.build());
+      setLibraryError(added.ok ? null : added.error);
+      if (!added.ok) return;
+    }
     setSamplesOpen(false);
     dismissWelcome();
     navigate({ view: 'wizard', step: 'cluster' });
@@ -103,16 +108,25 @@ export default function App() {
           }
           onImport={setImportOutcome}
           onOpenSamples={() => setSamplesOpen(true)}
+          onLibraryResult={(r) => setLibraryError(r.ok ? null : r.error)}
+          onCompare={() => navigate({ view: 'compare' })}
         />
 
-        <div className="mx-auto grid w-full max-w-[1600px] flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_340px]">
-          <div className="lg:sticky lg:top-20 lg:self-start">
-            {route.view === 'wizard' ? (
-              <StepRail current={step} onSelect={goToStep} />
-            ) : (
-              <PlanRail current={route.tab} onSelect={(tab) => navigate({ view: 'output', tab })} />
-            )}
-          </div>
+        <div
+          className={`mx-auto grid w-full max-w-[1600px] flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 ${route.view === 'compare' ? '' : 'lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_340px]'}`}
+        >
+          {route.view !== 'compare' && (
+            <div className="lg:sticky lg:top-20 lg:self-start">
+              {route.view === 'wizard' ? (
+                <StepRail current={step} onSelect={goToStep} />
+              ) : (
+                <PlanRail
+                  current={route.tab}
+                  onSelect={(tab) => navigate({ view: 'output', tab })}
+                />
+              )}
+            </div>
+          )}
 
           <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-4 outline-none">
             {pristine && !welcomeDismissed && route.view === 'wizard' && (
@@ -145,10 +159,19 @@ export default function App() {
                 {t.app.restoreErrorBody(BACKUP_KEY, t.common.validationError(restoreError))}
               </Banner>
             )}
+            {libraryError && (
+              <Banner
+                tone="error"
+                title={t.projects.failed}
+                onDismiss={() => setLibraryError(null)}
+              >
+                {t.projects.failedBody(libraryError)}
+              </Banner>
+            )}
             {importOutcome?.ok === true && (
               <Banner
                 tone="success"
-                title={t.app.imported(importOutcome.name)}
+                title={t.projects.imported(importOutcome.name)}
                 onDismiss={() => setImportOutcome(null)}
               />
             )}
@@ -179,12 +202,22 @@ export default function App() {
                 tab={route.tab}
                 onTabChange={(tab) => navigate({ view: 'output', tab })}
               />
+            ) : route.view === 'compare' ? (
+              <CompareView
+                onOpened={(r) => {
+                  setLibraryError(r.ok ? null : r.error);
+                  if (r.ok) navigate({ view: 'output', tab: 'overview' });
+                }}
+                onBack={() => navigate({ view: 'output', tab: 'overview' })}
+              />
             ) : null}
           </main>
 
-          <div className="lg:sticky lg:top-20 lg:self-start">
-            <HealthSidebar step={step ?? undefined} />
-          </div>
+          {route.view !== 'compare' && (
+            <div className="lg:sticky lg:top-20 lg:self-start">
+              <HealthSidebar step={step ?? undefined} />
+            </div>
+          )}
         </div>
       </div>
       <SamplesDialog open={samplesOpen} onPick={pickSample} onClose={() => setSamplesOpen(false)} />

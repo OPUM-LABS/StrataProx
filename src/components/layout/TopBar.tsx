@@ -23,23 +23,34 @@ import { zodParser } from '../../lib/parsers.ts';
 import { useTheme } from '../../lib/theme.ts';
 import { parseProjectFile, projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { MetaSchema } from '../../model/schema.ts';
+import { projectLibrary, type LibraryResult } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { ProjectMenu } from './ProjectMenu.tsx';
 
 export type ImportOutcome = { ok: true; name: string } | { ok: false; errors: string[] };
-export type View = 'wizard' | 'output';
+export type View = 'wizard' | 'output' | 'compare';
 
 interface TopBarProps {
   view: View;
-  onViewChange: (view: View) => void;
+  onViewChange: (view: 'wizard' | 'output') => void;
   onImport: (outcome: ImportOutcome) => void;
   onOpenSamples: () => void;
+  onLibraryResult: (result: LibraryResult) => void;
+  onCompare: () => void;
 }
 
 const parseName = zodParser(MetaSchema.shape.name);
 
-export function TopBar({ view, onViewChange, onImport, onOpenSamples }: TopBarProps) {
+export function TopBar({
+  view,
+  onViewChange,
+  onImport,
+  onOpenSamples,
+  onLibraryResult,
+  onCompare,
+}: TopBarProps) {
   const name = useProject((s) => s.config.meta.name);
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
   const updateMeta = useProject((s) => s.updateMeta);
@@ -64,8 +75,12 @@ export function TopBar({ view, onViewChange, onImport, onOpenSamples }: TopBarPr
       onImport({ ok: false, errors: result.errors });
       return;
     }
-    if (!window.confirm(t.app.replaceProject(result.project.config.meta.name))) return;
-    projectStore.getState().loadProject(result.project);
+    // An import becomes a project of its own; the open one stays in the list.
+    const added = projectLibrary().add(result.project);
+    if (!added.ok) {
+      onLibraryResult(added);
+      return;
+    }
     onImport({ ok: true, name: result.project.config.meta.name });
   };
 
@@ -75,7 +90,7 @@ export function TopBar({ view, onViewChange, onImport, onOpenSamples }: TopBarPr
     }
   };
 
-  const tab = (v: View, label: string, Icon: typeof Wand2) => (
+  const tab = (v: 'wizard' | 'output', label: string, Icon: typeof Wand2) => (
     <button
       type="button"
       onClick={() => onViewChange(v)}
@@ -99,7 +114,8 @@ export function TopBar({ view, onViewChange, onImport, onOpenSamples }: TopBarPr
           <span className="text-base font-semibold tracking-tight">{APP_NAME}</span>
         </div>
 
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="flex min-w-72 flex-1 items-center gap-2">
+          <ProjectMenu onResult={onLibraryResult} onCompare={onCompare} />
           <ValidatedInput
             value={name}
             parse={parseName}

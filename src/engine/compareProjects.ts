@@ -1,0 +1,71 @@
+import { MESSAGES, type Locale } from '../i18n/index.ts';
+import type { ProjectData } from '../model/schema.ts';
+import { buildDeploymentPlan, planProgress } from './deploymentPlan.ts';
+import { haReadiness } from './haReadiness.ts';
+import { planNetwork } from './networkGenerator.ts';
+import { evaluate } from './rulesEngine.ts';
+import { summaryFacts } from './summaryFacts.ts';
+
+/**
+ * Key numbers of two projects side by side (PLAN.md v1.5 item 6): health first, then the
+ * summary facts, matched by group and label so a fact only one of them has still shows.
+ */
+
+export interface CompareRow {
+  label: string;
+  a: string | null;
+  b: string | null;
+  differs: boolean;
+}
+
+export interface CompareGroup {
+  title: string;
+  rows: CompareRow[];
+}
+
+type Facts = { title: string; facts: [string, string][] }[];
+
+function keyNumbers(project: ProjectData, locale: Locale): Facts {
+  const t = MESSAGES[locale].projects.compareView;
+  const { config, riskAcceptances, checklistState, servers } = project;
+  const plan = planNetwork(config);
+  const evaluation = evaluate(config, riskAcceptances, undefined, locale);
+  const ha = haReadiness(config, plan.derived, evaluation, locale);
+  const progress = planProgress(buildDeploymentPlan(config, plan, locale, servers), checklistState);
+  const c = evaluation.counts;
+  return [
+    {
+      title: t.health,
+      facts: [
+        [t.score, `${evaluation.score}/100`],
+        [t.findings, `${c.critical} · ${c.warning} · ${c.info}`],
+        [t.ha, ha.label],
+        [t.steps, t.stepsDone(progress.done, progress.total)],
+      ],
+    },
+    ...summaryFacts(config, plan, locale),
+  ];
+}
+
+export function compareProjects(
+  a: ProjectData | null,
+  b: ProjectData | null,
+  locale: Locale = 'en',
+): CompareGroup[] {
+  const left = a ? keyNumbers(a, locale) : [];
+  const right = b ? keyNumbers(b, locale) : [];
+  const titles = [...new Set([...left, ...right].map((g) => g.title))];
+  return titles.map((title) => {
+    const la = new Map(left.find((g) => g.title === title)?.facts ?? []);
+    const lb = new Map(right.find((g) => g.title === title)?.facts ?? []);
+    const labels = [...new Set([...la.keys(), ...lb.keys()])];
+    return {
+      title,
+      rows: labels.map((label) => {
+        const va = la.get(label) ?? null;
+        const vb = lb.get(label) ?? null;
+        return { label, a: va, b: vb, differs: va !== vb };
+      }),
+    };
+  });
+}
