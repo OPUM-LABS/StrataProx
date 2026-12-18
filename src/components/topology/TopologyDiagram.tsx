@@ -2,6 +2,7 @@ import { CircleAlert, CircleCheck, Info, TriangleAlert, Unplug } from 'lucide-re
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { sameScenario, type FailureScenario, type FailureSim } from '../../engine/failures.ts';
 import type { Severity } from '../../engine/switchFailure.ts';
+import { fit } from '../../engine/topologySvg.ts';
 import {
   buildTopology,
   trafficOf,
@@ -504,12 +505,6 @@ function Node({
       })}
     </g>
   );
-}
-
-/** Truncate text to roughly fit a width (SVG text does not wrap). */
-function fit(text: string, width: number, charW: number): string {
-  const max = Math.max(4, Math.floor(width / charW));
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
 const SEVERITY_ICON: Record<Severity, { icon: typeof Info; className: string }> = {

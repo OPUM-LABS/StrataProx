@@ -5,7 +5,8 @@ hardware and infrastructure constraints into a validated Proxmox VE design: arch
 warnings, a network/VLAN matrix, `/etc/network/interfaces` templates, and an implementation checklist.
 
 Everything runs in your browser. No backend, no accounts: projects are stored in `localStorage` and
-can be exported/imported as JSON.
+can be exported/imported as JSON. After the first visit it also opens without a network (on site, in
+the server room) and can be installed as an app.
 
 **Live:** https://opum-labs.github.io/StrataProx/
 

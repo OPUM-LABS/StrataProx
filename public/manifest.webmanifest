@@ -1,0 +1,15 @@
+{
+  "name": "StrataProx – Proxmox VE planner",
+  "short_name": "StrataProx",
+  "description": "Plan Proxmox VE infrastructure and its deployment. Runs in the browser, also offline; no data leaves it.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

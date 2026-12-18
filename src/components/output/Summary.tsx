@@ -11,6 +11,8 @@ import { useMemo, type ReactNode } from 'react';
 import { checklistProgress, generateChecklist } from '../../engine/checklistGenerator.ts';
 import { haReadiness } from '../../engine/haReadiness.ts';
 import { summaryFacts } from '../../engine/summaryFacts.ts';
+import { buildTopology } from '../../engine/topology.ts';
+import { EXPORT_WIDTH, exportTopologySvg } from '../../engine/topologySvg.ts';
 import { BomCard } from './BomCard.tsx';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -54,6 +56,12 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
       }
     : checklistProgress(steps, checklistState);
   const t = useT();
+  // Built only when the summary is shown; cheap next to the diagram itself.
+  const printSvg = useMemo(() => exportTopologySvg(config, plan, locale), [config, plan, locale]);
+  const printCaption = useMemo(
+    () => buildTopology(config, plan, locale, { width: EXPORT_WIDTH }).caption,
+    [config, plan, locale],
+  );
 
   const open = evaluation.findings.filter((f) => f.status === 'open' && f.severity !== 'info');
   const accepted = evaluation.findings.filter((f) => f.status === 'accepted');
@@ -99,7 +107,15 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
       </div>
 
       <Card title={t.output.summary.topology}>
-        <TopologyDiagram />
+        <div className="print:hidden">
+          <TopologyDiagram />
+        </div>
+        {/* In print, the same layout as a light picture that fits one page. */}
+        <img
+          src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(printSvg)}`}
+          alt={t.wizard.topology.diagramAria(printCaption)}
+          className="hidden max-h-[22cm] w-full object-contain print:block"
+        />
       </Card>
 
       {/* Architecture */}

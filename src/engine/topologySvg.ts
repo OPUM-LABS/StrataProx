@@ -1,0 +1,387 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import type { ProjectConfig } from '../model/schema.ts';
+import type { NetworkPlan } from './networkGenerator.ts';
+import {
+  buildTopology,
+  type Tone,
+  type TopoBox,
+  type TopoLane,
+  type TopoNode,
+  type Topology,
+} from './topology.ts';
+
+/**
+ * The topology as one standalone SVG file (PLAN.md v1.6 item 6): the same layout as the live
+ * diagram, in fixed light colours for print, with the caption and the legend as text under
+ * the drawing. No classes, scripts or external fonts, so it opens in a browser and in office
+ * suites alike. Pure.
+ */
+
+const COLOR: Record<Tone, string> = {
+  vm: '#f97316',
+  storage: '#0ea5e9',
+  ceph: '#8b5cf6',
+  management: '#10b981',
+  corosync: '#ec4899',
+  backup: '#14b8a6',
+  witness: '#f59e0b',
+  muted: '#94a3b8',
+  danger: '#ef4444',
+};
+const TEXT = '#1e293b';
+const SUBTEXT = '#64748b';
+const LINE = '#cbd5e1';
+const RED_TEXT = '#dc2626';
+const RED_TINT = '#fef2f2';
+const SANS = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace";
+const ROW_H = 17;
+
+/** Truncate text to roughly fit a width (SVG text does not wrap). */
+export function fit(text: string, width: number, charW: number): string {
+  const max = Math.max(4, Math.floor(width / charW));
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+const esc = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+type Attrs = Record<string, string | number | undefined>;
+const attrs = (a: Attrs) =>
+  Object.entries(a)
+    .filter(([, v]) => v !== undefined)
+    .map(([k, v]) => ` ${k}="${esc(String(v))}"`)
+    .join('');
+const el = (name: string, a: Attrs, body?: string) =>
+  body === undefined ? `<${name}${attrs(a)}/>` : `<${name}${attrs(a)}>${body}</${name}>`;
+const text = (a: Attrs, s: string) => el('text', a, esc(s));
+
+const tone = (p: { tone: Tone; failed?: boolean }): Tone => (p.failed ? 'danger' : p.tone);
+const dash = (p: { dashed?: boolean; failed?: boolean }) =>
+  p.failed ? '4 3' : p.dashed ? '5 4' : undefined;
+
+/** Lays the legend out in rows of swatch + label; returns the SVG and its height. */
+function legendRows(topo: Topology, y0: number): { svg: string; height: number } {
+  const parts: string[] = [];
+  let x = 16;
+  let y = y0;
+  for (const l of topo.legend) {
+    const w = 22 + l.label.length * 5.8 + 14;
+    if (x + w > topo.width - 16 && x > 16) {
+      x = 16;
+      y += 16;
+    }
+    parts.push(
+      el('line', {
+        x1: x,
+        y1: y - 3.5,
+        x2: x + 16,
+        y2: y - 3.5,
+        stroke: COLOR[l.tone],
+        'stroke-width': 2.5,
+        'stroke-linecap': 'round',
+      }),
+      text({ x: x + 22, y, 'font-size': 10.5, fill: TEXT }, l.label),
+    );
+    x += w;
+  }
+  return { svg: parts.join(''), height: topo.legend.length ? y - y0 + 16 : 0 };
+}
+
+function box(b: TopoBox): string {
+  if (b.h === 0)
+    return text(
+      {
+        x: b.x + b.w / 2,
+        y: b.y + 10,
+        'text-anchor': 'middle',
+        'font-size': 10,
+        'font-weight': 500,
+        fill: COLOR[b.tone],
+      },
+      b.title,
+    );
+  const t = tone(b);
+  const frame = el('rect', {
+    x: b.x,
+    y: b.y,
+    width: b.w,
+    height: b.h,
+    rx: b.cells ? 10 : 8,
+    fill: t === 'muted' ? '#ffffff' : COLOR[t],
+    'fill-opacity': t === 'muted' ? undefined : 0.1,
+    stroke: COLOR[t],
+    'stroke-width': b.failed ? 2 : 1.25,
+    'stroke-dasharray': dash(b),
+  });
+  if (b.cells) {
+    const cells = b.cells.map(
+      (c) =>
+        el('rect', {
+          x: c.x,
+          y: b.y + 8,
+          width: c.w,
+          height: 20,
+          rx: 6,
+          fill: c.failed ? RED_TINT : '#ffffff',
+          'fill-opacity': c.failed ? undefined : 0.7,
+          stroke: c.failed ? COLOR.danger : LINE,
+          'stroke-width': c.failed ? 1.5 : 1,
+          'stroke-dasharray': c.failed ? '4 3' : undefined,
+        }) +
+        text(
+          {
+            x: c.x + c.w / 2,
+            y: b.y + 21.5,
+            'text-anchor': 'middle',
+            'font-family': MONO,
+            'font-size': 9.5,
+            'font-weight': c.failed ? 600 : undefined,
+            fill: c.failed ? RED_TEXT : TEXT,
+          },
+          fit(c.text, c.w - 8, 5.6),
+        ),
+    );
+    return [
+      frame,
+      ...cells,
+      text(
+        { x: b.x + 12, y: b.y + 46, 'font-size': 11, 'font-weight': 600, fill: TEXT },
+        fit(b.title, b.w - 24, 6),
+      ),
+      b.sub
+        ? text(
+            { x: b.x + 12, y: b.y + 60, 'font-size': 9.5, fill: SUBTEXT },
+            fit(b.sub, b.w - 24, 5),
+          )
+        : '',
+    ].join('');
+  }
+  const small = b.h < 40;
+  return [
+    frame,
+    text(
+      {
+        x: b.x + b.w / 2,
+        y: b.y + (b.sub ? (small ? 12 : 20) : b.h / 2 + 4),
+        'text-anchor': 'middle',
+        'font-size': small ? 10 : 11,
+        'font-weight': 600,
+        fill: TEXT,
+      },
+      b.title,
+    ),
+    b.sub
+      ? text(
+          {
+            x: b.x + b.w / 2,
+            y: b.y + (small ? 24 : 35),
+            'text-anchor': 'middle',
+            'font-size': 9,
+            fill: SUBTEXT,
+          },
+          fit(b.sub, b.w - 12, 4.8),
+        )
+      : '',
+  ].join('');
+}
+
+function lane(l: TopoLane): string {
+  return [
+    el('line', {
+      x1: l.x1,
+      y1: l.y,
+      x2: l.x2,
+      y2: l.y,
+      stroke: COLOR[tone(l)],
+      'stroke-width': 2.5,
+      'stroke-linecap': 'round',
+      'stroke-dasharray': dash(l),
+    }),
+    el('circle', { cx: 20, cy: l.y - (l.detail ? 4 : 0), r: 3.5, fill: COLOR[tone(l)] }),
+    text(
+      {
+        x: 28,
+        y: l.y - (l.detail ? 1 : -3),
+        'font-family': MONO,
+        'font-size': 10,
+        'font-weight': 600,
+        fill: TEXT,
+      },
+      fit(l.label, l.x1 - 34, 6),
+    ),
+    l.detail
+      ? text(
+          {
+            x: 28,
+            y: l.y + 11,
+            'font-size': 9,
+            'font-weight': l.failed ? 600 : undefined,
+            fill: l.failed ? RED_TEXT : SUBTEXT,
+          },
+          fit(l.detail, l.x1 - 34, 4.7),
+        )
+      : '',
+  ].join('');
+}
+
+function node(n: TopoNode): string {
+  const parts = [
+    el('rect', {
+      x: n.x,
+      y: n.y,
+      width: n.w,
+      height: n.h,
+      rx: 10,
+      fill: n.failed ? RED_TINT : '#ffffff',
+      stroke: n.failed ? COLOR.danger : LINE,
+      'stroke-width': n.failed ? 2 : 1.25,
+      'stroke-dasharray': dash(n),
+    }),
+  ];
+  const spacing = n.ports.length > 1 ? n.ports[1]!.x - n.ports[0]!.x : n.w;
+  for (const p of n.ports) {
+    const full = p.label.length * 5.4 + 16;
+    const named = full <= spacing - 3;
+    const w = named ? full : 11;
+    parts.push(
+      el('rect', {
+        x: p.x - w / 2,
+        y: n.y - (named ? 8 : 5.5),
+        width: w,
+        height: named ? 15 : 11,
+        rx: named ? 4 : 3,
+        fill: '#ffffff',
+        stroke: LINE,
+        'stroke-width': 1,
+      }),
+      el('circle', {
+        cx: named ? p.x - w / 2 + 6 : p.x,
+        cy: n.y - 0.5 + (named ? 0 : 0.5),
+        r: 2.5,
+        fill: COLOR[tone(p)],
+      }),
+      named
+        ? text(
+            {
+              x: p.x + 3,
+              y: n.y + 3,
+              'text-anchor': 'middle',
+              'font-family': MONO,
+              'font-size': 8.5,
+              'font-weight': 600,
+              fill: TEXT,
+            },
+            p.label,
+          )
+        : '',
+    );
+  }
+  parts.push(
+    text({ x: n.x + 10, y: n.y + 24, 'font-size': 12, 'font-weight': 600, fill: TEXT }, n.title),
+    text(
+      {
+        x: n.stacked ? n.x + 10 : n.x + n.w - 10,
+        y: n.y + (n.stacked ? 37 : 24),
+        'text-anchor': n.stacked ? 'start' : 'end',
+        'font-family': MONO,
+        'font-size': 9,
+        'font-weight': n.failed ? 600 : undefined,
+        fill: n.failed ? RED_TEXT : SUBTEXT,
+      },
+      n.sub ?? '',
+    ),
+  );
+  n.rows.forEach((r, i) => {
+    const y = n.y + 44 + (n.stacked ? 12 : 0) + i * ROW_H;
+    const labelW = r.label.length * 5.6 + 8;
+    parts.push(
+      el('circle', { cx: n.x + 13, cy: y - 3, r: 3.5, fill: COLOR[r.tone] }),
+      text(
+        { x: n.x + 22, y, 'font-family': MONO, 'font-size': 9.5, fill: TEXT },
+        fit(r.label, n.w - 28, 5.7),
+      ),
+      n.w - 30 - labelW >= 28
+        ? text(
+            { x: n.x + 22 + labelW, y, 'font-size': 9, fill: SUBTEXT },
+            fit(r.detail, n.w - 30 - labelW, 4.6),
+          )
+        : '',
+    );
+  });
+  return parts.join('');
+}
+
+/** The diagram as a standalone SVG document, with `title` as its accessible name. */
+export function topologySvg(topo: Topology, title: string): string {
+  const captionY = topo.height + 14;
+  const legend = legendRows(topo, captionY + 20);
+  const height = Math.ceil(captionY + 8 + (topo.legend.length ? legend.height + 4 : 0));
+  const edges = topo.edges.map((e) =>
+    [
+      el('path', {
+        d: e.d,
+        stroke: COLOR[tone(e)],
+        'stroke-width': e.width ?? 1.5,
+        'stroke-dasharray': dash(e),
+      }),
+      e.label
+        ? text(
+            {
+              x: e.label.at.x,
+              y: e.label.at.y,
+              'text-anchor': 'middle',
+              'font-size': 9,
+              fill: SUBTEXT,
+              stroke: 'none',
+            },
+            e.label.text,
+          )
+        : '',
+    ].join(''),
+  );
+  const body = [
+    el('title', {}, esc(title)),
+    el('desc', {}, esc(topo.caption)),
+    el('rect', { width: topo.width, height, fill: '#ffffff' }),
+    el('g', { fill: 'none', 'stroke-linecap': 'round' }, edges.join('')),
+    ...topo.lanes.map(lane),
+    ...topo.junctions.map((j) => el('circle', { cx: j.x, cy: j.y, r: 3, fill: COLOR[tone(j)] })),
+    ...topo.boxes.map(box),
+    ...topo.nodes.map(node),
+    text(
+      { x: 16, y: captionY, 'font-size': 10.5, fill: SUBTEXT },
+      fit(topo.caption, topo.width - 32, 5.2),
+    ),
+    legend.svg,
+  ].join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+${el(
+  'svg',
+  {
+    xmlns: 'http://www.w3.org/2000/svg',
+    width: topo.width,
+    height,
+    viewBox: `0 0 ${topo.width} ${height}`,
+    role: 'img',
+    'font-family': SANS,
+  },
+  `\n${body}\n`,
+)}
+`;
+}
+
+/** Width the exports lay the diagram out for: the wide layout, about an A4 page's width. */
+export const EXPORT_WIDTH = 760;
+
+/** The project's topology as `topology.svg` (and the picture in the PDF). */
+export function exportTopologySvg(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale = 'en',
+): string {
+  const topo = buildTopology(config, plan, locale, { width: EXPORT_WIDTH });
+  const title = `${config.meta.name}: ${MESSAGES[locale].output.summary.topology}`;
+  return topologySvg(topo, title);
+}
