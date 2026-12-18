@@ -237,6 +237,16 @@ export const change: Translation<typeof en> = {
       `Dieser Schritt ist im Ziel anders. Nur der Unterschied steht hier: die Zeilen, die jetzt auszuführen sind, und die nicht mehr geplanten als Kommentar; eine Datei steht ganz da. Was schon besteht, wird geändert (pvesh set oder in der GUI), nicht ein zweites Mal angelegt. Der Schritt wie geplant: ${detail}`,
     removed: (line) => `# nicht mehr geplant: ${line}`,
   },
+  mtu: {
+    switchTitle: 'Jumbo Frames auf den Switch-Ports erlauben',
+    switchDetail:
+      'Bevor ein Server MTU 9000 nutzt: die MTU dieser Ports auf das Maximum des Switches setzen (oft 9216), auf beiden Switches; bei einem LACP-Bond auf seinem Port-Channel. Ein Switch-Port mit größerer MTU als sein Server schadet nicht.',
+    switchLine: (sw, port, bond, host) =>
+      `# Switch ${sw}, ${port}${bond ? ` (${bond})` : ''} zu ${host}: MTU 9216 (oder das Maximum des Switches)`,
+    checkTitle: (mtu) => `MTU ${mtu} durchgängig prüfen`,
+    checkDetail: (mtu, size) =>
+      `Sobald jeder Server sein neues Netzwerk hat: von jedem Server ein Ping mit ${size} Bytes (MTU ${mtu} minus 28 Bytes Header), der nicht fragmentiert werden darf, zu jedem anderen Server in jedem Netz, das sich ändert. Jeder Ping muss antworten.${mtu > 1500 ? ' „Message too long“ oder keine Antwort heißt, ein Server oder Switch-Port hat noch die alte MTU.' : ''}`,
+  },
   vlans: {
     trunkLine: (sw, host, port, bond, vlans) =>
       `# Switch ${sw}, ${port}${bond ? ` (${bond})` : ''} zu ${host}: VLAN ${vlans}`,

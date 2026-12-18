@@ -235,6 +235,16 @@ export const change = {
       `This step is different in the target. Only the difference is listed: the lines to run now, and the lines no longer planned as comments; a file is shown whole. Objects that exist already are changed (pvesh set, or in the GUI), not created a second time. The step as planned: ${detail}`,
     removed: (line: string) => `# no longer planned: ${line}`,
   },
+  mtu: {
+    switchTitle: 'Allow jumbo frames on the switch ports',
+    switchDetail:
+      'Before any server uses MTU 9000: set the MTU of these ports to the switch maximum (often 9216), on both switches; for an LACP bond on its port-channel. A switch port with a larger MTU than its server harms nothing.',
+    switchLine: (sw: string, port: string, bond: string, host: string) =>
+      `# switch ${sw}, ${port}${bond ? ` (${bond})` : ''} to ${host}: MTU 9216 (or the switch maximum)`,
+    checkTitle: (mtu: number) => `Check MTU ${mtu} end to end`,
+    checkDetail: (mtu: number, size: number) =>
+      `Once every server has its new network: from each server, a ping of ${size} bytes (MTU ${mtu} less 28 bytes of headers) that must not be fragmented, to every other server on each network that changes. Every ping must answer.${mtu > 1500 ? ' “Message too long” or no answer means a server or switch port still has the old MTU.' : ''}`,
+  },
   vlans: {
     trunkLine: (sw: string, host: string, port: string, bond: string, vlans: string) =>
       `# switch ${sw}, ${port}${bond ? ` (${bond})` : ''} to ${host}: VLAN ${vlans}`,

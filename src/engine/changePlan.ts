@@ -361,6 +361,7 @@ export function buildChangePlan(
 
   const removes = gone.length ? removeSteps(gone) : [];
   const trunks = trunkSteps();
+  const mtu = mtuSteps();
   const repair = change.repair ? repairSteps(change.repair) : [];
   // A QDevice has to go before servers join or leave, and is set up again afterwards.
   const membership =
@@ -407,7 +408,9 @@ export function buildChangePlan(
     ...repair,
     ...upgrade,
     ...trunks.add,
+    ...mtu.switch,
     ...networkSteps(),
+    ...mtu.check,
     ...vlanSteps(),
     ...trunks.remove,
     ...(serverRepair ? [] : qdeviceOff),
@@ -470,6 +473,70 @@ export function buildChangePlan(
           ]
         : [],
     };
+  }
+
+  /**
+   * Jumbo frames on or off (v1.9 item 5). Raising: the switch ports first, since a switch
+   * with a larger MTU than its servers harms nothing; the servers one at a time (item 3);
+   * then every server pings every other on those networks with a full-size frame that must
+   * not be fragmented. Lowering: the servers first; the switches may keep their MTU.
+   */
+  function mtuSteps(): { switch: PlanStep[]; check: PlanStep[] } {
+    const x = t.mtu;
+    const c = diff.items.find((i) => i.kind === 'network' && i.change.area === 'mtu');
+    if (!c || c.kind !== 'network' || c.change.area !== 'mtu') return { switch: [], check: [] };
+    const on = c.change.on;
+    const mtuNow = on ? 9000 : 1500;
+    const big = on ? target : before;
+    const bigPlan = on ? plan : planNetwork(before);
+    const roles = [
+      ...new Set(
+        bigPlan.assignments.filter((a) => a.hostAddressed && a.mtu === 9000).map((a) => a.role),
+      ),
+    ];
+    const servers = nodes.filter((n) => allNodes(before).some((m) => m.index === n.index));
+
+    const out: { switch: PlanStep[]; check: PlanStep[] } = { switch: [], check: [] };
+    const ports = switchPortPlan(big, bigPlan);
+    if (on && ports) {
+      const keep = new Set(servers.map((n) => n.hostname));
+      const lines = ports.switches.flatMap((sw) =>
+        [
+          ...new Map(
+            sw.rows
+              .filter((r) => r.mtu === 9000 && keep.has(r.host))
+              .map((r) => [`${r.host}|${r.lag ?? r.port}`, r] as const),
+          ).values(),
+        ].map((r) => x.switchLine(sw.letter, r.lag ?? r.port, r.lag ? r.link : '', r.host)),
+      );
+      if (lines.length)
+        out.switch.push(step('change.mtu.switch', 'prep', x.switchTitle, x.switchDetail, lines));
+    }
+
+    const size = mtuNow - 28;
+    const pings = servers.flatMap((n) => {
+      const targets = servers
+        .filter((m) => m.index !== n.index)
+        .flatMap((m) => roles.map((r) => roleIp(plan, r, m)))
+        .filter((ip): ip is string => ip !== null);
+      return targets.length
+        ? [
+            t.cephAdd.onHost(n.hostname),
+            ...[...new Set(targets)].map((ip) => `ping -M do -s ${size} -c 3 ${ip}`),
+          ]
+        : [];
+    });
+    if (pings.length)
+      out.check.push(
+        step(
+          'change.mtu.check',
+          'network',
+          x.checkTitle(mtuNow),
+          x.checkDetail(mtuNow, size),
+          pings,
+        ),
+      );
+    return out;
   }
 
   /**

@@ -117,6 +117,7 @@ describe('the network safety net (v1.9 item 3)', () => {
       'change.net.pve1',
       'change.net.pve2',
       'change.net.pve3',
+      'change.mtu.check',
     ]);
     const pve2 = steps[1]!;
     const lines = pve2.commands!.split('\n');
@@ -275,6 +276,48 @@ describe('new and removed VLANs and VNets (v1.9 item 4)', () => {
     expect(ids[0]).toBe('change.vlans.switch-add');
     expect(ids.slice(1, 4)).toEqual(['change.net.pve1', 'change.net.pve2', 'change.net.pve3']);
     expect(ids.at(-1)).toBe('change.vlans.switch-remove');
+  });
+});
+
+describe('MTU on a running cluster (v1.9 item 5)', () => {
+  const change = (before: ProjectConfig, target: ProjectConfig) =>
+    buildChangePlan(target, { name: 'test', startedAt: NOW.toISOString(), before }).change;
+  const jumbo = (on: boolean) => {
+    const c = sample('ceph-3-node');
+    c.network.jumboFramesStorage = on;
+    return c;
+  };
+
+  it('raises it: switches first, then each server, then a full-size ping between all', () => {
+    const steps = change(jumbo(false), jumbo(true));
+    expect(steps.map((s) => s.id)).toEqual([
+      'change.mtu.switch',
+      'change.net.pve1',
+      'change.net.pve2',
+      'change.net.pve3',
+      'change.mtu.check',
+    ]);
+    expect(steps[0]!.commands).toMatch(/to pve1: MTU 9216/);
+    const check = steps.at(-1)!.commands!.split('\n');
+    const pings = check.filter((l) => l.startsWith('ping '));
+    expect(pings.every((l) => l.startsWith('ping -M do -s 8972 -c 3 '))).toBe(true);
+    // Each server pings both others on every jumbo network, never itself.
+    const pve1 = check.slice(check.indexOf('# on pve1:') + 1, check.indexOf('# on pve2:'));
+    expect(pve1.length).toBeGreaterThanOrEqual(2);
+    expect(pve1.some((l) => / 10\.\d+\.\d+\.11$/.test(l))).toBe(false);
+    expect(new Set(pve1).size).toBe(pve1.length);
+  });
+
+  it('lowers it: servers first, no switch step, and the check at 1500', () => {
+    const steps = change(jumbo(true), jumbo(false));
+    expect(steps.map((s) => s.id)).toEqual([
+      'change.net.pve1',
+      'change.net.pve2',
+      'change.net.pve3',
+      'change.mtu.check',
+    ]);
+    expect(steps.at(-1)!.commands).toContain('ping -M do -s 1472 -c 3 ');
+    expect(steps.at(-1)!.commands).not.toContain('8972');
   });
 });
 
