@@ -30,7 +30,7 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { ProjectMenu } from './ProjectMenu.tsx';
 
 export type ImportOutcome = { ok: true; name: string } | { ok: false; errors: string[] };
-export type View = 'wizard' | 'output' | 'compare' | 'open';
+export type View = 'wizard' | 'output' | 'compare' | 'open' | 'change';
 
 interface TopBarProps {
   view: View;
@@ -39,6 +39,7 @@ interface TopBarProps {
   onOpenSamples: () => void;
   onLibraryResult: (result: LibraryResult) => void;
   onCompare: () => void;
+  onPlanChange: () => void;
 }
 
 const parseName = zodParser(MetaSchema.shape.name);
@@ -50,6 +51,7 @@ export function TopBar({
   onOpenSamples,
   onLibraryResult,
   onCompare,
+  onPlanChange,
 }: TopBarProps) {
   const name = useProject((s) => s.config.meta.name);
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
@@ -115,7 +117,11 @@ export function TopBar({
         </div>
 
         <div className="flex min-w-72 flex-1 items-center gap-2">
-          <ProjectMenu onResult={onLibraryResult} onCompare={onCompare} />
+          <ProjectMenu
+            onResult={onLibraryResult}
+            onCompare={onCompare}
+            onPlanChange={onPlanChange}
+          />
           <ValidatedInput
             value={name}
             parse={parseName}

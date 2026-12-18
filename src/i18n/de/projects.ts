@@ -68,4 +68,43 @@ export const projects: Translation<typeof en> = {
     stepsDone: (done, total) => `${done} von ${total} erledigt`,
     none: '—',
   },
+  change: {
+    menu: 'Änderung planen…',
+    menuOpen: 'Änderungsplan',
+    banner: (name) => `Änderung „${name}“ ist offen`,
+    bannerText:
+      'Der Wizard bearbeitet jetzt das Ziel: wie der Cluster nach der Änderung aussehen soll. Der Änderungsplan listet, was auf dem laufenden Cluster zu tun ist.',
+    open: 'Änderungsplan öffnen',
+    title: 'Einen laufenden Cluster ändern',
+    intro:
+      'Server hinzufügen oder entfernen, Ceph-Disks ändern oder Proxmox VE aktualisieren, auf einem Cluster mit laufenden Gästen. Das Projekt, wie es jetzt ist, bleibt als Stand vor der Änderung erhalten; du bearbeitest das Projekt zum Ziel, und StrataProx plant den Weg vom einen zum anderen, mit Prüfungen davor und danach.',
+    nameLabel: 'Was ist die Änderung?',
+    namePlaceholder: 'z. B. Einen vierten Server hinzufügen',
+    nameHint: 'Ein kurzer Name; der Stand vorher wird später darunter aufbewahrt.',
+    start: 'Änderung beginnen',
+    started: (date) => `Begonnen ${date}`,
+    editTarget: 'Das Ziel im Wizard bearbeiten',
+    finish: 'Änderung abschließen',
+    finishConfirm:
+      'Die Änderung abschließen? Das Ziel bleibt dein Projekt; der Stand vorher bleibt als eigenes Projekt erhalten.',
+    cancel: 'Änderung abbrechen',
+    cancelConfirm:
+      'Die Änderung abbrechen? Das Projekt geht zurück auf den Stand vorher; der Änderungsplan und seine Häkchen entfallen.',
+    beforeName: (project, change) => `${project} (vor ${change})`,
+    finished: (name) =>
+      `Die Änderung ist abgeschlossen. Der Stand vorher bleibt als „${name}“ erhalten.`,
+    differs: 'Was das Ziel ändert',
+    nothing:
+      'Das Ziel ist noch gleich wie der Cluster. Es im Wizard bearbeiten: Server, Ceph-Disks, die Proxmox-VE-Version, Benutzer, Backups, Benachrichtigungen.',
+    unplanned: 'Auch geändert, aber nicht von StrataProx geplant',
+    stages: {
+      before: {
+        title: 'Vorher',
+        intro: 'Sicherstellen, dass du zurück kannst, und von einem gesunden Cluster aus beginnen.',
+      },
+      change: { title: 'Ändern', intro: 'Ein Schritt pro Unterschied, in dieser Reihenfolge.' },
+      after: { title: 'Nachher', intro: 'Wieder gesund, und so, wie das Ziel sagt.' },
+    },
+    progress: (done, total) => `${done} von ${total} Schritten erledigt`,
+  },
 };

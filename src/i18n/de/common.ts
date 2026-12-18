@@ -121,6 +121,7 @@ const FIXED: Record<string, string> = {
   'Use 1–15 letters, digits, - or _, starting with a letter':
     '1–15 Buchstaben, Ziffern, - oder _, beginnend mit einem Buchstaben',
   'Project name is required': 'Projektname ist erforderlich',
+  'Name the change': 'Die Änderung benennen',
   'Enter an IPv4 address': 'IPv4-Adresse eingeben',
   'Up to 8 lowercase letters or digits, starting with a letter':
     'Bis zu 8 Kleinbuchstaben oder Ziffern, beginnend mit einem Buchstaben',

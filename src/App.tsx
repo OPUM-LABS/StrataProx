@@ -3,6 +3,7 @@ import { HealthSidebar } from './components/layout/HealthSidebar.tsx';
 import { SamplesDialog } from './components/layout/SamplesDialog.tsx';
 import { StepRail } from './components/layout/StepRail.tsx';
 import { TopBar, type ImportOutcome } from './components/layout/TopBar.tsx';
+import { ChangeView } from './components/change/ChangeView.tsx';
 import { CompareView } from './components/compare/CompareView.tsx';
 import { OpenShared } from './components/layout/OpenShared.tsx';
 import { OutputView } from './components/output/OutputView.tsx';
@@ -46,6 +47,7 @@ export default function App() {
   const [importOutcome, setImportOutcome] = useState<ImportOutcome | null>(null);
   const [samplesOpen, setSamplesOpen] = useState(false);
   const [libraryError, setLibraryError] = useState<string | null>(null);
+  const changeName = useProject((s) => s.change?.name ?? null);
   const [welcomeDismissed, setWelcomeDismissed] = useState(
     () => localStorage.getItem(WELCOME_KEY) === 'dismissed',
   );
@@ -85,7 +87,7 @@ export default function App() {
         : null;
   const StepComponent = step ? STEP_COMPONENTS[step] : null;
   // Pages without the step rail and the health sidebar.
-  const fullWidth = route.view === 'compare' || route.view === 'open';
+  const fullWidth = route.view === 'compare' || route.view === 'open' || route.view === 'change';
 
   return (
     <>
@@ -113,6 +115,7 @@ export default function App() {
           onOpenSamples={() => setSamplesOpen(true)}
           onLibraryResult={(r) => setLibraryError(r.ok ? null : r.error)}
           onCompare={() => navigate({ view: 'compare' })}
+          onPlanChange={() => navigate({ view: 'change' })}
         />
 
         <div
@@ -162,6 +165,14 @@ export default function App() {
                 {t.app.restoreErrorBody(BACKUP_KEY, t.common.validationError(restoreError))}
               </Banner>
             )}
+            {changeName && route.view !== 'change' && (
+              <Banner tone="info" title={t.projects.change.banner(changeName)}>
+                <span className="mt-1 mb-1 block">{t.projects.change.bannerText}</span>
+                <Button variant="primary" onClick={() => navigate({ view: 'change' })}>
+                  {t.projects.change.open}
+                </Button>
+              </Banner>
+            )}
             {libraryError && (
               <Banner
                 tone="error"
@@ -204,6 +215,11 @@ export default function App() {
               <OutputView
                 tab={route.tab}
                 onTabChange={(tab) => navigate({ view: 'output', tab })}
+              />
+            ) : route.view === 'change' ? (
+              <ChangeView
+                onEditTarget={() => navigate({ view: 'wizard', step: firstStep })}
+                onDone={(r) => setLibraryError(r.ok ? null : r.error)}
               />
             ) : route.view === 'compare' ? (
               <CompareView

@@ -34,6 +34,8 @@ export type Route =
   | { view: 'wizard'; step: WizardStep }
   | { view: 'output'; tab: OutputTab }
   | { view: 'compare' }
+  /** A change to the running cluster (v1.8 item 4). */
+  | { view: 'change' }
   /** A shared project in the link (see lib/shareLink.ts). */
   | { view: 'open'; payload: string };
 
@@ -44,7 +46,7 @@ export function parseHash(hash: string): Route {
   if (view === 'open') return { view, payload: hash.replace(/^#\/?open\/?/, '') };
   if (view === 'wizard' && isOneOf(WIZARD_STEPS, sub)) return { view, step: sub };
   if (view === 'wizard') return DEFAULT_ROUTE;
-  if (view === 'compare') return { view };
+  if (view === 'compare' || view === 'change') return { view };
   if (view === 'output')
     return {
       view,
@@ -59,6 +61,7 @@ export function parseHash(hash: string): Route {
 
 export function toHash(route: Route): string {
   if (route.view === 'compare') return '#/compare';
+  if (route.view === 'change') return '#/change';
   if (route.view === 'open') return `#/open/${route.payload}`;
   return route.view === 'wizard' ? `#/wizard/${route.step}` : `#/output/${route.tab}`;
 }

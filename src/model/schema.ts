@@ -553,12 +553,27 @@ export const RiskAcceptanceSchema = z.object({
 });
 export type RiskAcceptance = z.infer<typeof RiskAcceptanceSchema>;
 
+/**
+ * A change to a running cluster (PLAN.md v1.8 item 4). While it is open the project is the
+ * target, edited in the wizard; `before` is the project as it was when the change started,
+ * i.e. the cluster as it runs. Ticks of the change plan live in `checklistState` under keys
+ * starting with `change.`.
+ */
+export const ChangeSchema = z.object({
+  name: z.string().trim().min(1, { error: 'Name the change' }).max(80),
+  startedAt: isoDate,
+  before: ProjectConfigSchema,
+});
+export type Change = z.infer<typeof ChangeSchema>;
+
 export const ProjectDataSchema = z.object({
   config: ProjectConfigSchema,
   riskAcceptances: z.record(z.string(), RiskAcceptanceSchema),
   checklistState: z.record(z.string(), z.boolean()),
   /** Collector facts per server, keyed by node number (v1.4; defaults on load). */
   servers: z.record(NodeKeySchema, ServerFactsSchema).default(() => ({})),
+  /** An open change to the running cluster (v1.8; absent = none). */
+  change: ChangeSchema.optional(),
 });
 export type ProjectData = z.infer<typeof ProjectDataSchema>;
 

@@ -1,4 +1,4 @@
-import { Check, Columns2, Copy, FolderOpen, Plus, Trash2 } from 'lucide-react';
+import { Check, Columns2, Copy, FolderOpen, GitCompareArrows, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
@@ -9,6 +9,8 @@ interface ProjectMenuProps {
   /** Called after every change of the open project (to report a failure). */
   onResult: (result: LibraryResult) => void;
   onCompare: () => void;
+  /** Opens the change view (v1.8 item 4). */
+  onPlanChange: () => void;
 }
 
 /**
@@ -16,12 +18,13 @@ interface ProjectMenuProps {
  * variant of the open one, and the comparison. A disclosure: Escape or a click outside
  * closes it and focus goes back to its button.
  */
-export function ProjectMenu({ onResult, onCompare }: ProjectMenuProps) {
+export function ProjectMenu({ onResult, onCompare, onPlanChange }: ProjectMenuProps) {
   const [open, setOpen] = useState(false);
   const index = useLibraryIndex();
   // The open project's name and date are live in the store.
   const liveName = useProject((s) => s.config.meta.name);
   const liveUpdated = useProject((s) => s.config.meta.updatedAt);
+  const changeOpen = useProject((s) => !!s.change);
   const t = useT();
   const p = t.projects;
   const locale = useLocale();
@@ -150,6 +153,15 @@ export function ProjectMenu({ onResult, onCompare }: ProjectMenuProps) {
               }}
             >
               {p.compare}
+            </MenuAction>
+            <MenuAction
+              icon={<GitCompareArrows className="h-4 w-4" />}
+              onClick={() => {
+                close(false);
+                onPlanChange();
+              }}
+            >
+              {changeOpen ? p.change.menuOpen : p.change.menu}
             </MenuAction>
           </div>
           <p className="px-2 pb-1 text-xs text-slate-600 dark:text-slate-400">{p.stored}</p>

@@ -1,4 +1,5 @@
 import { bom } from './bom.ts';
+import { change } from './change.ts';
 import { firewall } from './firewall.ts';
 import { checklist } from './checklist.ts';
 import { clusterScript } from './clusterScript.ts';
@@ -16,6 +17,7 @@ import type { Translation } from '../../types.ts';
 
 export const engine: Translation<typeof en> = {
   bom,
+  change,
   firewall,
   checklist,
   clusterScript,

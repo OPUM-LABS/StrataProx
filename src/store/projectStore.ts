@@ -84,6 +84,16 @@ export interface ProjectState extends ProjectData {
   setChecklistStep: (stepId: string, done: boolean) => void;
   resetChecklist: () => void;
 
+  /** Starts a change: the project as it is becomes `change.before`, the project the target. */
+  startChange: (name: string) => void;
+  /** Drops the change and puts the project back as it was before it. */
+  cancelChange: () => void;
+  /**
+   * Ends the change: the target stays the project. Returns the project as it was before
+   * (to keep as a variant), or null when no change is open.
+   */
+  finishChange: (beforeName: string) => ProjectData | null;
+
   /** Replaces the whole project (used by JSON import). Input must already be validated. */
   loadProject: (project: ProjectData) => void;
   resetProject: () => void;
@@ -109,7 +119,13 @@ export function pickProjectData(state: ProjectData): ProjectData {
     riskAcceptances: state.riskAcceptances,
     checklistState: state.checklistState,
     servers: state.servers,
+    ...(state.change ? { change: state.change } : {}),
   };
+}
+
+/** Ticks without the change plan's (`change.` keys). */
+function withoutChangeTicks(state: Record<string, boolean>): Record<string, boolean> {
+  return Object.fromEntries(Object.entries(state).filter(([k]) => !k.startsWith('change.')));
 }
 
 export function createProjectStore(storage?: StateStorage, now: () => Date = () => new Date()) {
@@ -347,7 +363,49 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               delete servers[String(node)];
               return { servers };
             }),
-          loadProject: (project) => set({ ...project, restoreError: null }),
+          startChange: (name) =>
+            set((s) =>
+              s.change
+                ? {}
+                : {
+                    change: {
+                      name: name.trim(),
+                      startedAt: now().toISOString(),
+                      before: structuredClone(s.config),
+                    },
+                  },
+            ),
+          cancelChange: () =>
+            set((s) =>
+              s.change
+                ? {
+                    config: s.change.before,
+                    change: undefined,
+                    checklistState: withoutChangeTicks(s.checklistState),
+                  }
+                : {},
+            ),
+          finishChange: (beforeName) => {
+            const s = get();
+            if (!s.change) return null;
+            const at = now().toISOString();
+            const before: ProjectData = {
+              config: {
+                ...structuredClone(s.change.before),
+                meta: {
+                  ...s.change.before.meta,
+                  name: beforeName.trim().slice(0, 80) || s.change.before.meta.name,
+                  updatedAt: at,
+                },
+              },
+              riskAcceptances: structuredClone(s.riskAcceptances),
+              checklistState: withoutChangeTicks(s.checklistState),
+              servers: structuredClone(s.servers),
+            };
+            set({ change: undefined, checklistState: withoutChangeTicks(s.checklistState) });
+            return before;
+          },
+          loadProject: (project) => set({ change: undefined, ...project, restoreError: null }),
           resetProject: () => set({ ...createDefaultProject(now()), restoreError: null }),
           dismissRestoreError: () => set({ restoreError: null }),
         };

@@ -1,0 +1,199 @@
+import { CircleAlert, CircleCheck, Pencil, Undo2 } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
+import { buildChangePlan } from '../../engine/changePlan.ts';
+import { isDone } from '../../engine/deploymentPlan.ts';
+import { MESSAGES, useLocale, useT } from '../../i18n/index.ts';
+import { ChangeSchema } from '../../model/schema.ts';
+import { projectLibrary, type LibraryResult } from '../../store/projectLibrary.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { PlanSteps } from '../output/PlanSteps.tsx';
+import { Banner } from '../ui/Banner.tsx';
+import { Button } from '../ui/Button.tsx';
+
+interface ChangeViewProps {
+  onEditTarget: () => void;
+  onDone: (result: LibraryResult) => void;
+}
+
+/**
+ * A change to the running cluster (PLAN.md v1.8 item 4): start one, see what the target
+ * changes and the plan from Before to After, and finish or cancel it.
+ */
+export function ChangeView({ onEditTarget, onDone }: ChangeViewProps) {
+  const change = useProject((s) => s.change);
+  const t = useT();
+  const c = t.projects.change;
+  const [finished, setFinished] = useState<string | null>(null);
+
+  return (
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
+      <header>
+        <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
+          {change ? change.name : c.menu.replace('…', '')}
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{c.title}</h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{c.intro}</p>
+      </header>
+      {finished && (
+        <Banner tone="success" title={c.finished(finished)} onDismiss={() => setFinished(null)} />
+      )}
+      {change ? (
+        <OpenChange
+          onEditTarget={onEditTarget}
+          onFinished={(name, r) => {
+            onDone(r);
+            if (r.ok) setFinished(name);
+          }}
+        />
+      ) : (
+        <StartChange />
+      )}
+    </div>
+  );
+}
+
+const parseName = ChangeSchema.shape.name;
+
+function StartChange() {
+  const start = useProject((s) => s.startChange);
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const t = useT();
+  const c = t.projects.change;
+  const id = useId();
+  return (
+    <form
+      className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const r = parseName.safeParse(name);
+        if (!r.success) {
+          setError(t.common.validationError(r.error.issues[0]?.message ?? ''));
+          return;
+        }
+        start(r.data);
+      }}
+    >
+      <label htmlFor={id} className="text-sm font-medium">
+        {c.nameLabel}
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <input
+          id={id}
+          value={name}
+          maxLength={80}
+          placeholder={c.namePlaceholder}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={`${id}-hint`}
+          onChange={(e) => {
+            setName(e.target.value);
+            setError(null);
+          }}
+          className="min-w-64 flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+        />
+        <Button type="submit" variant="primary">
+          {c.start}
+        </Button>
+      </div>
+      <p id={`${id}-hint`} className="text-xs text-slate-600 dark:text-slate-400">
+        {error ?? c.nameHint}
+      </p>
+    </form>
+  );
+}
+
+function OpenChange({
+  onEditTarget,
+  onFinished,
+}: {
+  onEditTarget: () => void;
+  onFinished: (beforeName: string, result: LibraryResult) => void;
+}) {
+  const config = useProject((s) => s.config);
+  const change = useProject((s) => s.change)!;
+  const state = useProject((s) => s.checklistState);
+  const cancel = useProject((s) => s.cancelChange);
+  const locale = useLocale();
+  const t = useT();
+  const c = t.projects.change;
+  const e = MESSAGES[locale].engine.change;
+  const plan = useMemo(() => buildChangePlan(config, change, locale), [config, change, locale]);
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const all = [...plan.before, ...plan.change, ...plan.after];
+  const done = all.filter((s) => isDone(state, s.key)).length;
+
+  const stages = [
+    { id: 'before', steps: plan.before, text: c.stages.before },
+    { id: 'change', steps: plan.change, text: c.stages.change },
+    { id: 'after', steps: plan.after, text: c.stages.after },
+  ] as const;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-auto text-sm text-slate-600 dark:text-slate-400">
+          {c.started(date.format(new Date(change.startedAt)))} · {c.progress(done, all.length)}
+        </span>
+        <Button icon={<Pencil className="h-4 w-4" />} onClick={onEditTarget}>
+          {c.editTarget}
+        </Button>
+        <Button
+          variant="primary"
+          icon={<CircleCheck className="h-4 w-4" />}
+          onClick={() => {
+            if (!window.confirm(c.finishConfirm)) return;
+            const name = c.beforeName(change.before.meta.name, change.name);
+            onFinished(name, projectLibrary().finishChange(name));
+          }}
+        >
+          {c.finish}
+        </Button>
+        <Button
+          variant="ghost"
+          icon={<Undo2 className="h-4 w-4" />}
+          onClick={() => window.confirm(c.cancelConfirm) && cancel()}
+        >
+          {c.cancel}
+        </Button>
+      </div>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="text-sm font-semibold">{c.differs}</h2>
+        {plan.change.length === 0 ? (
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{c.nothing}</p>
+        ) : (
+          <ul className="mt-1 list-disc pl-5 text-sm">
+            {plan.change.map((s) => (
+              <li key={s.key}>{s.title}</li>
+            ))}
+          </ul>
+        )}
+        {plan.unplanned.length > 0 && (
+          <>
+            <h3 className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-amber-800 dark:text-amber-300">
+              <CircleAlert className="h-4 w-4" aria-hidden />
+              {c.unplanned}
+            </h3>
+            <ul className="mt-1 list-disc pl-5 text-sm text-slate-700 dark:text-slate-300">
+              {plan.unplanned.map((a) => (
+                <li key={a}>{e.unplanned[a]}</li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      {stages.map((s, i) => (
+        <section key={s.id} aria-labelledby={`change-${s.id}`} className="flex flex-col gap-3">
+          <div>
+            <h2 id={`change-${s.id}`} className="text-lg font-semibold tracking-tight">
+              {i + 1}. {s.text.title}
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400">{s.text.intro}</p>
+          </div>
+          <PlanSteps steps={s.steps} />
+        </section>
+      ))}
+    </>
+  );
+}

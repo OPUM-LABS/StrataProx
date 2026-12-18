@@ -192,6 +192,28 @@ export function createProjectLibrary(
       return open(newId(), project, true);
     },
 
+    /** Adds a project as a new entry without opening it (the state before a change). */
+    keep(project: ProjectData): LibraryResult {
+      try {
+        const id = newId();
+        storage.setItem(projectKey(id), serializeProject(project, now()));
+        commit({ ...index, projects: [...withLive(index), entryOf(id, project)] });
+        return { ok: true };
+      } catch (e) {
+        return fail(e);
+      }
+    },
+
+    /**
+     * Ends the open change (v1.8 item 4): the target stays the open project, and the project
+     * as it was before is kept as its own entry under `beforeName`.
+     */
+    finishChange(beforeName: string): LibraryResult {
+      const before = store.getState().finishChange(beforeName);
+      if (!before) return { ok: false, error: 'No change is open' };
+      return this.keep(before);
+    },
+
     /** A copy of the open project under `name` (a variant to compare), opened right away. */
     duplicate(name: string): LibraryResult {
       const data = structuredClone(pickProjectData(store.getState()));

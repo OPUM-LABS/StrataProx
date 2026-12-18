@@ -184,4 +184,26 @@ describe('project library', () => {
     expect(tabA.read('p1')!.config.meta.name).toBe('X');
     expect(tabA.read('p1')!.config.cluster.nodeCount).not.toBe(5);
   });
+
+  it('keeps the state before a change as its own project when the change is finished', () => {
+    const { lib, store } = setup();
+    store.getState().updateMeta({ name: 'Lab' });
+    store.getState().startChange('Add pve4');
+    store.getState().updateCluster({ nodeCount: 4 });
+    store.getState().setChecklistStep('change.before.backup', true);
+    store.getState().setChecklistStep('cluster.create', true);
+    expect(lib.finishChange('Lab (before Add pve4)')).toEqual({ ok: true });
+
+    const s = store.getState();
+    expect(s.change).toBeUndefined();
+    expect(s.config.cluster.nodeCount).toBe(4);
+    expect(s.checklistState).toEqual({ 'cluster.create': true });
+    const list = lib.list();
+    expect(list.map((p) => p.name)).toEqual(['Lab', 'Lab (before Add pve4)']);
+    const kept = lib.read(list[1]!.id)!;
+    expect(kept.config.cluster.nodeCount).toBe(3);
+    expect(kept.change).toBeUndefined();
+    expect(lib.getIndex().activeId).toBe(list[0]!.id);
+    expect(lib.finishChange('x')).toEqual({ ok: false, error: 'No change is open' });
+  });
 });

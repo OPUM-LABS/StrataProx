@@ -65,4 +65,42 @@ export const projects = {
     stepsDone: (done: number, total: number) => `${done} of ${total} done`,
     none: '—',
   },
+  change: {
+    menu: 'Plan a change…',
+    menuOpen: 'Change plan',
+    banner: (name: string) => `Change “${name}” is open`,
+    bannerText:
+      'The wizard now edits the target: how the cluster should look after the change. The change plan lists what to do on the running cluster.',
+    open: 'Open the change plan',
+    title: 'Change a running cluster',
+    intro:
+      'Add or remove servers, change Ceph disks or upgrade Proxmox VE on a cluster that runs guests. The project as it is now is kept as the state before the change; you edit the project into the target, and StrataProx plans the way from one to the other, with checks before and after.',
+    nameLabel: 'What is the change?',
+    namePlaceholder: 'e.g. Add a fourth server',
+    nameHint: 'A short name; the state before is later kept under it.',
+    start: 'Start the change',
+    started: (date: string) => `Started ${date}`,
+    editTarget: 'Edit the target in the wizard',
+    finish: 'Finish the change',
+    finishConfirm:
+      'Finish the change? The target stays your project; the state before is kept as its own project.',
+    cancel: 'Cancel the change',
+    cancelConfirm:
+      'Cancel the change? The project goes back to how it was before; the change plan and its ticks are dropped.',
+    beforeName: (project: string, change: string) => `${project} (before ${change})`,
+    finished: (name: string) => `The change is finished. The state before is kept as “${name}”.`,
+    differs: 'What the target changes',
+    nothing:
+      'The target is still the same as the cluster. Edit it in the wizard: servers, Ceph disks, the Proxmox VE version, users, backups, notifications.',
+    unplanned: 'Also changed, but not planned by StrataProx',
+    stages: {
+      before: {
+        title: 'Before',
+        intro: 'Make sure you can go back, and start from a healthy cluster.',
+      },
+      change: { title: 'Change', intro: 'One step per difference, in this order.' },
+      after: { title: 'After', intro: 'Healthy again, and as the target says.' },
+    },
+    progress: (done: number, total: number) => `${done} of ${total} steps done`,
+  },
 };
