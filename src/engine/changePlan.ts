@@ -8,6 +8,11 @@ import { evaluate, type Finding } from './rulesEngine.ts';
 import type { FailureScenario } from './failures.ts';
 import { diffNetwork, type ClassifiedChange, type UnplannedNetwork } from './networkChange.ts';
 import {
+  diffStorage,
+  type ClassifiedStorageChange,
+  type UnplannedStorage,
+} from './storageChange.ts';
+import {
   switchPortPlan,
   switchPortTables,
   type SwitchPortPlan,
@@ -41,9 +46,10 @@ export type ChangeItem =
   | { kind: 'qdevice'; setup: boolean }
   | { kind: 'update'; stepId: string; title: string }
   /** A change to the network, with what it can interrupt (v1.9 item 2). */
-  | ({ kind: 'network' } & ClassifiedChange);
+  | ({ kind: 'network' } & ClassifiedChange)
+  | ({ kind: 'storage' } & ClassifiedStorageChange);
 
-export type UnplannedArea = UnplannedNetwork | 'storage' | 'clusterName' | 'downgrade';
+export type UnplannedArea = UnplannedNetwork | UnplannedStorage | 'clusterName' | 'downgrade';
 
 export interface ChangeDiff {
   items: ChangeItem[];
@@ -55,17 +61,6 @@ const UPDATE_PHASES = new Set(['ha', 'backup', 'security', 'alerts']);
 
 const isCluster = (c: ProjectConfig) => c.cluster.deployment === 'cluster';
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-/** Storage settings a running cluster would have to change (OSD layouts are their own item). */
-function storageShape(c: ProjectConfig) {
-  const pool: Record<string, unknown> = { ...c.storage.ceph };
-  // Planned data is sizing only; OSD layouts are their own item.
-  for (const k of ['nodes', 'osdsPerNode', 'osdSizeTb', 'media', 'plannedDataTb']) delete pool[k];
-  // The boot disks matter only to servers still to be installed.
-  const { bootDisk: _bootDisk, ...rest } = c.storage;
-  void _bootDisk;
-  return { ...rest, ceph: pool };
-}
 
 /** What a step does: its commands and files (texts aside). */
 /** What can be replaced in this project (v1.8 item 8), in the order of the choice. */
@@ -129,7 +124,9 @@ export function diffProjects(before: ProjectConfig, after: ProjectConfig): Chang
   const net = diffNetwork(before, after);
   items.push(...net.changes.map((c) => ({ kind: 'network' as const, ...c })));
   unplanned.push(...net.unplanned);
-  if (!same(storageShape(before), storageShape(after))) unplanned.push('storage');
+  const sto = diffStorage(before, after);
+  items.push(...sto.changes.map((c) => ({ kind: 'storage' as const, ...c })));
+  unplanned.push(...sto.unplanned);
   if (
     isCluster(before) &&
     isCluster(after) &&

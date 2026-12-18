@@ -1,3 +1,4 @@
+import type { SpaceCheck, StorageChange, StorageClass } from '../../../engine/storageChange.ts';
 import type { NetworkChange } from '../../../engine/networkChange.ts';
 
 /** Texts of the change plan for a running cluster (src/engine/changePlan.ts, v1.8 item 4). */
@@ -235,6 +236,48 @@ export const change = {
       `This step is different in the target. Only the difference is listed: the lines to run now, and the lines no longer planned as comments; a file is shown whole. Objects that exist already are changed (pvesh set, or in the GUI), not created a second time. The step as planned: ${detail}`,
     removed: (line: string) => `# no longer planned: ${line}`,
   },
+  storage: {
+    cls: {
+      settings: 'Settings only',
+      rewrite: 'Data rewritten',
+      move: 'Data moved',
+    } satisfies Record<StorageClass, string>,
+    clsHint: {
+      settings: 'Nothing moves: the guests keep running on the storage they use.',
+      rewrite:
+        'The data stays where it is, but Ceph copies it anew: slower guests while it rebalances.',
+      move: 'Guest disks move to other storage, one guest at a time, the old copy kept until the guest is checked.',
+    } satisfies Record<StorageClass, string>,
+    osdsPlanned: 'OSD changes are planned below.',
+    pending: 'Not planned by StrataProx yet: do it by hand for now.',
+    describe: (c: StorageChange, primary: Record<string, string>) => {
+      const proto = { iscsi: 'iSCSI', fc: 'Fibre Channel', nfs: 'NFS', smb: 'SMB' } as Record<
+        string,
+        string
+      >;
+      switch (c.area) {
+        case 'primary':
+          return `Primary storage: ${primary[c.from]} → ${primary[c.to]}`;
+        case 'blockProtocol':
+        case 'fileProtocol':
+          return `Protocol: ${proto[c.from]} → ${proto[c.to]}`;
+        case 'multipath':
+          return `Paths to the SAN: ${c.from} → ${c.to}`;
+        case 'replicas':
+          return `Ceph copies of every object: ${c.from} → ${c.to}`;
+        case 'osds':
+          return `OSDs on ${c.hosts.join(', ')}`;
+      }
+    },
+    space: (s: SpaceCheck, tb: (n: number) => string) =>
+      s.state === 'unknown'
+        ? s.reason === 'noData'
+          ? 'Space: unknown. Enter the data the guests hold (Storage step, planned data) to check it.'
+          : 'Space: not checked. StrataProx knows only the space of Ceph; check that the new storage holds the guests.'
+        : s.state === 'ok'
+          ? `Space: fits. ${tb(s.dataTb)} of data, up to ${tb(s.safeTb)} keeps room to heal after a failure.`
+          : `Space: does not fit. ${tb(s.dataTb)} of data, but only ${tb(s.safeTb)} keeps room to heal after a failure${s.full ? ', and Ceph stops writing above 95 %' : ''}. Add disks or servers before you start.`,
+  },
   addresses: {
     hosts: '# write the new /etc/hosts (below)',
     updatecerts: '# its certificate and host key for the new address, on every server',
@@ -394,8 +437,8 @@ export const change = {
       'The server names change: a server in a Proxmox VE cluster cannot be renamed. Keep the names, or replace servers one at a time (Replace a failed server) under the new name.',
     switchVlans:
       'The switches change between VLANs and no VLANs: every network of every server changes at once. Plan it as a new cluster, or keep the switch setting.',
-    storage:
-      'Storage (type, pools, replication, protocols): not planned by StrataProx yet; moving guests to new storage is done by hand (Move disk, storage migration).',
+    storageNetwork:
+      'The storage network (a separate network, or the full mesh and its routing): it changes the cabling and moves the storage traffic. Not planned by StrataProx; with Ceph it moves the monitors too.',
     clusterName:
       'The cluster name: a Proxmox VE cluster cannot be renamed. Keep the old name, or build a new cluster and move the guests.',
     downgrade:

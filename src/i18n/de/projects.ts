@@ -120,6 +120,7 @@ export const projects: Translation<typeof en> = {
     riskierText:
       'Die Architektur-Prüfung findet dies im Ziel, aber nicht im laufenden Cluster. Vor dem Start klären oder bewusst in Kauf nehmen.',
     network: 'Netzwerkänderungen',
+    storage: 'Speicheränderungen',
     order: 'Für das Ziel zu bestellen',
     rules: 'Was die Architektur-Prüfung zum Ziel sagt',
     rulesNew: 'Neu',

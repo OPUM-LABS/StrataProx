@@ -237,6 +237,48 @@ export const change: Translation<typeof en> = {
       `Dieser Schritt ist im Ziel anders. Nur der Unterschied steht hier: die Zeilen, die jetzt auszuführen sind, und die nicht mehr geplanten als Kommentar; eine Datei steht ganz da. Was schon besteht, wird geändert (pvesh set oder in der GUI), nicht ein zweites Mal angelegt. Der Schritt wie geplant: ${detail}`,
     removed: (line) => `# nicht mehr geplant: ${line}`,
   },
+  storage: {
+    cls: {
+      settings: 'Nur Einstellungen',
+      rewrite: 'Daten neu geschrieben',
+      move: 'Daten verschoben',
+    },
+    clsHint: {
+      settings: 'Nichts wird verschoben: die Gäste laufen auf ihrem Speicher weiter.',
+      rewrite:
+        'Die Daten bleiben, wo sie sind, aber Ceph kopiert sie neu: langsamere Gäste während des Ausgleichs.',
+      move: 'Gast-Disks ziehen auf anderen Speicher um, ein Gast nach dem anderen; die alte Kopie bleibt, bis der Gast geprüft ist.',
+    },
+    osdsPlanned: 'OSD-Änderungen sind unten geplant.',
+    pending: 'Noch nicht von StrataProx geplant: vorerst von Hand erledigen.',
+    describe: (c, primary) => {
+      const proto = { iscsi: 'iSCSI', fc: 'Fibre Channel', nfs: 'NFS', smb: 'SMB' } as Record<
+        string,
+        string
+      >;
+      switch (c.area) {
+        case 'primary':
+          return `Primärer Speicher: ${primary[c.from]} → ${primary[c.to]}`;
+        case 'blockProtocol':
+        case 'fileProtocol':
+          return `Protokoll: ${proto[c.from]} → ${proto[c.to]}`;
+        case 'multipath':
+          return `Pfade zum SAN: ${c.from} → ${c.to}`;
+        case 'replicas':
+          return `Ceph-Kopien jedes Objekts: ${c.from} → ${c.to}`;
+        case 'osds':
+          return `OSDs auf ${c.hosts.join(', ')}`;
+      }
+    },
+    space: (s, tb) =>
+      s.state === 'unknown'
+        ? s.reason === 'noData'
+          ? 'Platz: unbekannt. Die Datenmenge der Gäste eintragen (Schritt Speicher, geplante Daten), um ihn zu prüfen.'
+          : 'Platz: nicht geprüft. StrataProx kennt nur den Platz von Ceph; prüfen, dass der neue Speicher die Gäste fasst.'
+        : s.state === 'ok'
+          ? `Platz: passt. ${tb(s.dataTb)} Daten, bis ${tb(s.safeTb)} bleibt Raum zum Heilen nach einem Ausfall.`
+          : `Platz: passt nicht. ${tb(s.dataTb)} Daten, aber nur ${tb(s.safeTb)} lassen Raum zum Heilen nach einem Ausfall${s.full ? ', und über 95 % schreibt Ceph nicht mehr' : ''}. Vor dem Start Disks oder Server ergänzen.`,
+  },
   addresses: {
     hosts: '# die neue /etc/hosts (unten) schreiben',
     updatecerts: '# sein Zertifikat und Host-Schlüssel für die neue Adresse, auf jedem Server',
@@ -388,8 +430,8 @@ export const change: Translation<typeof en> = {
       'Die Servernamen ändern sich: ein Server in einem Proxmox-VE-Cluster kann nicht umbenannt werden. Die Namen behalten oder die Server einzeln unter dem neuen Namen ersetzen (Einen ausgefallenen Server ersetzen).',
     switchVlans:
       'Die Switches wechseln zwischen VLANs und keinen VLANs: jedes Netz jedes Servers ändert sich auf einmal. Als neuen Cluster planen oder die Switch-Einstellung behalten.',
-    storage:
-      'Speicher (Art, Pools, Replikation, Protokolle): noch nicht von StrataProx geplant; Gäste auf neuen Speicher zu verschieben, geschieht von Hand (Disk verschieben, Speichermigration).',
+    storageNetwork:
+      'Das Speichernetz (ein eigenes Netz, oder der Full Mesh und sein Routing): es ändert die Verkabelung und verlegt den Speicherverkehr. Nicht von StrataProx geplant; mit Ceph zieht es auch die Monitore um.',
     clusterName:
       'Der Cluster-Name: Ein Proxmox-VE-Cluster lässt sich nicht umbenennen. Den alten Namen behalten oder einen neuen Cluster bauen und die Gäste umziehen.',
     downgrade:
