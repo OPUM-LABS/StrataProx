@@ -1,3 +1,4 @@
+import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
 import { Check } from 'lucide-react';
 import { stageProgress, type WorkStage } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
@@ -16,11 +17,12 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
   const plan = useDeploymentPlan();
   const state = useProject((s) => s.checklistState);
   const isCluster = plan.nodes.length > 1;
+  const listRef = useScrollCurrentIntoView<HTMLOListElement>(current);
   const t = useT();
 
   return (
     <nav aria-label={t.output.view.sections} className="print:hidden">
-      <ol className="flex gap-1 overflow-x-auto lg:flex-col">
+      <ol ref={listRef} className="flex gap-1 overflow-x-auto lg:flex-col">
         {OUTPUT_TABS.map((tab, i) => {
           const active = tab === current;
           const Icon = STAGE_ICONS[tab];

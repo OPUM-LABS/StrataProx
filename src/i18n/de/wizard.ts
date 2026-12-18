@@ -3,14 +3,6 @@ import type { Translation } from '../types.ts';
 
 export const wizard: Translation<typeof en> = {
   cluster: {
-    deploymentType: 'Bereitstellungsart',
-    howManyHosts: 'Wie viele Proxmox-VE-Hosts?',
-    standaloneLabel: 'Einzelner Knoten',
-    standaloneDescription:
-      'Ein einzelner Host. Kein Corosync, kein Quorum, keine Live-Migration zwischen Hosts.',
-    clusterLabel: 'Cluster mit mehreren Knoten',
-    clusterDescription:
-      'Mit pvecm verbundene Hosts. Gemeinsame Konfiguration (pmxcfs), Live-Migration, optional HA.',
     nodeCount: 'Anzahl Knoten',
     nodeCountHintLarge:
       'Großer Cluster: Corosync braucht eigene, redundante Links und sorgfältiges Tuning.',
@@ -18,10 +10,7 @@ export const wizard: Translation<typeof en> = {
       'Eine ungerade Knotenanzahl (3, 5, 7 …) sichert eine klare Mehrheit ohne QDevice.',
     clusterName: 'Clustername',
     clusterNameHint: 'Max. 15 Zeichen; nach dem Erstellen nicht mehr änderbar.',
-    highAvailability: 'Hochverfügbarkeit',
     haRequired: 'Hochverfügbarkeit (HA) erforderlich',
-    haDescription:
-      'ha-manager startet Gäste nach einem Knotenausfall auf den verbleibenden Knoten neu. Erfordert einen Cluster mit Quorum (≥ 3 Stimmen), Fencing per Watchdog sowie gemeinsamen oder replizierten Speicher.',
     qdeviceAvailable: 'Externes QDevice / Witness verfügbar?',
     qdeviceYes: 'Ja, verfügbar',
     qdeviceNo: 'Nein',
@@ -32,15 +21,9 @@ export const wizard: Translation<typeof en> = {
     qdeviceAddress: 'Witness-IP (QDevice)',
     qdeviceAddressHint: 'Optional. Ergänzt die Befehle in der QDevice-Anleitung und Checkliste.',
     qdeviceAddressPlaceholder: 'z. B. 10.10.10.5',
-    quorumLabel: 'Quorum:',
-    quorumVotes: (votes, withQDevice, needed) =>
-      `${votes} Stimmen${withQDevice ? ' (inkl. QDevice)' : ''}, ${needed} für das Quorum erforderlich — der Cluster übersteht`,
-    nodeFailures: (n) => `${n} ${n === 1 ? 'Knotenausfall' : 'Knotenausfälle'}`,
-    quorumEnd: '.',
     qdeviceGuide: 'Anleitung QDevice & 2-Knoten-HA →',
   },
   network: {
-    nicsTitle: 'Physische NICs pro Knoten',
     nicsDescription:
       'Es wird angenommen, dass alle Knoten dieselben NICs haben. Eine Zeile pro Geschwindigkeitsklasse hinzufügen, z. B. 2× 1 GbE onboard + 2× 10 GbE Steckkarte.',
     nicCountAria: (row) => `Anzahl NICs in Zeile ${row}`,

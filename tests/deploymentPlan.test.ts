@@ -127,3 +127,28 @@ describe('deployment plan', () => {
     expect(planProgress(deployment, state).done).toBe(node.done);
   });
 });
+
+describe('deployment plan per-server wording and files', () => {
+  it('speaks about this server, not every node', () => {
+    for (const locale of ['en', 'de'] as const) {
+      const { deployment } = build(sample('ceph-3-node'), locale);
+      for (const steps of deployment.perNode) {
+        const text = steps.map((s) => `${s.title} ${s.detail}`).join('\n');
+        expect(text).not.toMatch(/every node|each node|jedem Knoten|jeden Knoten|jedes Knotens/);
+      }
+    }
+  });
+
+  it('shows the PVE 9 repository files as files', () => {
+    const config = sample('ceph-3-node');
+    config.meta.pveVersion = 9;
+    config.backup.repository = 'no-subscription';
+    const repos = build(config).deployment.perNode[0]!.find((s) => s.id === 'repos.configure')!;
+    expect(repos.files.map((f) => f.name)).toEqual([
+      '/etc/apt/sources.list.d/proxmox.sources',
+      '/etc/apt/sources.list.d/ceph.sources',
+    ]);
+    expect(repos.files[0]!.code).toContain('Components: pve-no-subscription');
+    expect(repos.commands).not.toContain('Types: deb');
+  });
+});

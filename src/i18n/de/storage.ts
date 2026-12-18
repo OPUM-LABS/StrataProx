@@ -3,7 +3,6 @@ import type { Translation } from '../types.ts';
 
 export const storage: Translation<typeof en> = {
   step: {
-    primaryTitle: 'Primärer VM-Speicher',
     primaryLabel: 'Wo liegen die VM-Disks?',
     primaryDesc: {
       'zfs-replication':
@@ -17,7 +16,6 @@ export const storage: Translation<typeof en> = {
     multipathLabel: 'Pfade zum SAN (Multipath)',
     multipathHint: 'Unabhängige Pfade über getrennte NICs/HBAs und Switches/Fabrics.',
     fileProtocol: 'Dateiprotokoll',
-    bootTitle: 'Boot-/OS-Disks',
     bootLabel: 'Proxmox-VE-Systemdisk',
     bootMirror: 'ZFS-RAID1-Mirror',
     bootMirrorDesc: 'Zwei Disks, im Installer auswählbar. Übersteht einen Disk-Ausfall.',

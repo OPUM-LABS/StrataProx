@@ -24,6 +24,25 @@ const EOF = 'STRATAPROX_EOF';
 const SOURCES = '/etc/apt/sources.list.d';
 const KEYRING = 'Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg';
 
+/** No-subscription repository files of Proxmox VE 9 (deb822), Ceph's only with Ceph. */
+export function pve9RepoFiles(ceph: boolean): { path: string; content: string }[] {
+  const file = (name: string, uri: string, component: string) => ({
+    path: `${SOURCES}/${name}`,
+    content:
+      [
+        'Types: deb',
+        `URIs: http://download.proxmox.com/debian/${uri}`,
+        'Suites: trixie',
+        `Components: ${component}`,
+        KEYRING,
+      ].join('\n') + '\n',
+  });
+  return [
+    file('proxmox.sources', 'pve', 'pve-no-subscription'),
+    ...(ceph ? [file('ceph.sources', 'ceph-squid', 'no-subscription')] : []),
+  ];
+}
+
 /** Single-quote a value for bash. */
 export function sq(s: string): string {
   return `'${s.replace(/'/g, `'\\''`)}'`;
@@ -207,32 +226,12 @@ export function renderSetupScript(
     const suite = pve === 9 ? 'trixie' : 'bookworm';
     out.push('BEFORE=${#PENDING[@]}');
     if (pve === 9) {
+      const [pveRepo, cephRepo] = pve9RepoFiles(ceph);
       out.push(
-        ...heredoc(
-          `${SOURCES}/proxmox.sources`,
-          [
-            'Types: deb',
-            'URIs: http://download.proxmox.com/debian/pve',
-            `Suites: ${suite}`,
-            'Components: pve-no-subscription',
-            KEYRING,
-          ].join('\n'),
-        ),
+        ...heredoc(pveRepo!.path, pveRepo!.content),
         `disable_enterprise ${SOURCES}/pve-enterprise.sources`,
       );
-      if (ceph)
-        out.push(
-          ...heredoc(
-            `${SOURCES}/ceph.sources`,
-            [
-              'Types: deb',
-              'URIs: http://download.proxmox.com/debian/ceph-squid',
-              `Suites: ${suite}`,
-              'Components: no-subscription',
-              KEYRING,
-            ].join('\n'),
-          ),
-        );
+      if (cephRepo) out.push(...heredoc(cephRepo.path, cephRepo.content));
       else out.push(`disable_enterprise ${SOURCES}/ceph.sources`);
     } else {
       out.push(

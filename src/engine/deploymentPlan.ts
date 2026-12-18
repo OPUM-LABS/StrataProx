@@ -13,7 +13,7 @@ import {
   roleIp,
   type NodeInfo,
 } from './networkRenderer.ts';
-import { renderSetupScript, type SetupScript } from './setupScript.ts';
+import { pve9RepoFiles, renderSetupScript, type SetupScript } from './setupScript.ts';
 
 /**
  * Deployment plan as one ordered path (PLAN.md v1.2 item 8):
@@ -86,6 +86,7 @@ export function buildDeploymentPlan(
   const steps = generateChecklist(config, plan, locale);
   const nodes = allNodes(config);
   const ct = MESSAGES[locale].engine.checklist;
+  const per = ct.perServer;
   const fabric = renderSdnFabricSteps(config, plan, locale);
   const byStage = (stage: WorkStage) => steps.filter((s) => stageOf(s, fabric !== null) === stage);
 
@@ -112,13 +113,46 @@ export function buildDeploymentPlan(
       switch (s.id) {
         case 'install.nodes': {
           step.title = ct['install.nodes'].title(n.hostname);
+          step.detail = per.installDetail(config.storage.bootDisk);
           const line = s.commands
             ?.split('\n')
             .find((l) => l.startsWith(`# ${n.fqdn} `) || l === `# ${n.fqdn}`);
           step.commands = line;
           break;
         }
+        case 'repos.configure':
+          if (config.backup.repository === 'no-subscription') {
+            step.detail = per.reposNoSub;
+            if (config.meta.pveVersion === 9) {
+              // deb822 files are files, not commands: show them as such.
+              const ceph = config.storage.primary === 'ceph';
+              for (const f of pve9RepoFiles(ceph)) {
+                step.files.push({
+                  name: f.path,
+                  code: f.content,
+                  download: f.path.split('/').at(-1)!,
+                });
+              }
+              step.commands = [
+                ct['repos.configure'].disableEnterprise,
+                '# /etc/apt/sources.list.d/pve-enterprise.sources',
+                ...(ceph ? [] : ['# /etc/apt/sources.list.d/ceph.sources']),
+              ].join('\n');
+            }
+          } else {
+            step.detail = per.reposSub;
+            step.commands = step.commands?.replace(
+              ct['repos.configure'].subComment,
+              per.subComment,
+            );
+          }
+          break;
+        case 'repos.time':
+          step.detail = per.time;
+          break;
         case 'network.deploy':
+          step.title = per.deployTitle;
+          step.detail = per.deployDetail;
           step.files.push({
             name: '/etc/network/interfaces',
             code: renderInterfaces(config, plan, n, locale),
@@ -126,6 +160,7 @@ export function buildDeploymentPlan(
           });
           break;
         case 'network.hosts':
+          step.detail = per.hostsDetail;
           step.files.push({ name: '/etc/hosts', code: hosts, download: 'hosts' });
           break;
         case 'network.mtu': {
@@ -136,6 +171,7 @@ export function buildDeploymentPlan(
         case 'network.mesh': {
           const frr = renderFrr(plan, n, config, locale);
           if (frr) {
+            step.detail = per.frrDetail;
             step.files.push(
               {
                 name: '/etc/frr/frr.conf',

@@ -1,3 +1,4 @@
+import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
@@ -12,11 +13,12 @@ interface StepRailProps {
 /** Vertical step list on large screens, horizontal scrollable stepper on small ones. */
 export function StepRail({ current, onSelect }: StepRailProps) {
   const { byStep } = useEvaluation();
+  const listRef = useScrollCurrentIntoView<HTMLOListElement>(current);
   const t = useT();
   const { rail } = useOutcomes();
   return (
     <nav aria-label={t.app.wizardSteps} className="print:hidden">
-      <ol className="flex gap-1 overflow-x-auto lg:flex-col">
+      <ol ref={listRef} className="flex gap-1 overflow-x-auto lg:flex-col">
         {STEP_META.map((step, i) => {
           const active = step.id === current;
           const Icon = step.icon;

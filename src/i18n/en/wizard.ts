@@ -4,24 +4,13 @@ import type { WizardStep } from '../../lib/hashNav.ts';
 /** English texts — namespace "wizard". Keys are referenced as t.wizard.<key>. */
 export const wizard = {
   cluster: {
-    deploymentType: 'Deployment type',
-    howManyHosts: 'How many Proxmox VE hosts?',
-    standaloneLabel: 'Standalone node',
-    standaloneDescription:
-      'A single host. No Corosync, no quorum, no live migration between hosts.',
-    clusterLabel: 'Multi-node cluster',
-    clusterDescription:
-      'Hosts joined with pvecm. Shared configuration (pmxcfs), live migration, optional HA.',
     nodeCount: 'Number of nodes',
     nodeCountHintLarge:
       'Large cluster: Corosync needs dedicated, redundant links and careful tuning.',
     nodeCountHintOdd: 'Odd node counts (3, 5, 7…) keep a clear majority without a QDevice.',
     clusterName: 'Cluster name',
     clusterNameHint: 'Max. 15 characters; cannot be changed after creation.',
-    highAvailability: 'High availability',
     haRequired: 'High Availability (HA) required',
-    haDescription:
-      'ha-manager restarts guests on surviving nodes after a node failure. Needs a quorate cluster (≥ 3 votes), fencing via watchdog, and shared or replicated storage.',
     qdeviceAvailable: 'External QDevice / witness available?',
     qdeviceYes: 'Yes, available',
     qdeviceNo: 'No',
@@ -32,15 +21,9 @@ export const wizard = {
     qdeviceAddress: 'Witness (QDevice) IP',
     qdeviceAddressHint: 'Optional. Fills the commands in the QDevice guide and checklist.',
     qdeviceAddressPlaceholder: 'e.g. 10.10.10.5',
-    quorumLabel: 'Quorum:',
-    quorumVotes: (votes: number, withQDevice: boolean, needed: number) =>
-      `${votes} votes${withQDevice ? ' (incl. QDevice)' : ''}, ${needed} needed for quorum — the cluster survives`,
-    nodeFailures: (n: number) => `${n} node failure${n === 1 ? '' : 's'}`,
-    quorumEnd: '.',
     qdeviceGuide: 'QDevice & 2-node HA guide →',
   },
   network: {
-    nicsTitle: 'Physical NICs per node',
     nicsDescription:
       'All nodes are assumed to have the same NICs. Add one row per speed class, e.g. 2× 1 GbE onboard + 2× 10 GbE add-in card.',
     nicCountAria: (row: number) => `Number of NICs in row ${row}`,

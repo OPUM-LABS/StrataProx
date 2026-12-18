@@ -9,10 +9,10 @@ export const common: Translation<typeof en> = {
   num: (formatted) => formatted.replace(/(\d)\.(\d)/g, '$1,$2'),
   validationError: (message: string) => translateValidation(message),
   steps: {
-    cluster: { title: 'Cluster & Compute', summary: 'Knoten, HA und Quorum' },
-    network: { title: 'Netzwerk', summary: 'NICs, Switches und VLANs' },
-    storage: { title: 'Speicher', summary: 'Primärer Speicher und Bootdisks' },
-    backup: { title: 'Backup & Betrieb', summary: 'Backups, Repositories und Funktionen' },
+    cluster: { title: 'Cluster & Compute' },
+    network: { title: 'Netzwerk' },
+    storage: { title: 'Speicher' },
+    backup: { title: 'Backup & Betrieb' },
   },
   glossary: {
     qdevice:

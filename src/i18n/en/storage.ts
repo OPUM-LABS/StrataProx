@@ -1,7 +1,6 @@
 /** English texts — namespace "storage". Keys are referenced as t.storage.<key>. */
 export const storage = {
   step: {
-    primaryTitle: 'Primary VM storage',
     primaryLabel: 'Where do VM disks live?',
     primaryDesc: {
       'zfs-replication':
@@ -15,7 +14,6 @@ export const storage = {
     multipathLabel: 'Paths to the SAN (multipath)',
     multipathHint: 'Independent paths via separate NICs/HBAs and switches/fabrics.',
     fileProtocol: 'File protocol',
-    bootTitle: 'Boot / OS disks',
     bootLabel: 'Proxmox VE system disk',
     bootMirror: 'ZFS RAID1 mirror',
     bootMirrorDesc: 'Two disks, selectable in the installer. Survives a disk failure.',

@@ -20,10 +20,10 @@ export const common = {
   num: (formatted: string): string => formatted,
   validationError: (message: string): string => message,
   steps: {
-    cluster: { title: 'Cluster & Compute', summary: 'Nodes, HA and quorum' },
-    network: { title: 'Networking', summary: 'NICs, switches and VLANs' },
-    storage: { title: 'Storage', summary: 'Primary storage and boot disks' },
-    backup: { title: 'Backup & Operations', summary: 'Backups, repos and features' },
+    cluster: { title: 'Cluster & Compute' },
+    network: { title: 'Networking' },
+    storage: { title: 'Storage' },
+    backup: { title: 'Backup & Operations' },
   },
   /** One-sentence explanations behind dotted terms (ui/Term.tsx). */
   glossary: {

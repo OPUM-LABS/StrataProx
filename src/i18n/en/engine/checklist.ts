@@ -332,4 +332,25 @@ export const checklist = {
     detail:
       'Export this plan as Markdown/PDF, include accepted risks, and store credentials, subscription keys and encryption keys in your password vault.',
   },
+
+  /**
+   * Wording for the deployment plan's "Per server" stage, where a step is shown once per
+   * server with that server's own files (the Markdown export keeps the texts above).
+   */
+  perServer: {
+    installDetail: (bootDisk: BootDisk) =>
+      `Target disk: ${BOOT_TARGET[bootDisk]}. Use this server’s FQDN and management IP (below); the installer creates a simple vmbr0 that the generated network config replaces later.`,
+    reposNoSub:
+      'Disable the enterprise repository and enable pve-no-subscription (GUI: Node → Updates → Repositories).',
+    reposSub:
+      'Upload this server’s subscription key (GUI: Node → Subscription); the enterprise repository is enabled by default.',
+    subComment: '# this server’s own key',
+    time: 'Proxmox VE uses chrony. This server should show a synchronized source with a small offset.',
+    deployTitle: 'Deploy /etc/network/interfaces',
+    deployDetail:
+      'This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.',
+    hostsDetail: 'Add the block below on this server so names resolve even when DNS is down.',
+    frrDetail:
+      'Install FRR, enable the routing daemon, deploy this server’s frr.conf (below) and restart FRR.',
+  },
 };

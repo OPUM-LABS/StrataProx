@@ -335,4 +335,22 @@ export const checklist: Translation<typeof en> = {
     detail:
       'Diesen Plan als Markdown/PDF exportieren, akzeptierte Risiken beilegen und Zugangsdaten, Subscription-Keys und Verschlüsselungsschlüssel im Passwort-Tresor ablegen.',
   },
+
+  perServer: {
+    installDetail: (bootDisk) =>
+      `Zieldisk: ${BOOT_TARGET[bootDisk]}. FQDN und Management-IP dieses Servers verwenden (unten); der Installer legt eine einfache vmbr0 an, die später durch die generierte Netzwerkkonfiguration ersetzt wird.`,
+    reposNoSub:
+      'Das Enterprise-Repository deaktivieren und pve-no-subscription aktivieren (GUI: Knoten → Updates → Repositories).',
+    reposSub:
+      'Den Subscription-Key dieses Servers hochladen (GUI: Knoten → Subscription); das Enterprise-Repository ist standardmäßig aktiv.',
+    subComment: '# eigener Key dieses Servers',
+    time: 'Proxmox VE verwendet chrony. Dieser Server sollte eine synchronisierte Quelle mit kleinem Offset anzeigen.',
+    deployTitle: '/etc/network/interfaces einspielen',
+    deployDetail:
+      'Die eigene Datei dieses Servers steht unten. Über die Konsole oder das BMC anwenden, nicht über eine SSH-Sitzung auf dem Interface, das gerade geändert wird.',
+    hostsDetail:
+      'Den Block unten auf diesem Server eintragen, damit Namen auch bei ausgefallenem DNS aufgelöst werden.',
+    frrDetail:
+      'FRR installieren, den Routing-Daemon aktivieren, die frr.conf dieses Servers (unten) einspielen und FRR neu starten.',
+  },
 };
