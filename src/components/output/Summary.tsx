@@ -22,6 +22,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { ScoreRing } from '../health/ScoreRing.tsx';
 import { SEVERITY_STYLE } from '../health/severity.ts';
 import { TopologyDiagram } from '../topology/TopologyDiagram.tsx';
+import { TopologyExpand } from '../topology/TopologyExpand.tsx';
 
 const HA_STYLE = {
   'not-requested': { icon: ShieldCheck, cls: 'text-slate-600 dark:text-slate-400' },
@@ -104,7 +105,10 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
       </div>
 
       <Card title={t.output.summary.topology}>
-        <div className="print:hidden">
+        <div className="flex flex-col gap-2 print:hidden">
+          <div className="flex justify-end">
+            <TopologyExpand />
+          </div>
           <TopologyDiagram />
         </div>
         {/* In print, the same layout as a light picture that fits one page. */}

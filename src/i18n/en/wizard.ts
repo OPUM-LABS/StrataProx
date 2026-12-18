@@ -34,6 +34,9 @@ export const wizard = {
     qdeviceAddressHint: 'Optional. Fills the commands in the QDevice guide and checklist.',
     qdeviceAddressPlaceholder: 'e.g. 10.10.10.5',
     qdeviceGuide: 'QDevice & 2-node HA guide →',
+    qdeviceDualLabel: 'QDevice on both switches',
+    qdeviceDualDescription:
+      'A second NIC on the other switch: a switch failure does not cost the tie-break vote.',
     sites: {
       title: 'Sites',
       description:
@@ -434,6 +437,9 @@ export const wizard = {
     vmDescription: 'Cheap, but lost together with the cluster.',
     remoteLabel: 'Remote / offsite',
     remoteDescription: 'Different site or hosted PBS.',
+    dualUplinkLabel: 'Backup server on both switches',
+    dualUplinkDescription:
+      'A second NIC on the other switch: a switch failure does not cut off the backup server.',
     offsiteLabel: 'Offsite copy (3-2-1 rule)',
     offsitePbs: 'A second PBS (or tape/S3 target) at another location, fed by PBS sync jobs.',
     offsiteOther: 'Backup copy job to a second location or cloud repository.',
@@ -510,6 +516,8 @@ export const wizard = {
       'One bridge carries many VLANs; set the VLAN tag per VM NIC instead of one bridge per VLAN.',
   },
   topology: {
+    expand: 'Full-width view',
+    closeExpanded: 'Close',
     title: 'Live topology',
     collapsedHint: 'Updates as you change options',
     hint: {

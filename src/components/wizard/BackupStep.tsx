@@ -1,4 +1,5 @@
 import { roleSubnet } from '../../engine/networkRenderer.ts';
+import { backupHosts } from '../../engine/switchFailure.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
@@ -24,6 +25,11 @@ const parseMailto = zodParser(NotificationsSchema.shape.mailto);
 export function BackupStep() {
   const backup = useProject((s) => s.config.backup);
   const update = useProject((s) => s.updateBackup);
+  const config = useProject((s) => s.config);
+  // A second NIC on the other switch: needs two switches and a backup host on site.
+  const canDualUplink =
+    config.network.switch.redundantSwitches &&
+    backupHosts(config).some((h) => h === 'veeam' || backup.pbsPlacement !== 'remote');
   const updateFeatures = useProject((s) => s.updateFeatures);
   const operations = useProject((s) => s.config.operations);
   const updateOperations = useProject((s) => s.updateOperations);
@@ -106,6 +112,17 @@ export function BackupStep() {
                     description: b.remoteDescription,
                   },
                 ]}
+              />
+            </PanelRow>
+          )}
+          {canDualUplink && (
+            <PanelRow cols={1}>
+              <Toggle
+                field="backup.dualUplink"
+                label={b.dualUplinkLabel}
+                description={b.dualUplinkDescription}
+                checked={backup.dualUplink}
+                onChange={(dualUplink) => update({ dualUplink })}
               />
             </PanelRow>
           )}

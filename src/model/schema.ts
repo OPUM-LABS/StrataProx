@@ -173,6 +173,12 @@ export const ClusterSchema = z.object({
   qdevice: z.enum(['none', 'available']),
   /** IPv4 of the QDevice/witness host; empty = not decided yet (guides show a placeholder). */
   qdeviceAddress: z.union([z.ipv4({ error: 'Enter an IPv4 address' }), z.literal('')]).default(''),
+  /**
+   * The QDevice host has a second NIC on the other switch, so a switch failure does not cost
+   * the tie-break vote. Only with redundant switches, and the default there
+   * (`quorum.qdevice-single-uplink` warns without it). Added in v1.13.
+   */
+  qdeviceDualUplink: z.boolean().default(true),
   clusterName,
   /** Added in v1.3; older projects get "not specified" on load. */
   compute: ComputeSchema.default(() => ({ ...DEFAULT_COMPUTE })),
@@ -488,6 +494,12 @@ export const BackupSchema = z.object({
   solution: BackupSolutionSchema,
   pbsPlacement: z.enum(['dedicated', 'vm', 'remote']),
   offsiteCopy: z.boolean(),
+  /**
+   * The backup server (a PBS of its own, or Veeam) has a second NIC on the other switch, so a
+   * switch failure does not cut it off. Only with redundant switches, and the default there
+   * (`backup.single-uplink` warns without it). Added in v1.13.
+   */
+  dualUplink: z.boolean().default(true),
   /** When the backup job runs (Proxmox calendar event). Added in v1.7 (defaults on load). */
   schedule: CalendarEventSchema.default('21:00'),
   retention: RetentionSchema.default(() => ({ ...DEFAULT_RETENTION })),

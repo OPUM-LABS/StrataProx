@@ -67,10 +67,16 @@ const SUBTEXT = 'fill-slate-500 dark:fill-slate-400';
 interface Props {
   /** Highlight the elements a wizard step controls; null shows everything evenly. */
   focus?: WizardStep | null;
+  /**
+   * Lay the diagram out for this width and scale the drawing to the space it gets, so a big
+   * view shows bigger blocks rather than the same blocks further apart. Without it the
+   * layout follows the real width, so text keeps its size in the narrow wizard column.
+   */
+  layoutWidth?: number;
 }
 
 /** Live topology of the planned cluster, redrawn from the store on every change. */
-export function TopologyDiagram({ focus = null }: Props) {
+export function TopologyDiagram({ focus = null, layoutWidth }: Props) {
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
@@ -81,7 +87,7 @@ export function TopologyDiagram({ focus = null }: Props) {
   const setFailure = useFailure((s) => s.setScenario);
   useLayoutEffect(() => {
     const el = figure.current;
-    if (!el) return;
+    if (!el || layoutWidth) return;
     const measure = () => {
       const w = Math.round(el.clientWidth);
       // Only re-layout on a real change (scrollbars can make it flicker by a pixel or two).
@@ -91,15 +97,33 @@ export function TopologyDiagram({ focus = null }: Props) {
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [layoutWidth]);
+  const layout = layoutWidth ?? width;
   const topo = useMemo(
-    () => buildTopology(config, plan, locale, { width, failure }),
-    [config, plan, locale, width, failure],
+    () => buildTopology(config, plan, locale, { width: layout, failure }),
+    [config, plan, locale, layout, failure],
   );
   const t = useT();
 
+  // In a scaled view, the legend, failure buttons and report grow with the drawing.
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [zoom, setZoom] = useState(1);
+  useLayoutEffect(() => {
+    const el = svgRef.current;
+    if (!el || !layoutWidth) return;
+    const measure = () => {
+      const scale = Math.min(el.clientWidth / topo.width, el.clientHeight / topo.height);
+      if (scale > 0) setZoom(Math.round(Math.min(1.6, Math.max(1, scale)) * 20) / 20);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [layoutWidth, topo.width, topo.height]);
+
   // Highlighting: a link under the pointer wins over a previewed (hovered or focused)
-  // legend entry, which wins over the pinned one. Without any, the wizard step's focus dims.
+  // legend entry, which wins over the pinned one. Without any, the wizard step's focus dims
+  // (not while a failure is simulated).
   const [pinnedTone, setPinned] = useState<Traffic | null>(null);
   const [preview, setPreview] = useState<Traffic | null>(null);
   const [hoverLink, setHoverLink] = useState<string | null>(null);
@@ -118,7 +142,8 @@ export function TopologyDiagram({ focus = null }: Props) {
       if (!part.link && trafficOf(part).length === 0) return 'opacity-100';
       return lit(part) ? 'opacity-100' : 'opacity-15';
     }
-    return focus && !part.steps.includes(focus) ? 'opacity-25' : 'opacity-100';
+    // A simulated failure shows everything it touches, whatever the step.
+    return focus && !failure && !part.steps.includes(focus) ? 'opacity-25' : 'opacity-100';
   };
   const portShade = (part: Carries & { tone: Tone }) => shade({ ...part, steps: ['network'] });
   const rowShade = (part: Carries & { tone: Tone }) =>
@@ -127,8 +152,9 @@ export function TopologyDiagram({ focus = null }: Props) {
   return (
     <figure ref={figure} className="flex flex-col gap-2">
       <svg
+        ref={svgRef}
         viewBox={`0 0 ${topo.width} ${topo.height}`}
-        className="h-auto w-full font-sans"
+        className={`h-auto w-full font-sans ${layoutWidth ? 'max-h-[60vh]' : ''}`}
         role="img"
         aria-label={t.wizard.topology.diagramAria(topo.caption)}
         // One handler for the whole drawing: whatever carries a link highlights it.
@@ -191,7 +217,10 @@ export function TopologyDiagram({ focus = null }: Props) {
           <Node key={n.id} node={n} portShade={portShade} rowShade={rowShade} />
         ))}
       </svg>
-      <figcaption className="flex flex-col gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+      <figcaption
+        className="flex flex-col gap-1.5 text-[11px] text-slate-600 dark:text-slate-400"
+        style={zoom !== 1 ? { zoom } : undefined}
+      >
         <span>{topo.caption}</span>
         {topo.legend.length > 0 && (
           <div

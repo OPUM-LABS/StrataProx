@@ -80,6 +80,8 @@ export const topology: Translation<typeof en> = {
     fails: (letter) => `Switch ${letter} fällt aus`,
     failsSingle: 'Der Switch fällt aus',
     failedSub: 'ausgefallen',
+    unreachableSub: 'nicht erreichbar',
+    syncStoppedSub: 'Sync gestoppt',
     laneDown: 'ausgefallen',
     laneDegraded: (left, total) => `${left} von ${total} Ports übrig`,
     replace: 'Den Ersatz planen',
@@ -104,8 +106,12 @@ export const topology: Translation<typeof en> = {
     backupNetworkDown: (link) => `${link} ist ausgefallen: Backups stehen.`,
     qdeviceDown: (letter) =>
       `Das QDevice (an Switch ${letter}) ist nicht erreichbar: keine Tie-Break-Stimme, bis es zurück ist.`,
+    qdeviceOtherSwitch: (letter) =>
+      `Das QDevice behält seine Stimme über seine NIC an Switch ${letter}.`,
     backupHostDown: (letter) =>
       `Der Backup-Server (an Switch ${letter}) ist nicht erreichbar: Backups pausieren.`,
+    backupHostOtherSwitch: (letter) =>
+      `Der Backup-Server läuft über seine NIC an Switch ${letter} weiter.`,
     degraded: (link, left, total) =>
       `${link} läuft auf ${left} von ${total} Ports: weniger Bandbreite, keine weitere Redundanz.`,
     meshUnaffected: 'Das Full Mesh nutzt keine Switches: Ceph läuft weiter.',

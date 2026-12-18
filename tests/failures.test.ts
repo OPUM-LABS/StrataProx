@@ -121,6 +121,80 @@ describe('failure simulations', () => {
   });
 
   describe('in the diagram', () => {
+    it('keeps a QDevice with a NIC on each switch voting', () => {
+      const c = sample('homelab-2-node');
+      c.network.switch.redundantSwitches = true;
+      for (const index of [0, 1]) {
+        const topo = buildTopology(c, undefined, 'en', { failure: { kind: 'switch', index } });
+        expect(topo.boxes.find((x) => x.id === 'qdevice')!.failed).toBeUndefined();
+        const link = (id: string) => topo.edges.find((e) => e.id === id)!.failed ?? false;
+        expect([link('qdevice-link'), link('qdevice-link-b')]).toEqual([index === 0, index === 1]);
+        expect(texts(c, { kind: 'switch', index })).toContain(
+          `The QDevice keeps its vote over its NIC on Switch ${index === 0 ? 'B' : 'A'}.`,
+        );
+      }
+      // On one NIC, Switch A takes the QDevice with it.
+      c.cluster.qdeviceDualUplink = false;
+      const one = buildTopology(c, undefined, 'en', { failure: { kind: 'switch', index: 0 } });
+      expect(one.edges.some((e) => e.id === 'qdevice-link-b')).toBe(false);
+      const qdevice = one.boxes.find((x) => x.id === 'qdevice')!;
+      expect([qdevice.failed, qdevice.sub]).toEqual([true, 'out of reach']);
+    });
+
+    it('keeps a backup server with a NIC on each switch reachable', () => {
+      const c = sample('ceph-3-node');
+      c.network.switch.redundantSwitches = true;
+      Object.assign(c.backup, {
+        solution: 'pbs',
+        pbsPlacement: 'dedicated',
+        offsiteCopy: true,
+        dualUplink: true,
+      });
+      for (const index of [0, 1]) {
+        const topo = buildTopology(c, undefined, 'en', { failure: { kind: 'switch', index } });
+        const pbs = topo.boxes.find((x) => x.id === 'pbs')!;
+        expect(pbs.failed).toBeUndefined();
+        expect(topo.boxes.find((x) => x.id === 'offsite')!.failed).toBeUndefined();
+        // The link to the failed switch is down, the other one is not.
+        const link = (id: string) => topo.edges.find((e) => e.id === id)!.failed ?? false;
+        expect([link('pbs-link-a'), link('pbs-link')]).toEqual([index === 0, index === 1]);
+        expect(texts(c, { kind: 'switch', index })).toContain(
+          `The backup server keeps running over its NIC on Switch ${index === 0 ? 'B' : 'A'}.`,
+        );
+      }
+      // Without a second switch there is nothing to connect it to.
+      c.network.switch.redundantSwitches = false;
+      const one = buildTopology(c, undefined, 'en');
+      expect(one.edges.some((e) => e.id === 'pbs-link-a')).toBe(false);
+    });
+
+    it('marks the hosts reached only over the failed switch, and the offsite copy', () => {
+      const c = sample('ceph-3-node');
+      c.network.switch.redundantSwitches = true;
+      Object.assign(c.backup, {
+        solution: 'pbs',
+        pbsPlacement: 'dedicated',
+        offsiteCopy: true,
+        dualUplink: false,
+      });
+      const fails = (index: number) =>
+        buildTopology(c, undefined, 'en', { failure: { kind: 'switch', index } });
+      const b = fails(1);
+      const pbs = b.boxes.find((x) => x.id === 'pbs')!;
+      expect(pbs.failed).toBe(true);
+      expect(pbs.sub).toBe('out of reach');
+      expect(b.edges.find((e) => e.id === 'offsite-sync')!.failed).toBe(true);
+      // The offsite copy gets nothing new while the backup server is out of reach.
+      const offsite = b.boxes.find((x) => x.id === 'offsite')!;
+      expect(offsite.failed).toBe(true);
+      expect(offsite.sub).toBe('sync stopped');
+      // Switch A does not carry the backup server.
+      const a = fails(0);
+      expect(a.boxes.find((x) => x.id === 'pbs')!.failed).toBeUndefined();
+      expect(a.edges.find((e) => e.id === 'offsite-sync')!.failed).toBeUndefined();
+      expect(a.boxes.find((x) => x.id === 'offsite')!.failed).toBeUndefined();
+    });
+
     it('marks the failed server, its cables and its OSDs', () => {
       const c = sample('mesh-3-node');
       const t = buildTopology(c, undefined, 'en', { failure: { kind: 'server', node: 2 } });

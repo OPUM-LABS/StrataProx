@@ -81,6 +81,8 @@ export const topology = {
     fails: (letter: string) => `Switch ${letter} fails`,
     failsSingle: 'The switch fails',
     failedSub: 'failed',
+    unreachableSub: 'out of reach',
+    syncStoppedSub: 'sync stopped',
     laneDown: 'down',
     laneDegraded: (left: number, total: number) => `${left} of ${total} ports left`,
     replace: 'Plan the replacement',
@@ -104,8 +106,12 @@ export const topology = {
     backupNetworkDown: (link: string) => `${link} is down: backups stop.`,
     qdeviceDown: (letter: string) =>
       `The QDevice (connected to Switch ${letter}) is unreachable: no tie-break vote until it is back.`,
+    qdeviceOtherSwitch: (letter: string) =>
+      `The QDevice keeps its vote over its NIC on Switch ${letter}.`,
     backupHostDown: (letter: string) =>
       `The backup server (connected to Switch ${letter}) is unreachable: backups pause.`,
+    backupHostOtherSwitch: (letter: string) =>
+      `The backup server keeps running over its NIC on Switch ${letter}.`,
     degraded: (link: string, left: number, total: number) =>
       `${link} runs on ${left} of ${total} ports: less bandwidth, no further redundancy.`,
     meshUnaffected: 'The full mesh does not use the switches: Ceph keeps running.',

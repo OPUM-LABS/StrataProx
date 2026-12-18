@@ -1,5 +1,6 @@
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
 import { backupSize, retentionSpan } from '../backupSize.ts';
+import { backupHosts, switchCount } from '../switchFailure.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
 
 export const backupRules: Rule[] = [
@@ -69,6 +70,28 @@ export const backupRules: Rule[] = [
         title: t.backup['backup.no-offsite'].title,
         detail: t.backup['backup.no-offsite'].detail,
         inputs: { offsite: false, solution: config.backup.solution },
+      };
+    },
+  },
+  {
+    // With two switches, a backup host on one link is cut off when its switch fails.
+    id: 'backup.single-uplink',
+    category: 'backup',
+    step: 'backup',
+    field: 'backup.dualUplink',
+    docs: DOCS.bond,
+    evaluate: ({ config, t }) => {
+      if (switchCount(config) < 2 || config.backup.dualUplink) return null;
+      // A remote PBS is reached over one way in anyway; a PBS VM moves with the cluster.
+      const onSite = backupHosts(config).some(
+        (h) => h === 'veeam' || config.backup.pbsPlacement !== 'remote',
+      );
+      if (!onSite) return null;
+      return {
+        severity: 'warning',
+        title: t.backup['backup.single-uplink'].title,
+        detail: t.backup['backup.single-uplink'].detail,
+        inputs: { dualUplink: false },
       };
     },
   },

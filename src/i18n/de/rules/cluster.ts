@@ -45,6 +45,12 @@ export const cluster: Translation<typeof en> = {
     detail:
       'corosync-qnetd auf einem Host betreiben, der nicht vom Cluster abhängt (keine VM darin), idealerweise mit getrennter Stromversorgung und eigenen Netzwerkpfaden. Nötig ist nur TCP-Port 5403 zu allen Knoten, keine niedrige Latenz.',
   },
+  'quorum.qdevice-single-uplink': {
+    label: 'QDevice an beiden Switches',
+    title: 'Das QDevice hängt an einem Switch',
+    detail:
+      'Fällt dieser Switch aus, verliert der Cluster die Tie-Break-Stimme genau dann, wenn er sie brauchen könnte. Gib dem QDevice-Host eine zweite NIC am anderen Switch (Cluster → QDevice an beiden Switches).',
+  },
   'quorum.large-cluster': {
     label: 'Clustergröße in komfortablen Corosync-Grenzen',
     title: (nodes) => `Großer Cluster (${nodes} Knoten)`,

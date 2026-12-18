@@ -13,6 +13,16 @@ const count = (lines: BomLine[], id: string) => lines.find((l) => l.id === id)?.
 const bom = (c: ProjectConfig) => billOfMaterials(c, planNetwork(c));
 
 describe('bill of materials', () => {
+  it('notes the second NIC of a backup server on both switches', () => {
+    const c = sample('ceph-3-node');
+    c.network.switch.redundantSwitches = true;
+    Object.assign(c.backup, { solution: 'pbs', pbsPlacement: 'dedicated', dualUplink: true });
+    const pbs = bom(c).find((l) => l.id === 'pbs')!;
+    expect(pbs.reason).toBe('dedicated host with its own disks; two NICs, one per switch');
+    c.backup.dualUplink = false;
+    expect(bom(c).find((l) => l.id === 'pbs')!.reason).toBe('dedicated host with its own disks');
+  });
+
   it('orders one switch cable per row of the port plan, for every sample', () => {
     for (const s of SAMPLES) {
       const c = s.build().config;

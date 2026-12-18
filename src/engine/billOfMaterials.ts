@@ -14,6 +14,7 @@ import { osdLayout } from './cephCapacity.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { switchPortPlan } from './switchPortPlan.ts';
+import { dualHomed, qdeviceDualHomed } from './switchFailure.ts';
 import { hasCeph, onHba, planStorages } from '../model/extraStorage.ts';
 
 /**
@@ -162,11 +163,27 @@ export function billOfMaterials(
   }
 
   // ---- Other machines: witness, backup, shared storage
-  if (d.hasQDevice) add('qdevice', 'other', 1, t.qdevice, t.qdeviceReason);
+  if (d.hasQDevice)
+    add(
+      'qdevice',
+      'other',
+      1,
+      t.qdevice,
+      qdeviceDualHomed(config) ? `${t.qdeviceReason}; ${t.dualNics}` : t.qdeviceReason,
+    );
   const { pbsPlacement, offsiteCopy } = config.backup;
+  // A host with a second NIC on the other switch says so (backup.dualUplink).
+  const nics = (host: 'pbs' | 'veeam', reason: string) =>
+    dualHomed(config, host) ? `${reason}; ${t.dualNics}` : reason;
   if (d.usesPbs && pbsPlacement !== 'vm')
-    add('pbs', 'other', 1, t.pbs, pbsPlacement === 'remote' ? t.pbsRemote : t.pbsDedicated);
-  if (d.usesVeeam) add('veeam', 'other', 1, t.veeam, t.veeamReason);
+    add(
+      'pbs',
+      'other',
+      1,
+      t.pbs,
+      pbsPlacement === 'remote' ? t.pbsRemote : nics('pbs', t.pbsDedicated),
+    );
+  if (d.usesVeeam) add('veeam', 'other', 1, t.veeam, nics('veeam', t.veeamReason));
   if (d.hasBackup && offsiteCopy) add('offsite', 'other', 1, t.offsite, t.offsiteReason);
   if (config.storage.primary === 'shared-block') {
     const m = config.storage.sanMirror;

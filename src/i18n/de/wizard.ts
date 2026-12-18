@@ -33,6 +33,9 @@ export const wizard: Translation<typeof en> = {
     qdeviceAddressHint: 'Optional. Ergänzt die Befehle in der QDevice-Anleitung und Checkliste.',
     qdeviceAddressPlaceholder: 'z. B. 10.10.10.5',
     qdeviceGuide: 'Anleitung QDevice & 2-Knoten-HA →',
+    qdeviceDualLabel: 'QDevice an beiden Switches',
+    qdeviceDualDescription:
+      'Eine zweite NIC am anderen Switch: Fällt ein Switch aus, bleibt die Tie-Break-Stimme erhalten.',
     sites: {
       title: 'Standorte',
       description:
@@ -434,6 +437,9 @@ export const wizard: Translation<typeof en> = {
     vmDescription: 'Günstig, geht aber mit dem Cluster verloren.',
     remoteLabel: 'Entfernt / extern',
     remoteDescription: 'Anderer Standort oder gehosteter PBS.',
+    dualUplinkLabel: 'Backup-Server an beiden Switches',
+    dualUplinkDescription:
+      'Eine zweite NIC am anderen Switch: Fällt ein Switch aus, bleibt der Backup-Server erreichbar.',
     offsiteLabel: 'Externe Kopie (3-2-1-Regel)',
     offsitePbs:
       'Ein zweiter PBS (oder Band-/S3-Ziel) an einem anderen Standort, befüllt per PBS-Sync-Jobs.',
@@ -519,6 +525,8 @@ export const wizard: Translation<typeof en> = {
       'Eine Bridge führt viele VLANs; den VLAN-Tag pro VM-NIC setzen statt einer Bridge pro VLAN.',
   },
   topology: {
+    expand: 'Breite Ansicht',
+    closeExpanded: 'Schließen',
     title: 'Live-Topologie',
     collapsedHint: 'Aktualisiert sich bei jeder Änderung',
     hint: {

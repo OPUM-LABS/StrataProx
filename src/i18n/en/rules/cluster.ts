@@ -47,6 +47,12 @@ export const cluster = {
     detail:
       'Run corosync-qnetd on a host that does not depend on the cluster (not a VM inside it), ideally on separate power and network paths. It needs only TCP port 5403 to all nodes, no low latency.',
   },
+  'quorum.qdevice-single-uplink': {
+    label: 'QDevice on both switches',
+    title: 'The QDevice hangs on one switch',
+    detail:
+      'If that switch fails, the cluster loses the tie-break vote exactly when it may need it. Give the QDevice host a second NIC on the other switch (Cluster → QDevice on both switches).',
+  },
   'quorum.large-cluster': {
     label: 'Cluster size within comfortable Corosync limits',
     title: (nodes: number) => `Large cluster (${nodes} nodes)`,

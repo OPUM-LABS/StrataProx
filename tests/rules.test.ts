@@ -69,6 +69,27 @@ const cases: Case[] = [
     'quorum.qdevice-placement',
     'info',
   ],
+  [
+    'QDevice on one switch',
+    cleanConfig(nodes(2, { qdevice: 'available', qdeviceDualUplink: false })),
+    'quorum.qdevice-single-uplink',
+    'warning',
+  ],
+  [
+    'QDevice on both switches',
+    cleanConfig(nodes(2, { qdevice: 'available' })),
+    'quorum.qdevice-single-uplink',
+    undefined,
+  ],
+  [
+    'QDevice with one switch',
+    cleanConfig({
+      ...nodes(2, { qdevice: 'available', qdeviceDualUplink: false }),
+      network: { switch: { redundantSwitches: false } },
+    }),
+    'quorum.qdevice-single-uplink',
+    undefined,
+  ],
   ['17 nodes', cleanConfig(nodes(17)), 'quorum.large-cluster', 'warning'],
   ['16 nodes', cleanConfig(nodes(16, { qdevice: 'available' })), 'quorum.large-cluster', undefined],
 
@@ -353,6 +374,34 @@ const cases: Case[] = [
     cleanConfig({ backup: { solution: 'veeam', offsiteCopy: false, pbsPlacement: 'remote' } }),
     'backup.no-offsite',
     'warning',
+  ],
+  [
+    'backup server on one switch',
+    cleanConfig({ backup: { dualUplink: false } }),
+    'backup.single-uplink',
+    'warning',
+  ],
+  ['backup server on both switches', cleanConfig(), 'backup.single-uplink', undefined],
+  [
+    'one switch only',
+    cleanConfig({
+      backup: { dualUplink: false },
+      network: { switch: { redundantSwitches: false } },
+    }),
+    'backup.single-uplink',
+    undefined,
+  ],
+  [
+    'PBS as VM on one link',
+    cleanConfig({ backup: { dualUplink: false, pbsPlacement: 'vm' } }),
+    'backup.single-uplink',
+    undefined,
+  ],
+  [
+    'remote PBS',
+    cleanConfig({ backup: { dualUplink: false, pbsPlacement: 'remote' } }),
+    'backup.single-uplink',
+    undefined,
   ],
   ['Veeam note', cleanConfig({ backup: { solution: 'pbs+veeam' } }), 'backup.veeam', 'info'],
   [

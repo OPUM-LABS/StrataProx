@@ -11,6 +11,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
+import { Toggle } from '../ui/Toggle.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
@@ -104,6 +105,17 @@ export function ClusterStep() {
                 </Field>
               )}
             </PanelRow>
+            {cluster.qdevice === 'available' && config.network.switch.redundantSwitches && (
+              <PanelRow cols={1}>
+                <Toggle
+                  field="cluster.qdeviceDualUplink"
+                  label={c.qdeviceDualLabel}
+                  description={c.qdeviceDualDescription}
+                  checked={cluster.qdeviceDualUplink}
+                  onChange={(qdeviceDualUplink) => update({ qdeviceDualUplink })}
+                />
+              </PanelRow>
+            )}
             <PanelRow cols={1}>
               <a
                 href="#/output/qdevice"

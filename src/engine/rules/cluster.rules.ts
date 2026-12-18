@@ -127,6 +127,26 @@ export const clusterRules: Rule[] = [
         : null,
   },
   {
+    // With two switches, a QDevice on one link loses its vote when that switch fails.
+    id: 'quorum.qdevice-single-uplink',
+    category: 'quorum',
+    step: 'cluster',
+    field: 'cluster.qdeviceDualUplink',
+    docs: DOCS.qdeviceSetup,
+    evaluate: ({ config, d, t }) =>
+      d.isCluster &&
+      d.hasQDevice &&
+      config.network.switch.redundantSwitches &&
+      !config.cluster.qdeviceDualUplink
+        ? {
+            severity: 'warning',
+            title: t.cluster['quorum.qdevice-single-uplink'].title,
+            detail: t.cluster['quorum.qdevice-single-uplink'].detail,
+            inputs: { qdeviceDualUplink: false },
+          }
+        : null,
+  },
+  {
     id: 'quorum.large-cluster',
     category: 'quorum',
     step: 'cluster',

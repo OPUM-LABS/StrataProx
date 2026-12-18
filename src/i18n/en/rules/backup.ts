@@ -24,6 +24,12 @@ export const backup = {
     detail:
       'All backups are in the same place as the cluster. Fire, theft or ransomware can destroy both. Follow 3-2-1: add a PBS sync job to a remote PBS (or a Veeam backup copy job) at another site.',
   },
+  'backup.single-uplink': {
+    label: 'Backup server on both switches',
+    title: 'The backup server hangs on one switch',
+    detail:
+      'If that switch fails, the backup server is cut off: backups pause and nothing can be restored until the switch is back. Give it a second NIC on the other switch (Backup → Backup server on both switches).',
+  },
   'backup.veeam': {
     label: 'Veeam integration notes',
     title: 'Veeam needs its plug-in and workers',

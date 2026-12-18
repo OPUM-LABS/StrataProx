@@ -55,6 +55,8 @@ describe('switch failure', () => {
 
   it('names the external hosts on the failed switch', () => {
     const c = cleanConfig(nodes(2, { qdevice: 'available', qdeviceAddress: '10.10.10.5' }));
+    c.backup.dualUplink = false;
+    c.cluster.qdeviceDualUplink = false;
     const plan = planNetwork(c);
     expect(simulateSwitchFailure(c, plan, 0).effects.map((e) => e.text)).toEqual(
       expect.arrayContaining([expect.stringContaining('QDevice (connected to Switch A)')]),

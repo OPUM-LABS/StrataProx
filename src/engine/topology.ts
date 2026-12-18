@@ -23,7 +23,14 @@ import {
   type FailureScenario,
   type FailureSim,
 } from './failures.ts';
-import { QDEVICE_SWITCH, backupSwitch, switchCabling, switchesOf } from './switchFailure.ts';
+import {
+  QDEVICE_SWITCH,
+  backupSwitch,
+  dualHomed,
+  qdeviceDualHomed,
+  switchCabling,
+  switchesOf,
+} from './switchFailure.ts';
 import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
 
 /**
@@ -328,8 +335,17 @@ export function buildTopology(
   const linked = (b: TopoBox) =>
     b.id !== 'no-backup' && !(b.id === 'pbs' && backup.pbsPlacement === 'vm');
 
+  /** Backup boxes with a second NIC on Switch A (`backup.dualUplink`). */
+  const dual = backups.filter(
+    (b) => linked(b) && (b.id === 'pbs' || b.id === 'veeam') && dualHomed(config, b.id),
+  );
+
   // ---- Vertical bands: (narrow: side row) · switches · lanes · servers · storage
-  let top = 16;
+  /** The QDevice with a second NIC on the last switch (`cluster.qdeviceDualUplink`). */
+  const qdeviceDual = witness !== null && qdeviceDualHomed(config);
+  // Wide: room above the switches for the lines over to the other switch.
+  const overTop = dual.length + (qdeviceDual ? 1 : 0);
+  let top = 16 + (wide && overTop ? 6 + 6 * overTop : 0);
   const narrowSides = !wide && (witness !== null || backups.length > 0);
   if (narrowSides) {
     const row = [...(witness ? [witness] : []), ...backups, ...(offsite ? [offsite] : [])];
@@ -377,7 +393,8 @@ export function buildTopology(
           x: last.x + 20,
           y: last.y + last.h + 22,
           w: sideW - 20,
-          h: 26,
+          // Room for a second line ("sync stopped") when a failure cuts the backup server off.
+          h: 32,
         });
         boxes.push(offsite);
         edges.push({
@@ -471,6 +488,39 @@ export function buildTopology(
       steps: ['backup'],
     });
   });
+  // The second NIC goes to Switch A: wide, out of the box's right side and over the top of
+  // the switches; narrow, down from the box left of the first line, which heads right to B.
+  if (switches.length > 1)
+    dual.forEach((b, k) => {
+      const aMid = first.x + first.w / 2 + k * 8;
+      const d = wide
+        ? `M${b.x + b.w} ${b.y + 10} H${b.x + b.w + 8 - k * 3} V${switchY - 6 - k * 6} H${aMid} V${switchY}`
+        : (() => {
+            const cx = b.x + b.w / 2 - 12;
+            const tx = Math.min(Math.max(cx, first.x + 14 + k * 8), first.x + first.w - 14 - k * 8);
+            return `M${cx} ${b.y + b.h} V${switchY - 9} H${tx} V${switchY}`;
+          })();
+      edges.push({ id: `${b.id}-link-a`, d, tone: 'backup', steps: ['backup'] });
+    });
+  // The QDevice's second NIC goes to the last switch: wide, out of its left side and over the
+  // top, above the backup's lines; narrow, right of its first line, on a higher level.
+  if (witness && qdeviceDual && switches.length > 1) {
+    const level = switchY - 6 - dual.length * 6;
+    const d = wide
+      ? `M${witness.x} ${witness.y + 10} H${witness.x - 8} V${level} H${last.x + last.w / 2} V${switchY}`
+      : (() => {
+          const cx = witness.x + witness.w / 2 + 12;
+          const tx = Math.min(Math.max(cx, last.x + 14), last.x + last.w - 14);
+          return `M${cx} ${witness.y + witness.h} V${switchY - 21} H${tx} V${switchY}`;
+        })();
+    edges.push({
+      id: 'qdevice-link-b',
+      d,
+      tone: 'witness',
+      traffic: ['witness'],
+      steps: ['cluster'],
+    });
+  }
 
   // ---- Lanes, one per uplink
   // Below the switches and anything beside them (the offsite copy hangs lower).
@@ -1023,10 +1073,24 @@ export function buildTopology(
     const cut = new Set<string>(['isl']);
     if (f === QDEVICE_SWITCH) cut.add('qdevice-link');
     if (f === backupSwitch(config)) for (const b of backups) cut.add(`${b.id}-link`);
+    if (f === 0) for (const b of dual) cut.add(`${b.id}-link-a`);
+    if (f === switches.length - 1) cut.add('qdevice-link-b');
     const down = (link?: string) => link !== undefined && failure.links[link] === 'down';
     for (const e of edges)
       if (cut.has(e.id) || e.id.startsWith(`sw${f}-`) || down(e.link)) e.failed = true;
     for (const j of junctions) if (down(j.link)) j.failed = true;
+    // A host on this switch only (the QDevice, the backup server) is out of reach: red too,
+    // and so is the offsite copy the backup server feeds (all backup hosts share one switch):
+    // no new copies reach it.
+    for (const b of boxes) {
+      // Out of reach only when every link it has is down (a second NIC keeps it on).
+      const own = edges.filter((e) => e.id === `${b.id}-link` || e.id.startsWith(`${b.id}-link-`));
+      if (!own.length || !own.every((e) => e.failed)) continue;
+      Object.assign(b, { failed: true, sub: t.failure.unreachableSub });
+      if (!backups.includes(b)) continue;
+      for (const e of edges) if (e.id === 'offsite-sync') e.failed = true;
+      if (offsite) Object.assign(offsite, { failed: true, sub: t.failure.syncStoppedSub });
+    }
     for (const lane of lanes) {
       const link = uplinks.find((l) => l.name === lane.link);
       if (!link) continue;

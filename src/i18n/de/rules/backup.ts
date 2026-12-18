@@ -26,6 +26,12 @@ export const backup: Translation<typeof en> = {
     detail:
       'Alle Backups liegen am selben Ort wie der Cluster. Feuer, Diebstahl oder Ransomware können beides zerstören. Der 3-2-1-Regel folgen: einen PBS-Sync-Job zu einem entfernten PBS (oder einen Veeam-Backup-Copy-Job) an einem anderen Standort einrichten.',
   },
+  'backup.single-uplink': {
+    label: 'Backup-Server an beiden Switches',
+    title: 'Der Backup-Server hängt an einem Switch',
+    detail:
+      'Fällt dieser Switch aus, ist der Backup-Server abgeschnitten: Backups pausieren, und nichts lässt sich wiederherstellen, bis der Switch wieder läuft. Gib ihm eine zweite NIC am anderen Switch (Backup → Backup-Server an beiden Switches).',
+  },
   'backup.veeam': {
     label: 'Hinweise zur Veeam-Integration',
     title: 'Veeam benötigt sein Plug-in und Worker',

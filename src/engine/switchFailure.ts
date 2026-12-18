@@ -66,6 +66,30 @@ export const switchesOf = (cabling: Record<string, number[]>, link: string): num
 export const QDEVICE_SWITCH = 0;
 export const backupSwitch = (config: ProjectConfig): number => switchCount(config) - 1;
 
+/** Whether the QDevice also has a NIC on the last switch (`cluster.qdeviceDualUplink`). */
+export const qdeviceDualHomed = (config: ProjectConfig): boolean =>
+  config.cluster.qdevice === 'available' &&
+  config.cluster.qdeviceDualUplink &&
+  switchCount(config) > 1;
+
+/** Backup hosts reached over the cluster's switches: Veeam, and a PBS of its own (not a VM). */
+export function backupHosts(config: ProjectConfig): ('pbs' | 'veeam')[] {
+  const { solution, pbsPlacement } = config.backup;
+  return [
+    ...(solution.includes('pbs') && pbsPlacement !== 'vm' ? (['pbs'] as const) : []),
+    ...(solution.includes('veeam') ? (['veeam'] as const) : []),
+  ];
+}
+
+/**
+ * Whether a backup host also has a NIC on Switch A (`backup.dualUplink`). Needs a second
+ * switch, and a host on site: a remote PBS is reached over one way in.
+ */
+export const dualHomed = (config: ProjectConfig, host: 'pbs' | 'veeam'): boolean =>
+  config.backup.dualUplink &&
+  switchCount(config) > 1 &&
+  !(host === 'pbs' && config.backup.pbsPlacement === 'remote');
+
 export type LinkState = 'up' | 'degraded' | 'down';
 export type Severity = 'critical' | 'warning' | 'info';
 
@@ -154,13 +178,18 @@ export function simulateSwitchFailure(
 
   // External hosts are connected to one switch each (see the diagram).
   const letter = switchLetter(failed);
-  if (cluster && config.cluster.qdevice === 'available' && failed === QDEVICE_SWITCH)
+  // A QDevice with a second NIC keeps its vote over the other switch, whichever fails.
+  if (cluster && qdeviceDualHomed(config))
+    add('info', t.qdeviceOtherSwitch(switchLetter(failed === 0 ? 1 : 0)));
+  else if (cluster && config.cluster.qdevice === 'available' && failed === QDEVICE_SWITCH)
     add('warning', t.qdeviceDown(letter));
-  // Veeam, or a PBS that is its own machine (a PBS VM moves with the cluster).
-  const { solution, pbsPlacement } = config.backup;
-  const backupHost =
-    solution.includes('veeam') || (solution.includes('pbs') && pbsPlacement !== 'vm');
-  if (backupHost && failed === backupSwitch(config)) add('warning', t.backupHostDown(letter));
+  // Veeam, or a PBS that is its own machine (a PBS VM moves with the cluster). One with a
+  // second NIC on Switch A keeps running on the other switch, whichever fails.
+  const hosts = backupHosts(config);
+  if (hosts.some((h) => !dualHomed(config, h)) && failed === backupSwitch(config))
+    add('warning', t.backupHostDown(letter));
+  else if (hosts.some((h) => dualHomed(config, h)))
+    add('info', t.backupHostOtherSwitch(switchLetter(failed === 0 ? 1 : 0)));
 
   for (const l of uplinksOf(plan))
     if (links[l.name] === 'degraded')
