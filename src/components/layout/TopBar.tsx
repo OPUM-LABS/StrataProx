@@ -30,7 +30,7 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { ProjectMenu } from './ProjectMenu.tsx';
 
 export type ImportOutcome = { ok: true; name: string } | { ok: false; errors: string[] };
-export type View = 'wizard' | 'output' | 'compare';
+export type View = 'wizard' | 'output' | 'compare' | 'open';
 
 interface TopBarProps {
   view: View;

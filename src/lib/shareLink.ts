@@ -1,0 +1,74 @@
+import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
+import type { ProjectData } from '../model/schema.ts';
+
+/**
+ * A project as a link (PLAN.md v1.5 item 7): the project file, compressed (deflate) and
+ * base64url-encoded into the hash, `#/open/1.<data>`. The hash never reaches a server, so
+ * nothing is sent anywhere; opening the link goes through the same migration and validation
+ * as an import. Collected server facts (serial numbers, addresses) are left out unless asked.
+ */
+
+const VERSION = '1';
+export const SHARE_PREFIX = '#/open/';
+
+/** Why a link could not be opened; the UI words the message. */
+export type ShareError =
+  { kind: 'version' } | { kind: 'damaged' } | { kind: 'invalid'; errors: string[] };
+
+export type ShareResult = { ok: true; project: ProjectData } | { ok: false; error: ShareError };
+
+async function pipe(data: Uint8Array, stream: CompressionStream | DecompressionStream) {
+  const body = new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(stream);
+  return new Uint8Array(await new Response(body).arrayBuffer());
+}
+
+function toBase64Url(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(text: string): Uint8Array {
+  if (!/^[A-Za-z0-9_-]*$/.test(text)) throw new Error('not base64url');
+  const bin = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+/** The link data of `project` (what follows `#/open/`). */
+export async function encodeShare(
+  project: ProjectData,
+  { servers = false, now = new Date() }: { servers?: boolean; now?: Date } = {},
+): Promise<string> {
+  const data = servers ? project : { ...project, servers: {} };
+  const json = JSON.stringify(JSON.parse(serializeProject(data, now)));
+  const packed = await pipe(new TextEncoder().encode(json), new CompressionStream('deflate-raw'));
+  return `${VERSION}.${toBase64Url(packed)}`;
+}
+
+/** The full link: this page's address with the project in the hash. */
+export function shareUrl(payload: string, location: { origin: string; pathname: string }): string {
+  return `${location.origin}${location.pathname}${SHARE_PREFIX}${payload}`;
+}
+
+/** Reads the link data back; every way a link can be broken gives a clear reason. */
+export async function decodeShare(payload: string): Promise<ShareResult> {
+  const dot = payload.indexOf('.');
+  if (dot < 0) return { ok: false, error: { kind: 'damaged' } };
+  if (payload.slice(0, dot) !== VERSION) return { ok: false, error: { kind: 'version' } };
+  let json: string;
+  try {
+    const bytes = await pipe(
+      fromBase64Url(payload.slice(dot + 1)),
+      new DecompressionStream('deflate-raw'),
+    );
+    json = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    // Cut off while copying, or changed by hand.
+    return { ok: false, error: { kind: 'damaged' } };
+  }
+  const parsed = parseProjectFile(json);
+  return parsed.ok
+    ? { ok: true, project: parsed.project }
+    : { ok: false, error: { kind: 'invalid', errors: parsed.errors } };
+}

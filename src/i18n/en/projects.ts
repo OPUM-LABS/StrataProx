@@ -18,6 +18,34 @@ export const projects = {
   failed: 'The project could not be switched',
   failedBody: (reason: string) => `Nothing was changed. Reason: ${reason}`,
   imported: (name: string) => `“${name}” was added to your projects and opened.`,
+  share: {
+    title: 'Share as a link',
+    text: 'The whole project in one link, for a colleague or a ticket. The project travels in the link itself: nothing is uploaded, and whoever has the link can read it.',
+    copy: 'Copy link',
+    copied: 'Link copied',
+    includeServers: 'Include the data read from the servers',
+    includeServersDescription:
+      'Serial numbers, MAC and IP addresses of your servers. Leave it off when the link leaves your team.',
+    length: (n: number) => `${n.toLocaleString('en')} characters`,
+    long: 'Longer than about 2,000 characters: some chat tools and mail programs cut such links. Send the project file instead if it does not arrive whole.',
+    link: 'Link',
+  },
+  openLink: {
+    title: 'Open a shared project',
+    reading: 'Reading the project from the link…',
+    found: (name: string) => `This link holds the project “${name}”.`,
+    explain:
+      'It opens as a new project; your projects stay as they are. Nothing was sent anywhere: the project is in the link itself.',
+    withServers: 'It includes data read from servers (serial numbers and addresses).',
+    open: 'Open as a new project',
+    cancel: 'Do not open',
+    failed: 'This link cannot be opened',
+    damaged:
+      'The link is incomplete or damaged. It was probably cut off when it was copied or sent; ask for it again, or for the project file.',
+    version:
+      'The link was made by a newer version of StrataProx. Reload the page, or ask for the project file.',
+    invalid: 'The link holds a project this version cannot read:',
+  },
   compareView: {
     title: 'Compare variants',
     intro: 'Key numbers of two projects side by side. Rows that differ are marked.',

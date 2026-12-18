@@ -23,12 +23,17 @@ const LEGACY_TABS: Record<string, OutputTab> = {
 };
 
 export type Route =
-  { view: 'wizard'; step: WizardStep } | { view: 'output'; tab: OutputTab } | { view: 'compare' };
+  | { view: 'wizard'; step: WizardStep }
+  | { view: 'output'; tab: OutputTab }
+  | { view: 'compare' }
+  /** A shared project in the link (see lib/shareLink.ts). */
+  | { view: 'open'; payload: string };
 
 export const DEFAULT_ROUTE: Route = { view: 'wizard', step: 'cluster' };
 
 export function parseHash(hash: string): Route {
   const [view, sub] = hash.replace(/^#\/?/, '').split('/');
+  if (view === 'open') return { view, payload: hash.replace(/^#\/?open\/?/, '') };
   if (view === 'wizard' && isOneOf(WIZARD_STEPS, sub)) return { view, step: sub };
   if (view === 'wizard') return DEFAULT_ROUTE;
   if (view === 'compare') return { view };
@@ -46,6 +51,7 @@ export function parseHash(hash: string): Route {
 
 export function toHash(route: Route): string {
   if (route.view === 'compare') return '#/compare';
+  if (route.view === 'open') return `#/open/${route.payload}`;
   return route.view === 'wizard' ? `#/wizard/${route.step}` : `#/output/${route.tab}`;
 }
 

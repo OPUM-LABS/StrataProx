@@ -12,6 +12,7 @@ import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
+import { ShareCard } from './ShareCard.tsx';
 
 /**
  * Export stage (PLAN.md v1.5 item 5): the plan as Markdown or PDF in its own order, all
@@ -97,6 +98,8 @@ export function ExportPanel() {
           </Button>
         </ExportCard>
       </div>
+
+      <ShareCard />
 
       <Segmented
         label={e.language}

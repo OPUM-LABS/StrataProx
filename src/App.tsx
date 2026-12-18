@@ -4,6 +4,7 @@ import { SamplesDialog } from './components/layout/SamplesDialog.tsx';
 import { StepRail } from './components/layout/StepRail.tsx';
 import { TopBar, type ImportOutcome } from './components/layout/TopBar.tsx';
 import { CompareView } from './components/compare/CompareView.tsx';
+import { OpenShared } from './components/layout/OpenShared.tsx';
 import { OutputView } from './components/output/OutputView.tsx';
 import { PlanRail } from './components/output/PlanRail.tsx';
 import { PrintDocument } from './components/output/PrintDocument.tsx';
@@ -83,6 +84,8 @@ export default function App() {
         ? route.step
         : null;
   const StepComponent = step ? STEP_COMPONENTS[step] : null;
+  // Pages without the step rail and the health sidebar.
+  const fullWidth = route.view === 'compare' || route.view === 'open';
 
   return (
     <>
@@ -113,9 +116,9 @@ export default function App() {
         />
 
         <div
-          className={`mx-auto grid w-full max-w-[1600px] flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 ${route.view === 'compare' ? '' : 'lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_340px]'}`}
+          className={`mx-auto grid w-full max-w-[1600px] flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 ${fullWidth ? '' : 'lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_340px]'}`}
         >
-          {route.view !== 'compare' && (
+          {!fullWidth && (
             <div className="lg:sticky lg:top-20 lg:self-start">
               {route.view === 'wizard' ? (
                 <StepRail current={step} onSelect={goToStep} />
@@ -210,10 +213,20 @@ export default function App() {
                 }}
                 onBack={() => navigate({ view: 'output', tab: 'overview' })}
               />
+            ) : route.view === 'open' ? (
+              <OpenShared
+                key={route.payload}
+                payload={route.payload}
+                onDone={(r) => {
+                  if (r && !r.ok) setLibraryError(r.error);
+                  dismissWelcome();
+                  navigate({ view: 'output', tab: 'overview' });
+                }}
+              />
             ) : null}
           </main>
 
-          {route.view !== 'compare' && (
+          {!fullWidth && (
             <div className="lg:sticky lg:top-20 lg:self-start">
               <HealthSidebar step={step ?? undefined} />
             </div>
