@@ -27,6 +27,7 @@ export const summary: Translation<typeof en> = {
     sdn: 'SDN',
     primary: 'Primärer Speicher',
     san: 'SAN',
+    extra: (id) => `Weiterer: ${id}`,
     protocol: 'Protokoll',
     storageNetwork: 'Speichernetzwerk',
     bootDisks: 'Bootdisks',

@@ -1,0 +1,140 @@
+import { sanPortSpeed, usesHba } from './derive.ts';
+import {
+  MAX_EXTRA_STORAGES,
+  type ExtraKind,
+  type ExtraStorage,
+  type ProjectConfig,
+  type StorageContent,
+} from './schema.ts';
+
+/**
+ * Extra storages next to the main one (PLAN.md v1.13 item 3): what each kind can hold, which
+ * kinds a plan can add, new entries with a free ID, and ID problems. Pure.
+ */
+
+/**
+ * Content each kind can hold in Proxmox VE: a NAS (NFS, SMB) holds everything; block storage
+ * (LVM on a SAN, Ceph RBD, a ZFS pool, LVM-thin) holds disks of VMs and containers only.
+ */
+export const CONTENT_BY_KIND: Record<ExtraKind, readonly StorageContent[]> = {
+  'shared-file': ['images', 'rootdir', 'iso', 'vztmpl', 'backup', 'snippets'],
+  'shared-block': ['images', 'rootdir'],
+  ceph: ['images', 'rootdir'],
+  'local-zfs': ['images', 'rootdir'],
+  'local-lvm': ['images', 'rootdir'],
+};
+
+const DEFAULT_CONTENT: Record<ExtraKind, StorageContent[]> = {
+  'shared-file': ['iso', 'vztmpl', 'backup'],
+  'shared-block': ['images', 'rootdir'],
+  ceph: ['images', 'rootdir'],
+  'local-zfs': ['images', 'rootdir'],
+  'local-lvm': ['images', 'rootdir'],
+};
+
+const BASE_ID: Record<ExtraKind, string> = {
+  'shared-file': 'nas',
+  'shared-block': 'san2',
+  ceph: 'ceph-vm',
+  'local-zfs': 'scratch-zfs',
+  'local-lvm': 'scratch-lvm',
+};
+
+/** IDs the installer, the main storage and the backup server already use. */
+export function reservedIds(config: ProjectConfig): string[] {
+  const own: Record<ProjectConfig['storage']['primary'], string[]> = {
+    ceph: ['vm-pool'],
+    'shared-block': ['san-lvm', 'san-iscsi'],
+    'shared-file': ['nas-vm'],
+    'zfs-replication': [],
+  };
+  const pbs = config.backup.solution.includes('pbs') ? ['pbs1'] : [];
+  return ['local', 'local-lvm', 'local-zfs', ...own[config.storage.primary], ...pbs];
+}
+
+/** Why a kind cannot be added (or chosen for entry `index`), or null. */
+export function kindBlocked(
+  config: ProjectConfig,
+  kind: ExtraKind,
+  index?: number,
+): 'oneCeph' | 'cephCluster' | null {
+  if (kind !== 'ceph') return null;
+  if (
+    config.storage.primary === 'ceph' ||
+    config.storage.extra.some((e, i) => i !== index && e.kind === 'ceph')
+  )
+    return 'oneCeph';
+  if (config.cluster.deployment !== 'cluster') return 'cephCluster';
+  return null;
+}
+
+/** A free ID from a base: `nas`, then `nas-2`, `nas-3`, … (entry `skip` does not count). */
+function freeId(config: ProjectConfig, base: string, skip?: number): string {
+  const taken = new Set([
+    ...reservedIds(config),
+    ...config.storage.extra.filter((_, i) => i !== skip).map((e) => e.id),
+  ]);
+  if (!taken.has(base)) return base;
+  for (let i = 2; ; i++) if (!taken.has(`${base}-${i}`)) return `${base}-${i}`;
+}
+
+/** A new extra storage of a kind, with a free ID and the content it usually holds. */
+export function newExtraStorage(config: ProjectConfig, kind: ExtraKind): ExtraStorage {
+  return {
+    id: freeId(config, BASE_ID[kind]),
+    kind,
+    fileProtocol: 'nfs',
+    blockProtocol: 'iscsi',
+    sanPortSpeed: '32G',
+    multipathPaths: 2,
+    content: [...DEFAULT_CONTENT[kind]],
+  };
+}
+
+/** Whether an ID is one this module gave the kind (`nas`, `nas-2`, …), not the user's own. */
+const autoId = (id: string, kind: ExtraKind) =>
+  id === BASE_ID[kind] || new RegExp(`^${BASE_ID[kind]}-\\d+$`).test(id);
+
+/**
+ * Entry `index` as another kind: content it cannot hold is dropped (the defaults when nothing
+ * is left), an ID it was given follows the kind, the rest stays for a switch back.
+ */
+export function changeKind(config: ProjectConfig, index: number, kind: ExtraKind): ExtraStorage {
+  const entry = config.storage.extra[index]!;
+  const content = entry.content.filter((c) => CONTENT_BY_KIND[kind].includes(c));
+  return {
+    ...entry,
+    kind,
+    id: autoId(entry.id, entry.kind) ? freeId(config, BASE_ID[kind], index) : entry.id,
+    content: content.length ? content : [...DEFAULT_CONTENT[kind]],
+  };
+}
+
+/** A new SAN protocol, with a port speed it offers when it uses HBAs. */
+export function changeBlockProtocol(
+  entry: ExtraStorage,
+  blockProtocol: ExtraStorage['blockProtocol'],
+): ExtraStorage {
+  if (!usesHba(blockProtocol)) return { ...entry, blockProtocol };
+  const speed = sanPortSpeed({
+    sharedBlockProtocol: blockProtocol,
+    sanPortSpeed: entry.sanPortSpeed,
+  });
+  return { ...entry, blockProtocol, sanPortSpeed: speed!.speed };
+}
+
+/** The content an entry really holds: what its kind can hold, in the usual order. */
+export const contentOf = (entry: ExtraStorage): StorageContent[] =>
+  CONTENT_BY_KIND[entry.kind].filter((c) => entry.content.includes(c));
+
+/** What is wrong with entry `index`'s ID, or null. */
+export function idProblem(config: ProjectConfig, index: number): 'reserved' | 'duplicate' | null {
+  const id = config.storage.extra[index]?.id;
+  if (id === undefined) return null;
+  if (reservedIds(config).includes(id)) return 'reserved';
+  if (config.storage.extra.some((e, i) => i < index && e.id === id)) return 'duplicate';
+  return null;
+}
+
+export const canAddExtra = (config: ProjectConfig) =>
+  config.storage.extra.length < MAX_EXTRA_STORAGES;

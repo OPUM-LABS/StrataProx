@@ -13,6 +13,60 @@ export const storage: Translation<typeof en> = {
       'shared-file':
         'NFS- oder SMB/CIFS-Freigabe für alle Knoten. Einfach, aber das NAS muss selbst hochverfügbar sein.',
     },
+    extra: {
+      title: 'Weiterer Speicher',
+      intro:
+        'Speicher neben dem Hauptspeicher, jeder mit eigenem Inhalt: z. B. eine NFS-Freigabe für ISOs und Backups neben Ceph, oder lokales ZFS für Scratch-VMs neben einem SAN.',
+      none: 'Kein weiterer Speicher: Der Hauptspeicher nimmt alles auf.',
+      add: 'Speicher hinzufügen',
+      remove: (id) => `${id} entfernen`,
+      kind: 'Typ',
+      kinds: {
+        'shared-file': 'NAS',
+        'shared-block': 'SAN',
+        ceph: 'Ceph',
+        'local-zfs': 'Lokales ZFS',
+        'local-lvm': 'Lokales LVM-thin',
+      },
+      kindsShort: {
+        'shared-file': 'NAS',
+        'shared-block': 'SAN',
+        ceph: 'Ceph',
+        'local-zfs': 'ZFS',
+        'local-lvm': 'LVM-thin',
+      },
+      kindDesc: {
+        'shared-file': 'Eine NFS- oder SMB-Freigabe, die alle Server einbinden',
+        'shared-block': 'Ein weiteres Array: LUNs mit gemeinsamem LVM darauf',
+        ceph: 'Ceph auf den eigenen Disks der Server',
+        'local-zfs': 'Ein ZFS-Pool auf jedem Server, nicht geteilt',
+        'local-lvm': 'LVM-thin auf den Disks jedes Servers, nicht geteilt',
+      },
+      blocked: {
+        oneCeph: 'Ein Ceph-Cluster pro Proxmox-Cluster: Der Plan hat bereits Ceph.',
+        cephCluster: 'Ceph braucht einen Cluster aus mehreren Servern.',
+      },
+      id: 'Speicher-ID',
+      idHint: 'Der Name in Proxmox VE (Rechenzentrum → Storage).',
+      idFormat: 'ein Kleinbuchstabe, dann Kleinbuchstaben, Ziffern und Bindestriche (höchstens 32)',
+      idProblem: {
+        reserved: (id) => `${id} ist bereits von Proxmox VE oder dem Hauptspeicher belegt.`,
+        duplicate: (id) => `${id} ist doppelt vergeben.`,
+      },
+      content: 'Enthält',
+      contentHint:
+        'Blockspeicher (SAN, Ceph, ZFS, LVM-thin) nimmt nur Disks von VMs und Containern auf.',
+      contents: {
+        images: 'VM-Disks',
+        rootdir: 'Container-Disks',
+        iso: 'ISO-Images',
+        vztmpl: 'Container-Vorlagen',
+        backup: 'Backups',
+        snippets: 'Snippets',
+      },
+      max: (n) => `Höchstens ${n} weitere Speicher.`,
+      count: (n) => (n === 1 ? '1 weiterer Speicher' : `${n} weitere Speicher`),
+    },
     metro: {
       arrays: 'Arrays',
       single: 'Ein Array',

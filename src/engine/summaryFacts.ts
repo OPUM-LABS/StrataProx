@@ -5,7 +5,8 @@ import { NIC_SPEED_LABEL, describeNics } from '../model/derive.ts';
 import { describeSdn } from './sdnGenerator.ts';
 import { cephCapacity, describeHosts, formatTb, pct } from './cephCapacity.ts';
 import { computeSizing, formatGb, formatRatio, formatShare } from './computeSizing.ts';
-import type { ProjectConfig } from '../model/schema.ts';
+import type { ExtraStorage, ProjectConfig } from '../model/schema.ts';
+import { contentOf } from '../model/extraStorage.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { dedicatedStorageInEffect } from '../model/inactive.ts';
 
@@ -129,6 +130,7 @@ export function summaryFacts(
               ? v.dedicated
               : v.shared,
         ],
+        ...storage.extra.map((e): [string, string] => [L.extra(e.id), describeExtra(e, locale)]),
         [
           L.bootDisks,
           storage.bootDisk === 'zfs-mirror'
@@ -240,4 +242,23 @@ function computeFacts(config: ProjectConfig, locale: Locale): [string, string][]
       ),
     ]);
   return out;
+}
+
+/** An extra storage in one line: its type, protocol or paths, and what it holds. */
+export function describeExtra(e: ExtraStorage, locale: Locale): string {
+  const m = MESSAGES[locale];
+  const x = m.storage.step.extra;
+  const v = m.engine.summary.values;
+  const how =
+    e.kind === 'shared-file'
+      ? ` (${e.fileProtocol === 'nfs' ? 'NFS' : 'SMB/CIFS'})`
+      : e.kind === 'shared-block'
+        ? ` (${v.san(
+            sanLabel({ sharedBlockProtocol: e.blockProtocol, sanPortSpeed: e.sanPortSpeed }),
+            e.multipathPaths,
+          )})`
+        : '';
+  return `${x.kinds[e.kind]}${how}: ${contentOf(e)
+    .map((c) => x.contents[c])
+    .join(', ')}`;
 }

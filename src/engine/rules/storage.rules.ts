@@ -10,6 +10,7 @@ import {
   pct,
 } from '../cephCapacity.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
+import { idProblem, kindBlocked } from '../../model/extraStorage.ts';
 
 export const storageRules: Rule[] = [
   // --- Ceph ----------------------------------------------------------------
@@ -498,6 +499,45 @@ export const storageRules: Rule[] = [
             inputs: { nodes: config.cluster.nodeCount },
           }
         : null,
+  },
+  {
+    id: 'storage.extra-id',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.extra',
+    docs: DOCS.storageTypes,
+    evaluate: ({ config, t }) => {
+      const bad = config.storage.extra
+        .map((e, i) => (idProblem(config, i) ? e.id : null))
+        .filter((id) => id !== null);
+      if (bad.length === 0) return null;
+      return {
+        severity: 'critical',
+        title: t.storage['storage.extra-id'].title(bad.join(', ')),
+        detail: t.storage['storage.extra-id'].detail,
+        inputs: { ids: bad.join(',') },
+      };
+    },
+  },
+  {
+    id: 'storage.extra-ceph',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.extra',
+    docs: DOCS.storageTypes,
+    evaluate: ({ config, t }) => {
+      const at = config.storage.extra.findIndex(
+        (e, i) => e.kind === 'ceph' && kindBlocked(config, 'ceph', i) !== null,
+      );
+      if (at < 0) return null;
+      const why = kindBlocked(config, 'ceph', at)!;
+      return {
+        severity: 'critical',
+        title: t.storage['storage.extra-ceph'].title,
+        detail: t.storage['storage.extra-ceph'].detail[why],
+        inputs: { why },
+      };
+    },
   },
   {
     id: 'storage.metro-witness',

@@ -389,6 +389,52 @@ export const SanMirrorSchema = z.object({
 export type SanMirror = z.infer<typeof SanMirrorSchema>;
 export const DEFAULT_SAN_MIRROR: SanMirror = { mode: 'single', vendor: 'other', witness: true };
 
+/** What a Proxmox storage holds (its `content` option). */
+export const STORAGE_CONTENTS = [
+  'images',
+  'rootdir',
+  'iso',
+  'vztmpl',
+  'backup',
+  'snippets',
+] as const;
+export type StorageContent = (typeof STORAGE_CONTENTS)[number];
+
+/**
+ * Kinds of extra storage (v1.13 item 3): a NAS, a SAN (a second array, or the first next to
+ * Ceph or ZFS), Ceph (only when the main storage is not Ceph: one Ceph cluster per Proxmox
+ * cluster), or local disks on each server as a ZFS pool or LVM-thin.
+ */
+export const EXTRA_KINDS = [
+  'shared-file',
+  'shared-block',
+  'ceph',
+  'local-zfs',
+  'local-lvm',
+] as const;
+export type ExtraKind = (typeof EXTRA_KINDS)[number];
+
+/** A Proxmox storage ID: a letter, then letters, digits and dashes. */
+export const StorageIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[a-z][a-z0-9-]{0,31}$/, { error: 'Lowercase letters, digits and dashes' });
+
+export const ExtraStorageSchema = z.object({
+  /** Storage ID in Proxmox (`pvesm`), e.g. `nas-iso`. */
+  id: StorageIdSchema,
+  kind: z.enum(EXTRA_KINDS),
+  /** For a NAS. */
+  fileProtocol: z.enum(['nfs', 'smb']),
+  /** For a SAN: its own protocol, port speed and paths, as the main SAN has. */
+  blockProtocol: z.enum(SAN_PROTOCOLS),
+  sanPortSpeed: SanPortSpeedSchema,
+  multipathPaths: z.number().int().min(1).max(8),
+  content: z.array(z.enum(STORAGE_CONTENTS)).min(1),
+});
+export type ExtraStorage = z.infer<typeof ExtraStorageSchema>;
+export const MAX_EXTRA_STORAGES = 6;
+
 export const StorageSchema = z.object({
   primary: PrimaryStorageSchema,
   sharedBlockProtocol: z.enum(SAN_PROTOCOLS),
@@ -410,6 +456,8 @@ export const StorageSchema = z.object({
   meshMode: MeshModeSchema,
   /** Added in v1.1; older projects get the defaults on load. */
   ceph: CephSchema.default(() => structuredClone(DEFAULT_CEPH)),
+  /** Storages next to the main one (v1.13 item 3). Older projects have none. */
+  extra: z.array(ExtraStorageSchema).max(MAX_EXTRA_STORAGES).default([]),
 });
 
 /** How many backups PBS keeps (prune options); 0 = that level is not used. */

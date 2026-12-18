@@ -85,6 +85,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       storageTopology: 'switched',
       meshMode: 'frr-openfabric',
       ceph: structuredClone(DEFAULT_CEPH),
+      extra: [],
     },
     backup: {
       solution: 'pbs',

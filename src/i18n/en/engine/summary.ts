@@ -27,6 +27,7 @@ export const summary = {
     sdn: 'SDN',
     primary: 'Primary',
     san: 'SAN',
+    extra: (id: string) => `Additional: ${id}`,
     protocol: 'Protocol',
     storageNetwork: 'Storage network',
     bootDisks: 'Boot disks',

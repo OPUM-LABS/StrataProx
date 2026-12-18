@@ -11,6 +11,60 @@ export const storage = {
       'shared-file':
         'NFS or SMB/CIFS export used by all nodes. Simple, but the NAS must itself be highly available.',
     },
+    extra: {
+      title: 'Additional storage',
+      intro:
+        'Storages next to the main one, each with its own content: e.g. an NFS share for ISOs and backups next to Ceph, or local ZFS for scratch VMs next to a SAN.',
+      none: 'No additional storage: the main storage holds everything.',
+      add: 'Add storage',
+      remove: (id: string) => `Remove ${id}`,
+      kind: 'Type',
+      kinds: {
+        'shared-file': 'NAS',
+        'shared-block': 'SAN',
+        ceph: 'Ceph',
+        'local-zfs': 'Local ZFS',
+        'local-lvm': 'Local LVM-thin',
+      },
+      kindsShort: {
+        'shared-file': 'NAS',
+        'shared-block': 'SAN',
+        ceph: 'Ceph',
+        'local-zfs': 'ZFS',
+        'local-lvm': 'LVM-thin',
+      },
+      kindDesc: {
+        'shared-file': 'An NFS or SMB share all servers mount',
+        'shared-block': 'A further array: LUNs with shared LVM on them',
+        ceph: 'Ceph on the servers’ own disks',
+        'local-zfs': 'A ZFS pool on each server, not shared',
+        'local-lvm': 'LVM-thin on each server’s disks, not shared',
+      },
+      blocked: {
+        oneCeph: 'One Ceph cluster per Proxmox cluster: the plan already has Ceph.',
+        cephCluster: 'Ceph needs a cluster of servers.',
+      },
+      id: 'Storage ID',
+      idHint: 'The name in Proxmox VE (Datacenter → Storage).',
+      idFormat: 'a lowercase letter, then lowercase letters, digits and dashes (at most 32)',
+      idProblem: {
+        reserved: (id: string) => `${id} is already used by Proxmox VE or the main storage.`,
+        duplicate: (id: string) => `${id} is used twice.`,
+      },
+      content: 'Holds',
+      contentHint:
+        'Block storage (SAN, Ceph, ZFS, LVM-thin) holds only disks of VMs and containers.',
+      contents: {
+        images: 'VM disks',
+        rootdir: 'Container disks',
+        iso: 'ISO images',
+        vztmpl: 'Container templates',
+        backup: 'Backups',
+        snippets: 'Snippets',
+      },
+      max: (n: number) => `At most ${n} additional storages.`,
+      count: (n: number) => (n === 1 ? '1 additional storage' : `${n} additional storages`),
+    },
     metro: {
       arrays: 'Arrays',
       single: 'One array',

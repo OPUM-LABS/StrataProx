@@ -35,6 +35,7 @@ import { Callout } from './Callout.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 import { useInactive } from './useInactive.ts';
 import { CephCapacitySection } from './CephCapacitySection.tsx';
+import { ExtraStorageSection } from './ExtraStorageSection.tsx';
 
 export function StorageStep() {
   const storage = useProject((s) => s.config.storage);
@@ -222,6 +223,8 @@ export function StorageStep() {
       </FormSection>
 
       {storage.primary === 'ceph' && <CephCapacitySection />}
+
+      <ExtraStorageSection />
 
       <FormSection title={g.questions.boot} field="storage.bootDisk">
         <Segmented

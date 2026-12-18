@@ -51,7 +51,7 @@ export const SAN_DEFAULT_SPEED = { fc: '32G', sas: '12G', 'nvme-fc': '32G' } as 
  * iSCSI (it uses the NICs). A speed the protocol does not offer falls back to its default.
  */
 export function sanPortSpeed(
-  storage: ProjectConfig['storage'],
+  storage: Pick<ProjectConfig['storage'], 'sharedBlockProtocol' | 'sanPortSpeed'>,
 ): { speed: SanPortSpeed; gbps: number; label: string } | null {
   const p = storage.sharedBlockProtocol;
   if (!usesHba(p)) return null;
@@ -63,7 +63,9 @@ export function sanPortSpeed(
 }
 
 /** `iSCSI`, `Fibre Channel 32G`, `SAS 12G`: the SAN protocol with its port speed. */
-export function sanLabel(storage: ProjectConfig['storage']): string {
+export function sanLabel(
+  storage: Pick<ProjectConfig['storage'], 'sharedBlockProtocol' | 'sanPortSpeed'>,
+): string {
   const speed = sanPortSpeed(storage);
   return `${SAN_PROTOCOL_LABEL[storage.sharedBlockProtocol]}${speed ? ` ${speed.speed}` : ''}`;
 }

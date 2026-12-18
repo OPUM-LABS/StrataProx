@@ -105,6 +105,21 @@ export const storage = {
     detail:
       'Ceph spread over two sites needs a stretch setup: four copies, two per site, and a tiebreaker monitor at a third site. StrataProx does not plan it: losing a site here can stop Ceph, and recovery crosses the sites. Keep Ceph at one site, or use a mirrored SAN pair for two sites.',
   },
+  'storage.extra-id': {
+    label: 'Every additional storage has its own ID',
+    title: (ids: string) => `Storage ID taken: ${ids}`,
+    detail:
+      'Proxmox VE refuses a storage ID that already exists. Give each additional storage an ID that the installer (local, local-lvm, local-zfs), the main storage, the backup server and the other additional storages do not use.',
+  },
+  'storage.extra-ceph': {
+    label: 'At most one Ceph, on a cluster',
+    title: 'Additional Ceph storage is not possible here',
+    detail: {
+      oneCeph:
+        'A Proxmox cluster runs one Ceph cluster. Use a second pool of the same Ceph (with its own rule, e.g. for SSDs) instead of a second Ceph storage.',
+      cephCluster: 'Ceph spreads copies over several servers; a single server cannot run it.',
+    },
+  },
   'storage.metro-witness': {
     label: 'The mirrored arrays have a witness',
     title: 'The mirrored arrays have no witness',

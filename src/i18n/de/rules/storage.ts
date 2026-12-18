@@ -105,6 +105,22 @@ export const storage: Translation<typeof en> = {
     detail:
       'Ceph über zwei Standorte braucht ein Stretch-Setup: vier Kopien, zwei pro Standort, und einen Tiebreaker-Monitor an einem dritten Standort. StrataProx plant das nicht: Der Verlust eines Standorts kann Ceph hier stoppen, und die Wiederherstellung läuft über die Standorte. Ceph an einem Standort lassen oder für zwei Standorte ein gespiegeltes SAN-Paar nutzen.',
   },
+  'storage.extra-id': {
+    label: 'Jeder weitere Speicher hat eine eigene ID',
+    title: (ids) => `Speicher-ID vergeben: ${ids}`,
+    detail:
+      'Proxmox VE lehnt eine bereits vorhandene Speicher-ID ab. Gib jedem weiteren Speicher eine ID, die weder der Installer (local, local-lvm, local-zfs) noch der Hauptspeicher, der Backup-Server oder die anderen weiteren Speicher verwenden.',
+  },
+  'storage.extra-ceph': {
+    label: 'Höchstens ein Ceph, auf einem Cluster',
+    title: 'Weiterer Ceph-Speicher ist hier nicht möglich',
+    detail: {
+      oneCeph:
+        'Ein Proxmox-Cluster betreibt ein Ceph-Cluster. Nutze statt eines zweiten Ceph-Speichers einen zweiten Pool im selben Ceph (mit eigener Regel, z. B. für SSDs).',
+      cephCluster:
+        'Ceph verteilt Kopien über mehrere Server; ein einzelner Server kann es nicht betreiben.',
+    },
+  },
   'storage.metro-witness': {
     label: 'Die gespiegelten Arrays haben einen Witness',
     title: 'Die gespiegelten Arrays haben keinen Witness',

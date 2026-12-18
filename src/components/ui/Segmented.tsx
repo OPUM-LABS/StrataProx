@@ -11,6 +11,8 @@ export interface SegmentedOption<T extends string> {
   ariaLabel?: string;
   /** Language of the label, for a language switch. */
   lang?: string;
+  /** Not available with the current choices (say why next to the control). */
+  disabled?: boolean;
 }
 
 interface SegmentedProps<T extends string> {
@@ -81,12 +83,16 @@ export function Segmented<T extends string>({
         {options.map((opt) => {
           const checked = opt.value === value;
           return (
-            <label key={opt.value} className="relative cursor-pointer">
+            <label
+              key={opt.value}
+              className={`relative ${opt.disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+            >
               <input
                 type="radio"
                 name={name}
                 value={opt.value}
                 checked={checked}
+                disabled={opt.disabled}
                 onChange={() => onChange(opt.value)}
                 aria-label={opt.ariaLabel ?? opt.label}
                 className="peer sr-only"
@@ -96,7 +102,9 @@ export function Segmented<T extends string>({
                   className={`flex h-full flex-col gap-1 rounded-sm border px-3.5 py-3 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-500 ${
                     checked
                       ? `border-accent-500 ${ACTIVE}`
-                      : 'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600'
+                      : opt.disabled
+                        ? 'border-dashed border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-500'
+                        : 'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600'
                   }`}
                 >
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
@@ -120,7 +128,9 @@ export function Segmented<T extends string>({
                   className={`flex items-center transition-colors ${size === 'sm' ? 'h-6 px-2 text-xs' : 'h-8 px-3 text-sm'} whitespace-nowrap ${mono ? 'font-mono' : ''} peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-accent-500 ${
                     checked
                       ? `font-medium inset-ring inset-ring-accent-500 ${ACTIVE}`
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100'
+                      : opt.disabled
+                        ? 'text-slate-400 dark:text-slate-600'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100'
                   }`}
                 >
                   {opt.label}
