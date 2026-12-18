@@ -1,3 +1,5 @@
+import { NOTIFY_CFG, NOTIFY_PRIV, renderNotifications } from './notifications.ts';
+import { CLUSTER_FW_PATH, renderClusterFw } from './firewall.ts';
 import { renderClusterScript } from './clusterScript.ts';
 import { switchPortCsv, switchPortPlan } from './switchPortPlan.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
@@ -27,7 +29,7 @@ import { pve9RepoFiles, renderSetupScript, type SetupScript } from './setupScrip
  * their ticks are stored per node (`<step id>@<node number>`).
  */
 
-export const PLAN_STAGES = ['overview', 'prepare', 'node', 'cluster', 'verify'] as const;
+export const PLAN_STAGES = ['overview', 'prepare', 'node', 'cluster', 'verify', 'operate'] as const;
 export type PlanStage = (typeof PLAN_STAGES)[number];
 export type WorkStage = Exclude<PlanStage, 'overview'>;
 
@@ -73,6 +75,8 @@ export interface DeploymentPlan {
   clusterScript: SetupScript | null;
   cluster: PlanStep[];
   verify: PlanStep[];
+  /** Routines and one-time steps for running the cluster (v1.7). */
+  operate: PlanStep[];
 }
 
 const PREPARE = new Set(['install.iso']);
@@ -82,6 +86,7 @@ const PER_NODE = new Set(['install.nodes', 'features.iommu', 'features.nested'])
 function stageOf(step: ChecklistStep, fabric: boolean): WorkStage {
   if (step.phase === 'prep' || PREPARE.has(step.id)) return 'prepare';
   if (step.phase === 'validate') return 'verify';
+  if (step.phase === 'operate') return 'operate';
   // A PVE 9 SDN fabric is configured once, cluster-wide, after the cluster exists.
   if (step.id === 'network.mesh' && fabric) return 'cluster';
   if (PER_NODE.has(step.id) || PER_NODE_PHASES.has(step.phase)) return 'node';
@@ -247,6 +252,29 @@ export function buildDeploymentPlan(
       step.commands = undefined;
     }
     if (s.id === 'cluster.qdevice') step.embed = 'qdevice-guide';
+    if (s.id === 'alerts.target') {
+      const files = renderNotifications(config, locale);
+      const n = ct['alerts.target'];
+      if (files) {
+        step.files.push({
+          name: `${NOTIFY_CFG} ${n.appendSuffix}`,
+          code: files.cfg,
+          download: 'notifications.cfg',
+        });
+        if (files.priv)
+          step.files.push({
+            name: `${NOTIFY_PRIV} ${n.appendSuffix}`,
+            code: files.priv,
+            download: 'notifications.priv.cfg',
+          });
+      }
+    }
+    if (s.id === 'security.firewall')
+      step.files.push({
+        name: CLUSTER_FW_PATH,
+        code: renderClusterFw(config, plan, locale),
+        download: 'cluster.fw',
+      });
     return step;
   });
 
@@ -259,6 +287,7 @@ export function buildDeploymentPlan(
     clusterScript,
     cluster,
     verify: byStage('verify').map((s) => plain(s)),
+    operate: byStage('operate').map((s) => plain(s)),
   });
 }
 
@@ -344,6 +373,6 @@ export function stageProgress(
 }
 
 export function planProgress(plan: DeploymentPlan, state: Record<string, boolean>): Progress {
-  const all = [plan.prepare, ...plan.perNode, plan.cluster, plan.verify].flat();
+  const all = [plan.prepare, ...plan.perNode, plan.cluster, plan.verify, plan.operate].flat();
   return stepsProgress(all, state);
 }

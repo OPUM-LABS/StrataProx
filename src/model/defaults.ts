@@ -1,5 +1,9 @@
 import {
   DEFAULT_INSTALL,
+  DEFAULT_NOTIFICATIONS,
+  DEFAULT_OPERATIONS,
+  DEFAULT_RETENTION,
+  DEFAULT_SECURITY,
   DEFAULT_CEPH,
   DEFAULT_COMPUTE,
   DEFAULT_SDN,
@@ -81,10 +85,19 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       solution: 'pbs',
       pbsPlacement: 'dedicated',
       offsiteCopy: false,
+      schedule: '21:00',
+      retention: { ...DEFAULT_RETENTION },
+      encrypt: true,
+      dataTb: 0,
+      changeRatePct: 2,
+      pbsDiskTb: 0,
       repository: 'no-subscription',
       features: { gpuPassthrough: false, nestedVirt: false, vlanAwareBridges: true },
     },
     install: { ...DEFAULT_INSTALL },
+    operations: { ...DEFAULT_OPERATIONS },
+    security: { ...DEFAULT_SECURITY },
+    notifications: { ...DEFAULT_NOTIFICATIONS },
   };
 }
 

@@ -39,7 +39,7 @@ export const inventory: Translation<typeof en> = {
   ports: (plan, server) => `Ports: ${plan} im Plan → ${server} am Server`,
   portsSame: (ports) => `Ports wie geplant: ${ports}`,
   portLayoutReset:
-    'Ihre eigene Port-Zuordnung beginnt neu, weil sie sich auf Ports bezieht, die sich ändern.',
+    'Deine eigene Port-Zuordnung beginnt neu, weil sie sich auf Ports bezieht, die sich ändern.',
   allServers: 'Der Plan nutzt auf jedem Server dieselben Ports, daher gilt das für alle.',
   names: (names) => `Port-Namen: ${names}`,
   namesSame: 'Port-Namen wie geplant',

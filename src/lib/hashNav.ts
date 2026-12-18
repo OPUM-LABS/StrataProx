@@ -10,7 +10,15 @@ export const WIZARD_STEPS = ['servers', 'cluster', 'network', 'storage', 'backup
 export type WizardStep = (typeof WIZARD_STEPS)[number];
 
 /** Deployment plan stages in order, then the export page. */
-export const OUTPUT_TABS = ['overview', 'prepare', 'node', 'cluster', 'verify', 'export'] as const;
+export const OUTPUT_TABS = [
+  'overview',
+  'prepare',
+  'node',
+  'cluster',
+  'verify',
+  'operate',
+  'export',
+] as const;
 export type OutputTab = (typeof OUTPUT_TABS)[number];
 
 /** Tabs of the pre-1.2 deployment plan, so old links and bookmarks still land somewhere useful. */

@@ -26,9 +26,12 @@ describe('deployment plan', () => {
       const config = s.build(NOW).config;
       const { plan, deployment } = build(config);
       const ids = generateChecklist(config, plan).map((x) => x.id);
-      const shared = [...deployment.prepare, ...deployment.cluster, ...deployment.verify].map(
-        (x) => x.id,
-      );
+      const shared = [
+        ...deployment.prepare,
+        ...deployment.cluster,
+        ...deployment.verify,
+        ...deployment.operate,
+      ].map((x) => x.id);
       const perNode = deployment.perNode.map((steps) => steps.map((x) => x.id));
       expect(deployment.perNode).toHaveLength(deployment.nodes.length);
       for (const ns of perNode) expect(ns).toEqual(perNode[0]);
@@ -39,6 +42,7 @@ describe('deployment plan', () => {
         ...deployment.perNode,
         deployment.cluster,
         deployment.verify,
+        deployment.operate,
       ]
         .flat()
         .map((x) => x.key);

@@ -115,6 +115,7 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
           <PlanSteps steps={plan.verify} />
         </>
       )}
+      {tab === 'operate' && <PlanSteps steps={plan.operate} />}
       {tab === 'export' && <ExportPanel />}
 
       {next && (

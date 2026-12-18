@@ -1,3 +1,4 @@
+import type { Interval } from '../../model/schema.ts';
 import type { LinkPurpose } from '../../engine/networkGenerator.ts';
 import type { QDeviceApplicability } from '../../engine/qdeviceGuide.ts';
 import type { PlanEmbed } from '../../engine/deploymentPlan.ts';
@@ -41,6 +42,11 @@ export const output = {
       },
       cluster: { title: 'Cluster & storage', intro: 'Once all servers run Proxmox VE.' },
       verify: { title: 'Verify', intro: 'Prove that failures are survived and backups restore.' },
+      operate: {
+        title: 'Operate',
+        intro:
+          'Keep it safe to run: one-time steps first, then routines with their interval. Tick a routine once it is in your team’s calendar.',
+      },
       export: {
         title: 'Export',
         intro: 'The whole plan as a document, all its files as a ZIP, or the project file.',
@@ -60,6 +66,12 @@ export const output = {
     show: 'Show',
     hide: 'Hide',
     commands: 'Commands',
+    every: {
+      week: 'weekly',
+      month: 'monthly',
+      quarter: 'quarterly',
+      year: 'yearly',
+    } satisfies Record<Interval, string>,
     script: {
       title: (host: string) => `Setup script for ${host}`,
       text: 'Carries out the steps marked “Script” in one go. Without options it only shows what would change; with `--apply` it keeps a backup of every replaced file and asks before reloading the network.',

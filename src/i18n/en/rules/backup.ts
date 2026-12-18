@@ -48,4 +48,38 @@ export const backup = {
     detail:
       'Nested guests need CPU type `host`, which exposes the exact host CPU. Live migration then only works between nodes with identical CPUs.',
   },
+  'operations.only-root': {
+    label: 'Named admin accounts',
+    title: 'Only root is planned',
+    detail:
+      'Everyone signing in as root@pam shares one password, and the task log cannot say who changed what. Plan one admin account per person, each with a second factor, and keep root for the console.',
+  },
+  'backup.short-retention': {
+    label: 'Retention reaches back far enough',
+    title: 'Backups are kept for less than a month',
+    detail: (days: number) =>
+      `The oldest backup is ${days} days old. Ransomware, deleted files and silent corruption are often noticed only after weeks; keep weekly and monthly backups as well.`,
+    keepAllTitle: 'Nothing is ever pruned',
+    keepAllDetail:
+      'With every keep option at 0, PBS keeps every backup and the datastore grows until it is full. Set a retention.',
+  },
+  'backup.datastore-size': {
+    label: 'Datastore size fits the backups',
+    title: 'The datastore is tight',
+    fullTitle: 'The backups do not fit on the datastore',
+    detail: (disk: string, stored: string, planned: string) =>
+      `The datastore has ${disk} TB; the kept backups need up to ${stored} TB, and about ${planned} TB leaves 20 % free for garbage collection. Add disk space, shorten the retention, or check the change rate.`,
+  },
+  'operations.no-alerts': {
+    label: 'Failures are reported',
+    title: 'Nobody hears about a failed backup',
+    detail:
+      'Without a notification target, a failed backup or a fenced server only goes to root by the server’s own mail, which most mail servers reject. Failures then stay unnoticed until something is missing. Choose mail, Gotify or a webhook.',
+  },
+  'operations.ceph-alerts': {
+    label: 'Ceph health is reported',
+    title: 'Ceph’s health warnings are not sent',
+    detail:
+      'The Proxmox VE notifications do not cover Ceph’s health, and Ceph’s alerts module can only mail. With Gotify or a webhook, check Ceph weekly (Operate stage) or give Ceph an SMTP server as well.',
+  },
 };

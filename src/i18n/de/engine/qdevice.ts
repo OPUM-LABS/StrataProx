@@ -26,7 +26,7 @@ export const qdevice: Translation<typeof en> = {
     title: 'Witness-Host auswählen',
     intro:
       'Jedes kleine, dauerhaft laufende Debian-basierte System, das unabhängig vom Cluster ist:',
-    pbs: 'Ihr Proxmox-Backup-Server-Host – eine verbreitete und unterstützte Wahl, er läuft ohnehin dauerhaft.',
+    pbs: 'Dein Proxmox-Backup-Server-Host – eine verbreitete und unterstützte Wahl, er läuft ohnehin dauerhaft.',
     pi: 'Ein Raspberry Pi oder kleiner Mini-PC mit Debian.',
     vm: 'Eine VM auf einem NAS oder einem anderen Hypervisor – nie eine VM auf diesem Cluster selbst, sie fiele mit ihm aus.',
     power:

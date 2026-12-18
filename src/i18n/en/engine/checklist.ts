@@ -27,7 +27,10 @@ export const checklist = {
     ha: 'High availability',
     backup: 'Backup',
     features: 'Optional features',
+    security: 'Security',
+    alerts: 'Notifications',
     validate: 'Validation & handover',
+    operate: 'Operation',
   } satisfies Record<PhaseId, string>,
 
   // ---------------------------------------------------------------- prep
@@ -304,22 +307,49 @@ export const checklist = {
     title: (placement: string) => `Install Proxmox Backup Server (${placement})`,
     detail:
       'Install from the PBS ISO, configure its repositories like PVE, and create a datastore on fast, preferably SSD-backed storage.',
+    size: (disk: string, stored: string, data: string, rate: string) =>
+      `Size the datastore for about ${disk} TB: the kept backups hold up to ${stored} TB for ${data} TB of data at ${rate} % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).`,
+    sizeUnknown:
+      'Enter the data to back up in the wizard (step 4) to get an estimate of the datastore size.',
   },
   'backup.pbs-connect': {
-    title: 'Add PBS to the cluster and create backup jobs',
+    title: 'Add PBS to the cluster',
     detail:
-      'Use a dedicated PBS user/API token with the DatastoreBackup role. Consider client-side encryption — keep the key in a safe place outside the cluster.',
-    jobComment: '# Datacenter → Backup → Add: schedule, mode "snapshot", all/selected guests',
+      'The cluster backs up with an API token that may only write backups to this datastore, never with root.',
+    onPbs: '# on the Proxmox Backup Server',
+    secretComment: '# shows the secret once: keep it in the vault',
+    onPve: '# on the first server',
+    passwordComment: '# asks for the token secret',
+  },
+  'backup.encryption': {
+    title: 'Encrypt the backups, and keep the key outside the cluster',
+    detail:
+      'Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster.',
+    autogenComment: '# before the first backup',
+    paperComment: '# print it and file it',
+  },
+  'backup.job': {
+    title: 'Create the backup job',
+    detail: (schedule: string) =>
+      `All guests, in snapshot mode (no downtime), at ${schedule}. New guests are included automatically. The retention is kept by the prune job on the PBS.`,
+    listComment: '# the job and its next run',
   },
   'backup.pbs-maintenance': {
-    title: 'Configure prune, garbage collection and verify jobs on PBS',
-    detail:
-      'Retention via prune jobs, regular GC to free space, and periodic verify jobs to detect bit rot.',
+    title: 'Prune, garbage collection and verify on the PBS',
+    detail: (encrypt: boolean) =>
+      `The prune job keeps the planned retention, garbage collection frees the chunks no backup needs any more, and the verify job reads every new backup once a week to find bit rot${encrypt ? ' (it checks the encrypted chunks without the key)' : ''}.`,
+    onPbs: '# on the Proxmox Backup Server',
   },
   'backup.offsite': {
     title: 'Set up the offsite copy',
-    detailPbs: 'On the offsite PBS, add the primary PBS as a remote and create a sync job (pull).',
+    detailPbs: (encrypt: boolean) =>
+      `The offsite PBS pulls the backups every night with a read-only token, and keeps the same retention${encrypt ? '. The backups stay encrypted there: the second site never sees the data' : ''}.`,
     detailVeeam: 'Create a Veeam backup copy job to the offsite repository.',
+    onPrimary: '# on the primary PBS: a read-only token for the offsite copy',
+    secretComment: '# shows the secret once: keep it in the vault',
+    onOffsite: '# on the offsite PBS',
+    remoteComment:
+      '# Configuration → Remotes → Add: name primary, <PBS-IP>, auth ID sync@pbs!offsite, the token secret, the fingerprint',
   },
   'backup.veeam': {
     title: 'Connect Veeam Backup & Replication',
@@ -408,6 +438,112 @@ export const checklist = {
    * Wording for the deployment plan's "Per server" stage, where a step is shown once per
    * server with that server's own files (the Markdown export keeps the texts above).
    */
+  'security.admins': {
+    title: 'Create the admin users',
+    detail: (count: number, local: boolean) =>
+      `${count > 0 ? 'One named account per person' : 'One named account per person (enter the names in the wizard, step 4)'}, in a group with the Administrator role, so every change in the task log has a name${local ? '' : ' (the accounts come from the directory, which keeps the passwords)'}. root@pam stays for the console and emergencies: a long password, kept in the vault, not used day to day.`,
+    realmComment: (realm: string) =>
+      `# the realm ${realm} must exist first: Datacenter → Permissions → Realms`,
+    groupComment: 'Proxmox VE administrators',
+    passwdComment: '# asks for the password: it is never written down',
+  },
+  'security.2fa': {
+    title: 'Add a second factor for every admin and root',
+    detail:
+      'After the first sign-in, every admin adds TOTP (an authenticator app) or WebAuthn (a security key) under their user menu → TFA, and so does root@pam. Keep the recovery keys in the vault. WebAuthn needs the name the GUI is reached by, once.',
+    webauthnComment: '# only for WebAuthn',
+    listComment: '# every admin and root@pam has an entry',
+  },
+
+  'security.firewall': {
+    title: 'Write the firewall rules, switched off',
+    detail: (sources: string, byDefault: boolean, cluster: boolean) =>
+      `The file below holds an IP set per network and the ports each needs${cluster ? ' (API and SSH between the servers, Corosync, migration, Ceph where planned)' : ''}. The GUI and SSH stay reachable from ${sources}${byDefault ? ' (the management network; set other admin sources in the wizard, step 4)' : ''}. It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.`,
+    statusComment: '# Status: disabled',
+  },
+  'alerts.target': {
+    title: 'Set up the notifications',
+    detail: (channel: string, updates: boolean) =>
+      `Failed backups, fenced servers and failed replications are sent ${channel === 'smtp' ? 'by mail' : channel === 'gotify' ? 'to Gotify' : 'to the webhook'}${updates ? ', and pending updates once a day' : ''}. Add the entries below to the end of the files (or create them under Datacenter → Notifications); the passwords and tokens go into the root-only file under priv, in place of the placeholders. Then send a test message.`,
+    targetComment: 'StrataProx: alerts for the team',
+    errorsComment: 'failed backups, fencing, failed replication',
+    updatesComment: 'pending package updates',
+    addComment: '# add the entries below to the end of both files',
+    webhookGui: [
+      'Datacenter → Notifications → Add → Webhook: name strataprox, method POST,',
+      'the URL of your chat or ticket system, header Content-Type: application/json,',
+      'body e.g. {"text": "{{ title }}: {{ message }}"}; then add the matchers below',
+    ],
+    testComment: '# sends a test message',
+    appendSuffix: '(add to the end)',
+  },
+  'alerts.ceph': {
+    title: 'Mail Ceph’s health warnings',
+    detail:
+      'The Proxmox VE notifications do not cover Ceph’s own health. Ceph’s alerts module mails a warning when the health changes, checked every 5 minutes. The password goes in as a placeholder: replace it when you run the line.',
+    sslComment: '# the module speaks SSL only, no STARTTLS',
+    testComment: '# mails the current health as a test',
+  },
+
+  'operate.firewall-on': {
+    title: 'Switch the firewall on',
+    detail:
+      'Once, with a way back: keep a console on the first server open (IPMI/iDRAC or the screen) and an SSH session. Read the compiled rules, switch it on, then check from an admin machine that the GUI and SSH still work, and from any other machine that they do not.',
+    consoleComment: '# keep the console and this SSH session open',
+    compileComment: '# the rules it would load: read them first',
+    statusComment: '# Status: enabled/running',
+    testComment: '# GUI and SSH from an admin machine: still work; from elsewhere: blocked',
+    lockedOutComment: '# if you are locked out, on the console:',
+  },
+
+  'operate.updates': {
+    title: 'Install updates, one server at a time',
+    detailHa:
+      'Put one server into maintenance mode, so HA moves its guests to the others, update and reboot it, take it out again and wait until everything is healthy before the next one.',
+    detailCluster:
+      'Move the guests off one server (live migration), update and reboot it, then the next. Without HA nothing moves by itself.',
+    detailSingle:
+      'Plan a maintenance window: the guests stop while the server reboots after a kernel update.',
+    eachServer: '# on each server in turn',
+    nooutComment: '# once, before the first server: no rebalancing while one reboots',
+    rebootComment: '# only when a new kernel was installed',
+    healthComment: '# HEALTH_OK before the next server',
+    unsetComment: '# once, after the last server',
+  },
+  'operate.backup-check': {
+    title: 'Check the backups',
+    detail: (pbs: boolean) =>
+      `Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed${pbs ? '. On the Proxmox Backup Server, check that verify jobs pass and garbage collection runs' : ''}.`,
+  },
+  'operate.restore-test': {
+    title: 'Test a restore',
+    detail:
+      'Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.',
+    isolateComment: '# copy its net0 line, then add link_down=1',
+  },
+  'operate.ceph-health': {
+    title: 'Check Ceph',
+    detail: (safe: string) =>
+      `Ceph should be HEALTH_OK; read any warning with \`ceph health detail\`. Keep the data below ${safe} of the usable space, so a failed server or disk can still be recovered.`,
+  },
+  'operate.disk-health': {
+    title: 'Check the disks',
+    detail: (zfs: boolean, ceph: boolean) =>
+      `SMART health of every disk${zfs ? ', ZFS pools without errors' : ''}${ceph ? ', and Ceph’s view of its devices' : ''}. Replace a disk that reports errors before it fails.`,
+  },
+  'operate.capacity': {
+    title: 'Check the room for a failed server',
+    detail: (room: string | null) =>
+      room
+        ? `HA needs the guests to fit on the remaining servers. Keep the guests’ RAM below ${room}, the room left with the largest server down (at 90 %).`
+        : 'HA needs the guests to fit on the remaining servers. Compare the guests’ RAM with what all servers but the largest offer.',
+  },
+  'operate.lifecycle': {
+    title: 'Check the support status',
+    detail: (version: number, subscription: boolean) =>
+      `Look up when Proxmox VE ${version} stops getting updates (Proxmox roadmap) and plan the upgrade to the next major version in time${subscription ? '; renew the subscriptions' : ''}.`,
+  },
+
   perServer: {
     installDetail: (bootDisk: BootDisk) =>
       `Target disk: ${BOOT_TARGET[bootDisk]}. Use this server’s FQDN and management IP (below); the installer creates a simple vmbr0 that the generated network config replaces later.`,

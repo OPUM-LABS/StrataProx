@@ -348,10 +348,45 @@ export const StorageSchema = z.object({
   ceph: CephSchema.default(() => structuredClone(DEFAULT_CEPH)),
 });
 
+/** How many backups PBS keeps (prune options); 0 = that level is not used. */
+export const RetentionSchema = z.object({
+  last: z.number().int().min(0).max(999),
+  daily: z.number().int().min(0).max(999),
+  weekly: z.number().int().min(0).max(999),
+  monthly: z.number().int().min(0).max(999),
+  yearly: z.number().int().min(0).max(999),
+});
+export type Retention = z.infer<typeof RetentionSchema>;
+/** Two weeks of dailies, a month of weeklies, half a year of monthlies, one yearly. */
+export const DEFAULT_RETENTION: Retention = {
+  last: 0,
+  daily: 14,
+  weekly: 4,
+  monthly: 6,
+  yearly: 1,
+};
+
+/** A Proxmox calendar event such as `21:00`, `mon..fri 22:30` or `*-*-* 02:00`. */
+export const CalendarEventSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9:*,./\- ]{1,64}$/, { error: 'A schedule like 21:00 or mon..fri 22:30' });
+
 export const BackupSchema = z.object({
   solution: BackupSolutionSchema,
   pbsPlacement: z.enum(['dedicated', 'vm', 'remote']),
   offsiteCopy: z.boolean(),
+  /** When the backup job runs (Proxmox calendar event). Added in v1.7 (defaults on load). */
+  schedule: CalendarEventSchema.default('21:00'),
+  retention: RetentionSchema.default(() => ({ ...DEFAULT_RETENTION })),
+  /** Client-side encryption of the PBS backups, with the key kept outside the cluster. */
+  encrypt: z.boolean().default(true),
+  /** Data to back up, in TB; 0 = take Ceph's planned data, or not specified. */
+  dataTb: z.number().min(0).max(100_000).default(0),
+  /** Share of the data that changes per day, in percent. */
+  changeRatePct: z.number().min(0.1).max(50).default(2),
+  /** Usable space of the PBS datastore, in TB; 0 = not specified. */
+  pbsDiskTb: z.number().min(0).max(100_000).default(0),
   repository: z.enum(['enterprise', 'no-subscription']),
   features: z.object({
     gpuPassthrough: z.boolean(),
@@ -410,6 +445,66 @@ export const DEFAULT_INSTALL: InstallConfig = {
   mailto: '',
 };
 
+/** How often a routine of the Operate stage comes round. */
+export const INTERVALS = ['week', 'month', 'quarter', 'year'] as const;
+export type Interval = (typeof INTERVALS)[number];
+
+/** Running the cluster (v1.7, the Operate stage). */
+export const OperationsSchema = z.object({
+  /** How often updates are installed, one server at a time. */
+  updateEvery: z.enum(['week', 'month', 'quarter']),
+  /** How often a restore is tested. */
+  restoreTestEvery: z.enum(['month', 'quarter', 'year']),
+});
+export type OperationsConfig = z.infer<typeof OperationsSchema>;
+export const DEFAULT_OPERATIONS: OperationsConfig = {
+  updateEvery: 'month',
+  restoreTestEvery: 'quarter',
+};
+
+/** Proxmox VE user name, without the realm. */
+export const UserNameSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, {
+  error: 'User names: letters, digits, dots, dashes or underscores, e.g. alice',
+});
+
+/** Hardening (v1.7): who manages the servers, and from where. */
+export const SecuritySchema = z.object({
+  /** One named admin account per person; empty = only root is planned. */
+  admins: z.array(UserNameSchema).max(32).default([]),
+  /** Realm of the admin accounts: `pve` (built in) or an LDAP/AD realm set up in Proxmox VE. */
+  realm: z
+    .string()
+    .regex(/^[A-Za-z][A-Za-z0-9._-]{1,31}$/, { error: 'A realm name like pve or corp' })
+    .refine((r) => r !== 'pam', { error: 'Use pve or your LDAP/AD realm, not pam' })
+    .default('pve'),
+  /** Networks or hosts allowed to reach the GUI and SSH; empty = the management subnet. */
+  adminSources: z
+    .array(
+      z.union([z.cidrv4(), z.ipv4()], {
+        error: 'Enter IPv4 addresses or subnets, e.g. 10.10.10.0/24, 192.0.2.7',
+      }),
+    )
+    .max(32),
+});
+export type SecurityConfig = z.infer<typeof SecuritySchema>;
+export const DEFAULT_SECURITY: SecurityConfig = { admins: [], realm: 'pve', adminSources: [] };
+
+/** Who is told about failures, and how (v1.7 item 6). */
+export const NotificationsSchema = z.object({
+  /** `none` leaves only the default mail to root, sent by the server itself. */
+  channel: z.enum(['smtp', 'gotify', 'webhook', 'none']),
+  /** Mail recipients for `smtp`; empty = a placeholder. */
+  mailto: z.union([z.email({ error: 'Enter an email address' }), z.literal('')]),
+  /** Also tell about pending package updates. */
+  updates: z.boolean(),
+});
+export type NotificationsConfig = z.infer<typeof NotificationsSchema>;
+export const DEFAULT_NOTIFICATIONS: NotificationsConfig = {
+  channel: 'smtp',
+  mailto: '',
+  updates: true,
+};
+
 export const ProjectConfigSchema = z
   .object({
     meta: MetaSchema,
@@ -419,6 +514,12 @@ export const ProjectConfigSchema = z
     backup: BackupSchema,
     /** Added in v1.4 (defaults on load). */
     install: InstallSchema.default(() => ({ ...DEFAULT_INSTALL })),
+    /** Added in v1.7 (defaults on load). */
+    operations: OperationsSchema.default(() => ({ ...DEFAULT_OPERATIONS })),
+    /** Added in v1.7 (defaults on load). */
+    security: SecuritySchema.default(() => ({ ...DEFAULT_SECURITY })),
+    /** Added in v1.7 (defaults on load). */
+    notifications: NotificationsSchema.default(() => ({ ...DEFAULT_NOTIFICATIONS })),
   })
   .superRefine((c, ctx) => {
     // Structural consistency only. Risky-but-possible designs are the rule engine's job

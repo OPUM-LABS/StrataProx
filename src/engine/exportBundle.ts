@@ -64,6 +64,7 @@ export function exportFiles(
 
   if (dp.clusterScript) add(`3-cluster/${dp.clusterScript.filename}`, dp.clusterScript.code, true);
   stepFiles('3-cluster', dp.cluster);
+  stepFiles('5-operate', dp.operate);
   return out;
 }
 

@@ -1,4 +1,5 @@
 import { bom } from './bom.ts';
+import { firewall } from './firewall.ts';
 import { checklist } from './checklist.ts';
 import { clusterScript } from './clusterScript.ts';
 import { install } from './install.ts';
@@ -14,6 +15,7 @@ import { topology } from './topology.ts';
 /** Texts the planning engine writes (checklist, guide, summary, topology, configs). */
 export const engine = {
   bom,
+  firewall,
   checklist,
   clusterScript,
   install,

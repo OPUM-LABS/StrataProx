@@ -1,4 +1,5 @@
-import { DOCS, type Rule } from './types.ts';
+import { backupSize, retentionSpan } from '../backupSize.ts';
+import { DOCS, type Rule, type RuleHit } from './types.ts';
 
 export const backupRules: Rule[] = [
   {
@@ -129,5 +130,102 @@ export const backupRules: Rule[] = [
             inputs: {},
           }
         : null,
+  },
+  {
+    id: 'operations.only-root',
+    category: 'operations',
+    step: 'backup',
+    field: 'security.admins',
+    docs: DOCS.userManagement,
+    evaluate: ({ config, t }) =>
+      config.security.admins.length === 0
+        ? {
+            severity: 'warning',
+            title: t.backup['operations.only-root'].title,
+            detail: t.backup['operations.only-root'].detail,
+            inputs: { admins: 0 },
+          }
+        : null,
+  },
+  {
+    id: 'backup.short-retention',
+    category: 'backup',
+    step: 'backup',
+    field: 'backup.retention',
+    docs: DOCS.pbsPrune,
+    evaluate: ({ config, d, t }): RuleHit | null => {
+      if (!d.usesPbs) return null;
+      const span = retentionSpan(config.backup.retention);
+      if (span.points === 0)
+        return {
+          severity: 'warning',
+          title: t.backup['backup.short-retention'].keepAllTitle,
+          detail: t.backup['backup.short-retention'].keepAllDetail,
+          inputs: { points: 0 },
+        };
+      return span.days < 30
+        ? {
+            severity: 'warning',
+            title: t.backup['backup.short-retention'].title,
+            detail: t.backup['backup.short-retention'].detail(span.days),
+            inputs: { days: span.days },
+          }
+        : null;
+    },
+  },
+  {
+    id: 'backup.datastore-size',
+    category: 'backup',
+    step: 'backup',
+    field: 'backup.pbsDiskTb',
+    docs: DOCS.pbsGc,
+    evaluate: ({ config, d, t }) => {
+      const disk = config.backup.pbsDiskTb;
+      const size = d.usesPbs && disk > 0 ? backupSize(config) : null;
+      if (!size || size.diskTb <= disk) return null;
+      const r = t.backup['backup.datastore-size'];
+      const tb = (n: number) => (n < 10 ? String(Math.round(n * 10) / 10) : String(Math.round(n)));
+      const full = size.storedTb > disk;
+      return {
+        severity: full ? 'critical' : 'warning',
+        title: full ? r.fullTitle : r.title,
+        detail: r.detail(tb(disk), tb(size.storedTb), tb(size.diskTb)),
+        inputs: { disk, stored: Math.round(size.storedTb * 10) / 10 },
+      };
+    },
+  },
+  {
+    id: 'operations.no-alerts',
+    category: 'operations',
+    step: 'backup',
+    field: 'notifications.channel',
+    docs: DOCS.notificationMatchers,
+    evaluate: ({ config, t }) =>
+      config.notifications.channel === 'none'
+        ? {
+            severity: 'warning',
+            title: t.backup['operations.no-alerts'].title,
+            detail: t.backup['operations.no-alerts'].detail,
+            inputs: { channel: 'none' },
+          }
+        : null,
+  },
+  {
+    id: 'operations.ceph-alerts',
+    category: 'operations',
+    step: 'backup',
+    field: 'notifications.channel',
+    docs: DOCS.notificationEvents,
+    evaluate: ({ config, t }) => {
+      const { channel } = config.notifications;
+      return config.storage.primary === 'ceph' && (channel === 'gotify' || channel === 'webhook')
+        ? {
+            severity: 'info',
+            title: t.backup['operations.ceph-alerts'].title,
+            detail: t.backup['operations.ceph-alerts'].detail,
+            inputs: { channel },
+          }
+        : null;
+    },
   },
 ];

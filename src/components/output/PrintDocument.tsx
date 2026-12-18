@@ -100,6 +100,10 @@ export function PrintDocument() {
         <Chapter n={5} title={stage('verify').title} intro={stage('verify').intro}>
           <PlanSteps steps={plan.verify} />
         </Chapter>
+
+        <Chapter n={6} title={stage('operate').title} intro={stage('operate').intro}>
+          <PlanSteps steps={plan.operate} />
+        </Chapter>
       </div>
     </ExpandCode.Provider>
   );

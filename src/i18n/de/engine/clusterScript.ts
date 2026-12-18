@@ -52,6 +52,6 @@ export const clusterScript: Translation<typeof en> = {
     poolExists: '= Pool %s besteht',
     done: 'Fertig. Die passenden Schritte im StrataProx-Plan abhaken.',
     manual:
-      'Weiterhin von Hand (siehe Plan): QDevice, HA-Ressourcen für Ihre VMs, Replikationsjobs, gemeinsamer Speicher und der Backup-Speicher.',
+      'Weiterhin von Hand (siehe Plan): QDevice, HA-Ressourcen für deine VMs, Replikationsjobs, gemeinsamer Speicher und der Backup-Speicher.',
   },
 };

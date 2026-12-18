@@ -4,7 +4,7 @@ import type { bom as en } from '../../en/engine/bom.ts';
 /** Texte der Bestellliste (src/engine/billOfMaterials.ts). */
 export const bom: Translation<typeof en> = {
   title: 'Was zu bestellen ist',
-  intro: 'Mengen für diesen Plan, jeweils mit Grund. Preise und Modelle wählen Sie selbst.',
+  intro: 'Mengen für diesen Plan, jeweils mit Grund. Preise und Modelle wählst du selbst.',
   download: 'Als CSV herunterladen',
   colCount: 'Anzahl',
   colItem: 'Position',

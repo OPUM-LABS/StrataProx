@@ -50,4 +50,38 @@ export const backup: Translation<typeof en> = {
     detail:
       'Verschachtelte Gäste benötigen den CPU-Typ `host`, der die exakte Host-CPU durchreicht. Live-Migration funktioniert dann nur zwischen Knoten mit identischen CPUs.',
   },
+  'operations.only-root': {
+    label: 'Persönliche Admin-Konten',
+    title: 'Nur root ist geplant',
+    detail:
+      'Wer sich als root@pam anmeldet, teilt ein Passwort, und das Task-Log kann nicht sagen, wer was geändert hat. Ein Admin-Konto pro Person planen, jedes mit zweitem Faktor, und root für die Konsole behalten.',
+  },
+  'backup.short-retention': {
+    label: 'Aufbewahrung reicht weit genug zurück',
+    title: 'Backups werden weniger als einen Monat aufbewahrt',
+    detail: (days) =>
+      `Das älteste Backup ist ${days} Tage alt. Ransomware, gelöschte Dateien und stille Datenfehler fallen oft erst nach Wochen auf; auch wöchentliche und monatliche Backups aufbewahren.`,
+    keepAllTitle: 'Es wird nie etwas gelöscht',
+    keepAllDetail:
+      'Stehen alle Aufbewahrungswerte auf 0, behält der PBS jedes Backup, und der Datastore wächst, bis er voll ist. Eine Aufbewahrung festlegen.',
+  },
+  'backup.datastore-size': {
+    label: 'Datastore-Größe reicht für die Backups',
+    title: 'Der Datastore ist knapp',
+    fullTitle: 'Die Backups passen nicht auf den Datastore',
+    detail: (disk, stored, planned) =>
+      `Der Datastore hat ${disk} TB; die aufbewahrten Backups brauchen bis zu ${stored} TB, und etwa ${planned} TB lassen 20 % für die Garbage Collection frei. Platz ergänzen, die Aufbewahrung kürzen oder die Änderungsrate prüfen.`,
+  },
+  'operations.no-alerts': {
+    label: 'Ausfälle werden gemeldet',
+    title: 'Niemand erfährt von einem fehlgeschlagenen Backup',
+    detail:
+      'Ohne Benachrichtigungsziel geht ein fehlgeschlagenes Backup oder ein gefencter Server nur per Mail des Servers selbst an root, die die meisten Mailserver ablehnen. Ausfälle bleiben dann unbemerkt, bis etwas fehlt. Mail, Gotify oder einen Webhook wählen.',
+  },
+  'operations.ceph-alerts': {
+    label: 'Cephs Zustand wird gemeldet',
+    title: 'Cephs Zustandswarnungen werden nicht verschickt',
+    detail:
+      'Die Proxmox-VE-Benachrichtigungen decken Cephs Zustand nicht ab, und Cephs Alerts-Modul kann nur mailen. Mit Gotify oder einem Webhook Ceph wöchentlich prüfen (Etappe „Betreiben“) oder Ceph zusätzlich einen SMTP-Server geben.',
+  },
 };

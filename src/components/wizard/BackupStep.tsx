@@ -1,22 +1,44 @@
+import { roleSubnet } from '../../engine/networkRenderer.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
+import { zodParser } from '../../lib/parsers.ts';
+import { NotificationsSchema, SecuritySchema } from '../../model/schema.ts';
+import { Field } from '../ui/Field.tsx';
+import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { useProject } from '../../store/projectStore.ts';
 import { Advanced } from '../ui/Advanced.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
+import { BackupPlanSection } from './BackupPlanSection.tsx';
 import { useOutcomes } from './useOutcomes.ts';
+
+const splitList = (s: string) => s.split(/[\s,;]+/).filter(Boolean);
+const parseSources = zodParser(SecuritySchema.shape.adminSources, splitList);
+const parseAdmins = zodParser(SecuritySchema.shape.admins, splitList);
+const parseRealm = zodParser(SecuritySchema.shape.realm);
+const parseMailto = zodParser(NotificationsSchema.shape.mailto);
 
 export function BackupStep() {
   const backup = useProject((s) => s.config.backup);
   const update = useProject((s) => s.updateBackup);
   const updateFeatures = useProject((s) => s.updateFeatures);
+  const operations = useProject((s) => s.config.operations);
+  const updateOperations = useProject((s) => s.updateOperations);
+  const notifications = useProject((s) => s.config.notifications);
+  const updateNotifications = useProject((s) => s.updateNotifications);
+  const domain = useProject((s) => s.config.network.addressing.domain);
+  const security = useProject((s) => s.config.security);
+  const updateSecurity = useProject((s) => s.updateSecurity);
+  const management = roleSubnet(useNetworkPlan(), 'management') ?? '';
   const usesPbs = backup.solution === 'pbs' || backup.solution === 'pbs+veeam';
   const t = useT();
   const b = t.wizard.backup;
   const g = t.wizard.guide;
   const { outcomes, advanced } = useOutcomes();
   const solutionLabel = t.common.labels.backupSolution;
+  const every = t.output.view.every;
 
   return (
     <>
@@ -91,6 +113,127 @@ export function BackupStep() {
           />
         )}
         <Outcomes items={outcomes.backup} />
+      </FormSection>
+
+      {usesPbs && <BackupPlanSection />}
+
+      <FormSection title={g.questions.operate}>
+        <Segmented
+          field="operations.updateEvery"
+          label={b.updateEvery}
+          hint={b.updateEveryHint}
+          value={operations.updateEvery}
+          onChange={(updateEvery) => updateOperations({ updateEvery })}
+          options={(['week', 'month', 'quarter'] as const).map((v) => ({
+            value: v,
+            label: every[v],
+          }))}
+        />
+        {backup.solution !== 'none' && (
+          <Segmented
+            field="operations.restoreTestEvery"
+            label={b.restoreTestEvery}
+            hint={b.restoreTestEveryHint}
+            value={operations.restoreTestEvery}
+            onChange={(restoreTestEvery) => updateOperations({ restoreTestEvery })}
+            options={(['month', 'quarter', 'year'] as const).map((v) => ({
+              value: v,
+              label: every[v],
+            }))}
+          />
+        )}
+      </FormSection>
+
+      <FormSection title={g.questions.alerts}>
+        <Segmented
+          field="notifications.channel"
+          label={b.channel}
+          hideLabel
+          variant="cards"
+          columns={2}
+          value={notifications.channel}
+          onChange={(channel) => updateNotifications({ channel })}
+          options={(['smtp', 'gotify', 'webhook', 'none'] as const).map((v) => ({
+            value: v,
+            label: b.channels[v].label,
+            description: b.channels[v].description,
+          }))}
+        />
+        {notifications.channel === 'smtp' && (
+          <Field label={b.alertMailto} hint={b.alertMailtoHint} field="notifications.mailto">
+            {(id, hint) => (
+              <ValidatedInput
+                id={id}
+                describedBy={hint}
+                value={notifications.mailto}
+                parse={parseMailto}
+                onCommit={(mailto) => updateNotifications({ mailto })}
+                placeholder={`admins@${domain}`}
+                className="max-w-80"
+                mono
+              />
+            )}
+          </Field>
+        )}
+        {notifications.channel !== 'none' && (
+          <Toggle
+            field="notifications.updates"
+            label={b.alertUpdates}
+            description={b.alertUpdatesDescription}
+            checked={notifications.updates}
+            onChange={(updates) => updateNotifications({ updates })}
+          />
+        )}
+      </FormSection>
+
+      <FormSection title={g.questions.admins}>
+        <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+          <Field label={b.admins} hint={b.adminsHint} field="security.admins">
+            {(id, hint) => (
+              <ValidatedInput
+                id={id}
+                describedBy={hint}
+                value={security.admins}
+                parse={parseAdmins}
+                format={(v) => v.join(', ')}
+                onCommit={(admins) => updateSecurity({ admins })}
+                placeholder="alice, bob"
+                mono
+              />
+            )}
+          </Field>
+          <Field label={b.realm} hint={b.realmHint} field="security.realm">
+            {(id, hint) => (
+              <ValidatedInput
+                id={id}
+                describedBy={hint}
+                value={security.realm}
+                parse={parseRealm}
+                onCommit={(realm) => updateSecurity({ realm })}
+                placeholder="pve"
+                mono
+              />
+            )}
+          </Field>
+        </div>
+        <Field
+          label={b.adminSources}
+          hint={b.adminSourcesHint(management)}
+          field="security.adminSources"
+        >
+          {(id, hint) => (
+            <ValidatedInput
+              id={id}
+              describedBy={hint}
+              value={security.adminSources}
+              parse={parseSources}
+              format={(v) => v.join(', ')}
+              onCommit={(adminSources) => updateSecurity({ adminSources })}
+              placeholder={management}
+              mono
+            />
+          )}
+        </Field>
       </FormSection>
 
       <Advanced summary={advanced.backup}>

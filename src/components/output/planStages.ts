@@ -1,4 +1,5 @@
 import {
+  CalendarClock,
   ClipboardCheck,
   Download,
   LayoutDashboard,
@@ -16,6 +17,7 @@ export const STAGE_ICONS: Record<OutputTab, LucideIcon> = {
   node: Server,
   cluster: ServerCog,
   verify: ClipboardCheck,
+  operate: CalendarClock,
   export: Download,
 };
 

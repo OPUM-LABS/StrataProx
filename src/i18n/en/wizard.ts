@@ -261,6 +261,11 @@ export const wizard = {
       storage: 'Where should VM disks live?',
       boot: 'How are the boot disks set up?',
       backup: 'How do you back up?',
+      retention: 'When do backups run, and how long are they kept?',
+      datastore: 'How big must the datastore be?',
+      operate: 'How often is it looked after?',
+      alerts: 'Who hears about failures?',
+      admins: 'Who manages it, and from where?',
       compute: 'How much will run on it?',
     },
   },
@@ -397,6 +402,59 @@ export const wizard = {
     noSubLabel: 'No-subscription',
     noSubDescription:
       'Free, publicly available updates; tested less extensively. Fine for labs and homelabs.',
+    schedule: 'Backup time',
+    scheduleHint: 'A Proxmox schedule: 21:00 every day, or mon..fri 22:30.',
+    retention: 'Keep',
+    keep: { last: 'Last', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' },
+    span: (points: number, days: number) =>
+      `${points} backups, reaching back ${days >= 730 ? `${Math.round(days / 365)} years` : days >= 60 ? `${Math.round(days / 30)} months` : `${days} days`}.`,
+    keepAll: 'Nothing is pruned: every backup is kept and the datastore grows without end.',
+    encryptLabel: 'Encrypt the backups',
+    encryptDescription:
+      'On the servers, before they leave. Neither the PBS nor the offsite copy can read them; without the key nothing can be restored.',
+    dataTb: 'Data to back up (TB)',
+    dataTbHint: 'All guest disks together. Empty: Ceph’s planned data.',
+    changeRate: 'Change per day (%)',
+    changeRateHint: 'Typical: 1–5 %.',
+    pbsDiskTb: 'PBS datastore (TB)',
+    pbsDiskTbHint: 'Usable space, if known.',
+    estimate: (disk: string) => `Plan about ${disk} TB for the datastore.`,
+    estimateDetail: (stored: string, data: string, rate: string, points: number) =>
+      `${points} backups of ${data} TB at ${rate} % change per day hold up to ${stored} TB; 20 % stay free for garbage collection. An upper estimate: one backup a day, changes spread over the disks, compression not counted.`,
+    estimateNoData: 'Enter the data to back up to get an estimate.',
+    channel: 'Notification channel',
+    channels: {
+      smtp: {
+        label: 'Email (SMTP)',
+        description: 'Through your mail server, with login. Ceph health can be mailed too.',
+      },
+      gotify: { label: 'Gotify', description: 'Push messages to a Gotify server.' },
+      webhook: {
+        label: 'Webhook',
+        description: 'A chat or ticket system that takes HTTP requests (Teams, Slack, Matrix …).',
+      },
+      none: {
+        label: 'Not now',
+        description:
+          'Only the default mail to root, sent by the server itself — often never arrives.',
+      },
+    },
+    alertMailto: 'Send to',
+    alertMailtoHint: 'A team address rather than one person’s.',
+    alertUpdates: 'Also tell about pending updates',
+    alertUpdatesDescription: 'A daily note when package updates are waiting.',
+    updateEvery: 'Updates',
+    updateEveryHint: 'One server at a time, in the Operate stage of the plan.',
+    restoreTestEvery: 'Restore test',
+    restoreTestEveryHint: 'Restore one guest and check it: the only proof that backups work.',
+    admins: 'Admin users',
+    adminsHint:
+      'One account per person, separated by commas; each gets the Administrator role and a second factor. root stays for the console.',
+    realm: 'Realm',
+    realmHint: 'pve, or your LDAP/AD realm.',
+    adminSources: 'Admin sources',
+    adminSourcesHint: (management: string) =>
+      `Addresses or subnets allowed to reach the GUI and SSH once the firewall is on, separated by commas. Empty: the management network${management ? ` (${management})` : ''}.`,
     featuresTitle: 'Optional workloads & features',
     gpuLabel: 'GPU / PCIe passthrough',
     gpuDescription:

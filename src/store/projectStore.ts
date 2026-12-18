@@ -42,6 +42,9 @@ export interface ProjectState extends ProjectData {
   updateCluster: (patch: Partial<Omit<Config['cluster'], 'compute'>>) => void;
   updateCompute: (patch: Partial<Config['cluster']['compute']>) => void;
   updateInstall: (patch: Partial<Config['install']>) => void;
+  updateOperations: (patch: Partial<Config['operations']>) => void;
+  updateSecurity: (patch: Partial<Config['security']>) => void;
+  updateNotifications: (patch: Partial<Config['notifications']>) => void;
   updateNetwork: (
     patch: Partial<Omit<Config['network'], 'nicGroups' | 'switch' | 'addressing'>>,
   ) => void;
@@ -135,6 +138,12 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             })),
           updateInstall: (patch) =>
             setConfig((c) => ({ ...c, install: { ...c.install, ...patch } })),
+          updateOperations: (patch) =>
+            setConfig((c) => ({ ...c, operations: { ...c.operations, ...patch } })),
+          updateSecurity: (patch) =>
+            setConfig((c) => ({ ...c, security: { ...c.security, ...patch } })),
+          updateNotifications: (patch) =>
+            setConfig((c) => ({ ...c, notifications: { ...c.notifications, ...patch } })),
           updateNetwork: (patch) =>
             setConfig((c) => ({ ...c, network: { ...c.network, ...patch } })),
           updateSwitch: (patch) =>

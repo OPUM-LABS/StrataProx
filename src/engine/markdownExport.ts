@@ -79,7 +79,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
     list.forEach((s, i) => {
       const tick = isDone(checklistState, s.key) ? 'x' : ' ';
       out.push(
-        `- [${tick}] **${i + 1}. ${s.title}**${s.scripted ? ` ${t.scripted}` : ''} — ${s.detail}`,
+        `- [${tick}] **${i + 1}. ${s.title}**${s.every ? ` _(${v.every[s.every]})_` : ''}${s.scripted ? ` ${t.scripted}` : ''} — ${s.detail}`,
       );
       const extra: string[] = [];
       if (s.commands) extra.push(code(s.commands, s.listing ? 'text' : 'sh'));
@@ -283,6 +283,11 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
   h(3, t.check);
   p(t.checkIntro, code(checkCommand(config, plan, COLLECTOR_FILENAME), 'sh'));
   steps(dp.verify);
+
+  // ---------------------------------------------------------------- operate
+  h(2, `6. ${v.stages.operate.title}`);
+  p(`_${v.stages.operate.intro}_`);
+  steps(dp.operate);
 
   return (
     out

@@ -48,7 +48,7 @@ export const script: Translation<typeof en> = {
       'Enterprise-Repository: zuerst den Subscription-Key eintragen (pvesubscription set <KEY>). Die Paketquellen bleiben unverändert.',
     hostDiffers: '! %s steht mit einer anderen Adresse in /etc/hosts. Bitte von Hand prüfen.',
     sshWarning:
-      '! Sie sind per SSH verbunden. Das Neuladen des Netzwerks kann diese Sitzung trennen; Konsole oder BMC sind sicherer.',
+      '! Du bist per SSH verbunden. Das Neuladen des Netzwerks kann diese Sitzung trennen; Konsole oder BMC sind sicherer.',
     askReload: 'Neue Netzwerkkonfiguration jetzt anwenden (ifreload -a)?',
     reloadLater: 'Nicht angewendet. Später über die Konsole: ifreload -a',
     upgradeHint:

@@ -1,12 +1,16 @@
 import type { Derived } from '../model/derive.ts';
 import { derive } from '../model/derive.ts';
 import { nodesWithOwnNicNames } from '../model/nicNames.ts';
-import type { ProjectConfig } from '../model/schema.ts';
+import type { Interval, ProjectConfig } from '../model/schema.ts';
+import { RAM_TIGHT, computeSizing, formatGb } from './computeSizing.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, roleSubnet, type NodeInfo } from './networkRenderer.ts';
 import { cephCapacity, describeHosts, describeLayout } from './cephCapacity.ts';
 import { SDN_ZONE_LABEL, renderSdnCommands } from './sdnGenerator.ts';
 import { failoverTests } from './failoverTests.ts';
+import { firewallPlan } from './firewall.ts';
+import { NOTIFY_TARGET, alertAddress } from './notifications.ts';
+import { backupSize, keepOptions } from './backupSize.ts';
 import { switchPortPlan, switchPortTables } from './switchPortPlan.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -29,7 +33,10 @@ export const PHASES = [
   { id: 'ha', title: 'High availability' },
   { id: 'backup', title: 'Backup' },
   { id: 'features', title: 'Optional features' },
+  { id: 'security', title: 'Security' },
+  { id: 'alerts', title: 'Notifications' },
   { id: 'validate', title: 'Validation & handover' },
+  { id: 'operate', title: 'Operation' },
 ] as const;
 
 export type PhaseId = (typeof PHASES)[number]['id'];
@@ -48,6 +55,8 @@ export interface ChecklistStep {
   commands?: string;
   /** Set when `commands` is a listing to read rather than run (e.g. the port plan). */
   listing?: { title: string; download: string };
+  /** A routine of the Operate stage: how often it comes round. */
+  every?: Interval;
 }
 
 interface Ctx {
@@ -570,7 +579,7 @@ const STEPS: StepDef[] = [
               ? t.placement.remote
               : t.placement.dedicated,
         ),
-        detail: t.detail,
+        detail: `${t.detail} ${sizeText(x)}`,
         commands: 'proxmox-backup-manager datastore create store1 /mnt/datastore/store1',
       };
     },
@@ -579,29 +588,101 @@ const STEPS: StepDef[] = [
     id: 'backup.pbs-connect',
     phase: 'backup',
     when: (x) => x.d.usesPbs,
-    build: ({ t }) => ({
-      title: t['backup.pbs-connect'].title,
-      detail: t['backup.pbs-connect'].detail,
-      commands: `pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username backup@pbs --password --fingerprint <PBS-FINGERPRINT>\n${t['backup.pbs-connect'].jobComment}`,
-    }),
+    build: ({ t }) => {
+      const c = t['backup.pbs-connect'];
+      return {
+        title: c.title,
+        detail: c.detail,
+        commands: [
+          c.onPbs,
+          'proxmox-backup-manager user create pve@pbs',
+          "proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs'",
+          `proxmox-backup-manager user generate-token pve@pbs cluster   ${c.secretComment}`,
+          "proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs!cluster'",
+          'proxmox-backup-manager cert info | grep Fingerprint',
+          '',
+          c.onPve,
+          `pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint <PBS-FINGERPRINT>   ${c.passwordComment}`,
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'backup.encryption',
+    phase: 'backup',
+    when: (x) => x.d.usesPbs && x.c.backup.encrypt,
+    build: ({ t }) => {
+      const e = t['backup.encryption'];
+      return {
+        title: e.title,
+        detail: e.detail,
+        commands: [
+          `pvesm set pbs1 --encryption-key autogen   ${e.autogenComment}`,
+          `proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text   ${e.paperComment}`,
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'backup.job',
+    phase: 'backup',
+    when: (x) => x.d.usesPbs,
+    build: (x) => {
+      const j = x.t['backup.job'];
+      return {
+        title: j.title,
+        detail: j.detail(x.c.backup.schedule),
+        commands: [
+          `pvesh create /cluster/backup --schedule '${x.c.backup.schedule}' --storage pbs1 --all 1 --mode snapshot --enabled 1 --notes-template '{{guestname}}'`,
+          `pvesh get /cluster/backup   ${j.listComment}`,
+        ].join('\n'),
+      };
+    },
   },
   {
     id: 'backup.pbs-maintenance',
     phase: 'backup',
     when: (x) => x.d.usesPbs,
-    build: ({ t }) => ({
-      title: t['backup.pbs-maintenance'].title,
-      detail: t['backup.pbs-maintenance'].detail,
-    }),
+    build: (x) => {
+      const m = x.t['backup.pbs-maintenance'];
+      return {
+        title: m.title,
+        detail: m.detail(x.c.backup.encrypt),
+        commands: [
+          m.onPbs,
+          `proxmox-backup-manager prune-job create keep --store store1 --schedule '02:00' ${keepOptions(x.c.backup.retention)}`,
+          "proxmox-backup-manager datastore update store1 --gc-schedule '03:00'",
+          "proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30",
+        ].join('\n'),
+      };
+    },
   },
   {
     id: 'backup.offsite',
     phase: 'backup',
     when: (x) => x.c.backup.offsiteCopy,
-    build: (x) => ({
-      title: x.t['backup.offsite'].title,
-      detail: x.d.usesPbs ? x.t['backup.offsite'].detailPbs : x.t['backup.offsite'].detailVeeam,
-    }),
+    build: (x) => {
+      const o = x.t['backup.offsite'];
+      if (!x.d.usesPbs) return { title: o.title, detail: o.detailVeeam };
+      return {
+        title: o.title,
+        detail: o.detailPbs(x.c.backup.encrypt),
+        commands: [
+          o.onPrimary,
+          'proxmox-backup-manager user create sync@pbs',
+          "proxmox-backup-manager acl update /datastore/store1 DatastoreReader --auth-id 'sync@pbs'",
+          `proxmox-backup-manager user generate-token sync@pbs offsite   ${o.secretComment}`,
+          "proxmox-backup-manager acl update /datastore/store1 DatastoreReader --auth-id 'sync@pbs!offsite'",
+          '',
+          o.onOffsite,
+          'proxmox-backup-manager datastore create store1 /mnt/datastore/store1',
+          o.remoteComment,
+          "proxmox-backup-manager sync-job create offsite --store store1 --remote primary --remote-store store1 --schedule '05:00' --remove-vanished false",
+          `proxmox-backup-manager prune-job create keep --store store1 --schedule '07:00' ${keepOptions(x.c.backup.retention)}`,
+          "proxmox-backup-manager datastore update store1 --gc-schedule '08:00'",
+        ].join('\n'),
+      };
+    },
   },
   {
     id: 'backup.veeam',
@@ -669,6 +750,246 @@ const STEPS: StepDef[] = [
     build: ({ t }) => ({
       title: t['validate.document'].title,
       detail: t['validate.document'].detail,
+    }),
+  },
+
+  // ----------------------------------------------------------------- security
+  {
+    id: 'security.admins',
+    phase: 'security',
+    build: (x) => {
+      const t = x.t['security.admins'];
+      const { admins, realm } = x.c.security;
+      const names = admins.length > 0 ? admins : ['<ADMIN>'];
+      const local = realm === 'pve';
+      return {
+        title: t.title,
+        detail: t.detail(admins.length, local),
+        commands: [
+          ...(local ? [] : [t.realmComment(realm)]),
+          `pveum group add admins --comment "${t.groupComment}"`,
+          'pveum acl modify / --groups admins --roles Administrator',
+          ...names.flatMap((n) => [
+            `pveum user add ${n}@${realm} --groups admins`,
+            ...(local ? [`pveum passwd ${n}@${realm}   ${t.passwdComment}`] : []),
+          ]),
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'security.2fa',
+    phase: 'security',
+    build: (x) => {
+      const t = x.t['security.2fa'];
+      return {
+        title: t.title,
+        detail: t.detail,
+        commands: [
+          `pvesh set /cluster/options --webauthn 'rp=<GUI-FQDN>,origin=https://<GUI-FQDN>:8006,id=<GUI-FQDN>'   ${t.webauthnComment}`,
+          `pvesh get /access/tfa   ${t.listComment}`,
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'security.firewall',
+    phase: 'security',
+    build: (x) => {
+      const t = x.t['security.firewall'];
+      const fw = firewallPlan(x.c, x.plan, x.locale);
+      return {
+        title: t.title,
+        detail: t.detail(fw.adminSources.join(', '), fw.adminDefault, x.d.isCluster),
+        commands: `pve-firewall status   ${t.statusComment}`,
+      };
+    },
+  },
+
+  // ------------------------------------------------------------------- alerts
+  {
+    id: 'alerts.target',
+    phase: 'alerts',
+    when: (x) => x.c.notifications.channel !== 'none',
+    build: (x) => {
+      const t = x.t['alerts.target'];
+      const channel = x.c.notifications.channel;
+      return {
+        title: t.title,
+        detail: t.detail(channel, x.c.notifications.updates),
+        commands: [
+          ...(channel === 'webhook' ? t.webhookGui.map((l) => `# ${l}`) : [t.addComment]),
+          `pvesh create /cluster/notifications/targets/${NOTIFY_TARGET}/test   ${t.testComment}`,
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'alerts.ceph',
+    phase: 'alerts',
+    when: (x) => x.ceph && x.c.notifications.channel === 'smtp',
+    build: (x) => {
+      const t = x.t['alerts.ceph'];
+      const set = (k: string, v: string) => `ceph config set mgr mgr/alerts/${k} ${v}`;
+      return {
+        title: t.title,
+        detail: t.detail,
+        commands: [
+          'ceph mgr module enable alerts',
+          set('smtp_host', '<SMTP-SERVER>'),
+          `${set('smtp_port', '465')}   ${t.sslComment}`,
+          set('smtp_ssl', 'true'),
+          set('smtp_user', '<SMTP-USER>'),
+          set('smtp_password', '<SMTP-PASSWORD>'),
+          set('smtp_sender', `ceph@${x.c.network.addressing.domain}`),
+          set('smtp_destination', alertAddress(x.c)),
+          set('interval', '5m'),
+          `ceph alerts send   ${t.testComment}`,
+        ].join('\n'),
+      };
+    },
+  },
+
+  // ------------------------------------------------------------------ operate
+  // One-time steps first (no interval), then routines: a tick means the routine is in
+  // the team's calendar.
+  {
+    id: 'operate.firewall-on',
+    phase: 'operate',
+    build: (x) => {
+      const t = x.t['operate.firewall-on'];
+      return {
+        title: t.title,
+        detail: t.detail,
+        commands: [
+          t.consoleComment,
+          `pve-firewall compile > /root/firewall-rules.txt   ${t.compileComment}`,
+          'pvesh set /cluster/firewall/options --enable 1',
+          `pve-firewall status   ${t.statusComment}`,
+          t.testComment,
+          '',
+          t.lockedOutComment,
+          'pve-firewall stop',
+          'pvesh set /cluster/firewall/options --enable 0',
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'operate.updates',
+    phase: 'operate',
+    build: (x) => {
+      const t = x.t['operate.updates'];
+      const ha = x.d.isCluster && x.c.cluster.haRequired;
+      const host = x.first.hostname;
+      const lines = [
+        t.eachServer,
+        ...(x.ceph ? [`ceph osd set noout   ${t.nooutComment}`] : []),
+        ...(ha ? [`ha-manager crm-command node-maintenance enable ${host}`] : []),
+        'apt update && apt full-upgrade',
+        `reboot   ${t.rebootComment}`,
+        ...(ha ? [`ha-manager crm-command node-maintenance disable ${host}`] : []),
+        ...(x.ceph
+          ? [`ceph -s   ${t.healthComment}`, `ceph osd unset noout   ${t.unsetComment}`]
+          : []),
+      ];
+      return {
+        title: t.title,
+        detail: !x.d.isCluster ? t.detailSingle : ha ? t.detailHa : t.detailCluster,
+        commands: lines.join('\n'),
+        every: x.c.operations.updateEvery,
+      };
+    },
+  },
+  {
+    id: 'operate.backup-check',
+    phase: 'operate',
+    when: (x) => x.d.hasBackup,
+    build: (x) => ({
+      title: x.t['operate.backup-check'].title,
+      detail: x.t['operate.backup-check'].detail(x.d.usesPbs),
+      every: 'week',
+    }),
+  },
+  {
+    id: 'operate.restore-test',
+    phase: 'operate',
+    when: (x) => x.d.hasBackup,
+    build: (x) => ({
+      title: x.t['operate.restore-test'].title,
+      detail: x.t['operate.restore-test'].detail,
+      commands: x.d.usesPbs
+        ? [
+            'pvesm list <BACKUP-STORAGE> --content backup',
+            'qmrestore <VOLID> 9999 --unique 1 --storage <STORAGE>',
+            `qm config 9999 | grep ^net   ${x.t['operate.restore-test'].isolateComment}`,
+            "qm set 9999 --net0 '<NET0>,link_down=1'",
+            'qm start 9999',
+            'qm stop 9999 && qm destroy 9999',
+          ].join('\n')
+        : undefined,
+      every: x.c.operations.restoreTestEvery,
+    }),
+  },
+  {
+    id: 'operate.ceph-health',
+    phase: 'operate',
+    when: (x) => x.ceph,
+    build: (x) => {
+      const cap = cephCapacity(x.c);
+      const safe = `${Math.round(cap.safeRatio * 100)} %`;
+      return {
+        title: x.t['operate.ceph-health'].title,
+        detail: x.t['operate.ceph-health'].detail(safe),
+        commands: 'ceph -s\nceph health detail\nceph df\nceph osd df tree',
+        every: 'week',
+      };
+    },
+  },
+  {
+    id: 'operate.disk-health',
+    phase: 'operate',
+    build: (x) => {
+      const zfs =
+        x.c.storage.bootDisk === 'zfs-mirror' || x.c.storage.primary === 'zfs-replication';
+      return {
+        title: x.t['operate.disk-health'].title,
+        detail: x.t['operate.disk-health'].detail(zfs, x.ceph),
+        commands: [
+          'lsblk -d -o NAME,MODEL,SERIAL,SIZE',
+          'for d in $(lsblk -dno PATH -e 7,11); do echo "$d"; smartctl -H "$d" | tail -n 2; done',
+          ...(zfs ? ['zpool status -x'] : []),
+          ...(x.ceph ? ['ceph device ls'] : []),
+        ].join('\n'),
+        every: 'month',
+      };
+    },
+  },
+  {
+    id: 'operate.capacity',
+    phase: 'operate',
+    when: (x) => x.d.isCluster && x.c.cluster.haRequired,
+    build: (x) => {
+      const s = computeSizing(x.c);
+      const room = s.guestRamAfterFailureGb;
+      return {
+        title: x.t['operate.capacity'].title,
+        detail: x.t['operate.capacity'].detail(
+          room !== null && room > 0 ? x.num(formatGb(room * RAM_TIGHT)) : null,
+        ),
+        commands: 'pvesh get /cluster/resources --type node',
+        every: 'quarter',
+      };
+    },
+  },
+  {
+    id: 'operate.lifecycle',
+    phase: 'operate',
+    build: (x) => ({
+      title: x.t['operate.lifecycle'].title,
+      detail: x.t['operate.lifecycle'].detail(x.c.meta.pveVersion, !x.noSub),
+      commands: 'pveversion',
+      every: 'year',
     }),
   },
 ];
@@ -747,4 +1068,18 @@ export function checklistProgress(steps: ChecklistStep[], state: Record<string, 
     total: steps.length,
     percent: steps.length ? Math.round((done / steps.length) * 100) : 0,
   };
+}
+
+/** The datastore size estimate as a sentence, or a pointer to the wizard when it is unknown. */
+function sizeText(x: Ctx): string {
+  const t = x.t['backup.pbs-install'];
+  const size = backupSize(x.c);
+  if (!size) return t.sizeUnknown;
+  const tb = (n: number) => x.num(n < 10 ? String(Math.round(n * 10) / 10) : String(Math.round(n)));
+  return t.size(
+    tb(size.diskTb),
+    tb(size.storedTb),
+    tb(size.dataTb),
+    x.num(String(size.changeRatePct)),
+  );
 }

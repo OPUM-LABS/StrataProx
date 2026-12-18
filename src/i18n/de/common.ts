@@ -33,7 +33,7 @@ export const common: Translation<typeof en> = {
     vlan: 'Eine Markierung, die Verkehrsarten auf demselben Kabel trennt, als wären es eigene Netze.',
     jumbo: 'Größere Pakete (MTU 9000), die Speicherverkehr mit weniger Overhead übertragen.',
     fullMesh: 'Server direkt miteinander verkabelt, ohne Switch; geht für 2–4 Server.',
-    pbs: 'Proxmox Backup Server: hält deduplizierte Backups Ihrer VMs, die er prüfen kann.',
+    pbs: 'Proxmox Backup Server: hält deduplizierte Backups deiner VMs, die er prüfen kann.',
     offsite:
       'Eine weitere Kopie der Backups in einem anderen Gebäude, damit Feuer oder Ransomware nicht beide zerstören.',
     sdn: 'Software-defined Networking: Gastnetze (Zonen, VNets) für den ganzen Cluster in der Weboberfläche verwaltet.',
@@ -101,6 +101,13 @@ export const common: Translation<typeof en> = {
 };
 
 const FIXED: Record<string, string> = {
+  'A schedule like 21:00 or mon..fri 22:30': 'Ein Zeitplan wie 21:00 oder mon..fri 22:30',
+  'User names: letters, digits, dots, dashes or underscores, e.g. alice':
+    'Benutzernamen: Buchstaben, Ziffern, Punkte, Binde- oder Unterstriche, z. B. alice',
+  'A realm name like pve or corp': 'Ein Realm-Name wie pve oder corp',
+  'Use pve or your LDAP/AD realm, not pam': 'pve oder dein LDAP/AD-Realm verwenden, nicht pam',
+  'Enter IPv4 addresses or subnets, e.g. 10.10.10.0/24, 192.0.2.7':
+    'IPv4-Adressen oder Subnetze eingeben, z. B. 10.10.10.0/24, 192.0.2.7',
   'Enter a whole number': 'Ganze Zahl eingeben',
   'Use 1–15 letters, digits or dashes (Proxmox cluster name rules)':
     '1–15 Buchstaben, Ziffern oder Bindestriche (Regeln für Proxmox-Clusternamen)',

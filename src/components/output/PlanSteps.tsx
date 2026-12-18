@@ -1,4 +1,4 @@
-import { ChevronRight, TerminalSquare } from 'lucide-react';
+import { CalendarClock, ChevronRight, TerminalSquare } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { isDone, type PlanEmbed, type PlanStep } from '../../engine/deploymentPlan.ts';
 import type { SetupScript } from '../../engine/setupScript.ts';
@@ -71,6 +71,12 @@ function PlanStepItem({
             </span>
             {step.title}
           </label>
+          {step.every && (
+            <span className="ml-2 inline-flex items-center gap-1 rounded bg-sky-500/10 px-1.5 py-0.5 align-middle font-mono text-[10px] font-medium text-sky-800 dark:text-sky-300">
+              <CalendarClock className="h-3 w-3" aria-hidden />
+              {t.output.view.every[step.every]}
+            </span>
+          )}
           {step.scripted && (
             <span
               title={t.output.view.script.badgeTitle}

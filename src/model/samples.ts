@@ -37,6 +37,8 @@ function sample(
     build: (now = new Date()) => {
       const config = createDefaultConfig(now);
       config.meta.name = title;
+      // Samples show good practice: named admins rather than root alone.
+      config.security.admins = ['alice', 'bob'];
       patch(config);
       const riskAcceptances: Record<string, RiskAcceptance> = {};
       for (const f of evaluate(config).findings) {

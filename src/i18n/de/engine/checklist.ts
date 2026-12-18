@@ -23,7 +23,10 @@ export const checklist: Translation<typeof en> = {
     ha: 'Hochverfügbarkeit',
     backup: 'Backup',
     features: 'Optionale Funktionen',
+    security: 'Sicherheit',
+    alerts: 'Benachrichtigungen',
     validate: 'Validierung & Übergabe',
+    operate: 'Betrieb',
   },
 
   // ---------------------------------------------------------------- prep
@@ -304,24 +307,49 @@ export const checklist: Translation<typeof en> = {
     title: (placement: string) => `Proxmox Backup Server installieren (${placement})`,
     detail:
       'Vom PBS-ISO installieren, die Repositories wie bei PVE einrichten und einen Datastore auf schnellem, möglichst SSD-basiertem Speicher anlegen.',
+    size: (disk, stored, data, rate) =>
+      `Den Datastore für etwa ${disk} TB auslegen: Die aufbewahrten Backups belegen bis zu ${stored} TB für ${data} TB Daten bei ${rate} % Änderung pro Tag, und 20 % bleiben für die Garbage Collection frei (obere Schätzung: ein Backup pro Tag, ohne Kompression gerechnet).`,
+    sizeUnknown:
+      'Die zu sichernden Daten im Wizard (Schritt 4) eintragen, um eine Schätzung der Datastore-Größe zu erhalten.',
   },
   'backup.pbs-connect': {
-    title: 'PBS zum Cluster hinzufügen und Backup-Jobs anlegen',
+    title: 'PBS zum Cluster hinzufügen',
     detail:
-      'Einen eigenen PBS-Benutzer bzw. API-Token mit der Rolle DatastoreBackup verwenden. Clientseitige Verschlüsselung erwägen — den Schlüssel sicher außerhalb des Clusters aufbewahren.',
-    jobComment:
-      '# Rechenzentrum → Backup → Hinzufügen: Zeitplan, Modus "Snapshot", alle/ausgewählte Gäste',
+      'Der Cluster sichert mit einem API-Token, das nur Backups in diesen Datastore schreiben darf, nie mit root.',
+    onPbs: '# auf dem Proxmox Backup Server',
+    secretComment: '# zeigt das Secret einmal: im Tresor ablegen',
+    onPve: '# auf dem ersten Server',
+    passwordComment: '# fragt nach dem Token-Secret',
+  },
+  'backup.encryption': {
+    title: 'Backups verschlüsseln und den Schlüssel außerhalb des Clusters aufbewahren',
+    detail:
+      'Die Backups werden auf den Servern verschlüsselt, bevor sie sie verlassen; weder der PBS noch die Offsite-Kopie kann sie lesen. Ohne Schlüssel lässt sich nichts wiederherstellen: den Papierschlüssel ausdrucken und mit einer Kopie der Schlüsseldatei im Tresor ablegen, getrennt vom Cluster.',
+    autogenComment: '# vor dem ersten Backup',
+    paperComment: '# ausdrucken und ablegen',
+  },
+  'backup.job': {
+    title: 'Backup-Job anlegen',
+    detail: (schedule) =>
+      `Alle Gäste, im Snapshot-Modus (ohne Unterbrechung), um ${schedule}. Neue Gäste sind automatisch dabei. Die Aufbewahrung hält der Prune-Job auf dem PBS.`,
+    listComment: '# der Job und sein nächster Lauf',
   },
   'backup.pbs-maintenance': {
-    title: 'Prune-, Garbage-Collection- und Verify-Jobs auf dem PBS einrichten',
-    detail:
-      'Aufbewahrung über Prune-Jobs, regelmäßige GC zum Freigeben von Platz und periodische Verify-Jobs gegen Bit Rot.',
+    title: 'Prune, Garbage Collection und Verify auf dem PBS',
+    detail: (encrypt) =>
+      `Der Prune-Job hält die geplante Aufbewahrung, die Garbage Collection gibt Chunks frei, die kein Backup mehr braucht, und der Verify-Job liest jedes neue Backup einmal pro Woche, um Bit Rot zu finden${encrypt ? ' (er prüft die verschlüsselten Chunks ohne Schlüssel)' : ''}.`,
+    onPbs: '# auf dem Proxmox Backup Server',
   },
   'backup.offsite': {
     title: 'Offsite-Kopie einrichten',
-    detailPbs:
-      'Auf dem Offsite-PBS den primären PBS als Remote hinzufügen und einen Sync-Job (Pull) anlegen.',
+    detailPbs: (encrypt) =>
+      `Der Offsite-PBS holt die Backups jede Nacht mit einem Nur-Lese-Token und hält dieselbe Aufbewahrung${encrypt ? '. Die Backups bleiben dort verschlüsselt: Der Offsite-Standort sieht die Daten nie' : ''}.`,
     detailVeeam: 'Einen Veeam-Backup-Copy-Job zum Offsite-Repository anlegen.',
+    onPrimary: '# auf dem primären PBS: ein Nur-Lese-Token für die Offsite-Kopie',
+    secretComment: '# zeigt das Secret einmal: im Tresor ablegen',
+    onOffsite: '# auf dem Offsite-PBS',
+    remoteComment:
+      '# Konfiguration → Remotes → Hinzufügen: Name primary, <PBS-IP>, Auth-ID sync@pbs!offsite, das Token-Secret, der Fingerprint',
   },
   'backup.veeam': {
     title: 'Veeam Backup & Replication anbinden',
@@ -405,6 +433,112 @@ export const checklist: Translation<typeof en> = {
     title: 'Dokumentation exportieren und ablegen',
     detail:
       'Diesen Plan als Markdown/PDF exportieren, akzeptierte Risiken beilegen und Zugangsdaten, Subscription-Keys und Verschlüsselungsschlüssel im Passwort-Tresor ablegen.',
+  },
+
+  'security.admins': {
+    title: 'Admin-Benutzer anlegen',
+    detail: (count, local) =>
+      `${count > 0 ? 'Ein persönliches Konto pro Person' : 'Ein persönliches Konto pro Person (die Namen im Wizard eintragen, Schritt 4)'}, in einer Gruppe mit der Rolle Administrator, damit jede Änderung im Task-Log einen Namen hat${local ? '' : ' (die Konten kommen aus dem Verzeichnis, das auch die Passwörter hält)'}. root@pam bleibt für die Konsole und Notfälle: ein langes Passwort im Tresor, nicht für den Alltag.`,
+    realmComment: (realm) =>
+      `# den Realm ${realm} zuerst einrichten: Rechenzentrum → Berechtigungen → Realms`,
+    groupComment: 'Proxmox-VE-Administratoren',
+    passwdComment: '# fragt nach dem Passwort: es wird nirgends aufgeschrieben',
+  },
+  'security.2fa': {
+    title: 'Zweiten Faktor für jeden Admin und root einrichten',
+    detail:
+      'Nach der ersten Anmeldung richtet jeder Admin TOTP (eine Authenticator-App) oder WebAuthn (einen Sicherheitsschlüssel) im Benutzermenü → TFA ein, ebenso root@pam. Die Wiederherstellungsschlüssel im Tresor ablegen. WebAuthn braucht einmal den Namen, unter dem die GUI erreicht wird.',
+    webauthnComment: '# nur für WebAuthn',
+    listComment: '# jeder Admin und root@pam hat einen Eintrag',
+  },
+
+  'security.firewall': {
+    title: 'Firewall-Regeln schreiben, ausgeschaltet',
+    detail: (sources, byDefault, cluster) =>
+      `Die Datei unten enthält ein IP-Set pro Netz und die Ports, die jedes braucht${cluster ? ' (API und SSH zwischen den Servern, Corosync, Migration, Ceph wo geplant)' : ''}. GUI und SSH bleiben erreichbar von ${sources}${byDefault ? ' (dem Management-Netz; andere Admin-Quellen im Wizard, Schritt 4)' : ''}. Sie wird mit enable: 0 geschrieben, es ändert sich also noch nichts; die Etappe „Betreiben“ schaltet sie ein.`,
+    statusComment: '# Status: disabled',
+  },
+  'alerts.target': {
+    title: 'Benachrichtigungen einrichten',
+    detail: (channel, updates) =>
+      `Fehlgeschlagene Backups, gefencte Server und fehlgeschlagene Replikationen werden ${channel === 'smtp' ? 'per Mail' : channel === 'gotify' ? 'an Gotify' : 'an den Webhook'} gemeldet${updates ? ', anstehende Updates einmal am Tag' : ''}. Die Einträge unten ans Ende der Dateien anfügen (oder unter Rechenzentrum → Benachrichtigungen anlegen); Passwörter und Tokens gehören anstelle der Platzhalter in die nur für root lesbare Datei unter priv. Dann eine Testnachricht senden.`,
+    targetComment: 'StrataProx: Alarme für das Team',
+    errorsComment: 'fehlgeschlagene Backups, Fencing, fehlgeschlagene Replikation',
+    updatesComment: 'anstehende Paket-Updates',
+    addComment: '# die Einträge unten ans Ende beider Dateien anfügen',
+    webhookGui: [
+      'Rechenzentrum → Benachrichtigungen → Hinzufügen → Webhook: Name strataprox, Methode POST,',
+      'die URL des Chat- oder Ticketsystems, Header Content-Type: application/json,',
+      'Body z. B. {"text": "{{ title }}: {{ message }}"}; dann die Matcher unten anfügen',
+    ],
+    testComment: '# sendet eine Testnachricht',
+    appendSuffix: '(ans Ende anfügen)',
+  },
+  'alerts.ceph': {
+    title: 'Cephs Zustandswarnungen mailen',
+    detail:
+      'Die Proxmox-VE-Benachrichtigungen decken Cephs eigenen Zustand nicht ab. Cephs Alerts-Modul mailt eine Warnung, wenn sich der Zustand ändert, geprüft alle 5 Minuten. Das Passwort steht als Platzhalter da: beim Ausführen der Zeile ersetzen.',
+    sslComment: '# das Modul kann nur SSL, kein STARTTLS',
+    testComment: '# mailt den aktuellen Zustand als Test',
+  },
+
+  'operate.firewall-on': {
+    title: 'Firewall einschalten',
+    detail:
+      'Einmal, mit einem Weg zurück: eine Konsole auf dem ersten Server offen halten (IPMI/iDRAC oder Bildschirm) und eine SSH-Sitzung. Die kompilierten Regeln lesen, einschalten, dann von einem Admin-Rechner prüfen, dass GUI und SSH noch gehen, und von einem anderen Rechner, dass sie es nicht tun.',
+    consoleComment: '# Konsole und diese SSH-Sitzung offen halten',
+    compileComment: '# die Regeln, die sie laden würde: zuerst lesen',
+    statusComment: '# Status: enabled/running',
+    testComment: '# GUI und SSH vom Admin-Rechner: gehen noch; von anderswo: gesperrt',
+    lockedOutComment: '# falls ausgesperrt, auf der Konsole:',
+  },
+
+  'operate.updates': {
+    title: 'Updates einspielen, ein Server nach dem anderen',
+    detailHa:
+      'Einen Server in den Wartungsmodus setzen, damit HA seine Gäste auf die anderen verschiebt, aktualisieren und neu starten, wieder aus dem Wartungsmodus nehmen und warten, bis alles gesund ist, bevor der nächste folgt.',
+    detailCluster:
+      'Die Gäste von einem Server wegschieben (Live-Migration), ihn aktualisieren und neu starten, dann den nächsten. Ohne HA bewegt sich nichts von selbst.',
+    detailSingle:
+      'Ein Wartungsfenster einplanen: Die Gäste stehen, während der Server nach einem Kernel-Update neu startet.',
+    eachServer: '# auf jedem Server der Reihe nach',
+    nooutComment: '# einmal, vor dem ersten Server: kein Rebalancing während eines Neustarts',
+    rebootComment: '# nur, wenn ein neuer Kernel installiert wurde',
+    healthComment: '# HEALTH_OK vor dem nächsten Server',
+    unsetComment: '# einmal, nach dem letzten Server',
+  },
+  'operate.backup-check': {
+    title: 'Backups prüfen',
+    detail: (pbs) =>
+      `Die Ergebnisse der Backup-Jobs ansehen (Rechenzentrum → Backup und das Task-Log): Jeder Gast hat ein aktuelles Backup und kein Job ist fehlgeschlagen${pbs ? '. Auf dem Proxmox Backup Server prüfen, dass die Verify-Jobs bestehen und die Garbage Collection läuft' : ''}.`,
+  },
+  'operate.restore-test': {
+    title: 'Wiederherstellung testen',
+    detail:
+      'Einen Gast unter einer freien ID wiederherstellen, mit getrenntem Netzwerk, damit er dem Original nicht in die Quere kommt, starten, seine Daten prüfen und wieder löschen. Notieren, wie lange es gedauert hat.',
+    isolateComment: '# seine net0-Zeile kopieren, dann link_down=1 anhängen',
+  },
+  'operate.ceph-health': {
+    title: 'Ceph prüfen',
+    detail: (safe) =>
+      `Ceph sollte HEALTH_OK melden; Warnungen mit \`ceph health detail\` lesen. Die Daten unter ${safe} des nutzbaren Platzes halten, damit ein ausgefallener Server oder eine Disk noch wiederhergestellt werden kann.`,
+  },
+  'operate.disk-health': {
+    title: 'Disks prüfen',
+    detail: (zfs, ceph) =>
+      `SMART-Zustand jeder Disk${zfs ? ', ZFS-Pools ohne Fehler' : ''}${ceph ? ' und Cephs Sicht auf seine Geräte' : ''}. Eine Disk, die Fehler meldet, tauschen, bevor sie ausfällt.`,
+  },
+  'operate.capacity': {
+    title: 'Platz für einen ausgefallenen Server prüfen',
+    detail: (room) =>
+      room
+        ? `HA braucht Platz für die Gäste auf den übrigen Servern. Den RAM der Gäste unter ${room} halten, dem Platz, der bei Ausfall des größten Servers bleibt (bei 90 %).`
+        : 'HA braucht Platz für die Gäste auf den übrigen Servern. Den RAM der Gäste mit dem vergleichen, was alle Server außer dem größten bieten.',
+  },
+  'operate.lifecycle': {
+    title: 'Support-Status prüfen',
+    detail: (version, subscription) =>
+      `Nachsehen, bis wann Proxmox VE ${version} Updates bekommt (Proxmox-Roadmap), und das Upgrade auf die nächste Hauptversion rechtzeitig planen${subscription ? '; die Subscriptions verlängern' : ''}.`,
   },
 
   perServer: {

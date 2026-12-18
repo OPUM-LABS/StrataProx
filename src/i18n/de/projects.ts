@@ -28,7 +28,7 @@ export const projects: Translation<typeof en> = {
     copied: 'Link kopiert',
     includeServers: 'Von den Servern gelesene Daten mitgeben',
     includeServersDescription:
-      'Seriennummern, MAC- und IP-Adressen Ihrer Server. Ausgeschaltet lassen, wenn der Link das Team verlässt.',
+      'Seriennummern, MAC- und IP-Adressen deiner Server. Ausgeschaltet lassen, wenn der Link das Team verlässt.',
     length: (n) => `${n.toLocaleString('de-CH')} Zeichen`,
     long: 'Länger als etwa 2000 Zeichen: Manche Chat- und Mailprogramme schneiden solche Links ab. Kommt er nicht vollständig an, die Projektdatei schicken.',
     link: 'Link',
@@ -38,7 +38,7 @@ export const projects: Translation<typeof en> = {
     reading: 'Projekt wird aus dem Link gelesen…',
     found: (name) => `Dieser Link enthält das Projekt „${name}“.`,
     explain:
-      'Es öffnet sich als neues Projekt; Ihre Projekte bleiben, wie sie sind. Nichts wurde irgendwohin gesendet: Das Projekt steckt im Link selbst.',
+      'Es öffnet sich als neues Projekt; deine Projekte bleiben, wie sie sind. Nichts wurde irgendwohin gesendet: Das Projekt steckt im Link selbst.',
     withServers: 'Es enthält von Servern gelesene Daten (Seriennummern und Adressen).',
     open: 'Als neues Projekt öffnen',
     cancel: 'Nicht öffnen',

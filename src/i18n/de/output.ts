@@ -5,9 +5,9 @@ export const output: Translation<typeof en> = {
   check: {
     title: 'Den Aufbau gegen den Plan prüfen',
     intro:
-      'Wenn der Aufbau fertig ist, dies auf einem Server als root ausführen. Es liest jeden Server erneut und pingt jede geplante Adresse mit ihrer MTU an; es ändert nichts. Die Datei, die es schreibt, hier laden: Sie sehen, was dem Plan entspricht, und können die belegten Schritte abhaken.',
+      'Wenn der Aufbau fertig ist, dies auf einem Server als root ausführen. Es liest jeden Server erneut und pingt jede geplante Adresse mit ihrer MTU an; es ändert nichts. Die Datei, die es schreibt, hier laden: Du siehst, was dem Plan entspricht, und kannst die belegten Schritte abhaken.',
     scriptHint:
-      'Der Collector aus dem Schritt Server; neu herunterladen, wenn Ihrer älter ist als diese Version.',
+      'Der Collector aus dem Schritt Server; neu herunterladen, wenn deiner älter ist als diese Version.',
     state: { pass: 'bestanden', fail: 'nicht bestanden', unknown: 'nicht geprüft' },
     loaded: (host, node) => (host === node ? `${host} gelesen` : `${host} gelesen als ${node}`),
     unmatched: (host) => `${host} ist keiner der geplanten Server (nach Hostname oder Nummer).`,
@@ -28,7 +28,7 @@ export const output: Translation<typeof en> = {
     eyebrow: 'Bereitstellungsplan',
     sections: 'Etappen des Bereitstellungsplans',
     stages: {
-      overview: { title: 'Übersicht', intro: 'Was Sie aufbauen, auf einen Blick.' },
+      overview: { title: 'Übersicht', intro: 'Was du aufbaust, auf einen Blick.' },
       prepare: { title: 'Vorbereiten', intro: 'Bevor der erste Server installiert wird.' },
       node: {
         title: 'Pro Server',
@@ -43,6 +43,11 @@ export const output: Translation<typeof en> = {
         intro:
           'Nachweisen, dass Ausfälle überstanden werden und Backups sich zurückspielen lassen.',
       },
+      operate: {
+        title: 'Betreiben',
+        intro:
+          'Sicher im Betrieb halten: zuerst einmalige Schritte, dann Routinen mit ihrem Intervall. Eine Routine abhaken, sobald sie im Kalender des Teams steht.',
+      },
       export: {
         title: 'Export',
         intro: 'Der ganze Plan als Dokument, alle Dateien als ZIP oder die Projektdatei.',
@@ -56,11 +61,17 @@ export const output: Translation<typeof en> = {
     totalProgress: (done, total) => `${done} von ${total} Schritten erledigt`,
     server: 'Server',
     next: (stage) => `Weiter: ${stage}`,
-    nothingToDo: 'In dieser Etappe ist für Ihr Design nichts zu tun.',
+    nothingToDo: 'In dieser Etappe ist für dein Design nichts zu tun.',
     lines: (n) => `${n} ${n === 1 ? 'Zeile' : 'Zeilen'}`,
     show: 'Anzeigen',
     hide: 'Ausblenden',
     commands: 'Befehle',
+    every: {
+      week: 'wöchentlich',
+      month: 'monatlich',
+      quarter: 'vierteljährlich',
+      year: 'jährlich',
+    },
     script: {
       title: (host) => `Einrichtungsskript für ${host}`,
       text: 'Erledigt die mit „Skript“ markierten Schritte in einem Durchgang. Ohne Optionen zeigt es nur, was sich ändern würde; mit `--apply` sichert es jede ersetzte Datei und fragt, bevor es das Netzwerk neu lädt.',
@@ -135,7 +146,7 @@ export const output: Translation<typeof en> = {
   },
   qdevice: {
     tone: {
-      required: 'Erforderlich für Ihren 2-Knoten-Cluster',
+      required: 'Erforderlich für deinen 2-Knoten-Cluster',
       recommended: 'Empfohlen bei gerader Knotenanzahl',
       discouraged: 'Nicht empfohlen bei ungerader Knotenanzahl',
       'not-applicable': 'Nicht anwendbar auf einen Einzelknoten',

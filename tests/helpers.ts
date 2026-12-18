@@ -18,7 +18,8 @@ function merge<T>(base: T, patch: DeepPartial<T>): T {
 
 /**
  * A "clean" baseline that triggers no critical/warning findings: 3-node Ceph with HA,
- * 2×1G + 4×25G, redundant switches, dedicated storage net, PBS on dedicated HW with offsite copy.
+ * 2×1G + 4×25G, redundant switches, dedicated storage net, PBS on dedicated HW with offsite copy,
+ * a named admin.
  */
 export function cleanConfig(patch: DeepPartial<ProjectConfig> = {}): ProjectConfig {
   const base = merge(createDefaultConfig(new Date('2026-01-01T00:00:00Z')), {
@@ -31,6 +32,7 @@ export function cleanConfig(patch: DeepPartial<ProjectConfig> = {}): ProjectConf
     },
     storage: { dedicatedStorageNetwork: true },
     backup: { offsiteCopy: true, repository: 'enterprise' },
+    security: { admins: ['alice'] },
   });
   return merge(base, patch);
 }

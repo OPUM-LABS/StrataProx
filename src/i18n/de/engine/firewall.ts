@@ -1,0 +1,31 @@
+import type { Translation } from '../../types.ts';
+import type { firewall as en } from '../../en/engine/firewall.ts';
+
+/** Texte des Firewall-Plans (src/engine/firewall.ts). */
+export const firewall: Translation<typeof en> = {
+  header: [
+    'Proxmox-VE-Firewall, erzeugt von StrataProx.',
+    'Ausgeschaltet geschrieben (enable: 0): in der Etappe „Betreiben“ einschalten, mit offener Konsole.',
+  ],
+  ipset: {
+    management: 'Admin-Quellen: GUI, SSH und Konsolen',
+    nodes: 'Management-Adressen der Server',
+    corosync: 'Corosync-Links',
+    migration: 'Migrationsnetz',
+    ceph: 'Ceph-Netze',
+  },
+  rule: {
+    gui: 'Web-GUI und API von den Admin-Quellen',
+    ssh: 'SSH von den Admin-Quellen',
+    api: 'API zwischen den Servern',
+    nodeSsh: 'SSH zwischen den Servern',
+    corosync: 'Corosync',
+    migrationSsh: 'Migration (sicher, über SSH)',
+    migration: 'Migration',
+    vxlan: 'SDN-VXLAN-Tunnel',
+    bgp: 'SDN-EVPN (BGP)',
+    cephMon: 'Ceph-Monitore (msgr2)',
+    cephMonLegacy: 'Ceph-Monitore (msgr1)',
+    cephOsd: 'Ceph-OSDs und -Manager',
+  },
+};

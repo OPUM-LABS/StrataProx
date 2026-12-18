@@ -37,5 +37,6 @@ Follow the German Proxmox VE GUI. Product and protocol names stay as they are.
 
 Corosync, Ceph, OSD, ZFS, FRR, OpenFabric, OSPF, QDevice, Quorum, Fencing, SDN, EVPN, VXLAN,
 MTU, LACP, MLAG and PBS stay as they are. Prefer the neutral infinitive style of the Proxmox GUI
-("Name eingeben"); where a pronoun is unavoidable, use "Sie". German UI text uses a decimal
+("Name eingeben"); where a pronoun is unavoidable, use the informal "du" (du, dein, dir,
+with the verb to match: "du wählst"), never "Sie". German UI text uses a decimal
 comma (1,92 TB); generated configs and commands keep the dot.

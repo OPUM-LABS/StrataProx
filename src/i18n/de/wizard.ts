@@ -52,7 +52,7 @@ export const wizard: Translation<typeof en> = {
     mailtoHint: (fallback) => `Leer = ${fallback}.`,
     autoTitle: 'Automatische Installation',
     autoIntro:
-      'Eine Antwortdatei pro Server. Jede braucht zwei Angaben von Ihnen: das root-Passwort (als Hash) und die Boot-Disks, damit der Installer nie eine Disk löscht, die niemand gewählt hat. Sie validiert erst, wenn beides gesetzt ist.',
+      'Eine Antwortdatei pro Server. Jede braucht zwei Angaben von dir: das root-Passwort (als Hash) und die Boot-Disks, damit der Installer nie eine Disk löscht, die niemand gewählt hat. Sie validiert erst, wenn beides gesetzt ist.',
     isoIntro:
       'Auf einem Debian- oder Proxmox-Rechner jede Datei prüfen und pro Server ein Installations-ISO bauen (vorher das Proxmox-VE-ISO herunterladen):',
     manual:
@@ -67,23 +67,23 @@ export const wizard: Translation<typeof en> = {
       'Zuerst jeden Server einlesen; der Wizard geht von dem aus, was installiert ist (Neuinstallationen, noch keine Gäste).',
   },
   inventory: {
-    stepTitle: 'Ihre Server einlesen',
+    stepTitle: 'Deine Server einlesen',
     railRead: (read, planned) => `${read} von ${planned} gelesen`,
     open: 'Von Servern lesen …',
     title: 'Von Servern lesen',
     intro:
-      'Den Collector einmal für alle Server ausführen und seine Datei hier laden. Pro Server sehen Sie, was vom Plan abweicht, bevor Sie es übernehmen: Hostnamen und Adressen, CPU und RAM, Ports und ihre Namen, Boot- und Ceph-Disks.',
+      'Den Collector einmal für alle Server ausführen und seine Datei hier laden. Pro Server siehst du, was vom Plan abweicht, bevor du es übernimmst: Hostnamen und Adressen, CPU und RAM, Ports und ihre Namen, Boot- und Ceph-Disks.',
     collected: 'Bereits gelesen',
     forget: (host) => `Gelesene Daten von ${host} vergessen`,
     script: 'Collector-Skript',
     scriptHint: (file) =>
-      `Auf einen Server kopieren (oder herunterladen) und als root ausführen. bash ${file} --cluster liest jeden Server des Clusters per SSH; solange es keinen Cluster gibt, die Server nennen: bash ${file} --hosts pve2,pve3. Ohne Option liest es nur diesen Server. Es liest nur und schreibt eine Datei nach /root; die Datei bleibt hier in Ihrem Browser, nichts wird hochgeladen.`,
+      `Auf einen Server kopieren (oder herunterladen) und als root ausführen. bash ${file} --cluster liest jeden Server des Clusters per SSH; solange es keinen Cluster gibt, die Server nennen: bash ${file} --hosts pve2,pve3. Ohne Option liest es nur diesen Server. Es liest nur und schreibt eine Datei nach /root; die Datei bleibt hier in deinem Browser, nichts wird hochgeladen.`,
     drop: 'Collector-Dateien hier ablegen (mehrere auf einmal)',
     choose: 'Dateien wählen',
     paste: 'Oder die Ausgabe von bash strataprox-collect.sh --stdout einfügen',
     pasted: 'Eingefügte Ausgabe',
     read: 'Lesen',
-    moreServers: (read, planned) => `Sie haben ${read} Server gelesen, der Plan hat ${planned}.`,
+    moreServers: (read, planned) => `Du hast ${read} Server gelesen, der Plan hat ${planned}.`,
     planServers: (n) => `${n} Server planen`,
     loadAs: 'Laden als',
     remove: (name) => `${name} entfernen`,
@@ -108,7 +108,7 @@ export const wizard: Translation<typeof en> = {
 
   compute: {
     description:
-      'Optional. Summen genügen; ein Feld leer lassen, wenn Sie den Wert noch nicht kennen.',
+      'Optional. Summen genügen; ein Feld leer lassen, wenn du den Wert noch nicht kennst.',
     cores: 'CPU-Kerne pro Server',
     coresHint: 'Physische Kerne, alle Sockel zusammen (keine Threads).',
     ram: 'RAM pro Server (GB)',
@@ -175,7 +175,7 @@ export const wizard: Translation<typeof en> = {
       cluster: 'Ein paar Fragen. Alles andere hat einen sicheren Standard.',
       network: 'Ports und Switches angeben; die Aufteilung ergibt sich daraus.',
       storage: 'Wo VM-Disks liegen und wie die Server booten.',
-      backup: 'Wie Sie Daten nach einem Fehler oder Ausfall zurückbekommen.',
+      backup: 'Wie du Daten nach einem Fehler oder Ausfall zurückbekommen.',
     },
     outcome: {
       computeUnknown: 'Hardware und Last eintragen, um die Passung zu prüfen',
@@ -196,7 +196,7 @@ export const wizard: Translation<typeof en> = {
       needsQdevice: 'Braucht ein QDevice',
       haNeedsCluster: 'HA braucht mindestens 2 Server',
       haRestart: 'VMs starten in ~2 Min. auf einem anderen Server',
-      noHa: 'Ein ausgefallener Server stoppt seine VMs, bis Sie handeln',
+      noHa: 'Ein ausgefallener Server stoppt seine VMs, bis du handelst',
       bonds: (n) => (n === 1 ? '1 Bond' : `${n} Bonds`),
       corosyncOwn: 'Corosync bekommt einen eigenen Port',
       corosyncShared: 'Corosync teilt sich einen Link',
@@ -255,10 +255,15 @@ export const wizard: Translation<typeof en> = {
       haYes: 'Ja, automatisch',
       haNo: 'Nein, ich starte sie selbst',
       ports: 'Welche Netzwerkports hat jeder Server?',
-      switches: 'Was können Ihre Switches?',
+      switches: 'Was können deine Switches?',
       storage: 'Wo sollen die VM-Disks liegen?',
       boot: 'Wie sind die Boot-Disks eingerichtet?',
-      backup: 'Wie sichern Sie?',
+      backup: 'Wie sicherst du?',
+      retention: 'Wann laufen die Backups, und wie lange werden sie aufbewahrt?',
+      datastore: 'Wie groß muss der Datastore sein?',
+      operate: 'Wie oft wird er gepflegt?',
+      alerts: 'Wer erfährt von Ausfällen?',
+      admins: 'Wer verwaltet ihn, und von wo?',
       compute: 'Wie viel soll darauf laufen?',
     },
   },
@@ -269,8 +274,7 @@ export const wizard: Translation<typeof en> = {
     auto: 'Automatisch',
     autoDesc: 'Bündelt gleich schnelle Ports und verteilt den Verkehr.',
     manual: 'Manuell',
-    manualDesc:
-      'Sie wählen den Link für jeden Port; Ausgangspunkt ist die automatische Aufteilung.',
+    manualDesc: 'Du wählst den Link für jeden Port; Ausgangspunkt ist die automatische Aufteilung.',
     colPort: 'Port',
     colSpeed: 'Geschwindigkeit',
     colLink: 'Link',
@@ -399,6 +403,67 @@ export const wizard: Translation<typeof en> = {
     noSubLabel: 'No-Subscription',
     noSubDescription:
       'Kostenlose, öffentlich verfügbare Updates; weniger umfassend getestet. Gut für Labore und Homelabs.',
+    schedule: 'Backup-Zeit',
+    scheduleHint: 'Ein Proxmox-Zeitplan: 21:00 jeden Tag oder mon..fri 22:30.',
+    retention: 'Aufbewahren',
+    keep: {
+      last: 'Letzte',
+      daily: 'Täglich',
+      weekly: 'Wöchentlich',
+      monthly: 'Monatlich',
+      yearly: 'Jährlich',
+    },
+    span: (points, days) =>
+      `${points} Backups, ${days >= 730 ? `${Math.round(days / 365)} Jahre` : days >= 60 ? `${Math.round(days / 30)} Monate` : `${days} Tage`} zurück.`,
+    keepAll: 'Nichts wird gelöscht: Jedes Backup bleibt, und der Datastore wächst ohne Ende.',
+    encryptLabel: 'Backups verschlüsseln',
+    encryptDescription:
+      'Auf den Servern, bevor sie sie verlassen. Weder der PBS noch die Offsite-Kopie kann sie lesen; ohne Schlüssel lässt sich nichts wiederherstellen.',
+    dataTb: 'Zu sichernde Daten (TB)',
+    dataTbHint: 'Alle Gast-Disks zusammen. Leer: die geplanten Ceph-Daten.',
+    changeRate: 'Änderung pro Tag (%)',
+    changeRateHint: 'Üblich: 1–5 %.',
+    pbsDiskTb: 'PBS-Datastore (TB)',
+    pbsDiskTbHint: 'Nutzbarer Platz, falls bekannt.',
+    estimate: (disk) => `Etwa ${disk} TB für den Datastore einplanen.`,
+    estimateDetail: (stored, data, rate, points) =>
+      `${points} Backups von ${data} TB bei ${rate} % Änderung pro Tag belegen bis zu ${stored} TB; 20 % bleiben für die Garbage Collection frei. Eine obere Schätzung: ein Backup pro Tag, Änderungen über die Disks verteilt, Kompression nicht gerechnet.`,
+    estimateNoData: 'Die zu sichernden Daten eintragen, um eine Schätzung zu erhalten.',
+    channel: 'Benachrichtigungskanal',
+    channels: {
+      smtp: {
+        label: 'E-Mail (SMTP)',
+        description: 'Über deinen Mailserver, mit Anmeldung. Auch Cephs Zustand lässt sich mailen.',
+      },
+      gotify: { label: 'Gotify', description: 'Push-Nachrichten an einen Gotify-Server.' },
+      webhook: {
+        label: 'Webhook',
+        description:
+          'Ein Chat- oder Ticketsystem, das HTTP-Anfragen annimmt (Teams, Slack, Matrix …).',
+      },
+      none: {
+        label: 'Noch nicht',
+        description:
+          'Nur die Standard-Mail an root, vom Server selbst verschickt — kommt oft nie an.',
+      },
+    },
+    alertMailto: 'Senden an',
+    alertMailtoHint: 'Lieber eine Team-Adresse als die einer Person.',
+    alertUpdates: 'Auch über anstehende Updates informieren',
+    alertUpdatesDescription: 'Ein täglicher Hinweis, wenn Paket-Updates warten.',
+    updateEvery: 'Updates',
+    updateEveryHint: 'Ein Server nach dem anderen, in der Etappe „Betreiben“ des Plans.',
+    restoreTestEvery: 'Wiederherstellungstest',
+    restoreTestEveryHint:
+      'Einen Gast wiederherstellen und prüfen: der einzige Beweis, dass die Backups funktionieren.',
+    admins: 'Admin-Benutzer',
+    adminsHint:
+      'Ein Konto pro Person, durch Kommas getrennt; jedes bekommt die Rolle Administrator und einen zweiten Faktor. root bleibt für die Konsole.',
+    realm: 'Realm',
+    realmHint: 'pve oder dein LDAP/AD-Realm.',
+    adminSources: 'Admin-Quellen',
+    adminSourcesHint: (management) =>
+      `Adressen oder Subnetze, die GUI und SSH erreichen dürfen, sobald die Firewall an ist, durch Kommas getrennt. Leer: das Management-Netz${management ? ` (${management})` : ''}.`,
     featuresTitle: 'Optionale Workloads & Funktionen',
     gpuLabel: 'GPU- / PCIe-Passthrough',
     gpuDescription:
