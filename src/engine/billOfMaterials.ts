@@ -48,10 +48,23 @@ export function billOfMaterials(
 
   // ---- Servers: the hosts, their network ports and boot devices
   add('servers', 'servers', n, t.servers, n > 1 ? t.serversCluster(n) : t.serversSingle);
-  const ports = new Map<NicSpeed, number>();
-  for (const g of config.network.nicGroups) ports.set(g.speed, (ports.get(g.speed) ?? 0) + g.count);
-  for (const [s, perServer] of [...ports].sort(([a], [b]) => bySpeed(a, b)))
-    add(`nic-${s}`, 'servers', perServer * n, t.nicPorts(speed(s)), t.perServer(perServer));
+  // One line per speed, RDMA-capable ports (RoCE v2) on a line of their own.
+  const ports = new Map<string, { s: NicSpeed; rdma: boolean; perServer: number }>();
+  for (const g of config.network.nicGroups) {
+    const key = `${g.speed}${g.rdma ? '-rdma' : ''}`;
+    const p = ports.get(key) ?? { s: g.speed, rdma: !!g.rdma, perServer: 0 };
+    ports.set(key, { ...p, perServer: p.perServer + g.count });
+  }
+  for (const [key, { s, rdma, perServer }] of [...ports].sort(
+    ([, a], [, b]) => bySpeed(a.s, b.s) || Number(a.rdma) - Number(b.rdma),
+  ))
+    add(
+      `nic-${key}`,
+      'servers',
+      perServer * n,
+      rdma ? t.rdmaNicPorts(speed(s)) : t.nicPorts(speed(s)),
+      t.perServer(perServer),
+    );
   const { bootDisk } = config.storage;
   if (bootDisk === 'zfs-mirror') add('boot', 'servers', 2 * n, t.bootSsd, t.bootMirror);
   else if (bootDisk === 'single') add('boot', 'servers', n, t.bootSsd, t.bootSingle);
@@ -111,12 +124,13 @@ export function billOfMaterials(
       );
   }
   const hba = config.storage.primary === 'shared-block' ? sanPortSpeed(config.storage) : null;
-  if (hba && config.storage.sharedBlockProtocol === 'fc')
+  const san = config.storage.primary === 'shared-block' ? config.storage.sharedBlockProtocol : null;
+  if (hba && (san === 'fc' || san === 'nvme-fc'))
     add(
-      'fc',
+      san,
       'network',
       n * config.storage.multipathPaths,
-      t.fcPorts(hba.speed),
+      san === 'fc' ? t.fcPorts(hba.speed) : t.nvmeFcPorts(hba.speed),
       t.fcReason(config.storage.multipathPaths),
     );
   if (hba && config.storage.sharedBlockProtocol === 'sas') {

@@ -104,6 +104,8 @@ export const IfaceNameSchema = z.string().regex(IFACE_NAME_RE, {
 export const NicGroupSchema = z.object({
   count: z.number().int().min(1).max(MAX_NICS_PER_GROUP),
   speed: NicSpeedSchema,
+  /** The NICs of this row support RDMA (RoCE v2), as NVMe/RoCE needs. Missing = no. */
+  rdma: z.boolean().optional(),
   /**
    * Optional real interface names (`eno1`, `enp65s0f0np0`) for the NICs of this group, in
    * order; '' or missing = automatic `nicN`. Kept with the group so they follow it when
@@ -332,13 +334,20 @@ export const DEFAULT_CEPH: CephConfig = {
   plannedDataTb: 0,
 };
 
-export const SAN_PROTOCOLS = ['iscsi', 'fc', 'sas'] as const;
+/**
+ * SAN protocols: SCSI over iSCSI, Fibre Channel or SAS, and NVMe over Fabrics over TCP,
+ * RoCE (RDMA) or Fibre Channel. iSCSI, NVMe/TCP and NVMe/RoCE run on the Ethernet storage
+ * network; the others on HBAs of their own.
+ */
+export const SAN_PROTOCOLS = ['iscsi', 'fc', 'sas', 'nvme-tcp', 'nvme-roce', 'nvme-fc'] as const;
 export type SanProtocol = (typeof SAN_PROTOCOLS)[number];
-/** Host port speeds a SAN protocol offers (iSCSI runs on the NICs and has none of its own). */
+/** Protocols on HBAs of their own, with the port speeds they offer. */
 export const SAN_PORT_SPEEDS = {
   fc: ['16G', '32G', '64G'],
   sas: ['12G', '24G'],
+  'nvme-fc': ['16G', '32G', '64G'],
 } as const;
+export type HbaProtocol = keyof typeof SAN_PORT_SPEEDS;
 export const SanPortSpeedSchema = z.enum(['12G', '16G', '24G', '32G', '64G']);
 export type SanPortSpeed = z.infer<typeof SanPortSpeedSchema>;
 

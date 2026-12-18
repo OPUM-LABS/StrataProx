@@ -24,6 +24,8 @@ export interface StripPort {
   traffic: Traffic[];
   /** Bond or NIC carrying it, or `mesh`; null when unused. */
   link: string | null;
+  /** RDMA-capable (RoCE v2), from its NIC row. */
+  rdma: boolean;
   /** Block width in px: grows with the logarithm of the speed (1G 10px … 100G 50px). */
   width: number;
 }
@@ -44,10 +46,11 @@ function hbaPorts(config: ProjectConfig): StripPort[] {
   if (!hba) return [];
   return Array.from({ length: storage.multipathPaths }, (_, i) => ({
     kind: 'hba',
-    name: `${storage.sharedBlockProtocol}${i}`,
+    name: `${storage.sharedBlockProtocol === 'sas' ? 'sas' : 'fc'}${i}`,
     speed: hba.speed,
     speedLabel: hba.label,
     gbps: hba.gbps,
+    rdma: false,
     traffic: ['storage'],
     link: 'san',
     width: portWidth(hba.gbps),
@@ -60,7 +63,8 @@ function portsOf(plan: NetworkPlan, cephPublic: boolean): StripPort[] {
       kind: 'nic' as const,
       name: nic.name,
       speed: nic.speed,
-      speedLabel: NIC_SPEED_LABEL[nic.speed],
+      speedLabel: `${NIC_SPEED_LABEL[nic.speed]}${nic.rdma ? ' RDMA' : ''}`,
+      rdma: nic.rdma,
       gbps: nic.gbps,
       width: portWidth(nic.gbps),
     };
@@ -72,7 +76,11 @@ function portsOf(plan: NetworkPlan, cephPublic: boolean): StripPort[] {
       };
     const link = plan.links.find((l) => l.members.some((m) => m.slot === nic.slot));
     if (!link || link.purposes.includes('unused')) return { ...base, traffic: [], link: null };
-    return { ...base, traffic: linkTraffic(link, plan, cephPublic), link: link.name };
+    return {
+      ...base,
+      traffic: linkTraffic(link, plan, cephPublic),
+      link: link.name,
+    };
   });
 }
 

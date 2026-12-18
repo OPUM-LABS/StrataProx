@@ -123,6 +123,8 @@ export const wizard: Translation<typeof en> = {
       'Es wird angenommen, dass alle Knoten dieselben NICs haben. Eine Zeile pro Geschwindigkeitsklasse hinzufügen, z. B. 2× 1 GbE onboard + 2× 10 GbE Steckkarte.',
     nicCountAria: (row) => `Anzahl NICs in Zeile ${row}`,
     nicSpeedAria: (row) => `NIC-Geschwindigkeit in Zeile ${row}`,
+    rdmaAria: (row) => `NICs in Zeile ${row} können RDMA (RoCE v2)`,
+    rdmaHint: 'RDMA-fähige NICs (RoCE v2), wie NVMe/RoCE sie auf dem Speicher-Link braucht.',
     removeRowAria: (row) => `Zeile ${row} entfernen`,
     addNicRow: 'NIC-Zeile hinzufügen',
     nicsPerNode: (n) => `${n} ${n === 1 ? 'NIC' : 'NICs'} pro Knoten`,

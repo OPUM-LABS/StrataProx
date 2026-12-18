@@ -44,6 +44,8 @@ export const bom: Translation<typeof en> = {
   meshCable: (speed) => `DAC-Kabel, ${speed}`,
   meshReason: (servers) => `Full Mesh: ein Kabel zwischen je zwei der ${servers} Server`,
   fcPorts: (speed) => `Fibre-Channel-HBA-Port, ${speed}`,
+  nvmeFcPorts: (speed) => `Fibre-Channel-HBA-Port mit FC-NVMe, ${speed}`,
+  rdmaNicPorts: (speed) => `${speed.replace(' ', '-')}-Netzwerkport, RDMA-fähig (RoCE v2)`,
   sasPorts: (speed) => `SAS-HBA-Port (extern), ${speed}`,
   sasCable: (speed) => `Externes SAS-Kabel (Mini-SAS HD), ${speed}`,
   sasCableReason: 'Eines pro HBA-Port, zu einem Array-Controller; die kurze Maximallänge beachten',

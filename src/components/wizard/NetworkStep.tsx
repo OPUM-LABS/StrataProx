@@ -88,6 +88,19 @@ export function NetworkStep() {
                   </option>
                 ))}
               </select>
+              <label
+                className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400"
+                title={n.rdmaHint}
+              >
+                <input
+                  type="checkbox"
+                  checked={g.rdma ?? false}
+                  onChange={(e) => updateNicGroup(i, { rdma: e.target.checked })}
+                  aria-label={n.rdmaAria(i + 1)}
+                  className="accent-accent-500"
+                />
+                <span className="font-mono">RDMA</span>
+              </label>
               <Button
                 variant="ghost"
                 aria-label={n.removeRowAria(i + 1)}

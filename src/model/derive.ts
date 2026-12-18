@@ -2,6 +2,7 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import {
   SAN_PORT_SPEEDS,
+  type HbaProtocol,
   type NicSpeed,
   type ProjectConfig,
   type SanPortSpeed,
@@ -30,10 +31,18 @@ export const SAN_PROTOCOL_LABEL: Record<SanProtocol, string> = {
   iscsi: 'iSCSI',
   fc: 'Fibre Channel',
   sas: 'SAS',
+  'nvme-tcp': 'NVMe/TCP',
+  'nvme-roce': 'NVMe/RoCE',
+  'nvme-fc': 'NVMe/FC',
 };
 
+/** NVMe over Fabrics (any transport) rather than SCSI. */
+export const isNvme = (p: SanProtocol): boolean => p.startsWith('nvme-');
+/** Runs on HBAs of its own (FC, SAS, NVMe/FC) rather than on the Ethernet NICs. */
+export const usesHba = (p: SanProtocol): p is HbaProtocol => p in SAN_PORT_SPEEDS;
+
 /** Default host port speed when switching to a protocol (FC 32G, SAS-3 12G). */
-export const SAN_DEFAULT_SPEED = { fc: '32G', sas: '12G' } as const;
+export const SAN_DEFAULT_SPEED = { fc: '32G', sas: '12G', 'nvme-fc': '32G' } as const;
 
 /**
  * The HBA port speed of a Fibre Channel or SAS SAN, in Gbit/s and as a label; null for
@@ -43,12 +52,12 @@ export function sanPortSpeed(
   storage: ProjectConfig['storage'],
 ): { speed: SanPortSpeed; gbps: number; label: string } | null {
   const p = storage.sharedBlockProtocol;
-  if (p === 'iscsi') return null;
+  if (!usesHba(p)) return null;
   const offered: readonly SanPortSpeed[] = SAN_PORT_SPEEDS[p];
   const speed = offered.includes(storage.sanPortSpeed)
     ? storage.sanPortSpeed
     : SAN_DEFAULT_SPEED[p];
-  return { speed, gbps: parseInt(speed, 10), label: `${speed} ${p === 'fc' ? 'FC' : 'SAS'}` };
+  return { speed, gbps: parseInt(speed, 10), label: `${speed} ${p === 'sas' ? 'SAS' : 'FC'}` };
 }
 
 /** `iSCSI`, `Fibre Channel 32G`, `SAS 12G`: the SAN protocol with its port speed. */

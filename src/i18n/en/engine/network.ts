@@ -13,6 +13,8 @@ export const network = {
       'Ports are assigned manually (Networking → Port assignment); automatic placement is off.',
     fibreChannel:
       'Fibre Channel storage runs over the FC fabric (HBAs), not over these Ethernet NICs.',
+    roceNics:
+      'NVMe/RoCE: the NICs of the storage link must be RDMA-capable (RoCE v2), and the switches lossless for the storage VLAN (PFC and ECN).',
     sasStorage:
       'SAS storage is cabled from the HBAs straight to the array controllers, not over these Ethernet NICs.',
     meshNeedsSwitchedSan:

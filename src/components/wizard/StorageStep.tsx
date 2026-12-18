@@ -1,7 +1,23 @@
 import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { SAN_PROTOCOL_LABEL, sanPortSpeed } from '../../model/derive.ts';
-import { SAN_PORT_SPEEDS, SAN_PROTOCOLS } from '../../model/schema.ts';
+import { isNvme, sanPortSpeed, usesHba } from '../../model/derive.ts';
+import { SAN_PORT_SPEEDS, type SanProtocol } from '../../model/schema.ts';
+
+const SCSI_PROTOCOLS = ['iscsi', 'fc', 'sas'] as const satisfies readonly SanProtocol[];
+const NVME_PROTOCOLS = [
+  'nvme-tcp',
+  'nvme-roce',
+  'nvme-fc',
+] as const satisfies readonly SanProtocol[];
+/** Switching between SCSI and NVMe keeps the transport where both have it (TCP↔iSCSI, FC↔FC). */
+const FAMILY_SWITCH: Record<SanProtocol, Record<'scsi' | 'nvme', SanProtocol>> = {
+  iscsi: { scsi: 'iscsi', nvme: 'nvme-tcp' },
+  fc: { scsi: 'fc', nvme: 'nvme-fc' },
+  sas: { scsi: 'sas', nvme: 'nvme-tcp' },
+  'nvme-tcp': { scsi: 'iscsi', nvme: 'nvme-tcp' },
+  'nvme-roce': { scsi: 'iscsi', nvme: 'nvme-roce' },
+  'nvme-fc': { scsi: 'fc', nvme: 'nvme-fc' },
+};
 import { Field } from '../ui/Field.tsx';
 import { Advanced } from '../ui/Advanced.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -19,6 +35,18 @@ export function StorageStep() {
   const nodeCount = useProject((s) => s.config.cluster.nodeCount);
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
   const update = useProject((s) => s.updateStorage);
+  const nvme = isNvme(storage.sharedBlockProtocol);
+  const hba = usesHba(storage.sharedBlockProtocol) ? storage.sharedBlockProtocol : null;
+  /** A new protocol; on HBAs, a port speed it offers (the default when the old one does not fit). */
+  const setProtocol = (sharedBlockProtocol: SanProtocol) =>
+    update(
+      usesHba(sharedBlockProtocol)
+        ? {
+            sharedBlockProtocol,
+            sanPortSpeed: sanPortSpeed({ ...storage, sharedBlockProtocol })!.speed,
+          }
+        : { sharedBlockProtocol },
+    );
   const isMesh = isCluster && storage.storageTopology === 'full-mesh';
   const t = useT();
   const s = t.storage.step;
@@ -62,21 +90,27 @@ export function StorageStep() {
 
         {storage.primary === 'shared-block' && (
           <div className="grid gap-5 sm:grid-cols-2">
-            <Segmented
-              label={s.sanProtocol}
-              value={storage.sharedBlockProtocol}
-              onChange={(sharedBlockProtocol) =>
-                update(
-                  sharedBlockProtocol === 'iscsi'
-                    ? { sharedBlockProtocol }
-                    : {
-                        sharedBlockProtocol,
-                        sanPortSpeed: sanPortSpeed({ ...storage, sharedBlockProtocol })!.speed,
-                      },
-                )
-              }
-              options={SAN_PROTOCOLS.map((p) => ({ value: p, label: SAN_PROTOCOL_LABEL[p] }))}
-            />
+            <div className="flex flex-col gap-4">
+              <Segmented
+                label={s.sanFamily}
+                value={nvme ? 'nvme' : 'scsi'}
+                onChange={(f) => setProtocol(FAMILY_SWITCH[storage.sharedBlockProtocol][f])}
+                options={[
+                  { value: 'scsi', label: s.sanFamilies.scsi },
+                  { value: 'nvme', label: s.sanFamilies.nvme },
+                ]}
+              />
+              <Segmented
+                label={s.sanTransport}
+                hint={storage.sharedBlockProtocol === 'nvme-roce' ? s.roceHint : undefined}
+                value={storage.sharedBlockProtocol}
+                onChange={setProtocol}
+                options={(nvme ? NVME_PROTOCOLS : SCSI_PROTOCOLS).map((p) => ({
+                  value: p,
+                  label: s.sanTransports[p],
+                }))}
+              />
+            </div>
             <Field field="storage.multipathPaths" label={s.multipathLabel} hint={s.multipathHint}>
               {(id, hint) => (
                 <NumberStepper
@@ -89,17 +123,14 @@ export function StorageStep() {
                 />
               )}
             </Field>
-            {storage.sharedBlockProtocol !== 'iscsi' && (
+            {hba && (
               <Segmented
                 label={s.sanSpeed}
-                hint={s.sanSpeedHint[storage.sharedBlockProtocol]}
+                hint={s.sanSpeedHint[hba]}
                 mono
                 value={sanPortSpeed(storage)!.speed}
                 onChange={(sanPortSpeed) => update({ sanPortSpeed })}
-                options={SAN_PORT_SPEEDS[storage.sharedBlockProtocol].map((v) => ({
-                  value: v,
-                  label: v,
-                }))}
+                options={SAN_PORT_SPEEDS[hba].map((v) => ({ value: v, label: v }))}
               />
             )}
           </div>

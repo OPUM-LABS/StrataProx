@@ -42,6 +42,8 @@ export const bom = {
   meshReason: (servers: number) =>
     `full mesh: one cable between each pair of the ${servers} servers`,
   fcPorts: (speed: string) => `Fibre Channel HBA port, ${speed}`,
+  nvmeFcPorts: (speed: string) => `Fibre Channel HBA port with FC-NVMe, ${speed}`,
+  rdmaNicPorts: (speed: string) => `${speed} network port, RDMA-capable (RoCE v2)`,
   sasPorts: (speed: string) => `SAS HBA port (external), ${speed}`,
   sasCable: (speed: string) => `External SAS cable (Mini-SAS HD), ${speed}`,
   sasCableReason: 'One per HBA port, to one array controller; mind the short maximum length',

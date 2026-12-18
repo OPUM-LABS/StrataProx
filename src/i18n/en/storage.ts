@@ -6,15 +6,30 @@ export const storage = {
       'zfs-replication':
         'Each node has its own ZFS pool; pvesr replicates guests asynchronously (≥ 1 min interval). Failover may lose recent writes.',
       ceph: 'Distributed storage on the cluster nodes themselves. Needs ≥ 3 nodes, fast networking and HBA/IT-mode disks.',
-      'shared-block': 'iSCSI, Fibre Channel or SAS LUNs with multipath, shared LVM on top.',
+      'shared-block':
+        'LUNs over iSCSI, Fibre Channel or SAS, or NVMe over Fabrics, with multipath and shared LVM on top.',
       'shared-file':
         'NFS or SMB/CIFS export used by all nodes. Simple, but the NAS must itself be highly available.',
     },
-    sanProtocol: 'SAN protocol',
+    sanFamily: 'SAN protocol',
+    sanFamilies: { scsi: 'SCSI', nvme: 'NVMe over Fabrics' },
+    sanTransport: 'Transport',
+    sanTransports: {
+      iscsi: 'iSCSI',
+      fc: 'Fibre Channel',
+      sas: 'SAS',
+      'nvme-tcp': 'TCP',
+      'nvme-roce': 'RoCE (RDMA)',
+      'nvme-fc': 'Fibre Channel',
+    },
+    roceHint:
+      'Needs RDMA-capable NICs (RoCE v2) on the storage network and lossless switches (PFC and ECN on the storage VLAN).',
     sanSpeed: 'Speed of each HBA port',
     sanSpeedHint: {
       fc: 'Fibre Channel generation of the HBAs and the fabric; the slower side sets the speed.',
       sas: 'SAS-3 (12G) or SAS-4 (24G); each path is one HBA port cabled to one array controller.',
+      'nvme-fc':
+        'Fibre Channel generation of the HBAs and the fabric; NVMe/FC needs HBAs and an array that support FC-NVMe.',
     },
     multipathLabel: 'Paths to the SAN (multipath)',
     multipathHint:

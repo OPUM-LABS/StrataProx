@@ -1,4 +1,5 @@
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, type Derived } from '../model/derive.ts';
+import { usesHba } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { namedNics, nodeNicNames, nodesWithOwnNicNames } from '../model/nicNames.ts';
@@ -44,6 +45,8 @@ export interface PlanNic {
   ref: string;
   speed: NicSpeed;
   gbps: number;
+  /** Supports RDMA (RoCE v2): set on its NIC row. */
+  rdma: boolean;
 }
 
 export type LinkPurpose =
@@ -153,19 +156,20 @@ export function planNetwork(
     ref: `${n.group}.${n.position}`,
     speed: n.speed,
     gbps: NIC_SPEED_GBPS[n.speed],
+    rdma: network.nicGroups[n.group]?.rdma ?? false,
   }));
 
   // --- Which traffic exists? --------------------------------------------------------
   const ethernetSharedStorage =
     storage.primary === 'shared-file' ||
-    (storage.primary === 'shared-block' && storage.sharedBlockProtocol === 'iscsi');
+    (storage.primary === 'shared-block' && !usesHba(storage.sharedBlockProtocol));
   const storageRoles: TrafficRole[] = [];
   if (storage.primary === 'ceph') storageRoles.push('cephPublic');
   if (ethernetSharedStorage) storageRoles.push('storage');
   if (d.isCluster) storageRoles.push('migration');
-  if (storage.primary === 'shared-block' && storage.sharedBlockProtocol === 'fc') {
-    notes.push(t.fibreChannel);
-  }
+  const san = storage.primary === 'shared-block' ? storage.sharedBlockProtocol : null;
+  if (san === 'fc' || san === 'nvme-fc') notes.push(t.fibreChannel);
+  if (san === 'nvme-roce') notes.push(t.roceNics);
   if (storage.primary === 'shared-block' && storage.sharedBlockProtocol === 'sas') {
     notes.push(t.sasStorage);
   }

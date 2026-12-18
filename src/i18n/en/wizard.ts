@@ -124,6 +124,8 @@ export const wizard = {
       'All nodes are assumed to have the same NICs. Add one row per speed class, e.g. 2× 1 GbE onboard + 2× 10 GbE add-in card.',
     nicCountAria: (row: number) => `Number of NICs in row ${row}`,
     nicSpeedAria: (row: number) => `NIC speed in row ${row}`,
+    rdmaAria: (row: number) => `NICs in row ${row} support RDMA (RoCE v2)`,
+    rdmaHint: 'RDMA-capable NICs (RoCE v2), as NVMe/RoCE needs on the storage link.',
     removeRowAria: (row: number) => `Remove row ${row}`,
     addNicRow: 'Add NIC row',
     nicsPerNode: (n: number) => `${n} NIC${n === 1 ? '' : 's'} per node`,

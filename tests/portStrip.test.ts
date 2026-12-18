@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { billOfMaterials } from '../src/engine/billOfMaterials.ts';
+import { generateChecklist } from '../src/engine/checklistGenerator.ts';
+import { evaluate } from '../src/engine/rulesEngine.ts';
 import { portStrip, portWidth } from '../src/engine/portStrip.ts';
 import { TRAFFIC_COLOR } from '../src/engine/trafficColors.ts';
 import { TRAFFIC } from '../src/engine/topology.ts';
@@ -79,5 +82,94 @@ describe('SAN host ports', () => {
   it('falls back to the protocol default when the speed does not fit it', () => {
     const sas = portStrip(san('sas'))[0]!.ports.filter((p) => p.kind === 'hba');
     expect(sas.map((p) => p.speedLabel)).toEqual(['12G SAS', '12G SAS']);
+  });
+});
+
+describe('NVMe over Fabrics', () => {
+  const nvme = (sharedBlockProtocol: 'nvme-tcp' | 'nvme-roce' | 'nvme-fc') =>
+    cleanConfig({
+      storage: {
+        primary: 'shared-block',
+        sharedBlockProtocol,
+        sanPortSpeed: '64G',
+        multipathPaths: 2,
+      },
+    });
+
+  it('runs NVMe/TCP and NVMe/RoCE on the Ethernet storage network, NVMe/FC on HBAs', () => {
+    for (const p of ['nvme-tcp', 'nvme-roce'] as const) {
+      const plan = planNetwork(nvme(p));
+      expect(plan.assignments.some((a) => a.role === 'storage')).toBe(true);
+      expect(portStrip(nvme(p))[0]!.ports.some((x) => x.kind === 'hba')).toBe(false);
+    }
+    const fc = portStrip(nvme('nvme-fc'))[0]!.ports.filter((x) => x.kind === 'hba');
+    expect(fc.map((x) => [x.name, x.speedLabel])).toEqual([
+      ['fc0', '64G FC'],
+      ['fc1', '64G FC'],
+    ]);
+    expect(planNetwork(nvme('nvme-fc')).assignments.some((a) => a.role === 'storage')).toBe(false);
+  });
+
+  it('lists FC-NVMe HBAs for NVMe/FC', () => {
+    const f = nvme('nvme-fc');
+    expect(billOfMaterials(f, planNetwork(f)).find((l) => l.id === 'nvme-fc')?.item).toContain(
+      'FC-NVMe',
+    );
+  });
+
+  it('gives no dm-multipath or /dev/mapper steps for NVMe (native multipath)', () => {
+    const c = nvme('nvme-tcp');
+    const ids = generateChecklist(c, planNetwork(c)).map((s) => s.id);
+    expect(ids).not.toContain('storage.multipath');
+    expect(ids).not.toContain('storage.shared-lvm');
+  });
+});
+
+describe('storage sharing a VM bond', () => {
+  it('shows the storage traffic on the shared bond', () => {
+    const c = cleanConfig({
+      network: {
+        nicGroups: [
+          { count: 2, speed: '1G' },
+          { count: 2, speed: '10G' },
+        ],
+      },
+      storage: { primary: 'shared-block', sharedBlockProtocol: 'nvme-tcp' },
+    });
+    const bond = portStrip(c)[0]!.ports.filter((p) => p.link === 'bond0');
+    expect(bond).toHaveLength(2);
+    for (const p of bond) expect(p.traffic).toEqual(expect.arrayContaining(['vm', 'storage']));
+  });
+});
+
+describe('RDMA', () => {
+  const roce = (rdma: boolean) =>
+    cleanConfig({
+      network: {
+        nicGroups: [
+          { count: 2, speed: '1G' },
+          { count: 2, speed: '25G', rdma },
+        ],
+      },
+      storage: { primary: 'shared-block', sharedBlockProtocol: 'nvme-roce' },
+    });
+
+  it('marks the ports of an RDMA row in the strip and lists them apart', () => {
+    const c = roce(true);
+    const fast = portStrip(c)[0]!.ports.filter((p) => p.speed === '25G');
+    for (const p of fast) expect([p.rdma, p.speedLabel]).toEqual([true, '25 GbE RDMA']);
+    const ids = billOfMaterials(c, planNetwork(c)).map((l) => l.id);
+    expect(ids).toEqual(expect.arrayContaining(['nic-1G', 'nic-25G-rdma']));
+    expect(ids).not.toContain('nic-25G');
+  });
+
+  it('requires RDMA NICs on the storage link for NVMe/RoCE, and only then', () => {
+    const hit = (c: ReturnType<typeof roce>) =>
+      evaluate(c).findings.find((f) => f.ruleId === 'storage.roce-rdma');
+    expect(hit(roce(false))?.severity).toBe('critical');
+    expect(hit(roce(true))).toBeUndefined();
+    expect(
+      hit(cleanConfig({ storage: { primary: 'shared-block', sharedBlockProtocol: 'nvme-tcp' } })),
+    ).toBeUndefined();
   });
 });

@@ -15,8 +15,8 @@ const FILL: Record<Traffic, string> = {
   witness: 'fill-traffic-witness',
 };
 
-const ROW = 16;
-const BLOCK = 12;
+const ROW = 18;
+const BLOCK = 14;
 const GAP = 3;
 const LABEL = 40;
 /** Extra space between the Ethernet ports and the SAN's HBA ports. */
@@ -93,7 +93,7 @@ export function PortStrip() {
             <g key={r.node} transform={`translate(0 ${i * ROW})`}>
               <text
                 x={0}
-                y={BLOCK - 2}
+                y={BLOCK - 3}
                 className="fill-slate-600 font-mono text-[10px] dark:fill-slate-400"
               >
                 {r.hostname}
@@ -129,6 +129,25 @@ export function PortStrip() {
                         strokeDasharray="2 2"
                       />
                     )}
+                    {p.rdma && (
+                      <path
+                        d={`M${at + p.width - 5} 0 H${at + p.width} V5 Z`}
+                        className="fill-slate-950 dark:fill-slate-50"
+                      />
+                    )}
+                    <text
+                      x={at + p.width / 2}
+                      y={BLOCK / 2 + 3}
+                      textAnchor="middle"
+                      aria-hidden
+                      className={`font-mono text-[8px] font-semibold ${
+                        p.traffic.length ? 'fill-[#0d0d0f]' : 'fill-slate-500 dark:fill-slate-400'
+                      } ${p.kind === 'hba' ? 'stroke-traffic-storage' : ''}`}
+                      strokeWidth={p.kind === 'hba' ? 2.5 : 0}
+                      paintOrder="stroke"
+                    >
+                      {p.gbps}
+                    </text>
                   </g>
                 );
               })}
@@ -145,6 +164,14 @@ export function PortStrip() {
             {legend[tr]}
           </li>
         ))}
+        {rows.some((r) => r.ports.some((p) => p.rdma)) && (
+          <li className="flex items-center gap-1">
+            <svg width="8" height="8" aria-hidden>
+              <path d="M0 0 H8 V8 Z" className="fill-slate-950 dark:fill-slate-50" />
+            </svg>
+            {ts.rdmaLegend}
+          </li>
+        )}
         {hbas.length > 0 && (
           <li className="flex items-center gap-1">
             <svg width="8" height="8" aria-hidden>

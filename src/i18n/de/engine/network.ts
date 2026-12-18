@@ -9,6 +9,8 @@ export const network: Translation<typeof en> = {
       'Ports sind manuell zugewiesen (Netzwerk → Port-Zuweisung); die automatische Verteilung ist aus.',
     fibreChannel:
       'Fibre-Channel-Speicher läuft über die FC-Fabric (HBAs), nicht über diese Ethernet-NICs.',
+    roceNics:
+      'NVMe/RoCE: Die NICs des Speicher-Links müssen RDMA-fähig sein (RoCE v2), die Switches für das Speicher-VLAN verlustfrei (PFC und ECN).',
     sasStorage:
       'SAS-Speicher ist von den HBAs direkt mit den Array-Controllern verkabelt, nicht über diese Ethernet-NICs.',
     meshNeedsSwitchedSan:

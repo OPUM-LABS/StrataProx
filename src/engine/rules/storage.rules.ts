@@ -1,3 +1,4 @@
+import { planNetwork } from '../networkGenerator.ts';
 import {
   CEPH_FULL,
   CEPH_NEARFULL,
@@ -453,5 +454,33 @@ export const storageRules: Rule[] = [
             inputs: {},
           }
         : null,
+  },
+  {
+    id: 'storage.roce-rdma',
+    category: 'storage',
+    step: 'network',
+    field: 'network.nicGroups',
+    docs: DOCS.storageTypes,
+    // RoCE cannot run on NICs without RDMA: a fix, not a risk to accept.
+    overridable: false,
+    evaluate: ({ config, t }) => {
+      const { storage } = config;
+      if (storage.primary !== 'shared-block' || storage.sharedBlockProtocol !== 'nvme-roce')
+        return null;
+      const plan = planNetwork(config);
+      const links = plan.links.filter(
+        (l) =>
+          l.purposes.includes('storage') ||
+          plan.assignments.some((a) => a.link === l.name && a.role === 'storage'),
+      );
+      const missing = links.flatMap((l) => l.members.filter((m) => !m.rdma).map((m) => m.name));
+      if (!missing.length) return null;
+      return {
+        severity: 'critical',
+        title: t.storage['storage.roce-rdma'].title(links.map((l) => l.name).join(', ')),
+        detail: t.storage['storage.roce-rdma'].detail(missing.join(', ')),
+        inputs: { ports: missing.join(',') },
+      };
+    },
   },
 ];

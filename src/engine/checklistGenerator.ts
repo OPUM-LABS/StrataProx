@@ -1,4 +1,5 @@
 import type { Derived } from '../model/derive.ts';
+import { isNvme } from '../model/derive.ts';
 import { derive } from '../model/derive.ts';
 import { nodesWithOwnNicNames } from '../model/nicNames.ts';
 import type { Interval, ProjectConfig } from '../model/schema.ts';
@@ -513,7 +514,7 @@ const STEPS: StepDef[] = [
   {
     id: 'storage.multipath',
     phase: 'storage',
-    when: (x) => x.c.storage.primary === 'shared-block',
+    when: (x) => x.c.storage.primary === 'shared-block' && !isNvme(x.c.storage.sharedBlockProtocol),
     build: (x) => ({
       title: x.t['storage.multipath'].title,
       detail: x.t['storage.multipath'].detail(x.c.storage.multipathPaths),
@@ -523,7 +524,7 @@ const STEPS: StepDef[] = [
   {
     id: 'storage.shared-lvm',
     phase: 'storage',
-    when: (x) => x.c.storage.primary === 'shared-block',
+    when: (x) => x.c.storage.primary === 'shared-block' && !isNvme(x.c.storage.sharedBlockProtocol),
     build: ({ t }) => ({
       title: t['storage.shared-lvm'].title,
       detail: t['storage.shared-lvm'].detail,

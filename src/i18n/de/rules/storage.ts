@@ -93,6 +93,12 @@ export const storage: Translation<typeof en> = {
   },
 
   // --- ZFS replication -----------------------------------------------------
+  'storage.roce-rdma': {
+    label: 'NVMe/RoCE läuft auf RDMA-NICs',
+    title: (links) => `NVMe/RoCE auf ${links} braucht RDMA-fähige NICs`,
+    detail: (ports) =>
+      `RoCE überträgt den NVMe-Verkehr per RDMA; ohne RDMA verbinden sich die Namespaces nie. Nicht als RDMA markiert: ${ports}. Ihre NIC-Zeile als RDMA (RoCE v2) markieren, wenn sie es können, oder NVMe/TCP wählen.`,
+  },
   'storage.zfs-replication-standalone': {
     label: 'Replikation hat ein Ziel',
     title: 'Replikation braucht einen zweiten Knoten',

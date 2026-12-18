@@ -8,15 +8,30 @@ export const storage: Translation<typeof en> = {
       'zfs-replication':
         'Jeder Knoten hat einen eigenen ZFS-Pool; pvesr repliziert Gäste asynchron (Intervall ≥ 1 min). Beim Failover können die letzten Schreibvorgänge verloren gehen.',
       ceph: 'Verteilter Speicher auf den Cluster-Knoten selbst. Benötigt ≥ 3 Knoten, ein schnelles Netzwerk und Disks an HBA/IT-Mode.',
-      'shared-block': 'iSCSI-, Fibre-Channel- oder SAS-LUNs mit Multipath, darauf gemeinsames LVM.',
+      'shared-block':
+        'LUNs über iSCSI, Fibre Channel oder SAS, oder NVMe over Fabrics, mit Multipath und gemeinsamem LVM darauf.',
       'shared-file':
         'NFS- oder SMB/CIFS-Freigabe für alle Knoten. Einfach, aber das NAS muss selbst hochverfügbar sein.',
     },
-    sanProtocol: 'SAN-Protokoll',
+    sanFamily: 'SAN-Protokoll',
+    sanFamilies: { scsi: 'SCSI', nvme: 'NVMe over Fabrics' },
+    sanTransport: 'Transport',
+    sanTransports: {
+      iscsi: 'iSCSI',
+      fc: 'Fibre Channel',
+      sas: 'SAS',
+      'nvme-tcp': 'TCP',
+      'nvme-roce': 'RoCE (RDMA)',
+      'nvme-fc': 'Fibre Channel',
+    },
+    roceHint:
+      'Braucht RDMA-fähige NICs (RoCE v2) im Speichernetz und verlustfreie Switches (PFC und ECN im Speicher-VLAN).',
     sanSpeed: 'Geschwindigkeit je HBA-Port',
     sanSpeedHint: {
       fc: 'Fibre-Channel-Generation der HBAs und der Fabric; die langsamere Seite bestimmt das Tempo.',
       sas: 'SAS-3 (12G) oder SAS-4 (24G); jeder Pfad ist ein HBA-Port, verkabelt mit einem Controller des Arrays.',
+      'nvme-fc':
+        'Fibre-Channel-Generation der HBAs und der Fabric; NVMe/FC braucht HBAs und ein Array mit FC-NVMe.',
     },
     multipathLabel: 'Pfade zum SAN (Multipath)',
     multipathHint:

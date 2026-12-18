@@ -872,12 +872,18 @@ export function linkTraffic(link: Link, plan: NetworkPlan, cephPublic: boolean):
   const ring = plan.assignments.some(
     (a) => a.link === link.name && (a.role === 'corosync0' || a.role === 'corosync1'),
   );
+  // Shared storage can ride on a link whose main purpose is something else (a VM bond).
+  const storage = plan.assignments.some((a) => a.link === link.name && a.role === 'storage');
   // With Ceph as primary storage the storage network is Ceph's public network.
-  const ceph = cephPublic && link.purposes.includes('storage');
+  const ceph =
+    cephPublic &&
+    (link.purposes.includes('storage') ||
+      plan.assignments.some((a) => a.link === link.name && a.role === 'cephPublic'));
   return [
     ...new Set<Traffic>([
       ...own,
       ...(ring ? (['corosync'] as const) : []),
+      ...(storage ? (['storage'] as const) : []),
       ...(ceph ? (['ceph'] as const) : []),
     ]),
   ];

@@ -328,6 +328,9 @@ export const change = {
         iscsi: 'iSCSI',
         fc: 'Fibre Channel',
         sas: 'SAS',
+        'nvme-tcp': 'NVMe/TCP',
+        'nvme-roce': 'NVMe/RoCE',
+        'nvme-fc': 'NVMe/FC',
         nfs: 'NFS',
         smb: 'SMB',
       } as Record<string, string>;
