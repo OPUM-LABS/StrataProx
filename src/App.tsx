@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { HealthSidebar } from './components/layout/HealthSidebar.tsx';
 import { SamplesDialog } from './components/layout/SamplesDialog.tsx';
 import { StepRail } from './components/layout/StepRail.tsx';
+import { ChangeRail } from './components/layout/ChangeRail.tsx';
 import { TopBar, type ImportOutcome } from './components/layout/TopBar.tsx';
 import { ChangeView } from './components/change/ChangeView.tsx';
 import { CompareView } from './components/compare/CompareView.tsx';
@@ -87,7 +88,7 @@ export default function App() {
         : null;
   const StepComponent = step ? STEP_COMPONENTS[step] : null;
   // Pages without the step rail and the health sidebar.
-  const fullWidth = route.view === 'compare' || route.view === 'open' || route.view === 'change';
+  const fullWidth = route.view === 'compare' || route.view === 'open';
 
   return (
     <>
@@ -125,6 +126,8 @@ export default function App() {
             <div className="lg:sticky lg:top-20 lg:self-start">
               {route.view === 'wizard' ? (
                 <StepRail current={step} onSelect={goToStep} />
+              ) : route.view === 'change' ? (
+                <ChangeRail />
               ) : (
                 <PlanRail
                   current={route.tab}

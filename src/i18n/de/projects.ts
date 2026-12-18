@@ -69,8 +69,6 @@ export const projects: Translation<typeof en> = {
     none: '—',
   },
   change: {
-    menu: 'Änderung planen…',
-    menuOpen: 'Änderungsplan',
     banner: (name) => `Änderung „${name}“ ist offen`,
     bannerText:
       'Der Wizard bearbeitet jetzt das Ziel: wie der Cluster nach der Änderung aussehen soll. Der Änderungsplan listet, was auf dem laufenden Cluster zu tun ist.',
@@ -126,6 +124,7 @@ export const projects: Translation<typeof en> = {
     rules: 'Was die Architektur-Prüfung zum Ziel sagt',
     rulesNew: 'Neu',
     rulesResolved: 'Nicht mehr gemeldet',
+    stagesLabel: 'Etappen der Änderung',
     stages: {
       before: {
         title: 'Vorher',

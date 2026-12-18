@@ -32,10 +32,10 @@ export function ChangeView({ onEditTarget, onDone, repair }: ChangeViewProps) {
   const [finished, setFinished] = useState<string | null>(null);
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
+    <div className="flex w-full flex-col gap-5">
       <header>
         <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
-          {change ? change.name : c.menu.replace('…', '')}
+          {change ? change.name : t.app.topBar.change}
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">{c.title}</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{c.intro}</p>
@@ -339,7 +339,11 @@ function OpenChange({
       </section>
 
       {stages.map((s, i) => (
-        <section key={s.id} aria-labelledby={`change-${s.id}`} className="flex flex-col gap-3">
+        <section
+          key={s.id}
+          aria-labelledby={`change-${s.id}`}
+          className="flex scroll-mt-20 flex-col gap-3"
+        >
           <div>
             <h2 id={`change-${s.id}`} className="text-lg font-semibold tracking-tight">
               {i + 1}. {s.text.title}

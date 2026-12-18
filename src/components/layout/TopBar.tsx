@@ -1,13 +1,4 @@
-import {
-  Download,
-  FileText,
-  LayoutTemplate,
-  Moon,
-  RotateCcw,
-  Sun,
-  Upload,
-  Wand2,
-} from 'lucide-react';
+import { FileText, GitCompareArrows, Moon, Sun, Wand2 } from 'lucide-react';
 import { useRef } from 'react';
 import {
   LOCALES,
@@ -92,10 +83,10 @@ export function TopBar({
     }
   };
 
-  const tab = (v: 'wizard' | 'output', label: string, Icon: typeof Wand2) => (
+  const tab = (v: 'wizard' | 'output' | 'change', label: string, Icon: typeof Wand2) => (
     <button
       type="button"
-      onClick={() => onViewChange(v)}
+      onClick={() => (v === 'change' ? onPlanChange() : onViewChange(v))}
       aria-pressed={view === v}
       className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors ${
         view === v
@@ -117,10 +108,23 @@ export function TopBar({
         </div>
 
         <div className="flex min-w-72 flex-1 items-center gap-2">
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={(e) => {
+              void handleFile(e.target.files?.[0]);
+              e.target.value = ''; // allow re-importing the same file
+            }}
+          />
           <ProjectMenu
             onResult={onLibraryResult}
             onCompare={onCompare}
-            onPlanChange={onPlanChange}
+            onSamples={onOpenSamples}
+            onImport={() => fileInput.current?.click()}
+            onExport={handleExport}
+            onReset={handleReset}
           />
           <ValidatedInput
             value={name}
@@ -143,43 +147,10 @@ export function TopBar({
         <div className="inline-flex gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
           {tab('wizard', t.app.topBar.wizard, Wand2)}
           {tab('output', t.app.topBar.deploymentPlan, FileText)}
+          {tab('change', t.app.topBar.change, GitCompareArrows)}
         </div>
 
         <div className="flex items-center gap-0.5">
-          <input
-            ref={fileInput}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            onChange={(e) => {
-              void handleFile(e.target.files?.[0]);
-              e.target.value = ''; // allow re-importing the same file
-            }}
-          />
-          <Button
-            variant="ghost"
-            icon={<LayoutTemplate className="h-4 w-4" />}
-            onClick={onOpenSamples}
-            title={t.app.topBar.samplesTitle}
-          >
-            <span className="hidden xl:inline">{t.app.topBar.samples}</span>
-          </Button>
-          <Button
-            variant="ghost"
-            icon={<Upload className="h-4 w-4" />}
-            onClick={() => fileInput.current?.click()}
-            title={t.app.topBar.importTitle}
-          >
-            <span className="hidden xl:inline">{t.app.topBar.import}</span>
-          </Button>
-          <Button
-            variant="ghost"
-            icon={<Download className="h-4 w-4" />}
-            onClick={handleExport}
-            title={t.app.topBar.exportTitle}
-          >
-            <span className="hidden xl:inline">{t.app.topBar.export}</span>
-          </Button>
           <select
             aria-label={t.common.language}
             value={locale}
@@ -198,13 +169,6 @@ export function TopBar({
             onClick={toggleTheme}
             title={theme === 'dark' ? t.app.topBar.lightTheme : t.app.topBar.darkTheme}
             aria-label={t.app.topBar.toggleTheme}
-          />
-          <Button
-            variant="danger"
-            icon={<RotateCcw className="h-4 w-4" />}
-            onClick={handleReset}
-            title={t.app.topBar.reset}
-            aria-label={t.app.topBar.reset}
           />
         </div>
       </div>

@@ -66,8 +66,6 @@ export const projects = {
     none: '—',
   },
   change: {
-    menu: 'Plan a change…',
-    menuOpen: 'Change plan',
     banner: (name: string) => `Change “${name}” is open`,
     bannerText:
       'The wizard now edits the target: how the cluster should look after the change. The change plan lists what to do on the running cluster.',
@@ -122,6 +120,7 @@ export const projects = {
     rules: 'What the architecture review says about the target',
     rulesNew: 'New',
     rulesResolved: 'No longer reported',
+    stagesLabel: 'Stages of the change',
     stages: {
       before: {
         title: 'Before',

@@ -579,7 +579,7 @@ Open for v1.8: (d) ~~whether a change keeps the old project as a variant for com
 
 ## Open ideas
 
-- **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room.
+- ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.
 
 Open for v1.9: (a) ~~whether changes to the Ceph public or cluster network are planned~~ (listed with the reason, as proposed; 2026-12-18); _proposed: listed with the reason (every monitor's address changes; the Ceph docs treat it as a migration), not planned_. (b) ~~Whether the safety-net timer is on by default~~ (yes, five minutes, as proposed; 2026-12-18); _proposed: yes, with five minutes, editable in the step_.
 

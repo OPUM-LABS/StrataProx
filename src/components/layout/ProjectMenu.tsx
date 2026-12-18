@@ -1,4 +1,15 @@
-import { Check, Columns2, Copy, FolderOpen, GitCompareArrows, Plus, Trash2 } from 'lucide-react';
+import {
+  Check,
+  Columns2,
+  Copy,
+  Download,
+  FolderOpen,
+  LayoutTemplate,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
@@ -9,24 +20,35 @@ interface ProjectMenuProps {
   /** Called after every change of the open project (to report a failure). */
   onResult: (result: LibraryResult) => void;
   onCompare: () => void;
-  /** Opens the change view (v1.8 item 4). */
-  onPlanChange: () => void;
+  onSamples: () => void;
+  /** Opens the file picker, which stays in the top bar so it outlives the menu. */
+  onImport: () => void;
+  onExport: () => void;
+  onReset: () => void;
 }
 
 /**
  * The project menu in the top bar (PLAN.md v1.5 item 6): the saved projects, a new one, a
- * variant of the open one, and the comparison. A disclosure: Escape or a click outside
+ * variant of the open one, the comparison, and the file actions: samples, import, export
+ * and reset. A disclosure: Escape or a click outside
  * closes it and focus goes back to its button.
  */
-export function ProjectMenu({ onResult, onCompare, onPlanChange }: ProjectMenuProps) {
+export function ProjectMenu({
+  onResult,
+  onCompare,
+  onSamples,
+  onImport,
+  onExport,
+  onReset,
+}: ProjectMenuProps) {
   const [open, setOpen] = useState(false);
   const index = useLibraryIndex();
   // The open project's name and date are live in the store.
   const liveName = useProject((s) => s.config.meta.name);
   const liveUpdated = useProject((s) => s.config.meta.updatedAt);
-  const changeOpen = useProject((s) => !!s.change);
   const t = useT();
   const p = t.projects;
+  const bar = t.app.topBar;
   const locale = useLocale();
   const panelId = useId();
   const button = useRef<HTMLButtonElement>(null);
@@ -55,6 +77,12 @@ export function ProjectMenu({ onResult, onCompare, onPlanChange }: ProjectMenuPr
       document.removeEventListener('pointerdown', onPointer);
     };
   }, [open]);
+
+  /** Closes the menu, then runs an action that opens something of its own. */
+  const then = (fn: () => void) => () => {
+    close(false);
+    fn();
+  };
 
   const act = (fn: () => LibraryResult) => {
     const result = fn();
@@ -154,14 +182,19 @@ export function ProjectMenu({ onResult, onCompare, onPlanChange }: ProjectMenuPr
             >
               {p.compare}
             </MenuAction>
-            <MenuAction
-              icon={<GitCompareArrows className="h-4 w-4" />}
-              onClick={() => {
-                close(false);
-                onPlanChange();
-              }}
-            >
-              {changeOpen ? p.change.menuOpen : p.change.menu}
+          </div>
+          <div className="flex flex-col border-t border-slate-200 pt-2 dark:border-slate-800">
+            <MenuAction icon={<LayoutTemplate className="h-4 w-4" />} onClick={then(onSamples)}>
+              {bar.samplesTitle}
+            </MenuAction>
+            <MenuAction icon={<Upload className="h-4 w-4" />} onClick={then(onImport)}>
+              {bar.importTitle}
+            </MenuAction>
+            <MenuAction icon={<Download className="h-4 w-4" />} onClick={then(onExport)}>
+              {bar.exportTitle}
+            </MenuAction>
+            <MenuAction icon={<RotateCcw className="h-4 w-4" />} danger onClick={then(onReset)}>
+              {bar.reset}
             </MenuAction>
           </div>
           <p className="px-2 pb-1 text-xs text-slate-600 dark:text-slate-400">{p.stored}</p>
@@ -175,12 +208,14 @@ function MenuAction({
   icon,
   onClick,
   disabled,
+  danger,
   hint,
   children,
 }: {
   icon: React.ReactNode;
   onClick: () => void;
   disabled?: boolean;
+  danger?: boolean;
   hint?: string;
   children: React.ReactNode;
 }) {
@@ -192,9 +227,14 @@ function MenuAction({
         onClick={onClick}
         disabled={disabled}
         aria-describedby={hint ? hintId : undefined}
-        className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent dark:hover:bg-slate-800"
+        className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent ${danger ? 'text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/50' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}`}
       >
-        <span className="text-slate-600 dark:text-slate-400" aria-hidden>
+        <span
+          className={
+            danger ? 'text-red-700 dark:text-red-300' : 'text-slate-600 dark:text-slate-400'
+          }
+          aria-hidden
+        >
           {icon}
         </span>
         {children}
