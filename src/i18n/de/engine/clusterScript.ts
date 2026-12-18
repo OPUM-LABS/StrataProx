@@ -9,9 +9,11 @@ export const clusterScript: Translation<typeof en> = {
     'Nach dem Anlegen des Clusters hält es an, bis die anderen Server beigetreten sind; dann erneut ausführen.',
     'OSDs kommen nur auf Disks, die beim Einlesen mit dem Collector leer waren und es noch sind;',
     'es fragt vor jeder und löscht nie eine Disk mit Daten.',
+    'Es schreibt auch die Firewall-Datei (ausgeschaltet), die Admin-Benutzer und, bei Mail, das',
+    'Benachrichtigungsziel; Passwörter und das Einschalten der Firewall bleiben bei dir.',
   ],
   options: {
-    apply: 'den Cluster anlegen und Ceph einrichten',
+    apply: 'den Cluster anlegen, Ceph einrichten und die Betriebs-Einstellungen schreiben',
   },
   sections: {
     cluster: 'Cluster',
@@ -19,6 +21,13 @@ export const clusterScript: Translation<typeof en> = {
     joins: 'Server im Cluster',
     ceph: 'Ceph',
     osds: 'Ceph-OSDs und Pool',
+    firewall: 'Firewall (ausgeschaltet geschrieben)',
+    admins: 'Admin-Benutzer',
+    notifications: 'Benachrichtigungen',
+  },
+  later: {
+    smtpPassword: (target) =>
+      `SMTP-Passwort: Rechenzentrum → Benachrichtigungen → ${target} → Bearbeiten (oder leer lassen bei einem Relay ohne Anmeldung)`,
   },
   msg: {
     needRoot: 'Als root ausführen: --apply legt den Cluster an.',
@@ -50,8 +59,22 @@ export const clusterScript: Translation<typeof en> = {
     noRead:
       '! %s wurde nicht mit dem Collector gelesen, seine OSD-Disks sind unbekannt: von Hand anlegen (pveceph osd create /dev/<disk>).',
     poolExists: '= Pool %s besteht',
+    fileSame: '= %s ist wie geplant',
+    fileDiffers:
+      '! %s besteht und weicht vom Plan ab (unten: - jetzt, + geplant). Behalten: von Hand ändern, wenn der Plan stimmt.',
+    wouldWrite: '> würde %s schreiben',
+    writing: '> schreibe %s',
+    entryExists: '= %s steht in %s',
+    wouldAppend: '> würde %s an %s anfügen',
+    appending: '> füge %s an %s an',
+    groupExists: '= Gruppe %s besteht',
+    aclExists: '= Gruppe %s hat die Rolle Administrator auf /',
+    userExists: '= Benutzer %s besteht',
+    noAdmins:
+      '! Keine Admin-Namen im Plan (Schritt Backup, „Wer verwaltet ihn, und von wo?“): die Benutzer von Hand anlegen.',
+    later: 'Noch von dir zu tun (braucht ein Geheimnis):',
     done: 'Fertig. Die passenden Schritte im StrataProx-Plan abhaken.',
     manual:
-      'Weiterhin von Hand (siehe Plan): QDevice, HA-Ressourcen für deine VMs, Replikationsjobs, gemeinsamer Speicher und der Backup-Speicher.',
+      'Weiterhin von Hand (siehe Plan): QDevice, HA-Ressourcen für deine VMs, Replikationsjobs, gemeinsamer Speicher, Backup-Speicher und -Jobs, 2FA und das Einschalten der Firewall (Etappe Betreiben).',
   },
 };

@@ -80,9 +80,9 @@ export const output = {
       apply: '# make the changes',
       clusterTitle: (host: string) => `Cluster & storage script, run on ${host}`,
       clusterText:
-        'Carries out the steps marked “Script” from the first server, after every server has its setup script applied. It creates the cluster and stops until the other servers have joined; run it again then for Ceph. Without options it only shows what it would do; with `--apply` it does it, asking before each OSD disk. It never erases a disk that holds data.',
+        'Carries out the steps marked “Script” from the first server, after every server has its setup script applied. It creates the cluster and stops until the other servers have joined; run it again then for Ceph. It also writes the firewall file (still switched off), the admin users and the mail notifications; passwords stay with you, and it lists them at the end. Without options it only shows what it would do; with `--apply` it does it, asking before each OSD disk. It never erases a disk that holds data.',
       badge: 'Script',
-      badgeTitle: 'Carried out by the setup script',
+      badgeTitle: 'Carried out by a script',
     },
     embeds: {
       'network-matrix': 'Port and VLAN plan',

@@ -80,9 +80,9 @@ export const output: Translation<typeof en> = {
       apply: '# Änderungen vornehmen',
       clusterTitle: (host) => `Cluster- und Speicher-Skript, auf ${host} ausführen`,
       clusterText:
-        'Führt die mit „Skript“ markierten Schritte vom ersten Server aus, nachdem jeder Server sein Setup-Skript angewendet hat. Es legt den Cluster an und hält an, bis die anderen Server beigetreten sind; dann für Ceph erneut ausführen. Ohne Optionen zeigt es nur, was es tun würde; mit `--apply` tut es es und fragt vor jeder OSD-Disk. Es löscht nie eine Disk mit Daten.',
+        'Führt die mit „Skript“ markierten Schritte vom ersten Server aus, nachdem jeder Server sein Setup-Skript angewendet hat. Es legt den Cluster an und hält an, bis die anderen Server beigetreten sind; dann für Ceph erneut ausführen. Es schreibt auch die Firewall-Datei (noch ausgeschaltet), die Admin-Benutzer und die Mail-Benachrichtigungen; Passwörter bleiben bei dir, es listet sie am Ende auf. Ohne Optionen zeigt es nur, was es tun würde; mit `--apply` tut es es und fragt vor jeder OSD-Disk. Es löscht nie eine Disk mit Daten.',
       badge: 'Skript',
-      badgeTitle: 'Wird vom Einrichtungsskript erledigt',
+      badgeTitle: 'Wird von einem Skript erledigt',
     },
     embeds: {
       'network-matrix': 'Port- und VLAN-Plan',

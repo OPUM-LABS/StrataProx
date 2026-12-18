@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 /**
  * A fake three-server cluster for the cluster & storage script. The Proxmox VE and Ceph
@@ -29,6 +29,10 @@ export interface ClusterSandbox {
   down: (...ips: string[]) => void;
   /** Sets a state file of the fake cluster (e.g. `cluster` holds its name). */
   write: (file: string, content: string) => void;
+  /** A file under the fake root (e.g. `etc/pve/notifications.cfg`), null if missing. */
+  file: (path: string) => string | null;
+  /** Puts a file under the fake root before a run. */
+  put: (path: string, content: string) => void;
   cleanup: () => void;
 }
 
@@ -78,6 +82,18 @@ esac`,
       secure,network=*) printf '{"type": "secure", "network": "%s"}' "\${4#*=}" > "$S/migration" ;;
       shutdown_policy=*) printf '{"shutdown_policy": "%s"}' "\${4#*=}" > "$S/ha" ;;
     esac ;;
+esac`,
+  );
+  stub(
+    'pveum',
+    `list() { printf '['; sep=; while read -r l; do printf '%s%s' "$sep" "$l"; sep=,; done < <(cat "$S/$1" 2>/dev/null); printf ']'; }
+case "$1 $2" in
+  "group list") list groups ;;
+  "group add") log "$@"; printf '{"groupid":"%s","comment":"x"}\\n' "$3" >> "$S/groups" ;;
+  "acl list") list acl ;;
+  "acl modify") log "$@"; printf '{"path":"%s","propagate":1,"roleid":"%s","type":"group","ugid":"%s"}\\n' "$3" "$7" "$5" >> "$S/acl" ;;
+  "user list") list users ;;
+  "user add") log "$@"; printf '{"enable":1,"groups":"admins","userid":"%s"}\\n' "$3" >> "$S/users" ;;
 esac`,
   );
   stub('ping', 'for a; do t=$a; done; grep -qx "$t" "$S/down" 2>/dev/null && exit 1; exit 0');
@@ -135,6 +151,11 @@ esac`,
     join: (...hosts) => writeFileSync(join(state, 'members'), `pve1\n${hosts.join('\n')}\n`),
     down: (...ips) => writeFileSync(join(state, 'down'), ips.join('\n') + '\n'),
     write: (f, content) => writeFileSync(join(state, f), content),
+    file: (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : null),
+    put: (path, content) => {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), content);
+    },
     cleanup: () => {
       if (existsSync(root)) rmSync(root, { recursive: true, force: true });
     },

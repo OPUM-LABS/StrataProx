@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
 import { plannedOsds, renderClusterScript } from '../src/engine/clusterScript.ts';
 import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
+import { renderClusterFw } from '../src/engine/firewall.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
@@ -104,6 +105,10 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     box.join('pve2', 'pve3');
     expect(box.run(['--apply'], YES).code).toBe(0);
     expect(box.log().slice(3)).toEqual([
+      'pve1: pveum group add admins --comment Proxmox VE administrators',
+      'pve1: pveum acl modify / --groups admins --roles Administrator',
+      'pve1: pveum user add alice@pve --groups admins',
+      'pve1: pveum user add bob@pve --groups admins',
       'pve1: pveceph install --repository enterprise',
       'pve2: pveceph install --repository enterprise',
       'pve3: pveceph install --repository enterprise',
@@ -124,7 +129,74 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     const again = box.run(['--apply'], YES);
     expect(again.out).toContain('Nothing needed to change.');
     expect(again.out).toContain('= pve2: /dev/nvme1n1 is an OSD');
-    expect(box.log()).toHaveLength(18);
+    expect(box.log()).toHaveLength(22);
+  });
+
+  it('writes the day-2 setup: firewall switched off, admins, mail target; secrets left to do', () => {
+    const config = sample('ceph-3-node');
+    box = clusterSandbox(script(config));
+    box.run(['--apply'], YES);
+    box.join('pve2', 'pve3');
+    const dry = box.run([]);
+    expect(dry.out).toContain('> would write /etc/pve/firewall/cluster.fw');
+    expect(dry.out).toContain('> would add smtp: strataprox to /etc/pve/notifications.cfg');
+    expect(dry.out).toContain('Still to do by you (needs a secret):');
+    expect(dry.out).toContain('  pveum passwd alice@pve');
+
+    box.run(['--apply'], YES);
+    const fw = box.file('etc/pve/firewall/cluster.fw');
+    expect(fw).toBe(renderClusterFw(config, planNetwork(config)).trimEnd() + '\n');
+    expect(fw).toContain('enable: 0');
+    const cfg = box.file('etc/pve/notifications.cfg');
+    expect(cfg).toContain('smtp: strataprox');
+    expect(cfg).toContain('matcher: strataprox-errors');
+    expect(cfg).not.toContain('password');
+    expect(box.file('etc/pve/priv/notifications.cfg')).toBeNull();
+
+    // Again: nothing changes, and the existing entries are recognised.
+    const again = box.run(['--apply'], YES);
+    expect(again.out).toContain('= /etc/pve/firewall/cluster.fw is as planned');
+    expect(again.out).toContain('= smtp: strataprox is in /etc/pve/notifications.cfg');
+    expect(again.out).toContain('= User bob@pve exists');
+    expect(again.out).toContain('Nothing needed to change.');
+    expect(box.file('etc/pve/notifications.cfg')).toBe(cfg);
+  });
+
+  it('never overwrites a firewall file that differs, and adds to an existing notifications.cfg', () => {
+    box = clusterSandbox(script(sample('ceph-3-node')));
+    box.put('etc/pve/firewall/cluster.fw', '[OPTIONS]\nenable: 1\n');
+    box.put('etc/pve/notifications.cfg', 'sendmail: mail-to-root\n\tmailto-user root@pam\n');
+    box.run(['--apply'], YES);
+    box.join('pve2', 'pve3');
+    const r = box.run(['--apply'], YES);
+    expect(r.out).toContain('! /etc/pve/firewall/cluster.fw exists and differs from the plan');
+    expect(r.out).toContain('-enable: 1');
+    expect(box.file('etc/pve/firewall/cluster.fw')).toBe('[OPTIONS]\nenable: 1\n');
+    const cfg = box.file('etc/pve/notifications.cfg')!;
+    expect(
+      cfg.startsWith('sendmail: mail-to-root\n\tmailto-user root@pam\n\nsmtp: strataprox\n'),
+    ).toBe(true);
+  });
+
+  it('covers the day-2 steps it writes, and leaves notifications to the steps unless by mail', () => {
+    const config = sample('ceph-3-node');
+    const covers = (c: ProjectConfig) => renderClusterScript(c, planNetwork(c), {})!.covers;
+    expect(covers(config)).toEqual(
+      expect.arrayContaining(['security.firewall', 'security.admins', 'alerts.target']),
+    );
+    config.notifications.channel = 'gotify';
+    expect(covers(config)).not.toContain('alerts.target');
+    expect(renderClusterScript(config, planNetwork(config), {})!.code).not.toContain(
+      'notifications.cfg',
+    );
+  });
+
+  it('asks for the admin names when the plan has none', () => {
+    const config = sample('ceph-3-node');
+    config.security.admins = [];
+    const code = renderClusterScript(config, planNetwork(config), {})!.code;
+    expect(code).toContain('No admin names in the plan');
+    expect(code).not.toContain('pveum user add');
   });
 
   it('never creates an OSD on a disk that holds data, and asks before each one', () => {
@@ -226,6 +298,9 @@ describe('plan with the cluster script', () => {
         'cluster.create',
         'storage.ceph-init',
         'storage.ceph-osd',
+        'security.firewall',
+        'security.admins',
+        'alerts.target',
         'ha.policy',
       ]),
     );

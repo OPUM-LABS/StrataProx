@@ -3,8 +3,10 @@ import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { ServerDisk, ServerFacts } from '../model/serverFacts.ts';
 import { osdLayout } from './cephCapacity.ts';
+import { CLUSTER_FW_PATH, renderClusterFw } from './firewall.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, roleSubnet } from './networkRenderer.ts';
+import { NOTIFY_CFG, NOTIFY_TARGET, renderNotifications } from './notifications.ts';
 import { sq, type SetupScript } from './setupScript.ts';
 
 /**
@@ -16,6 +18,11 @@ import { sq, type SetupScript } from './setupScript.ts';
  * up Ceph (monitors, a manager, OSDs, the pool). OSDs go only on disks the collector saw as
  * free, found again by serial number, checked to be still empty, and each one is asked for.
  * Running it again changes nothing that is already as planned.
+ *
+ * Since v1.8 it also writes the day-2 setup (PLAN.md v1.8 item 3): the firewall file, still
+ * switched off and never over a file that differs; the admins group with its ACL and the
+ * admin users, without passwords; and, for mail, the notification target and matchers,
+ * without the SMTP password. What needs a secret is listed at the end as still to do.
  */
 
 export const CLUSTER_SCRIPT_FILENAME = 'strataprox-cluster.sh';
@@ -150,6 +157,64 @@ export function renderClusterScript(
     '  if [ "$node" = "$FIRST" ]; then "$@"; return; fi',
     '  ssh -t -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf \'%q \' "$@")"',
     '}',
+    '',
+    '# put FILE: write stdin to FILE in /etc/pve (shared by the cluster); never over a file',
+    '# that differs, which is shown instead.',
+    'put() {',
+    '  local f="${STRATAPROX_ROOT:-}$1" new',
+    '  new="$(cat)"',
+    '  if [ -e "$f" ]; then',
+    '    if [ "$(cat "$f")" = "$new" ]; then',
+    `      ${msg(m.fileSame, '"$1"')}`,
+    '    else',
+    `      ${msg(m.fileDiffers, '"$1"')}`,
+    '      diff -u "$f" <(printf \'%s\\n\' "$new") || true',
+    '    fi',
+    '    return 0',
+    '  fi',
+    '  CHANGES=$((CHANGES + 1))',
+    '  if [ "$APPLY" -eq 0 ]; then',
+    `    ${msg(m.wouldWrite, '"$1"')}`,
+    '    return 0',
+    '  fi',
+    `  ${msg(m.writing, '"$1"')}`,
+    '  mkdir -p "$(dirname "$f")"',
+    '  printf \'%s\\n\' "$new" >"$f"',
+    '}',
+    '',
+    '# append FILE HEADER: add stdin to the end of FILE unless the line HEADER is in it.',
+    'append() {',
+    '  local f="${STRATAPROX_ROOT:-}$1" new',
+    '  new="$(cat)"',
+    '  if [ -e "$f" ] && grep -qxF "$2" "$f"; then',
+    `    ${msg(m.entryExists, '"$2"', '"$1"')}`,
+    '    return 0',
+    '  fi',
+    '  CHANGES=$((CHANGES + 1))',
+    '  if [ "$APPLY" -eq 0 ]; then',
+    `    ${msg(m.wouldAppend, '"$2"', '"$1"')}`,
+    '    return 0',
+    '  fi',
+    `  ${msg(m.appending, '"$2"', '"$1"')}`,
+    '  mkdir -p "$(dirname "$f")"',
+    '  { [ -s "$f" ] && echo; printf \'%s\\n\' "$new"; } >>"$f"',
+    '}',
+    '',
+    '# json_has JSON PATTERN...: is there one object in the list that matches every pattern?',
+    'json_has() {',
+    '  local json="$1"; shift',
+    "  local objs; objs=\"$(printf '%s' \"$json\" | tr -d ' \\n' | sed 's/},{/}\\n{/g')\"",
+    '  for p in "$@"; do objs="$(printf \'%s\\n\' "$objs" | grep -F "$p" || true)"; done',
+    '  [ -n "$objs" ]',
+    '}',
+    'LATER=()',
+    '# Whatever needs a secret is listed when the script ends, also when it stops early.',
+    'show_later() {',
+    '  [ "${#LATER[@]}" -gt 0 ] || return 0',
+    `  ${msg(m.later)}`,
+    '  for l in "${LATER[@]}"; do printf \'  %s\\n\' "$l"; done',
+    '}',
+    'trap show_later EXIT',
   ];
 
   // ------------------------------------------------------------------ checks
@@ -240,6 +305,63 @@ export function renderClusterScript(
       '  exit 0',
       'fi',
       `${msg(m.allJoined, '"${#NODES[@]}"')}`,
+    );
+  }
+
+  // ------------------------------------------------------------------ day 2 (v1.8 item 3)
+  covers.push('security.firewall');
+  out.push(
+    ...section(t.sections.firewall),
+    `put ${CLUSTER_FW_PATH} <<'STRATAPROX_FW'`,
+    renderClusterFw(config, plan, locale).replace(/\n+$/, ''),
+    'STRATAPROX_FW',
+  );
+
+  const { admins, realm } = config.security;
+  const gc = MESSAGES[locale].engine.checklist['security.admins'].groupComment;
+  covers.push('security.admins');
+  out.push(
+    ...section(t.sections.admins),
+    'PVE_GROUPS="$(pveum group list --output-format json 2>/dev/null || true)"',
+    `if json_has "$PVE_GROUPS" '"groupid":"admins"'; then`,
+    `  ${msg(m.groupExists, 'admins')}`,
+    'else',
+    `  run "$FIRST" pveum group add admins --comment ${sq(gc)}`,
+    'fi',
+    'PVE_ACL="$(pveum acl list --output-format json 2>/dev/null || true)"',
+    `if json_has "$PVE_ACL" '"ugid":"admins"' '"roleid":"Administrator"' '"path":"/"'; then`,
+    `  ${msg(m.aclExists, 'admins')}`,
+    'else',
+    '  run "$FIRST" pveum acl modify / --groups admins --roles Administrator',
+    'fi',
+  );
+  if (admins.length === 0) {
+    out.push(msg(m.noAdmins));
+  } else {
+    out.push('PVE_USERS="$(pveum user list --output-format json 2>/dev/null || true)"');
+    for (const name of admins) {
+      const id = `${name}@${realm}`;
+      out.push(
+        `if json_has "$PVE_USERS" '"userid":"${id}"'; then`,
+        `  ${msg(m.userExists, id)}`,
+        'else',
+        `  run "$FIRST" pveum user add ${id} --groups admins`,
+        ...(realm === 'pve' ? [`  LATER+=(${sq(`pveum passwd ${id}`)})`] : []),
+        'fi',
+      );
+    }
+  }
+
+  const notify =
+    config.notifications.channel === 'smtp' ? renderNotifications(config, locale) : null;
+  if (notify) {
+    covers.push('alerts.target');
+    out.push(
+      ...section(t.sections.notifications),
+      `append ${NOTIFY_CFG} ${sq(`smtp: ${NOTIFY_TARGET}`)} <<'STRATAPROX_NOTIFY'`,
+      notify.cfg.replace(/\n+$/, ''),
+      'STRATAPROX_NOTIFY',
+      `LATER+=(${sq(t.later.smtpPassword(NOTIFY_TARGET))})`,
     );
   }
 

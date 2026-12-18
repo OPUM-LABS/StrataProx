@@ -11,9 +11,11 @@ export const clusterScript = {
     'It stops after creating the cluster until the other servers have joined; run it again then.',
     'OSDs go only on disks that were empty when the collector read them and still are;',
     'it asks before each one and never erases a disk that holds data.',
+    'It also writes the firewall file (switched off), the admin users and, for mail, the',
+    'notification target; passwords and switching the firewall on stay with you.',
   ],
   options: {
-    apply: 'create the cluster and set up Ceph',
+    apply: 'create the cluster, set up Ceph and write the day-2 setup',
   },
   sections: {
     cluster: 'Cluster',
@@ -21,6 +23,13 @@ export const clusterScript = {
     joins: 'Servers in the cluster',
     ceph: 'Ceph',
     osds: 'Ceph OSDs and pool',
+    firewall: 'Firewall (written switched off)',
+    admins: 'Admin users',
+    notifications: 'Notifications',
+  },
+  later: {
+    smtpPassword: (target: string) =>
+      `SMTP password: Datacenter → Notifications → ${target} → Edit (or leave it empty for a relay without login)`,
   },
   msg: {
     needRoot: 'Run as root: --apply creates the cluster.',
@@ -52,8 +61,22 @@ export const clusterScript = {
     noRead:
       '! %s was not read with the collector, so its OSD disks are unknown: create them by hand (pveceph osd create /dev/<disk>).',
     poolExists: '= Pool %s exists',
+    fileSame: '= %s is as planned',
+    fileDiffers:
+      '! %s exists and differs from the plan (below: - now, + planned). Kept: change it by hand if the plan is right.',
+    wouldWrite: '> would write %s',
+    writing: '> writing %s',
+    entryExists: '= %s is in %s',
+    wouldAppend: '> would add %s to %s',
+    appending: '> adding %s to %s',
+    groupExists: '= Group %s exists',
+    aclExists: '= Group %s has the Administrator role on /',
+    userExists: '= User %s exists',
+    noAdmins:
+      '! No admin names in the plan (Backup step, “Who manages it, and from where?”): add the users by hand.',
+    later: 'Still to do by you (needs a secret):',
     done: 'Done. Tick the matching steps in the StrataProx plan.',
     manual:
-      'Still by hand (see the plan): QDevice, HA resources for your VMs, replication jobs, shared storage and the backup storage.',
+      'Still by hand (see the plan): QDevice, HA resources for your VMs, replication jobs, shared storage, the backup storage and jobs, 2FA, and switching the firewall on (Operate stage).',
   },
 };

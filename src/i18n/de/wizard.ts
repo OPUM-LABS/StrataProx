@@ -177,7 +177,7 @@ export const wizard: Translation<typeof en> = {
       cluster: 'Ein paar Fragen. Alles andere hat einen sicheren Standard.',
       network: 'Ports und Switches angeben; die Aufteilung ergibt sich daraus.',
       storage: 'Wo VM-Disks liegen und wie die Server booten.',
-      backup: 'Wie du Daten nach einem Fehler oder Ausfall zurückbekommen.',
+      backup: 'Wie du Daten nach einem Fehler oder Ausfall zurückbekommst.',
     },
     outcome: {
       computeUnknown: 'Hardware und Last eintragen, um die Passung zu prüfen',
