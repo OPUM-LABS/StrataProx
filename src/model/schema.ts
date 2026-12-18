@@ -571,6 +571,8 @@ export const ChangeSchema = z.object({
   startedAt: isoDate,
   before: ProjectConfigSchema,
   repair: RepairSchema.optional(),
+  /** Minutes until the network safety net puts the old file back (v1.9; default 5). */
+  safetyMinutes: z.int().min(1).max(60).optional(),
 });
 export type Change = z.infer<typeof ChangeSchema>;
 

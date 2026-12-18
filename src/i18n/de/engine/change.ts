@@ -250,6 +250,17 @@ export const change: Translation<typeof en> = {
       cluster:
         'Jeder Server ist beteiligt und das Quorum steht auf dem Spiel: ein Wartungsfenster planen.',
     },
+    planned: 'Unten geplant: ein Schritt pro Server, jeder mit Sicherheitsnetz.',
+    stepTitle: (host) => `Neues Netzwerk auf ${host}`,
+    stepDetail: (host, minutes) =>
+      `Erst, wenn der Server davor wieder da und gesund ist. Bevor ${host} sein Netzwerk neu lädt, wird eine Kopie der Datei behalten und ein Timer gestartet: verliert ${host} sein Netzwerk, legt der Timer nach ${minutes} Minuten die alte Datei zurück und ${host} kommt von selbst wieder. Sind alle Prüfungen bestanden, den Timer stoppen, um das neue Netzwerk zu behalten. Scheitert eine Prüfung, nichts tun und warten, oder das alte Netzwerk sofort zurückholen mit systemctl start strataprox-netback.service.`,
+    console: (host) => `# die Konsole von ${host} offen haben (IPMI), falls sein Netzwerk wegfällt`,
+    copy: '# der Weg zurück',
+    timer: (minutes) => `# legt sie in ${minutes} Minuten zurück, außer er wird gestoppt`,
+    writeFile: '# die neue /etc/network/interfaces (unten) schreiben, dann:',
+    gateway: '# das Gateway antwortet',
+    keep: '# alle Prüfungen bestanden: das neue Netzwerk behalten',
+    minutesLabel: 'Sicherheitsnetz: altes Netzwerk zurücklegen nach (Minuten)',
     pending:
       'StrataProx plant diese Schritte noch nicht (v1.9): von Hand erledigen, ein Server nach dem anderen, mit Konsolenzugang und einer Kopie von /etc/network/interfaces.',
     describe: (c, role) => {

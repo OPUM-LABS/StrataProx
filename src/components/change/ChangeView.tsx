@@ -1,6 +1,6 @@
 import { CircleAlert, CircleCheck, Pencil, Undo2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
-import { buildChangePlan, repairKinds } from '../../engine/changePlan.ts';
+import { buildChangePlan, DEFAULT_SAFETY_MINUTES, repairKinds } from '../../engine/changePlan.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import type { NetworkRisk } from '../../engine/networkChange.ts';
 import type { Finding } from '../../engine/rulesEngine.ts';
@@ -175,6 +175,7 @@ function OpenChange({
   const change = useProject((s) => s.change)!;
   const state = useProject((s) => s.checklistState);
   const cancel = useProject((s) => s.cancelChange);
+  const setMinutes = useProject((s) => s.setSafetyMinutes);
   const locale = useLocale();
   const t = useT();
   const c = t.projects.change;
@@ -252,7 +253,6 @@ function OpenChange({
         {network.length > 0 && (
           <>
             <h3 className="mt-3 text-sm font-semibold">{c.network}</h3>
-            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{e.network.pending}</p>
             {RISKS.filter((r) => network.some((n) => n.risk === r)).map((r) => (
               <div key={r} className="mt-2">
                 <p className="text-sm">
@@ -260,9 +260,22 @@ function OpenChange({
                     {e.network.risk[r]}
                   </span>{' '}
                   <span className="text-xs text-slate-600 dark:text-slate-400">
-                    {e.network.riskHint[r]}
+                    {e.network.riskHint[r]} {r === 'server' ? e.network.planned : e.network.pending}
                   </span>
                 </p>
+                {r === 'server' && (
+                  <label className="mt-1 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                    {e.network.minutesLabel}
+                    <input
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={change.safetyMinutes ?? DEFAULT_SAFETY_MINUTES}
+                      onChange={(ev) => setMinutes(Number(ev.target.value))}
+                      className="w-16 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    />
+                  </label>
+                )}
                 <ul className="mt-1 list-disc pl-5 text-sm">
                   {network
                     .filter((n) => n.risk === r)

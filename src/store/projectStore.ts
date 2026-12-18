@@ -88,6 +88,8 @@ export interface ProjectState extends ProjectData {
   /** Starts a change: the project as it is becomes `change.before`, the project the target. */
   /** Starts a change; with `repair`, the replacement of what failed. */
   startChange: (name: string, repair?: Repair) => void;
+  /** Minutes until the network safety net puts the old file back (1–60). */
+  setSafetyMinutes: (minutes: number) => void;
   /** Drops the change and puts the project back as it was before it. */
   cancelChange: () => void;
   /**
@@ -377,6 +379,12 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                       ...(repair ? { repair } : {}),
                     },
                   },
+            ),
+          setSafetyMinutes: (minutes) =>
+            set((s) =>
+              s.change && Number.isInteger(minutes) && minutes >= 1 && minutes <= 60
+                ? { change: { ...s.change, safetyMinutes: minutes } }
+                : {},
             ),
           cancelChange: () =>
             set((s) =>

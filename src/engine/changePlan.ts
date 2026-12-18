@@ -9,7 +9,7 @@ import type { FailureScenario } from './failures.ts';
 import { diffNetwork, type ClassifiedChange, type UnplannedNetwork } from './networkChange.ts';
 import { switchPortPlan, switchPortTables, type SwitchPortPlan } from './switchPortPlan.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
-import { allNodes, roleIp, type NodeInfo } from './networkRenderer.ts';
+import { allNodes, renderInterfaces, roleIp, type NodeInfo } from './networkRenderer.ts';
 
 /**
  * Changes to a running cluster (PLAN.md v1.8 item 4). The project holds the target, and
@@ -76,6 +76,27 @@ export function repairFor(c: ProjectConfig, scenario: FailureScenario): Repair |
   if (c.storage.primary === 'ceph') return { kind: 'osd', node: scenario.node };
   if (c.storage.bootDisk === 'zfs-mirror') return { kind: 'boot-disk', node: scenario.node };
   return c.storage.bootDisk === 'single' ? { kind: 'server', node: scenario.node } : null;
+}
+
+/** Minutes after which the safety net puts the old network back (v1.9 decision b). */
+export const DEFAULT_SAFETY_MINUTES = 5;
+/** The transient systemd unit of the safety net: `.timer` waits, `.service` restores. */
+export const NETBACK = 'strataprox-netback';
+const NETBACK_COPY = '/root/interfaces.strataprox-before';
+
+/**
+ * The way back before a network reload (v1.9 item 3): a copy of /etc/network/interfaces and
+ * a timer that puts it back and reloads, unless it is stopped once the checks pass. A server
+ * that lost its network therefore comes back by itself.
+ */
+export function safetyNet(
+  minutes: number,
+  t: { copy: string; timer: (minutes: number) => string },
+): string[] {
+  return [
+    `cp /etc/network/interfaces ${NETBACK_COPY}   ${t.copy}`,
+    `systemd-run --unit=${NETBACK} --on-active=${minutes}min /bin/sh -c 'cp ${NETBACK_COPY} /etc/network/interfaces && ifreload -a'   ${t.timer(minutes)}`,
+  ];
 }
 
 /** The project as if it already ran the given Proxmox VE version. */
@@ -378,6 +399,7 @@ export function buildChangePlan(
     ...(serverRepair ? qdeviceOff : []),
     ...repair,
     ...upgrade,
+    ...networkSteps(),
     ...(serverRepair ? [] : qdeviceOff),
     ...create,
     ...joins,
@@ -387,6 +409,56 @@ export function buildChangePlan(
     ...qdeviceOn,
     ...updates,
   ];
+
+  /**
+   * The network of each server that stays, one server at a time (v1.9 item 3), when a change
+   * interrupts one server at a time: a copy of the file and a timer that puts it back unless
+   * the checks pass and it is stopped.
+   */
+  function networkSteps(): PlanStep[] {
+    const perServer = diff.items.filter(
+      (i) => i.kind === 'network' && i.risk === 'server',
+    ) as Extract<ChangeItem, { kind: 'network' }>[];
+    if (perServer.length === 0) return [];
+    const ports = perServer.some((i) => i.change.area === 'ports' || i.change.area === 'stack');
+    const ha = isCluster(before) && before.cluster.haRequired && ports;
+    const minutes = change.safetyMinutes ?? DEFAULT_SAFETY_MINUTES;
+    const keep = new Set(allNodes(before).map((n) => n.index));
+    return nodes
+      .filter((n) => keep.has(n.index))
+      .map((n) => {
+        const h = n.hostname;
+        const s = step(
+          `change.net.${h}`,
+          'network',
+          t.network.stepTitle(h),
+          t.network.stepDetail(h, minutes),
+          [
+            t.network.console(h),
+            ...(ha
+              ? [
+                  `ha-manager crm-command node-maintenance enable ${h}   ${t.removeServer.maintenance}`,
+                ]
+              : []),
+            ...safetyNet(minutes, t.network),
+            t.network.writeFile,
+            'ifreload -a',
+            `ping -c 3 ${target.network.addressing.gateway}   ${t.network.gateway}`,
+            ...healthCommands(target, t),
+            `systemctl stop ${NETBACK}.timer   ${t.network.keep}`,
+            ...(ha ? [`ha-manager crm-command node-maintenance disable ${h}`] : []),
+          ],
+        );
+        s.files = [
+          {
+            name: '/etc/network/interfaces',
+            code: renderInterfaces(target, plan, n, locale),
+            download: `interfaces.${h}`,
+          },
+        ];
+        return s;
+      });
+  }
 
   /** A new server: prepared with its own switch ports, then joined (v1.8 item 5). */
   function addSteps(n: NodeInfo, via: NodeInfo): PlanStep[] {

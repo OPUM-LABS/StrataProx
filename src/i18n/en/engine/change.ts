@@ -249,6 +249,18 @@ export const change = {
     },
     pending:
       'StrataProx does not plan these steps yet (v1.9): do them by hand, one server at a time, with console access and a copy of /etc/network/interfaces.',
+    planned: 'Planned below: one step per server, each with a safety net.',
+    stepTitle: (host: string) => `New network on ${host}`,
+    stepDetail: (host: string, minutes: number) =>
+      `Only once the server before it is back and healthy. Before ${host} reloads its network, a copy of the file is kept and a timer started: if ${host} loses its network, the timer puts the old file back after ${minutes} minutes and ${host} comes back by itself. Once every check passes, stop the timer to keep the new network. If a check fails, do nothing and wait, or put the old network back at once with systemctl start strataprox-netback.service.`,
+    console: (host: string) =>
+      `# have the console of ${host} open (IPMI), in case its network goes`,
+    copy: '# the way back',
+    timer: (minutes: number) => `# puts it back in ${minutes} minutes unless stopped`,
+    writeFile: '# write the new /etc/network/interfaces (below), then:',
+    gateway: '# the gateway answers',
+    keep: '# every check passed: keep the new network',
+    minutesLabel: 'Safety net: put the old network back after (minutes)',
     describe: (c: NetworkChange, role: string): string => {
       switch (c.area) {
         case 'vlan':
