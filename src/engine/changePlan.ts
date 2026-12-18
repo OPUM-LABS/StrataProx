@@ -52,6 +52,11 @@ function storageShape(c: ProjectConfig) {
 }
 
 /** What a step does: its commands and files (texts aside). */
+/** The project as if it already ran the given Proxmox VE version. */
+function atVersion(c: ProjectConfig, version: ProjectConfig['meta']['pveVersion']): ProjectConfig {
+  return { ...c, meta: { ...c.meta, pveVersion: version } };
+}
+
 function stepContent(s: PlanStep) {
   return JSON.stringify([s.commands ?? '', s.files.map((f) => f.code)]);
 }
@@ -99,9 +104,12 @@ export function diffProjects(before: ProjectConfig, after: ProjectConfig): Chang
     }
   }
 
-  // Steps of the safe phases that do something else in the target.
+  // Steps of the safe phases that do something else in the target, compared at the target's
+  // version: what only differs between Proxmox VE 8 and 9 (HA groups becoming rules) the
+  // upgrade takes care of.
+  const was8 = atVersion(before, after.meta.pveVersion);
   const old = new Map(
-    buildDeploymentPlan(before, planNetwork(before)).cluster.map((s) => [s.id, stepContent(s)]),
+    buildDeploymentPlan(was8, planNetwork(was8)).cluster.map((s) => [s.id, stepContent(s)]),
   );
   for (const s of buildDeploymentPlan(after, planNetwork(after)).cluster) {
     if (!UPDATE_PHASES.has(s.phase) || old.get(s.id) === stepContent(s)) continue;
@@ -186,8 +194,12 @@ export function buildChangePlan(
   const firstIp = roleIp(plan, 'management', first) ?? first.fqdn;
   const ceph = target.storage.primary === 'ceph';
   const repo = target.backup.repository === 'no-subscription' ? 'no-subscription' : 'enterprise';
+  const sameVersion = atVersion(before, target.meta.pveVersion);
   const oldSteps = new Map(
-    buildDeploymentPlan(before, planNetwork(before), locale).cluster.map((s) => [s.id, s]),
+    buildDeploymentPlan(sameVersion, planNetwork(sameVersion), locale).cluster.map((s) => [
+      s.id,
+      s,
+    ]),
   );
   const targetSteps = new Map(
     buildDeploymentPlan(target, plan, locale).cluster.map((s) => [s.id, s]),
@@ -222,11 +234,7 @@ export function buildChangePlan(
         qdevice = item.setup;
         break;
       case 'upgrade':
-        upgrade.push(
-          step('change.upgrade', 'repos', t.upgrade.title(item.from, item.to), t.upgrade.detail, [
-            `pve${item.from}to${item.to} --full   ${t.upgrade.check}`,
-          ]),
-        );
+        upgrade.push(...upgradeSteps());
         break;
       case 'create-cluster':
         create.push(
@@ -369,6 +377,127 @@ export function buildChangePlan(
     ...qdeviceOn,
     ...updates,
   ];
+
+  /**
+   * Proxmox VE 8 to 9 (v1.8 item 7), in the order of the official guides: every server ready
+   * and checked, Ceph on Squid first, then one server at a time, then the cluster-wide checks,
+   * and Proxmox Backup Server 3 to 4 on its own.
+   */
+  function upgradeSteps(): PlanStep[] {
+    const u = t.upgrade;
+    const cluster = isCluster(before);
+    const ha = cluster && before.cluster.haRequired;
+    const cephBefore = before.storage.primary === 'ceph';
+    const enterprise = repo === 'enterprise';
+    const sources = (name: string, uri: string, component: string) => ({
+      name: `/etc/apt/sources.list.d/${name}`,
+      code: [
+        'Types: deb',
+        `URIs: ${enterprise ? 'https://enterprise.proxmox.com' : 'http://download.proxmox.com'}/debian/${uri}`,
+        'Suites: trixie',
+        `Components: ${component}`,
+        'Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg',
+        '',
+      ].join('\n'),
+      download: name,
+    });
+    const pveFiles = [
+      enterprise
+        ? sources('pve-enterprise.sources', 'pve', 'pve-enterprise')
+        : sources('proxmox.sources', 'pve', 'pve-no-subscription'),
+      ...(cephBefore
+        ? [sources('ceph.sources', 'ceph-squid', enterprise ? 'enterprise' : 'no-subscription')]
+        : []),
+    ];
+    const out: PlanStep[] = [
+      step('change.upgrade.ready', 'repos', u.readyTitle, u.readyDetail, [
+        u.everyServer,
+        'apt update && apt dist-upgrade',
+        `pveversion   ${u.minVersion}`,
+        ...(cephBefore ? [`ceph --version   ${u.cephVersion}`] : []),
+        `df -h /   ${u.space}`,
+        `pve8to9 --full   ${u.check}`,
+      ]),
+    ];
+    if (cephBefore)
+      out.push(
+        step('change.upgrade.ceph', 'storage', u.cephTitle, u.cephDetail, [
+          u.cephOnlyReef,
+          `ceph osd set noout   ${u.once}`,
+          u.everyServer,
+          "sed -i 's/reef/squid/' /etc/apt/sources.list.d/ceph.list",
+          'apt update && apt full-upgrade',
+          u.monitors,
+          'systemctl restart ceph-mon.target && ceph -s',
+          `ceph mon dump | grep min_mon_release   ${u.monRelease}`,
+          u.managers,
+          'systemctl restart ceph-mgr.target',
+          u.osds,
+          'systemctl restart ceph-osd.target && ceph -s',
+          `ceph osd require-osd-release squid   ${u.requireRelease}`,
+          u.cephfs,
+          'ceph osd unset noout',
+        ]),
+      );
+    allNodes(before).forEach((n, i) => {
+      const h = n.hostname;
+      const s = step(`change.upgrade.${h}`, 'repos', u.serverTitle(h), u.serverDetail(h, cluster), [
+        ...(ha ? [`ha-manager crm-command node-maintenance enable ${h}   ${u.maintenance}`] : []),
+        ...(cluster ? [u.migrate] : []),
+        ...(cephBefore && i === 0 ? [`ceph osd set noout   ${u.noout}`] : []),
+        "sed -i 's/bookworm/trixie/g' /etc/apt/sources.list",
+        u.writeFiles,
+        `rm -f /etc/apt/sources.list.d/pve-enterprise.list /etc/apt/sources.list.d/pve-no-subscription.list${cephBefore ? ' /etc/apt/sources.list.d/ceph.list' : ''}   ${u.oldLists}`,
+        `apt update && apt policy   ${u.policy}`,
+        ...(before.storage.bootDisk === 'zfs-mirror'
+          ? []
+          : [`[ -d /sys/firmware/efi ] && apt install grub-efi-amd64   ${u.grub}`]),
+        `apt dist-upgrade   ${u.prompts}`,
+        `pve8to9   ${u.recheck}`,
+        'reboot',
+        u.afterReboot,
+        `pveversion   ${u.nine}`,
+        ...healthCommands(before, t),
+        ...(ha ? [`ha-manager crm-command node-maintenance disable ${h}`] : []),
+      ]);
+      s.files = pveFiles;
+      out.push(s);
+    });
+    out.push(
+      step('change.upgrade.after', 'repos', u.afterTitle, u.afterDetail(cephBefore, ha), [
+        `pve8to9   ${u.everyServerClean}`,
+        ...(cephBefore
+          ? [`ceph osd unset noout   ${u.unsetNoout}`, `ceph -s   ${u.insecureKeys}`]
+          : []),
+        ...(ha ? [`journalctl -eu pve-ha-crm   ${u.haRules}`] : []),
+        `apt modernize-sources   ${u.modernize}`,
+      ]),
+    );
+    const pbs = target.backup.solution.includes('pbs') && target.backup.pbsPlacement !== 'remote';
+    if (pbs) {
+      const s = step('change.upgrade.pbs', 'backup', u.pbsTitle, u.pbsDetail, [
+        `proxmox-backup-manager versions   ${u.pbsMin}`,
+        `pbs3to4 --full   ${u.check}`,
+        `tar czf "pbs3-etc-backup-$(date -I).tar.gz" -C "/etc" "proxmox-backup"   ${u.pbsConfig}`,
+        `df -h /   ${u.pbsSpace}`,
+        `proxmox-backup-manager datastore update store1 --maintenance-mode read-only   ${u.readOnly}`,
+        "sed -i 's/bookworm/trixie/g' /etc/apt/sources.list",
+        u.writeFilesPbs,
+        `apt update && apt policy   ${u.policy}`,
+        `apt dist-upgrade   ${u.prompts}`,
+        'systemctl reboot',
+        `systemctl status proxmox-backup-proxy.service proxmox-backup.service   ${u.running}`,
+        'proxmox-backup-manager datastore update store1 --delete maintenance-mode',
+      ]);
+      s.files = [
+        enterprise
+          ? sources('pbs-enterprise.sources', 'pbs', 'pbs-enterprise')
+          : sources('proxmox.sources', 'pbs', 'pbs-no-subscription'),
+      ];
+      out.push(s);
+    }
+    return out;
+  }
 
   /**
    * Servers leaving (v1.8 item 6): guests off each, then their Ceph data moved and checked
