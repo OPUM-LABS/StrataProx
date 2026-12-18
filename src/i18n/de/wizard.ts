@@ -27,8 +27,8 @@ export const wizard: Translation<typeof en> = {
     qdeviceNo: 'Nein',
     qdeviceHintEven:
       'Bei einer geraden Knotenanzahl bleiben nach einer Teilung beide Hälften ohne Mehrheit. Ein kleiner externer Host mit corosync-qnetd (VM an anderer Stelle, Raspberry Pi, PBS-Host) liefert die entscheidende Stimme.',
-    qdeviceHintOdd:
-      'Bei einer ungeraden Knotenanzahl wird kein QDevice empfohlen — es bringt keinen Vorteil beim Patt.',
+    qdeviceHintOdd: (votes) =>
+      `Optional bei ungerader Anzahl: Das QDevice hält dann ${votes} Stimmen (Proxmox' Last-Man-Standing-Modus). Es hilft einem gestreckten Cluster mit ungleichen Standorten, z. B. 2 + 1 Server, den Verlust jedes Standorts zu überstehen; sonst bringt es wenig und wird zu einem Ausfallpunkt für das Quorum.`,
     qdeviceAddress: 'Witness-IP (QDevice)',
     qdeviceAddressHint: 'Optional. Ergänzt die Befehle in der QDevice-Anleitung und Checkliste.',
     qdeviceAddressPlaceholder: 'z. B. 10.10.10.5',

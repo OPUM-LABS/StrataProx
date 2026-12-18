@@ -11,6 +11,8 @@ export const cluster = {
       'With the servers split evenly, neither site holds a majority alone: losing a site, or only the link between the sites, stops the whole cluster. Add a QDevice at a third site, reachable from both sites on its own path.',
     detailBoth:
       'Neither site keeps a majority of the votes on its own, even with the QDevice. Move servers so that the sites are even and the QDevice at a third site decides.',
+    detailOneOdd: (letter: string) =>
+      `Site ${letter} holds the majority of the votes: the other site survives only the loss of the smaller one. Add a QDevice at a third site, reachable from both sites on its own path: with an odd number of servers it holds one vote less than there are servers and keeps either site quorate.`,
     titleOne: (letter: string) => `Losing site ${letter} stops the cluster`,
     detailOne: (letter: string) =>
       `Site ${letter} holds the majority of the votes: the other site survives only the loss of the smaller one. To survive either site, split the servers evenly and add a QDevice at a third site.`,

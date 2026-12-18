@@ -1,30 +1,20 @@
 import { ModeQuestion } from './ModeQuestion.tsx';
 import { ServerCountQuestion } from './ServerCountQuestion.tsx';
-import { useMemo } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { integerParser, zodParser } from '../../lib/parsers.ts';
-import {
-  derive,
-  isTwoSites,
-  serversAt,
-  serversAtA,
-  SITE_LETTER,
-  siteName,
-} from '../../model/derive.ts';
+import { isTwoSites, serversAt, serversAtA, SITE_LETTER, siteName } from '../../model/derive.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
-import { ClusterSchema, SiteNameSchema, type ComputeConfig } from '../../model/schema.ts';
+import { SiteNameSchema, type ComputeConfig } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
-import { Toggle } from '../ui/Toggle.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
-const parseQdeviceAddress = zodParser(ClusterSchema.shape.qdeviceAddress);
 const parseSiteName = zodParser(SiteNameSchema);
 
 /** The compute fields: 0 means "not specified" and shows as an empty field. */
@@ -46,9 +36,7 @@ export function ClusterStep() {
   const update = useProject((s) => s.updateCluster);
   const updateCompute = useProject((s) => s.updateCompute);
   const { cluster } = config;
-  const d = useMemo(() => derive(config), [config]);
   const isCluster = cluster.deployment === 'cluster';
-  const showQDevice = isCluster && (d.isEvenNodeCount || cluster.qdevice === 'available');
   const twoSites = isTwoSites(config);
   const hostName = (n: number) => allNodes(config)[n - 1]?.hostname ?? `#${n}`;
   const t = useT();
@@ -66,7 +54,7 @@ export function ClusterStep() {
         </>
       )}
 
-      <FormSection title={g.questions.ha} terms={showQDevice ? ['ha', 'qdevice'] : ['ha']}>
+      <FormSection title={g.questions.ha} terms={['ha']}>
         <Segmented
           field="cluster.haRequired"
           label={c.haRequired}
@@ -79,62 +67,6 @@ export function ClusterStep() {
           ]}
         />
         <Outcomes items={outcomes.ha} />
-
-        {showQDevice && (
-          <SubPanel title={t.common.termName.qdevice}>
-            <PanelRow note={d.isEvenNodeCount ? c.qdeviceHintEven : c.qdeviceHintOdd}>
-              <Segmented
-                field="cluster.qdevice"
-                label={c.qdeviceAvailable}
-                value={cluster.qdevice}
-                onChange={(qdevice) => update({ qdevice })}
-                options={[
-                  { value: 'available', label: c.qdeviceYes },
-                  { value: 'none', label: c.qdeviceNo },
-                ]}
-              />
-              {cluster.qdevice === 'available' && (
-                <Field
-                  field="cluster.qdeviceAddress"
-                  label={c.qdeviceAddress}
-                  hint={c.qdeviceAddressHint}
-                >
-                  {(id, hint) => (
-                    <ValidatedInput
-                      id={id}
-                      describedBy={hint}
-                      value={cluster.qdeviceAddress}
-                      parse={parseQdeviceAddress}
-                      onCommit={(qdeviceAddress) => update({ qdeviceAddress })}
-                      placeholder={c.qdeviceAddressPlaceholder}
-                      mono
-                    />
-                  )}
-                </Field>
-              )}
-            </PanelRow>
-            {cluster.qdevice === 'available' && config.network.switch.redundantSwitches && (
-              <PanelRow cols={1}>
-                <Toggle
-                  field="cluster.qdeviceDualUplink"
-                  label={c.qdeviceDualLabel}
-                  description={c.qdeviceDualDescription}
-                  checked={cluster.qdeviceDualUplink}
-                  onChange={(qdeviceDualUplink) => update({ qdeviceDualUplink })}
-                />
-              </PanelRow>
-            )}
-            <PanelRow cols={1}>
-              <a
-                href="#/output/qdevice"
-                onClick={() => window.scrollTo({ top: 0 })}
-                className="w-fit text-sm font-medium text-accent-700 hover:underline dark:text-accent-400"
-              >
-                {c.qdeviceGuide}
-              </a>
-            </PanelRow>
-          </SubPanel>
-        )}
       </FormSection>
 
       {isCluster && cluster.nodeCount >= 2 && (

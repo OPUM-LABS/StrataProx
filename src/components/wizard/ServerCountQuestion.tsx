@@ -6,10 +6,14 @@ import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
+import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
+import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
 const parseClusterName = zodParser(ClusterSchema.shape.clusterName);
+const parseQdeviceAddress = zodParser(ClusterSchema.shape.qdeviceAddress);
 
 /** “How many Proxmox servers?”: first question in both modes, above the mode choice. */
 export function ServerCountQuestion() {
@@ -17,13 +21,20 @@ export function ServerCountQuestion() {
   const update = useProject((s) => s.updateCluster);
   const { cluster } = config;
   const isCluster = cluster.deployment === 'cluster';
+  // Offered for every cluster: the tie-breaker for an even count, an extra vote for an odd
+  // one (e.g. a stretched cluster of 2 + 1 servers).
+  const even = cluster.nodeCount % 2 === 0;
   const t = useT();
   const c = t.wizard.cluster;
   const g = t.wizard.guide;
   const { outcomes } = useOutcomes();
 
   return (
-    <FormSection field="cluster.deployment" title={g.questions.servers} terms={['quorum']}>
+    <FormSection
+      field="cluster.deployment"
+      title={g.questions.servers}
+      terms={isCluster ? ['quorum', 'qdevice'] : ['quorum']}
+    >
       <div className="flex flex-wrap items-start gap-x-8 gap-y-5">
         <Field
           field="cluster.nodeCount"
@@ -61,6 +72,61 @@ export function ServerCountQuestion() {
         )}
       </div>
       <Outcomes items={outcomes.servers} />
+      {isCluster && (
+        <SubPanel title={t.common.termName.qdevice}>
+          <PanelRow note={even ? c.qdeviceHintEven : c.qdeviceHintOdd(cluster.nodeCount - 1)}>
+            <Segmented
+              field="cluster.qdevice"
+              label={c.qdeviceAvailable}
+              value={cluster.qdevice}
+              onChange={(qdevice) => update({ qdevice })}
+              options={[
+                { value: 'available', label: c.qdeviceYes },
+                { value: 'none', label: c.qdeviceNo },
+              ]}
+            />
+            {cluster.qdevice === 'available' && (
+              <Field
+                field="cluster.qdeviceAddress"
+                label={c.qdeviceAddress}
+                hint={c.qdeviceAddressHint}
+              >
+                {(id, hint) => (
+                  <ValidatedInput
+                    id={id}
+                    describedBy={hint}
+                    value={cluster.qdeviceAddress}
+                    parse={parseQdeviceAddress}
+                    onCommit={(qdeviceAddress) => update({ qdeviceAddress })}
+                    placeholder={c.qdeviceAddressPlaceholder}
+                    mono
+                  />
+                )}
+              </Field>
+            )}
+          </PanelRow>
+          {cluster.qdevice === 'available' && config.network.switch.redundantSwitches && (
+            <PanelRow cols={1}>
+              <Toggle
+                field="cluster.qdeviceDualUplink"
+                label={c.qdeviceDualLabel}
+                description={c.qdeviceDualDescription}
+                checked={cluster.qdeviceDualUplink}
+                onChange={(qdeviceDualUplink) => update({ qdeviceDualUplink })}
+              />
+            </PanelRow>
+          )}
+          <PanelRow cols={1}>
+            <a
+              href="#/output/qdevice"
+              onClick={() => window.scrollTo({ top: 0 })}
+              className="w-fit text-sm font-medium text-accent-700 hover:underline dark:text-accent-400"
+            >
+              {c.qdeviceGuide}
+            </a>
+          </PanelRow>
+        </SubPanel>
+      )}
     </FormSection>
   );
 }

@@ -233,7 +233,7 @@ export const checklist: Translation<typeof en> = {
     onWitness: '# auf dem Witness-Host',
     onEveryNode: '# auf jedem Cluster-Knoten',
     onceOnOneNode: '# einmal, auf einem Knoten',
-    statusComment: '# Qdevice aufgeführt, erwartete Stimmen +1',
+    statusComment: '# Qdevice aufgeführt, erwartete Stimmen enthalten seine Stimmen',
     thirdSite:
       'Mit zwei Standorten steht der Witness an einem dritten Standort, von beiden Standorten erreichbar, ohne durch einen von ihnen zu laufen.',
   },

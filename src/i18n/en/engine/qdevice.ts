@@ -9,6 +9,8 @@ export const qdevice = {
       `With ${nodes} nodes the cluster already has a clear majority. A QDevice would get ${nodes - 1} votes (LMS algorithm) and become a single point of failure — the Proxmox docs advise against it.`,
     required: (ha: boolean) =>
       `A 2-node cluster loses quorum as soon as one node is down: /etc/pve turns read-only, guests cannot be started${ha ? ' and HA cannot fail anything over' : ''}. A QDevice adds the third vote.`,
+    stretched: (nodes: number) =>
+      `With ${nodes} servers on two sites, the larger site holds the majority alone: losing it stops the cluster. A QDevice at a third site holds ${nodes - 1} votes (LMS algorithm) and keeps the other site quorate. The setup needs --force for an odd count, and the witness must be reachable from both sites on its own path.`,
     recommended: (nodes: number) =>
       `With ${nodes} nodes a split into two equal halves leaves neither side quorate. A QDevice breaks the tie (ffsplit algorithm, 1 vote).`,
   },

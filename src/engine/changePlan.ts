@@ -1,5 +1,12 @@
 import { MESSAGES } from '../i18n/messages.ts';
-import { isMetro, isNvme, isTwoSites, siteName, siteOf } from '../model/derive.ts';
+import {
+  isMetro,
+  isNvme,
+  isTwoSites,
+  qdeviceSetupCommand,
+  siteName,
+  siteOf,
+} from '../model/derive.ts';
 import { hasCeph, holdsDisks, planStorages, type PlanStorage } from '../model/extraStorage.ts';
 import type { Locale } from '../i18n/types.ts';
 import { MAX_NODES, type Change, type ProjectConfig, type Repair } from '../model/schema.ts';
@@ -468,7 +475,7 @@ export function buildChangePlan(
             q.setupDetail(witness),
             [
               `apt install corosync-qdevice   ${q.everyServer}`,
-              `pvecm qdevice setup ${witness}   ${q.once}`,
+              `${qdeviceSetupCommand(target, witness)}   ${q.once}`,
               `pvecm status   ${q.statusComment}`,
             ],
           ),

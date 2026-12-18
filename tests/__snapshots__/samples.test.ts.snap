@@ -1412,7 +1412,7 @@ msg 'Still by hand (see the plan): QDevice, HA resources for your VMs, replicati
   apt install corosync-qdevice
   # once, on one node
   pvecm qdevice setup 10.10.10.5
-  pvecm status   # Qdevice listed, expected votes +1
+  pvecm status   # Qdevice listed, expected votes include its votes
   \`\`\`
 
   See the QDevice guide in the overview.
@@ -8714,7 +8714,7 @@ msg 'Still by hand (see the plan): QDevice, HA resources for your VMs, replicati
   apt install corosync-qdevice
   # once, on one node
   pvecm qdevice setup <QDEVICE-IP>
-  pvecm status   # Qdevice listed, expected votes +1
+  pvecm status   # Qdevice listed, expected votes include its votes
   \`\`\`
 
   See the QDevice guide in the overview.

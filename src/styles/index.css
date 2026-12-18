@@ -180,14 +180,28 @@
   }
 }
 
-/* Highlight a field after jumping to it from a finding. */
+/*
+ * After a jump from a finding: the field's outline pulses, red or yellow by its finding (the
+ * outline below), accent for a field without one. focusField removes the class at the end.
+ */
 @keyframes field-flash {
   0%,
-  60% {
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent-500) 70%, transparent);
-  }
   100% {
-    box-shadow: 0 0 0 3px transparent;
+    outline-color: var(--finding-color, var(--color-accent-500));
+    outline-offset: 6px;
+  }
+  50% {
+    outline-color: color-mix(
+      in oklab,
+      var(--finding-color, var(--color-accent-500)) 25%,
+      transparent
+    );
+    outline-offset: 10px;
+  }
+}
+@keyframes field-hold {
+  to {
+    outline-color: var(--finding-color, var(--color-accent-500));
   }
 }
 /* Controls an open finding points at (useFieldMarks): outlined, so they stand out. */
@@ -203,6 +217,14 @@
   --finding-color: var(--color-red-500);
 }
 .field-flash {
-  border-radius: 4px;
-  animation: field-flash 2s ease-out;
+  border-radius: 6px;
+  outline: 2px solid var(--finding-color, var(--color-accent-500));
+  outline-offset: 6px;
+  animation: field-flash 0.7s ease-in-out 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Held still for a moment instead: the end of it still clears the highlight. */
+  .field-flash {
+    animation: field-hold 2s linear;
+  }
 }

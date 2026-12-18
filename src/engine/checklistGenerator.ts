@@ -11,7 +11,7 @@ import {
   serversAt,
 } from '../model/derive.ts';
 
-import { derive, siteName } from '../model/derive.ts';
+import { derive, qdeviceSetupCommand, siteName } from '../model/derive.ts';
 import { nodesWithOwnNicNames } from '../model/nicNames.ts';
 import type { Interval, ProjectConfig, SanProtocol } from '../model/schema.ts';
 import { RAM_TIGHT, computeSizing, formatGb } from './computeSizing.ts';
@@ -453,7 +453,7 @@ const STEPS: StepDef[] = [
       return {
         title: t.title,
         detail: isTwoSites(x.c) ? `${t.detail} ${t.thirdSite}` : t.detail,
-        commands: `${t.onWitness}\napt install corosync-qnetd\n${t.onEveryNode}\napt install corosync-qdevice\n${t.onceOnOneNode}\npvecm qdevice setup ${x.c.cluster.qdeviceAddress || '<QDEVICE-IP>'}\npvecm status   ${t.statusComment}`,
+        commands: `${t.onWitness}\napt install corosync-qnetd\n${t.onEveryNode}\napt install corosync-qdevice\n${t.onceOnOneNode}\n${qdeviceSetupCommand(x.c, x.c.cluster.qdeviceAddress || '<QDEVICE-IP>')}\npvecm status   ${t.statusComment}`,
       };
     },
   },

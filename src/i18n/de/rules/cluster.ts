@@ -9,6 +9,8 @@ export const cluster: Translation<typeof en> = {
       'Mit gleich verteilten Servern hat kein Standort allein die Mehrheit: Fällt ein Standort aus oder nur die Verbindung zwischen ihnen, steht der ganze Cluster. Ein QDevice an einem dritten Standort hinzufügen, von beiden Standorten über einen eigenen Weg erreichbar.',
     detailBoth:
       'Kein Standort behält allein die Mehrheit der Stimmen, auch nicht mit dem QDevice. Server so verschieben, dass die Standorte gleich groß sind und das QDevice am dritten Standort entscheidet.',
+    detailOneOdd: (letter) =>
+      `Standort ${letter} hält die Mehrheit der Stimmen: Der Cluster übersteht nur den Verlust des kleineren Standorts. Ein QDevice an einem dritten Standort hinzufügen, von beiden Standorten über einen eigenen Weg erreichbar: Bei ungerader Serverzahl hält es eine Stimme weniger, als es Server gibt, und hält jeden Standort beschlussfähig.`,
     titleOne: (letter) => `Der Verlust von Standort ${letter} stoppt den Cluster`,
     detailOne: (letter) =>
       `Standort ${letter} hält die Mehrheit der Stimmen: Der Cluster übersteht nur den Verlust des kleineren Standorts. Um jeden Standort zu überstehen, die Server gleich verteilen und ein QDevice an einem dritten Standort hinzufügen.`,

@@ -236,7 +236,7 @@ export const checklist = {
     onWitness: '# on the witness host',
     onEveryNode: '# on every cluster node',
     onceOnOneNode: '# once, on one node',
-    statusComment: '# Qdevice listed, expected votes +1',
+    statusComment: '# Qdevice listed, expected votes include its votes',
     thirdSite:
       'With two sites, the witness stands at a third site, reachable from both sites without passing through either.',
   },

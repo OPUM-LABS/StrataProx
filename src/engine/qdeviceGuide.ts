@@ -1,7 +1,7 @@
 import { hasCeph } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { derive } from '../model/derive.ts';
+import { derive, isTwoSites, qdeviceSetupCommand } from '../model/derive.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp } from './networkRenderer.ts';
@@ -53,13 +53,17 @@ export function qdeviceGuide(
   const witness = config.cluster.qdeviceAddress || '<QDEVICE-IP>';
   const twoNode = d.isCluster && d.nodeCount === 2;
   const ha = config.cluster.haRequired;
-  const total = d.nodeCount + 1;
+  const total = d.nodeCount + (d.isEvenNodeCount ? 1 : d.nodeCount - 1);
   const quorum = Math.floor(total / 2) + 1;
 
   const applicability: QDeviceApplicability = !d.isCluster
     ? 'not-applicable'
     : !d.isEvenNodeCount
-      ? 'discouraged'
+      ? // Two sites, an odd count: the larger site holds the majority alone, and the QDevice
+        // at a third site lets the smaller one carry on without it.
+        isTwoSites(config)
+        ? 'recommended'
+        : 'discouraged'
       : twoNode
         ? 'required'
         : 'recommended';
@@ -68,7 +72,9 @@ export function qdeviceGuide(
     'not-applicable': t.verdict.notApplicable,
     discouraged: t.verdict.discouraged(d.nodeCount),
     required: t.verdict.required(ha),
-    recommended: t.verdict.recommended(d.nodeCount),
+    recommended: d.isEvenNodeCount
+      ? t.verdict.recommended(d.nodeCount)
+      : t.verdict.stretched(d.nodeCount),
   }[applicability];
 
   const mgmtIps = nodes
@@ -121,7 +127,7 @@ export function qdeviceGuide(
       id: 'setup',
       title: t.setup.title,
       paragraphs: [t.setup.intro],
-      commands: [{ on: first.hostname, code: `pvecm qdevice setup ${witness}` }],
+      commands: [{ on: first.hostname, code: qdeviceSetupCommand(config, witness) }],
     },
     {
       id: 'verify',
@@ -207,7 +213,10 @@ export function qdeviceGuide(
         t.maintenance.emergency,
       ],
       commands: [
-        { on: first.hostname, code: `pvecm qdevice remove\npvecm qdevice setup ${witness}` },
+        {
+          on: first.hostname,
+          code: `pvecm qdevice remove\n${qdeviceSetupCommand(config, witness)}`,
+        },
       ],
     });
   }

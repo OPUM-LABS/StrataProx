@@ -16,6 +16,7 @@ describe('QDevice guide', () => {
   it('counts votes with the QDevice', () => {
     expect(qdeviceGuide(cleanConfig(nodes(2))).votes).toEqual({ nodes: 2, total: 3, quorum: 2 });
     expect(qdeviceGuide(cleanConfig(nodes(4))).votes).toEqual({ nodes: 4, total: 5, quorum: 3 });
+    expect(qdeviceGuide(cleanConfig(nodes(3))).votes).toEqual({ nodes: 3, total: 5, quorum: 3 });
   });
 
   it('fills in the witness address, or a placeholder', () => {

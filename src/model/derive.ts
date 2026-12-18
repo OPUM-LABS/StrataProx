@@ -144,6 +144,8 @@ export interface Derived {
   nodeCount: number;
   isEvenNodeCount: boolean;
   hasQDevice: boolean;
+  /** Votes the QDevice holds: 1 on an even node count, N−1 on an odd one; 0 without. */
+  qdeviceVotes: number;
   /** Corosync votes: one per node plus one for a QDevice. */
   expectedVotes: number;
   /** Votes required for quorum (strict majority). */
@@ -167,6 +169,15 @@ export interface Derived {
   usesVeeam: boolean;
 }
 
+/**
+ * `pvecm qdevice setup` refuses an odd node count unless forced: there the QDevice holds N−1
+ * votes (lms algorithm).
+ */
+export const qdeviceSetupCommand = (config: ProjectConfig, witness: string): string =>
+  `pvecm qdevice setup ${witness}${
+    config.cluster.deployment === 'cluster' && config.cluster.nodeCount % 2 === 1 ? ' --force' : ''
+  }`;
+
 /** Facts computed once from the config and shared by the rule engine and all generators. */
 export function derive(config: ProjectConfig): Derived {
   const { cluster, network, backup } = config;
@@ -174,7 +185,10 @@ export function derive(config: ProjectConfig): Derived {
   const nodeCount = isCluster ? cluster.nodeCount : 1;
   const hasQDevice = isCluster && cluster.qdevice === 'available';
 
-  const expectedVotes = nodeCount + (hasQDevice ? 1 : 0);
+  // corosync-qdevice: one vote on an even count (ffsplit), N−1 on an odd count (lms), as
+  // `pvecm qdevice setup` configures it.
+  const qdeviceVotes = hasQDevice ? (nodeCount % 2 === 0 ? 1 : nodeCount - 1) : 0;
+  const expectedVotes = nodeCount + qdeviceVotes;
   const quorum = Math.floor(expectedVotes / 2) + 1;
   const toleratedNodeFailures = isCluster ? Math.min(nodeCount - 1, expectedVotes - quorum) : 0;
 
@@ -187,6 +201,7 @@ export function derive(config: ProjectConfig): Derived {
     nodeCount,
     isEvenNodeCount: nodeCount % 2 === 0,
     hasQDevice,
+    qdeviceVotes,
     expectedVotes,
     quorum,
     toleratedNodeFailures,

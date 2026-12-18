@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generateChecklist } from '../src/engine/checklistGenerator.ts';
 import { failureOptions, simulateFailure } from '../src/engine/failures.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { qdeviceGuide } from '../src/engine/qdeviceGuide.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { buildTopology } from '../src/engine/topology.ts';
 import { serversAt, siteName, siteOf } from '../src/model/derive.ts';
@@ -195,5 +196,22 @@ describe('two sites (v1.12 item 5)', () => {
     expect(hit(sites(2, 2), 'storage.sites-sas')).toBeUndefined();
     const one = cleanConfig({ storage: { primary: 'shared-block', sharedBlockProtocol: 'sas' } });
     expect(hit(one, 'storage.sites-sas')).toBeUndefined();
+  });
+
+  it('2 + 1 survives either site with a QDevice, which then holds two votes', () => {
+    const plain = sites(2, 1);
+    expect(hit(plain, 'quorum.site-loss')!.detail).toContain(
+      'one vote less than there are servers',
+    );
+    const c = sites(2, 1, { cluster: { qdevice: 'available', qdeviceAddress: '192.0.2.9' } });
+    expect(hit(c, 'quorum.site-loss')).toBeUndefined();
+    expect(hit(c, 'quorum.qdevice-odd')).toBeUndefined();
+    for (const site of [0, 1] as const) expect(siteDown(c, site).verdict).not.toBe('outage');
+    const guide = qdeviceGuide(c);
+    expect(guide.applicability).toBe('recommended');
+    expect(guide.votes).toEqual({ nodes: 3, total: 5, quorum: 3 });
+    expect(JSON.stringify(guide)).toContain('pvecm qdevice setup 192.0.2.9 --force');
+    const setup = generateChecklist(c).find((x) => x.id === 'cluster.qdevice')!;
+    expect(setup.commands).toContain('pvecm qdevice setup 192.0.2.9 --force');
   });
 });

@@ -8,6 +8,8 @@ export const qdevice: Translation<typeof en> = {
       'Ein einzelner Knoten hat kein Quorum, das geschützt werden muss – diese Anleitung gilt nur für Cluster.',
     discouraged: (nodes) =>
       `Mit ${nodes} Knoten hat der Cluster bereits eine klare Mehrheit. Ein QDevice erhielte ${nodes - 1} Stimmen (LMS-Algorithmus) und würde zum Single Point of Failure – die Proxmox-Dokumentation rät davon ab.`,
+    stretched: (nodes) =>
+      `Mit ${nodes} Servern an zwei Standorten hält der größere Standort allein die Mehrheit: Fällt er aus, steht der Cluster. Ein QDevice an einem dritten Standort hält ${nodes - 1} Stimmen (LMS-Algorithmus) und hält den anderen Standort beschlussfähig. Das Setup braucht bei ungerader Anzahl --force, und der Witness muss von beiden Standorten über einen eigenen Weg erreichbar sein.`,
     required: (ha) =>
       `Ein 2-Knoten-Cluster verliert das Quorum, sobald ein Knoten ausfällt: /etc/pve wird schreibgeschützt, Gäste lassen sich nicht starten${ha ? ' und HA kann nichts übernehmen' : ''}. Ein QDevice liefert die dritte Stimme.`,
     recommended: (nodes) =>

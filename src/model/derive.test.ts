@@ -23,6 +23,9 @@ describe('derive – quorum math', () => {
     [4, 'none', 4, 3, 1, true],
     [4, 'available', 5, 3, 2, true],
     [5, 'none', 5, 3, 2, true],
+    // Odd count: the QDevice holds N−1 votes (lms), so one server alone stays quorate.
+    [3, 'available', 5, 3, 2, true],
+    [5, 'available', 9, 5, 4, true],
   ] as const)(
     '%i nodes, qdevice=%s → %i votes, quorum %i, tolerates %i',
     (n, q, votes, quorum, tol, ha) => {

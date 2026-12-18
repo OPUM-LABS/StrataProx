@@ -30,7 +30,12 @@ export function goToField(
   }
   let attempts = 0;
   const tryFocus = () => {
-    const el = document.querySelector<HTMLElement>(`[data-field="${CSS.escape(field)}"]`);
+    // A section and its control can share the field: take the innermost, which carries the
+    // finding's outline.
+    const selector = `[data-field="${CSS.escape(field)}"]`;
+    const el = [...document.querySelectorAll<HTMLElement>(selector)].find(
+      (e) => e.querySelector(selector) === null,
+    );
     if (!el) {
       if (attempts++ < 40) setTimeout(tryFocus, 25);
       return;
@@ -43,6 +48,7 @@ export function goToField(
     el.classList.remove('field-flash');
     void el.offsetWidth; // restart the animation
     el.classList.add('field-flash');
+    el.addEventListener('animationend', () => el.classList.remove('field-flash'), { once: true });
     el.querySelector<HTMLElement>('input:not([type=hidden]), button, select, textarea')?.focus({
       preventScroll: true,
     });

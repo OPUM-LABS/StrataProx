@@ -28,8 +28,8 @@ export const wizard = {
     qdeviceNo: 'No',
     qdeviceHintEven:
       'With an even number of nodes a split leaves both halves without a majority. A small external host running corosync-qnetd (VM elsewhere, Raspberry Pi, PBS host) adds the tie-breaking vote.',
-    qdeviceHintOdd:
-      'With an odd node count a QDevice is not recommended — it adds no tie-break value.',
+    qdeviceHintOdd: (votes: number) =>
+      `Optional with an odd count: the QDevice then holds ${votes} votes (Proxmox's last-man-standing mode). It helps a stretched cluster whose sites are uneven, e.g. 2 + 1 servers, survive losing either site; otherwise it adds little and becomes a point of failure for quorum.`,
     qdeviceAddress: 'Witness (QDevice) IP',
     qdeviceAddressHint: 'Optional. Fills the commands in the QDevice guide and checklist.',
     qdeviceAddressPlaceholder: 'e.g. 10.10.10.5',

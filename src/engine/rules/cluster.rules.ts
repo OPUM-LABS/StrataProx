@@ -36,7 +36,7 @@ export const clusterRules: Rule[] = [
         return {
           severity: config.cluster.haRequired ? 'warning' : 'info',
           title: tt.titleOne(letter),
-          detail: tt.detailOne(letter),
+          detail: d.isEvenNodeCount ? tt.detailOne(letter) : tt.detailOneOdd(letter),
           inputs: { a: serversAt(config, 0).length, b: serversAt(config, 1).length },
         };
       }
@@ -100,8 +100,9 @@ export const clusterRules: Rule[] = [
     step: 'cluster',
     field: 'cluster.qdevice',
     docs: DOCS.qdeviceSupported,
-    evaluate: ({ d, t }) =>
-      d.hasQDevice && !d.isEvenNodeCount
+    // On two sites it is the third-site vote that carries either site (quorum.site-loss).
+    evaluate: ({ config, d, t }) =>
+      d.hasQDevice && !d.isEvenNodeCount && !isTwoSites(config)
         ? {
             severity: 'warning',
             title: t.cluster['quorum.qdevice-odd'].title,
