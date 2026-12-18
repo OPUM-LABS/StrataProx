@@ -119,9 +119,10 @@ export const storage: Translation<typeof en> = {
     dedicatedLabel: 'Eigenes Speichernetzwerk vorhanden',
     dedicatedDesc:
       'Separate NICs (idealerweise auch Switches) nur für Replikations-, Ceph-, iSCSI- oder NFS-Verkehr.',
-    sharedDualLabel: 'Gemeinsamer Speicher an beiden Switches',
+    sharedDualLabel: (nas, san) =>
+      `${nas && san ? 'NAS und SAN' : san ? 'SAN' : 'NAS'} an beiden Switches (zwei Uplinks)`,
     sharedDualDesc:
-      'Jedes NAS und jedes iSCSI- oder NVMe/TCP-SAN hat Ports an beiden Switches: Fällt ein Switch aus, bleibt es erreichbar.',
+      'Jedes NAS und jedes iSCSI- oder NVMe/TCP-SAN hat einen Port an jedem Switch: Fällt ein Switch aus, bleibt es erreichbar. Mit einem Uplink hängt es nur an Switch A.',
     topologyLabel: 'Topologie des Speichernetzwerks',
     switched: 'Über Switches',
     switchedDesc:

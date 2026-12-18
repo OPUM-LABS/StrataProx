@@ -46,9 +46,14 @@ export function StorageStep() {
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
   const update = useProject((s) => s.updateStorage);
   const ceph = useProject((s) => hasCeph(s.config));
-  // A NAS or Ethernet SAN with two switches to connect it to.
-  const switched = useProject(
-    (s) => switchCount(s.config) > 1 && switchedStorages(s.config).length > 0,
+  // A NAS or Ethernet SAN with two switches to connect it to: which kinds, and whether the
+  // main storage is one of them (then the toggle sits with it, else under the extras).
+  const switched = useProject((s) =>
+    switchCount(s.config) > 1
+      ? switchedStorages(s.config)
+          .map((p) => (p.main ? 'main-' : '') + p.kind)
+          .join(' ')
+      : '',
   );
   const nvme = isNvme(storage.sharedBlockProtocol);
   const mirror = storage.sanMirror;
@@ -71,6 +76,19 @@ export function StorageStep() {
   const { outcomes, advanced } = useOutcomes();
   const off = useInactive();
   const labels = t.common.labels;
+
+  /** Two uplinks for the NAS and Ethernet SANs, one on each switch (default on). */
+  const nas = switched.includes('shared-file');
+  const san = switched.includes('shared-block');
+  const dualUplink = (
+    <Toggle
+      field="storage.sharedDualUplink"
+      label={s.sharedDualLabel(nas, san)}
+      description={s.sharedDualDesc}
+      checked={storage.sharedDualUplink}
+      onChange={(sharedDualUplink) => update({ sharedDualUplink })}
+    />
+  );
 
   return (
     <>
@@ -226,12 +244,14 @@ export function StorageStep() {
               />
             </PanelRow>
           )}
+          {switched.includes('main-') && <PanelRow cols={1}>{dualUplink}</PanelRow>}
         </SubPanel>
       </FormSection>
 
       {ceph && <CephCapacitySection />}
 
       <ExtraStorageSection />
+      {switched && !switched.includes('main-') && dualUplink}
 
       <FormSection title={g.questions.boot} field="storage.bootDisk">
         <Segmented
@@ -273,15 +293,6 @@ export function StorageStep() {
             onChange={(dedicatedStorageNetwork) => update({ dedicatedStorageNetwork })}
             inactive={off('storage.dedicatedStorageNetwork')}
           />
-          {switched && (
-            <Toggle
-              field="storage.sharedDualUplink"
-              label={s.sharedDualLabel}
-              description={s.sharedDualDesc}
-              checked={storage.sharedDualUplink}
-              onChange={(sharedDualUplink) => update({ sharedDualUplink })}
-            />
-          )}
 
           {isCluster && (
             <Segmented
