@@ -1,5 +1,5 @@
 import { MESSAGES } from '../i18n/messages.ts';
-import { isNvme } from '../model/derive.ts';
+import { isMetro, isNvme, isTwoSites, siteOf, SITE_LETTER } from '../model/derive.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { Change, ProjectConfig, Repair } from '../model/schema.ts';
 import { CEPH_MIN_SIZE, osdLayout } from './cephCapacity.ts';
@@ -47,6 +47,8 @@ export type ChangeItem =
   | { kind: 'upgrade'; from: number; to: number }
   /** The QDevice is set up (true) or removed (false) in the target. */
   | { kind: 'qdevice'; setup: boolean }
+  /** Servers that move to the other site, or a cluster split onto two sites (v1.12 item 6). */
+  | { kind: 'sites'; split: boolean; moves: { host: string; index: number; to: 0 | 1 }[] }
   | { kind: 'update'; stepId: string; title: string }
   /** A change to the network, with what it can interrupt (v1.9 item 2). */
   | ({ kind: 'network' } & ClassifiedChange)
@@ -165,6 +167,15 @@ export function diffProjects(before: ProjectConfig, after: ProjectConfig): Chang
     items.push({ kind: 'qdevice', setup: after.cluster.qdevice === 'available' });
   if (!isCluster(before) && isCluster(after))
     items.push({ kind: 'create-cluster', host: now[0]!.hostname });
+  if (isTwoSites(before) || isTwoSites(after)) {
+    const moves = now
+      .slice(0, Math.min(was.length, now.length))
+      .filter((n) => siteOf(before, n.index) !== siteOf(after, n.index))
+      .map((n) => ({ host: n.hostname, index: n.index, to: siteOf(after, n.index) }));
+    const split = !isTwoSites(before) && isTwoSites(after);
+    if (moves.length || split || (isTwoSites(before) && !isTwoSites(after)))
+      items.push({ kind: 'sites', split, moves });
+  }
   for (const n of now.slice(was.length))
     items.push({ kind: 'add-server', host: n.hostname, index: n.index });
   for (const n of was.slice(now.length).reverse())
@@ -308,11 +319,15 @@ export function buildChangePlan(
   const disks: PlanStep[] = [];
   const updates: PlanStep[] = [];
   let qdevice: boolean | null = null;
+  let sites: Extract<ChangeItem, { kind: 'sites' }> | null = null;
   const gone: NodeInfo[] = [];
   for (const item of diff.items) {
     switch (item.kind) {
       case 'qdevice':
         qdevice = item.setup;
+        break;
+      case 'sites':
+        sites = item;
         break;
       case 'upgrade':
         upgrade.push(...upgradeSteps());
@@ -453,12 +468,176 @@ export function buildChangePlan(
     ...disks,
     ...replicaSteps(),
     ...sharedSteps(),
+    ...mirrorSteps(),
     ...setupSteps(),
     ...moveSteps(),
     ...retireSteps(),
     ...qdeviceOn,
+    ...siteSteps(),
     ...updates,
   ];
+
+  /**
+   * One SAN array becomes a mirrored pair, or the pair one array (v1.12 item 6). Adding: the
+   * arrays mirror the LUN in use first, then every server gets its paths to the second array,
+   * one server at a time, and prefers its array. Removing: all I/O goes to array A, the paths
+   * to array B go, then the pair is split. The guests keep running on the same LUN.
+   */
+  function mirrorSteps(): PlanStep[] {
+    const item = diff.items.find((i) => i.kind === 'storage' && i.change.area === 'mirror');
+    if (!item || item.kind !== 'storage' || item.change.area !== 'mirror') return [];
+    const x = t.mirror;
+    const proto = target.storage.sharedBlockProtocol;
+    const nvme = isNvme(proto);
+    const hosts = allNodes(target).map((n) => n.hostname);
+    const source = generateChecklist(item.change.to === 'metro' ? target : before, plan, locale);
+    const from = (id: string, key: string, extra = '') => {
+      const s = source.find((c) => c.id === id);
+      return s
+        ? [
+            step(
+              key,
+              'storage',
+              s.title,
+              `${s.detail}${extra ? ` ${extra}` : ''}`,
+              s.commands ? [s.commands] : [],
+            ),
+          ]
+        : [];
+    };
+    const paths = target.storage.multipathPaths;
+    const perHost = (lines: string[]) => hosts.map((h) => [x.onHost(h), ...lines].join('\n'));
+    const portals = (verb: string) =>
+      Array.from(
+        { length: paths },
+        (_, i) =>
+          `-t ${proto === 'nvme-roce' ? 'rdma' : 'tcp'} -a <ARRAY-B-PORTAL-IP-${i + 1}> -s 8009${verb}`,
+      );
+    if (item.change.to === 'metro') {
+      const add: Record<string, string[]> = {
+        iscsi: [
+          'iscsiadm -m discovery -t sendtargets -p <ARRAY-B-PORTAL-IP>',
+          'iscsiadm -m node -p <ARRAY-B-PORTAL-IP> --login',
+          `multipath -ll   ${x.pathsBoth(paths)}`,
+        ],
+        fc: [
+          `for h in /sys/class/scsi_host/host*/scan; do echo '- - -' > $h; done   ${x.rescan}`,
+          `multipath -ll   ${x.pathsBoth(paths)}`,
+        ],
+        'nvme-tcp': [
+          `cat >> /etc/nvme/discovery.conf <<'EOF'\n${portals('').join('\n')}\nEOF`,
+          'nvme connect-all',
+          `nvme list-subsys   ${x.pathsBoth(paths)}`,
+        ],
+        'nvme-fc': [
+          `echo add > /sys/class/fc/fc_udev_device/nvme_discovery   ${x.rescan}`,
+          `nvme list-subsys   ${x.pathsBoth(paths)}`,
+        ],
+      };
+      add['nvme-roce'] = add['nvme-tcp']!;
+      return [
+        ...from('storage.metro-arrays', 'change.mirror.arrays', x.existing),
+        step(
+          'change.mirror.paths',
+          'storage',
+          x.pathsTitle,
+          proto === 'fc' || proto === 'nvme-fc' ? `${x.pathsDetail} ${x.zoneFirst}` : x.pathsDetail,
+          perHost(add[proto] ?? []),
+        ),
+        ...from(nvme ? 'storage.metro-ana' : 'storage.metro-alua', 'change.mirror.prefer'),
+      ];
+    }
+    const drop: Record<string, string[]> = {
+      iscsi: [
+        'iscsiadm -m node -p <ARRAY-B-PORTAL-IP> --logout',
+        'iscsiadm -m node -p <ARRAY-B-PORTAL-IP> -o delete',
+      ],
+      fc: [
+        `multipath -ll   ${x.failedPaths}`,
+        `echo 1 > /sys/block/<sdX>/device/delete   ${x.perPath}`,
+      ],
+      'nvme-tcp': [
+        `nvme list-subsys   ${x.arrayB}`,
+        `nvme disconnect -d <nvmeX>   ${x.perController}`,
+        `sed -i '/ARRAY-B/d' /etc/nvme/discovery.conf   ${x.discovery}`,
+      ],
+      'nvme-fc': [
+        `nvme list-subsys   ${x.arrayB}`,
+        `nvme disconnect -d <nvmeX>   ${x.perController}`,
+      ],
+    };
+    drop['nvme-roce'] = drop['nvme-tcp']!;
+    return [
+      step(
+        'change.mirror.prefer-a',
+        'storage',
+        x.preferATitle,
+        x.preferADetail,
+        perHost([nvme ? `nvme list-subsys   ${x.optimizedA}` : `multipath -ll   ${x.activeA}`]),
+      ),
+      step('change.mirror.unpaths', 'storage', x.unpathsTitle, x.unpathsDetail, [
+        ...perHost([
+          ...(drop[proto] ?? []),
+          ...(nvme ? [] : ['rm /etc/multipath/conf.d/metro.conf && multipathd reconfigure']),
+          nvme ? `nvme list-subsys   ${x.pathsOne(paths)}` : `multipath -ll   ${x.pathsOne(paths)}`,
+        ]),
+      ]),
+      step('change.mirror.split', 'storage', x.splitTitle, x.splitDetail),
+    ];
+  }
+
+  /**
+   * Servers moved between sites, one at a time (v1.12 item 6): the latency between the sites
+   * first, the QDevice at the third site already in place (qdeviceOn runs before), then each
+   * server in maintenance, moved, back and quorate; with a metro pair it then prefers the
+   * array at its new site.
+   */
+  function siteSteps(): PlanStep[] {
+    if (!sites) return [];
+    const x = t.sites;
+    const out = isTwoSites(target) ? from('cluster.sites-latency', 'change.sites.latency') : [];
+    const ha = target.cluster.haRequired;
+    for (const m of sites.moves) {
+      const letter = SITE_LETTER[m.to];
+      out.push(
+        step(
+          `change.sites.move.${m.host}`,
+          'cluster',
+          x.moveTitle(m.host, letter),
+          x.moveDetail(ha),
+          [
+            ...(ha
+              ? [
+                  `ha-manager crm-command node-maintenance enable ${m.host}   ${x.maintenance}`,
+                  `ha-manager status   ${x.empty(m.host)}`,
+                ]
+              : [`qm migrate <VMID> <SERVER> --online   ${x.migrate(m.host)}`]),
+            `shutdown -h now   ${x.shutdown(m.host, letter)}`,
+            `pvecm status   ${x.back(m.host)}`,
+            ...(ha ? [`ha-manager crm-command node-maintenance disable ${m.host}`] : []),
+          ],
+        ),
+      );
+    }
+    if (isMetro(target.storage) && isTwoSites(target))
+      out.push(...from('storage.metro-arrays', 'change.sites.prefer'));
+    return out;
+
+    function from(id: string, key: string) {
+      const s = generateChecklist(target, plan, locale).find((c) => c.id === id);
+      return s
+        ? [
+            step(
+              key,
+              s.phase as PlanStep['phase'],
+              s.title,
+              s.detail,
+              s.commands ? [s.commands] : [],
+            ),
+          ]
+        : [];
+    }
+  }
 
   /**
    * VLANs on the switch trunks to the servers that stay (v1.9 item 4): new ones before the
@@ -1281,13 +1460,21 @@ export function buildChangePlan(
       st.primary === 'shared-block'
         ? isNvme(st.sharedBlockProtocol)
           ? [
+              ...(isMetro(st) ? ['storage.metro-arrays'] : []),
               'storage.nvme-host',
               `storage.${st.sharedBlockProtocol}`,
               'storage.nvme-connect',
               'storage.nvme-multipath',
+              ...(isMetro(st) ? ['storage.metro-ana'] : []),
               'storage.nvme-lvm',
             ]
-          : [`storage.${st.sharedBlockProtocol}`, 'storage.multipath', 'storage.shared-lvm']
+          : [
+              ...(isMetro(st) ? ['storage.metro-arrays'] : []),
+              `storage.${st.sharedBlockProtocol}`,
+              'storage.multipath',
+              ...(isMetro(st) ? ['storage.metro-alua'] : []),
+              'storage.shared-lvm',
+            ]
         : ['storage.nas'];
     const source = generateChecklist(target, plan, locale);
     const steps = ids.flatMap((id) => {

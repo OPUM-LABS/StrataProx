@@ -1,4 +1,5 @@
 import { ServerMark } from './ServerMark.tsx';
+import { Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { Term, type GlossaryTerm } from './Term.tsx';
@@ -23,7 +24,11 @@ export function FormSection({ title, description, children, field, terms }: Form
           {field && <ServerMark field={field} />}
         </span>
         {terms && terms.length > 0 && (
-          <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+            <span className="flex items-center gap-1">
+              <Info aria-hidden className="h-3.5 w-3.5" />
+              {t.common.termsLabel}
+            </span>
             {terms.map((id) => (
               <Term key={id} id={id} align="end">
                 {t.common.termName[id]}

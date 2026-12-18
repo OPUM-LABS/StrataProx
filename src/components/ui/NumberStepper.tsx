@@ -36,7 +36,7 @@ export function NumberStepper({
   const commit = (n: number) => onChange(Math.min(max, Math.max(min, n)));
 
   return (
-    <div className="inline-flex w-fit items-center overflow-hidden rounded-md border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950">
+    <div className="inline-flex w-fit items-stretch overflow-hidden rounded-sm border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950">
       <button
         type="button"
         className={btn}

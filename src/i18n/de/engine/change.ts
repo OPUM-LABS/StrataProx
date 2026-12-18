@@ -351,6 +351,10 @@ export const change: Translation<typeof en> = {
           return `Ceph-Kopien jedes Objekts: ${c.from} → ${c.to}`;
         case 'osds':
           return `OSDs auf ${c.hosts.join(', ')}`;
+        case 'mirror':
+          return c.to === 'metro'
+            ? 'SAN: ein Array → gespiegeltes Paar'
+            : 'SAN: gespiegeltes Paar → ein Array';
       }
     },
     space: (s, tb) =>
@@ -361,6 +365,45 @@ export const change: Translation<typeof en> = {
         : s.state === 'ok'
           ? `Platz: passt. ${tb(s.dataTb)} Daten, bis ${tb(s.safeTb)} bleibt Raum zum Heilen nach einem Ausfall.`
           : `Platz: passt nicht. ${tb(s.dataTb)} Daten, aber nur ${tb(s.safeTb)} lassen Raum zum Heilen nach einem Ausfall${s.full ? ', und über 95 % schreibt Ceph nicht mehr' : ''}. Vor dem Start Disks oder Server ergänzen.`,
+  },
+  mirror: {
+    onHost: (host) => `# auf ${host}, ein Server nach dem anderen:`,
+    existing:
+      'Die LUN bzw. der Namespace, den die Gäste jetzt nutzen, wird der gespiegelte: Die Arrays kopieren ihn auf das zweite Array, während die Gäste weiterlaufen. Warten, bis die erste Kopie vollständig ist, bevor sich ein Server mit dem zweiten Array verbindet.',
+    pathsTitle: 'Jeden Server mit dem zweiten Array verbinden',
+    pathsDetail:
+      'Ein Server nach dem anderen: Seine Pfade zum zweiten Array kommen zum selben Gerät hinzu, die Gäste merken nichts. Die Pfadzahl vor dem nächsten Server prüfen.',
+    zoneFirst:
+      'Zuerst die Ports jedes Servers auf beiden Fabrics zu den Ports des zweiten Arrays zonen.',
+    rescan: '# findet die neuen Pfade',
+    pathsBoth: (paths) => `# ${paths * 2} Pfade pro LUN: ${paths} zu jedem Array`,
+    pathsOne: (paths) => `# ${paths} Pfade pro LUN, alle zu Array A`,
+    preferATitle: 'Alle I/O auf Array A legen',
+    preferADetail:
+      'Auf den Arrays: jeden Server Array A bevorzugen lassen, damit die Pfade zu Array B nichts mehr tragen. Auf jedem Server prüfen, bevor ein Pfad entfernt wird.',
+    optimizedA: '# nur die Pfade zu Array A „optimized“',
+    activeA: '# die aktive Gruppe: die Pfade zu Array A',
+    unpathsTitle: 'Die Pfade zu Array B entfernen',
+    unpathsDetail:
+      'Zuerst auf Array B die LUN bzw. den Namespace von jedem Server abmelden. Dann auf jedem Server die übrigen Pfade entfernen, damit keine toten Pfade bleiben.',
+    failedPaths: '# die Pfade zu Array B erscheinen jetzt als ausgefallen',
+    perPath: '# einmal für jeden davon',
+    arrayB: '# die Controller von Array B',
+    perController: '# einmal für jeden davon',
+    discovery: '# seine Discovery-Einträge (TCP, RoCE)',
+    splitTitle: 'Das Spiegelpaar auf den Arrays auflösen',
+    splitDetail:
+      'Auf den Arrays: das Spiegelpaar beenden, sodass Array A die LUN allein hält, und den Witness dafür entfernen. Die Kopie auf Array B wird nicht mehr genutzt; löschen, sobald sie nicht mehr gebraucht wird.',
+  },
+  sites: {
+    moveTitle: (host, letter) => `${host} an Standort ${letter} umziehen`,
+    moveDetail: (ha) =>
+      `Ein Server nach dem anderen und nur, solange der Cluster gesund ist: Zuerst ziehen seine Gäste um, dann wird er heruntergefahren, umgezogen, am neuen Standort an dieselben Switch-Ports angeschlossen und gestartet. ${ha ? 'Der Wartungsmodus lässt HA die Gäste verschieben und hält sie fern, bis der Server zurück ist.' : 'Ohne HA seine Gäste selbst migrieren.'} Vor dem nächsten Server auf das Quorum warten.`,
+    maintenance: '# seine Gäste ziehen zu den anderen',
+    empty: (host) => `# ${host} im Wartungsmodus, keine Gäste mehr`,
+    migrate: (host) => `# für jeden Gast auf ${host}`,
+    shutdown: (host, letter) => `# auf ${host}; dann an Standort ${letter} umziehen und starten`,
+    back: (host) => `# ${host} zurück, Quorate: Yes`,
   },
   addresses: {
     hosts: '# die neue /etc/hosts (unten) schreiben',
@@ -516,7 +559,7 @@ export const change: Translation<typeof en> = {
     storageNetwork:
       'Das Speichernetz (ein eigenes Netz, oder der Full Mesh und sein Routing): es ändert die Verkabelung und verlegt den Speicherverkehr. Nicht von StrataProx geplant; mit Ceph zieht es auch die Monitore um.',
     sanMirror:
-      'Das SAN wechselt zwischen einem Array und einem gespiegelten Paar (oder einer anderen Spiegelungsfunktion): noch nicht von StrataProx geplant. Die Spiegelung wird zuerst auf den Arrays eingerichtet, dann werden die Pfade zum zweiten Array Server für Server ergänzt.',
+      'Das gespiegelte Paar wechselt zu einer anderen Spiegelungsfunktion: Das bedeutet andere Arrays. Als neues SAN mit eigenem Protokoll oder Namen planen und die Gäste dorthin umziehen.',
     clusterName:
       'Der Cluster-Name: Ein Proxmox-VE-Cluster lässt sich nicht umbenennen. Den alten Namen behalten oder einen neuen Cluster bauen und die Gäste umziehen.',
     downgrade:

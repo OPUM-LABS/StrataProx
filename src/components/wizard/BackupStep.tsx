@@ -8,7 +8,8 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { useProject } from '../../store/projectStore.ts';
 import { Advanced } from '../ui/Advanced.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { Outcomes } from '../ui/Outcomes.tsx';
+import { OutcomeTags } from '../ui/Outcomes.tsx';
+import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { BackupPlanSection } from './BackupPlanSection.tsx';
@@ -75,44 +76,51 @@ export function BackupStep() {
           ]}
         />
 
-        {usesPbs && (
-          <Segmented
-            field="backup.pbsPlacement"
-            label={b.placement}
-            variant="cards"
-            columns={3}
-            value={backup.pbsPlacement}
-            onChange={(pbsPlacement) => update({ pbsPlacement })}
-            options={[
-              {
-                value: 'dedicated',
-                label: b.dedicatedLabel,
-                description: b.dedicatedDescription,
-              },
-              {
-                value: 'vm',
-                label: b.vmLabel,
-                description: b.vmDescription,
-              },
-              {
-                value: 'remote',
-                label: b.remoteLabel,
-                description: b.remoteDescription,
-              },
-            ]}
-          />
-        )}
-
-        {backup.solution !== 'none' && (
-          <Toggle
-            field="backup.offsiteCopy"
-            label={b.offsiteLabel}
-            description={usesPbs ? b.offsitePbs : b.offsiteOther}
-            checked={backup.offsiteCopy}
-            onChange={(offsiteCopy) => update({ offsiteCopy })}
-          />
-        )}
-        <Outcomes items={outcomes.backup} />
+        <SubPanel
+          title={backup.solution === 'none' ? b.noneLabel : solutionLabel[backup.solution]}
+          meta={<OutcomeTags items={outcomes.backup} />}
+        >
+          {usesPbs && (
+            <PanelRow cols={1}>
+              <Segmented
+                field="backup.pbsPlacement"
+                label={b.placement}
+                variant="cards"
+                columns={3}
+                value={backup.pbsPlacement}
+                onChange={(pbsPlacement) => update({ pbsPlacement })}
+                options={[
+                  {
+                    value: 'dedicated',
+                    label: b.dedicatedLabel,
+                    description: b.dedicatedDescription,
+                  },
+                  {
+                    value: 'vm',
+                    label: b.vmLabel,
+                    description: b.vmDescription,
+                  },
+                  {
+                    value: 'remote',
+                    label: b.remoteLabel,
+                    description: b.remoteDescription,
+                  },
+                ]}
+              />
+            </PanelRow>
+          )}
+          {backup.solution !== 'none' && (
+            <PanelRow cols={1}>
+              <Toggle
+                field="backup.offsiteCopy"
+                label={b.offsiteLabel}
+                description={usesPbs ? b.offsitePbs : b.offsiteOther}
+                checked={backup.offsiteCopy}
+                onChange={(offsiteCopy) => update({ offsiteCopy })}
+              />
+            </PanelRow>
+          )}
+        </SubPanel>
       </FormSection>
 
       {usesPbs && <BackupPlanSection />}

@@ -349,6 +349,10 @@ export const change = {
           return `Ceph copies of every object: ${c.from} → ${c.to}`;
         case 'osds':
           return `OSDs on ${c.hosts.join(', ')}`;
+        case 'mirror':
+          return c.to === 'metro'
+            ? 'SAN: one array → mirrored pair'
+            : 'SAN: mirrored pair → one array';
       }
     },
     space: (s: SpaceCheck, tb: (n: number) => string) =>
@@ -359,6 +363,45 @@ export const change = {
         : s.state === 'ok'
           ? `Space: fits. ${tb(s.dataTb)} of data, up to ${tb(s.safeTb)} keeps room to heal after a failure.`
           : `Space: does not fit. ${tb(s.dataTb)} of data, but only ${tb(s.safeTb)} keeps room to heal after a failure${s.full ? ', and Ceph stops writing above 95 %' : ''}. Add disks or servers before you start.`,
+  },
+  mirror: {
+    onHost: (host: string) => `# on ${host}, one server at a time:`,
+    existing:
+      'The LUN or namespace the guests use now becomes the mirrored one: the arrays copy it to the second array while the guests keep running. Wait until the first copy is complete before any server connects to the second array.',
+    pathsTitle: 'Connect every server to the second array',
+    pathsDetail:
+      'One server at a time: its paths to the second array join the same device, so the guests notice nothing. Check the path count before the next server.',
+    zoneFirst: 'First zone every server’s ports to the second array’s ports, on both fabrics.',
+    rescan: '# finds the new paths',
+    pathsBoth: (paths: number) => `# ${paths * 2} paths per LUN: ${paths} to each array`,
+    pathsOne: (paths: number) => `# ${paths} paths per LUN, all to array A`,
+    preferATitle: 'Move all I/O to array A',
+    preferADetail:
+      'On the arrays: set every server to prefer array A, so the paths to array B carry nothing. Check it on each server before any path is removed.',
+    optimizedA: '# only the paths to array A “optimized”',
+    activeA: '# the active group: the paths to array A',
+    unpathsTitle: 'Remove the paths to array B',
+    unpathsDetail:
+      'First unmap the LUN or namespace from every server on array B. Then on each server remove the paths that are left over, so no dead paths remain.',
+    failedPaths: '# the paths to array B now show as failed',
+    perPath: '# once for each of them',
+    arrayB: '# the controllers of array B',
+    perController: '# once for each of them',
+    discovery: '# its discovery entries (TCP, RoCE)',
+    splitTitle: 'Split the mirror pair on the arrays',
+    splitDetail:
+      'On the arrays: end the mirror pair, so array A holds the LUN alone, and remove the witness for it. The copy on array B is no longer used; delete it once you no longer need it.',
+  },
+  sites: {
+    moveTitle: (host: string, letter: string) => `Move ${host} to site ${letter}`,
+    moveDetail: (ha: boolean) =>
+      `One server at a time, and only while the cluster is healthy: its guests move away first, then it is shut down, moved, cabled to the same switch ports at its new site, and started. ${ha ? 'Maintenance mode lets HA move the guests and keeps them away until the server is back.' : 'Without HA, migrate its guests yourself.'} Wait for quorum before the next server.`,
+    maintenance: '# its guests move to the others',
+    empty: (host: string) => `# ${host} in maintenance, no guests left`,
+    migrate: (host: string) => `# for each guest on ${host}`,
+    shutdown: (host: string, letter: string) =>
+      `# on ${host}; then move it to site ${letter} and start it`,
+    back: (host: string) => `# ${host} back, Quorate: Yes`,
   },
   addresses: {
     hosts: '# write the new /etc/hosts (below)',
@@ -522,7 +565,7 @@ export const change = {
     storageNetwork:
       'The storage network (a separate network, or the full mesh and its routing): it changes the cabling and moves the storage traffic. Not planned by StrataProx; with Ceph it moves the monitors too.',
     sanMirror:
-      'The SAN changes between one array and a mirrored pair (or another mirroring feature): not planned by StrataProx yet. The mirror is set up on the arrays first, then the paths to the second array are added one server at a time.',
+      'The mirrored pair changes to another mirroring feature: that means other arrays. Plan it as a new SAN with its own protocol or name, and move the guests to it.',
     clusterName:
       'The cluster name: a Proxmox VE cluster cannot be renamed. Keep the old name, or build a new cluster and move the guests.',
     downgrade:

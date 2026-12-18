@@ -25,7 +25,7 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
   const t = useT();
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <header>
         <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
           {t.common.stepOf(index + 1, steps.length)}

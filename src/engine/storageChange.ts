@@ -1,4 +1,5 @@
 import type { PrimaryStorage, ProjectConfig } from '../model/schema.ts';
+import { isMetro } from '../model/derive.ts';
 import { CEPH_FULL, cephCapacity, osdLayout } from './cephCapacity.ts';
 
 /**
@@ -26,7 +27,9 @@ export type StorageChange =
   /** The copies Ceph keeps of every object. */
   | { area: 'replicas'; from: number; to: number }
   /** OSDs added, removed or replaced on these servers (planned since v1.8). */
-  | { area: 'osds'; hosts: string[] };
+  | { area: 'osds'; hosts: string[] }
+  /** One SAN array becomes a mirrored pair, or the pair one array (v1.12 item 6). */
+  | { area: 'mirror'; to: 'metro' | 'single' };
 
 /**
  * Whether the data fits where it goes, with Ceph's margins: `ok` up to the recommended fill
@@ -55,6 +58,7 @@ export interface StorageDiff {
 export function classOf(change: StorageChange): StorageClass {
   switch (change.area) {
     case 'multipath':
+    case 'mirror':
       return 'settings';
     case 'replicas':
     case 'osds':
@@ -134,14 +138,18 @@ export function diffStorage(before: ProjectConfig, after: ProjectConfig): Storag
     (a.storageTopology === 'full-mesh' && b.meshMode !== a.meshMode)
   )
     unplanned.push('storageNetwork');
-  // One array ↔ a mirrored pair, or another mirroring feature: planned in v1.12 item 6.
+  // One array ↔ a mirrored pair on the same protocol (a new protocol is a new storage, set
+  // up with its pair). Another mirroring feature means other arrays: not planned.
   if (
     b.primary === 'shared-block' &&
     a.primary === 'shared-block' &&
-    (b.sanMirror.mode !== a.sanMirror.mode ||
-      (a.sanMirror.mode === 'metro' && b.sanMirror.vendor !== a.sanMirror.vendor))
-  )
-    unplanned.push('sanMirror');
+    b.sharedBlockProtocol === a.sharedBlockProtocol
+  ) {
+    const was = isMetro(b);
+    const is = isMetro(a);
+    if (was !== is) changes.push({ area: 'mirror', to: is ? 'metro' : 'single' });
+    else if (is && b.sanMirror.vendor !== a.sanMirror.vendor) unplanned.push('sanMirror');
+  }
 
   return {
     changes: changes.map((change) => {

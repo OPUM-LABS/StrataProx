@@ -24,3 +24,26 @@ export function Outcomes({ items }: { items: Outcome[] }) {
     </ul>
   );
 }
+
+const META_TONE: Record<OutcomeTone, string> = {
+  good: 'text-emerald-800 dark:text-emerald-300',
+  warn: 'text-amber-800 dark:text-amber-300',
+  neutral: 'text-slate-600 dark:text-slate-400',
+};
+
+/** The same outcomes as compact, muted metadata tags, e.g. in a sub-panel's header row. */
+export function OutcomeTags({ items }: { items: Outcome[] }) {
+  if (items.length === 0) return null;
+  return (
+    <ul className="ml-auto flex flex-wrap justify-end gap-1.5" aria-live="polite">
+      {items.map((o) => (
+        <li
+          key={o.text}
+          className={`rounded-sm border border-slate-200 px-1.5 py-0.5 text-[11px] leading-4 dark:border-slate-700 ${META_TONE[o.tone]}`}
+        >
+          {o.text}
+        </li>
+      ))}
+    </ul>
+  );
+}

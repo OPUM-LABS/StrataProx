@@ -31,6 +31,9 @@ interface SegmentedProps<T extends string> {
 
 const COLS = { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-2 xl:grid-cols-4' };
 
+/** The one active look of cards and segments: a warm tint, an orange edge, high-contrast text. */
+const ACTIVE = 'bg-accent-500/14 text-slate-900 dark:text-slate-100';
+
 /**
  * Single-choice control built on native radio inputs, so arrow-key navigation and
  * screen-reader semantics come for free.
@@ -64,7 +67,7 @@ export function Segmented<T extends string>({
         className={
           isCards
             ? `grid grid-cols-1 gap-2 ${COLS[columns]}`
-            : `inline-flex w-fit rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950 ${size === 'sm' ? 'flex-nowrap gap-0.5 p-0.5' : 'flex-wrap gap-1 p-1'}`
+            : `inline-flex w-fit divide-x divide-slate-300 overflow-hidden rounded-sm border border-slate-300 bg-white dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-950 ${size === 'sm' ? 'flex-nowrap' : 'flex-wrap'}`
         }
       >
         {options.map((opt) => {
@@ -82,9 +85,9 @@ export function Segmented<T extends string>({
               />
               {isCards ? (
                 <span
-                  className={`flex h-full flex-col gap-1 rounded-lg border px-3.5 py-3 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-500 ${
+                  className={`flex h-full flex-col gap-1 rounded-sm border px-3.5 py-3 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-500 ${
                     checked
-                      ? 'border-accent-500 bg-accent-500/10 dark:bg-accent-500/10'
+                      ? `border-accent-500 ${ACTIVE}`
                       : 'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600'
                   }`}
                 >
@@ -106,10 +109,10 @@ export function Segmented<T extends string>({
               ) : (
                 <span
                   lang={opt.lang}
-                  className={`block rounded-md transition-colors ${size === 'sm' ? 'px-2 py-0.5 text-xs whitespace-nowrap' : 'px-3 py-1 text-sm'} ${mono ? 'font-mono' : ''} peer-focus-visible:outline-2 peer-focus-visible:outline-accent-500 ${
+                  className={`flex items-center transition-colors ${size === 'sm' ? 'h-6 px-2 text-xs' : 'h-8 px-3 text-sm'} whitespace-nowrap ${mono ? 'font-mono' : ''} peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-accent-500 ${
                     checked
-                      ? 'bg-white font-medium text-slate-900 dark:bg-slate-800 dark:text-white'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                      ? `font-medium inset-ring inset-ring-accent-500 ${ACTIVE}`
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100'
                   }`}
                 >
                   {opt.label}

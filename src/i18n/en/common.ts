@@ -51,6 +51,8 @@ export const common = {
     sdn: 'Software-defined networking: guest networks (zones, VNets) managed for the whole cluster in the web interface.',
   },
   /** Opens the explanation of a term. */
+  /** Before the glossary tips beside a section title. */
+  termsLabel: 'Explained:',
   termName: {
     qdevice: 'QDevice',
     quorum: 'Quorum',

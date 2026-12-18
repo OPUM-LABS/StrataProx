@@ -11,6 +11,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
+import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { useOutcomes } from './useOutcomes.ts';
@@ -71,49 +72,48 @@ export function ClusterStep() {
         <Outcomes items={outcomes.ha} />
 
         {showQDevice && (
-          <Segmented
-            field="cluster.qdevice"
-            label={c.qdeviceAvailable}
-            value={cluster.qdevice}
-            onChange={(qdevice) => update({ qdevice })}
-            options={[
-              { value: 'available', label: c.qdeviceYes },
-              { value: 'none', label: c.qdeviceNo },
-            ]}
-            hint={d.isEvenNodeCount ? c.qdeviceHintEven : c.qdeviceHintOdd}
-          />
-        )}
-
-        {showQDevice && cluster.qdevice === 'available' && (
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field
-              field="cluster.qdeviceAddress"
-              label={c.qdeviceAddress}
-              hint={c.qdeviceAddressHint}
-            >
-              {(id, hint) => (
-                <ValidatedInput
-                  id={id}
-                  describedBy={hint}
-                  value={cluster.qdeviceAddress}
-                  parse={parseQdeviceAddress}
-                  onCommit={(qdeviceAddress) => update({ qdeviceAddress })}
-                  placeholder={c.qdeviceAddressPlaceholder}
-                  mono
-                />
+          <SubPanel title={t.common.termName.qdevice}>
+            <PanelRow note={d.isEvenNodeCount ? c.qdeviceHintEven : c.qdeviceHintOdd}>
+              <Segmented
+                field="cluster.qdevice"
+                label={c.qdeviceAvailable}
+                value={cluster.qdevice}
+                onChange={(qdevice) => update({ qdevice })}
+                options={[
+                  { value: 'available', label: c.qdeviceYes },
+                  { value: 'none', label: c.qdeviceNo },
+                ]}
+              />
+              {cluster.qdevice === 'available' && (
+                <Field
+                  field="cluster.qdeviceAddress"
+                  label={c.qdeviceAddress}
+                  hint={c.qdeviceAddressHint}
+                >
+                  {(id, hint) => (
+                    <ValidatedInput
+                      id={id}
+                      describedBy={hint}
+                      value={cluster.qdeviceAddress}
+                      parse={parseQdeviceAddress}
+                      onCommit={(qdeviceAddress) => update({ qdeviceAddress })}
+                      placeholder={c.qdeviceAddressPlaceholder}
+                      mono
+                    />
+                  )}
+                </Field>
               )}
-            </Field>
-          </div>
-        )}
-
-        {showQDevice && (
-          <a
-            href="#/output/qdevice"
-            onClick={() => window.scrollTo({ top: 0 })}
-            className="w-fit text-sm font-medium text-accent-700 hover:underline dark:text-accent-400"
-          >
-            {c.qdeviceGuide}
-          </a>
+            </PanelRow>
+            <PanelRow cols={1}>
+              <a
+                href="#/output/qdevice"
+                onClick={() => window.scrollTo({ top: 0 })}
+                className="w-fit text-sm font-medium text-accent-700 hover:underline dark:text-accent-400"
+              >
+                {c.qdeviceGuide}
+              </a>
+            </PanelRow>
+          </SubPanel>
         )}
       </FormSection>
 
@@ -141,29 +141,30 @@ export function ClusterStep() {
             ]}
           />
           {twoSites && (
-            <Field
-              field="cluster.sites.inA"
-              label={c.sites.inA}
-              hint={c.sites.split(
-                serversAt(config, 0)
-                  .map((n) => hostName(n))
-                  .join(', '),
-                serversAt(config, 1)
-                  .map((n) => hostName(n))
-                  .join(', '),
-              )}
-            >
-              {(id, hint) => (
-                <NumberStepper
-                  id={id}
-                  describedBy={hint}
-                  value={serversAtA(config)}
-                  min={1}
-                  max={cluster.nodeCount - 1}
-                  onChange={(inA) => update({ sites: { ...cluster.sites, inA } })}
-                />
-              )}
-            </Field>
+            <SubPanel title={c.sites.two}>
+              <PanelRow
+                note={c.sites.split(
+                  serversAt(config, 0)
+                    .map((n) => hostName(n))
+                    .join(', '),
+                  serversAt(config, 1)
+                    .map((n) => hostName(n))
+                    .join(', '),
+                )}
+              >
+                <Field field="cluster.sites.inA" label={c.sites.inA}>
+                  {(id) => (
+                    <NumberStepper
+                      id={id}
+                      value={serversAtA(config)}
+                      min={1}
+                      max={cluster.nodeCount - 1}
+                      onChange={(inA) => update({ sites: { ...cluster.sites, inA } })}
+                    />
+                  )}
+                </Field>
+              </PanelRow>
+            </SubPanel>
           )}
         </FormSection>
       )}

@@ -100,10 +100,16 @@ describe('mirrored SAN arrays (metro pair, v1.12 item 4)', () => {
     expect(hit(metro(), 'storage.metro-paths')).toBeUndefined();
   });
 
-  it('leaves adding or removing the pair on a running cluster to item 6', () => {
+  it('plans adding or removing the pair; another vendor stays unplanned', () => {
     const before = cleanConfig({ storage: { primary: 'shared-block', sharedBlockProtocol: 'fc' } });
     const after = structuredClone(before);
     after.storage.sanMirror.mode = 'metro';
-    expect(diffStorage(before, after).unplanned).toContain('sanMirror');
+    expect(diffStorage(before, after).changes.map((c) => c.change)).toEqual([
+      { area: 'mirror', to: 'metro' },
+    ]);
+    const other = structuredClone(after);
+    other.storage.sanMirror.vendor = 'ibm-hyperswap';
+    after.storage.sanMirror.vendor = 'huawei-hypermetro';
+    expect(diffStorage(after, other).unplanned).toContain('sanMirror');
   });
 });

@@ -38,6 +38,7 @@ export const common: Translation<typeof en> = {
       'Eine weitere Kopie der Backups in einem anderen Gebäude, damit Feuer oder Ransomware nicht beide zerstören.',
     sdn: 'Software-defined Networking: Gastnetze (Zonen, VNets) für den ganzen Cluster in der Weboberfläche verwaltet.',
   },
+  termsLabel: 'Erklärt:',
   termName: {
     qdevice: 'QDevice',
     quorum: 'Quorum',
