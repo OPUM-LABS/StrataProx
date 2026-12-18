@@ -62,6 +62,27 @@ export interface ChangeDiff {
 const UPDATE_PHASES = new Set(['ha', 'backup', 'security', 'alerts']);
 
 const isCluster = (c: ProjectConfig) => c.cluster.deployment === 'cluster';
+
+/** The storage protocol in use, for a SAN or NAS. */
+function protocolOf(c: ProjectConfig): string {
+  return c.storage.primary === 'shared-block'
+    ? c.storage.sharedBlockProtocol
+    : c.storage.sharedFileProtocol;
+}
+
+/**
+ * The guests' storage as the generated plan names it in Proxmox VE: a SAN or NAS added next
+ * to one of the same kind gets the protocol as a suffix (v1.10 item 4).
+ */
+function storageId(c: ProjectConfig, suffix: string | null): string {
+  const base = {
+    'zfs-replication': 'local-zfs',
+    ceph: CEPH_POOL,
+    'shared-block': 'san-lvm',
+    'shared-file': 'nas-vm',
+  }[c.storage.primary];
+  return suffix && c.storage.primary.startsWith('shared') ? `${base}-${suffix}` : base;
+}
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** What a step does: its commands and files (texts aside). */
@@ -431,6 +452,7 @@ export function buildChangePlan(
     ...disks,
     ...replicaSteps(),
     ...sharedSteps(),
+    ...moveSteps(),
     ...qdeviceOn,
     ...updates,
   ];
@@ -1270,8 +1292,7 @@ export function buildChangePlan(
       return [out];
     });
     if (steps[0]) steps[0].detail += ` ${replacing ? x.nextTo : x.newStorage}`;
-    const name =
-      st.primary === 'shared-block' ? rename('san-lvm ').trim() : rename('nas-vm ').trim();
+    const name = storageId(target, replacing ? suffix : null);
     steps.push(
       step('change.shared.check', 'storage', x.checkTitle(name), x.checkDetail, [
         `pvesm status --storage ${name}   ${x.active}`,
@@ -1279,6 +1300,54 @@ export function buildChangePlan(
       ]),
     );
     return steps;
+  }
+
+  /**
+   * Guests moved to the new storage (v1.10 item 5). StrataProx does not know the guests by
+   * ID, so the plan lists them on the old storage and gives the move for one guest, to repeat
+   * one guest at a time. VMs move while running; containers stop for their move. The old copy
+   * stays (`--delete 0`, decision (b)) until the guest is checked; a clean-up step at the end
+   * frees the old volumes.
+   */
+  function moveSteps(): PlanStep[] {
+    const moves = diff.items.flatMap((i) =>
+      i.kind === 'storage' && i.class === 'move' ? [i.change] : [],
+    );
+    if (moves.length === 0) return [];
+    const x = t.moves;
+    const replacing = moves.some((c) => c.area === 'blockProtocol' || c.area === 'fileProtocol');
+    const from = storageId(before, null);
+    const to = storageId(target, replacing ? protocolOf(target) : null);
+    const fromZfs = before.storage.primary === 'zfs-replication';
+    const toZfs = target.storage.primary === 'zfs-replication';
+    const other = nodes[1]?.hostname ?? '<server>';
+    return [
+      step('change.moves.list', 'storage', x.listTitle(from), x.listDetail, [
+        `pvesm list ${from}   ${x.volumes}`,
+        `pvesh get /cluster/resources --type vm   ${x.which}`,
+      ]),
+      step('change.moves.guest', 'storage', x.guestTitle(from, to), x.guestDetail, [
+        ...(fromZfs ? [`pvesr list   ${x.jobs}`, `pvesr delete <VMID>-0   ${x.jobDelete}`] : []),
+        x.vm,
+        `qm config <VMID> | grep '${from}:'   ${x.disks}`,
+        `qm disk move <VMID> <DISK> ${to} --delete 0   ${x.perDisk}`,
+        `qm config <VMID> | grep '${to}:'   ${x.check}`,
+        x.ct,
+        `pct shutdown <CTID>`,
+        `pct move-volume <CTID> <VOLUME> ${to} --delete 0   ${x.perVolume}`,
+        `pct start <CTID>`,
+        `pct config <CTID> | grep '${to}:'   ${x.check}`,
+        ...(toZfs
+          ? [`pvesr create-local-job <VMID>-0 ${other} --schedule "*/15"   ${x.jobCreate}`]
+          : []),
+      ]),
+      step('change.moves.cleanup', 'storage', x.cleanupTitle(from), x.cleanupDetail, [
+        `pvesm list ${from}   ${x.left}`,
+        `qm disk unlink <VMID> --idlist unused0   ${x.unlink}`,
+        `pct set <CTID> --delete unused0   ${x.unlink}`,
+        `pvesm list ${from}   ${x.empty}`,
+      ]),
+    ];
   }
 
   function cephStep(

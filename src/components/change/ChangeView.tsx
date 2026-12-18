@@ -68,13 +68,13 @@ const RISKS: readonly NetworkRisk[] = ['cluster', 'server', 'none'];
 /** Whether the change plan covers a storage change yet (v1.10 items 3–6). */
 function storagePlan(
   c: StorageChange,
-  x: { planned: string; addedOnly: string; pending: string },
+  x: { planned: string; movesPlanned: string; setupPending: string },
 ): string {
-  if (c.area === 'osds' || c.area === 'replicas' || c.area === 'multipath') return x.planned;
-  if (c.area === 'blockProtocol' || c.area === 'fileProtocol') return x.addedOnly;
-  if (c.area === 'primary' && (c.to === 'shared-block' || c.to === 'shared-file'))
-    return x.addedOnly;
-  return x.pending;
+  if (c.area === 'primary' && (c.to === 'ceph' || c.to === 'zfs-replication'))
+    return x.setupPending;
+  return c.area === 'primary' || c.area === 'blockProtocol' || c.area === 'fileProtocol'
+    ? x.movesPlanned
+    : x.planned;
 }
 
 const CLASSES: StorageClass[] = ['move', 'rewrite', 'settings'];

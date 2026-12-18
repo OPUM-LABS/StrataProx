@@ -80,6 +80,31 @@ export const change = {
       'Connect or remove the paths at the SAN and the fabric first (cables, zoning, target portals); multipathd picks them up by itself. The guests keep running all the while.',
     paths: (n: number) => `# ${n} paths per LUN, each active ready running`,
   },
+  moves: {
+    listTitle: (from: string) => `List the guests on ${from}`,
+    listDetail:
+      'StrataProx does not know your guests by ID: these two lists show which guests have disks on the old storage, whether each is a VM or a container, and where it runs. Move them in the next step, one at a time.',
+    volumes: '# every disk on the old storage, with its VMID',
+    which: '# qemu = VM, lxc = container, and the server each runs on',
+    guestTitle: (from: string, to: string) => `Move each guest from ${from} to ${to}`,
+    guestDetail:
+      'One guest at a time, on the server it runs on: a VM moves while it runs, a container stops for its move. The old copy stays as an unused disk until the clean-up step, so a failed move costs nothing: the guest still runs from the old storage. Check each guest before the next.',
+    jobs: '# the replication jobs: one per guest',
+    jobDelete: '# before its disks leave ZFS; also removes its replica on the other server',
+    vm: '# a VM:',
+    disks: '# its disks on the old storage: scsi0, virtio1, efidisk0 …',
+    perDisk: '# once per disk; the VM keeps running',
+    check: '# every disk on the new storage, and the guest works',
+    ct: '# a container:',
+    perVolume: '# rootfs, mp0 …: once per volume',
+    jobCreate: '# replication again, now from the new ZFS disks',
+    cleanupTitle: (from: string) => `Free the old copies on ${from}`,
+    cleanupDetail:
+      'Only once every guest runs from the new storage and has been checked: the old copies are the way back until then. Each guest lists its old disks as unused0, unused1 …; removing them frees the space.',
+    left: '# what is left on the old storage',
+    unlink: '# once per unused disk: removes it from the old storage',
+    empty: '# empty now',
+  },
   replicas: {
     title: (from: number, to: number) => `Ceph: ${from} → ${to} copies of every object`,
     detail: (more: boolean): string =>
@@ -280,8 +305,10 @@ export const change = {
       move: 'Guest disks move to other storage, one guest at a time, the old copy kept until the guest is checked.',
     } satisfies Record<StorageClass, string>,
     planned: 'Planned below.',
-    addedOnly: 'The new storage is planned below; moving the guests to it is not planned yet.',
-    pending: 'Not planned by StrataProx yet: do it by hand for now.',
+    movesPlanned:
+      'Planned below: the new storage, the guests moved one at a time, then the old copies freed. Removing the old storage itself is not planned yet.',
+    setupPending:
+      'The guest moves are planned below; setting up the new storage is not planned yet: do it by hand before the first guest moves.',
     describe: (c: StorageChange, primary: Record<string, string>) => {
       const proto = { iscsi: 'iSCSI', fc: 'Fibre Channel', nfs: 'NFS', smb: 'SMB' } as Record<
         string,

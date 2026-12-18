@@ -79,6 +79,32 @@ export const change: Translation<typeof en> = {
       'Die Pfade zuerst am SAN und in der Fabric anschließen oder entfernen (Kabel, Zoning, Target-Portale); multipathd übernimmt sie selbst. Die Gäste laufen die ganze Zeit weiter.',
     paths: (n) => `# ${n} Pfade pro LUN, jeder active ready running`,
   },
+  moves: {
+    listTitle: (from) => `Die Gäste auf ${from} auflisten`,
+    listDetail:
+      'StrataProx kennt deine Gäste nicht mit ID: diese zwei Listen zeigen, welche Gäste Disks auf dem alten Speicher haben, ob jeder eine VM oder ein Container ist und wo er läuft. Im nächsten Schritt einen nach dem anderen verschieben.',
+    volumes: '# jede Disk auf dem alten Speicher, mit ihrer VMID',
+    which: '# qemu = VM, lxc = Container, und der Server, auf dem jeder läuft',
+    guestTitle: (from, to) => `Jeden Gast von ${from} nach ${to} verschieben`,
+    guestDetail:
+      'Ein Gast nach dem anderen, auf dem Server, auf dem er läuft: eine VM zieht im laufenden Betrieb um, ein Container hält dafür an. Die alte Kopie bleibt bis zum Aufräumschritt als ungenutzte Disk, ein misslungener Umzug kostet also nichts: der Gast läuft weiter vom alten Speicher. Jeden Gast prüfen, bevor der nächste kommt.',
+    jobs: '# die Replikationsjobs: einer pro Gast',
+    jobDelete:
+      '# bevor seine Disks ZFS verlassen; entfernt auch sein Replikat auf dem anderen Server',
+    vm: '# eine VM:',
+    disks: '# ihre Disks auf dem alten Speicher: scsi0, virtio1, efidisk0 …',
+    perDisk: '# einmal pro Disk; die VM läuft weiter',
+    check: '# jede Disk auf dem neuen Speicher, und der Gast funktioniert',
+    ct: '# ein Container:',
+    perVolume: '# rootfs, mp0 …: einmal pro Volume',
+    jobCreate: '# wieder Replikation, jetzt von den neuen ZFS-Disks',
+    cleanupTitle: (from) => `Die alten Kopien auf ${from} freigeben`,
+    cleanupDetail:
+      'Erst wenn jeder Gast vom neuen Speicher läuft und geprüft ist: bis dahin sind die alten Kopien der Weg zurück. Jeder Gast führt seine alten Disks als unused0, unused1 …; sie zu entfernen, gibt den Platz frei.',
+    left: '# was auf dem alten Speicher übrig ist',
+    unlink: '# einmal pro ungenutzter Disk: entfernt sie vom alten Speicher',
+    empty: '# jetzt leer',
+  },
   replicas: {
     title: (from, to) => `Ceph: ${from} → ${to} Kopien jedes Objekts`,
     detail: (more) =>
@@ -281,8 +307,10 @@ export const change: Translation<typeof en> = {
       move: 'Gast-Disks ziehen auf anderen Speicher um, ein Gast nach dem anderen; die alte Kopie bleibt, bis der Gast geprüft ist.',
     },
     planned: 'Unten geplant.',
-    addedOnly: 'Der neue Speicher ist unten geplant; die Gäste dorthin zu verschieben, noch nicht.',
-    pending: 'Noch nicht von StrataProx geplant: vorerst von Hand erledigen.',
+    movesPlanned:
+      'Unten geplant: der neue Speicher, die Gäste einer nach dem anderen verschoben, dann die alten Kopien freigegeben. Den alten Speicher selbst zu entfernen, ist noch nicht geplant.',
+    setupPending:
+      'Das Verschieben der Gäste ist unten geplant; den neuen Speicher einzurichten noch nicht: von Hand erledigen, bevor der erste Gast umzieht.',
     describe: (c, primary) => {
       const proto = { iscsi: 'iSCSI', fc: 'Fibre Channel', nfs: 'NFS', smb: 'SMB' } as Record<
         string,

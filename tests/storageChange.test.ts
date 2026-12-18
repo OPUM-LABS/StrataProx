@@ -191,3 +191,68 @@ describe('shared storage added or replaced (v1.10 item 4)', () => {
     expect(s.commands).toContain(`# ${target.storage.multipathPaths} paths per LUN`);
   });
 });
+
+describe('guests moved to the new storage (v1.10 item 5)', () => {
+  const change = (before: ProjectConfig, target: ProjectConfig) =>
+    buildChangePlan(target, { name: 'test', startedAt: NOW.toISOString(), before }).change;
+  const toCeph = () => {
+    const before = sample('homelab-2-node');
+    expect(before.storage.primary).toBe('zfs-replication');
+    const target = structuredClone(before);
+    target.storage.primary = 'ceph';
+    return change(before, target);
+  };
+
+  it('lists the guests, moves one at a time with the old copy kept, frees it last', () => {
+    const steps = toCeph();
+    const ids = steps.map((s) => s.id);
+    expect(ids.filter((id) => id.startsWith('change.moves.'))).toEqual([
+      'change.moves.list',
+      'change.moves.guest',
+      'change.moves.cleanup',
+    ]);
+    expect(steps.find((s) => s.id === 'change.moves.list')!.commands).toContain(
+      'pvesm list local-zfs',
+    );
+    const guest = steps.find((s) => s.id === 'change.moves.guest')!;
+    expect(guest.title).toBe('Move each guest from local-zfs to vm-pool');
+    const lines = guest.commands!.split('\n');
+    const at = (re: RegExp) => lines.findIndex((l) => re.test(l));
+    // From ZFS: the replication job goes before the disks leave.
+    expect(at(/^pvesr delete <VMID>-0/)).toBeLessThan(at(/^qm disk move/));
+    expect(lines[at(/^qm disk move/)]).toMatch(/^qm disk move <VMID> <DISK> vm-pool --delete 0 /);
+    expect(at(/^pct shutdown/)).toBeLessThan(
+      at(/^pct move-volume <CTID> <VOLUME> vm-pool --delete 0/),
+    );
+    expect(at(/^pct start/)).toBeGreaterThan(at(/^pct move-volume/));
+    expect(guest.commands).not.toContain('pvesr create-local-job');
+    const cleanup = steps.find((s) => s.id === 'change.moves.cleanup')!;
+    expect(cleanup.commands).toContain('qm disk unlink <VMID> --idlist unused0');
+    expect(cleanup.detail).toMatch(/Only once every guest/);
+  });
+
+  it('to ZFS: replication set up again after the move', () => {
+    const before = sample('ceph-3-node');
+    const target = structuredClone(before);
+    target.storage.primary = 'zfs-replication';
+    const guest = change(before, target).find((s) => s.id === 'change.moves.guest')!;
+    expect(guest.title).toBe('Move each guest from vm-pool to local-zfs');
+    expect(guest.commands).not.toContain('pvesr delete');
+    expect(guest.commands).toContain('pvesr create-local-job <VMID>-0 pve2 --schedule "*/15"');
+  });
+
+  it('a new protocol: from the old storage to the one added next to it', () => {
+    const before = sample('san-4-node');
+    const target = structuredClone(before);
+    target.storage.sharedBlockProtocol = 'fc';
+    const guest = change(before, target).find((s) => s.id === 'change.moves.guest')!;
+    expect(guest.title).toBe('Move each guest from san-lvm to san-lvm-fc');
+  });
+
+  it('nothing moves for settings or rewrites', () => {
+    const before = sample('ceph-3-node');
+    const target = structuredClone(before);
+    target.storage.ceph.replicas = 2;
+    expect(change(before, target).some((s) => s.id.startsWith('change.moves.'))).toBe(false);
+  });
+});
