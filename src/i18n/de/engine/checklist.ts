@@ -32,8 +32,19 @@ export const checklist: Translation<typeof en> = {
   // ---------------------------------------------------------------- prep
   'prep.firmware': {
     title: 'BIOS/UEFI-, BMC- und NIC/HBA-Firmware aktualisieren',
-    detail:
-      'Alle Knoten vor der Installation auf denselben, aktuellen Firmware-Stand bringen. Das BMC/IPMI für den Out-of-Band-Zugriff in einem separaten Management-Netz einrichten.',
+    detail: (oob) =>
+      `Alle Knoten vor der Installation auf denselben, aktuellen Firmware-Stand bringen. ${oob}`,
+    oobNone:
+      'Das BMC/IPMI für den Out-of-Band-Zugriff in einem separaten Management-Netz einrichten.',
+    oobSeparate: (subnet) =>
+      `Jeden BMC- und Management-Port unten mit dem Management-Switch verkabeln und ihm seine Adresse in ${subnet} geben; die Werkspasswörter ändern.`,
+    oobShared: (subnet, vlan) =>
+      `Jeden BMC- und Management-Port unten mit den Cluster-Switches verkabeln, ${vlan === null ? 'untagged' : `in VLAN ${vlan}`}, und ihm seine Adresse in ${subnet} geben; die Werkspasswörter ändern.`,
+    toOobSwitch: 'Management-Switch',
+    toSwitch: (letter, single) => (single ? 'Switch' : `Switch ${letter}`),
+    inBand: 'In-Band, kein Kabel',
+    listingTitle: 'Out-of-Band-Adressen',
+    columns: ['Gerät', 'Port', 'Adresse', 'verkabelt mit'],
   },
   'prep.virtualization': {
     title: (iommu: boolean) =>
@@ -73,6 +84,7 @@ export const checklist: Translation<typeof en> = {
         `${name}: ${total} Port${total === 1 ? '' : 's'} (${speeds})`,
       switchName: (letter, single) => (single ? 'Switch' : `Switch ${letter}`),
       native: 'nativ',
+      oob: (n) => `${n}× 1 GbE Out-of-Band, siehe Firmware-Schritt`,
     },
     csvHeader: [
       'Switch',

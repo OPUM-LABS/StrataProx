@@ -36,6 +36,11 @@ export const bom = {
   tenGigCable: '10 GbE cable: Cat 6A (RJ45), DAC or fibre',
   toSwitch: 'server to switch, one per port',
   toSwitchFast: 'server to switch, one per port; fibre needs 2 transceivers per cable',
+  oobPorts: (n: number) => `plus ${n} out-of-band port${n === 1 ? '' : 's'} (BMCs, controllers)`,
+  oobSwitch: 'Management switch, 1 GbE',
+  oobSwitchReason: (ports: number) =>
+    `out-of-band management: ${ports} port${ports === 1 ? '' : 's'} (BMCs, storage controllers, switch management), plus an uplink`,
+  oobCableReason: 'out-of-band management: one per BMC or management port',
   peerLink: 'Peer link cable between the switches',
   peerLinkReason: 'MLAG/stacking; at least 2, speed as the switch vendor advises',
   meshCable: (speed: string) => `DAC cable, ${speed}`,

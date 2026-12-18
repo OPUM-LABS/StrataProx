@@ -89,6 +89,39 @@ export const networkRules: Rule[] = [
         : null,
   },
   {
+    // Out-of-band management (network.oob): the way back in when a server's network is gone.
+    id: 'network.oob-none',
+    category: 'network',
+    step: 'network',
+    field: 'network.oob.placement',
+    docs: DOCS.networkChoice,
+    evaluate: ({ config, t }) =>
+      config.network.oob.placement === 'none'
+        ? {
+            severity: 'info',
+            title: t.network['network.oob-none'].title,
+            detail: t.network['network.oob-none'].detail,
+            inputs: { oob: 'none' },
+          }
+        : null,
+  },
+  {
+    id: 'network.oob-shared',
+    category: 'network',
+    step: 'network',
+    field: 'network.oob.placement',
+    docs: DOCS.networkChoice,
+    evaluate: ({ config, t }) =>
+      config.network.oob.placement === 'shared'
+        ? {
+            severity: 'info',
+            title: t.network['network.oob-shared'].title,
+            detail: t.network['network.oob-shared'].detail,
+            inputs: { oob: 'shared' },
+          }
+        : null,
+  },
+  {
     id: 'network.no-vlan',
     category: 'network',
     step: 'network',

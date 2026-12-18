@@ -1,3 +1,5 @@
+import { oobPlan, type OobPort } from './oobPlan.ts';
+import { switchCount, switchLetter } from './switchFailure.ts';
 import { cephStorage, hasCeph, planStorages, type PlanStorage } from '../model/extraStorage.ts';
 import type { Derived } from '../model/derive.ts';
 import {
@@ -112,10 +114,35 @@ const STEPS: StepDef[] = [
   {
     id: 'prep.firmware',
     phase: 'prep',
-    build: ({ t }) => ({
-      title: t['prep.firmware'].title,
-      detail: t['prep.firmware'].detail,
-    }),
+    build: ({ c, t, locale }) => {
+      const f = t['prep.firmware'];
+      const oob = oobPlan(c, locale);
+      if (oob.placement === 'none') return { title: f.title, detail: f.detail(f.oobNone) };
+      // Out-of-band management (network.oob): where each BMC and management port goes.
+      const where = (p: OobPort) =>
+        !p.cabled
+          ? f.inBand
+          : p.switch === null
+            ? f.toOobSwitch
+            : f.toSwitch(switchLetter(p.switch), switchCount(c) === 1);
+      const rows = [
+        [...f.columns],
+        ...oob.ports.map((p) => [p.device, p.port, p.address ?? '—', where(p)]),
+      ];
+      const widths = [0, 1, 2].map((i) => Math.max(...rows.map((r) => r[i]!.length)));
+      return {
+        title: f.title,
+        detail: f.detail(
+          oob.placement === 'separate'
+            ? f.oobSeparate(oob.subnet)
+            : f.oobShared(oob.subnet, oob.vlan),
+        ),
+        commands: rows
+          .map((r) => r.map((cell, i) => (i < 3 ? cell.padEnd(widths[i]! + 2) : cell)).join(''))
+          .join('\n'),
+        listing: { title: f.listingTitle, download: 'strataprox-oob-addresses.txt' },
+      };
+    },
   },
   {
     id: 'prep.virtualization',

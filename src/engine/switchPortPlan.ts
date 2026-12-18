@@ -4,6 +4,7 @@ import { namedNics } from '../model/nicNames.ts';
 import type { NicSpeed, ProjectConfig } from '../model/schema.ts';
 import type { Link, NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
+import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 import { switchCabling, switchCount, switchLetter, uplinksOf } from './switchFailure.ts';
 
 /**
@@ -41,8 +42,11 @@ export interface SwitchPorts {
   index: number;
   letter: string;
   rows: SwitchPortRow[];
-  /** Ports used per speed, slowest first. */
+  /** Ports used per speed, slowest first (server ports). */
   bySpeed: { speed: NicSpeed; count: number }[];
+  /** Out-of-band ports on this switch (`network.oob.placement` 'shared'), 1 GbE each. */
+  oob: number;
+  /** Ports used in all: the server ports and the out-of-band ones. */
   total: number;
 }
 
@@ -73,12 +77,14 @@ function linkVlans(
 export function switchPortPlan(config: ProjectConfig, plan: NetworkPlan): SwitchPortPlan {
   const cabling = switchCabling(config, plan);
   const uplinks = uplinksOf(plan);
+  const oob = oobPlan(config);
   const vlansOf = new Map(uplinks.map((l) => [l.name, linkVlans(config, plan, l)]));
   const switches: SwitchPorts[] = Array.from({ length: switchCount(config) }, (_, index) => ({
     index,
     letter: switchLetter(index),
     rows: [],
     bySpeed: [],
+    oob: 0,
     total: 0,
   }));
 
@@ -112,7 +118,8 @@ export function switchPortPlan(config: ProjectConfig, plan: NetworkPlan): Switch
     sw.bySpeed = [...counts]
       .map(([speed, count]) => ({ speed, count }))
       .sort((a, b) => NIC_SPEED_GBPS[a.speed] - NIC_SPEED_GBPS[b.speed]);
-    sw.total = sw.rows.length;
+    sw.oob = oobOnSwitch(oob, sw.index).length;
+    sw.total = sw.rows.length + sw.oob;
   }
   return { switches, available: config.network.switch.portsPerSwitch };
 }
@@ -154,6 +161,8 @@ export interface SwitchPortTexts {
   switchName: (letter: string, single: boolean) => string;
   /** Untagged on the switch's native VLAN (no VLAN number in the plan). */
   native: string;
+  /** Out-of-band ports on the switch (listed with the firmware step). */
+  oob: (n: number) => string;
 }
 
 /** The port plan as aligned text tables, one per switch (for the plan, Markdown and PDF). */
@@ -176,7 +185,10 @@ export function switchPortTables(p: SwitchPortPlan, t: SwitchPortTexts): string 
       const widths = table[0]!.map((_, c) => Math.max(...table.map((row) => row[c]!.length)));
       const line = (row: string[]) =>
         row.map((cell, c) => (c === row.length - 1 ? cell : cell.padEnd(widths[c]!))).join('  ');
-      const speeds = sw.bySpeed.map((b) => `${b.count}× ${NIC_SPEED_LABEL[b.speed]}`).join(', ');
+      const speeds = [
+        ...sw.bySpeed.map((b) => `${b.count}× ${NIC_SPEED_LABEL[b.speed]}`),
+        ...(sw.oob ? [t.oob(sw.oob)] : []),
+      ].join(', ');
       return [
         `# ${t.heading(t.switchName(sw.letter, single), sw.total, speeds)}`,
         ...table.map(line),

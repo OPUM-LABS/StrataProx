@@ -119,5 +119,15 @@ export const network: Translation<typeof en> = {
     fillTarget: (nearfull) =>
       `Hält den Normalbetrieb unter der Nearfull-Warnung von ${nearfull}, mit Reserve für Wachstum und Rebalancing.`,
   },
+  oob: {
+    switchName: (letter, single) => (single ? 'Switch' : `Switch ${letter}`),
+    bmc: 'BMC',
+    mgmt: 'Management',
+    inBand: 'In-Band (VLAN-Interface)',
+    controller: (c) => `Controller ${c}`,
+    nas: (id) => `NAS ${id}`,
+    san: (id, array) => `SAN ${id}${array ? ` (Array ${array})` : ''}`,
+    backupHost: { pbs: 'Proxmox Backup Server', veeam: 'Veeam-Server' },
+  },
   nicGroup: (count, speed) => `${count}× ${speed}`,
 };

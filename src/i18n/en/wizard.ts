@@ -161,7 +161,25 @@ export const wizard = {
     lacpDescription:
       'Enables bond-mode 802.3ad. Without it, bonds fall back to active-backup (failover only).',
     portsPerSwitch: 'Free ports per switch',
-    portsPerSwitchHint: 'Optional. For the servers only; leave empty if not known yet.',
+    portsPerSwitchHint:
+      'Optional. For the servers (and out-of-band ports on these switches); leave empty if not known yet.',
+    oobTitle: 'Out-of-band management',
+    oobDescription:
+      'The BMCs of the servers (iDRAC, iLO, IPMI) and the management ports of storage controllers and switches. Proxmox VE does not need them to run, but they are the way back in when a server’s network is gone.',
+    oobLabel: 'Where do the BMCs and management ports go?',
+    oobSeparate: 'Management switch of its own',
+    oobSeparateDescription: 'A small 1 GbE switch. Stays reachable when a cluster switch fails.',
+    oobShared: 'On the cluster switches',
+    oobSharedDescription:
+      'A VLAN of its own on the switches the servers use. No extra switch, but a failed switch takes the console of the servers on it.',
+    oobNone: 'Not planned',
+    oobNoneDescription:
+      'No out-of-band network. A server without network can then only be fixed on site.',
+    oobSubnet: 'Out-of-band subnet',
+    oobSubnetHint:
+      'Each BMC keeps its server’s host number; other devices take free numbers from .2.',
+    oobVlan: 'Out-of-band VLAN',
+    oobVlanHint: 'On the cluster switches; empty = untagged.',
     redundantLabel: 'Redundant switches (MLAG / MC-LAG / stacking)',
     redundantDescription:
       'Two switches that can form one LACP bond across both. Removes the switch as a single point of failure.',
@@ -233,8 +251,13 @@ export const wizard = {
       storageShared: 'Storage shares the VM link',
       fullMesh: 'Full mesh for storage',
       switchRedundant: 'Survives a switch failure',
+      oobPorts: (ports: number) =>
+        `${ports} out-of-band port${ports === 1 ? '' : 's'}, addresses in the checklist`,
+      oobSeparate: 'Console and power stay reachable when a cluster switch fails',
+      oobShared: 'A switch failure also takes the console of the servers on it',
+      oobNone: 'A server without network can only be fixed on site',
       switchPorts: (ports: number, switches: number) =>
-        `${ports} server port${ports === 1 ? '' : 's'} ${switches === 1 ? 'on the switch' : 'per switch'}`,
+        `${ports} port${ports === 1 ? '' : 's'} ${switches === 1 ? 'on the switch' : 'per switch'}`,
       switchPortsShort: (needed: number, free: number) =>
         `Needs ${needed} ports, only ${free} free`,
       switchSingle: 'One switch: all servers depend on it',

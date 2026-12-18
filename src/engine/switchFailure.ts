@@ -5,6 +5,7 @@ import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import type { Link, NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
+import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 
 /**
  * Which switch every uplink port goes to, and what a switch failure does to the cluster.
@@ -202,6 +203,11 @@ export function simulateSwitchFailure(
     else if (failed === STORAGE_SWITCH)
       add('critical', t.storageHostDown(stored.join(', '), letter));
   }
+  // Out-of-band management on the cluster switches: the BMCs on this one are out of reach.
+  const bmcs = oobOnSwitch(oobPlan(config, locale), failed).map((p) =>
+    p.device === p.port ? p.device : `${p.device} (${p.port})`,
+  );
+  if (bmcs.length) add('info', t.oobLost(bmcs.join(', ')));
   // A QDevice with a second NIC keeps its vote over the other switch, whichever fails.
   if (cluster && qdeviceDualHomed(config))
     add('info', t.qdeviceOtherSwitch(switchLetter(failed === 0 ? 1 : 0)));

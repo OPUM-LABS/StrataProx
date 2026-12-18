@@ -109,6 +109,7 @@ export const topology: Translation<typeof en> = {
     storageHostDown: (ids, letter) =>
       `${ids} (an Switch ${letter}) ist nicht erreichbar: VM-Disks dort hängen.`,
     storageOtherSwitch: (ids, letter) => `${ids} läuft über die Ports an Switch ${letter} weiter.`,
+    oobLost: (ports) => `Kein Out-of-Band-Zugang mehr zu: ${ports}.`,
     qdeviceOtherSwitch: (letter) =>
       `Das QDevice behält seine Stimme über seine NIC an Switch ${letter}.`,
     backupHostDown: (letter) =>

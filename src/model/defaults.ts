@@ -7,6 +7,7 @@ import {
   DEFAULT_CEPH,
   DEFAULT_COMPUTE,
   DEFAULT_SDN,
+  DEFAULT_OOB,
   DEFAULT_SAN_MIRROR,
   DEFAULT_SITES,
   type ProjectConfig,
@@ -64,6 +65,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       switch: { vlan8021q: true, lacp8023ad: true, redundantSwitches: true, portsPerSwitch: 0 },
       stack: 'sdn',
       sdn: structuredClone(DEFAULT_SDN),
+      oob: { ...DEFAULT_OOB },
       jumboFramesStorage: true,
       addressing: {
         gateway: '10.10.10.1',

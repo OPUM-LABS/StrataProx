@@ -11,6 +11,7 @@ import {
   MAX_NODES,
   NIC_SPEEDS,
   NetworkSchema,
+  OobSchema,
   TRAFFIC_ROLES,
   VlanSchema,
   type NicSpeed,
@@ -37,6 +38,7 @@ const parseIp = zodParser(A.gateway);
 const parseDomain = zodParser(A.domain);
 const parsePrefix = zodParser(A.nodeNamePrefix);
 const parseSubnet = zodParser(VlanSchema.shape.subnet);
+const parseOobSubnet = zodParser(OobSchema.shape.subnet);
 
 export function NetworkStep() {
   const config = useProject((s) => s.config);
@@ -49,6 +51,7 @@ export function NetworkStep() {
   const removeNicGroup = useProject((st) => st.removeNicGroup);
 
   const { network } = config;
+  const { oob } = network;
   const d = useMemo(() => derive(config), [config]);
   const a = network.addressing;
   const lastHost = a.firstHostId + d.nodeCount - 1;
@@ -170,6 +173,55 @@ export function NetworkStep() {
           )}
         </Field>
         <Outcomes items={outcomes.switches} />
+      </FormSection>
+
+      <FormSection title={n.oobTitle} description={n.oobDescription} terms={['bmc']}>
+        <Segmented
+          field="network.oob.placement"
+          label={n.oobLabel}
+          variant="cards"
+          value={oob.placement}
+          onChange={(placement) => updateNetwork({ oob: { ...oob, placement } })}
+          options={[
+            { value: 'separate', label: n.oobSeparate, description: n.oobSeparateDescription },
+            { value: 'shared', label: n.oobShared, description: n.oobSharedDescription },
+            { value: 'none', label: n.oobNone, description: n.oobNoneDescription },
+          ]}
+        />
+        {oob.placement !== 'none' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field field="network.oob.subnet" label={n.oobSubnet} hint={n.oobSubnetHint}>
+              {(id, hint) => (
+                <ValidatedInput
+                  id={id}
+                  describedBy={hint}
+                  value={oob.subnet}
+                  parse={parseOobSubnet}
+                  onCommit={(subnet) => updateNetwork({ oob: { ...oob, subnet } })}
+                  mono
+                />
+              )}
+            </Field>
+            {oob.placement === 'shared' && (
+              <Field field="network.oob.vlan" label={n.oobVlan} hint={n.oobVlanHint}>
+                {(id, hint) => (
+                  <ValidatedInput
+                    id={id}
+                    describedBy={hint}
+                    value={oob.vlan}
+                    parse={parseVlanId}
+                    format={formatVlanId}
+                    onCommit={(vlan) => updateNetwork({ oob: { ...oob, vlan } })}
+                    placeholder={n.untagged}
+                    className="max-w-32"
+                    mono
+                  />
+                )}
+              </Field>
+            )}
+          </div>
+        )}
+        <Outcomes items={outcomes.oob} />
       </FormSection>
 
       <Advanced summary={advanced.network}>

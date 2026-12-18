@@ -139,6 +139,17 @@ export const network = {
     fillTarget: (nearfull: string) =>
       `Keeps normal operation below the ${nearfull} nearfull warning, with room for growth and rebalancing.`,
   },
+  /** oobPlan.ts: names of the out-of-band ports. */
+  oob: {
+    switchName: (letter: string, single: boolean) => (single ? 'Switch' : `Switch ${letter}`),
+    bmc: 'BMC',
+    mgmt: 'Management',
+    inBand: 'In-band (VLAN interface)',
+    controller: (c: string) => `Controller ${c}`,
+    nas: (id: string) => `NAS ${id}`,
+    san: (id: string, array: string) => `SAN ${id}${array ? ` (array ${array})` : ''}`,
+    backupHost: { pbs: 'Proxmox Backup Server', veeam: 'Veeam server' },
+  },
   /** describeNics, e.g. `2× 10 GbE + 2× 1 GbE`. */
   nicGroup: (count: number, speed: string) => `${count}× ${speed}`,
 };

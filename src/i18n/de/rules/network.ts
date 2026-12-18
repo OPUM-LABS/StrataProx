@@ -57,6 +57,18 @@ export const network: Translation<typeof en> = {
     detail:
       'Fällt der einzige Switch aus, verlieren alle Knoten gleichzeitig Corosync und der gesamte Cluster steht still, HA eingeschlossen. Zwei Switches (MLAG/Stacking) verwenden oder zumindest Corosync link1 auf einen zweiten, unabhängigen Switch legen.',
   },
+  'network.oob-none': {
+    label: 'Out-of-Band-Management ist geplant',
+    title: 'Kein Out-of-Band-Management geplant',
+    detail:
+      'Ohne BMC-Zugang (iDRAC, iLO, IPMI) lässt sich ein Server, der sein Netzwerk verliert, nur vor Ort reparieren, und ein Speicher-Controller nur aus seinem eigenen Netz. Plane ein kleines Management-Netz für die BMCs und Management-Ports (Netzwerk → Out-of-Band-Management).',
+  },
+  'network.oob-shared': {
+    label: 'Out-of-Band-Management hat einen eigenen Switch',
+    title: 'Out-of-Band-Management teilt sich die Cluster-Switches',
+    detail:
+      'Ein ausgefallener Cluster-Switch nimmt dann auch die Remote-Konsole der Server daran mit, genau dann, wenn du sie brauchst. Ein kleiner eigener 1-GbE-Management-Switch hält diesen Zugang offen.',
+  },
   'network.no-vlan': {
     label: 'Verkehr lässt sich trennen',
     title: 'Zu wenige NICs, um den Verkehr ohne VLANs zu trennen',

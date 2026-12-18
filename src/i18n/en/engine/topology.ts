@@ -110,6 +110,7 @@ export const topology = {
       `${ids} (connected to Switch ${letter}) is unreachable: VM disks there stall.`,
     storageOtherSwitch: (ids: string, letter: string) =>
       `${ids} keeps serving over its ports on Switch ${letter}.`,
+    oobLost: (ports: string) => `Out-of-band access is gone for: ${ports}.`,
     qdeviceOtherSwitch: (letter: string) =>
       `The QDevice keeps its vote over its NIC on Switch ${letter}.`,
     backupHostDown: (letter: string) =>

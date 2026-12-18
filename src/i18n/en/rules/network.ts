@@ -73,6 +73,18 @@ export const network = {
     detail:
       'If the only switch fails, every node loses Corosync at once and the whole cluster stops, HA included. Use two switches (MLAG/stacking) or at least put Corosync link1 on a second, independent switch.',
   },
+  'network.oob-none': {
+    label: 'Out-of-band management is planned',
+    title: 'No out-of-band management planned',
+    detail:
+      'Without BMC access (iDRAC, iLO, IPMI), a server that loses its network can only be fixed on site, and a storage controller only from its own network. Plan a small management network for the BMCs and management ports (Network → Out-of-band management).',
+  },
+  'network.oob-shared': {
+    label: 'Out-of-band management has its own switch',
+    title: 'Out-of-band management shares the cluster switches',
+    detail:
+      'A failed cluster switch then also takes the remote console of the servers on it, right when you need it. A small 1 GbE management switch of its own keeps that way in.',
+  },
   'network.no-vlan': {
     label: 'Traffic can be separated',
     title: 'Not enough NICs to separate traffic without VLANs',

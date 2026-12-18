@@ -39,6 +39,11 @@ export const bom: Translation<typeof en> = {
   tenGigCable: '10-GbE-Kabel: Cat 6A (RJ45), DAC oder Glasfaser',
   toSwitch: 'Server zum Switch, eines pro Port',
   toSwitchFast: 'Server zum Switch, eines pro Port; Glasfaser braucht 2 Transceiver pro Kabel',
+  oobPorts: (n) => `dazu ${n} Out-of-Band-Port${n === 1 ? '' : 's'} (BMCs, Controller)`,
+  oobSwitch: 'Management-Switch, 1 GbE',
+  oobSwitchReason: (ports) =>
+    `Out-of-Band-Management: ${ports} Port${ports === 1 ? '' : 's'} (BMCs, Speicher-Controller, Switch-Management), dazu ein Uplink`,
+  oobCableReason: 'Out-of-Band-Management: eines pro BMC- oder Management-Port',
   peerLink: 'Peer-Link-Kabel zwischen den Switches',
   peerLinkReason: 'MLAG/Stacking; mindestens 2, Geschwindigkeit nach Angabe des Herstellers',
   meshCable: (speed) => `DAC-Kabel, ${speed}`,

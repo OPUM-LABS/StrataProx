@@ -67,13 +67,15 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 | 4× | Patch cable RJ45 Cat 6, 1 GbE | server to switch, one per port |
 | 4× | Patch cable RJ45 Cat 6, 2.5 GbE | server to switch, one per port |
 | 2× | Peer link cable between the switches | MLAG/stacking; at least 2, speed as the switch vendor advises |
+| 1× | Management switch, 1 GbE | out-of-band management: 5 ports (BMCs, storage controllers, switch management), plus an uplink |
+| 5× | Patch cable RJ45 Cat 6, 1 GbE | out-of-band management: one per BMC or management port |
 | 1× | QDevice host | tie-break vote; any small Linux machine outside the cluster; two NICs, one per switch |
 | 1× | Proxmox Backup Server | dedicated host with its own disks; two NICs, one per switch |
 | 1× | Offsite backup target | second PBS or storage for the offsite copy |
 
 ### Architecture review
 
-73 of 77 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
+75 of 79 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -242,7 +244,16 @@ pvecm qdevice setup 10.10.10.5
 
 _Before any server is installed._
 
-- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every node to the same, current firmware level before installing. Configure the BMC/IPMI on a separate management network for out-of-band access.
+- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every node to the same, current firmware level before installing. Cable every BMC and management port below to the management switch and give it its address in 10.10.99.0/24; change the factory passwords.
+
+  \`\`\`text
+  device                 port        address      cabled to
+  pve1                   BMC         10.10.99.11  management switch
+  pve2                   BMC         10.10.99.12  management switch
+  Proxmox Backup Server  BMC         10.10.99.4   management switch
+  Switch A               Management  10.10.99.2   management switch
+  Switch B               Management  10.10.99.3   management switch
+  \`\`\`
 
 - [ ] **2. Enable CPU virtualization (VT-x/AMD-V) in the BIOS** — Required for KVM. Also disable unneeded power-saving C-states if you see latency issues, and make sure all nodes use identical CPU settings.
 
@@ -1823,12 +1834,14 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 | 6× | Patch cable RJ45 Cat 6, 1 GbE | server to switch, one per port |
 | 12× | DAC or fibre cable, 25 GbE | server to switch, one per port; fibre needs 2 transceivers per cable |
 | 2× | Peer link cable between the switches | MLAG/stacking; at least 2, speed as the switch vendor advises |
+| 1× | Management switch, 1 GbE | out-of-band management: 6 ports (BMCs, storage controllers, switch management), plus an uplink |
+| 6× | Patch cable RJ45 Cat 6, 1 GbE | out-of-band management: one per BMC or management port |
 | 1× | Proxmox Backup Server | dedicated host with its own disks; two NICs, one per switch |
 | 1× | Offsite backup target | second PBS or storage for the offsite copy |
 
 ### Architecture review
 
-73 of 77 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
+75 of 79 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -1871,7 +1884,17 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 _Before any server is installed._
 
-- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every node to the same, current firmware level before installing. Configure the BMC/IPMI on a separate management network for out-of-band access.
+- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every node to the same, current firmware level before installing. Cable every BMC and management port below to the management switch and give it its address in 10.10.99.0/24; change the factory passwords.
+
+  \`\`\`text
+  device                 port        address      cabled to
+  pve1                   BMC         10.10.99.11  management switch
+  pve2                   BMC         10.10.99.12  management switch
+  pve3                   BMC         10.10.99.13  management switch
+  Proxmox Backup Server  BMC         10.10.99.4   management switch
+  Switch A               Management  10.10.99.2   management switch
+  Switch B               Management  10.10.99.3   management switch
+  \`\`\`
 
 - [ ] **2. Enable CPU virtualization (VT-x/AMD-V) in the BIOS** — Required for KVM. Also disable unneeded power-saving C-states if you see latency issues, and make sure all nodes use identical CPU settings.
 
@@ -4089,13 +4112,15 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 | 2× | Switch with MLAG/MC-LAG or stacking | 3 server ports each (see the port plan), plus uplinks |
 | 6× | Patch cable RJ45 Cat 6, 1 GbE | server to switch, one per port |
 | 2× | Peer link cable between the switches | MLAG/stacking; at least 2, speed as the switch vendor advises |
+| 1× | Management switch, 1 GbE | out-of-band management: 6 ports (BMCs, storage controllers, switch management), plus an uplink |
+| 6× | Patch cable RJ45 Cat 6, 1 GbE | out-of-band management: one per BMC or management port |
 | 3× | DAC cable, 25 GbE | full mesh: one cable between each pair of the 3 servers |
 | 1× | Proxmox Backup Server | dedicated host with its own disks; two NICs, one per switch |
 | 1× | Offsite backup target | second PBS or storage for the offsite copy |
 
 ### Architecture review
 
-71 of 77 checks passed · 0 critical · 0 warnings · 6 recommendations · 0 accepted risks
+73 of 79 checks passed · 0 critical · 0 warnings · 6 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -4147,7 +4172,17 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 _Before any server is installed._
 
-- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every node to the same, current firmware level before installing. Configure the BMC/IPMI on a separate management network for out-of-band access.
+- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every node to the same, current firmware level before installing. Cable every BMC and management port below to the management switch and give it its address in 10.10.99.0/24; change the factory passwords.
+
+  \`\`\`text
+  device                 port        address      cabled to
+  pve1                   BMC         10.10.99.11  management switch
+  pve2                   BMC         10.10.99.12  management switch
+  pve3                   BMC         10.10.99.13  management switch
+  Proxmox Backup Server  BMC         10.10.99.4   management switch
+  Switch A               Management  10.10.99.2   management switch
+  Switch B               Management  10.10.99.3   management switch
+  \`\`\`
 
 - [ ] **2. Enable CPU virtualization (VT-x/AMD-V) in the BIOS** — Required for KVM. Also disable unneeded power-saving C-states if you see latency issues, and make sure all nodes use identical CPU settings.
 
@@ -6348,6 +6383,8 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 | 8× | Patch cable RJ45 Cat 6, 1 GbE | server to switch, one per port |
 | 16× | 10 GbE cable: Cat 6A (RJ45), DAC or fibre | server to switch, one per port; fibre needs 2 transceivers per cable |
 | 2× | Peer link cable between the switches | MLAG/stacking; at least 2, speed as the switch vendor advises |
+| 1× | Management switch, 1 GbE | out-of-band management: 10 ports (BMCs, storage controllers, switch management), plus an uplink |
+| 10× | Patch cable RJ45 Cat 6, 1 GbE | out-of-band management: one per BMC or management port |
 | 1× | QDevice host | tie-break vote; any small Linux machine outside the cluster; two NICs, one per switch |
 | 1× | Proxmox Backup Server | dedicated host with its own disks; two NICs, one per switch |
 | 1× | Veeam Backup & Replication server | runs Veeam and its Proxmox VE worker VMs; two NICs, one per switch |
@@ -6356,7 +6393,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-71 of 77 checks passed · 0 critical · 0 warnings · 5 recommendations · 1 accepted risk
+73 of 79 checks passed · 0 critical · 0 warnings · 5 recommendations · 1 accepted risk
 
 #### Recommendations
 
@@ -6548,7 +6585,21 @@ pvecm qdevice setup <QDEVICE-IP>
 
 _Before any server is installed._
 
-- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every node to the same, current firmware level before installing. Configure the BMC/IPMI on a separate management network for out-of-band access.
+- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every node to the same, current firmware level before installing. Cable every BMC and management port below to the management switch and give it its address in 10.10.99.0/24; change the factory passwords.
+
+  \`\`\`text
+  device                 port          address      cabled to
+  pve1                   BMC           10.10.99.11  management switch
+  pve2                   BMC           10.10.99.12  management switch
+  pve3                   BMC           10.10.99.13  management switch
+  pve4                   BMC           10.10.99.14  management switch
+  SAN san-lvm            Controller A  10.10.99.4   management switch
+  SAN san-lvm            Controller B  10.10.99.5   management switch
+  Proxmox Backup Server  BMC           10.10.99.6   management switch
+  Veeam server           BMC           10.10.99.7   management switch
+  Switch A               Management    10.10.99.2   management switch
+  Switch B               Management    10.10.99.3   management switch
+  \`\`\`
 
 - [ ] **2. Enable CPU virtualization (VT-x/AMD-V) in the BIOS** — Required for KVM. Also disable unneeded power-saving C-states if you see latency issues, and make sure all nodes use identical CPU settings.
 
@@ -9104,11 +9155,13 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 | 2× | Switch with MLAG/MC-LAG or stacking | 1 server port each (see the port plan), plus uplinks |
 | 2× | Patch cable RJ45 Cat 6, 1 GbE | server to switch, one per port |
 | 2× | Peer link cable between the switches | MLAG/stacking; at least 2, speed as the switch vendor advises |
+| 1× | Management switch, 1 GbE | out-of-band management: 3 ports (BMCs, storage controllers, switch management), plus an uplink |
+| 3× | Patch cable RJ45 Cat 6, 1 GbE | out-of-band management: one per BMC or management port |
 | 1× | Proxmox Backup Server | at the remote site |
 
 ### Architecture review
 
-76 of 77 checks passed · 0 critical · 0 warnings · 1 recommendation · 0 accepted risks
+78 of 79 checks passed · 0 critical · 0 warnings · 1 recommendation · 0 accepted risks
 
 #### Recommendations
 
@@ -9138,7 +9191,14 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 _Before any server is installed._
 
-- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every node to the same, current firmware level before installing. Configure the BMC/IPMI on a separate management network for out-of-band access.
+- [ ] **1. Update BIOS/UEFI, BMC and NIC/HBA firmware** — Bring every node to the same, current firmware level before installing. Cable every BMC and management port below to the management switch and give it its address in 10.10.99.0/24; change the factory passwords.
+
+  \`\`\`text
+  device    port        address      cabled to
+  pve1      BMC         10.10.99.11  management switch
+  Switch A  Management  10.10.99.2   management switch
+  Switch B  Management  10.10.99.3   management switch
+  \`\`\`
 
 - [ ] **2. Enable CPU virtualization (VT-x/AMD-V) in the BIOS** — Required for KVM. Also disable unneeded power-saving C-states if you see latency issues, and make sure all nodes use identical CPU settings.
 

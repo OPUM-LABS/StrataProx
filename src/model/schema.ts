@@ -265,6 +265,20 @@ export const PortLinkSchema = z.object({
 });
 export type PortLink = z.infer<typeof PortLinkSchema>;
 
+/**
+ * Out-of-band management: the BMCs of the servers and hosts, the management ports of the
+ * storage controllers and switches. `separate` = a switch of its own, `shared` = a VLAN on
+ * the cluster switches, `none` = not planned. Added in v1.13.
+ */
+export const OobSchema = z.object({
+  placement: z.enum(['separate', 'shared', 'none']),
+  subnet: z.cidrv4({ error: 'Enter an IPv4 subnet in CIDR notation, e.g. 10.10.99.0/24' }),
+  /** VLAN on the cluster switches (`shared`); null = untagged there. */
+  vlan: z.number().int().min(1).max(4094).nullable(),
+});
+export type OobConfig = z.infer<typeof OobSchema>;
+export const DEFAULT_OOB: OobConfig = { placement: 'separate', subnet: '10.10.99.0/24', vlan: 99 };
+
 export const NetworkSchema = z.object({
   nicGroups: z.array(NicGroupSchema).min(1).max(MAX_NIC_GROUPS),
   switch: z.object({
@@ -296,6 +310,7 @@ export const NetworkSchema = z.object({
     .optional(),
   /** Zones and VNets generated when `stack` is 'sdn'. Added in v1.1 (defaults on load). */
   sdn: SdnSchema.default(() => structuredClone(DEFAULT_SDN)),
+  oob: OobSchema.default(() => ({ ...DEFAULT_OOB })),
   jumboFramesStorage: z.boolean(),
   addressing: z.object({
     gateway: z.ipv4({ error: 'Enter an IPv4 address' }),

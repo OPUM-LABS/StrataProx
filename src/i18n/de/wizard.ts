@@ -159,7 +159,26 @@ export const wizard: Translation<typeof en> = {
     lacpDescription:
       'Ermöglicht den Bond-Modus 802.3ad. Ohne LACP fallen Bonds auf active-backup zurück (nur Failover).',
     portsPerSwitch: 'Freie Ports pro Switch',
-    portsPerSwitchHint: 'Optional. Nur für die Server; leer lassen, wenn noch unbekannt.',
+    portsPerSwitchHint:
+      'Optional. Für die Server (und Out-of-Band-Ports auf diesen Switches); leer lassen, wenn noch unbekannt.',
+    oobTitle: 'Out-of-Band-Management',
+    oobDescription:
+      'Die BMCs der Server (iDRAC, iLO, IPMI) und die Management-Ports von Speicher-Controllern und Switches. Proxmox VE braucht sie nicht zum Laufen, aber sie sind der Weg zurück, wenn das Netzwerk eines Servers weg ist.',
+    oobLabel: 'Wohin gehen die BMCs und Management-Ports?',
+    oobSeparate: 'Eigener Management-Switch',
+    oobSeparateDescription:
+      'Ein kleiner 1-GbE-Switch. Bleibt erreichbar, wenn ein Cluster-Switch ausfällt.',
+    oobShared: 'Auf den Cluster-Switches',
+    oobSharedDescription:
+      'Ein eigenes VLAN auf den Switches der Server. Kein zusätzlicher Switch, aber ein ausgefallener Switch nimmt die Konsole der Server daran mit.',
+    oobNone: 'Nicht geplant',
+    oobNoneDescription:
+      'Kein Out-of-Band-Netz. Ein Server ohne Netzwerk lässt sich dann nur vor Ort reparieren.',
+    oobSubnet: 'Out-of-Band-Subnetz',
+    oobSubnetHint:
+      'Jedes BMC behält die Host-Nummer seines Servers; andere Geräte nehmen freie Nummern ab .2.',
+    oobVlan: 'Out-of-Band-VLAN',
+    oobVlanHint: 'Auf den Cluster-Switches; leer = untagged.',
     redundantLabel: 'Redundante Switches (MLAG / MC-LAG / Stacking)',
     redundantDescription:
       'Zwei Switches, über die sich ein gemeinsamer LACP-Bond bilden lässt. Der Switch ist damit kein Single Point of Failure mehr.',
@@ -231,8 +250,13 @@ export const wizard: Translation<typeof en> = {
       storageShared: 'Speicher teilt sich den VM-Link',
       fullMesh: 'Full Mesh für den Speicher',
       switchRedundant: 'Übersteht einen Switch-Ausfall',
+      oobPorts: (ports) =>
+        `${ports} Out-of-Band-Port${ports === 1 ? '' : 's'}, Adressen in der Checkliste`,
+      oobSeparate: 'Konsole und Strom bleiben erreichbar, wenn ein Cluster-Switch ausfällt',
+      oobShared: 'Ein Switch-Ausfall nimmt auch die Konsole der Server daran mit',
+      oobNone: 'Ein Server ohne Netzwerk lässt sich nur vor Ort reparieren',
       switchPorts: (ports, switches) =>
-        `${ports} Server-Port${ports === 1 ? '' : 's'} ${switches === 1 ? 'am Switch' : 'pro Switch'}`,
+        `${ports} Port${ports === 1 ? '' : 's'} ${switches === 1 ? 'am Switch' : 'pro Switch'}`,
       switchPortsShort: (needed, free) => `Braucht ${needed} Ports, nur ${free} frei`,
       switchSingle: 'Ein Switch: alle Server hängen davon ab',
       noLacp: 'Bonds als Active-Backup (kein LACP)',

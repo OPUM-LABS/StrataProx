@@ -14,6 +14,7 @@ import { osdLayout } from './cephCapacity.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { switchPortPlan } from './switchPortPlan.ts';
+import { oobCables, oobPlan } from './oobPlan.ts';
 import {
   dualHomed,
   qdeviceDualHomed,
@@ -111,13 +112,14 @@ export function billOfMaterials(
   const portPlan = switchPortPlan(config, plan);
   const swCount = portPlan.switches.length;
   if (plan.links.some((l) => !l.purposes.includes('unused'))) {
-    const most = Math.max(...portPlan.switches.map((s) => s.total));
+    const most = Math.max(...portPlan.switches.map((s) => s.rows.length));
+    const oobMost = Math.max(...portPlan.switches.map((s) => s.oob));
     add(
       'switches',
       'network',
       swCount,
       swCount > 1 ? t.switchesRedundant : t.switch,
-      t.switchPorts(most, swCount),
+      t.switchPorts(most, swCount) + (oobMost ? `; ${t.oobPorts(oobMost)}` : ''),
     );
     const cables = new Map<NicSpeed, number>();
     for (const sw of portPlan.switches)
@@ -126,6 +128,11 @@ export function billOfMaterials(
       add(`cable-${s}`, 'network', count, cableItem(s), copper(s) ? t.toSwitch : t.toSwitchFast);
     if (swCount > 1) add('peer-link', 'network', 2, t.peerLink, t.peerLinkReason);
   }
+  // Out-of-band management: a switch of its own and a patch cable per port.
+  const oob = oobPlan(config, locale);
+  if (oob.placement === 'separate')
+    add('oob-switch', 'network', 1, t.oobSwitch, t.oobSwitchReason(oobCables(oob)));
+  add('oob-cable', 'network', oobCables(oob), t.copperCable(speed('1G')), t.oobCableReason);
   if (plan.mesh) {
     const s = plan.nics.find((x) => x.name === plan.mesh!.ports[0])?.speed;
     if (s)

@@ -1,4 +1,5 @@
 import { overfullSwitches, switchPortPlan } from '../../engine/switchPortPlan.ts';
+import { oobPlan } from '../../engine/oobPlan.ts';
 import { cephCapacity, formatTb } from '../../engine/cephCapacity.ts';
 import {
   computeSizing,
@@ -86,6 +87,17 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
         : { tone: 'neutral', text: o.switchPorts(needed, portPlan.switches.length) },
     );
 
+  const oobRun = oobPlan(config);
+  const oob: Outcome[] =
+    oobRun.placement === 'none'
+      ? [{ tone: 'warn', text: o.oobNone }]
+      : [
+          { tone: 'neutral', text: o.oobPorts(oobRun.ports.length) },
+          oobRun.placement === 'separate'
+            ? { tone: 'good', text: o.oobSeparate }
+            : { tone: 'neutral', text: o.oobShared },
+        ];
+
   const primary: Outcome[] = [];
   if (storage.primary === 'ceph') {
     const cap = cephCapacity(config);
@@ -124,6 +136,7 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
     compute: computeOutcomes(config, t),
     ports,
     switches,
+    oob,
     primary,
     boot,
     backup: backupOut,

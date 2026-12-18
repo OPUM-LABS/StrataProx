@@ -152,6 +152,19 @@ const cases: Case[] = [
     'corosync.single-link',
     'warning',
   ],
+  ['OOB planned', cleanConfig(), 'network.oob-none', undefined],
+  [
+    'OOB not planned',
+    cleanConfig({ network: { oob: { placement: 'none' } } }),
+    'network.oob-none',
+    'info',
+  ],
+  [
+    'OOB on the cluster switches',
+    cleanConfig({ network: { oob: { placement: 'shared' } } }),
+    'network.oob-shared',
+    'info',
+  ],
   [
     'HA without redundant switches',
     cleanConfig({ network: { switch: { redundantSwitches: false } } }),
