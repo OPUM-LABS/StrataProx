@@ -1,4 +1,5 @@
 import { MESSAGES, type Locale } from '../i18n/index.ts';
+import { billOfMaterials } from './billOfMaterials.ts';
 import { APP_NAME } from '../lib/appInfo.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { MESH_MODE_LABEL } from '../model/labels.ts';
@@ -81,7 +82,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
         `- [${tick}] **${i + 1}. ${s.title}**${s.scripted ? ` ${t.scripted}` : ''} — ${s.detail}`,
       );
       const extra: string[] = [];
-      if (s.commands) extra.push(code(s.commands, 'sh'));
+      if (s.commands) extra.push(code(s.commands, s.listing ? 'text' : 'sh'));
       if (files)
         for (const f of s.files) extra.push(`\`${f.name}\``, code(f.code, langOf(f.download)));
       else if (s.files.length) extra.push(t.files(s.files.map((f) => `\`${f.name}\``).join(', ')));
@@ -105,6 +106,16 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
     h(4, g.title);
     p(table(['', ''], g.facts));
   }
+
+  const bt = M.engine.bom;
+  h(3, bt.title);
+  p(bt.intro);
+  p(
+    table(
+      [bt.colCount, bt.colItem, bt.colReason],
+      billOfMaterials(config, plan, locale).map((l) => [`${l.count}×`, l.item, l.reason]),
+    ),
+  );
 
   const open = evaluation.findings.filter((f) => f.status === 'open');
   const accepted = evaluation.findings.filter((f) => f.status === 'accepted');

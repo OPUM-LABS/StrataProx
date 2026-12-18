@@ -11,6 +11,7 @@ import { useMemo, type ReactNode } from 'react';
 import { checklistProgress, generateChecklist } from '../../engine/checklistGenerator.ts';
 import { haReadiness } from '../../engine/haReadiness.ts';
 import { summaryFacts } from '../../engine/summaryFacts.ts';
+import { BomCard } from './BomCard.tsx';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -107,6 +108,8 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
           <FactCard key={g.title} title={g.title} facts={g.facts} />
         ))}
       </div>
+
+      <BomCard />
 
       {/* Findings */}
       <Card title={t.output.summary.openIssues(open.length)}>

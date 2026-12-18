@@ -1,6 +1,7 @@
 import { CircleAlert, CircleCheck, Info, TriangleAlert, Unplug } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Severity, SwitchFailure } from '../../engine/switchFailure.ts';
+import { sameScenario, type FailureScenario, type FailureSim } from '../../engine/failures.ts';
+import type { Severity } from '../../engine/switchFailure.ts';
 import {
   buildTopology,
   trafficOf,
@@ -73,7 +74,7 @@ export function TopologyDiagram({ focus = null }: Props) {
   // Laid out for the real width, so text keeps its size in the narrow wizard column too.
   const figure = useRef<HTMLElement>(null);
   const [width, setWidth] = useState(760);
-  const [failedSwitch, setFailedSwitch] = useState<number | null>(null);
+  const [failure, setFailure] = useState<FailureScenario | null>(null);
   useLayoutEffect(() => {
     const el = figure.current;
     if (!el) return;
@@ -88,8 +89,8 @@ export function TopologyDiagram({ focus = null }: Props) {
     return () => observer.disconnect();
   }, []);
   const topo = useMemo(
-    () => buildTopology(config, plan, locale, { width, failedSwitch }),
-    [config, plan, locale, width, failedSwitch],
+    () => buildTopology(config, plan, locale, { width, failure }),
+    [config, plan, locale, width, failure],
   );
   const t = useT();
 
@@ -229,21 +230,21 @@ export function TopologyDiagram({ focus = null }: Props) {
             })}
           </div>
         )}
-        {topo.switchFailures.length > 0 && (
+        {topo.failureOptions.length > 0 && (
           <div
             role="group"
             aria-label={t.engine.topology.failure.simulate}
             className="flex flex-wrap items-center gap-1.5"
           >
             <span className="mr-1 font-medium">{t.engine.topology.failure.simulate}:</span>
-            {topo.switchFailures.map((f) => {
-              const on = topo.failure?.failed === f.index;
+            {topo.failureOptions.map((f) => {
+              const on = sameScenario(topo.failure?.scenario, f.scenario);
               return (
                 <button
-                  key={f.index}
+                  key={f.label}
                   type="button"
                   aria-pressed={on}
-                  onClick={() => setFailedSwitch(on ? null : f.index)}
+                  onClick={() => setFailure(on ? null : f.scenario)}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 transition-colors ${
                     on
                       ? 'border-red-500 bg-red-50 font-semibold text-red-800 dark:border-red-400 dark:bg-red-950/60 dark:text-red-200'
@@ -336,14 +337,19 @@ function CellBox({ box: b, className }: { box: TopoBox; className: string }) {
             width={c.w}
             height={20}
             rx={6}
-            className="fill-white/70 stroke-slate-300 dark:fill-slate-900/70 dark:stroke-slate-600"
-            strokeWidth={1}
+            className={
+              c.failed
+                ? 'fill-red-50 stroke-red-500 dark:fill-red-950/60 dark:stroke-red-400'
+                : 'fill-white/70 stroke-slate-300 dark:fill-slate-900/70 dark:stroke-slate-600'
+            }
+            strokeWidth={c.failed ? 1.5 : 1}
+            strokeDasharray={c.failed ? '4 3' : undefined}
           />
           <text
             x={c.x + c.w / 2}
             y={b.y + 21.5}
             textAnchor="middle"
-            className={`${TEXT} font-mono text-[9.5px]`}
+            className={`${c.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : TEXT} font-mono text-[9.5px]`}
           >
             {fit(c.text, c.w - 8, 5.6)}
           </text>
@@ -414,9 +420,13 @@ function Node({
         width={n.w}
         height={n.h}
         rx={10}
-        className="fill-white stroke-slate-300 dark:fill-slate-900 dark:stroke-slate-600"
-        strokeWidth={1.25}
-        strokeDasharray={n.dashed ? '5 4' : undefined}
+        className={
+          n.failed
+            ? 'fill-red-50 stroke-red-500 dark:fill-red-950/40 dark:stroke-red-400'
+            : 'fill-white stroke-slate-300 dark:fill-slate-900 dark:stroke-slate-600'
+        }
+        strokeWidth={n.failed ? 2 : 1.25}
+        strokeDasharray={dash(n)}
       />
       {n.ports.map((p) => {
         // The name when it fits between its neighbours, else just a port in the lane's colour
@@ -466,7 +476,7 @@ function Node({
         x={n.stacked ? n.x + 10 : n.x + n.w - 10}
         y={n.y + (n.stacked ? 37 : 24)}
         textAnchor={n.stacked ? 'start' : 'end'}
-        className={`${SUBTEXT} font-mono text-[9px]`}
+        className={`${n.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : SUBTEXT} font-mono text-[9px]`}
       >
         {n.sub}
       </text>
@@ -509,7 +519,7 @@ const SEVERITY_ICON: Record<Severity, { icon: typeof Info; className: string }> 
 };
 
 /** What the simulated switch failure does: the verdict, then each effect, worst first. */
-function FailureReport({ failure }: { failure: SwitchFailure }) {
+function FailureReport({ failure }: { failure: FailureSim }) {
   const t = useT().engine.topology.failure;
   const ok = failure.verdict === 'ok';
   const box =

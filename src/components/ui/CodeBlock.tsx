@@ -73,7 +73,7 @@ export function CodeBlock({
       <figcaption
         className={`flex flex-wrap items-center gap-2 border-slate-200 bg-slate-50 px-4 py-2 dark:border-slate-800 dark:bg-slate-900 ${open ? 'border-b' : ''}`}
       >
-        <div className="min-w-0 flex-1">
+        <div className="min-w-40 flex-1">
           <p className="truncate font-mono text-xs font-medium">{title}</p>
           {description && (
             <p className="text-xs text-slate-600 dark:text-slate-400">{description}</p>

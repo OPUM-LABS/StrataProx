@@ -56,9 +56,38 @@ export const checklist = {
     portDescriptions: 'port descriptions with node and NIC names',
     detail: (items: string[]) => `Prepare: ${items.join('; ')}.`,
     cablingNote:
-      'Cable every server the same way, so each bond and one Corosync ring survive either switch failing:',
-    cable: (port: string, link: string, letter: string) =>
-      `${port.padEnd(14)} ${link.padEnd(7)} → Switch ${letter}`,
+      'Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file):',
+    cablingNoteSingle: 'One row per cable (also as a CSV file):',
+    ports: {
+      columns: [
+        'server',
+        'port',
+        'link',
+        'LAG',
+        'speed',
+        'untagged',
+        'tagged',
+        'MTU',
+        'description',
+      ],
+      heading: (name: string, total: number, speeds: string) =>
+        `${name}: ${total} port${total === 1 ? '' : 's'} (${speeds})`,
+      switchName: (letter: string, single: boolean) => (single ? 'Switch' : `Switch ${letter}`),
+      native: 'native',
+    },
+    csvHeader: [
+      'switch',
+      'server',
+      'port',
+      'link',
+      'LAG',
+      'speed',
+      'untagged VLAN',
+      'tagged VLANs',
+      'MTU',
+      'description',
+    ],
+    listingTitle: 'Port plan',
   },
   'prep.mesh-cabling': {
     title: 'Cable the full mesh',
@@ -316,15 +345,53 @@ export const checklist = {
   },
 
   // ---------------------------------------------------------------- validate
-  'validate.link-failure': {
-    title: 'Test link failures',
-    detail:
-      'Unplug one bond member and one Corosync link at a time; the cluster must stay quorate and guests reachable.',
-  },
-  'validate.node-failure': {
-    title: 'Test HA failover',
-    detail: (ceph: boolean) =>
-      `Hard power-off one node via the BMC. After the fencing delay (~2 min) HA guests must start elsewhere${ceph ? ' and Ceph must report degraded but available PGs' : ''}. Power it back on and verify recovery.`,
+  'validate.failover': {
+    expect: 'Expect:',
+    on: (host: string) => `# on ${host}`,
+    onConsole: (host: string) => `# on ${host}, from its BMC console (management is down)`,
+    switch: {
+      title: (letter: string) => `Failover test: Switch ${letter} fails`,
+      action: (letter: string) =>
+        `In a maintenance window, power Switch ${letter} off (or pull all its server cables).`,
+      recover: (letter: string, rings: boolean) =>
+        `Power Switch ${letter} back on and check that every bond is back on all its ports${rings ? ' and both Corosync links are connected' : ''}.`,
+    },
+    server: {
+      title: (host: string) => `Failover test: ${host} fails`,
+      action: (host: string) =>
+        `Power ${host} off hard through its BMC (not a clean shutdown), and watch from another server.`,
+      recover: (host: string, ceph: boolean) =>
+        `Power ${host} back on; it must rejoin the cluster${ceph ? ' and `ceph -s` must return to HEALTH_OK' : ''}. Note how long HA took.`,
+    },
+    osd: {
+      title: (host: string) => `Failover test: an OSD on ${host} fails`,
+      action: (host: string) =>
+        `On ${host}, pick one OSD from \`ceph osd tree\`, stop it and mark it out, as if its disk had failed.`,
+      recover:
+        'Afterwards `ceph osd in <ID>` and `systemctl start ceph-osd@<ID>`, then wait for HEALTH_OK.',
+    },
+    bootDisk: {
+      title: (host: string) => `Failover test: a boot disk on ${host} fails`,
+      action: (host: string) =>
+        `On ${host}, take one disk of the boot mirror offline (or pull it, if it is hot-swap).`,
+      actionRaid: (host: string) =>
+        `On ${host}, pull one disk of the boot RAID (hot-swap) and watch the controller's status in the BMC.`,
+      recover: 'Afterwards `zpool online rpool <DISK>` and wait until the resilver has finished.',
+      recoverRaid: 'Put the disk back and wait until the controller has rebuilt the mirror.',
+    },
+    bond: {
+      title: (link: string, host: string) => `Failover test: a ${link} cable on ${host} fails`,
+      action: (link: string, host: string) =>
+        `Pull one cable of ${link} on ${host} while a guest on it keeps pinging out.`,
+      recover: (link: string) =>
+        `Plug it back in; both ports of ${link} must show \`MII Status: up\` again.`,
+    },
+    mesh: {
+      title: (a: string, b: string) => `Failover test: the mesh cable ${a}–${b} fails`,
+      action: (a: string, b: string, port: string) =>
+        `Pull the mesh cable between ${a} and ${b} (${port} on ${a}).`,
+      recover: 'Plug it back in; the direct route must return within seconds.',
+    },
   },
   'validate.restore': {
     title: 'Test a restore',

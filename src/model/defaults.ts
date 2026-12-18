@@ -53,7 +53,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
         { count: 2, speed: '1G' },
         { count: 2, speed: '10G' },
       ],
-      switch: { vlan8021q: true, lacp8023ad: true, redundantSwitches: true },
+      switch: { vlan8021q: true, lacp8023ad: true, redundantSwitches: true, portsPerSwitch: 0 },
       stack: 'linux',
       sdn: structuredClone(DEFAULT_SDN),
       jumboFramesStorage: true,

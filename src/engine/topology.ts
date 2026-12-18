@@ -7,14 +7,14 @@ import type { WizardStep } from '../lib/hashNav.ts';
 import { planNetwork, type Link, type LinkPurpose, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp } from './networkRenderer.ts';
 import {
-  QDEVICE_SWITCH,
-  backupSwitch,
-  simulateSwitchFailure,
-  switchCabling,
-  switchLetter,
-  switchesOf,
-  type SwitchFailure,
-} from './switchFailure.ts';
+  failureOptions,
+  scenarioFits,
+  simulateFailure,
+  type FailureOption,
+  type FailureScenario,
+  type FailureSim,
+} from './failures.ts';
+import { QDEVICE_SWITCH, backupSwitch, switchCabling, switchesOf } from './switchFailure.ts';
 
 /**
  * Layout model for the live topology diagram. Pure: positions are computed here (and
@@ -135,6 +135,8 @@ export interface TopoPort extends Carries {
 
 /** A part of a box aligned under one server (e.g. its OSDs in the Ceph box). */
 export interface TopoCell {
+  /** Cut off by the simulated failure. */
+  failed?: boolean;
   x: number;
   w: number;
   text: string;
@@ -152,10 +154,10 @@ export interface Topology {
   junctions: TopoJunction[];
   /** Nodes not drawn individually (large clusters). */
   hiddenNodes: number;
-  /** One entry per switch, for the "switch fails" buttons. */
-  switchFailures: { index: number; label: string }[];
+  /** The failures to offer, for the "simulate a failure" buttons. */
+  failureOptions: FailureOption[];
   /** The simulated failure, when one was asked for. */
-  failure?: SwitchFailure;
+  failure?: FailureSim;
   caption: string;
   legend: { tone: Traffic; label: string }[];
 }
@@ -213,15 +215,15 @@ function linkDetail(l: Link, plan: NetworkPlan, t: TopologyTexts): string {
 export interface TopologyOptions {
   /** Width to lay out for, in CSS pixels (the diagram's real width, so text keeps its size). */
   width?: number;
-  /** Simulate this switch (0 = A) failing. */
-  failedSwitch?: number | null;
+  /** Simulate this failure. */
+  failure?: FailureScenario | null;
 }
 
 export function buildTopology(
   config: ProjectConfig,
   plan: NetworkPlan = planNetwork(config),
   locale: Locale = 'en',
-  { width = 760, failedSwitch = null }: TopologyOptions = {},
+  { width = 760, failure: failureScenario = null }: TopologyOptions = {},
 ): Topology {
   const W = Math.max(360, Math.round(width));
   const wide = W >= WIDE;
@@ -609,7 +611,7 @@ export function buildTopology(
       const bx = portX(b.x, b.w, Math.max(0, mesh.ports.indexOf(c.b.port)), np);
       const ty = bottom + 14 + i * 10;
       edges.push({
-        id: `mesh-${i}`,
+        id: `mesh-${mesh.cabling.indexOf(c)}`,
         link: 'mesh',
         d: `M${ax} ${bottom} V${ty} H${bx} V${bottom}`,
         tone: 'ceph',
@@ -763,13 +765,18 @@ export function buildTopology(
     [...lanes, ...edges, ...boxes, ...nodes.flatMap((n) => n.rows)].flatMap(trafficOf),
   );
 
-  // ---- Simulated switch failure: mark what it cuts off
+  // ---- Simulated failure: mark what it cuts off
+  // The narrow layout's lane labels have room for "1/2" only.
+  const degradedDetail = (left: number, total: number) =>
+    wide ? t.failure.laneDegraded(left, total) : `${left}/${total}`;
+  // Only a scenario this plan has (a stale one, e.g. Switch B after going single, is ignored).
   const failure =
-    failedSwitch !== null && failedSwitch >= 0 && failedSwitch < swCount
-      ? simulateSwitchFailure(config, plan, failedSwitch, locale)
+    failureScenario && scenarioFits(config, plan, failureScenario)
+      ? simulateFailure(config, plan, failureScenario, locale)
       : undefined;
-  if (failure) {
-    const f = failure.failed;
+  const sc = failure?.scenario;
+  if (failure && sc?.kind === 'switch') {
+    const f = sc.index;
     Object.assign(switches[f]!, { failed: true, sub: t.failure.failedSub });
     const cut = new Set<string>(['isl']);
     if (f === QDEVICE_SWITCH) cut.add('qdevice-link');
@@ -786,8 +793,44 @@ export function buildTopology(
         lane.failed = true;
         lane.detail = t.failure.laneDown;
       } else if (failure.links[link.name] === 'degraded')
-        lane.detail = t.failure.laneDegraded(failure.left[link.name]!, link.members.length);
+        lane.detail = degradedDetail(failure.left[link.name]!, link.members.length);
     }
+  }
+  const nodeOf = (node: number) => nodes.find((n) => n.id === `node${node}`);
+  const cephCell = (node: number) => boxes.find((b) => b.id === 'ceph')?.cells?.[node - 1];
+  if (sc?.kind === 'server') {
+    const n = nodeOf(sc.node);
+    if (n) {
+      Object.assign(n, { failed: true, sub: t.failure.failedNode });
+      for (const p of n.ports) p.failed = true;
+      for (const e of edges) if (e.id.startsWith(`${n.id}-`)) e.failed = true;
+    }
+    plan.mesh?.cabling.forEach((c, i) => {
+      if (c.a.node !== sc.node && c.b.node !== sc.node) return;
+      const e = edges.find((x) => x.id === `mesh-${i}`);
+      if (e) e.failed = true;
+    });
+    const cell = cephCell(sc.node);
+    if (cell && n) cell.failed = true;
+  }
+  if (sc?.kind === 'disk') {
+    const cell = cephCell(sc.node);
+    if (cell && nodeOf(sc.node)) cell.failed = true;
+  }
+  if (sc?.kind === 'bond-cable') {
+    const n = nodeOf(sc.node);
+    const port = n?.ports.find((p) => p.link === sc.link);
+    if (port) port.failed = true;
+    const link = uplinks.find((l) => l.name === sc.link);
+    const lane = lanes.find((l) => l.link === sc.link);
+    if (n && link && lane) {
+      const left = degradedDetail(link.members.length - 1, link.members.length);
+      lane.detail = wide ? `${n.title}: ${left}` : left;
+    }
+  }
+  if (sc?.kind === 'mesh-cable') {
+    const e = edges.find((x) => x.id === `mesh-${sc.cable}`);
+    if (e) e.failed = true;
   }
 
   const caption = [
@@ -807,10 +850,7 @@ export function buildTopology(
     lanes,
     junctions,
     hiddenNodes,
-    switchFailures: switches.map((_, i) => ({
-      index: i,
-      label: swCount === 1 ? t.failure.failsSingle : t.failure.fails(switchLetter(i)),
-    })),
+    failureOptions: failureOptions(config, plan, locale),
     failure,
     caption,
     legend: TRAFFIC.filter((tone) => used.has(tone)).map((tone) => ({

@@ -1,4 +1,5 @@
 import type { Locale } from '../i18n/index.ts';
+import { billOfMaterials, bomCsv } from './billOfMaterials.ts';
 import type { ZipEntry } from '../lib/zip.ts';
 import { serializeProject, projectFileName } from '../model/projectFile.ts';
 import type { ProjectData } from '../model/schema.ts';
@@ -14,6 +15,7 @@ import { allNodes } from './networkRenderer.ts';
  * named after the project, ordered like the plan:
  *
  *   README.md                 the plan (Markdown, with all files)
+ *   bill-of-materials.csv     what to order (counts and reasons)
  *   <project>.json            the project file, to open it again in StrataProx
  *   strataprox-collect.sh     the collector
  *   1-prepare/                answer files and other files of the Prepare stage
@@ -42,6 +44,7 @@ export function exportFiles(
   add('README.md', exportMarkdown(project, { now, locale, includeFiles: true }));
   add(projectFileName(config.meta.name), serializeProject(project, now));
   add(COLLECTOR_FILENAME, COLLECTOR_SCRIPT, true);
+  add('bill-of-materials.csv', bomCsv(billOfMaterials(config, plan, locale), locale));
 
   if (config.meta.mode === 'existing' && !config.install.done)
     for (const n of allNodes(config)) {

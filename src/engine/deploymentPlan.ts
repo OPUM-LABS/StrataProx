@@ -1,4 +1,5 @@
 import { renderClusterScript } from './clusterScript.ts';
+import { switchPortCsv, switchPortPlan } from './switchPortPlan.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -109,7 +110,15 @@ export function buildDeploymentPlan(
   // ------------------------------------------------------------- prepare
   const prepare = byStage('prepare').map((s) => {
     const step = plain(s);
-    if (s.id === 'prep.switches') step.embed = 'network-matrix';
+    if (s.id === 'prep.switches') {
+      step.embed = 'network-matrix';
+      const sw = ct['prep.switches'];
+      step.files.push({
+        name: 'switch-ports.csv',
+        code: switchPortCsv(switchPortPlan(config, plan), sw.csvHeader, sw.ports),
+        download: 'strataprox-switch-ports.csv',
+      });
+    }
     return step;
   });
 

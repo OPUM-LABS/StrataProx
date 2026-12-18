@@ -71,7 +71,12 @@ export const SAMPLES: Sample[] = [
         { count: 2, speed: '1G' },
         { count: 4, speed: '25G' },
       ];
-      c.network.switch = { vlan8021q: true, lacp8023ad: true, redundantSwitches: true };
+      c.network.switch = {
+        ...c.network.switch,
+        vlan8021q: true,
+        lacp8023ad: true,
+        redundantSwitches: true,
+      };
       c.storage.dedicatedStorageNetwork = true;
       c.storage.ceph = {
         osdsPerNode: 4,
@@ -99,7 +104,12 @@ export const SAMPLES: Sample[] = [
         { count: 2, speed: '1G' },
         { count: 2, speed: '2.5G' },
       ];
-      c.network.switch = { vlan8021q: true, lacp8023ad: true, redundantSwitches: true };
+      c.network.switch = {
+        ...c.network.switch,
+        vlan8021q: true,
+        lacp8023ad: true,
+        redundantSwitches: true,
+      };
       c.network.jumboFramesStorage = false;
       c.storage.primary = 'zfs-replication';
       c.storage.bootDisk = 'zfs-mirror';
@@ -144,7 +154,12 @@ export const SAMPLES: Sample[] = [
         { count: 2, speed: '1G' },
         { count: 4, speed: '10G' },
       ];
-      c.network.switch = { vlan8021q: true, lacp8023ad: true, redundantSwitches: true };
+      c.network.switch = {
+        ...c.network.switch,
+        vlan8021q: true,
+        lacp8023ad: true,
+        redundantSwitches: true,
+      };
       c.storage.primary = 'shared-block';
       c.storage.sharedBlockProtocol = 'iscsi';
       c.storage.multipathPaths = 2;
@@ -168,7 +183,12 @@ export const SAMPLES: Sample[] = [
       c.cluster.nodeCount = 1;
       c.cluster.haRequired = false;
       c.network.nicGroups = [{ count: 2, speed: '1G' }];
-      c.network.switch = { vlan8021q: true, lacp8023ad: true, redundantSwitches: true };
+      c.network.switch = {
+        ...c.network.switch,
+        vlan8021q: true,
+        lacp8023ad: true,
+        redundantSwitches: true,
+      };
       c.storage.primary = 'zfs-replication';
       c.backup.pbsPlacement = 'remote';
       c.backup.repository = 'no-subscription';

@@ -1,3 +1,4 @@
+import { bom } from './bom.ts';
 import { checklist } from './checklist.ts';
 import { clusterScript } from './clusterScript.ts';
 import { install } from './install.ts';
@@ -13,6 +14,7 @@ import type { engine as en } from '../../en/engine/index.ts';
 import type { Translation } from '../../types.ts';
 
 export const engine: Translation<typeof en> = {
+  bom,
   checklist,
   clusterScript,
   install,

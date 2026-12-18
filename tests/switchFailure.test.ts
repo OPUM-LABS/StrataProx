@@ -66,8 +66,8 @@ describe('switch failure', () => {
 
   it('marks the failed switch and its lines in the diagram', () => {
     const c = cleanConfig();
-    const t = buildTopology(c, undefined, 'en', { failedSwitch: 0 });
-    expect(t.failure?.failed).toBe(0);
+    const t = buildTopology(c, undefined, 'en', { failure: { kind: 'switch', index: 0 } });
+    expect(t.failure?.scenario).toEqual({ kind: 'switch', index: 0 });
     expect(t.boxes.find((b) => b.id === 'switch0')?.failed).toBe(true);
     expect(t.boxes.find((b) => b.id === 'switch1')?.failed).toBeUndefined();
     const drops = t.edges.filter((e) => e.id.startsWith('sw0-'));
@@ -78,13 +78,17 @@ describe('switch failure', () => {
     const plain = buildTopology(c);
     expect(plain.failure).toBeUndefined();
     expect([...plain.edges, ...plain.lanes, ...plain.boxes].some((p) => p.failed)).toBe(false);
-    expect(plain.switchFailures.map((s) => s.label)).toEqual(['Switch A fails', 'Switch B fails']);
+    expect(
+      plain.failureOptions.filter((o) => o.scenario.kind === 'switch').map((s) => s.label),
+    ).toEqual(['Switch A fails', 'Switch B fails']);
   });
 
   it('draws a single switch failure as everything down', () => {
     const c = cleanConfig({ network: { switch: { redundantSwitches: false } } });
-    const t = buildTopology(c, undefined, 'en', { failedSwitch: 0 });
+    const t = buildTopology(c, undefined, 'en', { failure: { kind: 'switch', index: 0 } });
     expect(t.lanes.every((l) => l.failed)).toBe(true);
-    expect(t.switchFailures.map((s) => s.label)).toEqual(['The switch fails']);
+    expect(
+      t.failureOptions.filter((o) => o.scenario.kind === 'switch').map((s) => s.label),
+    ).toEqual(['The switch fails']);
   });
 });

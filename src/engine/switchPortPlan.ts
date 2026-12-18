@@ -1,0 +1,186 @@
+import { csvFile } from '../lib/csv.ts';
+import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../model/derive.ts';
+import { namedNics } from '../model/nicNames.ts';
+import type { NicSpeed, ProjectConfig } from '../model/schema.ts';
+import type { Link, NetworkPlan } from './networkGenerator.ts';
+import { allNodes } from './networkRenderer.ts';
+import { switchCabling, switchCount, switchLetter, uplinksOf } from './switchFailure.ts';
+
+/**
+ * The switch side of the plan, vendor-neutral: one row per cable from a server to a switch,
+ * following the cabling rule of `switchCabling` (the one the failure simulation uses).
+ * Mesh ports are cabled server to server and are not part of it.
+ */
+
+export interface SwitchPortRow {
+  /** Switch index (0 = A). */
+  switch: number;
+  /** Server number (1-based) and host name. */
+  node: number;
+  host: string;
+  /** Interface name on that server (its own name when it has one). */
+  port: string;
+  /** Link it belongs to: the bond, or the port itself. */
+  link: string;
+  /** LACP port-channel for 802.3ad bonds (spanning both switches with MLAG), else null. */
+  lag: string | null;
+  speed: NicSpeed;
+  /**
+   * Untagged traffic on this port: its VLAN (access/native VLAN), 'native' when the plan
+   * gives it no VLAN number (the switch's own native VLAN), or null when everything is tagged.
+   */
+  untagged: number | 'native' | null;
+  /** VLANs tagged on this port, ascending. */
+  tagged: number[];
+  mtu: number;
+  /** Suggested port description. */
+  description: string;
+}
+
+export interface SwitchPorts {
+  index: number;
+  letter: string;
+  rows: SwitchPortRow[];
+  /** Ports used per speed, slowest first. */
+  bySpeed: { speed: NicSpeed; count: number }[];
+  total: number;
+}
+
+export interface SwitchPortPlan {
+  switches: SwitchPorts[];
+  /** Ports available per switch as entered (0 = not specified). */
+  available: number;
+}
+
+/** VLANs on a link: the untagged one and the tagged ones (VM VLANs of an SDN VLAN zone too). */
+function linkVlans(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  link: Link,
+): { untagged: number | 'native' | null; tagged: number[] } {
+  const vlans = config.network.addressing.vlans;
+  const here = plan.assignments.filter((a) => a.link === link.name);
+  const plain = here.find((a) => a.vlan === null);
+  const untagged = plain ? (vlans[plain.sharesAddressWith ?? plain.role].id ?? 'native') : null;
+  const tagged = new Set(here.flatMap((a) => (a.vlan === null ? [] : [a.vlan])));
+  const { stack, sdn } = config.network;
+  if (stack === 'sdn' && sdn.zoneType === 'vlan' && here.some((a) => a.role === 'vm'))
+    for (const v of sdn.vnets) tagged.add(v.tag);
+  if (typeof untagged === 'number') tagged.delete(untagged);
+  return { untagged, tagged: [...tagged].sort((a, b) => a - b) };
+}
+
+export function switchPortPlan(config: ProjectConfig, plan: NetworkPlan): SwitchPortPlan {
+  const cabling = switchCabling(config, plan);
+  const uplinks = uplinksOf(plan);
+  const vlansOf = new Map(uplinks.map((l) => [l.name, linkVlans(config, plan, l)]));
+  const switches: SwitchPorts[] = Array.from({ length: switchCount(config) }, (_, index) => ({
+    index,
+    letter: switchLetter(index),
+    rows: [],
+    bySpeed: [],
+    total: 0,
+  }));
+
+  for (const node of allNodes(config)) {
+    const names = namedNics(config, node.index);
+    for (const link of uplinks) {
+      const lacp = link.kind === 'bond' && link.bondMode === '802.3ad';
+      link.members.forEach((m, i) => {
+        const port = names.find((n) => n.slot === m.slot)?.name ?? m.name;
+        const sw = switches[cabling[link.name]?.[i] ?? 0]!;
+        const lag = lacp ? `${node.hostname}-${link.name}` : null;
+        sw.rows.push({
+          switch: sw.index,
+          node: node.index,
+          host: node.hostname,
+          port,
+          link: link.name,
+          lag,
+          speed: m.speed,
+          ...vlansOf.get(link.name)!,
+          mtu: link.mtu,
+          description: `${node.hostname} ${port}${link.kind === 'bond' ? ` (${link.name})` : ''}`,
+        });
+      });
+    }
+  }
+
+  for (const sw of switches) {
+    const counts = new Map<NicSpeed, number>();
+    for (const r of sw.rows) counts.set(r.speed, (counts.get(r.speed) ?? 0) + 1);
+    sw.bySpeed = [...counts]
+      .map(([speed, count]) => ({ speed, count }))
+      .sort((a, b) => NIC_SPEED_GBPS[a.speed] - NIC_SPEED_GBPS[b.speed]);
+    sw.total = sw.rows.length;
+  }
+  return { switches, available: config.network.switch.portsPerSwitch };
+}
+
+/** Switches with more server ports than entered as available. */
+export const overfullSwitches = (p: SwitchPortPlan): SwitchPorts[] =>
+  p.available > 0 ? p.switches.filter((s) => s.total > p.available) : [];
+
+/** The port plan as CSV, one row per cable, with a header line in the given words. */
+export function switchPortCsv(
+  p: SwitchPortPlan,
+  header: readonly string[],
+  t: Pick<SwitchPortTexts, 'switchName' | 'native'>,
+): string {
+  const single = p.switches.length === 1;
+  const rows: (string | number)[][] = [];
+  for (const sw of p.switches)
+    for (const r of sw.rows)
+      rows.push([
+        t.switchName(sw.letter, single),
+        r.host,
+        r.port,
+        r.link,
+        r.lag ?? '',
+        NIC_SPEED_LABEL[r.speed],
+        r.untagged === 'native' ? t.native : (r.untagged ?? ''),
+        r.tagged.join(' '),
+        r.mtu,
+        r.description,
+      ]);
+  return csvFile(header, rows);
+}
+
+export interface SwitchPortTexts {
+  /** Column titles: server, port, link, LAG, speed, untagged, tagged, MTU, description. */
+  columns: readonly string[];
+  /** Heading of one switch's table. */
+  heading: (name: string, total: number, speeds: string) => string;
+  switchName: (letter: string, single: boolean) => string;
+  /** Untagged on the switch's native VLAN (no VLAN number in the plan). */
+  native: string;
+}
+
+/** The port plan as aligned text tables, one per switch (for the plan, Markdown and PDF). */
+export function switchPortTables(p: SwitchPortPlan, t: SwitchPortTexts): string {
+  const single = p.switches.length === 1;
+  return p.switches
+    .map((sw) => {
+      const rows = sw.rows.map((r) => [
+        r.host,
+        r.port,
+        r.link,
+        r.lag ?? '–',
+        NIC_SPEED_LABEL[r.speed],
+        r.untagged === null ? '–' : r.untagged === 'native' ? t.native : String(r.untagged),
+        r.tagged.length ? r.tagged.join(',') : '–',
+        String(r.mtu),
+        r.description,
+      ]);
+      const table = [[...t.columns], ...rows];
+      const widths = table[0]!.map((_, c) => Math.max(...table.map((row) => row[c]!.length)));
+      const line = (row: string[]) =>
+        row.map((cell, c) => (c === row.length - 1 ? cell : cell.padEnd(widths[c]!))).join('  ');
+      const speeds = sw.bySpeed.map((b) => `${b.count}× ${NIC_SPEED_LABEL[b.speed]}`).join(', ');
+      return [
+        `# ${t.heading(t.switchName(sw.letter, single), sw.total, speeds)}`,
+        ...table.map(line),
+      ].join('\n');
+    })
+    .join('\n\n');
+}

@@ -1,3 +1,4 @@
+import { overfullSwitches, switchPortPlan } from '../../engine/switchPortPlan.ts';
 import { cephCapacity, formatTb } from '../../engine/cephCapacity.ts';
 import {
   computeSizing,
@@ -71,6 +72,14 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
     );
   }
   if (bonds > 0 && !network.switch.lacp8023ad) switches.push({ tone: 'neutral', text: o.noLacp });
+  const portPlan = switchPortPlan(config, plan);
+  const needed = Math.max(0, ...portPlan.switches.map((s) => s.total));
+  if (needed > 0)
+    switches.push(
+      overfullSwitches(portPlan).length > 0
+        ? { tone: 'warn', text: o.switchPortsShort(needed, portPlan.available) }
+        : { tone: 'neutral', text: o.switchPorts(needed, portPlan.switches.length) },
+    );
 
   const primary: Outcome[] = [];
   if (storage.primary === 'ceph') {

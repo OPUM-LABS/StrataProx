@@ -52,8 +52,38 @@ export const checklist: Translation<typeof en> = {
     portDescriptions: 'Port-Beschreibungen mit Knoten- und NIC-Namen',
     detail: (items: string[]) => `Vorbereiten: ${items.join('; ')}.`,
     cablingNote:
-      'Jeden Server gleich verkabeln, damit jeder Bond und ein Corosync-Ring den Ausfall eines Switches überstehen:',
-    cable: (port, link, letter) => `${port.padEnd(14)} ${link.padEnd(7)} → Switch ${letter}`,
+      'Jeden Server gleich verkabeln, damit jeder Bond und ein Corosync-Ring den Ausfall eines Switches überstehen. Eine Zeile pro Kabel (auch als CSV-Datei):',
+    cablingNoteSingle: 'Eine Zeile pro Kabel (auch als CSV-Datei):',
+    ports: {
+      columns: [
+        'Server',
+        'Port',
+        'Link',
+        'LAG',
+        'Geschwindigkeit',
+        'untagged',
+        'tagged',
+        'MTU',
+        'Beschreibung',
+      ],
+      heading: (name, total, speeds) =>
+        `${name}: ${total} Port${total === 1 ? '' : 's'} (${speeds})`,
+      switchName: (letter, single) => (single ? 'Switch' : `Switch ${letter}`),
+      native: 'nativ',
+    },
+    csvHeader: [
+      'Switch',
+      'Server',
+      'Port',
+      'Link',
+      'LAG',
+      'Geschwindigkeit',
+      'VLAN untagged',
+      'VLANs tagged',
+      'MTU',
+      'Beschreibung',
+    ],
+    listingTitle: 'Port-Plan',
   },
   'prep.mesh-cabling': {
     title: 'Full Mesh verkabeln',
@@ -318,15 +348,53 @@ export const checklist: Translation<typeof en> = {
   },
 
   // ---------------------------------------------------------------- validate
-  'validate.link-failure': {
-    title: 'Link-Ausfälle testen',
-    detail:
-      'Jeweils ein Bond-Mitglied und einen Corosync-Link abziehen; der Cluster muss quorate bleiben und die Gäste erreichbar.',
-  },
-  'validate.node-failure': {
-    title: 'HA-Failover testen',
-    detail: (ceph: boolean) =>
-      `Einen Knoten über das BMC hart ausschalten. Nach der Fencing-Verzögerung (~2 min) müssen HA-Gäste anderswo starten${ceph ? ' und Ceph muss degradierte, aber verfügbare PGs melden' : ''}. Den Knoten wieder einschalten und die Wiederherstellung prüfen.`,
+  'validate.failover': {
+    expect: 'Erwartet:',
+    on: (host) => `# auf ${host}`,
+    onConsole: (host) => `# auf ${host}, über die BMC-Konsole (Management ist ausgefallen)`,
+    switch: {
+      title: (letter) => `Failover-Test: Switch ${letter} fällt aus`,
+      action: (letter) =>
+        `In einem Wartungsfenster Switch ${letter} ausschalten (oder alle seine Server-Kabel ziehen).`,
+      recover: (letter, rings) =>
+        `Switch ${letter} wieder einschalten und prüfen, dass jeder Bond wieder auf allen Ports läuft${rings ? ' und beide Corosync-Links verbunden sind' : ''}.`,
+    },
+    server: {
+      title: (host) => `Failover-Test: ${host} fällt aus`,
+      action: (host) =>
+        `${host} über sein BMC hart ausschalten (kein sauberes Herunterfahren) und von einem anderen Server aus beobachten.`,
+      recover: (host, ceph) =>
+        `${host} wieder einschalten; er muss dem Cluster wieder beitreten${ceph ? ' und `ceph -s` muss wieder HEALTH_OK zeigen' : ''}. Notieren, wie lange HA gebraucht hat.`,
+    },
+    osd: {
+      title: (host) => `Failover-Test: Eine OSD auf ${host} fällt aus`,
+      action: (host) =>
+        `Auf ${host} eine OSD aus \`ceph osd tree\` wählen, stoppen und als out markieren, als wäre ihre Disk ausgefallen.`,
+      recover:
+        'Danach `ceph osd in <ID>` und `systemctl start ceph-osd@<ID>`, dann auf HEALTH_OK warten.',
+    },
+    bootDisk: {
+      title: (host) => `Failover-Test: Eine Boot-Disk auf ${host} fällt aus`,
+      action: (host) =>
+        `Auf ${host} eine Disk des Boot-Mirrors offline nehmen (oder ziehen, wenn sie Hot-Swap ist).`,
+      actionRaid: (host) =>
+        `Auf ${host} eine Disk des Boot-RAIDs ziehen (Hot-Swap) und den Status des Controllers im BMC beobachten.`,
+      recover: 'Danach `zpool online rpool <DISK>` und warten, bis das Resilvering fertig ist.',
+      recoverRaid:
+        'Die Disk wieder einsetzen und warten, bis der Controller den Mirror neu aufgebaut hat.',
+    },
+    bond: {
+      title: (link, host) => `Failover-Test: Ein ${link}-Kabel an ${host} fällt aus`,
+      action: (link, host) =>
+        `Ein Kabel von ${link} an ${host} ziehen, während ein Gast darauf weiter nach außen pingt.`,
+      recover: (link) =>
+        `Wieder einstecken; beide Ports von ${link} müssen wieder \`MII Status: up\` zeigen.`,
+    },
+    mesh: {
+      title: (a, b) => `Failover-Test: Das Mesh-Kabel ${a}–${b} fällt aus`,
+      action: (a, b, port) => `Das Mesh-Kabel zwischen ${a} und ${b} ziehen (${port} an ${a}).`,
+      recover: 'Wieder einstecken; die direkte Route muss in Sekunden zurück sein.',
+    },
   },
   'validate.restore': {
     title: 'Wiederherstellung testen',

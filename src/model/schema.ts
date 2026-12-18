@@ -251,6 +251,8 @@ export const NetworkSchema = z.object({
     lacp8023ad: z.boolean(),
     /** Redundant switches with MLAG/MC-LAG or stacking (bonds can span both switches). */
     redundantSwitches: z.boolean(),
+    /** Free ports per switch for the servers; 0 = not specified (no check). */
+    portsPerSwitch: z.number().int().min(0).max(1024).default(0),
   }),
   stack: z.enum(['linux', 'sdn']),
   /**

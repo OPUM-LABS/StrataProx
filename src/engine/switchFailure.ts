@@ -2,6 +2,7 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import type { Link, NetworkPlan } from './networkGenerator.ts';
+import { allNodes } from './networkRenderer.ts';
 
 /**
  * Which switch every uplink port goes to, and what a switch failure does to the cluster.
@@ -111,7 +112,7 @@ export function simulateSwitchFailure(
   };
 
   const ceph = config.storage.primary === 'ceph';
-  const cluster = config.cluster.nodeCount > 1;
+  const cluster = allNodes(config).length > 1;
 
   let link = roleDown('vm');
   if (link) add('critical', t.vmDown(link));

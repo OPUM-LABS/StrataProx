@@ -75,8 +75,8 @@ export const topology: Translation<typeof en> = {
     laneDegraded: (left, total) => `${left} von ${total} Ports übrig`,
     verdict: {
       ok: 'Nichts fällt aus: alles läuft weiter.',
-      degraded: 'Der Cluster läuft weiter, mit weniger Redundanz.',
-      outage: 'Ausfall: Einige Dienste stehen, bis der Switch wieder läuft.',
+      degraded: 'Alles läuft weiter, mit weniger Redundanz oder Reserve.',
+      outage: 'Ausfall: Einige Dienste stehen, bis das ausgefallene Teil wieder läuft.',
     },
     vmDown: (link) => `${link} ist ausgefallen: Die VMs verlieren ihr Netzwerk.`,
     cephPublicDown: (link) =>
@@ -99,5 +99,71 @@ export const topology: Translation<typeof en> = {
     degraded: (link, left, total) =>
       `${link} läuft auf ${left} von ${total} Ports: weniger Bandbreite, keine weitere Redundanz.`,
     meshUnaffected: 'Das Full Mesh nutzt keine Switches: Ceph läuft weiter.',
+    failedNode: 'ausgefallen',
+    server: {
+      label: (host) => `${host} fällt aus`,
+      standalone: 'Der einzige Server ist ausgefallen: Alle Gäste stehen, bis er zurück ist.',
+      quorumHolds: (votes, total, quorum) =>
+        `${votes} von ${total} Stimmen bleiben (Quorum braucht ${quorum}): Der Cluster behält das Quorum.`,
+      quorumLost: (votes, quorum, ha) =>
+        `Nur ${votes} Stimme${votes === 1 ? '' : 'n'} bleiben, das Quorum braucht ${quorum}: Der Cluster verliert das Quorum, Gäste lassen sich nicht starten oder ändern${ha ? ' und HA fenct die übrigen Server' : ''}.`,
+      haRestarts: (host, use) =>
+        `HA startet die Gäste von ${host} auf den anderen neu; deren RAM ist dann zu ${use} belegt.`,
+      haTight: (host, use) =>
+        `HA startet die Gäste von ${host} auf den anderen neu, die dann bei ${use} RAM laufen: kaum Reserve.`,
+      haNoRoom: (host, use) =>
+        `Die Gäste von ${host} passen nicht auf die anderen (${use} von deren RAM): HA kann nicht alle neu starten.`,
+      haUnknown: (host) =>
+        `HA startet die Gäste von ${host} auf den anderen neu. Ob sie passen, ist offen: RAM und geplante Last unter Compute angeben.`,
+      vcpuHigh: (ratio) => `Die CPU-Überbuchung steigt auf den übrigen Servern auf ${ratio}.`,
+      noHa: (host) => `HA ist aus: Die Gäste von ${host} stehen, bis er zurück ist.`,
+      cephRecovers: (host) =>
+        `Ceph erstellt die Kopien von ${host} auf den anderen neu. Geplante Datenmenge unter Speicher angeben, um den Füllstand zu sehen.`,
+      cephFill: (host, fill) =>
+        `Ceph erstellt die Kopien von ${host} auf den anderen neu, die dann zu ${fill} voll sind (Warnung ab 85 %, Schreibstopp ab 95 %).`,
+      cephDegraded: (host, left, size) =>
+        `Ceph liefert weiter mit ${left} von ${size} Kopien, kann die fehlende aber erst neu erstellen, wenn ${host} zurück ist.`,
+      cephStops: (left, minSize) =>
+        `Nur ${left} Kopie${left === 1 ? '' : 'n'} übrig, Ceph braucht ${minSize}: I/O steht, bis der Server zurück ist.`,
+      monsLeft: (left, total) =>
+        `${left} von ${total} Ceph-Monitoren bleiben: Ceph behält sein eigenes Quorum.`,
+      zfsReplica: (host) =>
+        `HA startet die Gäste von ${host} vom letzten ZFS-Replikat: Änderungen seit der letzten Replikation gehen verloren.`,
+      meshCut: (host) =>
+        `Die Mesh-Kabel von ${host} tragen nichts mehr; die anderen behalten ihre direkten Kabel.`,
+    },
+    disk: {
+      labelOsd: (host) => `Eine OSD auf ${host} fällt aus`,
+      labelBoot: (host) => `Eine Boot-Disk auf ${host} fällt aus`,
+      bootMirror: (host) =>
+        `Der Boot-Mirror von ${host} läuft auf einer Disk: bald tauschen, der nächste Ausfall stoppt den Server.`,
+      bootSingle: (host) => `${host} hat nur eine Boot-Disk: Der Server fällt mit ihr aus.`,
+      osdDown: (host, left, total) =>
+        `${host} läuft auf ${left} von ${total} OSDs; die Kopien der Disk fehlen, bis Ceph sie wiederhergestellt hat.`,
+      recovers:
+        'Ceph erstellt die Kopien auf den anderen Disks neu. Geplante Datenmenge unter Speicher angeben, um den Füllstand zu sehen.',
+      fill: (fill) =>
+        `Ceph erstellt die Kopien auf den anderen Disks neu, die dann zu ${fill} voll sind (Warnung ab 85 %, Schreibstopp ab 95 %).`,
+      recoversHost: (host) =>
+        `Mit so vielen Servern wie Kopien können die Kopien nur auf die anderen Disks von ${host} wandern. Geplante Datenmenge angeben, um den Füllstand zu sehen.`,
+      fillHost: (host, fill) =>
+        `Mit so vielen Servern wie Kopien wandern die Kopien auf die anderen Disks von ${host}, die dann zu ${fill} voll sind (Warnung ab 85 %, Schreibstopp ab 95 %).`,
+      noRoom: (host, left, size) =>
+        `${host} hat keine weitere OSD: Seine Daten laufen mit ${left} von ${size} Kopien, bis die Disk getauscht ist.`,
+    },
+    cable: {
+      labelBond: (link, host) => `Ein ${link}-Kabel an ${host} fällt aus`,
+      labelMesh: (a, b) => `Das Mesh-Kabel ${a}–${b} fällt aus`,
+      bondDegraded: (host, link, left, total) =>
+        `${link} von ${host} läuft auf ${left} von ${total} Ports: weniger Bandbreite, keine weitere Redundanz.`,
+      lacp: 'LACP nimmt den Port aus dem Bond; der Verkehr wechselt in Sekunden auf den anderen Port.',
+      activeBackup: 'active-backup wechselt auf den anderen Port; sonst ändert sich nichts.',
+      meshRerouted: (a, b) =>
+        `${a} und ${b} erreichen sich über einen anderen Server: ein Hop mehr, und dessen Kabel tragen beides.`,
+      meshCut: (a, b) =>
+        `${a} und ${b} verlieren sich im Mesh: Statische Routen und der Broadcast-Bond leiten nicht um.`,
+      meshCutCeph: (a, b) =>
+        `${a} und ${b} verlieren sich im Mesh (statische Routen und der Broadcast-Bond leiten nicht um): Ceph markiert OSDs als down und I/O hängt, bis das Kabel zurück ist.`,
+    },
   },
 };

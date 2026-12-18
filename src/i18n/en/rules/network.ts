@@ -172,4 +172,10 @@ export const network = {
         })
         .join(' '),
   },
+  'network.switch-ports': {
+    label: 'The switches have enough ports',
+    title: 'Not enough switch ports',
+    detail: (needed: number, available: number, letters: string[], switches: number) =>
+      `The servers need ${needed} port${needed === 1 ? '' : 's'} on ${switches === 1 ? 'the switch' : `Switch ${letters.join(' and ')}`}, but only ${available} ${available === 1 ? 'is' : 'are'} free. Use a larger switch, fewer cables per server, or more switches; the peer link and uplinks need ports of their own.`,
+  },
 };

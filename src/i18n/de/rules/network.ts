@@ -156,4 +156,10 @@ export const network: Translation<typeof en> = {
         })
         .join(' '),
   },
+  'network.switch-ports': {
+    label: 'Die Switches haben genug Ports',
+    title: 'Zu wenige Switch-Ports',
+    detail: (needed, available, letters, switches) =>
+      `Die Server brauchen ${needed} Port${needed === 1 ? '' : 's'} ${switches === 1 ? 'am Switch' : `an Switch ${letters.join(' und ')}`}, aber nur ${available} ${available === 1 ? 'ist' : 'sind'} frei. Einen größeren Switch, weniger Kabel pro Server oder mehr Switches einplanen; Peer-Link und Uplinks brauchen eigene Ports.`,
+  },
 };

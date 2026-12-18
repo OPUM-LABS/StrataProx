@@ -6,7 +6,8 @@ import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, roleSubnet, type NodeInfo } from './networkRenderer.ts';
 import { cephCapacity, describeHosts, describeLayout } from './cephCapacity.ts';
 import { SDN_ZONE_LABEL, renderSdnCommands } from './sdnGenerator.ts';
-import { switchCabling, switchLetter, uplinksOf } from './switchFailure.ts';
+import { failoverTests } from './failoverTests.ts';
+import { switchPortPlan, switchPortTables } from './switchPortPlan.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 
@@ -45,6 +46,8 @@ export interface ChecklistStep {
   title: string;
   detail: string;
   commands?: string;
+  /** Set when `commands` is a listing to read rather than run (e.g. the port plan). */
+  listing?: { title: string; download: string };
 }
 
 interface Ctx {
@@ -115,19 +118,13 @@ const STEPS: StepDef[] = [
         x.plan.links.some((l) => l.mtu === 9000) && t.jumbo,
         t.portDescriptions,
       ].filter((i): i is string => typeof i === 'string');
-      if (!x.c.network.switch.redundantSwitches) return { title: t.title, detail: t.detail(items) };
       // The cabling rule the topology diagram's failure simulation relies on.
-      const cabling = switchCabling(x.c, x.plan);
+      const ports = switchPortPlan(x.c, x.plan);
       return {
         title: t.title,
-        detail: `${t.detail(items)} ${t.cablingNote}`,
-        commands: uplinksOf(x.plan)
-          .flatMap((l) =>
-            l.members.map((m, i) =>
-              t.cable(m.name, l.kind === 'bond' ? l.name : '', switchLetter(cabling[l.name]![i]!)),
-            ),
-          )
-          .join('\n'),
+        detail: `${t.detail(items)} ${x.c.network.switch.redundantSwitches ? t.cablingNote : t.cablingNoteSingle}`,
+        commands: switchPortTables(ports, t.ports),
+        listing: { title: t.listingTitle, download: 'strataprox-switch-ports.txt' },
       };
     },
   },
@@ -658,26 +655,6 @@ const STEPS: StepDef[] = [
 
   // ------------------------------------------------------------------ validate
   {
-    id: 'validate.link-failure',
-    phase: 'validate',
-    when: (x) => x.d.isCluster,
-    build: ({ t }) => ({
-      title: t['validate.link-failure'].title,
-      detail: t['validate.link-failure'].detail,
-      commands: 'corosync-cfgtool -s\npvecm status',
-    }),
-  },
-  {
-    id: 'validate.node-failure',
-    phase: 'validate',
-    when: (x) => x.c.cluster.haRequired && x.d.isCluster,
-    build: (x) => ({
-      title: x.t['validate.node-failure'].title,
-      detail: x.t['validate.node-failure'].detail(x.ceph),
-      commands: x.ceph ? 'ha-manager status\nceph -s' : 'ha-manager status',
-    }),
-  },
-  {
     id: 'validate.restore',
     phase: 'validate',
     when: (x) => x.d.hasBackup,
@@ -753,9 +730,13 @@ export function generateChecklist(
     num: MESSAGES[locale].common.num,
   };
   const order = PHASES.map((p) => p.id);
-  return STEPS.filter((s) => !s.when || s.when(x))
+  const steps: ChecklistStep[] = STEPS.filter((s) => !s.when || s.when(x))
     .map((s) => ({ id: s.id, phase: s.phase, ...s.build(x) }))
     .sort((a, b) => order.indexOf(a.phase) - order.indexOf(b.phase));
+  // The failover tests open the validate phase, before the restore test.
+  const at = steps.findIndex((s) => s.phase === 'validate');
+  steps.splice(at < 0 ? steps.length : at, 0, ...failoverTests(config, plan, locale));
+  return steps;
 }
 
 /** Progress over the steps that currently apply (stale ticks from removed steps are ignored). */

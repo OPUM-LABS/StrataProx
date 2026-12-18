@@ -3,7 +3,7 @@ import { InventoryButton } from './InventoryDialog.tsx';
 import { Plus, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
 import { useT } from '../../i18n/index.ts';
-import { formatVlanId, parseVlanId, zodParser } from '../../lib/parsers.ts';
+import { formatVlanId, integerParser, parseVlanId, zodParser } from '../../lib/parsers.ts';
 import { NIC_SPEED_LABEL, derive } from '../../model/derive.ts';
 import {
   MAX_NIC_GROUPS,
@@ -135,6 +135,24 @@ export function NetworkStep() {
           checked={network.switch.redundantSwitches}
           onChange={(redundantSwitches) => updateSwitch({ redundantSwitches })}
         />
+        <Field
+          field="network.switch.portsPerSwitch"
+          label={n.portsPerSwitch}
+          hint={n.portsPerSwitchHint}
+        >
+          {(id, hint) => (
+            <ValidatedInput
+              id={id}
+              describedBy={hint}
+              value={network.switch.portsPerSwitch}
+              parse={integerParser(0, 1024, { emptyAs: 0 })}
+              format={(v) => (v === 0 ? '' : String(v))}
+              onCommit={(portsPerSwitch) => updateSwitch({ portsPerSwitch })}
+              className="max-w-32"
+              mono
+            />
+          )}
+        </Field>
         <Outcomes items={outcomes.switches} />
       </FormSection>
 

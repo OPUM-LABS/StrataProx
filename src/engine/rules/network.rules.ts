@@ -1,6 +1,7 @@
 import { nicNameProblems } from '../../model/nicNames.ts';
 import { planNetwork, portLayoutProblems } from '../networkGenerator.ts';
 import { sdnProblems } from '../sdnGenerator.ts';
+import { overfullSwitches, switchPortPlan } from '../switchPortPlan.ts';
 import { DOCS, type Rule } from './types.ts';
 
 /** Number of separate networks a design wants when VLANs are unavailable. */
@@ -326,6 +327,31 @@ export const networkRules: Rule[] = [
         title: t.network['network.port-layout'].title,
         detail: t.network['network.port-layout'].detail(problems),
         inputs: { problems: problems.map((p) => JSON.stringify(p)).join(',') },
+      };
+    },
+  },
+  {
+    id: 'network.switch-ports',
+    category: 'network',
+    step: 'network',
+    field: 'network.switch.portsPerSwitch',
+    docs: DOCS.bond,
+    overridable: false,
+    evaluate: ({ config, t }) => {
+      const ports = switchPortPlan(config, planNetwork(config));
+      const over = overfullSwitches(ports);
+      if (over.length === 0) return null;
+      const needed = Math.max(...over.map((s) => s.total));
+      return {
+        severity: 'critical',
+        title: t.network['network.switch-ports'].title,
+        detail: t.network['network.switch-ports'].detail(
+          needed,
+          ports.available,
+          over.map((s) => s.letter),
+          ports.switches.length,
+        ),
+        inputs: { needed, available: ports.available },
       };
     },
   },

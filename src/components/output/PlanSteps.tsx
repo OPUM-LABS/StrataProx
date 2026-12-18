@@ -85,12 +85,12 @@ function PlanStepItem({
           </p>
         </div>
         {step.commands &&
-          (commandLines > MAX_INLINE_LINES ? (
+          (step.listing || commandLines > MAX_INLINE_LINES ? (
             <CodeBlock
               foldable
-              title={t.output.view.commands}
+              title={step.listing?.title ?? t.output.view.commands}
               code={step.commands}
-              filename={`${step.id.replace('.', '-')}.sh`}
+              filename={step.listing?.download ?? `${step.id.replace('.', '-')}.sh`}
             />
           ) : (
             <Commands text={step.commands} />

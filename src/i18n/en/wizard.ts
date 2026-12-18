@@ -134,6 +134,8 @@ export const wizard = {
     lacpLabel: 'LACP / link aggregation (IEEE 802.3ad)',
     lacpDescription:
       'Enables bond-mode 802.3ad. Without it, bonds fall back to active-backup (failover only).',
+    portsPerSwitch: 'Free ports per switch',
+    portsPerSwitchHint: 'Optional. For the servers only; leave empty if not known yet.',
     redundantLabel: 'Redundant switches (MLAG / MC-LAG / stacking)',
     redundantDescription:
       'Two switches that can form one LACP bond across both. Removes the switch as a single point of failure.',
@@ -203,6 +205,10 @@ export const wizard = {
       storageShared: 'Storage shares the VM link',
       fullMesh: 'Full mesh for storage',
       switchRedundant: 'Survives a switch failure',
+      switchPorts: (ports: number, switches: number) =>
+        `${ports} server port${ports === 1 ? '' : 's'} ${switches === 1 ? 'on the switch' : 'per switch'}`,
+      switchPortsShort: (needed: number, free: number) =>
+        `Needs ${needed} ports, only ${free} free`,
       switchSingle: 'One switch: all servers depend on it',
       noLacp: 'Bonds in active-backup (no LACP)',
       cephUsable: (tb: string) => `${tb} usable`,
