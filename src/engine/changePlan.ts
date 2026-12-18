@@ -5,6 +5,7 @@ import { CEPH_MIN_SIZE, osdLayout } from './cephCapacity.ts';
 import { CEPH_POOL } from './clusterScript.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
 import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
+import { generateChecklist } from './checklistGenerator.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
 import type { FailureScenario } from './failures.ts';
 import { diffNetwork, type ClassifiedChange, type UnplannedNetwork } from './networkChange.ts';
@@ -429,6 +430,7 @@ export function buildChangePlan(
     ...removes,
     ...disks,
     ...replicaSteps(),
+    ...sharedSteps(),
     ...qdeviceOn,
     ...updates,
   ];
@@ -1212,6 +1214,71 @@ export function buildChangePlan(
     ]);
     if (space && space.state === 'over') s.detail += ` ${x.tight}`;
     return [s];
+  }
+
+  /**
+   * Shared storage added or replaced (v1.10 item 4): the deployment plan's own steps for the
+   * target's SAN or NAS, then a check on every server. A new protocol or storage type goes
+   * in next to the old storage under its own name, so the guests can move (item 5) before
+   * the old one is removed. Fewer or more SAN paths: only the paths are checked again.
+   */
+  function sharedSteps(): PlanStep[] {
+    const items = diff.items.flatMap((i) => (i.kind === 'storage' ? [i.change] : []));
+    const x = t.shared;
+    const st = target.storage;
+    const added = items.some(
+      (c) =>
+        (c.area === 'primary' && (c.to === 'shared-block' || c.to === 'shared-file')) ||
+        c.area === 'blockProtocol' ||
+        c.area === 'fileProtocol',
+    );
+    const hosts = allNodes(target).map((n) => n.hostname);
+    if (!added) {
+      const paths = items.find((c) => c.area === 'multipath');
+      if (!paths || paths.area !== 'multipath') return [];
+      return [
+        step('change.shared.paths', 'storage', x.pathsTitle(paths.from, paths.to), x.pathsDetail, [
+          ...hosts.map((h) => `${x.onHost(h)}\nmultipath -ll   ${x.paths(paths.to)}`),
+        ]),
+      ];
+    }
+    // Next to a storage of the same kind: a name of its own.
+    const replacing = items.some((c) => c.area === 'blockProtocol' || c.area === 'fileProtocol');
+    const suffix = st.primary === 'shared-block' ? st.sharedBlockProtocol : st.sharedFileProtocol;
+    const rename = (s: string) =>
+      replacing
+        ? s
+            .replaceAll('nas-vm ', `nas-vm-${suffix} `)
+            .replaceAll('vg-san', `vg-san-${suffix}`)
+            .replaceAll('san-lvm ', `san-lvm-${suffix} `)
+        : s;
+    const ids =
+      st.primary === 'shared-block'
+        ? [`storage.${st.sharedBlockProtocol}`, 'storage.multipath', 'storage.shared-lvm']
+        : ['storage.nas'];
+    const source = generateChecklist(target, plan, locale);
+    const steps = ids.flatMap((id) => {
+      const s = source.find((c) => c.id === id);
+      if (!s) return [];
+      const out = step(
+        `change.shared.${id.replace('storage.', '')}`,
+        'storage',
+        s.title,
+        s.detail,
+        s.commands ? [rename(s.commands)] : [],
+      );
+      return [out];
+    });
+    if (steps[0]) steps[0].detail += ` ${replacing ? x.nextTo : x.newStorage}`;
+    const name =
+      st.primary === 'shared-block' ? rename('san-lvm ').trim() : rename('nas-vm ').trim();
+    steps.push(
+      step('change.shared.check', 'storage', x.checkTitle(name), x.checkDetail, [
+        `pvesm status --storage ${name}   ${x.active}`,
+        ...hosts.map((h) => `${x.onHost(h)}\npvesm status --storage ${name}`),
+      ]),
+    );
+    return steps;
   }
 
   function cephStep(

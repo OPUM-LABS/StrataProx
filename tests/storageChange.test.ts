@@ -137,3 +137,57 @@ describe('Ceph replica count (v1.10 item 3)', () => {
     expect(s.commands).toBeUndefined();
   });
 });
+
+describe('shared storage added or replaced (v1.10 item 4)', () => {
+  const change = (before: ProjectConfig, target: ProjectConfig) =>
+    buildChangePlan(target, { name: 'test', startedAt: NOW.toISOString(), before }).change;
+  const ids = (before: ProjectConfig, target: ProjectConfig) =>
+    change(before, target)
+      .map((s) => s.id)
+      .filter((id) => id.startsWith('change.shared.'));
+
+  it('adds an NFS storage next to Ceph, then checks it on every server', () => {
+    const before = sample('ceph-3-node');
+    const target = structuredClone(before);
+    target.storage.primary = 'shared-file';
+    target.storage.sharedFileProtocol = 'nfs';
+    expect(ids(before, target)).toEqual(['change.shared.nas', 'change.shared.check']);
+    const steps = change(before, target);
+    const nas = steps.find((s) => s.id === 'change.shared.nas')!;
+    expect(nas.commands).toContain('pvesm add nfs nas-vm --server <NAS-IP>');
+    expect(nas.detail).toMatch(/nothing moves yet/);
+    const check = steps.find((s) => s.id === 'change.shared.check')!;
+    expect(check.commands!.match(/^pvesm status --storage nas-vm$/gm)).toHaveLength(3);
+    expect(check.commands).toContain('# on pve3:');
+  });
+
+  it('replaces iSCSI with FC under names of their own, with multipath', () => {
+    const before = sample('san-4-node');
+    const target = structuredClone(before);
+    target.storage.sharedBlockProtocol = 'fc';
+    expect(ids(before, target)).toEqual([
+      'change.shared.fc',
+      'change.shared.multipath',
+      'change.shared.shared-lvm',
+      'change.shared.check',
+    ]);
+    const steps = change(before, target);
+    const lvm = steps.find((s) => s.id === 'change.shared.shared-lvm')!;
+    expect(lvm.commands).toContain('vgcreate vg-san-fc /dev/mapper/<mpath>');
+    expect(lvm.commands).toContain('pvesm add lvm san-lvm-fc --vgname vg-san-fc');
+    expect(steps.find((s) => s.id === 'change.shared.fc')!.detail).toMatch(/next to the old/);
+    expect(steps.find((s) => s.id === 'change.shared.check')!.commands).toContain(
+      'pvesm status --storage san-lvm-fc',
+    );
+  });
+
+  it('more SAN paths: only the paths are checked, on every server', () => {
+    const before = sample('san-4-node');
+    const target = structuredClone(before);
+    target.storage.multipathPaths = before.storage.multipathPaths + 2;
+    expect(ids(before, target)).toEqual(['change.shared.paths']);
+    const s = change(before, target).find((x) => x.id === 'change.shared.paths')!;
+    expect(s.commands!.match(/^multipath -ll /gm)).toHaveLength(4);
+    expect(s.commands).toContain(`# ${target.storage.multipathPaths} paths per LUN`);
+  });
+});

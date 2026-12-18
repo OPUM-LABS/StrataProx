@@ -66,6 +66,20 @@ export const change = {
     watch: '# repeat until HEALTH_OK; ceph progress shows how far it is',
     reset: '# back to the default profile',
   },
+  shared: {
+    nextTo:
+      'It goes in next to the old storage, under a name of its own: the guests keep running on the old one until they move.',
+    newStorage: 'A new storage next to the one the guests use now: nothing moves yet.',
+    checkTitle: (name: string) => `Check ${name} on every server`,
+    checkDetail:
+      'Every server must see the new storage as active before a guest moves to it; a server without it could not run those guests.',
+    active: '# Status: active, with its size',
+    onHost: (host: string) => `# on ${host}:`,
+    pathsTitle: (from: number, to: number) => `SAN paths: ${from} → ${to}`,
+    pathsDetail:
+      'Connect or remove the paths at the SAN and the fabric first (cables, zoning, target portals); multipathd picks them up by itself. The guests keep running all the while.',
+    paths: (n: number) => `# ${n} paths per LUN, each active ready running`,
+  },
   replicas: {
     title: (from: number, to: number) => `Ceph: ${from} → ${to} copies of every object`,
     detail: (more: boolean): string =>
@@ -262,10 +276,11 @@ export const change = {
     clsHint: {
       settings: 'Nothing moves: the guests keep running on the storage they use.',
       rewrite:
-        'The data stays where it is, but Ceph copies it anew: slower guests while it rebalances.',
+        'The data stays where it is: Ceph adds or deletes copies, or moves them between OSDs. While it copies, the guests are slower.',
       move: 'Guest disks move to other storage, one guest at a time, the old copy kept until the guest is checked.',
     } satisfies Record<StorageClass, string>,
     planned: 'Planned below.',
+    addedOnly: 'The new storage is planned below; moving the guests to it is not planned yet.',
     pending: 'Not planned by StrataProx yet: do it by hand for now.',
     describe: (c: StorageChange, primary: Record<string, string>) => {
       const proto = { iscsi: 'iSCSI', fc: 'Fibre Channel', nfs: 'NFS', smb: 'SMB' } as Record<

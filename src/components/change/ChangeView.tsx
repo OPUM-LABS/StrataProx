@@ -3,7 +3,7 @@ import { useId, useMemo, useState } from 'react';
 import { buildChangePlan, DEFAULT_SAFETY_MINUTES, repairKinds } from '../../engine/changePlan.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import type { NetworkRisk } from '../../engine/networkChange.ts';
-import type { StorageClass } from '../../engine/storageChange.ts';
+import type { StorageChange, StorageClass } from '../../engine/storageChange.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { isDone } from '../../engine/deploymentPlan.ts';
@@ -65,6 +65,18 @@ const parseName = ChangeSchema.shape.name;
 type Kind = 'plan' | Repair['kind'];
 
 const RISKS: readonly NetworkRisk[] = ['cluster', 'server', 'none'];
+/** Whether the change plan covers a storage change yet (v1.10 items 3–6). */
+function storagePlan(
+  c: StorageChange,
+  x: { planned: string; addedOnly: string; pending: string },
+): string {
+  if (c.area === 'osds' || c.area === 'replicas' || c.area === 'multipath') return x.planned;
+  if (c.area === 'blockProtocol' || c.area === 'fileProtocol') return x.addedOnly;
+  if (c.area === 'primary' && (c.to === 'shared-block' || c.to === 'shared-file'))
+    return x.addedOnly;
+  return x.pending;
+}
+
 const CLASSES: StorageClass[] = ['move', 'rewrite', 'settings'];
 const CLASS_STYLE: Record<StorageClass, string> = {
   settings: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
@@ -330,9 +342,7 @@ function OpenChange({
                         <li key={text}>
                           {text}
                           <span className="block text-xs text-slate-600 dark:text-slate-400">
-                            {s.change.area === 'osds' || s.change.area === 'replicas'
-                              ? e.storage.planned
-                              : e.storage.pending}
+                            {storagePlan(s.change, e.storage)}
                           </span>
                           {s.space && (
                             <span

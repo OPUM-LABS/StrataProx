@@ -65,6 +65,20 @@ export const change: Translation<typeof en> = {
     watch: '# wiederholen bis HEALTH_OK; ceph progress zeigt den Fortschritt',
     reset: '# zurück zum Vorgabe-Profil',
   },
+  shared: {
+    nextTo:
+      'Er kommt neben den alten Speicher, unter eigenem Namen: die Gäste laufen auf dem alten weiter, bis sie umziehen.',
+    newStorage: 'Ein neuer Speicher neben dem, den die Gäste jetzt nutzen: noch zieht nichts um.',
+    checkTitle: (name) => `${name} auf jedem Server prüfen`,
+    checkDetail:
+      'Jeder Server muss den neuen Speicher als aktiv sehen, bevor ein Gast darauf umzieht; ein Server ohne ihn könnte diese Gäste nicht ausführen.',
+    active: '# Status: active, mit seiner Größe',
+    onHost: (host) => `# auf ${host}:`,
+    pathsTitle: (from, to) => `SAN-Pfade: ${from} → ${to}`,
+    pathsDetail:
+      'Die Pfade zuerst am SAN und in der Fabric anschließen oder entfernen (Kabel, Zoning, Target-Portale); multipathd übernimmt sie selbst. Die Gäste laufen die ganze Zeit weiter.',
+    paths: (n) => `# ${n} Pfade pro LUN, jeder active ready running`,
+  },
   replicas: {
     title: (from, to) => `Ceph: ${from} → ${to} Kopien jedes Objekts`,
     detail: (more) =>
@@ -263,10 +277,11 @@ export const change: Translation<typeof en> = {
     clsHint: {
       settings: 'Nichts wird verschoben: die Gäste laufen auf ihrem Speicher weiter.',
       rewrite:
-        'Die Daten bleiben, wo sie sind, aber Ceph kopiert sie neu: langsamere Gäste während des Ausgleichs.',
+        'Die Daten bleiben, wo sie sind: Ceph legt Kopien an oder löscht sie, oder verschiebt sie zwischen OSDs. Während Ceph kopiert, sind die Gäste langsamer.',
       move: 'Gast-Disks ziehen auf anderen Speicher um, ein Gast nach dem anderen; die alte Kopie bleibt, bis der Gast geprüft ist.',
     },
     planned: 'Unten geplant.',
+    addedOnly: 'Der neue Speicher ist unten geplant; die Gäste dorthin zu verschieben, noch nicht.',
     pending: 'Noch nicht von StrataProx geplant: vorerst von Hand erledigen.',
     describe: (c, primary) => {
       const proto = { iscsi: 'iSCSI', fc: 'Fibre Channel', nfs: 'NFS', smb: 'SMB' } as Record<
