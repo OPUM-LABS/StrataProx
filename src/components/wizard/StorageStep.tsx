@@ -1,7 +1,14 @@
 import { switchCount, switchedStorages } from '../../engine/switchFailure.ts';
 import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { isMetro, isNvme, METRO_NAMES, sanPortSpeed, usesHba } from '../../model/derive.ts';
+import {
+  isMetro,
+  isNvme,
+  isTwoSites,
+  METRO_NAMES,
+  sanPortSpeed,
+  usesHba,
+} from '../../model/derive.ts';
 import {
   METRO_VENDORS,
   SAN_PORT_SPEEDS,
@@ -43,6 +50,7 @@ export function StorageStep() {
   const storage = useProject((s) => s.config.storage);
   const isCluster = useProject((s) => s.config.cluster.deployment === 'cluster');
   const nodeCount = useProject((s) => s.config.cluster.nodeCount);
+  const twoSites = useProject((s) => isTwoSites(s.config));
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
   const update = useProject((s) => s.updateStorage);
   const ceph = useProject((s) => hasCeph(s.config));
@@ -133,11 +141,16 @@ export function StorageStep() {
               <PanelRow
                 cols={hba ? 3 : 2}
                 note={
-                  storage.sharedBlockProtocol === 'nvme-roce'
-                    ? s.roceHint
-                    : hba
-                      ? s.sanSpeedHint[hba]
-                      : undefined
+                  [
+                    storage.sharedBlockProtocol === 'nvme-roce'
+                      ? s.roceHint
+                      : hba
+                        ? s.sanSpeedHint[hba]
+                        : undefined,
+                    twoSites && !nvme ? s.sasTwoSites : undefined,
+                  ]
+                    .filter(Boolean)
+                    .join(' ') || undefined
                 }
               >
                 <Segmented
@@ -150,12 +163,15 @@ export function StorageStep() {
                   ]}
                 />
                 <Segmented
+                  field="storage.sharedBlockProtocol"
                   label={s.sanTransport}
                   value={storage.sharedBlockProtocol}
                   onChange={setProtocol}
                   options={(nvme ? NVME_PROTOCOLS : SCSI_PROTOCOLS).map((p) => ({
                     value: p,
                     label: s.sanTransports[p],
+                    // Chosen before the second site: stays selectable to switch away from.
+                    disabled: p === 'sas' && twoSites && storage.sharedBlockProtocol !== 'sas',
                   }))}
                 />
                 {hba && (

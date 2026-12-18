@@ -211,7 +211,8 @@ export const checklist = {
     title: 'Check the latency between the sites',
     detail:
       'Corosync needs LAN latency on every link between the sites: keep the round trip well below 5 ms, ideally under 2 ms, with no loss. Test before you create the cluster, on every Corosync link.',
-    fromTo: (from: string, to: string) => `# on ${from}, to ${to} at site B: avg and max, 0 % loss`,
+    fromTo: (from: string, to: string, site: string) =>
+      `# on ${from}, to ${to} at site ${site}: avg and max, 0 % loss`,
   },
   'cluster.create': {
     title: (host: string) => `Create the cluster on ${host}`,
@@ -340,8 +341,8 @@ export const checklist = {
   'storage.metro-arrays': {
     title: (feature: string) => `Pair the arrays with ${feature}`,
     other: 'the metro mirroring',
-    sites: (a: string, b: string) =>
-      `Each server prefers the array at its own site: ${a} the array at site A, ${b} the one at site B (the host's site or preferred-path setting on the array).`,
+    sites: (siteA: string, siteB: string, a: string, b: string) =>
+      `Each server prefers the array at its own site: ${a} the array at site ${siteA}, ${b} the one at site ${siteB} (the host's site or preferred-path setting on the array).`,
     witness: 'the witness',
     detail: (witness: string | null): string =>
       `On the arrays, before any host connects: set up the mirror link between them, create the mirrored LUN or namespace on both, and present it to every node from both arrays with the same identity. ${witness ? `Run ${witness} at a third site, reachable from both arrays and not through either of them.` : 'No witness is planned: decide in advance which array stops when the mirror link fails.'} Then set which array each host prefers.`,

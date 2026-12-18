@@ -11,7 +11,7 @@ import {
   serversAt,
 } from '../model/derive.ts';
 
-import { derive } from '../model/derive.ts';
+import { derive, siteName } from '../model/derive.ts';
 import { nodesWithOwnNicNames } from '../model/nicNames.ts';
 import type { Interval, ProjectConfig, SanProtocol } from '../model/schema.ts';
 import { RAM_TIGHT, computeSizing, formatGb } from './computeSizing.ts';
@@ -392,7 +392,7 @@ const STEPS: StepDef[] = [
       return {
         title: t.title,
         detail: t.detail,
-        commands: `ping -c 100 -i 0.2 ${ip}   ${t.fromTo(x.first.hostname, b.hostname)}`,
+        commands: `ping -c 100 -i 0.2 ${ip}   ${t.fromTo(x.first.hostname, b.hostname, siteName(x.c, 1))}`,
       };
     },
   },
@@ -565,6 +565,8 @@ const STEPS: StepDef[] = [
           ...(isTwoSites(c)
             ? [
                 tt.sites(
+                  siteName(c, 0),
+                  siteName(c, 1),
                   serversAt(c, 0)
                     .map((n) => nodes[n - 1]?.hostname ?? `#${n}`)
                     .join(', '),

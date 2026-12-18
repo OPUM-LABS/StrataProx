@@ -96,8 +96,15 @@ export const storage: Translation<typeof en> = {
   'storage.sites-single-array': {
     label: 'Der Speicher übersteht den Verlust eines Standorts',
     title: (kind) => `Ein ${kind} für zwei Standorte`,
-    detail: (kind) =>
-      `Das ${kind} steht an einem Standort (in diesem Plan Standort A): Fällt dieser aus, stehen alle Gäste an beiden Standorten. Ein gespiegeltes Array-Paar einplanen, eines pro Standort.`,
+    detail: (kind, site) =>
+      `Das ${kind} steht an einem Standort (in diesem Plan Standort ${site}): Fällt dieser aus, stehen alle Gäste an beiden Standorten. Ein gespiegeltes Array-Paar einplanen, eines pro Standort.`,
+  },
+  'storage.sites-sas': {
+    label: 'SAS bleibt an einem Standort',
+    title: 'SAS reicht nicht zum zweiten Standort',
+    main: 'das SAN',
+    detail: (ids, a, b) =>
+      `SAS wird direkt von jedem Server zum Array verkabelt, und seine Kabel reichen wenige Meter (Kupfer) oder etwa 100 m (aktiv optisch): ein Rack oder Raum. Die Server an Standort ${b} erreichen ${ids} an Standort ${a} nicht. Für zwei Standorte Fibre Channel, iSCSI oder NVMe/TCP nutzen, mit einem gespiegelten Array-Paar.`,
   },
   'storage.sites-ceph': {
     label: 'Ceph bleibt an einem Standort',

@@ -1,5 +1,5 @@
 import { MESSAGES } from '../i18n/messages.ts';
-import { isMetro, isNvme, isTwoSites, siteOf, SITE_LETTER } from '../model/derive.ts';
+import { isMetro, isNvme, isTwoSites, siteName, siteOf } from '../model/derive.ts';
 import { hasCeph, holdsDisks, planStorages, type PlanStorage } from '../model/extraStorage.ts';
 import type { Locale } from '../i18n/types.ts';
 import { MAX_NODES, type Change, type ProjectConfig, type Repair } from '../model/schema.ts';
@@ -635,7 +635,7 @@ export function buildChangePlan(
     const out = isTwoSites(target) ? from('cluster.sites-latency', 'change.sites.latency') : [];
     const ha = target.cluster.haRequired;
     for (const m of sites.moves) {
-      const letter = SITE_LETTER[m.to];
+      const letter = siteName(target, m.to);
       out.push(
         step(
           `change.sites.move.${m.host}`,

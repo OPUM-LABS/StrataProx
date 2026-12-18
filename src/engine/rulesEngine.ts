@@ -77,7 +77,8 @@ export function evaluate(
       continue;
     }
     const fp = fingerprint(hit.severity, hit.inputs);
-    const overridable = (rule.overridable ?? true) && hit.severity !== 'info';
+    // Only warnings can be accepted: a critical finding must be fixed, info needs nothing.
+    const overridable = (rule.overridable ?? true) && hit.severity === 'warning';
     const acc = acceptances[rule.id];
     const accepted = overridable && acc !== undefined && acc.fingerprint === fp;
     findings.push({

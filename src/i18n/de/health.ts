@@ -50,6 +50,9 @@ export const health: Translation<typeof en> = {
     acceptedOn: (date, severity) => `Akzeptiert am ${date} · vorher ${WAS[severity]}`,
     acceptanceVoided:
       'Die frühere Risikoakzeptanz gilt nicht mehr – die Eingaben hinter diesem Befund haben sich geändert.',
+    acceptanceVoidedCritical:
+      'Die frühere Risikoakzeptanz gilt nicht mehr – kritische Befunde lassen sich nicht akzeptieren.',
+    mustFix: 'Kritisch: beheben, nicht akzeptierbar',
     goToSetting: 'Zur Einstellung',
     docs: 'Doku',
     acceptRisk: 'Risiko akzeptieren',

@@ -1,6 +1,12 @@
 import { storageDualHomed, switchCount, switchedStorages } from '../switchFailure.ts';
 import { planNetwork, type Link, type NetworkPlan } from '../networkGenerator.ts';
-import { isMetro, isTwoSites, METRO_NAMES, SAN_PROTOCOL_LABEL } from '../../model/derive.ts';
+import {
+  isMetro,
+  isTwoSites,
+  METRO_NAMES,
+  SAN_PROTOCOL_LABEL,
+  siteName,
+} from '../../model/derive.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import {
   CEPH_FULL,
@@ -484,12 +490,41 @@ export const storageRules: Rule[] = [
       const { primary } = config.storage;
       if (!isTwoSites(config) || isMetro(config.storage)) return null;
       if (primary !== 'shared-block' && primary !== 'shared-file') return null;
+      // SAS cannot span the sites at all: storage.sites-sas says so.
+      if (primary === 'shared-block' && config.storage.sharedBlockProtocol === 'sas') return null;
       const kind = primary === 'shared-block' ? 'SAN' : 'NAS';
       return {
         severity: 'warning',
         title: t.storage['storage.sites-single-array'].title(kind),
-        detail: t.storage['storage.sites-single-array'].detail(kind),
+        detail: t.storage['storage.sites-single-array'].detail(kind, siteName(config, 0)),
         inputs: { kind },
+      };
+    },
+  },
+  {
+    // SAS cables reach a few metres (copper) to about 100 m (active optical): one rack or
+    // room, never the servers at another site.
+    id: 'storage.sites-sas',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.sharedBlockProtocol',
+    docs: DOCS.multipath,
+    evaluate: ({ config, t }) => {
+      if (!isTwoSites(config)) return null;
+      const { storage } = config;
+      const main = storage.primary === 'shared-block' && storage.sharedBlockProtocol === 'sas';
+      const extras = storage.extra
+        .filter((e) => e.kind === 'shared-block' && e.blockProtocol === 'sas')
+        .map((e) => e.id);
+      if (!main && extras.length === 0) return null;
+      const tt = t.storage['storage.sites-sas'];
+      const ids = [...(main ? [tt.main] : []), ...extras];
+      return {
+        severity: 'critical',
+        title: tt.title,
+        detail: tt.detail(ids.join(', '), siteName(config, 0), siteName(config, 1)),
+        ...(main ? {} : { field: 'storage.extra' }),
+        inputs: { storages: ids.length },
       };
     },
   },

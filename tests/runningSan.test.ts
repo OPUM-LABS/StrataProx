@@ -79,7 +79,7 @@ describe('the enterprise SAN on a running cluster (v1.12 item 6)', () => {
   it('splits a cluster onto two sites: latency, servers moved one at a time, preference', () => {
     const before = san('fc', true);
     const target = structuredClone(before);
-    target.cluster.sites = { mode: 'two', inA: 2 };
+    target.cluster.sites = { mode: 'two', inA: 2, names: ['', ''] };
     expect(diffProjects(before, target).items).toContainEqual({
       kind: 'sites',
       split: true,
@@ -103,7 +103,7 @@ describe('the enterprise SAN on a running cluster (v1.12 item 6)', () => {
 
   it('moves only the servers whose site changes', () => {
     const before = san('fc', true);
-    before.cluster.sites = { mode: 'two', inA: 2 };
+    before.cluster.sites = { mode: 'two', inA: 2, names: ['', ''] };
     const target = structuredClone(before);
     target.cluster.sites.inA = 3;
     expect(ids(before, target).filter((id) => id.startsWith('change.sites.move'))).toEqual([

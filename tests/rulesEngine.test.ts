@@ -49,49 +49,47 @@ describe('scoring and counts', () => {
 });
 
 describe('risk acceptance', () => {
-  const twoNodeCeph = cleanConfig(nodes(2, { qdevice: 'available' }));
-  const finding = hit(twoNodeCeph, 'ceph.min-nodes')!;
+  const singleBoot = cleanConfig({ storage: { bootDisk: 'single' } });
+  const finding = hit(singleBoot, 'spof.boot-disk')!;
+  const accept = (fingerprint: string, id = 'spof.boot-disk') => ({
+    [id]: { reason: 'Lab', acceptedAt: '2026-01-01T00:00:00.000Z', fingerprint },
+  });
 
-  it('accepts a finding whose fingerprint matches', () => {
-    const e = evaluate(twoNodeCeph, {
-      'ceph.min-nodes': {
-        reason: 'Lab',
-        acceptedAt: '2026-01-01T00:00:00.000Z',
-        fingerprint: finding.fingerprint,
-      },
-    });
-    const f = e.findings.find((x) => x.ruleId === 'ceph.min-nodes')!;
+  it('accepts a warning whose fingerprint matches', () => {
+    expect(finding.severity).toBe('warning');
+    const e = evaluate(singleBoot, accept(finding.fingerprint));
+    const f = e.findings.find((x) => x.ruleId === 'spof.boot-disk')!;
     expect(f.status).toBe('accepted');
     expect(e.counts.accepted).toBe(1);
-    expect(e.counts.critical).toBe(0);
-    expect(e.byStep.cluster.critical).toBe(0);
+    expect(e.counts.warning).toBe(0);
+    expect(e.byStep.storage.warning).toBe(0);
   });
 
   it('accepted risks cost half the penalty', () => {
-    const open = evaluate(twoNodeCeph).score;
-    const accepted = evaluate(twoNodeCeph, {
-      'ceph.min-nodes': {
-        reason: 'Lab',
-        acceptedAt: '2026-01-01T00:00:00.000Z',
-        fingerprint: finding.fingerprint,
-      },
-    }).score;
-    expect(accepted - open).toBeGreaterThanOrEqual(12);
-    expect(accepted - open).toBeLessThanOrEqual(13);
+    const open = evaluate(singleBoot).score;
+    const accepted = evaluate(singleBoot, accept(finding.fingerprint)).score;
+    expect(accepted - open).toBe(4);
   });
 
   it('voids the acceptance when the triggering inputs change', () => {
-    const oneNode = cleanConfig(nodes(1, { haRequired: false }));
-    const e = evaluate(oneNode, {
-      'ceph.min-nodes': {
-        reason: 'Lab',
-        acceptedAt: '2026-01-01T00:00:00.000Z',
-        fingerprint: finding.fingerprint,
-      },
-    });
+    const f = evaluate(singleBoot, accept('severity=warning;bootDisk=other')).findings.find(
+      (x) => x.ruleId === 'spof.boot-disk',
+    )!;
+    expect(f.status).toBe('open');
+    expect(f.acceptanceVoided).toBe(true);
+  });
+
+  it('never accepts critical findings, even with a matching fingerprint', () => {
+    const twoNodeCeph = cleanConfig(nodes(2, { qdevice: 'available' }));
+    const critical = hit(twoNodeCeph, 'ceph.min-nodes')!;
+    expect(critical.severity).toBe('critical');
+    expect(critical.overridable).toBe(false);
+    const e = evaluate(twoNodeCeph, accept(critical.fingerprint, 'ceph.min-nodes'));
     const f = e.findings.find((x) => x.ruleId === 'ceph.min-nodes')!;
     expect(f.status).toBe('open');
     expect(f.acceptanceVoided).toBe(true);
+    expect(e.counts.critical).toBe(1);
+    expect(e.counts.accepted).toBe(0);
   });
 
   it('never accepts non-overridable findings', () => {

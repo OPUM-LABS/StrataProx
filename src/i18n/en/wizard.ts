@@ -43,8 +43,13 @@ export const wizard = {
         'Servers in two rooms or buildings, each with its own power, so that the cluster survives losing one. A QDevice then stands at a third site.',
       one: 'One site',
       two: 'Two sites',
-      inA: 'Servers at site A',
-      split: (a: string, b: string) => `Site A: ${a} · Site B: ${b}`,
+      inA: (site: string) => `Servers at site ${site}`,
+      split: (siteA: string, siteB: string, a: string, b: string) =>
+        `Site ${siteA}: ${a} · Site ${siteB}: ${b}`,
+      name: (letter: string) => `Name of site ${letter}`,
+      namePlaceholder: (letter: string) => `e.g. ${letter === 'A' ? 'DC North' : 'DC South'}`,
+      namesHint:
+        'Optional. The plan, the diagram and the failure scenarios use these names; left empty, the sites stay A and B.',
     },
   },
   serverMark: {

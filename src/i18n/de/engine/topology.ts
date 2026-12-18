@@ -165,12 +165,12 @@ export const topology: Translation<typeof en> = {
         `Das Array an Standort ${other} läuft allein weiter: Der Witness gibt ihm grünes Licht, und die Pfade dorthin übernehmen.`,
       metroNoWitness: (other) =>
         `Das Array an Standort ${other} kann einen verlorenen Standort nicht von einer verlorenen Spiegelverbindung unterscheiden: Ohne Witness hält es an (oder läuft nur weiter, wenn es als Gewinner eingestellt ist).`,
-      storageLost: (kind) =>
-        `Das ${kind} steht an Standort A: Alle Gast-Disks sind weg, bis der Standort wieder da ist.`,
-      extraLost: (id) =>
-        `${id} steht an Standort A: Die Gäste mit Disks darauf stehen, bis der Standort wieder da ist.`,
-      extraOutOfReach: (id, holds) =>
-        `${id} steht an Standort A: Was darauf liegt (${holds}), ist nicht erreichbar, bis der Standort wieder da ist.`,
+      storageLost: (kind, site) =>
+        `Das ${kind} steht an Standort ${site}: Alle Gast-Disks sind weg, bis der Standort wieder da ist.`,
+      extraLost: (id, site) =>
+        `${id} steht an Standort ${site}: Die Gäste mit Disks darauf stehen, bis der Standort wieder da ist.`,
+      extraOutOfReach: (id, holds, site) =>
+        `${id} steht an Standort ${site}: Was darauf liegt (${holds}), ist nicht erreichbar, bis der Standort wieder da ist.`,
       localExtra: (ids, site) =>
         `Gäste mit Disks auf ${ids} an ${site} stehen, bis der Standort wieder da ist: lokaler Speicher, HA kann sie nicht anderswo starten.`,
       cephRebuilds: (site) =>

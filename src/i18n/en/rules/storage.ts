@@ -96,8 +96,15 @@ export const storage = {
   'storage.sites-single-array': {
     label: 'The storage survives losing a site',
     title: (kind: string) => `One ${kind} for two sites`,
-    detail: (kind: string) =>
-      `The ${kind} stands at one site (site A in this plan): losing that site stops every guest at both sites. Plan a mirrored pair of arrays, one per site.`,
+    detail: (kind: string, site: string) =>
+      `The ${kind} stands at one site (site ${site} in this plan): losing that site stops every guest at both sites. Plan a mirrored pair of arrays, one per site.`,
+  },
+  'storage.sites-sas': {
+    label: 'SAS stays at one site',
+    title: 'SAS cannot reach the second site',
+    main: 'the SAN',
+    detail: (ids: string, a: string, b: string) =>
+      `SAS is cabled directly from each server to the array, and its cables reach a few metres (copper) or about 100 m (active optical): one rack or room. The servers at site ${b} cannot reach ${ids} at site ${a}. For two sites, use Fibre Channel, iSCSI or NVMe/TCP, with a mirrored array pair.`,
   },
   'storage.sites-ceph': {
     label: 'Ceph stays at one site',

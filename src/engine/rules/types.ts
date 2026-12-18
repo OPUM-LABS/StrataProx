@@ -52,6 +52,7 @@ export interface Rule {
   /**
    * `false` for findings describing something that cannot work at all (as opposed to a
    * risky but possible design); those can only be fixed, never accepted. Default `true`.
+   * Only warnings can be accepted at all: a critical finding is never overridable.
    */
   overridable?: boolean;
   evaluate: (ctx: RuleContext) => RuleHit | null;
@@ -78,7 +79,10 @@ export interface Finding {
   /** `accepted` = the user accepted this exact risk; `open` otherwise. */
   status: 'open' | 'accepted';
   acceptance?: { reason: string; acceptedAt: string };
-  /** True when an earlier acceptance exists but no longer matches the current inputs. */
+  /**
+   * True when an earlier acceptance exists but no longer applies: the inputs changed, or the
+   * finding is critical now (criticals cannot be accepted).
+   */
   acceptanceVoided: boolean;
 }
 

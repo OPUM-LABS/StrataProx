@@ -166,12 +166,12 @@ export const topology = {
         `The array at site ${other} carries on alone: the witness gives it the go-ahead, and the paths to it take over.`,
       metroNoWitness: (other: string) =>
         `The array at site ${other} cannot tell a lost site from a lost mirror link: without a witness it stops (or carries on only if it was set to win).`,
-      storageLost: (kind: string) =>
-        `The ${kind} stands at site A: every guest disk is gone until the site is back.`,
-      extraLost: (id: string) =>
-        `${id} stands at site A: the guests with disks on it stop until the site is back.`,
-      extraOutOfReach: (id: string, holds: string) =>
-        `${id} stands at site A: what it holds (${holds}) is out of reach until the site is back.`,
+      storageLost: (kind: string, site: string) =>
+        `The ${kind} stands at site ${site}: every guest disk is gone until the site is back.`,
+      extraLost: (id: string, site: string) =>
+        `${id} stands at site ${site}: the guests with disks on it stop until the site is back.`,
+      extraOutOfReach: (id: string, holds: string, site: string) =>
+        `${id} stands at site ${site}: what it holds (${holds}) is out of reach until the site is back.`,
       localExtra: (ids: string, site: string) =>
         `Guests with disks on ${ids} at ${site} stay down until the site is back: local storage, HA cannot start them elsewhere.`,
       cephRebuilds: (site: string) =>

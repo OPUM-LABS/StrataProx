@@ -1,7 +1,7 @@
 import { contentOf, hasCeph, holdsDisks, isLocal, planStorages } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { isMetro, isTwoSites, serversAt, SITE_LETTER } from '../model/derive.ts';
+import { isMetro, isTwoSites, serversAt, siteName } from '../model/derive.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { CEPH_FULL, CEPH_NEARFULL, cephCapacity, maxData, pct } from './cephCapacity.ts';
 import { RAM_TIGHT, VCPU_HIGH, computeSizing, formatRatio } from './computeSizing.ts';
@@ -287,8 +287,9 @@ function siteEffects(
   const t = m.engine.topology.failure;
   const d = plan.derived;
   const lost = serversAt(config, site);
-  const name = t.site.name(SITE_LETTER[site]);
-  const other = SITE_LETTER[site === 0 ? 1 : 0];
+  const name = t.site.name(siteName(config, site));
+  const other = siteName(config, site === 0 ? 1 : 0);
+  const siteA = siteName(config, 0);
   const effects: FailureEffect[] = [];
   const add = (severity: Severity, text: string) => effects.push({ severity, text });
   const hosts = allNodes(config);
@@ -313,7 +314,7 @@ function siteEffects(
     (storage.primary === 'shared-block' || storage.primary === 'shared-file') &&
     site === 0
   ) {
-    add('critical', t.site.storageLost(storage.primary === 'shared-block' ? 'SAN' : 'NAS'));
+    add('critical', t.site.storageLost(storage.primary === 'shared-block' ? 'SAN' : 'NAS', siteA));
     storageLost = true;
   }
 
@@ -343,8 +344,8 @@ function siteEffects(
       const holds = contentOf(config.storage.extra[p.index!]!)
         .map((c) => m.storage.step.extra.contents[c])
         .join(', ');
-      if (holdsDisks(p)) add('critical', t.site.extraLost(p.id));
-      else add('warning', t.site.extraOutOfReach(p.id, holds));
+      if (holdsDisks(p)) add('critical', t.site.extraLost(p.id, siteA));
+      else add('warning', t.site.extraOutOfReach(p.id, holds, siteA));
     }
   const local = localDiskExtras(config);
   if (local) add('warning', t.site.localExtra(local, name));
@@ -423,7 +424,7 @@ export function failureOptions(
       });
   if (isTwoSites(config))
     for (const site of [0, 1] as const)
-      out.push({ scenario: { kind: 'site', site }, label: t.site.label(SITE_LETTER[site]) });
+      out.push({ scenario: { kind: 'site', site }, label: t.site.label(siteName(config, site)) });
   const worst = worstServer(config);
   const host = nodes[worst - 1]?.hostname ?? '';
   out.push({ scenario: { kind: 'server', node: worst }, label: t.server.label(host) });

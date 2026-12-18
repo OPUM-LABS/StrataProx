@@ -4,7 +4,7 @@ import { failureOptions, simulateFailure } from '../src/engine/failures.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { buildTopology } from '../src/engine/topology.ts';
-import { serversAt, siteOf } from '../src/model/derive.ts';
+import { serversAt, siteName, siteOf } from '../src/model/derive.ts';
 import { ProjectConfigSchema, type ProjectConfig } from '../src/model/schema.ts';
 import { cleanConfig } from './helpers.ts';
 import type { DeepPartial } from './helpers.ts';
@@ -131,5 +131,69 @@ describe('two sites (v1.12 item 5)', () => {
     expect(steps.find((s) => s.id === 'cluster.qdevice')!.detail).toContain('third site');
     const one = generateChecklist(cleanConfig());
     expect(one.some((s) => s.id === 'cluster.sites-latency')).toBe(false);
+  });
+
+  it('names the sites where the plan says which site', () => {
+    const raw = structuredClone(cleanConfig()) as { cluster: { sites: Record<string, unknown> } };
+    delete raw.cluster.sites.names;
+    expect(ProjectConfigSchema.parse(raw).cluster.sites.names).toEqual(['', '']);
+
+    const c = sites(3, 2, { storage: { sanMirror: { mode: 'single' } } });
+    c.cluster.sites.names = ['RZ Nord', ' '];
+    expect(siteName(c, 0)).toBe('RZ Nord');
+    expect(siteName(c, 1)).toBe('B');
+    expect(hit(c, 'quorum.site-loss')!.title).toBe('Losing site RZ Nord stops the cluster');
+    expect(hit(c, 'storage.sites-single-array')!.detail).toContain('site RZ Nord in this plan');
+    expect(failureOptions(c, planNetwork(c)).map((o) => o.label)).toContain('Site RZ Nord fails');
+    const effects = siteDown(c, 0)
+      .effects.map((e) => e.text)
+      .join(' ');
+    expect(effects).toContain('Site RZ Nord is down');
+    expect(effects).toContain('stands at site RZ Nord');
+    const t = buildTopology(c, undefined, 'en', { width: 1000 });
+    expect(t.boxes.find((x) => x.id === 'site-0')!.title).toBe('Site RZ Nord · 3 servers');
+    const latency = generateChecklist(c).find((x) => x.id === 'cluster.sites-latency')!;
+    expect(latency.commands).toContain('at site B');
+  });
+
+  it('accepts only plain text as a site name', () => {
+    const c = cleanConfig();
+    const bad = structuredClone(c);
+    bad.cluster.sites.names = ['RZ; rm -rf', ''];
+    expect(ProjectConfigSchema.safeParse(bad).success).toBe(false);
+    bad.cluster.sites.names = ['Gebäude 2 (Süd)', 'x'.repeat(25)];
+    expect(ProjectConfigSchema.safeParse(bad).success).toBe(false);
+    bad.cluster.sites.names = ['Gebäude 2 (Süd)', 'DC-South/R1'];
+    expect(ProjectConfigSchema.safeParse(bad).success).toBe(true);
+  });
+
+  it('flags SAS on two sites, for the main SAN and for extra SANs', () => {
+    const c = sites(2, 2, {
+      storage: { sharedBlockProtocol: 'sas', sanMirror: { mode: 'single' } },
+    });
+    const h = hit(c, 'storage.sites-sas')!;
+    expect(h.severity).toBe('critical');
+    expect(h.detail).toContain('cannot reach the SAN at site A');
+    expect(hit(c, 'storage.sites-single-array')).toBeUndefined();
+
+    const fc = sites(2, 2, {
+      storage: {
+        extra: [
+          {
+            id: 'san-archive',
+            kind: 'shared-block',
+            fileProtocol: 'nfs',
+            blockProtocol: 'sas',
+            sanPortSpeed: '12G',
+            multipathPaths: 2,
+            content: ['images'],
+          },
+        ],
+      },
+    });
+    expect(hit(fc, 'storage.sites-sas')!.detail).toContain('san-archive');
+    expect(hit(sites(2, 2), 'storage.sites-sas')).toBeUndefined();
+    const one = cleanConfig({ storage: { primary: 'shared-block', sharedBlockProtocol: 'sas' } });
+    expect(hit(one, 'storage.sites-sas')).toBeUndefined();
   });
 });

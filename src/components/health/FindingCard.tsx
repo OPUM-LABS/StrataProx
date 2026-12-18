@@ -49,7 +49,9 @@ export function FindingCard({ finding: f, onAccept, onRevoke }: FindingCardProps
           )}
           {f.acceptanceVoided && (
             <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-400">
-              {t.health.card.acceptanceVoided}
+              {f.severity === 'critical'
+                ? t.health.card.acceptanceVoidedCritical
+                : t.health.card.acceptanceVoided}
             </p>
           )}
 
@@ -73,6 +75,11 @@ export function FindingCard({ finding: f, onAccept, onRevoke }: FindingCardProps
                 <ShieldAlert className="h-3 w-3" aria-hidden />
                 {t.health.card.acceptRisk}
               </button>
+            )}
+            {f.severity === 'critical' && (
+              <span className="px-1.5 py-0.5 text-xs text-slate-600 dark:text-slate-400">
+                {t.health.card.mustFix}
+              </span>
             )}
             {accepted && (
               <button type="button" className={action} onClick={() => onRevoke(f.ruleId)}>

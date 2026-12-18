@@ -112,6 +112,9 @@ const FIXED: Record<string, string> = {
   'Enter IPv4 addresses or subnets, e.g. 10.10.10.0/24, 192.0.2.7':
     'IPv4-Adressen oder Subnetze eingeben, z. B. 10.10.10.0/24, 192.0.2.7',
   'Enter a whole number': 'Ganze Zahl eingeben',
+  'At most 24 characters': 'Höchstens 24 Zeichen',
+  'Letters, digits, spaces and . _ ( ) / & , + - only':
+    'Nur Buchstaben, Ziffern, Leerzeichen und . _ ( ) / & , + -',
   'Use 1–15 letters, digits or dashes (Proxmox cluster name rules)':
     '1–15 Buchstaben, Ziffern oder Bindestriche (Regeln für Proxmox-Clusternamen)',
   'Lowercase letters, digits and dashes; must start with a letter':

@@ -5,7 +5,7 @@ import {
   sanLabel,
   serversAt,
   serversAtA,
-  SITE_LETTER,
+  siteName,
 } from '../model/derive.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { cephCapacity, formatTb, osdLayout } from './cephCapacity.ts';
@@ -728,7 +728,7 @@ export function buildTopology(
         y: bottom + 6 + band,
         w,
         h: 0,
-        title: t.siteLabel(SITE_LETTER[site], serversAt(config, site).length),
+        title: t.siteLabel(siteName(config, site), serversAt(config, site).length),
         tone: 'muted',
         steps: ['cluster'],
       });

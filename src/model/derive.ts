@@ -129,6 +129,10 @@ export const serversAt = (config: ProjectConfig, site: 0 | 1): number[] =>
 
 export const SITE_LETTER = ['A', 'B'] as const;
 
+/** A site as the plan names it: its own name, else its letter (`Site A`, `Standort A`). */
+export const siteName = (config: ProjectConfig, site: 0 | 1): string =>
+  config.cluster.sites.names[site].trim() || SITE_LETTER[site];
+
 /** A SAN of two mirrored arrays (metro pair). Not over SAS: it is cabled to one array. */
 export const isMetro = (storage: ProjectConfig['storage']): boolean =>
   storage.primary === 'shared-block' &&

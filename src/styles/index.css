@@ -190,6 +190,18 @@
     box-shadow: 0 0 0 3px transparent;
   }
 }
+/* Controls an open finding points at (useFieldMarks): outlined, so they stand out. */
+[data-finding] {
+  border-radius: 6px;
+  outline: 2px solid var(--finding-color);
+  outline-offset: 6px;
+}
+[data-finding='warning'] {
+  --finding-color: var(--color-amber-400);
+}
+[data-finding='critical'] {
+  --finding-color: var(--color-red-500);
+}
 .field-flash {
   border-radius: 4px;
   animation: field-flash 2s ease-out;

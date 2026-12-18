@@ -1,10 +1,11 @@
 import { ArrowLeft, ArrowRight, FileText } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { TopologyPanel } from '../topology/TopologyPanel.tsx';
 import { Button } from '../ui/Button.tsx';
 import { useSteps } from './steps.ts';
+import { useFieldMarks } from './useFieldMarks.ts';
 
 interface StepLayoutProps {
   step: WizardStep;
@@ -23,9 +24,11 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
   const prev = steps[index - 1];
   const next = steps[index + 1];
   const t = useT();
+  const root = useRef<HTMLDivElement>(null);
+  useFieldMarks(root);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div ref={root} className="flex flex-col gap-5">
       <header>
         <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
           {t.common.stepOf(index + 1, steps.length)}

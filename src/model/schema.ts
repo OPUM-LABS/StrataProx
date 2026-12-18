@@ -158,12 +158,23 @@ export const DEFAULT_COMPUTE: ComputeConfig = {
  * One site, or two sites with the first `inA` servers at site A and the rest at site B
  * (v1.12 item 5). A QDevice of a two-site cluster stands at a third site.
  */
+/** A site's own name, e.g. `RZ Nord`; empty = its letter. Plain text: it ends up in comments. */
+export const SiteNameSchema = z
+  .string()
+  .trim()
+  .max(24, { error: 'At most 24 characters' })
+  .regex(/^[\p{L}\p{N} ._()/&,+-]*$/u, {
+    error: 'Letters, digits, spaces and . _ ( ) / & , + - only',
+  });
+
 export const SitesSchema = z.object({
   mode: z.enum(['one', 'two']),
   inA: z.number().int().min(1).max(MAX_NODES),
+  /** Names of site A and B (v1.13); empty = the letter. */
+  names: z.tuple([SiteNameSchema, SiteNameSchema]).default(['', '']),
 });
 export type Sites = z.infer<typeof SitesSchema>;
-export const DEFAULT_SITES: Sites = { mode: 'one', inA: 1 };
+export const DEFAULT_SITES: Sites = { mode: 'one', inA: 1, names: ['', ''] };
 
 export const ClusterSchema = z.object({
   deployment: z.enum(['standalone', 'cluster']),

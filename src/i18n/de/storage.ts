@@ -93,6 +93,8 @@ export const storage: Translation<typeof en> = {
       'nvme-roce': 'RoCE (RDMA)',
       'nvme-fc': 'Fibre Channel',
     },
+    sasTwoSites:
+      'SAS gibt es bei zwei Standorten nicht: Seine Kabel reichen nur innerhalb eines Raums.',
     roceHint:
       'Braucht RDMA-fähige NICs (RoCE v2) im Speichernetz und verlustfreie Switches (PFC und ECN im Speicher-VLAN).',
     sanSpeed: 'Geschwindigkeit je HBA-Port',

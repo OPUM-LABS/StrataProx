@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
-import { sanPortSpeed, usesHba } from '../../model/derive.ts';
+import { isTwoSites, sanPortSpeed, usesHba } from '../../model/derive.ts';
 import {
   CONTENT_BY_KIND,
   canAddExtra,
@@ -171,7 +171,11 @@ function ExtraPanel({
                 className="h-[34px] w-full max-w-60 rounded-sm border border-slate-300 bg-white px-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
               >
                 {SAN_PROTOCOLS.map((p) => (
-                  <option key={p} value={p}>
+                  <option
+                    key={p}
+                    value={p}
+                    disabled={p === 'sas' && isTwoSites(config) && entry.blockProtocol !== 'sas'}
+                  >
                     {p.startsWith('nvme')
                       ? `NVMe/${s.sanTransports[p].replace(' (RDMA)', '')}`
                       : s.sanTransports[p]}

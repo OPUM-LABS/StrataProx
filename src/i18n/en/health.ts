@@ -48,6 +48,9 @@ export const health = {
     acceptedOn: (date: string, severity: Severity) => `Accepted ${date} · was ${severity}`,
     acceptanceVoided:
       'Your earlier risk acceptance no longer applies — the inputs behind this finding changed.',
+    acceptanceVoidedCritical:
+      'Your earlier risk acceptance no longer applies — critical findings cannot be accepted.',
+    mustFix: 'Critical: fix it, it cannot be accepted',
     goToSetting: 'Go to setting',
     docs: 'Docs',
     acceptRisk: 'Accept risk',

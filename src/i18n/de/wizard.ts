@@ -42,8 +42,12 @@ export const wizard: Translation<typeof en> = {
         'Server in zwei Räumen oder Gebäuden, jeder mit eigener Stromversorgung, damit der Cluster den Verlust eines Standorts übersteht. Ein QDevice steht dann an einem dritten Standort.',
       one: 'Ein Standort',
       two: 'Zwei Standorte',
-      inA: 'Server an Standort A',
-      split: (a, b) => `Standort A: ${a} · Standort B: ${b}`,
+      inA: (site) => `Server an Standort ${site}`,
+      split: (siteA, siteB, a, b) => `Standort ${siteA}: ${a} · Standort ${siteB}: ${b}`,
+      name: (letter) => `Name von Standort ${letter}`,
+      namePlaceholder: (letter) => `z. B. ${letter === 'A' ? 'RZ Nord' : 'RZ Süd'}`,
+      namesHint:
+        'Optional. Plan, Diagramm und Ausfall-Szenarien verwenden diese Namen; leer bleiben die Standorte A und B.',
     },
   },
   serverMark: {

@@ -101,14 +101,14 @@ describe('Markdown export', () => {
   });
 
   it('lists accepted risks with the reason', () => {
-    const c = cleanConfig(nodes(2));
+    const c = cleanConfig({ storage: { bootDisk: 'single' } });
     const md0 = exportMarkdown(project(c), { now: NOW });
-    expect(md0).toContain('#### Critical');
-    const fp = 'severity=critical;ha=true;nodes=2;qdevice=false';
+    expect(md0).toContain('#### Warnings');
+    const fp = 'severity=warning;bootDisk=single';
     const md = exportMarkdown(
       project(c, {
         riskAcceptances: {
-          'quorum.two-node-no-qdevice': {
+          'spof.boot-disk': {
             reason: 'Lab only',
             acceptedAt: '2026-12-01T10:00:00.000Z',
             fingerprint: fp,

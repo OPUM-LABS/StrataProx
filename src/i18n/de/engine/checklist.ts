@@ -207,7 +207,8 @@ export const checklist: Translation<typeof en> = {
     title: 'Die Latenz zwischen den Standorten prüfen',
     detail:
       'Corosync braucht LAN-Latenz auf jedem Link zwischen den Standorten: die Umlaufzeit deutlich unter 5 ms halten, am besten unter 2 ms, ohne Verluste. Vor dem Anlegen des Clusters testen, auf jedem Corosync-Link.',
-    fromTo: (from, to) => `# auf ${from}, zu ${to} an Standort B: avg und max, 0 % Verlust`,
+    fromTo: (from, to, site) =>
+      `# auf ${from}, zu ${to} an Standort ${site}: avg und max, 0 % Verlust`,
   },
   'cluster.create': {
     title: (host: string) => `Cluster auf ${host} erstellen`,
@@ -338,8 +339,8 @@ export const checklist: Translation<typeof en> = {
   'storage.metro-arrays': {
     title: (feature) => `Die Arrays mit ${feature} koppeln`,
     other: 'der Metro-Spiegelung',
-    sites: (a, b) =>
-      `Jeder Server bevorzugt das Array an seinem eigenen Standort: ${a} das Array an Standort A, ${b} das an Standort B (die Standort- bzw. Pfadpräferenz des Hosts auf dem Array).`,
+    sites: (siteA, siteB, a, b) =>
+      `Jeder Server bevorzugt das Array an seinem eigenen Standort: ${a} das Array an Standort ${siteA}, ${b} das an Standort ${siteB} (die Standort- bzw. Pfadpräferenz des Hosts auf dem Array).`,
     witness: 'den Witness',
     detail: (witness) =>
       `Auf den Arrays, bevor sich ein Host verbindet: die Spiegelverbindung zwischen ihnen einrichten, die gespiegelte LUN bzw. den Namespace auf beiden anlegen und jedem Knoten von beiden Arrays mit derselben Identität bereitstellen. ${witness ? `${witness.charAt(0).toUpperCase()}${witness.slice(1)} an einem dritten Standort betreiben, von beiden Arrays erreichbar und nicht über eines von ihnen.` : 'Es ist kein Witness geplant: vorab festlegen, welches Array anhält, wenn die Spiegelverbindung ausfällt.'} Dann festlegen, welches Array jeder Host bevorzugt.`,

@@ -7,7 +7,7 @@ import {
   VCPU_HIGH,
   VCPU_NOTE,
 } from '../computeSizing.ts';
-import { isTwoSites, serversAt, SITE_LETTER } from '../../model/derive.ts';
+import { isTwoSites, serversAt, siteName } from '../../model/derive.ts';
 import { DOCS, type Rule } from './types.ts';
 
 export const clusterRules: Rule[] = [
@@ -32,7 +32,7 @@ export const clusterRules: Rule[] = [
           inputs: { a: serversAt(config, 0).length, b: serversAt(config, 1).length },
         };
       if (stops.length === 1) {
-        const letter = SITE_LETTER[stops[0]!];
+        const letter = siteName(config, stops[0]!);
         return {
           severity: config.cluster.haRequired ? 'warning' : 'info',
           title: tt.titleOne(letter),

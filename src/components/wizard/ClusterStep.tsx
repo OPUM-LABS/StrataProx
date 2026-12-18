@@ -3,10 +3,17 @@ import { ServerCountQuestion } from './ServerCountQuestion.tsx';
 import { useMemo } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { integerParser, zodParser } from '../../lib/parsers.ts';
-import { derive, isTwoSites, serversAt, serversAtA } from '../../model/derive.ts';
+import {
+  derive,
+  isTwoSites,
+  serversAt,
+  serversAtA,
+  SITE_LETTER,
+  siteName,
+} from '../../model/derive.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
-import { ClusterSchema, type ComputeConfig } from '../../model/schema.ts';
+import { ClusterSchema, SiteNameSchema, type ComputeConfig } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -18,6 +25,7 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
 const parseQdeviceAddress = zodParser(ClusterSchema.shape.qdeviceAddress);
+const parseSiteName = zodParser(SiteNameSchema);
 
 /** The compute fields: 0 means "not specified" and shows as an empty field. */
 const COMPUTE_FIELDS: {
@@ -139,6 +147,7 @@ export function ClusterStep() {
             onChange={(mode) =>
               update({
                 sites: {
+                  ...cluster.sites,
                   mode,
                   inA:
                     mode === 'two' && cluster.sites.mode === 'one'
@@ -156,6 +165,8 @@ export function ClusterStep() {
             <SubPanel title={c.sites.two}>
               <PanelRow
                 note={c.sites.split(
+                  siteName(config, 0),
+                  siteName(config, 1),
                   serversAt(config, 0)
                     .map((n) => hostName(n))
                     .join(', '),
@@ -164,7 +175,7 @@ export function ClusterStep() {
                     .join(', '),
                 )}
               >
-                <Field field="cluster.sites.inA" label={c.sites.inA}>
+                <Field field="cluster.sites.inA" label={c.sites.inA(siteName(config, 0))}>
                   {(id) => (
                     <NumberStepper
                       id={id}
@@ -175,6 +186,30 @@ export function ClusterStep() {
                     />
                   )}
                 </Field>
+              </PanelRow>
+              <PanelRow note={c.sites.namesHint}>
+                {([0, 1] as const).map((i) => (
+                  <Field
+                    key={i}
+                    field={`cluster.sites.names.${i}`}
+                    label={c.sites.name(SITE_LETTER[i])}
+                  >
+                    {(id) => (
+                      <ValidatedInput
+                        id={id}
+                        value={cluster.sites.names[i]}
+                        parse={parseSiteName}
+                        placeholder={c.sites.namePlaceholder(SITE_LETTER[i])}
+                        onCommit={(n) => {
+                          const names: [string, string] = [...cluster.sites.names];
+                          names[i] = n;
+                          update({ sites: { ...cluster.sites, names } });
+                        }}
+                        className="max-w-xs"
+                      />
+                    )}
+                  </Field>
+                ))}
               </PanelRow>
             </SubPanel>
           )}
