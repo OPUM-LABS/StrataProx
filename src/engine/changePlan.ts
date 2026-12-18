@@ -15,7 +15,13 @@ import {
 } from './switchPortPlan.ts';
 import { planSdn, renderSdnCommands, subnetId, vnetCreate } from './sdnGenerator.ts';
 import { planForNode, planNetwork, type NetworkPlan } from './networkGenerator.ts';
-import { allNodes, renderInterfaces, roleIp, type NodeInfo } from './networkRenderer.ts';
+import {
+  allNodes,
+  renderHosts,
+  renderInterfaces,
+  roleIp,
+  type NodeInfo,
+} from './networkRenderer.ts';
 
 /**
  * Changes to a running cluster (PLAN.md v1.8 item 4). The project holds the target, and
@@ -362,6 +368,7 @@ export function buildChangePlan(
   const removes = gone.length ? removeSteps(gone) : [];
   const trunks = trunkSteps();
   const mtu = mtuSteps();
+  const coro = corosyncSteps();
   const repair = change.repair ? repairSteps(change.repair) : [];
   // A QDevice has to go before servers join or leave, and is set up again afterwards.
   const membership =
@@ -409,7 +416,11 @@ export function buildChangePlan(
     ...upgrade,
     ...trunks.add,
     ...mtu.switch,
+    ...coro.haOff,
+    ...(coro.first ? coro.conf : []),
     ...networkSteps(),
+    ...(coro.first ? [] : coro.conf),
+    ...coro.haOn,
     ...mtu.check,
     ...vlanSteps(),
     ...trunks.remove,
@@ -540,6 +551,81 @@ export function buildChangePlan(
   }
 
   /**
+   * Corosync links (v1.9 item 7): when a server's link addresses change, corosync.conf is
+   * changed the documented way (a copy, config_version raised, moved into place). HA is
+   * paused meanwhile, so a server that briefly loses quorum is not fenced. New addresses
+   * exist on the servers before the file uses them; a link that goes leaves the file first.
+   */
+  function corosyncSteps(): {
+    haOff: PlanStep[];
+    conf: PlanStep[];
+    haOn: PlanStep[];
+    first: boolean;
+  } {
+    const none = { haOff: [], conf: [], haOn: [], first: false };
+    if (!isCluster(before) || !isCluster(target)) return none;
+    const x = t.corosync;
+    const beforePlan = planNetwork(before);
+    const addrs = (p: NetworkPlan, n: NodeInfo) => {
+      const l0 = roleIp(p, 'corosync0', n) ?? roleIp(p, 'management', n);
+      const l1 = p.assignments.some((a) => a.role === 'corosync1')
+        ? roleIp(p, 'corosync1', n)
+        : null;
+      return [l0, l1] as const;
+    };
+    const was = new Map(allNodes(before).map((m) => [m.index, m]));
+    const rows = nodes
+      .filter((n) => was.has(n.index))
+      .map((n) => ({ n, was: addrs(beforePlan, was.get(n.index)!), now: addrs(plan, n) }));
+    if (rows.every((r) => same(r.was, r.now))) return none;
+
+    const linksWas = rows[0]!.was.filter((a) => a !== null).length;
+    const linksNow = rows[0]!.now.filter((a) => a !== null).length;
+    const steady = [0, 1].some((k) =>
+      rows.every((r) => r.was[k] !== null && r.was[k] === r.now[k]),
+    );
+    const ha = before.cluster.haRequired;
+    const conf = step('change.corosync.conf', 'cluster', x.confTitle, x.confDetail(steady), [
+      'cp /etc/pve/corosync.conf /etc/pve/corosync.conf.bak',
+      'cp /etc/pve/corosync.conf /etc/pve/corosync.conf.new',
+      ...(steady ? [] : [`pvecm expected 1   ${x.expected}`]),
+      `nano /etc/pve/corosync.conf.new   ${x.edit}`,
+      ...rows.map((r) => x.nodeLine(r.n.hostname, r.now[0] ?? '', r.now[1])),
+      ...(linksNow > linksWas ? [x.addInterface] : linksNow < linksWas ? [x.removeInterface] : []),
+      x.version,
+      'mv /etc/pve/corosync.conf.new /etc/pve/corosync.conf',
+      ...(steady ? [] : [`systemctl restart corosync   ${x.restart}`]),
+      `corosync-cfgtool -s   ${x.links}`,
+      `pvecm status   ${t.before.health.quorum}`,
+    ]);
+    return {
+      haOff: ha
+        ? [
+            step('change.corosync.ha-off', 'cluster', x.haOffTitle, x.haOffDetail, [
+              x.everyServerFirst,
+              'systemctl stop pve-ha-lrm',
+              x.thenEveryServer,
+              'systemctl stop pve-ha-crm',
+            ]),
+          ]
+        : [],
+      conf: [conf],
+      haOn: ha
+        ? [
+            step('change.corosync.ha-on', 'cluster', x.haOnTitle, x.haOnDetail, [
+              x.everyServerFirst,
+              'systemctl start pve-ha-lrm',
+              x.thenEveryServer,
+              'systemctl start pve-ha-crm',
+              `ha-manager status   ${t.before.health.ha}`,
+            ]),
+          ]
+        : [],
+      first: linksNow < linksWas,
+    };
+  }
+
+  /**
    * Guest networks (v1.9 item 4): VNets created, changed or removed once for the whole
    * cluster with SDN; without SDN the bridges carry every VLAN already, so only guests that
    * used a tag that goes away need another. Nothing is removed while a guest still uses it.
@@ -630,8 +716,11 @@ export function buildChangePlan(
    */
   function networkSteps(): PlanStep[] {
     const perServer = diff.items.filter(
-      (i) => i.kind === 'network' && i.risk === 'server',
+      (i) =>
+        i.kind === 'network' &&
+        (i.risk === 'server' || i.change.area === 'addresses' || i.change.area === 'corosync'),
     ) as Extract<ChangeItem, { kind: 'network' }>[];
+    const newAddresses = perServer.some((i) => i.change.area === 'addresses');
     if (perServer.length === 0) return [];
     const ports = perServer.some((i) => i.change.area === 'ports' || i.change.area === 'stack');
     const ha = isCluster(before) && before.cluster.haRequired && ports;
@@ -657,6 +746,7 @@ export function buildChangePlan(
                 ]
               : []),
             ...safetyNet(minutes, t.network),
+            ...(newAddresses ? [t.addresses.hosts] : []),
             t.network.writeFile,
             ...(switchSide(h).length ? [t.ports.together, ...switchSide(h)] : []),
             'ifreload -a',
@@ -664,16 +754,21 @@ export function buildChangePlan(
             `ping -c 3 ${target.network.addressing.gateway}   ${t.network.gateway}`,
             ...healthCommands(target, t),
             `systemctl stop ${NETBACK}.timer   ${t.network.keep}`,
+            ...(newAddresses ? [`pvecm updatecerts   ${t.addresses.updatecerts}`] : []),
             ...(ha ? [`ha-manager crm-command node-maintenance disable ${h}`] : []),
           ],
         );
         if (switchSide(h).length) s.detail += ` ${t.ports.detail(h)}`;
+        if (newAddresses) s.detail += ` ${t.addresses.detail(h)}`;
         s.files = [
           {
             name: '/etc/network/interfaces',
             code: renderInterfaces(target, plan, n, locale),
             download: `interfaces.${h}`,
           },
+          ...(newAddresses
+            ? [{ name: '/etc/hosts', code: renderHosts(target, plan, locale), download: 'hosts' }]
+            : []),
         ];
         return s;
       });

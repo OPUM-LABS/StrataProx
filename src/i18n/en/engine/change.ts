@@ -235,6 +235,33 @@ export const change = {
       `This step is different in the target. Only the difference is listed: the lines to run now, and the lines no longer planned as comments; a file is shown whole. Objects that exist already are changed (pvesh set, or in the GUI), not created a second time. The step as planned: ${detail}`,
     removed: (line: string) => `# no longer planned: ${line}`,
   },
+  addresses: {
+    hosts: '# write the new /etc/hosts (below)',
+    updatecerts: '# its certificate and host key for the new address, on every server',
+    detail: (host: string) =>
+      `The management address of ${host} changes: the SSH session ends at the reload, so continue on the console or connect to the new address. Every server needs the new /etc/hosts.`,
+  },
+  corosync: {
+    haOffTitle: 'Pause HA while Corosync changes',
+    haOffDetail:
+      'A server that loses quorum while HA is active restarts itself (fencing) after about a minute. Stopping the HA services on every server disarms this; the guests keep running, but nothing is restarted elsewhere until HA runs again.',
+    everyServerFirst: '# on every server first:',
+    thenEveryServer: '# then on every server:',
+    haOnTitle: 'Start HA again',
+    haOnDetail: 'Once every link is connected and the cluster is quorate.',
+    confTitle: 'Change the Corosync links in corosync.conf',
+    confDetail: (steady: boolean) =>
+      `The documented way: a copy is edited, its config_version raised by one, and moved into place in one go; Corosync takes the new file on every server.${steady ? ' One link keeps its addresses throughout, so the cluster stays quorate.' : ' Every link changes: the cluster loses quorum until all servers use the new file. If /etc/pve is read-only, pvecm expected 1 lets this server write it; then restart Corosync on every server.'}`,
+    expected: '# only if /etc/pve is read-only (no quorum)',
+    edit: '# in the nodelist, per server:',
+    nodeLine: (host: string, l0: string, l1: string | null) =>
+      `#   ${host}: ring0_addr: ${l0}${l1 ? `, ring1_addr: ${l1}` : ''}`,
+    addInterface: '#   totem: add interface { linknumber: 1 }',
+    removeInterface: '#   totem: remove interface { linknumber: 1 }, and every ring1_addr',
+    version: '#   totem: config_version one higher than now',
+    restart: '# on every server, one after the other',
+    links: '# on every server: each link connected to every other server',
+  },
   ports: {
     together:
       '# the switch side, in the same window (console open: the server is cut off until both match):',
@@ -310,6 +337,10 @@ export const change = {
       'StrataProx does not plan these steps yet (v1.9): do them by hand, one server at a time, with console access and a copy of /etc/network/interfaces.',
     planned: 'Planned below: one step per server, each with a safety net.',
     plannedNone: 'Planned below: the switch trunks first, then the guest networks.',
+    plannedCluster:
+      'Planned below: HA paused, each server behind a safety net, Corosync changed the documented way.',
+    zonePending:
+      'A change to the SDN zone itself is not planned yet: do it in the GUI (Datacenter → SDN → Zones).',
     stepTitle: (host: string) => `New network on ${host}`,
     stepDetail: (host: string, minutes: number) =>
       `Only once the server before it is back and healthy. Before ${host} reloads its network, a copy of the file is kept and a timer started: if ${host} loses its network, the timer puts the old file back after ${minutes} minutes and ${host} comes back by itself. Once every check passes, stop the timer to keep the new network. If a check fails, do nothing and wait, or put the old network back at once with systemctl start strataprox-netback.service.`,
@@ -358,7 +389,7 @@ export const change = {
   },
   unplanned: {
     cephNetwork:
-      "Ceph's public or cluster network gets another subnet: every monitor's address changes with it, which the Ceph documentation treats as a migration of the monitors. StrataProx does not plan it; keep the subnet, or follow the Ceph guide with console access.",
+      "The servers' addresses on Ceph's public or cluster network change (another subnet or first host ID): every monitor's address changes with them, which the Ceph documentation treats as a migration of the monitors. StrataProx does not plan it; keep the addresses, or follow the Ceph guide with console access.",
     rename:
       'The server names change: a server in a Proxmox VE cluster cannot be renamed. Keep the names, or replace servers one at a time (Replace a failed server) under the new name.',
     switchVlans:

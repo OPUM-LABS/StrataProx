@@ -63,6 +63,8 @@ describe('network changes on a running cluster (v1.9 item 2)', () => {
       { change: { area: 'addresses' }, risk: 'cluster' },
       { change: { area: 'corosync' }, risk: 'cluster' },
     ]);
+    // With Ceph, a new first host ID moves the monitors too.
+    expect(d.unplanned).toEqual(['cephNetwork']);
   });
 
   it('moves from Linux bridges to SDN with every VNet new', () => {
@@ -361,6 +363,61 @@ describe('bonds and ports on a running cluster (v1.9 item 6)', () => {
     target.network.jumboFramesStorage = !before.network.jumboFramesStorage;
     const pve1 = change(before, target)[0]!;
     expect(pve1.commands).not.toMatch(/^# {3}switch|\/proc\/net\/bonding/m);
+  });
+});
+
+describe('addresses and Corosync links on a running cluster (v1.9 item 7)', () => {
+  const change = (before: ProjectConfig, target: ProjectConfig) =>
+    buildChangePlan(target, { name: 'test', startedAt: NOW.toISOString(), before }).change;
+
+  it('readdresses a second link: HA paused, servers first, then corosync.conf', () => {
+    const before = sample('ceph-3-node');
+    const target = structuredClone(before);
+    target.network.addressing.vlans.corosync1 = { id: 22, subnet: '10.10.22.0/24' };
+    const ids = change(before, target).map((s) => s.id);
+    const at = (id: string) => ids.indexOf(id);
+    expect(at('change.corosync.ha-off')).toBeLessThan(at('change.net.pve1'));
+    expect(at('change.net.pve3')).toBeLessThan(at('change.corosync.conf'));
+    expect(at('change.corosync.conf')).toBeLessThan(at('change.corosync.ha-on'));
+    const conf = change(before, target).find((s) => s.id === 'change.corosync.conf')!;
+    const lines = conf.commands!.split('\n');
+    const line = (re: RegExp) => lines.findIndex((l) => re.test(l));
+    expect(line(/^cp \/etc\/pve\/corosync\.conf \/etc\/pve\/corosync\.conf\.new$/)).toBeLessThan(
+      line(/^nano /),
+    );
+    expect(line(/config_version/)).toBeLessThan(line(/^mv \/etc\/pve\/corosync\.conf\.new /));
+    expect(conf.commands).toContain('#   pve2: ring0_addr: 10.10.20.12, ring1_addr: 10.10.22.12');
+    // Link 0 keeps its addresses: quorum holds, no override needed.
+    expect(conf.commands).not.toMatch(/pvecm expected|restart corosync/);
+    expect(conf.detail).toMatch(/stays quorate/);
+  });
+
+  it('takes a link out of corosync.conf before the servers lose it', () => {
+    const before = sample('mesh-3-node');
+    const target = structuredClone(before);
+    target.network.addressing.vlans.corosync1 = { ...before.network.addressing.vlans.corosync0! };
+    const ids = change(before, target).map((s) => s.id);
+    expect(ids.indexOf('change.corosync.conf')).toBeLessThan(ids.indexOf('change.net.pve1'));
+    const conf = change(before, target).find((s) => s.id === 'change.corosync.conf')!;
+    expect(conf.commands).toContain('remove interface { linknumber: 1 }');
+    expect(conf.commands).not.toMatch(/^# {3}pve\d: .*ring1_addr/m);
+  });
+
+  it('moves management addresses: hosts file, safety net, new certificates, every link', () => {
+    const before = sample('homelab-2-node');
+    const target = structuredClone(before);
+    target.network.addressing.firstHostId = 21;
+    const steps = change(before, target);
+    const pve1 = steps.find((s) => s.id === 'change.net.pve1')!;
+    expect(pve1.files.map((f) => f.name)).toEqual(['/etc/network/interfaces', '/etc/hosts']);
+    expect(pve1.files[1]!.code).toContain('10.10.10.21');
+    expect(pve1.commands).toMatch(/^pvecm updatecerts/m);
+    expect(pve1.detail).toMatch(/SSH session ends/);
+    // Every link moves: quorum is lost until all servers use the new file.
+    const conf = steps.find((s) => s.id === 'change.corosync.conf')!;
+    expect(conf.commands).toMatch(/^pvecm expected 1/m);
+    expect(conf.commands).toMatch(/^systemctl restart corosync/m);
+    expect(steps.some((s) => s.id === 'change.update.security.firewall')).toBe(true);
   });
 });
 

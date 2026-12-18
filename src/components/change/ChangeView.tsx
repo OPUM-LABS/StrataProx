@@ -265,7 +265,9 @@ function OpenChange({
                       ? e.network.planned
                       : r === 'none'
                         ? e.network.plannedNone
-                        : e.network.pending}
+                        : network.some((n) => n.risk === 'cluster' && n.change.area !== 'zone')
+                          ? `${e.network.plannedCluster}${network.some((n) => n.change.area === 'zone') ? ` ${e.network.zonePending}` : ''}`
+                          : e.network.pending}
                   </span>
                 </p>
                 {r === 'server' && (

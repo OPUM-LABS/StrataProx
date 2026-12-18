@@ -100,6 +100,14 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
       if (!unplanned.includes('cephNetwork')) unplanned.push('cephNetwork');
     } else changes.push({ area: 'vlan', op, role });
   }
+  // Every server's address on every network moves with the first host ID: with Ceph, the
+  // monitors' addresses too.
+  if (
+    b.addressing.firstHostId !== a.addressing.firstHostId &&
+    before.storage.primary === 'ceph' &&
+    !unplanned.includes('cephNetwork')
+  )
+    unplanned.push('cephNetwork');
   if (
     addresses ||
     b.addressing.firstHostId !== a.addressing.firstHostId ||
