@@ -4,7 +4,7 @@ import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { TopologyPanel } from '../topology/TopologyPanel.tsx';
 import { Button } from '../ui/Button.tsx';
-import { STEP_META } from './steps.ts';
+import { useSteps } from './steps.ts';
 
 interface StepLayoutProps {
   step: WizardStep;
@@ -14,17 +14,21 @@ interface StepLayoutProps {
 }
 
 export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutProps) {
-  const index = STEP_META.findIndex((s) => s.id === step);
-  const meta = STEP_META[index]!;
-  const prev = STEP_META[index - 1];
-  const next = STEP_META[index + 1];
+  const steps = useSteps();
+  const index = Math.max(
+    0,
+    steps.findIndex((s) => s.id === step),
+  );
+  const meta = steps[index]!;
+  const prev = steps[index - 1];
+  const next = steps[index + 1];
   const t = useT();
 
   return (
     <div className="flex flex-col gap-4">
       <header>
         <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
-          {t.common.stepOf(index + 1, STEP_META.length)}
+          {t.common.stepOf(index + 1, steps.length)}
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">
           {t.common.steps[meta.id].title}
@@ -34,7 +38,7 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
         </p>
       </header>
 
-      <TopologyPanel step={step} />
+      {step !== 'servers' && <TopologyPanel step={step} />}
 
       {children}
 

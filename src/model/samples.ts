@@ -48,7 +48,7 @@ function sample(
             fingerprint: f.fingerprint,
           };
       }
-      return { config, riskAcceptances, checklistState: {} };
+      return { config, riskAcceptances, checklistState: {}, servers: {} };
     },
   };
 }

@@ -101,6 +101,7 @@ export function evaluate(
 
   const counts = { critical: 0, warning: 0, info: 0, accepted: 0 };
   const byStep: Evaluation['byStep'] = {
+    servers: { critical: 0, warning: 0 },
     cluster: { critical: 0, warning: 0 },
     network: { critical: 0, warning: 0 },
     storage: { critical: 0, warning: 0 },

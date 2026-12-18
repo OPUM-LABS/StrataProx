@@ -9,6 +9,7 @@ export const common: Translation<typeof en> = {
   num: (formatted) => formatted.replace(/(\d)\.(\d)/g, '$1,$2'),
   validationError: (message: string) => translateValidation(message),
   steps: {
+    servers: { title: 'Server' },
     cluster: { title: 'Cluster & Compute' },
     network: { title: 'Netzwerk' },
     storage: { title: 'Speicher' },

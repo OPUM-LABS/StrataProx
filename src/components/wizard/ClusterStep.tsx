@@ -1,3 +1,4 @@
+import { ModeQuestion } from './ModeQuestion.tsx';
 import { useMemo } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { integerParser, zodParser } from '../../lib/parsers.ts';
@@ -44,6 +45,7 @@ export function ClusterStep() {
 
   return (
     <>
+      {config.meta.mode === 'new' && <ModeQuestion />}
       <FormSection field="cluster.deployment" title={g.questions.servers} terms={['quorum']}>
         <div className="flex flex-wrap items-start gap-x-8 gap-y-5">
           <Field

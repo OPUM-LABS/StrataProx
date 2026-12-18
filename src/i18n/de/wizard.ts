@@ -23,31 +23,87 @@ export const wizard: Translation<typeof en> = {
     qdeviceAddressPlaceholder: 'z. B. 10.10.10.5',
     qdeviceGuide: 'Anleitung QDevice & 2-Knoten-HA →',
   },
+  serverMark: {
+    from: 'vom Server',
+    fromTitle: (hosts) => `Gelesen von ${hosts}`,
+    differs: (hosts, count, value) => `${hosts} ${count === 1 ? 'meldet' : 'melden'} ${value}`,
+  },
+  install: {
+    question: 'Ist Proxmox VE auf den Servern installiert?',
+    yes: 'Ja, auf jedem Server',
+    no: 'Noch nicht',
+    title: 'Proxmox VE installieren',
+    description:
+      'Mit den Werten unten installieren, von Hand oder mit der automatischen Installation. Danach jeden Server im nächsten Abschnitt einlesen.',
+    tableCaption: 'Installer-Werte pro Server',
+    colServer: 'Server',
+    colAddress: 'Management-Adresse',
+    colGateway: 'Gateway',
+    colDns: 'DNS',
+    colBoot: 'Boot-Disks',
+    tableNote:
+      'Namen und Adressen stammen aus Netzwerk (erweitert), Boot-Disks aus Speicher. Dort ändern.',
+    keyboard: 'Tastaturlayout',
+    country: 'Land',
+    countryHint: 'Zwei Buchstaben, z. B. ch, de, us.',
+    timezone: 'Zeitzone',
+    timezoneHint: 'Zum Beispiel Europe/Zurich oder UTC.',
+    mailto: 'Mail für root',
+    mailtoHint: (fallback) => `Leer = ${fallback}.`,
+    autoTitle: 'Automatische Installation',
+    autoIntro:
+      'Eine Antwortdatei pro Server. Jede braucht zwei Angaben von Ihnen: das root-Passwort (als Hash) und die Boot-Disks, damit der Installer nie eine Disk löscht, die niemand gewählt hat. Sie validiert erst, wenn beides gesetzt ist.',
+    isoIntro:
+      'Auf einem Debian- oder Proxmox-Rechner jede Datei prüfen und pro Server ein Installations-ISO bauen (vorher das Proxmox-VE-ISO herunterladen):',
+    manual:
+      'Stattdessen von Hand installieren: das normale ISO booten, die Boot-Disks wie oben wählen und die Werte aus der Tabelle eingeben.',
+  },
+  mode: {
+    question: 'Sind die Server schon da?',
+    newLabel: 'Neue Infrastruktur planen',
+    newDescription: 'Zum Planen oder Offerieren von Hardware, die es noch nicht gibt.',
+    existingLabel: 'Meine Server sind schon da',
+    existingDescription:
+      'Zuerst jeden Server einlesen; der Wizard geht von dem aus, was installiert ist (Neuinstallationen, noch keine Gäste).',
+  },
   inventory: {
-    open: 'Vom Server lesen …',
-    title: 'Hardware von einem Server lesen',
+    stepTitle: 'Ihre Server einlesen',
+    railRead: (read, planned) => `${read} von ${planned} gelesen`,
+    open: 'Von Servern lesen …',
+    title: 'Von Servern lesen',
     intro:
-      'Den Befehl auf jedem Server ausführen, die Ausgabe einfügen und die Unterschiede prüfen, bevor Sie sie übernehmen. Ports und ihre Namen gehen in den Netzwerkplan, freie Disks in die Ceph-Disks.',
-    server: 'Server',
-    command: 'Inventar-Befehl',
-    commandHint:
-      'Als root in der Shell des Servers ausführen. Er liest nur: /sys, ethtool und lsblk.',
-    paste: (host) => `Ausgabe von ${host}`,
-    placeholder: 'strataprox-inventory 1 host="…"',
+      'Den Collector auf jedem Server ausführen und seine Datei hier laden. Pro Server sehen Sie, was vom Plan abweicht, bevor Sie es übernehmen: Hostnamen und Adressen, CPU und RAM, Ports und ihre Namen, Boot- und Ceph-Disks.',
+    collected: 'Bereits gelesen',
+    forget: (host) => `Gelesene Daten von ${host} vergessen`,
+    script: 'Collector-Skript',
+    scriptHint: (file) =>
+      `Auf jeden Server kopieren (oder herunterladen) und als root ausführen: bash ${file}. Es liest nur und schreibt /root/strataprox-<host>.json; die Datei bleibt hier in Ihrem Browser, nichts wird hochgeladen.`,
+    drop: 'Collector-Dateien hier ablegen (mehrere auf einmal)',
+    choose: 'Dateien wählen',
+    paste: 'Oder die Ausgabe von bash strataprox-collect.sh --stdout einfügen',
+    pasted: 'Eingefügte Ausgabe',
+    read: 'Lesen',
+    moreServers: (read, planned) => `Sie haben ${read} Server gelesen, der Plan hat ${planned}.`,
+    planServers: (n) => `${n} Server planen`,
+    loadAs: 'Laden als',
+    remove: (name) => `${name} entfernen`,
     kind: { change: 'Änderung', same: 'Passt', note: 'Hinweis' },
     errors: {
-      notInventory:
-        'Das ist nicht die Ausgabe des Inventar-Befehls. Alles kopieren, was er ausgegeben hat, ab „strataprox-inventory“.',
+      empty: 'Die Datei ist leer.',
+      notJson:
+        'Das ist kein JSON. Die Datei des Collectors laden oder alles einfügen, was er mit --stdout ausgegeben hat.',
+      notCollector: 'Dieses JSON stammt nicht vom StrataProx-Collector.',
       version:
-        'Diese Ausgabe stammt von einer anderen Version des Befehls. Den oben gezeigten Befehl erneut ausführen.',
-      noNics: 'Die Ausgabe enthält keine Netzwerk-Ports. Lief der Befehl auf dem Proxmox-Server?',
+        'Diese Datei stammt von einer anderen Version des Collectors. Das Skript oben erneut herunterladen und ausführen.',
+      noNics: 'Die Datei enthält keine Netzwerk-Ports. Lief der Collector auf dem Proxmox-Server?',
     },
     apply: (n) => `${n} ${n === 1 ? 'Änderung' : 'Änderungen'} übernehmen`,
+    applyAll: (n) => `Alle ${n} Server übernehmen`,
     nothingToApply: 'Nichts zu übernehmen',
-    applied: (host) =>
-      `Für ${host} übernommen. Die Ausgabe des nächsten Servers einfügen oder schließen.`,
+    applied: (host) => `Als ${host} übernommen.`,
     close: 'Schließen',
   },
+
   compute: {
     description:
       'Optional. Summen genügen; ein Feld leer lassen, wenn Sie den Wert noch nicht kennen.',
@@ -110,6 +166,8 @@ export const wizard: Translation<typeof en> = {
   },
   guide: {
     intro: {
+      servers:
+        'Jeden Server einmal einlesen; die Antworten in den nächsten Schritten gehen von dem aus, was da ist.',
       cluster: 'Ein paar Fragen. Alles andere hat einen sicheren Standard.',
       network: 'Ports und Switches angeben; die Aufteilung ergibt sich daraus.',
       storage: 'Wo VM-Disks liegen und wie die Server booten.',
@@ -349,6 +407,7 @@ export const wizard: Translation<typeof en> = {
     title: 'Live-Topologie',
     collapsedHint: 'Aktualisiert sich bei jeder Änderung',
     hint: {
+      servers: 'Noch kein Diagramm: Zuerst kommen die Server.',
       cluster: 'Hervorgehoben: Knoten, Stimmen und der Quorum-Witness.',
       network: 'Hervorgehoben: Switches und alle Uplinks, eingefärbt nach ihrem Verkehr.',
       storage: 'Hervorgehoben: Speicherpfade, Mesh-Verkabelung, Ceph und gemeinsamer Speicher.',

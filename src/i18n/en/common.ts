@@ -20,6 +20,7 @@ export const common = {
   num: (formatted: string): string => formatted,
   validationError: (message: string): string => message,
   steps: {
+    servers: { title: 'Servers' },
     cluster: { title: 'Cluster & Compute' },
     network: { title: 'Networking' },
     storage: { title: 'Storage' },

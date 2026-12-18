@@ -23,29 +23,89 @@ export const wizard = {
     qdeviceAddressPlaceholder: 'e.g. 10.10.10.5',
     qdeviceGuide: 'QDevice & 2-node HA guide →',
   },
+  serverMark: {
+    from: 'from server',
+    fromTitle: (hosts: string) => `Read from ${hosts}`,
+    differs: (hosts: string, count: number, value: string) =>
+      `${hosts} ${count === 1 ? 'reports' : 'report'} ${value}`,
+  },
+  install: {
+    question: 'Is Proxmox VE installed on the servers?',
+    yes: 'Yes, on every server',
+    no: 'Not yet',
+    title: 'Install Proxmox VE',
+    description:
+      'Install with the values below, by hand or with the automated installer. Then read each server in the next section.',
+    tableCaption: 'Installer values per server',
+    colServer: 'Server',
+    colAddress: 'Management address',
+    colGateway: 'Gateway',
+    colDns: 'DNS',
+    colBoot: 'Boot disks',
+    tableNote:
+      'Names and addresses come from Networking (advanced), boot disks from Storage. Change them there.',
+    keyboard: 'Keyboard layout',
+    country: 'Country',
+    countryHint: 'Two letters, e.g. ch, de, us.',
+    timezone: 'Time zone',
+    timezoneHint: 'For example Europe/Zurich or UTC.',
+    mailto: 'Mail for root',
+    mailtoHint: (fallback: string) => `Empty = ${fallback}.`,
+    autoTitle: 'Automated installation',
+    autoIntro:
+      'One answer file per server. Each one needs two things you fill in yourself: the root password (as a hash) and the boot disks, so the installer never erases a disk nobody chose. It does not validate until both are set.',
+    isoIntro:
+      'On a Debian or Proxmox machine, check each file and build one installation ISO per server (download the Proxmox VE ISO first):',
+    manual:
+      'Installing by hand instead: boot the normal ISO, pick the boot disks as above and enter the values from the table.',
+  },
+  mode: {
+    question: 'Are the servers already there?',
+    newLabel: 'Plan new infrastructure',
+    newDescription: 'For planning or quoting hardware that does not exist yet.',
+    existingLabel: 'My servers are already there',
+    existingDescription:
+      'Read each server first; the wizard starts from what is installed (fresh installs, no guests yet).',
+  },
   inventory: {
-    open: 'Read from server…',
-    title: 'Read the hardware from a server',
+    stepTitle: 'Read your servers',
+    railRead: (read: number, planned: number) => `${read} of ${planned} read`,
+    open: 'Read from servers…',
+    title: 'Read from servers',
     intro:
-      'Run the command on each server, paste its output and check the differences before you apply them. Ports and their names apply to the network plan; free disks to the Ceph disks.',
-    server: 'Server',
-    command: 'Inventory command',
-    commandHint: 'Run as root in the server’s shell. It only reads: /sys, ethtool and lsblk.',
-    paste: (host: string) => `Output from ${host}`,
-    placeholder: 'strataprox-inventory 1 host="…"',
+      'Run the collector on each server and load its file here. You see per server what differs from the plan before you apply it: host names and addresses, CPU and RAM, ports and their names, boot and Ceph disks.',
+    collected: 'Already collected',
+    forget: (host: string) => `Forget the collected data of ${host}`,
+    script: 'Collector script',
+    scriptHint: (file: string) =>
+      `Copy it to each server (or download it) and run it as root: bash ${file}. It only reads and writes /root/strataprox-<host>.json; that file stays in your browser here, nothing is uploaded.`,
+    drop: 'Drop the collector files here (several at once)',
+    choose: 'Choose files',
+    paste: 'Or paste the output of bash strataprox-collect.sh --stdout',
+    pasted: 'Pasted output',
+    read: 'Read',
+    moreServers: (read: number, planned: number) =>
+      `You read ${read} servers, but the plan has ${planned}.`,
+    planServers: (n: number) => `Plan ${n} ${n === 1 ? 'server' : 'servers'}`,
+    loadAs: 'Load as',
+    remove: (name: string) => `Remove ${name}`,
     kind: { change: 'Change', same: 'Matches', note: 'Note' },
     errors: {
-      notInventory:
-        'This is not the output of the inventory command. Copy everything it printed, starting with “strataprox-inventory”.',
+      empty: 'The file is empty.',
+      notJson:
+        'This is not JSON. Load the file the collector wrote, or paste everything it printed with --stdout.',
+      notCollector: 'This JSON does not come from the StrataProx collector.',
       version:
-        'This output comes from another version of the command. Run the command shown above again.',
-      noNics: 'The output lists no network ports. Did the command run on the Proxmox server?',
+        'This file comes from another version of the collector. Download the script above again and run it.',
+      noNics: 'The file lists no network ports. Did the collector run on the Proxmox server?',
     },
     apply: (n: number) => `Apply ${n} ${n === 1 ? 'change' : 'changes'}`,
+    applyAll: (n: number) => `Apply all ${n} servers`,
     nothingToApply: 'Nothing to apply',
-    applied: (host: string) => `Applied to ${host}. Paste the next server’s output, or close.`,
+    applied: (host: string) => `Applied as ${host}.`,
     close: 'Close',
   },
+
   compute: {
     description: 'Optional. Totals are enough; leave a field empty if you do not know it yet.',
     cores: 'CPU cores per server',
@@ -108,6 +168,7 @@ export const wizard = {
   /** Wizard redesign (v1.2): step intros, outcome chips and step-rail results. */
   guide: {
     intro: {
+      servers: 'Read each server once; the answers in the next steps start from what is there.',
       cluster: 'A few questions. Everything else has a safe default.',
       network: 'Tell us the ports and switches; the layout follows.',
       storage: 'Where VM disks live and how the servers boot.',
@@ -343,6 +404,7 @@ export const wizard = {
     title: 'Live topology',
     collapsedHint: 'Updates as you change options',
     hint: {
+      servers: 'No diagram yet: the servers come first.',
       cluster: 'Highlighted: nodes, votes and the quorum witness.',
       network: 'Highlighted: switches and every uplink, coloured by the traffic it carries.',
       storage: 'Highlighted: storage paths, mesh cabling, Ceph and shared storage.',

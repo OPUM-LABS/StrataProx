@@ -8,9 +8,12 @@ import { PlanRail } from './components/output/PlanRail.tsx';
 import { PrintDocument } from './components/output/PrintDocument.tsx';
 import { LocaleOverride, useDocumentLang, useT } from './i18n/index.ts';
 import { Banner } from './components/ui/Banner.tsx';
+import { Button } from './components/ui/Button.tsx';
 import { BackupStep } from './components/wizard/BackupStep.tsx';
 import { ClusterStep } from './components/wizard/ClusterStep.tsx';
 import { NetworkStep } from './components/wizard/NetworkStep.tsx';
+import { ServersStep } from './components/wizard/ServersStep.tsx';
+import { stepsFor } from './components/wizard/steps.ts';
 import { StepLayout } from './components/wizard/StepLayout.tsx';
 import { StorageStep } from './components/wizard/StorageStep.tsx';
 import { useRoute, type WizardStep } from './lib/hashNav.ts';
@@ -22,6 +25,7 @@ import { BACKUP_KEY, projectStore, useProject } from './store/projectStore.ts';
 const WELCOME_KEY = `${STORAGE_PREFIX}:welcome`;
 
 const STEP_COMPONENTS: Record<WizardStep, () => React.JSX.Element> = {
+  servers: ServersStep,
   cluster: ClusterStep,
   network: NetworkStep,
   storage: StorageStep,
@@ -56,9 +60,23 @@ export default function App() {
     dismissWelcome();
     navigate({ view: 'wizard', step: 'cluster' });
   };
+  const pickMode = (next: 'new' | 'existing') => {
+    projectStore.getState().updateMeta({ mode: next });
+    dismissWelcome();
+    navigate({ view: 'wizard', step: next === 'existing' ? 'servers' : 'cluster' });
+  };
 
+  const mode = useProject((s) => s.config.meta.mode);
+  const firstStep = stepsFor(mode)[0]!.id;
   const goToStep = (step: WizardStep) => navigate({ view: 'wizard', step });
-  const StepComponent = route.view === 'wizard' ? STEP_COMPONENTS[route.step] : null;
+  // The Servers step exists only for existing servers.
+  const step =
+    route.view === 'wizard' && route.step === 'servers' && mode !== 'existing'
+      ? 'cluster'
+      : route.view === 'wizard'
+        ? route.step
+        : null;
+  const StepComponent = step ? STEP_COMPONENTS[step] : null;
 
   return (
     <>
@@ -78,7 +96,7 @@ export default function App() {
           onViewChange={(v) =>
             navigate(
               v === 'wizard'
-                ? { view: 'wizard', step: 'cluster' }
+                ? { view: 'wizard', step: firstStep }
                 : { view: 'output', tab: 'overview' },
             )
           }
@@ -89,7 +107,7 @@ export default function App() {
         <div className="mx-auto grid w-full max-w-[1600px] flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_340px]">
           <div className="lg:sticky lg:top-20 lg:self-start">
             {route.view === 'wizard' ? (
-              <StepRail current={route.step} onSelect={goToStep} />
+              <StepRail current={step} onSelect={goToStep} />
             ) : (
               <PlanRail current={route.tab} onSelect={(tab) => navigate({ view: 'output', tab })} />
             )}
@@ -98,6 +116,14 @@ export default function App() {
           <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-4 outline-none">
             {pristine && !welcomeDismissed && route.view === 'wizard' && (
               <Banner tone="info" title={t.app.welcome.title} onDismiss={dismissWelcome}>
+                <span className="mt-1 mb-2 flex flex-wrap gap-2">
+                  <Button variant="primary" onClick={() => pickMode('new')}>
+                    {t.wizard.mode.newLabel}
+                  </Button>
+                  <Button onClick={() => pickMode('existing')}>
+                    {t.wizard.mode.existingLabel}
+                  </Button>
+                </span>
                 {t.app.welcome.before}{' '}
                 <button
                   type="button"
@@ -139,9 +165,9 @@ export default function App() {
               </Banner>
             )}
 
-            {route.view === 'wizard' && StepComponent ? (
+            {step && StepComponent ? (
               <StepLayout
-                step={route.step}
+                step={step}
                 onNavigate={goToStep}
                 onFinish={() => navigate({ view: 'output', tab: 'overview' })}
               >
@@ -156,7 +182,7 @@ export default function App() {
           </main>
 
           <div className="lg:sticky lg:top-20 lg:self-start">
-            <HealthSidebar step={route.view === 'wizard' ? route.step : undefined} />
+            <HealthSidebar step={step ?? undefined} />
           </div>
         </div>
       </div>

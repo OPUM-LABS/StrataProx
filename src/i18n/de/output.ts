@@ -3,6 +3,12 @@ import type { Translation } from '../types.ts';
 
 export const output: Translation<typeof en> = {
   view: {
+    alreadyDone: {
+      title: 'Weggelassen: auf den Servern bereits erledigt',
+      installed: (hosts) => `Proxmox VE ist auf ${hosts} installiert.`,
+      repos: (hosts) => `Das geplante Repository ist auf ${hosts} eingerichtet.`,
+      cluster: (hosts) => `${hosts} bilden bereits den geplanten Cluster.`,
+    },
     eyebrow: 'Bereitstellungsplan',
     sections: 'Etappen des Bereitstellungsplans',
     stages: {

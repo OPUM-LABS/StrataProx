@@ -1,3 +1,4 @@
+import { ServerMark } from '../ui/ServerMark.tsx';
 import { InventoryButton } from './InventoryDialog.tsx';
 import { Plus, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
@@ -175,7 +176,7 @@ export function NetworkStep() {
 
         <FormSection title={n.advancedTitle} description={n.advancedNote}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={n.gateway}>
+            <Field label={n.gateway} field="network.addressing.gateway">
               {(id) => (
                 <ValidatedInput
                   id={id}
@@ -186,7 +187,7 @@ export function NetworkStep() {
                 />
               )}
             </Field>
-            <Field label={n.dnsServer}>
+            <Field label={n.dnsServer} field="network.addressing.dnsServer">
               {(id) => (
                 <ValidatedInput
                   id={id}
@@ -197,7 +198,7 @@ export function NetworkStep() {
                 />
               )}
             </Field>
-            <Field label={n.dnsDomain} hint={n.dnsDomainHint}>
+            <Field label={n.dnsDomain} hint={n.dnsDomainHint} field="network.addressing.domain">
               {(id, hint) => (
                 <ValidatedInput
                   id={id}
@@ -210,6 +211,7 @@ export function NetworkStep() {
               )}
             </Field>
             <Field
+              field="network.addressing.nodeNamePrefix"
               label={n.hostnamePrefix}
               hint={n.hostnamePrefixHint(
                 `${a.nodeNamePrefix}1`,
@@ -228,6 +230,7 @@ export function NetworkStep() {
               )}
             </Field>
             <Field
+              field="network.addressing.firstHostId"
               label={n.firstHost}
               hint={n.firstHostHint(`.${a.firstHostId}${d.nodeCount > 1 ? ` – .${lastHost}` : ''}`)}
             >
@@ -256,7 +259,14 @@ export function NetworkStep() {
               <tbody>
                 {TRAFFIC_ROLES.map((role) => (
                   <tr key={role} className="align-top">
-                    <td className="py-1 pr-3 whitespace-nowrap">{roleLabel[role]}</td>
+                    <td className="py-1 pr-3 whitespace-nowrap">
+                      {roleLabel[role]}
+                      {role === 'management' && (
+                        <span className="mt-1 block">
+                          <ServerMark field="network.addressing.vlans.management.subnet" />
+                        </span>
+                      )}
+                    </td>
                     <td className="py-1 pr-3">
                       <ValidatedInput
                         value={a.vlans[role].id}

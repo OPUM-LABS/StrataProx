@@ -1,6 +1,6 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, CircleCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { planProgress, stepsProgress } from '../../engine/deploymentPlan.ts';
+import { planProgress, stepsProgress, type DoneStep } from '../../engine/deploymentPlan.ts';
 import { roleIp } from '../../engine/networkRenderer.ts';
 import { qdeviceGuide } from '../../engine/qdeviceGuide.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
@@ -55,10 +55,16 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
             progress={total}
             onResetProgress={() => window.confirm(t.output.checklist.confirmReset) && reset()}
           />
+          <AlreadyDone steps={plan.alreadyDone} />
           {suggestGuide && <EmbedFold embed="qdevice-guide" />}
         </>
       )}
-      {tab === 'prepare' && <PlanSteps steps={plan.prepare} />}
+      {tab === 'prepare' && (
+        <>
+          <AlreadyDone steps={plan.alreadyDone.filter((d) => d.id === 'install.iso')} />
+          <PlanSteps steps={plan.prepare} />
+        </>
+      )}
       {tab === 'node' && (
         <>
           {plan.nodes.length > 1 && (
@@ -79,10 +85,21 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
               address={roleIp(network, 'management', plan.nodes[nodeIndex - 1]!)}
             />
           )}
+          <AlreadyDone
+            steps={plan.alreadyDone
+              .filter((d) => d.id === 'install.nodes' || d.id === 'repos.configure')
+              .filter((d) => d.hosts.includes(plan.nodes[nodeIndex - 1]?.hostname ?? ''))
+              .map((d) => ({ ...d, hosts: [plan.nodes[nodeIndex - 1]!.hostname] }))}
+          />
           <PlanSteps key={nodeIndex} steps={plan.perNode[nodeIndex - 1] ?? []} />
         </>
       )}
-      {tab === 'cluster' && <PlanSteps steps={plan.cluster} />}
+      {tab === 'cluster' && (
+        <>
+          <AlreadyDone steps={plan.alreadyDone.filter((d) => d.reason === 'cluster')} />
+          <PlanSteps steps={plan.cluster} />
+        </>
+      )}
       {tab === 'verify' && <PlanSteps steps={plan.verify} />}
       {tab === 'export' && <ExportPanel />}
 
@@ -174,5 +191,31 @@ function NodePicker({
         );
       })}
     </div>
+  );
+}
+
+/** Steps left out because the servers show they are done (PLAN.md v1.4 item 3). */
+function AlreadyDone({ steps }: { steps: DoneStep[] }) {
+  const t = useT();
+  const d = t.output.view.alreadyDone;
+  if (steps.length === 0) return null;
+  // One line per reason, with the servers it applies to.
+  const reasons = [...new Set(steps.map((s) => s.reason))];
+  return (
+    <section
+      aria-label={d.title}
+      className="flex gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+    >
+      <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      <div>
+        <h2 className="font-medium">{d.title}</h2>
+        <ul className="mt-1 list-disc pl-4">
+          {reasons.map((r) => {
+            const hosts = [...new Set(steps.filter((s) => s.reason === r).flatMap((s) => s.hosts))];
+            return <li key={r}>{d[r](hosts.join(', '))}</li>;
+          })}
+        </ul>
+      </div>
+    </section>
   );
 }

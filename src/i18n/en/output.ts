@@ -6,6 +6,12 @@ import type { OutputTab } from '../../lib/hashNav.ts';
 /** English texts — namespace "output". Keys are referenced as t.output.<key>. */
 export const output = {
   view: {
+    alreadyDone: {
+      title: 'Left out: already done on the servers',
+      installed: (hosts: string) => `Proxmox VE is installed on ${hosts}.`,
+      repos: (hosts: string) => `The planned repository is set up on ${hosts}.`,
+      cluster: (hosts: string) => `${hosts} already form the planned cluster.`,
+    },
     eyebrow: 'Deployment plan',
     sections: 'Deployment plan stages',
     stages: {

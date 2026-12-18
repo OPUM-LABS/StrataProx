@@ -100,7 +100,7 @@ export function StorageStep() {
 
       {storage.primary === 'ceph' && <CephCapacitySection />}
 
-      <FormSection title={g.questions.boot}>
+      <FormSection title={g.questions.boot} field="storage.bootDisk">
         <Segmented
           field="storage.bootDisk"
           label={s.bootLabel}

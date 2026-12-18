@@ -4,8 +4,41 @@ const mediaLabel = { nvme: 'NVMe', ssd: 'SSD', hdd: 'HDD' } as const;
 export const inventory = {
   osdLayout: (count: number, sizeTb: string, media: 'nvme' | 'ssd' | 'hdd') =>
     `${count} × ${sizeTb} TB ${mediaLabel[media]}`,
-  hostDiffers: (host: string, planned: string) =>
-    `The server calls itself “${host}”; the plan names this server “${planned}”.`,
+  serial: (serial: string) => `serial ${serial}`,
+  cpu: (sockets: number, model: string) => `${sockets} × ${model}`,
+  ram: (gb: number) => `${gb} GB RAM`,
+  noVirtualization:
+    'CPU virtualization (VT-x / AMD-V) is off: switch it on in the BIOS before you run VMs.',
+  guests: (n: number) =>
+    `${n} ${n === 1 ? 'guest exists' : 'guests exist'} on this server. StrataProx plans fresh installs; changing a server in use is not covered.`,
+  inCluster: (name: string, nodes: number) =>
+    `The server is already in cluster “${name}” (${nodes} ${nodes === 1 ? 'node' : 'nodes'}). The plan’s cluster steps assume a new cluster.`,
+  cephConfigured: 'Ceph is already set up on this server; the plan assumes a new Ceph cluster.',
+  hostUnusual: (host: string, planned: string) =>
+    `The host name “${host}” is not a prefix plus a number, so it is not used; this server stays “${planned}” in the plan.`,
+  hostNames: (plan: string, server: string) =>
+    `Host names: ${plan} … in the plan → ${server} … like the server`,
+  hostNumber: (host: string, planned: string) =>
+    `The server is called “${host}” but you load it as “${planned}”.`,
+  domain: (plan: string, server: string) => `Domain: ${plan} → ${server}`,
+  pveVersion: (plan: number, server: number) =>
+    `Proxmox VE: ${plan} in the plan → ${server} installed`,
+  management: (plan: string, server: string) =>
+    `Management network and first address: ${plan} in the plan → ${server} on the server`,
+  managementSame: (subnet: string) => `Management network matches the plan: ${subnet}`,
+  hostIdOutOfRange: (cidr: string) =>
+    `The address ${cidr} does not fit the plan’s numbering (first server’s host number 1–${254 - 32}); the first address stays as planned.`,
+  gateway: (plan: string, server: string) => `Gateway: ${plan} → ${server}`,
+  dns: (plan: string, server: string) => `DNS server: ${plan} → ${server}`,
+  compute: (cores: number | string, ram: number | string) => `${cores} cores · ${ram} GB RAM`,
+  computeChange: (plan: string, server: string) =>
+    `Per server: ${plan} in the plan → ${server} on the server`,
+  computeSame: (server: string) => `CPU and RAM per server match the plan: ${server}`,
+  computeDiffers:
+    'The servers differ in CPU or RAM; compute sizing uses the smallest, so the load also fits there.',
+  bootDisk: (plan: string, server: string) =>
+    `Boot disks: ${plan} in the plan → ${server} on the server`,
+  bootDisks: { single: 'single disk', 'zfs-mirror': 'ZFS mirror', 'hw-raid': 'hardware RAID' },
   ports: (plan: string, server: string) => `Ports: ${plan} in the plan → ${server} on the server`,
   portsSame: (ports: string) => `Ports match the plan: ${ports}`,
   portLayoutReset: 'Your own port assignment starts over, because it refers to ports that change.',

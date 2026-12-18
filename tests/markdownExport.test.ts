@@ -9,6 +9,7 @@ const project = (config = cleanConfig(), extra: Partial<ProjectData> = {}): Proj
   config,
   riskAcceptances: {},
   checklistState: {},
+  servers: {},
   ...extra,
 });
 

@@ -1,0 +1,253 @@
+import type { ServerDisk, ServerFacts, ServerNic } from '../model/serverFacts.ts';
+import { COLLECTOR_VERSION } from './collectorScript.ts';
+
+/**
+ * Reads the collector script's JSON (see collectorScript.ts) into `ServerFacts`. Every
+ * section may be null (command missing or failed), so each value is read defensively.
+ */
+
+export type CollectorError = 'empty' | 'notJson' | 'notCollector' | 'version' | 'noNics';
+export type CollectorParse =
+  { ok: true; value: ServerFacts } | { ok: false; error: CollectorError };
+
+type Json = unknown;
+const obj = (v: Json): Record<string, Json> =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, Json>) : {};
+const arr = (v: Json): Json[] => (Array.isArray(v) ? v : []);
+const str = (v: Json): string =>
+  typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '';
+const num = (v: Json): number | null => {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+/** lsblk prints booleans as true/false (new) or "0"/"1" (old). */
+const flag = (v: Json): boolean => v === true || v === 1 || v === '1';
+
+/** Natural order: eno2 before eno10. */
+export const natural = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
+
+export function parseCollected(text: string): CollectorParse {
+  const trimmed = text.trim();
+  if (trimmed === '') return { ok: false, error: 'empty' };
+  // Allow a pasted shell prompt or other text around the JSON.
+  const start = trimmed.indexOf('{');
+  const end = trimmed.lastIndexOf('}');
+  if (start < 0 || end < start) return { ok: false, error: 'notJson' };
+  let data: Json;
+  try {
+    data = JSON.parse(trimmed.slice(start, end + 1));
+  } catch {
+    return { ok: false, error: 'notJson' };
+  }
+  const root = obj(data);
+  if (root.strataprox !== 'collector') return { ok: false, error: 'notCollector' };
+  if (root.version !== COLLECTOR_VERSION) return { ok: false, error: 'version' };
+  const facts = toFacts(root);
+  if (facts.nics.length === 0) return { ok: false, error: 'noNics' };
+  return { ok: true, value: facts };
+}
+
+function toFacts(root: Record<string, Json>): ServerFacts {
+  const system = obj(root.system);
+  const network = obj(root.network);
+  const storage = obj(root.storage);
+  const cluster = obj(root.cluster);
+  const dmi = obj(system.dmi);
+  const host = str(system.hostname);
+  const fqdn = str(system.fqdn) || host;
+  const disks = readDisks(storage.disks);
+  const memKb = /^MemTotal:\s+(\d+)\s*kB/m.exec(str(system.meminfo))?.[1];
+  const cpuFlags = str(system.cpuFlags);
+  return {
+    collectedAt: str(root.collectedAt),
+    host,
+    fqdn,
+    hardware: {
+      vendor: str(dmi.sys_vendor),
+      product: str(dmi.product_name),
+      serial: str(dmi.product_serial) || str(dmi.chassis_serial),
+      board: [str(dmi.board_vendor), str(dmi.board_name)].filter(Boolean).join(' '),
+      bios: [str(dmi.bios_version), str(dmi.bios_date)].filter(Boolean).join(' · '),
+    },
+    pveVersion: /pve-manager\/(\S+?)\//.exec(str(system.pveversion))?.[1] ?? '',
+    cpu: readCpu(system.cpu),
+    memGib: memKb ? Math.round((Number(memKb) / 1048576) * 10) / 10 : null,
+    uefi: typeof system.uefi === 'boolean' ? system.uefi : null,
+    virtualization: /\b(vmx|svm)\b/.test(cpuFlags),
+    iommu: (num(system.iommuGroups) ?? 0) > 0,
+    nics: readNics(network.nics),
+    disks,
+    management: readManagement(network.routes, network.addresses),
+    dns: /^nameserver\s+(\S+)/m.exec(str(network.resolv))?.[1] ?? null,
+    bootDisk: readBootDisk(str(storage.zpoolStatus), disks, storage.disks),
+    cluster: readCluster(cluster.status),
+    ceph: storage.cephStatus !== null && storage.cephStatus !== undefined,
+    storages: arr(storage.pveStorage)
+      .map((s) => ({ id: str(obj(s).storage), type: str(obj(s).type) }))
+      .filter((s) => s.id),
+    guests: readGuests(root.guests),
+    repository: readRepository(str(obj(root.operations).sources)),
+  };
+}
+
+/** lscpu -J: flat (old) or nested under `children` (util-linux 2.38+). */
+function readCpu(v: Json): ServerFacts['cpu'] {
+  const fields = new Map<string, string>();
+  const walk = (items: Json[]) => {
+    for (const it of items) {
+      const o = obj(it);
+      const key = str(o.field).replace(/:$/, '');
+      if (key && !fields.has(key)) fields.set(key, str(o.data));
+      walk(arr(o.children));
+    }
+  };
+  walk(arr(obj(v).lscpu));
+  if (fields.size === 0) return null;
+  const n = (k: string) => num(fields.get(k)) ?? 0;
+  return {
+    model: fields.get('Model name') ?? '',
+    sockets: n('Socket(s)'),
+    coresPerSocket: n('Core(s) per socket'),
+    threads: n('CPU(s)'),
+  };
+}
+
+function readNics(v: Json): ServerNic[] {
+  return arr(v)
+    .map((it) => {
+      const o = obj(it);
+      const speed = num(o.speed);
+      return {
+        name: str(o.name),
+        speedMbps: speed !== null && speed > 0 ? speed : null,
+        maxMbps: num(o.max) || null,
+        state: str(o.state),
+        mac: str(o.permMac) || str(o.mac),
+        driver: str(o.driver),
+        firmware: str(o.firmware),
+      };
+    })
+    .filter((n) => n.name)
+    .sort((a, b) => natural(a.name, b.name));
+}
+
+interface BlockDevice {
+  name: string;
+  type: string;
+  fstype: string;
+  mountpoint: string;
+  children: BlockDevice[];
+  raw: Record<string, Json>;
+}
+
+function block(v: Json): BlockDevice {
+  const o = obj(v);
+  return {
+    name: str(o.name),
+    type: str(o.type),
+    fstype: str(o.fstype),
+    mountpoint: str(o.mountpoint) || str(arr(o.mountpoints).find((m) => m)),
+    children: arr(o.children).map(block),
+    raw: o,
+  };
+}
+
+const inUse = (d: BlockDevice): boolean =>
+  d.fstype !== '' || d.mountpoint !== '' || d.children.length > 0;
+
+function readDisks(v: Json): ServerDisk[] {
+  return arr(obj(v).blockdevices)
+    .map(block)
+    .filter((d) => d.type === 'disk' && !flag(d.raw.rm))
+    .map((d) => ({
+      name: d.name,
+      sizeBytes: num(d.raw.size) ?? 0,
+      rotational: flag(d.raw.rota),
+      transport: str(d.raw.tran),
+      model: str(d.raw.model),
+      serial: str(d.raw.serial),
+      used: inUse(d),
+    }))
+    .sort((a, b) => natural(a.name, b.name));
+}
+
+/** The interface with the default route, its IPv4 address and the gateway. */
+function readManagement(routes: Json, addresses: Json): ServerFacts['management'] {
+  const def = arr(routes)
+    .map(obj)
+    .find((r) => str(r.dst) === 'default');
+  const iface = def ? str(def.dev) : '';
+  const entry = arr(addresses)
+    .map(obj)
+    .find((a) => str(a.ifname) === iface);
+  const inet = arr(entry?.addr_info)
+    .map(obj)
+    .find((a) => str(a.family) === 'inet');
+  if (!iface || !inet) return null;
+  return {
+    iface,
+    cidr: `${str(inet.local)}/${str(inet.prefixlen)}`,
+    gateway: str(def?.gateway) || null,
+  };
+}
+
+const RAID_MODEL = /PERC|RAID|MegaRAID|Smart Array|LOGICAL VOLUME|Virtual Disk|ServeRAID/i;
+
+function readBootDisk(
+  zpoolStatus: string,
+  disks: ServerDisk[],
+  lsblk: Json,
+): ServerFacts['bootDisk'] {
+  const rpool = /pool:\s*rpool\b([\s\S]*?)(?=\n\s*pool:|$)/.exec(zpoolStatus)?.[1];
+  if (rpool !== undefined) return /\b(mirror|raidz\d?)-\d+/.test(rpool) ? 'zfs-mirror' : 'single';
+  // ext4/xfs on LVM: the disk holding "/" — hardware RAID when it is a controller volume.
+  const devices = arr(obj(lsblk).blockdevices).map(block);
+  const holdsRoot = (d: BlockDevice): boolean => d.mountpoint === '/' || d.children.some(holdsRoot);
+  const root = devices.find(holdsRoot);
+  if (!root) return null;
+  const model = disks.find((d) => d.name === root.name)?.model ?? '';
+  return RAID_MODEL.test(model) ? 'hw-raid' : 'single';
+}
+
+function readCluster(v: Json): ServerFacts['cluster'] {
+  const items = arr(v).map(obj);
+  const c = items.find((i) => str(i.type) === 'cluster');
+  if (!c) return null;
+  return {
+    name: str(c.name),
+    nodes: items.filter((i) => str(i.type) === 'node').map((i) => str(i.name)),
+  };
+}
+
+function readGuests(v: Json): ServerFacts['guests'] {
+  const guests = arr(v)
+    .map(obj)
+    .filter((g) => ['qemu', 'lxc'].includes(str(g.type)) && !flag(g.template));
+  return {
+    count: guests.length,
+    vcpu: guests.reduce((s, g) => s + (num(g.maxcpu) ?? 0), 0),
+    ramGb: Math.round(guests.reduce((s, g) => s + (num(g.maxmem) ?? 0), 0) / 2 ** 30),
+  };
+}
+
+/** Enabled Proxmox VE repository in sources.list files (one-line and deb822). */
+function readRepository(sources: string): ServerFacts['repository'] {
+  const enabled = sources
+    .split(/\n\s*\n/)
+    .filter((block) => !/^Enabled:\s*(no|false)\s*$/im.test(block))
+    .flatMap((block) => block.split('\n'))
+    .filter((l) => !/^\s*#/.test(l))
+    .join('\n');
+  if (/pve-no-subscription/.test(enabled)) return 'no-subscription';
+  if (/enterprise\.proxmox\.com\/debian\/pve/.test(enabled)) return 'enterprise';
+  return null;
+}
+
+/** RAM as sold: the smallest common module total at or above MemTotal. */
+const RAM_SIZES = [
+  4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 160, 192, 256, 320, 384, 512, 640, 768, 1024, 1536, 2048,
+  3072, 4096, 6144, 8192,
+];
+export function installedRamGb(memGib: number): number {
+  return RAM_SIZES.find((s) => s >= memGib) ?? Math.ceil(memGib);
+}

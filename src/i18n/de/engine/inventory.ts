@@ -5,8 +5,37 @@ const mediaLabel = { nvme: 'NVMe', ssd: 'SSD', hdd: 'HDD' } as const;
 
 export const inventory: Translation<typeof en> = {
   osdLayout: (count, sizeTb, media) => `${count} × ${sizeTb} TB ${mediaLabel[media]}`,
-  hostDiffers: (host, planned) =>
-    `Der Server nennt sich „${host}“; im Plan heißt dieser Server „${planned}“.`,
+  serial: (serial) => `Seriennummer ${serial}`,
+  cpu: (sockets, model) => `${sockets} × ${model}`,
+  ram: (gb) => `${gb} GB RAM`,
+  noVirtualization:
+    'CPU-Virtualisierung (VT-x / AMD-V) ist aus: Vor dem Betrieb von VMs im BIOS einschalten.',
+  guests: (n) =>
+    `Auf diesem Server ${n === 1 ? 'gibt es 1 Gast' : `gibt es ${n} Gäste`}. StrataProx plant Neuinstallationen; einen Server im Betrieb umzubauen, ist nicht abgedeckt.`,
+  inCluster: (name, nodes) =>
+    `Der Server ist bereits im Cluster „${name}“ (${nodes} ${nodes === 1 ? 'Knoten' : 'Knoten'}). Die Cluster-Schritte des Plans gehen von einem neuen Cluster aus.`,
+  cephConfigured:
+    'Ceph ist auf diesem Server bereits eingerichtet; der Plan geht von einem neuen Ceph-Cluster aus.',
+  hostUnusual: (host, planned) =>
+    `Der Hostname „${host}“ ist kein Präfix mit Nummer und wird daher nicht übernommen; im Plan bleibt dieser Server „${planned}“.`,
+  hostNames: (plan, server) => `Hostnamen: ${plan} … im Plan → ${server} … wie am Server`,
+  hostNumber: (host, planned) => `Der Server heißt „${host}“, wird aber als „${planned}“ geladen.`,
+  domain: (plan, server) => `Domain: ${plan} → ${server}`,
+  pveVersion: (plan, server) => `Proxmox VE: ${plan} im Plan → ${server} installiert`,
+  management: (plan, server) =>
+    `Management-Netz und erste Adresse: ${plan} im Plan → ${server} am Server`,
+  managementSame: (subnet) => `Management-Netz wie geplant: ${subnet}`,
+  hostIdOutOfRange: (cidr) =>
+    `Die Adresse ${cidr} passt nicht zur Nummerierung des Plans (Hostnummer des ersten Servers 1–${254 - 32}); die erste Adresse bleibt wie geplant.`,
+  gateway: (plan, server) => `Gateway: ${plan} → ${server}`,
+  dns: (plan, server) => `DNS-Server: ${plan} → ${server}`,
+  compute: (cores, ram) => `${cores} Kerne · ${ram} GB RAM`,
+  computeChange: (plan, server) => `Pro Server: ${plan} im Plan → ${server} am Server`,
+  computeSame: (server) => `CPU und RAM pro Server wie geplant: ${server}`,
+  computeDiffers:
+    'Die Server unterscheiden sich bei CPU oder RAM; die Dimensionierung nimmt den kleinsten, damit die Last auch dort passt.',
+  bootDisk: (plan, server) => `Boot-Disks: ${plan} im Plan → ${server} am Server`,
+  bootDisks: { single: 'einzelne Disk', 'zfs-mirror': 'ZFS-Mirror', 'hw-raid': 'Hardware-RAID' },
   ports: (plan, server) => `Ports: ${plan} im Plan → ${server} am Server`,
   portsSame: (ports) => `Ports wie geplant: ${ports}`,
   portLayoutReset:

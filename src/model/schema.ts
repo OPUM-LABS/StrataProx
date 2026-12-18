@@ -1,3 +1,4 @@
+import { ServerFactsSchema } from './serverFacts.ts';
 import { z } from 'zod';
 
 /**
@@ -122,6 +123,11 @@ export type NicGroup = z.infer<typeof NicGroupSchema>;
 export const MetaSchema = z.object({
   name: z.string().trim().min(1, { error: 'Project name is required' }).max(80),
   pveVersion: z.literal([8, 9]),
+  /**
+   * new: planning hardware that does not exist yet; existing: the servers are there and
+   * the wizard starts by reading them (v1.4; defaults on load).
+   */
+  mode: z.enum(['new', 'existing']).default('new'),
   createdAt: isoDate,
   updatedAt: isoDate,
 });
@@ -352,6 +358,56 @@ export const BackupSchema = z.object({
   }),
 });
 
+/** Keyboard layouts the Proxmox VE installer accepts in an answer file. */
+export const INSTALL_KEYBOARDS = [
+  'de',
+  'de-ch',
+  'dk',
+  'en-gb',
+  'en-us',
+  'es',
+  'fi',
+  'fr',
+  'fr-be',
+  'fr-ca',
+  'fr-ch',
+  'hu',
+  'is',
+  'it',
+  'jp',
+  'lt',
+  'mk',
+  'nl',
+  'no',
+  'pl',
+  'pt',
+  'pt-br',
+  'se',
+  'si',
+  'tr',
+] as const;
+
+/** Base installation (v1.4 item 3): whether it is done, and the installer's answers. */
+export const InstallSchema = z.object({
+  /** Proxmox VE is already installed on every server (existing servers only). */
+  done: z.boolean(),
+  keyboard: z.enum(INSTALL_KEYBOARDS),
+  country: z.string().regex(/^[a-z]{2}$/, { error: 'Two letters, e.g. ch' }),
+  timezone: z
+    .string()
+    .regex(/^(UTC|[A-Za-z_]+(\/[A-Za-z0-9_+-]+)+)$/, { error: 'A time zone like Europe/Zurich' }),
+  /** Mail address for root; '' = root@<domain>. */
+  mailto: z.union([z.email({ error: 'Enter an email address' }), z.literal('')]),
+});
+export type InstallConfig = z.infer<typeof InstallSchema>;
+export const DEFAULT_INSTALL: InstallConfig = {
+  done: false,
+  keyboard: 'en-us',
+  country: 'us',
+  timezone: 'UTC',
+  mailto: '',
+};
+
 export const ProjectConfigSchema = z
   .object({
     meta: MetaSchema,
@@ -359,6 +415,8 @@ export const ProjectConfigSchema = z
     network: NetworkSchema,
     storage: StorageSchema,
     backup: BackupSchema,
+    /** Added in v1.4 (defaults on load). */
+    install: InstallSchema.default(() => ({ ...DEFAULT_INSTALL })),
   })
   .superRefine((c, ctx) => {
     // Structural consistency only. Risky-but-possible designs are the rule engine's job
@@ -396,6 +454,8 @@ export const ProjectDataSchema = z.object({
   config: ProjectConfigSchema,
   riskAcceptances: z.record(z.string(), RiskAcceptanceSchema),
   checklistState: z.record(z.string(), z.boolean()),
+  /** Collector facts per server, keyed by node number (v1.4; defaults on load). */
+  servers: z.record(NodeKeySchema, ServerFactsSchema).default(() => ({})),
 });
 export type ProjectData = z.infer<typeof ProjectDataSchema>;
 

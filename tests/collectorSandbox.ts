@@ -1,0 +1,191 @@
+/// <reference types="node" />
+import { execFileSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
+
+/**
+ * Runs the real collector script against a fake server: /sys and /etc in a temp folder,
+ * stubs for ip, lsblk, lscpu, ethtool, pvesh and friends. Returns the script's stdout.
+ * The fake server: pve1 (Dell R660, serial ABC1234), 2 × 1 GbE + 2 × 25 GbE, ZFS mirror
+ * boot on two SATA SSDs, four free 3.84 TB NVMe disks, 128 GiB RAM, 2 × 16 cores.
+ */
+export function runCollectorSandbox(extraArgs: string[] = ['--stdout']): string {
+  const root = mkdtempSync(join(tmpdir(), 'strataprox-collect-'));
+  const put = (path: string, content: string, mode?: number) => {
+    const full = join(root, path);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, content);
+    if (mode) chmodSync(full, mode);
+  };
+  try {
+    // ---------------------------------------------------------------- /sys
+    const dmi: Record<string, string> = {
+      sys_vendor: 'Dell Inc.',
+      product_name: 'PowerEdge R660',
+      product_serial: 'ABC1234',
+      product_version: '',
+      board_vendor: 'Dell Inc.',
+      board_name: '0ABCDE',
+      board_serial: '.ABC1234.CN1234.',
+      chassis_serial: 'ABC1234',
+      bios_vendor: 'Dell Inc.',
+      bios_version: '2.1.5',
+      bios_date: '05/02/2025',
+    };
+    for (const [k, v] of Object.entries(dmi)) put(`sys/class/dmi/id/${k}`, `${v}\n`);
+    const nics = [
+      ['eno1', '1000', 'up', 'tg3', '0000:04:00.0', 'aa:00:00:00:00:01'],
+      ['eno2', '-1', 'down', 'tg3', '0000:04:00.1', 'aa:00:00:00:00:02'],
+      ['enp65s0f0np0', '25000', 'up', 'mlx5_core', '0000:41:00.0', 'aa:00:00:00:00:03'],
+      ['enp65s0f1np1', '10000', 'up', 'mlx5_core', '0000:41:00.1', 'aa:00:00:00:00:04'],
+    ];
+    for (const [name, speed, state, driver, pci, mac] of nics) {
+      const dev = `sys/devices/pci0000:00/${pci}`;
+      put(`${dev}/vendor`, '0x8086\n');
+      mkdirSync(join(root, `sys/bus/pci/drivers/${driver}`), { recursive: true });
+      symlinkSync(join(root, `sys/bus/pci/drivers/${driver}`), join(root, dev, 'driver'));
+      put(`sys/class/net/${name}/speed`, `${speed}\n`);
+      put(`sys/class/net/${name}/operstate`, `${state}\n`);
+      put(`sys/class/net/${name}/address`, `${mac}\n`);
+      symlinkSync(join(root, dev), join(root, `sys/class/net/${name}/device`));
+    }
+    // A bridge and a bond: no device link, so not physical ports.
+    put('sys/class/net/vmbr0/speed', '1000\n');
+    put('sys/class/net/bond0/speed', '50000\n');
+    mkdirSync(join(root, 'sys/firmware/efi'), { recursive: true });
+    for (let i = 0; i < 40; i++)
+      mkdirSync(join(root, `sys/kernel/iommu_groups/${i}`), { recursive: true });
+
+    // ---------------------------------------------------------------- /etc and /proc
+    put('proc/meminfo', 'MemTotal:       131621720 kB\nMemFree:        120000000 kB\n');
+    put('proc/cpuinfo', 'processor\t: 0\nflags\t\t: fpu vme vmx sse\n');
+    put('etc/timezone', 'Europe/Zurich\n');
+    put(
+      'etc/network/interfaces',
+      [
+        'auto lo',
+        'iface lo inet loopback',
+        '',
+        'iface eno1 inet manual',
+        '',
+        'auto vmbr0',
+        'iface vmbr0 inet static',
+        '\taddress 10.10.10.11/24',
+        '\tgateway 10.10.10.1',
+        '\tbridge-ports eno1',
+        '\tbridge-stp off',
+        '\tbridge-fd 0',
+        '',
+        'source /etc/network/interfaces.d/*',
+        '',
+      ].join('\n'),
+    );
+    put('etc/resolv.conf', 'search lab.example.com\nnameserver 10.10.10.1\n');
+    put('etc/hosts', '127.0.0.1 localhost\n10.10.10.11 pve1.lab.example.com pve1\n');
+    put(
+      'etc/pve/storage.cfg',
+      'dir: local\n\tpath /var/lib/vz\n\tcontent iso,vztmpl,backup\n\nzfspool: local-zfs\n\tpool rpool/data\n\tsparse\n\tcontent images,rootdir\n',
+    );
+    put(
+      'etc/apt/sources.list',
+      'deb http://deb.debian.org/debian bookworm main contrib\ndeb http://security.debian.org/debian-security bookworm-security main contrib\n',
+    );
+    put(
+      'etc/apt/sources.list.d/pve-enterprise.list',
+      'deb https://enterprise.proxmox.com/debian/pve bookworm pve-enterprise\n',
+    );
+    mkdirSync(join(root, 'root'), { recursive: true });
+
+    // ---------------------------------------------------------------- stubs
+    const bin = join(root, 'bin');
+    const stub = (name: string, body: string) =>
+      put(`bin/${name}`, `#!/bin/bash\n${body}\n`, 0o755);
+    stub('hostname', '[ "${1:-}" = -f ] && echo pve1.lab.example.com || echo pve1');
+    stub('id', 'echo 0');
+    stub('pveversion', 'echo "pve-manager/8.4.1/2a5fa54a8503f96d (running kernel: 6.8.12-9-pve)"');
+    stub(
+      'ethtool',
+      `case "$1" in
+  -P) echo "Permanent address: aa:00:00:00:00:0\${2: -1}" ;;
+  -i) echo "driver: x"; echo "firmware-version: 22.41.1000" ;;
+  eno*) printf '\\tSupported link modes:   10baseT/Half 100baseT/Full\\n\\t                        1000baseT/Full\\n\\tSupported pause frame use: No\\n' ;;
+  enp*) printf '\\tSupported link modes:   10000baseCR/Full\\n\\t                        25000baseCR/Full\\n\\tSupported pause frame use: Symmetric\\n' ;;
+esac`,
+    );
+    stub(
+      'lscpu',
+      `cat <<'J'
+{"lscpu":[{"field":"Architecture:","data":"x86_64"},{"field":"Model name:","data":"Intel(R) Xeon(R) Gold 6430"},{"field":"Thread(s) per core:","data":"2"},{"field":"Core(s) per socket:","data":"16"},{"field":"Socket(s):","data":"2"},{"field":"CPU(s):","data":"64"},{"field":"Virtualization:","data":"VT-x"}]}
+J`,
+    );
+    const disk = (
+      name: string,
+      size: number,
+      tran: string,
+      model: string,
+      serial: string,
+      children = '',
+    ) =>
+      `{"name":"${name}","path":"/dev/${name}","size":${size},"rota":false,"tran":"${tran}","type":"disk","model":"${model}","serial":"${serial}","vendor":"ATA     ","wwn":null,"fstype":null,"mountpoint":null,"rm":false,"hctl":null${children}}`;
+    const zfsParts = (n: string) =>
+      `,"children":[{"name":"${n}1","path":"/dev/${n}1","size":1031168,"rota":false,"tran":null,"type":"part","model":null,"serial":null,"vendor":null,"wwn":null,"fstype":null,"mountpoint":null,"rm":false,"hctl":null},{"name":"${n}3","path":"/dev/${n}3","size":479000000000,"rota":false,"tran":null,"type":"part","model":null,"serial":null,"vendor":null,"wwn":null,"fstype":"zfs_member","mountpoint":null,"rm":false,"hctl":null}]`;
+    const nvme = [0, 1, 2, 3].map((i) =>
+      disk(`nvme${i}n1`, 3840755982336, 'nvme', 'KCD6XLUL3T84', `NVME${i}`),
+    );
+    stub(
+      'lsblk',
+      `cat <<'J'
+{"blockdevices":[${[
+        disk('sda', 480103981056, 'sata', 'MZ7L3480HCHQ', 'S6KJNA0W1', zfsParts('sda')),
+        disk('sdb', 480103981056, 'sata', 'MZ7L3480HCHQ', 'S6KJNA0W2', zfsParts('sdb')),
+        ...nvme,
+      ].join(',')}]}
+J`,
+    );
+    stub(
+      'ip',
+      `case "$*" in
+  "-j -d link") echo '[{"ifname":"lo","link_type":"loopback"},{"ifname":"eno1","master":"vmbr0","mtu":1500},{"ifname":"vmbr0","mtu":1500,"linkinfo":{"info_kind":"bridge"}}]' ;;
+  "-j addr") echo '[{"ifname":"vmbr0","addr_info":[{"family":"inet","local":"10.10.10.11","prefixlen":24}]}]' ;;
+  "-j route") echo '[{"dst":"default","gateway":"10.10.10.1","dev":"vmbr0"},{"dst":"10.10.10.0/24","dev":"vmbr0","prefsrc":"10.10.10.11"}]' ;;
+esac`,
+    );
+    stub(
+      'zpool',
+      `case "$1" in
+  list) printf 'rpool\\t476741369856\\t3000000000\\tONLINE\\n' ;;
+  status) printf '  pool: rpool\\n state: ONLINE\\nconfig:\\n\\n\\tNAME        STATE\\n\\trpool       ONLINE\\n\\t  mirror-0  ONLINE\\n\\t    sda3    ONLINE\\n\\t    sdb3    ONLINE\\n' ;;
+esac`,
+    );
+    stub(
+      'pvesh',
+      `case "$2" in
+  /storage) echo '[{"storage":"local","type":"dir"},{"storage":"local-zfs","type":"zfspool"}]' ;;
+  /cluster/status) echo '[{"type":"node","name":"pve1","ip":"10.10.10.11","local":1,"online":1}]' ;;
+  /cluster/resources) echo '[]' ;;
+esac`,
+    );
+    stub('pvesubscription', 'echo "status: notfound"');
+    // A command that hangs or fails must not break the output.
+    stub('multipath', 'exit 1');
+    stub(
+      'chronyc',
+      'printf "Reference ID    : C0A80001 (10.10.10.1)\\nLeap status     : Normal\\n"',
+    );
+
+    return execFileSync('bash', ['-c', COLLECTOR_SCRIPT, 'collect', ...extraArgs], {
+      encoding: 'utf8',
+      env: {
+        PATH: `${bin}:/usr/bin:/bin`,
+        STRATAPROX_SYS: join(root, 'sys'),
+        STRATAPROX_ROOT: root,
+        STRATAPROX_TIMEOUT: '5',
+        HOME: root,
+      },
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}

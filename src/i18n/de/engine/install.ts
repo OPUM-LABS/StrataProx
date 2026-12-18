@@ -1,0 +1,24 @@
+import type { install as en } from '../../en/engine/install.ts';
+import type { Translation } from '../../types.ts';
+
+export const install: Translation<typeof en> = {
+  header: (host) => `# Automatische Proxmox-VE-Installation für ${host}, erstellt von StrataProx.`,
+  prepare: (file) =>
+    `# Die zwei markierten Stellen ausfüllen, dann: proxmox-auto-install-assistant validate-answer ${file}`,
+  password:
+    '# TODO: root-Passwort setzen. Hash erzeugen mit: mkpasswd --method=sha-512, dann das # unten entfernen.',
+  portKnown: '# Der Port, der im Plan das Management-Netz trägt:',
+  portUnknown:
+    '# Den Management-Port wählen, z. B. über seine MAC-Adresse (siehe: proxmox-auto-install-assistant device-info -t network):',
+  vlan93: '# Management-VLAN: braucht ein Proxmox-VE-ISO ab 9.3.',
+  vlanPve8: (id) =>
+    `# Das Management-Netz nutzt VLAN ${id}: Während der Installation muss der Switch-Port es untagged führen.`,
+  disksMirror:
+    '# TODO: die zwei Boot-Disks wählen (Namen oder Filter, nicht beides). Alles darauf wird gelöscht.',
+  diskSingle:
+    '# TODO: die Boot-Disk wählen (Name oder Filter, nicht beides). Alles darauf wird gelöscht.',
+  diskRaid:
+    '# TODO: das RAID-Volume des Controllers wählen (Name oder Filter, nicht beides). Alles darauf wird gelöscht.',
+  diskFilter:
+    '# Oder über Eigenschaften (siehe: proxmox-auto-install-assistant device-info -t disk):',
+};

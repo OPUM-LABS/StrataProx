@@ -1,4 +1,5 @@
 import {
+  DEFAULT_INSTALL,
   DEFAULT_CEPH,
   DEFAULT_COMPUTE,
   DEFAULT_SDN,
@@ -34,6 +35,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
     meta: {
       name: 'New Proxmox VE project',
       pveVersion: 9,
+      mode: 'new',
       createdAt: timestamp,
       updatedAt: timestamp,
     },
@@ -82,9 +84,15 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       repository: 'no-subscription',
       features: { gpuPassthrough: false, nestedVirt: false, vlanAwareBridges: true },
     },
+    install: { ...DEFAULT_INSTALL },
   };
 }
 
 export function createDefaultProject(now: Date = new Date()): ProjectData {
-  return { config: createDefaultConfig(now), riskAcceptances: {}, checklistState: {} };
+  return {
+    config: createDefaultConfig(now),
+    riskAcceptances: {},
+    checklistState: {},
+    servers: {},
+  };
 }

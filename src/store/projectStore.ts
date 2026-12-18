@@ -1,4 +1,5 @@
-import { applyInventory, type Inventory } from '../engine/inventory.ts';
+import { applyServer } from '../engine/serverImport.ts';
+import type { ServerFacts } from '../model/serverFacts.ts';
 import { useStore } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
@@ -37,9 +38,10 @@ export interface ProjectState extends ProjectData {
    */
   restoreError: string | null;
 
-  updateMeta: (patch: Partial<Pick<Config['meta'], 'name' | 'pveVersion'>>) => void;
+  updateMeta: (patch: Partial<Pick<Config['meta'], 'name' | 'pveVersion' | 'mode'>>) => void;
   updateCluster: (patch: Partial<Omit<Config['cluster'], 'compute'>>) => void;
   updateCompute: (patch: Partial<Config['cluster']['compute']>) => void;
+  updateInstall: (patch: Partial<Config['install']>) => void;
   updateNetwork: (
     patch: Partial<Omit<Config['network'], 'nicGroups' | 'switch' | 'addressing'>>,
   ) => void;
@@ -62,8 +64,10 @@ export interface ProjectState extends ProjectData {
   setNodeNicName: (node: number, group: number, position: number, name: string) => void;
   updateStorage: (patch: Partial<Omit<Config['storage'], 'ceph'>>) => void;
   updateCeph: (patch: Partial<Omit<Config['storage']['ceph'], 'nodes'>>) => void;
-  /** Applies a server's pasted hardware inventory (ports, names, Ceph disks) to the plan. */
-  applyInventory: (node: number, inventory: Inventory) => void;
+  /** Applies a collected server to the plan and keeps its facts as server `node`. */
+  applyServer: (node: number, facts: ServerFacts) => void;
+  /** Forgets the collected facts of server `node` (the plan stays as it is). */
+  forgetServer: (node: number) => void;
   /** Gives node `node` (1-based) its own OSD layout, or `null` to use the default again. */
   setCephNode: (node: number, layout: OsdLayout | null) => void;
   updateBackup: (patch: Partial<Omit<Config['backup'], 'features'>>) => void;
@@ -99,6 +103,7 @@ export function pickProjectData(state: ProjectData): ProjectData {
     config: state.config,
     riskAcceptances: state.riskAcceptances,
     checklistState: state.checklistState,
+    servers: state.servers,
   };
 }
 
@@ -106,7 +111,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
   const backend = () => storage ?? localStorage;
   return createStore<ProjectState>()(
     persist(
-      (set): ProjectState => {
+      (set, get): ProjectState => {
         /** Applies a config change and bumps `meta.updatedAt`. */
         const setConfig = (fn: (c: Config) => Config) =>
           set((s) => {
@@ -126,6 +131,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               ...c,
               cluster: { ...c.cluster, compute: { ...c.cluster.compute, ...patch } },
             })),
+          updateInstall: (patch) =>
+            setConfig((c) => ({ ...c, install: { ...c.install, ...patch } })),
           updateNetwork: (patch) =>
             setConfig((c) => ({ ...c, network: { ...c.network, ...patch } })),
           updateSwitch: (patch) =>
@@ -317,7 +324,16 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             set((s) => ({ checklistState: { ...s.checklistState, [stepId]: done } })),
           resetChecklist: () => set({ checklistState: {} }),
 
-          applyInventory: (node, inventory) => setConfig((c) => applyInventory(c, node, inventory)),
+          applyServer: (node, facts) => {
+            setConfig((c) => applyServer(c, node, facts, get().servers));
+            set((s) => ({ servers: { ...s.servers, [String(node)]: facts } }));
+          },
+          forgetServer: (node) =>
+            set((s) => {
+              const servers = { ...s.servers };
+              delete servers[String(node)];
+              return { servers };
+            }),
           loadProject: (project) => set({ ...project, restoreError: null }),
           resetProject: () => set({ ...createDefaultProject(now()), restoreError: null }),
           dismissRestoreError: () => set({ restoreError: null }),

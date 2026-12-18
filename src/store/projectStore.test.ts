@@ -130,6 +130,7 @@ describe('project store', () => {
       'checklistState',
       'config',
       'riskAcceptances',
+      'servers',
     ]);
   });
 

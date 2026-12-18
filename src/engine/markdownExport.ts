@@ -52,7 +52,10 @@ function code(text: string, lang = ''): string {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-export function exportMarkdown(project: ProjectData, options: MarkdownOptions = {}): string {
+export function exportMarkdown(
+  project: Pick<ProjectData, 'config' | 'riskAcceptances' | 'checklistState'>,
+  options: MarkdownOptions = {},
+): string {
   const { config, riskAcceptances, checklistState } = project;
   const now = options.now ?? new Date();
   const includeConfigs = options.includeConfigs ?? true;

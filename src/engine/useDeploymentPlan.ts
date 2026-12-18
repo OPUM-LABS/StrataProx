@@ -9,5 +9,9 @@ export function useDeploymentPlan(): DeploymentPlan {
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
   const locale = useLocale();
-  return useMemo(() => buildDeploymentPlan(config, plan, locale), [config, plan, locale]);
+  const servers = useProject((s) => s.servers);
+  return useMemo(
+    () => buildDeploymentPlan(config, plan, locale, servers),
+    [config, plan, locale, servers],
+  );
 }

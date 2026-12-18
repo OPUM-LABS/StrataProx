@@ -6,7 +6,7 @@ import { useCallback, useSyncExternalStore } from 'react';
  * the hash never reaches the server.
  */
 
-export const WIZARD_STEPS = ['cluster', 'network', 'storage', 'backup'] as const;
+export const WIZARD_STEPS = ['servers', 'cluster', 'network', 'storage', 'backup'] as const;
 export type WizardStep = (typeof WIZARD_STEPS)[number];
 
 /** Deployment plan stages in order, then the export page. */

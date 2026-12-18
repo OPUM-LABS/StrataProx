@@ -2,7 +2,8 @@ import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts'
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
-import { STEP_META } from '../wizard/steps.ts';
+import { useSteps } from '../wizard/steps.ts';
+import { useProject } from '../../store/projectStore.ts';
 import { useOutcomes } from '../wizard/useOutcomes.ts';
 
 interface StepRailProps {
@@ -16,10 +17,19 @@ export function StepRail({ current, onSelect }: StepRailProps) {
   const listRef = useScrollCurrentIntoView<HTMLOListElement>(current);
   const t = useT();
   const { rail } = useOutcomes();
+  const steps = useSteps();
+  const nodeCount = useProject((s) =>
+    s.config.cluster.deployment === 'cluster' ? s.config.cluster.nodeCount : 1,
+  );
+  const read = useProject(
+    (s) => Object.keys(s.servers).filter((k) => Number(k) <= nodeCount).length,
+  );
+  const summary = (id: WizardStep) =>
+    id === 'servers' ? t.wizard.inventory.railRead(read, nodeCount) : rail[id];
   return (
     <nav aria-label={t.app.wizardSteps} className="print:hidden">
       <ol ref={listRef} className="flex gap-1 overflow-x-auto lg:flex-col">
-        {STEP_META.map((step, i) => {
+        {steps.map((step, i) => {
           const active = step.id === current;
           const Icon = step.icon;
           const issues = byStep[step.id];
@@ -73,7 +83,7 @@ export function StepRail({ current, onSelect }: StepRailProps) {
                     {t.common.steps[step.id].title}
                   </span>
                   <span className="hidden text-xs text-slate-600 lg:block dark:text-slate-400">
-                    {rail[step.id]}
+                    {summary(step.id)}
                   </span>
                 </span>
               </button>

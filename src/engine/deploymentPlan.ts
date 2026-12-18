@@ -1,3 +1,4 @@
+import type { ServerFacts } from '../model/serverFacts.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -48,8 +49,19 @@ export interface PlanStep extends ChecklistStep {
   scripted?: boolean;
 }
 
+/** A plan step left out because the collected servers show it is done (v1.4 item 3). */
+export interface DoneStep {
+  id: string;
+  title: string;
+  reason: 'installed' | 'repos' | 'cluster';
+  /** Host names it is done on. */
+  hosts: string[];
+}
+
 export interface DeploymentPlan {
   nodes: NodeInfo[];
+  /** Steps left out because they are already done on the servers. */
+  alreadyDone: DoneStep[];
   prepare: PlanStep[];
   /** Steps per node, in node order (same length as `nodes`). */
   perNode: PlanStep[][];
@@ -82,6 +94,7 @@ export function buildDeploymentPlan(
   config: ProjectConfig,
   plan: NetworkPlan,
   locale: Locale = 'en',
+  servers: Record<string, ServerFacts> = {},
 ): DeploymentPlan {
   const steps = generateChecklist(config, plan, locale);
   const nodes = allNodes(config);
@@ -222,14 +235,70 @@ export function buildDeploymentPlan(
     return step;
   });
 
-  return {
+  return leaveOutDone(config, servers, {
     nodes,
+    alreadyDone: [],
     prepare,
     perNode,
     scripts,
     cluster,
     verify: byStage('verify').map((s) => plain(s)),
+  });
+}
+
+/**
+ * Leaves out what the servers show is done: the installation (said so in the Servers step,
+ * or a server was read with Proxmox VE on it), the repository setup when a server already
+ * uses the planned repository, and cluster formation when every server is in the planned
+ * cluster.
+ */
+function leaveOutDone(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+  dp: DeploymentPlan,
+): DeploymentPlan {
+  const facts = (n: number) => servers[String(n)];
+  const installed = (n: number) =>
+    (config.meta.mode === 'existing' && config.install.done) || !!facts(n)?.pveVersion;
+  const reposDone = (n: number) => facts(n)?.repository === config.backup.repository;
+  const inCluster =
+    dp.nodes.length > 1 &&
+    dp.nodes.every((n) => {
+      const c = facts(n.index)?.cluster;
+      return c?.name === config.cluster.clusterName && c.nodes.length === dp.nodes.length;
+    });
+  const done: DoneStep[] = [];
+  const note = (s: PlanStep, reason: DoneStep['reason'], host: string) => {
+    const entry = done.find((d) => d.id === s.id);
+    if (entry) entry.hosts.push(host);
+    else done.push({ id: s.id, title: s.title, reason, hosts: [host] });
   };
+  const allHosts = dp.nodes.map((n) => n.hostname);
+
+  const prepare = dp.prepare.filter((s) => {
+    if (s.id === 'install.iso' && dp.nodes.every((n) => installed(n.index))) {
+      done.push({ id: s.id, title: s.title, reason: 'installed', hosts: allHosts });
+      return false;
+    }
+    return true;
+  });
+  const perNode = dp.perNode.map((steps, i) => {
+    const n = dp.nodes[i]!;
+    return steps.filter((s) => {
+      if (s.id === 'install.nodes' && installed(n.index)) note(s, 'installed', n.hostname);
+      else if (s.id === 'repos.configure' && reposDone(n.index)) note(s, 'repos', n.hostname);
+      else return true;
+      return false;
+    });
+  });
+  const cluster = dp.cluster.filter((s) => {
+    if (inCluster && (s.id === 'cluster.create' || s.id === 'cluster.join')) {
+      done.push({ id: s.id, title: s.title, reason: 'cluster', hosts: allHosts });
+      return false;
+    }
+    return true;
+  });
+  return { ...dp, alreadyDone: done, prepare, perNode, cluster };
 }
 
 /** Whether a tick is set. Per-node keys fall back to the step's old, node-less tick. */

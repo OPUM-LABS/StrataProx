@@ -157,7 +157,7 @@ export function railSummaries(
   config: ProjectConfig,
   plan: NetworkPlan,
   t: Messages,
-): Record<WizardStep, string> {
+): Record<Exclude<WizardStep, 'servers'>, string> {
   const r = t.wizard.guide.rail;
   const d = plan.derived;
   const { cluster, network, storage, backup } = config;
