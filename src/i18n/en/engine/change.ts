@@ -66,6 +66,23 @@ export const change = {
     watch: '# repeat until HEALTH_OK; ceph progress shows how far it is',
     reset: '# back to the default profile',
   },
+  replicas: {
+    title: (from: number, to: number) => `Ceph: ${from} → ${to} copies of every object`,
+    detail: (more: boolean): string =>
+      more
+        ? 'Ceph writes the extra copy of every object while the guests keep running, with their disk traffic first. It can take hours and needs the space the check above found; the cluster stays usable all the while.'
+        : 'Ceph deletes one copy of every object: quick, and it frees space, but the pool then survives only one lost copy before it stops writing.',
+    df: (to: number) =>
+      `# MAX AVAIL of the pool must hold its STORED data ${to === 3 ? 'half again' : 'once more'}`,
+    pools: '# every pool and its size; .mgr can stay as it is',
+    otherPools: '# the same two lines for every other pool you created',
+    check: (to: number) => `# size: ${to}`,
+    tight:
+      'The space check found the data above the recommended fill: Ceph may not heal fully after a failure until more disks are added.',
+    refusedTitle: (to: number) => `Not possible yet: ${to} copies`,
+    refused:
+      'With this many copies the data would pass Ceph’s full ratio (95 %), and Ceph stops writing there. Add disks or servers to the target first, or keep the copies as they are.',
+  },
   qdevice: {
     removeForNowTitle: 'Remove the QDevice for now',
     removeForNowDetail:
@@ -248,7 +265,7 @@ export const change = {
         'The data stays where it is, but Ceph copies it anew: slower guests while it rebalances.',
       move: 'Guest disks move to other storage, one guest at a time, the old copy kept until the guest is checked.',
     } satisfies Record<StorageClass, string>,
-    osdsPlanned: 'OSD changes are planned below.',
+    planned: 'Planned below.',
     pending: 'Not planned by StrataProx yet: do it by hand for now.',
     describe: (c: StorageChange, primary: Record<string, string>) => {
       const proto = { iscsi: 'iSCSI', fc: 'Fibre Channel', nfs: 'NFS', smb: 'SMB' } as Record<

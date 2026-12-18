@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diffProjects } from '../src/engine/changePlan.ts';
+import { buildChangePlan, diffProjects } from '../src/engine/changePlan.ts';
 import { diffStorage } from '../src/engine/storageChange.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
 import { SAMPLES } from '../src/model/samples.ts';
@@ -96,5 +96,44 @@ describe('storage changes by what they do to the data (v1.10 item 2)', () => {
     const d = diffProjects(before, target);
     expect(d.items.filter((i) => i.kind === 'storage')).toHaveLength(1);
     expect(d.unplanned).toEqual([]);
+  });
+});
+
+describe('Ceph replica count (v1.10 item 3)', () => {
+  const change = (before: ProjectConfig, target: ProjectConfig) =>
+    buildChangePlan(target, { name: 'test', startedAt: NOW.toISOString(), before }).change;
+  const copies = (n: 2 | 3, dataTb: number) => {
+    const c = sample('ceph-3-node');
+    c.storage.ceph.replicas = n;
+    c.storage.ceph.plannedDataTb = dataTb;
+    return c;
+  };
+
+  it('2 → 3: space first, recovery throttled, pool size and min_size, then HEALTH_OK', () => {
+    const steps = change(copies(2, 1), copies(3, 1));
+    const s = steps.find((x) => x.id === 'change.ceph.replicas')!;
+    expect(s.title).toBe('Ceph: 2 → 3 copies of every object');
+    const lines = s.commands!.split('\n');
+    const at = (re: RegExp) => lines.findIndex((l) => re.test(l));
+    expect(at(/^ceph df /)).toBe(0);
+    expect(at(/high_client_ops/)).toBeLessThan(at(/^ceph osd pool set vm-pool size 3$/));
+    expect(at(/^ceph osd pool set vm-pool min_size 2$/)).toBeGreaterThan(at(/size 3$/));
+    expect(at(/^ceph -s /)).toBeLessThan(at(/^ceph config rm osd osd_mclock_profile/));
+    expect(lines.at(-1)).toMatch(/^ceph osd pool get vm-pool size {3}# size: 3$/);
+  });
+
+  it('3 → 2 only deletes copies: no recovery throttle', () => {
+    const s = change(copies(3, 1), copies(2, 1)).find((x) => x.id === 'change.ceph.replicas')!;
+    expect(s.commands).toContain('ceph osd pool set vm-pool size 2');
+    expect(s.commands).not.toContain('osd_mclock_profile');
+    expect(s.detail).toMatch(/only one lost copy/);
+  });
+
+  it('refuses a count whose data would pass the full ratio', () => {
+    const s = change(copies(2, 10_000), copies(3, 10_000)).find(
+      (x) => x.id === 'change.ceph.replicas',
+    )!;
+    expect(s.title).toBe('Not possible yet: 3 copies');
+    expect(s.commands).toBeUndefined();
   });
 });

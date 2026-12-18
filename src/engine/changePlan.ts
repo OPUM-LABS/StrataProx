@@ -1,7 +1,8 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { Change, ProjectConfig, Repair } from '../model/schema.ts';
-import { osdLayout } from './cephCapacity.ts';
+import { CEPH_MIN_SIZE, osdLayout } from './cephCapacity.ts';
+import { CEPH_POOL } from './clusterScript.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
 import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
@@ -427,6 +428,7 @@ export function buildChangePlan(
     ...cephAdd,
     ...removes,
     ...disks,
+    ...replicaSteps(),
     ...qdeviceOn,
     ...updates,
   ];
@@ -1180,6 +1182,38 @@ export function buildChangePlan(
   }
 
   /** New servers into Ceph: every OSD first with rebalancing paused, then one move of data. */
+  /**
+   * The Ceph replica count (v1.10 item 3), after new OSDs joined and before old ones left
+   * the space check counts. More copies: Ceph writes the new ones while the guests run, with
+   * recovery throttled as in cephStep; fewer: Ceph only deletes. Refused when the data would
+   * pass Ceph's full ratio, as Ceph would stop writing.
+   */
+  function replicaSteps(): PlanStep[] {
+    const item = diff.items.find((i) => i.kind === 'storage' && i.change.area === 'replicas');
+    if (!item || item.kind !== 'storage' || item.change.area !== 'replicas') return [];
+    const { from, to } = item.change;
+    const x = t.replicas;
+    const space = item.space;
+    if (space && space.state === 'over' && space.full)
+      return [step('change.ceph.replicas', 'storage', x.refusedTitle(to), x.refused)];
+    const more = to > from;
+    const s = step('change.ceph.replicas', 'storage', x.title(from, to), x.detail(more), [
+      `ceph df   ${x.df(to)}`,
+      `ceph osd pool ls detail   ${x.pools}`,
+      ...(more
+        ? [`ceph config set osd osd_mclock_profile high_client_ops   ${t.cephAdd.clientsFirst}`]
+        : []),
+      `ceph osd pool set ${CEPH_POOL} size ${to}`,
+      `ceph osd pool set ${CEPH_POOL} min_size ${CEPH_MIN_SIZE}`,
+      x.otherPools,
+      `ceph -s   ${t.cephAdd.watch}`,
+      ...(more ? [`ceph config rm osd osd_mclock_profile   ${t.cephAdd.reset}`] : []),
+      `ceph osd pool get ${CEPH_POOL} size   ${x.check(to)}`,
+    ]);
+    if (space && space.state === 'over') s.detail += ` ${x.tight}`;
+    return [s];
+  }
+
   function cephStep(
     hosts: NodeInfo[],
     monsBefore = Math.min(allNodes(before).length, 3),

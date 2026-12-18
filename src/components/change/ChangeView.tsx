@@ -330,7 +330,9 @@ function OpenChange({
                         <li key={text}>
                           {text}
                           <span className="block text-xs text-slate-600 dark:text-slate-400">
-                            {s.change.area === 'osds' ? e.storage.osdsPlanned : e.storage.pending}
+                            {s.change.area === 'osds' || s.change.area === 'replicas'
+                              ? e.storage.planned
+                              : e.storage.pending}
                           </span>
                           {s.space && (
                             <span

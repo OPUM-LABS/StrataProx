@@ -65,6 +65,23 @@ export const change: Translation<typeof en> = {
     watch: '# wiederholen bis HEALTH_OK; ceph progress zeigt den Fortschritt',
     reset: '# zurück zum Vorgabe-Profil',
   },
+  replicas: {
+    title: (from, to) => `Ceph: ${from} → ${to} Kopien jedes Objekts`,
+    detail: (more) =>
+      more
+        ? 'Ceph schreibt die zusätzliche Kopie jedes Objekts, während die Gäste weiterlaufen, ihr Disk-Verkehr zuerst. Das kann Stunden dauern und braucht den Platz, den die Prüfung oben ermittelt hat; der Cluster bleibt die ganze Zeit nutzbar.'
+        : 'Ceph löscht eine Kopie jedes Objekts: schnell, und es macht Platz frei, aber der Pool übersteht danach nur noch eine verlorene Kopie, bevor er nicht mehr schreibt.',
+    df: (to) =>
+      `# MAX AVAIL des Pools muss seine STORED-Daten ${to === 3 ? 'noch einmal zur Hälfte' : 'noch einmal'} fassen`,
+    pools: '# jeder Pool und seine Größe; .mgr kann bleiben, wie er ist',
+    otherPools: '# dieselben zwei Zeilen für jeden weiteren Pool, den du angelegt hast',
+    check: (to) => `# size: ${to}`,
+    tight:
+      'Die Platzprüfung hat die Daten über der empfohlenen Füllung gefunden: Ceph heilt nach einem Ausfall womöglich nicht vollständig, bis mehr Disks dazukommen.',
+    refusedTitle: (to) => `Noch nicht möglich: ${to} Kopien`,
+    refused:
+      'Mit so vielen Kopien kämen die Daten über die Full-Ratio von Ceph (95 %), und dort schreibt Ceph nicht mehr. Zuerst Disks oder Server im Ziel ergänzen, oder die Kopien lassen, wie sie sind.',
+  },
   qdevice: {
     removeForNowTitle: 'Das QDevice vorübergehend entfernen',
     removeForNowDetail:
@@ -249,7 +266,7 @@ export const change: Translation<typeof en> = {
         'Die Daten bleiben, wo sie sind, aber Ceph kopiert sie neu: langsamere Gäste während des Ausgleichs.',
       move: 'Gast-Disks ziehen auf anderen Speicher um, ein Gast nach dem anderen; die alte Kopie bleibt, bis der Gast geprüft ist.',
     },
-    osdsPlanned: 'OSD-Änderungen sind unten geplant.',
+    planned: 'Unten geplant.',
     pending: 'Noch nicht von StrataProx geplant: vorerst von Hand erledigen.',
     describe: (c, primary) => {
       const proto = { iscsi: 'iSCSI', fc: 'Fibre Channel', nfs: 'NFS', smb: 'SMB' } as Record<
