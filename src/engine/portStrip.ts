@@ -1,6 +1,7 @@
 import { sanPortSpeed } from '../model/derive.ts';
 import type { NicSpeed, ProjectConfig, SanPortSpeed } from '../model/schema.ts';
 import { planForNode, planNetwork, type NetworkPlan } from './networkGenerator.ts';
+import { portLost, type LostParts } from './lostParts.ts';
 import { allNodes } from './networkRenderer.ts';
 import { linkTraffic, type Traffic } from './topology.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
@@ -28,12 +29,16 @@ export interface StripPort {
   rdma: boolean;
   /** Block width in px: grows with the logarithm of the speed (1G 10px … 100G 50px). */
   width: number;
+  /** Down in the simulated failure, or with nothing left to reach (v1.13 item 2). */
+  lost?: boolean;
 }
 
 export interface StripRow {
   node: number;
   hostname: string;
   ports: StripPort[];
+  /** The server is down, or cut off, in the simulated failure. */
+  lost?: boolean;
 }
 
 export const portWidth = (gbps: number): number =>
@@ -87,11 +92,26 @@ function portsOf(plan: NetworkPlan, cephPublic: boolean): StripPort[] {
 export function portStrip(
   config: ProjectConfig,
   plan: NetworkPlan = planNetwork(config),
+  lost?: LostParts,
 ): StripRow[] {
   const cephPublic = config.storage.primary === 'ceph';
-  return allNodes(config).map((n) => ({
-    node: n.index,
-    hostname: n.hostname,
-    ports: [...portsOf(planForNode(config, n.index, plan), cephPublic), ...hbaPorts(config)],
-  }));
+  return allNodes(config).map((n) => {
+    const own = planForNode(config, n.index, plan);
+    const ports = [...portsOf(own, cephPublic), ...hbaPorts(config)];
+    if (!lost) return { node: n.index, hostname: n.hostname, ports };
+    const slotOf = (name: string) => own.nics.find((x) => x.name === name)?.slot;
+    return {
+      node: n.index,
+      hostname: n.hostname,
+      lost: lost.servers.includes(n.index) || lost.cutOff.some((c) => c.node === n.index),
+      ports: ports.map((p) => {
+        const slot = p.kind === 'nic' ? slotOf(p.name) : undefined;
+        const down =
+          p.kind === 'hba'
+            ? lost.hba.includes(n.index)
+            : slot !== undefined && p.link !== null && portLost(lost, n.index, slot);
+        return down ? { ...p, lost: true } : p;
+      }),
+    };
+  });
 }

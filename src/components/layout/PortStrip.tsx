@@ -3,7 +3,14 @@ import { portStrip, type StripPort } from '../../engine/portStrip.ts';
 import type { Traffic } from '../../engine/topology.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { MESSAGES, useLocale, useT } from '../../i18n/index.ts';
+import { useFailure } from '../../store/failureStore.ts';
 import { useProject } from '../../store/projectStore.ts';
+import {
+  failureOptions,
+  sameScenario,
+  scenarioFits,
+  simulateFailure,
+} from '../../engine/failures.ts';
 
 const FILL: Record<Traffic, string> = {
   vm: 'fill-traffic-vm',
@@ -26,12 +33,21 @@ const HBA_GAP = 6;
  * One row per server, one block per NIC port (PLAN.md v1.11 item 6): width by speed, colour
  * by traffic (a bond carrying several kinds shows them as bands), an outline when unused.
  */
-export function PortStrip() {
+export function PortStrip({ simulated = true }: { simulated?: boolean }) {
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
-  const rows = useMemo(() => portStrip(config, plan), [config, plan]);
-  const t = useT();
   const locale = useLocale();
+  // The failure simulated in the live topology, when it fits this plan (not in print).
+  const scenario = useFailure((s) => s.scenario);
+  const failure = useMemo(() => {
+    if (!simulated || !scenario || !scenarioFits(config, plan, scenario)) return null;
+    const label = failureOptions(config, plan, locale).find((o) =>
+      sameScenario(scenario, o.scenario),
+    )?.label;
+    return { lost: simulateFailure(config, plan, scenario, locale).lost, label };
+  }, [simulated, scenario, config, plan, locale]);
+  const rows = useMemo(() => portStrip(config, plan, failure?.lost), [config, plan, failure]);
+  const t = useT();
   const ts = t.health.sidebar;
   const legend = MESSAGES[locale].engine.topology.legend;
 
@@ -39,8 +55,10 @@ export function PortStrip() {
     ts.portTitle(
       p.name,
       p.speedLabel,
-      p.traffic.length ? p.traffic.map((x) => legend[x]).join(', ') : ts.portUnused,
+      (p.traffic.length ? p.traffic.map((x) => legend[x]).join(', ') : ts.portUnused) +
+        (p.lost ? `, ${ts.portLost}` : ''),
     );
+  const anyLost = rows.some((r) => r.lost || r.ports.some((p) => p.lost));
   const hatch = `hba-${useId()}`;
   const hbas = rows[0]?.ports.filter((p) => p.kind === 'hba') ?? [];
   const width =
@@ -94,7 +112,11 @@ export function PortStrip() {
               <text
                 x={0}
                 y={BLOCK - 3}
-                className="fill-slate-600 font-mono text-[10px] dark:fill-slate-400"
+                className={`font-mono text-[10px] ${
+                  r.lost
+                    ? 'fill-red-600 font-semibold dark:fill-red-400'
+                    : 'fill-slate-600 dark:fill-slate-400'
+                }`}
               >
                 {r.hostname}
               </text>
@@ -129,6 +151,17 @@ export function PortStrip() {
                         strokeDasharray="2 2"
                       />
                     )}
+                    {p.lost && (
+                      <rect
+                        x={at + 0.75}
+                        y={0.75}
+                        width={p.width - 1.5}
+                        height={BLOCK - 1.5}
+                        className="fill-red-500 stroke-red-700 dark:stroke-red-300"
+                        strokeWidth={1.5}
+                        strokeDasharray="3 2"
+                      />
+                    )}
                     {p.rdma && (
                       <path
                         d={`M${at + p.width - 5} 0 H${at + p.width} V5 Z`}
@@ -141,9 +174,11 @@ export function PortStrip() {
                       textAnchor="middle"
                       aria-hidden
                       className={`font-mono text-[8px] font-semibold ${
-                        p.traffic.length ? 'fill-[#0d0d0f]' : 'fill-slate-500 dark:fill-slate-400'
-                      } ${p.kind === 'hba' ? 'stroke-traffic-storage' : ''}`}
-                      strokeWidth={p.kind === 'hba' ? 2.5 : 0}
+                        p.traffic.length || p.lost
+                          ? 'fill-[#0d0d0f]'
+                          : 'fill-slate-500 dark:fill-slate-400'
+                      } ${p.kind === 'hba' && !p.lost ? 'stroke-traffic-storage' : ''}`}
+                      strokeWidth={p.kind === 'hba' && !p.lost ? 2.5 : 0}
                       paintOrder="stroke"
                     >
                       {p.gbps}
@@ -170,6 +205,14 @@ export function PortStrip() {
               <path d="M0 0 H8 V8 Z" className="fill-slate-950 dark:fill-slate-50" />
             </svg>
             {ts.rdmaLegend}
+          </li>
+        )}
+        {anyLost && failure?.label && (
+          <li className="flex items-center gap-1 font-medium text-red-700 dark:text-red-300">
+            <svg width="8" height="8" aria-hidden>
+              <rect width="8" height="8" className="fill-red-500" />
+            </svg>
+            {ts.lostLegend(failure.label)}
           </li>
         )}
         {hbas.length > 0 && (

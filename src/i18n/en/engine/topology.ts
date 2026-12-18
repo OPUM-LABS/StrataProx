@@ -106,6 +106,9 @@ export const topology = {
       `${link} runs on ${left} of ${total} ports: less bandwidth, no further redundancy.`,
     meshUnaffected: 'The full mesh does not use the switches: Ceph keeps running.',
     failedNode: 'failed',
+    redLegend: 'Red, dashed: everything this failure takes down.',
+    cutOffNode: 'cut off',
+    noQuorumNode: 'no quorum',
     server: {
       label: (host: string) => `${host} fails`,
       standalone: 'The only server is down: all guests stop until it is back.',

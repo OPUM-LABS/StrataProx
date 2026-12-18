@@ -19,6 +19,8 @@ export const health: Translation<typeof en> = {
     ports: 'Ports pro Server',
     portsHint: 'Zahl und Breite = Geschwindigkeit in Gbit/s, Farbe = was der Port trägt.',
     portUnused: 'nicht genutzt',
+    portLost: 'im simulierten Ausfall verloren',
+    lostLegend: (what) => `Rot: was „${what}“ lahmlegt`,
     rdmaLegend: 'RDMA (RoCE v2)',
     hbaLegend: (speed) => `SAN über HBA (${speed})`,
     portTitle: (name, speed, carries) => `${name} · ${speed} · ${carries}`,

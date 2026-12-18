@@ -107,6 +107,9 @@ export const topology: Translation<typeof en> = {
       `${link} läuft auf ${left} von ${total} Ports: weniger Bandbreite, keine weitere Redundanz.`,
     meshUnaffected: 'Das Full Mesh nutzt keine Switches: Ceph läuft weiter.',
     failedNode: 'ausgefallen',
+    redLegend: 'Rot, gestrichelt: alles, was dieser Ausfall lahmlegt.',
+    cutOffNode: 'abgeschnitten',
+    noQuorumNode: 'kein Quorum',
     server: {
       label: (host) => `${host} fällt aus`,
       standalone: 'Der einzige Server ist ausgefallen: Alle Gäste stehen, bis er zurück ist.',

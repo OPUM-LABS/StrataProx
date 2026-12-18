@@ -917,7 +917,6 @@ export function buildTopology(
     for (const e of edges)
       if (cut.has(e.id) || e.id.startsWith(`sw${f}-`) || down(e.link)) e.failed = true;
     for (const j of junctions) if (down(j.link)) j.failed = true;
-    for (const n of nodes) for (const p of n.ports) if (down(p.link)) p.failed = true;
     for (const lane of lanes) {
       const link = uplinks.find((l) => l.name === lane.link);
       if (!link) continue;
@@ -928,74 +927,84 @@ export function buildTopology(
         lane.detail = degradedDetail(failure.left[link.name]!, link.members.length);
     }
   }
-  const nodeOf = (node: number) => nodes.find((n) => n.id === `node${node}`);
-  const cephCell = (node: number) => boxes.find((b) => b.id === 'ceph')?.cells?.[node - 1];
-  if (sc?.kind === 'server') {
-    const n = nodeOf(sc.node);
-    if (n) {
-      Object.assign(n, { failed: true, sub: t.failure.failedNode });
-      for (const p of n.ports) p.failed = true;
-      for (const e of edges) if (e.id.startsWith(`${n.id}-`)) e.failed = true;
+  // Everything else the failure takes down (lostParts): servers, ports, storage, paths.
+  if (failure) {
+    const lost = failure.lost;
+    const drawnNo = (id: string) => (id.startsWith('node') ? Number(id.slice(4)) : NaN);
+    const hidden = (list: number[]) => list.some((x) => !nodes.some((n) => drawnNo(n.id) === x));
+    const cut = new Map(lost.cutOff.map((c) => [c.node, c.why]));
+    const bondCable = sc?.kind === 'bond-cable' ? sc : null;
+    for (const n of nodes) {
+      const no = drawnNo(n.id);
+      const isMore = n.id === 'more';
+      const down = isMore ? hidden(lost.servers) : lost.servers.includes(no);
+      const why = isMore
+        ? hidden(lost.cutOff.map((c) => c.node))
+          ? lost.cutOff[0]!.why
+          : undefined
+        : cut.get(no);
+      if (down) Object.assign(n, { failed: true, sub: t.failure.failedNode });
+      else if (why)
+        Object.assign(n, {
+          failed: true,
+          sub: why === 'network' ? t.failure.cutOffNode : t.failure.noQuorumNode,
+        });
+      for (const p of n.ports)
+        if (
+          down ||
+          (p.link !== undefined && lost.links.includes(p.link)) ||
+          (bondCable && bondCable.node === no && bondCable.link === p.link)
+        )
+          p.failed = true;
+      const pathLost = down || lost.storagePaths.includes(no);
+      for (const e of edges) {
+        if (!e.id.startsWith(`${n.id}-`)) continue;
+        const rest = e.id.slice(n.id.length + 1);
+        const storagePath = rest === 'osd' || rest === 'san' || /^san-\d+$/.test(rest);
+        if (down || (storagePath && pathLost)) e.failed = true;
+      }
     }
-    plan.mesh?.cabling.forEach((c, i) => {
-      if (c.a.node !== sc.node && c.b.node !== sc.node) return;
-      const e = edges.find((x) => x.id === `mesh-${i}`);
-      if (e) e.failed = true;
-    });
-    const cell = cephCell(sc.node);
-    if (cell && n) cell.failed = true;
-  }
-  if (sc?.kind === 'disk') {
-    const cell = cephCell(sc.node);
-    if (cell && nodeOf(sc.node)) cell.failed = true;
+    for (const e of edges) {
+      const mesh = /^mesh-(\d+)$/.exec(e.id);
+      if (mesh && lost.meshCables.includes(Number(mesh[1]))) e.failed = true;
+      const repl = /^repl-(\d+)$/.exec(e.id);
+      if (repl && (lost.servers.includes(1) || lost.servers.includes(Number(repl[1]) + 1)))
+        e.failed = true;
+    }
+    const gone = new Set(lost.storage);
+    const box = (id: string) => boxes.find((b) => b.id === id);
+    const ceph = box('ceph');
+    if (ceph) {
+      if (gone.has('ceph')) ceph.failed = true;
+      for (const o of lost.osds) {
+        const cell = ceph.cells?.[o.node - 1];
+        if (cell && nodes.some((n) => drawnNo(n.id) === o.node)) cell.failed = true;
+      }
+    }
+    const shared = box('shared-storage');
+    if (shared && gone.has('shared')) shared.failed = true;
+    for (const side of ['a', 'b'] as const) {
+      const array = box(`san-${side}`);
+      if (!array || !gone.has(`san-${side}`)) continue;
+      array.failed = true;
+      for (const e of edges)
+        if (e.id === `san-bus-${side}` || e.id === 'san-mirror') e.failed = true;
+    }
+    if (gone.has('san-a') && gone.has('san-b'))
+      for (const e of edges) if (e.id === 'san-bus') e.failed = true;
+    for (const site of lost.sites) {
+      const label = box(`site-${site}`);
+      if (label) Object.assign(label, { failed: true, tone: 'danger' });
+    }
   }
   if (sc?.kind === 'bond-cable') {
-    const n = nodeOf(sc.node);
-    const port = n?.ports.find((p) => p.link === sc.link);
-    if (port) port.failed = true;
+    const n = nodes.find((x) => x.id === `node${sc.node}`);
     const link = uplinks.find((l) => l.name === sc.link);
     const lane = lanes.find((l) => l.link === sc.link);
     if (n && link && lane) {
       const left = degradedDetail(link.members.length - 1, link.members.length);
       lane.detail = wide ? `${n.title}: ${left}` : left;
     }
-  }
-  if (sc?.kind === 'site') {
-    const lost = new Set(serversAt(config, sc.site).map((n) => `node${n}`));
-    for (const n of nodes) {
-      if (!lost.has(n.id) && !(n.id === 'more' && sc.site === 1)) continue;
-      Object.assign(n, { failed: true, sub: t.failure.failedNode });
-      for (const p of n.ports) p.failed = true;
-      for (const e of edges) if (e.id.startsWith(`${n.id}-`)) e.failed = true;
-    }
-    plan.mesh?.cabling.forEach((c, i) => {
-      if (!lost.has(`node${c.a.node}`) && !lost.has(`node${c.b.node}`)) return;
-      const e = edges.find((x) => x.id === `mesh-${i}`);
-      if (e) e.failed = true;
-    });
-    serversAt(config, sc.site).forEach((node) => {
-      const cell = cephCell(node);
-      if (cell) cell.failed = true;
-    });
-    const label = boxes.find((b) => b.id === `site-${sc.site}`);
-    if (label) Object.assign(label, { failed: true, tone: 'danger' });
-    // The storage that stands there: its array of a metro pair, or the single SAN/NAS at A.
-    const side = sc.site === 0 ? 'a' : 'b';
-    const array = boxes.find((b) => b.id === `san-${side}`);
-    if (array) {
-      array.failed = true;
-      for (const e of edges)
-        if (e.id === `san-bus-${side}` || e.id === 'san-mirror') e.failed = true;
-    }
-    const single = boxes.find((b) => b.id === 'shared-storage');
-    if (single && sc.site === 0) {
-      single.failed = true;
-      for (const e of edges) if (/-san-\d+$/.test(e.id)) e.failed = true;
-    }
-  }
-  if (sc?.kind === 'mesh-cable') {
-    const e = edges.find((x) => x.id === `mesh-${sc.cable}`);
-    if (e) e.failed = true;
   }
 
   const caption = [

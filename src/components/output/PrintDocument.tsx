@@ -53,7 +53,7 @@ export function PrintDocument() {
             <AlreadyDone steps={plan.alreadyDone} />
             <h3 className="text-base font-semibold">{md.network}</h3>
             <NetworkMatrix />
-            <PortStrip />
+            <PortStrip simulated={false} />
             {showGuide && (
               <>
                 <h3 className="text-base font-semibold">{md.qdevice}</h3>

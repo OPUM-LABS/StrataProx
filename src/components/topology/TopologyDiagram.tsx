@@ -1,6 +1,7 @@
 import { CircleAlert, CircleCheck, Info, TriangleAlert, Unplug, Wrench } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { sameScenario, type FailureScenario, type FailureSim } from '../../engine/failures.ts';
+import { sameScenario, type FailureSim } from '../../engine/failures.ts';
+import { useFailure } from '../../store/failureStore.ts';
 import type { Severity } from '../../engine/switchFailure.ts';
 import { fit } from '../../engine/topologySvg.ts';
 import {
@@ -76,7 +77,8 @@ export function TopologyDiagram({ focus = null }: Props) {
   // Laid out for the real width, so text keeps its size in the narrow wizard column too.
   const figure = useRef<HTMLElement>(null);
   const [width, setWidth] = useState(760);
-  const [failure, setFailure] = useState<FailureScenario | null>(null);
+  const failure = useFailure((s) => s.scenario);
+  const setFailure = useFailure((s) => s.setScenario);
   useLayoutEffect(() => {
     const el = figure.current;
     if (!el) return;
@@ -532,6 +534,20 @@ function FailureReport({ failure }: { failure: FailureSim }) {
       <p className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
         <Head className="h-3.5 w-3.5 shrink-0" aria-hidden />
         {t.verdict[failure.verdict]}
+      </p>
+      <p className="mt-0.5 flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+        <svg width="18" height="6" aria-hidden className="shrink-0">
+          <line
+            x1="0"
+            y1="3"
+            x2="18"
+            y2="3"
+            className="stroke-red-500"
+            strokeWidth="2"
+            strokeDasharray="4 3"
+          />
+        </svg>
+        {t.redLegend}
       </p>
       {failure.effects.length > 0 && (
         <ul className="mt-1.5 flex flex-col gap-1 text-slate-700 dark:text-slate-300">

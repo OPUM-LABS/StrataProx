@@ -17,6 +17,8 @@ export const health = {
     ports: 'Ports per server',
     portsHint: 'Number and width = speed in Gbit/s, colour = what the port carries.',
     portUnused: 'not used',
+    portLost: 'down in the simulated failure',
+    lostLegend: (what: string) => `Red: what “${what}” takes down`,
     rdmaLegend: 'RDMA (RoCE v2)',
     hbaLegend: (speed: string) => `SAN via HBA (${speed})`,
     portTitle: (name: string, speed: string, carries: string) => `${name} · ${speed} · ${carries}`,

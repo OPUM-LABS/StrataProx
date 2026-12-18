@@ -5,6 +5,7 @@ import type { ProjectConfig } from '../model/schema.ts';
 import { CEPH_FULL, CEPH_NEARFULL, cephCapacity, maxData, pct } from './cephCapacity.ts';
 import { RAM_TIGHT, VCPU_HIGH, computeSizing, formatRatio } from './computeSizing.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
+import { lostParts, type LostParts } from './lostParts.ts';
 import { allNodes } from './networkRenderer.ts';
 import {
   simulateSwitchFailure,
@@ -40,6 +41,8 @@ export interface FailureSim {
   links: Record<string, LinkState>;
   /** Members left per uplink, cluster-wide. */
   left: Record<string, number>;
+  /** Everything it takes down, for the topology and the port strip. */
+  lost: LostParts;
 }
 
 export const sameScenario = (a: FailureScenario | null | undefined, b: FailureScenario) =>
@@ -48,6 +51,7 @@ export const sameScenario = (a: FailureScenario | null | undefined, b: FailureSc
 const RANK: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
 
 function finish(
+  config: ProjectConfig,
   scenario: FailureScenario,
   plan: NetworkPlan,
   effects: FailureEffect[],
@@ -66,6 +70,7 @@ function finish(
     effects: [...effects].sort((a, b) => RANK[a.severity] - RANK[b.severity]),
     links,
     left,
+    lost: lostParts(config, plan, scenario, links),
   };
 }
 
@@ -92,18 +97,25 @@ export function simulateFailure(
   switch (scenario.kind) {
     case 'switch': {
       const sw = simulateSwitchFailure(config, plan, scenario.index, locale);
-      return { scenario, verdict: sw.verdict, effects: sw.effects, links: sw.links, left: sw.left };
+      return {
+        scenario,
+        verdict: sw.verdict,
+        effects: sw.effects,
+        links: sw.links,
+        left: sw.left,
+        lost: lostParts(config, plan, scenario, sw.links),
+      };
     }
     case 'server':
-      return finish(scenario, plan, serverEffects(config, plan, scenario.node, locale));
+      return finish(config, scenario, plan, serverEffects(config, plan, scenario.node, locale));
     case 'disk':
-      return finish(scenario, plan, diskEffects(config, plan, scenario.node, locale));
+      return finish(config, scenario, plan, diskEffects(config, plan, scenario.node, locale));
     case 'bond-cable':
-      return finish(scenario, plan, bondCableEffects(config, plan, scenario, locale));
+      return finish(config, scenario, plan, bondCableEffects(config, plan, scenario, locale));
     case 'mesh-cable':
-      return finish(scenario, plan, meshCableEffects(config, plan, scenario.cable, locale));
+      return finish(config, scenario, plan, meshCableEffects(config, plan, scenario.cable, locale));
     case 'site':
-      return finish(scenario, plan, siteEffects(config, plan, scenario.site, locale));
+      return finish(config, scenario, plan, siteEffects(config, plan, scenario.site, locale));
   }
 }
 
