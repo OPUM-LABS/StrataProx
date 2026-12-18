@@ -98,7 +98,7 @@ export function Segmented<T extends string>({
                 <span
                   className={`block rounded-md px-3 py-1 text-sm transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-accent-500 ${
                     checked
-                      ? 'bg-white font-medium text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
+                      ? 'bg-white font-medium text-slate-900 dark:bg-slate-800 dark:text-white'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
                   }`}
                 >

@@ -87,11 +87,8 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
           <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
             {t.output.summary.stepsDone(progress.done, progress.total)}
           </p>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-            <div
-              className="h-full rounded-full bg-accent-500"
-              style={{ width: `${progress.percent}%` }}
-            />
+          <div className="mt-2 h-2 overflow-hidden bg-slate-200 dark:bg-slate-800">
+            <div className="h-full bg-accent-500" style={{ width: `${progress.percent}%` }} />
           </div>
           {onResetProgress && progress.done > 0 && (
             <button

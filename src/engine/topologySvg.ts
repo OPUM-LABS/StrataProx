@@ -26,12 +26,12 @@ const COLOR: Record<Tone, string> = {
   corosync: '#ec4899',
   backup: '#14b8a6',
   witness: '#f59e0b',
-  muted: '#94a3b8',
-  danger: '#ef4444',
+  muted: '#a1a1aa',
+  danger: '#dc2626',
 };
-const TEXT = '#1e293b';
-const SUBTEXT = '#64748b';
-const LINE = '#cbd5e1';
+const TEXT = '#18181b';
+const SUBTEXT = '#71717a';
+const LINE = '#d4d4d8';
 const RED_TEXT = '#dc2626';
 const RED_TINT = '#fef2f2';
 const SANS = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -108,7 +108,7 @@ function box(b: TopoBox): string {
     y: b.y,
     width: b.w,
     height: b.h,
-    rx: b.cells ? 10 : 8,
+    rx: 4,
     fill: t === 'muted' ? '#ffffff' : COLOR[t],
     'fill-opacity': t === 'muted' ? undefined : 0.1,
     stroke: COLOR[t],
@@ -123,7 +123,7 @@ function box(b: TopoBox): string {
           y: b.y + 8,
           width: c.w,
           height: 20,
-          rx: 6,
+          rx: 3,
           fill: c.failed ? RED_TINT : '#ffffff',
           'fill-opacity': c.failed ? undefined : 0.7,
           stroke: c.failed ? COLOR.danger : LINE,
@@ -233,7 +233,7 @@ function node(n: TopoNode): string {
       y: n.y,
       width: n.w,
       height: n.h,
-      rx: 10,
+      rx: 4,
       fill: n.failed ? RED_TINT : '#ffffff',
       stroke: n.failed ? COLOR.danger : LINE,
       'stroke-width': n.failed ? 2 : 1.25,

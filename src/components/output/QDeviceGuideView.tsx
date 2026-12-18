@@ -17,7 +17,7 @@ const TONE: Record<QDeviceApplicability, { cls: string }> = {
     cls: 'border-amber-400/60 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-950/30',
   },
   recommended: {
-    cls: 'border-sky-400/60 bg-sky-50 dark:border-sky-500/40 dark:bg-sky-950/30',
+    cls: 'border-slate-400/60 bg-slate-50 dark:border-slate-500/40 dark:bg-slate-950/30',
   },
   discouraged: {
     cls: 'border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/60',

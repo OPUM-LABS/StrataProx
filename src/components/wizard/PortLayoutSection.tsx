@@ -16,7 +16,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 
 const chip = (active: boolean, disabled = false) =>
-  `rounded-full border px-2.5 py-0.5 text-xs ${
+  `rounded-sm border px-2.5 py-0.5 text-xs ${
     active
       ? 'border-accent-500 bg-accent-500/15 font-medium text-slate-900 dark:text-white'
       : 'border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-400'

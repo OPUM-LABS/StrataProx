@@ -26,9 +26,9 @@ export const SEVERITY_STYLE: Record<
   info: {
     icon: Info,
     label: 'Recommendation',
-    text: 'text-sky-600 dark:text-sky-400',
-    border: 'border-l-sky-500',
-    chip: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
+    text: 'text-slate-600 dark:text-slate-400',
+    border: 'border-l-slate-500',
+    chip: 'bg-slate-500/10 text-slate-700 dark:text-slate-300',
   },
   accepted: {
     icon: ShieldCheck,
@@ -47,10 +47,10 @@ export function scoreVerdict(
   hasCritical: boolean,
 ): { verdict: ScoreVerdict; color: string; text: string } {
   const red = 'text-red-700 dark:text-red-400';
-  if (hasCritical) return { verdict: 'critical', color: '#ef4444', text: red };
+  if (hasCritical) return { verdict: 'critical', color: '#dc2626', text: red };
   if (score >= 85)
-    return { verdict: 'healthy', color: '#10b981', text: 'text-emerald-700 dark:text-emerald-400' };
+    return { verdict: 'healthy', color: '#3f8a5e', text: 'text-emerald-700 dark:text-emerald-400' };
   if (score >= 60)
-    return { verdict: 'attention', color: '#f59e0b', text: 'text-amber-700 dark:text-amber-400' };
-  return { verdict: 'atRisk', color: '#ef4444', text: red };
+    return { verdict: 'attention', color: '#d97706', text: 'text-amber-700 dark:text-amber-400' };
+  return { verdict: 'atRisk', color: '#dc2626', text: red };
 }

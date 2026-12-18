@@ -12,11 +12,68 @@
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --color-accent-300: #fdba74;
-  --color-accent-400: #fb923c;
-  --color-accent-500: #f97316;
-  --color-accent-600: #ea580c;
-  --color-accent-700: #c2410c;
+
+  /*
+   * v1.11 item 2: a precision-tool palette. Tailwind's blue-tinted slate becomes a neutral
+   * charcoal (950 canvas, 900 surface, 800 hairline, 400 muted text, 100 text), so every
+   * component follows without renaming its classes.
+   */
+  --color-slate-50: #fafafa;
+  --color-slate-100: #f4f4f5;
+  --color-slate-200: #e4e4e7;
+  --color-slate-300: #d4d4d8;
+  --color-slate-400: #a1a1aa;
+  --color-slate-500: #71717a;
+  --color-slate-600: #52525b;
+  --color-slate-700: #3f3f46;
+  --color-slate-800: #26262b;
+  --color-slate-900: #141417;
+  --color-slate-950: #0d0d0f;
+
+  /* Proxmox orange, the only accent: active step, focus ring, primary button. */
+  --color-accent-50: #fff4eb;
+  --color-accent-100: #ffe3cc;
+  --color-accent-200: #ffc799;
+  --color-accent-300: #ffa45c;
+  --color-accent-400: #f58a29;
+  --color-accent-500: #e57000;
+  --color-accent-600: #c45f00;
+  --color-accent-700: #a04e00;
+  --color-accent-800: #7d3d00;
+  --color-accent-900: #5c2d00;
+  --color-accent-950: #331900;
+
+  /* One muted green, for passed checks and “nothing interrupted” only (decision (b)). */
+  --color-emerald-50: #f1f6f3;
+  --color-emerald-100: #ddebe2;
+  --color-emerald-200: #bbd6c5;
+  --color-emerald-300: #8fbba0;
+  --color-emerald-400: #63a07b;
+  --color-emerald-500: #3f8a5e;
+  --color-emerald-600: #2f734d;
+  --color-emerald-700: #255c3e;
+  --color-emerald-800: #1e4a33;
+  --color-emerald-900: #183c2a;
+  --color-emerald-950: #0d2318;
+
+  /* Sharp edges: 2–4px at most. Circles (dots, the score ring) use rounded-full. */
+  --radius-xs: 1px;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --radius-3xl: 4px;
+  --radius-4xl: 4px;
+
+  /* No floating shadows: structure comes from 1px hairlines. */
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
+  --shadow-lg: 0 0 #0000;
+  --shadow-xl: 0 0 #0000;
+  --shadow-2xl: 0 0 #0000;
 }
 
 @layer base {
@@ -70,6 +127,6 @@
   }
 }
 .field-flash {
-  border-radius: 0.5rem;
+  border-radius: 4px;
   animation: field-flash 2s ease-out;
 }

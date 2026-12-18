@@ -68,7 +68,7 @@ export function NicNamesSection() {
   const pill = (active: boolean) =>
     `rounded-md px-2.5 py-1 font-mono text-xs ${
       active
-        ? 'bg-white font-semibold shadow-sm dark:bg-slate-800'
+        ? 'bg-white font-semibold dark:bg-slate-800'
         : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
     }`;
 

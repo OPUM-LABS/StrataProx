@@ -36,7 +36,7 @@ export function Checklist() {
             </span>
           </div>
           <div
-            className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"
+            className="mt-2 h-2 overflow-hidden bg-slate-200 dark:bg-slate-800"
             role="progressbar"
             aria-valuenow={progress.percent}
             aria-valuemin={0}
@@ -44,7 +44,7 @@ export function Checklist() {
             aria-label={t.output.checklist.progressLabel}
           >
             <div
-              className="h-full rounded-full bg-accent-500 transition-[width] duration-300"
+              className="h-full bg-accent-500 transition-[width] duration-300"
               style={{ width: `${progress.percent}%` }}
             />
           </div>
@@ -114,7 +114,7 @@ function StepItem({
         type="checkbox"
         checked={done}
         onChange={(e) => onToggle(e.target.checked)}
-        className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-orange-500"
+        className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-accent-500"
       />
       <div className="min-w-0 flex-1">
         <label

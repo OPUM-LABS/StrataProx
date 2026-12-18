@@ -14,7 +14,7 @@ const TONES: Record<Tone, { box: string; Icon: typeof XCircle }> = {
     Icon: AlertTriangle,
   },
   info: {
-    box: 'border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-200',
+    box: 'border-slate-300 bg-slate-50 text-slate-900 dark:border-slate-900 dark:bg-slate-950/60 dark:text-slate-200',
     Icon: Info,
   },
   success: {

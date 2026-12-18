@@ -190,7 +190,7 @@ export function HealthSidebar({ step }: { step?: WizardStep }) {
 function Chip({ tone, children }: { tone: keyof typeof SEVERITY_STYLE; children: ReactNode }) {
   return (
     <span
-      className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-medium ${SEVERITY_STYLE[tone].chip}`}
+      className={`rounded-sm px-2 py-0.5 font-mono text-[11px] font-medium ${SEVERITY_STYLE[tone].chip}`}
     >
       {children}
     </span>

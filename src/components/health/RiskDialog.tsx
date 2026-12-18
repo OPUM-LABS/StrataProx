@@ -42,7 +42,7 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
       ref={ref}
       onClose={onClose}
       aria-labelledby="risk-dialog-title"
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-0 text-slate-900 backdrop:bg-slate-950/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
     >
       {finding && style && (
         <form

@@ -58,7 +58,7 @@ function PlanStepItem({
         type="checkbox"
         checked={done}
         onChange={(e) => onToggle(e.target.checked)}
-        className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-orange-500"
+        className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-accent-500"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div>
@@ -72,7 +72,7 @@ function PlanStepItem({
             {step.title}
           </label>
           {step.every && (
-            <span className="ml-2 inline-flex items-center gap-1 rounded bg-sky-500/10 px-1.5 py-0.5 align-middle font-mono text-[10px] font-medium text-sky-800 dark:text-sky-300">
+            <span className="ml-2 inline-flex items-center gap-1 rounded bg-slate-500/10 px-1.5 py-0.5 align-middle font-mono text-[10px] font-medium text-slate-800 dark:text-slate-300">
               <CalendarClock className="h-3 w-3" aria-hidden />
               {t.output.view.every[step.every]}
             </span>

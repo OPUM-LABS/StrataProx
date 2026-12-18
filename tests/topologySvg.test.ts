@@ -69,7 +69,7 @@ describe('topology as SVG', () => {
       failure: { kind: 'server', node: 2 },
     });
     expect(topologySvg(topo, 'x')).toContain(
-      'stroke="#ef4444" stroke-width="2" stroke-dasharray="4 3"',
+      'stroke="#dc2626" stroke-width="2" stroke-dasharray="4 3"',
     );
   });
 

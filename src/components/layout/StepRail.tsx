@@ -69,7 +69,7 @@ export function StepRail({ current, onSelect }: StepRailProps) {
                   {i + 1}
                   {badge && (
                     <span
-                      className={`absolute -top-1.5 -right-1.5 min-w-4 rounded-full px-1 text-center font-mono text-[10px] leading-4 font-semibold text-white ${badge.cls}`}
+                      className={`absolute -top-1.5 -right-1.5 min-w-4 rounded-sm px-1 text-center font-mono text-[10px] leading-4 font-semibold text-white ${badge.cls}`}
                       aria-label={badge.label}
                     >
                       {badge.n}

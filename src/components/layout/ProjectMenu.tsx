@@ -112,7 +112,7 @@ export function ProjectMenu({
         <div
           ref={panel}
           id={panelId}
-          className="absolute left-0 z-30 mt-1 flex w-80 max-w-[90vw] flex-col gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+          className="absolute left-0 z-30 mt-1 flex w-80 max-w-[90vw] flex-col gap-2 rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900"
         >
           <h2 className="px-2 pt-1 text-xs font-semibold text-slate-600 dark:text-slate-400">
             {p.list}

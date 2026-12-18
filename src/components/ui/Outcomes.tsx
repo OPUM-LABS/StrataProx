@@ -17,10 +17,7 @@ export function Outcomes({ items }: { items: Outcome[] }) {
   return (
     <ul className="flex flex-wrap gap-1.5" aria-live="polite">
       {items.map((o) => (
-        <li
-          key={o.text}
-          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${TONE[o.tone]}`}
-        >
+        <li key={o.text} className={`rounded-sm px-2.5 py-0.5 text-xs font-medium ${TONE[o.tone]}`}>
           {o.text}
         </li>
       ))}

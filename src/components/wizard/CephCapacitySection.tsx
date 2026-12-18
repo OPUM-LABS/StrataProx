@@ -185,7 +185,7 @@ function CapacityCard({ cap }: { cap: CephCapacity }) {
 
       {/* Fill bar: 0 … usable capacity. The numbers above carry the same information. */}
       <div className="mt-4" aria-hidden>
-        <div className="relative h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+        <div className="relative h-3 overflow-hidden bg-slate-100 dark:bg-slate-800">
           <div
             className="absolute inset-y-0 left-0 bg-emerald-500/70"
             style={{ width: pct(cap.safeRatio).replace(' ', '') }}

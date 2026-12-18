@@ -32,12 +32,12 @@ export function Toggle({ label, description, checked, onChange, field }: ToggleP
         aria-checked={checked}
         aria-describedby={description ? `${id}-desc` : undefined}
         onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 ${
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 ${
           checked ? 'bg-accent-500' : 'bg-slate-300 dark:bg-slate-700'
         }`}
       >
         <span
-          className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+          className={`inline-block h-4 w-4 rounded-sm bg-white transition-transform ${
             checked ? 'translate-x-6' : 'translate-x-1'
           }`}
         />

@@ -210,7 +210,7 @@ export function TopologyDiagram({ focus = null }: Props) {
                   onPointerLeave={() => setPreview(null)}
                   onFocus={() => setPreview(l.tone)}
                   onBlur={() => setPreview(null)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 transition-colors ${
                     on
                       ? 'border-slate-500 bg-slate-200 font-semibold text-slate-900 dark:border-slate-400 dark:bg-slate-700 dark:text-white'
                       : 'border-slate-200 hover:border-slate-300 hover:text-slate-800 dark:border-slate-700 dark:hover:border-slate-600 dark:hover:text-slate-200'
@@ -247,7 +247,7 @@ export function TopologyDiagram({ focus = null }: Props) {
                   type="button"
                   aria-pressed={on}
                   onClick={() => setFailure(on ? null : f.scenario)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 transition-colors ${
                     on
                       ? 'border-red-500 bg-red-50 font-semibold text-red-800 dark:border-red-400 dark:bg-red-950/60 dark:text-red-200'
                       : 'border-slate-200 hover:border-slate-300 hover:text-slate-800 dark:border-slate-700 dark:hover:border-slate-600 dark:hover:text-slate-200'
@@ -290,7 +290,7 @@ function Box({ box: b, className }: { box: TopoBox; className: string }) {
         y={b.y}
         width={b.w}
         height={b.h}
-        rx={8}
+        rx={4}
         className={`${TINT[tone(b)]} ${STROKE[tone(b)]}`}
         strokeWidth={b.failed ? 2 : 1.25}
         strokeDasharray={dash(b)}
@@ -326,7 +326,7 @@ function CellBox({ box: b, className }: { box: TopoBox; className: string }) {
         y={b.y}
         width={b.w}
         height={b.h}
-        rx={10}
+        rx={4}
         className={`${TINT[b.tone]} ${STROKE[b.tone]}`}
         strokeWidth={1.25}
         strokeDasharray={b.dashed ? '5 4' : undefined}
@@ -338,7 +338,7 @@ function CellBox({ box: b, className }: { box: TopoBox; className: string }) {
             y={b.y + 8}
             width={c.w}
             height={20}
-            rx={6}
+            rx={3}
             className={
               c.failed
                 ? 'fill-red-50 stroke-red-500 dark:fill-red-950/60 dark:stroke-red-400'
@@ -421,7 +421,7 @@ function Node({
         y={n.y}
         width={n.w}
         height={n.h}
-        rx={10}
+        rx={4}
         className={
           n.failed
             ? 'fill-red-50 stroke-red-500 dark:fill-red-950/40 dark:stroke-red-400'
@@ -511,7 +511,7 @@ function Node({
 const SEVERITY_ICON: Record<Severity, { icon: typeof Info; className: string }> = {
   critical: { icon: CircleAlert, className: 'text-red-600 dark:text-red-400' },
   warning: { icon: TriangleAlert, className: 'text-amber-600 dark:text-amber-400' },
-  info: { icon: Info, className: 'text-sky-600 dark:text-sky-400' },
+  info: { icon: Info, className: 'text-slate-600 dark:text-slate-400' },
 };
 
 /** What the simulated switch failure does: the verdict, then each effect, worst first. */

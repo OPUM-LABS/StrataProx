@@ -56,7 +56,7 @@ export function Term({
         <span
           id={tipId}
           role="tooltip"
-          className={`absolute top-full ${align === 'end' ? 'right-0' : 'left-0'} z-30 mt-1.5 block w-72 rounded-lg border border-slate-200 bg-white p-3 text-xs leading-relaxed font-normal text-slate-700 normal-case shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200`}
+          className={`absolute top-full ${align === 'end' ? 'right-0' : 'left-0'} z-30 mt-1.5 block w-72 rounded-lg border border-slate-200 bg-white p-3 text-xs leading-relaxed font-normal text-slate-700 normal-case dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200`}
         >
           {t.common.glossary[id]}
         </span>

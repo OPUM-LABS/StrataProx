@@ -43,7 +43,7 @@ function highlight(line: string, i: number) {
     return (
       <span key={i}>
         {opt[1]}
-        <span className="text-sky-700 dark:text-sky-300">{opt[2]}</span>
+        <span className="text-slate-700 dark:text-slate-300">{opt[2]}</span>
         {opt[3]}
       </span>
     );

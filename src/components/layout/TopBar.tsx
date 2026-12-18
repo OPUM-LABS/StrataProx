@@ -90,7 +90,7 @@ export function TopBar({
       aria-pressed={view === v}
       className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors ${
         view === v
-          ? 'bg-white font-medium text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
+          ? 'bg-white font-medium text-slate-900 dark:bg-slate-800 dark:text-white'
           : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
       }`}
     >
@@ -100,7 +100,7 @@ export function TopBar({
   );
 
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-slate-50/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90 print:hidden">
+    <header className="sticky top-0 z-20 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950 print:hidden">
       <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
         <div className="flex items-center gap-2.5">
           <img src="./favicon.svg" alt="" className="h-7 w-7" />
