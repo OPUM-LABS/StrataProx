@@ -1,6 +1,6 @@
 import { ArrowRight, Check, FileUp, Info, ServerCog, X } from 'lucide-react';
 import { useId, useMemo, useRef, useState } from 'react';
-import { parseCollected, type CollectorParse } from '../../engine/collector.ts';
+import { readCollectorFile, type CollectorParse } from '../../engine/collector.ts';
 import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from '../../engine/collectorScript.ts';
 import type { InventoryLine } from '../../engine/inventory.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
@@ -97,8 +97,15 @@ export function CollectorPanel() {
     setLoaded((prev) => {
       const next = [...prev];
       for (const { source, text } of items) {
-        const parse = parseCollected(text);
-        next.push({ id: nextId++, source, parse, node: null, applied: false });
+        // A bundle (--hosts, --cluster) holds several servers: one card each.
+        for (const { host, parse } of readCollectorFile(text))
+          next.push({
+            id: nextId++,
+            source: host ? `${host} · ${source}` : source,
+            parse,
+            node: null,
+            applied: false,
+          });
       }
       return next;
     });
@@ -363,7 +370,9 @@ function LoadedServer({
 
       {!parse.ok && (
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-300">
-          {s.errors[parse.error]}
+          {parse.error === 'unreachable'
+            ? s.errors.unreachable(parse.detail ?? '')
+            : s.errors[parse.error]}
         </p>
       )}
 

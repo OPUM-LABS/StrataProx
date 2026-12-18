@@ -1,6 +1,7 @@
 /**
- * The collector script (PLAN.md v1.4 item 1): run once per server, it reads the hardware and
- * the Proxmox VE setup into one JSON file that the app loads. Read-only apart from writing
+ * The collector script (PLAN.md v1.4 item 1): it reads the hardware and the Proxmox VE setup
+ * into one JSON file that the app loads. With --hosts or --cluster (v1.5 item 2) it also reads
+ * other servers over SSH, sending itself to each, and bundles all of them into one file. Read-only apart from writing
  * that file. Uses only what a Proxmox VE host has: bash, perl with JSON::PP, iproute2,
  * util-linux and the Proxmox tools; anything missing becomes `null`.
  *
@@ -15,9 +16,15 @@ export const COLLECTOR_SCRIPT = `#!/bin/bash
 # Reads this server's hardware and Proxmox VE setup into one JSON file for StrataProx.
 # Read-only: it changes nothing on the server; it only writes its own output file.
 #
-#   bash ${COLLECTOR_FILENAME}             writes /root/strataprox-<host>.json
-#   bash ${COLLECTOR_FILENAME} --stdout    prints the JSON instead
-#   bash ${COLLECTOR_FILENAME} --out FILE  writes FILE
+#   bash ${COLLECTOR_FILENAME}                   writes /root/strataprox-<host>.json
+#   bash ${COLLECTOR_FILENAME} --cluster         also reads every other server of this cluster
+#   bash ${COLLECTOR_FILENAME} --hosts a,b,...   also reads these servers (name, address or user@host)
+#   bash ${COLLECTOR_FILENAME} --stdout          prints the JSON instead
+#   bash ${COLLECTOR_FILENAME} --out FILE        writes FILE
+#
+# Other servers are read over SSH (as root unless user@host is given) with the keys that are
+# there; without a key, ssh asks for the password. Only this script is sent; it runs there
+# read-only and prints its JSON back. A server that cannot be read is listed with its error.
 #
 # The file holds serial numbers, MAC and IP addresses. StrataProx reads it in your browser
 # only; nothing is uploaded.
@@ -28,11 +35,16 @@ ROOT=\${STRATAPROX_ROOT:-}
 LIMIT=\${STRATAPROX_TIMEOUT:-20}
 OUT=
 STDOUT=0
+HOSTS=
+CLUSTER=0
+SELF=\${BASH_SOURCE[0]:-$0}
 while [ $# -gt 0 ]; do
   case "$1" in
     --stdout) STDOUT=1 ;;
     --out) shift; OUT=\${1:-} ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    --hosts) shift; HOSTS=\${1:-} ;;
+    --cluster) CLUSTER=1 ;;
+    -h|--help) sed -n '2,20p' "$SELF"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -108,6 +120,73 @@ ceph_json() {
 }
 
 HOST=$(hostname 2>/dev/null || echo unknown)
+
+# ------------------------------------------------------------ several servers (bundle)
+if [ -n "$HOSTS" ] || [ "$CLUSTER" = 1 ]; then
+  [ -r "$SELF" ] || { echo "Run the script from its file (bash ${COLLECTOR_FILENAME} ...) so it can be sent to the other servers." >&2; exit 2; }
+  have ssh || { echo "ssh is needed to read other servers." >&2; exit 1; }
+  NAME=$HOST
+  TARGETS=()
+  if [ "$CLUSTER" = 1 ]; then
+    # "name address" of every other node, then "=clustername"
+    LIST=$(run pvesh get /cluster/status --output-format json | perl -MJSON::PP -0777 -e '
+      my $d = eval { JSON::PP->new->utf8->decode(<STDIN> // "") } or exit;
+      for (@$d) {
+        print "=$_->{name}\\n" if $_->{type} eq "cluster";
+        print "$_->{name} ", ($_->{ip} || $_->{name}), "\\n" if $_->{type} eq "node" && !$_->{local};
+      }')
+    while read -r a b; do
+      case "$a" in =*) NAME=\${a#=} ;; ?*) TARGETS+=("$a $b") ;; esac
+    done <<< "$LIST"
+    [ \${#TARGETS[@]} -gt 0 ] || [ -n "$HOSTS" ] ||
+      { echo "This server is in no cluster with other servers. Name them with --hosts." >&2; exit 2; }
+  fi
+  IFS=', ' read -ra EXTRA <<< "$HOSTS"
+  for h in \${EXTRA[@]+"\${EXTRA[@]}"}; do
+    [ -n "$h" ] || continue
+    short=\${h#*@}
+    [ "$short" = "$HOST" ] || [ "$short" = "$(hostname -f 2>/dev/null)" ] || [ "$short" = localhost ] && continue
+    TARGETS+=("$short $h")
+  done
+  DIR=$(mktemp -d 2>/dev/null || { mkdir -p "/tmp/strataprox-$$" && echo "/tmp/strataprox-$$"; })
+  trap 'rm -rf "$DIR"' EXIT
+  echo "Reading $HOST ..." >&2
+  bash "$SELF" --stdout > "$DIR/0.json" 2> "$DIR/0.err"
+  printf '%s\\t%s\\n' "$HOST" 0 > "$DIR/list"
+  i=0
+  for t in \${TARGETS[@]+"\${TARGETS[@]}"}; do
+    i=$((i + 1))
+    label=\${t%% *}; addr=\${t#* }
+    case "$addr" in *@*) ;; *) addr="root@$addr" ;; esac
+    echo "Reading $label over SSH ($addr) ..." >&2
+    ssh -o ConnectTimeout=10 "$addr" "bash -s -- --stdout" < "$SELF" > "$DIR/$i.json" 2> "$DIR/$i.err"
+    printf '%s\\t%s\\n' "$label" "$i" >> "$DIR/list"
+  done
+  OUT=\${OUT:-$ROOT/root/strataprox-$NAME-all.json}
+  perl -MJSON::PP -e '
+    my ($dir, $name, $at) = @ARGV;
+    my $j = JSON::PP->new->utf8->canonical;
+    my (@servers, @errors);
+    open my $l, "<", "$dir/list" or die;
+    while (<$l>) {
+      chomp; my ($host, $i) = split /\\t/;
+      my $read = sub { open my $f, "<", "$dir/$_[0]" or return ""; local $/; my $s = <$f>; $s // "" };
+      my $d = eval { $j->decode($read->("$i.json")) };
+      if (ref $d eq "HASH" && ($d->{strataprox} // "") eq "collector") { push @servers, $d; next }
+      my @err = grep { /\\S/ } split /\\n/, $read->("$i.err");
+      push @errors, { host => $host, error => $err[-1] // "no output" };
+    }
+    print $j->encode({ strataprox => "collector-bundle", version => ${COLLECTOR_VERSION},
+      collectedAt => $at, name => $name, servers => \\@servers, errors => \\@errors }), "\\n";
+    printf STDERR "Read %d of %d servers.\\n", scalar @servers, @servers + @errors;
+    printf STDERR "  %s: %s\\n", $_->{host}, $_->{error} for @errors;
+  ' "$DIR" "$NAME" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$DIR/bundle.json" || exit 1
+  if [ "$STDOUT" = 1 ]; then cat "$DIR/bundle.json"; exit 0; fi
+  cp "$DIR/bundle.json" "$OUT" && chmod 600 "$OUT" &&
+    echo "Written: $OUT  (load it in StrataProx: Read from servers)"
+  exit 0
+fi
+
 TMP=$(mktemp 2>/dev/null || echo "/tmp/strataprox-$$.json")
 trap 'rm -f "$TMP"' EXIT
 {

@@ -73,12 +73,12 @@ export const wizard = {
     open: 'Read from servers…',
     title: 'Read from servers',
     intro:
-      'Run the collector on each server and load its file here. You see per server what differs from the plan before you apply it: host names and addresses, CPU and RAM, ports and their names, boot and Ceph disks.',
+      'Run the collector once for all servers and load its file here. You see per server what differs from the plan before you apply it: host names and addresses, CPU and RAM, ports and their names, boot and Ceph disks.',
     collected: 'Already collected',
     forget: (host: string) => `Forget the collected data of ${host}`,
     script: 'Collector script',
     scriptHint: (file: string) =>
-      `Copy it to each server (or download it) and run it as root: bash ${file}. It only reads and writes /root/strataprox-<host>.json; that file stays in your browser here, nothing is uploaded.`,
+      `Copy it to one server (or download it) and run it as root. bash ${file} --cluster reads every server of the cluster over SSH; before there is a cluster, name them: bash ${file} --hosts pve2,pve3. Without options it reads only this server. It only reads, and writes one file to /root; that file stays in your browser here, nothing is uploaded.`,
     drop: 'Drop the collector files here (several at once)',
     choose: 'Choose files',
     paste: 'Or paste the output of bash strataprox-collect.sh --stdout',
@@ -98,6 +98,8 @@ export const wizard = {
       version:
         'This file comes from another version of the collector. Download the script above again and run it.',
       noNics: 'The file lists no network ports. Did the collector run on the Proxmox server?',
+      unreachable: (detail: string) =>
+        `The collector could not read this server${detail ? `: ${detail}` : ''}. Check that it is on and reachable over SSH as root, then run it again or run the collector on this server itself.`,
     },
     apply: (n: number) => `Apply ${n} ${n === 1 ? 'change' : 'changes'}`,
     applyAll: (n: number) => `Apply all ${n} servers`,

@@ -10,8 +10,15 @@ import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
  * stubs for ip, lsblk, lscpu, ethtool, pvesh and friends. Returns the script's stdout.
  * The fake server: pve1 (Dell R660, serial ABC1234), 2 × 1 GbE + 2 × 25 GbE, ZFS mirror
  * boot on two SATA SSDs, four free 3.84 TB NVMe disks, 128 GiB RAM, 2 × 16 cores.
+ *
+ * Other servers: a fake `ssh` runs the script it is sent as pveN (from the host name or
+ * 10.10.10.1N); hosts named `bad*` and 10.10.10.13 cannot be reached. With `cluster`, pve1 is
+ * in cluster "lab" with pve2 (10.10.10.12) and pve3 (10.10.10.13).
  */
-export function runCollectorSandbox(extraArgs: string[] = ['--stdout']): string {
+export function runCollectorSandbox(
+  extraArgs: string[] = ['--stdout'],
+  { cluster = false }: { cluster?: boolean } = {},
+): string {
   const root = mkdtempSync(join(tmpdir(), 'strataprox-collect-'));
   const put = (path: string, content: string, mode?: number) => {
     const full = join(root, path);
@@ -102,7 +109,19 @@ export function runCollectorSandbox(extraArgs: string[] = ['--stdout']): string 
     const bin = join(root, 'bin');
     const stub = (name: string, body: string) =>
       put(`bin/${name}`, `#!/bin/bash\n${body}\n`, 0o755);
-    stub('hostname', '[ "${1:-}" = -f ] && echo pve1.lab.example.com || echo pve1');
+    stub(
+      'hostname',
+      'h=${STRATAPROX_FAKE_HOST:-pve1}; [ "${1:-}" = -f ] && echo "$h.lab.example.com" || echo "$h"',
+    );
+    stub(
+      'ssh',
+      `for a in "$@"; do case "$a" in *@*) target=\${a#*@} ;; esac; done
+case "$target" in
+  bad*|10.10.10.13) echo "ssh: connect to host $target port 22: No route to host" >&2; exit 255 ;;
+  10.10.10.1?) target=pve\${target: -1} ;;
+esac
+STRATAPROX_FAKE_HOST=$target exec bash -s -- --stdout`,
+    );
     stub('id', 'echo 0');
     stub('pveversion', 'echo "pve-manager/8.4.1/2a5fa54a8503f96d (running kernel: 6.8.12-9-pve)"');
     stub(
@@ -163,7 +182,12 @@ esac`,
       'pvesh',
       `case "$2" in
   /storage) echo '[{"storage":"local","type":"dir"},{"storage":"local-zfs","type":"zfspool"}]' ;;
-  /cluster/status) echo '[{"type":"node","name":"pve1","ip":"10.10.10.11","local":1,"online":1}]' ;;
+  /cluster/status)
+    if [ -n "\${STRATAPROX_FAKE_CLUSTER:-}" ]; then
+      echo '[{"type":"cluster","name":"lab","nodes":3},{"type":"node","name":"pve1","ip":"10.10.10.11","local":1},{"type":"node","name":"pve2","ip":"10.10.10.12","local":0},{"type":"node","name":"pve3","ip":"10.10.10.13","local":0}]'
+    else
+      echo '[{"type":"node","name":"pve1","ip":"10.10.10.11","local":1,"online":1}]'
+    fi ;;
   /cluster/resources) echo '[]' ;;
 esac`,
     );
@@ -175,9 +199,13 @@ esac`,
       'printf "Reference ID    : C0A80001 (10.10.10.1)\\nLeap status     : Normal\\n"',
     );
 
-    return execFileSync('bash', ['-c', COLLECTOR_SCRIPT, 'collect', ...extraArgs], {
+    // Run from a file, as on a server: the bundle mode sends that file to the others.
+    put('strataprox-collect.sh', COLLECTOR_SCRIPT, 0o755);
+    return execFileSync('bash', [join(root, 'strataprox-collect.sh'), ...extraArgs], {
       encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
       env: {
+        ...(cluster ? { STRATAPROX_FAKE_CLUSTER: '1' } : {}),
         PATH: `${bin}:/usr/bin:/bin`,
         STRATAPROX_SYS: join(root, 'sys'),
         STRATAPROX_ROOT: root,

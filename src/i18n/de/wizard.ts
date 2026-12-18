@@ -72,12 +72,12 @@ export const wizard: Translation<typeof en> = {
     open: 'Von Servern lesen …',
     title: 'Von Servern lesen',
     intro:
-      'Den Collector auf jedem Server ausführen und seine Datei hier laden. Pro Server sehen Sie, was vom Plan abweicht, bevor Sie es übernehmen: Hostnamen und Adressen, CPU und RAM, Ports und ihre Namen, Boot- und Ceph-Disks.',
+      'Den Collector einmal für alle Server ausführen und seine Datei hier laden. Pro Server sehen Sie, was vom Plan abweicht, bevor Sie es übernehmen: Hostnamen und Adressen, CPU und RAM, Ports und ihre Namen, Boot- und Ceph-Disks.',
     collected: 'Bereits gelesen',
     forget: (host) => `Gelesene Daten von ${host} vergessen`,
     script: 'Collector-Skript',
     scriptHint: (file) =>
-      `Auf jeden Server kopieren (oder herunterladen) und als root ausführen: bash ${file}. Es liest nur und schreibt /root/strataprox-<host>.json; die Datei bleibt hier in Ihrem Browser, nichts wird hochgeladen.`,
+      `Auf einen Server kopieren (oder herunterladen) und als root ausführen. bash ${file} --cluster liest jeden Server des Clusters per SSH; solange es keinen Cluster gibt, die Server nennen: bash ${file} --hosts pve2,pve3. Ohne Option liest es nur diesen Server. Es liest nur und schreibt eine Datei nach /root; die Datei bleibt hier in Ihrem Browser, nichts wird hochgeladen.`,
     drop: 'Collector-Dateien hier ablegen (mehrere auf einmal)',
     choose: 'Dateien wählen',
     paste: 'Oder die Ausgabe von bash strataprox-collect.sh --stdout einfügen',
@@ -96,6 +96,8 @@ export const wizard: Translation<typeof en> = {
       version:
         'Diese Datei stammt von einer anderen Version des Collectors. Das Skript oben erneut herunterladen und ausführen.',
       noNics: 'Die Datei enthält keine Netzwerk-Ports. Lief der Collector auf dem Proxmox-Server?',
+      unreachable: (detail) =>
+        `Der Collector konnte diesen Server nicht lesen${detail ? `: ${detail}` : ''}. Prüfen, ob er läuft und per SSH als root erreichbar ist, dann erneut ausführen oder den Collector direkt auf diesem Server laufen lassen.`,
     },
     apply: (n) => `${n} ${n === 1 ? 'Änderung' : 'Änderungen'} übernehmen`,
     applyAll: (n) => `Alle ${n} Server übernehmen`,

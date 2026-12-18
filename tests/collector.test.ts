@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { installedRamGb, parseCollected } from '../src/engine/collector.ts';
+import { installedRamGb, parseCollected, readCollectorFile } from '../src/engine/collector.ts';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
 import {
   applyServer,
@@ -199,6 +199,42 @@ describe('collector script', () => {
       'Dell Inc. PowerEdge R660 · serial ABC1234 · 2 × Intel(R) Xeon(R) Gold 6430 · 128 GB RAM · Proxmox VE 8.4.1',
     );
   });
+
+  const summary = (text: string) =>
+    readCollectorFile(text).map(({ host, parse }) =>
+      parse.ok ? `${host}: ${parse.value.fqdn}` : `${host}: ${parse.error} (${parse.detail})`,
+    );
+
+  it('reads named servers over SSH into one bundle, listing those it cannot reach', () => {
+    expect(
+      summary(runCollectorSandbox(['--stdout', '--hosts', 'pve2, root@pve3,bad9,pve1'])),
+    ).toEqual([
+      'pve1: pve1.lab.example.com',
+      'pve2: pve2.lab.example.com',
+      'pve3: pve3.lab.example.com',
+      'bad9: unreachable (ssh: connect to host bad9 port 22: No route to host)',
+    ]);
+  });
+
+  it('reads the other cluster members by address with --cluster', () => {
+    const text = runCollectorSandbox(['--cluster', '--stdout'], { cluster: true });
+    expect(JSON.parse(text)).toMatchObject({ strataprox: 'collector-bundle', name: 'lab' });
+    expect(summary(text)).toEqual([
+      'pve1: pve1.lab.example.com',
+      'pve2: pve2.lab.example.com',
+      'pve3: unreachable (ssh: connect to host 10.10.10.13 port 22: No route to host)',
+    ]);
+  });
+
+  it('writes the bundle to /root, named after the cluster', () => {
+    expect(runCollectorSandbox(['--cluster'], { cluster: true })).toMatch(
+      /Written: .*\/root\/strataprox-lab-all\.json/,
+    );
+  });
+
+  it('asks for --hosts when this server is in no cluster', () => {
+    expect(() => runCollectorSandbox(['--cluster', '--stdout'])).toThrow(/Name them with --hosts/);
+  });
 });
 
 describe('collector parser', () => {
@@ -214,6 +250,17 @@ describe('collector parser', () => {
       ok: false,
       error: 'noNics',
     });
+  });
+
+  it('reads a single server and explains a bundle from another version', () => {
+    const one = fakeCollected(cleanConfig(), 1);
+    expect(readCollectorFile(one)).toEqual([{ host: '', parse: parseCollected(one) }]);
+    expect(readCollectorFile('{"strataprox":"collector-bundle","version":9,"servers":[]}')).toEqual(
+      [{ host: '', parse: { ok: false, error: 'version' } }],
+    );
+    expect(readCollectorFile('nothing')).toEqual([
+      { host: '', parse: { ok: false, error: 'notJson' } },
+    ]);
   });
 
   it('accepts a pasted prompt around the JSON and reads old lsblk booleans', () => {

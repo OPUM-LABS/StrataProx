@@ -6,9 +6,18 @@ import { COLLECTOR_VERSION } from './collectorScript.ts';
  * section may be null (command missing or failed), so each value is read defensively.
  */
 
-export type CollectorError = 'empty' | 'notJson' | 'notCollector' | 'version' | 'noNics';
+export type CollectorError =
+  'empty' | 'notJson' | 'notCollector' | 'version' | 'noNics' | 'unreachable';
 export type CollectorParse =
-  { ok: true; value: ServerFacts } | { ok: false; error: CollectorError };
+  | { ok: true; value: ServerFacts }
+  | { ok: false; error: CollectorError; /** What ssh said, for 'unreachable'. */ detail?: string };
+
+/** One server of a loaded file: a single read gives one, a bundle (--hosts, --cluster) several. */
+export interface CollectedItem {
+  /** Host name as the bundle names it; '' for a single read. */
+  host: string;
+  parse: CollectorParse;
+}
 
 type Json = unknown;
 const obj = (v: Json): Record<string, Json> =>
@@ -26,20 +35,47 @@ const flag = (v: Json): boolean => v === true || v === 1 || v === '1';
 /** Natural order: eno2 before eno10. */
 export const natural = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
 
-export function parseCollected(text: string): CollectorParse {
+function readJson(text: string): { ok: true; root: Record<string, Json> } | CollectorParse {
   const trimmed = text.trim();
   if (trimmed === '') return { ok: false, error: 'empty' };
   // Allow a pasted shell prompt or other text around the JSON.
   const start = trimmed.indexOf('{');
   const end = trimmed.lastIndexOf('}');
   if (start < 0 || end < start) return { ok: false, error: 'notJson' };
-  let data: Json;
   try {
-    data = JSON.parse(trimmed.slice(start, end + 1));
+    return { ok: true, root: obj(JSON.parse(trimmed.slice(start, end + 1))) };
   } catch {
     return { ok: false, error: 'notJson' };
   }
-  const root = obj(data);
+}
+
+/** Reads one server's collector output. */
+export function parseCollected(text: string): CollectorParse {
+  const r = readJson(text);
+  return 'root' in r ? fromRoot(r.root) : r;
+}
+
+/** Reads a collector file: one server, or every server of a bundle (and those it could not read). */
+export function readCollectorFile(text: string): CollectedItem[] {
+  const r = readJson(text);
+  if (!('root' in r)) return [{ host: '', parse: r }];
+  const root = r.root;
+  if (root.strataprox !== 'collector-bundle') return [{ host: '', parse: fromRoot(root) }];
+  if (root.version !== COLLECTOR_VERSION)
+    return [{ host: '', parse: { ok: false, error: 'version' } }];
+  const read = arr(root.servers).map((s) => {
+    const parse = fromRoot(obj(s));
+    return { host: parse.ok ? parse.value.host : str(obj(obj(s).system).hostname), parse };
+  });
+  const failed = arr(root.errors).map((e) => ({
+    host: str(obj(e).host),
+    parse: { ok: false, error: 'unreachable', detail: str(obj(e).error) } as const,
+  }));
+  const items = [...read, ...failed];
+  return items.length > 0 ? items : [{ host: '', parse: { ok: false, error: 'noNics' } }];
+}
+
+function fromRoot(root: Record<string, Json>): CollectorParse {
   if (root.strataprox !== 'collector') return { ok: false, error: 'notCollector' };
   if (root.version !== COLLECTOR_VERSION) return { ok: false, error: 'version' };
   const facts = toFacts(root);
