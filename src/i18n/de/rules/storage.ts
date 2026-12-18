@@ -208,12 +208,7 @@ export const storage: Translation<typeof en> = {
     detailBroadcast:
       'Ein Broadcast-Bond sendet jedes Paket über alle Mesh-Ports und halbiert so die nutzbare Bandbreite. FRR (OpenFabric oder OSPF) nutzt jeden Link Punkt-zu-Punkt und leitet bei Ausfällen um.',
   },
-  'mesh.external-storage': {
-    label: 'Mesh passt zum Speichertyp',
-    title: 'Ein Mesh zwischen den Knoten erreicht keinen externen Speicher',
-    detail:
-      'Ein Full Mesh verbindet nur die Cluster-Knoten untereinander (Ceph, ZFS-Replikation, Migration). Ein SAN oder NAS braucht ein geswitchtes Speichernetzwerk.',
-  },
+
   'mesh.corosync': {
     label: 'Betriebshinweise zum Mesh',
     title: 'Full Mesh: Wachstum einplanen und Corosync getrennt halten',

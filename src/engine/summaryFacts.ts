@@ -7,6 +7,7 @@ import { cephCapacity, describeHosts, formatTb, pct } from './cephCapacity.ts';
 import { computeSizing, formatGb, formatRatio, formatShare } from './computeSizing.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
+import { dedicatedStorageInEffect } from '../model/inactive.ts';
 
 export interface FactGroup {
   title: string;
@@ -124,7 +125,7 @@ export function summaryFacts(
           L.storageNetwork,
           plan.mesh
             ? v.fullMesh(labels.meshMode[plan.mesh.mode])
-            : storage.dedicatedStorageNetwork
+            : dedicatedStorageInEffect(config)
               ? v.dedicated
               : v.shared,
         ],

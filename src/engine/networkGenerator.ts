@@ -11,6 +11,7 @@ import type {
   ProjectConfig,
   TrafficRole,
 } from '../model/schema.ts';
+import { jumboInEffect } from '../model/inactive.ts';
 
 /**
  * Network planner: turns the NIC inventory and constraints into a concrete layout of
@@ -295,7 +296,7 @@ export function planNetwork(
       }
     }
 
-    if (network.jumboFramesStorage && storageHere) {
+    if (jumboInEffect(config) && storageHere) {
       if (mgmtUntaggedHere) {
         notes.push(t.jumboNotSet(link.name));
       } else {
@@ -466,9 +467,6 @@ function autoLayout({ config, d, nics, storageRoles, bondMode, notes, t }: Layou
       const ports = pool.slice(-meshPorts);
       pool = pool.slice(0, -meshPorts);
       mesh = buildMesh(config, ports, meshRoleOf(config));
-      if (storage.primary === 'shared-block' || storage.primary === 'shared-file') {
-        notes.push(t.meshNeedsSwitchedSan);
-      }
     } else {
       notes.push(t.meshTooFewNics(meshPorts, pool.length));
     }
@@ -697,7 +695,7 @@ function buildMesh(config: ProjectConfig, ports: PlanNic[], role: TrafficRole): 
     ports: ports.map((p) => p.name),
     role,
     subnet: config.network.addressing.vlans[role].subnet,
-    mtu: config.network.jumboFramesStorage ? 9000 : 1500,
+    mtu: jumboInEffect(config) ? 9000 : 1500,
     cabling,
     peers,
   };

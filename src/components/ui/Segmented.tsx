@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { InactiveNote } from './InactiveNote.tsx';
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -27,6 +28,8 @@ interface SegmentedProps<T extends string> {
   /** `sm` = toolbar and table size; `mono` = technical values. */
   size?: 'sm';
   mono?: boolean;
+  /** The option does nothing with the current choices: greyed out, with this reason. */
+  inactive?: string;
 }
 
 const COLS = { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-2 xl:grid-cols-4' };
@@ -50,12 +53,17 @@ export function Segmented<T extends string>({
   hideLabel,
   size,
   mono,
+  inactive,
 }: SegmentedProps<T>) {
   const name = useId();
   const isCards = variant === 'cards';
 
   return (
-    <fieldset data-field={field} className="flex flex-col gap-1.5">
+    <fieldset
+      data-field={field}
+      disabled={Boolean(inactive)}
+      className={`flex flex-col gap-1.5 ${inactive ? 'cursor-not-allowed' : ''}`}
+    >
       <legend
         className={
           hideLabel ? 'sr-only' : 'mb-1.5 text-sm font-medium text-slate-700 dark:text-slate-200'
@@ -64,11 +72,11 @@ export function Segmented<T extends string>({
         {label}
       </legend>
       <div
-        className={
+        className={`${inactive ? 'pointer-events-none opacity-50' : ''} ${
           isCards
             ? `grid grid-cols-1 gap-2 ${COLS[columns]}`
             : `inline-flex w-fit divide-x divide-slate-300 overflow-hidden rounded-sm border border-slate-300 bg-white dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-950 ${size === 'sm' ? 'flex-nowrap' : 'flex-wrap'}`
-        }
+        }`}
       >
         {options.map((opt) => {
           const checked = opt.value === value;
@@ -122,6 +130,7 @@ export function Segmented<T extends string>({
           );
         })}
       </div>
+      {inactive && <InactiveNote text={inactive} />}
       {hint && <p className="text-xs text-slate-600 dark:text-slate-400">{hint}</p>}
     </fieldset>
   );

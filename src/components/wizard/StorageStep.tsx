@@ -33,6 +33,7 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { Callout } from './Callout.tsx';
 import { useOutcomes } from './useOutcomes.ts';
+import { useInactive } from './useInactive.ts';
 import { CephCapacitySection } from './CephCapacitySection.tsx';
 
 export function StorageStep() {
@@ -60,6 +61,7 @@ export function StorageStep() {
   const s = t.storage.step;
   const g = t.wizard.guide;
   const { outcomes, advanced } = useOutcomes();
+  const off = useInactive();
   const labels = t.common.labels;
 
   return (
@@ -155,18 +157,17 @@ export function StorageStep() {
                     />
                   )}
                 </Field>
-                {storage.sharedBlockProtocol !== 'sas' && (
-                  <Segmented
-                    field="storage.sanMirror"
-                    label={s.metro.arrays}
-                    value={mirror.mode}
-                    onChange={(mode) => update({ sanMirror: { ...mirror, mode } })}
-                    options={[
-                      { value: 'single', label: s.metro.single },
-                      { value: 'metro', label: s.metro.metro },
-                    ]}
-                  />
-                )}
+                <Segmented
+                  field="storage.sanMirror"
+                  label={s.metro.arrays}
+                  value={mirror.mode}
+                  onChange={(mode) => update({ sanMirror: { ...mirror, mode } })}
+                  options={[
+                    { value: 'single', label: s.metro.single },
+                    { value: 'metro', label: s.metro.metro },
+                  ]}
+                  inactive={off('storage.sanMirror')}
+                />
               </PanelRow>
               {metro && (
                 <PanelRow note={s.metro.witnessDesc}>
@@ -260,6 +261,7 @@ export function StorageStep() {
             description={s.dedicatedDesc}
             checked={storage.dedicatedStorageNetwork}
             onChange={(dedicatedStorageNetwork) => update({ dedicatedStorageNetwork })}
+            inactive={off('storage.dedicatedStorageNetwork')}
           />
 
           {isCluster && (
@@ -269,6 +271,7 @@ export function StorageStep() {
               variant="cards"
               value={storage.storageTopology}
               onChange={(storageTopology) => update({ storageTopology })}
+              inactive={off('storage.storageTopology')}
               options={[
                 {
                   value: 'switched',
@@ -293,6 +296,7 @@ export function StorageStep() {
                   variant="cards"
                   value={storage.meshMode}
                   onChange={(meshMode) => update({ meshMode })}
+                  inactive={off('storage.meshMode')}
                   options={[
                     {
                       value: 'frr-openfabric',

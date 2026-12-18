@@ -17,8 +17,6 @@ export const network = {
       'NVMe/RoCE: the NICs of the storage link must be RDMA-capable (RoCE v2), and the switches lossless for the storage VLAN (PFC and ECN).',
     sasStorage:
       'SAS storage is cabled from the HBAs straight to the array controllers, not over these Ethernet NICs.',
-    meshNeedsSwitchedSan:
-      'The mesh only connects the nodes with each other; SAN/NAS traffic still needs a switched network.',
     meshTooFewNics: (ports: number, available: number) =>
       `A full mesh needs ${ports} ports per node plus at least one for management — only ${available} NICs are available, so a switched layout is generated instead.`,
     unusedLinks: (names: string[]) =>

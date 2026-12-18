@@ -2,6 +2,17 @@ import type { wizard as en } from '../en/wizard.ts';
 import type { Translation } from '../types.ts';
 
 export const wizard: Translation<typeof en> = {
+  inactive: {
+    noStorageTraffic: 'Hier ohne Wirkung: In diesem Plan läuft kein Speicherverkehr über das Netz.',
+    hbaOnly:
+      'Hier ohne Wirkung: Das SAN wird über FC- oder SAS-Karten erreicht, nicht über das Ethernet-Netz.',
+    fullMesh: 'Hier ohne Wirkung: Der Full Mesh ist bereits ein eigenes Speichernetz.',
+    meshNeedsCephOrZfs:
+      'Hier ohne Wirkung: Ein Full Mesh trägt Ceph oder ZFS-Replikation zwischen den Servern; ein SAN oder NAS braucht geswitchte Pfade.',
+    standalone: 'Hier ohne Wirkung: Ein einzelner Server hat keinen anderen Server zum Verbinden.',
+    sasOneArray:
+      'Hier ohne Wirkung: SAS ist an ein Array angeschlossen, es gibt also kein gespiegeltes Paar.',
+  },
   cluster: {
     nodeCount: 'Anzahl Knoten',
     nodeCountHintLarge:
@@ -259,6 +270,8 @@ export const wizard: Translation<typeof en> = {
       jumbo: 'Jumbo Frames',
       storageDedicated: 'Eigenes Speichernetzwerk',
       storageShared: 'Speicher im VM-Netz',
+      storageMesh: 'Speicher im Full Mesh',
+      storageOffNetwork: 'Kein Speicherverkehr im Netz',
       backup: (repo, features) =>
         `${repo} · ${features === 0 ? 'keine Zusatzfunktionen' : features === 1 ? '1 Funktion' : `${features} Funktionen`}`,
     },

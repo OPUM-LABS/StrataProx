@@ -3,6 +3,7 @@ import { planNetwork, portLayoutProblems } from '../networkGenerator.ts';
 import { sdnProblems } from '../sdnGenerator.ts';
 import { overfullSwitches, switchPortPlan } from '../switchPortPlan.ts';
 import { DOCS, type Rule } from './types.ts';
+import { dedicatedStorageInEffect, jumboInEffect } from '../../model/inactive.ts';
 
 /** Number of separate networks a design wants when VLANs are unavailable. */
 function requiredNetworks(ctx: Parameters<Rule['evaluate']>[0]): number {
@@ -113,7 +114,7 @@ export const networkRules: Rule[] = [
     field: 'network.nicGroups',
     docs: DOCS.networkChoice,
     evaluate: ({ config, d, t }) =>
-      config.storage.dedicatedStorageNetwork && d.totalNics < 3 && !d.isFullMesh
+      dedicatedStorageInEffect(config) && d.totalNics < 3
         ? {
             severity: 'warning',
             title: t.network['network.dedicated-storage-ports'].title,
@@ -182,9 +183,8 @@ export const networkRules: Rule[] = [
     step: 'network',
     field: 'network.jumboFramesStorage',
     docs: DOCS.networkConfig,
-    evaluate: ({ config, d, t }) =>
-      config.network.jumboFramesStorage &&
-      (d.isCluster || config.storage.primary.startsWith('shared'))
+    evaluate: ({ config, t }) =>
+      jumboInEffect(config)
         ? {
             severity: 'info',
             title: t.network['network.jumbo-frames'].title,

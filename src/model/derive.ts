@@ -9,6 +9,7 @@ import {
   type SanPortSpeed,
   type SanProtocol,
 } from './schema.ts';
+import { fullMeshInEffect } from './inactive.ts';
 
 export const NIC_SPEED_GBPS: Record<NicSpeed, number> = {
   '1G': 1,
@@ -190,7 +191,7 @@ export function derive(config: ProjectConfig): Derived {
     fastNicCount: nicSpeedsGbps.filter((s) => s >= 10).length,
     hasRedundantNics: nicSpeedsGbps.length >= 2,
     isHyperConverged: storage.primary === 'ceph',
-    isFullMesh: isCluster && storage.storageTopology === 'full-mesh',
+    isFullMesh: fullMeshInEffect(config),
     hasBackup: backup.solution !== 'none',
     usesPbs: backup.solution === 'pbs' || backup.solution === 'pbs+veeam',
     usesVeeam: backup.solution === 'veeam' || backup.solution === 'pbs+veeam',

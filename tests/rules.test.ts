@@ -327,12 +327,6 @@ const cases: Case[] = [
     undefined,
   ],
   [
-    'mesh with NAS',
-    cleanConfig({ storage: { storageTopology: 'full-mesh', primary: 'shared-file' } }),
-    'mesh.external-storage',
-    'warning',
-  ],
-  [
     'mesh ignored on standalone',
     cleanConfig({ ...nodes(1, { haRequired: false }), storage: { storageTopology: 'full-mesh' } }),
     'mesh.corosync',

@@ -30,6 +30,7 @@ import { NicNamesSection } from './NicNamesSection.tsx';
 import { PortLayoutSection } from './PortLayoutSection.tsx';
 import { SdnSection } from './SdnSection.tsx';
 import { useOutcomes } from './useOutcomes.ts';
+import { useInactive } from './useInactive.ts';
 
 const A = NetworkSchema.shape.addressing.shape;
 const parseIp = zodParser(A.gateway);
@@ -55,6 +56,7 @@ export function NetworkStep() {
   const n = t.wizard.network;
   const g = t.wizard.guide;
   const { outcomes, advanced } = useOutcomes();
+  const off = useInactive();
   const roleLabel = t.common.labels.trafficRole;
 
   return (
@@ -209,6 +211,7 @@ export function NetworkStep() {
             description={n.jumboDescription}
             checked={network.jumboFramesStorage}
             onChange={(jumboFramesStorage) => updateNetwork({ jumboFramesStorage })}
+            inactive={off('network.jumboFramesStorage')}
           />
         </FormSection>
 

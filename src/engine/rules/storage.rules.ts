@@ -426,23 +426,6 @@ export const storageRules: Rule[] = [
     },
   },
   {
-    id: 'mesh.external-storage',
-    category: 'mesh',
-    step: 'storage',
-    field: 'storage.storageTopology',
-    docs: DOCS.fullMesh,
-    evaluate: ({ config, d, t }) =>
-      d.isFullMesh &&
-      (config.storage.primary === 'shared-block' || config.storage.primary === 'shared-file')
-        ? {
-            severity: 'warning',
-            title: t.storage['mesh.external-storage'].title,
-            detail: t.storage['mesh.external-storage'].detail,
-            inputs: { storage: config.storage.primary },
-          }
-        : null,
-  },
-  {
     id: 'mesh.corosync',
     category: 'mesh',
     step: 'storage',

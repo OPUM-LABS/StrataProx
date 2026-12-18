@@ -1,4 +1,5 @@
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
+import { changedWhereActive } from '../model/inactive.ts';
 
 /**
  * The network difference between a running cluster and its target, split into changes
@@ -129,7 +130,7 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
     b.switch.redundantSwitches !== a.switch.redundantSwitches
   )
     changes.push({ area: 'ports' });
-  if (b.jumboFramesStorage !== a.jumboFramesStorage)
+  if (changedWhereActive(before, after, 'network.jumboFramesStorage'))
     changes.push({ area: 'mtu', on: a.jumboFramesStorage });
 
   if (b.stack !== a.stack) changes.push({ area: 'stack', to: a.stack });

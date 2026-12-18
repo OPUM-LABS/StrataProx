@@ -1,6 +1,7 @@
 import type { PrimaryStorage, ProjectConfig } from '../model/schema.ts';
 import { isMetro } from '../model/derive.ts';
 import { CEPH_FULL, cephCapacity, osdLayout } from './cephCapacity.ts';
+import { changedWhereActive, fullMeshInEffect } from '../model/inactive.ts';
 
 /**
  * The storage difference between a running cluster and its target, split into changes
@@ -133,9 +134,9 @@ export function diffStorage(before: ProjectConfig, after: ProjectConfig): Storag
 
   // The storage network's cabling: a separate network or a full mesh moves storage traffic.
   if (
-    b.dedicatedStorageNetwork !== a.dedicatedStorageNetwork ||
-    b.storageTopology !== a.storageTopology ||
-    (a.storageTopology === 'full-mesh' && b.meshMode !== a.meshMode)
+    changedWhereActive(before, after, 'storage.dedicatedStorageNetwork') ||
+    changedWhereActive(before, after, 'storage.storageTopology') ||
+    (fullMeshInEffect(before) && fullMeshInEffect(after) && b.meshMode !== a.meshMode)
   )
     unplanned.push('storageNetwork');
   // One array ↔ a mirrored pair on the same protocol (a new protocol is a new storage, set

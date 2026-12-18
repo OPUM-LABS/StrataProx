@@ -13,8 +13,6 @@ export const network: Translation<typeof en> = {
       'NVMe/RoCE: Die NICs des Speicher-Links müssen RDMA-fähig sein (RoCE v2), die Switches für das Speicher-VLAN verlustfrei (PFC und ECN).',
     sasStorage:
       'SAS-Speicher ist von den HBAs direkt mit den Array-Controllern verkabelt, nicht über diese Ethernet-NICs.',
-    meshNeedsSwitchedSan:
-      'Das Mesh verbindet nur die Knoten untereinander; SAN/NAS-Verkehr braucht weiterhin ein Netz mit Switches.',
     meshTooFewNics: (ports, available) =>
       `Ein Full Mesh braucht ${ports} Ports pro Knoten und mindestens einen für Management — es sind nur ${available} NICs vorhanden, daher wird stattdessen ein Layout mit Switches erzeugt.`,
     unusedLinks: (names) =>

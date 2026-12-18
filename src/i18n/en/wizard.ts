@@ -3,6 +3,17 @@ import type { WizardStep } from '../../lib/hashNav.ts';
 
 /** English texts — namespace "wizard". Keys are referenced as t.wizard.<key>. */
 export const wizard = {
+  /** Why an option does nothing with the current choices (v1.13 item 1). */
+  inactive: {
+    noStorageTraffic: 'No effect here: no storage traffic runs over the network in this plan.',
+    hbaOnly:
+      'No effect here: the SAN is reached through FC or SAS cards, not over the Ethernet network.',
+    fullMesh: 'No effect here: the full mesh already is a storage network of its own.',
+    meshNeedsCephOrZfs:
+      'No effect here: a full mesh carries Ceph or ZFS replication between the servers; a SAN or NAS needs switched paths.',
+    standalone: 'No effect here: a single server has no other server to connect to.',
+    sasOneArray: 'No effect here: SAS is cabled to one array, so there is no mirrored pair.',
+  },
   cluster: {
     nodeCount: 'Number of nodes',
     nodeCountHintLarge:
@@ -261,6 +272,8 @@ export const wizard = {
       jumbo: 'jumbo frames',
       storageDedicated: 'Dedicated storage network',
       storageShared: 'Storage on the VM network',
+      storageMesh: 'Storage on the full mesh',
+      storageOffNetwork: 'No storage traffic on the network',
       backup: (repo: string, features: number) =>
         `${repo} · ${features === 0 ? 'no extra features' : features === 1 ? '1 feature' : `${features} features`}`,
     },
