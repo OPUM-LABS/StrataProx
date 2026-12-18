@@ -5,17 +5,19 @@
  */
 export const cluster = {
   'quorum.site-loss': {
-    label: 'The cluster survives losing a site',
-    titleBoth: 'Losing either site stops the cluster',
+    label: 'The cluster survives losing a room',
+    titleBoth: 'Losing either room stops the cluster',
     detailBothNoQdevice:
-      'With the servers split evenly, neither site holds a majority alone: losing a site, or only the link between the sites, stops the whole cluster. Add a QDevice at a third site, reachable from both sites on its own path.',
+      'With the servers split evenly, neither room holds a majority alone: losing a room, or only the link between the rooms, stops the whole cluster. Add a QDevice in a third room, reachable from both rooms on its own path.',
     detailBoth:
-      'Neither site keeps a majority of the votes on its own, even with the QDevice. Move servers so that the sites are even and the QDevice at a third site decides.',
+      'Neither room keeps a majority of the votes on its own, even with the QDevice. Move servers so that the rooms are even and the QDevice in a third room decides.',
     detailOneOdd: (letter: string) =>
-      `Site ${letter} holds the majority of the votes: the other site survives only the loss of the smaller one. Add a QDevice at a third site, reachable from both sites on its own path: with an odd number of servers it holds one vote less than there are servers and keeps either site quorate.`,
-    titleOne: (letter: string) => `Losing site ${letter} stops the cluster`,
+      `Room ${letter} holds the majority of the votes: the other room survives only the loss of the smaller one. Add a QDevice in a third room, reachable from both rooms on its own path: with an odd number of servers it holds one vote less than there are servers and keeps either room quorate.`,
+    detailQdeviceHere: (letter: string) =>
+      `The QDevice stands in room ${letter}: losing that room takes the servers there and the QDevice’s votes, and the other room is left without a majority. Put the QDevice in room C, reachable from both rooms on its own path.`,
+    titleOne: (letter: string) => `Losing room ${letter} stops the cluster`,
     detailOne: (letter: string) =>
-      `Site ${letter} holds the majority of the votes: the other site survives only the loss of the smaller one. To survive either site, split the servers evenly and add a QDevice at a third site.`,
+      `Room ${letter} holds the majority of the votes: the other room survives only the loss of the smaller one. To survive either room, split the servers evenly and add a QDevice in a third room.`,
   },
   'quorum.ha-single-node': {
     label: 'HA has a cluster to run on',
@@ -42,6 +44,12 @@ export const cluster = {
     title: 'QDevice on an odd-sized cluster',
     detail:
       'Proxmox does not recommend a QDevice for odd node counts: the cluster already has a clear majority, and the QDevice then holds (N−1) votes, making it a single point of failure for quorum. Remove it, or add/remove a node.',
+  },
+  'quorum.qdevice-room': {
+    label: 'The QDevice has a room of its own',
+    title: 'QDevice in the servers’ room',
+    detail:
+      'The QDevice stands in the same room as the servers: a power cut or a network fault there takes the tie-breaker with it. A room of its own (room C), on separate power, keeps its vote independent.',
   },
   'quorum.qdevice-placement': {
     label: 'QDevice placement',

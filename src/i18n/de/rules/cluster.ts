@@ -3,17 +3,19 @@ import type { Translation } from '../../types.ts';
 
 export const cluster: Translation<typeof en> = {
   'quorum.site-loss': {
-    label: 'Der Cluster übersteht den Verlust eines Standorts',
-    titleBoth: 'Der Verlust jedes Standorts stoppt den Cluster',
+    label: 'Der Cluster übersteht den Verlust eines Raums',
+    titleBoth: 'Der Verlust jedes Raums stoppt den Cluster',
     detailBothNoQdevice:
-      'Mit gleich verteilten Servern hat kein Standort allein die Mehrheit: Fällt ein Standort aus oder nur die Verbindung zwischen ihnen, steht der ganze Cluster. Ein QDevice an einem dritten Standort hinzufügen, von beiden Standorten über einen eigenen Weg erreichbar.',
+      'Mit gleich verteilten Servern hat kein Raum allein die Mehrheit: Fällt ein Raum aus oder nur die Verbindung zwischen ihnen, steht der ganze Cluster. Ein QDevice in einem dritten Raum hinzufügen, von beiden Räumen über einen eigenen Weg erreichbar.',
     detailBoth:
-      'Kein Standort behält allein die Mehrheit der Stimmen, auch nicht mit dem QDevice. Server so verschieben, dass die Standorte gleich groß sind und das QDevice am dritten Standort entscheidet.',
+      'Kein Raum behält allein die Mehrheit der Stimmen, auch nicht mit dem QDevice. Server so verschieben, dass die Räume gleich groß sind und das QDevice im dritten Raum entscheidet.',
     detailOneOdd: (letter) =>
-      `Standort ${letter} hält die Mehrheit der Stimmen: Der Cluster übersteht nur den Verlust des kleineren Standorts. Ein QDevice an einem dritten Standort hinzufügen, von beiden Standorten über einen eigenen Weg erreichbar: Bei ungerader Serverzahl hält es eine Stimme weniger, als es Server gibt, und hält jeden Standort beschlussfähig.`,
-    titleOne: (letter) => `Der Verlust von Standort ${letter} stoppt den Cluster`,
+      `Raum ${letter} hält die Mehrheit der Stimmen: Der Cluster übersteht nur den Verlust des kleineren Raums. Ein QDevice in einem dritten Raum hinzufügen, von beiden Räumen über einen eigenen Weg erreichbar: Bei ungerader Serverzahl hält es eine Stimme weniger, als es Server gibt, und hält jeden Raum beschlussfähig.`,
+    detailQdeviceHere: (letter) =>
+      `Das QDevice steht in Raum ${letter}: Fällt dieser Raum aus, fehlen seine Server und die Stimmen des QDevice, und dem anderen Raum fehlt die Mehrheit. Das QDevice in Raum C stellen, von beiden Räumen über einen eigenen Weg erreichbar.`,
+    titleOne: (letter) => `Der Verlust von Raum ${letter} stoppt den Cluster`,
     detailOne: (letter) =>
-      `Standort ${letter} hält die Mehrheit der Stimmen: Der Cluster übersteht nur den Verlust des kleineren Standorts. Um jeden Standort zu überstehen, die Server gleich verteilen und ein QDevice an einem dritten Standort hinzufügen.`,
+      `Raum ${letter} hält die Mehrheit der Stimmen: Der Cluster übersteht nur den Verlust des kleineren Raums. Um jeden Raum zu überstehen, die Server gleich verteilen und ein QDevice in einem dritten Raum hinzufügen.`,
   },
   'quorum.ha-single-node': {
     label: 'HA hat einen Cluster zur Verfügung',
@@ -40,6 +42,12 @@ export const cluster: Translation<typeof en> = {
     title: 'QDevice bei ungerader Knotenzahl',
     detail:
       'Proxmox rät bei ungerader Knotenzahl von einem QDevice ab: Der Cluster hat bereits eine klare Mehrheit, und das QDevice erhält dann (N−1) Stimmen – damit wird es zum Single Point of Failure für das Quorum. Entfernen oder einen Knoten hinzufügen bzw. entfernen.',
+  },
+  'quorum.qdevice-room': {
+    label: 'Das QDevice hat einen eigenen Raum',
+    title: 'QDevice im Raum der Server',
+    detail:
+      'Das QDevice steht im selben Raum wie die Server: Ein Stromausfall oder eine Netzstörung dort nimmt den Tie-Breaker mit. Ein eigener Raum (Raum C) mit getrennter Stromversorgung hält seine Stimme unabhängig.',
   },
   'quorum.qdevice-placement': {
     label: 'Platzierung des QDevice',

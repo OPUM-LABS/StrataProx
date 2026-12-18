@@ -4,8 +4,10 @@ import {
   isMetro,
   isTwoSites,
   METRO_NAMES,
+  roomSite,
   SAN_PROTOCOL_LABEL,
   siteName,
+  storageRoom,
 } from '../../model/derive.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import {
@@ -496,7 +498,10 @@ export const storageRules: Rule[] = [
       return {
         severity: 'warning',
         title: t.storage['storage.sites-single-array'].title(kind),
-        detail: t.storage['storage.sites-single-array'].detail(kind, siteName(config, 0)),
+        detail: t.storage['storage.sites-single-array'].detail(
+          kind,
+          siteName(config, roomSite(storageRoom(config))),
+        ),
         inputs: { kind },
       };
     },
@@ -522,7 +527,11 @@ export const storageRules: Rule[] = [
       return {
         severity: 'critical',
         title: tt.title,
-        detail: tt.detail(ids.join(', '), siteName(config, 0), siteName(config, 1)),
+        detail: tt.detail(
+          ids.join(', '),
+          siteName(config, roomSite(storageRoom(config))),
+          siteName(config, storageRoom(config) === 'a' ? 1 : 0),
+        ),
         ...(main ? {} : { field: 'storage.extra' }),
         inputs: { storages: ids.length },
       };

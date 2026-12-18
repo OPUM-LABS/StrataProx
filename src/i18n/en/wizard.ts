@@ -29,7 +29,7 @@ export const wizard = {
     qdeviceHintEven:
       'With an even number of nodes a split leaves both halves without a majority. A small external host running corosync-qnetd (VM elsewhere, Raspberry Pi, PBS host) adds the tie-breaking vote.',
     qdeviceHintOdd: (votes: number) =>
-      `Optional with an odd count: the QDevice then holds ${votes} votes (Proxmox's last-man-standing mode). It helps a stretched cluster whose sites are uneven, e.g. 2 + 1 servers, survive losing either site; otherwise it adds little and becomes a point of failure for quorum.`,
+      `Optional with an odd count: the QDevice then holds ${votes} votes (Proxmox's last-man-standing mode). It helps a stretched cluster whose rooms are uneven, e.g. 2 + 1 servers, survive losing either room; otherwise it adds little and becomes a point of failure for quorum.`,
     qdeviceAddress: 'Witness (QDevice) IP',
     qdeviceAddressHint: 'Optional. Fills the commands in the QDevice guide and checklist.',
     qdeviceAddressPlaceholder: 'e.g. 10.10.10.5',
@@ -38,18 +38,36 @@ export const wizard = {
     qdeviceDualDescription:
       'A second NIC on the other switch: a switch failure does not cost the tie-break vote.',
     sites: {
-      title: 'Sites',
+      title: 'Rooms',
       description:
-        'Servers in two rooms or buildings, each with its own power, so that the cluster survives losing one. A QDevice then stands at a third site.',
-      one: 'One site',
-      two: 'Two sites',
-      inA: (site: string) => `Servers at site ${site}`,
-      split: (siteA: string, siteB: string, a: string, b: string) =>
-        `Site ${siteA}: ${a} · Site ${siteB}: ${b}`,
-      name: (letter: string) => `Name of site ${letter}`,
-      namePlaceholder: (letter: string) => `e.g. ${letter === 'A' ? 'DC North' : 'DC South'}`,
+        'A room has its own power and fire protection: a server room, a rack room or a building. Whatever stands in a room fails with it. With servers in rooms A and B the cluster survives losing one room; the QDevice then belongs in room C.',
+      namesTitle: 'Names',
+      name: (letter: string) => `Room ${letter}`,
+      namePlaceholder: (letter: string) =>
+        `e.g. ${({ A: 'DC North', B: 'DC South', C: 'Utility room', D: 'Branch office' } as Record<string, string>)[letter] ?? ''}`,
+      roomHint: {
+        a: 'Servers, switches, storage, backup',
+        b: 'Servers, switches, storage, backup',
+        c: 'Only for the QDevice',
+        d: 'Only for the offsite copy',
+      },
       namesHint:
-        'Optional. The plan, the diagram and the failure scenarios use these names; left empty, the sites stay A and B.',
+        'Optional. The plan, the diagram and the failure scenarios use the names; left empty, the letter stays. A room counts once something stands in it.',
+      roomOption: (name: string) => (name.length === 1 ? `Room ${name}` : name),
+      placeTitle: 'What stands where?',
+      placeHint:
+        'The diagram draws every room in use as an area; a room failure takes everything in it.',
+      serversLabel: 'Servers',
+      parts: {
+        switch: 'Switch',
+        switchOf: (letter: string) => `Switch ${letter}`,
+        oob: 'Out-of-band switch',
+        backup: 'Backup server',
+        qdevice: 'QDevice',
+        offsite: (room: string) => `Offsite copy (${room})`,
+      },
+      offsiteBuilding: 'In the building',
+      offsiteExternal: 'Outside',
     },
   },
   serverMark: {

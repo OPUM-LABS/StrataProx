@@ -1,5 +1,12 @@
 import { hasCeph, onEthernet, planStorages, type PlanStorage } from '../model/extraStorage.ts';
-import { isMetro } from '../model/derive.ts';
+import {
+  backupRoom,
+  isMetro,
+  qdeviceRoom,
+  storageRoom,
+  switchRoom,
+  type Room,
+} from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
@@ -64,12 +71,31 @@ export function switchCabling(config: ProjectConfig, plan: NetworkPlan): Record<
 export const switchesOf = (cabling: Record<string, number[]>, link: string): number[] =>
   [...new Set(cabling[link] ?? [])].sort();
 
-/** The external hosts' switch: the QDevice on A, the backup server on the last switch. */
-export const QDEVICE_SWITCH = 0;
-export const backupSwitch = (config: ProjectConfig): number => switchCount(config) - 1;
+/** The first switch standing in a room, if any (v1.14 rooms). */
+function switchIn(config: ProjectConfig, room: Room | null): number | null {
+  // Every switch in one room: keep the fixed ones.
+  if (
+    new Set(Array.from({ length: switchCount(config) }, (_, i) => switchRoom(config, i))).size < 2
+  )
+    return null;
+  for (let i = 0; i < switchCount(config); i++) if (switchRoom(config, i) === room) return i;
+  return null;
+}
+
+/**
+ * The external hosts' switch: one in their own room, else the QDevice on A and the backup
+ * server on the last switch. A second NIC goes to the other switch.
+ */
+export const qdeviceSwitch = (config: ProjectConfig): number =>
+  switchIn(config, qdeviceRoom(config)) ?? 0;
+export const backupSwitch = (config: ProjectConfig): number =>
+  switchIn(config, backupRoom(config)) ?? switchCount(config) - 1;
+/** The other switch, for a second NIC (with two switches). */
+export const otherSwitch = (index: number): number => (index === 0 ? 1 : 0);
 
 /** The switch a NAS or Ethernet SAN hangs on when it has ports on one switch only. */
-export const STORAGE_SWITCH = 0;
+export const storageSwitch = (config: ProjectConfig): number =>
+  switchIn(config, storageRoom(config)) ?? 0;
 
 /**
  * NAS and Ethernet SANs (iSCSI, NVMe/TCP), main or extra: reached over the switches. A metro
@@ -200,7 +226,7 @@ export function simulateSwitchFailure(
   if (stored.length && switchCount(config) > 1) {
     if (storageDualHomed(config))
       add('info', t.storageOtherSwitch(stored.join(', '), switchLetter(failed === 0 ? 1 : 0)));
-    else if (failed === STORAGE_SWITCH)
+    else if (failed === storageSwitch(config))
       add('critical', t.storageHostDown(stored.join(', '), letter));
   }
   // Out-of-band management on the cluster switches: the BMCs on this one are out of reach.
@@ -211,7 +237,7 @@ export function simulateSwitchFailure(
   // A QDevice with a second NIC keeps its vote over the other switch, whichever fails.
   if (cluster && qdeviceDualHomed(config))
     add('info', t.qdeviceOtherSwitch(switchLetter(failed === 0 ? 1 : 0)));
-  else if (cluster && config.cluster.qdevice === 'available' && failed === QDEVICE_SWITCH)
+  else if (cluster && config.cluster.qdevice === 'available' && failed === qdeviceSwitch(config))
     add('warning', t.qdeviceDown(letter));
   // Veeam, or a PBS that is its own machine (a PBS VM moves with the cluster). One with a
   // second NIC on Switch A keeps running on the other switch, whichever fails.

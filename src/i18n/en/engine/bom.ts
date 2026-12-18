@@ -72,8 +72,8 @@ export const bom = {
   localZfs: 'Disk set for a local ZFS pool (one per server)',
   localLvm: 'Disk set for local LVM-thin (one per server)',
   localReason: (holds: string) => `${holds}; not shared, sized per server`,
-  sanMetroReason: (feature: string) => `two arrays mirrored with ${feature}, one per site`,
+  sanMetroReason: (feature: string) => `two arrays mirrored with ${feature}, one per room`,
   metroOther: 'metro mirroring',
   metroWitness: 'Witness for the mirrored arrays',
-  metroWitnessReason: 'at a third site: decides which array carries on when the mirror link fails',
+  metroWitnessReason: 'in a third room: decides which array carries on when the mirror link fails',
 };

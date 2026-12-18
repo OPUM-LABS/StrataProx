@@ -454,13 +454,13 @@ export const change: Translation<typeof en> = {
       'Auf den Arrays: das Spiegelpaar beenden, sodass Array A die LUN allein hält, und den Witness dafür entfernen. Die Kopie auf Array B wird nicht mehr genutzt; löschen, sobald sie nicht mehr gebraucht wird.',
   },
   sites: {
-    moveTitle: (host, letter) => `${host} an Standort ${letter} umziehen`,
+    moveTitle: (host, letter) => `${host} in Raum ${letter} umziehen`,
     moveDetail: (ha) =>
-      `Ein Server nach dem anderen und nur, solange der Cluster gesund ist: Zuerst ziehen seine Gäste um, dann wird er heruntergefahren, umgezogen, am neuen Standort an dieselben Switch-Ports angeschlossen und gestartet. ${ha ? 'Der Wartungsmodus lässt HA die Gäste verschieben und hält sie fern, bis der Server zurück ist.' : 'Ohne HA seine Gäste selbst migrieren.'} Vor dem nächsten Server auf das Quorum warten.`,
+      `Ein Server nach dem anderen und nur, solange der Cluster gesund ist: Zuerst ziehen seine Gäste um, dann wird er heruntergefahren, umgezogen, im neuen Raum an dieselben Switch-Ports angeschlossen und gestartet. ${ha ? 'Der Wartungsmodus lässt HA die Gäste verschieben und hält sie fern, bis der Server zurück ist.' : 'Ohne HA seine Gäste selbst migrieren.'} Vor dem nächsten Server auf das Quorum warten.`,
     maintenance: '# seine Gäste ziehen zu den anderen',
     empty: (host) => `# ${host} im Wartungsmodus, keine Gäste mehr`,
     migrate: (host) => `# für jeden Gast auf ${host}`,
-    shutdown: (host, letter) => `# auf ${host}; dann an Standort ${letter} umziehen und starten`,
+    shutdown: (host, letter) => `# auf ${host}; dann in Raum ${letter} umziehen und starten`,
     back: (host) => `# ${host} zurück, Quorate: Yes`,
   },
   addresses: {

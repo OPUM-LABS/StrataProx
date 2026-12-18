@@ -7,7 +7,7 @@ import { buildTopology } from '../src/engine/topology.ts';
 import { serversAt } from '../src/model/derive.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
-import { cleanConfig, type DeepPartial } from './helpers.ts';
+import { cleanConfig, splitRooms, type DeepPartial } from './helpers.ts';
 
 const NOW = new Date('2026-01-01T00:00:00Z');
 const sample = (id: string) => SAMPLES.find((s) => s.id === id)!.build(NOW).config;
@@ -21,8 +21,8 @@ const twoSites = (patch: DeepPartial<ProjectConfig> = {}) =>
       deployment: 'cluster',
       nodeCount: 5,
       haRequired: true,
-      sites: { mode: 'two', inA: 2 },
     },
+    rooms: { ...splitRooms(2, 3), ...patch.rooms },
     storage: {
       primary: 'shared-block',
       sharedBlockProtocol: 'fc',
@@ -153,7 +153,10 @@ describe('everything a failure takes down (v1.13 item 2)', () => {
         .every((p) => p.lost),
     ).toBe(true);
     expect(row(3).lost).toBeFalsy();
-    expect(row(3).ports.some((p) => p.lost)).toBe(false);
+    // Switch A stands in room A and goes with it: server 3 keeps only its ports on Switch B.
+    const used3 = row(3).ports.filter((p) => p.link !== null);
+    expect(used3.some((p) => p.lost)).toBe(true);
+    expect(used3.every((p) => p.lost)).toBe(false);
 
     // Without a simulated failure nothing is marked.
     expect(portStrip(metro, plan).some((r) => r.lost || r.ports.some((p) => p.lost))).toBe(false);

@@ -74,9 +74,9 @@ export const bom: Translation<typeof en> = {
   localZfs: 'Disk-Satz für einen lokalen ZFS-Pool (einer pro Server)',
   localLvm: 'Disk-Satz für lokales LVM-thin (einer pro Server)',
   localReason: (holds) => `${holds}; nicht geteilt, pro Server bemessen`,
-  sanMetroReason: (feature) => `zwei Arrays gespiegelt mit ${feature}, eines pro Standort`,
+  sanMetroReason: (feature) => `zwei Arrays gespiegelt mit ${feature}, eines pro Raum`,
   metroOther: 'Metro-Spiegelung',
   metroWitness: 'Witness für die gespiegelten Arrays',
   metroWitnessReason:
-    'an einem dritten Standort: entscheidet, welches Array weiterläuft, wenn die Spiegelverbindung ausfällt',
+    'in einem dritten Raum: entscheidet, welches Array weiterläuft, wenn die Spiegelverbindung ausfällt',
 };

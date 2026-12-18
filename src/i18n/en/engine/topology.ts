@@ -51,12 +51,17 @@ export const topology = {
     `Ceph cluster · MON/MGR/OSDs on ${nodeCount === 1 ? 'the node' : `all ${nodeCount} nodes`}`,
   cephSub: (osds: number, usable: string, size: number, minSize: number) =>
     `${osds} OSDs · ${usable} usable · RBD pool size ${size} / min_size ${minSize}, failure domain host`,
+  rooms: {
+    c: 'Room C',
+    building: 'Other room in the building',
+    external: 'External',
+  },
   siteLabel: (letter: string, servers: number) =>
-    `Site ${letter} · ${servers} server${servers === 1 ? '' : 's'}`,
+    `Room ${letter} · ${servers} server${servers === 1 ? '' : 's'}`,
   sanMetroTitle: (side: string) => `SAN ${side}`,
   sanMirror: 'mirror',
   sanWitness: 'Witness',
-  sanWitnessSub: 'third site',
+  sanWitnessSub: 'third room',
   sanSub: (protocol: string, paths: number) =>
     `${protocol} · ${paths} path${paths === 1 ? '' : 's'} · shared LVM`,
   nasSub: (protocol: string) => `${protocol} share`,
@@ -159,23 +164,32 @@ export const topology = {
         `${host}'s mesh cables carry nothing; the others keep their direct cables.`,
     },
     site: {
-      label: (letter: string) => `Site ${letter} fails`,
-      name: (letter: string) => `Site ${letter}`,
+      label: (letter: string) => `Room ${letter} fails`,
+      name: (letter: string) => `Room ${letter}`,
       down: (site: string, hosts: string) => `${site} is down: ${hosts}.`,
+      downNoServers: (site: string) => `${site} is down; no server stands in it.`,
+      switchesDown: (site: string, other: string) =>
+        `Every switch stands in room ${site}: the servers in room ${other} lose the network and each other, and the cluster stops.`,
+      switchDown: (sw: string, site: string, other: string) =>
+        `Switch ${sw} stands in room ${site} and goes down with it: the servers left run on Switch ${other} alone, without redundancy.`,
+      qdeviceDown: (site: string) =>
+        `The QDevice stands in room ${site} and goes down with it: its votes are lost too.`,
+      backupDown: (site: string) =>
+        `The backup server stands in room ${site}: no backups or restores until the room is back.`,
       metroTakesOver: (other: string) =>
-        `The array at site ${other} carries on alone: the witness gives it the go-ahead, and the paths to it take over.`,
+        `The array in room ${other} carries on alone: the witness gives it the go-ahead, and the paths to it take over.`,
       metroNoWitness: (other: string) =>
-        `The array at site ${other} cannot tell a lost site from a lost mirror link: without a witness it stops (or carries on only if it was set to win).`,
+        `The array in room ${other} cannot tell a lost room from a lost mirror link: without a witness it stops (or carries on only if it was set to win).`,
       storageLost: (kind: string, site: string) =>
-        `The ${kind} stands at site ${site}: every guest disk is gone until the site is back.`,
+        `The ${kind} stands in room ${site}: every guest disk is gone until the room is back.`,
       extraLost: (id: string, site: string) =>
-        `${id} stands at site ${site}: the guests with disks on it stop until the site is back.`,
+        `${id} stands in room ${site}: the guests with disks on it stop until the room is back.`,
       extraOutOfReach: (id: string, holds: string, site: string) =>
-        `${id} stands at site ${site}: what it holds (${holds}) is out of reach until the site is back.`,
+        `${id} stands in room ${site}: what it holds (${holds}) is out of reach until the room is back.`,
       localExtra: (ids: string, site: string) =>
-        `Guests with disks on ${ids} at ${site} stay down until the site is back: local storage, HA cannot start them elsewhere.`,
+        `Guests with disks on ${ids} at ${site} stay down until the room is back: local storage, HA cannot start them elsewhere.`,
       cephRebuilds: (site: string) =>
-        `Ceph re-creates ${site}'s copies at the other site: a long recovery across the sites, and Ceph across two sites needs a stretch setup StrataProx does not plan.`,
+        `Ceph re-creates ${site}'s copies in the other room: a long recovery across the rooms, and Ceph across two rooms needs a stretch setup StrataProx does not plan.`,
       monsLost: (left: number, total: number) =>
         `Only ${left} of ${total} Ceph monitors remain: Ceph loses its own quorum and all I/O stops.`,
     },

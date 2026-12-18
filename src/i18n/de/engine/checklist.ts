@@ -204,11 +204,10 @@ export const checklist: Translation<typeof en> = {
 
   // ---------------------------------------------------------------- cluster
   'cluster.sites-latency': {
-    title: 'Die Latenz zwischen den Standorten prüfen',
+    title: 'Die Latenz zwischen den Räumen prüfen',
     detail:
-      'Corosync braucht LAN-Latenz auf jedem Link zwischen den Standorten: die Umlaufzeit deutlich unter 5 ms halten, am besten unter 2 ms, ohne Verluste. Vor dem Anlegen des Clusters testen, auf jedem Corosync-Link.',
-    fromTo: (from, to, site) =>
-      `# auf ${from}, zu ${to} an Standort ${site}: avg und max, 0 % Verlust`,
+      'Corosync braucht LAN-Latenz auf jedem Link zwischen den Räumen: die Umlaufzeit deutlich unter 5 ms halten, am besten unter 2 ms, ohne Verluste. Vor dem Anlegen des Clusters testen, auf jedem Corosync-Link.',
+    fromTo: (from, to, site) => `# auf ${from}, zu ${to} in Raum ${site}: avg und max, 0 % Verlust`,
   },
   'cluster.create': {
     title: (host: string) => `Cluster auf ${host} erstellen`,
@@ -235,7 +234,7 @@ export const checklist: Translation<typeof en> = {
     onceOnOneNode: '# einmal, auf einem Knoten',
     statusComment: '# Qdevice aufgeführt, erwartete Stimmen enthalten seine Stimmen',
     thirdSite:
-      'Mit zwei Standorten steht der Witness an einem dritten Standort, von beiden Standorten erreichbar, ohne durch einen von ihnen zu laufen.',
+      'Mit zwei Räumen steht der Witness in einem dritten Raum, von beiden Räumen erreichbar, ohne durch einen von ihnen zu laufen.',
   },
   'cluster.migration-net': {
     title: 'Migrationsnetz festlegen',
@@ -340,10 +339,10 @@ export const checklist: Translation<typeof en> = {
     title: (feature) => `Die Arrays mit ${feature} koppeln`,
     other: 'der Metro-Spiegelung',
     sites: (siteA, siteB, a, b) =>
-      `Jeder Server bevorzugt das Array an seinem eigenen Standort: ${a} das Array an Standort ${siteA}, ${b} das an Standort ${siteB} (die Standort- bzw. Pfadpräferenz des Hosts auf dem Array).`,
+      `Jeder Server bevorzugt das Array in seinem eigenen Raum: ${a} das Array in Raum ${siteA}, ${b} das in Raum ${siteB} (die Standort- bzw. Pfadpräferenz des Hosts auf dem Array).`,
     witness: 'den Witness',
     detail: (witness) =>
-      `Auf den Arrays, bevor sich ein Host verbindet: die Spiegelverbindung zwischen ihnen einrichten, die gespiegelte LUN bzw. den Namespace auf beiden anlegen und jedem Knoten von beiden Arrays mit derselben Identität bereitstellen. ${witness ? `${witness.charAt(0).toUpperCase()}${witness.slice(1)} an einem dritten Standort betreiben, von beiden Arrays erreichbar und nicht über eines von ihnen.` : 'Es ist kein Witness geplant: vorab festlegen, welches Array anhält, wenn die Spiegelverbindung ausfällt.'} Dann festlegen, welches Array jeder Host bevorzugt.`,
+      `Auf den Arrays, bevor sich ein Host verbindet: die Spiegelverbindung zwischen ihnen einrichten, die gespiegelte LUN bzw. den Namespace auf beiden anlegen und jedem Knoten von beiden Arrays mit derselben Identität bereitstellen. ${witness ? `${witness.charAt(0).toUpperCase()}${witness.slice(1)} in einem dritten Raum betreiben, von beiden Arrays erreichbar und nicht über eines von ihnen.` : 'Es ist kein Witness geplant: vorab festlegen, welches Array anhält, wenn die Spiegelverbindung ausfällt.'} Dann festlegen, welches Array jeder Host bevorzugt.`,
   },
   'storage.metro-alua': {
     title: 'Die vom Array als beste markierten Pfade bevorzugen (ALUA)',

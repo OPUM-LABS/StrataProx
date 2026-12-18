@@ -94,23 +94,23 @@ export const storage = {
 
   // --- ZFS replication -----------------------------------------------------
   'storage.sites-single-array': {
-    label: 'The storage survives losing a site',
-    title: (kind: string) => `One ${kind} for two sites`,
+    label: 'The storage survives losing a room',
+    title: (kind: string) => `One ${kind} for two rooms`,
     detail: (kind: string, site: string) =>
-      `The ${kind} stands at one site (site ${site} in this plan): losing that site stops every guest at both sites. Plan a mirrored pair of arrays, one per site.`,
+      `The ${kind} stands in one room (room ${site} in this plan): losing that room stops every guest in both rooms. Plan a mirrored pair of arrays, one per room.`,
   },
   'storage.sites-sas': {
-    label: 'SAS stays at one site',
-    title: 'SAS cannot reach the second site',
+    label: 'SAS stays in one room',
+    title: 'SAS cannot reach the second room',
     main: 'the SAN',
     detail: (ids: string, a: string, b: string) =>
-      `SAS is cabled directly from each server to the array, and its cables reach a few metres (copper) or about 100 m (active optical): one rack or room. The servers at site ${b} cannot reach ${ids} at site ${a}. For two sites, use Fibre Channel, iSCSI or NVMe/TCP, with a mirrored array pair.`,
+      `SAS is cabled directly from each server to the array, and its cables reach a few metres (copper) or about 100 m (active optical): one rack or room. The servers in room ${b} cannot reach ${ids} in room ${a}. For two rooms, use Fibre Channel, iSCSI or NVMe/TCP, with a mirrored array pair.`,
   },
   'storage.sites-ceph': {
-    label: 'Ceph stays at one site',
-    title: 'Ceph across two sites',
+    label: 'Ceph stays in one room',
+    title: 'Ceph across two rooms',
     detail:
-      'Ceph spread over two sites needs a stretch setup: four copies, two per site, and a tiebreaker monitor at a third site. StrataProx does not plan it: losing a site here can stop Ceph, and recovery crosses the sites. Keep Ceph at one site, or use a mirrored SAN pair for two sites.',
+      'Ceph spread over two rooms needs a stretch setup: four copies, two per room, and a tiebreaker monitor in a third room. StrataProx does not plan it: losing a room here can stop Ceph, and recovery crosses the rooms. Keep Ceph in one room, or use a mirrored SAN pair for two rooms.',
   },
   'storage.extra-id': {
     label: 'Every additional storage has its own ID',
@@ -149,13 +149,13 @@ export const storage = {
     label: 'The mirrored arrays have a witness',
     title: 'The mirrored arrays have no witness',
     detail: (witness: string | null) =>
-      `When the mirror link between the arrays fails, each sees only itself. Without ${witness ?? 'a witness'} at a third site, they either both stop (the storage is down) or both carry on (the data diverges), depending on the setting. Plan the witness, or set in advance which array stops.`,
+      `When the mirror link between the arrays fails, each sees only itself. Without ${witness ?? 'a witness'} in a third room, they either both stop (the storage is down) or both carry on (the data diverges), depending on the setting. Plan the witness, or set in advance which array stops.`,
   },
   'storage.metro-paths': {
     label: 'Each array has two paths',
     title: 'One path to each mirrored array',
     detail:
-      'With one path to each array, a failed cable or switch port sends the server’s I/O to the other array, across the sites. Plan two paths to each array, one through each switch or fabric.',
+      'With one path to each array, a failed cable or switch port sends the server’s I/O to the other array, across the rooms. Plan two paths to each array, one through each switch or fabric.',
   },
   'storage.nvme-speed': {
     label: 'NVMe over Ethernet has the bandwidth',

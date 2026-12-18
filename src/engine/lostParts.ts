@@ -5,14 +5,22 @@ import {
   planStorages,
   type PlanStorage,
 } from '../model/extraStorage.ts';
-import { isMetro, serversAt } from '../model/derive.ts';
+import {
+  extraRoom,
+  isMetro,
+  qdeviceRoom,
+  serversAt,
+  siteRoom,
+  storageRoom,
+  switchRoom,
+} from '../model/derive.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { cephCapacity } from './cephCapacity.ts';
 import type { FailureScenario } from './failures.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import {
-  STORAGE_SWITCH,
+  storageSwitch,
   storageDualHomed,
   switchCabling,
   switchCount,
@@ -128,11 +136,20 @@ function serversDown(config: ProjectConfig, plan: NetworkPlan, lost: LostParts, 
   if (hasCeph(config)) lost.osds.push(...down.map((node) => ({ node, all: true })));
 }
 
-/** Without quorum the servers left are cut off: every one is on its own. */
-function quorum(config: ProjectConfig, plan: NetworkPlan, lost: LostParts, down: number[]) {
+/**
+ * Without quorum the servers left are cut off: every one is on its own. `votesLost` counts
+ * votes lost beyond the servers' (a QDevice in a failed room).
+ */
+function quorum(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  lost: LostParts,
+  down: number[],
+  votesLost = 0,
+) {
   const d = plan.derived;
   const n = allNodes(config).length;
-  if (n < 2 || d.expectedVotes - down.length >= d.quorum) return;
+  if (n < 2 || d.expectedVotes - down.length - votesLost >= d.quorum) return;
   for (const node of range(n)) if (!down.includes(node)) lost.cutOff.push({ node, why: 'quorum' });
 }
 
@@ -195,7 +212,11 @@ export function lostParts(
       }
       if (hasCeph(config) && roleDown('cephPublic')) cephDown(config, lost);
       // A NAS or Ethernet SAN on Switch A alone is cut off with it.
-      if (scenario.index === STORAGE_SWITCH && !storageDualHomed(config) && switchCount(config) > 1)
+      if (
+        scenario.index === storageSwitch(config) &&
+        !storageDualHomed(config) &&
+        switchCount(config) > 1
+      )
         for (const p of switchedStorages(config))
           if (p.main) storageStops(config, lost, ['shared']);
           else extraStops(config, lost, p);
@@ -239,27 +260,70 @@ export function lostParts(
       break;
     }
     case 'site': {
+      // Everything in the room goes down: its servers, switches, storage and QDevice.
+      const room = siteRoom(scenario.site);
       const down = serversAt(config, scenario.site);
       lost.sites.push(scenario.site);
       serversDown(config, plan, lost, down);
-      quorum(config, plan, lost, down);
+      const qdeviceHere = plan.derived.hasQDevice && qdeviceRoom(config) === room;
+      quorum(config, plan, lost, down, qdeviceHere ? plan.derived.qdeviceVotes : 0);
       const { storage } = config;
       if (isMetro(storage)) {
         // The array there; without a witness the other one stops too (no tie-breaker).
         const here = scenario.site === 0 ? 'san-a' : 'san-b';
         if (storage.sanMirror.witness) lost.storage.push(here);
         else storageStops(config, lost, ['san-a', 'san-b']);
-      } else if (sharedStorage(config) && scenario.site === 0)
+      } else if (sharedStorage(config) && storageRoom(config) === room)
         storageStops(config, lost, ['shared']);
-      // Extra NAS and SANs stand at site A too (one array each).
-      if (scenario.site === 0) for (const p of outsideExtras(config)) extraStops(config, lost, p);
+      for (const p of outsideExtras(config))
+        if (extraRoom(config, p.index!) === room) extraStops(config, lost, p);
       if (cephStops(config, down)) cephDown(config, lost);
+      roomSwitchesDown(config, plan, lost, room, links);
       break;
     }
   }
   lost.hba = [...new Set(lost.hba)].sort((a, b) => a - b);
   lost.storagePaths = [...new Set(lost.storagePaths)].sort((a, b) => a - b);
   return lost;
+}
+
+/**
+ * The switches in a failed room go down with it. With every switch there, the servers left
+ * are cut off from the network; with one of two, they lose what that switch carried.
+ */
+function roomSwitchesDown(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  lost: LostParts,
+  room: 'a' | 'b',
+  links: Record<string, LinkState>,
+) {
+  const count = switchCount(config);
+  const here = Array.from({ length: count }, (_, i) => i).filter(
+    (i) => switchRoom(config, i) === room,
+  );
+  if (here.length === 0) return;
+  lost.switches.push(...here);
+  const left = serversLeft(config, lost);
+  if (here.length === count) {
+    lost.links = uplinksOf(plan).map((l) => l.name);
+    for (const node of left)
+      if (!lost.cutOff.some((c) => c.node === node)) lost.cutOff.push({ node, why: 'network' });
+    return;
+  }
+  const sw = lostParts(config, plan, { kind: 'switch', index: here[0]! }, links);
+  lost.links = sw.links;
+  for (const node of left) if (sw.ports[node]) lost.ports[node] = sw.ports[node];
+  for (const c of sw.cutOff)
+    if (left.includes(c.node) && !lost.cutOff.some((x) => x.node === c.node)) lost.cutOff.push(c);
+  for (const s of sw.storage) if (!lost.storage.includes(s)) lost.storage.push(s);
+  lost.storagePaths.push(...sw.storagePaths.filter((n) => left.includes(n)));
+  for (const [id, nodes] of Object.entries(sw.extraPaths))
+    extraPathsLost(
+      lost,
+      id,
+      nodes.filter((n) => left.includes(n)),
+    );
 }
 
 /** Whether a server's port (by NIC slot) is down. */

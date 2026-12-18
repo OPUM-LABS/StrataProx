@@ -8,6 +8,7 @@ import {
   type TopoBox,
   type TopoLane,
   type TopoNode,
+  type TopoRoom,
   type Topology,
 } from './topology.ts';
 
@@ -84,6 +85,47 @@ function legendRows(topo: Topology, y0: number): { svg: string; height: number }
     x += w;
   }
   return { svg: parts.join(''), height: topo.legend.length ? y - y0 + 16 : 0 };
+}
+
+const roomFill = (r: TopoRoom) => (r.failed ? RED_TINT : '#fafafa');
+
+/** A room as a framed area behind what stands in it. */
+const roomFrame = (r: TopoRoom): string =>
+  el('rect', {
+    x: r.x,
+    y: r.y,
+    width: r.w,
+    height: r.h,
+    rx: 8,
+    fill: roomFill(r),
+    stroke: r.failed ? COLOR.danger : LINE,
+    'stroke-width': r.failed ? 1.5 : 1,
+    'stroke-dasharray': r.dashed || r.failed ? '5 4' : undefined,
+  });
+
+/** The room's name in its top left corner, on a tag over the cables that cross it. */
+function roomLabel(r: TopoRoom): string {
+  const label = fit(r.label, r.w - 20, 5.4);
+  return (
+    el('rect', {
+      x: r.x + 5,
+      y: r.y + 3,
+      width: label.length * 5.4 + 10,
+      height: 14,
+      rx: 3,
+      fill: roomFill(r),
+    }) +
+    text(
+      {
+        x: r.x + 10,
+        y: r.y + 13,
+        'font-size': 10,
+        'font-weight': 600,
+        fill: r.failed ? RED_TEXT : SUBTEXT,
+      },
+      label,
+    )
+  );
 }
 
 function box(b: TopoBox): string {
@@ -342,9 +384,11 @@ export function topologySvg(topo: Topology, title: string): string {
     el('title', {}, esc(title)),
     el('desc', {}, esc(topo.caption)),
     el('rect', { width: topo.width, height, fill: '#ffffff' }),
+    ...topo.rooms.map(roomFrame),
     el('g', { fill: 'none', 'stroke-linecap': 'round' }, edges.join('')),
     ...topo.lanes.map(lane),
     ...topo.junctions.map((j) => el('circle', { cx: j.x, cy: j.y, r: 3, fill: COLOR[tone(j)] })),
+    ...topo.rooms.map(roomLabel),
     ...topo.boxes.map(box),
     ...topo.nodes.map(node),
     text(

@@ -72,7 +72,7 @@ export const storage = {
       hint: 'Two arrays mirror every write synchronously and show the hosts one LUN or namespace, with paths to both. A failed array is taken over by the other without a restart.',
       vendor: 'Mirroring feature',
       other: 'Other (metro / active-active)',
-      witness: (name: string) => `${name} at a third site`,
+      witness: (name: string) => `${name} in a third room`,
       witnessOther: 'Witness',
       witnessDesc:
         'Decides which array carries on when the two lose sight of each other. Without it, both stop or both carry on: data stops, or diverges.',
@@ -91,7 +91,7 @@ export const storage = {
       'nvme-roce': 'RoCE (RDMA)',
       'nvme-fc': 'Fibre Channel',
     },
-    sasTwoSites: 'SAS is not offered with two sites: its cables reach only within one room.',
+    sasTwoSites: 'SAS is not offered with two rooms: its cables reach only within one room.',
     roceHint:
       'Needs RDMA-capable NICs (RoCE v2) on the storage network and lossless switches (PFC and ECN on the storage VLAN).',
     sanSpeed: 'Speed of each HBA port',

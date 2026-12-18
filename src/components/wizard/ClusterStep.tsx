@@ -1,21 +1,16 @@
 import { ModeQuestion } from './ModeQuestion.tsx';
 import { ServerCountQuestion } from './ServerCountQuestion.tsx';
 import { useT } from '../../i18n/index.ts';
-import { integerParser, zodParser } from '../../lib/parsers.ts';
-import { isTwoSites, serversAt, serversAtA, SITE_LETTER, siteName } from '../../model/derive.ts';
-import { allNodes } from '../../engine/networkRenderer.ts';
-import { NumberStepper } from '../ui/NumberStepper.tsx';
-import { SiteNameSchema, type ComputeConfig } from '../../model/schema.ts';
+import { integerParser } from '../../lib/parsers.ts';
+import { type ComputeConfig } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
-import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { useOutcomes } from './useOutcomes.ts';
-
-const parseSiteName = zodParser(SiteNameSchema);
+import { RoomsSection } from './RoomsSection.tsx';
 
 /** The compute fields: 0 means "not specified" and shows as an empty field. */
 const COMPUTE_FIELDS: {
@@ -36,9 +31,6 @@ export function ClusterStep() {
   const update = useProject((s) => s.updateCluster);
   const updateCompute = useProject((s) => s.updateCompute);
   const { cluster } = config;
-  const isCluster = cluster.deployment === 'cluster';
-  const twoSites = isTwoSites(config);
-  const hostName = (n: number) => allNodes(config)[n - 1]?.hostname ?? `#${n}`;
   const t = useT();
   const c = t.wizard.cluster;
   const g = t.wizard.guide;
@@ -69,84 +61,7 @@ export function ClusterStep() {
         <Outcomes items={outcomes.ha} />
       </FormSection>
 
-      {isCluster && cluster.nodeCount >= 2 && (
-        <FormSection title={c.sites.title} description={c.sites.description}>
-          <Segmented
-            field="cluster.sites"
-            label={c.sites.title}
-            hideLabel
-            value={cluster.sites.mode}
-            onChange={(mode) =>
-              update({
-                sites: {
-                  ...cluster.sites,
-                  mode,
-                  inA:
-                    mode === 'two' && cluster.sites.mode === 'one'
-                      ? Math.ceil(cluster.nodeCount / 2)
-                      : cluster.sites.inA,
-                },
-              })
-            }
-            options={[
-              { value: 'one', label: c.sites.one },
-              { value: 'two', label: c.sites.two },
-            ]}
-          />
-          {twoSites && (
-            <SubPanel title={c.sites.two}>
-              <PanelRow
-                note={c.sites.split(
-                  siteName(config, 0),
-                  siteName(config, 1),
-                  serversAt(config, 0)
-                    .map((n) => hostName(n))
-                    .join(', '),
-                  serversAt(config, 1)
-                    .map((n) => hostName(n))
-                    .join(', '),
-                )}
-              >
-                <Field field="cluster.sites.inA" label={c.sites.inA(siteName(config, 0))}>
-                  {(id) => (
-                    <NumberStepper
-                      id={id}
-                      value={serversAtA(config)}
-                      min={1}
-                      max={cluster.nodeCount - 1}
-                      onChange={(inA) => update({ sites: { ...cluster.sites, inA } })}
-                    />
-                  )}
-                </Field>
-              </PanelRow>
-              <PanelRow note={c.sites.namesHint}>
-                {([0, 1] as const).map((i) => (
-                  <Field
-                    key={i}
-                    field={`cluster.sites.names.${i}`}
-                    label={c.sites.name(SITE_LETTER[i])}
-                  >
-                    {(id) => (
-                      <ValidatedInput
-                        id={id}
-                        value={cluster.sites.names[i]}
-                        parse={parseSiteName}
-                        placeholder={c.sites.namePlaceholder(SITE_LETTER[i])}
-                        onCommit={(n) => {
-                          const names: [string, string] = [...cluster.sites.names];
-                          names[i] = n;
-                          update({ sites: { ...cluster.sites, names } });
-                        }}
-                        className="max-w-xs"
-                      />
-                    )}
-                  </Field>
-                ))}
-              </PanelRow>
-            </SubPanel>
-          )}
-        </FormSection>
-      )}
+      <RoomsSection />
 
       <FormSection title={g.questions.compute} description={t.wizard.compute.description}>
         <div className="grid gap-5 sm:grid-cols-2">

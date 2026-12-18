@@ -10,7 +10,7 @@ export const qdevice = {
     required: (ha: boolean) =>
       `A 2-node cluster loses quorum as soon as one node is down: /etc/pve turns read-only, guests cannot be started${ha ? ' and HA cannot fail anything over' : ''}. A QDevice adds the third vote.`,
     stretched: (nodes: number) =>
-      `With ${nodes} servers on two sites, the larger site holds the majority alone: losing it stops the cluster. A QDevice at a third site holds ${nodes - 1} votes (LMS algorithm) and keeps the other site quorate. The setup needs --force for an odd count, and the witness must be reachable from both sites on its own path.`,
+      `With ${nodes} servers in two rooms, the larger room holds the majority alone: losing it stops the cluster. A QDevice in a third room holds ${nodes - 1} votes (LMS algorithm) and keeps the other room quorate. The setup needs --force for an odd count, and the witness must be reachable from both rooms on its own path.`,
     recommended: (nodes: number) =>
       `With ${nodes} nodes a split into two equal halves leaves neither side quorate. A QDevice breaks the tie (ffsplit algorithm, 1 vote).`,
   },

@@ -9,7 +9,7 @@ import {
   DEFAULT_SDN,
   DEFAULT_OOB,
   DEFAULT_SAN_MIRROR,
-  DEFAULT_SITES,
+  DEFAULT_ROOMS,
   type ProjectConfig,
   type ProjectData,
   type TrafficRole,
@@ -55,7 +55,6 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       qdeviceDualUplink: true,
       clusterName: 'pve-cluster',
       compute: { ...DEFAULT_COMPUTE },
-      sites: { ...DEFAULT_SITES },
     },
     network: {
       nicGroups: [
@@ -109,6 +108,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
     operations: { ...DEFAULT_OPERATIONS },
     security: { ...DEFAULT_SECURITY },
     notifications: { ...DEFAULT_NOTIFICATIONS },
+    rooms: structuredClone(DEFAULT_ROOMS),
   };
 }
 

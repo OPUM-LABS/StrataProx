@@ -94,23 +94,23 @@ export const storage: Translation<typeof en> = {
 
   // --- ZFS replication -----------------------------------------------------
   'storage.sites-single-array': {
-    label: 'Der Speicher übersteht den Verlust eines Standorts',
-    title: (kind) => `Ein ${kind} für zwei Standorte`,
+    label: 'Der Speicher übersteht den Verlust eines Raums',
+    title: (kind) => `Ein ${kind} für zwei Räume`,
     detail: (kind, site) =>
-      `Das ${kind} steht an einem Standort (in diesem Plan Standort ${site}): Fällt dieser aus, stehen alle Gäste an beiden Standorten. Ein gespiegeltes Array-Paar einplanen, eines pro Standort.`,
+      `Das ${kind} steht in einem Raum (in diesem Plan Raum ${site}): Fällt dieser aus, stehen alle Gäste in beiden Räumen. Ein gespiegeltes Array-Paar einplanen, eines pro Raum.`,
   },
   'storage.sites-sas': {
-    label: 'SAS bleibt an einem Standort',
-    title: 'SAS reicht nicht zum zweiten Standort',
+    label: 'SAS bleibt in einem Raum',
+    title: 'SAS reicht nicht zum zweiten Raum',
     main: 'das SAN',
     detail: (ids, a, b) =>
-      `SAS wird direkt von jedem Server zum Array verkabelt, und seine Kabel reichen wenige Meter (Kupfer) oder etwa 100 m (aktiv optisch): ein Rack oder Raum. Die Server an Standort ${b} erreichen ${ids} an Standort ${a} nicht. Für zwei Standorte Fibre Channel, iSCSI oder NVMe/TCP nutzen, mit einem gespiegelten Array-Paar.`,
+      `SAS wird direkt von jedem Server zum Array verkabelt, und seine Kabel reichen wenige Meter (Kupfer) oder etwa 100 m (aktiv optisch): ein Rack oder Raum. Die Server in Raum ${b} erreichen ${ids} in Raum ${a} nicht. Für zwei Räume Fibre Channel, iSCSI oder NVMe/TCP nutzen, mit einem gespiegelten Array-Paar.`,
   },
   'storage.sites-ceph': {
-    label: 'Ceph bleibt an einem Standort',
-    title: 'Ceph über zwei Standorte',
+    label: 'Ceph bleibt in einem Raum',
+    title: 'Ceph über zwei Räume',
     detail:
-      'Ceph über zwei Standorte braucht ein Stretch-Setup: vier Kopien, zwei pro Standort, und einen Tiebreaker-Monitor an einem dritten Standort. StrataProx plant das nicht: Der Verlust eines Standorts kann Ceph hier stoppen, und die Wiederherstellung läuft über die Standorte. Ceph an einem Standort lassen oder für zwei Standorte ein gespiegeltes SAN-Paar nutzen.',
+      'Ceph über zwei Räume braucht ein Stretch-Setup: vier Kopien, zwei pro Raum, und einen Tiebreaker-Monitor in einem dritten Raum. StrataProx plant das nicht: Der Verlust eines Raums kann Ceph hier stoppen, und die Wiederherstellung läuft über die Räume. Ceph in einem Raum lassen oder für zwei Räume ein gespiegeltes SAN-Paar nutzen.',
   },
   'storage.extra-id': {
     label: 'Jeder weitere Speicher hat eine eigene ID',
@@ -150,13 +150,13 @@ export const storage: Translation<typeof en> = {
     label: 'Die gespiegelten Arrays haben einen Witness',
     title: 'Die gespiegelten Arrays haben keinen Witness',
     detail: (witness) =>
-      `Fällt die Spiegelverbindung zwischen den Arrays aus, sieht jedes nur noch sich selbst. Ohne ${witness ?? 'einen Witness'} an einem dritten Standort halten je nach Einstellung beide an (der Speicher steht) oder laufen beide weiter (die Daten laufen auseinander). Den Witness einplanen oder vorab festlegen, welches Array anhält.`,
+      `Fällt die Spiegelverbindung zwischen den Arrays aus, sieht jedes nur noch sich selbst. Ohne ${witness ?? 'einen Witness'} in einem dritten Raum halten je nach Einstellung beide an (der Speicher steht) oder laufen beide weiter (die Daten laufen auseinander). Den Witness einplanen oder vorab festlegen, welches Array anhält.`,
   },
   'storage.metro-paths': {
     label: 'Jedes Array hat zwei Pfade',
     title: 'Ein Pfad zu jedem gespiegelten Array',
     detail:
-      'Mit einem Pfad zu jedem Array schickt ein defektes Kabel oder ein ausgefallener Switch-Port den I/O des Servers zum anderen Array, über die Standorte hinweg. Zwei Pfade zu jedem Array einplanen, einen über jeden Switch bzw. jede Fabric.',
+      'Mit einem Pfad zu jedem Array schickt ein defektes Kabel oder ein ausgefallener Switch-Port den I/O des Servers zum anderen Array, über die Räume hinweg. Zwei Pfade zu jedem Array einplanen, einen über jeden Switch bzw. jede Fabric.',
   },
   'storage.nvme-speed': {
     label: 'NVMe über Ethernet hat die Bandbreite',

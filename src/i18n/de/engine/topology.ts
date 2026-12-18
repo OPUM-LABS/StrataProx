@@ -51,11 +51,16 @@ export const topology: Translation<typeof en> = {
     `Ceph-Cluster · MON/MGR/OSDs auf ${nodeCount === 1 ? 'dem Knoten' : `allen ${nodeCount} Knoten`}`,
   cephSub: (osds: number, usable: string, size: number, minSize: number) =>
     `${osds} OSDs · ${usable} nutzbar · RBD-Pool size ${size} / min_size ${minSize}, Failure Domain host`,
-  siteLabel: (letter, servers) => `Standort ${letter} · ${servers} Server`,
+  rooms: {
+    c: 'Raum C',
+    building: 'Anderer Raum im Gebäude',
+    external: 'Extern',
+  },
+  siteLabel: (letter, servers) => `Raum ${letter} · ${servers} Server`,
   sanMetroTitle: (side) => `SAN ${side}`,
   sanMirror: 'Spiegel',
   sanWitness: 'Witness',
-  sanWitnessSub: 'dritter Standort',
+  sanWitnessSub: 'dritter Raum',
   sanSub: (protocol: string, paths: number) =>
     `${protocol} · ${paths} ${paths === 1 ? 'Pfad' : 'Pfade'} · gemeinsames LVM`,
   nasSub: (protocol: string) => `${protocol}-Freigabe`,
@@ -158,23 +163,32 @@ export const topology: Translation<typeof en> = {
         `Die Mesh-Kabel von ${host} tragen nichts mehr; die anderen behalten ihre direkten Kabel.`,
     },
     site: {
-      label: (letter) => `Standort ${letter} fällt aus`,
-      name: (letter) => `Standort ${letter}`,
+      label: (letter) => `Raum ${letter} fällt aus`,
+      name: (letter) => `Raum ${letter}`,
       down: (site, hosts) => `${site} ist ausgefallen: ${hosts}.`,
+      downNoServers: (site) => `${site} ist ausgefallen; darin steht kein Server.`,
+      switchesDown: (site, other) =>
+        `Alle Switches stehen in Raum ${site}: Die Server in Raum ${other} verlieren das Netz und einander, und der Cluster steht.`,
+      switchDown: (sw, site, other) =>
+        `Switch ${sw} steht in Raum ${site} und fällt mit ihm aus: Die übrigen Server laufen nur noch über Switch ${other}, ohne Redundanz.`,
+      qdeviceDown: (site) =>
+        `Das QDevice steht in Raum ${site} und fällt mit ihm aus: Seine Stimmen fehlen ebenfalls.`,
+      backupDown: (site) =>
+        `Der Backup-Server steht in Raum ${site}: keine Backups und Wiederherstellungen, bis der Raum wieder da ist.`,
       metroTakesOver: (other) =>
-        `Das Array an Standort ${other} läuft allein weiter: Der Witness gibt ihm grünes Licht, und die Pfade dorthin übernehmen.`,
+        `Das Array in Raum ${other} läuft allein weiter: Der Witness gibt ihm grünes Licht, und die Pfade dorthin übernehmen.`,
       metroNoWitness: (other) =>
-        `Das Array an Standort ${other} kann einen verlorenen Standort nicht von einer verlorenen Spiegelverbindung unterscheiden: Ohne Witness hält es an (oder läuft nur weiter, wenn es als Gewinner eingestellt ist).`,
+        `Das Array in Raum ${other} kann einen verlorenen Raum nicht von einer verlorenen Spiegelverbindung unterscheiden: Ohne Witness hält es an (oder läuft nur weiter, wenn es als Gewinner eingestellt ist).`,
       storageLost: (kind, site) =>
-        `Das ${kind} steht an Standort ${site}: Alle Gast-Disks sind weg, bis der Standort wieder da ist.`,
+        `Das ${kind} steht in Raum ${site}: Alle Gast-Disks sind weg, bis der Raum wieder da ist.`,
       extraLost: (id, site) =>
-        `${id} steht an Standort ${site}: Die Gäste mit Disks darauf stehen, bis der Standort wieder da ist.`,
+        `${id} steht in Raum ${site}: Die Gäste mit Disks darauf stehen, bis der Raum wieder da ist.`,
       extraOutOfReach: (id, holds, site) =>
-        `${id} steht an Standort ${site}: Was darauf liegt (${holds}), ist nicht erreichbar, bis der Standort wieder da ist.`,
+        `${id} steht in Raum ${site}: Was darauf liegt (${holds}), ist nicht erreichbar, bis der Raum wieder da ist.`,
       localExtra: (ids, site) =>
-        `Gäste mit Disks auf ${ids} an ${site} stehen, bis der Standort wieder da ist: lokaler Speicher, HA kann sie nicht anderswo starten.`,
+        `Gäste mit Disks auf ${ids} in ${site} stehen, bis der Raum wieder da ist: lokaler Speicher, HA kann sie nicht anderswo starten.`,
       cephRebuilds: (site) =>
-        `Ceph legt die Kopien von ${site} am anderen Standort neu an: eine lange Wiederherstellung über die Standorte hinweg, und Ceph über zwei Standorte braucht ein Stretch-Setup, das StrataProx nicht plant.`,
+        `Ceph legt die Kopien von ${site} im anderen Raum neu an: eine lange Wiederherstellung über die Räume hinweg, und Ceph über zwei Räume braucht ein Stretch-Setup, das StrataProx nicht plant.`,
       monsLost: (left, total) =>
         `Nur ${left} von ${total} Ceph-Monitoren bleiben: Ceph verliert sein eigenes Quorum, und alle I/O stoppt.`,
     },

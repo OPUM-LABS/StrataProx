@@ -50,3 +50,9 @@ export function nodes(
  * a fast machine and several times that on a shared CI runner, past vitest's 5 s default.
  */
 export const SCRIPT_TEST = { timeout: 30_000 };
+
+/** Rooms with `a` servers in room A and `b` in room B, switch A in A and switch B in B. */
+export const splitRooms = (a: number, b: number) => ({
+  servers: [...Array<'a'>(a).fill('a'), ...Array<'b'>(b).fill('b')],
+  switches: ['a', 'b'] as ['a', 'b'],
+});

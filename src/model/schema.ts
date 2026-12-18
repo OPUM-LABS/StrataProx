@@ -154,11 +154,7 @@ export const DEFAULT_COMPUTE: ComputeConfig = {
   plannedRamGb: 0,
 };
 
-/**
- * One site, or two sites with the first `inA` servers at site A and the rest at site B
- * (v1.12 item 5). A QDevice of a two-site cluster stands at a third site.
- */
-/** A site's own name, e.g. `RZ Nord`; empty = its letter. Plain text: it ends up in comments. */
+/** A room's own name, e.g. `RZ Nord`; empty = its letter. Plain text: it ends up in comments. */
 export const SiteNameSchema = z
   .string()
   .trim()
@@ -167,14 +163,50 @@ export const SiteNameSchema = z
     error: 'Letters, digits, spaces and . _ ( ) / & , + - only',
   });
 
-export const SitesSchema = z.object({
-  mode: z.enum(['one', 'two']),
-  inA: z.number().int().min(1).max(MAX_NODES),
-  /** Names of site A and B (v1.13); empty = the letter. */
-  names: z.tuple([SiteNameSchema, SiteNameSchema]).default(['', '']),
+/** A room for the servers and what they need: A or B. */
+export const ServerRoomSchema = z.enum(['a', 'b']);
+export type ServerRoom = z.infer<typeof ServerRoomSchema>;
+/** The QDevice's room: A or B, or room C, which is kept for it. */
+export const QdeviceRoomSchema = z.enum(['a', 'b', 'c']);
+export type QdeviceRoom = z.infer<typeof QdeviceRoomSchema>;
+
+/**
+ * Where the parts stand (v1.14). A room has its own power and fire protection: a server
+ * room, a rack room or a building. A and B hold the servers and what they need, C only the
+ * QDevice, D only the offsite copy. A room counts once something stands in it: servers in
+ * A and B make a cluster stretched over two rooms.
+ */
+export const RoomsSchema = z.object({
+  /** Names of rooms A, B, C and D; empty = the letter. */
+  names: z
+    .tuple([SiteNameSchema, SiteNameSchema, SiteNameSchema, SiteNameSchema])
+    .default(['', '', '', '']),
+  /** The room of each server, by node number − 1; missing = A. */
+  servers: z.array(ServerRoomSchema).max(MAX_NODES).default([]),
+  /** Switch A and switch B. */
+  switches: z.tuple([ServerRoomSchema, ServerRoomSchema]).default(['a', 'a']),
+  /** The main SAN or NAS (one array; a mirrored pair has one array in A and one in B). */
+  storage: ServerRoomSchema.default('a'),
+  /** The backup server (a PBS of its own, or Veeam). */
+  backup: ServerRoomSchema.default('a'),
+  /** The QDevice (witness). */
+  qdevice: QdeviceRoomSchema.default('c'),
+  /** The out-of-band switch. */
+  oob: ServerRoomSchema.default('a'),
+  /** Room D, the offsite copy's: another room in the same building, or outside it. */
+  offsite: z.enum(['building', 'external']).default('external'),
 });
-export type Sites = z.infer<typeof SitesSchema>;
-export const DEFAULT_SITES: Sites = { mode: 'one', inA: 1, names: ['', ''] };
+export type Rooms = z.infer<typeof RoomsSchema>;
+export const DEFAULT_ROOMS: Rooms = {
+  names: ['', '', '', ''],
+  servers: [],
+  switches: ['a', 'a'],
+  storage: 'a',
+  backup: 'a',
+  qdevice: 'c',
+  oob: 'a',
+  offsite: 'external',
+};
 
 export const ClusterSchema = z.object({
   deployment: z.enum(['standalone', 'cluster']),
@@ -193,8 +225,6 @@ export const ClusterSchema = z.object({
   clusterName,
   /** Added in v1.3; older projects get "not specified" on load. */
   compute: ComputeSchema.default(() => ({ ...DEFAULT_COMPUTE })),
-  /** Added in v1.12; older projects are one site. */
-  sites: SitesSchema.default(() => ({ ...DEFAULT_SITES })),
 });
 
 // ---------------------------------------------------------------------------
@@ -472,6 +502,8 @@ export const ExtraStorageSchema = z.object({
   sanPortSpeed: SanPortSpeedSchema,
   multipathPaths: z.number().int().min(1).max(8),
   content: z.array(z.enum(STORAGE_CONTENTS)).min(1),
+  /** The room it stands in (v1.14); a local storage is in its servers. */
+  room: ServerRoomSchema.default('a'),
 });
 export type ExtraStorage = z.infer<typeof ExtraStorageSchema>;
 export const MAX_EXTRA_STORAGES = 6;
@@ -685,6 +717,8 @@ export const ProjectConfigSchema = z
     security: SecuritySchema.default(() => ({ ...DEFAULT_SECURITY })),
     /** Added in v1.7 (defaults on load). */
     notifications: NotificationsSchema.default(() => ({ ...DEFAULT_NOTIFICATIONS })),
+    /** Added in v1.14 (defaults on load; `upgradeSites` carries over the v1.12 sites). */
+    rooms: RoomsSchema.default(() => structuredClone(DEFAULT_ROOMS)),
   })
   .superRefine((c, ctx) => {
     // Structural consistency only. Risky-but-possible designs are the rule engine's job
@@ -741,15 +775,54 @@ export const ChangeSchema = z.object({
 });
 export type Change = z.infer<typeof ChangeSchema>;
 
-export const ProjectDataSchema = z.object({
-  config: ProjectConfigSchema,
-  riskAcceptances: z.record(z.string(), RiskAcceptanceSchema),
-  checklistState: z.record(z.string(), z.boolean()),
-  /** Collector facts per server, keyed by node number (v1.4; defaults on load). */
-  servers: z.record(NodeKeySchema, ServerFactsSchema).default(() => ({})),
-  /** An open change to the running cluster (v1.8; absent = none). */
-  change: ChangeSchema.optional(),
-});
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * A config from before rooms (v1.12–v1.13 `cluster.sites`): the first `inA` servers at site A,
+ * the rest at B, the switches one in each. Becomes `rooms`; untyped, before validation.
+ */
+export function upgradeSites(config: unknown): unknown {
+  if (!isObject(config) || !isObject(config.cluster) || isObject(config.rooms)) return config;
+  const { sites, ...cluster } = config.cluster;
+  if (!isObject(sites)) return config;
+  const names = Array.isArray(sites.names) ? sites.names : [];
+  const two = sites.mode === 'two';
+  const count = typeof cluster.nodeCount === 'number' ? cluster.nodeCount : 0;
+  const inA = typeof sites.inA === 'number' ? sites.inA : 1;
+  return {
+    ...config,
+    cluster,
+    rooms: {
+      names: [names[0] ?? '', names[1] ?? '', '', ''],
+      servers: two ? Array.from({ length: count }, (_, i) => (i < inA ? 'a' : 'b')) : [],
+      switches: two ? ['a', 'b'] : ['a', 'a'],
+    },
+  };
+}
+
+const upgradeProject = (data: unknown): unknown => {
+  if (!isObject(data)) return data;
+  const { change } = data;
+  return {
+    ...data,
+    config: upgradeSites(data.config),
+    ...(isObject(change) && { change: { ...change, before: upgradeSites(change.before) } }),
+  };
+};
+
+export const ProjectDataSchema = z.preprocess(
+  upgradeProject,
+  z.object({
+    config: ProjectConfigSchema,
+    riskAcceptances: z.record(z.string(), RiskAcceptanceSchema),
+    checklistState: z.record(z.string(), z.boolean()),
+    /** Collector facts per server, keyed by node number (v1.4; defaults on load). */
+    servers: z.record(NodeKeySchema, ServerFactsSchema).default(() => ({})),
+    /** An open change to the running cluster (v1.8; absent = none). */
+    change: ChangeSchema.optional(),
+  }),
+);
 export type ProjectData = z.infer<typeof ProjectDataSchema>;
 
 /** Envelope of an exported `.strataprox.json` file. */

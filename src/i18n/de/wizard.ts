@@ -28,7 +28,7 @@ export const wizard: Translation<typeof en> = {
     qdeviceHintEven:
       'Bei einer geraden Knotenanzahl bleiben nach einer Teilung beide Hälften ohne Mehrheit. Ein kleiner externer Host mit corosync-qnetd (VM an anderer Stelle, Raspberry Pi, PBS-Host) liefert die entscheidende Stimme.',
     qdeviceHintOdd: (votes) =>
-      `Optional bei ungerader Anzahl: Das QDevice hält dann ${votes} Stimmen (Proxmox' Last-Man-Standing-Modus). Es hilft einem gestreckten Cluster mit ungleichen Standorten, z. B. 2 + 1 Server, den Verlust jedes Standorts zu überstehen; sonst bringt es wenig und wird zu einem Ausfallpunkt für das Quorum.`,
+      `Optional bei ungerader Anzahl: Das QDevice hält dann ${votes} Stimmen (Proxmox' Last-Man-Standing-Modus). Es hilft einem gestreckten Cluster mit ungleichen Räumen, z. B. 2 + 1 Server, den Verlust jedes Raums zu überstehen; sonst bringt es wenig und wird zu einem Ausfallpunkt für das Quorum.`,
     qdeviceAddress: 'Witness-IP (QDevice)',
     qdeviceAddressHint: 'Optional. Ergänzt die Befehle in der QDevice-Anleitung und Checkliste.',
     qdeviceAddressPlaceholder: 'z. B. 10.10.10.5',
@@ -37,17 +37,36 @@ export const wizard: Translation<typeof en> = {
     qdeviceDualDescription:
       'Eine zweite NIC am anderen Switch: Fällt ein Switch aus, bleibt die Tie-Break-Stimme erhalten.',
     sites: {
-      title: 'Standorte',
+      title: 'Räume',
       description:
-        'Server in zwei Räumen oder Gebäuden, jeder mit eigener Stromversorgung, damit der Cluster den Verlust eines Standorts übersteht. Ein QDevice steht dann an einem dritten Standort.',
-      one: 'Ein Standort',
-      two: 'Zwei Standorte',
-      inA: (site) => `Server an Standort ${site}`,
-      split: (siteA, siteB, a, b) => `Standort ${siteA}: ${a} · Standort ${siteB}: ${b}`,
-      name: (letter) => `Name von Standort ${letter}`,
-      namePlaceholder: (letter) => `z. B. ${letter === 'A' ? 'RZ Nord' : 'RZ Süd'}`,
+        'Ein Raum hat eigene Stromversorgung und eigenen Brandschutz: ein Serverraum, ein Rack-Raum oder ein Gebäude. Was in einem Raum steht, fällt mit ihm aus. Stehen Server in Raum A und B, übersteht der Cluster den Verlust eines Raums; das QDevice gehört dann in Raum C.',
+      namesTitle: 'Namen',
+      name: (letter) => `Raum ${letter}`,
+      namePlaceholder: (letter) =>
+        `z. B. ${({ A: 'RZ Nord', B: 'RZ Süd', C: 'Technikraum', D: 'Außenstelle' } as Record<string, string>)[letter] ?? ''}`,
+      roomHint: {
+        a: 'Server, Switches, Speicher, Backup',
+        b: 'Server, Switches, Speicher, Backup',
+        c: 'Nur für das QDevice',
+        d: 'Nur für die Offsite-Kopie',
+      },
       namesHint:
-        'Optional. Plan, Diagramm und Ausfall-Szenarien verwenden diese Namen; leer bleiben die Standorte A und B.',
+        'Optional. Plan, Diagramm und Ausfall-Szenarien verwenden die Namen; leer bleibt der Buchstabe. Ein Raum zählt, sobald etwas darin steht.',
+      roomOption: (name) => (name.length === 1 ? `Raum ${name}` : name),
+      placeTitle: 'Was steht wo?',
+      placeHint:
+        'Das Diagramm zeichnet jeden genutzten Raum als Bereich; fällt ein Raum aus, fällt alles darin aus.',
+      serversLabel: 'Server',
+      parts: {
+        switch: 'Switch',
+        switchOf: (letter) => `Switch ${letter}`,
+        oob: 'Out-of-Band-Switch',
+        backup: 'Backup-Server',
+        qdevice: 'QDevice',
+        offsite: (room) => `Offsite-Kopie (${room})`,
+      },
+      offsiteBuilding: 'Im Gebäude',
+      offsiteExternal: 'Außerhalb',
     },
   },
   serverMark: {

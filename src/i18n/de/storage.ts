@@ -74,7 +74,7 @@ export const storage: Translation<typeof en> = {
       hint: 'Zwei Arrays spiegeln jeden Schreibvorgang synchron und zeigen den Hosts eine LUN bzw. einen Namespace, mit Pfaden zu beiden. Fällt ein Array aus, übernimmt das andere ohne Neustart.',
       vendor: 'Spiegelungsfunktion',
       other: 'Andere (Metro / Active-Active)',
-      witness: (name) => `${name} an einem dritten Standort`,
+      witness: (name) => `${name} in einem dritten Raum`,
       witnessOther: 'Witness',
       witnessDesc:
         'Entscheidet, welches Array weiterläuft, wenn sich die beiden nicht mehr sehen. Ohne ihn halten beide an oder laufen beide weiter: Die Daten stehen still oder laufen auseinander.',
@@ -94,7 +94,7 @@ export const storage: Translation<typeof en> = {
       'nvme-fc': 'Fibre Channel',
     },
     sasTwoSites:
-      'SAS gibt es bei zwei Standorten nicht: Seine Kabel reichen nur innerhalb eines Raums.',
+      'SAS gibt es bei zwei Räumen nicht: Seine Kabel reichen nur innerhalb eines Raums.',
     roceHint:
       'Braucht RDMA-fähige NICs (RoCE v2) im Speichernetz und verlustfreie Switches (PFC und ECN im Speicher-VLAN).',
     sanSpeed: 'Geschwindigkeit je HBA-Port',

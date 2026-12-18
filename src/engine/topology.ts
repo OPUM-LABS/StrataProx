@@ -1,10 +1,17 @@
 import {
+  extraRoom,
   isMetro,
-  isTwoSites,
+  qdeviceRoom,
+  roomSite,
+  siteRoom,
+  storageRoom,
+  switchRoom,
+  type Room,
   METRO_NAMES,
   sanLabel,
   serversAt,
-  serversAtA,
+  siteOf,
+  roomInUse,
   siteName,
 } from '../model/derive.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
@@ -24,10 +31,11 @@ import {
   type FailureSim,
 } from './failures.ts';
 import {
-  QDEVICE_SWITCH,
+  qdeviceSwitch,
+  otherSwitch,
   backupSwitch,
   dualHomed,
-  STORAGE_SWITCH,
+  storageSwitch,
   qdeviceDualHomed,
   storageDualHomed,
   switchCabling,
@@ -164,9 +172,27 @@ export interface TopoCell {
   text: string;
 }
 
+/**
+ * A room (v1.14) as a framed area behind what stands in it: a place with its own power and
+ * fire protection. Wide layout only; the offsite places are dashed.
+ */
+export interface TopoRoom {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  label: string;
+  dashed?: boolean;
+  /** Taken down by the simulated room failure. */
+  failed?: boolean;
+}
+
 export interface Topology {
   width: number;
   height: number;
+  /** Rooms drawn as areas behind everything else (wide layout). */
+  rooms: TopoRoom[];
   /** Wide layout: lane labels say what they carry, side boxes sit next to the switches. */
   wide: boolean;
   boxes: TopoBox[];
@@ -187,6 +213,9 @@ export interface Topology {
 const PAD = 16;
 const SWITCH_H = 48;
 const SIDE_H = 40;
+/** A room frame's label row and its padding around what stands in it. */
+const ROOM_LABEL_H = 18;
+const ROOM_PAD = 8;
 const LANE_GAP = 26;
 const ROW_H = 17;
 const MAX_DRAWN = 4;
@@ -287,7 +316,8 @@ export function buildTopology(
   // A NAS and an Ethernet SAN hang off the switches like any other host: their cables run up
   // a channel between the lane labels and the lanes. Switch B's cables lie inside A's.
   const switchedIds = new Set(switchedStorages(config).map((p) => p.id));
-  const storageSwitches = swCount > 1 && storageDualHomed(config) ? [1, 0] : [STORAGE_SWITCH];
+  const storageSwitches =
+    swCount > 1 && storageDualHomed(config) ? [1, 0] : [storageSwitch(config)];
   const cableCount = switchedIds.size * storageSwitches.length;
   const channel = cableCount ? cableCount * 5 + 4 : 0;
 
@@ -346,17 +376,174 @@ export function buildTopology(
   const linked = (b: TopoBox) =>
     b.id !== 'no-backup' && !(b.id === 'pbs' && backup.pbsPlacement === 'vm');
 
-  /** Backup boxes with a second NIC on Switch A (`backup.dualUplink`). */
+  // ---- Where the side boxes stand (v1.14 rooms)
+  const qdeviceDual = witness !== null && qdeviceDualHomed(config);
+  // Rooms A and B in use: drawn as two areas side by side; else the one in use (A by default).
+  const twoRooms = roomInUse(config, 'a') && roomInUse(config, 'b');
+  const soleRoom: 'a' | 'b' = !twoRooms && roomInUse(config, 'b') ? 'b' : 'a';
+  const backupHostRoom: Room = config.rooms.backup;
+  /** A side box's room; null for a marker that is no machine (no backup, PBS in a VM). */
+  const placeOf = (b: TopoBox): Room | null => {
+    if (b.id === 'qdevice') return d.hasQDevice ? qdeviceRoom(config) : null;
+    if (b.id === 'pbs')
+      return backup.pbsPlacement === 'remote'
+        ? 'offsite'
+        : backup.pbsPlacement === 'vm'
+          ? null
+          : backupHostRoom;
+    if (b.id === 'veeam') return backupHostRoom;
+    return null;
+  };
+  const hosts = [...(witness ? [witness] : []), ...backups];
+  // Wide: room C and the offsite places in a band on top; room A's hosts left, room B's
+  // right (one room: the witness left, the backups right, as always).
+  const inBand = (b: TopoBox) => wide && (placeOf(b) === 'c' || placeOf(b) === 'offsite');
+  const leftHosts = wide
+    ? hosts.filter((b) => {
+        if (inBand(b)) return false;
+        const room = placeOf(b);
+        return twoRooms ? room === 'a' || (room === null && b === witness) : b === witness;
+      })
+    : [];
+  const rightHosts = wide ? hosts.filter((b) => !inBand(b) && !leftHosts.includes(b)) : [];
+  const bandGroups: { id: string; label: string; boxes: TopoBox[]; dashed?: boolean }[] = [];
+  if (wide) {
+    const c = hosts.filter((b) => placeOf(b) === 'c');
+    if (c.length) bandGroups.push({ id: 'room-c', label: t.rooms.c, boxes: c });
+    const inBuilding = offsite && config.rooms.offsite === 'building';
+    if (inBuilding)
+      bandGroups.push({
+        id: 'room-building',
+        label: t.rooms.building,
+        boxes: [offsite],
+        dashed: true,
+      });
+    const external = [
+      ...hosts.filter((b) => placeOf(b) === 'offsite'),
+      ...(offsite && !inBuilding ? [offsite] : []),
+    ];
+    if (external.length)
+      bandGroups.push({
+        id: 'room-external',
+        label: t.rooms.external,
+        boxes: external,
+        dashed: true,
+      });
+  }
+
+  // ---- The cables of the side boxes to the switches, planned before the bands are measured
+  const order = Array.from({ length: swCount }, (_, i) => i).sort((a, b) =>
+    wide && twoRooms
+      ? Number(switchRoom(config, a) === 'b') - Number(switchRoom(config, b) === 'b')
+      : 0,
+  );
+  const leftmost = order[0]!;
+  const rightmost = order.at(-1)!;
+  interface HostLink {
+    box: TopoBox;
+    id: string;
+    target: number;
+    second: boolean;
+    tone: Tone;
+    traffic?: Traffic[];
+    dashed?: boolean;
+    steps: WizardStep[];
+  }
+  const hostLinks: HostLink[] = [];
+  if (witness) {
+    const tone: Tone = d.hasQDevice ? 'witness' : 'danger';
+    const target = qdeviceSwitch(config);
+    const base = {
+      box: witness,
+      tone,
+      traffic: ['witness'] as Traffic[],
+      steps: ['cluster'] as WizardStep[],
+    };
+    hostLinks.push({ ...base, id: 'qdevice-link', target, second: false, dashed: !d.hasQDevice });
+    if (qdeviceDual && swCount > 1)
+      hostLinks.push({
+        ...base,
+        tone: 'witness',
+        id: 'qdevice-link-b',
+        target: otherSwitch(target),
+        second: true,
+      });
+  }
+  /** Backup boxes with a second NIC on the other switch (`backup.dualUplink`). */
   const dual = backups.filter(
     (b) => linked(b) && (b.id === 'pbs' || b.id === 'veeam') && dualHomed(config, b.id),
   );
+  for (const b of backups.filter(linked)) {
+    const target = backupSwitch(config);
+    const base = { box: b, tone: 'backup' as Tone, steps: ['backup'] as WizardStep[] };
+    hostLinks.push({
+      ...base,
+      id: `${b.id}-link`,
+      target,
+      second: false,
+      dashed: b.id === 'pbs' && backup.pbsPlacement === 'remote',
+    });
+    if (dual.includes(b) && swCount > 1)
+      hostLinks.push({ ...base, id: `${b.id}-link-a`, target: otherSwitch(target), second: true });
+  }
+  /** Wide: a cable that runs beside its box straight into the switch next to it. */
+  const besideSwitch = (l: HostLink) =>
+    !l.second &&
+    ((leftHosts.includes(l.box) && l.target === leftmost) ||
+      (rightHosts.includes(l.box) && l.target === rightmost));
+  // Over the top of the switches, one level each: side boxes' first (lowest), the band's last.
+  const levelled = wide
+    ? [
+        ...hostLinks.filter((l) => !inBand(l.box) && !besideSwitch(l)),
+        ...hostLinks.filter((l) => inBand(l.box)),
+      ]
+    : [];
 
-  // ---- Vertical bands: (narrow: side row) · switches · lanes · servers · storage
-  /** The QDevice with a second NIC on the last switch (`cluster.qdeviceDualUplink`). */
-  const qdeviceDual = witness !== null && qdeviceDualHomed(config);
-  // Wide: room above the switches for the lines over to the other switch.
-  const overTop = dual.length + (qdeviceDual ? 1 : 0);
-  let top = 16 + (wide && overTop ? 6 + 6 * overTop : 0);
+  // ---- Vertical bands: (band or narrow side row) · switches · lanes · servers · storage
+  let top = 16;
+  const rooms: TopoRoom[] = [];
+  if (wide && bandGroups.length) {
+    const count = bandGroups.reduce((n, g) => n + g.boxes.length, 0);
+    const inner = 12;
+    const between = 28;
+    const bw = Math.min(
+      150,
+      (W - 2 * PAD - inner * (count - bandGroups.length) - between * (bandGroups.length - 1)) /
+        count,
+    );
+    const groupW = (g: (typeof bandGroups)[number]) =>
+      g.boxes.length * bw + (g.boxes.length - 1) * inner;
+    // Room C at the left, the offsite places at the right.
+    let x = PAD;
+    let xr =
+      W -
+      PAD -
+      bandGroups
+        .filter((g) => g.id !== 'room-c')
+        .reduce((n, g) => n + groupW(g) + between, -between);
+    for (const g of bandGroups) {
+      const gx = g.id === 'room-c' ? x : xr;
+      g.boxes.forEach((b, k) =>
+        Object.assign(b, { x: gx + k * (bw + inner), y: top + ROOM_LABEL_H, w: bw, h: SIDE_H }),
+      );
+      boxes.push(...g.boxes);
+      rooms.push({
+        id: g.id,
+        x: gx - ROOM_PAD,
+        y: top,
+        w: groupW(g) + 2 * ROOM_PAD,
+        h: ROOM_LABEL_H + SIDE_H + ROOM_PAD,
+        label: g.label,
+        dashed: g.dashed,
+      });
+      if (g.id === 'room-c') x += groupW(g) + between;
+      else xr += groupW(g) + between;
+    }
+    top += ROOM_LABEL_H + SIDE_H + ROOM_PAD + 18;
+  }
+  /** Where the frames of rooms A and B begin (wide). */
+  const roomTop = top;
+  if (wide) top += ROOM_LABEL_H + 4 + (levelled.length ? 6 * levelled.length : 0);
   const narrowSides = !wide && (witness !== null || backups.length > 0);
   if (narrowSides) {
     const row = [...(witness ? [witness] : []), ...backups, ...(offsite ? [offsite] : [])];
@@ -381,56 +568,94 @@ export function buildTopology(
   const areaL = PAD + gutter;
   const areaR = W - PAD;
 
-  // ---- Switches (wide: witness to the left, backups to the right)
+  // ---- Server slots (their x only; the row's y follows the lanes)
+  const gap = wide ? 20 : 12;
+  const minW = wide ? MIN_NODE_W.wide : MIN_NODE_W.narrow;
+  // The servers of room A first, then those of room B (each server picks its room).
+  const inRoom = (site: 0 | 1) =>
+    allHosts.slice(0, d.nodeCount).filter((h) => siteOf(config, h.index) === site);
+  const ordered = [...inRoom(0), ...inRoom(1)];
+  const countA = inRoom(0).length;
+  // A room in use without servers gets a column of its own beside them (wide).
+  const emptyRoom: 'a' | 'b' | null =
+    wide && twoRooms ? (countA === 0 ? 'a' : countA === ordered.length ? 'b' : null) : null;
+  // Room for a switch, and for the hosts' column when they stand there too.
+  const EMPTY_W = emptyRoom === 'b' && rightHosts.length ? 120 + 28 + 150 : 180;
+  const srvL = emptyRoom === 'a' ? areaL + EMPTY_W + gap * 2 : areaL;
+  const srvR = emptyRoom === 'b' ? areaR - EMPTY_W - gap * 2 : areaR;
+  const fits = Math.floor((srvR - srvL + gap) / (minW + gap));
+  const maxDrawn = Math.max(2, Math.min(MAX_DRAWN, fits));
+  const drawnCount = d.nodeCount > maxDrawn ? maxDrawn - 1 : d.nodeCount;
+  const hiddenNodes = d.nodeCount - drawnCount;
+  const slots = drawnCount + (hiddenNodes > 0 ? 1 : 0);
+  // Two rooms: a wider gap before the first server of room B, when it is drawn.
+  const splitAt = twoRooms && !emptyRoom ? countA : Infinity;
+  const siteGap = splitAt > 0 && splitAt < slots ? gap * 2 : 0;
+  const nodeW = Math.min(240, (srvR - srvL - gap * (slots - 1) - siteGap) / slots);
+  const rowX0 = srvL + (srvR - srvL - (nodeW * slots + gap * (slots - 1) + siteGap)) / 2;
+  const slotX = (i: number) => rowX0 + i * (nodeW + gap) + (i >= splitAt ? siteGap : 0);
+  /** The room of each slot (the "more" box takes the room of the last hidden server). */
+  const slotSite = (i: number): 0 | 1 =>
+    siteOf(config, ordered[i < drawnCount ? i : ordered.length - 1]!.index);
+  /** The line between the rooms' areas. */
+  const firstB = twoRooms
+    ? Array.from({ length: slots }, (_, i) => i).find((i) => slotSite(i) === 1)
+    : undefined;
+  const splitX =
+    emptyRoom === 'a'
+      ? areaL + EMPTY_W + gap
+      : emptyRoom === 'b'
+        ? areaR - EMPTY_W - gap
+        : firstB !== undefined && firstB > 0
+          ? (slotX(firstB - 1) + nodeW + slotX(firstB)) / 2
+          : undefined;
+
+  // ---- Side columns and switches (wide: room A's hosts left, room B's right)
   const sideW = 150;
   let midL = areaL;
   let midR = areaR;
-  if (wide) {
-    if (witness) {
-      Object.assign(witness, { x: PAD, y: switchY, w: sideW, h: SWITCH_H });
-      boxes.push(witness);
-      midL = Math.max(areaL, PAD + sideW + 28);
-    }
-    if (backups.length) {
-      const bh = backups.length > 1 ? 30 : SWITCH_H;
-      backups.forEach((b, i) =>
-        Object.assign(b, { x: W - PAD - sideW, y: switchY + i * (bh + 6), w: sideW, h: bh }),
-      );
-      boxes.push(...backups);
-      midR = W - PAD - sideW - 28;
-      if (offsite) {
-        const last = backups.at(-1)!;
-        Object.assign(offsite, {
-          x: last.x + 20,
-          y: last.y + last.h + 22,
-          w: sideW - 20,
-          // Room for a second line ("sync stopped") when a failure cuts the backup server off.
-          h: 32,
-        });
-        boxes.push(offsite);
-        edges.push({
-          id: 'offsite-sync',
-          d: `M${last.x + 30} ${last.y + last.h} V${offsite.y}`,
-          tone: 'backup',
-          dashed: true,
-          steps: ['backup'],
-        });
-      }
-    }
+  const column = (list: TopoBox[], x: number) => {
+    const bh = list.length > 1 ? 30 : SWITCH_H;
+    list.forEach((b, i) => Object.assign(b, { x, y: switchY + i * (bh + 6), w: sideW, h: bh }));
+    boxes.push(...list);
+  };
+  if (leftHosts.length) {
+    column(leftHosts, PAD);
+    midL = Math.max(areaL, PAD + sideW + 28);
+  }
+  if (rightHosts.length) {
+    column(rightHosts, W - PAD - sideW);
+    midR = W - PAD - sideW - 28;
   }
   const swGap = 28;
-  const swW = Math.min(230, (midR - midL - swGap * (swCount - 1)) / swCount);
-  const swTotal = swW * swCount + swGap * (swCount - 1);
-  const swX0 = midL + (midR - midL - swTotal) / 2;
   const caps = [
     network.switch.vlan8021q ? t.switchCaps.vlan : t.switchCaps.noVlan,
     network.switch.lacp8023ad ? t.switchCaps.lacp : t.switchCaps.noLacp,
   ].join(' · ');
+  // Two rooms (wide): every switch stands over its own room's servers.
+  const swBands: { lo: number; hi: number; list: number[] }[] =
+    wide && twoRooms && splitX !== undefined && swCount > 1
+      ? [
+          { lo: midL, hi: splitX - 14, list: order.filter((i) => switchRoom(config, i) === 'a') },
+          { lo: splitX + 14, hi: midR, list: order.filter((i) => switchRoom(config, i) === 'b') },
+        ].filter((b) => b.list.length > 0)
+      : [{ lo: midL, hi: midR, list: order }];
+  const swXs: number[] = [];
+  const swWs: number[] = [];
+  for (const b of swBands) {
+    const swW = Math.min(230, (b.hi - b.lo - swGap * (b.list.length - 1)) / b.list.length);
+    const total = swW * b.list.length + swGap * (b.list.length - 1);
+    const x0 = b.lo + (b.hi - b.lo - total) / 2;
+    b.list.forEach((i, k) => {
+      swXs[i] = x0 + k * (swW + swGap);
+      swWs[i] = swW;
+    });
+  }
   const switches: TopoBox[] = Array.from({ length: swCount }, (_, i) => ({
     id: `switch${i}`,
-    x: swX0 + i * (swW + swGap),
+    x: swXs[i]!,
     y: switchY,
-    w: swW,
+    w: swWs[i]!,
     h: SWITCH_H,
     title: swCount === 2 ? t.switchTitleRedundant('AB'[i]!) : t.switchTitle,
     sub: swCount === 2 ? t.switchSubRedundant(caps) : caps,
@@ -439,98 +664,88 @@ export function buildTopology(
   }));
   boxes.push(...switches);
   if (swCount === 2) {
-    const a = switches[0]!;
+    const [a, b] = order.map((i) => switches[i]!) as [TopoBox, TopoBox];
     edges.push({
       id: 'isl',
-      d: `M${a.x + a.w} ${a.y + a.h / 2} H${a.x + a.w + swGap}`,
+      d: `M${a.x + a.w} ${a.y + a.h / 2} H${b.x}`,
       tone: 'muted',
       width: 3,
       steps: ['network'],
     });
   }
 
-  // Witness and backups reach the switches: beside them (wide) or from the row above.
-  const first = switches[0]!;
-  const last = switches.at(-1)!;
-  if (witness) {
-    const tone = d.hasQDevice ? 'witness' : 'danger';
-    const dashed = !d.hasQDevice;
-    if (wide)
-      edges.push({
-        id: 'qdevice-link',
-        d: `M${witness.x + witness.w} ${switchY + SWITCH_H / 2} H${first.x}`,
-        tone,
-        traffic: ['witness'],
-        dashed,
-        steps: ['cluster'],
-      });
-    else {
-      const cx = witness.x + witness.w / 2;
-      const tx = Math.min(Math.max(cx, first.x + 14), first.x + first.w - 14);
-      edges.push({
-        id: 'qdevice-link',
-        d: `M${cx} ${witness.y + witness.h} V${switchY - 16} H${tx} V${switchY}`,
-        tone,
-        traffic: ['witness'],
-        dashed,
-        steps: ['cluster'],
-      });
+  // Witness and backups reach the switches: beside them, over the top or down from the band
+  // (wide), or down from the row above (narrow).
+  const arrivals = switches.map(() => 0);
+  /** Where a cable meets the top of its switch: one beside the other from the middle. */
+  const arrive = (si: number) => {
+    const sw = switches[si]!;
+    const k = arrivals[si]!++;
+    return Math.min(sw.x + sw.w / 2 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 8, sw.x + sw.w - 8);
+  };
+  /** Cables already leaving a box's top edge. */
+  const exits = new Map<TopoBox, number>();
+  hostLinks.forEach((l) => {
+    const b = l.box;
+    const sw = switches[l.target]!;
+    let d: string;
+    if (!wide) {
+      const cx = b.x + b.w / 2 + (l.second ? (b === witness ? 12 : -12) : 0);
+      const k = backups.indexOf(b);
+      const inset = 14 + Math.max(0, k) * 8;
+      const tx = Math.min(Math.max(cx, sw.x + inset), sw.x + sw.w - inset);
+      const level = b === witness ? (l.second ? 21 : 16) : 9;
+      d = `M${cx} ${b.y + b.h} V${switchY - level} H${tx} V${switchY}`;
+    } else if (besideSwitch(l)) {
+      const y = Math.min(b.y + b.h / 2, switchY + SWITCH_H - 8);
+      d = leftHosts.includes(b) ? `M${b.x + b.w} ${y} H${sw.x}` : `M${b.x} ${y} H${sw.x + sw.w}`;
+    } else {
+      const k = levelled.indexOf(l);
+      const level = switchY - 6 - k * 6;
+      const tx = arrive(l.target);
+      if (inBand(b)) {
+        const cx = b.x + b.w / 2 + (l.second ? 12 : 0);
+        d = `M${cx} ${b.y + b.h} V${level} H${tx} V${switchY}`;
+      } else if (b.y <= switchY) {
+        // The top box of a column: up out of its top edge, one cable beside the other.
+        const n = exits.get(b) ?? 0;
+        exits.set(b, n + 1);
+        const cx = b.x + b.w / 2 + (n % 2 ? -1 : 1) * Math.ceil(n / 2) * 12;
+        d = `M${cx} ${b.y} V${level} H${tx} V${switchY}`;
+      } else {
+        // A lower box: out of its outer side, up past the box above and over the top.
+        const left = leftHosts.includes(b);
+        const outer = left ? b.x - 4 : b.x + b.w + 4;
+        d = `M${left ? b.x : b.x + b.w} ${b.y + 10} H${outer} V${level} H${tx} V${switchY}`;
+      }
     }
-  }
-  backups.filter(linked).forEach((b, i) => {
-    if (wide) {
-      edges.push({
-        id: `${b.id}-link`,
-        // A lower box still meets the switch's side, not the empty space below it.
-        d: `M${b.x} ${Math.min(b.y + b.h / 2, switchY + SWITCH_H - 8)} H${last.x + last.w}`,
-        tone: 'backup',
-        dashed: b.id === 'pbs' && backup.pbsPlacement === 'remote',
-        steps: ['backup'],
-      });
-      return;
-    }
-    const cx = b.x + b.w / 2;
-    const tx = Math.min(Math.max(cx, last.x + 14 + i * 8), last.x + last.w - 14 - i * 8);
     edges.push({
-      id: `${b.id}-link`,
-      d: `M${cx} ${b.y + b.h} V${switchY - 9} H${tx} V${switchY}`,
-      tone: 'backup',
-      dashed: b.id === 'pbs' && backup.pbsPlacement === 'remote',
-      steps: ['backup'],
+      id: l.id,
+      d,
+      tone: l.tone,
+      ...(l.traffic && { traffic: l.traffic }),
+      ...(l.dashed && { dashed: true }),
+      steps: l.steps,
     });
   });
-  // The second NIC goes to Switch A: wide, out of the box's right side and over the top of
-  // the switches; narrow, down from the box left of the first line, which heads right to B.
-  if (switches.length > 1)
-    dual.forEach((b, k) => {
-      const aMid = first.x + first.w / 2 + k * 8;
-      const d = wide
-        ? `M${b.x + b.w} ${b.y + 10} H${b.x + b.w + 8 - k * 3} V${switchY - 6 - k * 6} H${aMid} V${switchY}`
-        : (() => {
-            const cx = b.x + b.w / 2 - 12;
-            const tx = Math.min(Math.max(cx, first.x + 14 + k * 8), first.x + first.w - 14 - k * 8);
-            return `M${cx} ${b.y + b.h} V${switchY - 9} H${tx} V${switchY}`;
-          })();
-      edges.push({ id: `${b.id}-link-a`, d, tone: 'backup', steps: ['backup'] });
-    });
-  // The QDevice's second NIC goes to the last switch: wide, out of its left side and over the
-  // top, above the backup's lines; narrow, right of its first line, on a higher level.
-  if (witness && qdeviceDual && switches.length > 1) {
-    const level = switchY - 6 - dual.length * 6;
-    const d = wide
-      ? `M${witness.x} ${witness.y + 10} H${witness.x - 8} V${level} H${last.x + last.w / 2} V${switchY}`
-      : (() => {
-          const cx = witness.x + witness.w / 2 + 12;
-          const tx = Math.min(Math.max(cx, last.x + 14), last.x + last.w - 14);
-          return `M${cx} ${witness.y + witness.h} V${switchY - 21} H${tx} V${switchY}`;
-        })();
-    edges.push({
-      id: 'qdevice-link-b',
-      d,
-      tone: 'witness',
-      traffic: ['witness'],
-      steps: ['cluster'],
-    });
+  // The offsite copy (wide): fed by the last backup box, from wherever it stands.
+  if (wide && offsite) {
+    const from = backups.at(-1)!;
+    const ox = offsite.x + offsite.w / 2;
+    const oy = offsite.y + offsite.h;
+    const row = bandGroups.flatMap((g) => g.boxes);
+    const fi = row.indexOf(from);
+    const oi = row.indexOf(offsite);
+    const d =
+      fi >= 0 && Math.abs(fi - oi) === 1
+        ? fi < oi
+          ? `M${from.x + from.w} ${from.y + from.h / 2} H${offsite.x}`
+          : `M${from.x} ${from.y + from.h / 2} H${offsite.x + offsite.w}`
+        : fi >= 0
+          ? `M${from.x + from.w / 2 - 12} ${from.y + from.h} V${oy + 9} H${ox} V${oy}`
+          : // Up from the corner away from the room's name (left column) or the switches.
+            `M${leftHosts.includes(from) ? from.x + from.w - 10 : from.x + 30} ${from.y} V${oy + 9} H${ox} V${oy}`;
+    edges.push({ id: 'offsite-sync', d, tone: 'backup', dashed: true, steps: ['backup'] });
   }
 
   // ---- Lanes, one per uplink
@@ -544,19 +759,6 @@ export function buildTopology(
   const nodeY = uplinks.length ? laneY(uplinks.length - 1) + 32 : switchY + SWITCH_H + 40;
 
   // ---- Servers
-  const gap = wide ? 20 : 12;
-  const minW = wide ? MIN_NODE_W.wide : MIN_NODE_W.narrow;
-  const fits = Math.floor((areaR - areaL + gap) / (minW + gap));
-  const maxDrawn = Math.max(2, Math.min(MAX_DRAWN, fits));
-  const drawnCount = d.nodeCount > maxDrawn ? maxDrawn - 1 : d.nodeCount;
-  const hiddenNodes = d.nodeCount - drawnCount;
-  const slots = drawnCount + (hiddenNodes > 0 ? 1 : 0);
-  // Two sites: a wider gap before the first server of site B, when it is drawn.
-  const splitAt = isTwoSites(config) ? serversAtA(config) : Infinity;
-  const siteGap = splitAt < slots ? gap * 2 : 0;
-  const nodeW = Math.min(240, (areaR - areaL - gap * (slots - 1) - siteGap) / slots);
-  const rowX0 = areaL + (areaR - areaL - (nodeW * slots + gap * (slots - 1) + siteGap)) / 2;
-  const slotX = (i: number) => rowX0 + i * (nodeW + gap) + (i >= splitAt ? siteGap : 0);
   const rows: TopoRow[] = [
     ...uplinks.map((l) => ({
       label: linkLabel(l),
@@ -584,7 +786,7 @@ export function buildTopology(
   const stacked = nodeW < 150;
   const nodeH = 40 + (stacked ? 12 : 0) + rows.length * ROW_H + 6;
   const portX = (x: number, w: number, i: number, n: number) => x + ((i + 1) * w) / (n + 1);
-  const nodes: TopoNode[] = allHosts.slice(0, drawnCount).map((h, i) => {
+  const nodes: TopoNode[] = ordered.slice(0, drawnCount).map((h, i) => {
     const x = slotX(i);
     return {
       id: `node${h.index}`,
@@ -616,7 +818,7 @@ export function buildTopology(
       w: nodeW,
       h: nodeH,
       title: t.moreNodes(hiddenNodes),
-      sub: `… ${allHosts.at(-1)!.hostname}`,
+      sub: `… ${ordered.at(-1)!.hostname}`,
       tone: 'muted',
       dashed: true,
       rows: [],
@@ -713,15 +915,21 @@ export function buildTopology(
   let y = bottom + 16 + band;
   const center = (n: TopoNode) => n.x + n.w / 2;
 
-  // Two sites: a label under each site's servers; the 'more' box belongs to site B.
+  // Two rooms: each room's servers span; narrow, a label under them (wide draws the rooms as
+  // areas). The 'more' box belongs to room B.
   const siteSpans: { x: number; w: number }[] = [];
-  if (isTwoSites(config)) {
+  if (twoRooms) {
     ([0, 1] as const).forEach((site) => {
-      const group = nodes.filter((n, i) => (i >= splitAt || n.id === 'more' ? 1 : 0) === site);
-      if (!group.length) return;
+      const group = nodes.filter((_, i) => slotSite(i) === site);
+      if (!group.length) {
+        if (emptyRoom === siteRoom(site))
+          siteSpans[site] = { x: site === 0 ? areaL : areaR - EMPTY_W, w: EMPTY_W };
+        return;
+      }
       const x = group[0]!.x;
       const w = group.at(-1)!.x + group.at(-1)!.w - x;
       siteSpans[site] = { x, w };
+      if (wide) return;
       boxes.push({
         id: `site-${site}`,
         x,
@@ -733,16 +941,17 @@ export function buildTopology(
         steps: ['cluster'],
       });
     });
-    y = bottom + 30 + band;
+    if (!wide) y = bottom + 30 + band;
   }
 
   if (plan.mesh) {
     const mesh = plan.mesh;
     const np = mesh.ports.length;
-    const pairs = mesh.cabling.filter((c) => c.a.node <= drawnCount && c.b.node <= drawnCount);
+    const drawnAt = (node: number) => drawnNodes.find((n) => n.id === `node${node}`);
+    const pairs = mesh.cabling.filter((c) => drawnAt(c.a.node) && drawnAt(c.b.node));
     pairs.forEach((c, i) => {
-      const a = drawnNodes[c.a.node - 1]!;
-      const b = drawnNodes[c.b.node - 1]!;
+      const a = drawnAt(c.a.node)!;
+      const b = drawnAt(c.b.node)!;
       const ax = portX(a.x, a.w, Math.max(0, mesh.ports.indexOf(c.a.port)), np);
       const bx = portX(b.x, b.w, Math.max(0, mesh.ports.indexOf(c.b.port)), np);
       const ty = bottom + band + 14 + i * 10;
@@ -803,14 +1012,16 @@ export function buildTopology(
     const r = nodes.at(-1)!;
     return { x: l.x, w: r.x + r.w - l.x };
   };
+  /** Under the servers of a room (two rooms), else under all of them. */
+  const roomSpan = (room: 'a' | 'b') => siteSpans[roomSite(room)] ?? span();
 
   /** The Ceph box: the OSDs of each server in a cell under it, then the pool. */
   const cephBox = (at: number, title?: string): TopoBox => {
     const cap = cephCapacity(config);
     const { x, w } = span();
-    const cells: TopoCell[] = nodes.map((n, i) => {
+    const cells: TopoCell[] = nodes.map((n) => {
       if (n.id === 'more') return { x: n.x + 6, w: n.w - 12, text: '…' };
-      const layout = osdLayout(config, i + 1);
+      const layout = osdLayout(config, Number(n.id.slice(4)));
       return {
         x: n.x + 6,
         w: n.w - 12,
@@ -941,7 +1152,7 @@ export function buildTopology(
     }
   } else if (storage.primary === 'shared-block' || storage.primary === 'shared-file') {
     const block = storage.primary === 'shared-block';
-    const { x, w } = span();
+    const { x, w } = roomSpan(storageRoom(config));
     const by = y + 22;
     boxes.push({
       id: 'shared-storage',
@@ -959,19 +1170,35 @@ export function buildTopology(
     const paths = block ? Math.min(storage.multipathPaths, 2) : 1;
     const main = storages.find((p) => p.main);
     if (main && switchedIds.has(main.id)) switchedBoxes.push(boxes.at(-1)!);
-    else
+    else {
+      // Under one room's servers only: the others reach it along a bus per path.
+      const all = w >= span().w;
       drawnNodes.forEach((n) => {
         for (let p = 0; p < paths; p++) {
           const px = center(n) + (p - (paths - 1) / 2) * 10;
           edges.push({
             id: `${n.id}-san-${p}`,
-            d: `M${px} ${bottom} V${by}`,
+            d: `M${px} ${bottom} V${all ? by : y + 6 + p * 6}`,
             tone: 'storage',
             width: 1.5,
             steps: ['storage'],
           });
         }
       });
+      if (!all)
+        for (let p = 0; p < paths; p++) {
+          const off = (p - (paths - 1) / 2) * 10;
+          const busY = y + 6 + p * 6;
+          const xs = [...drawnNodes.map((n) => center(n) + off), x + w / 2 + off];
+          edges.push({
+            id: `shared-bus-${p}`,
+            d: `M${Math.min(...xs)} ${busY} H${Math.max(...xs)} M${x + w / 2 + off} ${busY} V${by}`,
+            tone: 'storage',
+            width: 1.5,
+            steps: ['storage'],
+          });
+        }
+    }
     y = by + 40 + 14;
   }
 
@@ -1008,7 +1235,7 @@ export function buildTopology(
           ? cephBox(at, t.extraCephTitle(p.id, d.nodeCount))
           : {
               id: `extra-${p.index}`,
-              ...span(),
+              ...roomSpan(extraRoom(config, p.index!)),
               y: at,
               h: 40,
               title: t.extraTitle(ex.kinds[p.kind as 'shared-file' | 'shared-block'], p.id),
@@ -1105,7 +1332,38 @@ export function buildTopology(
     });
   }
 
-  const sideBottom = Math.max(0, ...boxes.map((b) => b.y + b.h));
+  // ---- Rooms as areas (wide): A, or A and B split between their servers, from the frame
+  // top down to the last part standing in them. The metro witness stands outside, below.
+  if (wide) {
+    const banded = new Set(bandGroups.flatMap((g) => g.boxes));
+    const inRooms = [...nodes, ...boxes.filter((b) => !banded.has(b) && b.id !== 'san-witness')];
+    const roomBottom = Math.max(...inRooms.map((b) => b.y + (b.h || 14))) + ROOM_PAD;
+    const h = roomBottom - roomTop;
+    const left = PAD - ROOM_PAD;
+    const right = W - PAD + ROOM_PAD;
+    const label = (site: 0 | 1) => {
+      const count = serversAt(config, site).length;
+      return count
+        ? t.siteLabel(siteName(config, site), count)
+        : t.failure.site.name(siteName(config, site));
+    };
+    if (twoRooms && splitX !== undefined)
+      rooms.push(
+        { id: 'room-a', x: left, y: roomTop, w: splitX - 4 - left, h, label: label(0) },
+        { id: 'room-b', x: splitX + 4, y: roomTop, w: right - splitX - 4, h, label: label(1) },
+      );
+    else
+      rooms.push({
+        id: `room-${soleRoom}`,
+        x: left,
+        y: roomTop,
+        w: right - left,
+        h,
+        label: label(roomSite(soleRoom)),
+      });
+  }
+
+  const sideBottom = Math.max(0, ...boxes.map((b) => b.y + b.h), ...rooms.map((r) => r.y + r.h));
   const height = Math.max(y + 8, bottom + 24, sideBottom + 12);
 
   // The legend lists (and filters by) only the traffic something in the drawing carries.
@@ -1123,21 +1381,28 @@ export function buildTopology(
       ? simulateFailure(config, plan, failureScenario, locale)
       : undefined;
   const sc = failure?.scenario;
-  if (failure && sc?.kind === 'switch') {
-    const f = sc.index;
-    Object.assign(switches[f]!, { failed: true, sub: t.failure.failedSub });
+  // The switches the failure takes down: the one simulated, or those in the failed room.
+  const failedRoom = sc?.kind === 'site' ? siteRoom(sc.site) : null;
+  const downSwitches =
+    sc?.kind === 'switch'
+      ? [sc.index]
+      : failedRoom
+        ? switches.map((_, i) => i).filter((i) => switchRoom(config, i) === failedRoom)
+        : [];
+  if (failure && downSwitches.length) {
+    const all = downSwitches.length === switches.length;
+    for (const f of downSwitches)
+      Object.assign(switches[f]!, { failed: true, sub: t.failure.failedSub });
     const cut = new Set<string>(['isl']);
-    if (f === QDEVICE_SWITCH) cut.add('qdevice-link');
-    if (f === backupSwitch(config)) for (const b of backups) cut.add(`${b.id}-link`);
-    if (f === 0) for (const b of dual) cut.add(`${b.id}-link-a`);
-    if (f === switches.length - 1) cut.add('qdevice-link-b');
-    const down = (link?: string) => link !== undefined && failure.links[link] === 'down';
+    for (const l of hostLinks) if (downSwitches.includes(l.target)) cut.add(l.id);
+    const down = (link?: string) => link !== undefined && (all || failure.links[link] === 'down');
     for (const e of edges)
-      if (cut.has(e.id) || e.id.startsWith(`sw${f}-`) || down(e.link)) e.failed = true;
+      if (cut.has(e.id) || downSwitches.some((f) => e.id.startsWith(`sw${f}-`)) || down(e.link))
+        e.failed = true;
     for (const j of junctions) if (down(j.link)) j.failed = true;
-    // A host on this switch only (the QDevice, the backup server) is out of reach: red too,
-    // and so is the offsite copy the backup server feeds (all backup hosts share one switch):
-    // no new copies reach it.
+    // A host on these switches only (the QDevice, the backup server) is out of reach: red
+    // too, and so is the offsite copy the backup server feeds (all backup hosts share one
+    // switch): no new copies reach it.
     for (const b of boxes) {
       // Out of reach only when every link it has is down (a second NIC keeps it on).
       const own = edges.filter((e) => e.id === `${b.id}-link` || e.id.startsWith(`${b.id}-link-`));
@@ -1150,12 +1415,26 @@ export function buildTopology(
     for (const lane of lanes) {
       const link = uplinks.find((l) => l.name === lane.link);
       if (!link) continue;
-      if (failure.links[link.name] === 'down') {
+      if (down(link.name)) {
         lane.failed = true;
         lane.detail = t.failure.laneDown;
       } else if (failure.links[link.name] === 'degraded')
         lane.detail = degradedDetail(failure.left[link.name]!, link.members.length);
     }
+  }
+  // A room failure takes the hosts standing in it, and the offsite copy they feed.
+  if (failure && failedRoom) {
+    for (const b of hosts) {
+      if (placeOf(b) !== failedRoom) continue;
+      Object.assign(b, { failed: true, sub: t.failure.failedNode });
+      for (const e of edges)
+        if (e.id === `${b.id}-link` || e.id.startsWith(`${b.id}-link-`)) e.failed = true;
+      if (!backups.includes(b)) continue;
+      for (const e of edges) if (e.id === 'offsite-sync') e.failed = true;
+      if (offsite && !offsite.failed)
+        Object.assign(offsite, { failed: true, sub: t.failure.syncStoppedSub });
+    }
+    for (const r of rooms) if (r.id === `room-${failedRoom}`) r.failed = true;
   }
   // Everything else the failure takes down (lostParts): servers, ports, storage, paths.
   if (failure) {
@@ -1211,8 +1490,8 @@ export function buildTopology(
     if (ceph) {
       if (gone.has('ceph')) ceph.failed = true;
       for (const o of lost.osds) {
-        const cell = ceph.cells?.[o.node - 1];
-        if (cell && nodes.some((n) => drawnNo(n.id) === o.node)) cell.failed = true;
+        const cell = ceph.cells?.[nodes.findIndex((n) => drawnNo(n.id) === o.node)];
+        if (cell) cell.failed = true;
       }
     }
     /** A storage's own cables to the switches go with it. */
@@ -1224,6 +1503,7 @@ export function buildTopology(
     if (shared && gone.has('shared')) {
       shared.failed = true;
       cablesOf('shared-storage');
+      for (const e of edges) if (e.id.startsWith('shared-bus-')) e.failed = true;
     }
     for (const side of ['a', 'b'] as const) {
       const array = box(`san-${side}`);
@@ -1274,6 +1554,7 @@ export function buildTopology(
   return {
     width: W,
     height,
+    rooms,
     wide,
     boxes,
     nodes,

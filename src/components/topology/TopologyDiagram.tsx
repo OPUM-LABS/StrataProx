@@ -14,6 +14,7 @@ import {
   type TopoLane,
   type TopoNode,
   type TopoPort,
+  type TopoRoom,
   type TopoRow,
 } from '../../engine/topology.ts';
 
@@ -164,6 +165,9 @@ export function TopologyDiagram({ focus = null, layoutWidth }: Props) {
         }}
         onPointerLeave={() => setHoverLink(null)}
       >
+        {topo.rooms.map((r) => (
+          <RoomFrame key={r.id} room={r} dim={highlighting} />
+        ))}
         <g fill="none" strokeLinecap="round">
           {topo.edges.map((e) => (
             <g
@@ -210,6 +214,9 @@ export function TopologyDiagram({ focus = null, layoutWidth }: Props) {
           />
         ))}
 
+        {topo.rooms.map((r) => (
+          <RoomLabel key={r.id} room={r} dim={highlighting} />
+        ))}
         {topo.boxes.map((b) => (
           <Box key={b.id} box={b} className={shade(b)} />
         ))}
@@ -296,6 +303,57 @@ export function TopologyDiagram({ focus = null, layoutWidth }: Props) {
         </div>
       </figcaption>
     </figure>
+  );
+}
+
+const ROOM_FILL = {
+  normal: 'fill-slate-50 dark:fill-slate-900',
+  failed: 'fill-red-50 dark:fill-red-950',
+};
+
+/** A room (v1.14): a framed area behind what stands in it. */
+function RoomFrame({ room: r, dim }: { room: TopoRoom; dim: boolean }) {
+  return (
+    <rect
+      x={r.x}
+      y={r.y}
+      width={r.w}
+      height={r.h}
+      rx={8}
+      className={`transition-opacity duration-300 ${dim ? 'opacity-40' : ''} ${
+        r.failed
+          ? `${ROOM_FILL.failed} stroke-red-600 dark:stroke-red-400`
+          : `${ROOM_FILL.normal} stroke-slate-300 dark:stroke-slate-700`
+      }`}
+      strokeWidth={r.failed ? 1.5 : 1}
+      strokeDasharray={r.dashed || r.failed ? '5 4' : undefined}
+    />
+  );
+}
+
+/** The room's name in its top left corner, on a tag over the cables that cross it. */
+function RoomLabel({ room: r, dim }: { room: TopoRoom; dim: boolean }) {
+  const label = fit(r.label, r.w - 20, 5.4);
+  return (
+    <g className={`transition-opacity duration-300 ${dim ? 'opacity-40' : ''}`}>
+      <rect
+        x={r.x + 5}
+        y={r.y + 3}
+        width={label.length * 5.4 + 10}
+        height={14}
+        rx={3}
+        className={r.failed ? ROOM_FILL.failed : ROOM_FILL.normal}
+      />
+      <text
+        x={r.x + 10}
+        y={r.y + 13}
+        className={`text-[10px] font-semibold ${
+          r.failed ? 'fill-red-700 dark:fill-red-300' : SUBTEXT
+        }`}
+      >
+        {label}
+      </text>
+    </g>
   );
 }
 

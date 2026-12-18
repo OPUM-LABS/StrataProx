@@ -7,7 +7,7 @@ import { evaluate } from '../src/engine/rulesEngine.ts';
 import { buildTopology } from '../src/engine/topology.ts';
 import { changeBlockProtocol, newExtraStorage } from '../src/model/extraStorage.ts';
 import type { ExtraKind, ProjectConfig } from '../src/model/schema.ts';
-import { cleanConfig, type DeepPartial } from './helpers.ts';
+import { cleanConfig, splitRooms, type DeepPartial } from './helpers.ts';
 
 /** A plan with extra storages added as the wizard adds them. */
 const plan = (patch: DeepPartial<ProjectConfig>, kinds: ExtraKind[]) => {
@@ -19,7 +19,7 @@ const fc = { storage: { primary: 'shared-block' as const, sharedBlockProtocol: '
 const iscsi = {
   storage: { primary: 'shared-block' as const, sharedBlockProtocol: 'iscsi' as const },
 };
-const twoSites = { cluster: { nodeCount: 4, sites: { mode: 'two' as const, inA: 2 } } };
+const twoSites = { cluster: { nodeCount: 4 }, rooms: splitRooms(2, 2) };
 
 const steps = (c: ProjectConfig) => generateChecklist(c);
 const step = (c: ProjectConfig, id: string) => steps(c).find((s) => s.id === id);
@@ -143,8 +143,8 @@ describe('extra storages in the failure simulation (v1.13 item 5)', () => {
     expect(s.lost.storage).toEqual(expect.arrayContaining(['shared', 'extra-0', 'extra-1']));
     expect(s.lost.extraPaths).toEqual({ nas: [3, 4], san2: [3, 4] });
     const texts = s.effects.map((e) => e.text).join('\n');
-    expect(texts).toContain('nas stands at site A: what it holds');
-    expect(texts).toContain('san2 stands at site A: the guests with disks on it stop');
+    expect(texts).toContain('nas stands in room A: what it holds');
+    expect(texts).toContain('san2 stands in room A: the guests with disks on it stop');
     const topo = buildTopology(c, planNetwork(c), 'en', { failure: s.scenario });
     const failed = new Set([...topo.boxes, ...topo.edges].filter((x) => x.failed).map((x) => x.id));
     // The NAS hangs off the switches: its own cables go red; the FC SAN's wiring too.

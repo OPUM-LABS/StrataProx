@@ -49,6 +49,7 @@ export const common = {
     pbs: 'Proxmox Backup Server: keeps deduplicated backups of your VMs that it can verify.',
     offsite:
       'A further copy of the backups in another building, so a fire or ransomware cannot destroy both.',
+    room: 'A place with its own power and fire protection: a server room, a rack room or a building. Whatever stands in a room fails with it.',
     sdn: 'Software-defined networking: guest networks (zones, VNets) managed for the whole cluster in the web interface.',
   },
   /** Opens the explanation of a term. */
@@ -71,6 +72,7 @@ export const common = {
     fullMesh: 'Full mesh',
     pbs: 'PBS',
     offsite: 'Offsite copy',
+    room: 'Room',
     sdn: 'SDN',
   },
   termAria: (term: string) => `What is ${term}?`,

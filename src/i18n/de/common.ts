@@ -37,6 +37,7 @@ export const common: Translation<typeof en> = {
     pbs: 'Proxmox Backup Server: hält deduplizierte Backups deiner VMs, die er prüfen kann.',
     offsite:
       'Eine weitere Kopie der Backups in einem anderen Gebäude, damit Feuer oder Ransomware nicht beide zerstören.',
+    room: 'Ein Ort mit eigener Stromversorgung und eigenem Brandschutz: ein Serverraum, ein Rack-Raum oder ein Gebäude. Was in einem Raum steht, fällt mit ihm aus.',
     sdn: 'Software-defined Networking: Gastnetze (Zonen, VNets) für den ganzen Cluster in der Weboberfläche verwaltet.',
   },
   termsLabel: 'Erklärt:',
@@ -57,6 +58,7 @@ export const common: Translation<typeof en> = {
     fullMesh: 'Full Mesh',
     pbs: 'PBS',
     offsite: 'Externe Kopie',
+    room: 'Raum',
     sdn: 'SDN',
   },
   termAria: (term) => `Was ist ${term}?`,

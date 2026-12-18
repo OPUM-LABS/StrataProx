@@ -46,6 +46,7 @@ export interface ProjectState extends ProjectData {
   updateOperations: (patch: Partial<Config['operations']>) => void;
   updateSecurity: (patch: Partial<Config['security']>) => void;
   updateNotifications: (patch: Partial<Config['notifications']>) => void;
+  updateRooms: (patch: Partial<Config['rooms']>) => void;
   updateNetwork: (
     patch: Partial<Omit<Config['network'], 'nicGroups' | 'switch' | 'addressing'>>,
   ) => void;
@@ -164,6 +165,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             setConfig((c) => ({ ...c, security: { ...c.security, ...patch } })),
           updateNotifications: (patch) =>
             setConfig((c) => ({ ...c, notifications: { ...c.notifications, ...patch } })),
+          updateRooms: (patch) => setConfig((c) => ({ ...c, rooms: { ...c.rooms, ...patch } })),
           updateNetwork: (patch) =>
             setConfig((c) => ({ ...c, network: { ...c.network, ...patch } })),
           updateSwitch: (patch) =>

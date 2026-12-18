@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildChangePlan, diffProjects } from '../src/engine/changePlan.ts';
 import type { ProjectConfig, SanProtocol } from '../src/model/schema.ts';
-import { cleanConfig } from './helpers.ts';
+import { cleanConfig, splitRooms } from './helpers.ts';
 
 const NOW = '2026-12-18T10:00:00Z';
 const san = (sharedBlockProtocol: SanProtocol, metro = false, nodeCount = 4) =>
@@ -79,7 +79,7 @@ describe('the enterprise SAN on a running cluster (v1.12 item 6)', () => {
   it('splits a cluster onto two sites: latency, servers moved one at a time, preference', () => {
     const before = san('fc', true);
     const target = structuredClone(before);
-    target.cluster.sites = { mode: 'two', inA: 2, names: ['', ''] };
+    target.rooms = { ...target.rooms, ...splitRooms(2, 2) };
     expect(diffProjects(before, target).items).toContainEqual({
       kind: 'sites',
       split: true,
@@ -103,9 +103,9 @@ describe('the enterprise SAN on a running cluster (v1.12 item 6)', () => {
 
   it('moves only the servers whose site changes', () => {
     const before = san('fc', true);
-    before.cluster.sites = { mode: 'two', inA: 2, names: ['', ''] };
+    before.rooms = { ...before.rooms, ...splitRooms(2, 2) };
     const target = structuredClone(before);
-    target.cluster.sites.inA = 3;
+    target.rooms.servers[2] = 'a';
     expect(ids(before, target).filter((id) => id.startsWith('change.sites.move'))).toEqual([
       'change.sites.move.pve3',
     ]);

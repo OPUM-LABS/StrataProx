@@ -18,6 +18,12 @@ export const backup = {
     detail:
       'If the cluster or its storage is lost, the backups go with it, exactly when you need them. Run PBS on separate hardware, or at least sync its datastore to a remote PBS.',
   },
+  'backup.offsite-building': {
+    label: 'The offsite copy is outside the building',
+    title: 'Offsite copy in the same building',
+    detail:
+      'The offsite copy stands in another room of the same building: it survives a fire in the server room, but not one that takes the building, nor a flood or a break-in there. A copy outside the building (another site or a provider) covers that.',
+  },
   'backup.no-offsite': {
     label: 'Offsite copy (3-2-1)',
     title: 'No offsite backup copy',

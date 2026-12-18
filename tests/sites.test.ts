@@ -5,12 +5,13 @@ import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { qdeviceGuide } from '../src/engine/qdeviceGuide.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { buildTopology } from '../src/engine/topology.ts';
-import { serversAt, siteName, siteOf } from '../src/model/derive.ts';
-import { ProjectConfigSchema, type ProjectConfig } from '../src/model/schema.ts';
-import { cleanConfig } from './helpers.ts';
+import { isTwoSites, serversAt, siteName, siteOf } from '../src/model/derive.ts';
+import { createDefaultProject } from '../src/model/defaults.ts';
+import { ProjectConfigSchema, ProjectDataSchema, type ProjectConfig } from '../src/model/schema.ts';
+import { cleanConfig, splitRooms } from './helpers.ts';
 import type { DeepPartial } from './helpers.ts';
 
-/** A SAN cluster on two sites: `a` servers at site A, `b` at site B. */
+/** A SAN cluster on two sites: `a` servers in room A, `b` in room B. */
 const sites = (a: number, b: number, patch: DeepPartial<ProjectConfig> = {}) =>
   cleanConfig({
     ...patch,
@@ -18,9 +19,9 @@ const sites = (a: number, b: number, patch: DeepPartial<ProjectConfig> = {}) =>
       deployment: 'cluster',
       nodeCount: a + b,
       haRequired: true,
-      sites: { mode: 'two', inA: a },
       ...patch.cluster,
     },
+    rooms: { ...splitRooms(a, b), ...patch.rooms },
     storage: {
       primary: 'shared-block',
       sharedBlockProtocol: 'fc',
@@ -34,10 +35,24 @@ const siteDown = (c: ProjectConfig, site: 0 | 1) =>
   simulateFailure(c, planNetwork(c), { kind: 'site', site });
 
 describe('two sites (v1.12 item 5)', () => {
-  it('loads older projects as one site, and splits the servers by count', () => {
-    const raw = structuredClone(cleanConfig()) as { cluster: Record<string, unknown> };
-    delete raw.cluster.sites;
-    expect(ProjectConfigSchema.parse(raw).cluster.sites.mode).toBe('one');
+  it('loads the sites of older projects as rooms, and puts each server in its room', () => {
+    const old = (sites: unknown) => {
+      const config = structuredClone(cleanConfig({ cluster: { nodeCount: 5 } })) as Record<
+        string,
+        unknown
+      >;
+      delete config.rooms;
+      (config.cluster as Record<string, unknown>).sites = sites;
+      return ProjectDataSchema.parse({ ...createDefaultProject(), config }).config;
+    };
+    const one = old({ mode: 'one', inA: 1, names: ['', ''] });
+    expect(one.rooms.servers).toEqual([]);
+    expect(isTwoSites(one)).toBe(false);
+    const two = old({ mode: 'two', inA: 3, names: ['RZ Nord', 'RZ Süd'] });
+    expect(two.rooms.servers).toEqual(['a', 'a', 'a', 'b', 'b']);
+    expect(two.rooms.switches).toEqual(['a', 'b']);
+    expect(two.rooms.names).toEqual(['RZ Nord', 'RZ Süd', '', '']);
+    expect('sites' in two.cluster).toBe(false);
     const c = sites(3, 2);
     expect(serversAt(c, 0)).toEqual([1, 2, 3]);
     expect(serversAt(c, 1)).toEqual([4, 5]);
@@ -60,7 +75,7 @@ describe('two sites (v1.12 item 5)', () => {
     expect(siteDown(c, 1).verdict).toBe('outage');
     const h = hit(c, 'quorum.site-loss')!;
     expect(h.severity).toBe('critical');
-    expect(h.title).toBe('Losing either site stops the cluster');
+    expect(h.title).toBe('Losing either room stops the cluster');
     expect(hit(c, 'quorum.even-no-qdevice')).toBeUndefined();
   });
 
@@ -70,12 +85,12 @@ describe('two sites (v1.12 item 5)', () => {
     const a = siteDown(c, 0);
     expect(a.verdict).toBe('outage');
     expect(a.effects.map((e) => e.text).join(' ')).toContain('Only 2 votes remain');
-    expect(hit(c, 'quorum.site-loss')!.title).toBe('Losing site A stops the cluster');
+    expect(hit(c, 'quorum.site-loss')!.title).toBe('Losing room A stops the cluster');
   });
 
-  it('a metro pair carries on with its witness; a single array at site A does not', () => {
+  it('a metro pair carries on with its witness; a single array in room A does not', () => {
     const c = sites(2, 2, { cluster: { qdevice: 'available' } });
-    expect(siteDown(c, 0).effects.some((e) => /site B carries on alone/.test(e.text))).toBe(true);
+    expect(siteDown(c, 0).effects.some((e) => /room B carries on alone/.test(e.text))).toBe(true);
     const noWitness = sites(2, 2, {
       cluster: { qdevice: 'available' },
       storage: { sanMirror: { mode: 'metro', vendor: 'other', witness: false } },
@@ -101,12 +116,13 @@ describe('two sites (v1.12 item 5)', () => {
   it('offers both sites as failures and marks one red in the diagram', () => {
     const c = sites(2, 2, { cluster: { qdevice: 'available' } });
     const labels = failureOptions(c, planNetwork(c)).map((o) => o.label);
-    expect(labels).toEqual(expect.arrayContaining(['Site A fails', 'Site B fails']));
+    expect(labels).toEqual(expect.arrayContaining(['Room A fails', 'Room B fails']));
     const t = buildTopology(c, undefined, 'en', { failure: { kind: 'site', site: 1 } });
     expect(t.nodes.filter((n) => n.failed).map((n) => n.id)).toEqual(['node3', 'node4']);
     expect(t.boxes.find((b) => b.id === 'san-b')!.failed).toBe(true);
     expect(t.boxes.find((b) => b.id === 'san-a')!.failed).toBeUndefined();
-    expect(t.boxes.find((b) => b.id === 'site-1')!.tone).toBe('danger');
+    expect(t.rooms.find((r) => r.id === 'room-b')!.failed).toBe(true);
+    expect(t.rooms.find((r) => r.id === 'room-a')!.failed).toBeUndefined();
   });
 
   it('draws each array under its own site, with the site gap between them', () => {
@@ -119,52 +135,56 @@ describe('two sites (v1.12 item 5)', () => {
     expect(node('node3').x - (node('node2').x + node('node2').w)).toBeGreaterThan(
       node('node2').x - (node('node1').x + node('node1').w),
     );
-    expect(t.boxes.find((x) => x.id === 'site-0')!.title).toBe('Site A · 2 servers');
+    const room = t.rooms.find((r) => r.id === 'room-a')!;
+    expect(room.label).toBe('Room A · 2 servers');
+    // The frame of room A ends between the rooms' servers.
+    expect(room.x + room.w).toBeGreaterThan(node('node2').x + node('node2').w);
+    expect(room.x + room.w).toBeLessThan(node('node3').x);
   });
 
   it('checks the latency between the sites and prefers each site’s own array', () => {
     const steps = generateChecklist(sites(2, 2, { cluster: { qdevice: 'available' } }));
     const latency = steps.find((s) => s.id === 'cluster.sites-latency')!;
-    expect(latency.commands).toMatch(/^ping -c 100 -i 0\.2 \S+ +# on pve1, to pve3 at site B/);
+    expect(latency.commands).toMatch(/^ping -c 100 -i 0\.2 \S+ +# on pve1, to pve3 in room B/);
     expect(steps.find((s) => s.id === 'storage.metro-arrays')!.detail).toContain(
-      'pve1, pve2 the array at site A, pve3, pve4 the one at site B',
+      'pve1, pve2 the array in room A, pve3, pve4 the one in room B',
     );
-    expect(steps.find((s) => s.id === 'cluster.qdevice')!.detail).toContain('third site');
+    expect(steps.find((s) => s.id === 'cluster.qdevice')!.detail).toContain('third room');
     const one = generateChecklist(cleanConfig());
     expect(one.some((s) => s.id === 'cluster.sites-latency')).toBe(false);
   });
 
   it('names the sites where the plan says which site', () => {
-    const raw = structuredClone(cleanConfig()) as { cluster: { sites: Record<string, unknown> } };
-    delete raw.cluster.sites.names;
-    expect(ProjectConfigSchema.parse(raw).cluster.sites.names).toEqual(['', '']);
+    const raw = structuredClone(cleanConfig()) as { rooms: Record<string, unknown> };
+    delete raw.rooms.names;
+    expect(ProjectConfigSchema.parse(raw).rooms.names).toEqual(['', '', '', '']);
 
     const c = sites(3, 2, { storage: { sanMirror: { mode: 'single' } } });
-    c.cluster.sites.names = ['RZ Nord', ' '];
+    c.rooms.names = ['RZ Nord', ' ', '', ''];
     expect(siteName(c, 0)).toBe('RZ Nord');
     expect(siteName(c, 1)).toBe('B');
-    expect(hit(c, 'quorum.site-loss')!.title).toBe('Losing site RZ Nord stops the cluster');
-    expect(hit(c, 'storage.sites-single-array')!.detail).toContain('site RZ Nord in this plan');
-    expect(failureOptions(c, planNetwork(c)).map((o) => o.label)).toContain('Site RZ Nord fails');
+    expect(hit(c, 'quorum.site-loss')!.title).toBe('Losing room RZ Nord stops the cluster');
+    expect(hit(c, 'storage.sites-single-array')!.detail).toContain('room RZ Nord in this plan');
+    expect(failureOptions(c, planNetwork(c)).map((o) => o.label)).toContain('Room RZ Nord fails');
     const effects = siteDown(c, 0)
       .effects.map((e) => e.text)
       .join(' ');
-    expect(effects).toContain('Site RZ Nord is down');
-    expect(effects).toContain('stands at site RZ Nord');
+    expect(effects).toContain('Room RZ Nord is down');
+    expect(effects).toContain('stands in room RZ Nord');
     const t = buildTopology(c, undefined, 'en', { width: 1000 });
-    expect(t.boxes.find((x) => x.id === 'site-0')!.title).toBe('Site RZ Nord · 3 servers');
+    expect(t.rooms.find((r) => r.id === 'room-a')!.label).toBe('Room RZ Nord · 3 servers');
     const latency = generateChecklist(c).find((x) => x.id === 'cluster.sites-latency')!;
-    expect(latency.commands).toContain('at site B');
+    expect(latency.commands).toContain('in room B');
   });
 
   it('accepts only plain text as a site name', () => {
     const c = cleanConfig();
     const bad = structuredClone(c);
-    bad.cluster.sites.names = ['RZ; rm -rf', ''];
+    bad.rooms.names = ['RZ; rm -rf', '', '', ''];
     expect(ProjectConfigSchema.safeParse(bad).success).toBe(false);
-    bad.cluster.sites.names = ['Gebäude 2 (Süd)', 'x'.repeat(25)];
+    bad.rooms.names = ['Gebäude 2 (Süd)', 'x'.repeat(25), '', ''];
     expect(ProjectConfigSchema.safeParse(bad).success).toBe(false);
-    bad.cluster.sites.names = ['Gebäude 2 (Süd)', 'DC-South/R1'];
+    bad.rooms.names = ['Gebäude 2 (Süd)', 'DC-South/R1', 'Technik', 'Außenstelle'];
     expect(ProjectConfigSchema.safeParse(bad).success).toBe(true);
   });
 
@@ -174,7 +194,7 @@ describe('two sites (v1.12 item 5)', () => {
     });
     const h = hit(c, 'storage.sites-sas')!;
     expect(h.severity).toBe('critical');
-    expect(h.detail).toContain('cannot reach the SAN at site A');
+    expect(h.detail).toContain('cannot reach the SAN in room A');
     expect(hit(c, 'storage.sites-single-array')).toBeUndefined();
 
     const fc = sites(2, 2, {
@@ -188,6 +208,7 @@ describe('two sites (v1.12 item 5)', () => {
             sanPortSpeed: '12G',
             multipathPaths: 2,
             content: ['images'],
+            room: 'a',
           },
         ],
       },

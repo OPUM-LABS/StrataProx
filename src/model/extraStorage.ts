@@ -88,6 +88,7 @@ export function newExtraStorage(config: ProjectConfig, kind: ExtraKind): ExtraSt
     sanPortSpeed: '32G',
     multipathPaths: 2,
     content: [...DEFAULT_CONTENT[kind]],
+    room: 'a',
   };
 }
 

@@ -3,11 +3,13 @@ import type { Locale } from '../i18n/types.ts';
 import {
   SAN_PORT_SPEEDS,
   type HbaProtocol,
+  type QdeviceRoom,
   type MetroVendor,
   type NicSpeed,
   type ProjectConfig,
   type SanPortSpeed,
   type SanProtocol,
+  type ServerRoom,
 } from './schema.ts';
 import { fullMeshInEffect } from './inactive.ts';
 import { hasCeph } from './extraStorage.ts';
@@ -107,31 +109,92 @@ export const METRO_NAMES: Record<
   other: null,
 };
 
-/** A cluster on two sites: at least two servers, at least one at each site. */
-export const isTwoSites = (config: ProjectConfig): boolean =>
-  config.cluster.deployment === 'cluster' &&
-  config.cluster.nodeCount >= 2 &&
-  config.cluster.sites.mode === 'two';
+// ---- Rooms (v1.14): where each part stands. A room has its own power and fire protection.
 
-/** Servers at site A, kept so that each site has at least one. */
-export const serversAtA = (config: ProjectConfig): number =>
-  Math.min(Math.max(1, config.cluster.sites.inA), config.cluster.nodeCount - 1);
-
-/** The site of a server (1-based): 0 for A, 1 for B; always 0 on one site. */
+/** The room of a server (1-based): 0 for A, 1 for B. */
 export const siteOf = (config: ProjectConfig, node: number): 0 | 1 =>
-  isTwoSites(config) && node > serversAtA(config) ? 1 : 0;
+  config.rooms.servers[node - 1] === 'b' ? 1 : 0;
 
-/** The servers (1-based) at a site. */
+/** The servers (1-based) in room A (0) or B (1). */
 export const serversAt = (config: ProjectConfig, site: 0 | 1): number[] =>
   Array.from({ length: config.cluster.nodeCount }, (_, i) => i + 1).filter(
     (n) => siteOf(config, n) === site,
   );
 
-export const SITE_LETTER = ['A', 'B'] as const;
+/** A cluster stretched over two rooms: servers in room A and in room B. */
+export const isTwoSites = (config: ProjectConfig): boolean =>
+  config.cluster.deployment === 'cluster' &&
+  config.cluster.nodeCount >= 2 &&
+  serversAt(config, 0).length > 0 &&
+  serversAt(config, 1).length > 0;
 
-/** A site as the plan names it: its own name, else its letter (`Site A`, `Standort A`). */
+export const SITE_LETTER = ['A', 'B'] as const;
+export const ROOM_LETTER = ['A', 'B', 'C', 'D'] as const;
+
+/** A room: A and B for the servers, C for the QDevice, `offsite` (D) for the offsite copy. */
+export type Room = 'a' | 'b' | 'c' | 'offsite';
+const ROOM_INDEX: Record<Room, number> = { a: 0, b: 1, c: 2, offsite: 3 };
+
+/** A room as the plan names it: its own name, else its letter (`A`, `B`, `C`, `D`). */
+export const roomName = (config: ProjectConfig, room: Room): string =>
+  config.rooms.names[ROOM_INDEX[room]]?.trim() || ROOM_LETTER[ROOM_INDEX[room]]!;
+/** Room A (0) or B (1) by name. */
 export const siteName = (config: ProjectConfig, site: 0 | 1): string =>
-  config.cluster.sites.names[site].trim() || SITE_LETTER[site];
+  roomName(config, site === 0 ? 'a' : 'b');
+
+const ROOM_OF_SITE = ['a', 'b'] as const;
+/** The room of a server site (0 = A, 1 = B). */
+export const siteRoom = (site: 0 | 1): 'a' | 'b' => ROOM_OF_SITE[site];
+/** The site of a server room. */
+export const roomSite = (room: 'a' | 'b'): 0 | 1 => (room === 'a' ? 0 : 1);
+
+/** The room of switch A (0) or B (1). */
+export const switchRoom = (config: ProjectConfig, index: number): ServerRoom =>
+  config.rooms.switches[index === 1 ? 1 : 0];
+/** The room of the main SAN or NAS (one array; a metro pair has one array in A and in B). */
+export const storageRoom = (config: ProjectConfig): ServerRoom => config.rooms.storage;
+/** The room of an extra NAS or SAN. */
+export const extraRoom = (config: ProjectConfig, index: number): ServerRoom =>
+  config.storage.extra[index]?.room ?? 'a';
+/** The room of the out-of-band switch. */
+export const oobRoom = (config: ProjectConfig): ServerRoom => config.rooms.oob;
+/** The room of the QDevice. */
+export const qdeviceRoom = (config: ProjectConfig): QdeviceRoom => config.rooms.qdevice;
+/**
+ * The room of the backup server: a remote PBS stands offsite (room D); none for a PBS in a VM
+ * (it runs on the servers) or without a backup.
+ */
+export function backupRoom(config: ProjectConfig): Room | null {
+  const { backup } = config;
+  if (backup.solution === 'none') return null;
+  const pbs = backup.solution === 'pbs' || backup.solution === 'pbs+veeam';
+  if (pbs && backup.pbsPlacement === 'remote') return 'offsite';
+  if (pbs && backup.pbsPlacement === 'vm' && backup.solution === 'pbs') return null;
+  return config.rooms.backup;
+}
+
+/** Whether something stands in room A or B: servers, a switch, storage or a host. */
+export function roomInUse(config: ProjectConfig, room: 'a' | 'b'): boolean {
+  const { storage } = config;
+  const switches = config.network.switch.redundantSwitches ? 2 : 1;
+  const shared = storage.primary === 'shared-block' || storage.primary === 'shared-file';
+  return (
+    serversAt(config, roomSite(room)).length > 0 ||
+    Array.from({ length: switches }, (_, i) => switchRoom(config, i)).includes(room) ||
+    (shared && (isMetro(storage) || storageRoom(config) === room)) ||
+    storage.extra.some(
+      (e) => (e.kind === 'shared-file' || e.kind === 'shared-block') && e.room === room,
+    ) ||
+    backupRoom(config) === room ||
+    (config.cluster.deployment === 'cluster' &&
+      config.cluster.qdevice === 'available' &&
+      qdeviceRoom(config) === room)
+  );
+}
+
+/** Rooms A and B both in use: a room can fail while the other carries on. */
+export const twoRoomsInUse = (config: ProjectConfig): boolean =>
+  roomInUse(config, 'a') && roomInUse(config, 'b');
 
 /** A SAN of two mirrored arrays (metro pair). Not over SAS: it is cabled to one array. */
 export const isMetro = (storage: ProjectConfig['storage']): boolean =>

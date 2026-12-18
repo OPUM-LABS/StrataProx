@@ -7,7 +7,14 @@ import {
   VCPU_HIGH,
   VCPU_NOTE,
 } from '../computeSizing.ts';
-import { isTwoSites, serversAt, siteName } from '../../model/derive.ts';
+import {
+  isTwoSites,
+  qdeviceRoom,
+  roomSite,
+  serversAt,
+  siteName,
+  siteRoom,
+} from '../../model/derive.ts';
 import { DOCS, type Rule } from './types.ts';
 
 export const clusterRules: Rule[] = [
@@ -15,13 +22,18 @@ export const clusterRules: Rule[] = [
     id: 'quorum.site-loss',
     category: 'quorum',
     step: 'cluster',
-    field: 'cluster.sites',
+    field: 'rooms.servers',
     docs: DOCS.qdevice,
     evaluate: ({ config, d, t }) => {
       if (!isTwoSites(config)) return null;
-      // The QDevice stands at a third site and keeps its vote when a site fails.
+      // A QDevice in room C keeps its votes when a room fails; one in a server room goes too.
+      const qdevice = d.hasQDevice ? qdeviceRoom(config) : null;
       const stops = ([0, 1] as const).filter(
-        (s) => d.expectedVotes - serversAt(config, s).length < d.quorum,
+        (s) =>
+          d.expectedVotes -
+            serversAt(config, s).length -
+            (qdevice === siteRoom(s) ? d.qdeviceVotes : 0) <
+          d.quorum,
       );
       const tt = t.cluster['quorum.site-loss'];
       if (stops.length === 2)
@@ -29,15 +41,28 @@ export const clusterRules: Rule[] = [
           severity: 'critical',
           title: tt.titleBoth,
           detail: d.hasQDevice ? tt.detailBoth : tt.detailBothNoQdevice,
-          inputs: { a: serversAt(config, 0).length, b: serversAt(config, 1).length },
+          inputs: {
+            a: serversAt(config, 0).length,
+            b: serversAt(config, 1).length,
+            qdevice: qdevice ?? 'none',
+          },
         };
       if (stops.length === 1) {
         const letter = siteName(config, stops[0]!);
         return {
           severity: config.cluster.haRequired ? 'warning' : 'info',
           title: tt.titleOne(letter),
-          detail: d.isEvenNodeCount ? tt.detailOne(letter) : tt.detailOneOdd(letter),
-          inputs: { a: serversAt(config, 0).length, b: serversAt(config, 1).length },
+          detail:
+            qdevice === siteRoom(stops[0]!)
+              ? tt.detailQdeviceHere(letter)
+              : d.isEvenNodeCount
+                ? tt.detailOne(letter)
+                : tt.detailOneOdd(letter),
+          inputs: {
+            a: serversAt(config, 0).length,
+            b: serversAt(config, 1).length,
+            qdevice: qdevice ?? 'none',
+          },
         };
       }
       return null;
@@ -108,6 +133,26 @@ export const clusterRules: Rule[] = [
             title: t.cluster['quorum.qdevice-odd'].title,
             detail: t.cluster['quorum.qdevice-odd'].detail,
             inputs: { nodes: d.nodeCount, qdevice: true },
+          }
+        : null,
+  },
+  {
+    // One room: a QDevice beside the servers shares their power and network.
+    id: 'quorum.qdevice-room',
+    category: 'quorum',
+    step: 'cluster',
+    field: 'rooms.qdevice',
+    docs: DOCS.qdeviceSetup,
+    evaluate: ({ config, d, t }) =>
+      d.hasQDevice &&
+      !isTwoSites(config) &&
+      qdeviceRoom(config) !== 'c' &&
+      serversAt(config, roomSite(qdeviceRoom(config) as 'a' | 'b')).length > 0
+        ? {
+            severity: 'info',
+            title: t.cluster['quorum.qdevice-room'].title,
+            detail: t.cluster['quorum.qdevice-room'].detail,
+            inputs: {},
           }
         : null,
   },

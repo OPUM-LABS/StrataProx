@@ -20,6 +20,12 @@ export const backup: Translation<typeof en> = {
     detail:
       'Gehen der Cluster oder sein Speicher verloren, sind die Backups ebenfalls weg – genau dann, wenn sie gebraucht werden. PBS auf separater Hardware betreiben oder seinen Datastore zumindest auf einen entfernten PBS synchronisieren.',
   },
+  'backup.offsite-building': {
+    label: 'Die Offsite-Kopie liegt außerhalb des Gebäudes',
+    title: 'Offsite-Kopie im selben Gebäude',
+    detail:
+      'Die Offsite-Kopie steht in einem anderen Raum desselben Gebäudes: Sie übersteht einen Brand im Serverraum, aber keinen, der das Gebäude erfasst, und auch kein Hochwasser oder einen Einbruch dort. Eine Kopie außerhalb des Gebäudes (anderer Standort oder Anbieter) deckt das ab.',
+  },
   'backup.no-offsite': {
     label: 'Externe Kopie (3-2-1)',
     title: 'Keine externe Backup-Kopie',

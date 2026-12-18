@@ -451,14 +451,14 @@ export const change = {
       'On the arrays: end the mirror pair, so array A holds the LUN alone, and remove the witness for it. The copy on array B is no longer used; delete it once you no longer need it.',
   },
   sites: {
-    moveTitle: (host: string, letter: string) => `Move ${host} to site ${letter}`,
+    moveTitle: (host: string, letter: string) => `Move ${host} to room ${letter}`,
     moveDetail: (ha: boolean) =>
-      `One server at a time, and only while the cluster is healthy: its guests move away first, then it is shut down, moved, cabled to the same switch ports at its new site, and started. ${ha ? 'Maintenance mode lets HA move the guests and keeps them away until the server is back.' : 'Without HA, migrate its guests yourself.'} Wait for quorum before the next server.`,
+      `One server at a time, and only while the cluster is healthy: its guests move away first, then it is shut down, moved, cabled to the same switch ports in its new room, and started. ${ha ? 'Maintenance mode lets HA move the guests and keeps them away until the server is back.' : 'Without HA, migrate its guests yourself.'} Wait for quorum before the next server.`,
     maintenance: '# its guests move to the others',
     empty: (host: string) => `# ${host} in maintenance, no guests left`,
     migrate: (host: string) => `# for each guest on ${host}`,
     shutdown: (host: string, letter: string) =>
-      `# on ${host}; then move it to site ${letter} and start it`,
+      `# on ${host}; then move it to room ${letter} and start it`,
     back: (host: string) => `# ${host} back, Quorate: Yes`,
   },
   addresses: {

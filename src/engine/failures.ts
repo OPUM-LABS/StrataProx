@@ -1,7 +1,18 @@
 import { contentOf, hasCeph, holdsDisks, isLocal, planStorages } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { isMetro, isTwoSites, serversAt, siteName } from '../model/derive.ts';
+import {
+  backupRoom,
+  extraRoom,
+  isMetro,
+  twoRoomsInUse,
+  qdeviceRoom,
+  serversAt,
+  siteName,
+  siteRoom,
+  storageRoom,
+  switchRoom,
+} from '../model/derive.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { CEPH_FULL, CEPH_NEARFULL, cephCapacity, maxData, pct } from './cephCapacity.ts';
 import { RAM_TIGHT, VCPU_HIGH, computeSizing, formatRatio } from './computeSizing.ts';
@@ -115,8 +126,23 @@ export function simulateFailure(
       return finish(config, scenario, plan, bondCableEffects(config, plan, scenario, locale));
     case 'mesh-cable':
       return finish(config, scenario, plan, meshCableEffects(config, plan, scenario.cable, locale));
-    case 'site':
-      return finish(config, scenario, plan, siteEffects(config, plan, scenario.site, locale));
+    case 'site': {
+      // A room with one of two switches: the servers left run on the other one.
+      const sim = finish(config, scenario, plan, siteEffects(config, plan, scenario.site, locale));
+      const room = siteRoom(scenario.site);
+      const count = switchCount(config);
+      const here = Array.from({ length: count }, (_, i) => i).filter(
+        (i) => switchRoom(config, i) === room,
+      );
+      if (here.length !== 1 || count !== 2) return sim;
+      const sw = simulateSwitchFailure(config, plan, here[0]!, locale);
+      return {
+        ...sim,
+        links: sw.links,
+        left: sw.left,
+        lost: lostParts(config, plan, scenario, sw.links),
+      };
+    }
   }
 }
 
@@ -287,16 +313,24 @@ function siteEffects(
   const t = m.engine.topology.failure;
   const d = plan.derived;
   const lost = serversAt(config, site);
+  const room = siteRoom(site);
   const name = t.site.name(siteName(config, site));
+  const own = siteName(config, site);
   const other = siteName(config, site === 0 ? 1 : 0);
-  const siteA = siteName(config, 0);
   const effects: FailureEffect[] = [];
   const add = (severity: Severity, text: string) => effects.push({ severity, text });
   const hosts = allNodes(config);
-  add('info', t.site.down(name, lost.map((n) => hosts[n - 1]?.hostname ?? `#${n}`).join(', ')));
+  add(
+    'info',
+    lost.length
+      ? t.site.down(name, lost.map((n) => hosts[n - 1]?.hostname ?? `#${n}`).join(', '))
+      : t.site.downNoServers(name),
+  );
 
-  // Quorum: the QDevice at the third site keeps its vote.
-  const votes = d.expectedVotes - lost.length;
+  // Quorum: a QDevice in another room keeps its votes; one in this room loses them too.
+  const qdeviceHere = d.hasQDevice && qdeviceRoom(config) === room;
+  if (qdeviceHere) add('warning', t.site.qdeviceDown(own));
+  const votes = d.expectedVotes - lost.length - (qdeviceHere ? d.qdeviceVotes : 0);
   const quorate = votes >= d.quorum;
   if (quorate) add('info', t.server.quorumHolds(votes, d.expectedVotes, d.quorum));
   else add('critical', t.server.quorumLost(votes, d.quorum, config.cluster.haRequired));
@@ -312,14 +346,29 @@ function siteEffects(
     }
   } else if (
     (storage.primary === 'shared-block' || storage.primary === 'shared-file') &&
-    site === 0
+    storageRoom(config) === room
   ) {
-    add('critical', t.site.storageLost(storage.primary === 'shared-block' ? 'SAN' : 'NAS', siteA));
+    add('critical', t.site.storageLost(storage.primary === 'shared-block' ? 'SAN' : 'NAS', own));
     storageLost = true;
   }
 
+  // The switches in the room go down with it.
+  const count = switchCount(config);
+  const switchesHere = Array.from({ length: count }, (_, i) => i).filter(
+    (i) => switchRoom(config, i) === room,
+  );
+  if (switchesHere.length === count) add('critical', t.site.switchesDown(own, other));
+  else if (switchesHere.length === 1) {
+    const i = switchesHere[0]!;
+    add('warning', t.site.switchDown(switchLetter(i), own, switchLetter(i === 0 ? 1 : 0)));
+    for (const e of simulateSwitchFailure(config, plan, i, locale).effects)
+      if (e.severity !== 'info') effects.push(e);
+  }
+  const backupHere = backupRoom(config) === room;
+  if (backupHere) add('warning', t.site.backupDown(own));
+
   // HA restarts the guests at the other site, if they fit.
-  if (quorate && !storageLost) {
+  if (quorate && !storageLost && lost.length) {
     if (config.cluster.haRequired) {
       const s = computeSizing(config);
       const c = config.cluster.compute;
@@ -338,19 +387,19 @@ function siteEffects(
     } else add('warning', t.server.noHa(name));
   }
 
-  // Extra NAS and SANs stand at site A too; local ones go down with their servers.
-  if (site === 0)
-    for (const p of outsideExtras(config)) {
-      const holds = contentOf(config.storage.extra[p.index!]!)
-        .map((c) => m.storage.step.extra.contents[c])
-        .join(', ');
-      if (holdsDisks(p)) add('critical', t.site.extraLost(p.id, siteA));
-      else add('warning', t.site.extraOutOfReach(p.id, holds, siteA));
-    }
+  // Extra NAS and SANs in the room stop; local ones go down with their servers.
+  for (const p of outsideExtras(config)) {
+    if (extraRoom(config, p.index!) !== room) continue;
+    const holds = contentOf(config.storage.extra[p.index!]!)
+      .map((c) => m.storage.step.extra.contents[c])
+      .join(', ');
+    if (holdsDisks(p)) add('critical', t.site.extraLost(p.id, own));
+    else add('warning', t.site.extraOutOfReach(p.id, holds, own));
+  }
   const local = localDiskExtras(config);
   if (local) add('warning', t.site.localExtra(local, name));
 
-  if (hasCeph(config)) {
+  if (hasCeph(config) && lost.length) {
     const cap = cephCapacity(config);
     const leftHosts = cap.nodes - lost.length;
     if (leftHosts >= cap.size) add('warning', t.site.cephRebuilds(name));
@@ -362,7 +411,7 @@ function siteEffects(
     if (monsLeft * 2 > mons) add('info', t.server.monsLeft(monsLeft, mons));
     else add('critical', t.site.monsLost(monsLeft, mons));
   }
-  if (storage.primary === 'zfs-replication' && config.cluster.haRequired && quorate)
+  if (storage.primary === 'zfs-replication' && config.cluster.haRequired && quorate && lost.length)
     add('warning', t.server.zfsReplica(name));
   return effects;
 }
@@ -397,7 +446,7 @@ export function scenarioFits(
     case 'mesh-cable':
       return plan.mesh !== undefined && s.cable >= 0 && s.cable < plan.mesh.cabling.length;
     case 'site':
-      return isTwoSites(config) && (s.site === 0 || s.site === 1);
+      return twoRoomsInUse(config) && (s.site === 0 || s.site === 1);
   }
 }
 
@@ -422,7 +471,7 @@ export function failureOptions(
         scenario: { kind: 'switch', index: i },
         label: swCount === 1 ? t.failsSingle : t.fails(switchLetter(i)),
       });
-  if (isTwoSites(config))
+  if (twoRoomsInUse(config))
     for (const site of [0, 1] as const)
       out.push({ scenario: { kind: 'site', site }, label: t.site.label(siteName(config, site)) });
   const worst = worstServer(config);

@@ -74,6 +74,23 @@ export const backupRules: Rule[] = [
     },
   },
   {
+    // An offsite copy in the same building survives a room, not the building.
+    id: 'backup.offsite-building',
+    category: 'backup',
+    step: 'cluster',
+    field: 'rooms.offsite',
+    docs: DOCS.pbsSync,
+    evaluate: ({ config, d, t }) =>
+      d.hasBackup && config.backup.offsiteCopy && config.rooms.offsite === 'building'
+        ? {
+            severity: 'info',
+            title: t.backup['backup.offsite-building'].title,
+            detail: t.backup['backup.offsite-building'].detail,
+            inputs: {},
+          }
+        : null,
+  },
+  {
     // With two switches, a backup host on one link is cut off when its switch fails.
     id: 'backup.single-uplink',
     category: 'backup',
