@@ -1,51 +1,87 @@
-import { FileJson, FileText, Printer } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { FileArchive, FileJson, FileText, Printer } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { exportFiles, zipFileName } from '../../engine/exportBundle.ts';
 import { exportMarkdown, markdownFileName } from '../../engine/markdownExport.ts';
-import { useT } from '../../i18n/index.ts';
-import { downloadText } from '../../lib/download.ts';
-import { printPlan } from '../../lib/printing.ts';
+import { LOCALES, LOCALE_LABEL, useLocale, useT, type Locale } from '../../i18n/index.ts';
+import { downloadBytes, downloadText } from '../../lib/download.ts';
+import { printPlan, setPrintOptions } from '../../lib/printing.ts';
+import { createZip } from '../../lib/zip.ts';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 
-/** Export tab: Markdown, print/PDF and the JSON project file (PLAN.md §10). */
+/**
+ * Export stage (PLAN.md v1.5 item 5): the plan as Markdown or PDF in its own order, all
+ * files as a ZIP, and the project file. The document language defaults to the UI's.
+ */
 export function ExportPanel() {
   const config = useProject((s) => s.config);
   const riskAcceptances = useProject((s) => s.riskAcceptances);
   const checklistState = useProject((s) => s.checklistState);
-  const [includeConfigs, setIncludeConfigs] = useState(true);
-  const markdown = useMemo(
-    () => exportMarkdown({ config, riskAcceptances, checklistState }, { includeConfigs }),
-    [config, riskAcceptances, checklistState, includeConfigs],
-  );
-  const mdName = markdownFileName(config.meta.name);
+  const servers = useProject((s) => s.servers);
+  const ui = useLocale();
+  const [chosen, setChosen] = useState<Locale | null>(null);
+  const locale = chosen ?? ui;
+  const [includeFiles, setIncludeFiles] = useState(true);
   const t = useT();
+  const e = t.output.export;
+
+  // The PDF is printed by the app shell; tell it what this panel chose.
+  useEffect(() => setPrintOptions({ locale: chosen, files: includeFiles }), [chosen, includeFiles]);
+
+  const project = useMemo(
+    () => ({ config, riskAcceptances, checklistState, servers }),
+    [config, riskAcceptances, checklistState, servers],
+  );
+  const markdown = useMemo(
+    () => exportMarkdown(project, { includeFiles, locale }),
+    [project, includeFiles, locale],
+  );
+  const files = useMemo(() => exportFiles(project, { locale }), [project, locale]);
+  const mdName = markdownFileName(config.meta.name);
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <ExportCard
           icon={<FileText className="h-5 w-5" aria-hidden />}
           title="Markdown"
-          text={t.output.export.markdownText}
+          text={e.markdownText}
         >
           <Button onClick={() => downloadText(mdName, markdown, 'text/markdown')}>
-            {t.output.export.downloadMd}
+            {e.downloadMd}
           </Button>
         </ExportCard>
         <ExportCard
           icon={<Printer className="h-5 w-5" aria-hidden />}
-          title={t.output.export.printTitle}
-          text={t.output.export.printText}
+          title={e.printTitle}
+          text={e.printText}
         >
-          <Button onClick={printPlan}>{t.output.export.print}</Button>
+          <Button onClick={printPlan}>{e.print}</Button>
+        </ExportCard>
+        <ExportCard
+          icon={<FileArchive className="h-5 w-5" aria-hidden />}
+          title={e.zipTitle}
+          text={e.zipText}
+        >
+          <Button
+            onClick={() =>
+              downloadBytes(zipFileName(config.meta.name), createZip(files), 'application/zip')
+            }
+          >
+            {e.downloadZip}
+          </Button>
+          <span className="text-xs text-slate-600 dark:text-slate-400">
+            {e.zipCount(files.length)}
+          </span>
         </ExportCard>
         <ExportCard
           icon={<FileJson className="h-5 w-5" aria-hidden />}
-          title={t.output.export.jsonTitle}
-          text={t.output.export.jsonText}
+          title={e.jsonTitle}
+          text={e.jsonText}
         >
           <Button
             variant="ghost"
@@ -57,21 +93,27 @@ export function ExportPanel() {
               )
             }
           >
-            {t.output.export.downloadJson}
+            {e.downloadJson}
           </Button>
         </ExportCard>
       </div>
 
-      <p className="text-xs text-slate-600 dark:text-slate-400">{t.output.export.englishOnly}</p>
-
-      <Toggle
-        label={t.output.export.includeConfigs}
-        description={t.output.export.includeConfigsDescription}
-        checked={includeConfigs}
-        onChange={setIncludeConfigs}
+      <Segmented
+        label={e.language}
+        hint={e.languageDescription}
+        value={locale}
+        options={LOCALES.map((l) => ({ value: l, label: LOCALE_LABEL[l] }))}
+        onChange={(l) => setChosen(l === ui ? null : l)}
       />
 
-      <CodeBlock title={t.output.export.preview(mdName)} code={markdown} scroll />
+      <Toggle
+        label={e.includeFiles}
+        description={e.includeFilesDescription}
+        checked={includeFiles}
+        onChange={setIncludeFiles}
+      />
+
+      <CodeBlock title={e.preview(mdName)} code={markdown} scroll />
     </div>
   );
 }
@@ -94,7 +136,9 @@ function ExportCard({
         {title}
       </h2>
       <p className="flex-1 text-xs text-slate-600 dark:text-slate-400">{text}</p>
-      <div>{children}</div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 [&>button]:whitespace-nowrap">
+        {children}
+      </div>
     </section>
   );
 }

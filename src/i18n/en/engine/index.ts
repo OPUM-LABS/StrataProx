@@ -2,6 +2,7 @@ import { checklist } from './checklist.ts';
 import { clusterScript } from './clusterScript.ts';
 import { install } from './install.ts';
 import { inventory } from './inventory.ts';
+import { markdown } from './markdown.ts';
 import { verify } from './verify.ts';
 import { network } from './network.ts';
 import { qdevice } from './qdevice.ts';
@@ -15,6 +16,7 @@ export const engine = {
   clusterScript,
   install,
   inventory,
+  markdown,
   network,
   qdevice,
   script,

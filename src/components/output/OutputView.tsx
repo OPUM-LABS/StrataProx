@@ -209,7 +209,7 @@ function NodePicker({
 }
 
 /** Steps left out because the servers show they are done (PLAN.md v1.4 item 3). */
-function AlreadyDone({ steps }: { steps: DoneStep[] }) {
+export function AlreadyDone({ steps }: { steps: DoneStep[] }) {
   const t = useT();
   const d = t.output.view.alreadyDone;
   if (steps.length === 0) return null;

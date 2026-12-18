@@ -1,8 +1,9 @@
 import { Check, ChevronDown, Copy, Download } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useContext, useId, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { copyText } from '../../lib/clipboard.ts';
 import { downloadText } from '../../lib/download.ts';
+import { ExpandCode } from './expandCode.ts';
 
 interface CodeBlockProps {
   title: string;
@@ -60,7 +61,9 @@ export function CodeBlock({
   foldable,
 }: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
-  const [open, setOpen] = useState(!foldable);
+  // The print document opens every block when the export includes files.
+  const expand = useContext(ExpandCode);
+  const [open, setOpen] = useState(!foldable || expand);
   const bodyId = useId();
   const t = useT();
   const lines = code.replace(/\n$/, '').split('\n');

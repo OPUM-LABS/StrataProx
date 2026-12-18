@@ -14,7 +14,6 @@ export const clusterScript = {
   ],
   options: {
     apply: 'create the cluster and set up Ceph',
-    yes: 'do not ask (also not before creating an OSD)',
   },
   sections: {
     cluster: 'Cluster',

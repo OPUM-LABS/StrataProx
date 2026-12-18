@@ -10,6 +10,8 @@ import { EMPTY_LIVE, type ServerDisk, type ServerFacts } from '../src/model/serv
 import { clusterSandbox, type ClusterSandbox } from './clusterSandbox.ts';
 
 const NOW = new Date('2026-12-18T12:00:00Z');
+/** Yes to every question the script asks. */
+const YES = 'y\n'.repeat(20);
 const sample = (id: string) => SAMPLES.find((s) => s.id === id)!.build(NOW).config;
 
 const disk = (name: string, serial: string, extra: Partial<ServerDisk> = {}): ServerDisk => ({
@@ -89,7 +91,7 @@ describe('cluster & storage script', () => {
     );
     expect(box.log()).toEqual([]);
 
-    const first = box.run(['--apply', '--yes']);
+    const first = box.run(['--apply'], YES);
     expect(first.code).toBe(0);
     expect(first.out).toContain('Then run this script again');
     expect(box.log()).toEqual([
@@ -99,7 +101,7 @@ describe('cluster & storage script', () => {
     ]);
 
     box.join('pve2', 'pve3');
-    expect(box.run(['--apply', '--yes']).code).toBe(0);
+    expect(box.run(['--apply'], YES).code).toBe(0);
     expect(box.log().slice(3)).toEqual([
       'pve1: pveceph install --repository enterprise',
       'pve2: pveceph install --repository enterprise',
@@ -118,7 +120,7 @@ describe('cluster & storage script', () => {
       'pve1: pveceph pool create vm-pool --size 3 --min_size 2 --add_storages',
     ]);
 
-    const again = box.run(['--apply', '--yes']);
+    const again = box.run(['--apply'], YES);
     expect(again.out).toContain('Nothing needed to change.');
     expect(again.out).toContain('= pve2: /dev/nvme1n1 is an OSD');
     expect(box.log()).toHaveLength(18);
@@ -126,18 +128,29 @@ describe('cluster & storage script', () => {
 
   it('never creates an OSD on a disk that holds data, and asks before each one', () => {
     box = clusterSandbox(script(sample('ceph-3-node')), { pve2: 'nvme1n1' });
-    box.run(['--apply', '--yes']); // creates the cluster
+    box.run(['--apply'], YES); // creates the cluster
     box.join('pve2', 'pve3');
-    // Without --yes and nobody to answer: every OSD is skipped.
+    // Nobody answers: every OSD is skipped.
     const asked = box.run(['--apply']);
     expect(asked.out).toContain(
       '! pve2: /dev/nvme1n1 is not empty (partitions or a file system). Skipped',
     );
     expect(box.log().filter((l) => l.includes('osd create'))).toEqual([]);
-    box.run(['--apply', '--yes']);
+    // No to the first disk, yes to the rest.
+    box.run(['--apply'], 'n\n' + YES);
+    expect(box.log()).not.toContain('pve1: pveceph osd create /dev/nvme0n1');
+    expect(box.log()).toContain('pve1: pveceph osd create /dev/nvme1n1');
+    box.run(['--apply'], YES);
     const osds = box.log().filter((l) => l.includes('osd create'));
     expect(osds).toHaveLength(5);
     expect(osds).not.toContain('pve2: pveceph osd create /dev/nvme1n1');
+  });
+
+  it('has no option to skip the OSD questions', () => {
+    box = clusterSandbox(script(sample('ceph-3-node')));
+    const r = box.run(['--apply', '--yes']);
+    expect(r.code).not.toBe(0);
+    expect(box.log()).toEqual([]);
   });
 
   it('finds a disk by its serial number when its name changed', () => {
@@ -145,19 +158,19 @@ describe('cluster & storage script', () => {
     // Read as sdb, now the server calls the disk with serial S10 nvme0n1.
     servers['1'] = read('pve1', [disk('sdb', 'S10')]);
     box = clusterSandbox(script(sample('ceph-3-node'), servers));
-    box.run(['--apply', '--yes']);
+    box.run(['--apply'], YES);
     box.join('pve2', 'pve3');
-    box.run(['--apply', '--yes']);
+    box.run(['--apply'], YES);
     expect(box.log()).toContain('pve1: pveceph osd create /dev/nvme0n1');
     expect(box.log()).not.toContain('pve1: pveceph osd create /dev/nvme1n1');
   });
 
   it('waits for the Ceph network before setting up Ceph', () => {
     box = clusterSandbox(script(sample('ceph-3-node')));
-    box.run(['--apply', '--yes']);
+    box.run(['--apply'], YES);
     box.join('pve2', 'pve3');
     box.down('10.10.30.13');
-    const r = box.run(['--apply', '--yes']);
+    const r = box.run(['--apply'], YES);
     expect(r.out).toContain('! The Ceph network does not answer from here: 10.10.30.13.');
     expect(box.log().some((l) => l.includes('pveceph'))).toBe(false);
   });
@@ -165,7 +178,7 @@ describe('cluster & storage script', () => {
   it('stops when the server is in another cluster', () => {
     box = clusterSandbox(script(sample('ceph-3-node')));
     box.write('cluster', 'other\n');
-    const r = box.run(['--apply', '--yes']);
+    const r = box.run(['--apply'], YES);
     expect(r.code).toBe(1);
     expect(r.out).toContain('This server is in cluster other, not pve-ceph. Stopped.');
     expect(box.log()).toEqual([]);

@@ -1,105 +1,128 @@
 import { useMemo } from 'react';
 import { qdeviceGuide } from '../../engine/qdeviceGuide.ts';
-import {
-  allNodes,
-  renderCephInit,
-  renderClusterCommands,
-  renderDatacenterCfg,
-  renderFrr,
-  renderHosts,
-  renderInterfaces,
-  renderSdnFabricSteps,
-} from '../../engine/networkRenderer.ts';
-import { renderSdnCommands } from '../../engine/sdnGenerator.ts';
+import { roleIp } from '../../engine/networkRenderer.ts';
+import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { useT } from '../../i18n/index.ts';
 import { APP_NAME } from '../../lib/appInfo.ts';
+import { usePrintOptions } from '../../lib/printing.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { CodeBlock } from '../ui/CodeBlock.tsx';
-import { Checklist } from './Checklist.tsx';
+import { ExpandCode } from '../ui/expandCode.ts';
 import { NetworkMatrix } from './NetworkMatrix.tsx';
+import { AlreadyDone } from './OutputView.tsx';
+import { PlanSteps, ScriptCard } from './PlanSteps.tsx';
 import { QDeviceGuideView } from './QDeviceGuideView.tsx';
+import { stageText } from './planStages.ts';
 import { Summary } from './Summary.tsx';
 
-/** The whole plan as one document; only mounted while printing (see lib/printing.ts). */
+/**
+ * The whole plan as one document, in the order of the plan (PLAN.md v1.5 item 5); only
+ * mounted while printing (see lib/printing.ts). Language and files follow the export panel.
+ */
 export function PrintDocument() {
   const config = useProject((s) => s.config);
-  const plan = useNetworkPlan();
-  const nodes = useMemo(() => allNodes(config), [config]);
-  const guide = useMemo(() => qdeviceGuide(config, plan), [config, plan]);
+  const network = useNetworkPlan();
+  const plan = useDeploymentPlan();
+  const { files } = usePrintOptions();
+  const t = useT();
+  const md = t.engine.markdown;
+  const isCluster = plan.nodes.length > 1;
+  const guide = useMemo(() => qdeviceGuide(config, network), [config, network]);
   const showGuide =
     guide.applicability === 'required' ||
     guide.applicability === 'recommended' ||
-    plan.derived.hasQDevice;
-  const sdn = renderSdnFabricSteps(config, plan);
-  const cluster = renderClusterCommands(config, plan);
-  const datacenter = renderDatacenterCfg(config, plan);
-  const ceph = renderCephInit(config, plan);
-  const sdnZones = renderSdnCommands(config, plan);
+    network.derived.hasQDevice;
+  const stage = (tab: Parameters<typeof stageText>[1]) => stageText(t, tab, isCluster);
+  const first = plan.nodes[0]!;
 
   return (
-    <div className="print-document hidden text-slate-900 print:block">
-      <header className="mb-6 border-b border-slate-300 pb-3">
-        <p className="font-mono text-xs text-slate-600 dark:text-slate-400">
-          Proxmox VE {config.meta.pveVersion} deployment plan · {APP_NAME} ·{' '}
-          {new Date().toISOString().slice(0, 10)}
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold">{config.meta.name}</h1>
-      </header>
+    <ExpandCode.Provider value={files}>
+      <div className="print-document hidden text-slate-900 print:block">
+        <header className="mb-6 border-b border-slate-300 pb-3">
+          <p className="font-mono text-xs text-slate-600">
+            {md.generated(config.meta.pveVersion, APP_NAME, new Date().toISOString().slice(0, 10))}
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold">{config.meta.name}</h1>
+        </header>
 
-      <Chapter title="Summary">
-        <Summary />
-      </Chapter>
-      <Chapter title="Network" breakBefore>
-        <NetworkMatrix />
-      </Chapter>
-      <Chapter title="Configuration" breakBefore>
-        <div className="flex flex-col gap-4">
-          {nodes.map((n) => {
-            const frr = renderFrr(plan, n, config);
+        <Chapter n={1} title={stage('overview').title}>
+          <div className="flex flex-col gap-5">
+            <Summary />
+            <AlreadyDone steps={plan.alreadyDone} />
+            <h3 className="text-base font-semibold">{md.network}</h3>
+            <NetworkMatrix />
+            {showGuide && (
+              <>
+                <h3 className="text-base font-semibold">{md.qdevice}</h3>
+                <QDeviceGuideView />
+              </>
+            )}
+          </div>
+        </Chapter>
+
+        <Chapter n={2} title={stage('prepare').title} intro={stage('prepare').intro}>
+          <PlanSteps steps={plan.prepare} />
+        </Chapter>
+
+        <Chapter n={3} title={stage('node').title} intro={stage('node').intro}>
+          {plan.nodes.map((n, i) => {
+            const script = plan.scripts[i];
             return (
-              <div key={n.index} className="flex flex-col gap-4">
-                <CodeBlock
-                  title={`/etc/network/interfaces — ${n.hostname}`}
-                  code={renderInterfaces(config, plan, n)}
-                />
-                {frr && (
-                  <CodeBlock title={`/etc/frr/frr.conf — ${n.hostname}`} code={frr.frrConf} />
+              <section key={n.index} className="mb-6 flex flex-col gap-3 break-inside-auto">
+                <h3 className="text-base font-semibold">{n.fqdn}</h3>
+                {script && (
+                  <ScriptCard
+                    script={script}
+                    host={n.hostname}
+                    address={roleIp(network, 'management', n)}
+                  />
                 )}
-              </div>
+                <PlanSteps steps={plan.perNode[i] ?? []} />
+              </section>
             );
           })}
-          {sdn && <CodeBlock title="SDN Fabric (Proxmox VE 9)" code={sdn} />}
-          <CodeBlock title="/etc/hosts (all nodes)" code={renderHosts(config, plan)} />
-          {cluster && <CodeBlock title="Cluster creation & join" code={cluster} />}
-          {datacenter && <CodeBlock title="/etc/pve/datacenter.cfg" code={datacenter} />}
-          {ceph && <CodeBlock title="Ceph initialisation" code={ceph} />}
-          {sdnZones && <CodeBlock title="SDN zones & VNets" code={sdnZones} />}
-        </div>
-      </Chapter>
-      {showGuide && (
-        <Chapter title="QDevice & 2-node HA guide" breakBefore>
-          <QDeviceGuideView />
         </Chapter>
-      )}
-      <Chapter title="Implementation checklist" breakBefore>
-        <Checklist />
-      </Chapter>
-    </div>
+
+        <Chapter n={4} title={stage('cluster').title} intro={stage('cluster').intro}>
+          <div className="flex flex-col gap-3">
+            {plan.clusterScript && (
+              <ScriptCard
+                cluster
+                script={plan.clusterScript}
+                host={first.hostname}
+                address={roleIp(network, 'management', first)}
+              />
+            )}
+            <PlanSteps steps={plan.cluster} />
+          </div>
+        </Chapter>
+
+        <Chapter n={5} title={stage('verify').title} intro={stage('verify').intro}>
+          <PlanSteps steps={plan.verify} />
+        </Chapter>
+      </div>
+    </ExpandCode.Provider>
   );
 }
 
 function Chapter({
+  n,
   title,
-  breakBefore,
+  intro,
   children,
 }: {
+  n: number;
   title: string;
-  breakBefore?: boolean;
+  intro?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className={`mb-8 ${breakBefore ? 'break-before-page' : ''}`}>
-      <h2 className="mb-4 text-lg font-semibold">{title}</h2>
+    <section className={`mb-8 ${n > 1 ? 'break-before-page' : ''}`}>
+      <h2 className="text-lg font-semibold">
+        {n}. {title}
+      </h2>
+      {intro && <p className="mb-4 text-sm text-slate-600">{intro}</p>}
+      {!intro && <div className="mb-4" />}
       {children}
     </section>
   );

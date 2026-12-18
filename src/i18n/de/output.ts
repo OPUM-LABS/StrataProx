@@ -43,12 +43,15 @@ export const output: Translation<typeof en> = {
         intro:
           'Nachweisen, dass Ausfälle überstanden werden und Backups sich zurückspielen lassen.',
       },
-      export: { title: 'Export', intro: 'Der ganze Plan als Dokument oder Projektdatei.' },
+      export: {
+        title: 'Export',
+        intro: 'Der ganze Plan als Dokument, alle Dateien als ZIP oder die Projektdatei.',
+      },
     },
     standaloneIntro: 'Speicher und Backup, sobald auf dem Server Proxmox VE läuft.',
     standaloneTitle: 'Speicher & Backup',
     overviewRail: 'Diagramm, Kennzahlen',
-    exportRail: 'PDF, Markdown, Projektdatei',
+    exportRail: 'PDF, Markdown, ZIP, Projektdatei',
     progress: (done, total) => `${done} von ${total} erledigt`,
     totalProgress: (done, total) => `${done} von ${total} Schritten erledigt`,
     server: 'Server',
@@ -145,19 +148,27 @@ export const output: Translation<typeof en> = {
   },
   export: {
     markdownText:
-      'Der vollständige Plan für Wiki, Git-Repository oder Ticket: Übersicht, Prüfung, Netzwerk, Konfigurationen, Anleitung und Checkliste mit Haken.',
+      'Der Plan in seiner Reihenfolge für Wiki, Git-Repository oder Ticket: Übersicht und Prüfung, dann jede Etappe mit Schritten, Haken, Befehlen, Dateien und Skripten.',
     downloadMd: '.md herunterladen',
     printTitle: 'Drucken / PDF',
     printText:
-      'Ein Drucklayout aller Abschnitte und aller Knoten. Als Drucker „Als PDF speichern“ wählen, um ein PDF zu erhalten.',
+      'Derselbe Plan als Drucklayout, mit jedem Server. Als Drucker „Als PDF speichern“ wählen, um ein PDF zu erhalten.',
     print: 'Drucken…',
+    zipTitle: 'Alle Dateien (ZIP)',
+    zipText:
+      'Ein Ordner pro Etappe und Server mit Skripten, Antwortdateien und Konfigurationsdateien, dazu der Plan als README.md, der Collector und die Projektdatei.',
+    downloadZip: '.zip herunterladen',
+    zipCount: (n) => `${n} ${n === 1 ? 'Datei' : 'Dateien'}`,
     jsonTitle: 'Projektdatei (JSON)',
     jsonText:
-      'Alle Eingaben inkl. akzeptierter Risiken und Checklisten-Haken. Auf jedem Gerät über die obere Leiste wieder importieren.',
+      'Alle Eingaben inkl. akzeptierter Risiken und Haken. Auf jedem Gerät über die obere Leiste wieder importieren.',
     downloadJson: '.json herunterladen',
-    englishOnly: 'Exporte sind immer auf Englisch.',
-    includeConfigs: 'Konfigurationsdateien pro Knoten ins Markdown aufnehmen',
-    includeConfigsDescription: 'Ausschalten für ein kürzeres Dokument bei großen Clustern.',
+    language: 'Sprache des Dokuments',
+    languageDescription:
+      'Für Markdown, PDF und ZIP. Auch die Skripte geben ihre Meldungen in dieser Sprache aus.',
+    includeFiles: 'Dateien und Skripte ins Dokument aufnehmen',
+    includeFilesDescription:
+      'Für Markdown und PDF. Ausschalten für ein kürzeres Dokument bei großen Clustern; das ZIP enthält sie immer.',
     preview: (file) => `${file} — Vorschau`,
   },
 };

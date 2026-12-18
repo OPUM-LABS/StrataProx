@@ -17,7 +17,7 @@ import { stepsFor } from './components/wizard/steps.ts';
 import { StepLayout } from './components/wizard/StepLayout.tsx';
 import { StorageStep } from './components/wizard/StorageStep.tsx';
 import { useRoute, type WizardStep } from './lib/hashNav.ts';
-import { usePrintMode } from './lib/printing.ts';
+import { usePrintMode, usePrintOptions } from './lib/printing.ts';
 import { STORAGE_PREFIX } from './lib/appInfo.ts';
 import type { Sample } from './model/samples.ts';
 import { BACKUP_KEY, projectStore, useProject } from './store/projectStore.ts';
@@ -37,6 +37,7 @@ export default function App() {
   const t = useT();
   const [route, navigate] = useRoute();
   const printing = usePrintMode();
+  const printOptions = usePrintOptions();
   const restoreError = useProject((s) => s.restoreError);
   const dismissRestoreError = useProject((s) => s.dismissRestoreError);
   const [importOutcome, setImportOutcome] = useState<ImportOutcome | null>(null);
@@ -188,8 +189,8 @@ export default function App() {
       </div>
       <SamplesDialog open={samplesOpen} onPick={pickSample} onClose={() => setSamplesOpen(false)} />
       {printing && (
-        // Print/PDF output is always English (like the Markdown export).
-        <LocaleOverride.Provider value="en">
+        // In the language chosen in the export panel (the UI's by default).
+        <LocaleOverride.Provider value={printOptions.locale}>
           <PrintDocument />
         </LocaleOverride.Provider>
       )}

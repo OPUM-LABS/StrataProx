@@ -41,13 +41,16 @@ export const output = {
       },
       cluster: { title: 'Cluster & storage', intro: 'Once all servers run Proxmox VE.' },
       verify: { title: 'Verify', intro: 'Prove that failures are survived and backups restore.' },
-      export: { title: 'Export', intro: 'The whole plan as a document or project file.' },
+      export: {
+        title: 'Export',
+        intro: 'The whole plan as a document, all its files as a ZIP, or the project file.',
+      },
     } satisfies Record<OutputTab, { title: string; intro: string }>,
     /** Intro of the cluster stage for a single server. */
     standaloneIntro: 'Storage and backup, once the server runs Proxmox VE.',
     standaloneTitle: 'Storage & backup',
     overviewRail: 'Diagram, key numbers',
-    exportRail: 'PDF, Markdown, project file',
+    exportRail: 'PDF, Markdown, ZIP, project file',
     progress: (done: number, total: number) => `${done} of ${total} done`,
     totalProgress: (done: number, total: number) => `${done} of ${total} steps done`,
     server: 'Server',
@@ -145,19 +148,27 @@ export const output = {
   },
   export: {
     markdownText:
-      'The full plan for a wiki, Git repository or ticket: summary, review, network, configs, guide and checklist with ticks.',
+      'The plan in its order for a wiki, Git repository or ticket: overview and review, then every stage with its steps, ticks, commands, files and scripts.',
     downloadMd: 'Download .md',
     printTitle: 'Print / PDF',
     printText:
-      'A print layout of all sections and every node. Choose "Save as PDF" as the printer to get a PDF.',
+      'The same plan as a print layout, every server included. Choose “Save as PDF” as the printer to get a PDF.',
     print: 'Print…',
+    zipTitle: 'All files (ZIP)',
+    zipText:
+      'One folder per stage and server with the scripts, answer files and config files, plus the plan as README.md, the collector and the project file.',
+    downloadZip: 'Download .zip',
+    zipCount: (n: number) => `${n} file${n === 1 ? '' : 's'}`,
     jsonTitle: 'Project file (JSON)',
     jsonText:
-      'Everything you entered, incl. accepted risks and checklist ticks. Re-import it via the top bar on any device.',
+      'Everything you entered, incl. accepted risks and ticks. Re-import it via the top bar on any device.',
     downloadJson: 'Download .json',
-    englishOnly: 'Exports are always in English.',
-    includeConfigs: 'Include per-node config files in the Markdown',
-    includeConfigsDescription: 'Turn off for a shorter document on large clusters.',
+    language: 'Language of the document',
+    languageDescription:
+      'For the Markdown, the PDF and the ZIP. Scripts print their messages in this language too.',
+    includeFiles: 'Include files and scripts in the document',
+    includeFilesDescription:
+      'For the Markdown and the PDF. Turn off for a shorter document on large clusters; the ZIP always has them.',
     preview: (file: string) => `${file} — preview`,
   },
 };

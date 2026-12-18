@@ -11,3 +11,16 @@ export function downloadText(filename: string, content: string, mimeType = 'text
   // Revoke on the next tick so the download has started in all browsers.
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
+
+/** Triggers a browser download of binary content (e.g. a ZIP). */
+export function downloadBytes(filename: string, content: Uint8Array, mimeType: string): void {
+  const blob = new Blob([content as Uint8Array<ArrayBuffer>], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}

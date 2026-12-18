@@ -20,7 +20,8 @@ import { join } from 'node:path';
  * on a disk, e.g. { pve2: 'nvme1n1' }.
  */
 export interface ClusterSandbox {
-  run: (args: string[]) => { out: string; code: number };
+  /** `answers`: what is typed at the questions, e.g. 'y\ny\n' (none: nobody answers). */
+  run: (args: string[], answers?: string) => { out: string; code: number };
   log: () => string[];
   /** Let the other servers join the cluster. */
   join: (...hosts: string[]) => void;
@@ -121,10 +122,11 @@ esac`,
   const file = join(root, 'strataprox-cluster.sh');
   writeFileSync(file, script);
   return {
-    run: (args) => {
+    run: (args, answers) => {
       const r = spawnSync('bash', [file, ...args], {
         encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
+        input: answers ?? '',
+        stdio: ['pipe', 'pipe', 'pipe'],
         env: { PATH: `${bin}:/usr/bin:/bin`, STRATAPROX_ROOT: root, HOME: root },
       });
       return { out: `${r.stdout}${r.stderr}`, code: r.status ?? -1 };

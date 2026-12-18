@@ -211,10 +211,10 @@ describe('SDN in other outputs', () => {
     expect(step.detail).toContain('VLAN zone “guests” and its 2 VNets');
     expect(step.commands).toContain('pvesh set /cluster/sdn');
     const md = exportMarkdown(
-      { config: c, riskAcceptances: {}, checklistState: {} },
+      { config: c, riskAcceptances: {}, checklistState: {}, servers: {} },
       { now: new Date('2026-01-01T00:00:00Z') },
     );
-    expect(md).toContain('**SDN zones & VNets**');
+    expect(md).toContain('pvesh create /cluster/sdn/zones');
   });
 
   it('loads older projects without SDN settings', () => {

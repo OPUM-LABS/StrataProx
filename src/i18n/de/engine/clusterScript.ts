@@ -12,7 +12,6 @@ export const clusterScript: Translation<typeof en> = {
   ],
   options: {
     apply: 'den Cluster anlegen und Ceph einrichten',
-    yes: 'nicht fragen (auch nicht vor dem Anlegen eines OSD)',
   },
   sections: {
     cluster: 'Cluster',

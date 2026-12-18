@@ -1,0 +1,66 @@
+import type { Locale } from '../i18n/index.ts';
+import type { ZipEntry } from '../lib/zip.ts';
+import { serializeProject, projectFileName } from '../model/projectFile.ts';
+import type { ProjectData } from '../model/schema.ts';
+import { renderAnswerFile } from './answerFile.ts';
+import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from './collectorScript.ts';
+import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
+import { exportMarkdown, fileSlug } from './markdownExport.ts';
+import { planNetwork } from './networkGenerator.ts';
+import { allNodes } from './networkRenderer.ts';
+
+/**
+ * Every file of the plan for “Download all files” (PLAN.md v1.5 item 5), in one folder
+ * named after the project, ordered like the plan:
+ *
+ *   README.md                 the plan (Markdown, with all files)
+ *   <project>.json            the project file, to open it again in StrataProx
+ *   strataprox-collect.sh     the collector
+ *   1-prepare/                answer files and other files of the Prepare stage
+ *   2-servers/<host>/         the setup script and files of each server
+ *   3-cluster/                the cluster & storage script and cluster-wide files
+ */
+export function exportFiles(
+  project: ProjectData,
+  { locale = 'en', now = new Date() }: { locale?: Locale; now?: Date } = {},
+): ZipEntry[] {
+  const { config } = project;
+  const plan = planNetwork(config);
+  const dp = buildDeploymentPlan(config, plan, locale, project.servers);
+  const root = fileSlug(config.meta.name);
+  const out: ZipEntry[] = [];
+  const add = (path: string, data: string, executable = false) => {
+    // Two steps can carry the same file; keep it once.
+    if (!out.some((e) => e.path === `${root}/${path}`))
+      out.push({ path: `${root}/${path}`, data, executable });
+  };
+  const stepFiles = (dir: string, steps: PlanStep[]) => {
+    for (const s of steps)
+      for (const f of s.files) add(`${dir}/${f.download}`, f.code, f.download.endsWith('.sh'));
+  };
+
+  add('README.md', exportMarkdown(project, { now, locale, includeFiles: true }));
+  add(projectFileName(config.meta.name), serializeProject(project, now));
+  add(COLLECTOR_FILENAME, COLLECTOR_SCRIPT, true);
+
+  if (config.meta.mode === 'existing' && !config.install.done)
+    for (const n of allNodes(config)) {
+      const a = renderAnswerFile(config, n.index, plan, locale);
+      add(`1-prepare/${a.filename}`, a.text);
+    }
+  stepFiles('1-prepare', dp.prepare);
+
+  dp.nodes.forEach((n, i) => {
+    const script = dp.scripts[i];
+    if (script) add(`2-servers/${n.hostname}/${script.filename}`, script.code, true);
+    stepFiles(`2-servers/${n.hostname}`, dp.perNode[i] ?? []);
+  });
+
+  if (dp.clusterScript) add(`3-cluster/${dp.clusterScript.filename}`, dp.clusterScript.code, true);
+  stepFiles('3-cluster', dp.cluster);
+  return out;
+}
+
+export function zipFileName(name: string): string {
+  return `${fileSlug(name)}.zip`;
+}
