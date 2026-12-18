@@ -27,8 +27,11 @@ import {
   QDEVICE_SWITCH,
   backupSwitch,
   dualHomed,
+  STORAGE_SWITCH,
   qdeviceDualHomed,
+  storageDualHomed,
   switchCabling,
+  switchedStorages,
   switchesOf,
 } from './switchFailure.ts';
 import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
@@ -127,6 +130,8 @@ export interface TopoLane extends Tagged {
   y: number;
   /** Where the line starts (right of its label) and ends. */
   x1: number;
+  /** Where the label must end, when a cable channel runs between it and the line. */
+  labelEnd?: number;
   x2: number;
   /** e.g. `bond1 2×25G`; `detail` lists what it carries (wide layout only). */
   label: string;
@@ -279,6 +284,12 @@ export function buildTopology(
   const storages = planStorages(config);
   const ethernet = storages.filter(onEthernet);
   const storageNames = ethernet.length > 1 ? ethernet.map((p) => p.id).join(', ') : '';
+  // A NAS and an Ethernet SAN hang off the switches like any other host: their cables run up
+  // a channel between the lane labels and the lanes. Switch B's cables lie inside A's.
+  const switchedIds = new Set(switchedStorages(config).map((p) => p.id));
+  const storageSwitches = swCount > 1 && storageDualHomed(config) ? [1, 0] : [STORAGE_SWITCH];
+  const cableCount = switchedIds.size * storageSwitches.length;
+  const channel = cableCount ? cableCount * 5 + 4 : 0;
 
   // ---- Side boxes: the witness, the backup target(s) and the offsite copy
   const showWitness = d.isCluster && (d.hasQDevice || d.isEvenNodeCount);
@@ -366,7 +377,7 @@ export function buildTopology(
     top += SIDE_H + 26;
   }
   const switchY = top;
-  const gutter = wide ? 150 : 54;
+  const gutter = (wide ? 150 : 54) + channel;
   const areaL = PAD + gutter;
   const areaR = W - PAD;
 
@@ -524,7 +535,11 @@ export function buildTopology(
 
   // ---- Lanes, one per uplink
   // Below the switches and anything beside them (the offsite copy hangs lower).
-  const laneTop = Math.max(switchY + SWITCH_H, ...boxes.map((b) => b.y + b.h)) + 28;
+  const cableLevel = (c: number) => switchY + SWITCH_H + 8 + (cableCount - 1 - c) * 5;
+  const laneTop = Math.max(
+    Math.max(switchY + SWITCH_H, ...boxes.map((b) => b.y + b.h)) + 28,
+    cableCount ? cableLevel(0) + 16 : 0,
+  );
   const laneY = (li: number) => laneTop + li * LANE_GAP;
   const nodeY = uplinks.length ? laneY(uplinks.length - 1) + 32 : switchY + SWITCH_H + 40;
 
@@ -665,11 +680,13 @@ export function buildTopology(
   const more = nodes.find((n) => n.id === 'more');
   uplinks.forEach((link, li) => {
     const x1 = PAD + gutter - 6;
+    const labelEnd = channel ? x1 - channel : undefined;
     const x2 = Math.max(x1 + 12, ...laneXs[li]!, more ? more.x + 24 : 0);
     lanes.push({
       id: `lane-${link.name}`,
       y: laneY(li),
       x1,
+      ...(labelEnd !== undefined && { labelEnd }),
       x2,
       label: wide ? linkLabel(link) : link.name,
       detail: wide ? linkDetail(link, plan, t, sdnTags, storageNames) : undefined,
@@ -687,7 +704,11 @@ export function buildTopology(
   const pathExtras = storages.filter(
     (p) => !p.main && (p.kind === 'shared-file' || p.kind === 'shared-block' || p.kind === 'ceph'),
   );
-  const band = pathExtras.length ? 4 + pathExtras.length * 6 : 0;
+  /** Extras wired to the servers (Ceph, FC/SAS); the switched ones take the channel. */
+  const busExtras = pathExtras.filter((p) => !switchedIds.has(p.id));
+  /** Boxes of the switched storages, top to bottom, for their cables to the switches. */
+  const switchedBoxes: TopoBox[] = [];
+  const band = busExtras.length ? 4 + busExtras.length * 6 : 0;
   const busY = (k: number) => bottom + 6 + k * 6;
   let y = bottom + 16 + band;
   const center = (n: TopoNode) => n.x + n.w / 2;
@@ -936,27 +957,31 @@ export function buildTopology(
       steps: ['storage'],
     });
     const paths = block ? Math.min(storage.multipathPaths, 2) : 1;
-    drawnNodes.forEach((n) => {
-      for (let p = 0; p < paths; p++) {
-        const px = center(n) + (p - (paths - 1) / 2) * 10;
-        edges.push({
-          id: `${n.id}-san-${p}`,
-          d: `M${px} ${bottom} V${by}`,
-          tone: 'storage',
-          width: 1.5,
-          steps: ['storage'],
-        });
-      }
-    });
+    const main = storages.find((p) => p.main);
+    if (main && switchedIds.has(main.id)) switchedBoxes.push(boxes.at(-1)!);
+    else
+      drawnNodes.forEach((n) => {
+        for (let p = 0; p < paths; p++) {
+          const px = center(n) + (p - (paths - 1) / 2) * 10;
+          edges.push({
+            id: `${n.id}-san-${p}`,
+            d: `M${px} ${bottom} V${by}`,
+            tone: 'storage',
+            width: 1.5,
+            steps: ['storage'],
+          });
+        }
+      });
     y = by + 40 + 14;
   }
 
   if (storage.primary === 'zfs-replication' && !d.isCluster) {
     boxes.push({
       id: 'local-label',
-      x: PAD,
+      // Right of the cable channel, which would run through the text.
+      x: channel ? PAD + gutter : PAD,
       y,
-      w: W - 2 * PAD,
+      w: channel ? W - 2 * PAD - gutter : W - 2 * PAD,
       h: 0,
       title: t.localLabel,
       tone: 'muted',
@@ -970,8 +995,9 @@ export function buildTopology(
   const ex = MESSAGES[locale].storage.step.extra;
   if (drawnNodes.length > 0) {
     const left = drawnNodes[0]!.x;
-    pathExtras.forEach((p, k) => {
+    pathExtras.forEach((p) => {
       const tone: Tone = p.kind === 'ceph' ? 'ceph' : 'storage';
+      const k = busExtras.indexOf(p);
       const by = busY(k);
       const tx = left - 10 - k * 7;
       const dropX = (n: TopoNode) => n.x + 8 + k * 6;
@@ -1001,6 +1027,11 @@ export function buildTopology(
               steps: ['storage'],
             };
       boxes.push(box);
+      if (k < 0) {
+        switchedBoxes.push(box);
+        y = box.y + box.h + 6;
+        return;
+      }
       const carries = { traffic: [tone as Traffic] };
       for (const n of drawnNodes)
         edges.push({
@@ -1047,6 +1078,31 @@ export function buildTopology(
       steps: ['storage'],
     });
     y += 20;
+  }
+
+  // Cables of the switched storages: out of the box's left side, up the channel, along under
+  // the switches and up into one. The outer a cable runs, the higher it turns and the further
+  // left it enters, so none crosses another of them.
+  if (cableCount) {
+    const x1 = PAD + gutter - 6;
+    const cables = switchedBoxes.flatMap((box) => storageSwitches.map((si, i) => ({ box, si, i })));
+    const entryRank = cables.map(
+      (cable, c) => cables.slice(c + 1).filter((o) => o.si === cable.si).length,
+    );
+    cables.forEach(({ box, si, i }, c) => {
+      const sw = switches[si]!;
+      const x = x1 - 4 - c * 5;
+      const from = box.y + box.h / 2 - ((storageSwitches.length - 1) * 8) / 2 + i * 8;
+      const entry = sw.x + 5 + entryRank[c]! * 4;
+      edges.push({
+        id: `sw${si}-storage-${box.id}`,
+        d: `M${box.x} ${from} H${x} V${cableLevel(c)} H${entry} V${sw.y + sw.h}`,
+        tone: 'storage',
+        traffic: ['storage'],
+        width: 1.25,
+        steps: ['storage'],
+      });
+    });
   }
 
   const sideBottom = Math.max(0, ...boxes.map((b) => b.y + b.h));
@@ -1159,8 +1215,16 @@ export function buildTopology(
         if (cell && nodes.some((n) => drawnNo(n.id) === o.node)) cell.failed = true;
       }
     }
+    /** A storage's own cables to the switches go with it. */
+    const cablesOf = (id: string) => {
+      for (const e of edges)
+        if (/^sw\d+-storage-/.test(e.id) && e.id.endsWith(`-storage-${id}`)) e.failed = true;
+    };
     const shared = box('shared-storage');
-    if (shared && gone.has('shared')) shared.failed = true;
+    if (shared && gone.has('shared')) {
+      shared.failed = true;
+      cablesOf('shared-storage');
+    }
     for (const side of ['a', 'b'] as const) {
       const array = box(`san-${side}`);
       if (!array || !gone.has(`san-${side}`)) continue;
@@ -1176,6 +1240,7 @@ export function buildTopology(
       if (!stopped) continue;
       const own = box(`extra-${p.index!}`);
       if (own) own.failed = true;
+      cablesOf(`extra-${p.index!}`);
       for (const e of edges)
         if (e.id === `extra-${p.index!}-bus` || e.id === `extra-${p.index!}-trunk`) e.failed = true;
     }

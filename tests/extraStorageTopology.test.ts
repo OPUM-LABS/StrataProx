@@ -75,7 +75,25 @@ describe('extra storages in the network, ports, parts and topology (v1.13 item 4
     const ids = topo.boxes.map((b) => b.id);
     expect(ids).toEqual(expect.arrayContaining(['shared-storage', 'extra-0', 'ceph', 'extra-2']));
     expect(topo.boxes.find((b) => b.id === 'extra-2')!.h).toBe(0);
-    expect(topo.edges.filter((e) => e.id.startsWith('node1-extra-'))).toHaveLength(2);
+    // The extra Ceph is wired to the servers; the NAS hangs off the switches.
+    expect(topo.edges.filter((e) => e.id.startsWith('node1-extra-'))).toHaveLength(1);
+    expect(topo.edges.some((e) => e.id === 'sw0-storage-extra-0')).toBe(true);
+  });
+
+  it('hangs a NAS and an Ethernet SAN off the switches, not off the servers', () => {
+    const c = EXAMPLES[0]![1];
+    const topo = buildTopology(c, planNetwork(c), 'en', { width: 900 });
+    const ids = topo.edges.map((e) => e.id);
+    expect(ids.filter((id) => id.includes('extra-0'))).toEqual([
+      'sw1-storage-extra-0',
+      'sw0-storage-extra-0',
+    ]);
+    c.storage.sharedDualUplink = false;
+    const single = buildTopology(c, planNetwork(c), 'en', { width: 900 }).edges.map((e) => e.id);
+    expect(single.filter((id) => id.includes('extra-0'))).toEqual(['sw0-storage-extra-0']);
+    // The lanes leave room for the cables between their labels and their lines.
+    const lane = topo.lanes[0]!;
+    expect(lane.labelEnd).toBeLessThan(lane.x1 - 10);
   });
 
   it('gives Ethernet storages the storage role, and names two on one link', () => {

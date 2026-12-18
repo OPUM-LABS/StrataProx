@@ -147,7 +147,8 @@ describe('extra storages in the failure simulation (v1.13 item 5)', () => {
     expect(texts).toContain('san2 stands at site A: the guests with disks on it stop');
     const topo = buildTopology(c, planNetwork(c), 'en', { failure: s.scenario });
     const failed = new Set([...topo.boxes, ...topo.edges].filter((x) => x.failed).map((x) => x.id));
-    for (const id of ['extra-0', 'extra-0-bus', 'extra-0-trunk', 'node3-extra-0', 'node4-extra-1'])
+    // The NAS hangs off the switches: its own cables go red; the FC SAN's wiring too.
+    for (const id of ['extra-0', 'sw0-storage-extra-0', 'sw1-storage-extra-0', 'node4-extra-1'])
       expect(failed).toContain(id);
     // The extra SAN's HBA ports go red on the servers left; the site B array has none.
     const row = portStrip(c, planNetwork(c), s.lost).find((r) => r.node === 3)!;

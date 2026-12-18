@@ -421,7 +421,7 @@ function Lane({ lane: l, className }: { lane: TopoLane; className: string }) {
         y={l.y - (l.detail ? 1 : -3)}
         className={`${TEXT} font-mono text-[10px] font-semibold`}
       >
-        {fit(l.label, l.x1 - 34, 6)}
+        {fit(l.label, (l.labelEnd ?? l.x1) - 34, 6)}
       </text>
       {l.detail && (
         <text
@@ -429,7 +429,7 @@ function Lane({ lane: l, className }: { lane: TopoLane; className: string }) {
           y={l.y + 11}
           className={`${l.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : SUBTEXT} text-[9px]`}
         >
-          {fit(l.detail, l.x1 - 34, 4.7)}
+          {fit(l.detail, (l.labelEnd ?? l.x1) - 34, 4.7)}
         </text>
       )}
     </g>
