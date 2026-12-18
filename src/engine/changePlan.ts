@@ -1,4 +1,5 @@
 import { MESSAGES } from '../i18n/messages.ts';
+import { isNvme } from '../model/derive.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { Change, ProjectConfig, Repair } from '../model/schema.ts';
 import { CEPH_MIN_SIZE, osdLayout } from './cephCapacity.ts';
@@ -1278,7 +1279,15 @@ export function buildChangePlan(
         : s;
     const ids =
       st.primary === 'shared-block'
-        ? [`storage.${st.sharedBlockProtocol}`, 'storage.multipath', 'storage.shared-lvm']
+        ? isNvme(st.sharedBlockProtocol)
+          ? [
+              'storage.nvme-host',
+              `storage.${st.sharedBlockProtocol}`,
+              'storage.nvme-connect',
+              'storage.nvme-multipath',
+              'storage.nvme-lvm',
+            ]
+          : [`storage.${st.sharedBlockProtocol}`, 'storage.multipath', 'storage.shared-lvm']
         : ['storage.nas'];
     const source = generateChecklist(target, plan, locale);
     const steps = ids.flatMap((id) => {
@@ -1373,7 +1382,12 @@ export function buildChangePlan(
                 `pvesm remove ${from}`,
                 `vgremove vg-san   ${x.vg}`,
                 ...(b.sharedBlockProtocol === 'iscsi' ? ['pvesm remove san-iscsi'] : []),
-                `multipath -ll   ${x.lun}`,
+                ...(isNvme(b.sharedBlockProtocol)
+                  ? [
+                      `nvme disconnect -n <SUBSYSTEM-NQN>   ${x.nvmeDisconnect}`,
+                      `nvme list-subsys   ${x.nvmeGone}`,
+                    ]
+                  : [`multipath -ll   ${x.lun}`]),
               ]
             : [empty, `pvesm remove ${from}   ${x.nas}`];
     return [

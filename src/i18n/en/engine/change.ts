@@ -96,6 +96,9 @@ export const change = {
     zfsKeep: '# off for guests; the pool stays',
     vg: '# on one server: the LUN is free afterwards',
     lun: '# on every server: then unmap the LUN at the SAN, and remove its WWID (multipath -w <WWID>)',
+    nvmeDisconnect:
+      '# on every server; then delete its lines in /etc/nvme/discovery.conf (TCP, RoCE)',
+    nvmeGone: '# the subsystem is gone; then unmap the namespace on the array',
     nas: '# the export on the NAS stays: delete it there when no longer needed',
   },
   moves: {

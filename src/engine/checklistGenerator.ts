@@ -1,8 +1,9 @@
 import type { Derived } from '../model/derive.ts';
 import { isNvme } from '../model/derive.ts';
+
 import { derive } from '../model/derive.ts';
 import { nodesWithOwnNicNames } from '../model/nicNames.ts';
-import type { Interval, ProjectConfig } from '../model/schema.ts';
+import type { Interval, ProjectConfig, SanProtocol } from '../model/schema.ts';
 import { RAM_TIGHT, computeSizing, formatGb } from './computeSizing.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, roleSubnet, type NodeInfo } from './networkRenderer.ts';
@@ -15,6 +16,12 @@ import { backupSize, keepOptions } from './backupSize.ts';
 import { switchPortPlan, switchPortTables } from './switchPortPlan.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
+
+/** The SAN's NVMe-oF protocol, or null when the plan has no NVMe SAN. */
+const nvmeSan = (c: ProjectConfig): SanProtocol | null =>
+  c.storage.primary === 'shared-block' && isNvme(c.storage.sharedBlockProtocol)
+    ? c.storage.sharedBlockProtocol
+    : null;
 
 /**
  * Implementation checklist generator (PLAN.md §8).
@@ -509,6 +516,90 @@ const STEPS: StepDef[] = [
       title: t['storage.sas'].title,
       detail: t['storage.sas'].detail,
       commands: `cat /sys/class/scsi_host/host*/host_sas_address   ${t['storage.sas'].addressComment}\nlsblk -o NAME,SIZE,WWN,TRAN`,
+    }),
+  },
+  // ---- NVMe over Fabrics (v1.12 item 3): nvme-cli, native NVMe multipath, shared LVM
+  {
+    id: 'storage.nvme-host',
+    phase: 'storage',
+    when: (x) => nvmeSan(x.c) !== null,
+    build: ({ t }) => ({
+      title: t['storage.nvme-host'].title,
+      detail: t['storage.nvme-host'].detail,
+      commands: `apt install nvme-cli\ncat /etc/nvme/hostnqn   ${t['storage.nvme-host'].nqnComment}`,
+    }),
+  },
+  {
+    id: 'storage.nvme-roce',
+    phase: 'storage',
+    when: (x) => nvmeSan(x.c) === 'nvme-roce',
+    build: ({ t }) => ({
+      title: t['storage.nvme-roce'].title,
+      detail: t['storage.nvme-roce'].detail,
+      commands: `rdma link show   ${t['storage.nvme-roce'].rdmaComment}\nmodprobe nvme-rdma\necho nvme-rdma > /etc/modules-load.d/nvme-rdma.conf`,
+    }),
+  },
+  {
+    id: 'storage.nvme-fc',
+    phase: 'storage',
+    when: (x) => nvmeSan(x.c) === 'nvme-fc',
+    build: ({ t }) => ({
+      title: t['storage.nvme-fc'].title,
+      detail: t['storage.nvme-fc'].detail,
+      commands: `cat /sys/class/fc_host/host*/port_name   ${t['storage.fc'].wwpnComment}`,
+    }),
+  },
+  {
+    id: 'storage.nvme-connect',
+    phase: 'storage',
+    when: (x) => nvmeSan(x.c) !== null,
+    build: (x) => {
+      const p = nvmeSan(x.c)!;
+      const tt = x.t['storage.nvme-connect'];
+      if (p === 'nvme-fc')
+        return {
+          title: tt.titleFc,
+          detail: tt.detailFc,
+          commands: `systemctl enable --now nvmefc-boot-connections.service\nnvme list   ${tt.listComment}`,
+        };
+      const transport = p === 'nvme-roce' ? 'rdma' : 'tcp';
+      const portals = Array.from(
+        { length: x.c.storage.multipathPaths },
+        (_, i) => `-t ${transport} -a <PORTAL-IP-${i + 1}> -s 8009`,
+      );
+      return {
+        title: tt.title(p === 'nvme-roce' ? 'RoCE' : 'TCP'),
+        detail: tt.detail(x.c.storage.multipathPaths),
+        commands: [
+          `nvme discover ${portals[0]}`,
+          `cat >> /etc/nvme/discovery.conf <<'EOF'`,
+          ...portals,
+          'EOF',
+          `nvme connect-all   ${tt.connectComment}`,
+          'systemctl enable nvmf-autoconnect.service',
+          `nvme list   ${tt.listComment}`,
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'storage.nvme-multipath',
+    phase: 'storage',
+    when: (x) => nvmeSan(x.c) !== null,
+    build: (x) => ({
+      title: x.t['storage.nvme-multipath'].title,
+      detail: x.t['storage.nvme-multipath'].detail,
+      commands: `cat /sys/module/nvme_core/parameters/multipath   ${x.t['storage.nvme-multipath'].nativeComment}\nnvme list-subsys   ${x.t['storage.nvme-multipath'].pathsComment(x.c.storage.multipathPaths)}`,
+    }),
+  },
+  {
+    id: 'storage.nvme-lvm',
+    phase: 'storage',
+    when: (x) => nvmeSan(x.c) !== null,
+    build: ({ t }) => ({
+      title: t['storage.nvme-lvm'].title,
+      detail: t['storage.nvme-lvm'].detail,
+      commands: `ls -l /dev/disk/by-id/ | grep nvme-eui   ${t['storage.nvme-lvm'].euiComment}\npvcreate /dev/disk/by-id/nvme-eui.<EUI>\nvgcreate vg-san /dev/disk/by-id/nvme-eui.<EUI>\npvesm add lvm san-lvm --vgname vg-san --shared 1 --content images,rootdir`,
     }),
   },
   {

@@ -278,6 +278,46 @@ export const checklist = {
       'Cable each node’s HBA ports to both array controllers, one port per controller, and map the LUNs to every node by its SAS address. Each LUN then shows once per path.',
     addressComment: '# SAS addresses for the LUN mapping',
   },
+  'storage.nvme-host': {
+    title: 'Install nvme-cli and give the array the host NQN',
+    detail:
+      'On every node. The package creates the host NQN; map each node’s NQN to the subsystem on the array, so every node sees the same namespace.',
+    nqnComment: '# host NQN for the array’s host mapping',
+  },
+  'storage.nvme-roce': {
+    title: 'Make the storage network lossless for RoCE',
+    detail:
+      'On the switches: PFC (priority flow control) and ECN for the storage VLAN’s traffic class, on every port of the storage link, the same on both switches. On every node: the storage NICs must show as RDMA devices, and the nvme-rdma module loads at boot.',
+    rdmaComment: '# an RDMA device per storage port',
+  },
+  'storage.nvme-fc': {
+    title: 'Zone the FC fabric for NVMe/FC',
+    detail:
+      'Zone each node’s HBA WWPNs to the array’s NVMe/FC ports on both fabrics, and make sure the HBA driver has FC-NVMe enabled (a driver option on some HBAs). Then map the namespace to every node’s host NQN.',
+  },
+  'storage.nvme-connect': {
+    title: (transport: string) => `Connect the NVMe/${transport} paths, also after a reboot`,
+    detail: (paths: number) =>
+      `On every node: one discovery entry per path (${paths}), with the portal address the array gives for that path. nvme-cli reads them at boot (nvmf-autoconnect).`,
+    titleFc: 'Connect the NVMe/FC paths, also after a reboot',
+    detailFc:
+      'On every node: once zoned and mapped, NVMe/FC connects by itself, at boot too, through the nvmefc-boot-connections service.',
+    connectComment: '# connects every path in discovery.conf',
+    listComment: '# the namespace, once per node',
+  },
+  'storage.nvme-multipath': {
+    title: 'Check native NVMe multipath',
+    detail:
+      'NVMe has its own multipath in the kernel: one device per namespace, every path under it. Do not set up multipath-tools for NVMe; if it runs for other storage, keep it off the NVMe devices (blacklist devnode "^nvme").',
+    nativeComment: '# Y = native NVMe multipath',
+    pathsComment: (paths: number) => `# ${paths} paths per namespace, all “live”`,
+  },
+  'storage.nvme-lvm': {
+    title: 'Create shared LVM on the namespace',
+    detail:
+      'On ONE node only, then add the storage as shared. Use the namespace’s stable name (EUI), as the /dev/nvmeXnY numbers differ between nodes. Thick LVM — not LVM-thin.',
+    euiComment: '# the namespace’s stable name',
+  },
   'storage.multipath': {
     title: 'Configure multipath',
     detail: (paths: number) =>

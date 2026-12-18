@@ -275,6 +275,46 @@ export const checklist: Translation<typeof en> = {
       'Die HBA-Ports jedes Knotens mit beiden Array-Controllern verkabeln, ein Port pro Controller, und die LUNs jedem Knoten über seine SAS-Adresse zuordnen. Jede LUN erscheint dann einmal pro Pfad.',
     addressComment: '# SAS-Adressen für die LUN-Zuordnung',
   },
+  'storage.nvme-host': {
+    title: 'nvme-cli installieren und dem Array die Host-NQN geben',
+    detail:
+      'Auf jedem Knoten. Das Paket legt die Host-NQN an; die NQN jedes Knotens auf dem Array dem Subsystem zuordnen, damit alle Knoten denselben Namespace sehen.',
+    nqnComment: '# Host-NQN für die Host-Zuordnung auf dem Array',
+  },
+  'storage.nvme-roce': {
+    title: 'Das Speichernetz für RoCE verlustfrei machen',
+    detail:
+      'Auf den Switches: PFC (Priority Flow Control) und ECN für die Verkehrsklasse des Speicher-VLANs, an jedem Port des Speicher-Links, auf beiden Switches gleich. Auf jedem Knoten: Die Speicher-NICs müssen als RDMA-Geräte erscheinen, und das Modul nvme-rdma lädt beim Start.',
+    rdmaComment: '# ein RDMA-Gerät pro Speicher-Port',
+  },
+  'storage.nvme-fc': {
+    title: 'Die FC-Fabric für NVMe/FC zonen',
+    detail:
+      'Die HBA-WWPNs jedes Knotens auf beiden Fabrics zu den NVMe/FC-Ports des Arrays zonen und sicherstellen, dass der HBA-Treiber FC-NVMe aktiviert hat (bei manchen HBAs eine Treiberoption). Dann den Namespace der Host-NQN jedes Knotens zuordnen.',
+  },
+  'storage.nvme-connect': {
+    title: (transport) => `Die NVMe/${transport}-Pfade verbinden, auch nach einem Neustart`,
+    detail: (paths) =>
+      `Auf jedem Knoten: ein Discovery-Eintrag pro Pfad (${paths}), mit der Portal-Adresse, die das Array für diesen Pfad nennt. nvme-cli liest sie beim Start (nvmf-autoconnect).`,
+    titleFc: 'Die NVMe/FC-Pfade verbinden, auch nach einem Neustart',
+    detailFc:
+      'Auf jedem Knoten: Einmal gezont und zugeordnet, verbindet sich NVMe/FC von selbst, auch beim Start, über den Dienst nvmefc-boot-connections.',
+    connectComment: '# verbindet jeden Pfad aus discovery.conf',
+    listComment: '# der Namespace, einmal pro Knoten',
+  },
+  'storage.nvme-multipath': {
+    title: 'Natives NVMe-Multipath prüfen',
+    detail:
+      'NVMe hat sein eigenes Multipath im Kernel: ein Gerät pro Namespace, jeder Pfad darunter. multipath-tools nicht für NVMe einrichten; läuft es für anderen Speicher, es von den NVMe-Geräten fernhalten (blacklist devnode "^nvme").',
+    nativeComment: '# Y = natives NVMe-Multipath',
+    pathsComment: (paths) => `# ${paths} Pfade pro Namespace, alle „live“`,
+  },
+  'storage.nvme-lvm': {
+    title: 'Gemeinsames LVM auf dem Namespace anlegen',
+    detail:
+      'Nur auf EINEM Knoten, dann den Speicher als gemeinsam hinzufügen. Den stabilen Namen des Namespace (EUI) verwenden, da sich die Nummern /dev/nvmeXnY zwischen den Knoten unterscheiden. Thick-LVM – nicht LVM-thin.',
+    euiComment: '# der stabile Name des Namespace',
+  },
   'storage.multipath': {
     title: 'Multipath konfigurieren',
     detail: (paths: number) =>

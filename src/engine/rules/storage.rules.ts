@@ -1,4 +1,6 @@
-import { planNetwork } from '../networkGenerator.ts';
+import { planNetwork, type Link, type NetworkPlan } from '../networkGenerator.ts';
+import { SAN_PROTOCOL_LABEL } from '../../model/derive.ts';
+import type { ProjectConfig } from '../../model/schema.ts';
 import {
   CEPH_FULL,
   CEPH_NEARFULL,
@@ -467,12 +469,7 @@ export const storageRules: Rule[] = [
       const { storage } = config;
       if (storage.primary !== 'shared-block' || storage.sharedBlockProtocol !== 'nvme-roce')
         return null;
-      const plan = planNetwork(config);
-      const links = plan.links.filter(
-        (l) =>
-          l.purposes.includes('storage') ||
-          plan.assignments.some((a) => a.link === l.name && a.role === 'storage'),
-      );
+      const links = storageLinks(planNetwork(config));
       const missing = links.flatMap((l) => l.members.filter((m) => !m.rdma).map((m) => m.name));
       if (!missing.length) return null;
       return {
@@ -483,4 +480,65 @@ export const storageRules: Rule[] = [
       };
     },
   },
+  {
+    id: 'storage.nvme-speed',
+    category: 'storage',
+    step: 'network',
+    field: 'network.nicGroups',
+    docs: DOCS.storageTypes,
+    evaluate: ({ config, t }) => {
+      const p = ethernetNvme(config);
+      if (!p) return null;
+      const slow = storageLinks(planNetwork(config)).filter((l) => l.gbps < 25);
+      if (!slow.length) return null;
+      const gbps = Math.min(...slow.map((l) => l.gbps));
+      return {
+        severity: 'warning',
+        title: t.storage['storage.nvme-speed'].title(SAN_PROTOCOL_LABEL[p], gbps),
+        detail: t.storage['storage.nvme-speed'].detail,
+        inputs: { protocol: p, gbps },
+      };
+    },
+  },
+  {
+    id: 'storage.roce-shared-link',
+    category: 'storage',
+    step: 'network',
+    field: 'network.nicGroups',
+    docs: DOCS.storageTypes,
+    evaluate: ({ config, t }) => {
+      if (ethernetNvme(config) !== 'nvme-roce') return null;
+      const plan = planNetwork(config);
+      const shared = storageLinks(plan).filter((l) =>
+        plan.assignments.some(
+          (a) => a.link === l.name && a.role !== 'storage' && a.role !== 'migration',
+        ),
+      );
+      if (!shared.length) return null;
+      const links = shared.map((l) => l.name).join(', ');
+      return {
+        severity: 'warning',
+        title: t.storage['storage.roce-shared-link'].title(links),
+        detail: t.storage['storage.roce-shared-link'].detail,
+        inputs: { links },
+      };
+    },
+  },
 ];
+
+/** Links that carry the shared storage: as their purpose, or as a role assigned onto them. */
+function storageLinks(plan: NetworkPlan): Link[] {
+  return plan.links.filter(
+    (l) =>
+      l.purposes.includes('storage') ||
+      plan.assignments.some((a) => a.link === l.name && a.role === 'storage'),
+  );
+}
+
+/** NVMe/TCP or NVMe/RoCE, the NVMe transports on the Ethernet storage network. */
+function ethernetNvme(config: ProjectConfig): 'nvme-tcp' | 'nvme-roce' | null {
+  const { storage } = config;
+  if (storage.primary !== 'shared-block') return null;
+  const p = storage.sharedBlockProtocol;
+  return p === 'nvme-tcp' || p === 'nvme-roce' ? p : null;
+}

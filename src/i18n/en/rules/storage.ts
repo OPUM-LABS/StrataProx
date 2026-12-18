@@ -93,6 +93,18 @@ export const storage = {
   },
 
   // --- ZFS replication -----------------------------------------------------
+  'storage.nvme-speed': {
+    label: 'NVMe over Ethernet has the bandwidth',
+    title: (protocol: string, gbps: number) => `${protocol} on ${gbps} GbE`,
+    detail:
+      'NVMe namespaces deliver far more than a slow link carries: the link, not the array, sets the speed, and VMs wait on storage. Plan 25 GbE or faster for the storage link, or iSCSI if it has to stay slower.',
+  },
+  'storage.roce-shared-link': {
+    label: 'RoCE has a link of its own',
+    title: (links: string) => `NVMe/RoCE shares ${links} with other traffic`,
+    detail:
+      'RoCE needs a lossless traffic class: PFC pauses the whole class when the array is busy, and other traffic in it waits too. Give the storage network NICs of its own, or keep the lossless class strictly to the storage VLAN.',
+  },
   'storage.roce-rdma': {
     label: 'NVMe/RoCE runs on RDMA NICs',
     title: (links: string) => `NVMe/RoCE on ${links} needs RDMA-capable NICs`,

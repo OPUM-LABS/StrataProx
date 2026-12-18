@@ -95,6 +95,9 @@ export const change: Translation<typeof en> = {
     zfsKeep: '# für Gäste aus; der Pool bleibt',
     vg: '# auf einem Server: die LUN ist danach frei',
     lun: '# auf jedem Server: danach die LUN am SAN abmelden und ihre WWID entfernen (multipath -w <WWID>)',
+    nvmeDisconnect:
+      '# auf jedem Server; danach seine Zeilen in /etc/nvme/discovery.conf löschen (TCP, RoCE)',
+    nvmeGone: '# das Subsystem ist weg; danach den Namespace auf dem Array abmelden',
     nas: '# der Export auf dem NAS bleibt: dort löschen, wenn er nicht mehr gebraucht wird',
   },
   moves: {
