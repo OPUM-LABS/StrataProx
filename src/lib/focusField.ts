@@ -19,8 +19,10 @@ export function goToField(step: WizardStep, field?: string): void {
       if (attempts++ < 40) setTimeout(tryFocus, 25);
       return;
     }
-    const details = el.closest('details');
-    if (details && !details.open) details.open = true;
+    // Open every fold around the field (e.g. a section inside "Advanced").
+    for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) {
+      d.open = true;
+    }
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     el.classList.remove('field-flash');
     void el.offsetWidth; // restart the animation

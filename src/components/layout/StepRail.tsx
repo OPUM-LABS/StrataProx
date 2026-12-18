@@ -2,6 +2,7 @@ import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { STEP_META } from '../wizard/steps.ts';
+import { useOutcomes } from '../wizard/useOutcomes.ts';
 
 interface StepRailProps {
   current: WizardStep | null;
@@ -12,6 +13,7 @@ interface StepRailProps {
 export function StepRail({ current, onSelect }: StepRailProps) {
   const { byStep } = useEvaluation();
   const t = useT();
+  const { rail } = useOutcomes();
   return (
     <nav aria-label={t.app.wizardSteps} className="print:hidden">
       <ol className="flex gap-1 overflow-x-auto lg:flex-col">
@@ -69,7 +71,7 @@ export function StepRail({ current, onSelect }: StepRailProps) {
                     {t.common.steps[step.id].title}
                   </span>
                   <span className="hidden text-xs text-slate-600 lg:block dark:text-slate-400">
-                    {t.common.steps[step.id].summary}
+                    {rail[step.id]}
                   </span>
                 </span>
               </button>

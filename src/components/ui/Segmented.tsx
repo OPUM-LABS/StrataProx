@@ -18,6 +18,8 @@ interface SegmentedProps<T extends string> {
   columns?: 2 | 3 | 4;
   hint?: ReactNode;
   field?: string;
+  /** Keep the label for screen readers only (when a question above already says it). */
+  hideLabel?: boolean;
 }
 
 const COLS = { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-2 xl:grid-cols-4' };
@@ -35,13 +37,18 @@ export function Segmented<T extends string>({
   columns = 2,
   hint,
   field,
+  hideLabel,
 }: SegmentedProps<T>) {
   const name = useId();
   const isCards = variant === 'cards';
 
   return (
     <fieldset data-field={field} className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">
+      <legend
+        className={
+          hideLabel ? 'sr-only' : 'mb-1.5 text-sm font-medium text-slate-700 dark:text-slate-200'
+        }
+      >
         {label}
       </legend>
       <div

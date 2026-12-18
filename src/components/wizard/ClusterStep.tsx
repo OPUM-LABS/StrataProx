@@ -8,9 +8,9 @@ import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
-import { Toggle } from '../ui/Toggle.tsx';
+import { Outcomes } from '../ui/Outcomes.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
-import { Callout } from './Callout.tsx';
+import { useOutcomes } from './useOutcomes.ts';
 
 const parseClusterName = zodParser(ClusterSchema.shape.clusterName);
 const parseQdeviceAddress = zodParser(ClusterSchema.shape.qdeviceAddress);
@@ -24,48 +24,36 @@ export function ClusterStep() {
   const showQDevice = isCluster && (d.isEvenNodeCount || cluster.qdevice === 'available');
   const t = useT();
   const c = t.wizard.cluster;
+  const g = t.wizard.guide;
+  const { outcomes } = useOutcomes();
 
   return (
     <>
-      <FormSection title={c.deploymentType}>
-        <Segmented
-          field="cluster.deployment"
-          label={c.howManyHosts}
-          variant="cards"
-          value={cluster.deployment}
-          onChange={(deployment) => update({ deployment })}
-          options={[
-            {
-              value: 'standalone',
-              label: c.standaloneLabel,
-              description: c.standaloneDescription,
-            },
-            {
-              value: 'cluster',
-              label: c.clusterLabel,
-              description: c.clusterDescription,
-            },
-          ]}
-        />
-
-        {isCluster && (
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field
-              field="cluster.nodeCount"
-              label={c.nodeCount}
-              hint={cluster.nodeCount > 16 ? c.nodeCountHintLarge : c.nodeCountHintOdd}
-            >
-              {(id, hint) => (
-                <NumberStepper
-                  id={id}
-                  describedBy={hint}
-                  value={cluster.nodeCount}
-                  min={2}
-                  max={MAX_NODES}
-                  onChange={(nodeCount) => update({ nodeCount })}
-                />
-              )}
-            </Field>
+      <FormSection field="cluster.deployment" title={g.questions.servers} terms={['quorum']}>
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-5">
+          <Field
+            field="cluster.nodeCount"
+            label={c.nodeCount}
+            hint={isCluster && cluster.nodeCount > 16 ? c.nodeCountHintLarge : c.nodeCountHintOdd}
+          >
+            {(id, hint) => (
+              <NumberStepper
+                id={id}
+                describedBy={hint}
+                value={isCluster ? cluster.nodeCount : 1}
+                min={1}
+                max={MAX_NODES}
+                onChange={(n) =>
+                  update(
+                    n === 1
+                      ? { deployment: 'standalone' }
+                      : { deployment: 'cluster', nodeCount: n },
+                  )
+                }
+              />
+            )}
+          </Field>
+          {isCluster && (
             <Field label={c.clusterName} hint={c.clusterNameHint}>
               {(id, hint) => (
                 <ValidatedInput
@@ -78,18 +66,24 @@ export function ClusterStep() {
                 />
               )}
             </Field>
-          </div>
-        )}
+          )}
+        </div>
+        <Outcomes items={outcomes.servers} />
       </FormSection>
 
-      <FormSection title={c.highAvailability}>
-        <Toggle
+      <FormSection title={g.questions.ha} terms={showQDevice ? ['ha', 'qdevice'] : ['ha']}>
+        <Segmented
           field="cluster.haRequired"
           label={c.haRequired}
-          description={c.haDescription}
-          checked={cluster.haRequired}
-          onChange={(haRequired) => update({ haRequired })}
+          hideLabel
+          value={cluster.haRequired ? 'yes' : 'no'}
+          onChange={(v) => update({ haRequired: v === 'yes' })}
+          options={[
+            { value: 'yes', label: g.questions.haYes },
+            { value: 'no', label: g.questions.haNo },
+          ]}
         />
+        <Outcomes items={outcomes.ha} />
 
         {showQDevice && (
           <Segmented
@@ -127,25 +121,14 @@ export function ClusterStep() {
           </div>
         )}
 
-        {isCluster && (
-          <Callout>
-            <strong>{c.quorumLabel}</strong>{' '}
-            {c.quorumVotes(d.expectedVotes, d.hasQDevice, d.quorum)}{' '}
-            <strong>{c.nodeFailures(d.toleratedNodeFailures)}</strong>
-            {c.quorumEnd}
-            {showQDevice && (
-              <>
-                {' '}
-                <a
-                  href="#/output/qdevice"
-                  onClick={() => window.scrollTo({ top: 0 })}
-                  className="font-medium text-accent-700 dark:text-accent-400 hover:underline dark:text-accent-400"
-                >
-                  {c.qdeviceGuide}
-                </a>
-              </>
-            )}
-          </Callout>
+        {showQDevice && (
+          <a
+            href="#/output/qdevice"
+            onClick={() => window.scrollTo({ top: 0 })}
+            className="w-fit text-sm font-medium text-accent-700 hover:underline dark:text-accent-400"
+          >
+            {c.qdeviceGuide}
+          </a>
         )}
       </FormSection>
     </>

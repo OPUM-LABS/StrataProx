@@ -25,6 +25,51 @@ export const common = {
     storage: { title: 'Storage', summary: 'Primary storage and boot disks' },
     backup: { title: 'Backup & Operations', summary: 'Backups, repos and features' },
   },
+  /** One-sentence explanations behind dotted terms (ui/Term.tsx). */
+  glossary: {
+    qdevice:
+      'A small vote-only service on a separate machine that breaks ties, so half of the servers can fail without the cluster stopping.',
+    quorum:
+      'The majority of votes a cluster needs to keep running; without it the servers stop changing anything, to avoid split decisions.',
+    corosync:
+      'The cluster’s heartbeat: servers check on each other several times a second, so it needs a quiet, low-latency link.',
+    ha: 'High availability: when a server fails, its VMs start again on the remaining servers automatically.',
+    ceph: 'Storage built from the disks inside the servers; every block is kept on several servers.',
+    osd: 'Ceph’s name for one data disk; each OSD stores a share of the data.',
+    zfsReplication:
+      'Each server keeps VM disks on its own disks and copies changes to another server every few minutes.',
+    bond: 'Several ports combined into one link, for more bandwidth or a spare when a cable or switch fails.',
+    lacp: 'A switch protocol (802.3ad) that lets both ends use all ports of a bond at once.',
+    mlag: 'Two switches acting as one for bonds, so a bond survives losing a whole switch.',
+    vlan: 'A tag that keeps kinds of traffic apart on the same cable, as if they were separate networks.',
+    jumbo: 'Larger packets (MTU 9000) that move storage traffic with less overhead.',
+    fullMesh: 'Servers cabled directly to each other, without a switch; works for 2–4 servers.',
+    pbs: 'Proxmox Backup Server: keeps deduplicated backups of your VMs that it can verify.',
+    offsite:
+      'A further copy of the backups in another building, so a fire or ransomware cannot destroy both.',
+    sdn: 'Software-defined networking: guest networks (zones, VNets) managed for the whole cluster in the web interface.',
+  },
+  /** Opens the explanation of a term. */
+  termName: {
+    qdevice: 'QDevice',
+    quorum: 'Quorum',
+    corosync: 'Corosync',
+    ha: 'HA',
+    ceph: 'Ceph',
+    osd: 'OSD',
+    zfsReplication: 'ZFS replication',
+    bond: 'Bond',
+    lacp: 'LACP',
+    mlag: 'MLAG',
+    vlan: 'VLAN',
+    jumbo: 'Jumbo frames',
+    fullMesh: 'Full mesh',
+    pbs: 'PBS',
+    offsite: 'Offsite copy',
+    sdn: 'SDN',
+  },
+  termAria: (term: string) => `What is ${term}?`,
+  advanced: 'Advanced',
   stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
   viewDeploymentPlan: 'View deployment plan',
   /** Labels for enum values (mirrors src/model/labels.ts, which the exports keep in English). */

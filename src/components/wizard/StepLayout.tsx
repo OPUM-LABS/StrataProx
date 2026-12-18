@@ -29,6 +29,9 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">
           {t.common.steps[meta.id].title}
         </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          {t.wizard.guide.intro[meta.id]}
+        </p>
       </header>
 
       <TopologyPanel step={step} />

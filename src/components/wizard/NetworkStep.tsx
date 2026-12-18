@@ -1,4 +1,4 @@
-import { ChevronRight, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { formatVlanId, parseVlanId, zodParser } from '../../lib/parsers.ts';
@@ -16,7 +16,9 @@ import {
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field } from '../ui/Field.tsx';
+import { Advanced } from '../ui/Advanced.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { Outcomes } from '../ui/Outcomes.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
@@ -24,6 +26,7 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { NicNamesSection } from './NicNamesSection.tsx';
 import { PortLayoutSection } from './PortLayoutSection.tsx';
 import { SdnSection } from './SdnSection.tsx';
+import { useOutcomes } from './useOutcomes.ts';
 
 const A = NetworkSchema.shape.addressing.shape;
 const parseIp = zodParser(A.gateway);
@@ -47,11 +50,18 @@ export function NetworkStep() {
   const lastHost = a.firstHostId + d.nodeCount - 1;
   const t = useT();
   const n = t.wizard.network;
+  const g = t.wizard.guide;
+  const { outcomes, advanced } = useOutcomes();
   const roleLabel = t.common.labels.trafficRole;
 
   return (
     <>
-      <FormSection field="network.nicGroups" title={n.nicsTitle} description={n.nicsDescription}>
+      <FormSection
+        field="network.nicGroups"
+        title={g.questions.ports}
+        description={n.nicsDescription}
+        terms={['bond']}
+      >
         <ul className="flex flex-col gap-2">
           {network.nicGroups.map((g, i) => (
             <li key={i} className="flex flex-wrap items-center gap-3">
@@ -97,13 +107,10 @@ export function NetworkStep() {
             {n.nicsPerNode(d.totalNics)}
           </span>
         </div>
+        <Outcomes items={outcomes.ports} />
       </FormSection>
 
-      <NicNamesSection />
-
-      <PortLayoutSection />
-
-      <FormSection title={n.switchTitle}>
+      <FormSection title={g.questions.switches} terms={['vlan', 'lacp', 'mlag']}>
         <Toggle
           field="network.switch.vlan8021q"
           label={n.vlanLabel}
@@ -125,48 +132,46 @@ export function NetworkStep() {
           checked={network.switch.redundantSwitches}
           onChange={(redundantSwitches) => updateSwitch({ redundantSwitches })}
         />
+        <Outcomes items={outcomes.switches} />
       </FormSection>
 
-      <FormSection title={n.stackTitle}>
-        <Segmented
-          field="network.stack"
-          label={n.stackLabel}
-          variant="cards"
-          value={network.stack}
-          onChange={(stack) => updateNetwork({ stack })}
-          options={[
-            {
-              value: 'linux',
-              label: n.linuxLabel,
-              description: n.linuxDescription,
-            },
-            {
-              value: 'sdn',
-              label: n.sdnLabel,
-              description: n.sdnDescription,
-            },
-          ]}
-        />
-        <Toggle
-          field="network.jumboFramesStorage"
-          label={n.jumboLabel}
-          description={n.jumboDescription}
-          checked={network.jumboFramesStorage}
-          onChange={(jumboFramesStorage) => updateNetwork({ jumboFramesStorage })}
-        />
-      </FormSection>
+      <Advanced summary={advanced.network}>
+        <PortLayoutSection />
 
-      {network.stack === 'sdn' && <SdnSection />}
+        <NicNamesSection />
 
-      <details className="group rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-4">
-          <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
-          <span className="text-sm font-semibold">{n.advancedTitle}</span>
-          <span className="ml-auto text-xs text-slate-600 dark:text-slate-400">
-            {n.advancedNote}
-          </span>
-        </summary>
-        <div className="flex flex-col gap-5 border-t border-slate-200 px-5 py-4 dark:border-slate-800">
+        <FormSection title={n.stackTitle} terms={['sdn', 'jumbo']}>
+          <Segmented
+            field="network.stack"
+            label={n.stackLabel}
+            variant="cards"
+            value={network.stack}
+            onChange={(stack) => updateNetwork({ stack })}
+            options={[
+              {
+                value: 'linux',
+                label: n.linuxLabel,
+                description: n.linuxDescription,
+              },
+              {
+                value: 'sdn',
+                label: n.sdnLabel,
+                description: n.sdnDescription,
+              },
+            ]}
+          />
+          <Toggle
+            field="network.jumboFramesStorage"
+            label={n.jumboLabel}
+            description={n.jumboDescription}
+            checked={network.jumboFramesStorage}
+            onChange={(jumboFramesStorage) => updateNetwork({ jumboFramesStorage })}
+          />
+        </FormSection>
+
+        {network.stack === 'sdn' && <SdnSection />}
+
+        <FormSection title={n.advancedTitle} description={n.advancedNote}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={n.gateway}>
               {(id) => (
@@ -276,8 +281,8 @@ export function NetworkStep() {
             </table>
             <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{n.vlanTableNote}</p>
           </div>
-        </div>
-      </details>
+        </FormSection>
+      </Advanced>
     </>
   );
 }

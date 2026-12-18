@@ -9,6 +9,10 @@ export const health = {
     warningCount: (n: number) => `${n} warning${n === 1 ? '' : 's'}`,
     tipCount: (n: number) => `${n} tips`,
     acceptedCount: (n: number) => `${n} accepted`,
+    thisStep: 'This step',
+    thisStepClear: 'Nothing to fix in this step.',
+    otherSteps: (critical: number, warnings: number) =>
+      `Other steps: ${[critical && `${critical} critical`, warnings && `${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`].filter(Boolean).join(', ')}`,
     allClear: 'No open critical issues or warnings.',
     groupCritical: 'Critical',
     groupWarnings: 'Warnings',

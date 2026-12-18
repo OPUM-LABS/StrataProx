@@ -11,6 +11,10 @@ export const health: Translation<typeof en> = {
     warningCount: (n) => `${n} ${n === 1 ? 'Warnung' : 'Warnungen'}`,
     tipCount: (n) => `${n} ${n === 1 ? 'Tipp' : 'Tipps'}`,
     acceptedCount: (n) => `${n} akzeptiert`,
+    thisStep: 'Dieser Schritt',
+    thisStepClear: 'In diesem Schritt ist nichts zu tun.',
+    otherSteps: (critical, warnings) =>
+      `Andere Schritte: ${[critical && `${critical} kritisch`, warnings && `${warnings} ${warnings === 1 ? 'Warnung' : 'Warnungen'}`].filter(Boolean).join(', ')}`,
     allClear: 'Keine offenen kritischen Probleme oder Warnungen.',
     groupCritical: 'Kritisch',
     groupWarnings: 'Warnungen',

@@ -4,14 +4,18 @@ import type { Finding } from '../../engine/rulesEngine.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { derive, describeNics } from '../../model/derive.ts';
+import type { WizardStep } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { FindingCard } from '../health/FindingCard.tsx';
 import { RiskDialog } from '../health/RiskDialog.tsx';
 import { ScoreRing } from '../health/ScoreRing.tsx';
 import { SEVERITY_STYLE } from '../health/severity.ts';
 
-/** Live "Architecture Health & Warnings" sidebar. */
-export function HealthSidebar() {
+/**
+ * Live "Architecture Health & Warnings" sidebar. In the wizard (`step` set) the critical
+ * issues and warnings of the current step come first; the other steps' fold away.
+ */
+export function HealthSidebar({ step }: { step?: WizardStep }) {
   const locale = useLocale();
   const t = useT();
   const evaluation = useEvaluation();
@@ -27,6 +31,10 @@ export function HealthSidebar() {
   const accepted = findings.filter((f) => f.status === 'accepted');
   const critical = open('critical');
   const warnings = open('warning');
+  const here = step ? [...critical, ...warnings].filter((f) => f.step === step) : [];
+  const elsewhere = (list: Finding[]) => (step ? list.filter((f) => f.step !== step) : list);
+  const otherCritical = elsewhere(critical);
+  const otherWarnings = elsewhere(warnings);
   const infos = open('info');
 
   const cardProps = { onAccept: setAccepting, onRevoke: revokeRisk };
@@ -82,23 +90,57 @@ export function HealthSidebar() {
             </div>
           </div>
 
-          {critical.length + warnings.length === 0 && (
+          {critical.length + warnings.length === 0 ? (
             <p className="flex items-center gap-2 rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="h-4 w-4" aria-hidden />
               {ts.allClear}
             </p>
+          ) : (
+            step && (
+              <section className="flex flex-col gap-2">
+                <h3 className="text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-400">
+                  {ts.withCount(ts.thisStep, here.length)}
+                </h3>
+                {here.length === 0 ? (
+                  <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-300">
+                    <CheckCircle2 className="h-4 w-4" aria-hidden />
+                    {ts.thisStepClear}
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {here.map((f) => (
+                      <FindingCard key={f.ruleId} finding={f} {...cardProps} />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )
           )}
 
-          <Group title={ts.groupCritical} count={critical.length}>
-            {critical.map((f) => (
-              <FindingCard key={f.ruleId} finding={f} {...cardProps} />
-            ))}
-          </Group>
-          <Group title={ts.groupWarnings} count={warnings.length}>
-            {warnings.map((f) => (
-              <FindingCard key={f.ruleId} finding={f} {...cardProps} />
-            ))}
-          </Group>
+          {step ? (
+            otherCritical.length + otherWarnings.length > 0 && (
+              <Collapsible title={ts.otherSteps(otherCritical.length, otherWarnings.length)}>
+                <ul className="flex flex-col gap-2">
+                  {[...otherCritical, ...otherWarnings].map((f) => (
+                    <FindingCard key={f.ruleId} finding={f} {...cardProps} />
+                  ))}
+                </ul>
+              </Collapsible>
+            )
+          ) : (
+            <>
+              <Group title={ts.groupCritical} count={critical.length}>
+                {critical.map((f) => (
+                  <FindingCard key={f.ruleId} finding={f} {...cardProps} />
+                ))}
+              </Group>
+              <Group title={ts.groupWarnings} count={warnings.length}>
+                {warnings.map((f) => (
+                  <FindingCard key={f.ruleId} finding={f} {...cardProps} />
+                ))}
+              </Group>
+            </>
+          )}
           <Group title={ts.groupAccepted} count={accepted.length}>
             {accepted.map((f) => (
               <FindingCard key={f.ruleId} finding={f} {...cardProps} />

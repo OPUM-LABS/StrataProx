@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { planNetwork } from '../../engine/networkGenerator.ts';
+import { MESSAGES } from '../../i18n/messages.ts';
+import { SAMPLES } from '../../model/samples.ts';
+import { createDefaultProject } from '../../model/defaults.ts';
+import type { ProjectConfig } from '../../model/schema.ts';
+import { advancedSummaries, railSummaries, stepOutcomes } from './outcomes.ts';
+
+const en = MESSAGES.en;
+const texts = (config: ProjectConfig) =>
+  Object.fromEntries(
+    Object.entries(stepOutcomes(config, planNetwork(config), en)).map(([k, v]) => [
+      k,
+      v.map((o) => `${o.tone}:${o.text}`),
+    ]),
+  );
+const sample = (id: string) => SAMPLES.find((s) => s.id === id)!.build().config;
+
+describe('wizard outcomes', () => {
+  it('describes a 3-node Ceph cluster', () => {
+    const config = sample('ceph-3-node');
+    const out = texts(config);
+    expect(out.servers).toEqual(['good:Survives 1 server failure', 'neutral:Quorum 2 of 3 votes']);
+    expect(out.ha).toEqual(['good:VMs restart on another server within ~2 min']);
+    expect(out.ports).toContain('good:Corosync gets its own port');
+    expect(out.primary?.[0]).toMatch(/^good:[\d.]+ TB usable$/);
+    expect(railSummaries(config, planNetwork(config), en).cluster).toBe(
+      '3 servers · HA · survives 1',
+    );
+  });
+
+  it('warns about what is missing', () => {
+    const config = structuredClone(createDefaultProject().config);
+    config.cluster.deployment = 'cluster';
+    config.cluster.nodeCount = 2;
+    config.cluster.qdevice = 'none';
+    config.network.switch.redundantSwitches = false;
+    config.storage.bootDisk = 'single';
+    config.backup.solution = 'none';
+    const out = texts(config);
+    expect(out.servers).toContain('warn:Needs a QDevice');
+    expect(out.servers).toContain('warn:A server failure stops the cluster');
+    expect(out.switches).toContain('warn:One switch: all servers depend on it');
+    expect(out.boot).toEqual(['warn:A boot disk failure stops the server']);
+    expect(out.backup).toEqual(['warn:No way back after deletion or ransomware']);
+    expect(railSummaries(config, planNetwork(config), en).backup).toBe('No backup');
+  });
+
+  it('has outcome texts in both languages for every sample', () => {
+    for (const s of SAMPLES) {
+      const config = s.build().config;
+      const plan = planNetwork(config);
+      for (const t of [MESSAGES.en, MESSAGES.de]) {
+        const rail = railSummaries(config, plan, t);
+        expect(Object.values(rail).every((line) => line.length > 0)).toBe(true);
+        expect(Object.values(advancedSummaries(config, t)).every((l) => l.length > 0)).toBe(true);
+      }
+    }
+  });
+});

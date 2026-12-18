@@ -159,7 +159,7 @@ export default function App() {
           </main>
 
           <div className="lg:sticky lg:top-20 lg:self-start">
-            <HealthSidebar />
+            <HealthSidebar step={route.view === 'wizard' ? route.step : undefined} />
           </div>
         </div>
       </div>

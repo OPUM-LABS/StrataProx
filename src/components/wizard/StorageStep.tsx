@@ -1,11 +1,14 @@
 import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
+import { Advanced } from '../ui/Advanced.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { Outcomes } from '../ui/Outcomes.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { Callout } from './Callout.tsx';
+import { useOutcomes } from './useOutcomes.ts';
 import { CephCapacitySection } from './CephCapacitySection.tsx';
 
 export function StorageStep() {
@@ -17,14 +20,17 @@ export function StorageStep() {
   const isMesh = isCluster && storage.storageTopology === 'full-mesh';
   const t = useT();
   const s = t.storage.step;
+  const g = t.wizard.guide;
+  const { outcomes, advanced } = useOutcomes();
   const labels = t.common.labels;
 
   return (
     <>
-      <FormSection title={s.primaryTitle}>
+      <FormSection title={g.questions.storage} terms={['ceph', 'zfsReplication']}>
         <Segmented
           field="storage.primary"
           label={s.primaryLabel}
+          hideLabel
           variant="cards"
           value={storage.primary}
           onChange={(primary) => update({ primary })}
@@ -89,14 +95,16 @@ export function StorageStep() {
             ]}
           />
         )}
+        <Outcomes items={outcomes.primary} />
       </FormSection>
 
       {storage.primary === 'ceph' && <CephCapacitySection />}
 
-      <FormSection title={s.bootTitle}>
+      <FormSection title={g.questions.boot}>
         <Segmented
           field="storage.bootDisk"
           label={s.bootLabel}
+          hideLabel
           variant="cards"
           value={storage.bootDisk}
           onChange={(bootDisk) => update({ bootDisk })}
@@ -119,89 +127,92 @@ export function StorageStep() {
             },
           ]}
         />
+        <Outcomes items={outcomes.boot} />
       </FormSection>
 
-      <FormSection title={s.networkTitle}>
-        <Toggle
-          field="storage.dedicatedStorageNetwork"
-          label={s.dedicatedLabel}
-          description={s.dedicatedDesc}
-          checked={storage.dedicatedStorageNetwork}
-          onChange={(dedicatedStorageNetwork) => update({ dedicatedStorageNetwork })}
-        />
-
-        {isCluster && (
-          <Segmented
-            field="storage.storageTopology"
-            label={s.topologyLabel}
-            variant="cards"
-            value={storage.storageTopology}
-            onChange={(storageTopology) => update({ storageTopology })}
-            options={[
-              {
-                value: 'switched',
-                label: s.switched,
-                description: s.switchedDesc,
-              },
-              {
-                value: 'full-mesh',
-                label: s.fullMesh,
-                description: s.fullMeshDesc(nodeCount - 1),
-              },
-            ]}
+      <Advanced summary={advanced.storage}>
+        <FormSection title={s.networkTitle} terms={isCluster ? ['fullMesh', 'jumbo'] : ['jumbo']}>
+          <Toggle
+            field="storage.dedicatedStorageNetwork"
+            label={s.dedicatedLabel}
+            description={s.dedicatedDesc}
+            checked={storage.dedicatedStorageNetwork}
+            onChange={(dedicatedStorageNetwork) => update({ dedicatedStorageNetwork })}
           />
-        )}
 
-        {isMesh && (
-          <>
+          {isCluster && (
             <Segmented
-              field="storage.meshMode"
-              label={s.meshModeLabel}
+              field="storage.storageTopology"
+              label={s.topologyLabel}
               variant="cards"
-              value={storage.meshMode}
-              onChange={(meshMode) => update({ meshMode })}
+              value={storage.storageTopology}
+              onChange={(storageTopology) => update({ storageTopology })}
               options={[
                 {
-                  value: 'frr-openfabric',
-                  label: labels.meshMode['frr-openfabric'],
-                  badge: s.recommended,
-                  description: s.meshModeDesc['frr-openfabric'],
+                  value: 'switched',
+                  label: s.switched,
+                  description: s.switchedDesc,
                 },
                 {
-                  value: 'frr-ospf',
-                  label: labels.meshMode['frr-ospf'],
-                  description: s.meshModeDesc['frr-ospf'],
-                },
-                {
-                  value: 'routed-simple',
-                  label: labels.meshMode['routed-simple'],
-                  description: s.meshModeDesc['routed-simple'],
-                },
-                {
-                  value: 'broadcast-bond',
-                  label: labels.meshMode['broadcast-bond'],
-                  description: s.meshModeDesc['broadcast-bond'],
+                  value: 'full-mesh',
+                  label: s.fullMesh,
+                  description: s.fullMeshDesc(nodeCount - 1),
                 },
               ]}
-              columns={2}
             />
-            <Callout>
-              {pveVersion === 9 ? (
-                <>
-                  {s.pve9Before} <strong>{s.pve9Fabric}</strong> {s.pve9After}
-                </>
-              ) : (
-                <>
-                  {s.pve8Install} <code>frr</code>
-                  {s.pve8Enable} <code>/etc/frr/daemons</code> {s.pve8Deploy}{' '}
-                  <code>/etc/frr/frr.conf</code> {s.pve8After}
-                </>
-              )}{' '}
-              {s.corosyncOff}
-            </Callout>
-          </>
-        )}
-      </FormSection>
+          )}
+
+          {isMesh && (
+            <>
+              <Segmented
+                field="storage.meshMode"
+                label={s.meshModeLabel}
+                variant="cards"
+                value={storage.meshMode}
+                onChange={(meshMode) => update({ meshMode })}
+                options={[
+                  {
+                    value: 'frr-openfabric',
+                    label: labels.meshMode['frr-openfabric'],
+                    badge: s.recommended,
+                    description: s.meshModeDesc['frr-openfabric'],
+                  },
+                  {
+                    value: 'frr-ospf',
+                    label: labels.meshMode['frr-ospf'],
+                    description: s.meshModeDesc['frr-ospf'],
+                  },
+                  {
+                    value: 'routed-simple',
+                    label: labels.meshMode['routed-simple'],
+                    description: s.meshModeDesc['routed-simple'],
+                  },
+                  {
+                    value: 'broadcast-bond',
+                    label: labels.meshMode['broadcast-bond'],
+                    description: s.meshModeDesc['broadcast-bond'],
+                  },
+                ]}
+                columns={2}
+              />
+              <Callout>
+                {pveVersion === 9 ? (
+                  <>
+                    {s.pve9Before} <strong>{s.pve9Fabric}</strong> {s.pve9After}
+                  </>
+                ) : (
+                  <>
+                    {s.pve8Install} <code>frr</code>
+                    {s.pve8Enable} <code>/etc/frr/daemons</code> {s.pve8Deploy}{' '}
+                    <code>/etc/frr/frr.conf</code> {s.pve8After}
+                  </>
+                )}{' '}
+                {s.corosyncOff}
+              </Callout>
+            </>
+          )}
+        </FormSection>
+      </Advanced>
     </>
   );
 }
