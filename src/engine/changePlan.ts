@@ -14,7 +14,7 @@ import {
   type SwitchPortRow,
 } from './switchPortPlan.ts';
 import { planSdn, renderSdnCommands, subnetId, vnetCreate } from './sdnGenerator.ts';
-import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
+import { planForNode, planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, renderInterfaces, roleIp, type NodeInfo } from './networkRenderer.ts';
 
 /**
@@ -637,6 +637,9 @@ export function buildChangePlan(
     const ha = isCluster(before) && before.cluster.haRequired && ports;
     const minutes = change.safetyMinutes ?? DEFAULT_SAFETY_MINUTES;
     const keep = new Set(allNodes(before).map((n) => n.index));
+    const portsBefore = ports ? switchPortPlan(before, planNetwork(before)) : null;
+    const portsAfter = ports ? switchPortPlan(target, plan) : null;
+    const bondChanges = perServer.some((i) => i.change.area === 'ports');
     return nodes
       .filter((n) => keep.has(n.index))
       .map((n) => {
@@ -655,13 +658,16 @@ export function buildChangePlan(
               : []),
             ...safetyNet(minutes, t.network),
             t.network.writeFile,
+            ...(switchSide(h).length ? [t.ports.together, ...switchSide(h)] : []),
             'ifreload -a',
+            ...(bondChanges ? bondChecks(n) : []),
             `ping -c 3 ${target.network.addressing.gateway}   ${t.network.gateway}`,
             ...healthCommands(target, t),
             `systemctl stop ${NETBACK}.timer   ${t.network.keep}`,
             ...(ha ? [`ha-manager crm-command node-maintenance disable ${h}`] : []),
           ],
         );
+        if (switchSide(h).length) s.detail += ` ${t.ports.detail(h)}`;
         s.files = [
           {
             name: '/etc/network/interfaces',
@@ -671,6 +677,56 @@ export function buildChangePlan(
         ];
         return s;
       });
+
+    /**
+     * The switch side of one server (v1.9 item 6): its ports whose LAG, VLANs or MTU differ,
+     * as they must be after the change, and ports it no longer uses.
+     */
+    function switchSide(host: string): string[] {
+      if (!portsBefore || !portsAfter) return [];
+      const rows = (p: SwitchPortPlan) =>
+        new Map(
+          p.switches.flatMap((sw) =>
+            sw.rows
+              .filter((r) => r.host === host)
+              .map((r) => [`${sw.letter}|${r.port}`, r] as const),
+          ),
+        );
+      const was = rows(portsBefore);
+      const now = rows(portsAfter);
+      const shape = (r: SwitchPortRow) => JSON.stringify([r.lag, r.untagged, r.tagged, r.mtu]);
+      const lines: string[] = [];
+      for (const [k, r] of now) {
+        const old = was.get(k);
+        if (old && shape(old) === shape(r)) continue;
+        const sw = k.split('|')[0]!;
+        lines.push(
+          t.ports.line(
+            sw,
+            r.port,
+            r.lag,
+            r.untagged === null ? null : String(r.untagged),
+            r.tagged.join(', '),
+            r.mtu,
+          ),
+        );
+      }
+      for (const [k, r] of was)
+        if (!now.has(k)) lines.push(t.ports.unused(k.split('|')[0]!, r.port));
+      return lines;
+    }
+
+    /** After the reload: each bond of the server, with its mode and every member up. */
+    function bondChecks(n: NodeInfo): string[] {
+      const bonds = planForNode(target, n.index, plan).links.filter((l) => l.kind === 'bond');
+      return bonds.map(
+        (b) =>
+          `cat /proc/net/bonding/${b.name}   ${t.ports.bondCheck(
+            b.bondMode === '802.3ad' ? 'IEEE 802.3ad' : 'fault-tolerance (active-backup)',
+            b.members.length,
+          )}`,
+      );
+    }
   }
 
   /** A new server: prepared with its own switch ports, then joined (v1.8 item 5). */

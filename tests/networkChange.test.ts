@@ -321,6 +321,49 @@ describe('MTU on a running cluster (v1.9 item 5)', () => {
   });
 });
 
+describe('bonds and ports on a running cluster (v1.9 item 6)', () => {
+  const change = (before: ProjectConfig, target: ProjectConfig) =>
+    buildChangePlan(target, { name: 'test', startedAt: NOW.toISOString(), before }).change;
+  const lacp = (on: boolean) => {
+    const c = sample('ceph-3-node');
+    c.network.switch.lacp8023ad = on;
+    return c;
+  };
+
+  it('active-backup to LACP: guests off, the switch side with the server, the bond checked', () => {
+    const steps = change(lacp(false), lacp(true));
+    expect(steps.map((s) => s.id)).toEqual([
+      'change.net.pve1',
+      'change.net.pve2',
+      'change.net.pve3',
+    ]);
+    const lines = steps[0]!.commands!.split('\n');
+    const at = (re: RegExp) => lines.findIndex((l) => re.test(l));
+    expect(at(/node-maintenance enable pve1/)).toBeLessThan(at(/^systemd-run /));
+    expect(at(/^# {3}switch A, .*: in pve1-bond\d \(LACP\)/)).toBeGreaterThan(at(/^systemd-run /));
+    expect(at(/^# {3}switch .*LACP/)).toBeLessThan(at(/^ifreload -a$/));
+    expect(lines[at(/^cat \/proc\/net\/bonding\/bond\d/)]).toMatch(/IEEE 802\.3ad; 2 members/);
+    expect(at(/^cat \/proc\/net\/bonding/)).toBeGreaterThan(at(/^ifreload -a$/));
+    expect(steps[0]!.detail).toMatch(/put the switch ports back as well/);
+    // Only pve1's own ports.
+    expect(steps[0]!.commands).not.toMatch(/^# {3}switch .* pve2/m);
+  });
+
+  it('LACP back to active-backup lists the ports without a LAG', () => {
+    const pve2 = change(lacp(true), lacp(false))[1]!;
+    expect(pve2.commands).toMatch(/^# {3}switch [AB], .*: no LAG/m);
+    expect(pve2.commands).toMatch(/fault-tolerance \(active-backup\)/);
+  });
+
+  it('leaves the switch and bonds alone when only the MTU changes', () => {
+    const before = sample('ceph-3-node');
+    const target = structuredClone(before);
+    target.network.jumboFramesStorage = !before.network.jumboFramesStorage;
+    const pve1 = change(before, target)[0]!;
+    expect(pve1.commands).not.toMatch(/^# {3}switch|\/proc\/net\/bonding/m);
+  });
+});
+
 function memory() {
   const data: Record<string, string> = {};
   return {

@@ -237,6 +237,17 @@ export const change: Translation<typeof en> = {
       `Dieser Schritt ist im Ziel anders. Nur der Unterschied steht hier: die Zeilen, die jetzt auszuführen sind, und die nicht mehr geplanten als Kommentar; eine Datei steht ganz da. Was schon besteht, wird geändert (pvesh set oder in der GUI), nicht ein zweites Mal angelegt. Der Schritt wie geplant: ${detail}`,
     removed: (line) => `# nicht mehr geplant: ${line}`,
   },
+  ports: {
+    together:
+      '# die Switch-Seite, im selben Fenster (Konsole offen: der Server ist abgeschnitten, bis beide passen):',
+    line: (sw, port, lag, untagged, tagged, mtu) =>
+      `#   Switch ${sw}, ${port}: ${lag ? `in ${lag} (LACP)` : 'kein LAG'}, ${untagged === null ? 'kein untagged VLAN' : untagged === 'native' ? 'untagged: natives VLAN' : `untagged VLAN ${untagged}`}${tagged ? `, tagged ${tagged}` : ''}${mtu !== 1500 ? `, MTU ${mtu}` : ''}`,
+    unused: (sw, port) => `#   Switch ${sw}, ${port}: nicht mehr genutzt`,
+    bondCheck: (mode, members) =>
+      `# Bonding Mode: ${mode}; ${members} Mitglieder, jedes MII Status: up`,
+    detail: (host) =>
+      `Auch seine Ports ändern sich: die im Schritt aufgeführten Switch-Ports direkt bevor ${host} neu lädt ändern, denn beide Seiten funktionieren erst, wenn sie zusammenpassen. Legt der Timer die alte Datei zurück, auch die Switch-Ports zurückstellen.`,
+  },
   mtu: {
     switchTitle: 'Jumbo Frames auf den Switch-Ports erlauben',
     switchDetail:

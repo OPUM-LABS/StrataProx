@@ -235,6 +235,24 @@ export const change = {
       `This step is different in the target. Only the difference is listed: the lines to run now, and the lines no longer planned as comments; a file is shown whole. Objects that exist already are changed (pvesh set, or in the GUI), not created a second time. The step as planned: ${detail}`,
     removed: (line: string) => `# no longer planned: ${line}`,
   },
+  ports: {
+    together:
+      '# the switch side, in the same window (console open: the server is cut off until both match):',
+    line: (
+      sw: string,
+      port: string,
+      lag: string | null,
+      untagged: string | null,
+      tagged: string,
+      mtu: number,
+    ) =>
+      `#   switch ${sw}, ${port}: ${lag ? `in ${lag} (LACP)` : 'no LAG'}, ${untagged === null ? 'no untagged VLAN' : untagged === 'native' ? 'untagged: native VLAN' : `untagged VLAN ${untagged}`}${tagged ? `, tagged ${tagged}` : ''}${mtu !== 1500 ? `, MTU ${mtu}` : ''}`,
+    unused: (sw: string, port: string) => `#   switch ${sw}, ${port}: no longer used`,
+    bondCheck: (mode: string, members: number) =>
+      `# Bonding Mode: ${mode}; ${members} members, each MII Status: up`,
+    detail: (host: string) =>
+      `Its ports change too: change the switch ports listed in the step right before ${host} reloads, since the two sides only work once they match. If the timer puts the old file back, put the switch ports back as well.`,
+  },
   mtu: {
     switchTitle: 'Allow jumbo frames on the switch ports',
     switchDetail:
