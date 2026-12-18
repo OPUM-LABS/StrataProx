@@ -332,9 +332,24 @@ export const DEFAULT_CEPH: CephConfig = {
   plannedDataTb: 0,
 };
 
+export const SAN_PROTOCOLS = ['iscsi', 'fc', 'sas'] as const;
+export type SanProtocol = (typeof SAN_PROTOCOLS)[number];
+/** Host port speeds a SAN protocol offers (iSCSI runs on the NICs and has none of its own). */
+export const SAN_PORT_SPEEDS = {
+  fc: ['16G', '32G', '64G'],
+  sas: ['12G', '24G'],
+} as const;
+export const SanPortSpeedSchema = z.enum(['12G', '16G', '24G', '32G', '64G']);
+export type SanPortSpeed = z.infer<typeof SanPortSpeedSchema>;
+
 export const StorageSchema = z.object({
   primary: PrimaryStorageSchema,
-  sharedBlockProtocol: z.enum(['iscsi', 'fc']),
+  sharedBlockProtocol: z.enum(SAN_PROTOCOLS),
+  /**
+   * Speed of one HBA port for Fibre Channel or SAS. Ignored for iSCSI; a speed the protocol
+   * does not offer falls back to its default (see `sanPortSpeed`). Default for older projects.
+   */
+  sanPortSpeed: SanPortSpeedSchema.default('32G'),
   /** Number of independent paths to the SAN (multipath). */
   multipathPaths: z.number().int().min(1).max(8),
   sharedFileProtocol: z.enum(['nfs', 'smb']),

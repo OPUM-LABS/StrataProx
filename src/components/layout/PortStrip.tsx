@@ -1,9 +1,8 @@
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { portStrip, type StripPort } from '../../engine/portStrip.ts';
 import type { Traffic } from '../../engine/topology.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { MESSAGES, useLocale, useT } from '../../i18n/index.ts';
-import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { useProject } from '../../store/projectStore.ts';
 
 const FILL: Record<Traffic, string> = {
@@ -20,6 +19,8 @@ const ROW = 16;
 const BLOCK = 12;
 const GAP = 3;
 const LABEL = 40;
+/** Extra space between the Ethernet ports and the SAN's HBA ports. */
+const HBA_GAP = 6;
 
 /**
  * One row per server, one block per NIC port (PLAN.md v1.11 item 6): width by speed, colour
@@ -37,12 +38,20 @@ export function PortStrip() {
   const describe = (p: StripPort) =>
     ts.portTitle(
       p.name,
-      NIC_SPEED_LABEL[p.speed],
+      p.speedLabel,
       p.traffic.length ? p.traffic.map((x) => legend[x]).join(', ') : ts.portUnused,
     );
+  const hatch = `hba-${useId()}`;
+  const hbas = rows[0]?.ports.filter((p) => p.kind === 'hba') ?? [];
   const width =
-    LABEL + Math.max(0, ...rows.map((r) => r.ports.reduce((w, p) => w + p.width + GAP, 0)));
-  const used = [...new Set(rows.flatMap((r) => r.ports.flatMap((p) => p.traffic)))];
+    LABEL +
+    (hbas.length ? HBA_GAP : 0) +
+    Math.max(0, ...rows.map((r) => r.ports.reduce((w, p) => w + p.width + GAP, 0)));
+  const used = [
+    ...new Set(
+      rows.flatMap((r) => r.ports.filter((p) => p.kind === 'nic').flatMap((p) => p.traffic)),
+    ),
+  ];
 
   return (
     <section className="flex flex-col gap-2">
@@ -59,6 +68,25 @@ export function PortStrip() {
           .map((r) => ts.portsRow(r.hostname, r.ports.map(describe).join('; ')))
           .join('. ')}
       >
+        <defs>
+          <pattern
+            id={hatch}
+            width="4"
+            height="4"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(45)"
+          >
+            <rect width="4" height="4" className="fill-traffic-storage" />
+            <line
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="4"
+              className="stroke-slate-50 dark:stroke-slate-950"
+              strokeWidth="1.5"
+            />
+          </pattern>
+        </defs>
         {rows.map((r, i) => {
           let x = LABEL;
           return (
@@ -70,14 +98,17 @@ export function PortStrip() {
               >
                 {r.hostname}
               </text>
-              {r.ports.map((p) => {
+              {r.ports.map((p, k) => {
+                if (p.kind === 'hba' && r.ports[k - 1]?.kind === 'nic') x += HBA_GAP;
                 const at = x;
                 x += p.width + GAP;
                 const band = BLOCK / Math.max(1, p.traffic.length);
                 return (
                   <g key={p.name}>
                     <title>{describe(p)}</title>
-                    {p.traffic.length ? (
+                    {p.kind === 'hba' ? (
+                      <rect x={at} y={0} width={p.width} height={BLOCK} fill={`url(#${hatch})`} />
+                    ) : p.traffic.length ? (
                       p.traffic.map((tr, k) => (
                         <rect
                           key={tr}
@@ -114,6 +145,14 @@ export function PortStrip() {
             {legend[tr]}
           </li>
         ))}
+        {hbas.length > 0 && (
+          <li className="flex items-center gap-1">
+            <svg width="8" height="8" aria-hidden>
+              <rect width="8" height="8" fill={`url(#${hatch})`} />
+            </svg>
+            {ts.hbaLegend(hbas[0]!.speedLabel)}
+          </li>
+        )}
       </ul>
       <p className="text-[11px] text-slate-500 dark:text-slate-400">{ts.portsHint}</p>
     </section>

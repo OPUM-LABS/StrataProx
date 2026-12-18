@@ -6,13 +6,19 @@ export const storage = {
       'zfs-replication':
         'Each node has its own ZFS pool; pvesr replicates guests asynchronously (≥ 1 min interval). Failover may lose recent writes.',
       ceph: 'Distributed storage on the cluster nodes themselves. Needs ≥ 3 nodes, fast networking and HBA/IT-mode disks.',
-      'shared-block': 'iSCSI or Fibre Channel LUNs with multipath, shared LVM on top.',
+      'shared-block': 'iSCSI, Fibre Channel or SAS LUNs with multipath, shared LVM on top.',
       'shared-file':
         'NFS or SMB/CIFS export used by all nodes. Simple, but the NAS must itself be highly available.',
     },
     sanProtocol: 'SAN protocol',
+    sanSpeed: 'Speed of each HBA port',
+    sanSpeedHint: {
+      fc: 'Fibre Channel generation of the HBAs and the fabric; the slower side sets the speed.',
+      sas: 'SAS-3 (12G) or SAS-4 (24G); each path is one HBA port cabled to one array controller.',
+    },
     multipathLabel: 'Paths to the SAN (multipath)',
-    multipathHint: 'Independent paths via separate NICs/HBAs and switches/fabrics.',
+    multipathHint:
+      'Independent paths via separate NICs/HBAs and switches, fabrics or array controllers.',
     fileProtocol: 'File protocol',
     bootLabel: 'Proxmox VE system disk',
     bootMirror: 'ZFS RAID1 mirror',

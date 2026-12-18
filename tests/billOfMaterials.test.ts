@@ -6,6 +6,7 @@ import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { switchPortPlan } from '../src/engine/switchPortPlan.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
+import { cleanConfig } from './helpers.ts';
 
 const sample = (id: string): ProjectConfig => SAMPLES.find((s) => s.id === id)!.build().config;
 const count = (lines: BomLine[], id: string) => lines.find((l) => l.id === id)?.count ?? 0;
@@ -71,5 +72,23 @@ describe('bill of materials', () => {
       '| 12× | NVMe SSD, 3.84 TB (Ceph OSD) | 4 per server |',
     );
     expect(exportFiles(project).some((f) => f.path.endsWith('/bill-of-materials.csv'))).toBe(true);
+  });
+});
+
+describe('SAN host ports in the parts list', () => {
+  it('lists FC ports with their speed, and SAS ports with cables', () => {
+    const fc = bom(
+      cleanConfig({
+        storage: { primary: 'shared-block', sharedBlockProtocol: 'fc', sanPortSpeed: '64G' },
+      }),
+    );
+    expect(fc.find((l) => l.id === 'fc')?.item).toContain('64G');
+    const sas = bom(
+      cleanConfig({
+        storage: { primary: 'shared-block', sharedBlockProtocol: 'sas', sanPortSpeed: '24G' },
+      }),
+    );
+    expect(sas.map((l) => l.id)).toEqual(expect.arrayContaining(['sas', 'sas-cable']));
+    expect(sas.find((l) => l.id === 'sas')?.count).toBe(3 * 2);
   });
 });

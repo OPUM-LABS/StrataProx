@@ -1,7 +1,7 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { csvFile } from '../lib/csv.ts';
-import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive } from '../model/derive.ts';
+import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, sanPortSpeed } from '../model/derive.ts';
 import type { CephMedia, NicSpeed, ProjectConfig } from '../model/schema.ts';
 import { osdLayout } from './cephCapacity.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
@@ -110,14 +110,31 @@ export function billOfMaterials(
         t.meshReason(n),
       );
   }
-  if (config.storage.primary === 'shared-block' && config.storage.sharedBlockProtocol === 'fc')
+  const hba = config.storage.primary === 'shared-block' ? sanPortSpeed(config.storage) : null;
+  if (hba && config.storage.sharedBlockProtocol === 'fc')
     add(
       'fc',
       'network',
       n * config.storage.multipathPaths,
-      t.fcPorts,
+      t.fcPorts(hba.speed),
       t.fcReason(config.storage.multipathPaths),
     );
+  if (hba && config.storage.sharedBlockProtocol === 'sas') {
+    add(
+      'sas',
+      'network',
+      n * config.storage.multipathPaths,
+      t.sasPorts(hba.speed),
+      t.fcReason(config.storage.multipathPaths),
+    );
+    add(
+      'sas-cable',
+      'network',
+      n * config.storage.multipathPaths,
+      t.sasCable(hba.speed),
+      t.sasCableReason,
+    );
+  }
 
   // ---- Other machines: witness, backup, shared storage
   if (d.hasQDevice) add('qdevice', 'other', 1, t.qdevice, t.qdeviceReason);

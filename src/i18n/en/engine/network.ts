@@ -13,6 +13,8 @@ export const network = {
       'Ports are assigned manually (Networking → Port assignment); automatic placement is off.',
     fibreChannel:
       'Fibre Channel storage runs over the FC fabric (HBAs), not over these Ethernet NICs.',
+    sasStorage:
+      'SAS storage is cabled from the HBAs straight to the array controllers, not over these Ethernet NICs.',
     meshNeedsSwitchedSan:
       'The mesh only connects the nodes with each other; SAN/NAS traffic still needs a switched network.',
     meshTooFewNics: (ports: number, available: number) =>

@@ -166,6 +166,9 @@ export function planNetwork(
   if (storage.primary === 'shared-block' && storage.sharedBlockProtocol === 'fc') {
     notes.push(t.fibreChannel);
   }
+  if (storage.primary === 'shared-block' && storage.sharedBlockProtocol === 'sas') {
+    notes.push(t.sasStorage);
+  }
 
   // --- 1.–4. Links and their purposes: automatic, or as the user assigned them -----
   const bondMode: BondMode = network.switch.lacp8023ad ? '802.3ad' : 'active-backup';

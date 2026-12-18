@@ -1,7 +1,9 @@
-import type { NicSpeed, ProjectConfig } from '../model/schema.ts';
+import { sanPortSpeed } from '../model/derive.ts';
+import type { NicSpeed, ProjectConfig, SanPortSpeed } from '../model/schema.ts';
 import { planForNode, planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { linkTraffic, type Traffic } from './topology.ts';
+import { NIC_SPEED_LABEL } from '../model/derive.ts';
 
 /**
  * The port strip of the health sidebar (PLAN.md v1.11 item 6): one row per server, one block
@@ -10,9 +12,13 @@ import { linkTraffic, type Traffic } from './topology.ts';
  */
 
 export interface StripPort {
-  /** Interface name on this server (the user's name, else `nicN`). */
+  /** `nic` = Ethernet port; `hba` = Fibre Channel or SAS port to the SAN. */
+  kind: 'nic' | 'hba';
+  /** Interface name on this server (the user's name, else `nicN`; `fc0`, `sas0` for HBAs). */
   name: string;
-  speed: NicSpeed;
+  speed: NicSpeed | SanPortSpeed;
+  /** Label of the speed, e.g. `10 GbE`, `32G FC`, `12G SAS`. */
+  speedLabel: string;
   gbps: number;
   /** Traffic the port carries; empty = not used. */
   traffic: Traffic[];
@@ -31,9 +37,33 @@ export interface StripRow {
 export const portWidth = (gbps: number): number =>
   Math.round(10 + 6 * Math.log2(Math.max(gbps, 1)));
 
+/** One HBA port per multipath path for a Fibre Channel or SAS SAN; none for iSCSI. */
+function hbaPorts(config: ProjectConfig): StripPort[] {
+  const { storage } = config;
+  const hba = storage.primary === 'shared-block' ? sanPortSpeed(storage) : null;
+  if (!hba) return [];
+  return Array.from({ length: storage.multipathPaths }, (_, i) => ({
+    kind: 'hba',
+    name: `${storage.sharedBlockProtocol}${i}`,
+    speed: hba.speed,
+    speedLabel: hba.label,
+    gbps: hba.gbps,
+    traffic: ['storage'],
+    link: 'san',
+    width: portWidth(hba.gbps),
+  }));
+}
+
 function portsOf(plan: NetworkPlan, cephPublic: boolean): StripPort[] {
   return plan.nics.map((nic) => {
-    const base = { name: nic.name, speed: nic.speed, gbps: nic.gbps, width: portWidth(nic.gbps) };
+    const base = {
+      kind: 'nic' as const,
+      name: nic.name,
+      speed: nic.speed,
+      speedLabel: NIC_SPEED_LABEL[nic.speed],
+      gbps: nic.gbps,
+      width: portWidth(nic.gbps),
+    };
     if (plan.mesh?.ports.includes(nic.name))
       return {
         ...base,
@@ -54,6 +84,6 @@ export function portStrip(
   return allNodes(config).map((n) => ({
     node: n.index,
     hostname: n.hostname,
-    ports: portsOf(planForNode(config, n.index, plan), cephPublic),
+    ports: [...portsOf(planForNode(config, n.index, plan), cephPublic), ...hbaPorts(config)],
   }));
 }

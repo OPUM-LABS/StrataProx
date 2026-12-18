@@ -19,6 +19,7 @@ export const health: Translation<typeof en> = {
     ports: 'Ports pro Server',
     portsHint: 'Breite = Geschwindigkeit, Farbe = was der Port trägt.',
     portUnused: 'nicht genutzt',
+    hbaLegend: (speed) => `SAN über HBA (${speed})`,
     portTitle: (name, speed, carries) => `${name} · ${speed} · ${carries}`,
     portsRow: (host, ports) => `${host}: ${ports}`,
     groupCritical: 'Kritisch',

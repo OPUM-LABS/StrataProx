@@ -17,6 +17,7 @@ export const health = {
     ports: 'Ports per server',
     portsHint: 'Width = speed, colour = what the port carries.',
     portUnused: 'not used',
+    hbaLegend: (speed: string) => `SAN via HBA (${speed})`,
     portTitle: (name: string, speed: string, carries: string) => `${name} · ${speed} · ${carries}`,
     portsRow: (host: string, ports: string) => `${host}: ${ports}`,
     groupCritical: 'Critical',

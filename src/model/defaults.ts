@@ -73,6 +73,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
     storage: {
       primary: 'ceph',
       sharedBlockProtocol: 'iscsi',
+      sanPortSpeed: '32G',
       multipathPaths: 2,
       sharedFileProtocol: 'nfs',
       bootDisk: 'zfs-mirror',

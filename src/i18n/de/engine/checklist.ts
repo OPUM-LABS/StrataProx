@@ -269,6 +269,12 @@ export const checklist: Translation<typeof en> = {
       'Die HBA-WWPNs jedes Knotens auf beiden Fabrics zum Array zonen und die LUNs allen Knoten zuordnen.',
     wwpnComment: '# WWPNs für das Zoning',
   },
+  'storage.sas': {
+    title: 'SAS-Pfade verkabeln und die LUNs bereitstellen',
+    detail:
+      'Die HBA-Ports jedes Knotens mit beiden Array-Controllern verkabeln, ein Port pro Controller, und die LUNs jedem Knoten über seine SAS-Adresse zuordnen. Jede LUN erscheint dann einmal pro Pfad.',
+    addressComment: '# SAS-Adressen für die LUN-Zuordnung',
+  },
   'storage.multipath': {
     title: 'Multipath konfigurieren',
     detail: (paths: number) =>

@@ -8,13 +8,19 @@ export const storage: Translation<typeof en> = {
       'zfs-replication':
         'Jeder Knoten hat einen eigenen ZFS-Pool; pvesr repliziert Gäste asynchron (Intervall ≥ 1 min). Beim Failover können die letzten Schreibvorgänge verloren gehen.',
       ceph: 'Verteilter Speicher auf den Cluster-Knoten selbst. Benötigt ≥ 3 Knoten, ein schnelles Netzwerk und Disks an HBA/IT-Mode.',
-      'shared-block': 'iSCSI- oder Fibre-Channel-LUNs mit Multipath, darauf gemeinsames LVM.',
+      'shared-block': 'iSCSI-, Fibre-Channel- oder SAS-LUNs mit Multipath, darauf gemeinsames LVM.',
       'shared-file':
         'NFS- oder SMB/CIFS-Freigabe für alle Knoten. Einfach, aber das NAS muss selbst hochverfügbar sein.',
     },
     sanProtocol: 'SAN-Protokoll',
+    sanSpeed: 'Geschwindigkeit je HBA-Port',
+    sanSpeedHint: {
+      fc: 'Fibre-Channel-Generation der HBAs und der Fabric; die langsamere Seite bestimmt das Tempo.',
+      sas: 'SAS-3 (12G) oder SAS-4 (24G); jeder Pfad ist ein HBA-Port, verkabelt mit einem Controller des Arrays.',
+    },
     multipathLabel: 'Pfade zum SAN (Multipath)',
-    multipathHint: 'Unabhängige Pfade über getrennte NICs/HBAs und Switches/Fabrics.',
+    multipathHint:
+      'Unabhängige Pfade über getrennte NICs/HBAs und Switches, Fabrics oder Array-Controller.',
     fileProtocol: 'Dateiprotokoll',
     bootLabel: 'Proxmox-VE-Systemdisk',
     bootMirror: 'ZFS-RAID1-Mirror',

@@ -326,10 +326,13 @@ export const change: Translation<typeof en> = {
     },
     planned: 'Unten geplant.',
     describe: (c, primary) => {
-      const proto = { iscsi: 'iSCSI', fc: 'Fibre Channel', nfs: 'NFS', smb: 'SMB' } as Record<
-        string,
-        string
-      >;
+      const proto = {
+        iscsi: 'iSCSI',
+        fc: 'Fibre Channel',
+        sas: 'SAS',
+        nfs: 'NFS',
+        smb: 'SMB',
+      } as Record<string, string>;
       switch (c.area) {
         case 'primary':
           return `Primärer Speicher: ${primary[c.from]} → ${primary[c.to]}`;

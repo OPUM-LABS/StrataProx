@@ -9,6 +9,8 @@ export const network: Translation<typeof en> = {
       'Ports sind manuell zugewiesen (Netzwerk → Port-Zuweisung); die automatische Verteilung ist aus.',
     fibreChannel:
       'Fibre-Channel-Speicher läuft über die FC-Fabric (HBAs), nicht über diese Ethernet-NICs.',
+    sasStorage:
+      'SAS-Speicher ist von den HBAs direkt mit den Array-Controllern verkabelt, nicht über diese Ethernet-NICs.',
     meshNeedsSwitchedSan:
       'Das Mesh verbindet nur die Knoten untereinander; SAN/NAS-Verkehr braucht weiterhin ein Netz mit Switches.',
     meshTooFewNics: (ports, available) =>

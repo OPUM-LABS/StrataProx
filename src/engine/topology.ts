@@ -1,3 +1,4 @@
+import { sanLabel } from '../model/derive.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { cephCapacity, formatTb, osdLayout } from './cephCapacity.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -726,10 +727,7 @@ export function buildTopology(
       h: 40,
       title: block ? 'SAN' : 'NAS',
       sub: block
-        ? t.sanSub(
-            storage.sharedBlockProtocol === 'fc' ? 'Fibre Channel' : 'iSCSI',
-            storage.multipathPaths,
-          )
+        ? t.sanSub(sanLabel(storage), storage.multipathPaths)
         : t.nasSub(storage.sharedFileProtocol.toUpperCase()),
       tone: 'storage',
       steps: ['storage'],

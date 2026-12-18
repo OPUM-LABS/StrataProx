@@ -272,6 +272,12 @@ export const checklist = {
       'Zone each node’s HBA WWPNs to the array on both fabrics and map the LUNs to all nodes.',
     wwpnComment: '# WWPNs for zoning',
   },
+  'storage.sas': {
+    title: 'Cable the SAS paths and present the LUNs',
+    detail:
+      'Cable each node’s HBA ports to both array controllers, one port per controller, and map the LUNs to every node by its SAS address. Each LUN then shows once per path.',
+    addressComment: '# SAS addresses for the LUN mapping',
+  },
   'storage.multipath': {
     title: 'Configure multipath',
     detail: (paths: number) =>

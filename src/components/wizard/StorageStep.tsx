@@ -1,5 +1,7 @@
 import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { SAN_PROTOCOL_LABEL, sanPortSpeed } from '../../model/derive.ts';
+import { SAN_PORT_SPEEDS, SAN_PROTOCOLS } from '../../model/schema.ts';
 import { Field } from '../ui/Field.tsx';
 import { Advanced } from '../ui/Advanced.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -63,11 +65,17 @@ export function StorageStep() {
             <Segmented
               label={s.sanProtocol}
               value={storage.sharedBlockProtocol}
-              onChange={(sharedBlockProtocol) => update({ sharedBlockProtocol })}
-              options={[
-                { value: 'iscsi', label: 'iSCSI' },
-                { value: 'fc', label: 'Fibre Channel' },
-              ]}
+              onChange={(sharedBlockProtocol) =>
+                update(
+                  sharedBlockProtocol === 'iscsi'
+                    ? { sharedBlockProtocol }
+                    : {
+                        sharedBlockProtocol,
+                        sanPortSpeed: sanPortSpeed({ ...storage, sharedBlockProtocol })!.speed,
+                      },
+                )
+              }
+              options={SAN_PROTOCOLS.map((p) => ({ value: p, label: SAN_PROTOCOL_LABEL[p] }))}
             />
             <Field field="storage.multipathPaths" label={s.multipathLabel} hint={s.multipathHint}>
               {(id, hint) => (
@@ -81,6 +89,19 @@ export function StorageStep() {
                 />
               )}
             </Field>
+            {storage.sharedBlockProtocol !== 'iscsi' && (
+              <Segmented
+                label={s.sanSpeed}
+                hint={s.sanSpeedHint[storage.sharedBlockProtocol]}
+                mono
+                value={sanPortSpeed(storage)!.speed}
+                onChange={(sanPortSpeed) => update({ sanPortSpeed })}
+                options={SAN_PORT_SPEEDS[storage.sharedBlockProtocol].map((v) => ({
+                  value: v,
+                  label: v,
+                }))}
+              />
+            )}
           </div>
         )}
 

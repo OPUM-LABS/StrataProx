@@ -500,6 +500,17 @@ const STEPS: StepDef[] = [
     }),
   },
   {
+    id: 'storage.sas',
+    phase: 'storage',
+    when: (x) =>
+      x.c.storage.primary === 'shared-block' && x.c.storage.sharedBlockProtocol === 'sas',
+    build: ({ t }) => ({
+      title: t['storage.sas'].title,
+      detail: t['storage.sas'].detail,
+      commands: `cat /sys/class/scsi_host/host*/host_sas_address   ${t['storage.sas'].addressComment}\nlsblk -o NAME,SIZE,WWN,TRAN`,
+    }),
+  },
+  {
     id: 'storage.multipath',
     phase: 'storage',
     when: (x) => x.c.storage.primary === 'shared-block',

@@ -64,7 +64,7 @@ export function Segmented<T extends string>({
         className={
           isCards
             ? `grid grid-cols-1 gap-2 ${COLS[columns]}`
-            : `inline-flex w-fit flex-wrap rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950 ${size === 'sm' ? 'gap-0.5 p-0.5' : 'gap-1 p-1'}`
+            : `inline-flex w-fit rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950 ${size === 'sm' ? 'flex-nowrap gap-0.5 p-0.5' : 'flex-wrap gap-1 p-1'}`
         }
       >
         {options.map((opt) => {
@@ -106,7 +106,7 @@ export function Segmented<T extends string>({
               ) : (
                 <span
                   lang={opt.lang}
-                  className={`block rounded-md transition-colors ${size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-sm'} ${mono ? 'font-mono' : ''} peer-focus-visible:outline-2 peer-focus-visible:outline-accent-500 ${
+                  className={`block rounded-md transition-colors ${size === 'sm' ? 'px-2 py-0.5 text-xs whitespace-nowrap' : 'px-3 py-1 text-sm'} ${mono ? 'font-mono' : ''} peer-focus-visible:outline-2 peer-focus-visible:outline-accent-500 ${
                     checked
                       ? 'bg-white font-medium text-slate-900 dark:bg-slate-800 dark:text-white'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'

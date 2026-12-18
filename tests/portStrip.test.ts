@@ -58,3 +58,26 @@ describe('traffic colours', () => {
     for (const t of TRAFFIC) expect(css).toContain(`--color-traffic-${t}: ${TRAFFIC_COLOR[t]};`);
   });
 });
+
+describe('SAN host ports', () => {
+  const san = (sharedBlockProtocol: 'iscsi' | 'fc' | 'sas', sanPortSpeed = '32G' as const) =>
+    cleanConfig({
+      storage: { primary: 'shared-block', sharedBlockProtocol, sanPortSpeed, multipathPaths: 2 },
+    });
+
+  it('adds one HBA block per path for Fibre Channel and SAS, none for iSCSI', () => {
+    const hbas = (c: ReturnType<typeof san>) =>
+      portStrip(c)[0]!.ports.filter((p) => p.kind === 'hba');
+    expect(hbas(san('iscsi'))).toEqual([]);
+    expect(hbas(san('fc')).map((p) => [p.name, p.speedLabel, p.traffic])).toEqual([
+      ['fc0', '32G FC', ['storage']],
+      ['fc1', '32G FC', ['storage']],
+    ]);
+    expect(hbas(san('fc'))[0]!.width).toBe(portWidth(32));
+  });
+
+  it('falls back to the protocol default when the speed does not fit it', () => {
+    const sas = portStrip(san('sas'))[0]!.ports.filter((p) => p.kind === 'hba');
+    expect(sas.map((p) => p.speedLabel)).toEqual(['12G SAS', '12G SAS']);
+  });
+});

@@ -324,10 +324,13 @@ export const change = {
     } satisfies Record<StorageClass, string>,
     planned: 'Planned below.',
     describe: (c: StorageChange, primary: Record<string, string>) => {
-      const proto = { iscsi: 'iSCSI', fc: 'Fibre Channel', nfs: 'NFS', smb: 'SMB' } as Record<
-        string,
-        string
-      >;
+      const proto = {
+        iscsi: 'iSCSI',
+        fc: 'Fibre Channel',
+        sas: 'SAS',
+        nfs: 'NFS',
+        smb: 'SMB',
+      } as Record<string, string>;
       switch (c.area) {
         case 'primary':
           return `Primary storage: ${primary[c.from]} → ${primary[c.to]}`;

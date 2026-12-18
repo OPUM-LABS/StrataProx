@@ -41,7 +41,10 @@ export const bom = {
   meshCable: (speed: string) => `DAC cable, ${speed}`,
   meshReason: (servers: number) =>
     `full mesh: one cable between each pair of the ${servers} servers`,
-  fcPorts: 'Fibre Channel HBA port',
+  fcPorts: (speed: string) => `Fibre Channel HBA port, ${speed}`,
+  sasPorts: (speed: string) => `SAS HBA port (external), ${speed}`,
+  sasCable: (speed: string) => `External SAS cable (Mini-SAS HD), ${speed}`,
+  sasCableReason: 'One per HBA port, to one array controller; mind the short maximum length',
   fcReason: (paths: number) => `${paths} per server, one per path to the SAN`,
   qdevice: 'QDevice host',
   qdeviceReason: 'tie-break vote; any small Linux machine outside the cluster',

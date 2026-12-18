@@ -1,6 +1,12 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import type { NicSpeed, ProjectConfig } from './schema.ts';
+import {
+  SAN_PORT_SPEEDS,
+  type NicSpeed,
+  type ProjectConfig,
+  type SanPortSpeed,
+  type SanProtocol,
+} from './schema.ts';
 
 export const NIC_SPEED_GBPS: Record<NicSpeed, number> = {
   '1G': 1,
@@ -19,6 +25,37 @@ export const NIC_SPEED_LABEL: Record<NicSpeed, string> = {
   '40G': '40 GbE',
   '100G': '100 GbE',
 };
+
+export const SAN_PROTOCOL_LABEL: Record<SanProtocol, string> = {
+  iscsi: 'iSCSI',
+  fc: 'Fibre Channel',
+  sas: 'SAS',
+};
+
+/** Default host port speed when switching to a protocol (FC 32G, SAS-3 12G). */
+export const SAN_DEFAULT_SPEED = { fc: '32G', sas: '12G' } as const;
+
+/**
+ * The HBA port speed of a Fibre Channel or SAS SAN, in Gbit/s and as a label; null for
+ * iSCSI (it uses the NICs). A speed the protocol does not offer falls back to its default.
+ */
+export function sanPortSpeed(
+  storage: ProjectConfig['storage'],
+): { speed: SanPortSpeed; gbps: number; label: string } | null {
+  const p = storage.sharedBlockProtocol;
+  if (p === 'iscsi') return null;
+  const offered: readonly SanPortSpeed[] = SAN_PORT_SPEEDS[p];
+  const speed = offered.includes(storage.sanPortSpeed)
+    ? storage.sanPortSpeed
+    : SAN_DEFAULT_SPEED[p];
+  return { speed, gbps: parseInt(speed, 10), label: `${speed} ${p === 'fc' ? 'FC' : 'SAS'}` };
+}
+
+/** `iSCSI`, `Fibre Channel 32G`, `SAS 12G`: the SAN protocol with its port speed. */
+export function sanLabel(storage: ProjectConfig['storage']): string {
+  const speed = sanPortSpeed(storage);
+  return `${SAN_PROTOCOL_LABEL[storage.sharedBlockProtocol]}${speed ? ` ${speed.speed}` : ''}`;
+}
 
 export interface Derived {
   isCluster: boolean;
