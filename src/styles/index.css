@@ -76,6 +76,51 @@
   --shadow-2xl: 0 0 #0000;
 }
 
+/*
+ * v1.11 item 4: the light mode is a blueprint, paper and ink. On screen without the dark
+ * class, and always in print, the light end of the scales is redefined: cards and notes
+ * keep the paper colour and are drawn by their 1px lines, tints become paper too, and
+ * warnings speak through their line and ink colour. The dark end (dark mode) is untouched.
+ */
+@media screen {
+  :root:not(.dark) {
+    --color-white: #f8f8f6;
+    --color-slate-50: #f8f8f6;
+    --color-slate-100: #eeeeea;
+    --color-slate-200: #d6d6d0;
+    --color-slate-300: #bdbdb6;
+    --color-slate-500: #66665f;
+    --color-slate-600: #4d4d47;
+    --color-slate-700: #36362f;
+    --color-slate-800: #222220;
+    --color-slate-900: #111111;
+    --color-accent-50: #f8f8f6;
+    --color-amber-50: #f8f8f6;
+    --color-red-50: #f8f8f6;
+    --color-emerald-50: #f8f8f6;
+    /* Amber ink one step darker, so warning chips keep 4.5:1 on paper. */
+    --color-amber-700: #92400e;
+  }
+}
+@media print {
+  :root {
+    --color-white: #ffffff;
+    --color-slate-50: #ffffff;
+    --color-slate-100: #ffffff;
+    --color-slate-200: #c8c8c2;
+    --color-slate-300: #b0b0aa;
+    --color-slate-500: #55554f;
+    --color-slate-600: #3f3f3a;
+    --color-slate-700: #2c2c28;
+    --color-slate-800: #1a1a18;
+    --color-slate-900: #111111;
+    --color-accent-50: #ffffff;
+    --color-amber-50: #ffffff;
+    --color-red-50: #ffffff;
+    --color-emerald-50: #ffffff;
+  }
+}
+
 @layer base {
   html {
     @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
@@ -93,7 +138,7 @@
   html,
   body {
     background: white !important;
-    color: black !important;
+    color: #111111 !important;
     font-size: 11px;
   }
   /* Tables and code fit the page instead of scrolling. */
