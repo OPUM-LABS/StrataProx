@@ -74,6 +74,7 @@ export const topology: Translation<typeof en> = {
     failedSub: 'ausgefallen',
     laneDown: 'ausgefallen',
     laneDegraded: (left, total) => `${left} von ${total} Ports übrig`,
+    replace: 'Den Ersatz planen',
     verdict: {
       ok: 'Nichts fällt aus: alles läuft weiter.',
       degraded: 'Alles läuft weiter, mit weniger Redundanz oder Reserve.',
@@ -134,7 +135,7 @@ export const topology: Translation<typeof en> = {
         `Die Mesh-Kabel von ${host} tragen nichts mehr; die anderen behalten ihre direkten Kabel.`,
     },
     disk: {
-      labelOsd: (host) => `Eine OSD auf ${host} fällt aus`,
+      labelOsd: (host) => `Ein OSD auf ${host} fällt aus`,
       labelBoot: (host) => `Eine Boot-Disk auf ${host} fällt aus`,
       bootMirror: (host) =>
         `Der Boot-Mirror von ${host} läuft auf einer Disk: bald tauschen, der nächste Ausfall stoppt den Server.`,

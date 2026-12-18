@@ -78,6 +78,27 @@ export const projects: Translation<typeof en> = {
     title: 'Einen laufenden Cluster ändern',
     intro:
       'Server hinzufügen oder entfernen, Ceph-Disks ändern oder Proxmox VE aktualisieren, auf einem Cluster mit laufenden Gästen. Das Projekt, wie es jetzt ist, bleibt als Stand vor der Änderung erhalten; du bearbeitest das Projekt zum Ziel, und StrataProx plant den Weg vom einen zum anderen, mit Prüfungen davor und danach.',
+    kindLabel: 'Art der Änderung',
+    kinds: {
+      plan: 'Den Plan ändern',
+      osd: 'Ein ausgefallenes OSD ersetzen',
+      'boot-disk': 'Eine ausgefallene Boot-Disk ersetzen',
+      server: 'Einen ausgefallenen Server ersetzen',
+    },
+    serverLabel: 'Auf welchem Server?',
+    repairText: {
+      osd: 'Das Ziel bleibt, wie es ist: der Plan nimmt das ausgefallene OSD heraus, sobald Ceph sich erholt hat, und bringt die neue Disk ein.',
+      'boot-disk':
+        'Das Ziel bleibt, wie es ist: der Plan tauscht die ausgefallene Disk des ZFS-Boot-Spiegels und macht die neue bootfähig.',
+      server:
+        'Das Ziel bleibt, wie es ist: der Plan entfernt den toten Server ohne seine Mithilfe und installiert ihn unter seinem Namen neu.',
+    },
+    repairName: (kind, host) =>
+      kind === 'osd'
+        ? `Ein OSD auf ${host} ersetzen`
+        : kind === 'boot-disk'
+          ? `Eine Boot-Disk von ${host} ersetzen`
+          : `${host} ersetzen`,
     nameLabel: 'Was ist die Änderung?',
     namePlaceholder: 'z. B. Einen vierten Server hinzufügen',
     nameHint: 'Ein kurzer Name; der Stand vorher wird später darunter aufbewahrt.',

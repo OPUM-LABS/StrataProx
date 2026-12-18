@@ -15,6 +15,7 @@ import {
   type NicGroup,
   type ProjectConfig,
   type ProjectData,
+  type Repair,
   type RiskAcceptance,
   type TrafficRole,
   type Vlan,
@@ -85,7 +86,8 @@ export interface ProjectState extends ProjectData {
   resetChecklist: () => void;
 
   /** Starts a change: the project as it is becomes `change.before`, the project the target. */
-  startChange: (name: string) => void;
+  /** Starts a change; with `repair`, the replacement of what failed. */
+  startChange: (name: string, repair?: Repair) => void;
   /** Drops the change and puts the project back as it was before it. */
   cancelChange: () => void;
   /**
@@ -363,7 +365,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               delete servers[String(node)];
               return { servers };
             }),
-          startChange: (name) =>
+          startChange: (name, repair) =>
             set((s) =>
               s.change
                 ? {}
@@ -372,6 +374,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                       name: name.trim(),
                       startedAt: now().toISOString(),
                       before: structuredClone(s.config),
+                      ...(repair ? { repair } : {}),
                     },
                   },
             ),

@@ -73,6 +73,7 @@ export const topology = {
     failedSub: 'failed',
     laneDown: 'down',
     laneDegraded: (left: number, total: number) => `${left} of ${total} ports left`,
+    replace: 'Plan the replacement',
     verdict: {
       ok: 'Nothing stops: everything keeps running.',
       degraded: 'Everything keeps running, with less redundancy or headroom.',

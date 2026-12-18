@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Info, TriangleAlert, Unplug } from 'lucide-react';
+import { CircleAlert, CircleCheck, Info, TriangleAlert, Unplug, Wrench } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { sameScenario, type FailureScenario, type FailureSim } from '../../engine/failures.ts';
 import type { Severity } from '../../engine/switchFailure.ts';
@@ -23,7 +23,8 @@ const dash = (part: { dashed?: boolean; failed?: boolean }) =>
   part.failed ? '4 3' : part.dashed ? '5 4' : undefined;
 import { useLocale, useT } from '../../i18n/index.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import type { WizardStep } from '../../lib/hashNav.ts';
+import { toHash, type WizardStep } from '../../lib/hashNav.ts';
+import { repairFor } from '../../engine/changePlan.ts';
 import { useProject } from '../../store/projectStore.ts';
 
 const STROKE: Record<Tone, string> = {
@@ -516,6 +517,8 @@ const SEVERITY_ICON: Record<Severity, { icon: typeof Info; className: string }> 
 /** What the simulated switch failure does: the verdict, then each effect, worst first. */
 function FailureReport({ failure }: { failure: FailureSim }) {
   const t = useT().engine.topology.failure;
+  const config = useProject((s) => s.config);
+  const repair = repairFor(config, failure.scenario);
   const ok = failure.verdict === 'ok';
   const box =
     failure.verdict === 'outage'
@@ -545,6 +548,15 @@ function FailureReport({ failure }: { failure: FailureSim }) {
             );
           })}
         </ul>
+      )}
+      {repair && (
+        <a
+          href={toHash({ view: 'change', repair })}
+          className="mt-2 inline-flex items-center gap-1.5 font-medium text-accent-700 underline underline-offset-2 hover:text-accent-800 dark:text-accent-400"
+        >
+          <Wrench className="h-3.5 w-3.5" aria-hidden />
+          {t.replace}
+        </a>
       )}
     </div>
   );

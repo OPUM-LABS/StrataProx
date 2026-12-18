@@ -120,6 +120,61 @@ export const change = {
       `The disks of ${host} change size or type. Replace them one at a time: create the new OSD, take an old one out, wait for HEALTH_OK, destroy it.`,
     create: '# once per new disk',
   },
+  repair: {
+    onHost: (host: string) => `# on ${host}:`,
+    swap: '# swap the disk, then:',
+    osdTitle: (host: string) => `Replace the failed OSD on ${host}`,
+    osdDetail: (host: string) =>
+      `Ceph marks a failed OSD out after ten minutes by itself and makes its copies again on the other disks. Destroy it only once Ceph is back to HEALTH_OK and confirms it is safe, then swap the disk in ${host} and create the new OSD; Ceph fills it in the background.`,
+    osdFind: '# the failed OSD and its ID',
+    osdOut: '# Ceph does it after ten minutes by itself',
+    osdRecovered: '# wait for HEALTH_OK: the copies made again elsewhere',
+    osdDestroy: '# if --cleanup fails on the dead disk: without it',
+    newDisk: '# the new disk',
+    osdCreate: '# the new OSD',
+    bootTitle: (host: string) => `Replace the failed boot disk of ${host}`,
+    bootDetail: (host: string) =>
+      `${host} keeps running on the other disk of its ZFS mirror. Swap the failed disk, copy the partition table from the healthy one, let ZFS copy the data to the new disk (resilver), and make its boot partition bootable, so ${host} still starts if the other disk fails next. Name disks by /dev/disk/by-id. As in the Proxmox VE guide, “Changing a failed bootable device”.`,
+    bootFind: '# the failed disk: FAULTED, UNAVAIL or REMOVED; its partition name',
+    bootCopy: '# the partition table, from the healthy disk to the new one',
+    bootGuids: '# new GUIDs for the new disk',
+    bootReplace: '# ZFS copies the data to the new disk',
+    bootResilver: '# wait until the resilver is done',
+    bootEsp: '# its boot partition',
+    bootInit: '# add “grub” when it boots with GRUB in legacy BIOS mode',
+    bootClean: '# forget the boot partition of the old disk',
+    aloneTitle: (host: string) => `Install ${host} again and restore its guests`,
+    aloneDetail: (host: string) =>
+      `${host} is the only server: its guests come back from the backups. Install it with its answer file and run its setup script (the plan's Prepare and Proxmox VE stages), add the backup storage again, then restore every guest.`,
+    aloneInstall: '# install it with its answer file, run its setup script',
+    aloneStorage: '# the backup storage is there and active',
+    aloneRestore: '# restore every guest: the backup storage → Backups → Restore',
+    offTitle: (host: string) => `Make sure ${host} stays off`,
+    offDetail: (host: string, ha: boolean) =>
+      `A server that comes back with its old configuration can damage the cluster. Switch ${host} off for good and take its power cables out. ${ha ? 'HA starts its HA guests on the other servers by itself, once it has fenced it.' : 'Its guests are down until the next step.'}`,
+    offPower: (host: string) =>
+      `# switch ${host} off (or through IPMI) and unplug it; then on any other server:`,
+    quorum: '# Quorate: Yes, without it',
+    haRecovered: '# its HA guests started elsewhere',
+    guestsTitle: (host: string) => `Start the other guests of ${host} elsewhere`,
+    guestsDetail: (host: string, shared: boolean, ha: boolean) =>
+      `${ha ? `HA guests are back already. ` : ''}${shared ? `The disks of ${host}'s guests are on shared storage: move their configuration to a server that stays and start them there.` : `With ZFS replication, a guest's disks on another server are a replica: move its configuration to the server that has the replica and start it; what changed since the last replication is lost. Guests without a replica come back from backups.`} Do not move a guest that HA already started.`,
+    guestsList: '# its guests',
+    guestsMove: '# one per guest',
+    guestsStart: (host: string) => `# on ${host}`,
+    cephTitle: (host: string) => `Remove ${host}'s Ceph disks and monitor`,
+    cephDetail:
+      'Its OSDs are down; Ceph marks them out by itself and makes their copies again on the other servers. Purge them only once Ceph is back to HEALTH_OK. A monitor that ran on it is removed from the monitor map and from ceph.conf.',
+    purge: '# for each of its OSDs: out of Ceph, keys and CRUSH map',
+    monRemove: '# its monitor',
+    monConf: (host: string) => `# remove the [mon.${host}] section and its address in mon_host`,
+    leaveTitle: (host: string) => `Remove ${host} from the cluster`,
+    leaveDetail: (host: string, stays: string) =>
+      `On ${stays}: ${host} leaves the cluster while it is off; then its folder and host key go. Its guests' configuration must have been moved out of its folder first.`,
+    delnode: '# it is off',
+    leftovers: '# its folder, once no guest configuration is left in it',
+    updatecerts: '# the new host key of the reinstalled server, for every server',
+  },
   upgrade: {
     readyTitle: 'Get every server ready for Proxmox VE 9',
     readyDetail:

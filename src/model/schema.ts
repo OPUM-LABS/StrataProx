@@ -559,10 +559,18 @@ export type RiskAcceptance = z.infer<typeof RiskAcceptanceSchema>;
  * i.e. the cluster as it runs. Ticks of the change plan live in `checklistState` under keys
  * starting with `change.`.
  */
+/** What failed and is replaced (v1.8 item 8): one OSD, a boot disk or a whole server. */
+export const RepairSchema = z.object({
+  kind: z.enum(['osd', 'boot-disk', 'server']),
+  node: z.int().min(1).max(64),
+});
+export type Repair = z.infer<typeof RepairSchema>;
+
 export const ChangeSchema = z.object({
   name: z.string().trim().min(1, { error: 'Name the change' }).max(80),
   startedAt: isoDate,
   before: ProjectConfigSchema,
+  repair: RepairSchema.optional(),
 });
 export type Change = z.infer<typeof ChangeSchema>;
 

@@ -1,10 +1,11 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import type { Change, ProjectConfig } from '../model/schema.ts';
+import type { Change, ProjectConfig, Repair } from '../model/schema.ts';
 import { osdLayout } from './cephCapacity.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
 import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
+import type { FailureScenario } from './failures.ts';
 import { switchPortPlan, switchPortTables, type SwitchPortPlan } from './switchPortPlan.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, type NodeInfo } from './networkRenderer.ts';
@@ -52,6 +53,28 @@ function storageShape(c: ProjectConfig) {
 }
 
 /** What a step does: its commands and files (texts aside). */
+/** What can be replaced in this project (v1.8 item 8), in the order of the choice. */
+export function repairKinds(c: ProjectConfig): Repair['kind'][] {
+  return [
+    ...(c.storage.primary === 'ceph' ? (['osd'] as const) : []),
+    ...(c.storage.bootDisk === 'zfs-mirror' ? (['boot-disk'] as const) : []),
+    'server',
+  ];
+}
+
+/**
+ * The replacement for a simulated failure: a failed server, or a failed disk (an OSD with
+ * Ceph, else a boot disk: a ZFS mirror is repaired, a single boot disk takes the server with
+ * it, a hardware RAID is the controller's job).
+ */
+export function repairFor(c: ProjectConfig, scenario: FailureScenario): Repair | null {
+  if (scenario.kind === 'server') return { kind: 'server', node: scenario.node };
+  if (scenario.kind !== 'disk') return null;
+  if (c.storage.primary === 'ceph') return { kind: 'osd', node: scenario.node };
+  if (c.storage.bootDisk === 'zfs-mirror') return { kind: 'boot-disk', node: scenario.node };
+  return c.storage.bootDisk === 'single' ? { kind: 'server', node: scenario.node } : null;
+}
+
 /** The project as if it already ran the given Proxmox VE version. */
 function atVersion(c: ProjectConfig, version: ProjectConfig['meta']['pveVersion']): ProjectConfig {
   return { ...c, meta: { ...c.meta, pveVersion: version } };
@@ -191,7 +214,6 @@ export function buildChangePlan(
   const plan = planNetwork(target);
   const nodes = allNodes(target);
   const first = nodes[0]!;
-  const firstIp = roleIp(plan, 'management', first) ?? first.fqdn;
   const ceph = target.storage.primary === 'ceph';
   const repo = target.backup.repository === 'no-subscription' ? 'no-subscription' : 'enterprise';
   const sameVersion = atVersion(before, target.meta.pveVersion);
@@ -249,31 +271,7 @@ export function buildChangePlan(
         break;
       case 'add-server': {
         const n = nodes.find((x) => x.index === item.index)!;
-        const a = t.addServer;
-        const prepare = step(
-          `change.add.${item.host}.prepare`,
-          'prep',
-          a.prepareTitle(item.host),
-          a.prepareDetail(item.host),
-        );
-        const rows = hostPorts(switchPortPlan(target, plan), item.host);
-        if (rows) {
-          prepare.commands = switchPortTables(rows, ct['prep.switches'].ports);
-          prepare.listing = {
-            title: a.portsTitle(item.host),
-            download: `strataprox-ports-${item.host}.txt`,
-          };
-        }
-        joins.push(
-          prepare,
-          step(
-            `change.add.${item.host}`,
-            'cluster',
-            a.title(item.host),
-            a.detail(item.host, first.hostname),
-            [`pvecm add ${firstIp}${links(plan, n)}   ${a.join(first.hostname)}`],
-          ),
-        );
+        joins.push(...addSteps(n, first));
         if (ceph) cephHosts.push(n);
         break;
       }
@@ -330,8 +328,10 @@ export function buildChangePlan(
   }
 
   const removes = gone.length ? removeSteps(gone) : [];
+  const repair = change.repair ? repairSteps(change.repair) : [];
   // A QDevice has to go before servers join or leave, and is set up again afterwards.
-  const membership = create.length + joins.length + removes.length > 0;
+  const membership =
+    create.length + joins.length + removes.length > 0 || change.repair?.kind === 'server';
   const hadQdevice = isCluster(before) && before.cluster.qdevice === 'available';
   const wantsQdevice = isCluster(target) && target.cluster.qdevice === 'available';
   const q = t.qdevice;
@@ -366,9 +366,14 @@ export function buildChangePlan(
       : [];
 
   const cephAdd = cephHosts.length ? [cephStep(cephHosts)] : [];
+  // A replacement comes first (after the QDevice is off when a server leaves and rejoins):
+  // the cluster is whole again before anything else changes.
+  const serverRepair = change.repair?.kind === 'server';
   const changeSteps = [
+    ...(serverRepair ? qdeviceOff : []),
+    ...repair,
     ...upgrade,
-    ...qdeviceOff,
+    ...(serverRepair ? [] : qdeviceOff),
     ...create,
     ...joins,
     ...cephAdd,
@@ -377,6 +382,142 @@ export function buildChangePlan(
     ...qdeviceOn,
     ...updates,
   ];
+
+  /** A new server: prepared with its own switch ports, then joined (v1.8 item 5). */
+  function addSteps(n: NodeInfo, via: NodeInfo): PlanStep[] {
+    const a = t.addServer;
+    const h = n.hostname;
+    const viaIp = roleIp(plan, 'management', via) ?? via.fqdn;
+    const prepare = step(`change.add.${h}.prepare`, 'prep', a.prepareTitle(h), a.prepareDetail(h));
+    const rows = hostPorts(switchPortPlan(target, plan), h);
+    if (rows) {
+      prepare.commands = switchPortTables(rows, ct['prep.switches'].ports);
+      prepare.listing = { title: a.portsTitle(h), download: `strataprox-ports-${h}.txt` };
+    }
+    return [
+      prepare,
+      step(`change.add.${h}`, 'cluster', a.title(h), a.detail(h, via.hostname), [
+        `pvecm add ${viaIp}${links(plan, n)}   ${a.join(via.hostname)}`,
+      ]),
+    ];
+  }
+
+  /**
+   * What failed, replaced (v1.8 item 8): an OSD (out, recovered, destroyed, swapped, created),
+   * a disk of a ZFS boot mirror (zpool replace and the boot partition), or a dead server:
+   * removed without its help, then installed again under its name and joined.
+   */
+  function repairSteps(r: Repair): PlanStep[] {
+    const x = t.repair;
+    const n = allNodes(before).find((m) => m.index === r.node);
+    if (!n) return [];
+    const h = n.hostname;
+    if (r.kind === 'osd')
+      return [
+        step(`change.repair.${h}.osd`, 'storage', x.osdTitle(h), x.osdDetail(h), [
+          `ceph osd tree down   ${x.osdFind}`,
+          `ceph osd out <ID>   ${x.osdOut}`,
+          `ceph -s   ${x.osdRecovered}`,
+          `ceph osd safe-to-destroy <ID>   ${t.removeServer.safeToDestroy}`,
+          x.onHost(h),
+          `pveceph osd destroy <ID> --cleanup   ${x.osdDestroy}`,
+          x.swap,
+          `ls -l /dev/disk/by-id/   ${x.newDisk}`,
+          `pveceph osd create /dev/<disk>   ${x.osdCreate}`,
+          `ceph -s   ${t.cephAdd.watch}`,
+        ]),
+      ];
+    if (r.kind === 'boot-disk')
+      return [
+        step(`change.repair.${h}.boot`, 'install', x.bootTitle(h), x.bootDetail(h), [
+          x.onHost(h),
+          `zpool status rpool   ${x.bootFind}`,
+          x.swap,
+          `sgdisk <HEALTHY-DISK> -R <NEW-DISK>   ${x.bootCopy}`,
+          `sgdisk -G <NEW-DISK>   ${x.bootGuids}`,
+          `zpool replace -f rpool <OLD-PARTITION> <NEW-DISK>-part3   ${x.bootReplace}`,
+          `zpool status rpool   ${x.bootResilver}`,
+          `proxmox-boot-tool format <NEW-DISK>-part2   ${x.bootEsp}`,
+          `proxmox-boot-tool init <NEW-DISK>-part2   ${x.bootInit}`,
+          `proxmox-boot-tool clean   ${x.bootClean}`,
+          'proxmox-boot-tool status',
+        ]),
+      ];
+
+    // A whole server.
+    if (!isCluster(before))
+      return [
+        step(`change.repair.${h}.reinstall`, 'install', x.aloneTitle(h), x.aloneDetail(h), [
+          x.aloneInstall,
+          `pvesm status   ${x.aloneStorage}`,
+          x.aloneRestore,
+        ]),
+      ];
+    const stays = allNodes(before).find((m) => m.index !== r.node)!;
+    const ha = before.cluster.haRequired;
+    const cephBefore = before.storage.primary === 'ceph';
+    const shared = before.storage.primary !== 'zfs-replication';
+    const out: PlanStep[] = [
+      step(`change.repair.${h}.off`, 'cluster', x.offTitle(h), x.offDetail(h, ha), [
+        x.offPower(h),
+        `pvecm status   ${x.quorum}`,
+        ...(ha ? [`ha-manager status   ${x.haRecovered}`] : []),
+      ]),
+      step(
+        `change.repair.${h}.guests`,
+        'cluster',
+        x.guestsTitle(h),
+        x.guestsDetail(h, shared, ha),
+        [
+          `ls /etc/pve/nodes/${h}/qemu-server /etc/pve/nodes/${h}/lxc   ${x.guestsList}`,
+          `mv /etc/pve/nodes/${h}/qemu-server/<VMID>.conf /etc/pve/nodes/${stays.hostname}/qemu-server/   ${x.guestsMove}`,
+          `mv /etc/pve/nodes/${h}/lxc/<CTID>.conf /etc/pve/nodes/${stays.hostname}/lxc/`,
+          `qm start <VMID>; pct start <CTID>   ${x.guestsStart(stays.hostname)}`,
+        ],
+      ),
+    ];
+    if (cephBefore)
+      out.push(
+        step(`change.repair.${h}.ceph`, 'storage', x.cephTitle(h), x.cephDetail, [
+          `ceph osd ls-tree ${h}   ${t.removeServer.osdList}`,
+          `ceph osd out <ID> …   ${x.osdOut}`,
+          `ceph -s   ${x.osdRecovered}`,
+          `ceph osd purge <ID> --yes-i-really-mean-it   ${x.purge}`,
+          ...(n.index <= 3
+            ? [`ceph mon remove ${h}   ${x.monRemove}`, `nano /etc/pve/ceph.conf   ${x.monConf(h)}`]
+            : []),
+          `ceph osd crush remove ${h}   ${t.removeServer.crushRemove}`,
+          `ceph -s   ${t.before.health.ceph}`,
+        ]),
+      );
+    const ip = roleIp(planNetwork(before), 'management', n);
+    out.push(
+      step(
+        `change.repair.${h}.leave`,
+        'cluster',
+        x.leaveTitle(h),
+        x.leaveDetail(h, stays.hostname),
+        [
+          x.onHost(stays.hostname),
+          `pvecm delnode ${h}   ${x.delnode}`,
+          `pvecm status   ${t.removeServer.quorum}`,
+          `rm -r /etc/pve/nodes/${h}   ${x.leftovers}`,
+          `ssh-keygen -f /etc/pve/priv/known_hosts -R ${h}   ${t.removeServer.hostKey}`,
+          ...(ip ? [`ssh-keygen -f /etc/pve/priv/known_hosts -R ${ip}`] : []),
+        ],
+      ),
+      ...addSteps(n, stays).map((s) =>
+        s.id === `change.add.${h}`
+          ? {
+              ...s,
+              commands: `${s.commands}\npvecm updatecerts   ${x.updatecerts}`,
+            }
+          : s,
+      ),
+      ...(cephBefore ? [cephStep([n], n.index <= 3 ? 0 : 3)] : []),
+    );
+    return out;
+  }
 
   /**
    * Proxmox VE 8 to 9 (v1.8 item 7), in the order of the official guides: every server ready
@@ -601,9 +742,11 @@ export function buildChangePlan(
   }
 
   /** New servers into Ceph: every OSD first with rebalancing paused, then one move of data. */
-  function cephStep(hosts: NodeInfo[]): PlanStep {
+  function cephStep(
+    hosts: NodeInfo[],
+    monsBefore = Math.min(allNodes(before).length, 3),
+  ): PlanStep {
     const c = t.cephAdd;
-    const monsBefore = Math.min(allNodes(before).length, 3);
     const names = hosts.map((h) => h.hostname);
     return step(`change.ceph.${names.join('-')}`, 'storage', c.title(names.join(', ')), c.detail, [
       `ceph osd set norebalance   ${c.pause}`,

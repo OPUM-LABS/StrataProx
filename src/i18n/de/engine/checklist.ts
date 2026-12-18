@@ -395,9 +395,9 @@ export const checklist: Translation<typeof en> = {
         `${host} wieder einschalten; er muss dem Cluster wieder beitreten${ceph ? ' und `ceph -s` muss wieder HEALTH_OK zeigen' : ''}. Notieren, wie lange HA gebraucht hat.`,
     },
     osd: {
-      title: (host) => `Failover-Test: Eine OSD auf ${host} fällt aus`,
+      title: (host) => `Failover-Test: Ein OSD auf ${host} fällt aus`,
       action: (host) =>
-        `Auf ${host} eine OSD aus \`ceph osd tree\` wählen, stoppen und als out markieren, als wäre ihre Disk ausgefallen.`,
+        `Auf ${host} ein OSD aus \`ceph osd tree\` wählen, stoppen und als out markieren, als wäre seine Disk ausgefallen.`,
       recover:
         'Danach `ceph osd in <ID>` und `systemctl start ceph-osd@<ID>`, dann auf HEALTH_OK warten.',
     },

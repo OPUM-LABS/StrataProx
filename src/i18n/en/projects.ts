@@ -75,6 +75,27 @@ export const projects = {
     title: 'Change a running cluster',
     intro:
       'Add or remove servers, change Ceph disks or upgrade Proxmox VE on a cluster that runs guests. The project as it is now is kept as the state before the change; you edit the project into the target, and StrataProx plans the way from one to the other, with checks before and after.',
+    kindLabel: 'Kind of change',
+    kinds: {
+      plan: 'Change the plan',
+      osd: 'Replace a failed OSD',
+      'boot-disk': 'Replace a failed boot disk',
+      server: 'Replace a failed server',
+    },
+    serverLabel: 'On which server?',
+    repairText: {
+      osd: 'The target stays as it is: the plan takes the failed OSD out once Ceph has recovered, and brings in the new disk.',
+      'boot-disk':
+        'The target stays as it is: the plan swaps the failed disk of the ZFS boot mirror and makes the new one bootable.',
+      server:
+        'The target stays as it is: the plan removes the dead server without its help, and installs it again under its name.',
+    },
+    repairName: (kind: 'osd' | 'boot-disk' | 'server', host: string) =>
+      kind === 'osd'
+        ? `Replace an OSD on ${host}`
+        : kind === 'boot-disk'
+          ? `Replace a boot disk of ${host}`
+          : `Replace ${host}`,
     nameLabel: 'What is the change?',
     namePlaceholder: 'e.g. Add a fourth server',
     nameHint: 'A short name; the state before is later kept under it.',

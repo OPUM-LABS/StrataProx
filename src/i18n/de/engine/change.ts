@@ -122,6 +122,61 @@ export const change: Translation<typeof en> = {
       `Die Disks von ${host} ändern Größe oder Art. Eine nach der anderen ersetzen: das neue OSD anlegen, ein altes auf „out“ setzen, auf HEALTH_OK warten, es löschen.`,
     create: '# einmal pro neuer Disk',
   },
+  repair: {
+    onHost: (host) => `# auf ${host}:`,
+    swap: '# die Disk tauschen, dann:',
+    osdTitle: (host) => `Das ausgefallene OSD auf ${host} ersetzen`,
+    osdDetail: (host) =>
+      `Ceph setzt ein ausgefallenes OSD nach zehn Minuten von selbst auf „out“ und erstellt seine Kopien auf den anderen Disks neu. Es erst löschen, wenn Ceph wieder HEALTH_OK meldet und bestätigt, dass es gefahrlos geht; dann die Disk in ${host} tauschen und das neue OSD anlegen. Ceph füllt es im Hintergrund.`,
+    osdFind: '# das ausgefallene OSD und seine ID',
+    osdOut: '# Ceph macht es nach zehn Minuten von selbst',
+    osdRecovered: '# auf HEALTH_OK warten: die Kopien anderswo neu erstellt',
+    osdDestroy: '# wenn --cleanup auf der toten Disk scheitert: ohne',
+    newDisk: '# die neue Disk',
+    osdCreate: '# das neue OSD',
+    bootTitle: (host) => `Die ausgefallene Boot-Disk von ${host} ersetzen`,
+    bootDetail: (host) =>
+      `${host} läuft auf der anderen Disk seines ZFS-Spiegels weiter. Die ausgefallene Disk tauschen, die Partitionstabelle von der gesunden kopieren, ZFS die Daten auf die neue Disk kopieren lassen (Resilver) und ihre Boot-Partition bootfähig machen, damit ${host} auch startet, wenn als Nächstes die andere Disk ausfällt. Disks über /dev/disk/by-id benennen. Wie in der Proxmox-VE-Anleitung „Changing a failed bootable device“.`,
+    bootFind: '# die ausgefallene Disk: FAULTED, UNAVAIL oder REMOVED; ihr Partitionsname',
+    bootCopy: '# die Partitionstabelle, von der gesunden Disk auf die neue',
+    bootGuids: '# neue GUIDs für die neue Disk',
+    bootReplace: '# ZFS kopiert die Daten auf die neue Disk',
+    bootResilver: '# warten, bis der Resilver fertig ist',
+    bootEsp: '# ihre Boot-Partition',
+    bootInit: '# „grub“ anhängen, wenn er mit GRUB im Legacy-BIOS-Modus startet',
+    bootClean: '# die Boot-Partition der alten Disk vergessen',
+    aloneTitle: (host) => `${host} neu installieren und seine Gäste wiederherstellen`,
+    aloneDetail: (host) =>
+      `${host} ist der einzige Server: seine Gäste kommen aus den Backups zurück. Ihn mit seiner Antwortdatei installieren und sein Setup-Skript ausführen (Etappen Vorbereiten und Proxmox VE des Plans), den Backup-Speicher wieder hinzufügen, dann jeden Gast wiederherstellen.`,
+    aloneInstall: '# mit seiner Antwortdatei installieren, sein Setup-Skript ausführen',
+    aloneStorage: '# der Backup-Speicher ist da und aktiv',
+    aloneRestore: '# jeden Gast wiederherstellen: Backup-Speicher → Backups → Wiederherstellen',
+    offTitle: (host) => `Sicherstellen, dass ${host} aus bleibt`,
+    offDetail: (host, ha) =>
+      `Ein Server, der mit seiner alten Konfiguration zurückkommt, kann dem Cluster schaden. ${host} endgültig ausschalten und seine Stromkabel ziehen. ${ha ? 'HA startet seine HA-Gäste von selbst auf den anderen Servern, sobald es ihn abgegrenzt (Fencing) hat.' : 'Seine Gäste bleiben bis zum nächsten Schritt aus.'}`,
+    offPower: (host) =>
+      `# ${host} ausschalten (oder über IPMI) und vom Strom trennen; dann auf einem anderen Server:`,
+    quorum: '# Quorate: Yes, ohne ihn',
+    haRecovered: '# seine HA-Gäste anderswo gestartet',
+    guestsTitle: (host) => `Die anderen Gäste von ${host} anderswo starten`,
+    guestsDetail: (host, shared, ha) =>
+      `${ha ? 'HA-Gäste laufen schon wieder. ' : ''}${shared ? `Die Disks der Gäste von ${host} liegen auf gemeinsamem Speicher: ihre Konfiguration auf einen bleibenden Server verschieben und sie dort starten.` : 'Mit ZFS-Replikation sind die Disks eines Gasts auf einem anderen Server ein Replikat: seine Konfiguration auf den Server mit dem Replikat verschieben und ihn dort starten; was sich seit der letzten Replikation geändert hat, ist verloren. Gäste ohne Replikat kommen aus den Backups zurück.'} Keinen Gast verschieben, den HA schon gestartet hat.`,
+    guestsList: '# seine Gäste',
+    guestsMove: '# einer pro Gast',
+    guestsStart: (host) => `# auf ${host}`,
+    cephTitle: (host) => `Die Ceph-Disks und den Monitor von ${host} entfernen`,
+    cephDetail:
+      'Seine OSDs sind down; Ceph setzt sie von selbst auf „out“ und erstellt ihre Kopien auf den anderen Servern neu. Sie erst löschen (purge), wenn Ceph wieder HEALTH_OK meldet. Ein Monitor, der auf ihm lief, kommt aus der Monitor-Map und aus ceph.conf.',
+    purge: '# für jedes seiner OSDs: aus Ceph, Schlüssel und CRUSH-Map',
+    monRemove: '# sein Monitor',
+    monConf: (host) => `# den Abschnitt [mon.${host}] und seine Adresse in mon_host entfernen`,
+    leaveTitle: (host) => `${host} aus dem Cluster entfernen`,
+    leaveDetail: (host, stays) =>
+      `Auf ${stays}: ${host} verlässt den Cluster, während er aus ist; dann kommen sein Ordner und sein Host-Schlüssel weg. Die Konfiguration seiner Gäste muss vorher aus seinem Ordner verschoben sein.`,
+    delnode: '# er ist aus',
+    leftovers: '# sein Ordner, sobald keine Gast-Konfiguration mehr darin liegt',
+    updatecerts: '# der neue Host-Schlüssel des neu installierten Servers, für jeden Server',
+  },
   upgrade: {
     readyTitle: 'Jeden Server für Proxmox VE 9 vorbereiten',
     readyDetail:

@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { RepairSchema, type Repair } from '../model/schema.ts';
 
 /**
  * Hash-based navigation (`#/wizard/network`, `#/output/prepare`).
@@ -35,7 +36,7 @@ export type Route =
   | { view: 'output'; tab: OutputTab }
   | { view: 'compare' }
   /** A change to the running cluster (v1.8 item 4). */
-  | { view: 'change' }
+  | { view: 'change'; repair?: Repair }
   /** A shared project in the link (see lib/shareLink.ts). */
   | { view: 'open'; payload: string };
 
@@ -46,7 +47,12 @@ export function parseHash(hash: string): Route {
   if (view === 'open') return { view, payload: hash.replace(/^#\/?open\/?/, '') };
   if (view === 'wizard' && isOneOf(WIZARD_STEPS, sub)) return { view, step: sub };
   if (view === 'wizard') return DEFAULT_ROUTE;
-  if (view === 'compare' || view === 'change') return { view };
+  if (view === 'change') {
+    const m = /^(osd|boot-disk|server)-(\d+)$/.exec(sub ?? '');
+    const r = m && RepairSchema.safeParse({ kind: m[1], node: Number(m[2]) });
+    return r?.success ? { view, repair: r.data } : { view };
+  }
+  if (view === 'compare') return { view };
   if (view === 'output')
     return {
       view,
@@ -61,7 +67,8 @@ export function parseHash(hash: string): Route {
 
 export function toHash(route: Route): string {
   if (route.view === 'compare') return '#/compare';
-  if (route.view === 'change') return '#/change';
+  if (route.view === 'change')
+    return route.repair ? `#/change/${route.repair.kind}-${route.repair.node}` : '#/change';
   if (route.view === 'open') return `#/open/${route.payload}`;
   return route.view === 'wizard' ? `#/wizard/${route.step}` : `#/output/${route.tab}`;
 }

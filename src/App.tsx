@@ -220,6 +220,7 @@ export default function App() {
               <ChangeView
                 onEditTarget={() => navigate({ view: 'wizard', step: firstStep })}
                 onDone={(r) => setLibraryError(r.ok ? null : r.error)}
+                repair={route.repair}
               />
             ) : route.view === 'compare' ? (
               <CompareView

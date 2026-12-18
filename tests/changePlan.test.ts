@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildChangePlan, diffProjects } from '../src/engine/changePlan.ts';
+import { buildChangePlan, diffProjects, repairFor, repairKinds } from '../src/engine/changePlan.ts';
 import { parseHash, toHash } from '../src/lib/hashNav.ts';
 import { SAMPLES } from '../src/model/samples.ts';
-import { ProjectDataSchema, type ProjectConfig } from '../src/model/schema.ts';
+import { ProjectDataSchema, type ProjectConfig, type Repair } from '../src/model/schema.ts';
 import { createProjectStore } from '../src/store/projectStore.ts';
 
 const NOW = new Date('2026-12-18T12:00:00Z');
@@ -343,6 +343,120 @@ describe('upgrade from Proxmox VE 8 to 9 (v1.8 item 7)', () => {
       'proxmox-backup-manager datastore update store1 --delete maintenance-mode',
     );
     expect(pbs.files[0]!.code).toContain('/debian/pbs');
+  });
+});
+
+describe('replace a failed disk or server (v1.8 item 8)', () => {
+  const repair = (c: ProjectConfig, r: Repair) =>
+    buildChangePlan(structuredClone(c), {
+      name: 'test',
+      startedAt: NOW.toISOString(),
+      before: c,
+      repair: r,
+    });
+  const lineOrder = (commands: string) => {
+    const lines = commands.split('\n');
+    return (re: RegExp) => lines.findIndex((l) => re.test(l));
+  };
+
+  it('replaces an OSD only after Ceph has recovered and says it is safe', () => {
+    const p = repair(sample('ceph-3-node'), { kind: 'osd', node: 2 });
+    expect(p.change.map((s) => s.id)).toEqual(['change.repair.pve2.osd']);
+    const at = lineOrder(p.change[0]!.commands!);
+    expect(at(/^ceph osd tree down/)).toBe(0);
+    expect(at(/^ceph osd out/)).toBeLessThan(at(/^ceph -s/));
+    expect(at(/^ceph -s/)).toBeLessThan(at(/safe-to-destroy/));
+    expect(at(/safe-to-destroy/)).toBeLessThan(at(/osd destroy/));
+    expect(at(/osd destroy/)).toBeLessThan(at(/osd create/));
+  });
+
+  it('replaces a disk of the ZFS boot mirror and makes it bootable', () => {
+    const c = sample('ceph-3-node');
+    c.storage.bootDisk = 'zfs-mirror';
+    const step = repair(c, { kind: 'boot-disk', node: 1 }).change[0]!;
+    expect(step.id).toBe('change.repair.pve1.boot');
+    const at = lineOrder(step.commands!);
+    expect(at(/^sgdisk <HEALTHY-DISK> -R <NEW-DISK>/)).toBeLessThan(at(/^sgdisk -G/));
+    expect(at(/^sgdisk -G/)).toBeLessThan(at(/^zpool replace -f rpool/));
+    expect(at(/^zpool replace/)).toBeLessThan(at(/^proxmox-boot-tool format <NEW-DISK>-part2/));
+    expect(at(/proxmox-boot-tool format/)).toBeLessThan(at(/proxmox-boot-tool init/));
+  });
+
+  it('replaces a dead server: off, guests elsewhere, Ceph cleaned, out, then back in', () => {
+    const p = repair(sample('ceph-3-node'), { kind: 'server', node: 2 });
+    expect(p.change.map((s) => s.id)).toEqual([
+      'change.repair.pve2.off',
+      'change.repair.pve2.guests',
+      'change.repair.pve2.ceph',
+      'change.repair.pve2.leave',
+      'change.add.pve2.prepare',
+      'change.add.pve2',
+      'change.ceph.pve2',
+    ]);
+    const ceph = lineOrder(p.change[2]!.commands!);
+    expect(ceph(/^ceph -s/)).toBeLessThan(ceph(/^ceph osd purge/));
+    expect(ceph(/^ceph mon remove pve2/)).toBeGreaterThan(-1);
+    const leave = p.change[3]!.commands!;
+    expect(leave).toContain('pvecm delnode pve2');
+    expect(leave).toContain('rm -r /etc/pve/nodes/pve2');
+    const join = p.change[5]!.commands!;
+    expect(join).toMatch(/^pvecm add 10\.10\.10\.11 /);
+    expect(join).toContain('pvecm updatecerts');
+    // It ran a monitor: the new one gets one again.
+    expect(p.change[6]!.commands).toContain('pveceph mon create');
+    // The cluster is as planned: nothing to order, nothing new from the review.
+    expect(p.order).toEqual([]);
+    expect(p.rules.added).toEqual([]);
+  });
+
+  it('joins a replaced server through one that stays, with the QDevice off meanwhile', () => {
+    const p = repair(sample('homelab-2-node'), { kind: 'server', node: 1 });
+    const ids = p.change.map((s) => s.id);
+    expect(ids[0]).toBe('change.qdevice.remove');
+    expect(ids.at(-1)).toBe('change.qdevice.setup');
+    expect(ids).not.toContain('change.repair.pve1.ceph');
+    expect(p.change.find((s) => s.id === 'change.add.pve1')!.commands).toMatch(
+      /^pvecm add 10\.10\.10\.12 /,
+    );
+    expect(p.change.find((s) => s.id === 'change.repair.pve1.guests')!.detail).toMatch(
+      /ZFS replication/,
+    );
+  });
+
+  it('installs a single server again and restores it', () => {
+    const p = repair(sample('standalone'), { kind: 'server', node: 1 });
+    expect(p.change.map((s) => s.id)).toEqual(['change.repair.pve1.reinstall']);
+  });
+
+  it('offers what this project can replace, and links a simulated failure to it', () => {
+    const ceph = sample('ceph-3-node');
+    expect(repairKinds(ceph)).toContain('osd');
+    expect(repairFor(ceph, { kind: 'disk', node: 2 })).toEqual({ kind: 'osd', node: 2 });
+    expect(repairFor(ceph, { kind: 'server', node: 3 })).toEqual({ kind: 'server', node: 3 });
+    expect(repairFor(ceph, { kind: 'switch', index: 0 })).toBeNull();
+    const zfs = sample('homelab-2-node');
+    zfs.storage.bootDisk = 'zfs-mirror';
+    expect(repairKinds(zfs)).toEqual(['boot-disk', 'server']);
+    expect(repairFor(zfs, { kind: 'disk', node: 1 })).toEqual({ kind: 'boot-disk', node: 1 });
+    zfs.storage.bootDisk = 'single';
+    expect(repairFor(zfs, { kind: 'disk', node: 1 })).toEqual({ kind: 'server', node: 1 });
+    zfs.storage.bootDisk = 'hw-raid';
+    expect(repairFor(zfs, { kind: 'disk', node: 1 })).toBeNull();
+  });
+
+  it('keeps what failed in the change, and in the link', () => {
+    const store = createProjectStore(memory(), () => NOW);
+    store.getState().startChange('Replace pve2', { kind: 'server', node: 2 });
+    expect(store.getState().change!.repair).toEqual({ kind: 'server', node: 2 });
+    expect(ProjectDataSchema.safeParse(JSON.parse(JSON.stringify(store.getState()))).success).toBe(
+      true,
+    );
+    expect(toHash({ view: 'change', repair: { kind: 'osd', node: 2 } })).toBe('#/change/osd-2');
+    expect(parseHash('#/change/boot-disk-1')).toEqual({
+      view: 'change',
+      repair: { kind: 'boot-disk', node: 1 },
+    });
+    expect(parseHash('#/change/nonsense-1')).toEqual({ view: 'change' });
   });
 });
 

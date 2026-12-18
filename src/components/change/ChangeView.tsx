@@ -1,10 +1,11 @@
 import { CircleAlert, CircleCheck, Pencil, Undo2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
-import { buildChangePlan } from '../../engine/changePlan.ts';
+import { buildChangePlan, repairKinds } from '../../engine/changePlan.ts';
+import { allNodes } from '../../engine/networkRenderer.ts';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { isDone } from '../../engine/deploymentPlan.ts';
 import { MESSAGES, useLocale, useT } from '../../i18n/index.ts';
-import { ChangeSchema } from '../../model/schema.ts';
+import { ChangeSchema, type Repair } from '../../model/schema.ts';
 import { projectLibrary, type LibraryResult } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { SEVERITY_STYLE } from '../health/severity.ts';
@@ -15,13 +16,15 @@ import { Button } from '../ui/Button.tsx';
 interface ChangeViewProps {
   onEditTarget: () => void;
   onDone: (result: LibraryResult) => void;
+  /** What failed, from a failure simulation's link: preselected in the start form. */
+  repair?: Repair;
 }
 
 /**
  * A change to the running cluster (PLAN.md v1.8 item 4): start one, see what the target
  * changes and the plan from Before to After, and finish or cancel it.
  */
-export function ChangeView({ onEditTarget, onDone }: ChangeViewProps) {
+export function ChangeView({ onEditTarget, onDone, repair }: ChangeViewProps) {
   const change = useProject((s) => s.change);
   const t = useT();
   const c = t.projects.change;
@@ -48,7 +51,7 @@ export function ChangeView({ onEditTarget, onDone }: ChangeViewProps) {
           }}
         />
       ) : (
-        <StartChange />
+        <StartChange key={repair ? `${repair.kind}-${repair.node}` : 'plan'} initial={repair} />
       )}
     </div>
   );
@@ -56,26 +59,75 @@ export function ChangeView({ onEditTarget, onDone }: ChangeViewProps) {
 
 const parseName = ChangeSchema.shape.name;
 
-function StartChange() {
+type Kind = 'plan' | Repair['kind'];
+
+function StartChange({ initial }: { initial?: Repair | undefined }) {
   const start = useProject((s) => s.startChange);
+  const config = useProject((s) => s.config);
+  const nodes = allNodes(config);
+  const kinds = repairKinds(config);
+  const [kind, setKind] = useState<Kind>(
+    initial && kinds.includes(initial.kind) ? initial.kind : 'plan',
+  );
+  const [node, setNode] = useState(
+    initial && nodes.some((n) => n.index === initial.node) ? initial.node : nodes[0]!.index,
+  );
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const t = useT();
   const c = t.projects.change;
   const id = useId();
+  const host = nodes.find((n) => n.index === node)?.hostname ?? '';
+  const repair: Repair | undefined = kind === 'plan' ? undefined : { kind, node };
+  const select =
+    'rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950';
   return (
     <form
       className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
       onSubmit={(e) => {
         e.preventDefault();
-        const r = parseName.safeParse(name);
+        const r = parseName.safeParse(
+          name.trim() || (repair ? c.repairName(repair.kind, host) : ''),
+        );
         if (!r.success) {
           setError(t.common.validationError(r.error.issues[0]?.message ?? ''));
           return;
         }
-        start(r.data);
+        start(r.data, repair);
       }}
     >
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          {c.kindLabel}
+          <select value={kind} onChange={(e) => setKind(e.target.value as Kind)} className={select}>
+            <option value="plan">{c.kinds.plan}</option>
+            {kinds.map((k) => (
+              <option key={k} value={k}>
+                {c.kinds[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {repair && (
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            {c.serverLabel}
+            <select
+              value={node}
+              onChange={(e) => setNode(Number(e.target.value))}
+              className={select}
+            >
+              {nodes.map((n) => (
+                <option key={n.index} value={n.index}>
+                  {n.hostname}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {repair && (
+        <p className="text-sm text-slate-600 dark:text-slate-400">{c.repairText[repair.kind]}</p>
+      )}
       <label htmlFor={id} className="text-sm font-medium">
         {c.nameLabel}
       </label>
@@ -84,7 +136,7 @@ function StartChange() {
           id={id}
           value={name}
           maxLength={80}
-          placeholder={c.namePlaceholder}
+          placeholder={repair ? c.repairName(repair.kind, host) : c.namePlaceholder}
           aria-invalid={error ? true : undefined}
           aria-describedby={`${id}-hint`}
           onChange={(e) => {
