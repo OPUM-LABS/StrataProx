@@ -1,0 +1,145 @@
+import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
+
+/**
+ * The network difference between a running cluster and its target, split into changes
+ * (PLAN.md v1.9 item 2). Each change has a risk class: what it can interrupt while it is
+ * carried out.
+ */
+export type NetworkRisk =
+  /** Nothing loses its network, e.g. a new guest VLAN. */
+  | 'none'
+  /** Each server loses its network for a moment: one server at a time. */
+  | 'server'
+  /** The cluster as a whole is affected, e.g. the addresses Corosync uses. */
+  | 'cluster';
+
+export type NetworkChange =
+  /** A VLAN of a traffic role added, removed, or with another tag or subnet. */
+  | { area: 'vlan'; op: 'add' | 'remove' | 'change'; role: TrafficRole }
+  /** An SDN VNet added, removed or changed. */
+  | { area: 'vnet'; op: 'add' | 'remove' | 'change'; id: string }
+  /** The SDN zone: its type, name or EVPN settings. */
+  | { area: 'zone' }
+  /** From Linux bridges to Proxmox SDN or back. */
+  | { area: 'stack'; to: 'linux' | 'sdn' }
+  /** Jumbo frames on the storage networks switched on or off. */
+  | { area: 'mtu'; on: boolean }
+  /** NICs, port assignment, bond modes or the switch features bonds rely on. */
+  | { area: 'ports' }
+  /** The default gateway or the DNS server. */
+  | { area: 'gateway' }
+  /** The servers' management addresses or domain. */
+  | { area: 'addresses' }
+  /** The networks of the Corosync links. */
+  | { area: 'corosync' };
+
+export interface ClassifiedChange {
+  change: NetworkChange;
+  risk: NetworkRisk;
+}
+
+/** Network differences StrataProx does not plan, each with its reason. */
+export type UnplannedNetwork = 'cephNetwork' | 'rename' | 'switchVlans';
+
+export interface NetworkDiff {
+  changes: ClassifiedChange[];
+  unplanned: UnplannedNetwork[];
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Roles whose VLAN only guests use: a new or removed one interrupts nothing. */
+const GUEST_ROLES: readonly TrafficRole[] = ['vm'];
+const CEPH_ROLES: readonly TrafficRole[] = ['cephPublic', 'cephCluster'];
+const COROSYNC_ROLES: readonly TrafficRole[] = ['corosync0', 'corosync1'];
+
+export function riskOf(change: NetworkChange): NetworkRisk {
+  switch (change.area) {
+    case 'vlan':
+      if (change.role === 'management') return 'cluster';
+      if (COROSYNC_ROLES.includes(change.role)) return 'cluster';
+      return GUEST_ROLES.includes(change.role) && change.op !== 'change' ? 'none' : 'server';
+    case 'vnet':
+      return 'none';
+    case 'zone':
+    case 'addresses':
+    case 'corosync':
+      return 'cluster';
+    case 'stack':
+    case 'mtu':
+    case 'ports':
+    case 'gateway':
+      return 'server';
+  }
+}
+
+export function diffNetwork(before: ProjectConfig, after: ProjectConfig): NetworkDiff {
+  const b = before.network;
+  const a = after.network;
+  const changes: NetworkChange[] = [];
+  const unplanned: UnplannedNetwork[] = [];
+
+  if (b.switch.vlan8021q !== a.switch.vlan8021q) unplanned.push('switchVlans');
+  if (b.addressing.nodeNamePrefix !== a.addressing.nodeNamePrefix) unplanned.push('rename');
+
+  // VLANs per traffic role. Management and Corosync are addresses, Ceph's are unplanned.
+  const roles = new Set([
+    ...(Object.keys(b.addressing.vlans) as TrafficRole[]),
+    ...(Object.keys(a.addressing.vlans) as TrafficRole[]),
+  ]);
+  let addresses = false;
+  let corosync = false;
+  for (const role of roles) {
+    const was = b.addressing.vlans[role];
+    const now = a.addressing.vlans[role];
+    if (same(was, now)) continue;
+    const op = !was ? 'add' : !now ? 'remove' : 'change';
+    if (role === 'management') addresses = true;
+    else if (COROSYNC_ROLES.includes(role)) corosync = true;
+    else if (CEPH_ROLES.includes(role) && was && now && was.subnet !== now.subnet) {
+      if (!unplanned.includes('cephNetwork')) unplanned.push('cephNetwork');
+    } else changes.push({ area: 'vlan', op, role });
+  }
+  if (
+    addresses ||
+    b.addressing.firstHostId !== a.addressing.firstHostId ||
+    b.addressing.domain !== a.addressing.domain
+  )
+    changes.push({ area: 'addresses' });
+  if (corosync) changes.push({ area: 'corosync' });
+  if (
+    b.addressing.gateway !== a.addressing.gateway ||
+    b.addressing.dnsServer !== a.addressing.dnsServer
+  )
+    changes.push({ area: 'gateway' });
+
+  if (
+    !same(b.nicGroups, a.nicGroups) ||
+    !same(b.nodeNicNames ?? {}, a.nodeNicNames ?? {}) ||
+    !same(b.portLayout ?? null, a.portLayout ?? null) ||
+    b.switch.lacp8023ad !== a.switch.lacp8023ad ||
+    b.switch.redundantSwitches !== a.switch.redundantSwitches
+  )
+    changes.push({ area: 'ports' });
+  if (b.jumboFramesStorage !== a.jumboFramesStorage)
+    changes.push({ area: 'mtu', on: a.jumboFramesStorage });
+
+  if (b.stack !== a.stack) changes.push({ area: 'stack', to: a.stack });
+  // The SDN only matters where it is used: in the target.
+  if (a.stack === 'sdn') {
+    const was = b.stack === 'sdn' ? b.sdn : { ...a.sdn, vnets: [] };
+    const { vnets: wasVnets, ...wasZone } = was;
+    const { vnets: nowVnets, ...nowZone } = a.sdn;
+    if (b.stack === 'sdn' && !same(wasZone, nowZone)) changes.push({ area: 'zone' });
+    for (const v of nowVnets) {
+      const old = wasVnets.find((w) => w.id === v.id);
+      if (!old) changes.push({ area: 'vnet', op: 'add', id: v.id });
+      else if (!same(old, v)) changes.push({ area: 'vnet', op: 'change', id: v.id });
+    }
+    for (const w of wasVnets)
+      if (!nowVnets.some((v) => v.id === w.id))
+        changes.push({ area: 'vnet', op: 'remove', id: w.id });
+  }
+
+  return { changes: changes.map((change) => ({ change, risk: riskOf(change) })), unplanned };
+}

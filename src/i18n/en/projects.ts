@@ -117,6 +117,7 @@ export const projects = {
     riskier: 'The target is less safe than the cluster today',
     riskierText:
       'The architecture review finds these in the target but not in the cluster as it runs. Settle them before you start, or accept them knowingly.',
+    network: 'Network changes',
     order: 'To order for the target',
     rules: 'What the architecture review says about the target',
     rulesNew: 'New',

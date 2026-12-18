@@ -6,6 +6,7 @@ import { billOfMaterials } from './billOfMaterials.ts';
 import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
 import type { FailureScenario } from './failures.ts';
+import { diffNetwork, type ClassifiedChange, type UnplannedNetwork } from './networkChange.ts';
 import { switchPortPlan, switchPortTables, type SwitchPortPlan } from './switchPortPlan.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, type NodeInfo } from './networkRenderer.ts';
@@ -26,9 +27,11 @@ export type ChangeItem =
   | { kind: 'upgrade'; from: number; to: number }
   /** The QDevice is set up (true) or removed (false) in the target. */
   | { kind: 'qdevice'; setup: boolean }
-  | { kind: 'update'; stepId: string; title: string };
+  | { kind: 'update'; stepId: string; title: string }
+  /** A change to the network, with what it can interrupt (v1.9 item 2). */
+  | ({ kind: 'network' } & ClassifiedChange);
 
-export type UnplannedArea = 'network' | 'storage' | 'clusterName' | 'downgrade';
+export type UnplannedArea = UnplannedNetwork | 'storage' | 'clusterName' | 'downgrade';
 
 export interface ChangeDiff {
   items: ChangeItem[];
@@ -90,7 +93,9 @@ export function diffProjects(before: ProjectConfig, after: ProjectConfig): Chang
   const was = allNodes(before);
   const now = allNodes(after);
 
-  if (!same(before.network, after.network)) unplanned.push('network');
+  const net = diffNetwork(before, after);
+  items.push(...net.changes.map((c) => ({ kind: 'network' as const, ...c })));
+  unplanned.push(...net.unplanned);
   if (!same(storageShape(before), storageShape(after))) unplanned.push('storage');
   if (
     isCluster(before) &&

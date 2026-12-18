@@ -211,15 +211,15 @@ describe('change plan (v1.8 item 4)', () => {
     expect(step.commands).not.toContain('pveum group add');
   });
 
-  it('lists the network, storage, cluster name and downgrades without planning them', () => {
+  it('lists storage, the cluster name and downgrades without planning them', () => {
     const before = sample('ceph-3-node');
     const target = structuredClone(before);
-    target.network.addressing.vlans.vm = { id: 300, subnet: '10.10.30.0/24' };
+    target.network.addressing.vlans.cephPublic = { id: 30, subnet: '10.20.30.0/24' };
     target.storage.ceph.replicas = 2;
     target.cluster.clusterName = 'other';
     target.meta.pveVersion = 8;
     expect(diffProjects(before, target).unplanned).toEqual([
-      'network',
+      'cephNetwork',
       'storage',
       'clusterName',
       'downgrade',

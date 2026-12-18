@@ -2,6 +2,7 @@ import { CircleAlert, CircleCheck, Pencil, Undo2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { buildChangePlan, repairKinds } from '../../engine/changePlan.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
+import type { NetworkRisk } from '../../engine/networkChange.ts';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { isDone } from '../../engine/deploymentPlan.ts';
 import { MESSAGES, useLocale, useT } from '../../i18n/index.ts';
@@ -60,6 +61,13 @@ export function ChangeView({ onEditTarget, onDone, repair }: ChangeViewProps) {
 const parseName = ChangeSchema.shape.name;
 
 type Kind = 'plan' | Repair['kind'];
+
+const RISKS: readonly NetworkRisk[] = ['cluster', 'server', 'none'];
+const RISK_STYLE: Record<NetworkRisk, string> = {
+  none: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
+  server: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
+  cluster: 'bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200',
+};
 
 function StartChange({ initial }: { initial?: Repair | undefined }) {
   const start = useProject((s) => s.startChange);
@@ -175,6 +183,7 @@ function OpenChange({
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const all = [...plan.before, ...plan.change, ...plan.after];
   const done = all.filter((s) => isDone(state, s.key)).length;
+  const network = plan.items.flatMap((i) => (i.kind === 'network' ? [i] : []));
   /** New critical findings and warnings: the target is less safe than the cluster today. */
   const riskier = plan.rules.added.filter((f) => f.severity !== 'info');
 
@@ -231,7 +240,7 @@ function OpenChange({
 
       <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <h2 className="text-sm font-semibold">{c.differs}</h2>
-        {plan.change.length === 0 ? (
+        {plan.change.length === 0 && network.length === 0 ? (
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{c.nothing}</p>
         ) : (
           <ul className="mt-1 list-disc pl-5 text-sm">
@@ -239,6 +248,35 @@ function OpenChange({
               <li key={s.key}>{s.title}</li>
             ))}
           </ul>
+        )}
+        {network.length > 0 && (
+          <>
+            <h3 className="mt-3 text-sm font-semibold">{c.network}</h3>
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{e.network.pending}</p>
+            {RISKS.filter((r) => network.some((n) => n.risk === r)).map((r) => (
+              <div key={r} className="mt-2">
+                <p className="text-sm">
+                  <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${RISK_STYLE[r]}`}>
+                    {e.network.risk[r]}
+                  </span>{' '}
+                  <span className="text-xs text-slate-600 dark:text-slate-400">
+                    {e.network.riskHint[r]}
+                  </span>
+                </p>
+                <ul className="mt-1 list-disc pl-5 text-sm">
+                  {network
+                    .filter((n) => n.risk === r)
+                    .map((n) => {
+                      const text = e.network.describe(
+                        n.change,
+                        n.change.area === 'vlan' ? t.common.labels.trafficRole[n.change.role] : '',
+                      );
+                      return <li key={text}>{text}</li>;
+                    })}
+                </ul>
+              </div>
+            ))}
+          </>
         )}
         {plan.order.length > 0 && (
           <>

@@ -1,3 +1,5 @@
+import type { NetworkChange } from '../../../engine/networkChange.ts';
+
 /** Texts of the change plan for a running cluster (src/engine/changePlan.ts, v1.8 item 4). */
 export const change = {
   before: {
@@ -233,9 +235,62 @@ export const change = {
       `This step is different in the target. Only the difference is listed: the lines to run now, and the lines no longer planned as comments; a file is shown whole. Objects that exist already are changed (pvesh set, or in the GUI), not created a second time. The step as planned: ${detail}`,
     removed: (line: string) => `# no longer planned: ${line}`,
   },
+  network: {
+    risk: {
+      none: 'No interruption',
+      server: 'One server at a time',
+      cluster: 'The whole cluster',
+    },
+    riskHint: {
+      none: 'Nothing loses its network.',
+      server:
+        'Each server loses its network for a moment: one after the other, with console access.',
+      cluster: 'Every server takes part, and quorum is at stake: plan a maintenance window.',
+    },
+    pending:
+      'StrataProx does not plan these steps yet (v1.9): do them by hand, one server at a time, with console access and a copy of /etc/network/interfaces.',
+    describe: (c: NetworkChange, role: string): string => {
+      switch (c.area) {
+        case 'vlan':
+          return c.op === 'add'
+            ? `New VLAN for ${role}`
+            : c.op === 'remove'
+              ? `VLAN for ${role} removed`
+              : `VLAN for ${role}: other tag or subnet`;
+        case 'vnet':
+          return c.op === 'add'
+            ? `New VNet ${c.id}`
+            : c.op === 'remove'
+              ? `VNet ${c.id} removed`
+              : `VNet ${c.id} changed`;
+        case 'zone':
+          return 'The SDN zone (type, name or EVPN settings)';
+        case 'stack':
+          return c.to === 'sdn'
+            ? 'From Linux bridges to Proxmox SDN'
+            : 'From Proxmox SDN to Linux bridges';
+        case 'mtu':
+          return c.on
+            ? 'Jumbo frames (MTU 9000) on the storage networks'
+            : 'Back to MTU 1500 on the storage networks';
+        case 'ports':
+          return 'Network ports, bonds or bond modes';
+        case 'gateway':
+          return 'Default gateway or DNS server';
+        case 'addresses':
+          return "The servers' management addresses or domain";
+        case 'corosync':
+          return 'The networks of the Corosync links';
+      }
+    },
+  },
   unplanned: {
-    network:
-      'Network (ports, bonds, VLANs, addresses, SDN): changing it on a running cluster can cut off access to the servers. StrataProx does not plan it yet; change it server by server with console access.',
+    cephNetwork:
+      "Ceph's public or cluster network gets another subnet: every monitor's address changes with it, which the Ceph documentation treats as a migration of the monitors. StrataProx does not plan it; keep the subnet, or follow the Ceph guide with console access.",
+    rename:
+      'The server names change: a server in a Proxmox VE cluster cannot be renamed. Keep the names, or replace servers one at a time (Replace a failed server) under the new name.',
+    switchVlans:
+      'The switches change between VLANs and no VLANs: every network of every server changes at once. Plan it as a new cluster, or keep the switch setting.',
     storage:
       'Storage (type, pools, replication, protocols): not planned by StrataProx yet; moving guests to new storage is done by hand (Move disk, storage migration).',
     clusterName:

@@ -237,9 +237,63 @@ export const change: Translation<typeof en> = {
       `Dieser Schritt ist im Ziel anders. Nur der Unterschied steht hier: die Zeilen, die jetzt auszuführen sind, und die nicht mehr geplanten als Kommentar; eine Datei steht ganz da. Was schon besteht, wird geändert (pvesh set oder in der GUI), nicht ein zweites Mal angelegt. Der Schritt wie geplant: ${detail}`,
     removed: (line) => `# nicht mehr geplant: ${line}`,
   },
+  network: {
+    risk: {
+      none: 'Ohne Unterbrechung',
+      server: 'Ein Server nach dem anderen',
+      cluster: 'Der ganze Cluster',
+    },
+    riskHint: {
+      none: 'Nichts verliert sein Netzwerk.',
+      server:
+        'Jeder Server verliert kurz sein Netzwerk: einer nach dem anderen, mit Konsolenzugang.',
+      cluster:
+        'Jeder Server ist beteiligt und das Quorum steht auf dem Spiel: ein Wartungsfenster planen.',
+    },
+    pending:
+      'StrataProx plant diese Schritte noch nicht (v1.9): von Hand erledigen, ein Server nach dem anderen, mit Konsolenzugang und einer Kopie von /etc/network/interfaces.',
+    describe: (c, role) => {
+      switch (c.area) {
+        case 'vlan':
+          return c.op === 'add'
+            ? `Neues VLAN für ${role}`
+            : c.op === 'remove'
+              ? `VLAN für ${role} entfernt`
+              : `VLAN für ${role}: anderes Tag oder Subnetz`;
+        case 'vnet':
+          return c.op === 'add'
+            ? `Neues VNet ${c.id}`
+            : c.op === 'remove'
+              ? `VNet ${c.id} entfernt`
+              : `VNet ${c.id} geändert`;
+        case 'zone':
+          return 'Die SDN-Zone (Typ, Name oder EVPN-Einstellungen)';
+        case 'stack':
+          return c.to === 'sdn'
+            ? 'Von Linux-Bridges zu Proxmox SDN'
+            : 'Von Proxmox SDN zu Linux-Bridges';
+        case 'mtu':
+          return c.on
+            ? 'Jumbo Frames (MTU 9000) in den Speichernetzen'
+            : 'Zurück zu MTU 1500 in den Speichernetzen';
+        case 'ports':
+          return 'Netzwerkports, Bonds oder Bond-Modi';
+        case 'gateway':
+          return 'Standard-Gateway oder DNS-Server';
+        case 'addresses':
+          return 'Die Management-Adressen oder die Domäne der Server';
+        case 'corosync':
+          return 'Die Netze der Corosync-Links';
+      }
+    },
+  },
   unplanned: {
-    network:
-      'Netzwerk (Ports, Bonds, VLANs, Adressen, SDN): Eine Änderung an einem laufenden Cluster kann den Zugang zu den Servern kappen. StrataProx plant sie noch nicht; Server für Server mit Konsolenzugang ändern.',
+    cephNetwork:
+      'Das öffentliche oder das Cluster-Netz von Ceph bekommt ein anderes Subnetz: damit ändert sich die Adresse jedes Monitors, was die Ceph-Dokumentation als Umzug der Monitore behandelt. StrataProx plant das nicht; das Subnetz behalten oder der Ceph-Anleitung mit Konsolenzugang folgen.',
+    rename:
+      'Die Servernamen ändern sich: ein Server in einem Proxmox-VE-Cluster kann nicht umbenannt werden. Die Namen behalten oder die Server einzeln unter dem neuen Namen ersetzen (Einen ausgefallenen Server ersetzen).',
+    switchVlans:
+      'Die Switches wechseln zwischen VLANs und keinen VLANs: jedes Netz jedes Servers ändert sich auf einmal. Als neuen Cluster planen oder die Switch-Einstellung behalten.',
     storage:
       'Speicher (Art, Pools, Replikation, Protokolle): noch nicht von StrataProx geplant; Gäste auf neuen Speicher zu verschieben, geschieht von Hand (Disk verschieben, Speichermigration).',
     clusterName:
