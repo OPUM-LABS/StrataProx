@@ -126,6 +126,7 @@ export function NetworkStep() {
           </span>
         </div>
         <InventoryButton />
+        <PortLayoutSection />
         <Outcomes items={outcomes.ports} />
       </FormSection>
 
@@ -173,8 +174,6 @@ export function NetworkStep() {
       </FormSection>
 
       <Advanced summary={advanced.network}>
-        <PortLayoutSection />
-
         <NicNamesSection />
 
         <FormSection title={n.stackTitle} terms={['sdn', 'jumbo']}>

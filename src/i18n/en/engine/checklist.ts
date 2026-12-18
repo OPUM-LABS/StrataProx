@@ -364,6 +364,26 @@ export const checklist = {
     title: (protocol: string) => `Add the ${protocol} storage`,
     detail: 'Add once at datacenter level; it is mounted on every node automatically.',
   },
+  'storage.extra': {
+    nasTitle: (id: string, protocol: string) => `Add ${id}, the ${protocol} share`,
+    nasDetail: (holds: string) =>
+      `It holds ${holds}. Add it once at datacenter level; every node mounts it automatically.`,
+    sanTitle: (id: string, protocol: string) => `Add ${id}, the SAN over ${protocol}`,
+    sanDetail: (holds: string, paths: number) =>
+      `It holds ${holds}. Present its LUN to every node, with ${paths} path${paths === 1 ? '' : 's'} each, and add the WWID to multipath on every node. Then, on ONE node only, create the volume group and add it as shared storage (thick LVM, not LVM-thin).`,
+    sanDetailNvme: (holds: string, paths: number) =>
+      `It holds ${holds}. Map the host NQN of every node on the array and connect its ${paths} path${paths === 1 ? '' : 's'} on every node; native NVMe multipath joins them. Then, on ONE node only, create the volume group and add it as shared storage (thick LVM).`,
+    zfsTitle: (id: string) => `Create ${id}, a ZFS pool on every node`,
+    zfsDetail: (holds: string) =>
+      `It holds ${holds}. Create the pool with the same name on every node (or Node → Disks → ZFS), then add the storage once at datacenter level. It is local: HA cannot restart guests from it on another node.`,
+    lvmTitle: (id: string) => `Create ${id}, an LVM-thin pool on every node`,
+    lvmDetail: (holds: string) =>
+      `It holds ${holds}. Create the volume group and thin pool with the same names on every node (or Node → Disks → LVM-Thin), then add the storage once at datacenter level. It is local: HA cannot restart guests from it on another node.`,
+    everyNode: '# on every node',
+    oneNode: '# on ONE node',
+    once: '# once, at datacenter level',
+    metaComment: '# leaves room for the pool’s metadata',
+  },
 
   // ---------------------------------------------------------------- ha
   'ha.policy': {

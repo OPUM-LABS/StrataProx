@@ -214,7 +214,6 @@ export function advancedSummaries(config: ProjectConfig, t: Messages) {
   const features = Object.values(backup.features).filter(Boolean).length;
   return {
     network: a.network([
-      network.portLayout ? a.portsManual : a.portsAuto,
       customNames ? a.namesCustom : a.namesDefault,
       network.stack === 'sdn' ? a.stackSdn : a.stackLinux,
       ...(jumboInEffect(config) ? [a.jumbo] : []),

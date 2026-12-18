@@ -1,3 +1,4 @@
+import { cephStorage, hasCeph } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -28,6 +29,9 @@ import { sq, type SetupScript } from './setupScript.ts';
 export const CLUSTER_SCRIPT_FILENAME = 'strataprox-cluster.sh';
 export const CEPH_POOL = 'vm-pool';
 
+/** The Ceph pool of this plan: `vm-pool` for the main storage, else the extra storage's ID. */
+const cephPool = (config: ProjectConfig) => cephStorage(config)?.id ?? CEPH_POOL;
+
 export interface PlannedOsd {
   node: number;
   hostname: string;
@@ -45,7 +49,7 @@ export function plannedOsds(
   config: ProjectConfig,
   servers: Record<string, ServerFacts>,
 ): PlannedOsd[] {
-  if (config.storage.primary !== 'ceph') return [];
+  if (!hasCeph(config)) return [];
   return allNodes(config).flatMap((n) => {
     const facts = servers[String(n.index)];
     if (!facts) return [];
@@ -64,7 +68,7 @@ export function renderClusterScript(
   locale: Locale = 'en',
 ): SetupScript | null {
   const isCluster = config.cluster.deployment === 'cluster';
-  const ceph = config.storage.primary === 'ceph';
+  const ceph = hasCeph(config);
   if (!isCluster && !ceph) return null;
   const t = MESSAGES[locale].engine.clusterScript;
   const base = MESSAGES[locale].engine.script;
@@ -457,10 +461,10 @@ export function renderClusterScript(
         ].join(' '),
       ),
       ...unread.map((h) => msg(m.noRead, h)),
-      `if have ceph && ceph osd pool ls 2>/dev/null | grep -qx ${CEPH_POOL}; then`,
-      `  ${msg(m.poolExists, CEPH_POOL)}`,
+      `if have ceph && ceph osd pool ls 2>/dev/null | grep -qx ${cephPool(config)}; then`,
+      `  ${msg(m.poolExists, cephPool(config))}`,
       'else',
-      `  run "$FIRST" pveceph pool create ${CEPH_POOL} --size ${config.storage.ceph.replicas} --min_size 2 --add_storages`,
+      `  run "$FIRST" pveceph pool create ${cephPool(config)} --size ${config.storage.ceph.replicas} --min_size 2 --add_storages`,
       'fi',
     );
   }

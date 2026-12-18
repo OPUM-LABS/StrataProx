@@ -1,3 +1,4 @@
+import { hasCeph } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -61,7 +62,7 @@ export function renderSetupScript(
   const t = MESSAGES[locale].engine.script;
   const m = t.msg;
   const pve = config.meta.pveVersion;
-  const ceph = config.storage.primary === 'ceph';
+  const ceph = hasCeph(config);
   const cluster = config.cluster.deployment === 'cluster';
   const filename = setupScriptName(node);
   const covers: string[] = [];

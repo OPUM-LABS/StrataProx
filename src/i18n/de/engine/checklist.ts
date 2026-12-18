@@ -363,6 +363,26 @@ export const checklist: Translation<typeof en> = {
     detail:
       'Einmal auf Rechenzentrumsebene hinzufügen; er wird automatisch auf jedem Knoten eingebunden.',
   },
+  'storage.extra': {
+    nasTitle: (id, protocol) => `${id} hinzufügen, die ${protocol}-Freigabe`,
+    nasDetail: (holds) =>
+      `Darauf liegen ${holds}. Einmal auf Datacenter-Ebene hinzufügen; jeder Knoten bindet sie automatisch ein.`,
+    sanTitle: (id, protocol) => `${id} hinzufügen, das SAN über ${protocol}`,
+    sanDetail: (holds, paths) =>
+      `Darauf liegen ${holds}. Seine LUN jedem Knoten zuweisen, mit ${paths} ${paths === 1 ? 'Pfad' : 'Pfaden'} je Knoten, und die WWID auf jedem Knoten in Multipath eintragen. Dann auf NUR einem Knoten die Volume Group anlegen und als gemeinsamen Speicher hinzufügen (Thick-LVM, nicht LVM-Thin).`,
+    sanDetailNvme: (holds, paths) =>
+      `Darauf liegen ${holds}. Die Host-NQN jedes Knotens auf dem Array eintragen und auf jedem Knoten seine ${paths} ${paths === 1 ? 'Pfad' : 'Pfade'} verbinden; natives NVMe-Multipath fasst sie zusammen. Dann auf NUR einem Knoten die Volume Group anlegen und als gemeinsamen Speicher hinzufügen (Thick-LVM).`,
+    zfsTitle: (id) => `${id} anlegen, ein ZFS-Pool auf jedem Knoten`,
+    zfsDetail: (holds) =>
+      `Darauf liegen ${holds}. Den Pool auf jedem Knoten mit demselben Namen anlegen (oder Knoten → Disks → ZFS), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Knoten neu starten.`,
+    lvmTitle: (id) => `${id} anlegen, ein LVM-Thin-Pool auf jedem Knoten`,
+    lvmDetail: (holds) =>
+      `Darauf liegen ${holds}. Volume Group und Thin-Pool auf jedem Knoten mit denselben Namen anlegen (oder Knoten → Disks → LVM-Thin), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Knoten neu starten.`,
+    everyNode: '# auf jedem Knoten',
+    oneNode: '# auf NUR einem Knoten',
+    once: '# einmal, auf Datacenter-Ebene',
+    metaComment: '# lässt Platz für die Metadaten des Pools',
+  },
 
   // ---------------------------------------------------------------- ha
   'ha.policy': {

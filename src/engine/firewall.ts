@@ -1,3 +1,4 @@
+import { hasCeph } from '../model/extraStorage.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -98,7 +99,7 @@ export function firewallPlan(
       rules.push({ source: '+nodes', proto: 'tcp', dport: '179', comment: t.rule.bgp });
   }
   if (
-    config.storage.primary === 'ceph' &&
+    hasCeph(config) &&
     set(
       'ceph',
       t.ipset.ceph,

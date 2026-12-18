@@ -1,3 +1,4 @@
+import { hasCeph } from '../model/extraStorage.ts';
 import type { ProjectConfig, Retention } from '../model/schema.ts';
 
 /**
@@ -51,7 +52,7 @@ export interface BackupSize {
 export function backupDataTb(config: ProjectConfig): number | null {
   const own = config.backup.dataTb;
   if (own > 0) return own;
-  const ceph = config.storage.primary === 'ceph' ? config.storage.ceph.plannedDataTb : 0;
+  const ceph = hasCeph(config) ? config.storage.ceph.plannedDataTb : 0;
   return ceph > 0 ? ceph : null;
 }
 

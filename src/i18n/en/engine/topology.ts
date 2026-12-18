@@ -94,8 +94,8 @@ export const topology = {
       `${link} is down: Ceph's public network is gone, VM disks stall.`,
     cephClusterDown: (link: string) =>
       `${link} is down: Ceph's cluster network is gone, OSDs cannot replicate and I/O stops.`,
-    storageDown: (link: string) =>
-      `${link} is down: the storage network is gone, VM disks on the shared storage stall.`,
+    storageDown: (link: string, ids: string) =>
+      `${link} is down: the storage network to ${ids} is gone, VM disks there stall.`,
     corosyncDown: (ha: boolean) =>
       `All Corosync links are down: the nodes lose quorum${ha ? ' and HA fences (reboots) them' : ''}.`,
     corosyncOneLeft: (links: string) => `Corosync keeps quorum over ${links}.`,
@@ -142,6 +142,8 @@ export const topology = {
         `${left} of ${total} Ceph monitors remain: Ceph keeps its own quorum.`,
       zfsReplica: (host: string) =>
         `HA restarts ${host}'s guests from the last ZFS replica: changes since the last replication are lost.`,
+      localExtra: (ids: string, host: string) =>
+        `Guests with disks on ${ids}, ${host}'s own disks, stay down until it is back: HA cannot start them elsewhere.`,
       meshCut: (host: string) =>
         `${host}'s mesh cables carry nothing; the others keep their direct cables.`,
     },
@@ -155,6 +157,12 @@ export const topology = {
         `The array at site ${other} cannot tell a lost site from a lost mirror link: without a witness it stops (or carries on only if it was set to win).`,
       storageLost: (kind: string) =>
         `The ${kind} stands at site A: every guest disk is gone until the site is back.`,
+      extraLost: (id: string) =>
+        `${id} stands at site A: the guests with disks on it stop until the site is back.`,
+      extraOutOfReach: (id: string, holds: string) =>
+        `${id} stands at site A: what it holds (${holds}) is out of reach until the site is back.`,
+      localExtra: (ids: string, site: string) =>
+        `Guests with disks on ${ids} at ${site} stay down until the site is back: local storage, HA cannot start them elsewhere.`,
       cephRebuilds: (site: string) =>
         `Ceph re-creates ${site}'s copies at the other site: a long recovery across the sites, and Ceph across two sites needs a stretch setup StrataProx does not plan.`,
       monsLost: (left: number, total: number) =>

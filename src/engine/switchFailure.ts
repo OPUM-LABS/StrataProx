@@ -1,3 +1,4 @@
+import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
@@ -111,7 +112,7 @@ export function simulateSwitchFailure(
     if (!effects.some((e) => e.text === text)) effects.push({ severity, text });
   };
 
-  const ceph = config.storage.primary === 'ceph';
+  const ceph = hasCeph(config);
   const cluster = allNodes(config).length > 1;
 
   let link = roleDown('vm');
@@ -121,7 +122,17 @@ export function simulateSwitchFailure(
   link = roleDown('cephCluster');
   if (link) add('critical', t.cephClusterDown(link));
   link = roleDown('storage');
-  if (link) add('critical', t.storageDown(link));
+  if (link)
+    add(
+      'critical',
+      t.storageDown(
+        link,
+        planStorages(config)
+          .filter(onEthernet)
+          .map((p) => p.id)
+          .join(', '),
+      ),
+    );
 
   if (cluster) {
     const rings = (['corosync0', 'corosync1'] as const)

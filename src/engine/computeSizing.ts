@@ -1,3 +1,4 @@
+import { hasCeph } from '../model/extraStorage.ts';
 import { derive } from '../model/derive.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { cephCapacity } from './cephCapacity.ts';
@@ -59,7 +60,7 @@ export function computeSizing(config: ProjectConfig): ComputeSizing {
   const n = d.nodeCount;
   const zfs =
     config.storage.primary === 'zfs-replication' || config.storage.bootDisk === 'zfs-mirror';
-  const ceph = config.storage.primary === 'ceph' ? cephCapacity(config) : null;
+  const ceph = hasCeph(config) ? cephCapacity(config) : null;
   const ram = c.ramPerNodeGb;
 
   const hosts: HostReserve[] = Array.from({ length: n }, (_, i) => {

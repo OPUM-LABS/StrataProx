@@ -1,3 +1,4 @@
+import { hasCeph } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { derive } from '../model/derive.ts';
@@ -158,7 +159,7 @@ export function qdeviceGuide(
       bullets: [
         replication
           ? t.ha.replication
-          : config.storage.primary === 'ceph' && twoNode
+          : hasCeph(config) && twoNode
             ? t.ha.cephTwoNode
             : t.ha.shared,
         pve9 ? t.ha.resourcesPve9 : t.ha.resources,

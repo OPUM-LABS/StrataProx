@@ -1,5 +1,13 @@
+import { cephStorage, hasCeph, planStorages, type PlanStorage } from '../model/extraStorage.ts';
 import type { Derived } from '../model/derive.ts';
-import { isMetro, isNvme, isTwoSites, METRO_NAMES, serversAt } from '../model/derive.ts';
+import {
+  isMetro,
+  isNvme,
+  isTwoSites,
+  METRO_NAMES,
+  SAN_PROTOCOL_LABEL,
+  serversAt,
+} from '../model/derive.ts';
 
 import { derive } from '../model/derive.ts';
 import { nodesWithOwnNicNames } from '../model/nicNames.ts';
@@ -83,6 +91,8 @@ interface Ctx {
   locale: Locale;
   t: CT;
   num: (formatted: string) => string;
+  /** Names of the content types (VM disks, ISO images, …). */
+  contents: (typeof MESSAGES)['en']['storage']['step']['extra']['contents'];
 }
 
 type CT = (typeof MESSAGES)['en']['engine']['checklist'];
@@ -119,7 +129,10 @@ const STEPS: StepDef[] = [
     id: 'prep.hba',
     phase: 'prep',
     when: (x) =>
-      x.ceph || x.c.storage.primary === 'zfs-replication' || x.c.storage.bootDisk === 'zfs-mirror',
+      x.ceph ||
+      x.c.storage.primary === 'zfs-replication' ||
+      x.c.storage.bootDisk === 'zfs-mirror' ||
+      planStorages(x.c).some((p) => p.kind === 'local-zfs'),
     build: (x) => ({
       title: x.t['prep.hba'].title,
       detail: x.t['prep.hba'].detail(x.ceph),
@@ -469,6 +482,12 @@ const STEPS: StepDef[] = [
       const t = x.t['storage.ceph-osd'];
       const ceph = x.c.storage.ceph;
       const cap = cephCapacity(x.c);
+      // The pool is named after its storage; `--add_storages` gives it disks of VMs and containers.
+      const pool = cephStorage(x.c)!;
+      const poolContent =
+        pool.content.join(',') === 'images,rootdir'
+          ? ''
+          : `\npvesm set ${pool.id} --content ${pool.content.join(',')}`;
       const perNode = cap.uniform
         ? t.repeatComment(ceph.osdsPerNode)
         : cap.hosts
@@ -481,7 +500,7 @@ const STEPS: StepDef[] = [
         detail: cap.uniform
           ? t.detailUniform(ceph.osdsPerNode, ceph.replicas)
           : t.detailMixed(x.num(describeHosts(cap, x.locale)), ceph.replicas),
-        commands: `ceph-volume lvm zap /dev/<disk> --destroy   ${t.zapComment}\npveceph osd create /dev/<disk>\n${perNode}\npveceph pool create vm-pool --size ${ceph.replicas} --min_size 2 --add_storages\nceph -s   ${t.healthComment}\nceph df   ${t.dfComment}`,
+        commands: `ceph-volume lvm zap /dev/<disk> --destroy   ${t.zapComment}\npveceph osd create /dev/<disk>\n${perNode}\npveceph pool create ${pool.id} --size ${ceph.replicas} --min_size 2 --add_storages${poolContent}\nceph -s   ${t.healthComment}\nceph df   ${t.dfComment}`,
       };
     },
   },
@@ -1216,20 +1235,144 @@ export function generateChecklist(
     nodes,
     first: nodes[0]!,
     pve9: config.meta.pveVersion === 9,
-    ceph: config.storage.primary === 'ceph',
+    ceph: hasCeph(config),
     noSub: config.backup.repository === 'no-subscription',
     locale,
     t: MESSAGES[locale].engine.checklist,
     num: MESSAGES[locale].common.num,
+    contents: MESSAGES[locale].storage.step.extra.contents,
   };
   const order = PHASES.map((p) => p.id);
   const steps: ChecklistStep[] = STEPS.filter((s) => !s.when || s.when(x))
     .map((s) => ({ id: s.id, phase: s.phase, ...s.build(x) }))
     .sort((a, b) => order.indexOf(a.phase) - order.indexOf(b.phase));
+  // The extra storages close the storage phase, after the main one, in their order.
+  const afterStorage = steps.findLastIndex((s) => s.phase === 'storage');
+  const extras = planStorages(config).flatMap((p) => extraStep(x, p) ?? []);
+  const later = steps.findIndex((s) => order.indexOf(s.phase) > order.indexOf('storage'));
+  steps.splice(
+    afterStorage >= 0 ? afterStorage + 1 : later >= 0 ? later : steps.length,
+    0,
+    ...extras,
+  );
   // The failover tests open the validate phase, before the restore test.
   const at = steps.findIndex((s) => s.phase === 'validate');
   steps.splice(at < 0 ? steps.length : at, 0, ...failoverTests(config, plan, locale));
   return steps;
+}
+
+/**
+ * The setup step of an extra storage (v1.13 item 5): a NAS share, a SAN with its own host side
+ * and shared LVM, or a local ZFS or LVM-thin pool on every server, added with its content
+ * types. An extra Ceph uses the Ceph steps (its pool is named after it). Null for the main one.
+ */
+function extraStep(x: Ctx, p: PlanStorage): ChecklistStep | null {
+  if (p.main || p.kind === 'ceph') return null;
+  const t = x.t['storage.extra'];
+  const content = p.content.join(',');
+  const holds = p.content.map((c) => x.contents[c]).join(', ');
+  const base = { id: `storage.extra.${p.id}`, phase: 'storage' as const };
+  switch (p.kind) {
+    case 'shared-file': {
+      const nfs = p.fileProtocol === 'nfs';
+      return {
+        ...base,
+        title: t.nasTitle(p.id, nfs ? 'NFS' : 'SMB/CIFS'),
+        detail: t.nasDetail(holds),
+        commands: nfs
+          ? `pvesm add nfs ${p.id} --server <NAS-IP> --export /export/${p.id} --content ${content}`
+          : `pvesm add cifs ${p.id} --server <NAS-IP> --share ${p.id} --username <user> --password --content ${content}`,
+      };
+    }
+    case 'shared-block':
+      return { ...base, ...extraSan(x, p, content, holds) };
+    case 'local-zfs':
+      return {
+        ...base,
+        title: t.zfsTitle(p.id),
+        detail: t.zfsDetail(holds),
+        commands: `zpool create -o ashift=12 ${p.id} mirror /dev/disk/by-id/<DISK-1> /dev/disk/by-id/<DISK-2>   ${t.everyNode}\npvesm add zfspool ${p.id} --pool ${p.id} --sparse 1 --content ${content}   ${t.once}`,
+      };
+    case 'local-lvm':
+      return {
+        ...base,
+        title: t.lvmTitle(p.id),
+        detail: t.lvmDetail(holds),
+        commands: `pvcreate /dev/disk/by-id/<DISK>   ${t.everyNode}\nvgcreate vg-${p.id} /dev/disk/by-id/<DISK>\nlvcreate -l 95%FREE --thinpool data vg-${p.id}   ${t.metaComment}\npvesm add lvmthin ${p.id} --vgname vg-${p.id} --thinpool data --content ${content}   ${t.once}`,
+      };
+    default:
+      return null;
+  }
+}
+
+/** An extra SAN: its host side (iSCSI, FC, SAS or NVMe-oF), its paths, then shared LVM. */
+function extraSan(
+  x: Ctx,
+  p: PlanStorage,
+  content: string,
+  holds: string,
+): Omit<ChecklistStep, 'id' | 'phase'> {
+  const t = x.t['storage.extra'];
+  const proto = p.blockProtocol;
+  const vg = `vg-${p.id}`;
+  const lvm = (dev: string) =>
+    [
+      `pvcreate ${dev}   ${t.oneNode}`,
+      `vgcreate ${vg} ${dev}`,
+      `pvesm add lvm ${p.id} --vgname ${vg} --shared 1 --content ${content}`,
+    ].join('\n');
+  const label = SAN_PROTOCOL_LABEL[proto];
+  if (isNvme(proto)) {
+    const transport = proto === 'nvme-roce' ? 'rdma' : 'tcp';
+    const host = [
+      'apt install nvme-cli',
+      `cat /etc/nvme/hostnqn   ${x.t['storage.nvme-host'].nqnComment}`,
+    ];
+    const connect =
+      proto === 'nvme-fc'
+        ? [
+            `cat /sys/class/fc_host/host*/port_name   ${x.t['storage.fc'].wwpnComment}`,
+            'systemctl enable --now nvmefc-boot-connections.service',
+          ]
+        : [
+            ...(proto === 'nvme-roce' ? ['modprobe nvme-rdma'] : []),
+            `cat >> /etc/nvme/discovery.conf <<'EOF'`,
+            ...Array.from(
+              { length: p.paths },
+              (_, i) => `-t ${transport} -a <${p.id.toUpperCase()}-PORTAL-${i + 1}> -s 8009`,
+            ),
+            'EOF',
+            `nvme connect-all   ${x.t['storage.nvme-connect'].connectComment}`,
+            'systemctl enable nvmf-autoconnect.service',
+          ];
+    return {
+      title: t.sanTitle(p.id, label),
+      detail: t.sanDetailNvme(holds, p.paths),
+      commands: [
+        ...host,
+        ...connect,
+        `nvme list-subsys   ${x.t['storage.nvme-multipath'].pathsComment(p.paths)}`,
+        lvm('/dev/disk/by-id/nvme-eui.<EUI>'),
+      ].join('\n'),
+    };
+  }
+  const hostSide =
+    proto === 'iscsi'
+      ? `pvesm add iscsi ${p.id}-iscsi --portal <${p.id.toUpperCase()}-PORTAL> --target <IQN> --content none\niscsiadm -m session`
+      : proto === 'fc'
+        ? `cat /sys/class/fc_host/host*/port_name   ${x.t['storage.fc'].wwpnComment}`
+        : `cat /sys/class/scsi_host/host*/host_sas_address   ${x.t['storage.sas'].addressComment}`;
+  return {
+    title: t.sanTitle(p.id, label),
+    detail: t.sanDetail(holds, p.paths),
+    commands: [
+      hostSide,
+      'apt install multipath-tools',
+      `multipath -a <WWID>   ${x.t['storage.multipath'].wwidComment}`,
+      'multipath -ll',
+      lvm(`/dev/mapper/<${p.id}-mpath>`),
+    ].join('\n'),
+  };
 }
 
 /** Progress over the steps that currently apply (stale ticks from removed steps are ignored). */

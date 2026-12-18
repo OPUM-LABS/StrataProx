@@ -1,3 +1,10 @@
+import {
+  cephStorage,
+  hasCeph,
+  onEthernet,
+  planStorages,
+  type PlanStorage,
+} from '../model/extraStorage.ts';
 import { isMetro, serversAt } from '../model/derive.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { cephCapacity } from './cephCapacity.ts';
@@ -25,10 +32,15 @@ export interface LostParts {
   links: string[];
   /** Mesh cables down, by index in the plan's cabling. */
   meshCables: number[];
-  /** Storage that stops: the single SAN or NAS, an array of a metro pair, or Ceph. */
-  storage: ('shared' | 'san-a' | 'san-b' | 'ceph')[];
-  /** Servers whose way to the storage is gone (its traffic no longer reaches it). */
+  /**
+   * Storage that stops: the main SAN or NAS, an array of a metro pair, Ceph (main or extra),
+   * or an extra NAS or SAN (`extra-<index>`, the id of its box).
+   */
+  storage: ('shared' | 'san-a' | 'san-b' | 'ceph' | `extra-${number}`)[];
+  /** Servers whose way to the main storage is gone (its traffic no longer reaches it). */
   storagePaths: number[];
+  /** The same for each extra NAS, SAN or Ceph, by storage ID (v1.13 item 5). */
+  extraPaths: Record<string, number[]>;
   /** Servers whose OSDs are down: all of them, or one disk. */
   osds: { node: number; all: boolean }[];
   sites: (0 | 1)[];
@@ -44,6 +56,7 @@ const none = (): LostParts => ({
   meshCables: [],
   storage: [],
   storagePaths: [],
+  extraPaths: {},
   osds: [],
   sites: [],
   switches: [],
@@ -55,6 +68,38 @@ const hasHba = (c: ProjectConfig) =>
   ['fc', 'sas', 'nvme-fc'].includes(c.storage.sharedBlockProtocol);
 const sharedStorage = (c: ProjectConfig) =>
   c.storage.primary === 'shared-block' || c.storage.primary === 'shared-file';
+
+/** Extra storages outside the servers: a NAS or a SAN, standing at site A like the main one. */
+export const outsideExtras = (c: ProjectConfig): PlanStorage[] =>
+  planStorages(c).filter((p) => !p.main && (p.kind === 'shared-file' || p.kind === 'shared-block'));
+
+/** Servers still up, which lose their way to a storage when it stops. */
+const serversLeft = (config: ProjectConfig, lost: LostParts) =>
+  range(allNodes(config).length).filter((x) => !lost.servers.includes(x));
+
+/** Servers that lose their way to an extra storage. */
+function extraPathsLost(lost: LostParts, id: string, nodes: number[]) {
+  lost.extraPaths[id] = [...new Set([...(lost.extraPaths[id] ?? []), ...nodes])].sort(
+    (a, b) => a - b,
+  );
+}
+
+/** An extra NAS or SAN stops: every server left loses its way to it. */
+function extraStops(config: ProjectConfig, lost: LostParts, p: PlanStorage) {
+  lost.storage.push(`extra-${p.index!}`);
+  extraPathsLost(lost, p.id, serversLeft(config, lost));
+}
+
+/** Ceph stops, as the main storage or as an extra one. */
+function cephDown(config: ProjectConfig, lost: LostParts) {
+  const p = cephStorage(config);
+  if (!p) return;
+  if (p.main) storageStops(config, lost, ['ceph']);
+  else {
+    lost.storage.push('ceph');
+    extraPathsLost(lost, p.id, serversLeft(config, lost));
+  }
+}
 
 /** Every port of a server that carries something (its uplinks and its mesh ports). */
 function allSlots(config: ProjectConfig, plan: NetworkPlan, node: number): string[] {
@@ -72,8 +117,7 @@ function serversDown(config: ProjectConfig, plan: NetworkPlan, lost: LostParts, 
   plan.mesh?.cabling.forEach((c, i) => {
     if (down.includes(c.a.node) || down.includes(c.b.node)) lost.meshCables.push(i);
   });
-  if (config.storage.primary === 'ceph')
-    lost.osds.push(...down.map((node) => ({ node, all: true })));
+  if (hasCeph(config)) lost.osds.push(...down.map((node) => ({ node, all: true })));
 }
 
 /** Without quorum the servers left are cut off: every one is on its own. */
@@ -86,7 +130,7 @@ function quorum(config: ProjectConfig, plan: NetworkPlan, lost: LostParts, down:
 
 /** Ceph stops with fewer servers than min_size, or without a majority of its monitors. */
 function cephStops(config: ProjectConfig, down: number[]): boolean {
-  if (config.storage.primary !== 'ceph' || down.length === 0) return false;
+  if (!hasCeph(config) || down.length === 0) return false;
   const cap = cephCapacity(config);
   const mons = Math.min(3, cap.nodes);
   const monsLeft = mons - down.filter((n) => n <= mons).length;
@@ -100,8 +144,7 @@ function storageStops(
   what: LostParts['storage'][number][],
 ) {
   lost.storage.push(...what);
-  const n = allNodes(config).length;
-  const left = range(n).filter((x) => !lost.servers.includes(x));
+  const left = serversLeft(config, lost);
   lost.storagePaths.push(...left);
   if (hasHba(config)) lost.hba.push(...left);
 }
@@ -142,26 +185,26 @@ export function lostParts(
         if (rings.length > 0 && rings.every(roleDown))
           for (const node of range(n)) lost.cutOff.push({ node, why: 'quorum' });
       }
-      if (config.storage.primary === 'ceph' && roleDown('cephPublic'))
-        storageStops(config, lost, ['ceph']);
-      else if (sharedStorage(config) && roleDown('storage')) {
-        lost.storagePaths.push(...range(n));
-      }
+      if (hasCeph(config) && roleDown('cephPublic')) cephDown(config, lost);
+      // The storage network carries every NAS and every iSCSI or NVMe/TCP/RoCE SAN.
+      if (roleDown('storage'))
+        for (const p of planStorages(config).filter(onEthernet))
+          if (p.main) lost.storagePaths.push(...range(n));
+          else extraPathsLost(lost, p.id, range(n));
       break;
     }
     case 'server':
     case 'disk': {
       const { node } = scenario;
       const serverLost =
-        scenario.kind === 'server' ||
-        (config.storage.primary !== 'ceph' && config.storage.bootDisk === 'single');
+        scenario.kind === 'server' || (!hasCeph(config) && config.storage.bootDisk === 'single');
       if (!serverLost) {
-        if (config.storage.primary === 'ceph') lost.osds.push({ node, all: false });
+        if (hasCeph(config)) lost.osds.push({ node, all: false });
         break;
       }
       serversDown(config, plan, lost, [node]);
       quorum(config, plan, lost, [node]);
-      if (cephStops(config, [node])) storageStops(config, lost, ['ceph']);
+      if (cephStops(config, [node])) cephDown(config, lost);
       break;
     }
     case 'bond-cable': {
@@ -195,7 +238,9 @@ export function lostParts(
         else storageStops(config, lost, ['san-a', 'san-b']);
       } else if (sharedStorage(config) && scenario.site === 0)
         storageStops(config, lost, ['shared']);
-      if (cephStops(config, down)) storageStops(config, lost, ['ceph']);
+      // Extra NAS and SANs stand at site A too (one array each).
+      if (scenario.site === 0) for (const p of outsideExtras(config)) extraStops(config, lost, p);
+      if (cephStops(config, down)) cephDown(config, lost);
       break;
     }
   }

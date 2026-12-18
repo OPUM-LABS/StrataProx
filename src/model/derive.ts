@@ -10,6 +10,7 @@ import {
   type SanProtocol,
 } from './schema.ts';
 import { fullMeshInEffect } from './inactive.ts';
+import { hasCeph } from './extraStorage.ts';
 
 export const NIC_SPEED_GBPS: Record<NicSpeed, number> = {
   '1G': 1,
@@ -164,7 +165,7 @@ export interface Derived {
 
 /** Facts computed once from the config and shared by the rule engine and all generators. */
 export function derive(config: ProjectConfig): Derived {
-  const { cluster, network, storage, backup } = config;
+  const { cluster, network, backup } = config;
   const isCluster = cluster.deployment === 'cluster';
   const nodeCount = isCluster ? cluster.nodeCount : 1;
   const hasQDevice = isCluster && cluster.qdevice === 'available';
@@ -192,7 +193,7 @@ export function derive(config: ProjectConfig): Derived {
     fastestNicGbps: nicSpeedsGbps.at(-1) ?? 0,
     fastNicCount: nicSpeedsGbps.filter((s) => s >= 10).length,
     hasRedundantNics: nicSpeedsGbps.length >= 2,
-    isHyperConverged: storage.primary === 'ceph',
+    isHyperConverged: hasCeph(config),
     isFullMesh: fullMeshInEffect(config),
     hasBackup: backup.solution !== 'none',
     usesPbs: backup.solution === 'pbs' || backup.solution === 'pbs+veeam',

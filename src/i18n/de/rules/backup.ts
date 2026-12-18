@@ -2,6 +2,12 @@ import type { backup as en } from '../../en/rules/backup.ts';
 import type { Translation } from '../../types.ts';
 
 export const backup: Translation<typeof en> = {
+  'backup.same-storage': {
+    label: 'Backups liegen getrennt von den Disks',
+    title: (ids) => `${ids} hält Gast-Disks und ihre Backups`,
+    detail:
+      'Fällt dieser Speicher aus, wird er gelöscht oder von Ransomware verschlüsselt, sind Gäste und Backups zusammen weg. Backups auf einem anderen Gerät ablegen, am besten auf einem Proxmox Backup Server.',
+  },
   'backup.none': {
     label: 'Backups sind geplant',
     title: 'Kein Backup geplant',

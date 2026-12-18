@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
+import { hasCeph, onEthernet, planStorages } from '../../model/extraStorage.ts';
 import {
   movePort,
   portTarget,
@@ -12,7 +13,6 @@ import { PORT_ROLES, type PortLink, type PortRole } from '../../model/schema.ts'
 import { portLayoutFromPlan, type Link } from '../../engine/networkGenerator.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 
 const chip = (active: boolean, disabled = false) =>
@@ -23,8 +23,9 @@ const chip = (active: boolean, disabled = false) =>
   } ${disabled ? '' : 'hover:border-accent-500'}`;
 
 /**
- * Which port carries which traffic: the planner's choice, or the user's own links.
- * Ports on the same link become a bond.
+ * Which port carries which traffic: the planner's choice, or the user's own links. Ports on
+ * the same link become a bond. Part of the ports section, under the port rows: the links
+ * these ports make are always shown; Manual adds a link choice per port.
  */
 export function PortLayoutSection() {
   const config = useProject((s) => s.config);
@@ -56,11 +57,11 @@ export function PortLayoutSection() {
 
   const roles = PORT_ROLES.filter((r) =>
     r === 'cephCluster'
-      ? config.storage.primary === 'ceph'
+      ? hasCeph(config)
       : r === 'corosync'
         ? d.isCluster
         : r === 'storage'
-          ? d.isCluster || config.storage.primary !== 'zfs-replication'
+          ? d.isCluster || planStorages(config).some(onEthernet)
           : true,
   );
   const update = (next: PortLink[]) => setPortLayout(next);
@@ -73,7 +74,10 @@ export function PortLayoutSection() {
   };
 
   return (
-    <FormSection field="network.portLayout" title={s.title} description={s.description}>
+    <div
+      data-field="network.portLayout"
+      className="flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-slate-800"
+    >
       <Segmented
         label={s.modeLabel}
         variant="cards"
@@ -89,6 +93,7 @@ export function PortLayoutSection() {
           { value: 'manual', label: s.manual, description: s.manualDesc },
         ]}
       />
+      <p className="text-xs text-slate-600 dark:text-slate-400">{s.description}</p>
 
       {manual && (
         <div className="overflow-x-auto">
@@ -234,6 +239,6 @@ export function PortLayoutSection() {
           );
         })}
       </ul>
-    </FormSection>
+    </div>
   );
 }

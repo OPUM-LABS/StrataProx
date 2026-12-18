@@ -261,8 +261,6 @@ export const wizard: Translation<typeof en> = {
     },
     advanced: {
       network: (parts) => parts.join(' · '),
-      portsAuto: 'Automatische Port-Zuweisung',
-      portsManual: 'Manuelle Port-Zuweisung',
       namesDefault: 'Standard-Interfacenamen',
       namesCustom: 'eigene Interfacenamen',
       stackLinux: 'Linux-Bridges',
@@ -294,7 +292,6 @@ export const wizard: Translation<typeof en> = {
     },
   },
   portLayout: {
-    title: 'Port-Zuweisung',
     description: 'Welcher Port welchen Verkehr trägt. Ports am selben Link werden gebündelt.',
     modeLabel: 'Zuweisung',
     auto: 'Automatisch',

@@ -1,7 +1,28 @@
+import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
 import { backupSize, retentionSpan } from '../backupSize.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
 
 export const backupRules: Rule[] = [
+  {
+    id: 'backup.same-storage',
+    category: 'backup',
+    step: 'storage',
+    field: 'storage.extra',
+    docs: DOCS.backupJobs,
+    evaluate: ({ config, t }) => {
+      const both = planStorages(config).filter(
+        (p) => p.content.includes('backup') && holdsDisks(p),
+      );
+      if (!both.length) return null;
+      const ids = both.map((p) => p.id).join(', ');
+      return {
+        severity: 'warning',
+        title: t.backup['backup.same-storage'].title(ids),
+        detail: t.backup['backup.same-storage'].detail,
+        inputs: { ids },
+      };
+    },
+  },
   {
     id: 'backup.none',
     category: 'backup',
@@ -218,7 +239,7 @@ export const backupRules: Rule[] = [
     docs: DOCS.notificationEvents,
     evaluate: ({ config, t }) => {
       const { channel } = config.notifications;
-      return config.storage.primary === 'ceph' && (channel === 'gotify' || channel === 'webhook')
+      return hasCeph(config) && (channel === 'gotify' || channel === 'webhook')
         ? {
             severity: 'info',
             title: t.backup['operations.ceph-alerts'].title,

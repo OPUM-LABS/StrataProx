@@ -264,8 +264,6 @@ export const wizard = {
     },
     advanced: {
       network: (parts: string[]) => parts.join(' · '),
-      portsAuto: 'Automatic port assignment',
-      portsManual: 'Manual port assignment',
       namesDefault: 'default interface names',
       namesCustom: 'own interface names',
       stackLinux: 'Linux bridges',
@@ -297,7 +295,6 @@ export const wizard = {
     },
   },
   portLayout: {
-    title: 'Port assignment',
     description: 'Which port carries which traffic. Ports on the same link are bonded.',
     modeLabel: 'Assignment',
     auto: 'Automatic',

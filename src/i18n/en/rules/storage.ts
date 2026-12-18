@@ -120,6 +120,18 @@ export const storage = {
       cephCluster: 'Ceph spreads copies over several servers; a single server cannot run it.',
     },
   },
+  'storage.extra-local-ha': {
+    label: 'HA guests have shared storage',
+    title: (ids: string) => `Guests on ${ids} are not protected by HA`,
+    detail: (zfs: boolean) =>
+      `Local storage stays on its server: when the server fails, HA cannot start the guests whose disks are there on another one. Keep guests under HA on shared storage and use local storage for guests that can wait${zfs ? ', or replicate the ZFS pool to the other servers with replication jobs' : ''}.`,
+  },
+  'storage.shared-storage-link': {
+    label: 'Each storage has a link of its own',
+    title: (links: string) => `Several storages share a link: ${links}`,
+    detail:
+      'Their traffic competes: a backup to a NAS or a Ceph recovery slows the VM disks of the other storage. Give each storage NICs of its own, or limit the bandwidth of backups and migrations.',
+  },
   'storage.metro-witness': {
     label: 'The mirrored arrays have a witness',
     title: 'The mirrored arrays have no witness',

@@ -1,3 +1,4 @@
+import { hasCeph } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -21,7 +22,7 @@ export function failoverTests(
   const t = MESSAGES[locale].engine.checklist['validate.failover'];
   const nodes = allNodes(config);
   const cluster = nodes.length > 1;
-  const ceph = config.storage.primary === 'ceph';
+  const ceph = hasCeph(config);
   const ha = cluster && config.cluster.haRequired;
   const bonds = uplinksOf(plan).filter((l) => l.kind === 'bond');
   const host = (n: number) => nodes[n - 1]?.hostname ?? `#${n}`;

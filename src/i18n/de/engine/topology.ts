@@ -93,8 +93,8 @@ export const topology: Translation<typeof en> = {
       `${link} ist ausgefallen: Das Public-Netz von Ceph fehlt, VM-Disks hängen.`,
     cephClusterDown: (link) =>
       `${link} ist ausgefallen: Das Cluster-Netz von Ceph fehlt, OSDs können nicht replizieren und I/O steht.`,
-    storageDown: (link) =>
-      `${link} ist ausgefallen: Das Speichernetz fehlt, VM-Disks auf dem gemeinsamen Speicher hängen.`,
+    storageDown: (link, ids) =>
+      `${link} ist ausgefallen: Das Speichernetz zu ${ids} fehlt, VM-Disks dort hängen.`,
     corosyncDown: (ha) =>
       `Alle Corosync-Links sind ausgefallen: Die Knoten verlieren das Quorum${ha ? ' und HA fenct (rebootet) sie' : ''}.`,
     corosyncOneLeft: (links) => `Corosync hält das Quorum über ${links}.`,
@@ -142,6 +142,8 @@ export const topology: Translation<typeof en> = {
         `${left} von ${total} Ceph-Monitoren bleiben: Ceph behält sein eigenes Quorum.`,
       zfsReplica: (host) =>
         `HA startet die Gäste von ${host} vom letzten ZFS-Replikat: Änderungen seit der letzten Replikation gehen verloren.`,
+      localExtra: (ids, host) =>
+        `Gäste mit Disks auf ${ids}, den eigenen Disks von ${host}, stehen, bis er zurück ist: HA kann sie nicht anderswo starten.`,
       meshCut: (host) =>
         `Die Mesh-Kabel von ${host} tragen nichts mehr; die anderen behalten ihre direkten Kabel.`,
     },
@@ -155,6 +157,12 @@ export const topology: Translation<typeof en> = {
         `Das Array an Standort ${other} kann einen verlorenen Standort nicht von einer verlorenen Spiegelverbindung unterscheiden: Ohne Witness hält es an (oder läuft nur weiter, wenn es als Gewinner eingestellt ist).`,
       storageLost: (kind) =>
         `Das ${kind} steht an Standort A: Alle Gast-Disks sind weg, bis der Standort wieder da ist.`,
+      extraLost: (id) =>
+        `${id} steht an Standort A: Die Gäste mit Disks darauf stehen, bis der Standort wieder da ist.`,
+      extraOutOfReach: (id, holds) =>
+        `${id} steht an Standort A: Was darauf liegt (${holds}), ist nicht erreichbar, bis der Standort wieder da ist.`,
+      localExtra: (ids, site) =>
+        `Gäste mit Disks auf ${ids} an ${site} stehen, bis der Standort wieder da ist: lokaler Speicher, HA kann sie nicht anderswo starten.`,
       cephRebuilds: (site) =>
         `Ceph legt die Kopien von ${site} am anderen Standort neu an: eine lange Wiederherstellung über die Standorte hinweg, und Ceph über zwei Standorte braucht ein Stretch-Setup, das StrataProx nicht plant.`,
       monsLost: (left, total) =>

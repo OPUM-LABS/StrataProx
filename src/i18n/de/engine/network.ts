@@ -6,7 +6,7 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 export const network: Translation<typeof en> = {
   notes: {
     manualLayout:
-      'Ports sind manuell zugewiesen (Netzwerk → Port-Zuweisung); die automatische Verteilung ist aus.',
+      'Ports sind manuell zugewiesen (Netzwerk → Netzwerkports, Manuell); die automatische Verteilung ist aus.',
     fibreChannel:
       'Fibre-Channel-Speicher läuft über die FC-Fabric (HBAs), nicht über diese Ethernet-NICs.',
     roceNics:

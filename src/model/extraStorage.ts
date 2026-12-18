@@ -207,3 +207,15 @@ export const onEthernet = (p: PlanStorage): boolean =>
 /** A SAN on HBAs of its own (FC, SAS, NVMe/FC). */
 export const onHba = (p: PlanStorage): boolean =>
   p.kind === 'shared-block' && usesHba(p.blockProtocol);
+
+/** The plan's Ceph storage, main or extra (its ID is the pool's name), or undefined. */
+export const cephStorage = (config: ProjectConfig): PlanStorage | undefined =>
+  planStorages(config).find((p) => p.kind === 'ceph');
+
+/** A storage on the servers' own disks: local ZFS or LVM-thin added next to the main one. */
+export const isLocal = (p: PlanStorage): boolean =>
+  p.kind === 'local-zfs' || p.kind === 'local-lvm';
+
+/** Whether a storage holds disks of guests (VMs or containers). */
+export const holdsDisks = (p: Pick<PlanStorage, 'content'>): boolean =>
+  p.content.includes('images') || p.content.includes('rootdir');

@@ -1,3 +1,4 @@
+import { hasCeph } from '../model/extraStorage.ts';
 import { MESSAGES, type Locale } from '../i18n/index.ts';
 import { hostCidr, hostIp } from '../lib/ipv4.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
@@ -263,7 +264,7 @@ export function verifyServers(
         t.corosyncDown((down as number[]).reduce((a, b) => a + b, 0)),
       );
   }
-  if (config.storage.primary === 'ceph' && read.length > 0) {
+  if (hasCeph(config) && read.length > 0) {
     const health = read.map((f) => f.live.cephHealth).find((h) => h);
     if (!health) add(cluster, null, 'unknown', t.cephUnknown);
     else add(cluster, null, health === 'HEALTH_OK' ? 'pass' : 'fail', t.ceph(health));

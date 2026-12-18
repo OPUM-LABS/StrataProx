@@ -121,6 +121,18 @@ export const storage: Translation<typeof en> = {
         'Ceph verteilt Kopien über mehrere Server; ein einzelner Server kann es nicht betreiben.',
     },
   },
+  'storage.extra-local-ha': {
+    label: 'HA-Gäste liegen auf gemeinsamem Speicher',
+    title: (ids) => `Gäste auf ${ids} sind nicht durch HA geschützt`,
+    detail: (zfs) =>
+      `Lokaler Speicher bleibt auf seinem Server: Fällt der Server aus, kann HA die Gäste mit Disks darauf nicht auf einem anderen starten. Gäste unter HA auf gemeinsamen Speicher legen und lokalen Speicher für Gäste nutzen, die warten können${zfs ? ', oder den ZFS-Pool mit Replikationsjobs auf die anderen Server replizieren' : ''}.`,
+  },
+  'storage.shared-storage-link': {
+    label: 'Jeder Speicher hat einen eigenen Link',
+    title: (links) => `Mehrere Speicher teilen sich einen Link: ${links}`,
+    detail:
+      'Ihr Verkehr konkurriert: Ein Backup auf ein NAS oder eine Ceph-Recovery bremst die VM-Disks des anderen Speichers. Jedem Speicher eigene NICs geben oder die Bandbreite von Backups und Migrationen begrenzen.',
+  },
   'storage.metro-witness': {
     label: 'Die gespiegelten Arrays haben einen Witness',
     title: 'Die gespiegelten Arrays haben keinen Witness',

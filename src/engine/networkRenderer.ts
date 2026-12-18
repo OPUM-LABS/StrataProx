@@ -1,3 +1,4 @@
+import { hasCeph } from '../model/extraStorage.ts';
 import { hostCidr, hostIp, intToIp, ipToInt, networkCidr } from '../lib/ipv4.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -496,7 +497,7 @@ export function renderCephInit(
   locale: Locale = 'en',
 ): string | null {
   const t = MESSAGES[locale].engine.network.renderer;
-  if (config.storage.primary !== 'ceph') return null;
+  if (!hasCeph(config)) return null;
   const pub = roleSubnet(plan, 'cephPublic');
   const cluster = plan.assignments.find((a) => a.role === 'cephCluster')
     ? roleSubnet(plan, 'cephCluster')

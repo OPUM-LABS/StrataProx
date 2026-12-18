@@ -1,5 +1,11 @@
 /** Texts of the rules in src/engine/rules/backup.rules.ts, keyed by rule id (see cluster.ts). */
 export const backup = {
+  'backup.same-storage': {
+    label: 'Backups are kept apart from the disks',
+    title: (ids: string) => `${ids} holds guest disks and their backups`,
+    detail:
+      'If that storage fails, is deleted or is encrypted by ransomware, the guests and their backups are gone together. Keep backups on another device, best a Proxmox Backup Server.',
+  },
   'backup.none': {
     label: 'Backups are planned',
     title: 'No backup planned',

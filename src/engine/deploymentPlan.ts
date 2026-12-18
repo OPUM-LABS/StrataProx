@@ -1,3 +1,4 @@
+import { hasCeph } from '../model/extraStorage.ts';
 import { NOTIFY_CFG, NOTIFY_PRIV, renderNotifications } from './notifications.ts';
 import { CLUSTER_FW_PATH, renderClusterFw } from './firewall.ts';
 import { renderClusterScript } from './clusterScript.ts';
@@ -155,7 +156,7 @@ export function buildDeploymentPlan(
             step.detail = per.reposNoSub;
             if (config.meta.pveVersion === 9) {
               // deb822 files are files, not commands: show them as such.
-              const ceph = config.storage.primary === 'ceph';
+              const ceph = hasCeph(config);
               for (const f of pve9RepoFiles(ceph)) {
                 step.files.push({
                   name: f.path,

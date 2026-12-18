@@ -110,6 +110,7 @@ export function portStrip(
   lost?: LostParts,
 ): StripRow[] {
   const cephPublic = hasCeph(config);
+  const mainId = planStorages(config)[0]!.id;
   return allNodes(config).map((n) => {
     const own = planForNode(config, n.index, plan);
     const ports = [...portsOf(own, cephPublic), ...hbaPorts(config)];
@@ -123,7 +124,10 @@ export function portStrip(
         const slot = p.kind === 'nic' ? slotOf(p.name) : undefined;
         const down =
           p.kind === 'hba'
-            ? lost.hba.includes(n.index)
+            ? p.storage === mainId
+              ? lost.hba.includes(n.index)
+              : lost.servers.includes(n.index) ||
+                (lost.extraPaths[p.storage!]?.includes(n.index) ?? false)
             : slot !== undefined && p.link !== null && portLost(lost, n.index, slot);
         return down ? { ...p, lost: true } : p;
       }),

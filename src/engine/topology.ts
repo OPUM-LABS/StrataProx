@@ -1071,7 +1071,11 @@ export function buildTopology(
         if (!e.id.startsWith(`${n.id}-`)) continue;
         const rest = e.id.slice(n.id.length + 1);
         const storagePath = rest === 'osd' || rest === 'san' || /^san-\d+$/.test(rest);
-        if (down || (storagePath && pathLost)) e.failed = true;
+        const extra = /^extra-(\d+)$/.exec(rest);
+        const extraId = extra && storages.find((p) => p.index === Number(extra[1]))?.id;
+        const extraLost =
+          extraId !== undefined && extraId !== null && lost.extraPaths[extraId]?.includes(no);
+        if (down || (storagePath && pathLost) || extraLost) e.failed = true;
       }
     }
     for (const e of edges) {
@@ -1102,6 +1106,15 @@ export function buildTopology(
     }
     if (gone.has('san-a') && gone.has('san-b'))
       for (const e of edges) if (e.id === 'san-bus') e.failed = true;
+    // Extra storages (v1.13 item 5): an extra Ceph is drawn in the box `ceph`.
+    for (const p of pathExtras) {
+      const stopped = gone.has(p.kind === 'ceph' ? 'ceph' : `extra-${p.index!}`);
+      if (!stopped) continue;
+      const own = box(`extra-${p.index!}`);
+      if (own) own.failed = true;
+      for (const e of edges)
+        if (e.id === `extra-${p.index!}-bus` || e.id === `extra-${p.index!}-trunk`) e.failed = true;
+    }
     for (const site of lost.sites) {
       const label = box(`site-${site}`);
       if (label) Object.assign(label, { failed: true, tone: 'danger' });

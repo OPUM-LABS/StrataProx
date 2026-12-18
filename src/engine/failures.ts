@@ -1,3 +1,4 @@
+import { contentOf, hasCeph, holdsDisks, isLocal, planStorages } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { isMetro, isTwoSites, serversAt, SITE_LETTER } from '../model/derive.ts';
@@ -5,7 +6,7 @@ import type { ProjectConfig } from '../model/schema.ts';
 import { CEPH_FULL, CEPH_NEARFULL, cephCapacity, maxData, pct } from './cephCapacity.ts';
 import { RAM_TIGHT, VCPU_HIGH, computeSizing, formatRatio } from './computeSizing.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
-import { lostParts, type LostParts } from './lostParts.ts';
+import { lostParts, outsideExtras, type LostParts } from './lostParts.ts';
 import { allNodes } from './networkRenderer.ts';
 import {
   simulateSwitchFailure,
@@ -83,7 +84,7 @@ const fillSeverity = (fill: number): Severity =>
  * lowest number), else the first. Its name goes on the button.
  */
 export function worstServer(config: ProjectConfig): number {
-  if (config.storage.primary !== 'ceph') return 1;
+  if (!hasCeph(config)) return 1;
   const hosts = cephCapacity(config).hosts;
   return hosts.reduce((best, h) => (h.rawTb > hosts[best - 1]!.rawTb ? h.node : best), 1);
 }
@@ -158,7 +159,7 @@ function serverEffects(
 
   // Storage.
   const { primary } = config.storage;
-  if (primary === 'ceph') {
+  if (hasCeph(config)) {
     const cap = cephCapacity(config);
     const leftHosts = cap.nodes - 1;
     if (leftHosts >= cap.size) {
@@ -175,8 +176,11 @@ function serverEffects(
     // Monitors run on the first three servers.
     if (node <= 3 && cap.nodes >= 3)
       add('info', t.server.monsLeft(Math.min(3, cap.nodes) - 1, Math.min(3, cap.nodes)));
-  } else if (primary === 'zfs-replication' && config.cluster.haRequired && quorate)
+  }
+  if (primary === 'zfs-replication' && config.cluster.haRequired && quorate)
     add('warning', t.server.zfsReplica(host));
+  const local = localDiskExtras(config);
+  if (local) add('warning', t.server.localExtra(local, host));
 
   if (plan.mesh) add('info', t.server.meshCut(host));
   return effects;
@@ -193,7 +197,7 @@ function diskEffects(
   const effects: FailureEffect[] = [];
   const add = (severity: Severity, text: string) => effects.push({ severity, text });
 
-  if (config.storage.primary !== 'ceph') {
+  if (!hasCeph(config)) {
     // The disk that matters is the boot disk: a mirror keeps running, a single one does not.
     if (config.storage.bootDisk === 'single') {
       add('info', t.disk.bootSingle(host));
@@ -263,7 +267,7 @@ function meshCableEffects(
   // A routing protocol finds the way through a third server; static routes and the
   // broadcast bond do not, so the two lose each other on the mesh.
   const reroutes = (mesh.mode === 'frr-openfabric' || mesh.mode === 'frr-ospf') && nodes.length > 2;
-  const ceph = config.storage.primary === 'ceph';
+  const ceph = hasCeph(config);
   return reroutes
     ? [{ severity: 'warning', text: t.cable.meshRerouted(a, b) }]
     : [{ severity: 'critical', text: ceph ? t.cable.meshCutCeph(a, b) : t.cable.meshCut(a, b) }];
@@ -279,7 +283,8 @@ function siteEffects(
   site: 0 | 1,
   locale: Locale,
 ): FailureEffect[] {
-  const t = MESSAGES[locale].engine.topology.failure;
+  const m = MESSAGES[locale];
+  const t = m.engine.topology.failure;
   const d = plan.derived;
   const lost = serversAt(config, site);
   const name = t.site.name(SITE_LETTER[site]);
@@ -332,7 +337,19 @@ function siteEffects(
     } else add('warning', t.server.noHa(name));
   }
 
-  if (storage.primary === 'ceph') {
+  // Extra NAS and SANs stand at site A too; local ones go down with their servers.
+  if (site === 0)
+    for (const p of outsideExtras(config)) {
+      const holds = contentOf(config.storage.extra[p.index!]!)
+        .map((c) => m.storage.step.extra.contents[c])
+        .join(', ');
+      if (holdsDisks(p)) add('critical', t.site.extraLost(p.id));
+      else add('warning', t.site.extraOutOfReach(p.id, holds));
+    }
+  const local = localDiskExtras(config);
+  if (local) add('warning', t.site.localExtra(local, name));
+
+  if (hasCeph(config)) {
     const cap = cephCapacity(config);
     const leftHosts = cap.nodes - lost.length;
     if (leftHosts >= cap.size) add('warning', t.site.cephRebuilds(name));
@@ -343,9 +360,18 @@ function siteEffects(
     const monsLeft = mons - lost.filter((n) => n <= mons).length;
     if (monsLeft * 2 > mons) add('info', t.server.monsLeft(monsLeft, mons));
     else add('critical', t.site.monsLost(monsLeft, mons));
-  } else if (storage.primary === 'zfs-replication' && config.cluster.haRequired && quorate)
+  }
+  if (storage.primary === 'zfs-replication' && config.cluster.haRequired && quorate)
     add('warning', t.server.zfsReplica(name));
   return effects;
+}
+
+/** IDs of the extra local storages holding guest disks (`scratch-zfs, scratch-lvm`), or null. */
+function localDiskExtras(config: ProjectConfig): string | null {
+  const ids = planStorages(config)
+    .filter((p) => isLocal(p) && holdsDisks(p))
+    .map((p) => p.id);
+  return ids.length ? ids.join(', ') : null;
 }
 
 /** Whether the scenario exists in this plan (a server, bond or cable it really has). */
@@ -403,7 +429,7 @@ export function failureOptions(
   out.push({ scenario: { kind: 'server', node: worst }, label: t.server.label(host) });
   out.push({
     scenario: { kind: 'disk', node: worst },
-    label: config.storage.primary === 'ceph' ? t.disk.labelOsd(host) : t.disk.labelBoot(host),
+    label: hasCeph(config) ? t.disk.labelOsd(host) : t.disk.labelBoot(host),
   });
   for (const l of uplinksOf(plan))
     if (l.kind === 'bond' && l.members.length > 1)

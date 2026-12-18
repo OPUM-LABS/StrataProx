@@ -10,7 +10,15 @@ import {
   pct,
 } from '../cephCapacity.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
-import { idProblem, kindBlocked } from '../../model/extraStorage.ts';
+import {
+  hasCeph,
+  holdsDisks,
+  idProblem,
+  isLocal,
+  kindBlocked,
+  onEthernet,
+  planStorages,
+} from '../../model/extraStorage.ts';
 
 export const storageRules: Rule[] = [
   // --- Ceph ----------------------------------------------------------------
@@ -491,7 +499,7 @@ export const storageRules: Rule[] = [
     field: 'storage.primary',
     docs: DOCS.cephRecommendations,
     evaluate: ({ config, t }) =>
-      isTwoSites(config) && config.storage.primary === 'ceph'
+      isTwoSites(config) && hasCeph(config)
         ? {
             severity: 'warning',
             title: t.storage['storage.sites-ceph'].title,
@@ -536,6 +544,45 @@ export const storageRules: Rule[] = [
         title: t.storage['storage.extra-ceph'].title,
         detail: t.storage['storage.extra-ceph'].detail[why],
         inputs: { why },
+      };
+    },
+  },
+  {
+    id: 'storage.extra-local-ha',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.extra',
+    docs: DOCS.storageTypes,
+    evaluate: ({ config, d, t }) => {
+      if (!d.isCluster || !config.cluster.haRequired) return null;
+      const local = planStorages(config).filter((p) => isLocal(p) && holdsDisks(p));
+      if (!local.length) return null;
+      const ids = local.map((p) => p.id).join(', ');
+      return {
+        severity: 'warning',
+        title: t.storage['storage.extra-local-ha'].title(ids),
+        detail: t.storage['storage.extra-local-ha'].detail(
+          local.some((p) => p.kind === 'local-zfs'),
+        ),
+        inputs: { ids },
+      };
+    },
+  },
+  {
+    id: 'storage.shared-storage-link',
+    category: 'storage',
+    step: 'network',
+    field: 'network.nicGroups',
+    docs: DOCS.storageTypes,
+    evaluate: ({ config, t }) => {
+      const shared = storagesPerLink(config).filter((l) => l.ids.length > 1);
+      if (!shared.length) return null;
+      const links = shared.map((l) => `${l.link} (${l.ids.join(', ')})`).join('; ');
+      return {
+        severity: shared.some((l) => l.gbps < 25) ? 'warning' : 'info',
+        title: t.storage['storage.shared-storage-link'].title(links),
+        detail: t.storage['storage.shared-storage-link'].detail,
+        inputs: { links },
       };
     },
   },
@@ -617,6 +664,35 @@ export const storageRules: Rule[] = [
     },
   },
 ];
+
+/**
+ * The storages whose traffic each link carries (v1.13 item 5): the storage network carries
+ * every NAS and every iSCSI or NVMe/TCP/RoCE SAN, Ceph's public and cluster networks carry Ceph.
+ * With the bandwidth of the link (all members of a bond).
+ */
+function storagesPerLink(config: ProjectConfig): { link: string; gbps: number; ids: string[] }[] {
+  const plan = planNetwork(config);
+  const storages = planStorages(config);
+  const ethernet = storages.filter(onEthernet).map((p) => p.id);
+  const ceph = storages.filter((p) => p.kind === 'ceph').map((p) => p.id);
+  const out = new Map<string, Set<string>>();
+  for (const a of plan.assignments) {
+    const ids =
+      a.role === 'storage'
+        ? ethernet
+        : a.role === 'cephPublic' || a.role === 'cephCluster'
+          ? ceph
+          : [];
+    if (!ids.length) continue;
+    const set = out.get(a.link) ?? new Set<string>();
+    for (const id of ids) set.add(id);
+    out.set(a.link, set);
+  }
+  return [...out].map(([link, ids]) => {
+    const l = plan.links.find((x) => x.name === link);
+    return { link, gbps: l ? l.gbps * l.members.length : Infinity, ids: [...ids] };
+  });
+}
 
 /** Links that carry the shared storage: as their purpose, or as a role assigned onto them. */
 function storageLinks(plan: NetworkPlan): Link[] {
