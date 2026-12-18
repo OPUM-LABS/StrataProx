@@ -123,6 +123,8 @@ function OpenChange({
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const all = [...plan.before, ...plan.change, ...plan.after];
   const done = all.filter((s) => isDone(state, s.key)).length;
+  /** New critical findings and warnings: the target is less safe than the cluster today. */
+  const riskier = plan.rules.added.filter((f) => f.severity !== 'info');
 
   const stages = [
     { id: 'before', steps: plan.before, text: c.stages.before },
@@ -158,6 +160,22 @@ function OpenChange({
           {c.cancel}
         </Button>
       </div>
+
+      {riskier.length > 0 && (
+        <Banner
+          tone={riskier.some((f) => f.severity === 'critical') ? 'error' : 'warning'}
+          title={c.riskier}
+        >
+          <p>{c.riskierText}</p>
+          <ul className="mt-1 list-disc pl-5">
+            {riskier.map((f) => (
+              <li key={f.ruleId}>
+                <span className="font-medium">{f.title}</span> — {f.detail}
+              </li>
+            ))}
+          </ul>
+        </Banner>
+      )}
 
       <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <h2 className="text-sm font-semibold">{c.differs}</h2>

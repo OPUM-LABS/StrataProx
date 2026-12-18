@@ -79,18 +79,36 @@ export const change = {
     statusComment: '# Votes and Qdevice as expected',
   },
   removeServer: {
-    title: (host: string) => `Remove ${host}`,
-    detail: (host: string, ceph: boolean, ha: boolean) =>
-      `${ha ? `Maintenance mode moves the HA guests off ${host}; migrate any other guests by hand.` : `Migrate every guest off ${host}.`}${ceph ? ' Take its OSDs out and wait until Ceph has copied their data elsewhere (HEALTH_OK) before destroying them.' : ''} Then shut it down for good and remove it from the cluster on another server. It must never come back online with its old configuration: reinstall it first.`,
+    guestsTitle: (host: string) => `Move every guest off ${host}`,
+    guestsDetail: (host: string, ha: boolean, replication: boolean) =>
+      `${ha ? `Maintenance mode moves the HA guests off ${host} and keeps new ones away; migrate any other guest by hand.` : `Migrate every guest off ${host}.`}${replication ? ` Replication jobs to or from ${host} have to go too: delete them, and create new ones to a server that stays.` : ''} Go on only when ${host} runs nothing.`,
     maintenance: '# HA guests move to the other servers',
     migrate: '# other guests: Bulk migrate in the GUI, or qm migrate <VMID> <target>',
+    replication: (host: string) => `# jobs to or from ${host}: delete them`,
+    onHost: (host: string) => `# on ${host}:`,
+    empty: '# both empty',
+    cephTitle: (hosts: string) => `Move the Ceph data off ${hosts}`,
+    cephDetail:
+      'Take its OSDs out and let Ceph copy their data to the servers that stay. Nothing is destroyed before Ceph is back to HEALTH_OK and confirms the OSDs are safe to destroy. The remaining OSDs fill up: check first that they stay well below 80 %.',
+    fill: (factor: string) => `# %USE today × ${factor} is what stays; it must stay below 80 %`,
     osdList: '# its OSD IDs',
     osdOut: '# Ceph copies their data elsewhere',
     waitHealthy: '# wait for HEALTH_OK before going on',
+    safeToDestroy: '# must say every OSD is safe to destroy',
     osdDestroy: '# for each of its OSDs, on that server',
     monDestroy: '# it ran a monitor',
-    shutdown: (host: string) => `# shut ${host} down, then on another server:`,
-    cleanup: '# its leftover configuration, once it is out of the cluster',
+    crushRemove: '# its empty entry in the CRUSH map',
+    title: (host: string) => `Take ${host} out of the cluster`,
+    detail: (host: string, stays: string) =>
+      `Shut ${host} down for good, then remove it on a server that stays (${stays}). It must never come back online with its old configuration: reinstall it before it is used again.`,
+    shutdown: (host: string, stays: string) => `# shut ${host} down, then on ${stays}:`,
+    quorum: '# Quorate: Yes, without it',
+    cleanupTitle: (host: string) => `Clear what is left of ${host}`,
+    cleanupDetail: (host: string) =>
+      `The cluster keeps a few traces of ${host}: its folder in /etc/pve/nodes, its SSH host key, and any storage, HA rule or key that still names it. Remove what the search lists, or limit those storages to the servers that stay.`,
+    cleanup: '# its configuration folder',
+    hostKey: '# its SSH host key, by name and address',
+    references: '# what still names it',
   },
   osd: {
     title: (host: string) => `Change the Ceph disks of ${host}`,

@@ -212,10 +212,10 @@ export function buildChangePlan(
   const create: PlanStep[] = [];
   const joins: PlanStep[] = [];
   const cephHosts: NodeInfo[] = [];
-  const removes: PlanStep[] = [];
   const disks: PlanStep[] = [];
   const updates: PlanStep[] = [];
   let qdevice: boolean | null = null;
+  const gone: NodeInfo[] = [];
   for (const item of diff.items) {
     switch (item.kind) {
       case 'qdevice':
@@ -269,40 +269,9 @@ export function buildChangePlan(
         if (ceph) cephHosts.push(n);
         break;
       }
-      case 'remove-server': {
-        const beforeCeph = before.storage.primary === 'ceph';
-        const ha = before.cluster.haRequired;
-        const r = t.removeServer;
-        removes.push(
-          step(
-            `change.remove.${item.host}`,
-            'cluster',
-            r.title(item.host),
-            r.detail(item.host, beforeCeph, ha),
-            [
-              ...(ha
-                ? [`ha-manager crm-command node-maintenance enable ${item.host}   ${r.maintenance}`]
-                : []),
-              r.migrate,
-              ...(beforeCeph
-                ? [
-                    `ceph osd ls-tree ${item.host}   ${r.osdList}`,
-                    `ceph osd out <ID> …   ${r.osdOut}`,
-                    `ceph -s   ${r.waitHealthy}`,
-                    `pveceph stop --service osd.<ID> && pveceph osd destroy <ID>   ${r.osdDestroy}`,
-                    ...(item.index <= 3
-                      ? [`pveceph mon destroy ${item.host}   ${r.monDestroy}`]
-                      : []),
-                  ]
-                : []),
-              r.shutdown(item.host),
-              `pvecm delnode ${item.host}`,
-              `rm -r /etc/pve/nodes/${item.host}   ${r.cleanup}`,
-            ],
-          ),
-        );
+      case 'remove-server':
+        gone.push(allNodes(before).find((n) => n.index === item.index)!);
         break;
-      }
       case 'osd': {
         const layout = osdLayout(target, item.index);
         const more = item.after - item.before;
@@ -352,6 +321,7 @@ export function buildChangePlan(
     }
   }
 
+  const removes = gone.length ? removeSteps(gone) : [];
   // A QDevice has to go before servers join or leave, and is set up again afterwards.
   const membership = create.length + joins.length + removes.length > 0;
   const hadQdevice = isCluster(before) && before.cluster.qdevice === 'available';
@@ -399,6 +369,107 @@ export function buildChangePlan(
     ...qdeviceOn,
     ...updates,
   ];
+
+  /**
+   * Servers leaving (v1.8 item 6): guests off each, then their Ceph data moved and checked
+   * safe before any OSD is destroyed, then each leaves the cluster, then its leftovers.
+   */
+  function removeSteps(hosts: NodeInfo[]): PlanStep[] {
+    const r = t.removeServer;
+    const ha = isCluster(before) && before.cluster.haRequired;
+    const zfsRep = before.storage.primary === 'zfs-replication';
+    const beforePlan = planNetwork(before);
+    const names = hosts.map((h) => h.hostname);
+    const out: PlanStep[] = hosts.map((h) =>
+      step(
+        `change.remove.${h.hostname}.guests`,
+        'cluster',
+        r.guestsTitle(h.hostname),
+        r.guestsDetail(h.hostname, ha, zfsRep),
+        [
+          ...(ha
+            ? [`ha-manager crm-command node-maintenance enable ${h.hostname}   ${r.maintenance}`]
+            : []),
+          r.migrate,
+          ...(zfsRep ? [`pvesr list   ${r.replication(h.hostname)}`] : []),
+          r.onHost(h.hostname),
+          `qm list; pct list   ${r.empty}`,
+        ],
+      ),
+    );
+
+    if (before.storage.primary === 'ceph') {
+      const raw = (c: ProjectConfig) =>
+        allNodes(c).reduce((sum, n) => {
+          const l = osdLayout(c, n.index);
+          return sum + l.osdsPerNode * l.osdSizeTb;
+        }, 0);
+      const keptRaw =
+        raw(before) -
+        hosts.reduce((sum, h) => {
+          const l = osdLayout(before, h.index);
+          return sum + l.osdsPerNode * l.osdSizeTb;
+        }, 0);
+      const factor = keptRaw > 0 ? raw(before) / keptRaw : Infinity;
+      const mons = hosts.filter((h) => h.index <= 3);
+      out.push(
+        step(
+          `change.remove.ceph.${names.join('-')}`,
+          'storage',
+          r.cephTitle(names.join(', ')),
+          r.cephDetail,
+          [
+            `ceph osd df tree   ${r.fill(Number.isFinite(factor) ? factor.toFixed(2) : '∞')}`,
+            ...names.map((n) => `ceph osd ls-tree ${n}   ${r.osdList}`),
+            `ceph config set osd osd_mclock_profile high_client_ops   ${t.cephAdd.clientsFirst}`,
+            `ceph osd out <ID> …   ${r.osdOut}`,
+            `ceph -s   ${r.waitHealthy}`,
+            `ceph osd safe-to-destroy <ID> …   ${r.safeToDestroy}`,
+            ...hosts.flatMap((h) => [
+              t.cephAdd.onHost(h.hostname),
+              `pveceph stop --service osd.<ID> && pveceph osd destroy <ID> --cleanup   ${r.osdDestroy}`,
+              ...(mons.includes(h) ? [`pveceph mon destroy ${h.hostname}   ${r.monDestroy}`] : []),
+            ]),
+            t.cephAdd.anyServer,
+            ...names.map((n) => `ceph osd crush remove ${n}   ${r.crushRemove}`),
+            `ceph config rm osd osd_mclock_profile   ${t.cephAdd.reset}`,
+            `ceph -s   ${t.before.health.ceph}`,
+          ],
+        ),
+      );
+    }
+
+    const stays = allNodes(target)[0]!.hostname;
+    for (const h of hosts) {
+      const ip = roleIp(beforePlan, 'management', h);
+      out.push(
+        step(
+          `change.remove.${h.hostname}`,
+          'cluster',
+          r.title(h.hostname),
+          r.detail(h.hostname, stays),
+          [
+            r.shutdown(h.hostname, stays),
+            `pvecm delnode ${h.hostname}`,
+            `pvecm status   ${r.quorum}`,
+          ],
+        ),
+        step(
+          `change.remove.${h.hostname}.cleanup`,
+          'cluster',
+          r.cleanupTitle(h.hostname),
+          r.cleanupDetail(h.hostname),
+          [
+            `rm -r /etc/pve/nodes/${h.hostname}   ${r.cleanup}`,
+            `ssh-keygen -f /etc/pve/priv/known_hosts -R ${h.hostname}   ${r.hostKey}`,
+            ...(ip ? [`ssh-keygen -f /etc/pve/priv/known_hosts -R ${ip}`] : []),
+            `grep -n ${h.hostname} /etc/pve/storage.cfg /etc/pve/priv/authorized_keys /etc/pve/ha/*.cfg   ${r.references}`,
+          ],
+        ),
+      );
+    }
+    return out;
+  }
 
   /** New servers into Ceph: every OSD first with rebalancing paused, then one move of data. */
   function cephStep(hosts: NodeInfo[]): PlanStep {

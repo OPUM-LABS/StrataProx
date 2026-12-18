@@ -119,18 +119,58 @@ describe('change plan (v1.8 item 4)', () => {
     expect(p.rules.resolved.map((f) => f.ruleId)).toContain('ceph.min-nodes');
   });
 
-  it('removes a server only after its guests and its Ceph data have moved', () => {
+  it('removes a server: guests off, Ceph drained and checked, then out, then its leftovers', () => {
     const before = sample('ceph-3-node');
     before.cluster.nodeCount = 4;
     const target = sample('ceph-3-node');
-    const step = plan(before, target).change.find((s) => s.id === 'change.remove.pve4')!;
-    const lines = step.commands!.split('\n');
+    const p = plan(before, target);
+    expect(p.change.map((s) => s.id)).toEqual([
+      'change.remove.pve4.guests',
+      'change.remove.ceph.pve4',
+      'change.remove.pve4',
+      'change.remove.pve4.cleanup',
+      'change.update.security.firewall',
+    ]);
+    const [guests, ceph, leave, cleanup] = p.change;
+    expect(guests!.commands).toMatch(/^ha-manager crm-command node-maintenance enable pve4/);
+    expect(guests!.commands).toContain('qm list; pct list');
+
+    // No data is destroyed before Ceph is healthy and says the OSDs are safe to destroy.
+    const lines = ceph!.commands!.split('\n');
     const at = (re: RegExp) => lines.findIndex((l) => re.test(l));
-    expect(at(/node-maintenance enable pve4/)).toBe(0);
-    expect(at(/ceph osd out/)).toBeLessThan(at(/ceph -s/));
-    expect(at(/ceph -s/)).toBeLessThan(at(/osd destroy/));
-    expect(at(/osd destroy/)).toBeLessThan(at(/pvecm delnode pve4/));
-    expect(step.commands).not.toContain('mon destroy');
+    expect(at(/^ceph osd df tree .*× 1\.33/)).toBe(0);
+    expect(at(/ceph osd out/)).toBeLessThan(at(/^ceph -s/));
+    expect(at(/^ceph -s/)).toBeLessThan(at(/safe-to-destroy/));
+    expect(at(/safe-to-destroy/)).toBeLessThan(at(/osd destroy/));
+    expect(at(/osd destroy/)).toBeLessThan(at(/crush remove pve4/));
+    expect(at(/mon destroy/)).toBe(-1);
+
+    expect(leave!.commands).toContain('pvecm delnode pve4');
+    expect(leave!.commands).toMatch(/shut pve4 down, then on pve1/);
+    expect(cleanup!.commands).toContain('rm -r /etc/pve/nodes/pve4');
+    expect(cleanup!.commands).toContain('ssh-keygen -f /etc/pve/priv/known_hosts -R 10.10.10.14');
+  });
+
+  it('warns when the target loses quorum safety, and moves the monitor of a removed server', () => {
+    const before = sample('ceph-3-node');
+    const target = structuredClone(before);
+    target.cluster.nodeCount = 2;
+    const p = plan(before, target);
+    expect(p.rules.added.map((f) => f.ruleId)).toContain('quorum.two-node-no-qdevice');
+    expect(p.rules.added.some((f) => f.severity === 'critical')).toBe(true);
+    const ceph = p.change.find((s) => s.id === 'change.remove.ceph.pve3')!;
+    expect(ceph.commands).toContain('pveceph mon destroy pve3');
+  });
+
+  it('deletes replication jobs of a server that leaves', () => {
+    const before = sample('homelab-2-node');
+    before.cluster.nodeCount = 3;
+    before.cluster.qdevice = 'none';
+    const target = sample('homelab-2-node');
+    expect(before.storage.primary).toBe('zfs-replication');
+    const guests = plan(before, target).change.find((s) => s.id === 'change.remove.pve3.guests')!;
+    expect(guests.commands).toContain('pvesr list');
+    expect(guests.detail).toMatch(/Replication jobs to or from pve3/);
   });
 
   it('turns a single server into a cluster, then adds the others', () => {

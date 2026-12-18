@@ -81,18 +81,36 @@ export const change: Translation<typeof en> = {
     statusComment: '# Stimmen und Qdevice wie erwartet',
   },
   removeServer: {
-    title: (host) => `${host} entfernen`,
-    detail: (host, ceph, ha) =>
-      `${ha ? `Der Wartungsmodus verschiebt die HA-Gäste von ${host}; andere Gäste von Hand migrieren.` : `Jeden Gast von ${host} migrieren.`}${ceph ? ' Seine OSDs auf „out“ setzen und warten, bis Ceph ihre Daten anderswohin kopiert hat (HEALTH_OK), bevor sie gelöscht werden.' : ''} Dann den Server endgültig herunterfahren und auf einem anderen Server aus dem Cluster entfernen. Er darf nie mit seiner alten Konfiguration wieder online gehen: vorher neu installieren.`,
+    guestsTitle: (host) => `Jeden Gast von ${host} wegziehen`,
+    guestsDetail: (host, ha, replication) =>
+      `${ha ? `Der Wartungsmodus zieht die HA-Gäste von ${host} weg und hält neue fern; jeden anderen Gast von Hand migrieren.` : `Jeden Gast von ${host} migrieren.`}${replication ? ` Replikationsjobs von oder zu ${host} müssen auch weg: löschen und neue zu einem Server anlegen, der bleibt.` : ''} Erst weitermachen, wenn auf ${host} nichts mehr läuft.`,
     maintenance: '# HA-Gäste ziehen auf die anderen Server',
     migrate: '# andere Gäste: Massenmigration in der GUI, oder qm migrate <VMID> <Ziel>',
+    replication: (host) => `# Jobs von oder zu ${host}: löschen`,
+    onHost: (host) => `# auf ${host}:`,
+    empty: '# beide leer',
+    cephTitle: (hosts) => `Die Ceph-Daten von ${hosts} wegziehen`,
+    cephDetail:
+      'Seine OSDs auf „out“ setzen und Ceph ihre Daten auf die bleibenden Server kopieren lassen. Nichts wird gelöscht, bevor Ceph wieder HEALTH_OK meldet und bestätigt, dass die OSDs gefahrlos gelöscht werden können. Die übrigen OSDs füllen sich: vorher prüfen, dass sie deutlich unter 80 % bleiben.',
+    fill: (factor) => `# %USE heute × ${factor} ist, was bleibt; es muss unter 80 % bleiben`,
     osdList: '# seine OSD-IDs',
     osdOut: '# Ceph kopiert ihre Daten anderswohin',
     waitHealthy: '# vor dem Weitermachen auf HEALTH_OK warten',
+    safeToDestroy: '# muss jedes OSD als gefahrlos löschbar melden',
     osdDestroy: '# für jedes seiner OSDs, auf diesem Server',
     monDestroy: '# er hatte einen Monitor',
-    shutdown: (host) => `# ${host} herunterfahren, dann auf einem anderen Server:`,
-    cleanup: '# seine übrige Konfiguration, sobald er aus dem Cluster ist',
+    crushRemove: '# sein leerer Eintrag in der CRUSH-Map',
+    title: (host) => `${host} aus dem Cluster nehmen`,
+    detail: (host, stays) =>
+      `${host} endgültig herunterfahren, dann auf einem bleibenden Server (${stays}) entfernen. Er darf nie mit seiner alten Konfiguration wieder online gehen: vor erneuter Nutzung neu installieren.`,
+    shutdown: (host, stays) => `# ${host} herunterfahren, dann auf ${stays}:`,
+    quorum: '# Quorate: Yes, ohne ihn',
+    cleanupTitle: (host) => `Die Reste von ${host} entfernen`,
+    cleanupDetail: (host) =>
+      `Der Cluster behält ein paar Spuren von ${host}: seinen Ordner in /etc/pve/nodes, seinen SSH-Host-Schlüssel und jeden Speicher, jede HA-Regel oder jeden Schlüssel, der ihn noch nennt. Entfernen, was die Suche zeigt, oder diese Speicher auf die bleibenden Server beschränken.`,
+    cleanup: '# sein Konfigurationsordner',
+    hostKey: '# sein SSH-Host-Schlüssel, nach Name und Adresse',
+    references: '# was ihn noch nennt',
   },
   osd: {
     title: (host) => `Die Ceph-Disks von ${host} ändern`,
