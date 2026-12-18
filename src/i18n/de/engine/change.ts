@@ -42,12 +42,43 @@ export const change: Translation<typeof en> = {
       'Der einzelne Server wird das erste Mitglied eines Clusters. Seine Gäste bleiben, wo sie sind; die Server, die beitreten, dürfen keine Gäste haben.',
   },
   addServer: {
-    title: (host) => `${host} hinzufügen`,
-    detail: (host, first, ceph) =>
-      `Proxmox VE auf ${host} installieren (seine Antwortdatei steht in der Etappe Vorbereiten) und sein Setup-Skript anwenden (Etappe Pro Server). Dann von ${host} aus beitreten: Es fragt nach dem root-Passwort von ${first} und darf keine Gäste haben.${ceph ? ' Danach Ceph darauf installieren und seine OSDs anlegen; Ceph verschiebt Daten im Hintergrund darauf.' : ''}`,
+    prepareTitle: (host) => `${host} vorbereiten`,
+    prepareDetail: (host) =>
+      `${host} wie unten verkabeln (seine Zeilen aus dem Switch-Port-Plan), Proxmox VE mit seiner Antwortdatei installieren (Etappe Vorbereiten) und sein Setup-Skript anwenden (Etappe Pro Server). Er tritt dem Cluster leer bei: keine Gäste darauf.`,
+    portsTitle: (host) => `Switch-Ports für ${host}`,
+    title: (host) => `${host} dem Cluster hinzufügen`,
+    detail: (host, first) =>
+      `Den Beitritt auf ${host} ausführen. Er fragt nach dem root-Passwort von ${first} und übernimmt die Cluster-Konfiguration; danach erscheint ${host} in der GUI jedes Servers.`,
     join: (first) => `# auf dem neuen Server; fragt nach dem root-Passwort von ${first}`,
-    osd: (count, size) => `# einmal pro OSD-Disk: ${count} × ${size}`,
+  },
+  cephAdd: {
+    title: (hosts) => `${hosts} behutsam zu Ceph hinzufügen`,
+    detail:
+      'Zuerst jedes neue OSD anlegen, mit angehaltenem Umverteilen, dann Ceph die Daten einmal verschieben lassen. Während es verschiebt, geht der Disk-Verkehr der Gäste vor (mClock-Profil high_client_ops); danach gilt wieder die Vorgabe. Das Verschieben kann Stunden dauern; der Cluster bleibt die ganze Zeit nutzbar.',
+    pause: '# noch keine Daten verschieben: zuerst jedes neue OSD anlegen',
+    onHost: (host) => `# auf ${host}:`,
     mon: '# auch einen Monitor, da der Cluster weniger als drei hat',
+    osd: (count, size) => `# einmal pro OSD-Disk: ${count} × ${size}`,
+    anyServer: '# dann auf einem beliebigen Server:',
+    clientsFirst: '# Gäste vor der Wiederherstellung, solange Daten wandern',
+    resume: '# jetzt verschiebt Ceph Daten auf die neuen OSDs',
+    watch: '# wiederholen bis HEALTH_OK; ceph progress zeigt den Fortschritt',
+    reset: '# zurück zum Vorgabe-Profil',
+  },
+  qdevice: {
+    removeForNowTitle: 'Das QDevice vorübergehend entfernen',
+    removeForNowDetail:
+      'Server treten dem Cluster bei oder verlassen ihn. Mit eingerichtetem QDevice wird das nicht unterstützt: es zuerst entfernen und nach der Änderung der Mitglieder wieder einrichten (ein Schritt weiter unten).',
+    removeTitle: 'Das QDevice entfernen',
+    removeDetail:
+      'Das Ziel hat kein QDevice: Mit einer ungeraden Zahl Server behält der Cluster sein Quorum ohne. Danach corosync-qnetd auf dem Zeugen-Host stoppen oder für einen anderen Cluster behalten.',
+    setupAgainTitle: 'Das QDevice wieder einrichten',
+    setupTitle: 'Das QDevice einrichten',
+    setupDetail: (witness) =>
+      `Der Zeuge unter ${witness} braucht corosync-qnetd (siehe QDevice-Anleitung). Jeder Server, auch die neuen, braucht corosync-qdevice; dann die Einrichtung einmal, von einem beliebigen Server.`,
+    everyServer: '# auf jedem Server',
+    once: '# einmal, auf einem Server',
+    statusComment: '# Stimmen und Qdevice wie erwartet',
   },
   removeServer: {
     title: (host) => `${host} entfernen`,
@@ -92,7 +123,6 @@ export const change: Translation<typeof en> = {
       'Speicher (Art, Pools, Replikation, Protokolle): noch nicht von StrataProx geplant; Gäste auf neuen Speicher zu verschieben, geschieht von Hand (Disk verschieben, Speichermigration).',
     clusterName:
       'Der Cluster-Name: Ein Proxmox-VE-Cluster lässt sich nicht umbenennen. Den alten Namen behalten oder einen neuen Cluster bauen und die Gäste umziehen.',
-    qdevice: 'Das QDevice: von Hand einrichten oder entfernen (siehe QDevice-Anleitung).',
     downgrade:
       'Zurück auf eine ältere Proxmox-VE-Version geht nicht: die Server stattdessen neu installieren.',
   },

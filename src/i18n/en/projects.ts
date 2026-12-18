@@ -93,6 +93,10 @@ export const projects = {
     nothing:
       'The target is still the same as the cluster. Edit it in the wizard: servers, Ceph disks, the Proxmox VE version, users, backups, notifications.',
     unplanned: 'Also changed, but not planned by StrataProx',
+    order: 'To order for the target',
+    rules: 'What the architecture review says about the target',
+    rulesNew: 'New',
+    rulesResolved: 'No longer reported',
     stages: {
       before: {
         title: 'Before',

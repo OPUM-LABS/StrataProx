@@ -97,6 +97,10 @@ export const projects: Translation<typeof en> = {
     nothing:
       'Das Ziel ist noch gleich wie der Cluster. Es im Wizard bearbeiten: Server, Ceph-Disks, die Proxmox-VE-Version, Benutzer, Backups, Benachrichtigungen.',
     unplanned: 'Auch geändert, aber nicht von StrataProx geplant',
+    order: 'Für das Ziel zu bestellen',
+    rules: 'Was die Architektur-Prüfung zum Ziel sagt',
+    rulesNew: 'Neu',
+    rulesResolved: 'Nicht mehr gemeldet',
     stages: {
       before: {
         title: 'Vorher',

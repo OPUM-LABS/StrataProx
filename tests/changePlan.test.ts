@@ -36,20 +36,87 @@ describe('change plan (v1.8 item 4)', () => {
     ]);
   });
 
-  it('adds a server: join, Ceph and its OSDs, and the firewall gets the new server', () => {
+  it('adds a server: prepare it, join it, then Ceph; the firewall gets the new server', () => {
     const before = sample('ceph-3-node');
     const target = structuredClone(before);
     target.cluster.nodeCount = 4;
     expect(kinds(before, target)).toEqual(['add-server:pve4', 'update']);
     const p = plan(before, target);
-    const add = p.change.find((s) => s.id === 'change.add.pve4')!;
-    expect(add.commands).toContain('pvecm add 10.10.10.11 --link0 10.10.20.14 --link1 10.10.21.14');
-    expect(add.commands).toContain('pveceph install --repository enterprise');
-    expect(add.commands).toContain('pveceph osd create /dev/<disk>');
-    expect(add.commands).not.toContain('mon create');
+    expect(p.change.map((s) => s.id)).toEqual([
+      'change.add.pve4.prepare',
+      'change.add.pve4',
+      'change.ceph.pve4',
+      'change.update.security.firewall',
+    ]);
+    const prepare = p.change[0]!;
+    expect(prepare.listing?.download).toBe('strataprox-ports-pve4.txt');
+    expect(prepare.commands).toMatch(/pve4/);
+    expect(prepare.commands).not.toMatch(/pve[123]\b/);
+    expect(p.change[1]!.commands).toBe(
+      'pvecm add 10.10.10.11 --link0 10.10.20.14 --link1 10.10.21.14   # on the new server; asks for the root password of pve1',
+    );
     const fw = p.change.find((s) => s.id === 'change.update.security.firewall')!;
     expect(fw.files[0]!.code).toContain('10.10.10.14');
     expect(p.after[0]!.commands).toContain('pvecm nodes');
+  });
+
+  it('adds Ceph gently: every OSD first, one move of data, guests first while it moves', () => {
+    const before = sample('ceph-3-node');
+    const target = structuredClone(before);
+    target.cluster.nodeCount = 5;
+    const ceph = plan(before, target).change.find((s) => s.id === 'change.ceph.pve4-pve5')!;
+    const lines = ceph.commands!.split('\n');
+    const at = (re: RegExp) => lines.findIndex((l) => re.test(l));
+    expect(at(/set norebalance/)).toBe(0);
+    expect(lines.filter((l) => l.startsWith('pveceph osd create'))).toHaveLength(2);
+    expect(lines.filter((l) => l.startsWith('pveceph install'))).toHaveLength(2);
+    expect(at(/mon create/)).toBe(-1);
+    expect(at(/high_client_ops/)).toBeGreaterThan(at(/osd create/));
+    expect(at(/unset norebalance/)).toBeGreaterThan(at(/high_client_ops/));
+    expect(at(/ceph -s/)).toBeGreaterThan(at(/unset norebalance/));
+    expect(lines.at(-1)).toMatch(/^ceph config rm osd osd_mclock_profile/);
+  });
+
+  it('gives a new server a monitor while the cluster has fewer than three', () => {
+    const before = sample('ceph-3-node');
+    before.cluster.nodeCount = 2;
+    const target = sample('ceph-3-node');
+    const ceph = plan(before, target).change.find((s) => s.id === 'change.ceph.pve3')!;
+    expect(ceph.commands).toContain('pveceph mon create');
+  });
+
+  it('takes the QDevice off while servers join, and sets it up again after', () => {
+    const before = sample('homelab-2-node');
+    expect(before.cluster.qdevice).toBe('available');
+    const keep = structuredClone(before);
+    keep.cluster.nodeCount = 4;
+    const ids = plan(before, keep).change.map((s) => s.id);
+    expect(ids.indexOf('change.qdevice.remove')).toBeLessThan(ids.indexOf('change.add.pve3'));
+    expect(ids.indexOf('change.qdevice.setup')).toBeGreaterThan(ids.indexOf('change.add.pve4'));
+    expect(plan(before, keep).change.find((s) => s.id === 'change.qdevice.setup')!.title).toBe(
+      'Set the QDevice up again',
+    );
+
+    // Three servers need no QDevice: it goes for good.
+    const odd = structuredClone(before);
+    odd.cluster.nodeCount = 3;
+    odd.cluster.qdevice = 'none';
+    const p = plan(before, odd);
+    expect(p.change.find((s) => s.id === 'change.qdevice.remove')!.title).toBe(
+      'Remove the QDevice',
+    );
+    expect(p.change.some((s) => s.id === 'change.qdevice.setup')).toBe(false);
+    expect(p.unplanned).not.toContain('qdevice');
+  });
+
+  it('lists what to order and what the rules say about the new size', () => {
+    const before = sample('ceph-3-node');
+    const target = structuredClone(before);
+    target.cluster.nodeCount = 4;
+    const p = plan(before, target);
+    expect(p.order.find((l) => l.id === 'servers')?.count).toBe(1);
+    expect(p.order.every((l) => l.count > 0)).toBe(true);
+    expect(p.rules.resolved.map((f) => f.ruleId)).toContain('ceph.min-nodes');
   });
 
   it('removes a server only after its guests and its Ceph data have moved', () => {

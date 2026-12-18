@@ -1,11 +1,13 @@
 import { CircleAlert, CircleCheck, Pencil, Undo2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { buildChangePlan } from '../../engine/changePlan.ts';
+import type { Finding } from '../../engine/rulesEngine.ts';
 import { isDone } from '../../engine/deploymentPlan.ts';
 import { MESSAGES, useLocale, useT } from '../../i18n/index.ts';
 import { ChangeSchema } from '../../model/schema.ts';
 import { projectLibrary, type LibraryResult } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { SEVERITY_STYLE } from '../health/severity.ts';
 import { PlanSteps } from '../output/PlanSteps.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -168,6 +170,31 @@ function OpenChange({
             ))}
           </ul>
         )}
+        {plan.order.length > 0 && (
+          <>
+            <h3 className="mt-3 text-sm font-semibold">{c.order}</h3>
+            <ul className="mt-1 list-disc pl-5 text-sm">
+              {plan.order.map((l) => (
+                <li key={l.id}>
+                  {l.count}× {l.item}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {(plan.rules.added.length > 0 || plan.rules.resolved.length > 0) && (
+          <>
+            <h3 className="mt-3 text-sm font-semibold">{c.rules}</h3>
+            <ul className="mt-1 flex flex-col gap-1 text-sm">
+              {plan.rules.added.map((f) => (
+                <RuleLine key={`+${f.ruleId}`} finding={f} tag={c.rulesNew} />
+              ))}
+              {plan.rules.resolved.map((f) => (
+                <RuleLine key={`-${f.ruleId}`} finding={f} tag={c.rulesResolved} resolved />
+              ))}
+            </ul>
+          </>
+        )}
         {plan.unplanned.length > 0 && (
           <>
             <h3 className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-amber-800 dark:text-amber-300">
@@ -195,5 +222,34 @@ function OpenChange({
         </section>
       ))}
     </>
+  );
+}
+
+function RuleLine({
+  finding,
+  tag,
+  resolved,
+}: {
+  finding: Finding;
+  tag: string;
+  resolved?: boolean;
+}) {
+  const t = useT();
+  const style = SEVERITY_STYLE[finding.severity];
+  const Icon = style.icon;
+  return (
+    <li className="flex items-start gap-2">
+      <Icon
+        className={`mt-0.5 h-4 w-4 shrink-0 ${resolved ? 'text-slate-400' : style.text}`}
+        aria-hidden
+      />
+      <span className={resolved ? 'text-slate-600 line-through dark:text-slate-400' : ''}>
+        <span className="sr-only">{t.common.labels.severity[finding.severity]}: </span>
+        {finding.title}
+      </span>
+      <span className="ml-auto shrink-0 rounded bg-slate-500/10 px-1.5 text-xs text-slate-700 dark:text-slate-300">
+        {tag}
+      </span>
+    </li>
   );
 }

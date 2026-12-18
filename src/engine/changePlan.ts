@@ -2,7 +2,10 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { Change, ProjectConfig } from '../model/schema.ts';
 import { osdLayout } from './cephCapacity.ts';
+import { billOfMaterials } from './billOfMaterials.ts';
 import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
+import { evaluate, type Finding } from './rulesEngine.ts';
+import { switchPortPlan, switchPortTables, type SwitchPortPlan } from './switchPortPlan.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, type NodeInfo } from './networkRenderer.ts';
 
@@ -20,9 +23,11 @@ export type ChangeItem =
   | { kind: 'remove-server'; host: string; index: number }
   | { kind: 'osd'; host: string; index: number; before: number; after: number; same: boolean }
   | { kind: 'upgrade'; from: number; to: number }
+  /** The QDevice is set up (true) or removed (false) in the target. */
+  | { kind: 'qdevice'; setup: boolean }
   | { kind: 'update'; stepId: string; title: string };
 
-export type UnplannedArea = 'network' | 'storage' | 'clusterName' | 'qdevice' | 'downgrade';
+export type UnplannedArea = 'network' | 'storage' | 'clusterName' | 'downgrade';
 
 export interface ChangeDiff {
   items: ChangeItem[];
@@ -65,11 +70,12 @@ export function diffProjects(before: ProjectConfig, after: ProjectConfig): Chang
     before.cluster.clusterName !== after.cluster.clusterName
   )
     unplanned.push('clusterName');
-  if (before.cluster.qdevice !== after.cluster.qdevice) unplanned.push('qdevice');
   if (after.meta.pveVersion < before.meta.pveVersion) unplanned.push('downgrade');
 
   if (after.meta.pveVersion > before.meta.pveVersion)
     items.push({ kind: 'upgrade', from: before.meta.pveVersion, to: after.meta.pveVersion });
+  if (before.cluster.qdevice !== after.cluster.qdevice && isCluster(after))
+    items.push({ kind: 'qdevice', setup: after.cluster.qdevice === 'available' });
   if (!isCluster(before) && isCluster(after))
     items.push({ kind: 'create-cluster', host: now[0]!.hostname });
   for (const n of now.slice(was.length))
@@ -108,6 +114,10 @@ export interface ChangePlan extends ChangeDiff {
   before: PlanStep[];
   change: PlanStep[];
   after: PlanStep[];
+  /** What the rules report on the target that they did not before, and what they no longer report. */
+  rules: { added: Finding[]; resolved: Finding[] };
+  /** Hardware the target needs more of than the cluster has (bill of materials, by line). */
+  order: { id: string; count: number; item: string }[];
 }
 
 const step = (
@@ -132,6 +142,25 @@ function healthCommands(c: ProjectConfig, t: (typeof MESSAGES)['en']['engine']['
     ...(c.storage.primary === 'ceph' ? [`ceph -s   ${t.before.health.ceph}`] : []),
     ...(isCluster(c) && c.cluster.haRequired ? [`ha-manager status   ${t.before.health.ha}`] : []),
   ];
+}
+
+/** The port plan reduced to one server's cables, or null when it has none on a switch. */
+function hostPorts(p: SwitchPortPlan, host: string): SwitchPortPlan | null {
+  const switches = p.switches
+    .map((sw) => {
+      const rows = sw.rows.filter((r) => r.host === host);
+      const speeds = [...new Set(rows.map((r) => r.speed))];
+      return {
+        ...sw,
+        rows,
+        total: rows.length,
+        bySpeed: sw.bySpeed
+          .filter((b) => speeds.includes(b.speed))
+          .map((b) => ({ speed: b.speed, count: rows.filter((r) => r.speed === b.speed).length })),
+      };
+    })
+    .filter((sw) => sw.rows.length > 0);
+  return switches.length ? { ...p, switches } : null;
 }
 
 /** Corosync link options of a server, as in the cluster script. */
@@ -177,18 +206,30 @@ export function buildChangePlan(
     ),
   ];
 
-  const changeSteps: PlanStep[] = [];
+  const ct = MESSAGES[locale].engine.checklist;
+  // Steps by kind, put together in a safe order at the end.
+  const upgrade: PlanStep[] = [];
+  const create: PlanStep[] = [];
+  const joins: PlanStep[] = [];
+  const cephHosts: NodeInfo[] = [];
+  const removes: PlanStep[] = [];
+  const disks: PlanStep[] = [];
+  const updates: PlanStep[] = [];
+  let qdevice: boolean | null = null;
   for (const item of diff.items) {
     switch (item.kind) {
+      case 'qdevice':
+        qdevice = item.setup;
+        break;
       case 'upgrade':
-        changeSteps.push(
+        upgrade.push(
           step('change.upgrade', 'repos', t.upgrade.title(item.from, item.to), t.upgrade.detail, [
             `pve${item.from}to${item.to} --full   ${t.upgrade.check}`,
           ]),
         );
         break;
       case 'create-cluster':
-        changeSteps.push(
+        create.push(
           step(
             'change.create-cluster',
             'cluster',
@@ -200,35 +241,39 @@ export function buildChangePlan(
         break;
       case 'add-server': {
         const n = nodes.find((x) => x.index === item.index)!;
-        const layout = osdLayout(target, n.index);
-        const monsBefore = Math.min(allNodes(before).length, 3);
-        changeSteps.push(
+        const a = t.addServer;
+        const prepare = step(
+          `change.add.${item.host}.prepare`,
+          'prep',
+          a.prepareTitle(item.host),
+          a.prepareDetail(item.host),
+        );
+        const rows = hostPorts(switchPortPlan(target, plan), item.host);
+        if (rows) {
+          prepare.commands = switchPortTables(rows, ct['prep.switches'].ports);
+          prepare.listing = {
+            title: a.portsTitle(item.host),
+            download: `strataprox-ports-${item.host}.txt`,
+          };
+        }
+        joins.push(
+          prepare,
           step(
             `change.add.${item.host}`,
             'cluster',
-            t.addServer.title(item.host),
-            t.addServer.detail(item.host, first.hostname, ceph),
-            [
-              `pvecm add ${firstIp}${links(plan, n)}   ${t.addServer.join(first.hostname)}`,
-              ...(ceph
-                ? [
-                    `pveceph install --repository ${repo}`,
-                    ...(n.index <= 3 && monsBefore < n.index
-                      ? [`pveceph mon create   ${t.addServer.mon}`]
-                      : []),
-                    `pveceph osd create /dev/<disk>   ${t.addServer.osd(layout.osdsPerNode, `${layout.osdSizeTb} TB`)}`,
-                  ]
-                : []),
-            ],
+            a.title(item.host),
+            a.detail(item.host, first.hostname),
+            [`pvecm add ${firstIp}${links(plan, n)}   ${a.join(first.hostname)}`],
           ),
         );
+        if (ceph) cephHosts.push(n);
         break;
       }
       case 'remove-server': {
         const beforeCeph = before.storage.primary === 'ceph';
         const ha = before.cluster.haRequired;
         const r = t.removeServer;
-        changeSteps.push(
+        removes.push(
           step(
             `change.remove.${item.host}`,
             'cluster',
@@ -267,7 +312,7 @@ export function buildChangePlan(
             ? t.osd.more(item.host, more, `${layout.osdSizeTb} TB`)
             : t.osd.fewer(item.host, -more);
         const r = t.removeServer;
-        changeSteps.push(
+        disks.push(
           step(
             `change.osd.${item.host}`,
             'storage',
@@ -293,7 +338,7 @@ export function buildChangePlan(
           ...is.filter((l) => l.trim() && !was.includes(l)),
           ...was.filter((l) => l.trim() && !is.includes(l)).map((l) => t.update.removed(l)),
         ];
-        changeSteps.push({
+        updates.push({
           ...s,
           commands: lines.length ? lines.join('\n') : undefined,
           id: `change.update.${s.id}`,
@@ -305,6 +350,78 @@ export function buildChangePlan(
         break;
       }
     }
+  }
+
+  // A QDevice has to go before servers join or leave, and is set up again afterwards.
+  const membership = create.length + joins.length + removes.length > 0;
+  const hadQdevice = isCluster(before) && before.cluster.qdevice === 'available';
+  const wantsQdevice = isCluster(target) && target.cluster.qdevice === 'available';
+  const q = t.qdevice;
+  const qdeviceOff =
+    hadQdevice && (membership || qdevice === false)
+      ? [
+          step(
+            'change.qdevice.remove',
+            'cluster',
+            wantsQdevice ? q.removeForNowTitle : q.removeTitle,
+            wantsQdevice ? q.removeForNowDetail : q.removeDetail,
+            ['pvecm qdevice remove', `pvecm status   ${q.statusComment}`],
+          ),
+        ]
+      : [];
+  const witness = target.cluster.qdeviceAddress || '<QDEVICE-IP>';
+  const qdeviceOn =
+    wantsQdevice && (membership || qdevice === true)
+      ? [
+          step(
+            'change.qdevice.setup',
+            'cluster',
+            hadQdevice ? q.setupAgainTitle : q.setupTitle,
+            q.setupDetail(witness),
+            [
+              `apt install corosync-qdevice   ${q.everyServer}`,
+              `pvecm qdevice setup ${witness}   ${q.once}`,
+              `pvecm status   ${q.statusComment}`,
+            ],
+          ),
+        ]
+      : [];
+
+  const cephAdd = cephHosts.length ? [cephStep(cephHosts)] : [];
+  const changeSteps = [
+    ...upgrade,
+    ...qdeviceOff,
+    ...create,
+    ...joins,
+    ...cephAdd,
+    ...removes,
+    ...disks,
+    ...qdeviceOn,
+    ...updates,
+  ];
+
+  /** New servers into Ceph: every OSD first with rebalancing paused, then one move of data. */
+  function cephStep(hosts: NodeInfo[]): PlanStep {
+    const c = t.cephAdd;
+    const monsBefore = Math.min(allNodes(before).length, 3);
+    const names = hosts.map((h) => h.hostname);
+    return step(`change.ceph.${names.join('-')}`, 'storage', c.title(names.join(', ')), c.detail, [
+      `ceph osd set norebalance   ${c.pause}`,
+      ...hosts.flatMap((h) => {
+        const layout = osdLayout(target, h.index);
+        return [
+          c.onHost(h.hostname),
+          `pveceph install --repository ${repo}`,
+          ...(h.index <= 3 && monsBefore < h.index ? [`pveceph mon create   ${c.mon}`] : []),
+          `pveceph osd create /dev/<disk>   ${c.osd(layout.osdsPerNode, `${layout.osdSizeTb} TB`)}`,
+        ];
+      }),
+      c.anyServer,
+      `ceph config set osd osd_mclock_profile high_client_ops   ${c.clientsFirst}`,
+      `ceph osd unset norebalance   ${c.resume}`,
+      `ceph -s   ${c.watch}`,
+      `ceph config rm osd osd_mclock_profile   ${c.reset}`,
+    ]);
   }
 
   const afterSteps = [
@@ -322,5 +439,22 @@ export function buildChangePlan(
     step('change.after.finish', 'validate', t.after.finish.title, t.after.finish.detail),
   ];
 
-  return { ...diff, before: beforeSteps, change: changeSteps, after: afterSteps };
+  const key = (f: Finding) => `${f.ruleId}|${f.fingerprint}`;
+  const was = evaluate(before, {}, undefined, locale).findings;
+  const is = evaluate(target, {}, undefined, locale).findings;
+  const wasKeys = new Set(was.map(key));
+  const isKeys = new Set(is.map(key));
+  const rules = {
+    added: is.filter((f) => !wasKeys.has(key(f))),
+    resolved: was.filter((f) => !isKeys.has(key(f))),
+  };
+
+  const had = new Map(
+    billOfMaterials(before, planNetwork(before), locale).map((l) => [l.id, l.count]),
+  );
+  const order = billOfMaterials(target, plan, locale)
+    .map((l) => ({ id: l.id, count: l.count - (had.get(l.id) ?? 0), item: l.item }))
+    .filter((l) => l.count > 0);
+
+  return { ...diff, before: beforeSteps, change: changeSteps, after: afterSteps, rules, order };
 }

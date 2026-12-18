@@ -40,12 +40,43 @@ export const change = {
       'The single server becomes the first member of a cluster. Its guests stay where they are; the servers that join must have no guests.',
   },
   addServer: {
-    title: (host: string) => `Add ${host}`,
-    detail: (host: string, first: string, ceph: boolean) =>
-      `Install Proxmox VE on ${host} (its answer file is in the Prepare stage) and apply its setup script (Per server stage). Then join it from ${host}: it asks for the root password of ${first}, and must not hold guests.${ceph ? ' Then install Ceph on it and create its OSDs; Ceph moves data onto them in the background.' : ''}`,
+    prepareTitle: (host: string) => `Prepare ${host}`,
+    prepareDetail: (host: string) =>
+      `Cable ${host} as below (its rows of the switch port plan), install Proxmox VE with its answer file (Prepare stage) and apply its setup script (Per server stage). It joins the cluster empty: no guests on it.`,
+    portsTitle: (host: string) => `Switch ports for ${host}`,
+    title: (host: string) => `Join ${host} to the cluster`,
+    detail: (host: string, first: string) =>
+      `Run the join on ${host}. It asks for the root password of ${first} and copies the cluster configuration over; afterwards ${host} shows up in the GUI of every server.`,
     join: (first: string) => `# on the new server; asks for the root password of ${first}`,
-    osd: (count: number, size: string) => `# once per OSD disk: ${count} × ${size}`,
+  },
+  cephAdd: {
+    title: (hosts: string) => `Add ${hosts} to Ceph, gently`,
+    detail:
+      'Create every new OSD first, with rebalancing paused, then let Ceph move data once. While it moves, the guests’ disk traffic comes first (mClock profile high_client_ops); afterwards the default comes back. Moving the data can take hours; the cluster stays usable all the while.',
+    pause: '# no data moves yet: create every new OSD first',
+    onHost: (host: string) => `# on ${host}:`,
     mon: '# a monitor too, as the cluster has fewer than three',
+    osd: (count: number, size: string) => `# once per OSD disk: ${count} × ${size}`,
+    anyServer: '# then on any server:',
+    clientsFirst: '# guests before recovery while data moves',
+    resume: '# now Ceph moves data onto the new OSDs',
+    watch: '# repeat until HEALTH_OK; ceph progress shows how far it is',
+    reset: '# back to the default profile',
+  },
+  qdevice: {
+    removeForNowTitle: 'Remove the QDevice for now',
+    removeForNowDetail:
+      'Servers join or leave the cluster. With a QDevice set up that is not supported: remove it first, and set it up again once the membership has changed (a step below).',
+    removeTitle: 'Remove the QDevice',
+    removeDetail:
+      'The target has no QDevice: with an odd number of servers the cluster keeps its quorum without it. Shut down the witness host’s corosync-qnetd afterwards, or keep it for another cluster.',
+    setupAgainTitle: 'Set the QDevice up again',
+    setupTitle: 'Set up the QDevice',
+    setupDetail: (witness: string) =>
+      `The witness at ${witness} needs corosync-qnetd (see the QDevice guide). Every server, the new ones too, needs corosync-qdevice; then run the setup once, from any server.`,
+    everyServer: '# on every server',
+    once: '# once, on one server',
+    statusComment: '# Votes and Qdevice as expected',
   },
   removeServer: {
     title: (host: string) => `Remove ${host}`,
@@ -90,7 +121,6 @@ export const change = {
       'Storage (type, pools, replication, protocols): not planned by StrataProx yet; moving guests to new storage is done by hand (Move disk, storage migration).',
     clusterName:
       'The cluster name: a Proxmox VE cluster cannot be renamed. Keep the old name, or build a new cluster and move the guests.',
-    qdevice: 'The QDevice: set it up or remove it by hand (see the QDevice guide).',
     downgrade:
       'Going back to an older Proxmox VE version is not possible: reinstall the servers instead.',
   },
