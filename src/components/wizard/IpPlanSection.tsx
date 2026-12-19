@@ -129,7 +129,8 @@ function VlanTable() {
   const roleLabel = t.common.labels.trafficRole;
   const vlans = useProject((s) => s.config.network.addressing.vlans);
   const updateVlan = useProject((s) => s.updateVlan);
-  const { stack, sdn } = useProject((s) => s.config.network);
+  const updateNetwork = useProject((s) => s.updateNetwork);
+  const { stack, sdn, oneCorosyncLink } = useProject((s) => s.config.network);
   const mode = useProject((s) => s.config.meta.mode);
   return (
     <div className="overflow-x-auto">
@@ -152,7 +153,18 @@ function VlanTable() {
                   </span>
                 )}
               </td>
-              {role === 'vm' && stack === 'sdn' ? (
+              {role === 'corosync1' && oneCorosyncLink ? (
+                <td colSpan={2} className="py-2.5">
+                  {n.oneCorosync}{' '}
+                  <button
+                    type="button"
+                    className="text-left underline underline-offset-2 hover:text-accent-700 dark:hover:text-accent-400"
+                    onClick={() => updateNetwork({ oneCorosyncLink: undefined })}
+                  >
+                    {n.addCorosync}
+                  </button>
+                </td>
+              ) : role === 'vm' && stack === 'sdn' ? (
                 // The VNets are the VM networks; the values here wait for a plan without SDN.
                 <>
                   <td translate="no" className="py-2.5 pr-3 font-mono">

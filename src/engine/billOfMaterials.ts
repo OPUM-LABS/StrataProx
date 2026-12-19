@@ -25,7 +25,7 @@ import {
   switchedStorages,
 } from './switchFailure.ts';
 import { formatEuro, licensing, TIER_NAME } from '../model/licensing.ts';
-import { hasCeph, onHba, planStorages, isLocal } from '../model/extraStorage.ts';
+import { hasCeph, onHba, planStorages, isLocal, storageNodes } from '../model/extraStorage.ts';
 
 /**
  * What to order for the plan (PLAN.md v1.6 item 3): counts, each with the
@@ -122,7 +122,7 @@ export function billOfMaterials(
     add(
       'zfs',
       'disks',
-      zfs.disksPerNode * n,
+      zfs.disksPerNode * storageNodes(config).length,
       t.zfsDisk(t.media[zfs.media], MESSAGES[locale].common.num(String(zfs.diskSizeTb))),
       t.osdEven(zfs.disksPerNode),
     );
@@ -248,7 +248,7 @@ export function billOfMaterials(
     add(
       'local',
       'disks',
-      n,
+      storageNodes(config).length,
       config.storage.local.type === 'dir' ? t.localDir : t.localLvm,
       t.localReason(MESSAGES[locale].storage.step.extra.contents.images),
     );
@@ -263,7 +263,7 @@ export function billOfMaterials(
       add(
         `local-${p.id}`,
         'disks',
-        n,
+        storageNodes(config, p).length,
         p.kind === 'local-zfs' ? t.localZfs : p.kind === 'local-dir' ? t.localDir : t.localLvm,
         t.forStorage(p.id, t.localReason(holds)),
       );

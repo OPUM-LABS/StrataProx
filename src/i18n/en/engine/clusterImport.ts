@@ -57,8 +57,7 @@ export const clusterImport = {
   noManagement: 'The management network: the server has no default route.',
   corosyncUnknown:
     'The network of Corosync was not found in the file. The plan puts it on the management network.',
-  oneCorosync:
-    'Corosync has only one link. The plan always has two, so it shows a second one you do not have. A second link is worth adding.',
+  oneCorosync: 'Corosync has only one link, and so does the plan. A second link is worth adding.',
   moreCorosync: (n: number) => `Corosync has ${n} links; the plan shows the first two.`,
   noCephNetwork:
     'The networks of Ceph. This file comes from an older script; run the current one, or enter them.',
@@ -104,8 +103,7 @@ export const clusterImport = {
   otherPools: (list: string) =>
     `ZFS pools that are no storage in Proxmox VE: ${list}. They are not in the plan, and the backup jobs do not include what is on them.`,
   localSize: 'How much space the local storage has.',
-  onlyOn: (id: string, hosts: string) =>
-    `“${id}” exists only on ${hosts}. The plan shows it on every server.`,
+  onlyOn: (id: string, hosts: string) => `“${id}” exists only on ${hosts}`,
   noMain: (list: string) =>
     `The guests’ storage (${list}) cannot be a main storage in the plan. It shows ZFS on the boot disks instead, which is not there.`,
   noStorage:

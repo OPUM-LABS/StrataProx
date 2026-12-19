@@ -63,6 +63,8 @@ export interface NicNameIssue {
 
 /** Texts of the rules in src/engine/rules/network.rules.ts, keyed by rule id (see cluster.ts). */
 export const network = {
+  /** Ends a finding on ports that only some servers have. */
+  onServers: (hosts: string) => `This is about ${hosts}.`,
   /** Not a rule: the sentence for one SDN problem (also used by the SDN section). */
   sdnProblem,
   subnetProblem,

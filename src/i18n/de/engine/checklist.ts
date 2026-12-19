@@ -464,6 +464,7 @@ export const checklist: Translation<typeof en> = {
     lvmDetail: (holds) =>
       `Darauf liegen ${holds}. Volume Group und Thin-Pool auf jedem Knoten mit denselben Namen anlegen (oder Knoten → Disks → LVM-Thin), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Knoten neu starten.`,
     everyNode: '# auf jedem Knoten',
+    onNodes: (hosts) => `auf ${hosts}`,
     oneNode: '# auf NUR einem Knoten',
     once: '# einmal, auf Datacenter-Ebene',
     metaComment: '# lässt Platz für die Metadaten des Pools',

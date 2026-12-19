@@ -49,6 +49,7 @@ export const summary: Translation<typeof en> = {
     features: 'Funktionen',
   },
   values: {
+    onlyOn: (hosts) => `nur auf ${hosts}`,
     backupsEncrypted: 'verschlüsselte Backups',
     osdsEncrypted: 'verschlüsselte Ceph-Disks',
     sshKeys: 'SSH nur mit Schlüsseln',

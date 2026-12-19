@@ -178,6 +178,8 @@ export interface PlanStorage {
   content: StorageContent[];
   /** Its addresses: one for a NAS, one per portal for a SAN; '' or missing = not decided. */
   addresses: string[];
+  /** Servers it exists on (1-based), for a storage in the servers that some lack. */
+  nodes?: number[];
 }
 
 const MAIN_ID: Record<ProjectConfig['storage']['primary'], string> = {
@@ -202,6 +204,22 @@ export const mainStorageId = ({ storage }: ProjectConfig): string =>
             : 'local-lvm'
         : MAIN_ID[storage.primary];
 
+const nodeCountOf = ({ cluster }: ProjectConfig) =>
+  cluster.deployment === 'cluster' ? cluster.nodeCount : 1;
+
+/** Keeps a list of servers only when it says something: some of those the plan has. */
+function on(config: ProjectConfig, nodes: number[] | undefined): Pick<PlanStorage, 'nodes'> {
+  const count = nodeCountOf(config);
+  const there = [...new Set(nodes ?? [])].filter((n) => n <= count).sort((a, b) => a - b);
+  return there.length > 0 && there.length < count ? { nodes: there } : {};
+}
+
+/** The servers (1-based) a storage exists on; all of them for a shared one. */
+export const storageNodes = (
+  config: ProjectConfig,
+  p: Pick<PlanStorage, 'nodes'> = planStorages(config)[0]!,
+): number[] => p.nodes ?? Array.from({ length: nodeCountOf(config) }, (_, i) => i + 1);
+
 export function planStorages(config: ProjectConfig): PlanStorage[] {
   const s = config.storage;
   const main: PlanStorage = {
@@ -214,6 +232,7 @@ export function planStorages(config: ProjectConfig): PlanStorage[] {
     paths: s.multipathPaths,
     content: ['images', 'rootdir'],
     addresses: s.sharedAddresses,
+    ...(s.primary === 'local' || s.primary === 'zfs-replication' ? on(config, s.mainNodes) : {}),
   };
   const extra = s.extra.flatMap((e, index): PlanStorage[] =>
     kindBlocked(config, e.kind, index)
@@ -230,6 +249,7 @@ export function planStorages(config: ProjectConfig): PlanStorage[] {
             paths: e.multipathPaths,
             content: contentOf(e),
             addresses: e.addresses,
+            ...(isLocal(e) ? on(config, e.nodes) : {}),
           },
         ],
   );

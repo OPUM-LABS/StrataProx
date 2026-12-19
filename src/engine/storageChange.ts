@@ -1,7 +1,7 @@
 import { hostName } from '../model/naming.ts';
 import type { PrimaryStorage, ProjectConfig, StorageContent } from '../model/schema.ts';
-import { holdsDisks, planStorages, type PlanStorage } from '../model/extraStorage.ts';
-import { isMetro } from '../model/derive.ts';
+import { holdsDisks, planStorages, storageNodes, type PlanStorage } from '../model/extraStorage.ts';
+import { derive, isMetro } from '../model/derive.ts';
 import { CEPH_FULL, osdLayout } from './cephCapacity.ts';
 import { mainSpace, plannedDataTb } from './storageCapacity.ts';
 import { changedWhereActive, fullMeshInEffect } from '../model/inactive.ts';
@@ -66,7 +66,7 @@ export interface ClassifiedStorageChange {
 
 /** Storage differences StrataProx does not plan, each with its reason. */
 export type UnplannedStorage =
-  'storageNetwork' | 'sanMirror' | 'extraReplaced' | 'zfsDisks' | 'localDisks';
+  'storageNetwork' | 'sanMirror' | 'extraReplaced' | 'storageServers' | 'zfsDisks' | 'localDisks';
 
 export interface StorageDiff {
   changes: ClassifiedStorageChange[];
@@ -190,6 +190,18 @@ export function diffStorage(before: ProjectConfig, after: ProjectConfig): Storag
   }
 
   extraChanges(before, after, changes, unplanned);
+  // The same storage on other servers. Servers that come or go are another change.
+  const placed = planStorages(after).some((p) => {
+    const old = planStorages(before).find((x) => x.id === p.id && x.kind === p.kind);
+    if (!old || (!old.nodes && !p.nodes)) return false;
+    const both = Math.min(derive(before).nodeCount, derive(after).nodeCount);
+    const at = (c: ProjectConfig, x: PlanStorage) =>
+      storageNodes(c, x)
+        .filter((n) => n <= both)
+        .join();
+    return at(before, old) !== at(after, p);
+  });
+  if (placed) unplanned.push('storageServers');
 
   return {
     changes: changes.map((change) => {

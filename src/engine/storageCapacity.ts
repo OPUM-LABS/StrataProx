@@ -1,6 +1,7 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, ZfsConfig } from '../model/schema.ts';
+import { storageNodes } from '../model/extraStorage.ts';
 import { cephCapacity, formatTb } from './cephCapacity.ts';
 
 /**
@@ -72,7 +73,7 @@ export function storageCapacity(config: ProjectConfig): StorageCapacity | null {
       plannedFill: plannedTb === null ? null : plannedTb / usableTb,
     };
   };
-  const n = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
+  const n = storageNodes(config).length;
   if (primary === 'local')
     return of({ kind: 'local', rawTb: null, poolTb: null, replicated: false }, local.sizeTb * n);
   if (primary !== 'zfs-replication')

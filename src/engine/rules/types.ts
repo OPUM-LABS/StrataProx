@@ -65,6 +65,8 @@ export interface Rule {
    * `guests` are shown on the page of the guests instead of a wizard step.
    */
   live?: 'guests' | 'servers';
+  /** Looks at the ports: checked once per kind of server when they differ (v1.36). */
+  ports?: boolean;
   /** null = checked and fine, undefined = cannot be told. */
   evaluate: (ctx: RuleContext) => RuleHit | null | undefined;
 }

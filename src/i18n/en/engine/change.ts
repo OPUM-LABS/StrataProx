@@ -740,6 +740,8 @@ export const change = {
       'The switches change between VLANs and no VLANs: every network of every server changes at once. Plan it as a new cluster, or keep the switch setting.',
     storageNetwork:
       'The storage network (a separate network, or the full mesh and its routing): it changes the cabling and moves the storage traffic. Not planned by StrataProx; with Ceph it moves the monitors too.',
+    storageServers:
+      'The servers a local or ZFS storage exists on. StrataProx does not plan it: set up the disks on the new server, add the server to the storage (Datacenter → Storage → Edit → Nodes), and move the guests away before you take one off.',
     extraReplaced:
       'An extra storage keeps its ID but changes its type or protocol: that is another storage under the old name. Remove the old one first (its guests and backups moved away), then add the new one under an ID of its own.',
     localDisks:

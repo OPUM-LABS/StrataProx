@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
-import { isTwoSites, sanPortSpeed, usesHba } from '../../model/derive.ts';
+import { derive, isTwoSites, sanPortSpeed, usesHba } from '../../model/derive.ts';
 import {
   CONTENT_BY_KIND,
   canAddExtra,
@@ -9,6 +9,7 @@ import {
   changeKind,
   contentOf,
   idProblem,
+  isLocal,
   kindBlocked,
   newExtraStorage,
 } from '../../model/extraStorage.ts';
@@ -30,6 +31,7 @@ import { InactiveNote } from '../ui/InactiveNote.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
+import { ServerPick } from './ServerPick.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 
 /**
@@ -91,6 +93,7 @@ function ExtraPanel({
   const t = useT();
   const s = t.storage.step;
   const x = s.extra;
+  const several = derive(config).nodeCount > 1;
   const problem = idProblem(config, index);
   const blocked = EXTRA_KINDS.map((k) => kindBlocked(config, k, index)).find((b) => b !== null);
   const hba =
@@ -244,6 +247,11 @@ function ExtraPanel({
           </div>
         </fieldset>
       </PanelRow>
+      {isLocal(entry) && several && (
+        <PanelRow cols={1}>
+          <ServerPick nodes={entry.nodes} onChange={(nodes) => onChange({ ...entry, nodes })} />
+        </PanelRow>
+      )}
     </SubPanel>
   );
 }

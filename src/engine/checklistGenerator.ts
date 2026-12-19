@@ -1,3 +1,4 @@
+import { storageHosts } from './perServer.ts';
 import { backupJobsOf, jobCommand } from './backupJobs.ts';
 import { deviceNames, hostName, serverNames } from '../model/naming.ts';
 import { isoToolCommands } from './answerFile.ts';
@@ -1845,11 +1846,20 @@ export function generateChecklist(
   };
   const order = PHASES.map((p) => p.id);
   const steps: ChecklistStep[] = STEPS.filter((s) => !s.when || s.when(x))
-    .map((s) => ({ id: s.id, phase: s.phase, ...s.build(x) }))
+    .map((s) => ({
+      id: s.id,
+      phase: s.phase,
+      ...(MAIN_LOCAL.has(s.id)
+        ? onItsServers(x, planStorages(config)[0]!, s.build(x))
+        : s.build(x)),
+    }))
     .sort((a, b) => order.indexOf(a.phase) - order.indexOf(b.phase));
   // The extra storages close the storage phase, after the main one, in their order.
   const afterStorage = steps.findLastIndex((s) => s.phase === 'storage');
-  const extras = planStorages(config).flatMap((p) => extraStep(x, p) ?? []);
+  const extras = planStorages(config).flatMap((p) => {
+    const s = extraStep(x, p);
+    return s ? [onItsServers(x, p, s)] : [];
+  });
   const later = steps.findIndex((s) => order.indexOf(s.phase) > order.indexOf('storage'));
   steps.splice(
     afterStorage >= 0 ? afterStorage + 1 : later >= 0 ? later : steps.length,
@@ -1860,6 +1870,27 @@ export function generateChecklist(
   const at = steps.findIndex((s) => s.phase === 'validate');
   steps.splice(at < 0 ? steps.length : at, 0, ...failoverTests(config, plan, locale));
   return steps;
+}
+
+/** Steps that set up a main storage on the servers' own disks. */
+const MAIN_LOCAL: ReadonlySet<string> = new Set(['storage.zfs-pools', 'storage.local']);
+
+/** A step for a storage some servers lack: it names its servers, and limits the storage to them. */
+function onItsServers<T extends Omit<ChecklistStep, 'id' | 'phase'>>(
+  x: Ctx,
+  p: PlanStorage,
+  s: T,
+): T {
+  const hosts = storageHosts(x.c, p);
+  if (!hosts) return s;
+  const every = x.t['storage.extra'].everyNode.replace('# ', '');
+  const here = (text: string) => text.replaceAll(every, x.t['storage.extra'].onNodes(hosts));
+  return {
+    ...s,
+    title: here(s.title),
+    detail: here(s.detail),
+    commands: `${here(s.commands ?? '')}\npvesm set ${p.id} --nodes ${hosts.replaceAll(' ', '')}`,
+  };
 }
 
 /**

@@ -268,7 +268,7 @@ export const wizard: Translation<typeof en> = {
     resetAria: (host) => `${host}: wie die anderen`,
     ports: 'Server mit anderen Ports',
     portsNote:
-      'Aus dem Cluster gelesen. Die Felder oben gelten für alle anderen Server, und die Prüfungen schauen auf diese.',
+      'Aus dem Cluster gelesen. Die Felder oben gelten für alle anderen Server; die Prüfungen schauen auf jeden Server.',
     link: (name, use) => `${name}: ${use}`,
     unused: (names) => `Nicht genutzt: ${names}`,
     compute: 'Server mit anderer Hardware',
@@ -360,6 +360,8 @@ export const wizard: Translation<typeof en> = {
     firstHostHint: (range) => `Die Knoten-IPs enden in jedem Subnetz auf ${range}.`,
     colTraffic: 'Verkehr',
     colVlanId: 'VLAN-ID',
+    oneCorosync: 'Corosync läuft nur über einen Link, so aus dem Cluster gelesen.',
+    addCorosync: 'Zweiten Link planen',
     colSubnet: 'Subnetz',
     untagged: 'ungetaggt',
     vlanIdAria: (role) => `VLAN-ID für ${role}`,

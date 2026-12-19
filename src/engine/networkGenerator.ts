@@ -241,7 +241,10 @@ export function planNetwork(
     add(storageLink as Link | undefined);
     links.forEach(add);
     roleLinks.set('corosync0', candidates[0]!);
-    if (candidates.length >= 2) roleLinks.set('corosync1', candidates[1]!);
+    // A running cluster with one link is shown as it is; the checks name the missing one.
+    if (config.network.oneCorosyncLink) {
+      // no corosync1
+    } else if (candidates.length >= 2) roleLinks.set('corosync1', candidates[1]!);
     else {
       roleLinks.set('corosync1', candidates[0]!);
       notes.push(t.corosyncSharedPath);

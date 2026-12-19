@@ -442,6 +442,8 @@ class Importer {
       if (StorageIdSchema.safeParse(s.id).success)
         storage.mainName = { primary: storage.primary, id: s.id };
       this.add('found', 'storage', t.main(t.kinds[kind], s.id), to);
+      const { nodes } = this.nodesOf(s);
+      if (nodes && kind.startsWith('local')) storage.mainNodes = nodes;
       if (kind === 'ceph') this.ceph(s);
       else if (kind === 'local-zfs') this.zfs(s);
       else if (plain) {
@@ -480,7 +482,18 @@ class Importer {
 
     for (const s of setup.storages)
       if (s.props.nodes && kindOf(s)?.startsWith('local'))
-        this.add('unclear', 'storage', t.onlyOn(s.id, s.props.nodes.split(',').join(', ')));
+        this.add(
+          'found',
+          'storage',
+          t.onlyOn(
+            s.id,
+            s.props.nodes
+              .split(',')
+              .map((h) => h.trim())
+              .sort(natural)
+              .join(', '),
+          ),
+        );
 
     const taken: string[] = [];
     for (const s of setup.storages) {
@@ -520,6 +533,7 @@ class Importer {
           content,
           room: 'a',
           addresses: kind === 'shared-file' ? this.addressesOf(s) : (san?.addresses ?? []),
+          ...(kind.startsWith('local') ? this.nodesOf(s) : {}),
         };
         storage.extra.push(entry);
         taken.push(`${s.id} (${t.kinds[kind]})`);
@@ -548,6 +562,13 @@ class Importer {
         step: 'storage',
         field: 'storage.sharedCapacityTb',
       });
+  }
+
+  /** The servers a storage is limited to, when that is not all of them. */
+  private nodesOf(s: Section): { nodes?: number[] } {
+    const hosts = (s.props.nodes ?? '').split(',').map((h) => h.trim());
+    const nodes = this.nodes.flatMap((n, i) => (hosts.includes(n.name) ? [i + 1] : []));
+    return nodes.length > 0 && nodes.length < this.nodes.length ? { nodes } : {};
   }
 
   /** A NAS by its address; by name it stays open. */
@@ -745,8 +766,11 @@ class Importer {
       }
       if (nets[1]) set('corosync1', nets[1]);
       else {
-        share('corosync1', 'corosync0');
-        if (nets[0]) this.add('unclear', 'network', t.oneCorosync, to);
+        // Two names without a known network stay two links.
+        if (ring.length === 1) {
+          network.oneCorosyncLink = true;
+          this.add('found', 'network', t.oneCorosync, to);
+        } else share('corosync1', 'corosync0');
       }
       if (ring.length > 2) this.add('unclear', 'network', t.moreCorosync(ring.length));
     }

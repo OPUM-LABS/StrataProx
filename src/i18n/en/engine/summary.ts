@@ -49,6 +49,7 @@ export const summary = {
     features: 'Features',
   },
   values: {
+    onlyOn: (hosts: string) => `only on ${hosts}`,
     backupsEncrypted: 'encrypted backups',
     osdsEncrypted: 'encrypted Ceph disks',
     sshKeys: 'SSH with keys only',

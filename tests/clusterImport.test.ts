@@ -366,7 +366,8 @@ describe('the collector for the import', SCRIPT_TEST, () => {
       { id: 'files', kind: 'local-dir', content: ['images', 'snippets'] },
     ]);
     const text = r.lines.map((l) => l.text).join('\n');
-    expect(text).toContain('“fast” exists only on pve1, pve2.');
+    expect(text).toContain('“fast” exists only on pve1, pve2');
+    expect(r.project.config.storage.mainNodes).toEqual([1, 2]);
     expect(text).not.toContain('ZFS on the boot disks');
   });
 });

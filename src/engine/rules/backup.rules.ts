@@ -105,6 +105,7 @@ export const backupRules: Rule[] = [
   {
     // With two switches, a backup host on one link is cut off when its switch fails.
     id: 'backup.single-uplink',
+    ports: true,
     category: 'backup',
     step: 'backup',
     field: 'backup.dualUplink',

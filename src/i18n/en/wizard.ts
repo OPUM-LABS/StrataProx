@@ -270,7 +270,7 @@ export const wizard = {
     resetAria: (host: string) => `${host}: same as the others`,
     ports: 'Servers with other ports',
     portsNote:
-      'Read from the cluster. The fields above count for all other servers, and the checks look at those.',
+      'Read from the cluster. The fields above count for all other servers; the checks look at every server.',
     link: (name: string, use: string) => `${name}: ${use}`,
     unused: (names: string) => `Not used: ${names}`,
     compute: 'Servers with other hardware',
@@ -361,6 +361,8 @@ export const wizard = {
     firstHostHint: (range: string) => `Node IPs end in ${range} in every subnet.`,
     colTraffic: 'Traffic',
     colVlanId: 'VLAN ID',
+    oneCorosync: 'Corosync runs on one link only, as read from the cluster.',
+    addCorosync: 'Plan a second link',
     colSubnet: 'Subnet',
     untagged: 'untagged',
     vlanIdAria: (role: string) => `${role} VLAN ID`,

@@ -57,6 +57,7 @@ export const storage = {
         duplicate: (id: string) => `${id} is used twice.`,
       },
       content: 'Holds',
+      servers: 'Exists on',
       contentHint:
         'Block storage (SAN, Ceph, ZFS, LVM-thin) holds only disks of VMs and containers.',
       contents: {

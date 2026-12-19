@@ -221,8 +221,8 @@ export const liveRules: Rule[] = [
     field: 'network.addressing.networks',
     live: 'servers',
     docs: DOCS.corosyncRedundancy,
-    evaluate: ({ live, d, t }) => {
-      const links = live?.setup?.corosyncLinks;
+    evaluate: ({ config, live, d, t }) => {
+      const links = live?.setup?.corosyncLinks ?? (config.network.oneCorosyncLink ? 1 : undefined);
       // With one port `corosync.single-link` says it already.
       if (!d.isCluster || !links || d.totalNics === 1) return undefined;
       return links === 1

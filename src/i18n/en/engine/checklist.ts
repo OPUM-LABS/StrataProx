@@ -468,6 +468,7 @@ export const checklist = {
     everyNode: '# on every node',
     oneNode: '# on ONE node',
     once: '# once, at datacenter level',
+    onNodes: (hosts: string) => `on ${hosts}`,
     metaComment: '# leaves room for the pool’s metadata',
   },
 

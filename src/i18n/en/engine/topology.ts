@@ -3,8 +3,8 @@ export const topology = {
   /** Short role names in a node's NIC rows. */
   extraTitle: (kind: string, id: string) => `${kind} ${id}`,
   extraCephTitle: (id: string, nodes: number) => `Ceph ${id} – OSDs on all ${nodes} servers`,
-  extraLocal: (id: string, kind: string, holds: string) =>
-    `${id}: ${kind} on each server · ${holds}`,
+  extraLocal: (id: string, kind: string, holds: string, hosts: string | null) =>
+    `${id}: ${kind} on ${hosts ?? 'each server'} · ${holds}`,
   purpose: {
     frontend: 'vmbr0 · VMs',
     storage: 'storage',

@@ -462,6 +462,11 @@ export const NetworkSchema = z.object({
    * `nodeNicNames` and `portLayout` there (see `configForNode`). Nodes beyond the node count
    * are ignored. Added in v1.35, for imported clusters.
    */
+  /**
+   * The cluster runs on one Corosync link only (v1.36), as an import found it: the plan then
+   * shows no second one. Absent = two links, which every new plan gets.
+   */
+  oneCorosyncLink: z.boolean().optional(),
   nodePorts: z
     .record(
       NodeKeySchema,
@@ -655,6 +660,9 @@ export const StorageIdSchema = z
     error: 'A letter, then letters, digits, dots, dashes or underscores',
   });
 
+/** Node numbers (1-based). Those beyond the node count are ignored (see `storageNodes`). */
+const StorageNodesSchema = z.array(z.number().int().min(1).max(MAX_NODES)).min(1).max(MAX_NODES);
+
 export const ExtraStorageSchema = z.object({
   /** Storage ID in Proxmox (`pvesm`), e.g. `nas-iso`. */
   id: StorageIdSchema,
@@ -670,6 +678,8 @@ export const ExtraStorageSchema = z.object({
   room: ServerRoomSchema.default('a'),
   /** Addresses on the storage network. Added in v1.15. */
   addresses: StorageAddressesSchema,
+  /** Servers a local storage exists on (v1.36); absent = all of them. */
+  nodes: StorageNodesSchema.optional(),
 });
 export type ExtraStorage = z.infer<typeof ExtraStorageSchema>;
 export const MAX_EXTRA_STORAGES = 6;
@@ -681,6 +691,8 @@ export const StorageSchema = z.object({
    * it was read for, so another main storage gets the plan's own name.
    */
   mainName: z.object({ primary: PrimaryStorageSchema, id: StorageIdSchema }).optional(),
+  /** Servers the main storage exists on when it is local or ZFS (v1.36); absent = all. */
+  mainNodes: StorageNodesSchema.optional(),
   sharedBlockProtocol: z.enum(SAN_PROTOCOLS),
   /**
    * Speed of one HBA port for Fibre Channel or SAS. Ignored for iSCSI; a speed the protocol

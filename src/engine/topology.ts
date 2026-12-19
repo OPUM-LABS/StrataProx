@@ -51,6 +51,7 @@ import {
   switchesOf,
   uplinksOf,
 } from './switchFailure.ts';
+import { storageHosts } from './perServer.ts';
 import { hasCeph, onEthernet, planStorages, isLocal } from '../model/extraStorage.ts';
 
 /**
@@ -1413,7 +1414,12 @@ export function buildTopology(
       y,
       w: W - 2 * PAD,
       h: 0,
-      title: t.extraLocal(p.id, ex.kinds[p.kind], p.content.map((c) => ex.contents[c]).join(', ')),
+      title: t.extraLocal(
+        p.id,
+        ex.kinds[p.kind],
+        p.content.map((c) => ex.contents[c]).join(', '),
+        storageHosts(config, p),
+      ),
       tone: 'muted',
       steps: ['storage'],
     });

@@ -2,7 +2,7 @@ import { serverNames } from '../model/naming.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { powerPlan } from './power.ts';
 import { formatEuro, licensing, TIER_NAME } from '../model/licensing.ts';
-import { byServer, nicsByServer } from './perServer.ts';
+import { byServer, nicsByServer, storageHosts } from './perServer.ts';
 import { allCompute, nodeCompute, isMetro, METRO_NAMES, sanLabel } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -12,7 +12,7 @@ import { cephCapacity, describeHosts, formatTb, pct } from './cephCapacity.ts';
 import { computeSizing, formatGb, formatRatio, formatShare, VCPU_NOTE } from './computeSizing.ts';
 import type { ExtraStorage, ProjectConfig } from '../model/schema.ts';
 import { describeZfs, storageCapacity } from './storageCapacity.ts';
-import { hasCeph, contentOf } from '../model/extraStorage.ts';
+import { hasCeph, contentOf, planStorages, type PlanStorage } from '../model/extraStorage.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { storageNetwork } from './switchFailure.ts';
 
@@ -145,7 +145,15 @@ export function summaryFacts(
               ? v.dedicated
               : v.shared,
         ],
-        ...storage.extra.map((e): [string, string] => [L.extra(e.id), describeExtra(e, locale)]),
+        ...storage.extra.map((e, i): [string, string] => [
+          L.extra(e.id),
+          describeExtra(e, locale) +
+            onlyOn(
+              config,
+              planStorages(config).find((p) => p.index === i),
+              locale,
+            ),
+        ]),
         [
           L.bootDisks,
           storage.bootDisk === 'zfs-mirror'
@@ -194,13 +202,14 @@ function capacityFacts(config: ProjectConfig, locale: Locale): [string, string][
   const tb = (x: number) => m.common.num(formatTb(x));
   const cap = storageCapacity(config);
   const out: [string, string][] = [];
+  const only = onlyOn(config, planStorages(config)[0], locale);
   if (config.storage.primary === 'zfs-replication')
-    out.push([t.labels.zfsDisks, describeZfs(config, locale)]);
+    out.push([t.labels.zfsDisks, describeZfs(config, locale) + only]);
   if (config.storage.primary === 'local') {
     const { type, place } = config.storage.local;
     out.push([
       t.labels.localType,
-      `${m.storage.capacity.localTypes[type]}, ${m.storage.capacity.localPlaces[place]}`,
+      `${m.storage.capacity.localTypes[type]}, ${m.storage.capacity.localPlaces[place]}${only}`,
     ]);
   }
   if (cap)
@@ -329,6 +338,12 @@ function computeFacts(config: ProjectConfig, locale: Locale): [string, string][]
       ),
     ]);
   return out;
+}
+
+/** ` (only on pve1, pve3)` for a storage some servers lack, else nothing. */
+function onlyOn(config: ProjectConfig, p: PlanStorage | undefined, locale: Locale): string {
+  const hosts = p && storageHosts(config, p);
+  return hosts ? ` (${MESSAGES[locale].engine.summary.values.onlyOn(hosts)})` : '';
 }
 
 /** An extra storage in one line: its type, protocol or paths, and what it holds. */

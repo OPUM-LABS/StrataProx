@@ -1,4 +1,6 @@
-import { derive } from '../model/derive.ts';
+import { derive, type Derived } from '../model/derive.ts';
+import { configForNode, nodesWithOwnPorts } from '../model/nicNames.ts';
+import { allNodes } from './networkRenderer.ts';
 import type { ProjectConfig, RiskAcceptance } from '../model/schema.ts';
 import type { WizardStep } from '../lib/hashNav.ts';
 import { backupRules } from './rules/backup.rules.ts';
@@ -11,7 +13,15 @@ import { networkRules } from './rules/network.rules.ts';
 import { storageRules } from './rules/storage.rules.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import type { Finding, PassedCheck, Rule, RuleHit, Severity, UnknownCheck } from './rules/types.ts';
+import type {
+  Finding,
+  PassedCheck,
+  Rule,
+  RuleContext,
+  RuleHit,
+  Severity,
+  UnknownCheck,
+} from './rules/types.ts';
 
 export type { Finding, PassedCheck, Rule, Severity, UnknownCheck } from './rules/types.ts';
 
@@ -51,6 +61,50 @@ export function fingerprint(severity: Severity, inputs: RuleHit['inputs']): stri
   return [`severity=${severity}`, ...parts].join(';');
 }
 
+interface PortKind {
+  config: ProjectConfig;
+  d: Derived;
+  hosts: string[];
+}
+
+/** The plan as seen by each kind of server, when they do not all have the same ports. */
+function portKinds(config: ProjectConfig): PortKind[] {
+  if (nodesWithOwnPorts(config).length === 0) return [];
+  const kinds = new Map<string, PortKind>();
+  for (const { index, hostname } of allNodes(config)) {
+    const own = configForNode(config, index);
+    // Port names do not matter to a check.
+    const key = JSON.stringify([
+      own.network.nicGroups.map(({ speed, count, rdma }) => [speed, count, rdma]),
+      own.network.portLayout,
+    ]);
+    const kind = kinds.get(key);
+    if (kind) kind.hosts.push(hostname);
+    else kinds.set(key, { config: own, d: derive(own), hosts: [hostname] });
+  }
+  return [...kinds.values()];
+}
+
+/** A check on every kind of server: the worst answer, with the servers it is about. */
+function worstOf(rule: Rule, ctx: RuleContext, kinds: PortKind[]): RuleHit | null | undefined {
+  const answers = kinds.map(({ config, d, hosts }) => ({
+    hit: rule.evaluate({ ...ctx, config, d }),
+    hosts,
+  }));
+  const hits = answers.flatMap(({ hit, hosts }) => (hit ? [{ hit, hosts }] : []));
+  if (hits.length === 0) return answers.some((a) => a.hit === null) ? null : undefined;
+  const worst = hits.reduce((a, b) =>
+    SEVERITY_ORDER[b.hit.severity] < SEVERITY_ORDER[a.hit.severity] ? b : a,
+  ).hit;
+  if (hits.length === kinds.length) return worst;
+  const hosts = hits.flatMap((h) => h.hosts).join(', ');
+  return {
+    ...worst,
+    detail: `${worst.detail} ${ctx.t.network.onServers(hosts)}`,
+    inputs: { ...worst.inputs, servers: hosts },
+  };
+}
+
 const labelOf = (entry: unknown): string | undefined =>
   entry && typeof entry === 'object' && 'label' in entry && typeof entry.label === 'string'
     ? entry.label
@@ -66,6 +120,7 @@ export function evaluate(
 ): Evaluation {
   const d = derive(config);
   const live = liveCluster(servers, d.nodeCount);
+  const kinds = portKinds(config);
   const unread = new Set(unreadRules(config));
   const t = MESSAGES[locale].rules;
   const texts: Record<string, unknown> = {
@@ -80,7 +135,8 @@ export function evaluate(
   const unknown: UnknownCheck[] = [];
 
   for (const rule of rules) {
-    const hit = rule.evaluate({ config, d, live, t, locale });
+    const ctx = { config, d, live, t, locale };
+    const hit = rule.ports && kinds.length > 0 ? worstOf(rule, ctx, kinds) : rule.evaluate(ctx);
     if (hit === undefined || unread.has(DEPENDS[rule.id] ?? '')) continue;
     const assumed = ASSUMED[rule.id];
     // An assumed default that was changed into a risk is the user's answer.

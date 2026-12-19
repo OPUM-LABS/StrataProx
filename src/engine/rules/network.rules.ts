@@ -30,6 +30,7 @@ function requiredNetworks(ctx: Parameters<Rule['evaluate']>[0]): number {
 export const networkRules: Rule[] = [
   {
     id: 'spof.single-nic',
+    ports: true,
     category: 'spof',
     step: 'network',
     field: 'network.nicGroups',
@@ -46,6 +47,7 @@ export const networkRules: Rule[] = [
   },
   {
     id: 'corosync.no-dedicated-link',
+    ports: true,
     category: 'corosync',
     step: 'network',
     field: 'network.nicGroups',
@@ -65,6 +67,7 @@ export const networkRules: Rule[] = [
   },
   {
     id: 'corosync.single-link',
+    ports: true,
     category: 'corosync',
     step: 'network',
     field: 'network.nicGroups',
@@ -100,6 +103,7 @@ export const networkRules: Rule[] = [
     // Two switches, but traffic that stops something hangs on a port to one of them. With a
     // single NIC spof.single-nic says it already.
     id: 'spof.single-uplink',
+    ports: true,
     category: 'spof',
     step: 'network',
     field: 'network.nicGroups',
@@ -155,6 +159,7 @@ export const networkRules: Rule[] = [
   },
   {
     id: 'network.no-vlan',
+    ports: true,
     category: 'network',
     step: 'network',
     field: 'network.switch.vlan8021q',
@@ -174,6 +179,7 @@ export const networkRules: Rule[] = [
   },
   {
     id: 'network.dedicated-storage-ports',
+    ports: true,
     category: 'network',
     step: 'network',
     field: 'network.nicGroups',
@@ -192,6 +198,7 @@ export const networkRules: Rule[] = [
   },
   {
     id: 'network.slow-links',
+    ports: true,
     category: 'network',
     step: 'network',
     field: 'network.nicGroups',
@@ -359,6 +366,7 @@ export const networkRules: Rule[] = [
   {
     // Only where faster ports for VM traffic exist: without them there is nothing to move to.
     id: 'sdn.slow-tunnels',
+    ports: true,
     category: 'network',
     step: 'network',
     field: 'network.portLayout',
@@ -440,6 +448,7 @@ export const networkRules: Rule[] = [
   },
   {
     id: 'network.port-layout',
+    ports: true,
     category: 'network',
     step: 'network',
     field: 'network.portLayout',

@@ -59,6 +59,7 @@ export const storage: Translation<typeof en> = {
         duplicate: (id) => `${id} ist doppelt vergeben.`,
       },
       content: 'Enthält',
+      servers: 'Vorhanden auf',
       contentHint:
         'Blockspeicher (SAN, Ceph, ZFS, LVM-thin) nimmt nur Disks von VMs und Containern auf.',
       contents: {

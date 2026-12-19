@@ -55,8 +55,7 @@ export const clusterImport: Translation<typeof en> = {
   noManagement: 'Das Management-Netz: Der Server hat keine Standardroute.',
   corosyncUnknown:
     'Das Netz von Corosync wurde in der Datei nicht gefunden. Der Plan legt es ins Management-Netz.',
-  oneCorosync:
-    'Corosync hat nur einen Link. Der Plan hat immer zwei und zeigt deshalb einen zweiten, den es nicht gibt. Ein zweiter Link lohnt sich.',
+  oneCorosync: 'Corosync hat nur einen Link, der Plan also auch. Ein zweiter Link lohnt sich.',
   moreCorosync: (n) => `Corosync hat ${n} Links; der Plan zeigt die ersten zwei.`,
   noCephNetwork:
     'Die Netze von Ceph. Die Datei stammt von einem älteren Skript; das aktuelle ausführen oder sie eintragen.',
@@ -99,7 +98,7 @@ export const clusterImport: Translation<typeof en> = {
   otherPools: (list) =>
     `ZFS-Pools, die in Proxmox VE kein Storage sind: ${list}. Sie stehen nicht im Plan, und was darauf liegt, ist nicht in den Backup-Jobs.`,
   localSize: 'Wie viel Platz der lokale Speicher hat.',
-  onlyOn: (id, hosts) => `„${id}“ gibt es nur auf ${hosts}. Der Plan zeigt ihn auf jedem Server.`,
+  onlyOn: (id, hosts) => `„${id}“ gibt es nur auf ${hosts}`,
   noMain: (list) =>
     `Der Storage der Gäste (${list}) kann im Plan kein Haupt-Storage sein. Der Plan zeigt stattdessen ZFS auf den Boot-Disks, das es hier nicht gibt.`,
   noStorage:

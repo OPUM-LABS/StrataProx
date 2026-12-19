@@ -14,6 +14,7 @@ import {
   mainStorageId,
   planStorages,
   type PlanStorage,
+  storageNodes,
 } from '../model/extraStorage.ts';
 import type { Locale } from '../i18n/types.ts';
 import { MAX_NODES, type Change, type ProjectConfig, type Repair } from '../model/schema.ts';
@@ -1988,7 +1989,10 @@ export function buildChangePlan(
     const x = t.extra;
     const m = t.moves;
     const id = p.id;
-    const hosts = allNodes(target).map((n) => n.hostname);
+    const there = storageNodes(target, p);
+    const hosts = allNodes(target)
+      .filter((n) => there.includes(n.index))
+      .map((n) => n.hostname);
     const onEvery = (cmd: string) => hosts.map((h) => `${t.shared.onHost(h)}\n${cmd}`);
     const out: PlanStep[] = [
       step(`change.extra.${id}.uses`, 'storage', x.usesTitle(id), x.usesDetail, [

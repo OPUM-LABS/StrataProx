@@ -737,6 +737,8 @@ export const change: Translation<typeof en> = {
       'Die Switches wechseln zwischen VLANs und keinen VLANs: jedes Netz jedes Servers ändert sich auf einmal. Als neuen Cluster planen oder die Switch-Einstellung behalten.',
     storageNetwork:
       'Das Speichernetz (ein eigenes Netz, oder der Full Mesh und sein Routing): es ändert die Verkabelung und verlegt den Speicherverkehr. Nicht von StrataProx geplant; mit Ceph zieht es auch die Monitore um.',
+    storageServers:
+      'Auf welchen Servern ein lokaler oder ZFS-Speicher liegt. StrataProx plant das nicht: die Disks auf dem neuen Server einrichten, den Server beim Speicher eintragen (Rechenzentrum → Storage → Bearbeiten → Knoten) und die Gäste umziehen, bevor einer wegfällt.',
     extraReplaced:
       'Ein weiterer Speicher behält seine ID, wechselt aber Typ oder Protokoll: Das ist ein anderer Speicher unter altem Namen. Zuerst den alten entfernen (Gäste und Backups vorher umgezogen), dann den neuen unter einer eigenen ID hinzufügen.',
     localDisks:

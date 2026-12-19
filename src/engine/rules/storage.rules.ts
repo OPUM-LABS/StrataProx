@@ -65,6 +65,7 @@ export const storageRules: Rule[] = [
   },
   {
     id: 'ceph.network-speed',
+    ports: true,
     category: 'ceph',
     step: 'network',
     field: 'network.nicGroups',
@@ -97,6 +98,7 @@ export const storageRules: Rule[] = [
   },
   {
     id: 'ceph.dedicated-network',
+    ports: true,
     category: 'ceph',
     step: 'storage',
     field: 'storage.dedicatedStorageNetwork',
@@ -495,6 +497,7 @@ export const storageRules: Rule[] = [
   // --- Full mesh -----------------------------------------------------------
   {
     id: 'mesh.port-count',
+    ports: true,
     category: 'mesh',
     step: 'network',
     field: 'network.nicGroups',
@@ -567,6 +570,7 @@ export const storageRules: Rule[] = [
   },
   {
     id: 'storage.roce-rdma',
+    ports: true,
     category: 'storage',
     step: 'network',
     field: 'network.nicGroups',
@@ -721,6 +725,7 @@ export const storageRules: Rule[] = [
   },
   {
     id: 'storage.shared-storage-link',
+    ports: true,
     category: 'storage',
     step: 'network',
     field: 'network.nicGroups',
@@ -791,6 +796,7 @@ export const storageRules: Rule[] = [
   },
   {
     id: 'storage.nvme-speed',
+    ports: true,
     category: 'storage',
     step: 'network',
     field: 'network.nicGroups',
@@ -811,6 +817,7 @@ export const storageRules: Rule[] = [
   },
   {
     id: 'storage.roce-shared-link',
+    ports: true,
     category: 'storage',
     step: 'network',
     field: 'network.nicGroups',

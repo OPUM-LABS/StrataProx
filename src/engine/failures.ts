@@ -1,4 +1,11 @@
-import { contentOf, hasCeph, holdsDisks, isLocal, planStorages } from '../model/extraStorage.ts';
+import {
+  contentOf,
+  hasCeph,
+  holdsDisks,
+  isLocal,
+  planStorages,
+  storageNodes,
+} from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import {
@@ -97,7 +104,8 @@ const fillSeverity = (fill: number): Severity =>
  * lowest number), else the first. Its name goes on the button.
  */
 export function worstServer(config: ProjectConfig): number {
-  if (!hasCeph(config)) return 1;
+  // With the guests' disks on some servers only, one of those.
+  if (!hasCeph(config)) return storageNodes(config)[0]!;
   const hosts = cephCapacity(config).hosts;
   return hosts.reduce((best, h) => (h.rawTb > hosts[best - 1]!.rawTb ? h.node : best), 1);
 }
@@ -179,7 +187,7 @@ function serverEffects(
   else add('critical', t.server.quorumLost(votes, d.quorum, config.cluster.haRequired));
 
   // HA restarts the guests elsewhere, if they fit. Not from disks only this server has.
-  if (config.storage.primary === 'local')
+  if (config.storage.primary === 'local' && storageNodes(config).includes(node))
     add(config.cluster.haRequired ? 'critical' : 'warning', t.server.localDown(host));
   else if (quorate) {
     if (config.cluster.haRequired) {
@@ -216,7 +224,7 @@ function serverEffects(
   }
   if (primary === 'zfs-replication' && config.cluster.haRequired && quorate)
     add('warning', t.server.zfsReplica(host));
-  const local = localDiskExtras(config);
+  const local = localDiskExtras(config, [node]);
   if (local) add('warning', t.server.localExtra(local, host));
 
   if (plan.mesh) add('info', t.server.meshCut(host));
@@ -426,7 +434,7 @@ function siteEffects(
     if (holdsDisks(p)) add('critical', t.site.extraLost(p.id, own));
     else add('warning', t.site.extraOutOfReach(p.id, holds, own));
   }
-  const local = localDiskExtras(config);
+  const local = localDiskExtras(config, lost);
   if (local) add('warning', t.site.localExtra(local, name));
 
   if (hasCeph(config) && lost.length) {
@@ -446,10 +454,11 @@ function siteEffects(
   return effects;
 }
 
-/** IDs of the extra local storages holding guest disks (`scratch-zfs, scratch-lvm`), or null. */
-function localDiskExtras(config: ProjectConfig): string | null {
+/** IDs of the extra local storages on these servers holding guest disks (`scratch-zfs, scratch-lvm`), or null. */
+function localDiskExtras(config: ProjectConfig, on: number[]): string | null {
   const ids = planStorages(config)
     .filter((p) => !p.main && isLocal(p) && holdsDisks(p))
+    .filter((p) => storageNodes(config, p).some((n) => on.includes(n)))
     .map((p) => p.id);
   return ids.length ? ids.join(', ') : null;
 }

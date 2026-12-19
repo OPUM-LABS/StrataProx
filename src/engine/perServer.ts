@@ -1,6 +1,7 @@
 import type { Locale } from '../i18n/types.ts';
 import { describeNics } from '../model/derive.ts';
 import { configForNode, nodesWithOwnPorts } from '../model/nicNames.ts';
+import type { PlanStorage } from '../model/extraStorage.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
@@ -25,6 +26,18 @@ export function byServer(config: ProjectConfig, textOf: (node: number) => string
 /** The network ports, e.g. `2× 10 GbE + 2× 1 GbE`, by server where they differ. */
 export const nicsByServer = (config: ProjectConfig, locale: Locale = 'en'): string =>
   byServer(config, (node) => describeNics(configForNode(config, node), locale));
+
+/** The names of the servers a storage is limited to, or null when all have it. */
+export const storageHosts = (
+  config: ProjectConfig,
+  p: Pick<PlanStorage, 'nodes'>,
+): string | null =>
+  p.nodes
+    ? allNodes(config)
+        .filter((n) => p.nodes!.includes(n.index))
+        .map((n) => n.hostname)
+        .join(', ')
+    : null;
 
 export interface PortGroup {
   /** Servers with these ports; '' = all of them. */

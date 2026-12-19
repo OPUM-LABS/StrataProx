@@ -20,6 +20,7 @@ import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
+import { ServerPick } from './ServerPick.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { CapacityCard } from './CapacityCard.tsx';
 
@@ -55,6 +56,9 @@ export function StorageCapacitySection() {
     >
       {zfs && <ZfsDisks />}
       {local && <LocalDisks />}
+      {(zfs || local) && (
+        <ServerPick nodes={storage.mainNodes} onChange={(mainNodes) => update({ mainNodes })} />
+      )}
       <div className="grid gap-5 sm:grid-cols-2">
         {local && (
           <Field field="storage.local.sizeTb" label={c.localSize} hint={c.localSizeHint}>

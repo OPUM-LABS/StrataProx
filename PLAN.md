@@ -802,7 +802,13 @@ Projects imported before have to read their file once more; until then these che
 4. ✅ **Backup jobs** (`backup.jobs`): every active job with its guests, storage and retention, in place of the one schedule; also in the report and the deployment plan. Only with a Proxmox Backup Server.
 5. ✅ Panels in the wizard list the servers that differ, each with a way back to the shared values.
 
-The rules on the port layout still look at the shared ports only. A local storage that exists on some servers is still shown on all of them. Clusters imported before have to be imported once more.
+Clusters imported before have to be imported once more.
+
+**v1.36: the rest of an imported cluster** (2026-12-20): what v1.35 still showed wrong.
+
+1. ✅ **One Corosync link** (`network.oneCorosyncLink`): a cluster with one link is planned with one; the check names the missing second one, and the IP plan has a way to plan it. New plans always have two.
+2. ✅ **Storage on some servers** (`nodes` of an extra storage, `storage.mainNodes`): local and ZFS storages name their servers. Capacity, parts, failures, the diagram, the documents and the setup steps (`pvesm set … --nodes`) follow; moving a storage to other servers is named as not planned.
+3. ✅ **Port checks for every server** (`ports` on a rule): where servers differ, each kind of server is checked, the worst answer counts, and the finding names the servers.
 
 ## Open ideas
 
