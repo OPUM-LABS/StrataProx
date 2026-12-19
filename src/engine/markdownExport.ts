@@ -4,12 +4,11 @@ import { APP_AUTHOR, APP_NAME, APP_ORG, APP_ORG_URL } from '../lib/appInfo.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { MESH_MODE_LABEL } from '../model/labels.ts';
 import type { ProjectData } from '../model/schema.ts';
-import { prepareIsoCommands, renderAnswerFile } from './answerFile.ts';
 import { COLLECTOR_FILENAME } from './collectorScript.ts';
 import { buildDeploymentPlan, isDone, planProgress, type PlanStep } from './deploymentPlan.ts';
 import { haReadiness } from './haReadiness.ts';
 import { describeLink, planNetwork, roleLabel, vlanLabel } from './networkGenerator.ts';
-import { addressRange, allNodes } from './networkRenderer.ts';
+import { addressRange } from './networkRenderer.ts';
 import { qdeviceGuide } from './qdeviceGuide.ts';
 import { evaluate } from './rulesEngine.ts';
 import { summaryFacts } from './summaryFacts.ts';
@@ -244,12 +243,6 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
   // ---------------------------------------------------------------- prepare
   h(2, `2. ${v.stages.prepare.title}`);
   p(`_${v.stages.prepare.intro}_`);
-  if (config.meta.mode === 'existing' && !config.install.done) {
-    h(3, t.install);
-    const answers = allNodes(config).map((n) => renderAnswerFile(config, n.index, plan, locale));
-    p(t.installIntro, code(prepareIsoCommands(answers, config.meta.pveVersion), 'sh'));
-    if (files) for (const a of answers) p(`\`${a.filename}\``, code(a.text, 'toml'));
-  }
   steps(dp.prepare);
 
   // ---------------------------------------------------------------- per server

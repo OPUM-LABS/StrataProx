@@ -693,6 +693,12 @@ Decisions:
 1. ✅ **Windows Server licences.** _Done (2026-12-20):_ [`windowsLicensing.ts`](src/model/windowsLicensing.ts) counts the core licences (every core, at least 8 per CPU and 16 per server; Standard covers two VMs each time) for every server a VM can move to, or by VM with a subscription or Software Assurance. Also OEM/ROK, CALs and RDS CALs, activation by Active Directory, KMS, MAK or the sticker. Warnings: fewer than 5 servers for KMS, and too few licences after a server failure. Rules read from Microsoft's guides on 2026-12-20; no prices, only from how many VMs on Datacenter is cheaper by US list price.
 2. ✅ **Moving from Hyper-V.** _Done (2026-12-20):_ `migration.source = 'hyperv'`: export to a share, new VM by generation, `qm disk import`. Proxmox has no importer for it. Not tested on real servers yet.
 
+**v1.22: The installation belongs to the deployment plan** (asked 2026-12-19).
+
+1. ✅ **Moved out of the wizard.** _Done (2026-12-19):_ the Servers step only asks whether Proxmox VE is installed. Values, answer files and ISO commands are in Prepare ([`InstallCard.tsx`](src/components/output/InstallCard.tsx)), now for new infrastructure too, with a choice between automated and by hand.
+2. ✅ **Prerequisites.** _Done (2026-12-19):_ steps for the checksum, the Debian machine that builds the ISOs (no Windows or macOS version of the tool; WSL on Windows) and the USB sticks. Not tested in WSL yet.
+3. ✅ **Keyboard, country and time zone from the browser** for new projects ([`browserRegion.ts`](src/lib/browserRegion.ts)), and a button to take them over in existing ones.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

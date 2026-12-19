@@ -32,9 +32,6 @@ export const markdown: Translation<typeof en> = {
   qdevice: 'QDevice- & 2-Knoten-HA-Anleitung',
   onHost: (host) => `Auf \`${host}\`:`,
   alreadyDone: 'Weggelassen: auf den Servern bereits erledigt',
-  install: 'Basisinstallation',
-  installIntro:
-    'Eine Antwortdatei pro Server für die automatische Installation. Den root-Passwort-Hash und die Boot-Disks eintragen, dann pro Server ein ISO bauen:',
   setupScript: (file) =>
     `Einrichtungsskript \`${file}\`: führt die mit (Skript) markierten Schritte aus. \`bash ${file}\` zeigt, was sich ändern würde, \`bash ${file} --apply\` nimmt die Änderungen vor.`,
   clusterScript: (file, host) =>

@@ -37,9 +37,6 @@ export const markdown = {
   qdevice: 'QDevice & 2-node HA guide',
   onHost: (host: string) => `On \`${host}\`:`,
   alreadyDone: 'Left out: already done on the servers',
-  install: 'Base installation',
-  installIntro:
-    'One answer file per server for the automated installer. Fill in the root password hash and the boot disks, then build one ISO per server:',
   setupScript: (file: string) =>
     `Setup script \`${file}\`: carries out the steps marked (script). Run \`bash ${file}\` to see what would change, \`bash ${file} --apply\` to make the changes.`,
   clusterScript: (file: string, host: string) =>

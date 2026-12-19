@@ -80,31 +80,9 @@ export const wizard = {
     question: 'Is Proxmox VE installed on the servers?',
     yes: 'Yes, on every server',
     no: 'Not yet',
-    title: 'Install Proxmox VE',
-    description:
-      'Install with the values below, by hand or with the automated installer. Then read each server in the next section.',
-    tableCaption: 'Installer values per server',
-    colServer: 'Server',
-    colAddress: 'Management address',
-    colGateway: 'Gateway',
-    colDns: 'DNS',
-    colBoot: 'Boot disks',
-    tableNote:
-      'Names and addresses come from Networking, boot disks from Storage. Change them there.',
-    keyboard: 'Keyboard layout',
-    country: 'Country',
-    countryHint: 'Two letters, e.g. ch, de, us.',
-    timezone: 'Time zone',
-    timezoneHint: 'For example Europe/Zurich or UTC.',
-    mailto: 'Mail for root',
-    mailtoHint: (fallback: string) => `Empty = ${fallback}.`,
-    autoTitle: 'Automated installation',
-    autoIntro:
-      'One answer file per server. Each one needs two things you fill in yourself: the root password (as a hash) and the boot disks, so the installer never erases a disk nobody chose. It does not validate until both are set.',
-    isoIntro:
-      'On a Debian or Proxmox machine, check each file and build one installation ISO per server (download the Proxmox VE ISO first):',
-    manual:
-      'Installing by hand instead: boot the normal ISO, pick the boot disks as above and enter the values from the table.',
+    later:
+      'The values, files and steps for the installation are in the deployment plan. Come back here afterwards to read the servers.',
+    open: 'Open the installation',
   },
   mode: {
     question: 'Are the servers already there?',

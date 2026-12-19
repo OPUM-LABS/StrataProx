@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { StateStorage } from 'zustand/middleware';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
-import { createDefaultProject } from '../model/defaults.ts';
+import { newProject } from './newProject.ts';
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
 import type { ProjectData } from '../model/schema.ts';
 import { pickProjectData, projectStore, STORAGE_KEY, type ProjectStore } from './projectStore.ts';
@@ -184,7 +184,7 @@ export function createProjectLibrary(
 
     /** A new, empty project, opened right away. */
     create(): LibraryResult {
-      return open(newId(), createDefaultProject(now()), true);
+      return open(newId(), newProject(now()), true);
     },
 
     /** Adds a project (import, sample) as a new entry and opens it; the open one is kept. */

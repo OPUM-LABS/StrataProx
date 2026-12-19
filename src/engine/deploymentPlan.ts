@@ -1,3 +1,4 @@
+import { prepareIsoCommands, renderAnswerFile } from './answerFile.ts';
 import { addressCsv } from './addressPlan.ts';
 import { hasCeph } from '../model/extraStorage.ts';
 import { NOTIFY_CFG, NOTIFY_PRIV, renderNotifications } from './notifications.ts';
@@ -82,7 +83,8 @@ export interface DeploymentPlan {
   operate: PlanStep[];
 }
 
-const PREPARE = new Set(['install.iso']);
+/** Before the first server is installed; left out once every server is. */
+const PREPARE = new Set(['install.iso', 'install.machine', 'install.answers', 'install.media']);
 const PER_NODE_PHASES = new Set(['repos', 'network']);
 const PER_NODE = new Set(['install.nodes', 'features.iommu', 'features.nested']);
 
@@ -126,6 +128,14 @@ export function buildDeploymentPlan(
         code: switchPortCsv(switchPortPlan(config, plan), sw.csvHeader, sw.ports),
         download: 'strataprox-switch-ports.csv',
       });
+    }
+    if (s.id === 'install.answers') {
+      const answers = nodes
+        .filter((n) => !isInstalled(config, servers, n.index))
+        .map((n) => renderAnswerFile(config, n.index, plan, locale));
+      step.commands = prepareIsoCommands(answers, config.meta.pveVersion, locale);
+      for (const a of answers)
+        step.files.push({ name: a.filename, code: a.text, download: a.filename });
     }
     if (s.id === 'prep.dns-ntp')
       step.files.push({
@@ -301,6 +311,17 @@ export function buildDeploymentPlan(
   });
 }
 
+/** Proxmox VE is on server `n`: said so in the Servers step, or read from the server. */
+function isInstalled(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+  n: number,
+): boolean {
+  return (
+    (config.meta.mode === 'existing' && config.install.done) || !!servers[String(n)]?.pveVersion
+  );
+}
+
 /**
  * Leaves out what the servers show is done: the installation (said so in the Servers step,
  * or a server was read with Proxmox VE on it), the repository setup when a server already
@@ -313,8 +334,7 @@ function leaveOutDone(
   dp: DeploymentPlan,
 ): DeploymentPlan {
   const facts = (n: number) => servers[String(n)];
-  const installed = (n: number) =>
-    (config.meta.mode === 'existing' && config.install.done) || !!facts(n)?.pveVersion;
+  const installed = (n: number) => isInstalled(config, servers, n);
   const reposDone = (n: number) => facts(n)?.repository === config.backup.repository;
   const inCluster =
     dp.nodes.length > 1 &&
@@ -331,8 +351,10 @@ function leaveOutDone(
   const allHosts = dp.nodes.map((n) => n.hostname);
 
   const prepare = dp.prepare.filter((s) => {
-    if (s.id === 'install.iso' && dp.nodes.every((n) => installed(n.index))) {
-      done.push({ id: s.id, title: s.title, reason: 'installed', hosts: allHosts });
+    if (PREPARE.has(s.id) && dp.nodes.every((n) => installed(n.index))) {
+      // One entry stands for the whole preparation.
+      if (s.id === 'install.iso')
+        done.push({ id: s.id, title: s.title, reason: 'installed', hosts: allHosts });
       return false;
     }
     return true;

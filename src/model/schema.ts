@@ -698,6 +698,8 @@ export const INSTALL_KEYBOARDS = [
 export const InstallSchema = z.object({
   /** Proxmox VE is already installed on every server (existing servers only). */
   done: z.boolean(),
+  /** By hand from the normal ISO, or with an answer file per server (v1.22). */
+  method: z.enum(['auto', 'manual']).default('auto'),
   keyboard: z.enum(INSTALL_KEYBOARDS),
   country: z.string().regex(/^[a-z]{2}$/, { error: 'Two letters, e.g. ch' }),
   timezone: z
@@ -709,6 +711,7 @@ export const InstallSchema = z.object({
 export type InstallConfig = z.infer<typeof InstallSchema>;
 export const DEFAULT_INSTALL: InstallConfig = {
   done: false,
+  method: 'auto',
   keyboard: 'en-us',
   country: 'us',
   timezone: 'UTC',

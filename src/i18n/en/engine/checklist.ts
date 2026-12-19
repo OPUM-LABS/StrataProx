@@ -154,7 +154,22 @@ export const checklist = {
   'install.iso': {
     title: (version: number) => `Download and verify the Proxmox VE ${version} ISO`,
     detail:
-      'Get the ISO from proxmox.com, verify its SHA256 checksum and write it to a USB stick (e.g. with `dd` or Etcher — not in ISO mode with Rufus).',
+      'Get the ISO from proxmox.com/downloads and compare its SHA256 checksum with the one shown there: `Get-FileHash <file>` in Windows PowerShell, `shasum -a 256 <file>` on a Mac, `sha256sum <file>` on Linux.',
+  },
+  'install.machine': {
+    title: 'Set up a machine that builds the ISOs',
+    detail: (debian: number, space: number) =>
+      `Proxmox’s tool for this runs only on Debian, on a 64-bit Intel or AMD processor; there is no version for Windows or macOS. Use one of these: Debian ${debian} on a PC or in a VM; on Windows 10 or 11, Debian in WSL (Windows Subsystem for Linux); or a Proxmox VE ${debian === 13 ? 9 : 8} server you already have. On a Mac with an Apple chip, use another computer or an existing server. It needs root rights, internet access and about ${space} GB of free space. Not an everyday Debian PC: its updates would then also come from Proxmox.`,
+  },
+  'install.answers': {
+    title: 'Complete the answer files and build one ISO per server',
+    detail:
+      'Two things are left for you in each file: the hash of the root password, and the boot disks, so the installer never erases a disk nobody chose. A file does not validate until both are set. Check the network port too. In WSL, the Windows downloads are under `/mnt/c/Users/<name>/Downloads`.',
+  },
+  'install.media': {
+    title: 'Write the installation USB sticks',
+    detail: (auto: boolean) =>
+      `${auto ? 'One stick per server, each with its own ISO, and labelled: a server that starts from it erases the chosen disks and installs without asking. Remove the stick afterwards.' : 'One stick is enough for all servers, one after the other.'} It needs at least 4 GB, and everything on it is erased. Windows: balenaEtcher, or Rufus in DD mode (answer No to its GRUB question). Mac: balenaEtcher or \`dd\`. Linux: \`dd\`. Without a stick: attach the ISO as virtual media in the server’s BMC (iDRAC, iLO, XCC).`,
   },
   'install.nodes': {
     title: (nodes: string) => `Install Proxmox VE on ${nodes}`,

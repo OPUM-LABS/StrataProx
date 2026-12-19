@@ -1,3 +1,4 @@
+import { isoToolCommands } from './answerFile.ts';
 import { oobPlan, type OobPort } from './oobPlan.ts';
 import { switchCount, switchLetter } from './switchFailure.ts';
 import {
@@ -132,6 +133,9 @@ interface StepDef {
 
 const nodeList = (x: Ctx) =>
   x.nodes.length === 1 ? x.first.hostname : `${x.first.hostname} … ${x.nodes.at(-1)!.hostname}`;
+
+/** Room for the downloaded ISO and one copy per server, at about 2 GB each. */
+const isoSpaceGb = (servers: number) => 2 * (servers + 1);
 
 const STEPS: StepDef[] = [
   // ------------------------------------------------------------------ prep
@@ -315,6 +319,34 @@ const STEPS: StepDef[] = [
     build: (x) => ({
       title: x.t['install.iso'].title(x.c.meta.pveVersion),
       detail: x.t['install.iso'].detail,
+    }),
+  },
+  {
+    id: 'install.machine',
+    phase: 'install',
+    when: (x) => x.c.install.method === 'auto',
+    build: (x) => ({
+      title: x.t['install.machine'].title,
+      detail: x.t['install.machine'].detail(x.pve9 ? 13 : 12, isoSpaceGb(x.nodes.length)),
+      commands: isoToolCommands(x.c.meta.pveVersion, x.locale),
+    }),
+  },
+  {
+    id: 'install.answers',
+    phase: 'install',
+    when: (x) => x.c.install.method === 'auto',
+    // The plan adds the answer files and the commands, for the servers not installed yet.
+    build: (x) => ({
+      title: x.t['install.answers'].title,
+      detail: x.t['install.answers'].detail,
+    }),
+  },
+  {
+    id: 'install.media',
+    phase: 'install',
+    build: (x) => ({
+      title: x.t['install.media'].title,
+      detail: x.t['install.media'].detail(x.c.install.method === 'auto'),
     }),
   },
   {

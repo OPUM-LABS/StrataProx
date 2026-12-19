@@ -4,7 +4,7 @@ import type { ServerFacts } from '../model/serverFacts.ts';
 import { useStore } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
-import { createDefaultProject } from '../model/defaults.ts';
+import { newProject } from './newProject.ts';
 import { migrateProjectData } from '../model/migrations.ts';
 import { formatIssues } from '../model/projectFile.ts';
 import {
@@ -155,7 +155,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           });
 
         return {
-          ...createDefaultProject(now()),
+          ...newProject(now()),
           restoreError: null,
 
           updateMeta: (patch) => setConfig((c) => ({ ...c, meta: { ...c.meta, ...patch } })),
@@ -449,7 +449,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             return before;
           },
           loadProject: (project) => set({ change: undefined, ...project, restoreError: null }),
-          resetProject: () => set({ ...createDefaultProject(now()), restoreError: null }),
+          resetProject: () => set({ ...newProject(now()), restoreError: null }),
           dismissRestoreError: () => set({ restoreError: null }),
         };
       },

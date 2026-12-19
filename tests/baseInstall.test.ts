@@ -58,6 +58,7 @@ describe('answer files', () => {
     const config = sample('ceph-3-node');
     config.install = {
       done: false,
+      method: 'auto',
       keyboard: 'de-ch',
       country: 'ch',
       timezone: 'Europe/Zurich',
@@ -144,6 +145,41 @@ describe('plan for existing servers', () => {
     expect(ids(p.prepare)).not.toContain('install.iso');
     expect(p.perNode.every((steps) => !ids(steps).includes('install.nodes'))).toBe(true);
     expect(p.alreadyDone.map((d) => d.reason)).toEqual(['installed', 'installed']);
+  });
+
+  it('plans the automated installation for new infrastructure too', () => {
+    const config = sample('ceph-3-node');
+    const p = build(config);
+    const s = p.prepare.find((x) => x.id === 'install.answers')!;
+    expect(s.files.map((f) => f.name)).toEqual([
+      'answer-pve1.toml',
+      'answer-pve2.toml',
+      'answer-pve3.toml',
+    ]);
+    const machine = p.prepare.find((x) => x.id === 'install.machine')!;
+    expect(machine.detail).toContain('Debian 13');
+    expect(machine.detail).toContain('WSL');
+    expect(machine.commands).toContain('trixie pve-no-subscription');
+    config.meta.pveVersion = 8;
+    expect(build(config).prepare.find((x) => x.id === 'install.machine')!.commands).toContain(
+      'bookworm pve-no-subscription',
+    );
+  });
+
+  it('needs no Debian machine and no answer files for an installation by hand', () => {
+    const config = sample('ceph-3-node');
+    config.install.method = 'manual';
+    const prepare = ids(build(config).prepare);
+    expect(prepare).toContain('install.media');
+    expect(prepare).not.toContain('install.machine');
+    expect(prepare).not.toContain('install.answers');
+  });
+
+  it('writes answer files only for servers not installed yet', () => {
+    const p = build(sample('ceph-3-node'), { '1': server('pve1') });
+    const s = p.prepare.find((x) => x.id === 'install.answers')!;
+    expect(s.files.map((f) => f.name)).toEqual(['answer-pve2.toml', 'answer-pve3.toml']);
+    expect(s.commands).not.toContain('pve1');
   });
 
   it('leaves out per server what the collected servers show', () => {

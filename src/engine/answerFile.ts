@@ -96,11 +96,43 @@ export function renderAnswerFile(
   };
 }
 
-/** Commands to build an installation ISO per server from the answer files. */
-export function prepareIsoCommands(files: AnswerFile[], pveVersion: 8 | 9): string {
+/**
+ * Commands that install Proxmox's tool on a Debian machine. It exists only as a Debian
+ * package for 64-bit Intel/AMD (checked 2026-12-19); the repository is the one
+ * Proxmox's guide for installing on Debian names. Run as root.
+ */
+export function isoToolCommands(pveVersion: 8 | 9, locale: Locale = 'en'): string {
+  const t = MESSAGES[locale].engine.install;
+  const suite = pveVersion === 9 ? 'trixie' : 'bookworm';
+  const key =
+    pveVersion === 9 ? 'proxmox-archive-keyring-trixie.gpg' : 'proxmox-release-bookworm.gpg';
+  const keyring = `/usr/share/keyrings/${key}`;
+  return [
+    t.wsl,
+    '# wsl --install -d Debian',
+    t.debianCheck(pveVersion === 9 ? 13 : 12),
+    'cat /etc/os-release',
+    t.addRepo,
+    'apt update && apt install -y wget ca-certificates',
+    `wget https://enterprise.proxmox.com/debian/${key} -O ${keyring}`,
+    `echo "deb [arch=amd64 signed-by=${keyring}] http://download.proxmox.com/debian/pve ${suite} pve-no-subscription" > /etc/apt/sources.list.d/proxmox.list`,
+    t.installTool,
+    'apt update && apt install -y proxmox-auto-install-assistant xorriso whois',
+  ].join('\n');
+}
+
+/** Commands to check the answer files and build an installation ISO per server. */
+export function prepareIsoCommands(
+  files: AnswerFile[],
+  pveVersion: 8 | 9,
+  locale: Locale = 'en',
+): string {
+  const t = MESSAGES[locale].engine.install;
   const iso = `proxmox-ve_${pveVersion}.x-1.iso`;
   return [
-    'apt install proxmox-auto-install-assistant xorriso',
+    t.hash,
+    'mkpasswd --method=sha-512',
+    t.build,
     ...files.flatMap((f) => [
       `proxmox-auto-install-assistant validate-answer ${f.filename}`,
       `proxmox-auto-install-assistant prepare-iso ${iso} --fetch-from iso --answer-file ${f.filename} --output ${f.hostname}-auto.iso`,

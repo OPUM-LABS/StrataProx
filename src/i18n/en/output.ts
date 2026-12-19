@@ -90,6 +90,40 @@ export const output = {
       'qdevice-guide': 'QDevice guide',
     } satisfies Record<PlanEmbed, string>,
   },
+  install: {
+    title: 'Install Proxmox VE',
+    question: 'How do you install it?',
+    method: {
+      auto: {
+        label: 'Automated',
+        description: 'One prepared ISO per server. Needs a Debian machine to build them.',
+      },
+      manual: {
+        label: 'By hand',
+        description: 'The normal ISO, and you type in the values. Works from any computer.',
+      },
+    },
+    tableCaption: 'Installer values per server',
+    colServer: 'Server',
+    colAddress: 'Management address',
+    colGateway: 'Gateway',
+    colDns: 'DNS',
+    colBoot: 'Boot disks',
+    tableNote:
+      'Names and addresses come from Networking, boot disks from Storage. Change them in the wizard.',
+    regionNote:
+      'Keyboard, country and time zone of a new project are suggested from this browser. The keyboard is a guess from country and language: please check it.',
+    fromBrowser: (values: string) => `Use this browser’s: ${values}`,
+    keyboard: 'Keyboard layout',
+    country: 'Country',
+    countryHint: 'Two letters, e.g. ch, de, us.',
+    timezone: 'Time zone',
+    timezoneHint: 'For example Europe/Zurich or UTC.',
+    mailto: 'Mail for root',
+    mailtoHint: (fallback: string) => `Empty = ${fallback}.`,
+    toolDocs: 'Automated installation',
+    mediaDocs: 'Write the USB stick',
+  },
   summary: {
     checklist: 'Progress',
     stepsDone: (done: number, total: number) => `${done} of ${total} steps done`,

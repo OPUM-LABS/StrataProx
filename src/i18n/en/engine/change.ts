@@ -55,7 +55,7 @@ export const change = {
       'The security settings the cluster already has, for the new server. Run every line on it; the SSH keys of the admins came with the cluster.',
     prepareTitle: (host: string) => `Prepare ${host}`,
     prepareDetail: (host: string) =>
-      `Cable ${host} as below (its rows of the switch port plan), install Proxmox VE with its answer file (Prepare stage) and apply its setup script (Per server stage). It joins the cluster empty: no guests on it.`,
+      `Cable ${host} as below (its rows of the switch port plan), install Proxmox VE (same version, name and address as in the plan) and apply its setup script (Per server stage). It joins the cluster empty: no guests on it.`,
     portsTitle: (host: string) => `Switch ports for ${host}`,
     title: (host: string) => `Join ${host} to the cluster`,
     detail: (host: string, first: string) =>
@@ -283,8 +283,8 @@ export const change = {
     bootClean: '# forget the boot partition of the old disk',
     aloneTitle: (host: string) => `Install ${host} again and restore its guests`,
     aloneDetail: (host: string) =>
-      `${host} is the only server: its guests come back from the backups. Install it with its answer file and run its setup script (the plan's Prepare and Proxmox VE stages), add the backup storage again, then restore every guest.`,
-    aloneInstall: '# install it with its answer file, run its setup script',
+      `${host} is the only server: its guests come back from the backups. Install Proxmox VE with its name and address from the plan and run its setup script (the plan's Prepare and Proxmox VE stages), add the backup storage again, then restore every guest.`,
+    aloneInstall: '# install Proxmox VE, run its setup script',
     aloneStorage: '# the backup storage is there and active',
     aloneRestore: '# restore every guest: the backup storage → Backups → Restore',
     offTitle: (host: string) => `Make sure ${host} stays off`,

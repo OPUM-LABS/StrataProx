@@ -54,7 +54,7 @@ export const change: Translation<typeof en> = {
       'Die Sicherheitseinstellungen, die der Cluster schon hat, für den neuen Server. Jede Zeile auf ihm ausführen; die SSH-Schlüssel der Admins kamen mit dem Cluster.',
     prepareTitle: (host) => `${host} vorbereiten`,
     prepareDetail: (host) =>
-      `${host} wie unten verkabeln (seine Zeilen aus dem Switch-Port-Plan), Proxmox VE mit seiner Antwortdatei installieren (Etappe Vorbereiten) und sein Setup-Skript anwenden (Etappe Pro Server). Er tritt dem Cluster leer bei: keine Gäste darauf.`,
+      `${host} wie unten verkabeln (seine Zeilen aus dem Switch-Port-Plan), Proxmox VE installieren (gleiche Version, Name und Adresse gemäss Plan) und sein Setup-Skript anwenden (Etappe Pro Server). Er tritt dem Cluster leer bei: keine Gäste darauf.`,
     portsTitle: (host) => `Switch-Ports für ${host}`,
     title: (host) => `${host} dem Cluster hinzufügen`,
     detail: (host, first) =>
@@ -283,8 +283,8 @@ export const change: Translation<typeof en> = {
     bootClean: '# die Boot-Partition der alten Disk vergessen',
     aloneTitle: (host) => `${host} neu installieren und seine Gäste wiederherstellen`,
     aloneDetail: (host) =>
-      `${host} ist der einzige Server: seine Gäste kommen aus den Backups zurück. Ihn mit seiner Antwortdatei installieren und sein Setup-Skript ausführen (Etappen Vorbereiten und Proxmox VE des Plans), den Backup-Speicher wieder hinzufügen, dann jeden Gast wiederherstellen.`,
-    aloneInstall: '# mit seiner Antwortdatei installieren, sein Setup-Skript ausführen',
+      `${host} ist der einzige Server: seine Gäste kommen aus den Backups zurück. Proxmox VE mit seinem Namen und seiner Adresse aus dem Plan installieren und sein Setup-Skript ausführen (Etappen Vorbereiten und Proxmox VE des Plans), den Backup-Speicher wieder hinzufügen, dann jeden Gast wiederherstellen.`,
+    aloneInstall: '# Proxmox VE installieren, sein Setup-Skript ausführen',
     aloneStorage: '# der Backup-Speicher ist da und aktiv',
     aloneRestore: '# jeden Gast wiederherstellen: Backup-Speicher → Backups → Wiederherstellen',
     offTitle: (host) => `Sicherstellen, dass ${host} aus bleibt`,

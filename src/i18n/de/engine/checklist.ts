@@ -150,7 +150,22 @@ export const checklist: Translation<typeof en> = {
   'install.iso': {
     title: (version: number) => `ISO von Proxmox VE ${version} herunterladen und prüfen`,
     detail:
-      'Das ISO von proxmox.com laden, die SHA256-Prüfsumme prüfen und es auf einen USB-Stick schreiben (z. B. mit `dd` oder Etcher — bei Rufus nicht im ISO-Modus).',
+      'Das ISO von proxmox.com/downloads laden und seine SHA256-Prüfsumme mit der dort angezeigten vergleichen: `Get-FileHash <Datei>` in der Windows PowerShell, `shasum -a 256 <Datei>` auf dem Mac, `sha256sum <Datei>` unter Linux.',
+  },
+  'install.machine': {
+    title: 'Einen Rechner einrichten, der die ISOs baut',
+    detail: (debian, space) =>
+      `Das Werkzeug von Proxmox läuft nur unter Debian, auf einem 64-Bit-Prozessor von Intel oder AMD; für Windows oder macOS gibt es keine Version. Eine dieser Möglichkeiten wählen: Debian ${debian} auf einem PC oder in einer VM; unter Windows 10 oder 11 Debian in WSL (Windows-Subsystem für Linux); oder ein vorhandener Server mit Proxmox VE ${debian === 13 ? 9 : 8}. Bei einem Mac mit Apple-Chip einen anderen Rechner oder einen vorhandenen Server verwenden. Nötig sind root-Rechte, Internetzugang und rund ${space} GB freier Platz. Kein Debian-PC für den Alltag: Seine Updates kämen danach auch von Proxmox.`,
+  },
+  'install.answers': {
+    title: 'Die Antwortdateien ausfüllen und pro Server ein ISO bauen',
+    detail:
+      'Zwei Angaben fehlen in jeder Datei noch: der Hash des root-Passworts und die Boot-Disks, damit der Installer nie eine Disk löscht, die niemand gewählt hat. Eine Datei validiert erst, wenn beides gesetzt ist. Auch den Netzwerk-Port prüfen. In WSL liegen die Windows-Downloads unter `/mnt/c/Users/<Name>/Downloads`.',
+  },
+  'install.media': {
+    title: 'Die USB-Sticks für die Installation schreiben',
+    detail: (auto) =>
+      `${auto ? 'Ein Stick pro Server, jeder mit seinem eigenen ISO und beschriftet: Ein Server, der davon startet, löscht die gewählten Disks und installiert ohne Rückfrage. Den Stick danach abziehen.' : 'Ein Stick reicht für alle Server, einen nach dem anderen.'} Er braucht mindestens 4 GB, und alles darauf wird gelöscht. Windows: balenaEtcher, oder Rufus im DD-Modus (die Frage zu GRUB mit Nein beantworten). Mac: balenaEtcher oder \`dd\`. Linux: \`dd\`. Ohne Stick: das ISO im BMC des Servers (iDRAC, iLO, XCC) als virtuelles Medium einbinden.`,
   },
   'install.nodes': {
     title: (nodes: string) => `Proxmox VE auf ${nodes} installieren`,

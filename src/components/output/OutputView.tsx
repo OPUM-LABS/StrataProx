@@ -11,6 +11,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { CheckPanel } from './CheckPanel.tsx';
 import { ExportPanel } from './ExportPanel.tsx';
+import { InstallCard } from './InstallCard.tsx';
 import { EmbedFold, PlanSteps, ScriptCard } from './PlanSteps.tsx';
 import { stageText } from './planStages.ts';
 import { Summary } from './Summary.tsx';
@@ -63,6 +64,7 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
       {tab === 'prepare' && (
         <>
           <AlreadyDone steps={plan.alreadyDone.filter((d) => d.id === 'install.iso')} />
+          {plan.prepare.some((s) => s.id === 'install.iso') && <InstallCard />}
           <PlanSteps steps={plan.prepare} />
         </>
       )}

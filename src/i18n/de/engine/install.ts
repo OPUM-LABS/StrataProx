@@ -19,6 +19,13 @@ export const install: Translation<typeof en> = {
     '# TODO: die Boot-Disk wählen (Name oder Filter, nicht beides). Alles darauf wird gelöscht.',
   diskRaid:
     '# TODO: das RAID-Volume des Controllers wählen (Name oder Filter, nicht beides). Alles darauf wird gelöscht.',
+  wsl: '# Nur unter Windows, in der PowerShell als Administrator:',
+  debianCheck: (version) => `# In Debian, als root (sudo -i). Es muss Debian ${version} sein:`,
+  addRepo: '# Das Proxmox-Repository hinzufügen (auf einem Proxmox-VE-Server überspringen):',
+  installTool: '# Das Werkzeug, das dafür nötige xorriso und mkpasswd installieren:',
+  hash: '# Erzeugt den Hash des root-Passworts für die Antwortdateien:',
+  build:
+    '# Im Ordner mit dem ISO und den ausgefüllten Antwortdateien (echten ISO-Namen einsetzen):',
   diskFilter:
     '# Oder über Eigenschaften (siehe: proxmox-auto-install-assistant device-info -t disk):',
 };

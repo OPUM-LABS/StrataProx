@@ -20,7 +20,6 @@ import {
   type ReportLevel,
 } from '../../model/schema.ts';
 import { addressList, networkName } from '../addressPlan.ts';
-import { prepareIsoCommands, renderAnswerFile } from '../answerFile.ts';
 import { retentionSpan } from '../backupSize.ts';
 import { BOM_GROUPS, billOfMaterials } from '../billOfMaterials.ts';
 import { cephCapacity, formatTb } from '../cephCapacity.ts';
@@ -42,7 +41,7 @@ import {
   vlanLabel,
   type NetworkPlan,
 } from '../networkGenerator.ts';
-import { addressRange, allNodes } from '../networkRenderer.ts';
+import { addressRange } from '../networkRenderer.ts';
 import { qdeviceGuide } from '../qdeviceGuide.ts';
 import { evaluate, type Evaluation } from '../rulesEngine.ts';
 import { windowsLicensing } from '../../model/windowsLicensing.ts';
@@ -868,15 +867,6 @@ function setup(c: Context): Block[] {
   }
 
   stage(v.stages.prepare.title, v.stages.prepare.intro);
-  if (config.meta.mode === 'existing' && !config.install.done) {
-    const answers = allNodes(config).map((n) => renderAnswerFile(config, n.index, plan, locale));
-    out.push(
-      heading(3, t.install),
-      text(t.installIntro),
-      code(prepareIsoCommands(answers, config.meta.pveVersion), 'sh'),
-    );
-    if (files) for (const a of answers) out.push(text(`\`${a.filename}\``), code(a.text, 'toml'));
-  }
   steps(dp.prepare);
 
   stage(v.stages.node.title, v.stages.node.intro);

@@ -89,6 +89,41 @@ export const output: Translation<typeof en> = {
       'qdevice-guide': 'QDevice-Anleitung',
     },
   },
+  install: {
+    title: 'Proxmox VE installieren',
+    question: 'Wie installierst du?',
+    method: {
+      auto: {
+        label: 'Automatisch',
+        description:
+          'Ein vorbereitetes ISO pro Server. Braucht einen Debian-Rechner, um sie zu bauen.',
+      },
+      manual: {
+        label: 'Von Hand',
+        description: 'Das normale ISO, und du tippst die Werte ein. Geht von jedem Computer aus.',
+      },
+    },
+    tableCaption: 'Installer-Werte pro Server',
+    colServer: 'Server',
+    colAddress: 'Management-Adresse',
+    colGateway: 'Gateway',
+    colDns: 'DNS',
+    colBoot: 'Boot-Disks',
+    tableNote:
+      'Namen und Adressen stammen aus Netzwerk, Boot-Disks aus Speicher. Im Wizard ändern.',
+    regionNote:
+      'Tastatur, Land und Zeitzone eines neuen Projekts schlägt die App anhand dieses Browsers vor. Die Tastatur ist aus Land und Sprache geschätzt: bitte prüfen.',
+    fromBrowser: (values) => `Von diesem Browser übernehmen: ${values}`,
+    keyboard: 'Tastaturlayout',
+    country: 'Land',
+    countryHint: 'Zwei Buchstaben, z. B. ch, de, us.',
+    timezone: 'Zeitzone',
+    timezoneHint: 'Zum Beispiel Europe/Zurich oder UTC.',
+    mailto: 'Mail für root',
+    mailtoHint: (fallback) => `Leer = ${fallback}.`,
+    toolDocs: 'Automatische Installation',
+    mediaDocs: 'USB-Stick schreiben',
+  },
   summary: {
     checklist: 'Fortschritt',
     stepsDone: (done, total) => `${done} von ${total} Schritten erledigt`,

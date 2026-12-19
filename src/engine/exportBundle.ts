@@ -4,12 +4,10 @@ import { billOfMaterials, bomCsv } from './billOfMaterials.ts';
 import type { ZipEntry } from '../lib/zip.ts';
 import { serializeProject, projectFileName } from '../model/projectFile.ts';
 import type { ProjectData } from '../model/schema.ts';
-import { renderAnswerFile } from './answerFile.ts';
 import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from './collectorScript.ts';
 import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
 import { exportMarkdown, fileSlug } from './markdownExport.ts';
 import { planNetwork } from './networkGenerator.ts';
-import { allNodes } from './networkRenderer.ts';
 
 /**
  * Every file of the plan for “Download all files” (PLAN.md v1.5 item 5), in one folder
@@ -49,11 +47,6 @@ export function exportFiles(
   add('bill-of-materials.csv', bomCsv(billOfMaterials(config, plan, locale), locale));
   add('topology.svg', exportTopologySvg(config, plan, locale));
 
-  if (config.meta.mode === 'existing' && !config.install.done)
-    for (const n of allNodes(config)) {
-      const a = renderAnswerFile(config, n.index, plan, locale);
-      add(`1-prepare/${a.filename}`, a.text);
-    }
   stepFiles('1-prepare', dp.prepare);
 
   dp.nodes.forEach((n, i) => {
