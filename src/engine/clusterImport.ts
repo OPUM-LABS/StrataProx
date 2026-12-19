@@ -1141,7 +1141,13 @@ class Importer {
   private folders(binds: { host: string; guest: string; nested: boolean }[]) {
     return binds
       .flatMap((b) => {
-        const parsed = SharedFolderSchema.safeParse(b);
+        // `/pool/` is the same folder as `/pool`.
+        const plain = (path: string) => path.replace(/(.)\/+$/, '$1');
+        const parsed = SharedFolderSchema.safeParse({
+          ...b,
+          host: plain(b.host),
+          guest: plain(b.guest),
+        });
         return parsed.success ? [parsed.data] : [];
       })
       .slice(0, MAX_FOLDERS);
@@ -1217,6 +1223,20 @@ class Importer {
         'guests',
         t.severalDisks(
           disks
+            .map((g) => g.name)
+            .slice(0, 10)
+            .join(', '),
+        ),
+      );
+    const left = project.guests.filter(
+      (g) => (setup.guests?.get(g.id)?.binds.length ?? 0) > g.folders.length,
+    );
+    if (left.length > 0)
+      this.add(
+        'unclear',
+        'guests',
+        t.foldersLeft(
+          left
             .map((g) => g.name)
             .slice(0, 10)
             .join(', '),

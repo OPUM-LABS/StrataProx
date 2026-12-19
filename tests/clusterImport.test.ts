@@ -290,7 +290,7 @@ describe('the collector for the import', SCRIPT_TEST, () => {
           .replace('ostype: l26', 'ostype: win11')
           .replace(
             'size=8G',
-            'size=8G\nmp0: /tank/media,mp=/srv/media\nmp1: ceph_vms:v,mp=/data,size=1G\nlxc.mount.entry: /tank/docs srv/docs none rbind,create=dir',
+            'size=8G\nmp0: /tank/media,mp=/srv/media\nmp1: ceph_vms:v,mp=/data,size=1G\nlxc.mount.entry: /tank/docs/ srv/docs none rbind,create=dir\nlxc.mount.entry: /dev/null sys/x none bind\nlxc.mount.entry: /tank/a:b srv/odd none rbind',
           );
         s.storage.zpoolList = 'tank\t1000000000000\t1\tONLINE';
         s.storage.zpoolStatus =
@@ -308,6 +308,7 @@ describe('the collector for the import', SCRIPT_TEST, () => {
     const text = r.lines.map((l) => l.text).join('\n');
     expect(text).toContain('tank (pve1, pve2, pve3)');
     expect(text).toContain('Only the first disk is kept of: dns');
+    expect(text).toContain('Not every mounted folder could be taken over of: dns');
   });
 
   it('knows a VLAN on the zone’s bridge as its VNet, and traffic that shares a network', () => {

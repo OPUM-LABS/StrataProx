@@ -180,6 +180,7 @@ export const clusterImport: Translation<typeof en> = {
   sshKeys: 'SSH nimmt nur Schlüssel an',
   sshPasswords: 'SSH nimmt Passwörter an',
   guestSystems: 'Wofür jeder Gast da ist, und die Adressen von VMs, die ihre per DHCP bekommen.',
+  foldersLeft: (names) => `Nicht alle eingebundenen Ordner übernommen bei: ${names}`,
   severalDisks: (names) => `Nur die erste Disk übernommen bei: ${names}`,
   severalNets: (names) => `Nur die erste Netzwerkkarte übernommen bei: ${names}`,
 };
