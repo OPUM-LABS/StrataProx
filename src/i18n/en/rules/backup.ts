@@ -50,9 +50,9 @@ export const backup = {
   },
   'operations.gpu-ha': {
     label: 'Passthrough guests and HA',
-    title: 'GPU passthrough guests cannot live-migrate',
+    title: 'GPU passthrough guests normally cannot live-migrate',
     detail:
-      'A VM bound to a physical PCIe device cannot be live-migrated. HA can only restart it on another node that has an equivalent device — define PCI resource mappings on every candidate node.',
+      'A VM with a physical PCIe device has to be shut down to move it (exception, still experimental: some NVIDIA GPUs whose mapping is marked live-migration-capable). With a PCI resource mapping, it can start on every node that has an equivalent device, also by HA — define the mapping for every candidate node.',
   },
   'operations.gpu-iommu': {
     label: 'Passthrough prerequisites',

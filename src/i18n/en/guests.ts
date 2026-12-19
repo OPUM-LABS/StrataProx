@@ -187,7 +187,7 @@ export const guests = {
   },
   devices: {
     title: 'Devices of the host',
-    question: 'Which guest gets the graphics card or the USB stick?',
+    question: 'Which guest gets the graphics card, the USB stick or a folder?',
     intro:
       'A card is either shared by the host with several containers, or given to one VM as a whole. Both at once is not possible.',
     effect: 'What it means',
@@ -209,16 +209,26 @@ export const guests = {
         title: 'The whole card for one VM',
         text: 'For Windows with 3D, games, or full separation. The host and all other guests lose the card. Needs IOMMU in the BIOS, machine type q35 and UEFI.',
         effect:
-          'No live migration. HA works only with a resource mapping and the same card in the other server; the VM restarts there.',
+          'With a mapping, the VM can start on another server with the same kind of card, also by HA. It cannot move there while running. The exception: some NVIDIA cards with a recent driver, if the mapping is marked `live-migration-capable`. Proxmox calls that experimental.',
       },
       usb: {
         title: 'USB stick, such as Zigbee or Z-Wave',
-        text: 'In a VM, pass it on by its ID. In a container, pass on its device file; the name can change when you replug it. A Coral USB stick changes its ID when it starts, so pass on the USB port instead.',
+        text: 'In a VM, pass it on by its ID, in a cluster through a mapping. In a container, pass on its device file; the name can change when you replug it. A Coral USB stick changes its ID when it starts, so pass on the USB port instead.',
         effect:
-          'The guest is tied to the server with the stick. For HA, use a coordinator on the network instead of a USB stick.',
+          'No live migration. With a mapping, a VM can start on another server that has the same kind of stick. A Zigbee network stays with its own stick, though: for HA, use a coordinator on the network instead.',
+      },
+      folder: {
+        title: 'Shared folder for a VM (virtiofs)',
+        text: 'Shows a folder of the host in a VM, without a network share. From Proxmox VE 8.4, always through a directory mapping. In Linux, mount it with `mount -t virtiofs media /mnt/media`. Windows needs WinFsp and the VirtIO-FS service from the guest tools.',
+        effect:
+          'No live migration, no snapshots and no hibernation while the folder is attached. The VM can start on another server, but the mapping does not copy the files: the folder must have the same contents there, for example from a NAS. Its files are not in the VM’s backup. If the VM must move while running, mount an NFS or SMB share inside it instead.',
       },
     },
-    mapping: 'Resource mapping in the documentation',
+    mapping: {
+      title: 'Resource mappings: one name on every server',
+      text: 'A mapping gives a device or folder one name in the whole cluster and records what it is on each server. The VM uses the name, so it can be shut down and started on another server, and HA picks the right device there. You find them under Datacenter → Resource Mappings. They work for VMs, not for containers.',
+      live: 'A mapping alone does not make live migration possible: a running VM with a device or folder of the host stays on its server.',
+    },
     examples:
       'The commands use VM 100 and container 200 as examples. “Create a guest” above puts in your own number.',
   },
@@ -257,7 +267,12 @@ export const guests = {
       nvidia: 'NVIDIA',
       pci: 'Whole graphics card',
       usb: 'USB stick',
+      folder: 'Shared folder',
     },
+    mountLinux:
+      'Mount the folder: mkdir -p /mnt/media && mount -t virtiofs media /mnt/media. To keep it after a restart, add this line to /etc/fstab: media /mnt/media virtiofs rw,relatime 0 0',
+    mountWindows:
+      'For the folder, install WinFsp and start the service “VirtIO-FS Service”. The folder then appears as a drive.',
     commands: 'Commands',
     afterTitle: 'Then, inside the guest',
     after: {
@@ -282,8 +297,13 @@ export const guests = {
     },
     warnings: {
       noGateway: 'Without a gateway the guest reaches only its own network, not the internet.',
-      deviceVm:
-        'A VM with a device of the host cannot be live-migrated. Shut it down before maintenance on its server.',
+      pciVm:
+        'No live migration: shut the VM down to move it. Through the mapping it can start on every server that has such a card, also by HA. Only some NVIDIA cards can move while running (experimental).',
+      usbVm:
+        'No live migration: shut the VM down to move it. Through the mapping it can start on every server that has such a stick, also by HA.',
+      folderCluster:
+        'No live migration and no snapshots while the folder is attached. The VM can start on another server if the folder has the same contents there, for example from a NAS.',
+      folderSingle: 'No snapshots and no hibernation while the folder is attached.',
       deviceContainer:
         'The container only starts on servers that have this device under the same name.',
       haLocal: (storage: string) =>
@@ -314,5 +334,9 @@ export const guests = {
     usbSerial: 'which stick is which device file',
     dialout: 'group 20 is dialout',
     usbFind: 'the ID looks like 10c4:ea60',
+    mapUsb: 'once: the mapping; leave out servers without such a stick',
+    mapFolder: 'once: the mapping; the folder must exist',
+    everyServer: 'on every server',
+    virtiofsd: 'the service behind shared folders',
   },
 };

@@ -189,7 +189,7 @@ export const guests: Translation<typeof en> = {
   },
   devices: {
     title: 'Geräte des Hosts',
-    question: 'Welcher Gast bekommt die Grafikkarte oder den USB-Stick?',
+    question: 'Welcher Gast bekommt die Grafikkarte, den USB-Stick oder einen Ordner?',
     intro:
       'Eine Karte teilt der Host entweder mit mehreren Containern, oder eine VM bekommt sie ganz. Beides zugleich geht nicht.',
     effect: 'Was das bedeutet',
@@ -211,16 +211,26 @@ export const guests: Translation<typeof en> = {
         title: 'Die ganze Karte für eine VM',
         text: 'Für Windows mit 3D, Spiele oder volle Trennung. Der Host und alle anderen Gäste verlieren die Karte. Braucht IOMMU im BIOS, den Maschinentyp q35 und UEFI.',
         effect:
-          'Keine Live-Migration. HA geht nur mit einem Resource Mapping und der gleichen Karte im anderen Server; die VM startet dort neu.',
+          'Mit einem Mapping kann die VM auf einem anderen Server mit einer gleichen Karte starten, auch durch HA. Im laufenden Betrieb wechselt sie nicht. Die Ausnahme: manche NVIDIA-Karten mit aktuellem Treiber, wenn das Mapping als `live-migration-capable` markiert ist. Proxmox nennt das experimentell.',
       },
       usb: {
         title: 'USB-Stick, etwa Zigbee oder Z-Wave',
-        text: 'Gib ihn einer VM über seine ID weiter. Einem Container gibst du die Gerätedatei; ihr Name kann sich beim Umstecken ändern. Ein Coral-USB-Stick wechselt beim Start seine ID, nimm dafür den USB-Anschluss.',
+        text: 'Gib ihn einer VM über seine ID weiter, im Cluster über ein Mapping. Einem Container gibst du die Gerätedatei; ihr Name kann sich beim Umstecken ändern. Ein Coral-USB-Stick wechselt beim Start seine ID, nimm dafür den USB-Anschluss.',
         effect:
-          'Der Gast ist an den Server mit dem Stick gebunden. Nimm für HA einen Koordinator im Netzwerk statt eines USB-Sticks.',
+          'Keine Live-Migration. Mit einem Mapping kann eine VM auf einem anderen Server mit einem gleichen Stick starten. Ein Zigbee-Netz bleibt aber bei seinem eigenen Stick: Nimm für HA besser einen Koordinator im Netzwerk.',
+      },
+      folder: {
+        title: 'Geteilter Ordner für eine VM (virtiofs)',
+        text: 'Zeigt einen Ordner des Hosts in einer VM, ohne Netzwerkfreigabe. Ab Proxmox VE 8.4, immer über ein Directory Mapping. Unter Linux hängst du ihn mit `mount -t virtiofs media /mnt/media` ein. Windows braucht WinFsp und den VirtIO-FS-Dienst aus den Gast-Werkzeugen.',
+        effect:
+          'Keine Live-Migration, keine Snapshots und kein Ruhezustand, solange der Ordner verbunden ist. Die VM kann auf einem anderen Server starten, aber das Mapping kopiert keine Dateien: Der Ordner muss dort denselben Inhalt haben, etwa von einem NAS. Seine Dateien sind nicht im Backup der VM. Muss die VM im laufenden Betrieb wechseln, hänge stattdessen in ihr eine NFS- oder SMB-Freigabe ein.',
       },
     },
-    mapping: 'Resource Mapping in der Dokumentation',
+    mapping: {
+      title: 'Resource Mappings: ein Name auf jedem Server',
+      text: 'Ein Mapping gibt einem Gerät oder Ordner einen Namen im ganzen Cluster und hält fest, was das auf jedem Server ist. Die VM nutzt den Namen, du kannst sie also herunterfahren und auf einem anderen Server starten, und HA nimmt dort das richtige Gerät. Du findest sie unter Rechenzentrum → Resource Mappings. Sie gelten für VMs, nicht für Container.',
+      live: 'Ein Mapping allein macht keine Live-Migration möglich: Eine laufende VM mit einem Gerät oder Ordner des Hosts bleibt auf ihrem Server.',
+    },
     examples:
       'Die Befehle nehmen VM 100 und Container 200 als Beispiel. „Einen Gast anlegen“ weiter oben setzt deine eigene Nummer ein.',
   },
@@ -259,7 +269,12 @@ export const guests: Translation<typeof en> = {
       nvidia: 'NVIDIA',
       pci: 'Ganze Grafikkarte',
       usb: 'USB-Stick',
+      folder: 'Geteilter Ordner',
     },
+    mountLinux:
+      'Den Ordner einhängen: mkdir -p /mnt/media && mount -t virtiofs media /mnt/media. Damit er nach einem Neustart bleibt, diese Zeile in /etc/fstab eintragen: media /mnt/media virtiofs rw,relatime 0 0',
+    mountWindows:
+      'Für den Ordner WinFsp installieren und den Dienst „VirtIO-FS Service“ starten. Der Ordner erscheint dann als Laufwerk.',
     commands: 'Befehle',
     afterTitle: 'Danach, im Gast',
     after: {
@@ -284,8 +299,13 @@ export const guests: Translation<typeof en> = {
     },
     warnings: {
       noGateway: 'Ohne Gateway erreicht der Gast nur sein eigenes Netz, nicht das Internet.',
-      deviceVm:
-        'Eine VM mit einem Gerät des Hosts lässt sich nicht live verschieben. Fahr sie vor Wartungen an ihrem Server herunter.',
+      pciVm:
+        'Keine Live-Migration: Fahr die VM herunter, um sie zu verschieben. Über das Mapping kann sie auf jedem Server mit so einer Karte starten, auch durch HA. Nur manche NVIDIA-Karten können im laufenden Betrieb wechseln (experimentell).',
+      usbVm:
+        'Keine Live-Migration: Fahr die VM herunter, um sie zu verschieben. Über das Mapping kann sie auf jedem Server mit so einem Stick starten, auch durch HA.',
+      folderCluster:
+        'Keine Live-Migration und keine Snapshots, solange der Ordner verbunden ist. Die VM kann auf einem anderen Server starten, wenn der Ordner dort denselben Inhalt hat, etwa von einem NAS.',
+      folderSingle: 'Keine Snapshots und kein Ruhezustand, solange der Ordner verbunden ist.',
       deviceContainer:
         'Der Container startet nur auf Servern, die dieses Gerät unter demselben Namen haben.',
       haLocal: (storage) =>
@@ -316,5 +336,9 @@ export const guests: Translation<typeof en> = {
     usbSerial: 'welcher Stick welche Gerätedatei ist',
     dialout: 'Gruppe 20 ist dialout',
     usbFind: 'die ID sieht aus wie 10c4:ea60',
+    mapUsb: 'einmal: das Mapping; Server ohne so einen Stick weglassen',
+    mapFolder: 'einmal: das Mapping; der Ordner muss existieren',
+    everyServer: 'auf jedem Server',
+    virtiofsd: 'der Dienst hinter geteilten Ordnern',
   },
 };

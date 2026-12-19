@@ -230,27 +230,39 @@ export function guestGuide(
 export type GuestKind = 'linux' | 'cloud' | 'windows' | 'container';
 export const GUEST_KINDS: readonly GuestKind[] = ['linux', 'cloud', 'windows', 'container'];
 
-/** `igpu` and `nvidia` share the card with the host; `pci` gives a whole card to one VM. */
-export type GuestDevice = 'none' | 'igpu' | 'nvidia' | 'pci' | 'usb';
+/**
+ * `igpu` and `nvidia` share the card with the host; `pci` gives a whole card to one VM;
+ * `folder` shows a directory of the host in a VM (virtiofs).
+ */
+export type GuestDevice = 'none' | 'igpu' | 'nvidia' | 'pci' | 'usb' | 'folder';
 export const devicesFor = (kind: GuestKind): readonly GuestDevice[] =>
-  kind === 'container' ? ['none', 'igpu', 'nvidia', 'usb'] : ['none', 'pci', 'usb'];
+  kind === 'container' ? ['none', 'igpu', 'nvidia', 'usb'] : ['none', 'pci', 'usb', 'folder'];
 
 export const DEVICE_DOCS: Record<Exclude<GuestDevice, 'none'>, string> = {
   igpu: `${PCT}#pct_options`,
   nvidia: `${PCT}#pct_options`,
   pci: `${QM}#qm_pci_passthrough`,
   usb: `${QM}#qm_usb_passthrough`,
+  folder: `${QM}#qm_virtiofs`,
 };
 export const MAPPING_DOC = `${QM}#resource_mapping`;
 
-/** Commands that give guest `id` a device of the host. */
+/** Creates a cluster-wide mapping: one name, and what it stands for on each server. */
+const mapping = (type: 'usb' | 'dir', id: string, nodes: readonly string[], what: string) =>
+  [
+    `pvesh create /cluster/mapping/${type} --id ${id}`,
+    ...nodes.map((n) => `--map 'node=${n},${what}'`),
+  ].join(' \\\n  ');
+
+/** Commands that give guest `id` a device of the host; `nodes` are the names of all servers. */
 export function deviceCommands(
   device: Exclude<GuestDevice, 'none'>,
   id: number,
-  { container, cluster }: { container: boolean; cluster: boolean },
+  { container, nodes }: { container: boolean; nodes: readonly string[] },
   locale: Locale = 'en',
 ): string[] {
   const t = MESSAGES[locale].guests.comments;
+  const cluster = nodes.length > 1;
   switch (device) {
     case 'igpu':
       return [
@@ -281,13 +293,27 @@ export function deviceCommands(
             `qm set ${id} --machine q35 --hostpci0 '<PCI-ADDRESS>,pcie=1'   # ${t.pciExample}`,
           ];
     case 'usb':
-      return container
+      if (container)
+        return [
+          `ls -l /dev/serial/by-id   # ${t.usbSerial}`,
+          `pct set ${id} --dev0 /dev/ttyUSB0,gid=20   # ${t.dialout}`,
+          `pct reboot ${id}`,
+        ];
+      return cluster
         ? [
-            `ls -l /dev/serial/by-id   # ${t.usbSerial}`,
-            `pct set ${id} --dev0 /dev/ttyUSB0,gid=20   # ${t.dialout}`,
-            `pct reboot ${id}`,
+            `lsusb   # ${t.usbFind}`,
+            `# ${t.mapUsb}`,
+            mapping('usb', 'usb-stick', nodes, 'id=<VENDOR:PRODUCT>'),
+            `qm set ${id} --usb0 mapping=usb-stick`,
           ]
         : [`lsusb   # ${t.usbFind}`, `qm set ${id} --usb0 'host=<VENDOR:PRODUCT>'`];
+    case 'folder':
+      return [
+        `apt-get install -y virtiofsd   # ${cluster ? t.everyServer : t.virtiofsd}`,
+        `# ${t.mapFolder}`,
+        mapping('dir', 'media', nodes, 'path=/mnt/bindmounts/media'),
+        `qm set ${id} --virtiofs0 dirid=media`,
+      ];
   }
 }
 
@@ -343,7 +369,8 @@ export function guestCommands(
   const c = t.comments;
   const { kind, id, name } = spec;
   const container = kind === 'container';
-  const cluster = allNodes(config).length > 1;
+  const nodes = allNodes(config).map((n) => n.hostname);
+  const cluster = nodes.length > 1;
   const storages = guestStorages(config, container);
   const storage = storages.find((s) => s.id === spec.storage) ?? storages[0];
   const store = storage?.id ?? 'local-zfs';
@@ -447,7 +474,7 @@ export function guestCommands(
     out.push(
       '',
       `# ${t.devices.kinds[device].title}`,
-      ...deviceCommands(device, id, { container, cluster }, locale),
+      ...deviceCommands(device, id, { container, nodes }, locale),
     );
   if (!container) out.push('', `qm start ${id}`);
   const ha = spec.ha && cluster;
@@ -460,11 +487,17 @@ export function guestCommands(
   const w = t.builder.warnings;
   const warnings = [
     ...((kind === 'cloud' || container) && spec.address && !gateway ? [w.noGateway] : []),
-    ...(device !== 'none' && cluster ? [container ? w.deviceContainer : w.deviceVm] : []),
+    ...(device !== 'none' && device !== 'folder' && cluster
+      ? [container ? w.deviceContainer : device === 'usb' ? w.usbVm : w.pciVm]
+      : []),
+    ...(device === 'folder' ? [cluster ? w.folderCluster : w.folderSingle] : []),
     ...(ha && local(storage) ? [w.haLocal(store)] : []),
     ...(ha && storage?.kind === 'zfs-replication' ? [w.haReplication] : []),
     ...(kind === 'windows' && (spec.memoryGb < 4 || spec.diskGb < 64) ? [w.windowsSize] : []),
     ...(device === 'pci' && !config.backup.features.gpuPassthrough ? [w.iommu] : []),
   ];
-  return { code: out.join('\n'), after: [...t.builder.after[kind]], warnings };
+  const after = [...t.builder.after[kind]];
+  if (device === 'folder')
+    after.push(kind === 'windows' ? t.builder.mountWindows : t.builder.mountLinux);
+  return { code: out.join('\n'), after, warnings };
 }

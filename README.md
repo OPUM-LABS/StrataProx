@@ -38,7 +38,7 @@ the server room) and can be installed as an app.
   the size of the UPS and a shutdown before its battery is empty, read access or figures for a
   monitoring system, and a handover record to fill in and sign.
 - **VMs & containers:** whether a new guest should be a VM or a container, recommended settings,
-  sharing a GPU or USB stick, and commands that create the guest on the plan's storage and networks.
+  sharing a GPU, USB stick or folder, and commands that create the guest on the plan's storage and networks.
 - **Export:** all files as a ZIP, JSON project files and links.
 - **English and German:** follows the browser language, switchable in the top bar. Everything is
   translated, including health checks, the checklist, the QDevice guide and the comments in

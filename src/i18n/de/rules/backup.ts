@@ -52,9 +52,9 @@ export const backup: Translation<typeof en> = {
   },
   'operations.gpu-ha': {
     label: 'Passthrough-Gäste und HA',
-    title: 'Gäste mit GPU-Passthrough lassen sich nicht live migrieren',
+    title: 'Gäste mit GPU-Passthrough lassen sich normalerweise nicht live migrieren',
     detail:
-      'Eine VM, die an ein physisches PCIe-Gerät gebunden ist, kann nicht live migriert werden. HA kann sie nur auf einem anderen Knoten mit gleichwertigem Gerät neu starten – auf jedem infrage kommenden Knoten PCI-Ressourcenzuordnungen (Resource Mappings) definieren.',
+      'Eine VM mit einem physischen PCIe-Gerät muss zum Verschieben heruntergefahren werden (Ausnahme, noch experimentell: manche NVIDIA-GPUs, deren Mapping als live-migration-capable markiert ist). Mit einer PCI-Ressourcenzuordnung (Resource Mapping) kann sie auf jedem Knoten mit gleichwertigem Gerät starten, auch durch HA – die Zuordnung für jeden infrage kommenden Knoten definieren.',
   },
   'operations.gpu-iommu': {
     label: 'Voraussetzungen für Passthrough',

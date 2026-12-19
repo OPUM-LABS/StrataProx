@@ -121,6 +121,21 @@ describe('commands for a new guest', () => {
     ).toHaveLength(1);
   });
 
+  it('maps USB sticks and folders on every server of a cluster', () => {
+    const usb = build(spec('linux', { device: 'usb' })).code;
+    expect(usb).toContain('/cluster/mapping/usb');
+    expect(usb).toContain('--usb0 mapping=usb-stick');
+    expect(usb.match(/--map 'node=/g)).toHaveLength(3);
+    const single = cleanConfig(nodes(1));
+    expect(build(spec('linux', { device: 'usb' }), single).code).not.toContain('mapping');
+    // A shared folder needs a mapping on a single server too.
+    const folder = build(spec('windows', { device: 'folder' }), single);
+    expect(folder.code.match(/--map 'node=/g)).toHaveLength(1);
+    expect(folder.code).toContain('--virtiofs0 dirid=media');
+    expect(folder.after.at(-1)).toContain('WinFsp');
+    expect(folder.warnings.join()).toMatch(/snapshots/);
+  });
+
   it('hints at a missing gateway', () => {
     const config = cleanConfig({ network: { stack: 'linux' } });
     const warnings = (gateway: string) =>

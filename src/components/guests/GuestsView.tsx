@@ -10,6 +10,7 @@ import {
   type GuestNeed,
   type GuideSection,
 } from '../../engine/guestGuide.ts';
+import { allNodes } from '../../engine/networkRenderer.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Commands } from '../ui/Commands.tsx';
@@ -39,7 +40,7 @@ export function GuestsView() {
       {part('vm')}
       {part('windows')}
       {part('container')}
-      <Devices cluster={config.cluster.deployment === 'cluster'} />
+      <Devices nodes={allNodes(config).map((n) => n.hostname)} />
       {part('mistakes')}
     </div>
   );
@@ -107,9 +108,9 @@ function Guide({ section }: { section: GuideSection }) {
   );
 }
 
-const DEVICES = ['igpu', 'nvidia', 'pci', 'usb'] as const;
+const DEVICES = ['igpu', 'nvidia', 'pci', 'usb', 'folder'] as const;
 
-function Devices({ cluster }: { cluster: boolean }) {
+function Devices({ nodes }: { nodes: string[] }) {
   const locale = useLocale();
   const t = useT().guests.devices;
   return (
@@ -119,6 +120,15 @@ function Devices({ cluster }: { cluster: boolean }) {
       question={t.question}
       description={`${t.intro} ${t.examples}`}
     >
+      {nodes.length > 1 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold">{t.mapping.title}</h3>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            {t.mapping.text} <DocLink href={MAPPING_DOC} about={t.mapping.title} />
+          </p>
+          <p className="text-sm text-slate-600 dark:text-slate-400">{t.mapping.live}</p>
+        </section>
+      )}
       {DEVICES.map((d) => {
         const container = d === 'igpu' || d === 'nvidia';
         return (
@@ -132,17 +142,16 @@ function Devices({ cluster }: { cluster: boolean }) {
               <strong className="font-medium text-slate-900 dark:text-slate-100">
                 {t.effect}:
               </strong>{' '}
-              {t.kinds[d].effect}{' '}
-              {d === 'pci' && cluster && <DocLink href={MAPPING_DOC} about={t.mapping} />}
+              <InlineCode text={t.kinds[d].effect} />
             </p>
             <Commands
-              text={deviceCommands(d, container ? 200 : 100, { container, cluster }, locale).join(
+              text={deviceCommands(d, container ? 200 : 100, { container, nodes }, locale).join(
                 '\n',
               )}
             />
             {d === 'usb' && (
               <Commands
-                text={deviceCommands(d, 200, { container: true, cluster }, locale).join('\n')}
+                text={deviceCommands(d, 200, { container: true, nodes }, locale).join('\n')}
               />
             )}
           </section>
