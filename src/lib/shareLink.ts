@@ -4,6 +4,7 @@ import {
   DEFAULT_MONITORING,
   DEFAULT_NOTIFICATIONS,
   DEFAULT_POWER,
+  DEFAULT_WINDOWS,
   DEFAULT_REPORT,
   DEFAULT_ROOMS,
   DEFAULT_SECURITY,
@@ -61,6 +62,7 @@ export async function encodeShare(
     notifications: DEFAULT_NOTIFICATIONS,
     migration: DEFAULT_MIGRATION,
     power: DEFAULT_POWER,
+    windows: DEFAULT_WINDOWS,
     monitoring: DEFAULT_MONITORING,
   };
   for (const [key, value] of Object.entries(untouched))

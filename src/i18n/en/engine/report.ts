@@ -20,7 +20,8 @@ export const report = {
     capacity: 'Performance and storage',
     backup: 'Backup and recovery',
     security: 'Security concept',
-    migration: 'Moving from VMware',
+    migration: 'Moving the existing VMs',
+    windows: 'Windows Server licences',
     facts: 'Technical data',
     network: 'Network',
     addresses: 'IP addresses',
@@ -294,8 +295,8 @@ export const report = {
   },
 
   migration: {
-    intro:
-      'The virtual machines move from VMware to the new servers one group after another, not all at once.',
+    intro: (from: string) =>
+      `The virtual machines move from ${from} to the new servers one group after another, not all at once.`,
     vms: 'Virtual machines',
     data: 'Data',
     time: 'Time to copy all the data',
@@ -314,6 +315,42 @@ export const report = {
       'Every virtual machine is down while it moves. How long depends on its size; the test shows it.',
     back: 'Until the old environment is dismantled, there is a way back for each machine. What changed on the new servers in the meantime would then be lost.',
     vsan: 'The data is on VMware vSAN and must first be copied to another storage. That needs extra space and time.',
+  },
+
+  windows: {
+    intro:
+      'The virtual machines with Windows Server need licences from Microsoft. They are not part of the Proxmox subscription.',
+    vms: 'Virtual machines with Windows Server',
+    edition: 'Edition',
+    channel: 'Kind of licence',
+    channels: {
+      oem: 'OEM or ROK, bought with the servers',
+      volume: 'Volume licence',
+      subscription: 'Subscription, or with Software Assurance',
+    },
+    licences: 'Core licences',
+    counted: 'Counted as',
+    byCore: (servers: number, cores: number, sets: number) =>
+      `${servers} × ${cores} cores${sets > 1 ? ` × ${sets} (once per two virtual machines)` : ''}`,
+    byVm: (vms: number, cores: number) => `${vms} virtual machines × ${cores} virtual cores`,
+    activation: 'Activation',
+    activations: {
+      oem: 'Key on the sticker of each server',
+      ad: 'Through Active Directory',
+      kms: 'Own KMS host',
+      mak: 'Multiple activation key (MAK)',
+    },
+    cals: 'Client access licences (CAL)',
+    rds: 'Remote desktop CALs',
+    calTypes: { user: 'per user', device: 'per device' },
+    open: 'still open',
+    moves: (vms: number | null) =>
+      `Virtual machines can move to any server, while a licence may change servers only every 90 days. That is why every server is licensed${vms === null ? ', for any number of virtual machines' : ` for ${vms} virtual machines with Windows Server at a time`}.`,
+    movesByVm:
+      'Counted by virtual machine, the licences may move with it inside the cluster, as long as the subscription or Software Assurance lasts.',
+    oem: 'OEM and ROK licences belong to the server they were bought with and do not move to a replacement.',
+    disclaimer:
+      'This count helps with planning. Binding are the contract with Microsoft and the confirmation of the reseller.',
   },
 
   handover: {
@@ -337,6 +374,7 @@ export const report = {
       accounts: 'Administrator accounts with a second factor',
       backupKey: 'Key of the encrypted backups, kept outside the installation',
       licences: 'Subscription keys and their expiry dates',
+      windows: 'Proof of the Windows Server licences and CALs, with their keys',
       routines: 'Routines for running it (updates, checks, restore tests) explained',
       contacts: 'Contacts for support and emergencies',
     },

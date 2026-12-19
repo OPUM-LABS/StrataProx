@@ -14,6 +14,7 @@ import { osdLayout } from './cephCapacity.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { powerPlan } from './power.ts';
+import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { switchPortPlan } from './switchPortPlan.ts';
 import { oobCables, oobPlan } from './oobPlan.ts';
 import {
@@ -276,6 +277,27 @@ export function billOfMaterials(
       t.subscription('Proxmox Backup Server', TIER_NAME[lic.pbs.choice]),
       priced(t.perBackupServer, lic.pbs.perYear),
     );
+
+  // ---- Windows Server: core licences and client access licences
+  const win = windowsLicensing(config);
+  if (win) {
+    const w = config.windows;
+    const edition = w.edition === 'datacenter' ? 'Datacenter' : 'Standard';
+    if (win.total === null)
+      add('windows-cores', 'other', 1, t.windowsOpen(edition), t.windowsOpenReason);
+    else
+      add(
+        'windows-cores',
+        'other',
+        win.total,
+        t.windowsCores(edition),
+        win.byVm
+          ? t.windowsByVm(w.vms, Math.max(8, w.vcpusPerVm))
+          : t.windowsByCore(win.servers, win.cores!, win.sets),
+      );
+    if (w.cals) add('windows-cals', 'other', w.cals, t.cal(w.calType, false), t.calReason);
+    if (w.rdsCals) add('windows-rds', 'other', w.rdsCals, t.cal(w.calType, true), t.rdsReason);
+  }
 
   return lines;
 }

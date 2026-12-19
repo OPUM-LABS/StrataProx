@@ -1,3 +1,4 @@
+import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { powerPlan } from './power.ts';
 import { formatEuro, licensing, TIER_NAME } from '../model/licensing.ts';
 import { coresPerServer, isMetro, METRO_NAMES, sanLabel } from '../model/derive.ts';
@@ -290,6 +291,16 @@ function computeFacts(config: ProjectConfig, locale: Locale): [string, string][]
       v.load(
         c.plannedVcpu ? String(c.plannedVcpu) : dash,
         c.plannedRamGb ? formatGb(c.plannedRamGb) : dash,
+      ),
+    ]);
+  const win = windowsLicensing(config);
+  if (win)
+    out.push([
+      L.windows,
+      v.windows(
+        config.windows.vms,
+        config.windows.edition === 'datacenter' ? 'Datacenter' : 'Standard',
+        win.total === null ? null : num(String(win.total)),
       ),
     ]);
   if (s.ramUse !== null)

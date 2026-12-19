@@ -17,7 +17,8 @@ export const report: Translation<typeof en> = {
     capacity: 'Leistung und Speicherplatz',
     backup: 'Backup und Wiederherstellung',
     security: 'Sicherheitskonzept',
-    migration: 'Umzug von VMware',
+    migration: 'Umzug der bestehenden VMs',
+    windows: 'Windows-Server-Lizenzen',
     facts: 'Technische Daten',
     network: 'Netzwerk',
     addresses: 'IP-Adressen',
@@ -306,8 +307,8 @@ export const report: Translation<typeof en> = {
   },
 
   migration: {
-    intro:
-      'Die virtuellen Maschinen ziehen Gruppe für Gruppe von VMware auf die neuen Server um, nicht alle auf einmal.',
+    intro: (from) =>
+      `Die virtuellen Maschinen ziehen Gruppe für Gruppe von ${from} auf die neuen Server um, nicht alle auf einmal.`,
     vms: 'Virtuelle Maschinen',
     data: 'Daten',
     time: 'Zeit, um alle Daten zu kopieren',
@@ -326,6 +327,42 @@ export const report: Translation<typeof en> = {
       'Jede virtuelle Maschine steht still, während sie umzieht. Wie lange, hängt von ihrer Grösse ab; der Test zeigt es.',
     back: 'Bis die alte Umgebung abgebaut ist, gibt es für jede Maschine einen Weg zurück. Was sich inzwischen auf den neuen Servern geändert hat, wäre dann verloren.',
     vsan: 'Die Daten liegen auf VMware vSAN und müssen zuerst auf einen anderen Speicher kopiert werden. Das braucht zusätzlich Platz und Zeit.',
+  },
+
+  windows: {
+    intro:
+      'Die virtuellen Maschinen mit Windows Server brauchen Lizenzen von Microsoft. Sie sind nicht Teil der Proxmox-Subskription.',
+    vms: 'Virtuelle Maschinen mit Windows Server',
+    edition: 'Edition',
+    channel: 'Art der Lizenz',
+    channels: {
+      oem: 'OEM oder ROK, mit den Servern gekauft',
+      volume: 'Volumenlizenz',
+      subscription: 'Abonnement oder mit Software Assurance',
+    },
+    licences: 'Core-Lizenzen',
+    counted: 'Gezählt als',
+    byCore: (servers, cores, sets) =>
+      `${servers} × ${cores} Kerne${sets > 1 ? ` × ${sets} (einmal pro zwei virtuelle Maschinen)` : ''}`,
+    byVm: (vms, cores) => `${vms} virtuelle Maschinen × ${cores} virtuelle Kerne`,
+    activation: 'Aktivierung',
+    activations: {
+      oem: 'Schlüssel auf dem Aufkleber jedes Servers',
+      ad: 'Über Active Directory',
+      kms: 'Eigener KMS-Host',
+      mak: 'Mehrfachaktivierungsschlüssel (MAK)',
+    },
+    cals: 'Zugriffslizenzen (CAL)',
+    rds: 'Remotedesktop-CALs',
+    calTypes: { user: 'pro Benutzer', device: 'pro Gerät' },
+    open: 'noch offen',
+    moves: (vms) =>
+      `Virtuelle Maschinen können auf jeden Server umziehen, eine Lizenz darf den Server aber nur alle 90 Tage wechseln. Deshalb ist jeder Server lizenziert${vms === null ? ', für beliebig viele virtuelle Maschinen' : ` für ${vms} virtuelle Maschinen mit Windows Server gleichzeitig`}.`,
+    movesByVm:
+      'Nach virtueller Maschine gezählt dürfen die Lizenzen mit ihr innerhalb des Clusters umziehen, solange das Abonnement oder die Software Assurance läuft.',
+    oem: 'OEM- und ROK-Lizenzen gehören zu dem Server, mit dem sie gekauft wurden, und ziehen nicht auf einen Ersatz um.',
+    disclaimer:
+      'Diese Zählung hilft beim Planen. Verbindlich sind der Vertrag mit Microsoft und die Bestätigung des Händlers.',
   },
 
   handover: {
@@ -349,6 +386,7 @@ export const report: Translation<typeof en> = {
       accounts: 'Administratorkonten mit zweitem Faktor',
       backupKey: 'Schlüssel der verschlüsselten Backups, ausserhalb der Installation aufbewahrt',
       licences: 'Subscription-Schlüssel und ihre Ablaufdaten',
+      windows: 'Nachweis der Windows-Server-Lizenzen und CALs, mit ihren Schlüsseln',
       routines: 'Routinen für den Betrieb (Updates, Kontrollen, Restore-Tests) erklärt',
       contacts: 'Ansprechpersonen für Support und Notfälle',
     },

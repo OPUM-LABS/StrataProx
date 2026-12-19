@@ -30,8 +30,19 @@ import { failoverTests } from './failoverTests.ts';
 import { firewallPlan } from './firewall.ts';
 import { ACME_PLUGIN, certificateLines, osdFlags, sshLines, syslogLines } from './hardening.ts';
 import { NOTIFY_TARGET, alertAddress } from './notifications.ts';
+import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { backupSize, keepOptions } from './backupSize.ts';
-import { ESXI_STORAGE, MAX_DISKS, leastHours, migrates } from './migration.ts';
+import {
+  ESXI_STORAGE,
+  fromHyperv,
+  fromVmware,
+  HYPERV_SHARE,
+  HYPERV_STORAGE,
+  leastHours,
+  MAX_DISKS,
+  migrates,
+  SOURCE_NAME,
+} from './migration.ts';
 import { METRICS_ID, MONITOR_USER, metricsCommand, sendsMetrics } from './monitoring.ts';
 import { powerPlan, powerReturnCommands } from './power.ts';
 import { switchPortPlan, switchPortTables } from './switchPortPlan.ts';
@@ -179,6 +190,36 @@ const STEPS: StepDef[] = [
           ])
           .join('\n'),
         listing: { title: t.listing, download: 'strataprox-power.txt' },
+      };
+    },
+  },
+  {
+    id: 'prep.windows-licences',
+    phase: 'prep',
+    when: (x) => x.c.windows.vms > 0,
+    build: (x) => {
+      const t = x.t['prep.windows-licences'];
+      const w = x.c.windows;
+      const lic = windowsLicensing(x.c)!;
+      return {
+        title: t.title,
+        detail: [
+          lic.total === null
+            ? t.open
+            : t.order(x.num(String(lic.total)), w.edition === 'datacenter'),
+          lic.byVm
+            ? t.byVm
+            : lic.servers > 1
+              ? t.perServer(
+                  w.edition === 'datacenter' ? null : lic.perServer,
+                  lic.perServer < w.vms,
+                )
+              : '',
+          t.channels[w.channel],
+          t.cals,
+        ]
+          .filter(Boolean)
+          .join(' '),
       };
     },
   },
@@ -1343,6 +1384,32 @@ const STEPS: StepDef[] = [
       };
     },
   },
+  {
+    id: 'operate.windows-activation',
+    phase: 'operate',
+    when: (x) => x.c.windows.vms > 0,
+    build: (x) => {
+      const t = x.t['operate.windows-activation'];
+      const { channel, activation } = x.c.windows;
+      const way = channel === 'oem' ? 'oem' : activation;
+      const role = 'Install-WindowsFeature -Name VolumeActivation -IncludeManagementTools';
+      const lines = {
+        oem: [`slmgr /ipk <${t.sticker}>`, 'slmgr /ato'],
+        mak: ['slmgr /ipk <MAK>', 'slmgr /ato'],
+        kms: [t.host, role, `vmw.exe   ${t.kmsTool}`, t.everyVm, 'slmgr /ipk <GVLK>', 'slmgr /ato'],
+        ad: [t.dc, role, `vmw.exe   ${t.adTool}`, t.everyVm, 'slmgr /ipk <GVLK>', 'slmgr /ato'],
+      }[way];
+      return {
+        title: t.title,
+        detail: `${t.ways[way]} ${t.avma}`,
+        commands: [
+          ...lines,
+          `slmgr /xpr   ${t.check}`,
+          ...(way === 'kms' ? [`Resolve-DnsName -Type SRV _vlmcs._tcp   ${t.dns}`] : []),
+        ].join('\n'),
+      };
+    },
+  },
   // Moving the VMs: once the firewall is on and before the routines.
   {
     id: 'migrate.inventory',
@@ -1351,7 +1418,7 @@ const STEPS: StepDef[] = [
     build: (x) => {
       const t = x.t['migrate.inventory'];
       return {
-        title: t.title,
+        title: t.title(SOURCE_NAME[x.c.migration.source]),
         detail: t.detail(x.c.migration.vms),
         commands: [t.columns.join(';'), t.example.join(';')].join('\n'),
         listing: { title: t.listing, download: 'strataprox-vms.csv' },
@@ -1361,7 +1428,7 @@ const STEPS: StepDef[] = [
   {
     id: 'migrate.prepare',
     phase: 'operate',
-    when: (x) => migrates(x.c),
+    when: (x) => fromVmware(x.c),
     build: (x) => ({
       title: x.t['migrate.prepare'].title,
       detail: x.t['migrate.prepare'].detail(x.c.migration.vsan, x.c.migration.windows),
@@ -1370,7 +1437,7 @@ const STEPS: StepDef[] = [
   {
     id: 'migrate.connect',
     phase: 'operate',
-    when: (x) => migrates(x.c),
+    when: (x) => fromVmware(x.c),
     build: (x) => {
       const t = x.t['migrate.connect'];
       return {
@@ -1383,19 +1450,62 @@ const STEPS: StepDef[] = [
       };
     },
   },
+  // From Hyper-V there is no importer: export the VM, build it anew, import its disks.
+  {
+    id: 'migrate.hyperv-prepare',
+    phase: 'operate',
+    when: (x) => fromHyperv(x.c),
+    build: (x) => {
+      const t = x.t['migrate.hyperv-prepare'];
+      return {
+        title: t.title,
+        detail: t.detail(x.c.migration.windows),
+        commands: [
+          t.where,
+          'Get-VM | Format-Table Name, Generation, ProcessorCount, MemoryStartup, State',
+          'Get-VM | Get-VMNetworkAdapter | Format-Table VMName, SwitchName, MacAddress, IPAddresses',
+          'Get-VM | Get-VMHardDiskDrive | Format-Table VMName, ControllerType, Path',
+          `Get-VM | Get-VMSnapshot   ${t.checkpoints}`,
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'migrate.hyperv-connect',
+    phase: 'operate',
+    when: (x) => fromHyperv(x.c),
+    build: (x) => {
+      const t = x.t['migrate.hyperv-connect'];
+      return {
+        title: t.title,
+        detail: t.detail,
+        commands: [
+          t.onHyperv,
+          `New-Item -ItemType Directory D:\\export; New-SmbShare -Name ${HYPERV_SHARE} -Path D:\\export -FullAccess <USER>`,
+          `icacls D:\\export /grant "<USER>:(OI)(CI)M"`,
+          t.onServer,
+          `pvesm add cifs ${HYPERV_STORAGE} --server <HYPERV-IP> --share ${HYPERV_SHARE} --username <USER> --password --content import`,
+          `ls /mnt/pve/${HYPERV_STORAGE}`,
+        ].join('\n'),
+      };
+    },
+  },
   {
     id: 'migrate.pilot',
     phase: 'operate',
     when: (x) => migrates(x.c),
     build: (x) => {
       const t = x.t['migrate.pilot'];
-      return { title: t.title, detail: t.detail(x.d.hasBackup) };
+      return {
+        title: t.title(SOURCE_NAME[x.c.migration.source]),
+        detail: t.detail(x.d.hasBackup),
+      };
     },
   },
   {
     id: 'migrate.waves',
     phase: 'operate',
-    when: (x) => migrates(x.c),
+    when: (x) => fromVmware(x.c),
     build: (x) => {
       const t = x.t['migrate.waves'];
       const hours = leastHours(x.c);
@@ -1413,7 +1523,7 @@ const STEPS: StepDef[] = [
   {
     id: 'migrate.after',
     phase: 'operate',
-    when: (x) => migrates(x.c),
+    when: (x) => fromVmware(x.c),
     build: (x) => {
       const t = x.t['migrate.after'];
       const ha = x.d.isCluster && x.c.cluster.haRequired;
@@ -1430,11 +1540,67 @@ const STEPS: StepDef[] = [
   {
     id: 'migrate.finish',
     phase: 'operate',
-    when: (x) => migrates(x.c),
+    when: (x) => fromVmware(x.c),
     build: (x) => ({
       title: x.t['migrate.finish'].title,
       detail: x.t['migrate.finish'].detail,
       commands: `pvesm remove ${ESXI_STORAGE}`,
+    }),
+  },
+  {
+    id: 'migrate.hyperv-waves',
+    phase: 'operate',
+    when: (x) => fromHyperv(x.c),
+    build: (x) => {
+      const t = x.t['migrate.hyperv-waves'];
+      const hours = leastHours(x.c);
+      const main = planStorages(x.c)[0]!.id;
+      const create = `qm create <VMID> --name <NAME> --cores <CORES> --memory <MB> --ostype ${x.c.migration.windows ? '<win11|l26>' : 'l26'} --scsihw virtio-scsi-single --net0 virtio,bridge=<BRIDGE>`;
+      return {
+        title: t.title,
+        detail: t.detail(
+          hours === null ? null : x.num(hours < 10 ? hours.toFixed(1) : String(Math.round(hours))),
+        ),
+        commands: [
+          t.onHyperv,
+          'Stop-VM <NAME>; Export-VM -Name <NAME> -Path D:\\export',
+          t.generation2,
+          `${create} --machine q35 --bios ovmf --efidisk0 ${main}:1,efitype=4m,pre-enrolled-keys=1`,
+          t.generation1,
+          create,
+          t.disks,
+          `qm disk import <VMID> '/mnt/pve/${HYPERV_STORAGE}/<NAME>/Virtual Hard Disks/<DISK>.vhdx' ${main} --target-disk sata0`,
+          'qm set <VMID> --boot order=sata0 && qm start <VMID>',
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'migrate.hyperv-after',
+    phase: 'operate',
+    when: (x) => fromHyperv(x.c),
+    build: (x) => {
+      const t = x.t['migrate.hyperv-after'];
+      const same = x.t['migrate.after'];
+      const ha = x.d.isCluster && x.c.cluster.haRequired;
+      return {
+        title: t.title,
+        detail: t.detail(x.c.migration.windows, ha, x.d.hasBackup),
+        commands: [
+          `qm set <VMID> --agent enabled=1 --onboot 1   ${same.agentComment}`,
+          ...(ha ? [`ha-manager add vm:<VMID> --state started   ${same.haComment}`] : []),
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'migrate.hyperv-finish',
+    phase: 'operate',
+    when: (x) => fromHyperv(x.c),
+    build: (x) => ({
+      title: x.t['migrate.hyperv-finish'].title,
+      detail: x.t['migrate.hyperv-finish'].detail(x.c.windows.vms > 0 || x.c.migration.windows),
+      commands: `pvesm remove ${HYPERV_STORAGE}`,
     }),
   },
   {

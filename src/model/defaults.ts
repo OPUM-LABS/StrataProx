@@ -13,6 +13,7 @@ import {
   DEFAULT_MIGRATION,
   DEFAULT_MONITORING,
   DEFAULT_POWER,
+  DEFAULT_WINDOWS,
   DEFAULT_REPORT,
   DEFAULT_ROOMS,
   type ProjectConfig,
@@ -128,6 +129,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
     report: structuredClone(DEFAULT_REPORT),
     migration: { ...DEFAULT_MIGRATION },
     power: { ...DEFAULT_POWER },
+    windows: { ...DEFAULT_WINDOWS },
     monitoring: { ...DEFAULT_MONITORING },
   };
 }

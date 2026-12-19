@@ -793,10 +793,10 @@ export const DEFAULT_NOTIFICATIONS: NotificationsConfig = {
 
 /** VMs that come from another platform (v1.20). Their data is the storage's planned data. */
 export const MigrationSchema = z.object({
-  source: z.enum(['none', 'vmware']).default('none'),
+  source: z.enum(['none', 'vmware', 'hyperv']).default('none'),
   /** How many VMs; 0 = not known yet. */
   vms: z.int().min(0).max(5000).default(0),
-  /** Speed of the line between the ESXi hosts and the new servers. */
+  /** Speed of the line between the old hosts and the new servers. */
   link: z.enum(['1G', '10G', '25G']).default('10G'),
   /** The VMs' disks are on vSAN, which the importer cannot read. */
   vsan: z.boolean().default(false),
@@ -810,6 +810,38 @@ export const DEFAULT_MIGRATION: MigrationConfig = {
   link: '10G',
   vsan: false,
   windows: true,
+};
+
+/** Licences and activation of the Windows Server VMs (v1.21, model/windowsLicensing.ts). */
+export const WindowsSchema = z.object({
+  /** Windows Server VMs; 0 = none. */
+  vms: z.int().min(0).max(5000).default(0),
+  /** `oem`: bought with the server, also as ROK; `subscription`: also with Software Assurance. */
+  channel: z.enum(['oem', 'volume', 'subscription']).default('volume'),
+  edition: z.enum(['standard', 'datacenter']).default('standard'),
+  /** What is counted; by VM only with `subscription`. */
+  basis: z.enum(['cores', 'vms']).default('cores'),
+  /** Most Windows VMs on one server at a time; 0 = all of them. */
+  maxPerServer: z.int().min(0).max(5000).default(0),
+  vcpusPerVm: z.int().min(1).max(256).default(4),
+  /** How the VMs are activated; OEM licences use the key on their sticker. */
+  activation: z.enum(['ad', 'kms', 'mak']).default('ad'),
+  calType: z.enum(['user', 'device']).default('user'),
+  cals: z.int().min(0).max(100_000).default(0),
+  rdsCals: z.int().min(0).max(100_000).default(0),
+});
+export type WindowsConfig = z.infer<typeof WindowsSchema>;
+export const DEFAULT_WINDOWS: WindowsConfig = {
+  vms: 0,
+  channel: 'volume',
+  edition: 'standard',
+  basis: 'cores',
+  maxPerServer: 0,
+  vcpusPerVm: 4,
+  activation: 'ad',
+  calType: 'user',
+  cals: 0,
+  rdsCals: 0,
 };
 
 /** Power supply and UPS (v1.20). */
@@ -856,6 +888,7 @@ export const REPORT_CHAPTERS = [
   'backup',
   'security',
   'migration',
+  'windows',
   'facts',
   'network',
   'addresses',
@@ -923,6 +956,8 @@ export const ProjectConfigSchema = z
     report: ReportSchema.default(() => structuredClone(DEFAULT_REPORT)),
     /** Added in v1.20 (defaults on load). */
     migration: MigrationSchema.default(() => ({ ...DEFAULT_MIGRATION })),
+    /** Added in v1.21 (defaults on load). */
+    windows: WindowsSchema.default(() => ({ ...DEFAULT_WINDOWS })),
     /** Added in v1.20 (defaults on load). */
     power: PowerSchema.default(() => ({ ...DEFAULT_POWER })),
     /** Added in v1.20 (defaults on load). */

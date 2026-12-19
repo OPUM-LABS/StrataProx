@@ -16,6 +16,7 @@ export const summary: Translation<typeof en> = {
     toleratedFailures: 'Tolerierte Ausfälle',
     perServer: 'Pro Server',
     guestRoom: 'Platz für Gäste',
+    windows: 'Windows Server',
     plannedLoad: 'Geplante Last',
     guestRam: 'Gast-RAM',
     vcpuRatio: 'vCPU pro Kern',
@@ -52,6 +53,8 @@ export const summary: Translation<typeof en> = {
     sshKeys: 'SSH nur mit Schlüsseln',
     syslog: (ip) => `Logs an ${ip}`,
     certAcme: 'Let’s-Encrypt-Zertifikat',
+    windows: (vms, edition, licences) =>
+      `${vms} VMs · ${edition}${licences ? ` · ${licences} Core-Lizenzen` : ''}`,
     certCustom: 'Zertifikat der eigenen CA',
     ups: (count, minutes) => `${count}× für ${minutes} Minuten bei voller Last`,
     monitoring: {

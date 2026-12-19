@@ -49,6 +49,7 @@ export interface ProjectState extends ProjectData {
   updateNotifications: (patch: Partial<Config['notifications']>) => void;
   updateMigration: (patch: Partial<Config['migration']>) => void;
   updatePower: (patch: Partial<Config['power']>) => void;
+  updateWindows: (patch: Partial<Config['windows']>) => void;
   updateMonitoring: (patch: Partial<Config['monitoring']>) => void;
   updateRooms: (patch: Partial<Config['rooms']>) => void;
   /** What the Documentation page was set to. */
@@ -176,6 +177,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           updateReport: (patch) => setConfig((c) => ({ ...c, report: { ...c.report, ...patch } })),
           updateMigration: (patch) =>
             setConfig((c) => ({ ...c, migration: { ...c.migration, ...patch } })),
+          updateWindows: (patch) =>
+            setConfig((c) => ({ ...c, windows: { ...c.windows, ...patch } })),
           updatePower: (patch) => setConfig((c) => ({ ...c, power: { ...c.power, ...patch } })),
           updateMonitoring: (patch) =>
             setConfig((c) => ({ ...c, monitoring: { ...c.monitoring, ...patch } })),

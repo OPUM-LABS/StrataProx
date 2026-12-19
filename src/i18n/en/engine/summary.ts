@@ -16,6 +16,7 @@ export const summary = {
     toleratedFailures: 'Tolerated failures',
     perServer: 'Per server',
     guestRoom: 'Room for guests',
+    windows: 'Windows Server',
     plannedLoad: 'Planned load',
     guestRam: 'Guest RAM',
     vcpuRatio: 'vCPU per core',
@@ -52,6 +53,8 @@ export const summary = {
     sshKeys: 'SSH with keys only',
     syslog: (ip: string) => `logs to ${ip}`,
     certAcme: 'Let’s Encrypt certificate',
+    windows: (vms: number, edition: string, licences: string | null) =>
+      `${vms} VMs · ${edition}${licences ? ` · ${licences} core licences` : ''}`,
     certCustom: 'certificate of the own CA',
     ups: (count: number, minutes: number) => `${count}× for ${minutes} minutes at full load`,
     monitoring: {

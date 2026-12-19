@@ -13,6 +13,7 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { LicensingSection } from './LicensingSection.tsx';
+import { WindowsSection } from './WindowsSection.tsx';
 import { RoomsSection } from './RoomsSection.tsx';
 
 /** The compute fields: 0 means "not specified" and shows as an empty field. */
@@ -116,6 +117,7 @@ export function ClusterStep() {
       </FormSection>
 
       <LicensingSection />
+      <WindowsSection />
     </>
   );
 }

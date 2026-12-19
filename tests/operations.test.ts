@@ -243,10 +243,10 @@ describe('the documents', () => {
 
   it('explain the move once there is one', () => {
     const c = sample('ceph-3-node');
-    expect(md(c, {})).not.toContain('Moving from VMware');
+    expect(md(c, {})).not.toContain('Moving the existing VMs');
     c.migration.source = 'vmware';
-    expect(md(c, {})).toContain('Moving from VMware');
-    expect(md(c, {}, 'de')).toContain('Umzug von VMware');
+    expect(md(c, {})).toContain('Moving the existing VMs');
+    expect(md(c, {}, 'de')).toContain('Umzug der bestehenden VMs');
   });
 
   it('hold the handover record only when asked for', () => {

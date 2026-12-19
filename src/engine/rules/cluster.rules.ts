@@ -1,3 +1,4 @@
+import { KMS_MIN_SERVERS, windowsLicensing } from '../../model/windowsLicensing.ts';
 import {
   computeSizing,
   formatGb,
@@ -283,6 +284,46 @@ export const clusterRules: Rule[] = [
           nodes: s.nodes,
           ha: s.ha,
         },
+      };
+    },
+  },
+  {
+    id: 'windows.kms-count',
+    category: 'operations',
+    step: 'cluster',
+    field: 'windows.activation',
+    docs: DOCS.kms,
+    evaluate: ({ config, t }) => {
+      const { vms, channel, activation } = config.windows;
+      const r = t.cluster['windows.kms-count'];
+      return vms > 0 && vms < KMS_MIN_SERVERS && channel !== 'oem' && activation === 'kms'
+        ? {
+            severity: 'warning',
+            title: r.title(vms),
+            detail: r.detail(KMS_MIN_SERVERS),
+            inputs: { vms },
+          }
+        : null;
+    },
+  },
+  {
+    id: 'windows.after-failure',
+    category: 'operations',
+    step: 'cluster',
+    field: 'windows.maxPerServer',
+    docs: DOCS.haRules,
+    evaluate: ({ config, t }) => {
+      const w = config.windows;
+      const lic = windowsLicensing(config);
+      if (!lic || lic.byVm || lic.servers < 2 || w.edition === 'datacenter') return null;
+      const left = lic.servers - 1;
+      if (lic.perServer * left >= w.vms) return null;
+      const r = t.cluster['windows.after-failure'];
+      return {
+        severity: 'warning',
+        title: r.title,
+        detail: r.detail(lic.perServer, w.vms, Math.ceil(w.vms / left)),
+        inputs: { vms: w.vms, perServer: lic.perServer, servers: lic.servers },
       };
     },
   },

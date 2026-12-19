@@ -69,6 +69,19 @@ export const cluster = {
     detail:
       'Corosync traffic and membership changes grow with every node. Beyond ~16 nodes use dedicated, redundant Corosync links on their own switches and consider splitting into several clusters.',
   },
+  'windows.kms-count': {
+    label: 'Enough Windows servers for KMS',
+    title: (vms: number) =>
+      `KMS does not activate with ${vms} Windows ${vms === 1 ? 'server' : 'servers'}`,
+    detail: (min: number) =>
+      `A KMS host activates servers only once ${min} of them have asked. Use activation through Active Directory, which has no such minimum, or a MAK. Accept this if an existing KMS host already serves enough.`,
+  },
+  'windows.after-failure': {
+    label: 'Windows licences also fit after a server failure',
+    title: 'Too few Windows licences when a server fails',
+    detail: (perServer: number, vms: number, needed: number) =>
+      `Each server is licensed for ${perServer} Windows VMs, but after a failure the others must run all ${vms}: at least ${needed} per server. Windows licences may not follow a VM for a short time.`,
+  },
   'compute.ram-fit': {
     label: 'Planned guest RAM fits the servers',
     titleNoFit: (planned: string, available: string) =>

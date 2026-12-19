@@ -192,7 +192,60 @@ export const wizard: Translation<typeof en> = {
     asOf: (date) =>
       `Listenpreise von proxmox.com, Stand ${date}, netto ohne MwSt. Aktuelle Preise:`,
     excluded:
-      'Nicht enthalten: Veeam, Gast-Betriebssysteme wie Windows Server und ein zweiter PBS für die Offsite-Kopie.',
+      'Nicht enthalten: Veeam, Windows Server (unten) und ein zweiter PBS für die Offsite-Kopie.',
+  },
+  windows: {
+    vms: 'Windows-Server-VMs',
+    maxPerServer: 'Höchstens gleichzeitig auf einem Server',
+    vcpusPerVm: 'vCPUs pro VM',
+    cals: 'CALs',
+    rdsCals: 'RDS-CALs',
+    hints: {
+      vms: '0 = keine. Nur Windows Server, nicht Windows 11.',
+      maxPerServer:
+        '0 = alle. Eine Grenze spart Lizenzen, du musst sie aber einhalten, z. B. mit HA-Regeln (Node Affinity).',
+      vcpusPerVm: 'Im Durchschnitt. Pro VM zählen mindestens 8.',
+      cals: 'Eine pro Benutzer oder Gerät. 0 = offen.',
+      rdsCals: 'Für Remotedesktops, zusätzlich.',
+    },
+    channel: 'Art der Lizenz',
+    channels: {
+      oem: {
+        label: 'OEM / ROK',
+        description: 'Mit dem Server gekauft und an ihn gebunden. Schlüssel auf einem Aufkleber.',
+      },
+      volume: { label: 'Volumenlizenz', description: 'Einmal gekauft, ohne Software Assurance.' },
+      subscription: { label: 'Abo oder SA', description: 'Erlaubt auch das Zählen nach VM.' },
+    },
+    licences: 'Core-Lizenzen',
+    basis: 'Gezählt nach',
+    bases: { cores: 'Physischen Kernen', vms: 'VM' },
+    basisNote: 'Nach VM gezählt dürfen die Lizenzen innerhalb des Clusters mit der VM umziehen.',
+    edition: 'Edition',
+    cheaper: (from) =>
+      `Nach dem US-Listenpreis von Microsoft ist Datacenter ab ${from} Windows-VMs pro Server günstiger. Es deckt beliebig viele ab.`,
+    noCores: 'Gib oben die Kerne pro CPU ein, um die Anzahl Lizenzen zu erhalten.',
+    total: (n) => `${n} Core-Lizenzen`,
+    byStandard: (servers, cores, sets, vms) =>
+      `${servers} Server × ${cores} Kerne × ${sets}: Standard deckt zwei VMs ab, sooft alle Kerne lizenziert sind, und ${servers === 1 ? `hier laufen ${vms}` : `auf jedem Server können bis zu ${vms} laufen`}.`,
+    byDatacenter: (servers, cores) => `${servers} Server × ${cores} Kerne, für beliebig viele VMs.`,
+    byVm: (vms, cores) => `${vms} VMs × ${cores} virtuelle Kerne.`,
+    activation: 'Aktivierung',
+    activations: {
+      ad: {
+        label: 'Active Directory',
+        description: 'Server in der Domäne aktivieren sich selbst.',
+      },
+      kms: { label: 'KMS-Host', description: 'Auch ohne Domäne. Braucht mindestens 5 Server.' },
+      mak: { label: 'MAK', description: 'Jede VM einmal bei Microsoft. Gut für wenige.' },
+    },
+    access: 'Zugriffslizenzen (CAL)',
+    calType: 'Pro',
+    calTypes: { user: 'Benutzer', device: 'Gerät' },
+    disclaimer:
+      'Eine Planungshilfe: Es gilt dein Vertrag mit Microsoft. Lass dir die Zahlen vom Händler bestätigen.',
+    guide: 'Windows Server 2025',
+    virtualGuide: 'Virtuelle Umgebungen',
   },
   ipPlan: {
     title: 'IP-Plan',
@@ -367,6 +420,7 @@ export const wizard: Translation<typeof en> = {
       ha: 'Hochverfügbarkeit (HA)',
       compute: 'CPU & RAM',
       licensing: 'Lizenzen & Kosten',
+      windows: 'Windows-Server-Lizenzen',
       install: 'Installationsstand',
       ports: 'Netzwerkports',
       switches: 'Switches',
@@ -404,6 +458,7 @@ export const wizard: Translation<typeof en> = {
       migration: 'Woher kommen die VMs?',
       compute: 'Wie viel passt auf die Server?',
       licensing: 'Welche Proxmox-Subskription, und was kostet sie?',
+      windows: 'Laufen hier VMs mit Windows Server, und welche Lizenzen brauchen sie?',
     },
   },
   portLayout: {
@@ -656,6 +711,10 @@ export const wizard: Translation<typeof en> = {
       source: 'Herkunft der VMs',
       sources: {
         none: { label: 'Neue VMs', description: 'Es muss nichts umziehen.' },
+        hyperv: {
+          label: 'Von Hyper-V',
+          description: 'Dort exportiert, die Disks hier importiert, Gruppe für Gruppe.',
+        },
         vmware: {
           label: 'Von VMware',
           description: 'Umzug mit dem Import von Proxmox VE, Gruppe für Gruppe.',
@@ -663,7 +722,7 @@ export const wizard: Translation<typeof en> = {
       },
       vms: 'Anzahl VMs',
       vmsHint: '0 = noch nicht bekannt.',
-      link: 'Leitung zu den ESXi-Hosts',
+      link: 'Leitung zu den alten Hosts',
       data: (tb, hours) =>
         `${tb} TB brauchen über diese Leitung mindestens ${hours} Stunden; in der Praxis deutlich mehr.`,
       noData:

@@ -27,13 +27,16 @@ export function MigrationSection() {
         label={m.source}
         hideLabel
         variant="cards"
-        columns={2}
+        columns={3}
         value={migration.source}
         onChange={(source) => update({ source })}
-        options={(['none', 'vmware'] as const).map((v) => ({ value: v, ...m.sources[v] }))}
+        options={(['none', 'vmware', 'hyperv'] as const).map((v) => ({
+          value: v,
+          ...m.sources[v],
+        }))}
       />
-      {migration.source === 'vmware' && (
-        <SubPanel title={m.sources.vmware.label}>
+      {migration.source !== 'none' && (
+        <SubPanel title={m.sources[migration.source].label}>
           <PanelRow
             cols={2}
             note={
@@ -68,15 +71,17 @@ export function MigrationSection() {
               }))}
             />
           </PanelRow>
-          <PanelRow cols={1}>
-            <Toggle
-              field="migration.vsan"
-              label={m.vsan}
-              description={m.vsanDescription}
-              checked={migration.vsan}
-              onChange={(vsan) => update({ vsan })}
-            />
-          </PanelRow>
+          {migration.source === 'vmware' && (
+            <PanelRow cols={1}>
+              <Toggle
+                field="migration.vsan"
+                label={m.vsan}
+                description={m.vsanDescription}
+                checked={migration.vsan}
+                onChange={(vsan) => update({ vsan })}
+              />
+            </PanelRow>
+          )}
           <PanelRow cols={1}>
             <Toggle
               field="migration.windows"

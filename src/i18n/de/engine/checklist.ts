@@ -59,6 +59,23 @@ export const checklist: Translation<typeof en> = {
     supply: (n, ups) => `Netzteil ${n} von jedem Gerät -> ${ups}`,
     mains: 'Netzteil 2 von jedem Gerät -> Stromnetz',
   },
+  'prep.windows-licences': {
+    title: 'Windows-Server-Lizenzen bestellen',
+    open: 'Die Anzahl der Core-Lizenzen ist offen: zuerst die Kerne pro CPU eintragen.',
+    order: (total, datacenter) =>
+      `${total} Core-Lizenzen für Windows Server ${datacenter ? 'Datacenter' : 'Standard'}; die Stückliste zeigt, wie sie gezählt sind.`,
+    byVm: 'Nach VM gezählt dürfen die Lizenzen innerhalb des Clusters mit ihrer VM umziehen.',
+    perServer: (vms, limited) =>
+      `**Jeder Server braucht eigene Lizenzen**, denn VMs ziehen um, und eine Lizenz darf nur alle 90 Tage den Server wechseln.${vms === null ? '' : ` Jeder ist für ${vms} Windows-VMs gleichzeitig lizenziert.${limited ? ' Diese Grenze einhalten, zum Beispiel mit HA-Regeln (Node Affinity).' : ''}`}`,
+    channels: {
+      oem: 'OEM- und ROK-Lizenzen gehören zu dem Server, mit dem sie gekauft wurden: pro Server und beim selben Hersteller bestellen und die Aufkleber aufbewahren. Auf einen Ersatzserver ziehen sie nicht um, ausser Software Assurance kam innert 90 Tagen nach dem Kauf dazu.',
+      volume:
+        'Lizenzen ohne Software Assurance gelten für diese Version und ältere, nicht für die nächste.',
+      subscription:
+        'Bei Abonnement oder Software Assurance das Verlängerungsdatum notieren: Die Rechte enden damit.',
+    },
+    cals: 'Jeder Benutzer oder jedes Gerät, das einen Windows-Server nutzt, braucht zudem eine CAL, in der Version des Servers oder neuer; für Remotedesktops kommt eine RDS-CAL dazu. Die Zahlen vom Händler schriftlich bestätigen lassen.',
+  },
   'prep.virtualization': {
     title: (iommu: boolean) =>
       `CPU-Virtualisierung (VT-x/AMD-V)${iommu ? ' und IOMMU (VT-d/AMD-Vi)' : ''} im BIOS aktivieren`,
@@ -730,15 +747,35 @@ export const checklist: Translation<typeof en> = {
     testComment: '# mailt den aktuellen Zustand als Test',
   },
 
+  'operate.windows-activation': {
+    title: 'Die Windows-Server aktivieren',
+    ways: {
+      oem: 'Vom Medium des Herstellers installieren und den Schlüssel auf dem Aufkleber des Servers verwenden, auf dem die VM läuft. Manche dieser Medien prüfen den Hersteller und brechen in einer VM ab: Proxmox VE kann der VM den Hersteller des echten Servers zeigen (VM → Options → SMBIOS settings). Das ist nur auf dem Server richtig, mit dem die Lizenz kam.',
+      mak: 'Jede VM aktiviert sich einmal bei Microsoft, über das Internet oder per Telefon. Der Schlüssel hat eine begrenzte Anzahl Aktivierungen; eine wiederhergestellte oder kopierte VM kann eine weitere verbrauchen.',
+      kms: 'Ein oder zwei Windows-Server werden zum KMS-Host und erneuern die anderen, die sich mindestens alle 180 Tage melden. Er aktiviert Server erst, wenn 5 angefragt haben. TCP 1688 zu ihm erlauben und ihn nicht aus dem Internet erreichbar machen.',
+      ad: 'Server in der Domäne aktivieren sich selbst, solange sie mindestens alle 180 Tage einen Domänencontroller erreichen. Server ausserhalb der Domäne brauchen einen KMS-Host oder einen MAK.',
+    },
+    avma: 'Die automatische Aktivierung durch den Host (AVMA) geht nur mit Hyper-V, nicht mit Proxmox VE.',
+    sticker: 'SCHLUESSEL-AUF-DEM-AUFKLEBER',
+    host: '# auf dem KMS-Host, in der PowerShell',
+    dc: '# auf einem Domänencontroller, in der PowerShell',
+    kmsTool: '# KMS wählen, den KMS-Host-Schlüssel des Vertrags eingeben',
+    adTool:
+      '# Active Directory-Based Activation wählen, den KMS-Host-Schlüssel des Vertrags eingeben',
+    everyVm:
+      '# in einer VM, die sich nicht selbst aktiviert; GVLK = der öffentliche Schlüssel ihrer Edition aus der Liste von Microsoft',
+    check: '# zeigt, ob sie aktiviert ist',
+    dns: '# muss den KMS-Host nennen',
+  },
   'migrate.inventory': {
-    title: 'VMware: VMs auflisten und Reihenfolge planen',
+    title: (from) => `${from}: VMs auflisten und Reihenfolge planen`,
     detail: (vms) =>
       `Eine Zeile pro VM${vms ? ` (${vms} geplant)` : ''}. Die Netzwerkeinstellungen jetzt notieren: Der Netzwerkadapter ändert sich, und sie müssen neu eingetragen werden. VMs, die voneinander abhängen, ziehen am selben Abend um; mit den unwichtigen beginnen, Datenbanken und Domänencontroller zuletzt.`,
     listing: 'Liste der VMs',
     columns: [
       'VM',
       'System',
-      'Firmware (BIOS/UEFI)',
+      'Firmware (BIOS/UEFI) oder Generation (1/2)',
       'Disks (GB)',
       'IP, VLAN',
       'hängt ab von',
@@ -762,7 +799,7 @@ export const checklist: Translation<typeof en> = {
     listComment: '# zeigt die VMs, die sich importieren lassen',
   },
   'migrate.pilot': {
-    title: 'VMware: eine unwichtige VM zum Test umziehen',
+    title: (from) => `${from}: eine unwichtige VM zum Test umziehen`,
     detail: (backup) =>
       `Mit ihr jeden Schritt machen, bis sich jemand an ihr anmeldet, und die Zeit messen. Prüfen, dass sie startet (BIOS bleibt SeaBIOS, UEFI wird OVMF), ihr Netzwerk hat${backup ? ', im nächsten Backup ist und sich wiederherstellen lässt' : ''}. Erst dann die Termine für die anderen festlegen.`,
   },
@@ -785,6 +822,39 @@ export const checklist: Translation<typeof en> = {
       'Die alten VMs ausgeschaltet lassen, aber nicht löschen: mindestens zwei Wochen und bis jede umgezogene VM einmal aus einem neuen Backup wiederhergestellt wurde. Danach hier die Quelle entfernen, die alten Disks löschen und die VMware-Lizenzen kündigen; die Kündigungsfrist beachten. Die alte Backup-Software wird vielleicht noch gebraucht, um alte Backups zu lesen.',
   },
 
+  'migrate.hyperv-prepare': {
+    title: 'Hyper-V: jede VM vorbereiten',
+    detail: (windows) =>
+      `Ein letztes Backup machen und alle Prüfpunkte löschen; warten, bis Hyper-V sie zusammengeführt hat, sonst fehlen der Disk die neusten Daten. Die Generation notieren: 1 startet mit BIOS, 2 mit UEFI. Ein virtuelles TPM kommt nicht mit: die Wiederherstellungsschlüssel bereithalten (BitLocker) oder die Disk-Verschlüsselung in der VM aussetzen. Abgeschirmte VMs lassen sich so nicht umziehen.${windows ? ' Unter Windows die VirtIO-Treiber installieren und feste IP-Adressen entfernen. Windows-VMs, die der Host aktiviert (AVMA), verlieren ihre Aktivierung: einen Schlüssel bereithalten.' : ''}`,
+    where: '# auf dem Hyper-V-Host, in der PowerShell als Administrator',
+    checkpoints: '# muss leer sein',
+  },
+  'migrate.hyperv-connect': {
+    title: 'Hyper-V: eine Freigabe für die exportierten VMs',
+    detail:
+      'Proxmox VE hat keinen Import für Hyper-V: Jede VM wird in einen Ordner exportiert, und ihre Disks werden von dort über das Netzwerk gelesen. Der Ordner braucht mindestens Platz für die grösste VM; er darf auf irgendeinem Windows-Server liegen. Einem eigenen Benutzer Zugriff geben, nur für den Umzug.',
+    onHyperv: '# auf dem Hyper-V-Host, in der PowerShell als Administrator',
+    onServer: '# auf einem Proxmox-VE-Server; fragt nach dem Passwort',
+  },
+  'migrate.hyperv-waves': {
+    title: 'Hyper-V: die VMs gruppenweise umziehen',
+    detail: (hours) =>
+      `Pro VM: herunterfahren und exportieren, eine leere VM mit derselben Firmware anlegen, jede Disk importieren und starten. Die VM steht vom Export bis zum Start still.${hours ? ` Allein die Leitung braucht für alle Daten mindestens ${hours} Stunden, und der Export kommt dazu.` : ' Die Daten werden zweimal kopiert, beim Export und beim Import.'} Weitere Disks kommen an sata1, sata2 und so weiter. Startet sie in die UEFI-Shell, ihre Boot-Datei im UEFI-Menü eintragen (Esc beim Start → Boot Maintenance Manager). **Eine VM nie auf beiden Seiten laufen lassen.** Der Weg zurück: in Proxmox VE herunterfahren und in Hyper-V starten; was sich seither geändert hat, ist verloren.`,
+    onHyperv: '# auf dem Hyper-V-Host, in der PowerShell als Administrator',
+    generation2: '# auf einem Proxmox-VE-Server: Generation 2 (UEFI)',
+    generation1: '# oder Generation 1 (BIOS)',
+    disks: '# danach für beide; BRIDGE oben ist die Bridge oder das VNet ihres Netzes',
+  },
+  'migrate.hyperv-after': {
+    title: 'Hyper-V: jede VM fertigstellen',
+    detail: (windows, ha, backup) =>
+      `Die Netzwerkeinstellungen neu eintragen; der Adapter hat einen neuen Namen und eine neue MAC-Adresse (DHCP-Reservierungen anpassen). Den QEMU Guest Agent installieren.${windows ? ' Windows: sobald es läuft, die Disk von SATA auf VirtIO umstellen; vorher eine kleine VirtIO-Disk hinzufügen, damit Windows den Treiber lädt. Die Aktivierung prüfen.' : ''}${ha ? ' Die VM zu HA hinzufügen.' : ''}${backup ? ' Prüfen, dass sie im nächsten Backup ist.' : ''} Jemanden, der sie benutzt, bestätigen lassen, dass sie funktioniert, und dann ihren Export löschen.`,
+  },
+  'migrate.hyperv-finish': {
+    title: 'Hyper-V: die alte Umgebung abschalten',
+    detail: (windows) =>
+      `Die alten VMs ausgeschaltet lassen, aber nicht löschen: mindestens zwei Wochen und bis jede umgezogene VM einmal aus einem neuen Backup wiederhergestellt wurde. Danach die Freigabe hier und auf dem Hyper-V-Host samt Benutzer entfernen und die alten Disks löschen.${windows ? ' Die Windows-Lizenzen der alten Hosts dürfen auf den neuen Servern genutzt werden, wenn es keine OEM-Lizenzen sind und sie in den letzten 90 Tagen nicht umgezogen sind.' : ''} Die alte Backup-Software wird vielleicht noch gebraucht, um alte Backups zu lesen.`,
+  },
   'operate.firewall-on': {
     title: 'Firewall einschalten',
     detail:

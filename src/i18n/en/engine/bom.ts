@@ -59,6 +59,17 @@ export const bom = {
   upsReason: (minutes: number) => `${minutes} minutes at full load`,
   upsCard: 'Network card for the UPS (SNMP)',
   upsCardReason: 'tells the servers when to shut down; one per UPS',
+  windowsCores: (edition: string) => `Windows Server 2025 ${edition}, core licence`,
+  windowsOpen: (edition: string) => `Windows Server 2025 ${edition}, number of core licences open`,
+  windowsOpenReason: 'the cores per CPU are not entered',
+  windowsByCore: (servers: number, cores: number, sets: number) =>
+    `${servers} × ${cores} cores${sets > 1 ? ` × ${sets}, once per two VMs` : ''}; sold in packs of 2 and 16`,
+  windowsByVm: (vms: number, cores: number) =>
+    `${vms} VMs × ${cores} virtual cores; needs a subscription or Software Assurance`,
+  cal: (type: 'user' | 'device', rds: boolean): string =>
+    `Windows Server 2025 ${rds ? 'RDS ' : ''}CAL, ${type === 'user' ? 'user' : 'device'}`,
+  calReason: 'one per user or device that uses a Windows server',
+  rdsReason: 'for remote desktops, in addition to the CAL',
   qdevice: 'QDevice host',
   qdeviceReason: 'tie-break vote; any small Linux machine outside the cluster',
   pbs: 'Proxmox Backup Server',

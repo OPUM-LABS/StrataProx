@@ -31,7 +31,9 @@ the server room) and can be installed as an app.
   plan) as Word, PDF or Markdown, or copied with its formatting for OneNote. An optional security
   concept lists what is planned, what is open and what the organisation must settle, with references
   to ISO 27001, BSI IT-Grundschutz, NIS2 or the Swiss data protection law (no proof of compliance).
-- **Moving from VMware, UPS, monitoring and handover:** steps for moving existing VMs group by group,
+- **Windows Server licences:** core licences for every server a VM can move to, OEM/ROK, CALs and the
+  activation by Active Directory, KMS or MAK.
+- **Moving from VMware or Hyper-V, UPS, monitoring and handover:** steps for moving existing VMs group by group,
   the size of the UPS and a shutdown before its battery is empty, read access or figures for a
   monitoring system, and a handover record to fill in and sign.
 - **Export:** all files as a ZIP, JSON project files and links.

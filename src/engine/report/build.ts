@@ -45,7 +45,8 @@ import {
 import { addressRange, allNodes } from '../networkRenderer.ts';
 import { qdeviceGuide } from '../qdeviceGuide.ts';
 import { evaluate, type Evaluation } from '../rulesEngine.ts';
-import { leastHours, migrates } from '../migration.ts';
+import { windowsLicensing } from '../../model/windowsLicensing.ts';
+import { fromVmware, leastHours, migrates, SOURCE_NAME } from '../migration.ts';
 import { ORG_TOPICS, reference, securityConcept } from '../securityConcept.ts';
 import { summaryFacts } from '../summaryFacts.ts';
 import { switchCount } from '../switchFailure.ts';
@@ -68,6 +69,7 @@ const OVERVIEW: ReportChapter[] = [
   'backup',
   'security',
   'migration',
+  'windows',
   'risks',
   'parts',
   'costs',
@@ -205,6 +207,7 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
   backup,
   security,
   migration,
+  windows,
   handover,
   facts: ({ config, plan, locale }) =>
     // Prices have a chapter of their own, so that one switch decides about them.
@@ -449,7 +452,43 @@ function security({ config, plan, evaluation, locale }: Context): Block[] {
   ];
 }
 
-/** The move from VMware, for the people whose systems move. */
+/** Windows Server licences: how many, how they are counted and what they allow. */
+function windows({ config, locale }: Context): Block[] {
+  const lic = windowsLicensing(config);
+  if (!lic) return [];
+  const M = MESSAGES[locale];
+  const t = M.engine.report.windows;
+  const w = config.windows;
+  return [
+    text(t.intro),
+    table(undefined, [
+      [t.vms, w.vms],
+      [t.edition, `Windows Server 2025 ${w.edition === 'datacenter' ? 'Datacenter' : 'Standard'}`],
+      [t.channel, t.channels[w.channel]],
+      [t.licences, lic.total === null ? t.open : M.common.num(String(lic.total))],
+      [
+        t.counted,
+        lic.byVm
+          ? t.byVm(w.vms, Math.max(8, w.vcpusPerVm))
+          : lic.cores === null
+            ? t.open
+            : t.byCore(lic.servers, lic.cores, lic.sets),
+      ],
+      [t.activation, t.activations[w.channel === 'oem' ? 'oem' : w.activation]],
+      [t.cals, w.cals ? `${w.cals} (${t.calTypes[w.calType]})` : t.open],
+      ...(w.rdsCals ? [[t.rds, `${w.rdsCals} (${t.calTypes[w.calType]})`]] : []),
+    ]),
+    ...(lic.byVm
+      ? [text(t.movesByVm)]
+      : lic.servers > 1
+        ? [text(t.moves(w.edition === 'datacenter' ? null : lic.perServer))]
+        : []),
+    ...(w.channel === 'oem' ? [text(t.oem)] : []),
+    note(t.disclaimer),
+  ];
+}
+
+/** The move from VMware or Hyper-V, for the people whose systems move. */
 function migration({ config, locale }: Context): Block[] {
   if (!migrates(config)) return [];
   const M = MESSAGES[locale];
@@ -457,7 +496,7 @@ function migration({ config, locale }: Context): Block[] {
   const tb = plannedDataTb(config);
   const hours = leastHours(config);
   return [
-    text(t.intro),
+    text(t.intro(SOURCE_NAME[config.migration.source])),
     table(undefined, [
       [t.vms, config.migration.vms || t.open],
       [t.data, tb === null ? t.open : M.common.num(formatTb(tb))],
@@ -465,7 +504,7 @@ function migration({ config, locale }: Context): Block[] {
         ? []
         : [[t.time, t.timeText(M.common.num(hours < 10 ? hours.toFixed(1) : hours.toFixed(0)))]]),
     ]),
-    ...(config.migration.vsan ? [note(t.vsan)] : []),
+    ...(fromVmware(config) && config.migration.vsan ? [note(t.vsan)] : []),
     heading(2, t.stepsTitle),
     list([...t.steps]),
     text(t.downtime),
@@ -492,6 +531,7 @@ function handover(c: Context): Block[] {
     ...(config.security.admins.length ? [t.given.accounts] : []),
     ...(plan.derived.usesPbs && config.backup.encrypt ? [t.given.backupKey] : []),
     ...(licences ? [t.given.licences] : []),
+    ...(config.windows.vms ? [t.given.windows] : []),
     t.given.routines,
     t.given.contacts,
   ];

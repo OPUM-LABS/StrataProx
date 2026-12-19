@@ -688,10 +688,12 @@ Decisions:
 3. ✅ **Monitoring.** _Done (2026-12-19):_ figures sent to InfluxDB or Graphite, or a read-only API token for Zabbix, Checkmk, PRTG; a list of what to watch that follows the plan. [`monitoring.ts`](src/engine/monitoring.ts).
 4. ✅ **Handover record.** _Done (2026-12-19):_ optional chapter, off by default: the plan's checks (ticked ones filled in), open points and accepted risks, what is handed over, signatures.
 
-## Open ideas
+**v1.21: Windows Server licences and moving from Hyper-V** (asked 2026-12-19, done 2026-12-20).
 
-- **Windows Server licensing** (asked 2026-12-19, for later): cover Windows Server guests next to the Proxmox subscriptions: per-core licences and how many VMs they allow on every server a VM can move to, CALs, OEM/ROK versions (bound to the server's vendor) and activation by KMS, AD or MAK. To check in Microsoft's current terms first.
-- **Moving from Hyper-V** (asked 2026-12-19, for later): a second source next to VMware (`migration.source`), with its own steps.
+1. ✅ **Windows Server licences.** _Done (2026-12-20):_ [`windowsLicensing.ts`](src/model/windowsLicensing.ts) counts the core licences (every core, at least 8 per CPU and 16 per server; Standard covers two VMs each time) for every server a VM can move to, or by VM with a subscription or Software Assurance. Also OEM/ROK, CALs and RDS CALs, activation by Active Directory, KMS, MAK or the sticker. Warnings: fewer than 5 servers for KMS, and too few licences after a server failure. Rules read from Microsoft's guides on 2026-12-20; no prices, only from how many VMs on Datacenter is cheaper by US list price.
+2. ✅ **Moving from Hyper-V.** _Done (2026-12-20):_ `migration.source = 'hyperv'`: export to a share, new VM by generation, `qm disk import`. Proxmox has no importer for it. Not tested on real servers yet.
+
+## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.
 

@@ -67,6 +67,18 @@ export const cluster: Translation<typeof en> = {
     detail:
       'Corosync-Verkehr und Mitgliedschaftsänderungen wachsen mit jedem Knoten. Ab etwa 16 Knoten eigene, redundante Corosync-Links auf eigenen Switches nutzen und eine Aufteilung in mehrere Cluster erwägen.',
   },
+  'windows.kms-count': {
+    label: 'Genug Windows-Server für KMS',
+    title: (vms) => `KMS aktiviert mit ${vms} Windows-${vms === 1 ? 'Server' : 'Servern'} nicht`,
+    detail: (min) =>
+      `Ein KMS-Host aktiviert Server erst, wenn ${min} davon angefragt haben. Nutze die Aktivierung über Active Directory, die kein solches Minimum kennt, oder einen MAK. Akzeptiere das, wenn ein vorhandener KMS-Host schon genug bedient.`,
+  },
+  'windows.after-failure': {
+    label: 'Windows-Lizenzen reichen auch nach einem Serverausfall',
+    title: 'Zu wenige Windows-Lizenzen, wenn ein Server ausfällt',
+    detail: (perServer, vms, needed) =>
+      `Jeder Server ist für ${perServer} Windows-VMs lizenziert, nach einem Ausfall müssen die übrigen aber alle ${vms} betreiben: mindestens ${needed} pro Server. Windows-Lizenzen dürfen einer VM nicht kurzfristig folgen.`,
+  },
   'compute.ram-fit': {
     label: 'Geplanter Gast-RAM passt auf die Server',
     titleNoFit: (planned, available) => `${planned} Gast-RAM passen nicht (${available} verfügbar)`,

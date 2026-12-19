@@ -61,6 +61,17 @@ export const bom: Translation<typeof en> = {
   upsReason: (minutes) => `${minutes} Minuten bei voller Last`,
   upsCard: 'Netzwerkkarte für die USV (SNMP)',
   upsCardReason: 'sagt den Servern, wann sie herunterfahren; eine pro USV',
+  windowsCores: (edition) => `Windows Server 2025 ${edition}, Core-Lizenz`,
+  windowsOpen: (edition) => `Windows Server 2025 ${edition}, Anzahl Core-Lizenzen offen`,
+  windowsOpenReason: 'die Kerne pro CPU sind nicht eingetragen',
+  windowsByCore: (servers, cores, sets) =>
+    `${servers} × ${cores} Kerne${sets > 1 ? ` × ${sets}, einmal pro zwei VMs` : ''}; erhältlich in Paketen zu 2 und 16`,
+  windowsByVm: (vms, cores) =>
+    `${vms} VMs × ${cores} virtuelle Kerne; braucht ein Abonnement oder Software Assurance`,
+  cal: (type, rds) =>
+    `Windows Server 2025 ${rds ? 'RDS-' : ''}CAL, ${type === 'user' ? 'Benutzer' : 'Gerät'}`,
+  calReason: 'eine pro Benutzer oder Gerät, das einen Windows-Server nutzt',
+  rdsReason: 'für Remotedesktops, zusätzlich zur CAL',
   qdevice: 'QDevice-Host',
   qdeviceReason: 'Tie-Break-Stimme; jede kleine Linux-Maschine außerhalb des Clusters',
   pbs: 'Proxmox Backup Server',

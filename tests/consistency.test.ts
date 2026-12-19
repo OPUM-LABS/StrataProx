@@ -135,7 +135,7 @@ function randomConfig(seed: number): ProjectConfig {
     connection: pick(['network', 'usb']),
     serverWatts: pick([0, 450]),
   });
-  Object.assign(c.migration, { source: pick(['none', 'vmware']), vsan: chance(0.3) });
+  Object.assign(c.migration, { source: pick(['none', 'vmware', 'hyperv']), vsan: chance(0.3) });
   if (chance(0.5))
     Object.assign(c.rooms, {
       servers: Array.from({ length: n }, () => pick(['a', 'b'])),
