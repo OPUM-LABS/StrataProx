@@ -61,6 +61,7 @@ export const report = {
         `The data is stored ${copies} times, on different servers, without a separate storage system.`,
       zfsCluster:
         'Each server stores the data on its own disks and regularly copies it to another server.',
+      localCluster: 'Each server stores the data of its virtual machines on its own disks only.',
       zfsSingle: 'The data is stored on the server’s own disks.',
       san: 'The data is stored on a central storage system (SAN) that all servers use.',
       nas: 'The data is stored on a central file storage (NAS) that all servers use.',
@@ -91,12 +92,16 @@ export const report = {
     roomUnknown: 'This needs enough free memory on the other servers.',
     serverManual:
       'The virtual machines of this server stop. They are started on another server by hand.',
+    serverLocal:
+      'The virtual machines of this server stop until it is repaired, or are restored from the backup on another server.',
     serverStop:
       'The remaining servers cannot take over everything: some or all systems stop until the server is repaired.',
     replicaLoss: 'Changes made since the last copy, usually a few minutes, are lost.',
     localDisks: (names: string) =>
       `Virtual machines on the server’s own extra storage (${names}) stay off until it is back.`,
     dataDisk: 'One data disk',
+    dataDiskLocal:
+      'The virtual machines on this disk stop. The disk is replaced and they are restored from the backup; changes since then are lost. A hardware RAID avoids this.',
     dataDiskPool:
       'No data is lost, because the other disks of the server hold it as well. The disk is replaced while everything keeps running.',
     dataDiskText:

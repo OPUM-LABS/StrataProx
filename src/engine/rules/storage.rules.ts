@@ -338,6 +338,59 @@ export const storageRules: Rule[] = [
         : null,
   },
   {
+    id: 'storage.local-ha',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.primary',
+    docs: DOCS.storageTypes,
+    evaluate: ({ config, d, t }) =>
+      config.storage.primary === 'local' && d.isCluster && config.cluster.haRequired
+        ? {
+            severity: 'critical',
+            title: t.storage['storage.local-ha'].title,
+            detail: t.storage['storage.local-ha'].detail,
+            inputs: {},
+          }
+        : null,
+  },
+  {
+    id: 'storage.local-single',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.primary',
+    docs: DOCS.storageTypes,
+    evaluate: ({ config, d, t }) =>
+      // With HA, storage.local-ha says it.
+      config.storage.primary === 'local' && d.isCluster && !config.cluster.haRequired
+        ? {
+            severity: 'info',
+            title: t.storage['storage.local-single'].title,
+            detail: t.storage['storage.local-single'].detail,
+            inputs: {},
+          }
+        : null,
+  },
+  {
+    id: 'storage.local-zfs-boot',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.local.type',
+    docs: DOCS.storageTypes,
+    evaluate: ({ config: { storage, meta }, t }) =>
+      storage.primary === 'local' &&
+      storage.local.type === 'lvm-thin' &&
+      storage.local.place === 'system' &&
+      storage.bootDisk === 'zfs-mirror' &&
+      !meta.running
+        ? {
+            severity: 'warning',
+            title: t.storage['storage.local-zfs-boot'].title,
+            detail: t.storage['storage.local-zfs-boot'].detail,
+            inputs: { bootDisk: storage.bootDisk },
+          }
+        : null,
+  },
+  {
     id: 'storage.capacity',
     category: 'storage',
     step: 'storage',
@@ -653,7 +706,7 @@ export const storageRules: Rule[] = [
     docs: DOCS.storageTypes,
     evaluate: ({ config, d, t }) => {
       if (!d.isCluster || !config.cluster.haRequired) return null;
-      const local = planStorages(config).filter((p) => isLocal(p) && holdsDisks(p));
+      const local = planStorages(config).filter((p) => !p.main && isLocal(p) && holdsDisks(p));
       if (!local.length) return null;
       const ids = local.map((p) => p.id).join(', ');
       return {

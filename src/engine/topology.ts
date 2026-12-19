@@ -43,7 +43,7 @@ import {
   switchedStorages,
   switchesOf,
 } from './switchFailure.ts';
-import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
+import { hasCeph, onEthernet, planStorages, isLocal } from '../model/extraStorage.ts';
 
 /**
  * Layout model for the live topology diagram. Pure: positions are computed here (and
@@ -1371,18 +1371,14 @@ export function buildTopology(
     });
     if (pathExtras.length) y += 8;
   }
-  for (const p of storages.filter((x) => x.kind === 'local-zfs' || x.kind === 'local-lvm')) {
+  for (const p of storages.filter(isLocal)) {
     boxes.push({
-      id: `extra-${p.index}`,
+      id: p.main ? 'local-label' : `extra-${p.index}`,
       x: PAD,
       y,
       w: W - 2 * PAD,
       h: 0,
-      title: t.extraLocal(
-        p.id,
-        ex.kinds[p.kind as 'local-zfs' | 'local-lvm'],
-        p.content.map((c) => ex.contents[c]).join(', '),
-      ),
+      title: t.extraLocal(p.id, ex.kinds[p.kind], p.content.map((c) => ex.contents[c]).join(', ')),
       tone: 'muted',
       steps: ['storage'],
     });

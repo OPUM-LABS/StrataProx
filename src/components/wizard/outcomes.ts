@@ -104,6 +104,8 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
   } else if (storage.primary === 'zfs-replication' && d.isCluster) {
     primary.push({ tone: 'neutral', text: o.replicationCopies });
     if (cluster.haRequired) primary.push({ tone: 'warn', text: o.replicationLoss });
+  } else if (storage.primary === 'local') {
+    if (d.isCluster) primary.push({ tone: 'warn', text: o.localDown });
   } else if (storage.primary === 'shared-block' || storage.primary === 'shared-file') {
     primary.push({ tone: 'neutral', text: o.sharedSpof });
   }

@@ -150,11 +150,25 @@ function kindOf(s: Section): ExtraKind | null {
     case 'nfs':
     case 'cifs':
       return 'shared-file';
+    case 'dir':
+    case 'btrfs':
+      // A shared directory is mounted by other means (e.g. a cluster file system).
+      return s.props.shared === '1' ? null : 'local-dir';
     default:
       return null;
   }
 }
-const MAIN_KINDS: ExtraKind[] = ['ceph', 'shared-block', 'shared-file', 'local-zfs'];
+/** What the guests are on decides; between equals, in this order. */
+const MAIN_KINDS: ExtraKind[] = [
+  'ceph',
+  'shared-block',
+  'shared-file',
+  'local-zfs',
+  'local-lvm',
+  'local-dir',
+];
+/** Storages the installer makes. */
+const SYSTEM_IDS = ['local', 'local-lvm', 'local-zfs'];
 const contentOf = (s: Section) => (s.props.content ?? '').split(',').map((c) => c.trim());
 const holdsDisks = (s: Section) => contentOf(s).some((c) => c === 'images' || c === 'rootdir');
 
@@ -395,14 +409,25 @@ class Importer {
       );
     } else {
       const { s } = main;
-      const kind = main.kind as Exclude<ExtraKind, 'local-lvm'>;
-      storage.primary = kind === 'local-zfs' ? 'zfs-replication' : kind;
+      const kind = main.kind as ExtraKind;
+      const plain = kind === 'local-lvm' || kind === 'local-dir';
+      storage.primary = plain ? 'local' : kind === 'local-zfs' ? 'zfs-replication' : kind;
       if (StorageIdSchema.safeParse(s.id).success)
         storage.mainName = { primary: storage.primary, id: s.id };
       this.add('found', 'storage', t.main(t.kinds[kind], s.id), to);
       if (kind === 'ceph') this.ceph(s);
       else if (kind === 'local-zfs') this.zfs(s);
-      else if (kind === 'shared-file') {
+      else if (plain) {
+        storage.local = {
+          type: kind === 'local-dir' ? 'dir' : 'lvm-thin',
+          place: SYSTEM_IDS.includes(s.id) ? 'system' : 'own',
+          sizeTb: 0,
+        };
+        this.add('missing', 'storage', t.localSize, {
+          step: 'storage',
+          field: 'storage.local.sizeTb',
+        });
+      } else if (kind === 'shared-file') {
         storage.sharedFileProtocol = s.type === 'cifs' ? 'smb' : 'nfs';
         storage.sharedAddresses = this.addressesOf(s);
       } else {
@@ -426,11 +451,15 @@ class Importer {
         field: 'storage.bootDisk',
       });
 
+    for (const s of setup.storages)
+      if (s.props.nodes && kindOf(s)?.startsWith('local'))
+        this.add('unclear', 'storage', t.onlyOn(s.id, s.props.nodes.split(',').join(', ')));
+
     const taken: string[] = [];
     for (const s of setup.storages) {
-      if (s === main?.s || s.id === 'local' || s.type === 'pbs' || s.type === 'iscsi') continue;
+      if (s === main?.s || s.type === 'pbs' || s.type === 'iscsi') continue;
       const guests = used.get(s.id) ?? 0;
-      const system = s.id === 'local-lvm' || s.id === 'local-zfs';
+      const system = SYSTEM_IDS.includes(s.id);
       // The installer's own storage: only of interest when guests are on it.
       if (system && guests === 0) continue;
       const kind = kindOf(s);

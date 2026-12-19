@@ -316,6 +316,22 @@ export const checklist: Translation<typeof en> = {
     healthComment: '# HEALTH_OK erwartet',
     dfComment: '# Brutto- und nutzbare Kapazität prüfen',
   },
+  'storage.local': {
+    everyNode: '# auf jedem Knoten: active',
+    once: '# einmal',
+    titleOwn: (id) => `${id} auf jedem Knoten anlegen`,
+    detailOwn: {
+      'lvm-thin':
+        'Die VMs liegen auf eigenen Disks. Volume Group und Thin-Pool auf jedem Knoten mit denselben Namen anlegen (oder Knoten → Disks → LVM-Thin), dann den Speicher einmal auf Datacenter-Ebene hinzufügen.',
+      dir: 'Die VMs liegen auf eigenen Disks. Das Verzeichnis auf jedem Knoten mit demselben Namen anlegen (oder Knoten → Disks → Directory), dann den Speicher einmal auf Datacenter-Ebene hinzufügen.',
+    },
+    titleSystem: (id) => `${id} auf jedem Knoten prüfen`,
+    detailSystem: {
+      'lvm-thin':
+        'Der Installer hat diesen LVM-Thin-Pool auf der Boot-Disk angelegt (mit ext4 oder xfs). Er muss auf jedem Knoten aktiv sein.',
+      dir: 'Das Verzeichnis /var/lib/vz auf der Boot-Disk gibt es von Anfang an; Disks von VMs und Containern darauf erlauben.',
+    },
+  },
   'storage.zfs-pools': {
     titleSystem: 'Den ZFS-Pool auf jedem Knoten prüfen',
     detailSystem:
@@ -441,6 +457,9 @@ export const checklist: Translation<typeof en> = {
     zfsTitle: (id) => `${id} anlegen, ein ZFS-Pool auf jedem Knoten`,
     zfsDetail: (holds) =>
       `Darauf liegen ${holds}. Den Pool auf jedem Knoten mit demselben Namen anlegen (oder Knoten → Disks → ZFS), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Knoten neu starten.`,
+    dirTitle: (id) => `${id} anlegen, ein Verzeichnis auf jedem Knoten`,
+    dirDetail: (holds) =>
+      `Darauf liegen ${holds}. Das Verzeichnis auf jedem Knoten mit demselben Namen anlegen (oder Knoten → Disks → Directory), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Knoten neu starten.`,
     lvmTitle: (id) => `${id} anlegen, ein LVM-Thin-Pool auf jedem Knoten`,
     lvmDetail: (holds) =>
       `Darauf liegen ${holds}. Volume Group und Thin-Pool auf jedem Knoten mit denselben Namen anlegen (oder Knoten → Disks → LVM-Thin), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Knoten neu starten.`,

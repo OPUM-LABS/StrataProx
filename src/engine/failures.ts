@@ -178,8 +178,10 @@ function serverEffects(
   if (quorate) add('info', t.server.quorumHolds(votes, d.expectedVotes, d.quorum));
   else add('critical', t.server.quorumLost(votes, d.quorum, config.cluster.haRequired));
 
-  // HA restarts the guests elsewhere, if they fit.
-  if (quorate) {
+  // HA restarts the guests elsewhere, if they fit. Not from disks only this server has.
+  if (config.storage.primary === 'local')
+    add(config.cluster.haRequired ? 'critical' : 'warning', t.server.localDown(host));
+  else if (quorate) {
     if (config.cluster.haRequired) {
       const s = computeSizing(config);
       const use = s.ramUseAfterFailure;
@@ -444,7 +446,7 @@ function siteEffects(
 /** IDs of the extra local storages holding guest disks (`scratch-zfs, scratch-lvm`), or null. */
 function localDiskExtras(config: ProjectConfig): string | null {
   const ids = planStorages(config)
-    .filter((p) => isLocal(p) && holdsDisks(p))
+    .filter((p) => !p.main && isLocal(p) && holdsDisks(p))
     .map((p) => p.id);
   return ids.length ? ids.join(', ') : null;
 }

@@ -201,6 +201,24 @@ export const storage = {
     detail:
       'The VMs are to be stored with ZFS on the boot disks, but those are behind a hardware RAID controller. ZFS needs direct access to the disks. Give the VMs disks of their own, or set up the boot disks as a ZFS RAID1 mirror.',
   },
+  'storage.local-ha': {
+    label: 'HA can reach the guests’ disks',
+    title: 'HA does not work with local disks',
+    detail:
+      'When a server fails, the disks of its guests are gone with it, so HA has nothing to start on another one. Choose ZFS with replication or a shared storage, or turn HA off.',
+  },
+  'storage.local-single': {
+    label: 'Guests do not depend on one server’s disks',
+    title: 'Each guest’s disks are on one server only',
+    detail:
+      'If a server fails, its guests stay off until it is back or they are restored from a backup. Moving a guest copies its disks, so it takes longer. That is fine for a small setup with good backups; for more, use ZFS with replication or a shared storage.',
+  },
+  'storage.local-zfs-boot': {
+    label: 'The boot disks have the planned storage',
+    title: 'No LVM-thin on ZFS boot disks',
+    detail:
+      'With a ZFS mirror on the boot disks, the installer creates local-zfs and no local-lvm. Choose local ZFS as the main storage, or give LVM-thin disks of its own.',
+  },
   'storage.capacity': {
     label: 'The storage has room for the planned data',
     titleNoFit: (planned: string) => `${planned} does not fit on the storage`,

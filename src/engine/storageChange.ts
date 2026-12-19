@@ -65,7 +65,8 @@ export interface ClassifiedStorageChange {
 }
 
 /** Storage differences StrataProx does not plan, each with its reason. */
-export type UnplannedStorage = 'storageNetwork' | 'sanMirror' | 'extraReplaced' | 'zfsDisks';
+export type UnplannedStorage =
+  'storageNetwork' | 'sanMirror' | 'extraReplaced' | 'zfsDisks' | 'localDisks';
 
 export interface StorageDiff {
   changes: ClassifiedStorageChange[];
@@ -161,6 +162,12 @@ export function diffStorage(before: ProjectConfig, after: ProjectConfig): Storag
     pool(before) !== pool(after)
   )
     unplanned.push('zfsDisks');
+  if (
+    b.primary === 'local' &&
+    a.primary === 'local' &&
+    (b.local.type !== a.local.type || b.local.place !== a.local.place)
+  )
+    unplanned.push('localDisks');
 
   // The storage network's cabling: a separate network or a full mesh moves storage traffic.
   if (

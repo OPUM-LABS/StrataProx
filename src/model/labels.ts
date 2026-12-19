@@ -22,6 +22,7 @@ export const TRAFFIC_ROLE_LABEL: Record<TrafficRole, string> = {
 
 export const PRIMARY_STORAGE_LABEL: Record<PrimaryStorage, string> = {
   'zfs-replication': 'Local ZFS + Replication',
+  local: 'Local disks',
   ceph: 'Ceph (hyper-converged)',
   'shared-block': 'Shared block storage (SAN)',
   'shared-file': 'Shared file storage (NAS)',

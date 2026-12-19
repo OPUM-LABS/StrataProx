@@ -404,6 +404,7 @@ export const wizard = {
       cephCopies: (n: number) => `${n} copies of every block`,
       replicationLoss: 'HA may lose the last minutes of writes',
       replicationCopies: 'Copies to another server every few minutes',
+      localDown: 'VMs of a failed server are off until it is back',
       sharedSpof: 'Needs a SAN/NAS with redundant controllers',
       bootSurvives: 'Survives a boot disk failure',
       bootMonitor: 'Monitor the RAID controller',
@@ -687,6 +688,8 @@ export const wizard = {
       'A disk that is replaced or stolen cannot be read. The keys are on the monitors, so a whole stolen server is not covered. Costs some CPU.',
     diskEncryptionZfs:
       'Disk encryption is not offered for ZFS: Proxmox calls it experimental, with known problems in replication and snapshots. Self-encrypting disks are an alternative.',
+    diskEncryptionLocal:
+      'Proxmox VE offers no encryption for local disks. Self-encrypting disks are an alternative.',
     diskEncryptionShared:
       'Disk encryption is set on the SAN or NAS itself; Proxmox does not see it.',
     certificate: 'Certificate of the web interface',

@@ -3,6 +3,7 @@ import {
   MAX_EXTRA_STORAGES,
   type ExtraKind,
   type ExtraStorage,
+  type PrimaryStorage,
   type ProjectConfig,
   type StorageContent,
 } from './schema.ts';
@@ -13,7 +14,7 @@ import {
  */
 
 /**
- * Content each kind can hold in Proxmox VE: a NAS (NFS, SMB) holds everything; block storage
+ * Content each kind can hold in Proxmox VE: a NAS (NFS, SMB) or a directory holds everything; block storage
  * (LVM on a SAN, Ceph RBD, a ZFS pool, LVM-thin) holds disks of VMs and containers only.
  */
 export const CONTENT_BY_KIND: Record<ExtraKind, readonly StorageContent[]> = {
@@ -22,6 +23,7 @@ export const CONTENT_BY_KIND: Record<ExtraKind, readonly StorageContent[]> = {
   ceph: ['images', 'rootdir'],
   'local-zfs': ['images', 'rootdir'],
   'local-lvm': ['images', 'rootdir'],
+  'local-dir': ['images', 'rootdir', 'iso', 'vztmpl', 'backup', 'snippets'],
 };
 
 const DEFAULT_CONTENT: Record<ExtraKind, StorageContent[]> = {
@@ -30,6 +32,7 @@ const DEFAULT_CONTENT: Record<ExtraKind, StorageContent[]> = {
   ceph: ['images', 'rootdir'],
   'local-zfs': ['images', 'rootdir'],
   'local-lvm': ['images', 'rootdir'],
+  'local-dir': ['images', 'rootdir'],
 };
 
 const BASE_ID: Record<ExtraKind, string> = {
@@ -38,10 +41,14 @@ const BASE_ID: Record<ExtraKind, string> = {
   ceph: 'ceph-vm',
   'local-zfs': 'scratch-zfs',
   'local-lvm': 'scratch-lvm',
+  'local-dir': 'scratch-dir',
 };
 
 /** The pool and storage of ZFS on disks of its own; the installer's pool is `local-zfs`. */
 export const ZFS_POOL = 'vm-zfs';
+
+/** Local disks of their own as the main storage; on the boot disk it is the installer's. */
+export const LOCAL_ID = { 'lvm-thin': 'vm-lvm', dir: 'vm-dir' } as const;
 
 /** IDs the installer, the main storage and the backup server already use. */
 export function reservedIds(config: ProjectConfig): string[] {
@@ -50,6 +57,7 @@ export function reservedIds(config: ProjectConfig): string[] {
     'shared-block': ['san-lvm', 'san-iscsi'],
     'shared-file': ['nas-vm'],
     'zfs-replication': [ZFS_POOL],
+    local: Object.values(LOCAL_ID),
   };
   const pbs = config.backup.solution.includes('pbs') ? ['pbs1'] : [];
   return [
@@ -156,12 +164,13 @@ export const canAddExtra = (config: ProjectConfig) =>
  * the ports, the parts and the drawings ask what any storage needs. An extra storage that is
  * not possible (a second Ceph, Ceph on a single server) is left out; a finding says so.
  */
+export type LocalKind = 'local-zfs' | 'local-lvm' | 'local-dir';
 export interface PlanStorage {
   id: string;
   main: boolean;
   /** Index in `storage.extra`, for an extra storage. */
   index?: number;
-  kind: ProjectConfig['storage']['primary'] | 'local-zfs' | 'local-lvm';
+  kind: Exclude<PrimaryStorage, 'local'> | LocalKind;
   fileProtocol: 'nfs' | 'smb';
   blockProtocol: ExtraStorage['blockProtocol'];
   sanPortSpeed: ExtraStorage['sanPortSpeed'];
@@ -176,6 +185,7 @@ const MAIN_ID: Record<ProjectConfig['storage']['primary'], string> = {
   'shared-block': 'san-lvm',
   'shared-file': 'nas-vm',
   'zfs-replication': 'local-zfs',
+  local: 'local-lvm',
 };
 
 /** The main storage's ID in Proxmox VE. */
@@ -184,14 +194,20 @@ export const mainStorageId = ({ storage }: ProjectConfig): string =>
     ? storage.mainName.id
     : storage.primary === 'zfs-replication' && storage.zfs.place === 'own'
       ? ZFS_POOL
-      : MAIN_ID[storage.primary];
+      : storage.primary === 'local'
+        ? storage.local.place === 'own'
+          ? LOCAL_ID[storage.local.type]
+          : storage.local.type === 'dir'
+            ? 'local'
+            : 'local-lvm'
+        : MAIN_ID[storage.primary];
 
 export function planStorages(config: ProjectConfig): PlanStorage[] {
   const s = config.storage;
   const main: PlanStorage = {
     id: mainStorageId(config),
     main: true,
-    kind: s.primary,
+    kind: s.primary !== 'local' ? s.primary : s.local.type === 'dir' ? 'local-dir' : 'local-lvm',
     fileProtocol: s.sharedFileProtocol,
     blockProtocol: s.sharedBlockProtocol,
     sanPortSpeed: s.sanPortSpeed,
@@ -236,9 +252,9 @@ export const onHba = (p: PlanStorage): boolean =>
 export const cephStorage = (config: ProjectConfig): PlanStorage | undefined =>
   planStorages(config).find((p) => p.kind === 'ceph');
 
-/** A storage on the servers' own disks: local ZFS or LVM-thin added next to the main one. */
-export const isLocal = (p: PlanStorage): boolean =>
-  p.kind === 'local-zfs' || p.kind === 'local-lvm';
+/** A storage on the servers' own disks without copies: local ZFS, LVM-thin or a directory. */
+export const isLocal = <T extends { kind: string }>(p: T): p is T & { kind: LocalKind } =>
+  p.kind === 'local-zfs' || p.kind === 'local-lvm' || p.kind === 'local-dir';
 
 /** Whether a storage holds disks of guests (VMs or containers). */
 export const holdsDisks = (p: Pick<PlanStorage, 'content'>): boolean =>

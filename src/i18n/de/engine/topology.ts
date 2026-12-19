@@ -157,6 +157,8 @@ export const topology: Translation<typeof en> = {
         `${left} von ${total} Ceph-Monitoren bleiben: Ceph behält sein eigenes Quorum.`,
       zfsReplica: (host) =>
         `HA startet die Gäste von ${host} vom letzten ZFS-Replikat: Änderungen seit der letzten Replikation gehen verloren.`,
+      localDown: (host) =>
+        `Die Disks der Gäste von ${host} gibt es nur auf ${host}: Seine Gäste stehen, bis er zurück ist, oder kommen aus einem Backup zurück.`,
       localExtra: (ids, host) =>
         `Gäste mit Disks auf ${ids}, den eigenen Disks von ${host}, stehen, bis er zurück ist: HA kann sie nicht anderswo starten.`,
       meshCut: (host) =>

@@ -5,6 +5,8 @@ export const storage = {
     primaryDesc: {
       'zfs-replication':
         'Each node has its own ZFS pool; pvesr replicates guests asynchronously (≥ 1 min interval). Failover may lose recent writes.',
+      local:
+        'Each server keeps its VMs on its own disks (LVM-thin or a directory), without copies. Simple, but a failed server takes its VMs with it.',
       ceph: 'Distributed storage on the cluster nodes themselves. Needs ≥ 3 nodes, fast networking and HBA/IT-mode disks.',
       'shared-block':
         'LUNs over iSCSI, Fibre Channel or SAS, or NVMe over Fabrics, with multipath and shared LVM on top.',
@@ -25,6 +27,7 @@ export const storage = {
         ceph: 'Ceph',
         'local-zfs': 'Local ZFS',
         'local-lvm': 'Local LVM-thin',
+        'local-dir': 'Local directory',
       },
       kindsShort: {
         'shared-file': 'NAS',
@@ -32,6 +35,7 @@ export const storage = {
         ceph: 'Ceph',
         'local-zfs': 'ZFS',
         'local-lvm': 'LVM-thin',
+        'local-dir': 'Directory',
       },
       kindDesc: {
         'shared-file': 'An NFS or SMB share all servers mount',
@@ -39,6 +43,7 @@ export const storage = {
         ceph: 'Ceph on the servers’ own disks',
         'local-zfs': 'A ZFS pool on each server, not shared',
         'local-lvm': 'LVM-thin on each server’s disks, not shared',
+        'local-dir': 'A folder on a disk of each server, not shared',
       },
       blocked: {
         oneCeph: 'One Ceph cluster per Proxmox cluster: the plan already has Ceph.',
@@ -155,6 +160,17 @@ export const storage = {
   capacity: {
     zfsTitle: 'ZFS disks & capacity',
     zfsDescription: 'Every server gets the same pool.',
+    localTitle: 'Local disks & capacity',
+    localDescription: 'Every server has a storage with the same name, but its own VMs on it.',
+    localType: 'Kind of storage',
+    localTypes: { 'lvm-thin': 'LVM-thin', dir: 'Directory' },
+    localPlaces: { own: 'on disks of its own', system: 'on the boot disks' },
+    localTypeDesc: {
+      'lvm-thin': 'Fast, with snapshots; holds only disks of VMs and containers.',
+      dir: 'Files in a folder; also holds ISO images and backups. Snapshots need qcow2 disks.',
+    },
+    localSize: 'Usable space per server (TB, optional)',
+    localSizeHint: 'What Proxmox VE shows as the size of the storage.',
     sharedTitle: 'Capacity',
     sharedDescription: {
       san: 'Optional: checks that the planned data fits on the SAN.',

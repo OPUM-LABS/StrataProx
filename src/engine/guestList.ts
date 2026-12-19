@@ -150,6 +150,8 @@ export const guestSystem = (g: Guest): GuestKind | 'vm' =>
 
 const ipOf = (address: string) => address.split('/')[0]!;
 
+const INSTALLER_STORAGES = ['local', 'local-lvm', 'local-zfs'];
+
 /** Storage and network that are not in the plan. */
 function planLimits(
   guest: Guest,
@@ -160,7 +162,10 @@ function planLimits(
   const t = MESSAGES[locale].guests.list.problems;
   const storages = guestStorages(config, guest.kind === 'container');
   return [
-    ...(guest.storage && !storages.some((s) => s.id === guest.storage)
+    // The installer's own storages are on every server; the plan lists them only as the main one.
+    ...(guest.storage &&
+    !(config.meta.running && INSTALLER_STORAGES.includes(guest.storage)) &&
+    !storages.some((s) => s.id === guest.storage)
       ? [t.storage(guest.storage)]
       : []),
     ...(guest.network && !guestNetworks(config, plan).some((n) => n.id === guest.network)

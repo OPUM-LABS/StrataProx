@@ -122,6 +122,7 @@ export const change: Translation<typeof en> = {
     cephDf: (pool) => `# ${pool}: STORED 0`,
     cephStays: '# Ceph selbst (OSDs, Monitore) bleibt',
     unmap: '# danach die LUN auf dem Array freigeben',
+    unmounts: '# die Dateien bleiben auf der Disk',
     freesDisks: '# auf jedem Server: gibt seine Disks frei',
     removeDetail: {
       ceph: 'Erst wenn nichts mehr darauf liegt. Pool und Speicher gehen; Ceph selbst (OSDs, Monitore) bleibt, bis du es bewusst entfernst.',
@@ -141,6 +142,8 @@ export const change: Translation<typeof en> = {
     detail: {
       ceph: 'Erst wenn kein Gast mehr darauf ist. Der Pool und sein Speicher gehen; Ceph selbst (OSDs, Monitore) bleibt, bis du es bewusst entfernst (pveceph osd destroy, pveceph mon destroy, pveceph purge), was seine Disks freigibt.',
       zfs: 'Erst wenn kein Gast mehr darauf ist. Der Speicher wird abgeschaltet, nicht gelöscht: sein Pool ist der Boot-Pool der Server (rpool), der bleibt.',
+      local:
+        'Erst wenn kein Gast mehr darauf liegt. Proxmox VE nutzt ihn nicht mehr für Gäste; die Disks bleiben, wie sie sind, es wird nichts gelöscht.',
       zfsOwn:
         'Erst wenn kein Gast mehr darauf liegt. Der Speicher verlässt Proxmox VE. Der Pool und seine Disks bleiben, wie sie sind; um die Disks wiederzuverwenden, den Pool auf jedem Server von Hand löschen (zpool destroy), was alles darauf löscht.',
       shared:
@@ -295,8 +298,8 @@ export const change: Translation<typeof en> = {
     quorum: '# Quorate: Yes, ohne ihn',
     haRecovered: '# seine HA-Gäste anderswo gestartet',
     guestsTitle: (host) => `Die anderen Gäste von ${host} anderswo starten`,
-    guestsDetail: (host, shared, ha) =>
-      `${ha ? 'HA-Gäste laufen schon wieder. ' : ''}${shared ? `Die Disks der Gäste von ${host} liegen auf gemeinsamem Speicher: ihre Konfiguration auf einen bleibenden Server verschieben und sie dort starten.` : 'Mit ZFS-Replikation sind die Disks eines Gasts auf einem anderen Server ein Replikat: seine Konfiguration auf den Server mit dem Replikat verschieben und ihn dort starten; was sich seit der letzten Replikation geändert hat, ist verloren. Gäste ohne Replikat kommen aus den Backups zurück.'} Keinen Gast verschieben, den HA schon gestartet hat.`,
+    guestsDetail: (host, disks, ha) =>
+      `${ha ? 'HA-Gäste laufen schon wieder. ' : ''}${disks === 'shared' ? `Die Disks der Gäste von ${host} liegen auf gemeinsamem Speicher: ihre Konfiguration auf einen bleibenden Server verschieben und sie dort starten.` : disks === 'local' ? `Die Disks der Gäste von ${host} lagen nur auf ${host}: die Gäste auf einem bleibenden Server aus den Backups wiederherstellen, statt ihre Konfiguration zu verschieben.` : 'Mit ZFS-Replikation sind die Disks eines Gasts auf einem anderen Server ein Replikat: seine Konfiguration auf den Server mit dem Replikat verschieben und ihn dort starten; was sich seit der letzten Replikation geändert hat, ist verloren. Gäste ohne Replikat kommen aus den Backups zurück.'} Keinen Gast verschieben, den HA schon gestartet hat.`,
     guestsList: '# seine Gäste',
     guestsMove: '# einer pro Gast',
     guestsStart: (host) => `# auf ${host}`,
@@ -736,6 +739,8 @@ export const change: Translation<typeof en> = {
       'Das Speichernetz (ein eigenes Netz, oder der Full Mesh und sein Routing): es ändert die Verkabelung und verlegt den Speicherverkehr. Nicht von StrataProx geplant; mit Ceph zieht es auch die Monitore um.',
     extraReplaced:
       'Ein weiterer Speicher behält seine ID, wechselt aber Typ oder Protokoll: Das ist ein anderer Speicher unter altem Namen. Zuerst den alten entfernen (Gäste und Backups vorher umgezogen), dann den neuen unter einer eigenen ID hinzufügen.',
+    localDisks:
+      'Der lokale Speicher der Server (LVM-thin oder Verzeichnis, und auf welchen Disks). Den Umbau plant StrataProx nicht: den neuen als weiteren Speicher hinzufügen, die Gäste umziehen, dann den alten entfernen.',
     zfsDisks:
       'Der ZFS-Pool der Server (seine Disks, sein Aufbau oder der Ort der VMs). Den Umbau eines Pools plant StrataProx nicht. Ein Mirror lässt sich um weitere Paare erweitern; ein anderer Aufbau bedeutet einen neuen Pool und den Umzug der Gäste.',
     sanMirror:

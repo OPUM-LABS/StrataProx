@@ -195,6 +195,13 @@ function capacityFacts(config: ProjectConfig, locale: Locale): [string, string][
   const out: [string, string][] = [];
   if (config.storage.primary === 'zfs-replication')
     out.push([t.labels.zfsDisks, describeZfs(config, locale)]);
+  if (config.storage.primary === 'local') {
+    const { type, place } = config.storage.local;
+    out.push([
+      t.labels.localType,
+      `${m.storage.capacity.localTypes[type]}, ${m.storage.capacity.localPlaces[place]}`,
+    ]);
+  }
   if (cap)
     out.push([
       t.labels.capacity,

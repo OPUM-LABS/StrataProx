@@ -34,6 +34,7 @@ export const summary = {
     protocol: 'Protocol',
     storageNetwork: 'Storage network',
     bootDisks: 'Boot disks',
+    localType: 'Local storage',
     zfsDisks: 'ZFS disks',
     capacity: 'Capacity',
     cephOsds: 'Ceph OSDs',

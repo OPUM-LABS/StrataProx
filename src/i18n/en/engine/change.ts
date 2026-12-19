@@ -123,6 +123,7 @@ export const change = {
     cephDf: (pool: string) => `# ${pool}: STORED 0`,
     cephStays: '# Ceph itself (OSDs, monitors) stays',
     unmap: '# then unmap the LUN on the array',
+    unmounts: '# the files stay on the disk',
     freesDisks: '# on every server: frees its disks',
     removeDetail: {
       ceph: 'Only once nothing is left on it. The pool and its storage go; Ceph itself (OSDs, monitors) stays until you remove it on purpose.',
@@ -142,6 +143,8 @@ export const change = {
     detail: {
       ceph: 'Only once no guest is left on it. The pool and its storage go; Ceph itself (OSDs, monitors) stays until you remove it on purpose (pveceph osd destroy, pveceph mon destroy, pveceph purge), which frees its disks.',
       zfs: 'Only once no guest is left on it. The storage is switched off, not deleted: its pool is the servers’ boot pool (rpool), which stays.',
+      local:
+        'Only once no guest is left on it. Proxmox VE stops using it for guests; the disks stay as they are, so nothing is deleted.',
       zfsOwn:
         'Only once no guest is left on it. The storage leaves Proxmox VE. The pool and its disks stay as they are; to reuse the disks, delete the pool on each server by hand (zpool destroy), which deletes everything on it.',
       shared:
@@ -295,8 +298,8 @@ export const change = {
     quorum: '# Quorate: Yes, without it',
     haRecovered: '# its HA guests started elsewhere',
     guestsTitle: (host: string) => `Start the other guests of ${host} elsewhere`,
-    guestsDetail: (host: string, shared: boolean, ha: boolean) =>
-      `${ha ? `HA guests are back already. ` : ''}${shared ? `The disks of ${host}'s guests are on shared storage: move their configuration to a server that stays and start them there.` : `With ZFS replication, a guest's disks on another server are a replica: move its configuration to the server that has the replica and start it; what changed since the last replication is lost. Guests without a replica come back from backups.`} Do not move a guest that HA already started.`,
+    guestsDetail: (host: string, disks: 'shared' | 'replica' | 'local', ha: boolean) =>
+      `${ha ? `HA guests are back already. ` : ''}${disks === 'shared' ? `The disks of ${host}'s guests are on shared storage: move their configuration to a server that stays and start them there.` : disks === 'local' ? `The disks of ${host}'s guests were only on ${host}: restore the guests from backups on a server that stays, instead of moving their configuration.` : `With ZFS replication, a guest's disks on another server are a replica: move its configuration to the server that has the replica and start it; what changed since the last replication is lost. Guests without a replica come back from backups.`} Do not move a guest that HA already started.`,
     guestsList: '# its guests',
     guestsMove: '# one per guest',
     guestsStart: (host: string) => `# on ${host}`,
@@ -739,6 +742,8 @@ export const change = {
       'The storage network (a separate network, or the full mesh and its routing): it changes the cabling and moves the storage traffic. Not planned by StrataProx; with Ceph it moves the monitors too.',
     extraReplaced:
       'An extra storage keeps its ID but changes its type or protocol: that is another storage under the old name. Remove the old one first (its guests and backups moved away), then add the new one under an ID of its own.',
+    localDisks:
+      'The local storage of the servers (LVM-thin or a directory, and the disks it is on). StrataProx does not plan rebuilding it: add the new one as additional storage, move the guests, then remove the old one.',
     zfsDisks:
       'The ZFS pool of the servers (its disks, its layout or where the VMs are). StrataProx does not plan rebuilding a pool. A mirror can grow by further pairs; another layout means a new pool and moving the guests.',
     sanMirror:

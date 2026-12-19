@@ -31,7 +31,7 @@ export function zfsEfficiency(layout: ZfsConfig['layout'], disks: number): numbe
 }
 
 export interface StorageCapacity {
-  kind: 'zfs' | 'san' | 'nas';
+  kind: 'zfs' | 'local' | 'san' | 'nas';
   /** All disks together; null for a SAN or NAS, whose disks are the vendor's business. */
   rawTb: number | null;
   /** ZFS: what the pool of one server holds. */
@@ -56,7 +56,7 @@ export function plannedDataTb(config: ProjectConfig): number | null {
 
 /** Space of a main storage other than Ceph; null for Ceph, or when its size is not given. */
 export function storageCapacity(config: ProjectConfig): StorageCapacity | null {
-  const { primary, zfs, sharedCapacityTb, bootDisk } = config.storage;
+  const { primary, zfs, local, sharedCapacityTb, bootDisk } = config.storage;
   if (primary === 'ceph') return null;
   const of = (
     part: Pick<StorageCapacity, 'kind' | 'rawTb' | 'poolTb' | 'replicated'>,
@@ -72,6 +72,9 @@ export function storageCapacity(config: ProjectConfig): StorageCapacity | null {
       plannedFill: plannedTb === null ? null : plannedTb / usableTb,
     };
   };
+  const n = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
+  if (primary === 'local')
+    return of({ kind: 'local', rawTb: null, poolTb: null, replicated: false }, local.sizeTb * n);
   if (primary !== 'zfs-replication')
     return of(
       {
@@ -82,7 +85,6 @@ export function storageCapacity(config: ProjectConfig): StorageCapacity | null {
       },
       sharedCapacityTb,
     );
-  const n = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
   const replicated = n > 1;
   const own = zfs.place === 'own';
   const rawPerServer = own

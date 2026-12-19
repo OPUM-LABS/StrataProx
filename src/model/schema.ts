@@ -45,6 +45,7 @@ export const PrimaryStorageSchema = z.enum([
   'ceph',
   'shared-block',
   'shared-file',
+  'local',
 ]);
 export type PrimaryStorage = z.infer<typeof PrimaryStorageSchema>;
 
@@ -522,6 +523,17 @@ export const ZfsSchema = z.object({
   systemDiskTb: z.number().min(0).max(100),
 });
 export type ZfsConfig = z.infer<typeof ZfsSchema>;
+
+/** Local disks without copies as the main storage (v1.32). */
+export const LocalStorageSchema = z.object({
+  type: z.enum(['lvm-thin', 'dir']),
+  /** `system`: what the installer made on the boot disk (`local-lvm` or `local`). */
+  place: z.enum(['own', 'system']),
+  /** Usable space on one server, in TB; 0 = not specified. */
+  sizeTb: z.number().min(0).max(10_000),
+});
+export type LocalStorage = z.infer<typeof LocalStorageSchema>;
+export const DEFAULT_LOCAL: LocalStorage = { type: 'lvm-thin', place: 'system', sizeTb: 0 };
 export const DEFAULT_ZFS: ZfsConfig = {
   place: 'own',
   disksPerNode: 4,
@@ -587,7 +599,7 @@ export type StorageContent = (typeof STORAGE_CONTENTS)[number];
 /**
  * Kinds of extra storage (v1.13 item 3): a NAS, a SAN (a second array, or the first next to
  * Ceph or ZFS), Ceph (only when the main storage is not Ceph: one Ceph cluster per Proxmox
- * cluster), or local disks on each server as a ZFS pool or LVM-thin.
+ * cluster), or local disks on each server as a ZFS pool, LVM-thin or a directory (v1.32).
  */
 export const EXTRA_KINDS = [
   'shared-file',
@@ -595,6 +607,7 @@ export const EXTRA_KINDS = [
   'ceph',
   'local-zfs',
   'local-lvm',
+  'local-dir',
 ] as const;
 export type ExtraKind = (typeof EXTRA_KINDS)[number];
 
@@ -666,6 +679,7 @@ export const StorageSchema = z.object({
    * they load as that, without disks nobody entered.
    */
   zfs: ZfsSchema.default(() => ({ ...DEFAULT_ZFS, place: 'system' as const })),
+  local: LocalStorageSchema.default(() => ({ ...DEFAULT_LOCAL })),
   /** Usable capacity of the main SAN or NAS, as its vendor states it, in TB; 0 = not given. */
   sharedCapacityTb: z.number().min(0).max(100_000).default(0),
   /** Data the guests hold, in TB, on a main storage other than Ceph; 0 = not specified. */

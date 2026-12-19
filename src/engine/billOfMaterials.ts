@@ -24,7 +24,7 @@ import {
   switchedStorages,
 } from './switchFailure.ts';
 import { formatEuro, licensing, TIER_NAME } from '../model/licensing.ts';
-import { hasCeph, onHba, planStorages } from '../model/extraStorage.ts';
+import { hasCeph, onHba, planStorages, isLocal } from '../model/extraStorage.ts';
 
 /**
  * What to order for the plan (PLAN.md v1.6 item 3): counts, each with the
@@ -240,6 +240,14 @@ export function billOfMaterials(
   }
   if (config.storage.primary === 'shared-file')
     add('nas', 'other', 1, t.nas, cabled(mainId, t.sharedReason));
+  if (config.storage.primary === 'local' && config.storage.local.place === 'own')
+    add(
+      'local',
+      'disks',
+      n,
+      config.storage.local.type === 'dir' ? t.localDir : t.localLvm,
+      t.localReason(MESSAGES[locale].storage.step.extra.contents.images),
+    );
   // Extra storages (v1.13 item 4): another array or NAS, or disks for local storage.
   for (const p of planStorages(config).filter((x) => !x.main)) {
     const holds = p.content.map((c) => MESSAGES[locale].storage.step.extra.contents[c]).join(', ');
@@ -247,12 +255,12 @@ export function billOfMaterials(
       add(`san-${p.id}`, 'other', 1, t.san, cabled(p.id, t.forStorage(p.id, holds)));
     else if (p.kind === 'shared-file')
       add(`nas-${p.id}`, 'other', 1, t.nas, cabled(p.id, t.forStorage(p.id, holds)));
-    else if (p.kind === 'local-zfs' || p.kind === 'local-lvm')
+    else if (isLocal(p))
       add(
         `local-${p.id}`,
         'disks',
         n,
-        p.kind === 'local-zfs' ? t.localZfs : t.localLvm,
+        p.kind === 'local-zfs' ? t.localZfs : p.kind === 'local-dir' ? t.localDir : t.localLvm,
         t.forStorage(p.id, t.localReason(holds)),
       );
   }

@@ -88,6 +88,7 @@ export const bom: Translation<typeof en> = {
   sharedReason: 'gemeinsamer Speicher für die VM-Disks',
   forStorage: (id, reason) => `${id}: ${reason}`,
   localZfs: 'Disk-Satz für einen lokalen ZFS-Pool (einer pro Server)',
+  localDir: 'Disk-Satz für ein lokales Verzeichnis (einer pro Server)',
   localLvm: 'Disk-Satz für lokales LVM-thin (einer pro Server)',
   localReason: (holds) => `${holds}; nicht geteilt, pro Server bemessen`,
   sanMetroReason: (feature) => `zwei Arrays gespiegelt mit ${feature}, eines pro Raum`,

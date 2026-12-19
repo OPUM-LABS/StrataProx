@@ -58,6 +58,8 @@ export const report: Translation<typeof en> = {
         `Die Daten werden ${copies}-mal auf verschiedenen Servern gespeichert, ohne separates Speichersystem.`,
       zfsCluster:
         'Jeder Server speichert die Daten auf eigenen Disks und kopiert sie regelmäßig auf einen anderen Server.',
+      localCluster:
+        'Jeder Server speichert die Daten seiner virtuellen Maschinen nur auf den eigenen Disks.',
       zfsSingle: 'Die Daten liegen auf den eigenen Disks des Servers.',
       san: 'Die Daten liegen auf einem zentralen Speichersystem (SAN), das alle Server nutzen.',
       nas: 'Die Daten liegen auf einem zentralen Dateispeicher (NAS), den alle Server nutzen.',
@@ -89,12 +91,16 @@ export const report: Translation<typeof en> = {
     roomUnknown: 'Dafür muss auf den anderen Servern genug Arbeitsspeicher frei sein.',
     serverManual:
       'Die virtuellen Maschinen dieses Servers stehen still. Sie werden von Hand auf einem anderen Server gestartet.',
+    serverLocal:
+      'Die virtuellen Maschinen dieses Servers stehen still, bis er repariert ist, oder werden auf einem anderen Server aus dem Backup wiederhergestellt.',
     serverStop:
       'Die übrigen Server können nicht alles übernehmen: Einige oder alle Systeme stehen still, bis der Server repariert ist.',
     replicaLoss: 'Änderungen seit der letzten Kopie, meist wenige Minuten, gehen verloren.',
     localDisks: (names) =>
       `Virtuelle Maschinen auf dem eigenen Zusatzspeicher des Servers (${names}) bleiben aus, bis er zurück ist.`,
     dataDisk: 'Eine Daten-Disk',
+    dataDiskLocal:
+      'Die virtuellen Maschinen auf dieser Disk stehen still. Die Disk wird ersetzt und sie werden aus dem Backup wiederhergestellt; Änderungen seither gehen verloren. Ein Hardware-RAID vermeidet das.',
     dataDiskPool:
       'Es gehen keine Daten verloren, weil die anderen Disks des Servers sie ebenfalls enthalten. Die Disk wird im laufenden Betrieb ersetzt.',
     dataDiskText:

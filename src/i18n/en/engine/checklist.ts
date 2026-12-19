@@ -320,6 +320,22 @@ export const checklist = {
     healthComment: '# expect HEALTH_OK',
     dfComment: '# check raw and usable capacity',
   },
+  'storage.local': {
+    everyNode: '# on every node: active',
+    once: '# once',
+    titleOwn: (id: string) => `Create ${id} on every node`,
+    detailOwn: {
+      'lvm-thin':
+        'The VMs go on disks of their own. Create the volume group and thin pool with the same names on every node (or Node → Disks → LVM-Thin), then add the storage once at datacenter level.',
+      dir: 'The VMs go on disks of their own. Create the directory with the same name on every node (or Node → Disks → Directory), then add the storage once at datacenter level.',
+    },
+    titleSystem: (id: string) => `Check ${id} on every node`,
+    detailSystem: {
+      'lvm-thin':
+        'The installer created this LVM-thin pool on the boot disk (with ext4 or xfs). It must be active on every node.',
+      dir: 'The directory /var/lib/vz on the boot disk is there from the start; allow disks of VMs and containers on it.',
+    },
+  },
   'storage.zfs-pools': {
     titleSystem: 'Check the ZFS pool on every node',
     detailSystem:
@@ -443,6 +459,9 @@ export const checklist = {
     zfsTitle: (id: string) => `Create ${id}, a ZFS pool on every node`,
     zfsDetail: (holds: string) =>
       `It holds ${holds}. Create the pool with the same name on every node (or Node → Disks → ZFS), then add the storage once at datacenter level. It is local: HA cannot restart guests from it on another node.`,
+    dirTitle: (id: string) => `Create ${id}, a directory storage on every node`,
+    dirDetail: (holds: string) =>
+      `It holds ${holds}. Create the directory with the same name on every node (or Node → Disks → Directory), then add the storage once at datacenter level. It is local: HA cannot restart guests from it on another node.`,
     lvmTitle: (id: string) => `Create ${id}, an LVM-thin pool on every node`,
     lvmDetail: (holds: string) =>
       `It holds ${holds}. Create the volume group and thin pool with the same names on every node (or Node → Disks → LVM-Thin), then add the storage once at datacenter level. It is local: HA cannot restart guests from it on another node.`,

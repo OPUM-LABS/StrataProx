@@ -247,7 +247,7 @@ function summary({ config, plan, locale }: Context): Block[] {
     : [t.single, t.platformSingle(config.meta.pveVersion)];
   if (isTwoSites(config)) lines.push(t.rooms(siteName(config, 0), siteName(config, 1)));
   // Only promised when the failure simulation agrees.
-  if (d.isCluster && serverVerdict(config, plan) !== 'outage')
+  if (d.isCluster && storage.primary !== 'local' && serverVerdict(config, plan) !== 'outage')
     lines.push(cluster.haRequired ? t.ha : t.noHa);
   lines.push(
     storage.primary === 'ceph'
@@ -256,11 +256,15 @@ function summary({ config, plan, locale }: Context): Block[] {
         ? d.isCluster
           ? t.storage.zfsCluster
           : t.storage.zfsSingle
-        : isMetro(storage)
-          ? t.storage.metro
-          : storage.primary === 'shared-block'
-            ? t.storage.san
-            : t.storage.nas,
+        : storage.primary === 'local'
+          ? d.isCluster
+            ? t.storage.localCluster
+            : t.storage.zfsSingle
+          : isMetro(storage)
+            ? t.storage.metro
+            : storage.primary === 'shared-block'
+              ? t.storage.san
+              : t.storage.nas,
     d.hasBackup ? t.backup : t.noBackup,
   );
   return [list(lines)];
@@ -291,6 +295,7 @@ function failures({ config, plan, locale }: Context): Block[] {
   const unknown = !computeSizing(config).ramKnown && t.roomUnknown;
   const server = serverVerdict(config, plan);
   if (!d.isCluster) add(t.theServer, 'stop', t.serverSingle);
+  else if (storage.primary === 'local') add(t.server, 'stop', t.serverLocal);
   else if (server === 'outage') add(t.server, 'stop', t.serverStop);
   else if (ha) add(t.server, 'short', t.serverHa, unknown, replica, local);
   else add(t.server, 'stop', t.serverManual, replica, local);
@@ -299,6 +304,8 @@ function failures({ config, plan, locale }: Context): Block[] {
   if (hasCeph(config) && verdictOf(config, plan, { kind: 'disk', node: 1 }) !== 'outage')
     add(t.dataDisk, 'none', t.dataDiskText);
   else if (zfsDisks) add(t.dataDisk, 'none', t.dataDiskPool);
+  else if (storage.primary === 'local' && storage.local.place === 'own')
+    add(t.dataDisk, 'stop', t.dataDiskLocal);
   if (storage.bootDisk === 'single')
     add(
       t.systemDisk,

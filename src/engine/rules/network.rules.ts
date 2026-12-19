@@ -18,6 +18,7 @@ function requiredNetworks(ctx: Parameters<Rule['evaluate']>[0]): number {
   if (d.isCluster) n++; // Corosync
   if (
     d.isCluster &&
+    config.storage.primary !== 'local' &&
     config.storage.primary !== 'shared-file' &&
     config.storage.primary !== 'shared-block'
   )
@@ -199,7 +200,8 @@ export const networkRules: Rule[] = [
       d.isCluster &&
       !d.isHyperConverged &&
       d.fastestNicGbps < 10 &&
-      config.storage.primary !== 'zfs-replication'
+      config.storage.primary !== 'zfs-replication' &&
+      config.storage.primary !== 'local'
         ? {
             severity: 'warning',
             title: t.network['network.slow-links'].title,

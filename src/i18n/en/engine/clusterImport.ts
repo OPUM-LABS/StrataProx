@@ -8,6 +8,7 @@ export const clusterImport = {
     'shared-file': 'NAS',
     'local-zfs': 'local ZFS',
     'local-lvm': 'local LVM',
+    'local-dir': 'local directory',
   },
   media: { nvme: 'NVMe', ssd: 'SSD', hdd: 'HDD' },
   layouts: { mirror: 'mirrored', raidz1: 'RAID-Z1', raidz2: 'RAID-Z2' },
@@ -109,6 +110,9 @@ export const clusterImport = {
   main: (kind: string, id: string) => `Main storage: ${kind}, called “${id}”`,
   otherPools: (list: string) =>
     `ZFS pools that are no storage in Proxmox VE: ${list}. They are not in the plan, and the backup jobs do not include what is on them.`,
+  localSize: 'How much space the local storage has.',
+  onlyOn: (id: string, hosts: string) =>
+    `“${id}” exists only on ${hosts}. The plan shows it on every server.`,
   noMain: (list: string) =>
     `The guests’ storage (${list}) cannot be a main storage in the plan. It shows ZFS on the boot disks instead, which is not there.`,
   noStorage:
@@ -118,7 +122,7 @@ export const clusterImport = {
   sharedCapacity: 'The usable capacity of the SAN or NAS.',
   boot: (text: string) => `Boot disk: ${text}`,
   systemStorage: (id: string, n: number) =>
-    `${n} guest${s(n)} on “${id}”, the installer’s own storage. The plan does not list it next to the main storage, so these guests are marked in the list.`,
+    `${n} guest${s(n)} on “${id}”, the installer’s own storage. The plan does not list it next to the main storage.`,
   secondCeph: (id: string) => `“${id}” is another Ceph pool; the plan holds one.`,
   otherStorage: (id: string, type: string) => `“${id}” (${type}) has no counterpart in the plan.`,
   extra: (list: string) => `More storages: ${list}`,

@@ -5,9 +5,9 @@ import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { compareServer, serverMarks } from '../src/engine/serverImport.ts';
 import { guestNotices } from '../src/engine/guestList.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
+import { mainStorageId } from '../src/model/extraStorage.ts';
 import { newProject } from '../src/store/newProject.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
-import { mainStorageId } from '../src/model/extraStorage.ts';
 import { hostName } from '../src/model/naming.ts';
 import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
 import { fakeCluster, fakeServer, SERVERS, STORAGE_CFG, type Raw } from './clusterFixture.ts';
@@ -324,5 +324,27 @@ describe('the collector for the import', SCRIPT_TEST, () => {
     expect(r.project.guests.map((g) => g.network)).toEqual(['web', 'web', 'dns']);
     const ids = evaluate(r.project.config, {}, undefined, 'en', r.project.servers).findings;
     expect(ids.map((f) => f.ruleId)).not.toContain('network.subnets');
+  });
+
+  it('takes local storage with most guests as the main one, and a directory as an extra', () => {
+    const r = importCluster(
+      fakeCluster((s) => {
+        s.guestConfigs = s.guestConfigs.replaceAll('ceph_vms:', 'fast:');
+        s.storage.storageCfg =
+          'dir: local\n\tpath /var/lib/vz\n\tcontent iso,images\n\nlvmthin: fast\n\tthinpool t\n\tvgname fast\n\tcontent images,rootdir\n\tnodes pve1,pve2\n\ndir: files\n\tpath /files\n\tcontent images,snippets\n';
+      }),
+      newProject(),
+    );
+    if (!r.ok) throw new Error(r.error);
+    const { storage } = r.project.config;
+    expect(storage.primary).toBe('local');
+    expect(storage.local).toEqual({ type: 'lvm-thin', place: 'own', sizeTb: 0 });
+    expect(mainStorageId(r.project.config)).toBe('fast');
+    expect(storage.extra).toMatchObject([
+      { id: 'files', kind: 'local-dir', content: ['images', 'snippets'] },
+    ]);
+    const text = r.lines.map((l) => l.text).join('\n');
+    expect(text).toContain('“fast” exists only on pve1, pve2.');
+    expect(text).not.toContain('ZFS on the boot disks');
   });
 });

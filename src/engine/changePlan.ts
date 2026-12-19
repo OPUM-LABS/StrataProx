@@ -1313,25 +1313,24 @@ export function buildChangePlan(
     const stays = allNodes(before).find((m) => m.index !== r.node)!;
     const ha = before.cluster.haRequired;
     const cephBefore = before.storage.primary === 'ceph';
-    const shared = before.storage.primary !== 'zfs-replication';
+    const disks =
+      before.storage.primary === 'local'
+        ? 'local'
+        : before.storage.primary === 'zfs-replication'
+          ? 'replica'
+          : 'shared';
     const out: PlanStep[] = [
       step(`change.repair.${h}.off`, 'cluster', x.offTitle(h), x.offDetail(h, ha), [
         x.offPower(h),
         `pvecm status   ${x.quorum}`,
         ...(ha ? [`ha-manager status   ${x.haRecovered}`] : []),
       ]),
-      step(
-        `change.repair.${h}.guests`,
-        'cluster',
-        x.guestsTitle(h),
-        x.guestsDetail(h, shared, ha),
-        [
-          `ls /etc/pve/nodes/${h}/qemu-server /etc/pve/nodes/${h}/lxc   ${x.guestsList}`,
-          `mv /etc/pve/nodes/${h}/qemu-server/<VMID>.conf /etc/pve/nodes/${stays.hostname}/qemu-server/   ${x.guestsMove}`,
-          `mv /etc/pve/nodes/${h}/lxc/<CTID>.conf /etc/pve/nodes/${stays.hostname}/lxc/`,
-          `qm start <VMID>; pct start <CTID>   ${x.guestsStart(stays.hostname)}`,
-        ],
-      ),
+      step(`change.repair.${h}.guests`, 'cluster', x.guestsTitle(h), x.guestsDetail(h, disks, ha), [
+        `ls /etc/pve/nodes/${h}/qemu-server /etc/pve/nodes/${h}/lxc   ${x.guestsList}`,
+        `mv /etc/pve/nodes/${h}/qemu-server/<VMID>.conf /etc/pve/nodes/${stays.hostname}/qemu-server/   ${x.guestsMove}`,
+        `mv /etc/pve/nodes/${h}/lxc/<CTID>.conf /etc/pve/nodes/${stays.hostname}/lxc/`,
+        `qm start <VMID>; pct start <CTID>   ${x.guestsStart(stays.hostname)}`,
+      ]),
     ];
     if (cephBefore)
       out.push(
@@ -1730,7 +1729,9 @@ export function buildChangePlan(
         ? ['storage.ceph-install', 'storage.ceph-init', 'storage.ceph-osd']
         : to === 'zfs-replication'
           ? ['storage.zfs-pools']
-          : [];
+          : to === 'local'
+            ? ['storage.local']
+            : [];
     const source = generateChecklist(target, plan, locale);
     const steps = ids.flatMap((id) => {
       const s = source.find((c) => c.id === id);
@@ -1748,7 +1749,7 @@ export function buildChangePlan(
     });
     if (steps.length === 0) return [];
     // The installer's own pool needs no new disks.
-    if (to === 'ceph' || target.storage.zfs.place === 'own')
+    if (to === 'ceph' || target.storage[to === 'local' ? 'local' : 'zfs'].place === 'own')
       steps[0]!.detail += ` ${t.retire.newDisks}`;
     const id = storageId(target, null);
     steps.push(
@@ -1787,20 +1788,29 @@ export function buildChangePlan(
                 ? `pvesm remove ${from}   ${x.zfsOwnKeep}`
                 : `pvesm set ${from} --disable 1   ${x.zfsKeep}`,
             ]
-          : b.primary === 'shared-block'
+          : b.primary === 'local'
             ? [
                 empty,
-                `pvesm remove ${from}`,
-                `vgremove vg-san   ${x.vg}`,
-                ...(b.sharedBlockProtocol === 'iscsi' ? ['pvesm remove san-iscsi'] : []),
-                ...(isNvme(b.sharedBlockProtocol)
-                  ? [
-                      `nvme disconnect -n <SUBSYSTEM-NQN>   ${x.nvmeDisconnect}`,
-                      `nvme list-subsys   ${x.nvmeGone}`,
-                    ]
-                  : [`multipath -ll   ${x.lun}`]),
+                from === 'local'
+                  ? `pvesm set local --content iso,vztmpl,backup   ${x.zfsKeep}`
+                  : b.local.place === 'own'
+                    ? `pvesm remove ${from}   ${x.zfsOwnKeep}`
+                    : `pvesm set ${from} --disable 1   ${x.zfsKeep}`,
               ]
-            : [empty, `pvesm remove ${from}   ${x.nas}`];
+            : b.primary === 'shared-block'
+              ? [
+                  empty,
+                  `pvesm remove ${from}`,
+                  `vgremove vg-san   ${x.vg}`,
+                  ...(b.sharedBlockProtocol === 'iscsi' ? ['pvesm remove san-iscsi'] : []),
+                  ...(isNvme(b.sharedBlockProtocol)
+                    ? [
+                        `nvme disconnect -n <SUBSYSTEM-NQN>   ${x.nvmeDisconnect}`,
+                        `nvme list-subsys   ${x.nvmeGone}`,
+                      ]
+                    : [`multipath -ll   ${x.lun}`]),
+                ]
+              : [empty, `pvesm remove ${from}   ${x.nas}`];
     return [
       step(
         'change.retire',
@@ -1809,11 +1819,13 @@ export function buildChangePlan(
         x.detail[
           b.primary === 'ceph'
             ? 'ceph'
-            : b.primary !== 'zfs-replication'
-              ? 'shared'
-              : b.zfs.place === 'own'
-                ? 'zfsOwn'
-                : 'zfs'
+            : b.primary === 'local'
+              ? 'local'
+              : b.primary !== 'zfs-replication'
+                ? 'shared'
+                : b.zfs.place === 'own'
+                  ? 'zfsOwn'
+                  : 'zfs'
         ],
         commands,
       ),
@@ -2049,10 +2061,17 @@ export function buildChangePlan(
               ]
             : p.kind === 'local-zfs'
               ? [`pvesm remove ${id}`, ...onEvery(`zpool destroy ${id}   ${x.freesDisks}`)]
-              : [
-                  `pvesm remove ${id}`,
-                  ...onEvery(`lvremove -y ${vg}/data && vgremove ${vg}   ${x.freesDisks}`),
-                ];
+              : p.kind === 'local-dir'
+                ? [
+                    `pvesm remove ${id}`,
+                    ...onEvery(
+                      `systemctl disable --now "$(systemd-escape -p --suffix=mount /mnt/pve/${id})"   ${x.unmounts}`,
+                    ),
+                  ]
+                : [
+                    `pvesm remove ${id}`,
+                    ...onEvery(`lvremove -y ${vg}/data && vgremove ${vg}   ${x.freesDisks}`),
+                  ];
     out.push(
       step(
         `change.extra.${id}.remove`,

@@ -123,6 +123,11 @@ export function StorageStep() {
               description: s.primaryDesc['zfs-replication'],
             },
             {
+              value: 'local',
+              label: labels.primaryStorage['local'],
+              description: s.primaryDesc['local'],
+            },
+            {
               value: 'ceph',
               label: labels.primaryStorage['ceph'],
               description: s.primaryDesc['ceph'],

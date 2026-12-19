@@ -403,6 +403,7 @@ export const wizard: Translation<typeof en> = {
       cephCopies: (n) => `${n} Kopien jedes Blocks`,
       replicationLoss: 'HA kann die letzten Minuten Schreibzugriffe verlieren',
       replicationCopies: 'Kopiert alle paar Minuten auf einen anderen Server',
+      localDown: 'VMs eines ausgefallenen Servers stehen, bis er zurück ist',
       sharedSpof: 'Braucht ein SAN/NAS mit redundanten Controllern',
       bootSurvives: 'Übersteht einen Boot-Disk-Ausfall',
       bootMonitor: 'RAID-Controller überwachen',
@@ -698,6 +699,8 @@ export const wizard: Translation<typeof en> = {
       'Eine ersetzte oder gestohlene Disk lässt sich nicht lesen. Die Schlüssel liegen auf den Monitoren, ein ganzer gestohlener Server ist also nicht abgedeckt. Kostet etwas CPU.',
     diskEncryptionZfs:
       'Für ZFS gibt es hier keine Disk-Verschlüsselung: Proxmox nennt sie experimentell, mit bekannten Problemen bei Replikation und Snapshots. Selbstverschlüsselnde Disks sind eine Alternative.',
+    diskEncryptionLocal:
+      'Für lokale Disks bietet Proxmox VE keine Verschlüsselung. Selbstverschlüsselnde Disks sind eine Alternative.',
     diskEncryptionShared:
       'Die Disk-Verschlüsselung stellst du am SAN oder NAS selbst ein; Proxmox sieht sie nicht.',
     certificate: 'Zertifikat der Weboberfläche',

@@ -85,6 +85,7 @@ export const common: Translation<typeof en> = {
     },
     primaryStorage: {
       'zfs-replication': 'Lokales ZFS + Replikation',
+      local: 'Lokale Disks',
       ceph: 'Ceph (hyperkonvergent)',
       'shared-block': 'Gemeinsamer Blockspeicher (SAN)',
       'shared-file': 'Gemeinsamer Dateispeicher (NAS)',

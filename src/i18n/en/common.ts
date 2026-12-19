@@ -101,6 +101,7 @@ export const common = {
     } satisfies Record<TrafficRole, string>,
     primaryStorage: {
       'zfs-replication': 'Local ZFS + Replication',
+      local: 'Local disks',
       ceph: 'Ceph (hyper-converged)',
       'shared-block': 'Shared block storage (SAN)',
       'shared-file': 'Shared file storage (NAS)',

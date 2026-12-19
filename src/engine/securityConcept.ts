@@ -175,7 +175,8 @@ export function securityConcept(
   const ok = (scenario: FailureScenario) =>
     simulateFailure(config, plan, scenario).verdict !== 'outage';
 
-  const server = d.isCluster && ok({ kind: 'server', node: worstServer(config) });
+  const server =
+    d.isCluster && storage.primary !== 'local' && ok({ kind: 'server', node: worstServer(config) });
   const switches = Array.from({ length: switchCount(config) }, (_, index) =>
     ok({ kind: 'switch', index }),
   ).every(Boolean);

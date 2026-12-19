@@ -202,6 +202,24 @@ export const storage: Translation<typeof en> = {
     detail:
       'Die VMs sollen mit ZFS auf den Boot-Disks liegen, aber diese hängen an einem Hardware-RAID-Controller. ZFS braucht direkten Zugriff auf die Disks. Gib den VMs eigene Disks oder richte die Boot-Disks als ZFS-RAID1-Mirror ein.',
   },
+  'storage.local-ha': {
+    label: 'HA erreicht die Disks der Gäste',
+    title: 'HA funktioniert nicht mit lokalen Disks',
+    detail:
+      'Fällt ein Server aus, sind die Disks seiner Gäste mit weg, und HA kann auf einem anderen nichts starten. ZFS mit Replikation oder einen gemeinsamen Speicher wählen oder HA ausschalten.',
+  },
+  'storage.local-single': {
+    label: 'Gäste hängen nicht an den Disks eines Servers',
+    title: 'Die Disks jedes Gasts liegen nur auf einem Server',
+    detail:
+      'Fällt ein Server aus, stehen seine Gäste, bis er zurück ist oder sie aus einem Backup kommen. Beim Verschieben eines Gasts werden seine Disks kopiert, das dauert länger. Für eine kleine Umgebung mit guten Backups reicht das; für mehr eignen sich ZFS mit Replikation oder ein gemeinsamer Speicher.',
+  },
+  'storage.local-zfs-boot': {
+    label: 'Die Boot-Disks haben den geplanten Speicher',
+    title: 'Kein LVM-thin auf ZFS-Boot-Disks',
+    detail:
+      'Mit einem ZFS-Mirror auf den Boot-Disks legt der Installer local-zfs an und kein local-lvm. Lokales ZFS als Hauptspeicher wählen oder LVM-thin eigene Disks geben.',
+  },
   'storage.capacity': {
     label: 'Der Speicher hat Platz für die geplanten Daten',
     titleNoFit: (planned) => `${dec(planned)} passen nicht auf den Speicher`,

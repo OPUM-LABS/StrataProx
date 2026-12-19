@@ -1,6 +1,6 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { planStorages, type PlanStorage } from '../model/extraStorage.ts';
+import { planStorages, type PlanStorage, isLocal } from '../model/extraStorage.ts';
 import {
   GUEST_TAG,
   type Guest,
@@ -123,8 +123,7 @@ const storageFor = (config: ProjectConfig, content: 'iso' | 'vztmpl') =>
 const thin = (s: PlanStorage | undefined) => s?.kind !== 'shared-block';
 
 /** Only on one server: a guest there cannot start elsewhere without a copy. */
-export const local = (s: PlanStorage | undefined) =>
-  s?.kind === 'local-zfs' || s?.kind === 'local-lvm';
+export const local = (s: PlanStorage | undefined) => s !== undefined && isLocal(s);
 
 // ------------------------------------------------------------------- the guide
 
@@ -452,6 +451,8 @@ export function guestCommands(
   const storages = guestStorages(config, container);
   const storage = storages.find((s) => s.id === spec.storage) ?? storages[0];
   const store = storage?.id ?? 'local-zfs';
+  // Files in a directory are raw disks by default, which have no snapshots.
+  const qcow2 = storage?.kind === 'local-dir' ? 'format=qcow2,' : '';
   const networks = guestNetworks(config, plan);
   const net = networks.find((n) => n.id === spec.network) ?? networks[0]!;
   const tag = net.tag === null ? '' : `,tag=${net.tag}`;
@@ -484,7 +485,7 @@ export function guestCommands(
           `qm create ${id} --name ${name}${pool} --ostype l26`,
           ...base,
           ...(device === 'pci' ? uefi : []),
-          `--scsi0 ${store}:${spec.diskGb},${disk}`,
+          `--scsi0 ${store}:${spec.diskGb},${qcow2}${disk}`,
           `--ide2 '${iso}:iso/<LINUX-ISO>,media=cdrom' --boot 'order=scsi0;ide2'`,
           ...marks,
         ),
@@ -498,7 +499,7 @@ export function guestCommands(
           ...base,
           ...uefi,
           `--tpmstate0 ${store}:1,version=v2.0`,
-          `--scsi0 ${store}:${spec.diskGb},${disk}`,
+          `--scsi0 ${store}:${spec.diskGb},${qcow2}${disk}`,
           `--ide0 '${iso}:iso/<VIRTIO-WIN-ISO>,media=cdrom'`,
           `--ide2 '${iso}:iso/<WINDOWS-ISO>,media=cdrom' --boot 'order=scsi0;ide2'`,
           ...marks,
@@ -513,7 +514,7 @@ export function guestCommands(
           `qm create ${TEMPLATE_ID} --name debian-13-template --ostype l26`,
           ...base,
           ...(device === 'pci' ? uefi : []),
-          `--scsi0 ${store}:0,import-from=/root/${CLOUD_IMAGE},${disk}`,
+          `--scsi0 ${store}:0,import-from=/root/${CLOUD_IMAGE},${qcow2}${disk}`,
           `--ide2 ${store}:cloudinit --boot order=scsi0`,
           '--serial0 socket --vga serial0',
         ),

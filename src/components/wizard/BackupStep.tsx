@@ -295,7 +295,9 @@ export function BackupStep() {
           <p className="text-sm text-slate-600 dark:text-slate-400">
             {config.storage.primary === 'zfs-replication'
               ? b.diskEncryptionZfs
-              : b.diskEncryptionShared}
+              : config.storage.primary === 'local'
+                ? b.diskEncryptionLocal
+                : b.diskEncryptionShared}
           </p>
         )}
         <Segmented

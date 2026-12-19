@@ -1,5 +1,6 @@
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
 import {
+  DEFAULT_LOCAL,
   DEFAULT_MIGRATION,
   DEFAULT_MONITORING,
   DEFAULT_NAMING,
@@ -90,6 +91,8 @@ export async function encodeShare(
     if (JSON.stringify(config[key]) === JSON.stringify(value)) delete config[key];
   const network = config.network as Record<string, unknown>;
   if (JSON.stringify(network.naming) === JSON.stringify(DEFAULT_NAMING)) delete network.naming;
+  const storage = config.storage as Record<string, unknown>;
+  if (JSON.stringify(storage.local) === JSON.stringify(DEFAULT_LOCAL)) delete storage.local;
   // The admin sources have no default of their own and always stay.
   const security = config.security as Record<string, unknown>;
   for (const [key, value] of Object.entries(DEFAULT_SECURITY))

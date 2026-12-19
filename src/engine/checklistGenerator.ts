@@ -8,6 +8,7 @@ import {
   planStorages,
   ZFS_POOL,
   type PlanStorage,
+  mainStorageId,
 } from '../model/extraStorage.ts';
 import type { Derived } from '../model/derive.ts';
 import {
@@ -665,6 +666,30 @@ const STEPS: StepDef[] = [
           commands: 'zpool status rpool\npvesm status --storage local-zfs',
         };
       return { title: t.title, detail: t.detail(x.d.isCluster) };
+    },
+  },
+  {
+    id: 'storage.local',
+    phase: 'storage',
+    when: (x) => x.c.storage.primary === 'local',
+    build: (x) => {
+      const t = x.t['storage.local'];
+      const { type, place } = x.c.storage.local;
+      const id = mainStorageId(x.c);
+      if (place === 'own') {
+        const own = localDisks(x, type === 'dir' ? 'local-dir' : 'local-lvm', id, 'images,rootdir');
+        return { title: t.titleOwn(id), detail: t.detailOwn[type], commands: own };
+      }
+      return {
+        title: t.titleSystem(id),
+        detail: t.detailSystem[type],
+        commands: [
+          ...(type === 'dir'
+            ? [`pvesm set ${id} --content images,rootdir,iso,vztmpl,backup,snippets   ${t.once}`]
+            : []),
+          `pvesm status --storage ${id}   ${t.everyNode}`,
+        ].join('\n'),
+      };
     },
   },
   {
@@ -1868,11 +1893,26 @@ function extraStep(x: Ctx, p: PlanStorage): ChecklistStep | null {
         ...base,
         title: t.lvmTitle(p.id),
         detail: t.lvmDetail(holds),
-        commands: `pvcreate /dev/disk/by-id/<DISK>   ${t.everyNode}\nvgcreate vg-${p.id} /dev/disk/by-id/<DISK>\nlvcreate -l 95%FREE --thinpool data vg-${p.id}   ${t.metaComment}\npvesm add lvmthin ${p.id} --vgname vg-${p.id} --thinpool data --content ${content}   ${t.once}`,
+        commands: localDisks(x, p.kind, p.id, content),
+      };
+    case 'local-dir':
+      return {
+        ...base,
+        title: t.dirTitle(p.id),
+        detail: t.dirDetail(holds),
+        commands: localDisks(x, p.kind, p.id, content),
       };
     default:
       return null;
   }
+}
+
+/** LVM-thin or a directory on a disk of every server, then the storage itself. */
+function localDisks(x: Ctx, kind: 'local-lvm' | 'local-dir', id: string, content: string) {
+  const t = x.t['storage.extra'];
+  return kind === 'local-dir'
+    ? `pvesh create /nodes/$(hostname)/disks/directory --name ${id} --device /dev/<DISK> --filesystem ext4   ${t.everyNode}\npvesm add dir ${id} --path /mnt/pve/${id} --is_mountpoint 1 --content ${content}   ${t.once}`
+    : `pvcreate /dev/disk/by-id/<DISK>   ${t.everyNode}\nvgcreate vg-${id} /dev/disk/by-id/<DISK>\nlvcreate -l 95%FREE --thinpool data vg-${id}   ${t.metaComment}\npvesm add lvmthin ${id} --vgname vg-${id} --thinpool data --content ${content}   ${t.once}`;
 }
 
 /** An extra SAN: its host side (iSCSI, FC, SAS or NVMe-oF), its paths, then shared LVM. */

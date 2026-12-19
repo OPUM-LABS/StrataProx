@@ -86,6 +86,7 @@ export const bom = {
   sharedReason: 'shared storage for the VM disks',
   forStorage: (id: string, reason: string) => `${id}: ${reason}`,
   localZfs: 'Disk set for a local ZFS pool (one per server)',
+  localDir: 'Disk set for a local directory storage (one per server)',
   localLvm: 'Disk set for local LVM-thin (one per server)',
   localReason: (holds: string) => `${holds}; not shared, sized per server`,
   sanMetroReason: (feature: string) => `two arrays mirrored with ${feature}, one per room`,

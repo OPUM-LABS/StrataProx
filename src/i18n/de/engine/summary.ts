@@ -34,6 +34,7 @@ export const summary: Translation<typeof en> = {
     protocol: 'Protokoll',
     storageNetwork: 'Speichernetzwerk',
     bootDisks: 'Boot-Disks',
+    localType: 'Lokaler Speicher',
     zfsDisks: 'ZFS-Disks',
     capacity: 'Kapazität',
     cephOsds: 'Ceph-OSDs',

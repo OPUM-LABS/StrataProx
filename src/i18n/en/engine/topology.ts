@@ -158,6 +158,8 @@ export const topology = {
         `${left} of ${total} Ceph monitors remain: Ceph keeps its own quorum.`,
       zfsReplica: (host: string) =>
         `HA restarts ${host}'s guests from the last ZFS replica: changes since the last replication are lost.`,
+      localDown: (host: string) =>
+        `The disks of ${host}'s guests exist only on ${host}: its guests stay down until it is back, or are restored from a backup.`,
       localExtra: (ids: string, host: string) =>
         `Guests with disks on ${ids}, ${host}'s own disks, stay down until it is back: HA cannot start them elsewhere.`,
       meshCut: (host: string) =>

@@ -9,7 +9,12 @@ import {
 import { useT } from '../../i18n/index.ts';
 import { decimalParser } from '../../lib/parsers.ts';
 import { isMetro } from '../../model/derive.ts';
-import { CEPH_MEDIA, MAX_OSDS_PER_NODE, type ZfsConfig } from '../../model/schema.ts';
+import {
+  CEPH_MEDIA,
+  MAX_OSDS_PER_NODE,
+  type LocalStorage,
+  type ZfsConfig,
+} from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -21,6 +26,7 @@ import { CapacityCard } from './CapacityCard.tsx';
 const parseDisk = decimalParser(0.1, 100, { unit: 'TB' });
 const parseBootDisk = decimalParser(0, 100, { unit: 'TB', emptyAs: 0 });
 const parseTb = decimalParser(0, 100_000, { unit: 'TB', emptyAs: 0 });
+const parseLocal = decimalParser(0, 10_000, { unit: 'TB', emptyAs: 0 });
 const formatOptional = (n: number) => (n === 0 ? '' : String(n));
 
 /** Disks and space of a main storage other than Ceph: ZFS from its disks, a SAN or NAS as given. */
@@ -32,21 +38,41 @@ export function StorageCapacitySection() {
   const t = useT();
   const c = t.storage.capacity;
   const zfs = storage.primary === 'zfs-replication';
+  const local = storage.primary === 'local';
   const metro = isMetro(storage);
 
   return (
     <FormSection
       id="storage-capacity"
-      title={zfs ? c.zfsTitle : c.sharedTitle}
+      title={zfs ? c.zfsTitle : local ? c.localTitle : c.sharedTitle}
       description={
         zfs
           ? c.zfsDescription
-          : c.sharedDescription[storage.primary === 'shared-block' ? 'san' : 'nas']
+          : local
+            ? c.localDescription
+            : c.sharedDescription[storage.primary === 'shared-block' ? 'san' : 'nas']
       }
     >
       {zfs && <ZfsDisks />}
+      {local && <LocalDisks />}
       <div className="grid gap-5 sm:grid-cols-2">
-        {!zfs && (
+        {local && (
+          <Field field="storage.local.sizeTb" label={c.localSize} hint={c.localSizeHint}>
+            {(id, hint) => (
+              <ValidatedInput
+                id={id}
+                describedBy={hint}
+                value={storage.local.sizeTb}
+                parse={parseLocal}
+                format={formatOptional}
+                onCommit={(sizeTb) => update({ local: { ...storage.local, sizeTb } })}
+                className="max-w-40"
+                mono
+              />
+            )}
+          </Field>
+        )}
+        {!zfs && !local && (
           <Field
             field="storage.sharedCapacityTb"
             label={c.sharedCapacity}
@@ -88,6 +114,41 @@ export function StorageCapacitySection() {
       </div>
       {cap && <Space cap={cap} />}
     </FormSection>
+  );
+}
+
+function LocalDisks() {
+  const local = useProject((s) => s.config.storage.local);
+  const update = useProject((s) => s.updateStorage);
+  const set = (patch: Partial<LocalStorage>) => update({ local: { ...local, ...patch } });
+  const c = useT().storage.capacity;
+
+  return (
+    <>
+      <Segmented
+        field="storage.local.type"
+        label={c.localType}
+        variant="cards"
+        value={local.type}
+        onChange={(type) => set({ type })}
+        options={(['lvm-thin', 'dir'] as const).map((v) => ({
+          value: v,
+          label: c.localTypes[v],
+          description: c.localTypeDesc[v],
+        }))}
+      />
+      <Segmented
+        field="storage.local.place"
+        label={c.place}
+        variant="cards"
+        value={local.place}
+        onChange={(place) => set({ place })}
+        options={[
+          { value: 'own', label: c.placeOwn, description: c.placeOwnDesc },
+          { value: 'system', label: c.placeSystem, description: c.placeSystemDesc },
+        ]}
+      />
+    </>
   );
 }
 

@@ -7,6 +7,8 @@ export const storage: Translation<typeof en> = {
     primaryDesc: {
       'zfs-replication':
         'Jeder Knoten hat einen eigenen ZFS-Pool; pvesr repliziert Gäste asynchron (Intervall ≥ 1 min). Beim Failover können die letzten Schreibvorgänge verloren gehen.',
+      local:
+        'Jeder Server hat seine VMs auf den eigenen Disks (LVM-thin oder ein Verzeichnis), ohne Kopien. Einfach, aber fällt ein Server aus, stehen seine VMs.',
       ceph: 'Verteilter Speicher auf den Cluster-Knoten selbst. Benötigt ≥ 3 Knoten, ein schnelles Netzwerk und Disks an HBA/IT-Mode.',
       'shared-block':
         'LUNs über iSCSI, Fibre Channel oder SAS, oder NVMe over Fabrics, mit Multipath und gemeinsamem LVM darauf.',
@@ -27,6 +29,7 @@ export const storage: Translation<typeof en> = {
         ceph: 'Ceph',
         'local-zfs': 'Lokales ZFS',
         'local-lvm': 'Lokales LVM-thin',
+        'local-dir': 'Lokales Verzeichnis',
       },
       kindsShort: {
         'shared-file': 'NAS',
@@ -34,6 +37,7 @@ export const storage: Translation<typeof en> = {
         ceph: 'Ceph',
         'local-zfs': 'ZFS',
         'local-lvm': 'LVM-thin',
+        'local-dir': 'Verzeichnis',
       },
       kindDesc: {
         'shared-file': 'Eine NFS- oder SMB-Freigabe, die alle Server einbinden',
@@ -41,6 +45,7 @@ export const storage: Translation<typeof en> = {
         ceph: 'Ceph auf den eigenen Disks der Server',
         'local-zfs': 'Ein ZFS-Pool auf jedem Server, nicht geteilt',
         'local-lvm': 'LVM-thin auf den Disks jedes Servers, nicht geteilt',
+        'local-dir': 'Ein Ordner auf einer Disk jedes Servers, nicht geteilt',
       },
       blocked: {
         oneCeph: 'Ein Ceph-Cluster pro Proxmox-Cluster: Der Plan hat bereits Ceph.',
@@ -158,6 +163,18 @@ export const storage: Translation<typeof en> = {
   capacity: {
     zfsTitle: 'ZFS-Disks & Kapazität',
     zfsDescription: 'Jeder Server bekommt den gleichen Pool.',
+    localTitle: 'Lokale Disks & Kapazität',
+    localDescription:
+      'Jeder Server hat einen Speicher mit dem gleichen Namen, aber seine eigenen VMs darauf.',
+    localType: 'Art des Speichers',
+    localTypes: { 'lvm-thin': 'LVM-thin', dir: 'Verzeichnis' },
+    localPlaces: { own: 'auf eigenen Disks', system: 'auf den Boot-Disks' },
+    localTypeDesc: {
+      'lvm-thin': 'Schnell, mit Snapshots; nimmt nur Disks von VMs und Containern auf.',
+      dir: 'Dateien in einem Ordner; nimmt auch ISO-Images und Backups auf. Snapshots brauchen qcow2-Disks.',
+    },
+    localSize: 'Nutzbarer Platz pro Server (TB, optional)',
+    localSizeHint: 'Was Proxmox VE als Grösse des Speichers anzeigt.',
     sharedTitle: 'Kapazität',
     sharedDescription: {
       san: 'Optional: prüft, ob die geplanten Daten auf das SAN passen.',
