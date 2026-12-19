@@ -26,29 +26,51 @@ export function nodeNicNames(config: ProjectConfig, node: number): string[][] | 
   return config.network.nodeNicNames?.[String(node)];
 }
 
+/** Nodes (1-based, within the node count) with ports of their own (v1.35). */
+export function nodesWithOwnPorts(config: ProjectConfig): number[] {
+  const n = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
+  return Object.keys(config.network.nodePorts ?? {})
+    .map(Number)
+    .filter((node) => node <= n)
+    .sort((a, b) => a - b);
+}
+
+/** The config as it is for one server: its own ports and their use, when it has any. */
+export function configForNode(config: ProjectConfig, node: number): ProjectConfig {
+  const own = config.network.nodePorts?.[String(node)];
+  if (!own) return config;
+  return {
+    ...config,
+    network: { ...config.network, nicGroups: own.nicGroups, portLayout: own.portLayout },
+  };
+}
+
 /** Nodes (1-based, within the node count) that have their own NIC names. */
 export function nodesWithOwnNicNames(config: ProjectConfig): number[] {
   const n = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
-  return Array.from({ length: n }, (_, i) => i + 1).filter((node) =>
-    nodeNicNames(config, node)?.some((g) => g.some((name) => name !== '')),
+  return Array.from({ length: n }, (_, i) => i + 1).filter(
+    (node) =>
+      config.network.nodePorts?.[String(node)] !== undefined ||
+      nodeNicNames(config, node)?.some((g) => g.some((name) => name !== '')),
   );
 }
 
 /**
  * The NIC inventory in plan order: sorted slowest first, stable within a speed (so group
  * order is kept). This order defines the automatic `nicN` names. With `node`, that node's
- * own names take precedence over the defaults.
+ * own names take precedence over the defaults, and its own ports over the shared ones.
  */
 export function namedNics(config: ProjectConfig, node?: number): NamedNic[] {
-  const own = node === undefined ? undefined : nodeNicNames(config, node);
-  return config.network.nicGroups
+  const ports = node === undefined ? undefined : config.network.nodePorts?.[String(node)];
+  const own = node === undefined || ports ? undefined : nodeNicNames(config, node);
+  return (ports?.nicGroups ?? config.network.nicGroups)
     .flatMap((g, group) =>
       Array.from({ length: g.count }, (_, position) => ({
         group,
         position,
         speed: g.speed,
-        defaultCustom: g.names?.[position] ?? '',
-        nodeName: own?.[group]?.[position] ?? '',
+        defaultCustom: ports ? '' : (g.names?.[position] ?? ''),
+        nodeName: (ports ? g.names : own?.[group])?.[position] ?? '',
       })),
     )
     .sort((a, b) => NIC_SPEED_GBPS[a.speed] - NIC_SPEED_GBPS[b.speed])

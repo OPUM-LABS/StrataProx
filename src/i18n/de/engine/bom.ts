@@ -97,7 +97,8 @@ export const bom: Translation<typeof en> = {
   metroWitnessReason:
     'in einem dritten Raum: entscheidet, welches Array weiterläuft, wenn die Spiegelverbindung ausfällt',
   subscription: (product, tier) => `${product} ${tier}, Subskription für 1 Jahr`,
-  perSocket: (servers, cpus) => `eine pro CPU-Sockel: ${servers} Server × ${cpus}`,
+  perSocket: (servers, cpus) =>
+    `eine pro CPU-Sockel: ${servers} Server${cpus === null ? '' : ` × ${cpus}`}`,
   perBackupServer: 'eine pro Backup-Server',
   listPrice: (price) => `${price} pro Jahr (Listenpreis, netto)`,
 };

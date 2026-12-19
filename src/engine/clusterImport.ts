@@ -1,3 +1,6 @@
+import { jobGuests, jobsToKeep, readJob, readRetention } from './backupJobs.ts';
+import { byServer } from './perServer.ts';
+import { nodeCompute } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { WizardStep } from '../lib/hashNav.ts';
@@ -15,7 +18,7 @@ import {
   MAX_MORE_NETS,
 } from '../model/guests.ts';
 import { hostName } from '../model/naming.ts';
-import { namedNics } from '../model/nicNames.ts';
+import { configForNode, namedNics } from '../model/nicNames.ts';
 import {
   CalendarEventSchema,
   ClusterSchema,
@@ -26,12 +29,12 @@ import {
   MAX_OSDS_PER_NODE,
   MAX_VNETS,
   ProjectDataSchema,
-  RetentionSchema,
   SDN_ZONE_TYPES,
   SdnIdSchema,
   STORAGE_CONTENTS,
   StorageIdSchema,
   VnetSchema,
+  type BackupJob,
   type CephMedia,
   type ExtraKind,
   type ExtraStorage,
@@ -60,7 +63,7 @@ import { UNREAD_RULES } from './rules/unread.ts';
 import type { Section } from './pveConfig.ts';
 import { adoptGuest, liveGuests } from './guestCompare.ts';
 import { inventoryNicGroups, nicSummary } from './inventory.ts';
-import { applyServer } from './serverImport.ts';
+import { applyServer, hardwareOf } from './serverImport.ts';
 
 /**
  * A running cluster as a new project (PLAN.md v1.29). It takes over what the servers say, and
@@ -314,14 +317,14 @@ class Importer {
     this.config.storage.primary = 'zfs-replication';
     let config = this.config;
     const ports = nicSummary(groupsOf(this.ref), 'en');
-    const otherPorts: string[] = [];
+    const otherPorts: number[] = [];
     const versions = new Set<string>();
     this.nodes.forEach((n, i) => {
       if (!n.setup) return;
       const node = i + 1;
       const { facts } = n.setup;
       const same = nicSummary(groupsOf(n.setup), 'en') === ports;
-      if (!same) otherPorts.push(n.name);
+      if (!same) otherPorts.push(node);
       known[node] = facts;
       versions.add(facts.pveVersion);
       config = applyServer(
@@ -352,33 +355,53 @@ class Importer {
     });
     Object.assign(this.config, config);
     this.project.servers = known;
+    // Each server with other ports than the first one keeps its own.
+    for (const node of otherPorts) {
+      const groups = inventoryNicGroups(known[node]!);
+      if (groups.length === 0) continue;
+      const { network } = this.config;
+      network.nodePorts = { ...network.nodePorts, [String(node)]: { nicGroups: groups } };
+      delete network.nodeNicNames?.[String(node)];
+    }
 
     const c = this.config.cluster.compute;
+    // The hardware most servers have is the plan's; the others keep their own.
+    const hardware = Object.entries(known).flatMap(([node, f]) =>
+      f.cpu?.sockets && f.memGib ? [{ node, own: hardwareOf(f.cpu, f.memGib) }] : [],
+    );
+    const shared = most(hardware, (h) => JSON.stringify(h.own));
+    if (shared) {
+      Object.assign(c, shared.own);
+      const others = hardware.filter((h) => JSON.stringify(h.own) !== JSON.stringify(shared.own));
+      if (others.length > 0) c.nodes = Object.fromEntries(others.map((h) => [h.node, h.own]));
+    }
     const cores = c.coresPerSocket * c.socketsPerNode;
     const computeTo = { step: 'cluster', field: 'cluster.compute.coresPerSocket' } as const;
-    if (cores > 0) this.add('found', 'cluster', t.compute(cores, c.ramPerNodeGb), computeTo);
-    const sizes = new Set(
-      Object.values(known).map(
-        (f) => `${f.cpu?.sockets}/${f.cpu?.coresPerSocket}/${f.memGib && Math.round(f.memGib)}`,
-      ),
-    );
-    if (sizes.size > 1) this.add('unclear', 'cluster', t.computeDiffers, computeTo);
+    if (cores > 0)
+      this.add(
+        'found',
+        'cluster',
+        t.compute(
+          byServer(this.config, (node) => {
+            const own = nodeCompute(this.config, node);
+            return t.hardware(own.cores, own.ramPerNodeGb);
+          }),
+        ),
+        computeTo,
+      );
     this.add('found', 'cluster', t.version([...versions].join(', ')));
     if (versions.size > 1) this.add('unclear', 'cluster', t.versions([...versions].join(', ')));
     const portsTo = { step: 'network', field: 'network.nicGroups' } as const;
     this.add(
       'found',
       'network',
-      t.ports(nicSummary(this.config.network.nicGroups, this.locale)),
+      t.ports(
+        byServer(this.config, (node) =>
+          nicSummary(configForNode(this.config, node).network.nicGroups, this.locale),
+        ),
+      ),
       portsTo,
     );
-    if (otherPorts.length > 0)
-      this.add(
-        'unclear',
-        'network',
-        t.portsDiffer(otherPorts.join(', '), this.ref.facts.host),
-        portsTo,
-      );
   }
 
   // ------------------------------------------------------------------- storage
@@ -1014,16 +1037,27 @@ class Importer {
       );
     const shape = (l: PortLink[]) =>
       JSON.stringify(l.map((x) => [x.ports, [...x.roles].sort(), x.bondMode]).sort());
-    const differ = this.nodes.filter(
-      (n, i) => n.setup && shape(layoutOf(n.setup, i + 1)) !== shape(layout),
-    );
-    if (differ.length > 0)
-      this.add(
-        'unclear',
-        'network',
-        t.layoutDiffers(differ.map((n) => n.name).join(', '), ref.facts.host),
-        to,
-      );
+    // A server that uses its ports in another way keeps that too.
+    this.nodes.forEach((n, i) => {
+      const key = String(i + 1);
+      const own = network.nodePorts?.[key];
+      if (!n.setup || n.setup.openVSwitch) return;
+      const mine = layoutOf(n.setup, i + 1);
+      const usable = mine.some((l) => l.roles.includes('frontend'));
+      if (!usable || (!own && shape(mine) === shape(layout))) return;
+      const names = namedNics(config, i + 1);
+      const nicGroups =
+        own?.nicGroups ??
+        network.nicGroups.map((g, group) => ({
+          ...g,
+          names: names
+            .filter((x) => x.group === group)
+            .sort((a, b) => a.position - b.position)
+            .map((x) => (x.custom ? x.name : '')),
+        }));
+      network.nodePorts = { ...network.nodePorts, [key]: { nicGroups, portLayout: mine } };
+      delete network.nodeNicNames?.[key];
+    });
 
     const apart = (['storage', 'cephPublic'] as const).map((r) => {
       const net = nets.get(r);
@@ -1034,22 +1068,30 @@ class Importer {
       this.add('unclear', 'network', t.twoStorageLinks(apart[0], apart[1]), to);
   }
 
-  /** The plan counts the last number up from server to server, the same in every network. */
+  /** Addresses that do not count up from server to server, the same in every network. */
   private hostIds(nets: Map<TrafficRole, string>) {
-    const { firstHostId } = this.config.network.addressing;
-    const wrong: string[] = [];
+    const { addressing } = this.config.network;
+    const { firstHostId } = addressing;
+    const jumps: string[] = [];
     for (const subnet of new Set(nets.values())) {
       const { network } = parseCidr(subnet);
       this.nodes.forEach((n, i) => {
         const at = n.setup && ifaceIn(n.setup, subnet);
         const plan = intToIp(network + firstHostId + i);
-        if (at && ipOf(at.address) !== plan)
-          wrong.push(this.t.hostId(n.name, ipOf(at.address), plan));
+        const ip = at ? ipOf(at.address) : plan;
+        if (ip === plan) return;
+        jumps.push(`${n.name} ${ip}`);
+        const roles = [...nets].filter(([, net]) => net === subnet).map(([role]) => [role, ip]);
+        const key = String(i + 1);
+        addressing.own = {
+          ...addressing.own,
+          [key]: { ...addressing.own?.[key], ...Object.fromEntries(roles) },
+        };
       });
     }
-    if (wrong.length > 0) {
-      const shown = wrong.slice(0, 8).join('; ');
-      this.add('unclear', 'network', this.t.hostIds(wrong.length > 8 ? `${shown}; …` : shown), {
+    if (jumps.length > 0) {
+      const shown = jumps.slice(0, 8).join(', ');
+      this.add('found', 'network', this.t.hostIds(jumps.length > 8 ? `${shown}, …` : shown), {
         step: 'network',
         field: 'network.addressing.firstHostId',
       });
@@ -1111,11 +1153,13 @@ class Importer {
     else if (!job) this.add('missing', 'backup', t.noJob, jobTo);
     else {
       const schedule = job.props.schedule ?? '';
-      if (CalendarEventSchema.safeParse(schedule).success) {
-        backup.schedule = schedule;
-        this.add('found', 'backup', t.schedule(schedule), jobTo);
-      }
-      if (jobs.length > 1) this.add('unclear', 'backup', t.moreJobs(jobs.length), jobTo);
+      if (CalendarEventSchema.safeParse(schedule).success) backup.schedule = schedule;
+      const read = jobs.flatMap((j) => readJob(j.props) ?? []);
+      const kept = target && jobsToKeep(read);
+      if (kept) backup.jobs = kept;
+      for (const j of read) this.add('found', 'backup', this.job(j), jobTo);
+      if (read.length < jobs.length)
+        this.add('unclear', 'backup', t.jobsLeft(jobs.length - read.length), jobTo);
     }
     const keep =
       retentionOf(job?.props['prune-backups']) ?? retentionOf(target?.props['prune-backups']);
@@ -1130,6 +1174,13 @@ class Importer {
         step: 'backup',
         field: 'backup.retention',
       });
+  }
+
+  private job(j: BackupJob): string {
+    // Short: the names of many guests stand in the Backup step.
+    const what =
+      !j.all && !j.pool ? this.t.jobGuests(j.guests.length) : jobGuests(j, [], this.locale);
+    return this.t.job(j.schedule, what, j.storage);
   }
 
   private keeps(r: Retention): string {
@@ -1263,19 +1314,10 @@ const rank = (k: ExtraKind | null) => {
 const netLabel = (bridge: string, tag: number | null) =>
   tag === null ? bridge : `${bridge} VLAN ${tag}`;
 
+/** What a job or storage keeps; null when it is not said, or everything is kept. */
 function retentionOf(prune: string | undefined): Retention | null {
-  if (!prune) return null;
-  const keep = new Map(
-    [...prune.matchAll(/keep-(\w+)=(\d+)/g)].map((m) => [m[1]!, Number(m[2])] as const),
-  );
-  const r = RetentionSchema.safeParse({
-    last: keep.get('last') ?? 0,
-    daily: keep.get('daily') ?? 0,
-    weekly: keep.get('weekly') ?? 0,
-    monthly: keep.get('monthly') ?? 0,
-    yearly: keep.get('yearly') ?? 0,
-  });
-  return r.success && Object.values(r.data).some((n) => n > 0) ? r.data : null;
+  const r = readRetention(prune);
+  return r && Object.values(r).some((n) => n > 0) ? r : null;
 }
 
 /** Ports per speed, to tell servers with other ports apart. */

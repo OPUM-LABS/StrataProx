@@ -2,20 +2,12 @@ import { withName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { csvFile } from '../lib/csv.ts';
-import {
-  containsIp,
-  hostIp,
-  intToIp,
-  ipToInt,
-  networkCidr,
-  overlaps,
-  parseCidr,
-} from '../lib/ipv4.ts';
+import { containsIp, intToIp, ipToInt, networkCidr, overlaps, parseCidr } from '../lib/ipv4.ts';
 import { isMetro, usesHba } from '../model/derive.ts';
 import { planStorages, type PlanStorage } from '../model/extraStorage.ts';
 import { MAX_NODES, type ProjectConfig, type TrafficRole } from '../model/schema.ts';
 import type { NetworkPlan, RoleAssignment } from './networkGenerator.ts';
-import { allNodes, roleIp } from './networkRenderer.ts';
+import { allNodes, nodeIp, roleIp } from './networkRenderer.ts';
 import { oobPlan } from './oobPlan.ts';
 
 /**
@@ -316,7 +308,7 @@ export function subnetProblems(config: ProjectConfig, plan: NetworkPlan): Subnet
   });
   const nodes = allNodes(config);
   for (const a of own)
-    if (nodes.some((n) => !hostIp(a.subnet, n.hostId)))
+    if (nodes.some((n) => !nodeIp(n, a.role, a.subnet)))
       out.push({ code: 'serversDontFit', network: a.role, subnet: networkCidr(a.subnet) });
   const management = networkOf(plan, 'management');
   if (management) {

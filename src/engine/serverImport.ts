@@ -1,4 +1,4 @@
-import { coresPerServer } from '../model/derive.ts';
+import { nodeCompute } from '../model/derive.ts';
 import { MESSAGES, type Locale } from '../i18n/index.ts';
 import { ipToInt, networkCidr, parseCidr } from '../lib/ipv4.ts';
 import {
@@ -18,7 +18,7 @@ import {
   nicSummary,
   type InventoryLine,
 } from './inventory.ts';
-import { namedNics } from '../model/nicNames.ts';
+import { configForNode, namedNics } from '../model/nicNames.ts';
 import { hostName, namePattern, patternNumber, withPattern } from '../model/naming.ts';
 import { nodeInfo } from './networkRenderer.ts';
 
@@ -150,11 +150,15 @@ const domainOf = (facts: ServerFacts) => {
 };
 
 /** Management subnet and the first server's host number, from this server's address. */
-function managementOf(facts: ServerFacts, node: number) {
+function managementOf(facts: ServerFacts, node: number, config?: ProjectConfig) {
   const m = facts.management;
   if (!m || !/^\d+\.\d+\.\d+\.\d+\/\d+$/.test(m.cidr)) return null;
   const subnet = networkCidr(m.cidr);
   const firstHostId = ipToInt(m.cidr.split('/')[0]!) - parseCidr(m.cidr).network - (node - 1);
+  // An address of its own (v1.35) is no reason to renumber the others.
+  const a = config?.network.addressing;
+  if (a && a.own?.[String(node)]?.management === m.cidr.split('/')[0])
+    return { subnet, firstHostId: a.firstHostId, gateway: m.gateway };
   const ok = addressing.firstHostId.safeParse(firstHostId).success;
   return { subnet, firstHostId: ok ? firstHostId : null, gateway: m.gateway };
 }
@@ -176,6 +180,22 @@ function computeOf(facts: ServerFacts, others: ServerFacts[]) {
     differ: new Set(cores).size > 1 || new Set(ram).size > 1,
   };
 }
+
+/** The other known servers that share the plan's hardware with `node`; none for its own one. */
+function sharing(config: ProjectConfig, node: number, known: Record<string, ServerFacts>) {
+  const own = config.cluster.compute.nodes;
+  if (own?.[String(node)]) return [];
+  return Object.entries(known)
+    .filter(([k]) => Number(k) !== node && Number(k) <= nodeCountOf(config) && !own?.[k])
+    .map(([, f]) => f);
+}
+
+/** CPU and RAM of one server as the plan holds them. */
+export const hardwareOf = (cpu: NonNullable<ServerFacts['cpu']>, memGib: number) => ({
+  coresPerSocket: cpu.coresPerSocket,
+  socketsPerNode: Math.min(MAX_SOCKETS, Math.max(1, cpu.sockets)),
+  ramPerNodeGb: installedRamGb(memGib),
+});
 
 /** One line about the machine itself: vendor, model, serial, CPU, RAM, version. */
 export function identity(facts: ServerFacts, locale: Locale): string {
@@ -236,7 +256,7 @@ export function compareServer(
     change(t.pveVersion(config.meta.pveVersion, major));
 
   // Management network
-  const mgmt = managementOf(facts, node);
+  const mgmt = managementOf(facts, node, config);
   if (mgmt) {
     const vlan = a.vlans.management;
     const planIp = `${vlan?.subnet ?? ''}, .${a.firstHostId}`;
@@ -252,13 +272,10 @@ export function compareServer(
     change(t.dns(a.dnsServer, facts.dns));
 
   // Compute
-  const others = Object.entries(known)
-    .filter(([k]) => Number(k) !== node && Number(k) <= nodeCountOf(config))
-    .map(([, f]) => f);
-  const comp = computeOf(facts, others);
+  const comp = computeOf(facts, sharing(config, node, known));
   const cores = comp.coresPerSocket * comp.sockets;
-  const plannedCores = coresPerServer(config);
-  const c = config.cluster.compute;
+  const c = nodeCompute(config, node);
+  const plannedCores = c.cores;
   if (cores > 0 || comp.ram > 0) {
     const plan = t.compute(plannedCores || '–', c.ramPerNodeGb || '–');
     const server = t.compute(cores || '–', comp.ram || '–');
@@ -291,7 +308,7 @@ export function applyServer(
   if (domain) a.domain = domain;
   const major = Number(facts.pveVersion.split('.')[0]);
   if (major === 8 || major === 9) next.meta.pveVersion = major;
-  const mgmt = managementOf(facts, node);
+  const mgmt = managementOf(facts, node, config);
   if (mgmt) {
     const vlan = a.vlans.management;
     if (vlan) vlan.subnet = mgmt.subnet;
@@ -301,13 +318,12 @@ export function applyServer(
       a.gateway = mgmt.gateway;
   }
   if (facts.dns && addressing.dnsServer.safeParse(facts.dns).success) a.dnsServer = facts.dns;
-  const others = Object.entries(known)
-    .filter(([k]) => Number(k) !== node && Number(k) <= nodeCountOf(config))
-    .map(([, f]) => f);
-  const comp = computeOf(facts, others);
-  if (comp.coresPerSocket) next.cluster.compute.coresPerSocket = comp.coresPerSocket;
-  if (comp.sockets) next.cluster.compute.socketsPerNode = comp.sockets;
-  if (comp.ram) next.cluster.compute.ramPerNodeGb = comp.ram;
+  const comp = computeOf(facts, sharing(config, node, known));
+  // A server with hardware of its own (v1.35) changes only that.
+  const compute = next.cluster.compute.nodes?.[String(node)] ?? next.cluster.compute;
+  if (comp.coresPerSocket) compute.coresPerSocket = comp.coresPerSocket;
+  if (comp.sockets) compute.socketsPerNode = comp.sockets;
+  if (comp.ram) compute.ramPerNodeGb = comp.ram;
   if (facts.bootDisk) next.storage.bootDisk = facts.bootDisk;
   return next;
 }
@@ -370,17 +386,17 @@ const TRACKED: Tracked[] = [
   {
     field: 'cluster.compute.coresPerSocket',
     provided: (f) => !!f.cpu?.sockets,
-    show: (c) => String(c.cluster.compute.coresPerSocket),
+    show: (c, node) => String(nodeCompute(c, node).coresPerSocket),
   },
   {
     field: 'cluster.compute.socketsPerNode',
     provided: (f) => !!f.cpu?.sockets,
-    show: (c) => String(c.cluster.compute.socketsPerNode),
+    show: (c, node) => String(nodeCompute(c, node).socketsPerNode),
   },
   {
     field: 'cluster.compute.ramPerNodeGb',
     provided: (f) => !!f.memGib,
-    show: (c) => `${c.cluster.compute.ramPerNodeGb} GB`,
+    show: (c, node) => `${nodeCompute(c, node).ramPerNodeGb} GB`,
   },
   {
     field: 'storage.bootDisk',
@@ -390,7 +406,7 @@ const TRACKED: Tracked[] = [
   {
     field: 'network.nicGroups',
     provided: (f) => f.nics.length > 0,
-    show: (c) => nicSummary(c.network.nicGroups, 'en'),
+    show: (c, node) => nicSummary(configForNode(c, node).network.nicGroups, 'en'),
   },
   {
     field: 'network.nicNames',

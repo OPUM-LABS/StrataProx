@@ -40,9 +40,8 @@ export const clusterImport = {
   noQdevice: 'No QDevice',
   ha: (n: number) => `High availability for ${n} guest${s(n)}`,
   noHa: 'No guest uses high availability',
-  compute: (cores: number, ram: number) => `Per server ${cores} cores and ${ram} GB RAM`,
-  computeDiffers:
-    'The servers differ in CPU or RAM. The plan counts with the smallest of them for all.',
+  compute: (text: string) => `Per server: ${text}`,
+  hardware: (cores: number, ram: number) => `${cores} cores, ${ram} GB RAM`,
   version: (v: string) => `Proxmox VE ${v}`,
   versions: (v: string) =>
     `The servers run different versions (${v}). Bring them all to the same one.`,
@@ -51,8 +50,6 @@ export const clusterImport = {
 
   // Network
   ports: (text: string) => `Ports per server: ${text}`,
-  portsDiffer: (hosts: string, ref: string) =>
-    `Other ports than ${ref}: ${hosts}. The plan gives all servers the same ports, those of ${ref}.`,
   network: (role: string, subnet: string, iface: string, vlan: number | null) =>
     `${role}: ${subnet} on ${iface}${vlan === null ? '' : `, VLAN ${vlan}`}`,
   notOnServer: (role: string, subnet: string, host: string) =>
@@ -90,8 +87,6 @@ export const clusterImport = {
   noBonds: 'Ports as they are used, without bonds',
   bondMode: (list: string) =>
     `The plan knows LACP and active-backup only; it shows active-backup for ${list}.`,
-  layoutDiffers: (hosts: string, ref: string) =>
-    `Ports used differently than on ${ref}: ${hosts}. The plan shows ${ref} for all.`,
   noLayout: (bridge: string) =>
     `No port was found below the bridge ${bridge}, so the plan spreads the ports itself.`,
   openVSwitch:
@@ -102,9 +97,7 @@ export const clusterImport = {
   switches: (n: number) => `${n} switch${n === 1 ? '' : 'es'} seen over LLDP`,
   switchesUnknown: 'How many switches there are, and whether bonds span both.',
   oob: 'Out-of-band management (iDRAC, iLO, IPMI), if there is any.',
-  hostId: (host: string, real: string, plan: string) => `${host} has ${real}, not ${plan}`,
-  hostIds: (list: string) =>
-    `The plan counts addresses up from server to server, the same in every network. Different on the cluster: ${list}. Addresses in documents and commands are wrong there.`,
+  hostIds: (list: string) => `Addresses that do not count up from server to server: ${list}`,
 
   // Storage
   main: (kind: string, id: string) => `Main storage: ${kind}, called “${id}”`,
@@ -161,8 +154,11 @@ export const clusterImport = {
   jobsOld:
     'The backup job. This file comes from an older script; run the current one, or enter it.',
   noJob: 'No backup job is set up in Proxmox VE.',
-  schedule: (when: string) => `Backup job at ${when}`,
-  moreJobs: (n: number) => `${n} backup jobs; the plan holds one.`,
+  job: (when: string, what: string, storage: string) =>
+    `Backup job at ${when}: ${what}${storage ? `, to “${storage}”` : ''}`,
+  jobGuests: (n: number) => `${n} guest${s(n)}`,
+  jobsLeft: (n: number) =>
+    `${n} backup job${s(n)} with a schedule or name the plan cannot hold. Look at ${n === 1 ? 'it' : 'them'} in Proxmox VE.`,
   retention: (list: string) => `Backups kept: ${list}`,
   keep: {
     last: 'latest',

@@ -167,8 +167,11 @@ export const wizard = {
     perYear: (price: string) => `${price} / year`,
     free: 'Free',
     costTitle: 'Cost per year',
-    pveLine: (servers: number, cpus: number, price: string) =>
-      `${servers} ${servers === 1 ? 'server' : 'servers'} × ${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'} × ${price}`,
+    /** `cpus` = per server; null = the servers differ, then `sockets` is all of them. */
+    pveLine: (servers: number, cpus: number | null, sockets: number, price: string) =>
+      cpus === null
+        ? `${sockets} CPUs in ${servers} servers × ${price}`
+        : `${servers} ${servers === 1 ? 'server' : 'servers'} × ${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'} × ${price}`,
     pbsLine: (price: string) => `1 backup server × ${price}`,
     total: 'Total per year',
     asOf: (date: string) =>
@@ -208,9 +211,9 @@ export const wizard = {
       `By Microsoft’s US list price, Datacenter is cheaper from ${from} Windows VMs per server on. It covers any number.`,
     noCores: 'Enter the cores per CPU above to get the number of licences.',
     total: (n: string) => `${n} core licences`,
-    byStandard: (servers: number, cores: number, sets: number, vms: number) =>
+    byStandard: (servers: number, cores: string, sets: number, vms: number) =>
       `${servers} ${servers === 1 ? 'server' : 'servers'} × ${cores} cores × ${sets}: Standard covers two VMs each time all cores are licensed, and ${servers === 1 ? `${vms} run here` : `up to ${vms} can run on every server`}.`,
-    byDatacenter: (servers: number, cores: number) =>
+    byDatacenter: (servers: number, cores: string) =>
       `${servers} ${servers === 1 ? 'server' : 'servers'} × ${cores} cores, for any number of VMs.`,
     byVm: (vms: number, cores: number) => `${vms} VMs × ${cores} virtual cores.`,
     activation: 'Activation',
@@ -261,6 +264,22 @@ export const wizard = {
       sw: 'Switches',
       qdevice: 'QDevice',
     },
+  },
+  ownServers: {
+    reset: 'Same as the others',
+    resetAria: (host: string) => `${host}: same as the others`,
+    ports: 'Servers with other ports',
+    portsNote:
+      'Read from the cluster. The fields above count for all other servers, and the checks look at those.',
+    link: (name: string, use: string) => `${name}: ${use}`,
+    unused: (names: string) => `Not used: ${names}`,
+    compute: 'Servers with other hardware',
+    computeNote: 'Read from the cluster. The sums and checks count each server with what it has.',
+    hardware: (cpus: number, cores: number, ram: number) =>
+      `${cpus} × ${cores} cores, ${ram} GB RAM`,
+    addresses: 'Servers with addresses of their own',
+    addressesNote:
+      'Read from the cluster: these do not count up from the first server. The documents and commands use them.',
   },
   ipPlan: {
     title: 'IP plan',
@@ -629,6 +648,13 @@ export const wizard = {
     offsiteOther: 'Backup copy job to a second location or cloud repository.',
     schedule: 'Backup time',
     scheduleHint: 'A Proxmox schedule: 21:00 every day, or mon..fri 22:30.',
+    jobs: 'Backup jobs',
+    jobsNote:
+      'Read from the cluster. A job that lists its guests leaves new ones out until they are added.',
+    jobDetail: (storage: string, keep: string) => `To: ${storage} · The job keeps: ${keep}`,
+    jobScheduleAria: (n: number) => `Schedule of backup job ${n}`,
+    removeJobAria: (n: number) => `Remove backup job ${n}`,
+    oneJob: 'Plan one job for all guests',
     retention: 'Keep',
     keep: { last: 'Last', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' },
     span: (points: number, days: number) =>

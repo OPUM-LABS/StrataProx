@@ -3,6 +3,7 @@ import { useT } from '../../i18n/index.ts';
 import { decimalParser, zodParser } from '../../lib/parsers.ts';
 import { CalendarEventSchema, type Retention } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { BackupJobs } from './BackupJobs.tsx';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
@@ -38,20 +39,24 @@ export function BackupPlanSection() {
   return (
     <>
       <FormSection id="retention" title={g.titles.retention} question={g.questions.retention}>
-        <Field label={b.schedule} hint={b.scheduleHint} field="backup.schedule">
-          {(id, hint) => (
-            <ValidatedInput
-              id={id}
-              describedBy={hint}
-              value={backup.schedule}
-              parse={parseSchedule}
-              onCommit={(schedule) => update({ schedule })}
-              placeholder="21:00"
-              className="max-w-48"
-              mono
-            />
-          )}
-        </Field>
+        {backup.jobs?.length ? (
+          <BackupJobs jobs={backup.jobs} />
+        ) : (
+          <Field label={b.schedule} hint={b.scheduleHint} field="backup.schedule">
+            {(id, hint) => (
+              <ValidatedInput
+                id={id}
+                describedBy={hint}
+                value={backup.schedule}
+                parse={parseSchedule}
+                onCommit={(schedule) => update({ schedule })}
+                placeholder="21:00"
+                className="max-w-48"
+                mono
+              />
+            )}
+          </Field>
+        )}
         <div data-field="backup.retention" className="flex flex-col gap-2">
           <h3 className="text-sm font-medium">{b.retention}</h3>
           <div className="flex flex-wrap gap-4">

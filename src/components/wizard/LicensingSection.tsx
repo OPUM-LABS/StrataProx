@@ -63,7 +63,12 @@ export function LicensingSection() {
   const rows = [
     lic.pve.choice !== 'none' && {
       name: `Proxmox VE ${TIER_NAME[lic.pve.choice]}`,
-      how: l.pveLine(lic.servers, lic.socketsPerServer, euro(PVE_TERMS[lic.pve.choice].price)),
+      how: l.pveLine(
+        lic.servers,
+        lic.socketsPerServer,
+        lic.sockets,
+        euro(PVE_TERMS[lic.pve.choice].price),
+      ),
       cost: lic.pve.perYear,
     },
     lic.pbs &&

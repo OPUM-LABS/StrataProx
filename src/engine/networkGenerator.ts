@@ -2,7 +2,7 @@ import { hostName } from '../model/naming.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, type Derived } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { namedNics, nodeNicNames, nodesWithOwnNicNames } from '../model/nicNames.ts';
+import { configForNode, namedNics, nodeNicNames, nodesWithOwnNicNames } from '../model/nicNames.ts';
 import type {
   MeshMode,
   NicSpeed,
@@ -152,13 +152,15 @@ const STORAGE_CLASS: ReadonlySet<TrafficRole> = new Set(['storage', 'cephPublic'
 
 /**
  * Plans the network. All nodes share one layout; `node` (1-based) only changes the
- * interface names to that node's own names (see `planForNode`).
+ * interface names to that node's own names, or its ports to the node's own ones (see
+ * `planForNode`).
  */
 export function planNetwork(
-  config: ProjectConfig,
+  shared: ProjectConfig,
   node?: number,
   locale: Locale = 'en',
 ): NetworkPlan {
+  const config = node === undefined ? shared : configForNode(shared, node);
   const t = MESSAGES[locale].engine.network.notes;
   const d = derive(config);
   const { network, storage } = config;
@@ -735,7 +737,7 @@ function buildMesh(config: ProjectConfig, ports: PlanNic[], role: TrafficRole): 
   // Cables connect physical ports, so each end uses that node's own interface name.
   const portName = (node: number, k: number) => {
     const slot = ports[k]!.slot;
-    return namedNics(config, node).find((x) => x.slot === slot)!.name;
+    return (namedNics(config, node).find((x) => x.slot === slot) ?? ports[k]!).name;
   };
   const cabling: MeshCable[] = [];
   for (let a = 1; a <= n; a++) {
@@ -787,10 +789,11 @@ export function roleLabel(role: TrafficRole, locale: Locale = 'en'): string {
 }
 
 /**
- * The plan with node `node`'s own interface names (same layout as `base`). Returns `base`
- * when the node uses the default names.
+ * The plan with node `node`'s own interface names (same layout as `base`) or its own ports.
+ * Returns `base` when the node uses the default names.
  */
 export function planForNode(config: ProjectConfig, node: number, base: NetworkPlan): NetworkPlan {
+  if (config.network.nodePorts?.[String(node)]) return planNetwork(config, node);
   const own = nodeNicNames(config, node);
   return own?.some((g) => g.some((name) => name !== '')) ? planNetwork(config, node) : base;
 }

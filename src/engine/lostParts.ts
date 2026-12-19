@@ -187,9 +187,9 @@ export function lostParts(
       lost.switches.push(scenario.index);
       lost.links = Object.keys(links).filter((l) => links[l] === 'down');
       // Ports cabled to the failed switch, the same on every server.
-      const cabling = switchCabling(config, plan);
       for (const node of range(n)) {
         const own = planForNode(config, node, plan);
+        const cabling = switchCabling(config, own);
         const slots = uplinksOf(own).flatMap((l) =>
           l.members.filter((_, i) => cabling[l.name]?.[i] === scenario.index).map((m) => m.slot),
         );

@@ -350,6 +350,25 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             }),
           setNodeNicName: (node, group, position, name) =>
             setConfig((c) => {
+              // A server with ports of its own keeps its names with them.
+              const own = c.network.nodePorts?.[String(node)];
+              if (own) {
+                const nicGroups = own.nicGroups.map((g, i) =>
+                  i === group
+                    ? {
+                        ...g,
+                        names: Array.from({ length: g.count }, (_, k) =>
+                          k === position ? name : (g.names?.[k] ?? ''),
+                        ),
+                      }
+                    : g,
+                );
+                const nodePorts = {
+                  ...c.network.nodePorts,
+                  [String(node)]: { ...own, nicGroups },
+                };
+                return { ...c, network: { ...c.network, nodePorts } };
+              }
               const all = { ...c.network.nodeNicNames };
               const groups = (all[String(node)] ?? []).map((g) => [...g]);
               while (groups.length <= group) groups.push([]);

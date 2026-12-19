@@ -1,4 +1,4 @@
-import { derive } from './derive.ts';
+import { derive, allCompute } from './derive.ts';
 import type { ProjectConfig, SubscriptionTier } from './schema.ts';
 
 /**
@@ -54,7 +54,8 @@ export const pveChoice = (config: ProjectConfig): SubscriptionChoice =>
 
 export interface Licensing {
   servers: number;
-  socketsPerServer: number;
+  /** null = the servers differ. */
+  socketsPerServer: number | null;
   /** Sockets of all servers: the Proxmox VE subscriptions to buy. */
   sockets: number;
   pve: { choice: SubscriptionChoice; perYear: number };
@@ -72,15 +73,15 @@ export const pbsPerYear = (choice: SubscriptionChoice): number =>
 export function licensing(config: ProjectConfig): Licensing {
   const d = derive(config);
   const servers = d.nodeCount;
-  const { socketsPerNode } = config.cluster.compute;
-  const sockets = servers * socketsPerNode;
+  const each = allCompute(config).map((c) => c.socketsPerNode);
+  const sockets = each.reduce((sum, n) => sum + n, 0);
   const choice = pveChoice(config);
   const pve = { choice, perYear: pvePerYear(choice, sockets) };
   const { pbsSubscription } = config.backup;
   const pbs = d.usesPbs ? { choice: pbsSubscription, perYear: pbsPerYear(pbsSubscription) } : null;
   return {
     servers,
-    socketsPerServer: socketsPerNode,
+    socketsPerServer: each.every((n) => n === each[0]) ? each[0]! : null,
     sockets,
     pve,
     pbs,

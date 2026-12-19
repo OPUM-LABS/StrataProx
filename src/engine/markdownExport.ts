@@ -10,6 +10,7 @@ import { buildDeploymentPlan, isDone, planProgress, type PlanStep } from './depl
 import { haReadiness } from './haReadiness.ts';
 import { describeLink, planNetwork, roleLabel, vlanLabel } from './networkGenerator.ts';
 import { addressRange } from './networkRenderer.ts';
+import { groupTitle, portGroups } from './perServer.ts';
 import { qdeviceGuide } from './qdeviceGuide.ts';
 import { evaluate } from './rulesEngine.ts';
 import { summaryFacts } from './summaryFacts.ts';
@@ -183,26 +184,28 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
       ]),
     ),
   );
-  h(4, t.ports);
-  p(
-    table(
-      t.portsHead,
-      plan.nics.map((nic) => {
-        const link = plan.links.find((l) => l.members.some((m) => m.name === nic.name));
-        const inMesh = plan.mesh?.ports.includes(nic.name);
-        return [
-          `\`${nic.name}\``,
-          M.common.num(NIC_SPEED_LABEL[nic.speed]),
-          inMesh
-            ? 'mesh'
-            : link?.kind === 'bond'
-              ? `${link.name} (${link.bondMode})`
-              : (link?.bridge ?? '—'),
-          inMesh ? plan.mesh!.mtu : (link?.mtu ?? 1500),
-        ];
-      }),
-    ),
-  );
+  for (const g of portGroups(config, plan)) {
+    h(4, groupTitle(t.ports, g));
+    p(
+      table(
+        t.portsHead,
+        g.plan.nics.map((nic) => {
+          const link = g.plan.links.find((l) => l.members.some((m) => m.name === nic.name));
+          const inMesh = g.plan.mesh?.ports.includes(nic.name);
+          return [
+            `\`${nic.name}\``,
+            M.common.num(NIC_SPEED_LABEL[nic.speed]),
+            inMesh
+              ? 'mesh'
+              : link?.kind === 'bond'
+                ? `${link.name} (${link.bondMode})`
+                : (link?.bridge ?? '—'),
+            inMesh ? g.plan.mesh!.mtu : (link?.mtu ?? 1500),
+          ];
+        }),
+      ),
+    );
+  }
   if (plan.mesh) {
     h(4, t.mesh(MESH_MODE_LABEL[plan.mesh.mode]));
     p(

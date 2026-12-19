@@ -1,3 +1,4 @@
+import { backupJobs } from './backupJobs.ts';
 import { bom } from './bom.ts';
 import { change } from './change.ts';
 import { firewall } from './firewall.ts';
@@ -18,6 +19,7 @@ import { topology } from './topology.ts';
 
 /** Texts the planning engine writes (checklist, guide, summary, topology, configs). */
 export const engine = {
+  backupJobs,
   bom,
   change,
   firewall,

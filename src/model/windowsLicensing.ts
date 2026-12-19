@@ -1,4 +1,4 @@
-import { coresPerServer, derive } from './derive.ts';
+import { allCompute, derive } from './derive.ts';
 import type { ProjectConfig, WindowsConfig } from './schema.ts';
 
 /**
@@ -33,8 +33,8 @@ export const licensedByVm = (w: WindowsConfig): boolean =>
 export interface WindowsLicensing {
   byVm: boolean;
   servers: number;
-  /** Cores to license per server; null = the CPU's cores are not entered. */
-  cores: number | null;
+  /** Cores to license per server (`16/24/32` when they differ); null = not entered. */
+  cores: string | null;
   /** Windows VMs each server is licensed for. */
   perServer: number;
   /** How often the cores of a server are licensed: 1 with Datacenter. */
@@ -49,7 +49,6 @@ export function windowsLicensing(config: ProjectConfig): WindowsLicensing | null
   const w = config.windows;
   if (w.vms === 0) return null;
   const servers = derive(config).nodeCount;
-  const { coresPerSocket, socketsPerNode } = config.cluster.compute;
   if (licensedByVm(w))
     return {
       byVm: true,
@@ -60,8 +59,13 @@ export function windowsLicensing(config: ProjectConfig): WindowsLicensing | null
       total: Math.max(16, w.vms * Math.max(8, w.vcpusPerVm)),
       cheaper: 'standard',
     };
-  const cores =
-    coresPerServer(config) > 0 ? Math.max(16, socketsPerNode * Math.max(8, coresPerSocket)) : null;
+  const compute = allCompute(config);
+  const each = compute.map((c) => Math.max(16, c.socketsPerNode * Math.max(8, c.coresPerSocket)));
+  const cores = !compute.every((c) => c.cores > 0)
+    ? null
+    : each.every((n) => n === each[0])
+      ? String(each[0])
+      : each.join('/');
   const perServer = servers > 1 && w.maxPerServer > 0 ? Math.min(w.maxPerServer, w.vms) : w.vms;
   const sets = w.edition === 'datacenter' ? 1 : Math.ceil(perServer / VMS_PER_SET);
   return {
@@ -70,7 +74,7 @@ export function windowsLicensing(config: ProjectConfig): WindowsLicensing | null
     cores,
     perServer,
     sets,
-    total: cores === null ? null : cores * sets * servers,
+    total: cores === null ? null : sets * each.reduce((sum, n) => sum + n, 0),
     cheaper: perServer >= DATACENTER_FROM ? 'datacenter' : 'standard',
   };
 }

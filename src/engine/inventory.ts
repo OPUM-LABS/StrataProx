@@ -1,6 +1,6 @@
 import { MESSAGES, type Locale } from '../i18n/index.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../model/derive.ts';
-import { namedNics } from '../model/nicNames.ts';
+import { configForNode, namedNics } from '../model/nicNames.ts';
 import {
   MAX_NICS_PER_GROUP,
   MAX_OSDS_PER_NODE,
@@ -113,7 +113,7 @@ export function nicSummary(groups: { count: number; speed: NicSpeed }[], locale:
 }
 
 /** Same number of ports per speed as the plan. */
-function sameStructure(config: ProjectConfig, groups: NicGroup[], locale: Locale) {
+function sameStructure(config: ProjectConfig, groups: NicGroup[], locale: Locale = 'en') {
   return nicSummary(config.network.nicGroups, locale) === nicSummary(groups, locale);
 }
 
@@ -157,11 +157,13 @@ export function compareInventory(
   // Ports
   const groups = inventoryNicGroups(inv);
   const have = nicSummary(groups, locale);
-  const plan = nicSummary(config.network.nicGroups, locale);
+  const { network } = configForNode(config, node);
+  const own = config.network.nodePorts?.[String(node)] !== undefined;
+  const plan = nicSummary(network.nicGroups, locale);
   if (have !== plan) {
     lines.push({ kind: 'change', text: t.ports(plan, have) });
-    if (config.network.portLayout) lines.push({ kind: 'note', text: t.portLayoutReset });
-    if (nodes > 1) lines.push({ kind: 'note', text: t.allServers });
+    if (network.portLayout) lines.push({ kind: 'note', text: t.portLayoutReset });
+    if (nodes > 1 && !own) lines.push({ kind: 'note', text: t.allServers });
   } else {
     lines.push({ kind: 'same', text: t.portsSame(have) });
   }
@@ -239,7 +241,18 @@ function mbpsLabel(m: number, locale: Locale): string {
 export function applyInventory(config: ProjectConfig, node: number, inv: Inventory): ProjectConfig {
   const next = structuredClone(config);
   const groups = inventoryNicGroups(inv);
-  if (!sameStructure(config, groups, 'en')) {
+  const mine = next.network.nodePorts?.[String(node)];
+  if (mine) {
+    // A server with ports of its own (v1.35): only its own change.
+    if (sameStructure(configForNode(config, node), groups)) {
+      const left = groups.flatMap((g) => g.names!.map((name) => ({ name, speed: g.speed })));
+      for (const g of mine.nicGroups)
+        g.names = Array.from({ length: g.count }, () => {
+          const i = left.findIndex((x) => x.speed === g.speed);
+          return i < 0 ? '' : left.splice(i, 1)[0]!.name;
+        });
+    } else next.network.nodePorts![String(node)] = { nicGroups: groups };
+  } else if (!sameStructure(config, groups)) {
     next.network.nicGroups = groups;
     delete next.network.portLayout;
     delete next.network.nodeNicNames;

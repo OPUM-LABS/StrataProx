@@ -130,6 +130,7 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
   if (
     addresses ||
     b.addressing.firstHostId !== a.addressing.firstHostId ||
+    !same(b.addressing.own ?? {}, a.addressing.own ?? {}) ||
     b.addressing.domain !== a.addressing.domain
   )
     changes.push({ area: 'addresses' });
@@ -144,6 +145,7 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
     !same(b.nicGroups, a.nicGroups) ||
     !same(b.nodeNicNames ?? {}, a.nodeNicNames ?? {}) ||
     !same(b.portLayout ?? null, a.portLayout ?? null) ||
+    !same(b.nodePorts ?? {}, a.nodePorts ?? {}) ||
     b.switch.lacp8023ad !== a.switch.lacp8023ad ||
     b.switch.redundantSwitches !== a.switch.redundantSwitches
   )

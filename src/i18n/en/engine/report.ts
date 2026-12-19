@@ -153,6 +153,8 @@ export const report = {
     none: 'Backups are not part of this plan. Deleted or damaged data cannot be restored.',
     software: 'Software',
     schedule: 'When',
+    jobs: 'Backup jobs',
+    jobsHead: ['When', 'What', 'To', 'Kept by the job'],
     daily: (time: string) => `Every day at ${time}`,
     keep: 'Kept',
     last: (c: number) => `the last ${c}`,
@@ -368,7 +370,7 @@ export const report = {
     },
     licences: 'Core licences',
     counted: 'Counted as',
-    byCore: (servers: number, cores: number, sets: number) =>
+    byCore: (servers: number, cores: string, sets: number) =>
       `${servers} × ${cores} cores${sets > 1 ? ` × ${sets} (once per two virtual machines)` : ''}`,
     byVm: (vms: number, cores: number) => `${vms} virtual machines × ${cores} virtual cores`,
     activation: 'Activation',

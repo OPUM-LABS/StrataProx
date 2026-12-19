@@ -517,6 +517,8 @@ export const checklist: Translation<typeof en> = {
     title: 'Backup-Job anlegen',
     detail: (schedule) =>
       `Alle Gäste, im Snapshot-Modus (ohne Unterbrechung), um ${schedule}. Neue Gäste sind automatisch dabei. Die Aufbewahrung hält der Prune-Job auf dem PBS.`,
+    detailJobs: (n) =>
+      `${n === 1 ? 'Ein Job' : `${n} Jobs`} wie im Plan, im Snapshot-Modus (ohne Unterbrechung). Ein Job mit einer Liste von Gästen lässt neue aus, bis sie eingetragen sind.`,
     listComment: '# der Job und sein nächster Lauf',
   },
   'backup.pbs-maintenance': {

@@ -3,7 +3,7 @@ import { csvFile } from '../lib/csv.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../model/derive.ts';
 import { namedNics } from '../model/nicNames.ts';
 import type { NicSpeed, ProjectConfig } from '../model/schema.ts';
-import type { Link, NetworkPlan } from './networkGenerator.ts';
+import { planForNode, type Link, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 import { switchCabling, switchCount, switchLetter, uplinksOf } from './switchFailure.ts';
@@ -76,10 +76,7 @@ function linkVlans(
 }
 
 export function switchPortPlan(config: ProjectConfig, plan: NetworkPlan): SwitchPortPlan {
-  const cabling = switchCabling(config, plan);
-  const uplinks = uplinksOf(plan);
   const oob = oobPlan(config);
-  const vlansOf = new Map(uplinks.map((l) => [l.name, linkVlans(config, plan, l)]));
   const switches: SwitchPorts[] = Array.from({ length: switchCount(config) }, (_, index) => ({
     index,
     letter: switchLetter(index),
@@ -91,8 +88,14 @@ export function switchPortPlan(config: ProjectConfig, plan: NetworkPlan): Switch
   }));
 
   for (const node of allNodes(config)) {
+    // Its own names keep the shared link's name, its own ports have links of their own.
+    const own = config.network.nodePorts?.[String(node.index)]
+      ? planForNode(config, node.index, plan)
+      : plan;
     const names = namedNics(config, node.index);
-    for (const link of uplinks) {
+    const cabling = switchCabling(config, own);
+    for (const link of uplinksOf(own)) {
+      const vlans = linkVlans(config, own, link);
       const lacp = link.kind === 'bond' && link.bondMode === '802.3ad';
       link.members.forEach((m, i) => {
         const port = names.find((n) => n.slot === m.slot)?.name ?? m.name;
@@ -106,7 +109,7 @@ export function switchPortPlan(config: ProjectConfig, plan: NetworkPlan): Switch
           link: link.name,
           lag,
           speed: m.speed,
-          ...vlansOf.get(link.name)!,
+          ...vlans,
           mtu: link.mtu,
           description: `${node.hostname} ${port}${link.kind === 'bond' ? ` (${link.name})` : ''}`,
         });

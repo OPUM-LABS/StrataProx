@@ -1,11 +1,10 @@
 import { hasCeph } from '../model/extraStorage.ts';
 import { MESSAGES, type Locale } from '../i18n/index.ts';
-import { hostCidr, hostIp } from '../lib/ipv4.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { nodeStepKey } from './deploymentPlan.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
-import { allNodes, roleIp, type NodeInfo } from './networkRenderer.ts';
+import { allNodes, nodeCidr, nodeIp, roleIp, type NodeInfo } from './networkRenderer.ts';
 
 /**
  * Checks a read made after the setup against the plan (PLAN.md v1.5 item 3): addresses on
@@ -43,7 +42,7 @@ export function checkPeers(config: ProjectConfig, base: NetworkPlan): string[] {
       if (!a.hostAddressed || a.sharesAddressWith) continue;
       const ip =
         a.link === 'mesh' && plan.mesh
-          ? hostIp(plan.mesh.subnet, node.hostId)
+          ? nodeIp(node, plan.mesh.role, plan.mesh.subnet)
           : roleIp(plan, a.role, node);
       const mtu = a.link === 'mesh' && plan.mesh ? plan.mesh.mtu : a.mtu;
       if (ip) out.add(mtu === 1500 ? ip : `${ip}:${mtu}`);
@@ -101,13 +100,13 @@ export function verifyServers(
         .map((r: TrafficRole) => roles[r])
         .join(', ');
       if (a.link === 'mesh' && plan.mesh) {
-        const ip = hostIp(plan.mesh.subnet, node.hostId);
+        const ip = nodeIp(node, plan.mesh.role, plan.mesh.subnet);
         const on = live.ifaces.find((i) => i.addrs.some((x) => x.startsWith(`${ip}/`)));
         if (on) add(lines, key('network.deploy'), 'pass', t.address(label, `${ip}`, on.name));
         else add(lines, key('network.deploy'), 'fail', t.addressMissing(label, `${ip}`));
         continue;
       }
-      const cidr = hostCidr(a.subnet, node.hostId);
+      const cidr = nodeCidr(node, a.role, a.subnet);
       if (!cidr) continue;
       const i = iface(a.iface);
       if (!i) add(lines, key('network.deploy'), 'fail', t.ifaceMissing(label, a.iface));

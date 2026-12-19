@@ -22,6 +22,7 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { IpPlanSection } from './IpPlanSection.tsx';
+import { OwnPorts } from './OwnPorts.tsx';
 import { NamesSection } from './NamesSection.tsx';
 import { NicNamesSection } from './NicNamesSection.tsx';
 import { PortLayoutSection } from './PortLayoutSection.tsx';
@@ -55,7 +56,8 @@ export function NetworkStep() {
         field="network.nicGroups"
         title={g.titles.ports}
         question={g.questions.ports}
-        description={n.nicsDescription}
+        // Wrong for an imported cluster whose servers differ: they are listed below.
+        description={network.nodePorts ? undefined : n.nicsDescription}
         terms={['bond']}
       >
         <ul className="flex flex-col gap-2">
@@ -118,6 +120,7 @@ export function NetworkStep() {
           </span>
         </div>
         <PortLayoutSection outcomes={outcomes.ports} />
+        <OwnPorts />
       </FormSection>
 
       <FormSection

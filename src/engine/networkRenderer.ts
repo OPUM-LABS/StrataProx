@@ -1,6 +1,6 @@
 import { hostName } from '../model/naming.ts';
 import { hasCeph } from '../model/extraStorage.ts';
-import { hostCidr, hostIp, intToIp, ipToInt, networkCidr } from '../lib/ipv4.ts';
+import { containsIp, hostIp, intToIp, ipToInt, networkCidr } from '../lib/ipv4.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
@@ -25,12 +25,28 @@ export interface NodeInfo {
   hostname: string;
   fqdn: string;
   hostId: number;
+  /** Addresses that do not follow `hostId` (v1.35); read them with `nodeIp`. */
+  own?: Partial<Record<TrafficRole, string>>;
 }
 
 export function nodeInfo(config: ProjectConfig, index: number): NodeInfo {
-  const { domain, firstHostId } = config.network.addressing;
+  const { domain, firstHostId, own } = config.network.addressing;
   const hostname = hostName(config, index);
-  return { index, hostname, fqdn: `${hostname}.${domain}`, hostId: firstHostId + index - 1 };
+  const node = { index, hostname, fqdn: `${hostname}.${domain}`, hostId: firstHostId + index - 1 };
+  const mine = own?.[String(index)];
+  return mine ? { ...node, own: mine } : node;
+}
+
+/** The server's address for `role` in `subnet`: its own one there, else the counted one. */
+export function nodeIp(node: NodeInfo, role: TrafficRole, subnet: string): string | null {
+  const own = node.own?.[role];
+  return own && containsIp(subnet, own) ? own : hostIp(subnet, node.hostId);
+}
+
+/** `nodeIp` with the prefix length of the subnet. */
+export function nodeCidr(node: NodeInfo, role: TrafficRole, subnet: string): string | null {
+  const ip = nodeIp(node, role, subnet);
+  return ip && `${ip}/${subnet.split('/')[1]}`;
 }
 
 export function allNodes(config: ProjectConfig): NodeInfo[] {
@@ -48,7 +64,7 @@ function ownerOf(plan: NetworkPlan, role: TrafficRole): RoleAssignment | undefin
 /** Host IP (no prefix) of `role` on `node`, following shared addresses. */
 export function roleIp(plan: NetworkPlan, role: TrafficRole, node: NodeInfo): string | null {
   const a = ownerOf(plan, role);
-  return a && a.hostAddressed ? hostIp(a.subnet, node.hostId) : null;
+  return a && a.hostAddressed ? nodeIp(node, a.role, a.subnet) : null;
 }
 
 /** Subnet a role effectively uses (CIDR, normalised). */
@@ -57,8 +73,12 @@ export function roleSubnet(plan: NetworkPlan, role: TrafficRole): string | null 
   return a ? networkCidr(a.subnet) : null;
 }
 
-function addressLine(subnet: string, node: NodeInfo, prefixOverride?: number): string {
-  const cidr = hostCidr(subnet, node.hostId);
+function addressLine(
+  { role, subnet }: { role: TrafficRole; subnet: string },
+  node: NodeInfo,
+  prefixOverride?: number,
+): string {
+  const cidr = nodeCidr(node, role, subnet);
   if (!cidr) return `address <host .${node.hostId} does not fit ${subnet}>`;
   return prefixOverride === undefined
     ? `address ${cidr}`
@@ -100,7 +120,7 @@ export function renderInterfaces(
     const a = primaryOn(iface);
     if (!a) return [];
     return [
-      `${INDENT}${addressLine(a.subnet, node)}`,
+      `${INDENT}${addressLine(a, node)}`,
       ...(a.role === 'management' || rolesOn(iface).includes('management')
         ? [`${INDENT}gateway ${gateway}`]
         : []),
@@ -216,21 +236,21 @@ export function renderInterfaces(
   }
 
   // Full mesh.
-  if (plan.mesh) out.push(...renderMeshInterfaces(plan, node, locale));
+  if (plan.mesh) out.push(...renderMeshInterfaces(config, plan, node, locale));
 
   return out.join('\n\n') + '\n';
 }
 
-function renderMeshInterfaces(plan: NetworkPlan, node: NodeInfo, locale: Locale): string[] {
+function renderMeshInterfaces(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  node: NodeInfo,
+  locale: Locale,
+): string[] {
   const t = MESSAGES[locale].engine.network.renderer;
   const mesh = plan.mesh!;
   const mtu = mesh.mtu !== 1500 ? `${INDENT}mtu ${mesh.mtu}` : undefined;
   const peersOf = mesh.peers[node.index - 1]!;
-  const peerNode = (k: number) => ({
-    ...node,
-    index: peersOf[k]!,
-    hostId: node.hostId - node.index + peersOf[k]!,
-  });
   const header = t.meshHeader(mesh.mode, mesh.ports.length);
   const out: string[] = [header];
 
@@ -249,7 +269,7 @@ function renderMeshInterfaces(plan: NetworkPlan, node: NodeInfo, locale: Locale)
             t.meshOspf(p, peersOf[k]!),
             `auto ${p}`,
             `iface ${p} inet static`,
-            `${INDENT}${addressLine(mesh.subnet, node, 32)}`,
+            `${INDENT}${addressLine(mesh, node, 32)}`,
             mtu,
           ]),
         ),
@@ -257,13 +277,13 @@ function renderMeshInterfaces(plan: NetworkPlan, node: NodeInfo, locale: Locale)
       break;
     case 'routed-simple':
       mesh.ports.forEach((p, k) => {
-        const peerIp = hostIp(mesh.subnet, peerNode(k).hostId);
+        const peerIp = nodeIp(nodeInfo(config, peersOf[k]!), mesh.role, mesh.subnet);
         out.push(
           stanza([
             t.meshRouted(p, peersOf[k]!),
             `auto ${p}`,
             `iface ${p} inet static`,
-            `${INDENT}${addressLine(mesh.subnet, node)}`,
+            `${INDENT}${addressLine(mesh, node)}`,
             mtu,
             `${INDENT}up ip route add ${peerIp}/32 dev ${p}`,
             `${INDENT}down ip route del ${peerIp}/32`,
@@ -280,7 +300,7 @@ function renderMeshInterfaces(plan: NetworkPlan, node: NodeInfo, locale: Locale)
           t.meshBroadcastBond,
           'auto bond-mesh',
           'iface bond-mesh inet static',
-          `${INDENT}${addressLine(mesh.subnet, node)}`,
+          `${INDENT}${addressLine(mesh, node)}`,
           `${INDENT}bond-slaves ${mesh.ports.join(' ')}`,
           `${INDENT}bond-miimon 100`,
           `${INDENT}bond-mode broadcast`,
@@ -323,7 +343,7 @@ export function renderFrr(
   const plan = config ? planForNode(config, node.index, basePlan) : basePlan;
   const mesh = plan.mesh;
   if (!mesh || (mesh.mode !== 'frr-openfabric' && mesh.mode !== 'frr-ospf')) return null;
-  const ip = hostIp(mesh.subnet, node.hostId) ?? '0.0.0.0';
+  const ip = nodeIp(node, mesh.role, mesh.subnet) ?? '0.0.0.0';
   const lines: string[] = [
     '# /etc/frr/frr.conf — ' + node.hostname,
     'frr defaults traditional',
@@ -399,7 +419,7 @@ export function renderSdnFabricSteps(
       ...nodes.map((n) =>
         t.fabricNode(
           n.hostname,
-          `${hostIp(mesh.subnet, n.hostId)}`,
+          `${nodeIp(n, mesh.role, mesh.subnet)}`,
           planForNode(config, n.index, plan).mesh!.ports.join(', '),
         ),
       ),
@@ -524,7 +544,7 @@ export function nodeAddresses(
   return out;
 }
 
-/** Address range a role spans across all nodes, e.g. `10.10.20.11 – .13`. */
+/** Addresses a role has across all nodes: `10.10.20.11 – .13`, or each one when they jump. */
 export function addressRange(
   config: ProjectConfig,
   plan: NetworkPlan,
@@ -535,7 +555,25 @@ export function addressRange(
   const last = roleIp(plan, role, nodes.at(-1)!);
   if (!first) return null;
   if (!last || first === last) return first;
+  const all = nodes.flatMap((n) => roleIp(plan, role, n) ?? []);
+  if (all.some((ip, i) => ipToInt(ip) !== ipToInt(first) + i)) return all.join(', ');
   return `${first} – .${intToIp(ipToInt(last)).split('.')[3]}`;
+}
+
+/** Addresses of `node` that do not follow its number, each with the traffic that uses it. */
+export function ownAddresses(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  node: NodeInfo,
+): { address: string; roles: TrafficRole[] }[] {
+  const { vlans } = config.network.addressing;
+  const out = new Map<string, TrafficRole[]>();
+  for (const role of new Set(plan.assignments.map((a) => a.role))) {
+    const own = node.own?.[role];
+    if (!own || roleIp(plan, role, node) !== own || !containsIp(vlans[role].subnet, own)) continue;
+    out.set(own, [...(out.get(own) ?? []), role]);
+  }
+  return [...out].map(([address, roles]) => ({ address, roles }));
 }
 
 export function linkByName(plan: NetworkPlan, name: string): Link | undefined {

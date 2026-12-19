@@ -1,8 +1,7 @@
 import { MESSAGES, type Locale } from '../i18n/index.ts';
-import { hostCidr } from '../lib/ipv4.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
-import { nodeInfo } from './networkRenderer.ts';
+import { nodeCidr, nodeInfo } from './networkRenderer.ts';
 
 /**
  * Answer file for the Proxmox VE automated installer (PLAN.md v1.4 item 3), one per server.
@@ -42,7 +41,7 @@ export function renderAnswerFile(
   const a = config.network.addressing;
   const i = config.install;
   const mgmt = a.vlans.management;
-  const cidr = mgmt ? hostCidr(mgmt.subnet, info.hostId) : null;
+  const cidr = mgmt ? nodeCidr(info, 'management', mgmt.subnet) : null;
   const port = managementPort(config, node, plan);
   const filename = `answer-${info.hostname}.toml`;
   const lines: string[] = [

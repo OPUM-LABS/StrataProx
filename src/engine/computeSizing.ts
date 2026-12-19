@@ -1,5 +1,5 @@
 import { hasCeph } from '../model/extraStorage.ts';
-import { coresPerServer, derive } from '../model/derive.ts';
+import { allCompute, derive } from '../model/derive.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { cephCapacity } from './cephCapacity.ts';
 
@@ -66,10 +66,11 @@ export function computeSizing(config: ProjectConfig): ComputeSizing {
   const zfs =
     config.storage.primary === 'zfs-replication' || config.storage.bootDisk === 'zfs-mirror';
   const ceph = hasCeph(config) ? cephCapacity(config) : null;
-  const ram = c.ramPerNodeGb;
+  const compute = allCompute(config);
 
   const hosts: HostReserve[] = Array.from({ length: n }, (_, i) => {
     const node = i + 1;
+    const ram = compute[i]!.ramPerNodeGb;
     const zfsGb = zfs && ram > 0 ? Math.min(ram * ZFS_ARC_SHARE, ZFS_ARC_MAX_GB) : 0;
     const osds = ceph?.hosts[i]?.osdsPerNode ?? 0;
     const cephGb = ceph ? osds * CEPH_GB_PER_OSD + (node <= 3 ? CEPH_MON_MGR_GB : 0) : 0;
@@ -81,9 +82,13 @@ export function computeSizing(config: ProjectConfig): ComputeSizing {
   const guestRamGb = hosts.reduce((sum, h) => sum + h.guestGb, 0);
   const largest = Math.max(...hosts.map((h) => h.guestGb));
   const guestRamAfterFailureGb = d.isCluster ? guestRamGb - largest : null;
-  const ramKnown = ram > 0 && c.plannedRamGb > 0;
-  const cores = coresPerServer(config);
-  const cpuKnown = cores > 0 && c.plannedVcpu > 0;
+  const ramGiven = compute.every((x) => x.ramPerNodeGb > 0);
+  const ramKnown = ramGiven && c.plannedRamGb > 0;
+  // Like the RAM: after a failure the server with the most cores is the one missing.
+  const coresGiven = compute.every((x) => x.cores > 0);
+  const cores = compute.reduce((sum, x) => sum + x.cores, 0);
+  const coresAfterFailure = cores - Math.max(...compute.map((x) => x.cores));
+  const cpuKnown = coresGiven && c.plannedVcpu > 0;
   const share = (planned: number, available: number | null) =>
     available === null ? null : available > 0 ? planned / available : Infinity;
 
@@ -100,12 +105,11 @@ export function computeSizing(config: ProjectConfig): ComputeSizing {
     ramUseAfterFailure:
       ramKnown && d.isCluster ? share(c.plannedRamGb, guestRamAfterFailureGb) : null,
     guestRoom: {
-      ramGb: ram > 0 ? ((ha ? guestRamAfterFailureGb : null) ?? guestRamGb) : null,
-      vcpus: cores > 0 ? cores * (ha ? n - 1 : n) * VCPU_NOTE : null,
+      ramGb: ramGiven ? ((ha ? guestRamAfterFailureGb : null) ?? guestRamGb) : null,
+      vcpus: coresGiven ? (ha ? coresAfterFailure : cores) * VCPU_NOTE : null,
     },
-    vcpuRatio: cpuKnown ? c.plannedVcpu / (coresPerServer(config) * n) : null,
-    vcpuRatioAfterFailure:
-      cpuKnown && d.isCluster ? c.plannedVcpu / (coresPerServer(config) * (n - 1)) : null,
+    vcpuRatio: cpuKnown ? c.plannedVcpu / cores : null,
+    vcpuRatioAfterFailure: cpuKnown && d.isCluster ? c.plannedVcpu / coresAfterFailure : null,
   };
 }
 

@@ -164,8 +164,10 @@ export const wizard: Translation<typeof en> = {
     perYear: (price) => `${price} / Jahr`,
     free: 'Kostenlos',
     costTitle: 'Kosten pro Jahr',
-    pveLine: (servers, cpus, price) =>
-      `${servers} Server × ${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'} × ${price}`,
+    pveLine: (servers, cpus, sockets, price) =>
+      cpus === null
+        ? `${sockets} CPUs in ${servers} Servern × ${price}`
+        : `${servers} Server × ${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'} × ${price}`,
     pbsLine: (price) => `1 Backup-Server × ${price}`,
     total: 'Summe pro Jahr',
     asOf: (date) =>
@@ -260,6 +262,22 @@ export const wizard: Translation<typeof en> = {
       sw: 'Switches',
       qdevice: 'QDevice',
     },
+  },
+  ownServers: {
+    reset: 'Wie die anderen',
+    resetAria: (host) => `${host}: wie die anderen`,
+    ports: 'Server mit anderen Ports',
+    portsNote:
+      'Aus dem Cluster gelesen. Die Felder oben gelten für alle anderen Server, und die Prüfungen schauen auf diese.',
+    link: (name, use) => `${name}: ${use}`,
+    unused: (names) => `Nicht genutzt: ${names}`,
+    compute: 'Server mit anderer Hardware',
+    computeNote:
+      'Aus dem Cluster gelesen. Summen und Prüfungen rechnen jeden Server mit dem, was er hat.',
+    hardware: (cpus, cores, ram) => `${cpus} × ${cores} Kerne, ${ram} GB RAM`,
+    addresses: 'Server mit eigenen Adressen',
+    addressesNote:
+      'Aus dem Cluster gelesen: Diese zählen nicht vom ersten Server an hoch. Dokumente und Befehle verwenden sie.',
   },
   ipPlan: {
     title: 'IP-Plan',
@@ -632,6 +650,13 @@ export const wizard: Translation<typeof en> = {
     offsiteOther: 'Backup-Kopierjob an einen zweiten Standort oder in ein Cloud-Repository.',
     schedule: 'Backup-Zeit',
     scheduleHint: 'Ein Proxmox-Zeitplan: 21:00 jeden Tag oder mon..fri 22:30.',
+    jobs: 'Backup-Jobs',
+    jobsNote:
+      'Aus dem Cluster gelesen. Ein Job mit einer Liste von Gästen lässt neue aus, bis du sie einträgst.',
+    jobDetail: (storage, keep) => `Nach: ${storage} · Der Job behält: ${keep}`,
+    jobScheduleAria: (n) => `Zeitplan von Backup-Job ${n}`,
+    removeJobAria: (n) => `Backup-Job ${n} entfernen`,
+    oneJob: 'Einen Job für alle Gäste planen',
     retention: 'Aufbewahren',
     keep: {
       last: 'Letzte',

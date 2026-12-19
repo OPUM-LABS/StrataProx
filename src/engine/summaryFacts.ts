@@ -2,10 +2,11 @@ import { serverNames } from '../model/naming.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { powerPlan } from './power.ts';
 import { formatEuro, licensing, TIER_NAME } from '../model/licensing.ts';
-import { coresPerServer, isMetro, METRO_NAMES, sanLabel } from '../model/derive.ts';
+import { byServer, nicsByServer } from './perServer.ts';
+import { allCompute, nodeCompute, isMetro, METRO_NAMES, sanLabel } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { NIC_SPEED_LABEL, describeNics } from '../model/derive.ts';
+import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { describeSdn } from './sdnGenerator.ts';
 import { cephCapacity, describeHosts, formatTb, pct } from './cephCapacity.ts';
 import { computeSizing, formatGb, formatRatio, formatShare, VCPU_NOTE } from './computeSizing.ts';
@@ -77,7 +78,7 @@ export function summaryFacts(
     {
       title: t.groups.network,
       facts: [
-        [L.nicsPerNode, describeNics(config, locale)],
+        [L.nicsPerNode, nicsByServer(config, locale)],
         [
           L.bonds,
           bonds.length
@@ -276,13 +277,16 @@ function computeFacts(config: ProjectConfig, locale: Locale): [string, string][]
   const s = computeSizing(config);
   const out: [string, string][] = [];
   const num = m.common.num;
-  if (coresPerServer(config) || c.ramPerNodeGb)
+  if (allCompute(config).some((x) => x.cores || x.ramPerNodeGb))
     out.push([
       L.perServer,
-      v.hardware(
-        coresPerServer(config) ? String(coresPerServer(config)) : dash,
-        c.ramPerNodeGb ? formatGb(c.ramPerNodeGb) : dash,
-      ),
+      byServer(config, (node) => {
+        const { cores, ramPerNodeGb } = nodeCompute(config, node);
+        return v.hardware(
+          cores ? String(cores) : dash,
+          ramPerNodeGb ? formatGb(ramPerNodeGb) : dash,
+        );
+      }),
     ]);
   const room = [
     s.guestRoom.ramGb !== null && `${formatGb(s.guestRoom.ramGb)} RAM`,

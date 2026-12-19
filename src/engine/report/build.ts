@@ -5,8 +5,8 @@ import type { Locale } from '../../i18n/types.ts';
 import { APP_AUTHOR, APP_NAME, APP_ORG, APP_ORG_URL } from '../../lib/appInfo.ts';
 import {
   NIC_SPEED_LABEL,
-  coresPerServer,
-  describeNics,
+  allCompute,
+  nodeCompute,
   isMetro,
   isTwoSites,
   siteName,
@@ -22,6 +22,7 @@ import {
   type ReportLevel,
 } from '../../model/schema.ts';
 import { addressList, networkName } from '../addressPlan.ts';
+import { backupJobsOf, jobGuests, jobKeep } from '../backupJobs.ts';
 import { retentionSpan } from '../backupSize.ts';
 import { BOM_GROUPS, billOfMaterials } from '../billOfMaterials.ts';
 import { guestNetworks } from '../guestGuide.ts';
@@ -46,6 +47,7 @@ import {
   type NetworkPlan,
 } from '../networkGenerator.ts';
 import { addressRange } from '../networkRenderer.ts';
+import { byServer, groupTitle, nicsByServer, portGroups } from '../perServer.ts';
 import { qdeviceGuide } from '../qdeviceGuide.ts';
 import { evaluate, type Evaluation } from '../rulesEngine.ts';
 import { windowsLicensing } from '../../model/windowsLicensing.ts';
@@ -366,12 +368,17 @@ function capacity({ config, plan, locale }: Context): Block[] {
   const t = M.engine.report.capacity;
   const tb = (x: number) => M.common.num(formatTb(x));
   const gb = (x: number) => M.common.num(formatGb(x));
-  const ram = config.cluster.compute.ramPerNodeGb;
-  const cores = coresPerServer(config);
   const s = computeSizing(config);
   const rows: [string, string][] = [[t.servers, String(plan.derived.nodeCount)]];
-  if (cores || ram) rows.push([t.perServer, t.hardware(cores, ram ? gb(ram) : '')]);
-  rows.push([t.network, describeNics(config, locale)]);
+  if (allCompute(config).some((c) => c.cores || c.ramPerNodeGb))
+    rows.push([
+      t.perServer,
+      byServer(config, (node) => {
+        const { cores, ramPerNodeGb: ram } = nodeCompute(config, node);
+        return t.hardware(cores, ram ? gb(ram) : '');
+      }),
+    ]);
+  rows.push([t.network, nicsByServer(config, locale)]);
   const room = t.roomText(
     s.guestRoom.ramGb === null ? '' : gb(s.guestRoom.ramGb),
     s.guestRoom.vcpus,
@@ -402,7 +409,7 @@ function reach(config: ProjectConfig, locale: Locale): string {
     : t.months(Math.round(days / 30.4));
 }
 
-function backup({ config, plan, locale }: Context): Block[] {
+function backup({ project, config, plan, locale }: Context): Block[] {
   const M = MESSAGES[locale];
   const t = M.engine.report.backup;
   const { hasBackup, usesPbs } = plan.derived;
@@ -411,6 +418,8 @@ function backup({ config, plan, locale }: Context): Block[] {
   const software = b.solution === 'pbs+veeam' ? `${names.pbs}, ${names.veeam}` : names[b.solution];
   const yes = (v: boolean) => (v ? M.engine.report.yes : M.engine.report.no);
   if (!hasBackup) return [text(t.none)];
+  const jobs = backupJobsOf(config);
+  const when = (s: string) => (/^\d{1,2}:\d{2}$/.test(s) ? t.daily(s) : s);
   const rows: [string, string][] = [[t.software, software]];
   // Veeam has its own schedule, retention and encryption, which the plan does not know.
   if (usesPbs) {
@@ -420,7 +429,8 @@ function backup({ config, plan, locale }: Context): Block[] {
         b.retention[l] ? [t.levels[l](b.retention[l])] : [],
       ),
     ];
-    rows.push([t.schedule, /^\d{1,2}:\d{2}$/.test(b.schedule) ? t.daily(b.schedule) : b.schedule]);
+    if (jobs.length) rows.push([t.jobs, String(jobs.length)]);
+    else rows.push([t.schedule, when(b.schedule)]);
     rows.push([t.keep, kept.length ? kept.join(', ') : t.keepAll]);
     if (retentionSpan(b.retention).days > 0) rows.push([t.reach, reach(config, locale)]);
     rows.push([t.place, t.places[b.pbsPlacement]]);
@@ -428,7 +438,22 @@ function backup({ config, plan, locale }: Context): Block[] {
   rows.push([t.offsite, yes(b.offsiteCopy || (usesPbs && b.pbsPlacement === 'remote'))]);
   if (usesPbs) rows.push([t.encrypted, yes(b.encrypt)]);
   rows.push([t.test, t.every[config.operations.restoreTestEvery]]);
-  return [table(undefined, rows)];
+  const out: Block[] = [table(undefined, rows)];
+  // The jobs of an imported cluster, each with its guests.
+  if (usesPbs && jobs.length)
+    out.push(
+      heading(2, t.jobs),
+      table(
+        t.jobsHead,
+        jobs.map((j) => [
+          when(j.schedule),
+          jobGuests(j, project.guests ?? [], locale),
+          j.storage || M.engine.backupJobs.defaultStorage,
+          jobKeep(j, locale),
+        ]),
+      ),
+    );
+  return out;
 }
 
 /** What the plan does for security and what it leaves open; never a claim of compliance. */
@@ -784,24 +809,26 @@ function network({ config, plan, locale }: Context): Block[] {
       ]),
       true,
     ),
-    heading(2, t.ports),
-    table(
-      t.portsHead,
-      plan.nics.map((nic) => {
-        const link = plan.links.find((l) => l.members.some((m) => m.name === nic.name));
-        const inMesh = plan.mesh?.ports.includes(nic.name);
-        return [
-          nic.name,
-          M.common.num(NIC_SPEED_LABEL[nic.speed]),
-          inMesh
-            ? 'mesh'
-            : link?.kind === 'bond'
-              ? `${link.name} (${link.bondMode})`
-              : (link?.bridge ?? '—'),
-          inMesh ? plan.mesh!.mtu : (link?.mtu ?? 1500),
-        ];
-      }),
-    ),
+    ...portGroups(config, plan).flatMap((g) => [
+      heading(2, groupTitle(t.ports, g)),
+      table(
+        t.portsHead,
+        g.plan.nics.map((nic) => {
+          const link = g.plan.links.find((l) => l.members.some((m) => m.name === nic.name));
+          const inMesh = g.plan.mesh?.ports.includes(nic.name);
+          return [
+            nic.name,
+            M.common.num(NIC_SPEED_LABEL[nic.speed]),
+            inMesh
+              ? 'mesh'
+              : link?.kind === 'bond'
+                ? `${link.name} (${link.bondMode})`
+                : (link?.bridge ?? '—'),
+            inMesh ? g.plan.mesh!.mtu : (link?.mtu ?? 1500),
+          ];
+        }),
+      ),
+    ]),
   ];
   if (plan.mesh) {
     out.push(

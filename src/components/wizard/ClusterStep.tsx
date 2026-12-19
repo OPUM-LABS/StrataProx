@@ -12,13 +12,17 @@ import { Outcomes } from '../ui/Outcomes.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
+import { allNodes } from '../../engine/networkRenderer.ts';
+import { without } from '../../lib/records.ts';
+import { nodeCompute } from '../../model/derive.ts';
+import { OwnServers } from './OwnServers.tsx';
 import { LicensingSection } from './LicensingSection.tsx';
 import { WindowsSection } from './WindowsSection.tsx';
 import { RoomsSection } from './RoomsSection.tsx';
 
 /** The compute fields: 0 means "not specified" and shows as an empty field. */
 interface ComputeFieldProps {
-  field: Exclude<keyof ComputeConfig, 'socketsPerNode'>;
+  field: Exclude<keyof ComputeConfig, 'socketsPerNode' | 'nodes'>;
   max: number;
   label: 'cores' | 'ram' | 'vcpu' | 'guestRam';
   hint?: 'coresHint' | 'vcpuHint' | 'guestRamHint';
@@ -102,6 +106,24 @@ export function ClusterStep() {
             <Outcomes items={outcomes.guestRoom} />
           </PanelRow>
         </SubPanel>
+        <OwnServers
+          title={t.wizard.ownServers.compute}
+          note={t.wizard.ownServers.computeNote}
+          field="cluster.compute.nodes"
+          rows={allNodes(config)
+            .filter((n) => cluster.compute.nodes?.[String(n.index)])
+            .map((n) => {
+              const c = nodeCompute(config, n.index);
+              return {
+                node: n.index,
+                host: n.hostname,
+                lines: [
+                  t.wizard.ownServers.hardware(c.socketsPerNode, c.coresPerSocket, c.ramPerNodeGb),
+                ],
+              };
+            })}
+          onReset={(node) => updateCompute({ nodes: without(cluster.compute.nodes, node) })}
+        />
         <SubPanel title={t.wizard.compute.loadTitle}>
           <PanelRow note={t.wizard.compute.loadNote}>
             {LOAD_FIELDS.map((f) => (

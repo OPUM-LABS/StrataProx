@@ -518,6 +518,8 @@ export const checklist = {
     title: 'Create the backup job',
     detail: (schedule: string) =>
       `All guests, in snapshot mode (no downtime), at ${schedule}. New guests are included automatically. The retention is kept by the prune job on the PBS.`,
+    detailJobs: (n: number) =>
+      `${n === 1 ? 'One job' : `${n} jobs`} as in the plan, in snapshot mode (no downtime). A job that lists its guests leaves new ones out until they are added.`,
     listComment: '# the job and its next run',
   },
   'backup.pbs-maintenance': {

@@ -290,6 +290,17 @@ export function describeNics(config: ProjectConfig, locale: Locale = 'en'): stri
     .join(' + ');
 }
 
+/** CPU and RAM of server `node`: its own, when it differs from the others (v1.35). */
+export function nodeCompute(config: ProjectConfig, node: number) {
+  const c = config.cluster.compute;
+  const { coresPerSocket, socketsPerNode, ramPerNodeGb } = c.nodes?.[String(node)] ?? c;
+  return { socketsPerNode, coresPerSocket, cores: coresPerSocket * socketsPerNode, ramPerNodeGb };
+}
+
+/** `nodeCompute` of every server of the plan. */
+export const allCompute = (config: ProjectConfig) =>
+  Array.from({ length: derive(config).nodeCount }, (_, i) => nodeCompute(config, i + 1));
+
 /** Physical cores of one server, all CPUs together; 0 = not specified. */
 export const coresPerServer = (config: ProjectConfig): number =>
   config.cluster.compute.coresPerSocket * config.cluster.compute.socketsPerNode;

@@ -167,14 +167,15 @@ describe('clusters that do not fit the plan', () => {
     expect(of(lines, 'missing').join()).toContain('Not in the file: pve2');
   });
 
-  it('points out addresses that do not count up', () => {
+  it('keeps addresses that do not count up', () => {
     const { config, lines } = run(
       fakeCluster((s, i) => {
         if (i === 2) s.network.addresses[1].addr_info[0].local = '192.168.20.99';
       }),
     );
     expect(config.network.addressing.firstHostId).toBe(11);
-    expect(of(lines, 'unclear').join()).toContain('pve3 has 192.168.20.99, not 192.168.20.13');
+    expect(config.network.addressing.own).toEqual({ '3': { corosync0: '192.168.20.99' } });
+    expect(of(lines, 'found').join()).toContain('pve3 192.168.20.99');
   });
 
   it('orders the servers by address when their names do not', () => {

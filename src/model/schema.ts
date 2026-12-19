@@ -214,6 +214,20 @@ export const ComputeSchema = z.object({
   plannedVcpu: z.number().int().min(0).max(1_000_000),
   /** RAM of all guests together, in GB. */
   plannedRamGb: z.number().int().min(0).max(10_000_000),
+  /**
+   * Servers with other hardware than the fields above, keyed by node number: what an imported
+   * cluster really has. Nodes beyond the node count are ignored. Added in v1.35.
+   */
+  nodes: z
+    .record(
+      NodeKeySchema,
+      z.object({
+        coresPerSocket: z.number().int().min(0).max(1024),
+        socketsPerNode: z.number().int().min(1).max(MAX_SOCKETS),
+        ramPerNodeGb: z.number().int().min(0).max(65_536),
+      }),
+    )
+    .optional(),
 });
 export type ComputeConfig = z.infer<typeof ComputeSchema>;
 
@@ -444,6 +458,23 @@ export const NetworkSchema = z.object({
     .max(MAX_NIC_GROUPS * MAX_NICS_PER_GROUP)
     .optional(),
   /**
+   * Servers with ports of their own, keyed by node number: they replace `nicGroups`,
+   * `nodeNicNames` and `portLayout` there (see `configForNode`). Nodes beyond the node count
+   * are ignored. Added in v1.35, for imported clusters.
+   */
+  nodePorts: z
+    .record(
+      NodeKeySchema,
+      z.object({
+        nicGroups: z.array(NicGroupSchema).min(1).max(MAX_NIC_GROUPS),
+        portLayout: z
+          .array(PortLinkSchema)
+          .max(MAX_NIC_GROUPS * MAX_NICS_PER_GROUP)
+          .optional(),
+      }),
+    )
+    .optional(),
+  /**
    * Zones and VNets generated when `stack` is 'sdn'. Added in v1.1 (defaults on load). Projects
    * without it were planned when the zone was called “guests”: a zone cannot be renamed.
    */
@@ -463,6 +494,11 @@ export const NetworkSchema = z.object({
       .int()
       .min(1)
       .max(254 - MAX_NODES),
+    /**
+     * Addresses that do not count up like that, by node number and traffic. One outside the
+     * subnet of its traffic is ignored. Added in v1.35, for imported clusters.
+     */
+    own: z.record(NodeKeySchema, z.partialRecord(TrafficRoleSchema, z.ipv4())).optional(),
     vlans: z.record(TrafficRoleSchema, VlanSchema),
   }),
 });
@@ -715,6 +751,23 @@ export const CalendarEventSchema = z
 export const SubscriptionTierSchema = z.enum(['community', 'basic', 'standard', 'premium']);
 export type SubscriptionTier = z.infer<typeof SubscriptionTierSchema>;
 
+export const MAX_BACKUP_JOBS = 64;
+/** One backup job of a running cluster. Added in v1.35. */
+export const BackupJobSchema = z.object({
+  schedule: CalendarEventSchema,
+  /** Storage ID; empty = the node's default. */
+  storage: z.string().regex(/^[\w.-]{0,64}$/),
+  /** Every guest (then `guests` are the exceptions), or only `guests` or those in `pool`. */
+  all: z.boolean(),
+  guests: z.array(z.number().int().min(100).max(999_999_999)).max(1000),
+  pool: z.string().regex(/^[\w./-]{0,128}$/),
+  /** Only guests on this server; empty = on every server. */
+  node: z.string().regex(/^[A-Za-z0-9-]{0,63}$/),
+  /** null = the job says nothing: the storage or the backup server decides. All 0 = keep all. */
+  retention: RetentionSchema.nullable(),
+});
+export type BackupJob = z.infer<typeof BackupJobSchema>;
+
 export const BackupSchema = z.object({
   solution: BackupSolutionSchema,
   pbsPlacement: z.enum(['dedicated', 'vm', 'remote']),
@@ -732,6 +785,11 @@ export const BackupSchema = z.object({
   /** When the backup job runs (Proxmox calendar event). Added in v1.7 (defaults on load). */
   schedule: CalendarEventSchema.default('21:00'),
   retention: RetentionSchema.default(() => ({ ...DEFAULT_RETENTION })),
+  /**
+   * The backup jobs of an imported cluster; with any, they replace the one job at `schedule`
+   * for all guests. Added in v1.35.
+   */
+  jobs: z.array(BackupJobSchema).max(MAX_BACKUP_JOBS).optional(),
   /** Client-side encryption of the PBS backups, with the key kept outside the cluster. */
   encrypt: z.boolean().default(true),
   /** Data to back up, in TB; 0 = take Ceph's planned data, or not specified. */

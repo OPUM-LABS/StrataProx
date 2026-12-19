@@ -161,6 +161,8 @@ export const report: Translation<typeof en> = {
     none: 'Backups sind nicht Teil dieses Plans. Gelöschte oder beschädigte Daten lassen sich nicht wiederherstellen.',
     software: 'Software',
     schedule: 'Wann',
+    jobs: 'Backup-Jobs',
+    jobsHead: ['Wann', 'Was', 'Wohin', 'Vom Job aufbewahrt'],
     daily: (time) => `Jeden Tag um ${time}`,
     keep: 'Aufbewahrt werden',
     last: (c) => `die letzten ${c}`,

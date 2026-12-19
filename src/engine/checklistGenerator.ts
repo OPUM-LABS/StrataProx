@@ -1,3 +1,4 @@
+import { backupJobsOf, jobCommand } from './backupJobs.ts';
 import { deviceNames, hostName, serverNames } from '../model/naming.ts';
 import { isoToolCommands } from './answerFile.ts';
 import { oobPlan, type OobPort } from './oobPlan.ts';
@@ -1001,11 +1002,16 @@ const STEPS: StepDef[] = [
     when: (x) => x.d.usesPbs,
     build: (x) => {
       const j = x.t['backup.job'];
+      const jobs = backupJobsOf(x.c);
       return {
         title: j.title,
-        detail: j.detail(x.c.backup.schedule),
+        detail: jobs.length ? j.detailJobs(jobs.length) : j.detail(x.c.backup.schedule),
         commands: [
-          `pvesh create /cluster/backup --schedule '${x.c.backup.schedule}' --storage pbs1 --all 1 --mode snapshot --enabled 1 --notes-template '{{guestname}}'`,
+          ...(jobs.length
+            ? jobs.map(jobCommand)
+            : [
+                `pvesh create /cluster/backup --schedule '${x.c.backup.schedule}' --storage pbs1 --all 1 --mode snapshot --enabled 1 --notes-template '{{guestname}}'`,
+              ]),
           `pvesh get /cluster/backup   ${j.listComment}`,
         ].join('\n'),
       };

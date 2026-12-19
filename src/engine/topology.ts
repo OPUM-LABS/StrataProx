@@ -21,7 +21,14 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { WizardStep } from '../lib/hashNav.ts';
-import { planNetwork, type Link, type LinkPurpose, type NetworkPlan } from './networkGenerator.ts';
+import { nodesWithOwnPorts } from '../model/nicNames.ts';
+import {
+  planForNode,
+  planNetwork,
+  type Link,
+  type LinkPurpose,
+  type NetworkPlan,
+} from './networkGenerator.ts';
 import { allNodes, roleIp } from './networkRenderer.ts';
 import {
   failureOptions,
@@ -42,6 +49,7 @@ import {
   switchCabling,
   switchedStorages,
   switchesOf,
+  uplinksOf,
 } from './switchFailure.ts';
 import { hasCeph, onEthernet, planStorages, isLocal } from '../model/extraStorage.ts';
 
@@ -311,7 +319,6 @@ export function buildTopology(
   const lanes: TopoLane[] = [];
   const junctions: TopoJunction[] = [];
   const uplinks = plan.links.filter((l) => !l.purposes.includes('unused'));
-  const unused = plan.links.filter((l) => l.purposes.includes('unused'));
   const cephPublic = hasCeph(config);
   const storages = planStorages(config);
   const ethernet = storages.filter(onEthernet);
@@ -830,34 +837,61 @@ export function buildTopology(
   const nodeY = uplinks.length ? laneY(uplinks.length - 1) + 32 : switchY + SWITCH_H + 40;
 
   // ---- Servers
-  const rows: TopoRow[] = [
-    ...uplinks.map((l) => ({
+  const laneOf = (own: NetworkPlan, link: string): number => {
+    const roles = own.assignments.filter((a) => a.link === link).map((a) => a.role);
+    for (const role of roles) {
+      const on = plan.assignments.find((a) => a.role === role)?.link;
+      const li = uplinks.findIndex((l) => l.name === on);
+      if (li >= 0) return li;
+    }
+    return 0;
+  };
+  // A server with ports of its own (v1.35) shows them: each on the lane of the first traffic
+  // they have in common, so its cable ends where that traffic runs.
+  const ownPlans = new Map(
+    nodesWithOwnPorts(config).map((node) => [node, planForNode(config, node, plan)]),
+  );
+  /** Cables of a server: its links, and the lane each one ends on. */
+  const cablesOf = (node: number): { link: Link; li: number; plan: NetworkPlan }[] => {
+    const own = ownPlans.get(node);
+    if (!own) return uplinks.map((link, li) => ({ link, li, plan }));
+    if (uplinks.length === 0) return [];
+    return uplinksOf(own)
+      .map((link) => ({ link, li: laneOf(own, link.name), plan: own }))
+      .sort((a, b) => a.li - b.li);
+  };
+  const rowsOf = (p: NetworkPlan): TopoRow[] => [
+    ...uplinksOf(p).map((l) => ({
       label: linkLabel(l),
-      detail: linkDetail(l, plan, t, sdnTags, storageNames),
+      detail: linkDetail(l, p, t, sdnTags, storageNames),
       tone: linkTone(l),
-      traffic: linkTraffic(l, plan, cephPublic),
-      link: l.name,
+      traffic: linkTraffic(l, p, cephPublic),
+      link: p === plan ? l.name : uplinks[laneOf(p, l.name)]?.name,
     })),
-    ...(plan.mesh
+    ...(p.mesh
       ? [
           {
-            label: plan.mesh.ports.join(' '),
-            detail: plan.mesh.role === 'cephPublic' ? t.meshRow.ceph : t.meshRow.storage,
+            label: p.mesh.ports.join(' '),
+            detail: p.mesh.role === 'cephPublic' ? t.meshRow.ceph : t.meshRow.storage,
             tone: 'ceph' as Tone,
             link: 'mesh',
           },
         ]
       : []),
-    ...unused.map((l) => ({
-      label: linkLabel(l),
-      detail: t.purpose.unused,
-      tone: 'muted' as Tone,
-    })),
+    ...p.links
+      .filter((l) => l.purposes.includes('unused'))
+      .map((l) => ({
+        label: linkLabel(l),
+        detail: t.purpose.unused,
+        tone: 'muted' as Tone,
+      })),
   ];
+  const rows = rowsOf(plan);
   // Long names: the address goes on a line of its own.
   const longest = Math.max(...allHosts.map((h) => h.hostname.length));
   const stacked = nodeW < 150 || longest * 6.7 + 95 > nodeW;
-  const nodeH = 40 + (stacked ? 12 : 0) + rows.length * ROW_H + 6;
+  const mostRows = Math.max(...[plan, ...ownPlans.values()].map((p) => rowsOf(p).length));
+  const nodeH = 40 + (stacked ? 12 : 0) + mostRows * ROW_H + 6;
   const portX = (x: number, w: number, i: number, n: number) => x + ((i + 1) * w) / (n + 1);
   const nodes: TopoNode[] = ordered.slice(0, drawnCount).map((h, i) => {
     const x = slotX(i);
@@ -870,14 +904,15 @@ export function buildTopology(
       title: shortName(h.hostname, Math.max(6, Math.floor((nodeW - 20) / 6.7))),
       sub: roleIp(plan, 'management', h) ?? '',
       tone: 'muted',
-      rows,
+      rows: ownPlans.has(h.index) ? rowsOf(ownPlans.get(h.index)!) : rows,
       stacked,
-      ports: uplinks.map((l, li) => ({
-        x: portX(x, nodeW, li, uplinks.length),
+      ports: cablesOf(h.index).map(({ link: l, li, plan: own }, k, all) => ({
+        x: portX(x, nodeW, k, all.length),
         label: l.name,
         tone: linkTone(l),
-        traffic: linkTraffic(l, plan, cephPublic),
-        link: l.name,
+        traffic: linkTraffic(l, own, cephPublic),
+        // The lane, so that a simulated failure of the shared network finds the port.
+        link: uplinks[li]!.name,
       })),
       steps: ['cluster'],
     };
@@ -935,11 +970,11 @@ export function buildTopology(
     });
   });
   drawnNodes.forEach((n) =>
-    uplinks.forEach((link, li) => {
-      const x = n.ports[li]!.x;
+    cablesOf(Number(n.id.slice(4))).forEach(({ link, li, plan: own }, k) => {
+      const x = n.ports[k]!.x;
       const y = laneY(li);
       const steps = linkSteps(link);
-      const carries = { traffic: linkTraffic(link, plan, cephPublic), link: link.name };
+      const carries = { traffic: linkTraffic(link, own, cephPublic), link: uplinks[li]!.name };
       edges.push({
         ...carries,
         id: `${n.id}-${link.name}`,

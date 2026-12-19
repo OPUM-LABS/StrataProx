@@ -794,6 +794,16 @@ Not compared with the servers: the collector's guest list tells only the boot di
 
 Projects imported before have to read their file once more; until then these checks count neither as a gap nor as passed.
 
+**v1.35: an imported cluster as it is** (2026-12-20): until now the plan made all servers alike and held one backup job. An imported cluster now keeps what each server really has. Without differences nothing is stored, and new plans stay as they were.
+
+1. ✅ **Addresses** (`network.addressing.own`, by server and traffic): for servers whose addresses do not count up from the first one. One outside its subnet is ignored, so it does no harm after a change of network.
+2. ✅ **Ports** (`network.nodePorts`: ports, names and their use): in the sidebar, the diagram, the switch port plan, the configs, the parts list and the documents. `configForNode` gives the config of one server; the shared ports are those of the first server read.
+3. ✅ **CPU and RAM** (`cluster.compute.nodes`): room for guests, HA, licences and the documents count each server with what it has; with HA the largest one is the one missing. The shared fields hold the hardware most servers have.
+4. ✅ **Backup jobs** (`backup.jobs`): every active job with its guests, storage and retention, in place of the one schedule; also in the report and the deployment plan. Only with a Proxmox Backup Server.
+5. ✅ Panels in the wizard list the servers that differ, each with a way back to the shared values.
+
+The rules on the port layout still look at the shared ports only. A local storage that exists on some servers is still shown on all of them. Clusters imported before have to be imported once more.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

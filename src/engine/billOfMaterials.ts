@@ -1,5 +1,6 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
+import { configForNode } from '../model/nicNames.ts';
 import { csvFile } from '../lib/csv.ts';
 import {
   NIC_SPEED_GBPS,
@@ -69,21 +70,24 @@ export function billOfMaterials(
   // ---- Servers: the hosts, their network ports and boot devices
   add('servers', 'servers', n, t.servers, n > 1 ? t.serversCluster(n) : t.serversSingle);
   // One line per speed, RDMA-capable ports (RoCE v2) on a line of their own.
-  const ports = new Map<string, { s: NicSpeed; rdma: boolean; perServer: number }>();
-  for (const g of config.network.nicGroups) {
-    const key = `${g.speed}${g.rdma ? '-rdma' : ''}`;
-    const p = ports.get(key) ?? { s: g.speed, rdma: !!g.rdma, perServer: 0 };
-    ports.set(key, { ...p, perServer: p.perServer + g.count });
-  }
+  const ports = new Map<string, { s: NicSpeed; rdma: boolean; perServer: number[] }>();
+  nodes.forEach((node, i) => {
+    for (const g of configForNode(config, node.index).network.nicGroups) {
+      const key = `${g.speed}${g.rdma ? '-rdma' : ''}`;
+      const p = ports.get(key) ?? { s: g.speed, rdma: !!g.rdma, perServer: nodes.map(() => 0) };
+      p.perServer[i]! += g.count;
+      ports.set(key, p);
+    }
+  });
   for (const [key, { s, rdma, perServer }] of [...ports].sort(
     ([, a], [, b]) => bySpeed(a.s, b.s) || Number(a.rdma) - Number(b.rdma),
   ))
     add(
       `nic-${key}`,
       'servers',
-      perServer * n,
+      perServer.reduce((sum, c) => sum + c, 0),
       rdma ? t.rdmaNicPorts(speed(s)) : t.nicPorts(speed(s)),
-      t.perServer(perServer),
+      t.perServer([...new Set(perServer)].length === 1 ? `${perServer[0]}` : perServer.join('/')),
     );
   const { bootDisk } = config.storage;
   if (bootDisk === 'zfs-mirror') add('boot', 'servers', 2 * n, t.bootSsd, t.bootMirror);

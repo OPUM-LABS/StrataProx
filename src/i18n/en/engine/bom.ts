@@ -17,7 +17,8 @@ export const bom = {
   serversCluster: (n: number) => `${n}-node cluster`,
   serversSingle: 'standalone server',
   nicPorts: (speed: string) => `${speed} network port`,
-  perServer: (n: number) => `${n} per server`,
+  /** `3`, or `3/2/4` when the servers differ. */
+  perServer: (n: string) => `${n} per server`,
   bootSsd: 'Boot SSD',
   bootMirror: '2 per server, ZFS mirror',
   bootSingle: '1 per server, no redundancy',
@@ -62,7 +63,7 @@ export const bom = {
   windowsCores: (edition: string) => `Windows Server 2025 ${edition}, core licence`,
   windowsOpen: (edition: string) => `Windows Server 2025 ${edition}, number of core licences open`,
   windowsOpenReason: 'the cores per CPU are not entered',
-  windowsByCore: (servers: number, cores: number, sets: number) =>
+  windowsByCore: (servers: number, cores: string, sets: number) =>
     `${servers} × ${cores} cores${sets > 1 ? ` × ${sets}, once per two VMs` : ''}; sold in packs of 2 and 16`,
   windowsByVm: (vms: number, cores: number) =>
     `${vms} VMs × ${cores} virtual cores; needs a subscription or Software Assurance`,
@@ -94,8 +95,8 @@ export const bom = {
   metroWitness: 'Witness for the mirrored arrays',
   metroWitnessReason: 'in a third room: decides which array carries on when the mirror link fails',
   subscription: (product: string, tier: string) => `${product} ${tier} subscription, 1 year`,
-  perSocket: (servers: number, cpus: number) =>
-    `one per CPU socket: ${servers} server${servers === 1 ? '' : 's'} × ${cpus}`,
+  perSocket: (servers: number, cpus: number | null) =>
+    `one per CPU socket: ${servers} server${servers === 1 ? '' : 's'}${cpus === null ? '' : ` × ${cpus}`}`,
   perBackupServer: 'one per backup server',
   listPrice: (price: string) => `${price} per year (list price, net)`,
 };

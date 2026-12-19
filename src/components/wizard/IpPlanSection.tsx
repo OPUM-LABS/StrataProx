@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
-import { addressRange } from '../../engine/networkRenderer.ts';
+import { without } from '../../lib/records.ts';
+import { OwnServers } from './OwnServers.tsx';
+import { addressRange, allNodes, ownAddresses } from '../../engine/networkRenderer.ts';
 import { planDevices } from '../../engine/addressPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -80,7 +82,9 @@ export function IpPlanSection() {
           <Field
             field="network.addressing.firstHostId"
             label={n.firstHost}
-            hint={n.firstHostHint(`.${a.firstHostId}${count > 1 ? ` – .${lastHost}` : ''}`)}
+            hint={n.firstHostHint(
+              `.${a.firstHostId}${count > 1 && !a.own ? ` – .${lastHost}` : ''}`,
+            )}
           >
             {(id, hint) => (
               <NumberStepper
@@ -95,6 +99,24 @@ export function IpPlanSection() {
           </Field>
         </PanelRow>
       </SubPanel>
+
+      <OwnServers
+        title={t.wizard.ownServers.addresses}
+        note={t.wizard.ownServers.addressesNote}
+        field="network.addressing.own"
+        rows={allNodes(config)
+          .filter((node) => node.own)
+          .map((node) => ({
+            node: node.index,
+            host: node.hostname,
+            lines: ownAddresses(config, plan, node).map(
+              (x) =>
+                `${x.roles.map((r) => t.common.labels.trafficRole[r]).join(', ')}: ${x.address}`,
+            ),
+          }))
+          .filter((r) => r.lines.length > 0)}
+        onReset={(node) => updateAddressing({ own: without(a.own, node) })}
+      />
 
       {devices.length > 0 && <DevicesPanel devices={devices} />}
     </FormSection>
