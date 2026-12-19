@@ -1,16 +1,40 @@
 import { goToSection, openSectionOf } from '../../lib/sections.ts';
 
-/** A left column of jumps to the parts of a page; `id` is a section's or an element's id. */
+/**
+ * A left column of jumps to the parts of a page; `id` is a section's or an element's id.
+ * With a `heading` it is a group of its own, set in under it, e.g. the parts of a document.
+ */
 export function JumpRail({
   label,
+  heading,
+  mark,
+  lang,
   items,
 }: {
   label: string;
+  heading?: string;
+  /** Beside the heading, e.g. the language of the items. */
+  mark?: string;
+  /** Language of the items, when it can differ from the app's. */
+  lang?: string;
   items: { id: string; title: string }[];
 }) {
   return (
     <nav aria-label={label} className="print:hidden">
-      <ol className="flex gap-1 overflow-x-auto lg:flex-col">
+      {heading && (
+        <p className="mb-1 flex items-center gap-2 px-3 text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-400">
+          {heading}
+          {mark && (
+            <span className="rounded-sm border border-slate-300 px-1 font-mono text-[10px] dark:border-slate-700">
+              {mark}
+            </span>
+          )}
+        </p>
+      )}
+      <ol
+        lang={lang}
+        className={`flex gap-1 overflow-x-auto lg:flex-col ${heading ? 'lg:ml-3 lg:border-l lg:border-slate-300 lg:dark:border-slate-700' : ''}`}
+      >
         {items.map((c) => (
           <li key={c.id} className="shrink-0">
             <a

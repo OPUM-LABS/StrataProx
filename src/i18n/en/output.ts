@@ -226,7 +226,10 @@ export const output = {
     eyebrow: 'Documentation',
     title: 'Documentation',
     intro: 'The plan as a document for others: choose how much it tells, then export it.',
+    sectionsNav: 'Sections of this page',
     chaptersNav: 'Chapters of the document',
+    inDocument: 'In the document',
+    levelNav: 'Level of detail',
     level: 'How much should the document tell?',
     levels: {
       overview: 'For a customer or management: the solution in plain words, without commands.',

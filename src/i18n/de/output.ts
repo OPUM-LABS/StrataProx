@@ -227,7 +227,10 @@ export const output: Translation<typeof en> = {
     eyebrow: 'Dokumentation',
     title: 'Dokumentation',
     intro: 'Der Plan als Dokument für andere: Wähle, wie ausführlich es ist, und exportiere es.',
+    sectionsNav: 'Abschnitte dieser Seite',
     chaptersNav: 'Kapitel des Dokuments',
+    inDocument: 'Im Dokument',
+    levelNav: 'Ausführlichkeit',
     level: 'Wie ausführlich soll das Dokument sein?',
     levels: {
       overview:
