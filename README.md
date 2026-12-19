@@ -27,10 +27,12 @@ the server room) and can be installed as an app.
 - **Deployment plan:** summary with HA readiness, network/VLAN matrix, per-node
   `/etc/network/interfaces`, FRR configs for switchless full-mesh Ceph (OpenFabric/OSPF) or PVE 9 SDN
   Fabrics, cluster commands, a tailored implementation checklist, and a **QDevice & 2-node HA guide**.
-- **Export:** Markdown, print/PDF and JSON project files.
+- **Documentation:** the plan in three levels (overview for a customer, technical design, complete
+  plan) as Word, PDF or Markdown, or copied with its formatting for OneNote.
+- **Export:** all files as a ZIP, JSON project files and links.
 - **English and German:** follows the browser language, switchable in the top bar. Everything is
   translated, including health checks, the checklist, the QDevice guide and the comments in
-  generated configs (commands stay unchanged). Markdown and print/PDF exports are always English.
+  generated configs (commands stay unchanged). Documents can have a language of their own.
 - **Sample projects:** 3-node Ceph, 2-node homelab with QDevice, full mesh, iSCSI SAN, single host.
 
 See [PLAN.md](PLAN.md) for the design and roadmap.

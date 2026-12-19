@@ -1,5 +1,5 @@
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
-import type { ProjectData } from '../model/schema.ts';
+import { DEFAULT_REPORT, type ProjectData } from '../model/schema.ts';
 
 /**
  * A project as a link (PLAN.md v1.5 item 7): the project file, compressed (deflate) and
@@ -41,7 +41,13 @@ export async function encodeShare(
   { servers = false, now = new Date() }: { servers?: boolean; now?: Date } = {},
 ): Promise<string> {
   const data = servers ? project : { ...project, servers: {} };
-  const json = JSON.stringify(JSON.parse(serializeProject(data, now)));
+  const file = JSON.parse(serializeProject(data, now)) as {
+    project: { config: { report?: unknown } };
+  };
+  // Untouched document settings come back as defaults; left out, the link stays short.
+  const { config } = file.project;
+  if (JSON.stringify(config.report) === JSON.stringify(DEFAULT_REPORT)) delete config.report;
+  const json = JSON.stringify(file);
   const packed = await pipe(new TextEncoder().encode(json), new CompressionStream('deflate-raw'));
   return `${VERSION}.${toBase64Url(packed)}`;
 }

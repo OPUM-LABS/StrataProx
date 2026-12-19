@@ -35,6 +35,8 @@ export type Route =
   | { view: 'wizard'; step: WizardStep }
   | { view: 'output'; tab: OutputTab }
   | { view: 'compare' }
+  /** The documents: overview, technical design, complete plan. */
+  | { view: 'docs' }
   /** A change to the running cluster (v1.8 item 4). */
   | { view: 'change'; repair?: Repair }
   /** A shared project in the link (see lib/shareLink.ts). */
@@ -52,7 +54,7 @@ export function parseHash(hash: string): Route {
     const r = m && RepairSchema.safeParse({ kind: m[1], node: Number(m[2]) });
     return r?.success ? { view, repair: r.data } : { view };
   }
-  if (view === 'compare') return { view };
+  if (view === 'compare' || view === 'docs') return { view };
   if (view === 'output')
     return {
       view,
@@ -66,7 +68,7 @@ export function parseHash(hash: string): Route {
 }
 
 export function toHash(route: Route): string {
-  if (route.view === 'compare') return '#/compare';
+  if (route.view === 'compare' || route.view === 'docs') return `#/${route.view}`;
   if (route.view === 'change')
     return route.repair ? `#/change/${route.repair.kind}-${route.repair.node}` : '#/change';
   if (route.view === 'open') return `#/open/${route.payload}`;

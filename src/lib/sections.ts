@@ -116,8 +116,10 @@ export function goToSection(id: string): void {
 
 /** The section at the top of the window: the last one whose header passed the top bar. */
 export function sectionInView(): string | null {
-  const top =
-    parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 64;
+  const height = parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue('--header-h'),
+  );
+  const top = Number.isNaN(height) ? 64 : height;
   let current = state.sections[0]?.id ?? null;
   for (const { id } of state.sections) {
     const el = elements.get(id)?.el;

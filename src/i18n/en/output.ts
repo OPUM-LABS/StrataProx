@@ -1,3 +1,4 @@
+import type { ReportLevel } from '../../model/schema.ts';
 import type { Interval } from '../../model/schema.ts';
 import type { LinkPurpose } from '../../engine/networkGenerator.ts';
 import type { QDeviceApplicability } from '../../engine/qdeviceGuide.ts';
@@ -49,14 +50,14 @@ export const output = {
       },
       export: {
         title: 'Export',
-        intro: 'The whole plan as a document, all its files as a ZIP, or the project file.',
+        intro: 'All files of the plan as a ZIP, the project file, or a link to the project.',
       },
     } satisfies Record<OutputTab, { title: string; intro: string }>,
     /** Intro of the cluster stage for a single server. */
     standaloneIntro: 'Storage and backup, once the server runs Proxmox VE.',
     standaloneTitle: 'Storage & backup',
     overviewRail: 'Diagram, key numbers',
-    exportRail: 'PDF, Markdown, ZIP, project file',
+    exportRail: 'ZIP, project file, link',
     progress: (done: number, total: number) => `${done} of ${total} done`,
     totalProgress: (done: number, total: number) => `${done} of ${total} steps done`,
     server: 'Server',
@@ -166,14 +167,59 @@ export const output = {
     changeSettings: 'Change QDevice settings',
     on: 'on',
   },
-  export: {
-    markdownText:
-      'The plan in its order for a wiki, Git repository or ticket: overview and review, then every stage with its steps, ticks, commands, files and scripts.',
-    downloadMd: 'Download .md',
-    printTitle: 'Print / PDF',
-    printText:
-      'The same plan as a print layout, every server included. Choose “Save as PDF” as the printer to get a PDF.',
+  docs: {
+    eyebrow: 'Documentation',
+    title: 'Documentation',
+    intro: 'The plan as a document for others: choose how much it tells, then export it.',
+    chaptersNav: 'Chapters of the document',
+    level: 'How much should the document tell?',
+    levels: {
+      overview: 'For a customer or management: the solution in plain words, without commands.',
+      design: 'For an IT team: the overview plus network, addresses, ports and checks.',
+      full: 'For whoever builds it: everything, with every step, command and script.',
+    } satisfies Record<ReportLevel, string>,
+    contents: 'Chapters',
+    settings: 'Document settings',
+    contentsNote: 'Each level remembers its own chapters. Chapters without content are not listed.',
+    costsNote: 'Prices appear only in the chapter “Licence costs”.',
+    titlePage: 'Title and introduction',
+    customer: 'Customer or recipient',
+    company: 'Prepared by',
+    introduction: 'Introduction',
+    introductionHint:
+      'Optional, e.g. the goal of the project. It stands at the start of the document.',
+    language: 'Language',
+    exportTitle: 'Export',
+    word: 'Word',
+    wordText: 'A .docx with Word’s own heading styles, so your template can be applied.',
+    downloadWord: 'Download .docx',
+    pdf: 'PDF',
+    pdfText: 'Opens the print dialog. Choose “Save as PDF” there.',
     print: 'Print…',
+    copy: 'OneNote, Outlook, Teams',
+    copyText: 'Copies headings, lists and tables to paste. Copy the diagram separately.',
+    copyFormatted: 'Copy formatted',
+    copyDiagram: 'Copy diagram',
+    copied: 'Copied',
+    markdown: 'Markdown',
+    markdownText: 'For a wiki or Git. The diagram is linked as topology.svg, which is in the ZIP.',
+    downloadMarkdown: 'Download .md',
+    diagramSaved: 'This browser does not allow copying pictures, so the diagram was downloaded.',
+    failed: 'That did not work in this browser.',
+    preview: 'Preview',
+    open: (critical: number, warnings: number) =>
+      `The plan still has ${[
+        critical ? `${critical} critical point${critical === 1 ? '' : 's'}` : '',
+        warnings ? `${warnings} warning${warnings === 1 ? '' : 's'}` : '',
+      ]
+        .filter(Boolean)
+        .join(' and ')}`,
+    openText: 'The overview does not mention them. Solve or accept them before you hand it out.',
+  },
+  export: {
+    docsText:
+      'The plan to read or hand out, from a short overview for a customer to the complete plan: as Word, PDF or Markdown, or copied for OneNote.',
+    openDocs: 'Open Documentation',
     zipTitle: 'All files (ZIP)',
     zipText:
       'One folder per stage and server with the scripts, answer files and config files, plus the plan as README.md, the collector and the project file.',
@@ -183,12 +229,7 @@ export const output = {
     jsonText:
       'Everything you entered, incl. accepted risks and ticks. Re-import it via the top bar on any device.',
     downloadJson: 'Download .json',
-    language: 'Language of the document',
-    languageDescription:
-      'For the Markdown, the PDF and the ZIP. Scripts print their messages in this language too.',
-    includeFiles: 'Include files and scripts in the document',
-    includeFilesDescription:
-      'For the Markdown and the PDF. Turn off for a shorter document on large clusters; the ZIP always has them.',
-    preview: (file: string) => `${file} — preview`,
+    language: 'Language of the files',
+    languageDescription: 'For the ZIP. Scripts print their messages in this language too.',
   },
 };

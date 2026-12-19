@@ -10,8 +10,10 @@ import { CompareView } from './components/compare/CompareView.tsx';
 import { OpenShared } from './components/layout/OpenShared.tsx';
 import { OutputView } from './components/output/OutputView.tsx';
 import { PlanRail } from './components/output/PlanRail.tsx';
-import { PrintDocument } from './components/output/PrintDocument.tsx';
-import { LocaleOverride, useDocumentLang, useT } from './i18n/index.ts';
+import { DocsRail } from './components/docs/DocsRail.tsx';
+import { DocsView } from './components/docs/DocsView.tsx';
+import { PrintDocument } from './components/docs/PrintDocument.tsx';
+import { useDocumentLang, useT } from './i18n/index.ts';
 import { Banner } from './components/ui/Banner.tsx';
 import { Button } from './components/ui/Button.tsx';
 import { BackupStep } from './components/wizard/BackupStep.tsx';
@@ -22,7 +24,7 @@ import { stepsFor } from './components/wizard/steps.ts';
 import { StepLayout } from './components/wizard/StepLayout.tsx';
 import { StorageStep } from './components/wizard/StorageStep.tsx';
 import { useRoute, type WizardStep } from './lib/hashNav.ts';
-import { usePrintMode, usePrintOptions } from './lib/printing.ts';
+import { usePrintMode } from './lib/printing.ts';
 import { STORAGE_PREFIX } from './lib/appInfo.ts';
 import type { Sample } from './model/samples.ts';
 import { projectLibrary } from './store/projectLibrary.ts';
@@ -43,7 +45,6 @@ export default function App() {
   const t = useT();
   const [route, navigate] = useRoute();
   const printing = usePrintMode();
-  const printOptions = usePrintOptions();
   const restoreError = useProject((s) => s.restoreError);
   const dismissRestoreError = useProject((s) => s.dismissRestoreError);
   const [importOutcome, setImportOutcome] = useState<ImportOutcome | null>(null);
@@ -109,7 +110,9 @@ export default function App() {
             navigate(
               v === 'wizard'
                 ? { view: 'wizard', step: firstStep }
-                : { view: 'output', tab: 'overview' },
+                : v === 'docs'
+                  ? { view: 'docs' }
+                  : { view: 'output', tab: 'overview' },
             )
           }
           onImport={setImportOutcome}
@@ -128,6 +131,8 @@ export default function App() {
                 <StepRail current={step} onSelect={goToStep} />
               ) : route.view === 'change' ? (
                 <ChangeRail />
+              ) : route.view === 'docs' ? (
+                <DocsRail />
               ) : (
                 <PlanRail
                   current={route.tab}
@@ -211,6 +216,8 @@ export default function App() {
                 tab={route.tab}
                 onTabChange={(tab) => navigate({ view: 'output', tab })}
               />
+            ) : route.view === 'docs' ? (
+              <DocsView />
             ) : route.view === 'change' ? (
               <ChangeView
                 onEditTarget={() => navigate({ view: 'wizard', step: firstStep })}
@@ -247,12 +254,7 @@ export default function App() {
         <AppFooter className="mx-auto w-full max-w-[1920px] px-4 py-4 sm:px-6" />
       </div>
       <SamplesDialog open={samplesOpen} onPick={pickSample} onClose={() => setSamplesOpen(false)} />
-      {printing && (
-        // In the language chosen in the export panel (the UI's by default).
-        <LocaleOverride.Provider value={printOptions.locale}>
-          <PrintDocument />
-        </LocaleOverride.Provider>
-      )}
+      {printing && <PrintDocument />}
     </>
   );
 }

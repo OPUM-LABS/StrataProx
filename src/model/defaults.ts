@@ -9,6 +9,7 @@ import {
   DEFAULT_SDN,
   DEFAULT_OOB,
   DEFAULT_SAN_MIRROR,
+  DEFAULT_REPORT,
   DEFAULT_ROOMS,
   type ProjectConfig,
   type ProjectData,
@@ -117,6 +118,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
     security: { ...DEFAULT_SECURITY },
     notifications: { ...DEFAULT_NOTIFICATIONS },
     rooms: structuredClone(DEFAULT_ROOMS),
+    report: structuredClone(DEFAULT_REPORT),
   };
 }
 

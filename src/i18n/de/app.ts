@@ -26,6 +26,7 @@ export const app: Translation<typeof en> = {
     pveVersion: 'Proxmox-VE-Version',
     wizard: 'Wizard',
     deploymentPlan: 'Bereitstellungsplan',
+    documentation: 'Dokumentation',
     change: 'Änderung',
     samplesTitle: 'Mit einem Beispielprojekt beginnen',
     importTitle: 'Projekt importieren (JSON)',

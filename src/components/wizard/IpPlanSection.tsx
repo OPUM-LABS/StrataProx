@@ -199,19 +199,19 @@ function DevicesPanel({ devices }: { devices: ReturnType<typeof planDevices> }) 
         note={open.length > 0 ? `${p.suggestionNote} ${p.devicesNote}` : p.devicesNote}
       >
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[440px] table-fixed text-sm">
+          <table className="w-full table-fixed text-sm">
             <thead>
               <tr className="text-left text-xs text-slate-600 dark:text-slate-400">
                 <th className="pb-2 font-medium">{p.colDevice}</th>
-                <th className="w-36 pb-2 font-medium">{p.colNetwork}</th>
-                <th className="w-52 pb-2 font-medium">{p.colAddress}</th>
+                <th className="hidden w-36 pb-2 font-medium sm:table-cell">{p.colNetwork}</th>
+                <th className="w-44 pb-2 font-medium sm:w-52">{p.colAddress}</th>
               </tr>
             </thead>
             <tbody>
               {devices.map((d) => (
                 <tr key={d.key} className="align-top">
                   <td className="py-2.5 pr-3">{d.label}</td>
-                  <td className="py-2.5 pr-3 text-xs text-slate-600 dark:text-slate-400">
+                  <td className="hidden py-2.5 pr-3 text-xs text-slate-600 sm:table-cell dark:text-slate-400">
                     {d.network ? (
                       <>
                         {t.common.labels.trafficRole[d.network.role]}

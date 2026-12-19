@@ -29,7 +29,7 @@ export function exportFiles(
   { locale = 'en', now = new Date() }: { locale?: Locale; now?: Date } = {},
 ): ZipEntry[] {
   const { config } = project;
-  const plan = planNetwork(config);
+  const plan = planNetwork(config, undefined, locale);
   const dp = buildDeploymentPlan(config, plan, locale, project.servers);
   const root = fileSlug(config.meta.name);
   const out: ZipEntry[] = [];

@@ -21,6 +21,8 @@ export function summaryFacts(
   config: ProjectConfig,
   plan: NetworkPlan,
   locale: Locale = 'en',
+  /** Subscriptions with their list price; off for a document without costs. */
+  prices = true,
 ): FactGroup[] {
   const m = MESSAGES[locale];
   const t = m.engine.summary;
@@ -59,7 +61,7 @@ export function summaryFacts(
         [L.toleratedFailures, v.nodeCount(d.toleratedNodeFailures)],
         ...computeFacts(config, locale),
         [L.pve, v.pve(config.meta.pveVersion, backup.repository === 'enterprise')],
-        [L.subscriptions, subscriptions(config, locale)],
+        [L.subscriptions, subscriptions(config, locale, prices)],
       ],
     },
     {
@@ -201,14 +203,16 @@ function cephFacts(config: ProjectConfig, locale: Locale): [string, string][] {
 }
 
 /** `Proxmox VE Basic (3 CPUs), PBS Community · €1,670 per year`, or none. */
-function subscriptions(config: ProjectConfig, locale: Locale): string {
+function subscriptions(config: ProjectConfig, locale: Locale, prices: boolean): string {
   const v = MESSAGES[locale].engine.summary.values;
   const { pve, pbs, sockets, perYear } = licensing(config);
   const parts = [
     pve.choice !== 'none' && v.pveSubscription(TIER_NAME[pve.choice], sockets),
     pbs && pbs.choice !== 'none' && `PBS ${TIER_NAME[pbs.choice]}`,
   ].filter(Boolean);
-  return parts.length ? v.subscriptions(parts.join(', '), formatEuro(perYear, locale)) : v.none;
+  if (!parts.length) return v.none;
+  const list = parts.join(', ');
+  return prices ? v.subscriptions(list, formatEuro(perYear, locale)) : list;
 }
 
 /** Compute sizing rows; only those whose inputs were given. */

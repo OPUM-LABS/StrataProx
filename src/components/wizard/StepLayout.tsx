@@ -46,7 +46,7 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
 
       {step !== 'servers' && <TopologyPanel step={step} />}
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-6">
         {sections.length > 1 && (
           <Button
             className="self-end"

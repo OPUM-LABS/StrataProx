@@ -52,7 +52,7 @@ export function code(text: string, lang = ''): string {
   return `${fence}${lang}\n${text.replace(/\n$/, '')}\n${fence}`;
 }
 
-const langOf = (file: string) =>
+export const langOf = (file: string) =>
   file.endsWith('.sh') ? 'sh' : file.endsWith('.toml') ? 'toml' : '';
 
 export function exportMarkdown(project: ExportProject, options: MarkdownOptions = {}): string {
@@ -63,7 +63,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
   const M = MESSAGES[locale];
   const t = M.engine.markdown;
   const v = M.output.view;
-  const plan = planNetwork(config);
+  const plan = planNetwork(config, undefined, locale);
   const d = plan.derived;
   const evaluation = evaluate(config, riskAcceptances, undefined, locale);
   const ha = haReadiness(config, d, evaluation, locale);

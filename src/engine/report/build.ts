@@ -1,0 +1,725 @@
+import { MESSAGES } from '../../i18n/messages.ts';
+import type { Locale } from '../../i18n/types.ts';
+import { APP_AUTHOR, APP_NAME, APP_ORG, APP_ORG_URL } from '../../lib/appInfo.ts';
+import {
+  NIC_SPEED_LABEL,
+  coresPerServer,
+  describeNics,
+  isMetro,
+  isTwoSites,
+  siteName,
+  twoRoomsInUse,
+} from '../../model/derive.ts';
+import { hasCeph, holdsDisks, isLocal, planStorages } from '../../model/extraStorage.ts';
+import { PRICES_AS_OF, TIER_NAME, formatEuro, licensing } from '../../model/licensing.ts';
+import {
+  REPORT_CHAPTERS,
+  type ProjectConfig,
+  type ReportChapter,
+  type ReportConfig,
+  type ReportLevel,
+} from '../../model/schema.ts';
+import { addressList, networkName } from '../addressPlan.ts';
+import { prepareIsoCommands, renderAnswerFile } from '../answerFile.ts';
+import { retentionSpan } from '../backupSize.ts';
+import { BOM_GROUPS, billOfMaterials } from '../billOfMaterials.ts';
+import { cephCapacity, formatTb } from '../cephCapacity.ts';
+import { COLLECTOR_FILENAME } from '../collectorScript.ts';
+import { computeSizing, formatGb } from '../computeSizing.ts';
+import {
+  buildDeploymentPlan,
+  isDone,
+  type DeploymentPlan,
+  type PlanStep,
+} from '../deploymentPlan.ts';
+import { simulateFailure, worstServer, type FailureScenario, type Verdict } from '../failures.ts';
+import { langOf, type ExportProject } from '../markdownExport.ts';
+import { describeLink, planNetwork, roleLabel, type NetworkPlan } from '../networkGenerator.ts';
+import { addressRange, allNodes } from '../networkRenderer.ts';
+import { qdeviceGuide } from '../qdeviceGuide.ts';
+import { evaluate, type Evaluation } from '../rulesEngine.ts';
+import { summaryFacts } from '../summaryFacts.ts';
+import { switchCount } from '../switchFailure.ts';
+import { switchPortPlan } from '../switchPortPlan.ts';
+import { exportTopologySvg } from '../topologySvg.ts';
+import { checkCommand } from '../verifyServers.ts';
+import { plain, rich, type Block, type Chapter, type Report, type Rich } from './model.ts';
+
+/**
+ * Writes the documents of the Documentation page in three levels: the overview for a
+ * customer, the technical design for an IT team and the complete plan for whoever builds it.
+ * Pure. Only the complete plan holds commands, and prices appear only in the chapter `costs`.
+ */
+
+const OVERVIEW: ReportChapter[] = [
+  'summary',
+  'diagram',
+  'failures',
+  'capacity',
+  'backup',
+  'risks',
+  'parts',
+  'costs',
+];
+const FULL_ONLY: ReportChapter[] = ['qdevice', 'setup', 'operate', 'files'];
+
+/** Chapters a level can have, in document order. */
+export const chaptersOf = (level: ReportLevel): ReportChapter[] =>
+  REPORT_CHAPTERS.filter((c) =>
+    level === 'overview' ? OVERVIEW.includes(c) : level === 'full' || !FULL_ONLY.includes(c),
+  );
+
+/** Whether a chapter is in the document: as chosen, else on, except the customer's prices. */
+export const chapterOn = (report: ReportConfig, id: ReportChapter): boolean =>
+  report.chapters[report.level]?.[id] ?? !(id === 'costs' && report.level === 'overview');
+
+export interface ReportResult {
+  report: Report;
+  /** Chapters of this level that have something to say about this plan. */
+  available: ReportChapter[];
+}
+
+interface Context {
+  project: ExportProject;
+  config: ProjectConfig;
+  plan: NetworkPlan;
+  evaluation: Evaluation;
+  locale: Locale;
+  level: ReportLevel;
+  on: (id: ReportChapter) => boolean;
+  /** The steps, built once and only when a chapter needs them. */
+  deployment: () => DeploymentPlan;
+}
+
+export function buildReport(
+  project: ExportProject,
+  { locale = 'en', now = new Date() }: { locale?: Locale; now?: Date } = {},
+): ReportResult {
+  const { config } = project;
+  const { level, customer, company, intro } = config.report;
+  const M = MESSAGES[locale];
+  const t = M.engine.report;
+  const plan = planNetwork(config, undefined, locale);
+  let steps: DeploymentPlan | undefined;
+  const ctx: Context = {
+    project,
+    config,
+    plan,
+    evaluation: evaluate(config, project.riskAcceptances, undefined, locale),
+    locale,
+    level,
+    on: (id) => chapterOn(config.report, id),
+    deployment: () => (steps ??= buildDeploymentPlan(config, plan, locale, project.servers)),
+  };
+  const available: ReportChapter[] = [];
+  const chapters: Chapter[] = [];
+  for (const id of chaptersOf(level)) {
+    // Not a chapter of its own: it puts the files' contents into the steps.
+    if (id === 'files') {
+      available.push(id);
+      continue;
+    }
+    const blocks = WRITERS[id](ctx);
+    if (blocks.length === 0) continue;
+    available.push(id);
+    if (ctx.on(id)) chapters.push({ id, title: t.chapters[id], blocks });
+  }
+  const footer = M.app.footer;
+  return {
+    available,
+    report: {
+      locale,
+      level,
+      title: config.meta.name,
+      subtitle: t.levels[level],
+      company: company.trim(),
+      facts: (
+        [
+          [t.customer, customer.trim()],
+          [t.company, company.trim()],
+          [t.date, new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(now)],
+        ] as [string, string][]
+      ).filter(([, v]) => v),
+      intro: intro
+        .split(/\n+/)
+        .map((p) => p.trim())
+        .filter(Boolean),
+      chapters,
+      diagram: exportTopologySvg(config, plan, locale),
+      footer: {
+        madeBy: t.createdWith(APP_NAME),
+        author: APP_AUTHOR,
+        org: APP_ORG,
+        orgUrl: APP_ORG_URL,
+        // The app's own one is about commands, and speaks to whoever runs them.
+        disclaimer: level === 'full' ? footer.disclaimer : t.disclaimer,
+      },
+    },
+  };
+}
+
+const heading = (level: 2 | 3, text: string): Block => ({ kind: 'heading', level, text });
+const text = (s: string): Block => ({ kind: 'text', text: rich(s) });
+const note = (s: string): Block => ({ kind: 'note', text: rich(s) });
+const list = (items: string[]): Block => ({ kind: 'list', items: items.map(rich) });
+const code = (s: string, lang: string): Block => ({
+  kind: 'code',
+  text: s.replace(/\n$/, ''),
+  lang,
+});
+/** Names and values: shown as they are. */
+const table = (
+  head: readonly string[] | undefined,
+  rows: (string | number | Rich)[][],
+  small = false,
+): Block => ({
+  kind: 'table',
+  ...(head ? { head: [...head] } : {}),
+  rows: rows.map((r) => r.map((c) => (Array.isArray(c) ? c : plain(c)))),
+  ...(small ? { small } : {}),
+});
+
+const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> = {
+  summary,
+  diagram: ({ config, locale }) => [
+    { kind: 'diagram', alt: `${config.meta.name}: ${MESSAGES[locale].output.summary.topology}` },
+  ],
+  failures,
+  capacity,
+  backup,
+  facts: ({ config, plan, locale }) =>
+    // Prices have a chapter of their own, so that one switch decides about them.
+    summaryFacts(config, plan, locale, false).flatMap((g) => [
+      heading(2, g.title),
+      table(undefined, g.facts),
+    ]),
+  network,
+  addresses,
+  switchPorts,
+  review,
+  risks,
+  parts,
+  costs,
+  qdevice,
+  setup,
+  operate: (c) => {
+    const { operate } = MESSAGES[c.locale].output.view.stages;
+    const steps = stepBlocks(c, c.deployment().operate);
+    return steps.length ? [text(operate.intro), ...steps] : [];
+  },
+};
+
+// ------------------------------------------------------------------- overview
+
+function summary({ config, plan, locale }: Context): Block[] {
+  const t = MESSAGES[locale].engine.report.summary;
+  const d = plan.derived;
+  const { storage, cluster } = config;
+  const lines = d.isCluster
+    ? [t.cluster(d.nodeCount), t.platform(config.meta.pveVersion)]
+    : [t.single, t.platformSingle(config.meta.pveVersion)];
+  if (isTwoSites(config)) lines.push(t.rooms(siteName(config, 0), siteName(config, 1)));
+  // Only promised when the failure simulation agrees.
+  if (d.isCluster && serverVerdict(config, plan) !== 'outage')
+    lines.push(cluster.haRequired ? t.ha : t.noHa);
+  lines.push(
+    storage.primary === 'ceph'
+      ? t.storage.ceph(cephCapacity(config).size)
+      : storage.primary === 'zfs-replication'
+        ? d.isCluster
+          ? t.storage.zfsCluster
+          : t.storage.zfsSingle
+        : isMetro(storage)
+          ? t.storage.metro
+          : storage.primary === 'shared-block'
+            ? t.storage.san
+            : t.storage.nas,
+    d.hasBackup ? t.backup : t.noBackup,
+  );
+  return [list(lines)];
+}
+
+const worst = (verdicts: Verdict[]): Verdict =>
+  verdicts.includes('outage') ? 'outage' : verdicts.includes('degraded') ? 'degraded' : 'ok';
+const verdictOf = (config: ProjectConfig, plan: NetworkPlan, s: FailureScenario): Verdict =>
+  simulateFailure(config, plan, s).verdict;
+const serverVerdict = (config: ProjectConfig, plan: NetworkPlan): Verdict =>
+  verdictOf(config, plan, { kind: 'server', node: worstServer(config) });
+
+/** The failure simulation in plain words; its verdicts decide, so both always agree. */
+function failures({ config, plan, locale }: Context): Block[] {
+  const t = MESSAGES[locale].engine.report.failures;
+  const d = plan.derived;
+  const { storage, cluster } = config;
+  const ha = cluster.haRequired;
+  const rows: string[][] = [];
+  const add = (what: string, effect: keyof typeof t.effect, ...happens: (string | false)[]) =>
+    rows.push([what, t.effect[effect], happens.filter(Boolean).join(' ')]);
+
+  const replica = storage.primary === 'zfs-replication' && d.isCluster && t.replicaLoss;
+  const localIds = planStorages(config)
+    .filter((p) => isLocal(p) && holdsDisks(p) && !p.main)
+    .map((p) => p.id);
+  const local = localIds.length > 0 && t.localDisks(localIds.join(', '));
+  const unknown = !computeSizing(config).ramKnown && t.roomUnknown;
+  const server = serverVerdict(config, plan);
+  if (!d.isCluster) add(t.theServer, 'stop', t.serverSingle);
+  else if (server === 'outage') add(t.server, 'stop', t.serverStop);
+  else if (ha) add(t.server, 'short', t.serverHa, unknown, replica, local);
+  else add(t.server, 'stop', t.serverManual, replica, local);
+
+  if (hasCeph(config) && verdictOf(config, plan, { kind: 'disk', node: 1 }) !== 'outage')
+    add(t.dataDisk, 'none', t.dataDiskText);
+  if (storage.bootDisk === 'single')
+    add(
+      t.systemDisk,
+      d.isCluster && ha && server !== 'outage' ? 'short' : 'stop',
+      t.systemDiskSingle,
+    );
+  else add(t.systemDisk, 'none', t.systemDiskMirror);
+
+  const count = switchCount(config);
+  const sw = worst(
+    Array.from({ length: count }, (_, index) => verdictOf(config, plan, { kind: 'switch', index })),
+  );
+  const what = count > 1 ? t.switch : t.onlySwitch;
+  if (sw === 'outage' || count === 1) add(what, 'stop', t.switchStop);
+  else add(what, 'none', t.switchNone);
+
+  if (isMetro(storage))
+    add(
+      t.storage,
+      storage.sanMirror.witness ? 'none' : 'stop',
+      storage.sanMirror.witness ? t.storageMetro : t.storageMetroManual,
+    );
+  else if (storage.primary === 'shared-block' || storage.primary === 'shared-file')
+    add(t.storage, 'stop', t.storageStop);
+
+  if (isTwoSites(config) && twoRoomsInUse(config)) {
+    const room = worst(
+      ([0, 1] as const).map((site) => verdictOf(config, plan, { kind: 'site', site })),
+    );
+    if (room === 'outage') add(t.room, 'stop', t.roomStop);
+    else if (ha) add(t.room, 'short', t.roomHa, unknown, replica);
+    else add(t.room, 'stop', t.roomManual, replica);
+  }
+
+  if (!d.hasBackup) add(t.data, 'stop', t.dataLost);
+  else
+    add(
+      t.data,
+      'restore',
+      t.dataRestore,
+      d.usesPbs &&
+        retentionSpan(config.backup.retention).days > 0 &&
+        t.dataReach(reach(config, locale)),
+    );
+  return [
+    text(t.intro),
+    table(
+      t.head,
+      rows.map(([a, b, c]) => [[{ text: a!, bold: true }], b!, c!]),
+    ),
+  ];
+}
+
+function capacity({ config, plan, locale }: Context): Block[] {
+  const M = MESSAGES[locale];
+  const t = M.engine.report.capacity;
+  const tb = (x: number) => M.common.num(formatTb(x));
+  const gb = (x: number) => M.common.num(formatGb(x));
+  const ram = config.cluster.compute.ramPerNodeGb;
+  const cores = coresPerServer(config);
+  const s = computeSizing(config);
+  const rows: [string, string][] = [[t.servers, String(plan.derived.nodeCount)]];
+  if (cores || ram) rows.push([t.perServer, t.hardware(cores, ram ? gb(ram) : '')]);
+  rows.push([t.network, describeNics(config, locale)]);
+  const room = t.roomText(
+    s.guestRoom.ramGb === null ? '' : gb(s.guestRoom.ramGb),
+    s.guestRoom.vcpus,
+  );
+  if (room) rows.push([t.room, s.ha ? `${room}. ${t.roomHa}` : room]);
+  if (hasCeph(config)) {
+    const cap = cephCapacity(config);
+    rows.push([t.storage, `${tb(cap.usableTb)}, ${t.storageText(tb(cap.recommendedTb))}`]);
+    if (cap.plannedTb !== null) rows.push([t.planned, tb(cap.plannedTb)]);
+  }
+  return [table(undefined, rows)];
+}
+
+/** How far back the backups go, in words. */
+function reach(config: ProjectConfig, locale: Locale): string {
+  const t = MESSAGES[locale].engine.report.backup;
+  const { days } = retentionSpan(config.backup.retention);
+  const years = Math.round(days / 365);
+  if (days < 60) return t.days(days);
+  return years > 0 && Math.abs(days / 365 - years) < 0.1 * years
+    ? t.years(years)
+    : t.months(Math.round(days / 30.4));
+}
+
+function backup({ config, plan, locale }: Context): Block[] {
+  const M = MESSAGES[locale];
+  const t = M.engine.report.backup;
+  const { hasBackup, usesPbs } = plan.derived;
+  const b = config.backup;
+  const names = M.common.labels.backupSolution;
+  const software = b.solution === 'pbs+veeam' ? `${names.pbs}, ${names.veeam}` : names[b.solution];
+  const yes = (v: boolean) => (v ? M.engine.report.yes : M.engine.report.no);
+  if (!hasBackup) return [text(t.none)];
+  const rows: [string, string][] = [[t.software, software]];
+  // Veeam has its own schedule, retention and encryption, which the plan does not know.
+  if (usesPbs) {
+    const kept = [
+      ...(b.retention.last ? [t.last(b.retention.last)] : []),
+      ...(['daily', 'weekly', 'monthly', 'yearly'] as const).flatMap((l) =>
+        b.retention[l] ? [t.levels[l](b.retention[l])] : [],
+      ),
+    ];
+    rows.push([t.schedule, /^\d{1,2}:\d{2}$/.test(b.schedule) ? t.daily(b.schedule) : b.schedule]);
+    rows.push([t.keep, kept.length ? kept.join(', ') : t.keepAll]);
+    if (retentionSpan(b.retention).days > 0) rows.push([t.reach, reach(config, locale)]);
+    rows.push([t.place, t.places[b.pbsPlacement]]);
+  }
+  rows.push([t.offsite, yes(b.offsiteCopy || (usesPbs && b.pbsPlacement === 'remote'))]);
+  if (usesPbs) rows.push([t.encrypted, yes(b.encrypt)]);
+  rows.push([t.test, t.every[config.operations.restoreTestEvery]]);
+  return [table(undefined, rows)];
+}
+
+function risks({ evaluation, locale, level }: Context): Block[] {
+  const t = MESSAGES[locale].engine;
+  const accepted = evaluation.findings.filter((f) => f.status === 'accepted');
+  if (!accepted.length) return [];
+  return [
+    text(t.report.risksIntro),
+    {
+      kind: 'list',
+      items: accepted.map((f): Rich => [
+        { text: f.title, bold: true },
+        ...(level === 'overview' ? [] : [{ text: ' — ' }, ...rich(f.detail)]),
+        // The reason is the user's own text, so no marks are read in it.
+        { text: ` ${t.markdown.reason}: ` },
+        { text: f.acceptance?.reason ?? '', italic: true },
+      ]),
+    },
+  ];
+}
+
+function parts({ config, plan, locale, level }: Context): Block[] {
+  const M = MESSAGES[locale];
+  const t = M.engine.bom;
+  const reasons = level !== 'overview';
+  const lines: { group: string; count: number; item: string; reason: string }[] = [];
+  for (const l of billOfMaterials(config, plan, locale, false)) {
+    const item = M.common.num(l.item);
+    // Without the reasons, the same cable for two purposes is one line.
+    const same = reasons ? undefined : lines.find((x) => x.group === l.group && x.item === item);
+    if (same) same.count += l.count;
+    else lines.push({ group: l.group, count: l.count, item, reason: l.reason });
+  }
+  return BOM_GROUPS.flatMap((g) => {
+    const rows = lines.filter((l) => l.group === g);
+    if (!rows.length) return [];
+    return [
+      heading(2, t.groups[g]),
+      table(
+        [t.colCount, t.colItem, ...(reasons ? [t.colReason] : [])],
+        rows.map((l) => [`${l.count}×`, l.item, ...(reasons ? [l.reason] : [])]),
+      ),
+    ];
+  });
+}
+
+function costs({ config, locale }: Context): Block[] {
+  const t = MESSAGES[locale].engine.report;
+  const { pve, pbs, sockets, perYear } = licensing(config);
+  const euro = (n: number) => formatEuro(n, locale);
+  const rows: string[][] = [];
+  if (pve.choice !== 'none')
+    rows.push(['Proxmox VE', TIER_NAME[pve.choice], t.perCpu(sockets), euro(pve.perYear)]);
+  if (pbs && pbs.choice !== 'none')
+    rows.push(['Proxmox Backup Server', TIER_NAME[pbs.choice], t.perServer(1), euro(pbs.perYear)]);
+  if (!rows.length) return [];
+  const asOf = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
+    new Date(PRICES_AS_OF),
+  );
+  return [
+    table(t.costsHead, [
+      ...rows,
+      [[{ text: t.costsTotal, bold: true }], '', '', [{ text: euro(perYear), bold: true }]],
+    ]),
+    text(t.costsNote(asOf)),
+  ];
+}
+
+// ------------------------------------------------------------------- technical design
+
+function network({ config, plan, locale }: Context): Block[] {
+  const M = MESSAGES[locale];
+  const t = M.engine.markdown;
+  const carrier = (name: string) => {
+    if (name === 'mesh') return plan.mesh ? t.meshCarrier(plan.mesh.ports.join(' + ')) : 'mesh';
+    const l = plan.links.find((x) => x.name === name);
+    return l ? describeLink(l, locale) : name;
+  };
+  const out: Block[] = [
+    heading(2, t.traffic),
+    table(
+      t.trafficHead,
+      plan.assignments.map((a) => [
+        roleLabel(a.role, locale),
+        a.iface,
+        carrier(a.link),
+        a.vlan ?? t.untagged,
+        a.subnet,
+        a.hostAddressed
+          ? `${addressRange(config, plan, a.role)}${a.sharesAddressWith ? ` (${t.shares(roleLabel(a.sharesAddressWith, locale))})` : ''}`
+          : '—',
+        a.mtu,
+      ]),
+      true,
+    ),
+    heading(2, t.ports),
+    table(
+      t.portsHead,
+      plan.nics.map((nic) => {
+        const link = plan.links.find((l) => l.members.some((m) => m.name === nic.name));
+        const inMesh = plan.mesh?.ports.includes(nic.name);
+        return [
+          nic.name,
+          M.common.num(NIC_SPEED_LABEL[nic.speed]),
+          inMesh
+            ? 'mesh'
+            : link?.kind === 'bond'
+              ? `${link.name} (${link.bondMode})`
+              : (link?.bridge ?? '—'),
+          inMesh ? plan.mesh!.mtu : (link?.mtu ?? 1500),
+        ];
+      }),
+    ),
+  ];
+  if (plan.mesh) {
+    const prefix = config.network.addressing.nodeNamePrefix;
+    out.push(
+      heading(2, t.mesh(M.common.labels.meshMode[plan.mesh.mode])),
+      table(
+        t.meshHead,
+        plan.mesh.cabling.map((c, i) => [
+          i + 1,
+          `${prefix}${c.a.node}:${c.a.port}`,
+          `${prefix}${c.b.node}:${c.b.port}`,
+        ]),
+      ),
+    );
+  }
+  if (plan.notes.length) out.push(heading(2, t.notes), list(plan.notes));
+  return out;
+}
+
+function addresses({ config, plan, locale }: Context): Block[] {
+  const t = MESSAGES[locale].engine.report;
+  const rows = addressList(config, plan, locale);
+  if (!rows.length) return [];
+  return [
+    table(
+      t.addressesHead,
+      rows.map((r) => [
+        r.suggested ? t.suggested(r.address) : r.address,
+        r.device,
+        r.port,
+        networkName(r, locale),
+        r.vlan ?? '',
+        r.subnet ?? '',
+      ]),
+      true,
+    ),
+  ];
+}
+
+function switchPorts({ config, plan, locale }: Context): Block[] {
+  const t = MESSAGES[locale].engine.checklist['prep.switches'].ports;
+  const { num } = MESSAGES[locale].common;
+  const p = switchPortPlan(config, plan);
+  const single = p.switches.length === 1;
+  return p.switches
+    .filter((sw) => sw.rows.length)
+    .flatMap((sw) => [
+      heading(
+        2,
+        t.heading(
+          t.switchName(sw.letter, single),
+          sw.total,
+          [
+            ...sw.bySpeed.map((b) => `${b.count}× ${num(NIC_SPEED_LABEL[b.speed])}`),
+            ...(sw.oob ? [t.oob(sw.oob)] : []),
+          ].join(', '),
+        ),
+      ),
+      // The port description only repeats the server and its port.
+      table(
+        t.columns.slice(0, 8),
+        sw.rows.map((r) => [
+          r.host,
+          r.port,
+          r.link,
+          r.lag ?? '–',
+          num(NIC_SPEED_LABEL[r.speed]),
+          r.untagged === null ? '–' : r.untagged === 'native' ? t.native : r.untagged,
+          r.tagged.length ? r.tagged.join(', ') : '–',
+          r.mtu,
+        ]),
+        true,
+      ),
+    ]);
+}
+
+function review({ evaluation, locale }: Context): Block[] {
+  const t = MESSAGES[locale].engine.markdown;
+  const { findings, passed, counts } = evaluation;
+  const open = findings.filter((f) => f.status === 'open');
+  const out: Block[] = [
+    text(
+      t.reviewCounts(
+        passed.length,
+        passed.length + findings.length,
+        counts.critical,
+        counts.warning,
+        counts.info,
+        findings.length - open.length,
+      ),
+    ),
+  ];
+  if (!findings.length) out.push(text(MESSAGES[locale].engine.report.noReview));
+  for (const [severity, title] of [
+    ['critical', t.critical],
+    ['warning', t.warnings],
+    ['info', t.recommendations],
+  ] as const) {
+    const found = open.filter((f) => f.severity === severity);
+    if (!found.length) continue;
+    out.push(heading(2, title), {
+      kind: 'list',
+      items: found.map((f): Rich => [
+        { text: f.title, bold: true },
+        { text: ' — ' },
+        ...rich(f.detail),
+        ...(f.docs ? [{ text: ' (' }, { text: t.docs, href: f.docs }, { text: ')' }] : []),
+      ]),
+    });
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------- complete plan
+
+function stepBlocks({ project, locale, on }: Context, steps: PlanStep[]): Block[] {
+  const M = MESSAGES[locale];
+  const t = M.engine.markdown;
+  return steps.map((s, i): Block => {
+    const blocks: Block[] = [];
+    if (s.commands) blocks.push(code(s.commands, s.listing ? 'text' : 'sh'));
+    if (on('files'))
+      for (const f of s.files)
+        blocks.push(text(`\`${f.name}\``), code(f.code, langOf(f.download) || 'text'));
+    else if (s.files.length)
+      blocks.push(text(t.files(s.files.map((f) => `\`${f.name}\``).join(', '))));
+    if (s.embed === 'network-matrix') blocks.push(text(M.engine.report.seeNetwork));
+    if (s.embed === 'qdevice-guide') blocks.push(text(M.engine.report.seeGuide));
+    return {
+      kind: 'step',
+      done: isDone(project.checklistState, s.key),
+      title: `${i + 1}. ${s.title}`,
+      note: [s.every && `(${M.output.view.every[s.every]})`, s.scripted && t.scripted]
+        .filter(Boolean)
+        .join(' '),
+      detail: rich(s.detail),
+      blocks,
+    };
+  });
+}
+
+function qdevice({ config, plan, locale }: Context): Block[] {
+  const t = MESSAGES[locale].engine.markdown;
+  const guide = qdeviceGuide(config, plan, locale);
+  const wanted = guide.applicability === 'required' || guide.applicability === 'recommended';
+  if (!wanted && !plan.derived.hasQDevice) return [];
+  return [
+    note(guide.verdict),
+    ...guide.sections.flatMap((s, i) => [
+      heading(2, `${i + 1}. ${s.title}`),
+      ...s.paragraphs.map(text),
+      ...(s.bullets ? [list(s.bullets)] : []),
+      ...(s.warning ? [note(`⚠ ${s.warning}`)] : []),
+      ...(s.commands ?? []).flatMap((c) => [text(t.onHost(c.on)), code(c.code, 'sh')]),
+    ]),
+  ];
+}
+
+function setup(c: Context): Block[] {
+  const { config, plan, locale, on } = c;
+  const M = MESSAGES[locale];
+  const t = M.engine.markdown;
+  const v = M.output.view;
+  const dp = c.deployment();
+  const files = on('files');
+  const out: Block[] = files ? [] : [note(M.engine.report.filesLeftOut)];
+  const stage = (title: string, intro: string) => out.push(heading(2, title), text(intro));
+  const steps = (list: PlanStep[]) =>
+    list.length ? out.push(...stepBlocks(c, list)) : out.push(text(v.nothingToDo));
+
+  if (dp.alreadyDone.length) {
+    out.push(heading(2, t.alreadyDone));
+    out.push(
+      list(
+        [...new Set(dp.alreadyDone.map((x) => x.reason))].map((r) =>
+          v.alreadyDone[r](
+            [...new Set(dp.alreadyDone.filter((x) => x.reason === r).flatMap((x) => x.hosts))].join(
+              ', ',
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  stage(v.stages.prepare.title, v.stages.prepare.intro);
+  if (config.meta.mode === 'existing' && !config.install.done) {
+    const answers = allNodes(config).map((n) => renderAnswerFile(config, n.index, plan, locale));
+    out.push(
+      heading(3, t.install),
+      text(t.installIntro),
+      code(prepareIsoCommands(answers, config.meta.pveVersion), 'sh'),
+    );
+    if (files) for (const a of answers) out.push(text(`\`${a.filename}\``), code(a.text, 'toml'));
+  }
+  steps(dp.prepare);
+
+  stage(v.stages.node.title, v.stages.node.intro);
+  dp.nodes.forEach((node, i) => {
+    out.push(heading(3, node.fqdn));
+    const script = dp.scripts[i];
+    if (script) {
+      out.push(text(t.setupScript(script.filename)));
+      if (files) out.push(code(script.code, 'sh'));
+    }
+    steps(dp.perNode[i] ?? []);
+  });
+
+  if (dp.nodes.length > 1) stage(v.stages.cluster.title, v.stages.cluster.intro);
+  else stage(v.standaloneTitle, v.standaloneIntro);
+  if (dp.clusterScript) {
+    out.push(text(t.clusterScript(dp.clusterScript.filename, dp.nodes[0]!.hostname)));
+    if (files) out.push(code(dp.clusterScript.code, 'sh'));
+  }
+  steps(dp.cluster);
+
+  stage(v.stages.verify.title, v.stages.verify.intro);
+  out.push(
+    heading(3, t.check),
+    text(t.checkIntro),
+    code(checkCommand(config, plan, COLLECTOR_FILENAME), 'sh'),
+  );
+  steps(dp.verify);
+  return out;
+}

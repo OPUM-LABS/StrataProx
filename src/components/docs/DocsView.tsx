@@ -1,0 +1,252 @@
+import { ClipboardCopy, FileText, FileType, Printer } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { chapterOn } from '../../engine/report/build.ts';
+import { reportDocx } from '../../engine/report/docx.ts';
+import { reportHtml } from '../../engine/report/html.ts';
+import { reportMarkdown } from '../../engine/report/markdown.ts';
+import { fileSlug } from '../../engine/markdownExport.ts';
+import { useEvaluation } from '../../engine/useEvaluation.ts';
+import { LOCALES, LOCALE_LABEL, useLocale, useT } from '../../i18n/index.ts';
+import { copyHtml, copyPng } from '../../lib/clipboard.ts';
+import { downloadBytes, downloadText } from '../../lib/download.ts';
+import { zodParser } from '../../lib/parsers.ts';
+import { printDocument } from '../../lib/printing.ts';
+import { svgToPng } from '../../lib/svgPng.ts';
+import { REPORT_LEVELS, ReportSchema, type ReportChapter } from '../../model/schema.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { Banner } from '../ui/Banner.tsx';
+import { Button } from '../ui/Button.tsx';
+import { Field, inputClass } from '../ui/Field.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
+import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
+import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { ReportDocument } from './ReportDocument.tsx';
+import { useReport } from './useReport.ts';
+
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const parseCustomer = zodParser(ReportSchema.shape.customer);
+const parseCompany = zodParser(ReportSchema.shape.company);
+
+type Action = 'word' | 'copy' | 'diagram';
+
+/**
+ * The Documentation page: one document in three levels of detail, its chapters to choose,
+ * exported as Word, PDF and Markdown or copied with its formatting. Scripts and config files
+ * as files are in the deployment plan's export.
+ */
+export function DocsView() {
+  const settings = useProject((s) => s.config.report);
+  const name = useProject((s) => s.config.meta.name);
+  const update = useProject((s) => s.updateReport);
+  const { counts } = useEvaluation();
+  const { report, available } = useReport();
+  const ui = useLocale();
+  const t = useT();
+  const d = t.output.docs;
+  const [done, setDone] = useState<{ action: Action; ok: boolean; report: unknown } | null>(null);
+
+  const toggle = (id: ReportChapter, on: boolean) =>
+    update({
+      chapters: {
+        ...settings.chapters,
+        [settings.level]: { ...settings.chapters[settings.level], [id]: on },
+      },
+    });
+  const fileName = (ext: string) => `${fileSlug(name)}-${report.level}.${ext}`;
+  const finish = (action: Action) => (ok: boolean) => setDone({ action, ok, report });
+  // A document changed since is no longer the one copied.
+  const copied = (action: Action) =>
+    done?.action === action && done.ok && done.report === report ? d.copied : null;
+
+  const word = async () => {
+    const { blob, width, height } = await svgToPng(report.diagram);
+    const png = new Uint8Array(await blob.arrayBuffer());
+    downloadBytes(fileName('docx'), reportDocx(report, { picture: { png, width, height } }), DOCX);
+  };
+
+  /** Copied, or downloaded where the browser does not let a page copy pictures. */
+  const diagram = async () => {
+    const png = svgToPng(report.diagram).then((p) => p.blob);
+    const ok = await copyPng(png);
+    if (!ok)
+      downloadBytes(
+        `${fileSlug(name)}-diagram.png`,
+        new Uint8Array(await (await png).arrayBuffer()),
+        'image/png',
+      );
+    finish('diagram')(ok);
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header>
+        <p className="font-mono text-xs text-accent-700 dark:text-accent-400">{name}</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{d.title}</h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{d.intro}</p>
+      </header>
+
+      {settings.level === 'overview' && counts.critical + counts.warning > 0 && (
+        <Banner tone="warning" title={d.open(counts.critical, counts.warning)}>
+          {d.openText}
+        </Banner>
+      )}
+
+      <Segmented
+        label={d.level}
+        variant="cards"
+        columns={3}
+        value={settings.level}
+        options={REPORT_LEVELS.map((l) => ({
+          value: l,
+          label: t.engine.report.levels[l],
+          description: d.levels[l],
+        }))}
+        onChange={(level) => update({ level })}
+      />
+
+      <h2 className="sr-only">{d.settings}</h2>
+      <SubPanel title={d.contents}>
+        <PanelRow
+          cols={3}
+          note={`${d.contentsNote}${available.includes('costs') ? ` ${d.costsNote}` : ''}`}
+        >
+          {available.map((id) => (
+            <label key={id} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={chapterOn(settings, id)}
+                onChange={(e) => toggle(id, e.target.checked)}
+                className="h-4 w-4 accent-accent-500"
+              />
+              {t.engine.report.chapters[id]}
+            </label>
+          ))}
+        </PanelRow>
+      </SubPanel>
+
+      <SubPanel title={d.titlePage}>
+        <PanelRow>
+          <Field label={d.customer}>
+            {(id) => (
+              <ValidatedInput
+                id={id}
+                value={settings.customer}
+                parse={parseCustomer}
+                onCommit={(customer) => update({ customer })}
+              />
+            )}
+          </Field>
+          <Field label={d.company}>
+            {(id) => (
+              <ValidatedInput
+                id={id}
+                value={settings.company}
+                parse={parseCompany}
+                onCommit={(company) => update({ company })}
+              />
+            )}
+          </Field>
+        </PanelRow>
+        <PanelRow cols={1}>
+          <Field label={d.introduction} hint={d.introductionHint}>
+            {(id, describedBy) => (
+              <textarea
+                id={id}
+                aria-describedby={describedBy}
+                rows={3}
+                maxLength={4000}
+                value={settings.intro}
+                onChange={(e) => update({ intro: e.target.value.slice(0, 4000) })}
+                className={inputClass}
+              />
+            )}
+          </Field>
+        </PanelRow>
+        <PanelRow cols={1}>
+          <Segmented
+            label={d.language}
+            value={settings.language ?? ui}
+            options={LOCALES.map((l) => ({ value: l, label: LOCALE_LABEL[l] }))}
+            onChange={(language) => update({ language })}
+          />
+        </PanelRow>
+      </SubPanel>
+
+      <section aria-labelledby="docs-export">
+        <h2 id="docs-export" className="mb-3 text-lg font-semibold">
+          {d.exportTitle}
+        </h2>
+        <div className="grid gap-x-6 md:grid-cols-2">
+          <ExportCard icon={FileType} title={d.word} text={d.wordText}>
+            <Button
+              variant="primary"
+              onClick={() =>
+                void word().then(
+                  () => setDone(null),
+                  () => finish('word')(false),
+                )
+              }
+            >
+              {d.downloadWord}
+            </Button>
+          </ExportCard>
+          <ExportCard icon={Printer} title={d.pdf} text={d.pdfText}>
+            <Button onClick={printDocument}>{d.print}</Button>
+          </ExportCard>
+          <ExportCard icon={ClipboardCopy} title={d.copy} text={d.copyText}>
+            <Button
+              onClick={() =>
+                void copyHtml(reportHtml(report), reportMarkdown(report)).then(finish('copy'))
+              }
+            >
+              {copied('copy') ?? d.copyFormatted}
+            </Button>
+            <Button onClick={() => void diagram().catch(() => finish('word')(false))}>
+              {copied('diagram') ?? d.copyDiagram}
+            </Button>
+          </ExportCard>
+          <ExportCard icon={FileText} title={d.markdown} text={d.markdownText}>
+            <Button
+              onClick={() => downloadText(fileName('md'), reportMarkdown(report), 'text/markdown')}
+            >
+              {d.downloadMarkdown}
+            </Button>
+          </ExportCard>
+        </div>
+        <p role="status" className="text-sm text-red-700 dark:text-red-400">
+          {done && !done.ok && (done.action === 'diagram' ? d.diagramSaved : d.failed)}
+        </p>
+      </section>
+
+      <section aria-labelledby="docs-preview">
+        <h2 id="docs-preview" className="mb-3 text-lg font-semibold">
+          {d.preview}
+        </h2>
+        <ReportDocument report={report} top={2} anchor="docs" />
+      </section>
+    </div>
+  );
+}
+
+function ExportCard({
+  icon: Icon,
+  title,
+  text,
+  children,
+}: {
+  icon: typeof FileText;
+  title: string;
+  text: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2.5 border-t border-slate-200 py-4 dark:border-slate-800">
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <Icon className="h-4 w-4 text-accent-700 dark:text-accent-400" aria-hidden />
+        {title}
+      </h3>
+      <p className="flex-1 text-xs text-slate-600 dark:text-slate-400">{text}</p>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </div>
+  );
+}

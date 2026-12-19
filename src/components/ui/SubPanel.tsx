@@ -11,15 +11,12 @@ interface SubPanelProps {
 
 /**
  * The options that belong to one choice, as one bounded panel under it: a header row (the
- * choice and its metadata), then rows of controls split by hairlines. The orange left bar
- * ties it to the active card above.
+ * choice and its metadata), then rows of controls split by hairlines. Only a thin line, so
+ * the frame of the section around it stays the stronger one.
  */
 export function SubPanel({ title, meta, children, field }: SubPanelProps) {
   return (
-    <div
-      data-field={field}
-      className="rounded-sm border border-l-2 border-slate-200 border-l-accent-500 bg-slate-50 dark:border-slate-800 dark:border-l-accent-500 dark:bg-slate-900"
-    >
+    <div data-field={field} className="rounded-sm border border-slate-200 dark:border-slate-800">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-2.5">
         <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
         {meta}

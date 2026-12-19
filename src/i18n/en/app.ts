@@ -24,6 +24,7 @@ export const app = {
     pveVersion: 'Proxmox VE version',
     wizard: 'Wizard',
     deploymentPlan: 'Deployment plan',
+    documentation: 'Documentation',
     change: 'Change',
     samplesTitle: 'Start from a sample project',
     importTitle: 'Import project (JSON)',

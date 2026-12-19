@@ -15,3 +15,36 @@ export async function copyText(text: string): Promise<boolean> {
     return ok;
   }
 }
+
+/** Copies formatted text, with a plain version for programs that take no formatting. */
+export async function copyHtml(html: string, text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        'text/html': new Blob([html], { type: 'text/html' }),
+        'text/plain': new Blob([text], { type: 'text/plain' }),
+      }),
+    ]);
+    return true;
+  } catch {
+    const onCopy = (e: ClipboardEvent) => {
+      e.clipboardData?.setData('text/html', html);
+      e.clipboardData?.setData('text/plain', text);
+      e.preventDefault();
+    };
+    document.addEventListener('copy', onCopy);
+    const ok = document.execCommand('copy');
+    document.removeEventListener('copy', onCopy);
+    return ok;
+  }
+}
+
+/** Copies a picture. Safari needs the promise itself: after an await the click has expired. */
+export async function copyPng(png: Promise<Blob>): Promise<boolean> {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    return true;
+  } catch {
+    return false;
+  }
+}

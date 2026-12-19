@@ -9,6 +9,7 @@ import { markdown } from './markdown.ts';
 import { verify } from './verify.ts';
 import { network } from './network.ts';
 import { qdevice } from './qdevice.ts';
+import { report } from './report.ts';
 import { script } from './script.ts';
 import { summary } from './summary.ts';
 import { topology } from './topology.ts';
@@ -25,6 +26,7 @@ export const engine = {
   markdown,
   network,
   qdevice,
+  report,
   script,
   summary,
   topology,

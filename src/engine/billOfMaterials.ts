@@ -49,6 +49,8 @@ export function billOfMaterials(
   config: ProjectConfig,
   plan: NetworkPlan,
   locale: Locale = 'en',
+  /** Subscriptions with their list price; off for a document without costs. */
+  prices = true,
 ): BomLine[] {
   const t = MESSAGES[locale].engine.bom;
   const d = derive(config);
@@ -235,14 +237,15 @@ export function billOfMaterials(
 
   // ---- Proxmox subscriptions, with their list price
   const lic = licensing(config);
-  const perYear = (eur: number) => t.listPrice(formatEuro(eur, locale));
+  const priced = (reason: string, eur: number) =>
+    prices ? `${reason}; ${t.listPrice(formatEuro(eur, locale))}` : reason;
   if (lic.pve.choice !== 'none')
     add(
       'pve-subscription',
       'other',
       lic.sockets,
       t.subscription('Proxmox VE', TIER_NAME[lic.pve.choice]),
-      `${t.perSocket(lic.servers, lic.socketsPerServer)}; ${perYear(lic.pve.perYear)}`,
+      priced(t.perSocket(lic.servers, lic.socketsPerServer), lic.pve.perYear),
     );
   if (lic.pbs && lic.pbs.choice !== 'none')
     add(
@@ -250,7 +253,7 @@ export function billOfMaterials(
       'other',
       1,
       t.subscription('Proxmox Backup Server', TIER_NAME[lic.pbs.choice]),
-      `${t.perBackupServer}; ${perYear(lic.pbs.perYear)}`,
+      priced(t.perBackupServer, lic.pbs.perYear),
     );
 
   return lines;

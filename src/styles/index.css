@@ -140,6 +140,10 @@
   [id] {
     scroll-margin-top: calc(var(--header-h, 4rem) + 0.75rem);
   }
+  /* Controls reached with the keyboard also clear the section header that sticks below it. */
+  [data-section-body] :is(a, button, input, select, textarea) {
+    scroll-margin-top: calc(var(--header-h, 4rem) + 4rem);
+  }
   /* The page is wide on big screens; running text still wraps at a readable length. */
   p {
     max-width: 110ch;
@@ -158,25 +162,150 @@
     color: #111111 !important;
     font-size: 11px;
   }
-  /* Tables and code fit the page instead of scrolling. */
-  .print-document table {
-    min-width: 0 !important;
+  /* The document is the page: no paper of its own, and tables wrap instead of scrolling. */
+  .report {
+    padding: 0 !important;
+    border: 0 !important;
+    font-size: 10.5pt !important;
   }
-  .print-document .overflow-x-auto {
+  .report-table {
     overflow: visible !important;
   }
-  .print-document pre {
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-  .print-document tr,
-  .print-document figure,
-  .print-document li {
+  .report tr,
+  .report li,
+  .report img {
     break-inside: avoid;
   }
-  .print-document h2,
-  .print-document header {
+  .report [data-level] {
     break-after: avoid;
+  }
+}
+
+/*
+ * A document of the Documentation page, in the preview and in print: black on white paper in
+ * both themes, because that is what the reader gets. Plain selectors, as its content is
+ * written by one component (ReportDocument.tsx) for every kind of block.
+ */
+.report {
+  --report-line: #c8c8c2;
+  padding: clamp(1rem, 5%, 3.5rem);
+  border: 1px solid var(--report-line);
+  background: #ffffff;
+  color: #111111;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+
+  [data-level] {
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  [data-level='0'] {
+    font-size: 1.9em;
+  }
+  [data-level='1'] {
+    margin: 2.2em 0 0.6em;
+    padding-bottom: 0.3em;
+    border-bottom: 1px solid var(--report-line);
+    font-size: 1.4em;
+  }
+  [data-level='2'] {
+    margin: 1.6em 0 0.5em;
+    font-size: 1.1em;
+  }
+  [data-level='3'] {
+    margin: 1.3em 0 0.4em;
+  }
+  .report-subtitle {
+    margin: 0.2em 0 1.2em;
+    color: #4d4d47;
+    font-size: 1.15em;
+  }
+  dl {
+    margin-bottom: 1.4em;
+  }
+  dl div {
+    display: flex;
+    gap: 0.5em;
+  }
+  dt {
+    min-width: 7em;
+    color: #4d4d47;
+  }
+  dd {
+    font-weight: 600;
+  }
+  p,
+  ul,
+  pre,
+  blockquote {
+    margin: 0.6em 0;
+  }
+  ul {
+    padding-left: 1.3em;
+    list-style: disc;
+  }
+  li {
+    margin: 0.35em 0;
+  }
+  blockquote {
+    padding-left: 0.9em;
+    border-left: 3px solid var(--report-line);
+  }
+  .report-table {
+    margin: 0.8em 0 1.2em;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    overflow-wrap: normal;
+  }
+  table[data-small] {
+    font-size: 0.82em;
+  }
+  th,
+  td {
+    padding: 0.4em 0.7em;
+    border: 1px solid var(--report-line);
+    text-align: left;
+    vertical-align: top;
+  }
+  thead th {
+    background: #eeeeea;
+  }
+  th {
+    font-weight: 600;
+  }
+  code,
+  pre {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+  }
+  pre {
+    padding: 0.8em 1em;
+    background: #f4f4f1;
+    white-space: pre-wrap;
+  }
+  img {
+    width: 100%;
+    max-height: 22cm;
+    margin: 0.8em 0;
+    object-fit: contain;
+  }
+  a {
+    color: #1d4f91;
+    text-decoration: underline;
+  }
+  .report-step {
+    margin: 1.2em 0;
+  }
+  footer {
+    margin-top: 3em;
+    padding-top: 0.8em;
+    border-top: 1px solid var(--report-line);
+    color: #4d4d47;
+    font-size: 0.8em;
   }
 }
 

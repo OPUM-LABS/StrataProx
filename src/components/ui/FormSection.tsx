@@ -20,8 +20,9 @@ interface FormSectionProps {
 }
 
 /**
- * A titled group of related fields inside a wizard step. The header bar marks where it
- * begins and folds it; a folded section stays mounted, so findings in it still count.
+ * A titled group of related fields inside a wizard step, in one frame. The header bar folds
+ * it and stays below the top bar while its content scrolls, so it is always clear which
+ * section a field belongs to. A folded section stays mounted, so findings in it still count.
  */
 export function FormSection({
   id,
@@ -39,20 +40,30 @@ export function FormSection({
   const open = !folded.has(id);
   useEffect(() => registerSection(id, title, root.current!), [id, title]);
 
+  const toggle = () => {
+    const el = root.current!;
+    // Folded from the stuck header, the section shrinks to a spot above the window: go there.
+    const stuck =
+      open &&
+      el.getBoundingClientRect().top < el.firstElementChild!.getBoundingClientRect().top - 1;
+    setFolded([id], open);
+    if (stuck) setTimeout(() => el.scrollIntoView({ block: 'start' }), 0);
+  };
+
   return (
     <section
       ref={root}
       data-section={id}
       data-field={field}
-      className="scroll-mt-[calc(var(--header-h,4rem)+1rem)]"
+      className="scroll-mt-[calc(var(--header-h,4rem)+1rem)] rounded-sm border border-slate-300 dark:border-slate-700"
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-sm bg-slate-200/70 pr-3 dark:bg-slate-800">
+      <div className="sticky top-[var(--header-h,4rem)] z-10 flex flex-wrap items-center gap-x-4 gap-y-1 bg-slate-200 pr-3 focus-within:z-[15] dark:bg-slate-800">
         <h2 className="min-w-0 flex-1 basis-60 text-base font-semibold">
           <button
             type="button"
             aria-expanded={open}
             aria-controls={bodyId}
-            onClick={() => setFolded([id], open)}
+            onClick={toggle}
             className="flex w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-accent-500"
           >
             <ChevronDown
@@ -78,7 +89,7 @@ export function FormSection({
           </span>
         )}
       </div>
-      <div id={bodyId} data-section-body hidden={!open} className="pt-3 pb-4">
+      <div id={bodyId} data-section-body hidden={!open} className="px-4 pt-3 pb-5">
         {question && <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{question}</p>}
         {description && (
           <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{description}</p>

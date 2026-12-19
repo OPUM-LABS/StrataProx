@@ -50,13 +50,13 @@ export const output: Translation<typeof en> = {
       },
       export: {
         title: 'Export',
-        intro: 'Der ganze Plan als Dokument, alle Dateien als ZIP oder die Projektdatei.',
+        intro: 'Alle Dateien des Plans als ZIP, die Projektdatei oder ein Link zum Projekt.',
       },
     },
     standaloneIntro: 'Speicher und Backup, sobald auf dem Server Proxmox VE läuft.',
     standaloneTitle: 'Speicher & Backup',
     overviewRail: 'Diagramm, Kennzahlen',
-    exportRail: 'PDF, Markdown, ZIP, Projektdatei',
+    exportRail: 'ZIP, Projektdatei, Link',
     progress: (done, total) => `${done} von ${total} erledigt`,
     totalProgress: (done, total) => `${done} von ${total} Schritten erledigt`,
     server: 'Server',
@@ -165,14 +165,65 @@ export const output: Translation<typeof en> = {
     changeSettings: 'QDevice-Einstellungen ändern',
     on: 'auf',
   },
-  export: {
-    markdownText:
-      'Der Plan in seiner Reihenfolge für Wiki, Git-Repository oder Ticket: Übersicht und Prüfung, dann jede Etappe mit Schritten, Haken, Befehlen, Dateien und Skripten.',
-    downloadMd: '.md herunterladen',
-    printTitle: 'Drucken / PDF',
-    printText:
-      'Derselbe Plan als Drucklayout, mit jedem Server. Als Drucker „Als PDF speichern“ wählen, um ein PDF zu erhalten.',
+  docs: {
+    eyebrow: 'Dokumentation',
+    title: 'Dokumentation',
+    intro: 'Der Plan als Dokument für andere: Wähle, wie ausführlich es ist, und exportiere es.',
+    chaptersNav: 'Kapitel des Dokuments',
+    level: 'Wie ausführlich soll das Dokument sein?',
+    levels: {
+      overview:
+        'Für Kunden oder die Geschäftsleitung: die Lösung in einfachen Worten, ohne Befehle.',
+      design: 'Für ein IT-Team: die Übersicht plus Netzwerk, Adressen, Ports und Prüfungen.',
+      full: 'Für alle, die es aufbauen: alles, mit jedem Schritt, Befehl und Skript.',
+    },
+    contents: 'Kapitel',
+    settings: 'Einstellungen des Dokuments',
+    contentsNote:
+      'Jede Stufe merkt sich ihre eigenen Kapitel. Kapitel ohne Inhalt sind nicht aufgeführt.',
+    costsNote: 'Preise stehen nur im Kapitel „Lizenzkosten“.',
+    titlePage: 'Titel und Einleitung',
+    customer: 'Kunde oder Empfänger',
+    company: 'Erstellt von',
+    introduction: 'Einleitung',
+    introductionHint: 'Optional, z. B. das Ziel des Projekts. Sie steht am Anfang des Dokuments.',
+    language: 'Sprache',
+    exportTitle: 'Exportieren',
+    word: 'Word',
+    wordText:
+      'Eine .docx mit den Überschriften-Formatvorlagen von Word, damit sich deine Vorlage anwenden lässt.',
+    downloadWord: '.docx herunterladen',
+    pdf: 'PDF',
+    pdfText: 'Öffnet den Druckdialog. Wähle dort „Als PDF speichern“.',
     print: 'Drucken…',
+    copy: 'OneNote, Outlook, Teams',
+    copyText:
+      'Kopiert Überschriften, Listen und Tabellen zum Einfügen. Das Diagramm kopierst du separat.',
+    copyFormatted: 'Formatiert kopieren',
+    copyDiagram: 'Diagramm kopieren',
+    copied: 'Kopiert',
+    markdown: 'Markdown',
+    markdownText:
+      'Für ein Wiki oder Git. Das Diagramm ist als topology.svg verlinkt, die Datei liegt im ZIP.',
+    downloadMarkdown: '.md herunterladen',
+    diagramSaved:
+      'Dieser Browser erlaubt das Kopieren von Bildern nicht, deshalb wurde das Diagramm heruntergeladen.',
+    failed: 'Das hat in diesem Browser nicht geklappt.',
+    preview: 'Vorschau',
+    open: (critical, warnings) =>
+      `Der Plan hat noch ${[
+        critical ? `${critical} ${critical === 1 ? 'kritischen Punkt' : 'kritische Punkte'}` : '',
+        warnings ? `${warnings} ${warnings === 1 ? 'Warnung' : 'Warnungen'}` : '',
+      ]
+        .filter(Boolean)
+        .join(' und ')}`,
+    openText:
+      'Die Übersicht erwähnt sie nicht. Löse oder akzeptiere sie, bevor du sie weitergibst.',
+  },
+  export: {
+    docsText:
+      'Der Plan zum Lesen oder Weitergeben, von der kurzen Übersicht für Kunden bis zum vollständigen Plan: als Word, PDF oder Markdown oder kopiert für OneNote.',
+    openDocs: 'Dokumentation öffnen',
     zipTitle: 'Alle Dateien (ZIP)',
     zipText:
       'Ein Ordner pro Etappe und Server mit Skripten, Antwortdateien und Konfigurationsdateien, dazu der Plan als README.md, der Collector und die Projektdatei.',
@@ -182,12 +233,8 @@ export const output: Translation<typeof en> = {
     jsonText:
       'Alle Eingaben inkl. akzeptierter Risiken und Haken. Auf jedem Gerät über die obere Leiste wieder importieren.',
     downloadJson: '.json herunterladen',
-    language: 'Sprache des Dokuments',
+    language: 'Sprache der Dateien',
     languageDescription:
-      'Für Markdown, PDF und ZIP. Auch die Skripte geben ihre Meldungen in dieser Sprache aus.',
-    includeFiles: 'Dateien und Skripte ins Dokument aufnehmen',
-    includeFilesDescription:
-      'Für Markdown und PDF. Ausschalten für ein kürzeres Dokument bei großen Clustern; das ZIP enthält sie immer.',
-    preview: (file) => `${file} — Vorschau`,
+      'Für das ZIP. Auch die Skripte geben ihre Meldungen in dieser Sprache aus.',
   },
 };

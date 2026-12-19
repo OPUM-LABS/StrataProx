@@ -1,0 +1,336 @@
+import { createZip } from '../../lib/zip.ts';
+import { richText, type Block, type Report, type Rich } from './model.ts';
+
+/**
+ * A document as a Word file (Office Open XML, ECMA-376): WordprocessingML parts in a ZIP,
+ * written here so that nothing leaves the browser and no library is needed. Everything uses
+ * Word's built-in style names (Title, Heading 1–3, List Bullet …), so a company can apply
+ * its own template and get its own look.
+ */
+
+export interface DocxPicture {
+  png: Uint8Array;
+  width: number;
+  height: number;
+}
+
+/** A4 with 2 cm margins, in twentieths of a point. */
+const PAGE = { w: 11906, h: 16838, margin: 1134 };
+const TEXT_WIDTH = PAGE.w - 2 * PAGE.margin;
+/** English Metric Units per twentieth of a point. */
+const EMU = 635;
+const MAX_PICTURE = { w: TEXT_WIDTH * EMU, h: 11900 * EMU };
+
+const NS =
+  'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+
+/** Text for XML; characters XML 1.0 does not allow (typed or pasted in) are dropped. */
+const escape = (s: string) =>
+  s
+    .replace(/[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+const run = (text: string, props = '') =>
+  text
+    .split('\n')
+    .map(
+      (l, i) =>
+        `<w:r>${props && `<w:rPr>${props}</w:rPr>`}${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${escape(l)}</w:t></w:r>`,
+    )
+    .join('');
+
+const para = (runs: string, style?: string, props = '') =>
+  `<w:p>${style || props ? `<w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${props}</w:pPr>` : ''}${runs}</w:p>`;
+
+export function reportDocx(
+  report: Report,
+  { picture, now = new Date() }: { picture?: DocxPicture; now?: Date } = {},
+): Uint8Array {
+  const links: string[] = [];
+  const contents: { text: string; level: 1 | 2; id: number }[] = [];
+  let pictures = 0;
+
+  const inline = (r: Rich): string =>
+    r
+      .map((s) => {
+        const props = [
+          s.href && '<w:rStyle w:val="Hyperlink"/>',
+          s.code && '<w:rStyle w:val="CodeChar"/>',
+          s.bold && '<w:b/>',
+          s.italic && '<w:i/>',
+        ]
+          .filter(Boolean)
+          .join('');
+        if (!s.href?.startsWith('https://')) return run(s.text, props);
+        links.push(s.href);
+        return `<w:hyperlink r:id="rIdLink${links.length}" w:history="1">${run(s.text, props)}</w:hyperlink>`;
+      })
+      .join('');
+
+  const heading = (text: string, level: 1 | 2 | 3) => {
+    if (level === 3) return para(run(text), 'Heading3');
+    const id = contents.length + 1;
+    contents.push({ text, level, id });
+    return para(
+      `<w:bookmarkStart w:id="${id}" w:name="_Toc${id}"/>${run(text)}<w:bookmarkEnd w:id="${id}"/>`,
+      `Heading${level}`,
+    );
+  };
+
+  const table = (b: Extract<Block, { kind: 'table' }>): string => {
+    const all = [...(b.head ? [b.head] : []), ...b.rows.map((r) => r.map(richText))];
+    const widths = columnWidths(all);
+    const style = b.small ? 'TableSmall' : 'TableText';
+    const row = (cells: string[], head: boolean) =>
+      `<w:tr><w:trPr><w:cantSplit/>${head ? '<w:tblHeader/>' : ''}</w:trPr>${cells
+        .map(
+          (c, i) =>
+            `<w:tc><w:tcPr><w:tcW w:w="${widths[i]}" w:type="dxa"/>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="EDEDED"/>' : ''}</w:tcPr>${para(c, style)}</w:tc>`,
+        )
+        .join('')}</w:tr>`;
+    return (
+      `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="${TEXT_WIDTH}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="${b.head ? 1 : 0}" w:lastRow="0" w:firstColumn="${b.head ? 0 : 1}" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr>` +
+      `<w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>` +
+      (b.head
+        ? row(
+            b.head.map((h) => run(h, '<w:b/>')),
+            true,
+          )
+        : '') +
+      b.rows
+        .map((r) =>
+          row(
+            r.map((c, i) => inline(!b.head && i === 0 ? c.map((s) => ({ ...s, bold: true })) : c)),
+            false,
+          ),
+        )
+        .join('') +
+      // Word joins tables that touch; the paragraph also gives the space below.
+      `</w:tbl>${para('', 'TableText')}`
+    );
+  };
+
+  const drawing = (alt: string): string => {
+    if (!picture) return '';
+    const scale = Math.min(MAX_PICTURE.w / picture.width, MAX_PICTURE.h / picture.height);
+    const cx = Math.round(picture.width * scale);
+    const cy = Math.round(picture.height * scale);
+    const id = ++pictures;
+    const name = `id="${id}" name="Diagram ${id}" descr="${escape(alt)}"`;
+    return para(
+      `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr ${name}/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr ${name}/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdDiagram"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`,
+    );
+  };
+
+  const block = (b: Block): string => {
+    switch (b.kind) {
+      case 'heading':
+        return heading(b.text, b.level);
+      case 'text':
+        return para(inline(b.text));
+      case 'note':
+        return para(inline(b.text), 'Quote');
+      case 'list':
+        return b.items.map((i) => para(inline(i), 'ListBullet')).join('');
+      case 'table':
+        return table(b);
+      case 'code':
+        return para(run(b.text), 'Code');
+      case 'diagram':
+        return drawing(b.alt);
+      case 'step':
+        return (
+          para(
+            run(`${b.done ? '☑' : '☐'} `) +
+              run(b.title, '<w:b/>') +
+              (b.note ? run(` ${b.note}`) : ''),
+            undefined,
+            '<w:keepNext/>',
+          ) +
+          para(inline(b.detail)) +
+          b.blocks.map(block).join('')
+        );
+    }
+  };
+
+  const chapters = report.chapters
+    .map((c) => heading(c.title, 1) + c.blocks.map(block).join(''))
+    .join('');
+  const f = report.footer;
+  const body =
+    para(run(report.title), 'Title') +
+    para(run(report.subtitle), 'Subtitle') +
+    report.facts.map(([k, v]) => para(run(`${k}: `) + run(v, '<w:b/>'), 'Facts')).join('') +
+    report.intro
+      .map((p, i) => para(run(p), undefined, i ? '' : '<w:spacing w:before="240"/>'))
+      .join('') +
+    // The short overview needs no table of contents.
+    (report.level === 'overview' ? '' : toc(contents)) +
+    chapters +
+    para(run(`${f.madeBy} ${f.author} ${f.org}. ${f.disclaimer}`), 'Disclaimer') +
+    `<w:sectPr><w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="${PAGE.w}" w:h="${PAGE.h}"/><w:pgMar w:top="${PAGE.margin}" w:right="${PAGE.margin}" w:bottom="${PAGE.margin}" w:left="${PAGE.margin}" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>`;
+
+  const part = (name: string, type: string) =>
+    `<Override PartName="${name}" ContentType="application/vnd.openxmlformats-${type}+xml"/>`;
+  const wml = 'officedocument.wordprocessingml';
+  const rel = (id: string, type: string, target: string, external = false) =>
+    `<Relationship Id="${id}" Type="${type}" Target="${escape(target)}"${external ? ' TargetMode="External"' : ''}/>`;
+  const rels = (list: string) =>
+    `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list}</Relationships>`;
+  const stamp = `${now.toISOString().slice(0, 19)}Z`;
+
+  return createZip(
+    [
+      {
+        path: '[Content_Types].xml',
+        data: `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>${part('/word/document.xml', `${wml}.document.main`)}${part('/word/styles.xml', `${wml}.styles`)}${part('/word/numbering.xml', `${wml}.numbering`)}${part('/word/footer1.xml', `${wml}.footer`)}${part('/docProps/core.xml', 'package.core-properties')}</Types>`,
+      },
+      {
+        path: '_rels/.rels',
+        data: rels(
+          rel('rId1', `${REL}/officeDocument`, 'word/document.xml') +
+            rel(
+              'rId2',
+              'http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties',
+              'docProps/core.xml',
+            ),
+        ),
+      },
+      {
+        path: 'docProps/core.xml',
+        data: `${XML}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${escape(`${report.title}: ${report.subtitle}`)}</dc:title><dc:creator>${escape(report.company)}</dc:creator><dc:language>${report.locale}</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${stamp}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${stamp}</dcterms:modified></cp:coreProperties>`,
+      },
+      {
+        path: 'word/document.xml',
+        data: `${XML}<w:document ${NS}><w:body>${body}</w:body></w:document>`,
+      },
+      {
+        path: 'word/_rels/document.xml.rels',
+        data: rels(
+          rel('rIdStyles', `${REL}/styles`, 'styles.xml') +
+            rel('rIdNumbering', `${REL}/numbering`, 'numbering.xml') +
+            rel('rIdFooter', `${REL}/footer`, 'footer1.xml') +
+            (picture && pictures ? rel('rIdDiagram', `${REL}/image`, 'media/diagram.png') : '') +
+            links.map((href, i) => rel(`rIdLink${i + 1}`, `${REL}/hyperlink`, href, true)).join(''),
+        ),
+      },
+      { path: 'word/styles.xml', data: styles(report.locale) },
+      { path: 'word/numbering.xml', data: NUMBERING },
+      { path: 'word/footer1.xml', data: footer(report.title) },
+      ...(picture && pictures ? [{ path: 'word/media/diagram.png', data: picture.png }] : []),
+    ],
+    now,
+  );
+}
+
+/** Column widths by content: long texts get the room, short values stay on one line. */
+function columnWidths(rows: string[][]): number[] {
+  const count = Math.max(...rows.map((r) => r.length));
+  const need = Array.from({ length: count }, (_, c) =>
+    Math.min(60, Math.max(6, ...rows.map((r) => (r[c] ?? '').length)) + 2),
+  );
+  const sum = need.reduce((a, b) => a + b, 0);
+  const widths = need.map((n) => Math.floor((n / sum) * TEXT_WIDTH));
+  widths[widths.length - 1]! += TEXT_WIDTH - widths.reduce((a, b) => a + b, 0);
+  return widths;
+}
+
+/**
+ * A table of contents field, already filled with links to the headings: Word would ask
+ * before updating one by itself. “Update field” adds the page numbers.
+ */
+function toc(entries: { text: string; level: 1 | 2; id: number }[]): string {
+  const char = (type: string) => `<w:r><w:fldChar w:fldCharType="${type}"/></w:r>`;
+  return entries
+    .map((e, i) => {
+      const start =
+        i === 0
+          ? `${char('begin')}<w:r><w:instrText xml:space="preserve"> TOC \\o "1-2" \\h \\z \\u </w:instrText></w:r>${char('separate')}`
+          : '';
+      const end = i === entries.length - 1 ? char('end') : '';
+      return para(
+        `${start}<w:hyperlink w:anchor="_Toc${e.id}" w:history="1">${run(e.text)}</w:hyperlink>${end}`,
+        `TOC${e.level}`,
+      );
+    })
+    .join('');
+}
+
+const footer = (title: string) =>
+  `${XML}<w:ftr ${NS}>${para(
+    `${run(title)}<w:r><w:tab/></w:r><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>`,
+    'Footer',
+  )}</w:ftr>`;
+
+const NUMBERING = `${XML}<w:numbering ${NS}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="357" w:hanging="357"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
+
+function styles(locale: string): string {
+  const style = (
+    id: string,
+    name: string,
+    { p = '', r = '', base = 'Normal', next = '', type = 'paragraph' } = {},
+  ) =>
+    `<w:style w:type="${type}" w:styleId="${id}"><w:name w:val="${name}"/>${base && `<w:basedOn w:val="${base}"/>`}${next && `<w:next w:val="${next}"/>`}<w:qFormat/>${p && `<w:pPr>${p}</w:pPr>`}${r && `<w:rPr>${r}</w:rPr>`}</w:style>`;
+  const space = (before: number, after: number) =>
+    `<w:spacing w:before="${before}" w:after="${after}"/>`;
+  const size = (pt: number) => `<w:sz w:val="${pt * 2}"/><w:szCs w:val="${pt * 2}"/>`;
+  const mono = '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/>';
+  const title = (level: number, pt: number, before: number) =>
+    style(`Heading${level}`, `heading ${level}`, {
+      next: 'Normal',
+      p: `<w:keepNext/><w:keepLines/>${space(before, 100)}<w:outlineLvl w:val="${level - 1}"/>`,
+      r: `<w:b/>${size(pt)}`,
+    });
+  const border = (side: string) =>
+    `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>`;
+  return `${XML}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/>${size(11)}<w:lang w:val="${locale === 'de' ? 'de-DE' : 'en-US'}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style><w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:tblPr><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders></w:tblPr></w:style>${[
+    style('Title', 'Title', { next: 'Subtitle', p: space(0, 60), r: `<w:b/>${size(26)}` }),
+    style('Subtitle', 'Subtitle', {
+      next: 'Normal',
+      p: space(0, 240),
+      r: `<w:color w:val="595959"/>${size(14)}`,
+    }),
+    style('Facts', 'Document Facts', { p: space(0, 40) }),
+    title(1, 18, 400),
+    title(2, 13, 280),
+    title(3, 11, 200),
+    style('TOC1', 'toc 1', { p: space(100, 20) }),
+    style('TOC2', 'toc 2', { p: `${space(0, 20)}<w:ind w:left="284"/>` }),
+    style('ListBullet', 'List Bullet', {
+      p: `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>${space(0, 60)}`,
+    }),
+    style('Quote', 'Quote', {
+      p: `<w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="BFBFBF"/></w:pBdr><w:ind w:left="227"/>`,
+      r: '<w:color w:val="404040"/>',
+    }),
+    style('TableText', 'Table Text', { p: space(40, 40), r: size(10) }),
+    style('TableSmall', 'Table Text Small', { base: 'TableText', p: space(20, 20), r: size(8) }),
+    style('Code', 'Code', {
+      p: `<w:shd w:val="clear" w:color="auto" w:fill="F3F3F3"/><w:spacing w:before="60" w:after="160" w:line="240" w:lineRule="auto"/>`,
+      r: `${mono}<w:noProof/>${size(8)}`,
+    }),
+    style('Disclaimer', 'Disclaimer', {
+      p: space(480, 0),
+      r: `<w:color w:val="595959"/>${size(8)}`,
+    }),
+    style('Footer', 'footer', {
+      p: `<w:tabs><w:tab w:val="right" w:pos="${TEXT_WIDTH}"/></w:tabs>${space(0, 0)}`,
+      r: `<w:color w:val="595959"/>${size(8)}`,
+    }),
+    style('Hyperlink', 'Hyperlink', {
+      type: 'character',
+      base: 'DefaultParagraphFont',
+      r: '<w:color w:val="0563C1"/><w:u w:val="single"/>',
+    }),
+    style('CodeChar', 'Code Char', {
+      type: 'character',
+      base: 'DefaultParagraphFont',
+      r: mono,
+    }),
+  ].join('')}</w:styles>`;
+}

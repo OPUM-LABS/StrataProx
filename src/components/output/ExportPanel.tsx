@@ -1,22 +1,19 @@
-import { FileArchive, FileJson, FileText, Printer } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { FileArchive, FileJson, FileText } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { exportFiles, zipFileName } from '../../engine/exportBundle.ts';
-import { exportMarkdown, markdownFileName } from '../../engine/markdownExport.ts';
 import { LOCALES, LOCALE_LABEL, useLocale, useT, type Locale } from '../../i18n/index.ts';
 import { downloadBytes, downloadText } from '../../lib/download.ts';
-import { printPlan, setPrintOptions } from '../../lib/printing.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { createZip } from '../../lib/zip.ts';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
-import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
-import { Toggle } from '../ui/Toggle.tsx';
 import { ShareCard } from './ShareCard.tsx';
 
 /**
- * Export stage (PLAN.md v1.5 item 5): the plan as Markdown or PDF in its own order, all
- * files as a ZIP, and the project file. The document language defaults to the UI's.
+ * Export stage (PLAN.md v1.5 item 5): what the build needs, i.e. all files as a ZIP, the
+ * project file and a link. Documents to read are on the Documentation page.
  */
 export function ExportPanel() {
   const config = useProject((s) => s.config);
@@ -26,43 +23,18 @@ export function ExportPanel() {
   const ui = useLocale();
   const [chosen, setChosen] = useState<Locale | null>(null);
   const locale = chosen ?? ui;
-  const [includeFiles, setIncludeFiles] = useState(true);
   const t = useT();
   const e = t.output.export;
-
-  // The PDF is printed by the app shell; tell it what this panel chose.
-  useEffect(() => setPrintOptions({ locale: chosen, files: includeFiles }), [chosen, includeFiles]);
 
   const project = useMemo(
     () => ({ config, riskAcceptances, checklistState, servers }),
     [config, riskAcceptances, checklistState, servers],
   );
-  const markdown = useMemo(
-    () => exportMarkdown(project, { includeFiles, locale }),
-    [project, includeFiles, locale],
-  );
   const files = useMemo(() => exportFiles(project, { locale }), [project, locale]);
-  const mdName = markdownFileName(config.meta.name);
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <ExportCard
-          icon={<FileText className="h-5 w-5" aria-hidden />}
-          title="Markdown"
-          text={e.markdownText}
-        >
-          <Button onClick={() => downloadText(mdName, markdown, 'text/markdown')}>
-            {e.downloadMd}
-          </Button>
-        </ExportCard>
-        <ExportCard
-          icon={<Printer className="h-5 w-5" aria-hidden />}
-          title={e.printTitle}
-          text={e.printText}
-        >
-          <Button onClick={printPlan}>{e.print}</Button>
-        </ExportCard>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <ExportCard
           icon={<FileArchive className="h-5 w-5" aria-hidden />}
           title={e.zipTitle}
@@ -97,6 +69,15 @@ export function ExportPanel() {
             {e.downloadJson}
           </Button>
         </ExportCard>
+        <ExportCard
+          icon={<FileText className="h-5 w-5" aria-hidden />}
+          title={t.app.topBar.documentation}
+          text={e.docsText}
+        >
+          <Button onClick={() => (window.location.hash = toHash({ view: 'docs' }))}>
+            {e.openDocs}
+          </Button>
+        </ExportCard>
       </div>
 
       <ShareCard />
@@ -108,15 +89,6 @@ export function ExportPanel() {
         options={LOCALES.map((l) => ({ value: l, label: LOCALE_LABEL[l] }))}
         onChange={(l) => setChosen(l === ui ? null : l)}
       />
-
-      <Toggle
-        label={e.includeFiles}
-        description={e.includeFilesDescription}
-        checked={includeFiles}
-        onChange={setIncludeFiles}
-      />
-
-      <CodeBlock title={e.preview(mdName)} code={markdown} scroll />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 import { MESSAGES, type Messages } from './messages.ts';
 import { LOCALES, type Locale } from './types.ts';
@@ -45,12 +45,8 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
-/** A fixed locale for a subtree (the print document is always English). */
-export const LocaleOverride = createContext<Locale | null>(null);
-
 export function useLocale(): Locale {
-  const global = useSyncExternalStore(subscribe, () => current);
-  return useContext(LocaleOverride) ?? global;
+  return useSyncExternalStore(subscribe, () => current);
 }
 
 /** The messages of the active language: `const t = useT(); t.wizard.title`. */

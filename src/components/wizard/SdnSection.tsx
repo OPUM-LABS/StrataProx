@@ -247,8 +247,8 @@ function VnetRow({
   const head = 'text-xs text-slate-600 dark:text-slate-400';
 
   return (
-    <li className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[7rem_1fr_6rem] lg:grid-cols-[7rem_1fr_6rem_10rem_9rem_auto]">
+    <li className="@container rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+      <div className="grid grid-cols-2 gap-3 @md:grid-cols-[10rem_1fr_6rem] @3xl:grid-cols-[7rem_1fr_6rem_10rem_9rem_auto]">
         <div className={cell}>
           <label htmlFor={`${base}-id`} className={head}>
             {s.vnetId}

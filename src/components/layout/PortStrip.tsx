@@ -38,19 +38,19 @@ const w = (p: StripPort) => p.width * SCALE;
  * One row per server, one block per NIC port (PLAN.md v1.11 item 6): width by speed, colour
  * by traffic (a bond carrying several kinds shows them as bands), an outline when unused.
  */
-export function PortStrip({ simulated = true }: { simulated?: boolean }) {
+export function PortStrip() {
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
   const locale = useLocale();
-  // The failure simulated in the live topology, when it fits this plan (not in print).
+  // The failure simulated in the live topology, when it fits this plan.
   const scenario = useFailure((s) => s.scenario);
   const failure = useMemo(() => {
-    if (!simulated || !scenario || !scenarioFits(config, plan, scenario)) return null;
+    if (!scenario || !scenarioFits(config, plan, scenario)) return null;
     const label = failureOptions(config, plan, locale).find((o) =>
       sameScenario(scenario, o.scenario),
     )?.label;
     return { lost: simulateFailure(config, plan, scenario, locale).lost, label };
-  }, [simulated, scenario, config, plan, locale]);
+  }, [scenario, config, plan, locale]);
   const rows = useMemo(() => portStrip(config, plan, failure?.lost), [config, plan, failure]);
   const t = useT();
   const ts = t.health.sidebar;

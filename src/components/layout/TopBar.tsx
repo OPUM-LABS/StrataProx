@@ -1,4 +1,4 @@
-import { FileText, GitCompareArrows, Moon, Sun, Wand2 } from 'lucide-react';
+import { FileText, GitCompareArrows, ListChecks, Moon, Sun, Wand2 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import {
   LOCALES,
@@ -22,11 +22,11 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { ProjectMenu } from './ProjectMenu.tsx';
 
 export type ImportOutcome = { ok: true; name: string } | { ok: false; errors: string[] };
-export type View = 'wizard' | 'output' | 'compare' | 'open' | 'change';
+export type View = 'wizard' | 'output' | 'docs' | 'compare' | 'open' | 'change';
 
 interface TopBarProps {
   view: View;
-  onViewChange: (view: 'wizard' | 'output') => void;
+  onViewChange: (view: 'wizard' | 'output' | 'docs') => void;
   onImport: (outcome: ImportOutcome) => void;
   onOpenSamples: () => void;
   onLibraryResult: (result: LibraryResult) => void;
@@ -52,12 +52,16 @@ export function TopBar({
   const fileInput = useRef<HTMLInputElement>(null);
   const header = useRef<HTMLElement>(null);
   // The header's height (it grows with the change strip and when it wraps), for what sticks
-  // below it and for anchors scrolled into view.
+  // below it and for anchors scrolled into view. On phones it wraps to several rows and
+  // scrolls away, so the section headers stick to the top of the window.
   useEffect(() => {
     const el = header.current;
     if (!el) return;
     const root = document.documentElement;
-    const set = () => root.style.setProperty('--header-h', `${el.offsetHeight}px`);
+    const set = () => {
+      const sticks = getComputedStyle(el).position === 'sticky';
+      root.style.setProperty('--header-h', `${sticks ? el.offsetHeight : 0}px`);
+    };
     set();
     const observer = new ResizeObserver(set);
     observer.observe(el);
@@ -98,7 +102,7 @@ export function TopBar({
     }
   };
 
-  const tab = (v: 'wizard' | 'output' | 'change', label: string, Icon: typeof Wand2) => (
+  const tab = (v: 'wizard' | 'output' | 'docs' | 'change', label: string, Icon: typeof Wand2) => (
     <button
       type="button"
       onClick={() => (v === 'change' ? onPlanChange() : onViewChange(v))}
@@ -123,7 +127,7 @@ export function TopBar({
   return (
     <header
       ref={header}
-      className="sticky top-0 z-20 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950 print:hidden"
+      className="relative z-20 border-b sm:sticky sm:top-0 border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950 print:hidden"
     >
       <div className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
         <div className="flex items-center gap-2.5">
@@ -171,9 +175,10 @@ export function TopBar({
           />
         </div>
 
-        <div className="inline-flex gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
+        <div className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
           {tab('wizard', t.app.topBar.wizard, Wand2)}
-          {tab('output', t.app.topBar.deploymentPlan, FileText)}
+          {tab('output', t.app.topBar.deploymentPlan, ListChecks)}
+          {tab('docs', t.app.topBar.documentation, FileText)}
           {tab('change', t.app.topBar.change, GitCompareArrows)}
         </div>
 

@@ -739,6 +739,55 @@ export const DEFAULT_NOTIFICATIONS: NotificationsConfig = {
   updates: true,
 };
 
+/** How much a document of the Documentation page tells, from customer to administrator. */
+export const REPORT_LEVELS = ['overview', 'design', 'full'] as const;
+export type ReportLevel = (typeof REPORT_LEVELS)[number];
+
+/** Chapters of the documents, in document order; `files` adds file contents to the steps. */
+export const REPORT_CHAPTERS = [
+  'summary',
+  'diagram',
+  'failures',
+  'capacity',
+  'backup',
+  'facts',
+  'network',
+  'addresses',
+  'switchPorts',
+  'review',
+  'risks',
+  'parts',
+  'costs',
+  'qdevice',
+  'setup',
+  'operate',
+  'files',
+] as const;
+export type ReportChapter = (typeof REPORT_CHAPTERS)[number];
+
+/** What the Documentation page was set to; only the documents use it, never the plan. */
+export const ReportSchema = z.object({
+  level: z.enum(REPORT_LEVELS).default('overview'),
+  /** Language of the documents; null = the app's. */
+  language: z.enum(['en', 'de']).nullable().default(null),
+  customer: z.string().max(120, { error: 'At most 120 characters' }).default(''),
+  company: z.string().max(120, { error: 'At most 120 characters' }).default(''),
+  intro: z.string().max(4000).default(''),
+  /** Chapters switched on or off by hand, per level; missing = that level's default. */
+  chapters: z
+    .partialRecord(z.enum(REPORT_LEVELS), z.partialRecord(z.enum(REPORT_CHAPTERS), z.boolean()))
+    .default({}),
+});
+export type ReportConfig = z.infer<typeof ReportSchema>;
+export const DEFAULT_REPORT: ReportConfig = {
+  level: 'overview',
+  language: null,
+  customer: '',
+  company: '',
+  intro: '',
+  chapters: {},
+};
+
 export const ProjectConfigSchema = z
   .object({
     meta: MetaSchema,
@@ -756,6 +805,8 @@ export const ProjectConfigSchema = z
     notifications: NotificationsSchema.default(() => ({ ...DEFAULT_NOTIFICATIONS })),
     /** Added in v1.14 (defaults on load; `upgradeSites` carries over the v1.12 sites). */
     rooms: RoomsSchema.default(() => structuredClone(DEFAULT_ROOMS)),
+    /** Added in v1.16 (defaults on load). */
+    report: ReportSchema.default(() => structuredClone(DEFAULT_REPORT)),
   })
   .superRefine((c, ctx) => {
     // Structural consistency only. Risky-but-possible designs are the rule engine's job

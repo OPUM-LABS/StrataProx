@@ -48,6 +48,8 @@ export interface ProjectState extends ProjectData {
   updateSecurity: (patch: Partial<Config['security']>) => void;
   updateNotifications: (patch: Partial<Config['notifications']>) => void;
   updateRooms: (patch: Partial<Config['rooms']>) => void;
+  /** What the Documentation page was set to. */
+  updateReport: (patch: Partial<Config['report']>) => void;
   updateNetwork: (
     patch: Partial<Omit<Config['network'], 'nicGroups' | 'switch' | 'addressing'>>,
   ) => void;
@@ -168,6 +170,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             setConfig((c) => ({ ...c, security: { ...c.security, ...patch } })),
           updateNotifications: (patch) =>
             setConfig((c) => ({ ...c, notifications: { ...c.notifications, ...patch } })),
+          updateReport: (patch) => setConfig((c) => ({ ...c, report: { ...c.report, ...patch } })),
           updateRooms: (patch) => setConfig((c) => ({ ...c, rooms: { ...c.rooms, ...patch } })),
           updateNetwork: (patch) =>
             setConfig((c) => ({ ...c, network: { ...c.network, ...patch } })),
@@ -396,7 +399,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             set((s) =>
               s.change
                 ? {
-                    config: s.change.before,
+                    // The documents' settings are not part of the change.
+                    config: { ...s.change.before, report: s.config.report },
                     change: undefined,
                     checklistState: withoutChangeTicks(s.checklistState),
                   }
