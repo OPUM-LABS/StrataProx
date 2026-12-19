@@ -1,3 +1,4 @@
+import { scrollToElement } from '../../lib/scroll.ts';
 import { goToSection, openSectionOf } from '../../lib/sections.ts';
 
 /**
@@ -45,7 +46,7 @@ export function JumpRail({
                 const target = document.getElementById(c.id);
                 if (!target) return goToSection(c.id);
                 openSectionOf(target);
-                setTimeout(() => target.scrollIntoView({ block: 'start' }), 0);
+                scrollToElement(target);
               }}
               className="block rounded-lg px-3 py-1.5 text-sm whitespace-nowrap text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 dark:hover:bg-slate-900"
             >

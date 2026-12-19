@@ -1,3 +1,4 @@
+import { scrollToElement } from './scroll.ts';
 import { useSyncExternalStore } from 'react';
 import { STORAGE_PREFIX } from './appInfo.ts';
 
@@ -152,7 +153,7 @@ export function goToSection(id: string): void {
   const el = elements.get(id)?.el;
   if (!el) return;
   setFolded([id], false);
-  el.scrollIntoView({ block: 'start' });
+  scrollToElement(el);
   el.querySelector('button')?.focus({ preventScroll: true });
 }
 

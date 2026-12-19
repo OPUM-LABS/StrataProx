@@ -1,3 +1,4 @@
+import { scrollBehavior } from './scroll.ts';
 import { openSectionOf } from './sections.ts';
 import { toHash, type WizardStep } from './hashNav.ts';
 
@@ -26,7 +27,7 @@ export function goToField(
   const hash = toHash({ view: 'wizard', step: stepOfField(step, field, mode) });
   if (window.location.hash !== hash) window.location.hash = hash;
   if (!field) {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
     return;
   }
   let attempts = 0;
@@ -49,7 +50,7 @@ export function goToField(
     for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) {
       d.open = true;
     }
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
     el.classList.remove('field-flash');
     void el.offsetWidth; // restart the animation
     el.classList.add('field-flash');

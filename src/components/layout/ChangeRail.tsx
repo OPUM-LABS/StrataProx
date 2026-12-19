@@ -1,3 +1,4 @@
+import { scrollToElement } from '../../lib/scroll.ts';
 import { useMemo } from 'react';
 import { buildChangePlan } from '../../engine/changePlan.ts';
 import { isDone } from '../../engine/deploymentPlan.ts';
@@ -39,7 +40,8 @@ export function ChangeRail() {
                 onClick={(e) => {
                   // The hash is the router's: scroll instead of navigating.
                   e.preventDefault();
-                  document.getElementById(`change-${s.id}`)?.scrollIntoView({ block: 'start' });
+                  const target = document.getElementById(`change-${s.id}`);
+                  if (target) scrollToElement(target);
                 }}
                 className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 dark:hover:bg-slate-900"
               >

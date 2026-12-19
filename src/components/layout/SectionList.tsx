@@ -4,7 +4,7 @@ import { goToSection, sectionInView, useSections } from '../../lib/sections.ts';
 import { FindingDot } from '../ui/FindingDot.tsx';
 
 /**
- * The sections of the open step, under it in the step rail on large screens: a click jumps
+ * The sections of the open step, under it in the step rail on large screens: a click scrolls
  * to one (and unfolds it); the one at the top of the window is highlighted.
  */
 export function SectionList({ label }: { label: string }) {
@@ -12,16 +12,25 @@ export function SectionList({ label }: { label: string }) {
   const { sections, folded, marks } = useSections();
   const [current, setCurrent] = useState<string | null>(null);
   // Near the end of the page a section cannot reach the top: keep the clicked one
-  // highlighted until the jump's own scrolling is over.
+  // highlighted until the click's own scrolling is over.
   const jumpedAt = useRef(0);
 
   useEffect(() => {
     const update = () => {
-      if (Date.now() - jumpedAt.current > 300) setCurrent(sectionInView());
+      // While the page still moves, every step of it extends the pause.
+      if (Date.now() - jumpedAt.current < 500) jumpedAt.current = Date.now();
+      else setCurrent(sectionInView());
+    };
+    const arrived = () => {
+      jumpedAt.current = 0;
     };
     update();
     window.addEventListener('scroll', update, { passive: true });
-    return () => window.removeEventListener('scroll', update);
+    window.addEventListener('scrollend', arrived);
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('scrollend', arrived);
+    };
   }, [sections, folded]);
 
   if (sections.length < 2) return null;
