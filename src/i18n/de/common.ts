@@ -8,6 +8,28 @@ export const common: Translation<typeof en> = {
   no: 'Nein',
   num: (formatted) => formatted.replace(/(\d)\.(\d)/g, '$1,$2'),
   validationError: (message: string) => translateValidation(message),
+  /** The search over everything (components/search). */
+  search: {
+    open: 'Suchen',
+    placeholder: 'Einstellungen, Gäste, Planschritte suchen …',
+    title: (keys) => `Alles durchsuchen (${keys})`,
+    none: (query) => `Nichts gefunden zu „${query}“.`,
+    noneHint: 'Versuch ein anderes Wort oder weniger Wörter. Deutsch und Englisch gehen beide.',
+    off: 'In diesem Plan noch nicht genutzt. Öffnet die Auswahl, von der es abhängt.',
+    portUse: 'Wofür jeder Port da ist',
+    groups: {
+      action: 'Aktionen',
+      guest: 'VMs und Container',
+      setting: 'Einstellungen',
+      page: 'Seiten und Abschnitte',
+      step: 'Planschritte',
+      guide: 'Ratgeber',
+    },
+    close: 'Schliessen',
+    inGerman: 'Sprache: Deutsch',
+    inEnglish: 'Sprache: Englisch',
+    results: (n) => `${n} Treffer`,
+  },
   steps: {
     servers: { title: 'Server' },
     cluster: { title: 'Cluster & Compute' },

@@ -131,7 +131,7 @@ function CompactSteps({ steps, byHand }: { steps: PlanStep[]; byHand: string }) 
       {steps.map((step) => {
         const done = isDone(state, step.key);
         return (
-          <li key={step.key} className="flex items-start gap-3 py-2.5">
+          <li key={step.key} data-plan-step={step.key} className="flex items-start gap-3 py-2.5">
             <input
               type="checkbox"
               checked={done}

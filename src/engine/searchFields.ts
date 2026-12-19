@@ -1,0 +1,770 @@
+import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
+import type { Messages } from '../i18n/messages.ts';
+import type { ProjectConfig } from '../model/schema.ts';
+import type { WizardStep } from '../lib/hashNav.ts';
+
+/**
+ * Every setting the search finds (PLAN.md v1.37): its field in the wizard, its label and words
+ * people use for it that the label does not hold. tests/search.test.ts compares the list with
+ * the `field="…"` marks in the wizard, so a new setting cannot be forgotten here.
+ */
+export interface SearchField {
+  field: string;
+  step: WizardStep;
+  label: (t: Messages) => string;
+  /** More words, in both languages. */
+  words?: string;
+  /** The choice that has to be made first; the search goes there while the field is not shown. */
+  via?: string;
+  /** Whether the plan uses it now, where that is simple to tell. */
+  on?: (c: ProjectConfig) => boolean;
+}
+
+const usesPbs = (c: ProjectConfig) => c.backup.solution.includes('pbs');
+const pbs = { via: 'backup.solution', on: usesPbs };
+const ceph = { via: 'storage.primary', on: hasCeph };
+const primary = (...kinds: ProjectConfig['storage']['primary'][]) => ({
+  via: 'storage.primary',
+  on: (c: ProjectConfig) => kinds.includes(c.storage.primary),
+});
+const zfs = primary('zfs-replication');
+const zfsOwn = {
+  via: 'storage.zfs.place',
+  on: (c: ProjectConfig) => zfs.on(c) && c.storage.zfs.place === 'own',
+};
+const cluster = {
+  via: 'cluster.deployment',
+  on: (c: ProjectConfig) => c.cluster.deployment === 'cluster',
+};
+const sdn = { via: 'network.stack', on: (c: ProjectConfig) => c.network.stack === 'sdn' };
+const oob = {
+  via: 'network.oob.placement',
+  on: (c: ProjectConfig) => c.network.oob.placement !== 'none',
+};
+const migration = {
+  via: 'migration.source',
+  on: (c: ProjectConfig) => c.migration.source !== 'none',
+};
+const ups = { via: 'power.ups', on: (c: ProjectConfig) => c.power.ups !== 'none' };
+const windows = { via: 'windows.vms', on: (c: ProjectConfig) => c.windows.vms > 0 };
+
+export const SEARCH_FIELDS: readonly SearchField[] = [
+  // Cluster & compute
+  {
+    field: 'cluster.deployment',
+    step: 'cluster',
+    label: (t) => t.wizard.guide.titles.servers,
+    words: 'standalone single einzeln cluster quorum',
+  },
+  {
+    field: 'cluster.nodeCount',
+    step: 'cluster',
+    label: (t) => t.wizard.cluster.nodeCount,
+    words: 'nodes hosts knoten',
+    ...cluster,
+  },
+  {
+    field: 'cluster.qdevice',
+    step: 'cluster',
+    label: (t) => t.wizard.cluster.qdeviceAvailable,
+    words: 'qdevice witness vote quorum tie breaker stimme zeuge raspberry',
+    ...cluster,
+  },
+  {
+    field: 'cluster.qdeviceDualUplink',
+    step: 'cluster',
+    label: (t) => t.wizard.cluster.qdeviceDualLabel,
+    words: 'qdevice uplink',
+    via: 'cluster.qdevice',
+    on: (c) => cluster.on(c) && c.cluster.qdevice === 'available',
+  },
+  {
+    field: 'meta.mode',
+    step: 'cluster',
+    label: (t) => t.wizard.mode.question,
+    words: 'existing new vorhanden bestehend neu',
+  },
+  {
+    field: 'cluster.haRequired',
+    step: 'cluster',
+    label: (t) => t.wizard.cluster.haRequired,
+    words: 'ha high availability hochverfügbarkeit failover restart ausfall',
+    ...cluster,
+  },
+  {
+    field: 'cluster.compute.socketsPerNode',
+    step: 'cluster',
+    label: (t) => t.wizard.compute.sockets,
+    words: 'cpu socket prozessor processor',
+  },
+  {
+    field: 'cluster.compute.coresPerSocket',
+    step: 'cluster',
+    label: (t) => t.wizard.compute.cores,
+    words: 'cpu core kern prozessor',
+  },
+  {
+    field: 'cluster.compute.ramPerNodeGb',
+    step: 'cluster',
+    label: (t) => t.wizard.compute.ram,
+    words: 'memory arbeitsspeicher hardware',
+  },
+  {
+    field: 'cluster.compute.plannedVcpu',
+    step: 'cluster',
+    label: (t) => t.wizard.compute.vcpu,
+    words: 'cpu load last gäste guests',
+  },
+  {
+    field: 'cluster.compute.plannedRamGb',
+    step: 'cluster',
+    label: (t) => t.wizard.compute.guestRam,
+    words: 'memory arbeitsspeicher load last gäste guests',
+  },
+  {
+    field: 'rooms.servers',
+    step: 'cluster',
+    label: (t) => t.wizard.cluster.sites.placeTitle,
+    words: 'room site fire datacenter raum brandabschnitt standort rechenzentrum',
+  },
+  {
+    field: 'backup.repository',
+    step: 'cluster',
+    label: (t) => t.engine.summary.labels.subscriptions,
+    words: 'subscription licence license support enterprise repository lizenz kosten price preis',
+  },
+  {
+    field: 'backup.pbsSubscription',
+    step: 'cluster',
+    label: (t) => t.wizard.licensing.pbs,
+    words: 'subscription licence license lizenz backup server',
+    ...pbs,
+    via: 'backup.repository',
+  },
+  {
+    field: 'windows.vms',
+    step: 'cluster',
+    label: (t) => t.wizard.windows.vms,
+    words: 'microsoft windows server licence license lizenz',
+  },
+  {
+    field: 'windows.channel',
+    step: 'cluster',
+    label: (t) => t.wizard.windows.channel,
+    words: 'windows oem volume licence license lizenz',
+    ...windows,
+  },
+  {
+    field: 'windows.edition',
+    step: 'cluster',
+    label: (t) => t.wizard.windows.edition,
+    words: 'windows standard datacenter',
+    ...windows,
+  },
+  {
+    field: 'windows.activation',
+    step: 'cluster',
+    label: (t) => t.wizard.windows.activation,
+    words: 'windows kms mak active directory aktivierung',
+    ...windows,
+  },
+  {
+    field: 'windows.calType',
+    step: 'cluster',
+    label: (t) => t.wizard.windows.calType,
+    words: 'windows cal client access licence zugriffslizenz',
+    ...windows,
+  },
+
+  // Network
+  {
+    field: 'network.nicGroups',
+    step: 'network',
+    label: (t) => t.wizard.guide.titles.ports,
+    words: 'nic ethernet 10gbe 25gbe netzwerkkarte network card rdma speed',
+  },
+  {
+    field: 'network.portLayout',
+    step: 'network',
+    label: (t) => t.common.search.portUse,
+    words: 'bond lacp bridge vmbr0 corosync traffic aggregate verkehr',
+  },
+  {
+    field: 'network.nicNames',
+    step: 'network',
+    label: (t) => t.wizard.nicNames.title,
+    words: 'nic interface eno1 enp schnittstelle',
+  },
+  {
+    field: 'network.switch.vlan8021q',
+    step: 'network',
+    label: (t) => t.wizard.network.vlanLabel,
+    words: 'vlan 802.1q tagging trunk',
+  },
+  {
+    field: 'network.switch.lacp8023ad',
+    step: 'network',
+    label: (t) => t.wizard.network.lacpLabel,
+    words: 'lacp 802.3ad bond link aggregation',
+  },
+  {
+    field: 'network.switch.redundantSwitches',
+    step: 'network',
+    label: (t) => t.wizard.network.redundantLabel,
+    words: 'mlag stack two switches zwei redundanz',
+  },
+  {
+    field: 'network.switch.portsPerSwitch',
+    step: 'network',
+    label: (t) => t.wizard.network.portsPerSwitch,
+    words: 'switch port',
+  },
+  {
+    field: 'network.oob.placement',
+    step: 'network',
+    label: (t) => t.wizard.network.oobLabel,
+    words: 'oob out-of-band bmc ipmi idrac ilo fernwartung',
+  },
+  {
+    field: 'network.oob.subnet',
+    step: 'network',
+    label: (t) => t.wizard.network.oobSubnet,
+    words: 'oob bmc ipmi idrac ilo',
+    ...oob,
+  },
+  {
+    field: 'network.oob.vlan',
+    step: 'network',
+    label: (t) => t.wizard.network.oobVlan,
+    words: 'oob bmc ipmi idrac ilo',
+    ...oob,
+  },
+  {
+    field: 'network.stack',
+    step: 'network',
+    label: (t) => t.wizard.network.stackLabel,
+    words: 'sdn linux bridge open vswitch ovs software-defined',
+  },
+  {
+    field: 'network.jumboFramesStorage',
+    step: 'network',
+    label: (t) => t.wizard.network.jumboLabel,
+    words: 'mtu 9000 jumbo',
+  },
+  {
+    field: 'network.sdn',
+    step: 'network',
+    label: (t) => t.wizard.sdn.title,
+    words: 'zone vnet vxlan evpn vlan software-defined',
+    ...sdn,
+  },
+  {
+    field: 'network.sdn.corePeers',
+    step: 'network',
+    label: (t) => t.wizard.sdn.corePeers,
+    words: 'bgp evpn router asn frr',
+    ...sdn,
+    via: 'network.sdn',
+    on: (c) => sdn.on(c) && c.network.sdn.zoneType === 'evpn',
+  },
+  {
+    field: 'network.naming.pattern',
+    step: 'network',
+    label: (t) => t.wizard.names.patternLabel,
+    words: 'hostname server name naming convention namenskonvention',
+  },
+  {
+    field: 'network.naming.start',
+    step: 'network',
+    label: (t) => t.wizard.names.start,
+    words: 'hostname number nummer',
+    via: 'network.naming.pattern',
+  },
+  {
+    field: 'network.addressing.domain',
+    step: 'network',
+    label: (t) => t.wizard.network.dnsDomain,
+    words: 'dns fqdn',
+  },
+  {
+    field: 'network.addressing.networks',
+    step: 'network',
+    label: (t) => `${t.wizard.ipPlan.title}: ${t.wizard.ipPlan.networks}`,
+    words: 'vlan subnet subnetz corosync management migration ceph public ip address adresse',
+  },
+  {
+    field: 'network.addressing.gateway',
+    step: 'network',
+    label: (t) => t.wizard.network.gateway,
+    words: 'router default route',
+  },
+  {
+    field: 'network.addressing.dnsServer',
+    step: 'network',
+    label: (t) => t.wizard.network.dnsServer,
+    words: 'nameserver',
+  },
+  {
+    field: 'network.addressing.firstHostId',
+    step: 'network',
+    label: (t) => t.wizard.network.firstHost,
+    words: 'server ip address adresse',
+  },
+  {
+    field: 'network.addressing.devices',
+    step: 'network',
+    label: (t) => `${t.wizard.ipPlan.title}: ${t.wizard.ipPlan.devices}`,
+    words: 'ipam qdevice pbs nas san switch address adresse',
+    via: 'network.addressing.networks',
+  },
+
+  // Storage
+  {
+    field: 'storage.primary',
+    step: 'storage',
+    label: (t) => t.storage.step.primaryLabel,
+    words: 'storage ceph san nas zfs lvm local lokal shared datastore disk festplatte speicher',
+  },
+  {
+    field: 'storage.sharedBlockProtocol',
+    step: 'storage',
+    label: (t) => t.storage.step.sanTransport,
+    words: 'san iscsi fibre channel fc sas nvme tcp roce lun',
+    ...primary('shared-block'),
+  },
+  {
+    field: 'storage.multipathPaths',
+    step: 'storage',
+    label: (t) => t.storage.step.multipathLabel,
+    words: 'san multipath path pfad',
+    ...primary('shared-block'),
+  },
+  {
+    field: 'storage.sanMirror',
+    step: 'storage',
+    label: (t) => t.storage.step.metro.arrays,
+    words: 'metro mirror hypermetro hyperswap activecluster spiegel',
+    ...primary('shared-block'),
+  },
+  {
+    field: 'storage.sharedDualUplink',
+    step: 'storage',
+    label: (t) => t.storage.step.sharedDualLabel(true, true),
+    words: 'nas san uplink switch',
+    via: 'storage.primary',
+    on: (c) => planStorages(c).some(onEthernet),
+  },
+  {
+    field: 'storage.sharedCapacityTb',
+    step: 'storage',
+    label: (t) => t.storage.capacity.sharedCapacity,
+    words: 'san nas size capacity grösse kapazität',
+    ...primary('shared-block', 'shared-file'),
+  },
+  {
+    field: 'storage.ceph.osdsPerNode',
+    step: 'storage',
+    label: (t) => t.storage.ceph.osdsPerNode,
+    words: 'ceph osd disk',
+    ...ceph,
+  },
+  {
+    field: 'storage.ceph.osdSizeTb',
+    step: 'storage',
+    label: (t) => `Ceph: ${t.storage.ceph.diskSize}`,
+    words: 'osd size grösse',
+    ...ceph,
+  },
+  {
+    field: 'storage.ceph.media',
+    step: 'storage',
+    label: (t) => `Ceph: ${t.storage.ceph.diskType}`,
+    words: 'osd nvme ssd hdd',
+    ...ceph,
+  },
+  {
+    field: 'storage.ceph.replicas',
+    step: 'storage',
+    label: (t) => `Ceph: ${t.storage.ceph.replicas}`,
+    words: 'size min_size copies kopien replica',
+    ...ceph,
+  },
+  {
+    field: 'storage.ceph.plannedDataTb',
+    step: 'storage',
+    label: (t) => `Ceph: ${t.storage.ceph.plannedLabel}`,
+    words: 'data capacity daten',
+    ...ceph,
+  },
+  {
+    field: 'storage.ceph.nodes',
+    step: 'storage',
+    label: (t) => t.storage.ceph.perNodeTitle,
+    words: 'ceph osd uneven ungleich',
+    ...ceph,
+    via: 'storage.ceph.osdsPerNode',
+  },
+  {
+    field: 'storage.zfs.place',
+    step: 'storage',
+    label: (t) => `ZFS: ${t.storage.capacity.place}`,
+    words: 'pool rpool',
+    ...zfs,
+  },
+  {
+    field: 'storage.zfs.layout',
+    step: 'storage',
+    label: (t) => `ZFS: ${t.storage.capacity.layout}`,
+    words: 'pool raid raidz mirror spiegel',
+    ...zfsOwn,
+  },
+  {
+    field: 'storage.zfs.disksPerNode',
+    step: 'storage',
+    label: (t) => `ZFS: ${t.storage.capacity.disks}`,
+    words: 'pool',
+    ...zfsOwn,
+  },
+  {
+    field: 'storage.zfs.diskSizeTb',
+    step: 'storage',
+    label: (t) => `ZFS: ${t.storage.ceph.diskSize}`,
+    words: 'pool size grösse',
+    ...zfsOwn,
+  },
+  {
+    field: 'storage.zfs.media',
+    step: 'storage',
+    label: (t) => `ZFS: ${t.storage.ceph.diskType}`,
+    words: 'pool nvme ssd hdd',
+    ...zfsOwn,
+  },
+  {
+    field: 'storage.zfs.systemDiskTb',
+    step: 'storage',
+    label: (t) => `ZFS: ${t.storage.capacity.systemDisk}`,
+    words: 'pool rpool boot',
+    via: 'storage.zfs.place',
+    on: (c) => zfs.on(c) && c.storage.zfs.place === 'system',
+  },
+  {
+    field: 'storage.local.type',
+    step: 'storage',
+    label: (t) => t.storage.capacity.localType,
+    words: 'local lvm-thin directory lokal verzeichnis',
+    ...primary('local'),
+  },
+  {
+    field: 'storage.local.place',
+    step: 'storage',
+    label: (t) => `${t.storage.capacity.localTitle}: ${t.storage.capacity.place}`,
+    words: 'local lokal',
+    ...primary('local'),
+  },
+  {
+    field: 'storage.local.sizeTb',
+    step: 'storage',
+    label: (t) => t.storage.capacity.localSize,
+    words: 'local lokal size grösse',
+    ...primary('local'),
+  },
+  {
+    field: 'storage.plannedDataTb',
+    step: 'storage',
+    label: (t) => t.storage.ceph.plannedLabel,
+    words: 'data capacity daten kapazität',
+    ...primary('shared-block', 'shared-file', 'zfs-replication', 'local'),
+  },
+  {
+    field: 'storage.extra',
+    step: 'storage',
+    label: (t) => t.storage.step.extra.title,
+    words: 'second storage nas iso zweiter weiterer',
+  },
+  {
+    field: 'storage.bootDisk',
+    step: 'storage',
+    label: (t) => t.storage.step.bootLabel,
+    words: 'system disk raid mirror installer',
+  },
+  {
+    field: 'storage.dedicatedStorageNetwork',
+    step: 'storage',
+    label: (t) => t.storage.step.dedicatedLabel,
+    words: 'storage network speichernetz',
+  },
+  {
+    field: 'storage.storageTopology',
+    step: 'storage',
+    label: (t) => t.storage.step.topologyLabel,
+    words: 'full mesh switchless direkt',
+    via: 'storage.dedicatedStorageNetwork',
+  },
+  {
+    field: 'storage.meshMode',
+    step: 'storage',
+    label: (t) => t.storage.step.meshModeLabel,
+    words: 'full mesh frr openfabric ospf rstp broadcast',
+    via: 'storage.storageTopology',
+    on: (c) => c.storage.storageTopology === 'full-mesh',
+  },
+
+  // Backup & operations
+  {
+    field: 'backup.solution',
+    step: 'backup',
+    label: (t) => t.wizard.backup.solution,
+    words: 'pbs proxmox backup server veeam sicherung',
+  },
+  {
+    field: 'backup.pbsPlacement',
+    step: 'backup',
+    label: (t) => t.wizard.backup.placement,
+    words: 'pbs backup server location ort',
+    ...pbs,
+  },
+  {
+    field: 'backup.dualUplink',
+    step: 'backup',
+    label: (t) => t.wizard.backup.dualUplinkLabel,
+    words: 'pbs switch uplink',
+    via: 'backup.solution',
+  },
+  {
+    field: 'backup.offsiteCopy',
+    step: 'backup',
+    label: (t) => t.wizard.backup.offsiteLabel,
+    words: 'offsite 3-2-1 tape remote sync extern auslagern',
+    via: 'backup.solution',
+    on: (c) => c.backup.solution !== 'none',
+  },
+  {
+    field: 'backup.schedule',
+    step: 'backup',
+    label: (t) => t.wizard.backup.schedule,
+    words: 'backup job time zeit uhrzeit',
+    ...pbs,
+  },
+  {
+    field: 'backup.retention',
+    step: 'backup',
+    label: (t) => t.wizard.guide.titles.retention,
+    words: 'prune keep daily weekly behalten aufbewahren',
+    ...pbs,
+  },
+  {
+    field: 'backup.encrypt',
+    step: 'backup',
+    label: (t) => t.wizard.backup.encryptLabel,
+    words: 'encryption key schlüssel verschlüsseln',
+    ...pbs,
+  },
+  {
+    field: 'backup.dataTb',
+    step: 'backup',
+    label: (t) => t.wizard.backup.dataTb,
+    words: 'backup datastore size grösse',
+    ...pbs,
+  },
+  {
+    field: 'backup.changeRatePct',
+    step: 'backup',
+    label: (t) => t.wizard.backup.changeRate,
+    words: 'backup datastore',
+    ...pbs,
+  },
+  {
+    field: 'backup.pbsDiskTb',
+    step: 'backup',
+    label: (t) => t.wizard.backup.pbsDiskTb,
+    words: 'backup datastore size grösse',
+    ...pbs,
+  },
+  {
+    field: 'operations.updateEvery',
+    step: 'backup',
+    label: (t) => t.wizard.backup.updateEvery,
+    words: 'update patch maintenance wartung',
+  },
+  {
+    field: 'operations.restoreTestEvery',
+    step: 'backup',
+    label: (t) => t.wizard.backup.restoreTestEvery,
+    words: 'restore test wiederherstellung',
+    via: 'backup.solution',
+    on: (c) => c.backup.solution !== 'none',
+  },
+  {
+    field: 'notifications.channel',
+    step: 'backup',
+    label: (t) => t.wizard.backup.channel,
+    words: 'alert mail smtp gotify webhook alarm',
+  },
+  {
+    field: 'notifications.mailto',
+    step: 'backup',
+    label: (t) => t.wizard.backup.alertMailto,
+    words: 'alert e-mail address alarm',
+    via: 'notifications.channel',
+  },
+  {
+    field: 'notifications.updates',
+    step: 'backup',
+    label: (t) => t.wizard.backup.alertUpdates,
+    words: 'alert mail update',
+    via: 'notifications.channel',
+  },
+  {
+    field: 'monitoring.system',
+    step: 'backup',
+    label: (t) => t.wizard.backup.monitoring.system,
+    words: 'grafana influxdb graphite prometheus zabbix metrics überwachung',
+  },
+  {
+    field: 'monitoring.server',
+    step: 'backup',
+    label: (t) => t.wizard.backup.monitoring.server,
+    words: 'metrics influxdb graphite',
+    via: 'monitoring.system',
+    on: (c) => c.monitoring.system !== 'none',
+  },
+  {
+    field: 'power.ups',
+    step: 'backup',
+    label: (t) => t.wizard.backup.power.ups,
+    words: 'ups usv power strom outage stromausfall nut',
+  },
+  {
+    field: 'power.serverWatts',
+    step: 'backup',
+    label: (t) => t.wizard.backup.power.serverWatts,
+    words: 'ups usv watt power strom',
+    ...ups,
+  },
+  {
+    field: 'power.otherWatts',
+    step: 'backup',
+    label: (t) => t.wizard.backup.power.otherWatts,
+    words: 'ups usv watt power strom',
+    ...ups,
+  },
+  {
+    field: 'power.runtimeMin',
+    step: 'backup',
+    label: (t) => t.wizard.backup.power.runtime,
+    words: 'ups usv battery batterie akku',
+    ...ups,
+  },
+  {
+    field: 'power.connection',
+    step: 'backup',
+    label: (t) => t.wizard.backup.power.connection,
+    words: 'ups usv usb snmp nut',
+    ...ups,
+  },
+  {
+    field: 'security.admins',
+    step: 'backup',
+    label: (t) => t.wizard.backup.admins,
+    words: 'user account login benutzer konto root',
+  },
+  {
+    field: 'security.realm',
+    step: 'backup',
+    label: (t) => t.wizard.backup.realm,
+    words: 'ldap active directory openid sso 2fa login',
+  },
+  {
+    field: 'security.adminSources',
+    step: 'backup',
+    label: (t) => t.wizard.backup.adminSources,
+    words: 'firewall subnet access zugriff netz',
+  },
+  {
+    field: 'security.sshKeysOnly',
+    step: 'backup',
+    label: (t) => t.wizard.backup.sshLabel,
+    words: 'ssh key password passwort schlüssel',
+  },
+  {
+    field: 'security.osdEncryption',
+    step: 'backup',
+    label: (t) => t.wizard.backup.osdEncryptLabel,
+    words: 'ceph osd encryption verschlüsselung',
+    ...ceph,
+  },
+  {
+    field: 'security.certificate',
+    step: 'backup',
+    label: (t) => t.wizard.backup.certificate,
+    words: 'tls ssl https acme let’s encrypt zertifikat',
+  },
+  {
+    field: 'security.syslogServer',
+    step: 'backup',
+    label: (t) => t.wizard.backup.syslog,
+    words: 'log rsyslog siem protokoll',
+  },
+  {
+    field: 'migration.source',
+    step: 'backup',
+    label: (t) => t.wizard.backup.migration.source,
+    words: 'vmware esxi hyper-v import p2v umzug migrieren',
+  },
+  {
+    field: 'migration.vms',
+    step: 'backup',
+    label: (t) => t.wizard.backup.migration.vms,
+    words: 'vmware esxi hyper-v umzug',
+    ...migration,
+  },
+  {
+    field: 'migration.link',
+    step: 'backup',
+    label: (t) => t.wizard.backup.migration.link,
+    words: 'vmware hyper-v speed umzug',
+    ...migration,
+  },
+  {
+    field: 'backup.features.gpuPassthrough',
+    step: 'backup',
+    label: (t) => t.wizard.backup.gpuLabel,
+    words: 'gpu pci passthrough iommu vfio nvidia durchreichen',
+  },
+  {
+    field: 'backup.features.nestedVirt',
+    step: 'backup',
+    label: (t) => t.wizard.backup.nestedLabel,
+    words: 'nested virtualization vm in vm verschachtelt',
+  },
+  {
+    field: 'backup.features.vlanAwareBridges',
+    step: 'backup',
+    label: (t) => t.wizard.backup.vlanAwareLabel,
+    words: 'vlan aware bridge vmbr0',
+  },
+];
+
+/** Fields the search leaves out on purpose, with the reason. */
+export const NOT_SEARCHED: Record<string, string> = {
+  'install.done': 'only for existing servers; the section is found',
+  'install.method': 'the section is found',
+  'install.keyboard': 'the section is found',
+  'install.country': 'the section is found',
+  'install.timezone': 'the section is found',
+  'install.mailto': 'the section is found',
+  'network.addressing.vlans.management.subnet': 'a mark in the table of networks',
+  'network.addressing.own': 'only after an import',
+  'network.nodePorts': 'only after an import',
+  'cluster.compute.nodes': 'only after an import',
+  'migration.vsan': 'a follow-up question',
+  'migration.windows': 'a follow-up question',
+  'storage.sanMirror.vendor': 'a follow-up question',
+  'storage.sanMirror.witness': 'a follow-up question',
+  'windows.basis': 'a follow-up question',
+  'rooms.storage': 'in the table of rooms',
+  'rooms.oob': 'in the table of rooms',
+  'rooms.backup': 'in the table of rooms',
+  'rooms.qdevice': 'in the table of rooms',
+  'rooms.offsite': 'in the table of rooms',
+};

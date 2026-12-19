@@ -1,0 +1,413 @@
+import { guestGuide } from './guestGuide.ts';
+import type { DeploymentPlan, PlanStep } from './deploymentPlan.ts';
+import { SEARCH_FIELDS } from './searchFields.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import { OUTPUT_TABS, toHash, type OutputTab, type WizardStep } from '../lib/hashNav.ts';
+import type { Guest } from '../model/guests.ts';
+import type { ProjectConfig } from '../model/schema.ts';
+
+/**
+ * The search over the whole app (PLAN.md v1.37): what can be found, and how well it matches.
+ * Titles are in the language shown, but the other language and related words match too. Pure.
+ */
+
+export type SearchGroup = 'action' | 'guest' | 'setting' | 'page' | 'step' | 'guide';
+
+export type SearchTarget =
+  | { kind: 'field'; step: WizardStep; field: string; via: string[] }
+  /** A page, and the first of these elements it has. */
+  | { kind: 'page'; hash: string; selectors: string[] }
+  | { kind: 'run'; run: () => void };
+
+export interface SearchEntry {
+  id: string;
+  group: SearchGroup;
+  title: string;
+  /** Where it is, e.g. the wizard step. */
+  place: string;
+  /** Further text to match: the other language, related words. */
+  words: string;
+  target: SearchTarget;
+  /** The plan does not use it now. */
+  off?: boolean;
+}
+
+/** Words that mean the same; a query with one finds entries with another. */
+const SAME: readonly string[][] = [
+  ['vm', 'virtual machine', 'virtuelle maschine', 'qemu'],
+  ['lxc', 'container', 'ct'],
+  ['guest', 'gast', 'gaste', 'vm', 'container'],
+  ['server', 'node', 'host', 'knoten'],
+  ['nic', 'port', 'netzwerkkarte', 'network card', 'interface', 'schnittstelle'],
+  ['ram', 'memory', 'arbeitsspeicher'],
+  ['storage', 'speicher', 'datastore'],
+  ['disk', 'drive', 'festplatte', 'platte', 'ssd', 'laufwerk'],
+  ['licence', 'license', 'lizenz', 'subscription'],
+  ['cost', 'price', 'kosten', 'preis', 'licence'],
+  ['backup', 'sicherung', 'datensicherung'],
+  ['restore', 'wiederherstellung', 'wiederherstellen'],
+  ['password', 'passwort', 'kennwort'],
+  ['user', 'benutzer', 'admin'],
+  ['mail', 'email', 'e-mail'],
+  ['ups', 'usv'],
+  ['ha', 'high availability', 'hochverfugbarkeit', 'failover'],
+  ['ip', 'address', 'adresse', 'ipam'],
+  ['subnet', 'subnetz', 'netz', 'network'],
+  ['room', 'raum', 'site', 'standort'],
+  ['update', 'upgrade', 'patch', 'aktualisierung'],
+  ['encryption', 'verschlusselung', 'encrypt', 'verschlusseln'],
+  ['monitoring', 'uberwachung'],
+  ['print', 'pdf', 'word', 'document', 'dokument', 'drucken'],
+  ['dark', 'dunkel', 'light', 'hell', 'theme'],
+  ['delete', 'loschen', 'remove', 'entfernen', 'reset', 'zurucksetzen'],
+];
+
+/** Lower case, without accents: `Grösse` and `grosse` are the same. */
+export const fold = (text: string): string =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replaceAll('ß', 'ss')
+    .replaceAll('’', "'");
+
+const WORD = /[^\p{L}\p{N}.]+/u;
+
+/** 3 = a word starts with it, 1 = inside a word (German compounds), 0 = not there. */
+function rank(text: string, token: string): number {
+  const words = text.split(WORD);
+  if (words.includes(token)) return 4;
+  if (words.some((w) => w.startsWith(token)) || text.startsWith(token)) return 3;
+  // Two letters are inside of almost everything.
+  return token.length > 2 && text.includes(token) ? 1 : 0;
+}
+
+/** Whether two words differ by one letter: changed, missing, added or swapped. */
+function nearly(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const [x, y] = [a.slice(i), b.slice(i)];
+  return (
+    x.slice(1) === y.slice(1) ||
+    x.slice(1) === y ||
+    x === y.slice(1) ||
+    (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2))
+  );
+}
+
+function scoreOf(title: string, words: string, token: string, loose: boolean): number {
+  const direct = Math.max(rank(title, token) * 10, rank(words, token) * 4);
+  if (direct > 0) return direct;
+  const same = SAME.filter((g) => g.includes(token)).flat();
+  const related = Math.max(0, ...same.map((s) => (rank(`${title} ${words}`, s) >= 3 ? 3 : 0)));
+  if (related > 0 || !loose || token.length < 4) return related;
+  return `${title} ${words}`
+    .split(WORD)
+    .some((w) => nearly(w, token) || nearly(w.slice(0, token.length), token))
+    ? 1
+    : 0;
+}
+
+/** The entries that match every word of the query, best first; `[]` without a query. */
+export function search(entries: readonly SearchEntry[], query: string, limit = 40): SearchEntry[] {
+  const folded = fold(query).trim();
+  const tokens = folded.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return [];
+  const find = (loose: boolean) =>
+    entries
+      .map((entry, i) => {
+        const title = fold(entry.title);
+        const words = fold(`${entry.words} ${entry.place}`);
+        let score = 0;
+        for (const token of tokens) {
+          const s = scoreOf(title, words, token, loose);
+          if (s === 0) return { entry, i, score: 0 };
+          score += s;
+        }
+        if (title === folded) score += 40;
+        else if (title.startsWith(folded)) score += 15;
+        // What the plan uses comes before what it does not.
+        return { entry, i, score: entry.off ? score * 0.25 : score };
+      })
+      .filter((r) => r.score > 0)
+      .sort((a, b) => b.score - a.score || a.i - b.i)
+      .slice(0, limit)
+      .map((r) => r.entry);
+  // Typing errors only count when nothing matches as typed.
+  const exact = find(false);
+  return exact.length > 0 ? exact : find(true);
+}
+
+/** The results under their headings; the group of the best result comes first. */
+export function grouped(results: readonly SearchEntry[]): [SearchGroup, SearchEntry[]][] {
+  const groups = new Map<SearchGroup, SearchEntry[]>();
+  for (const r of results) groups.set(r.group, [...(groups.get(r.group) ?? []), r]);
+  return [...groups];
+}
+
+const section = (id: string) => `[data-section="${id}"]`;
+const other = (locale: Locale): Locale => (locale === 'en' ? 'de' : 'en');
+
+type Titles = (locale: Locale) => string;
+
+/** Sections of the wizard that have a title of their own. */
+function wizardSections(config: ProjectConfig): [WizardStep, string, Titles][] {
+  const g =
+    (key: keyof (typeof MESSAGES)['en']['wizard']['guide']['titles']): Titles =>
+    (l) =>
+      MESSAGES[l].wizard.guide.titles[key];
+  const existing = config.meta.mode === 'existing';
+  return [
+    ...(existing
+      ? ([
+          ['servers', 'inventory', (l) => MESSAGES[l].wizard.inventory.stepTitle],
+          ['servers', 'install-done', g('install')],
+        ] as [WizardStep, string, Titles][])
+      : []),
+    ['cluster', 'ha', g('ha')],
+    ['cluster', 'rooms', (l) => MESSAGES[l].wizard.cluster.sites.title],
+    ['cluster', 'compute', g('compute')],
+    ['cluster', 'licensing', g('licensing')],
+    ['cluster', 'windows', g('windows')],
+    ['network', 'switches', g('switches')],
+    ['network', 'oob', (l) => MESSAGES[l].wizard.network.oobTitle],
+    ['network', 'stack', (l) => MESSAGES[l].wizard.network.stackTitle],
+    ['network', 'names', (l) => MESSAGES[l].wizard.names.title],
+    ['network', 'addressing', (l) => MESSAGES[l].wizard.ipPlan.title],
+    ['storage', 'storage', g('storage')],
+    ['storage', 'boot', g('boot')],
+    ['storage', 'storage-network', (l) => MESSAGES[l].storage.step.networkTitle],
+    ['backup', 'backup', g('backup')],
+    ...(config.backup.solution.includes('pbs')
+      ? ([['backup', 'datastore', g('datastore')]] as [WizardStep, string, Titles][])
+      : []),
+    ['backup', 'operate', g('operate')],
+    ['backup', 'alerts', g('alerts')],
+    ['backup', 'admins', g('admins')],
+    ['backup', 'security', g('security')],
+    ['backup', 'monitoring', g('monitoring')],
+    ['backup', 'power', g('power')],
+    ['backup', 'migration', g('migration')],
+    ['backup', 'features', (l) => MESSAGES[l].wizard.backup.featuresTitle],
+  ];
+}
+
+const DOC_SECTIONS: [string, 'level' | 'contents' | 'titlePage' | 'exportTitle' | 'preview'][] = [
+  ['docs-level', 'level'],
+  ['docs-set-contents', 'contents'],
+  ['docs-set-title', 'titlePage'],
+  ['docs-export', 'exportTitle'],
+  ['docs-preview', 'preview'],
+];
+
+/** Everything that can be found in the project, without the actions of the app. */
+export function searchEntries(
+  config: ProjectConfig,
+  guests: readonly Guest[],
+  plan: DeploymentPlan,
+  locale: Locale,
+): SearchEntry[] {
+  const t = MESSAGES[locale];
+  const alt = MESSAGES[other(locale)];
+  const entries: SearchEntry[] = [];
+  const page = (
+    id: string,
+    group: SearchGroup,
+    titles: [string, string],
+    place: string,
+    hash: string,
+    selectors: string[] = [],
+    words = '',
+  ) =>
+    entries.push({
+      id,
+      group,
+      title: titles[0],
+      words: `${titles[1]} ${words}`,
+      place,
+      target: { kind: 'page', hash, selectors },
+    });
+
+  for (const g of guests)
+    page(
+      `guest-${g.id}`,
+      'guest',
+      [`${g.id} (${g.name})`, `${g.purpose} ${g.address}`],
+      t.guests.title,
+      toHash({ view: 'guests', guest: g.id }),
+      [],
+      `${g.kind} ${g.kind === 'container' ? 'lxc container' : 'vm'}`,
+    );
+
+  const label = (step: WizardStep) => t.common.steps[step].title;
+  for (const f of SEARCH_FIELDS) {
+    const off = f.on !== undefined && !f.on(config);
+    const via = viaOf(f.field);
+    // The choice it depends on can be in another step: then go straight there.
+    const choice = off ? SEARCH_FIELDS.find((x) => x.field === via[0]) : undefined;
+    const target =
+      choice && choice.step !== f.step
+        ? { step: choice.step, field: choice.field, via: via.slice(1) }
+        : { step: f.step, field: f.field, via };
+    entries.push({
+      id: `field-${f.field}`,
+      group: 'setting',
+      title: f.label(t),
+      words: `${f.label(alt)} ${f.words ?? ''}`,
+      place: label(f.step),
+      target: { kind: 'field', ...target },
+      ...(off ? { off: true } : {}),
+    });
+  }
+
+  // Pages, then their sections.
+  const bar = t.app.topBar;
+  for (const step of ['servers', 'cluster', 'network', 'storage', 'backup'] as const)
+    if (step !== 'servers' || config.meta.mode === 'existing')
+      page(
+        `step-${step}`,
+        'page',
+        [label(step), alt.common.steps[step].title],
+        bar.wizard,
+        toHash({ view: 'wizard', step }),
+      );
+  for (const [step, id, title] of wizardSections(config))
+    page(
+      `section-${id}`,
+      'page',
+      [title(locale), title(other(locale))],
+      `${bar.wizard} · ${label(step)}`,
+      toHash({ view: 'wizard', step }),
+      [section(id)],
+    );
+  page(
+    'guests',
+    'page',
+    [t.guests.title, alt.guests.title],
+    '',
+    toHash({ view: 'guests' }),
+    [],
+    'list liste',
+  );
+  for (const tab of OUTPUT_TABS)
+    page(
+      `tab-${tab}`,
+      'page',
+      [t.output.view.stages[tab].title, alt.output.view.stages[tab].title],
+      bar.deploymentPlan,
+      toHash({ view: 'output', tab }),
+      [],
+      tab === 'export' ? 'zip download files dateien share link teilen' : '',
+    );
+  page(
+    'plan-topology',
+    'page',
+    [t.output.summary.topology, alt.output.summary.topology],
+    bar.deploymentPlan,
+    toHash({ view: 'output', tab: 'overview' }),
+    [section('plan-topology')],
+    'diagram diagramm drawing zeichnung',
+  );
+  page(
+    'plan-bom',
+    'page',
+    [t.engine.bom.title, alt.engine.bom.title],
+    bar.deploymentPlan,
+    toHash({ view: 'output', tab: 'overview' }),
+    [section('plan-bom')],
+    'parts list order stückliste bestellen einkauf',
+  );
+  page(
+    'docs',
+    'page',
+    [bar.documentation, alt.app.topBar.documentation],
+    '',
+    '#/docs',
+    [],
+    'report',
+  );
+  for (const [id, key] of DOC_SECTIONS)
+    page(
+      id,
+      'page',
+      [t.output.docs[key], alt.output.docs[key]],
+      bar.documentation,
+      '#/docs',
+      [section(id)],
+      id === 'docs-export' ? 'word pdf print drucken' : '',
+    );
+
+  const step = (tab: OutputTab, s: PlanStep) =>
+    page(
+      `plan-${s.key}`,
+      'step',
+      [s.title, s.id.replace(/[.-]/g, ' ')],
+      `${bar.deploymentPlan} · ${t.output.view.stages[tab].title}`,
+      toHash({ view: 'output', tab }),
+      [section(`plan-${s.key}`), `[data-plan-step="${s.key}"]`],
+      firstWords(s.commands),
+    );
+  plan.prepare.forEach((s) => step('prepare', s));
+  // The same for every server; the page shows the first one.
+  plan.perNode[0]?.forEach((s) => step('node', s));
+  plan.cluster.forEach((s) => step('cluster', s));
+  plan.verify.forEach((s) => step('verify', s));
+  plan.operate.forEach((s) => step('operate', s));
+
+  const guide = guestGuide(config, {}, locale);
+  const altGuide = guestGuide(config, {}, other(locale));
+  guide.forEach((s, i) =>
+    s.items.forEach((item, k) =>
+      page(
+        `guide-${s.id}-${item.id}`,
+        'guide',
+        [item.title, altGuide[i]?.items[k]?.title ?? ''],
+        `${t.guests.title} · ${s.title}`,
+        '#/guests',
+        [section(`guests-${s.id}`)],
+      ),
+    ),
+  );
+  page(
+    'guide-devices',
+    'guide',
+    [t.guests.devices.title, alt.guests.devices.title],
+    t.guests.title,
+    '#/guests',
+    [section('guests-devices')],
+    'gpu usb pci passthrough durchreichen',
+  );
+  page(
+    'guide-decide',
+    'guide',
+    [t.guests.decide.title, alt.guests.decide.title],
+    t.guests.title,
+    '#/guests',
+    [section('guests-decide')],
+  );
+  return entries;
+}
+
+/** The choices a field depends on, nearest first. */
+function viaOf(field: string): string[] {
+  const chain: string[] = [];
+  let at = SEARCH_FIELDS.find((f) => f.field === field)?.via;
+  while (at && !chain.includes(at)) {
+    chain.push(at);
+    at = SEARCH_FIELDS.find((f) => f.field === at)?.via;
+  }
+  return chain;
+}
+
+/** The programs a step runs, e.g. `pvecm`, `pvesm`. */
+const firstWords = (commands = ''): string =>
+  [
+    ...new Set(
+      commands
+        .split('\n')
+        .map((line) => /^[a-z][\w-]*/.exec(line)?.[0] ?? '')
+        .filter(Boolean),
+    ),
+  ].join(' ');

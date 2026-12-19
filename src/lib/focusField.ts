@@ -7,8 +7,14 @@ import { toHash, type WizardStep } from './hashNav.ts';
  * Polls briefly because the step renders after the hash change (timers, not animation
  * frames, so it also works in background tabs).
  */
-/** Fields of the server count question, which opens the Servers step for existing servers. */
-const SERVER_COUNT_FIELDS = new Set(['cluster.deployment', 'cluster.nodeCount', 'cluster.qdevice']);
+/** Questions that open the Servers step for existing servers: the server count and the mode. */
+const SERVER_COUNT_FIELDS = new Set([
+  'cluster.deployment',
+  'cluster.nodeCount',
+  'cluster.qdevice',
+  'cluster.qdeviceDualUplink',
+  'meta.mode',
+]);
 
 /** The step that shows `field`: the server count moves to the Servers step for existing servers. */
 export function stepOfField(
@@ -23,10 +29,22 @@ export function goToField(
   step: WizardStep,
   field?: string,
   mode: 'new' | 'existing' = 'new',
+  /** Shown instead while the field is not there: the choice it depends on. */
+  via: readonly string[] = [],
 ): void {
-  const hash = toHash({ view: 'wizard', step: stepOfField(step, field, mode) });
+  goToElement(
+    toHash({ view: 'wizard', step: stepOfField(step, field, mode) }),
+    field ? [field, ...via].map((f) => `[data-field="${CSS.escape(f)}"]`) : [],
+  );
+}
+
+/**
+ * Opens a page and highlights the first of the elements it has. The later ones are only taken
+ * once the page had time to render.
+ */
+export function goToElement(hash: string, selectors: readonly string[]): void {
   if (window.location.hash !== hash) window.location.hash = hash;
-  if (!field) {
+  if (selectors.length === 0) {
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
     return;
   }
@@ -34,10 +52,13 @@ export function goToField(
   const tryFocus = () => {
     // A section and its control can share the field: take the innermost, which carries the
     // finding's outline.
-    const selector = `[data-field="${CSS.escape(field)}"]`;
-    const el = [...document.querySelectorAll<HTMLElement>(selector)].find(
-      (e) => e.querySelector(selector) === null,
-    );
+    const innermost = (selector: string) =>
+      [...document.querySelectorAll<HTMLElement>(selector)].find(
+        (e) => e.querySelector(selector) === null,
+      );
+    const el =
+      innermost(selectors[0]!) ??
+      (attempts >= 12 ? selectors.map(innermost).find((e) => e !== undefined) : undefined);
     if (!el) {
       if (attempts++ < 40) setTimeout(tryFocus, 25);
       return;
@@ -50,7 +71,9 @@ export function goToField(
     for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) {
       d.open = true;
     }
-    el.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+    // What is taller than the window starts at its top, like a section.
+    const tall = el.hasAttribute('data-section') || el.offsetHeight > window.innerHeight * 0.7;
+    el.scrollIntoView({ behavior: scrollBehavior(), block: tall ? 'start' : 'center' });
     el.classList.remove('field-flash');
     void el.offsetWidth; // restart the animation
     el.classList.add('field-flash');

@@ -19,6 +19,28 @@ export const common = {
   /** Localises the decimal point of an already formatted number such as `1.92 TB`. */
   num: (formatted: string): string => formatted,
   validationError: (message: string): string => message,
+  /** The search over everything (components/search). */
+  search: {
+    open: 'Search',
+    placeholder: 'Search settings, guests, plan steps …',
+    title: (keys: string) => `Search everything (${keys})`,
+    none: (query: string) => `Nothing found for “${query}”.`,
+    noneHint: 'Try another word, or fewer. German and English both work.',
+    off: 'Not used in this plan yet. Opens the choice it depends on.',
+    portUse: 'What each port is used for',
+    groups: {
+      action: 'Actions',
+      guest: 'VMs and containers',
+      setting: 'Settings',
+      page: 'Pages and sections',
+      step: 'Plan steps',
+      guide: 'Guide',
+    },
+    close: 'Close',
+    inGerman: 'Language: German',
+    inEnglish: 'Language: English',
+    results: (n: number) => `${n} results`,
+  },
   steps: {
     servers: { title: 'Servers' },
     cluster: { title: 'Cluster & Compute' },

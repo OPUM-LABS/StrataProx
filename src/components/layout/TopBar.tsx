@@ -3,10 +3,12 @@ import { useEffect, useRef } from 'react';
 import {
   LOCALES,
   LOCALE_LABEL,
+  MESSAGES,
   setLocale,
   useLocale,
   useT,
   type Locale,
+  type Messages,
 } from '../../i18n/index.ts';
 import { APP_NAME } from '../../lib/appInfo.ts';
 import { downloadText } from '../../lib/download.ts';
@@ -14,11 +16,14 @@ import { zodParser } from '../../lib/parsers.ts';
 import { useTheme } from '../../lib/theme.ts';
 import { parseProjectFile, projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { MetaSchema } from '../../model/schema.ts';
-import { projectLibrary, type LibraryResult } from '../../store/projectLibrary.ts';
+import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { SearchButton } from '../search/SearchButton.tsx';
+import type { SearchAction } from '../search/SearchDialog.tsx';
+import { useGuestActions } from '../guests/useGuestActions.ts';
 import { ProjectMenu } from './ProjectMenu.tsx';
 
 export type ImportOutcome = { ok: true; name: string } | { ok: false; errors: string[] };
@@ -98,6 +103,80 @@ export function TopBar({
     }
     onImport({ ok: true, name: result.project.config.meta.name });
   };
+
+  const { create } = useGuestActions();
+  const projects = useLibraryIndex().projects.length;
+  const text = (id: string, title: (m: Messages) => string, words: string) => ({
+    id,
+    title: title(t),
+    words: `${title(MESSAGES[locale === 'de' ? 'en' : 'de'])} ${words}`,
+  });
+  const actions: SearchAction[] = [
+    {
+      ...text('import-cluster', (m) => m.projects.importCluster.menu, 'read collector'),
+      run: onImportCluster,
+    },
+    {
+      ...text('create-vm', (m) => m.guests.list.createVm, 'new guest add'),
+      run: () => create('linux'),
+    },
+    {
+      ...text('create-container', (m) => m.guests.list.createContainer, 'new guest lxc add'),
+      run: () => create('container'),
+    },
+    {
+      ...text('change', (m) => m.app.topBar.change, 'plan upgrade extend umbau'),
+      run: onPlanChange,
+    },
+    {
+      ...text('new', (m) => m.projects.create, 'project start'),
+      run: () => onLibraryResult(projectLibrary().create()),
+    },
+    {
+      ...text('duplicate', (m) => m.projects.duplicate, 'copy variant kopie'),
+      run: () => onLibraryResult(projectLibrary().duplicate(t.projects.duplicateName(name))),
+    },
+    ...(projects > 1
+      ? [
+          {
+            ...text('compare', (m) => m.projects.compare, 'difference unterschied'),
+            run: onCompare,
+          },
+        ]
+      : []),
+    {
+      ...text('samples', (m) => m.app.topBar.samplesTitle, 'example template vorlage'),
+      run: onOpenSamples,
+    },
+    {
+      ...text('import', (m) => m.app.topBar.importTitle, 'open load file öffnen laden'),
+      run: () => fileInput.current?.click(),
+    },
+    {
+      ...text('export', (m) => m.app.topBar.exportTitle, 'save download file speichern'),
+      run: handleExport,
+    },
+    {
+      ...text(
+        'theme',
+        (m) => (theme === 'dark' ? m.app.topBar.lightTheme : m.app.topBar.darkTheme),
+        'colour mode farbe',
+      ),
+      run: toggleTheme,
+    },
+    {
+      ...text(
+        'language',
+        (m) => (locale === 'de' ? m.common.search.inEnglish : m.common.search.inGerman),
+        'language sprache english deutsch',
+      ),
+      run: () => setLocale(locale === 'de' ? 'en' : 'de'),
+    },
+    {
+      ...text('reset', (m) => m.app.topBar.reset, 'delete empty leeren'),
+      run: () => handleReset(),
+    },
+  ];
 
   const handleReset = () => {
     if (window.confirm(t.app.topBar.resetConfirm)) {
@@ -191,6 +270,7 @@ export function TopBar({
           {tab('change', t.app.topBar.change, GitCompareArrows)}
         </div>
 
+        <SearchButton actions={actions} />
         <div className="flex items-center gap-0.5">
           <div className="mx-1">
             <Segmented

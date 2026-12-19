@@ -810,6 +810,11 @@ Clusters imported before have to be imported once more.
 2. ✅ **Storage on some servers** (`nodes` of an extra storage, `storage.mainNodes`): local and ZFS storages name their servers. Capacity, parts, failures, the diagram, the documents and the setup steps (`pvesm set … --nodes`) follow; moving a storage to other servers is named as not planned.
 3. ✅ **Port checks for every server** (`ports` on a rule): where servers differ, each kind of server is checked, the worst answer counts, and the finding names the servers.
 
+**v1.37: search** (2026-12-20): one field in the top bar, ⌘K or Ctrl+K, over settings, sections, guests, plan steps, the guide and the actions of the app.
+
+1. ✅ `engine/searchFields.ts` lists every setting with its label and related words; a test compares it with the `field` marks in the wizard. Both languages always match, one typing error is forgiven when nothing matches as typed.
+2. ✅ A result opens its page, unfolds the section and highlights the field. A setting the plan does not use says so and opens the choice it depends on.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

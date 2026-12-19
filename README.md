@@ -22,6 +22,7 @@ the server room) and can be installed as an app.
 
 - **Wizard** in four steps — cluster & quorum, networking, storage, backup & operations — with a
   **live topology diagram** that highlights what the current step changes.
+- **Search** (⌘K or Ctrl+K) over every setting, guest, plan step and action, in German and English
 - **Import a running cluster:** a read-only script collects the setup of all servers into one file;
   the app makes a project of it, with networks, storage, backup and guests, and lists what it could
   not match and what no server can tell. The health check then finds gaps on it, such as guests
