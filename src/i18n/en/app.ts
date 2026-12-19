@@ -9,6 +9,13 @@ export const app = {
     disclaimer:
       'StrataProx comes with no warranty. Check every generated command before you run it: you use the plans at your own risk.',
   },
+  disclaimer: {
+    title: 'StrataProx is under heavy development. No warranty; use it at your own risk.',
+    data: 'You may lose data: projects are stored only in this browser, and an update can change how. Export them as JSON regularly.',
+    commands:
+      'Generated commands, scripts and configs can contain mistakes. Read them, try them on a test system first, and have a working backup of your servers.',
+    ok: 'Understood',
+  },
   welcome: {
     title: 'New here?',
     before: 'Adjust the defaults step by step, or',

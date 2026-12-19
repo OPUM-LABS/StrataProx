@@ -33,6 +33,7 @@ import { projectLibrary } from './store/projectLibrary.ts';
 import { BACKUP_KEY, projectStore, useProject } from './store/projectStore.ts';
 
 const WELCOME_KEY = `${STORAGE_PREFIX}:welcome`;
+const DISCLAIMER_KEY = `${STORAGE_PREFIX}:disclaimer`;
 
 const STEP_COMPONENTS: Record<WizardStep, () => React.JSX.Element> = {
   servers: ServersStep,
@@ -54,6 +55,9 @@ export default function App() {
   const [libraryError, setLibraryError] = useState<string | null>(null);
   const [welcomeDismissed, setWelcomeDismissed] = useState(
     () => localStorage.getItem(WELCOME_KEY) === 'dismissed',
+  );
+  const [disclaimerSeen, setDisclaimerSeen] = useState(
+    () => localStorage.getItem(DISCLAIMER_KEY) === 'seen',
   );
   const pristine = useProject((s) => s.config.meta.createdAt === s.config.meta.updatedAt);
   const dismissWelcome = () => {
@@ -147,6 +151,21 @@ export default function App() {
           )}
 
           <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-4 outline-none">
+            {!disclaimerSeen && (
+              <Banner tone="warning" title={t.app.disclaimer.title}>
+                <p>{t.app.disclaimer.data}</p>
+                <p className="mt-1">{t.app.disclaimer.commands}</p>
+                <Button
+                  className="mt-2"
+                  onClick={() => {
+                    localStorage.setItem(DISCLAIMER_KEY, 'seen');
+                    setDisclaimerSeen(true);
+                  }}
+                >
+                  {t.app.disclaimer.ok}
+                </Button>
+              </Banner>
+            )}
             {pristine && !welcomeDismissed && route.view === 'wizard' && (
               <Banner tone="info" title={t.app.welcome.title} onDismiss={dismissWelcome}>
                 <span className="mt-1 mb-2 flex flex-wrap gap-2">

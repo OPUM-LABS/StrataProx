@@ -8,6 +8,14 @@ Everything runs in your browser. No backend, no accounts: projects are stored in
 can be exported/imported as JSON. After the first visit it also opens without a network (on site, in
 the server room) and can be installed as an app.
 
+> [!WARNING]
+> **StrataProx is under heavy development.** It comes without any warranty; use it at your own risk.
+>
+> - **You may lose data:** an update can change how projects are stored, and clearing the browser's
+>   data deletes them. Export your projects as JSON regularly.
+> - **Check before you run:** generated commands, scripts and configs can contain mistakes. Read them,
+>   try them on a test system first, and have a working backup of your servers.
+
 **Live:** https://opum-labs.github.io/StrataProx/
 
 ## Features
@@ -96,3 +104,18 @@ src/
 StrataProx produces planning aids and templates. Always review generated configuration against the
 official [Proxmox VE documentation](https://pve.proxmox.com/pve-docs/) before applying it to
 production systems.
+
+## License
+
+Copyright (C) 2026 Michel Perrin, [@OPUM-Labs](https://github.com/OPUM-LABS)
+
+StrataProx is free software: you can redistribute it and/or modify it under the terms of the GNU
+General Public License, version 3, as published by the Free Software Foundation. It is distributed
+**without any warranty**. The full text is in [LICENSE](LICENSE).
+
+**What you create with it is yours.** As an additional permission under section 7 of the license,
+the plans, documents, configurations, commands and scripts that StrataProx generates for you may be
+used, changed and shared under any terms, even where they contain text from StrataProx.
+
+The bundled fonts (IBM Plex Sans, JetBrains Mono) are under the SIL Open Font License 1.1; the
+packages keep their own licenses (MIT, ISC).

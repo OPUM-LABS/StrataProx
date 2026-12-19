@@ -11,6 +11,13 @@ export const app: Translation<typeof en> = {
     disclaimer:
       'StrataProx kommt ohne Gewährleistung. Prüfe jeden erzeugten Befehl, bevor du ihn ausführst: du nutzt die Pläne auf eigenes Risiko.',
   },
+  disclaimer: {
+    title: 'StrataProx ist mitten in der Entwicklung. Keine Gewähr, Nutzung auf eigenes Risiko.',
+    data: 'Daten können verloren gehen: Projekte liegen nur in diesem Browser, und ein Update kann ändern, wie. Exportiere sie regelmässig als JSON.',
+    commands:
+      'Erzeugte Befehle, Skripte und Konfigurationen können Fehler enthalten. Lies sie durch, probiere sie zuerst auf einem Testsystem aus und halte ein funktionierendes Backup deiner Server bereit.',
+    ok: 'Verstanden',
+  },
   welcome: {
     title: 'Neu hier?',
     before: 'Die Vorgaben Schritt für Schritt anpassen oder',
