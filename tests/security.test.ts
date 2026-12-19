@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { buildChangePlan, diffProjects } from '../src/engine/changePlan.ts';
+import { summaryFacts } from '../src/engine/summaryFacts.ts';
 import { generateChecklist } from '../src/engine/checklistGenerator.ts';
 import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
@@ -98,9 +101,147 @@ describe('only-root rule', () => {
       admins: [],
       realm: 'pve',
       adminSources: [],
+      sshKeysOnly: false,
+      syslogServer: '',
+      certificate: 'self-signed',
+      osdEncryption: false,
     });
     // A project saved with item 3 only (admin sources, no admins yet).
     const partial = { ...createDefaultConfig(), security: { adminSources: ['10.0.0.0/8'] } };
     expect(ProjectConfigSchema.parse(partial).security.realm).toBe('pve');
+  });
+});
+
+describe('hardening', () => {
+  const ids = (c: ProjectConfig) => generateChecklist(c, planNetwork(c)).map((s) => s.id);
+  const rules = (c: ProjectConfig) =>
+    evaluate(c)
+      .findings.map((f) => `${f.ruleId}:${f.severity}`)
+      .join(' ');
+  const change = (before: ProjectConfig, target: ProjectConfig) =>
+    buildChangePlan(target, { name: 't', startedAt: '2026-01-01T00:00:00.000Z', before });
+
+  it('plans nothing that is not chosen', () => {
+    const plan = ids(cleanConfig());
+    for (const id of ['security.ssh', 'security.syslog', 'security.certificate'])
+      expect(plan).not.toContain(id);
+    expect(step(cleanConfig(), 'storage.ceph-osd').commands).not.toContain('--encrypted');
+  });
+
+  it('tests the key before passwords go, and keeps root with a key for the cluster', () => {
+    const lines = step(
+      cleanConfig({ security: { sshKeysOnly: true } }),
+      'security.ssh',
+    ).commands!.split('\n');
+    expect(lines[0]).toContain('ssh-copy-id root@10.10.10.11');
+    expect(lines[1]).toContain('BatchMode=yes');
+    expect(lines[2]).toContain('PermitRootLogin prohibit-password');
+    // A broken file must never be loaded.
+    expect(lines[2]).toMatch(/sshd -t && systemctl reload ssh/);
+  });
+
+  it('sends the logs to the given server', () => {
+    const c = cleanConfig({ security: { syslogServer: '10.10.10.8' } });
+    expect(step(c, 'security.syslog').commands).toContain('target="10.10.10.8" port="514"');
+    expect(SecuritySchema.safeParse({ adminSources: [], syslogServer: 'x"; rm' }).success).toBe(
+      false,
+    );
+  });
+
+  it('orders or uploads a certificate for the full name of each server', () => {
+    const at = (certificate: 'acme' | 'custom') =>
+      step(cleanConfig({ security: { certificate } }), 'security.certificate').commands!;
+    expect(at('acme')).toContain('--acmedomain0 "$(hostname -f),plugin=dns1"');
+    expect(at('custom')).toContain('pvenode cert set');
+    expect(at('custom')).not.toContain('acme');
+  });
+
+  it('writes shell lines bash accepts', () => {
+    const c = cleanConfig({
+      security: { sshKeysOnly: true, syslogServer: '10.10.10.8', certificate: 'acme' },
+    });
+    for (const id of ['security.ssh', 'security.syslog', 'security.certificate', 'security.pbs']) {
+      const cmds = step(c, id).commands!.replace(/<([A-Z-]+)>/g, '$1');
+      expect(spawnSync('bash', ['-n'], { input: cmds }).stderr.toString(), id).toBe('');
+    }
+  });
+
+  it('encrypts new OSDs wherever they are created', () => {
+    const c = cleanConfig({ security: { osdEncryption: true } });
+    expect(step(c, 'storage.ceph-osd').commands).toContain('/dev/<disk> --encrypted 1');
+    const more = structuredClone(c);
+    more.cluster.nodeCount = 4;
+    const osd = JSON.stringify(change(c, more)).match(/pveceph osd create \/dev\/<disk>[^#]*/g)!;
+    expect(osd.length).toBeGreaterThan(0);
+    for (const line of osd) expect(line).toContain('--encrypted 1');
+    // Existing disks are not converted in place: named, not planned.
+    expect(diffProjects(cleanConfig(), c).unplanned).toContain('osdEncryption');
+  });
+
+  it('checks that the cluster cannot delete its backups, only with PBS', () => {
+    expect(step(cleanConfig(), 'security.pbs').commands).toContain("'pve@pbs!cluster'");
+    expect(step(cleanConfig({ backup: { pbsPlacement: 'vm' } }), 'security.pbs').detail).toContain(
+      'VM in the cluster',
+    );
+    expect(ids(cleanConfig({ backup: { solution: 'veeam' } }))).not.toContain('security.pbs');
+  });
+
+  it('switches settings on and off on a running cluster, and secures an added server', () => {
+    const on = cleanConfig({
+      security: { sshKeysOnly: true, syslogServer: '10.10.10.8', certificate: 'acme' },
+    });
+    const steps = (p: ReturnType<typeof change>) => p.change.map((s) => s.id);
+    expect(steps(change(cleanConfig(), on))).toEqual([
+      'change.update.security.ssh',
+      'change.update.security.syslog',
+      'change.update.security.certificate',
+    ]);
+    expect(steps(change(on, cleanConfig()))).toEqual([
+      'change.setting.sshOff',
+      'change.setting.syslogOff',
+      'change.setting.acmeOff',
+      'change.setting.certificateOff',
+    ]);
+    const more = structuredClone(on);
+    more.cluster.nodeCount = 4;
+    more.cluster.qdevice = 'none';
+    const secure = change(on, more).change.find((s) => s.id === 'change.add.pve4.security')!;
+    for (const part of ['sshd -t', '10.10.10.8', 'acme cert order'])
+      expect(secure.commands).toContain(part);
+  });
+
+  it('moves the logs to another server with lines that work on their own', () => {
+    const at = (syslogServer: string) => cleanConfig({ security: { syslogServer } });
+    const s = change(at('10.10.10.8'), at('10.10.10.9')).change[0]!;
+    expect(s.commands).toMatch(/^printf .*10\.10\.10\.9.*systemctl restart rsyslog/);
+  });
+
+  it('judges encryption, admin sources, the domain and SSH', () => {
+    expect(rules(cleanConfig())).toContain('security.ssh-passwords:info');
+    expect(rules(cleanConfig({ security: { sshKeysOnly: true } }))).not.toContain('security.');
+    expect(rules(cleanConfig({ backup: { encrypt: false } }))).toContain(
+      'backup.unencrypted:warning',
+    );
+    expect(rules(cleanConfig({ backup: { encrypt: false, offsiteCopy: false } }))).toContain(
+      'backup.unencrypted:info',
+    );
+    const from = (s: string) => rules(cleanConfig({ security: { adminSources: [s] } }));
+    expect(from('0.0.0.0/0')).toContain('security.wide-sources:warning');
+    expect(from('10.0.0.0/16')).not.toContain('wide-sources');
+    expect(from('192.0.2.7')).not.toContain('wide-sources');
+    const acme = (domain: string) =>
+      rules(
+        cleanConfig({ security: { certificate: 'acme' }, network: { addressing: { domain } } }),
+      );
+    expect(acme('home.arpa')).toContain('security.acme-domain:warning');
+    expect(acme('pve.firma.ch')).not.toContain('acme-domain');
+  });
+
+  it('names the security in the summary', () => {
+    const c = cleanConfig({ security: { sshKeysOnly: true } });
+    const facts = summaryFacts(c, planNetwork(c)).flatMap((g) => g.facts);
+    expect(facts.find(([l]) => l === 'Security')?.[1]).toBe(
+      'encrypted backups, SSH with keys only',
+    );
   });
 });

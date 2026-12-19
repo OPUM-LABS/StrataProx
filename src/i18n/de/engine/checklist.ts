@@ -257,6 +257,8 @@ export const checklist: Translation<typeof en> = {
     mgrComment: '# auf mindestens zwei Knoten',
   },
   'storage.ceph-osd': {
+    encrypted:
+      'Jede OSD ist verschlüsselt; Cephs Monitore halten die Schlüssel. Gehen alle Monitore verloren, sind auch die Daten verloren.',
     title: 'OSDs und den VM-Pool anlegen',
     detailUniform: (osds: number, replicas: number) =>
       `${osds} ${osds === 1 ? 'OSD' : 'OSDs'} pro Knoten, eines pro Daten-Disk, auf jedem Knoten dasselbe Layout. Pool size=${replicas}/min_size=2 mit der Failure-Domain "host"; die Placement Groups verwaltet der PG-Autoscaler.`,
@@ -581,6 +583,43 @@ export const checklist: Translation<typeof en> = {
     detail: (sources, byDefault, cluster) =>
       `Die Datei unten enthält ein IP-Set pro Netz und die Ports, die jedes braucht${cluster ? ' (API und SSH zwischen den Servern, Corosync, Migration, Ceph wo geplant)' : ''}. GUI und SSH bleiben erreichbar von ${sources}${byDefault ? ' (dem Management-Netz; andere Admin-Quellen im Wizard, Schritt 4)' : ''}. Sie wird mit enable: 0 geschrieben, es ändert sich also noch nichts; die Etappe „Betreiben“ schaltet sie ein.`,
     statusComment: '# Status: disabled',
+  },
+  'security.ssh': {
+    title: 'SSH nur mit Schlüsseln erlauben (jeder Server)',
+    detail: (cluster) =>
+      `Zuerst den SSH-Schlüssel jedes Admins auf die Server bringen und testen; erst dann die Passwörter abschalten, mit einer zweiten offenen Sitzung. root bleibt mit Schlüssel erlaubt${cluster ? ', weil sich die Server so untereinander erreichen (Migration, Replikation, Konsolen); die Schlüssel gelten im ganzen Cluster, ein Server genügt also zum Kopieren' : ''}. Klappt eine Anmeldung nicht, nimmt die Konsole des Servers weiterhin das Passwort.`,
+    copy: '# vom Computer jedes Admins, mit dem eigenen Schlüssel',
+    tryKey: '# muss den Hostnamen zeigen, ohne nach dem root-Passwort zu fragen',
+    apply: '# auf jedem Server',
+    check: '# passwordauthentication no; permitrootlogin without-password oder prohibit-password',
+  },
+  'security.syslog': {
+    title: 'Logs an den Log-Server senden (jeder Server)',
+    detail: (server) =>
+      `Jeder Server sendet eine Kopie seines Logs über TCP 514 an ${server}, auch Anmeldungen und gestartete Aufgaben, und behält sie in einer Warteschlange, solange der Log-Server fehlt. Der Log-Server muss das annehmen und sollte kein Gast dieses Clusters sein. Die Zeilen sind unverschlüsselt unterwegs: das Management-Netz verwenden.`,
+    journal: '# auf jedem Server: das Journal an rsyslog weitergeben',
+    forward: '# auf jedem Server',
+    test: '# auf jedem Server: die Zeile muss beim Log-Server ankommen',
+  },
+  'security.certificate': {
+    title: 'Vertrauenswürdiges Zertifikat für die Weboberfläche (jeder Server)',
+    detailAcme:
+      'Let’s Encrypt prüft die Domain über einen DNS-Eintrag, die Server müssen also nicht aus dem Internet erreichbar sein. Konto und DNS-Plugin werden einmal eingerichtet, das Zertifikat wird auf jedem Server bestellt und erneuert sich selbst. Servernamen in Zertifikaten sind öffentlich.',
+    detailCustom:
+      'Ein Zertifikat für den vollen Namen jedes Servers ausstellen lassen, mit der ganzen Kette in der Datei. Beide Dateien nach /root auf diesem Server kopieren, installieren und den Schlüssel dort löschen. Das Ablaufdatum notieren: Nichts erneuert es.',
+    account: '# einmal, auf einem Server; fragt nach Verzeichnis und Bedingungen von Let’s Encrypt',
+    plugin: '# einmal; die Datei enthält den API-Zugriff auf das DNS, danach löschen',
+    order: '# auf jedem Server',
+    upload: '# auf jedem Server',
+    check: '# Aussteller und Ablaufdatum',
+  },
+  'security.pbs': {
+    title: 'Die Backups vor dem Cluster schützen',
+    detail: (vm, offsite) =>
+      `Wer den Cluster übernimmt, darf die Backups nicht löschen können. Das Token des Clusters darf nur schreiben; aufgeräumt wird auf dem Backup-Server. Dem Backup-Server eigene Admin-Konten und Passwörter geben, nicht auf dem Cluster gespeichert, mit zweitem Faktor${offsite ? ', und dem externen Backup-Server nochmals andere' : ''}.${vm ? ' Dieser Backup-Server ist eine VM im Cluster, ein Cluster-Admin kann ihn also samt Inhalt löschen: Davor schützt nur eine Kopie ausserhalb des Clusters.' : ''}`,
+    onPbs: '# auf dem Proxmox Backup Server',
+    permissions: '# muss Datastore.Backup zeigen, aber weder Datastore.Prune noch Datastore.Modify',
+    others: '# niemand sonst mit mehr Rechten als nötig',
   },
   'alerts.target': {
     title: 'Benachrichtigungen einrichten',

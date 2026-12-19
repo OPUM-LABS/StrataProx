@@ -378,6 +378,7 @@ export const wizard: Translation<typeof en> = {
       operate: 'Wartung',
       alerts: 'Benachrichtigungen',
       admins: 'Admin-Zugriff',
+      security: 'Sicherheit',
     },
     questions: {
       servers: 'Wie viele Proxmox-Server?',
@@ -394,6 +395,7 @@ export const wizard: Translation<typeof en> = {
       operate: 'Wie oft wird er gepflegt?',
       alerts: 'Wer erfährt von Ausfällen?',
       admins: 'Wer verwaltet ihn, und von wo?',
+      security: 'Wie wird der Zugriff abgesichert?',
       compute: 'Wie viel passt auf die Server?',
       licensing: 'Welche Proxmox-Subskription, und was kostet sie?',
     },
@@ -615,6 +617,35 @@ export const wizard: Translation<typeof en> = {
     adminSources: 'Admin-Quellen',
     adminSourcesHint: (management) =>
       `Adressen oder Subnetze, die GUI und SSH erreichen dürfen, sobald die Firewall an ist, durch Kommas getrennt. Leer: das Management-Netz${management ? ` (${management})` : ''}.`,
+    sshLabel: 'SSH nur mit Schlüsseln',
+    sshDescription:
+      'Passwörter funktionieren für SSH nicht mehr und lassen sich so nicht erraten. Die Server nutzen untereinander weiter ihre eigenen Schlüssel.',
+    osdEncryptLabel: 'Ceph-Disks verschlüsseln',
+    osdEncryptDescription:
+      'Eine ersetzte oder gestohlene Disk lässt sich nicht lesen. Die Schlüssel liegen auf den Monitoren, ein ganzer gestohlener Server ist also nicht abgedeckt. Kostet etwas CPU.',
+    diskEncryptionZfs:
+      'Für ZFS gibt es hier keine Disk-Verschlüsselung: Proxmox nennt sie experimentell, mit bekannten Problemen bei Replikation und Snapshots. Selbstverschlüsselnde Disks sind eine Alternative.',
+    diskEncryptionShared:
+      'Die Disk-Verschlüsselung stellst du am SAN oder NAS selbst ein; Proxmox sieht sie nicht.',
+    certificate: 'Zertifikat der Weboberfläche',
+    certificates: {
+      'self-signed': {
+        label: 'Das von Proxmox',
+        description: 'Funktioniert sofort; der Browser warnt.',
+      },
+      acme: {
+        label: 'Let’s Encrypt',
+        description:
+          'Vertrauenswürdig und automatisch erneuert. Braucht eine öffentliche Domain und API-Zugriff auf deren DNS.',
+      },
+      custom: {
+        label: 'Eigene CA',
+        description: 'Von der CA deiner Firma; du erneuerst es.',
+      },
+    },
+    syslog: 'Log-Server',
+    syslogHint:
+      'IPv4-Adresse, optional. Bekommt eine Kopie der Logs jedes Servers (Syslog, TCP 514), damit ein Eindringling die Spuren nicht löschen kann.',
     featuresTitle: 'Optionale Workloads & Funktionen',
     gpuLabel: 'GPU- / PCIe-Passthrough',
     gpuDescription:

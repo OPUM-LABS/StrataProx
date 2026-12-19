@@ -8,7 +8,7 @@ import { cephCapacity, describeHosts, formatTb, pct } from './cephCapacity.ts';
 import { computeSizing, formatGb, formatRatio, formatShare, VCPU_NOTE } from './computeSizing.ts';
 import type { ExtraStorage, ProjectConfig } from '../model/schema.ts';
 import { describeZfs, storageCapacity } from './storageCapacity.ts';
-import { contentOf } from '../model/extraStorage.ts';
+import { hasCeph, contentOf } from '../model/extraStorage.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { storageNetwork } from './switchFailure.ts';
 
@@ -43,6 +43,15 @@ export function summaryFacts(
     backup.features.gpuPassthrough && v.gpuPassthrough,
     backup.features.nestedVirt && v.nestedVirt,
     backup.features.vlanAwareBridges && v.vlanAwareBridges,
+  ].filter(Boolean);
+  const sec = config.security;
+  const security = [
+    d.usesPbs && backup.encrypt && v.backupsEncrypted,
+    sec.osdEncryption && hasCeph(config) && v.osdsEncrypted,
+    sec.sshKeysOnly && v.sshKeys,
+    sec.syslogServer && v.syslog(sec.syslogServer),
+    sec.certificate === 'acme' && v.certAcme,
+    sec.certificate === 'custom' && v.certCustom,
   ].filter(Boolean);
 
   return [
@@ -163,6 +172,7 @@ export function summaryFacts(
               : v.no,
         ],
         [L.features, features.join(', ') || v.none],
+        [L.security, security.join(', ') || v.none],
       ],
     },
   ];

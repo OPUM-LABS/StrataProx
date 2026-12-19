@@ -39,6 +39,7 @@ function sample(
       config.meta.name = title;
       // Samples show good practice: named admins rather than root alone.
       config.security.admins = ['alice', 'bob'];
+      config.security.sshKeysOnly = true;
       patch(config);
       const riskAcceptances: Record<string, RiskAcceptance> = {};
       for (const f of evaluate(config).findings) {
@@ -300,6 +301,8 @@ export const SAMPLES: Sample[] = [
         backup: 'b',
         qdevice: 'c',
       };
+      c.security.syslogServer = '10.10.10.8';
+      c.security.certificate = 'custom';
       c.backup.offsiteCopy = true;
       c.backup.repository = 'enterprise';
       c.backup.pbsSubscription = 'community';

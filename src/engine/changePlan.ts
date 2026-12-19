@@ -20,6 +20,7 @@ import { MAX_NODES, type Change, type ProjectConfig, type Repair } from '../mode
 import type { WizardStep } from '../lib/hashNav.ts';
 import { CEPH_MIN_SIZE, osdLayout } from './cephCapacity.ts';
 import { diffSettings, type SettingArea, type UnplannedSetting } from './settingsChange.ts';
+import { osdFlags, RSYSLOG_FILE, serverHardening, SSHD_FILE } from './hardening.ts';
 import { NOTIFY_TARGET } from './notifications.ts';
 import { CEPH_POOL } from './clusterScript.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
@@ -430,7 +431,7 @@ export function buildChangePlan(
             t.osd.title(item.host),
             detail,
             more > 0 || !item.same
-              ? [`pveceph osd create /dev/<disk>   ${t.osd.create}`]
+              ? [`pveceph osd create /dev/<disk>${osdFlags(target)}   ${t.osd.create}`]
               : [
                   `ceph osd ls-tree ${item.host}   ${r.osdList}`,
                   `ceph osd out <ID>   ${r.osdOut}`,
@@ -629,6 +630,22 @@ export function buildChangePlan(
         return step(id, 'backup', x.encryptionOff.title, x.encryptionOff.detail, [
           `cp /etc/pve/priv/storage/pbs1.enc /root/pbs1.enc   ${x.encryptionOff.copy}`,
           'pvesm set pbs1 --delete encryption-key',
+        ]);
+      case 'sshOff':
+        return step(id, 'security', x.sshOff.title, x.sshOff.detail, [
+          `rm ${SSHD_FILE} && sshd -t && systemctl reload ssh   ${x.onEvery}`,
+        ]);
+      case 'syslogOff':
+        return step(id, 'security', x.syslogOff.title, x.syslogOff.detail, [
+          `rm ${RSYSLOG_FILE} && systemctl restart rsyslog   ${x.onEvery}`,
+        ]);
+      case 'acmeOff':
+        return step(id, 'security', x.acmeOff.title, x.acmeOff.detail, [
+          `pvenode config set --delete acmedomain0   ${x.onEvery}`,
+        ]);
+      case 'certificateOff':
+        return step(id, 'security', x.certificateOff.title, x.certificateOff.detail, [
+          `pvenode cert delete 1   ${x.onEvery}`,
         ]);
     }
   }
@@ -1195,6 +1212,18 @@ export function buildChangePlan(
     const viaIp = roleIp(plan, 'management', via) ?? via.fqdn;
     const prepare = step(`change.add.${h}.prepare`, 'prep', a.prepareTitle(h), a.prepareDetail(h));
     const rows = hostPorts(switchPortPlan(target, plan), h);
+    // Security the cluster already has; what is new in this change has a step for every server.
+    const was = before.security;
+    const now = target.security;
+    const secure = serverHardening(
+      {
+        ...now,
+        sshKeysOnly: now.sshKeysOnly && was.sshKeysOnly,
+        syslogServer: now.syslogServer === was.syslogServer ? now.syslogServer : '',
+        certificate: now.certificate === was.certificate ? now.certificate : 'self-signed',
+      },
+      { ...ct['security.ssh'], ...ct['security.syslog'], ...ct['security.certificate'] },
+    );
     if (rows) {
       prepare.commands = switchPortTables(rows, ct['prep.switches'].ports);
       prepare.listing = { title: a.portsTitle(h), download: `strataprox-ports-${h}.txt` };
@@ -1204,6 +1233,9 @@ export function buildChangePlan(
       step(`change.add.${h}`, 'cluster', a.title(h), a.detail(h, via.hostname), [
         `pvecm add ${viaIp}${links(plan, n)}   ${a.join(via.hostname)}`,
       ]),
+      ...(secure.length
+        ? [step(`change.add.${h}.security`, 'security', a.secureTitle(h), a.secureDetail, secure)]
+        : []),
     ];
   }
 
@@ -1228,7 +1260,7 @@ export function buildChangePlan(
           `pveceph osd destroy <ID> --cleanup   ${x.osdDestroy}`,
           x.swap,
           `ls -l /dev/disk/by-id/   ${x.newDisk}`,
-          `pveceph osd create /dev/<disk>   ${x.osdCreate}`,
+          `pveceph osd create /dev/<disk>${osdFlags(target)}   ${x.osdCreate}`,
           `ceph -s   ${t.cephAdd.watch}`,
         ]),
       ];
@@ -2032,7 +2064,7 @@ export function buildChangePlan(
           c.onHost(h.hostname),
           `pveceph install --repository ${repo}`,
           ...(h.index <= 3 && monsBefore < h.index ? [`pveceph mon create   ${c.mon}`] : []),
-          `pveceph osd create /dev/<disk>   ${c.osd(layout.osdsPerNode, `${layout.osdSizeTb} TB`)}`,
+          `pveceph osd create /dev/<disk>${osdFlags(target)}   ${c.osd(layout.osdsPerNode, `${layout.osdSizeTb} TB`)}`,
         ];
       }),
       c.anyServer,

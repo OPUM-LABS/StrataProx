@@ -75,6 +75,6 @@ export const clusterScript: Translation<typeof en> = {
     later: 'Noch von dir zu tun (braucht ein Geheimnis):',
     done: 'Fertig. Die passenden Schritte im StrataProx-Plan abhaken.',
     manual:
-      'Weiterhin von Hand (siehe Plan): QDevice, HA-Ressourcen für deine VMs, Replikationsjobs, gemeinsamer Speicher, Backup-Speicher und -Jobs, 2FA und das Einschalten der Firewall (Etappe Betreiben).',
+      'Weiterhin von Hand (siehe Plan): QDevice, HA-Ressourcen für deine VMs, Replikationsjobs, gemeinsamer Speicher, Backup-Speicher und -Jobs, 2FA, die weiteren Sicherheitsschritte und das Einschalten der Firewall (Etappe Betreiben).',
   },
 };

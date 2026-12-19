@@ -22,11 +22,22 @@ export type SettingArea =
   | 'pbsOff'
   | 'veeamOff'
   | 'offsiteOff'
-  | 'encryptionOff';
+  | 'encryptionOff'
+  | 'sshOff'
+  | 'syslogOff'
+  | 'acmeOff'
+  | 'certificateOff';
 
 /** Differences that are work on the hardware or a new installation: named, not planned. */
 export type UnplannedSetting =
-  'bootDisk' | 'oob' | 'pbsPlacement' | 'hostUplinks' | 'storageAddress' | 'rooms' | 'cephExtra';
+  | 'bootDisk'
+  | 'osdEncryption'
+  | 'oob'
+  | 'pbsPlacement'
+  | 'hostUplinks'
+  | 'storageAddress'
+  | 'rooms'
+  | 'cephExtra';
 
 const usesSharedStorage = (c: ProjectConfig) =>
   c.storage.primary === 'shared-block' || c.storage.primary === 'shared-file';
@@ -62,6 +73,17 @@ export function diffSettings(
   if (was.usesVeeam && !now.usesVeeam) changes.push('veeamOff');
   if (was.hasBackup && now.hasBackup && b.offsiteCopy && !a.offsiteCopy) changes.push('offsiteOff');
   if (was.usesPbs && now.usesPbs && b.encrypt && !a.encrypt) changes.push('encryptionOff');
+
+  const had = before.security;
+  const sec = after.security;
+  if (had.sshKeysOnly && !sec.sshKeysOnly) changes.push('sshOff');
+  if (had.syslogServer && !sec.syslogServer) changes.push('syslogOff');
+  // Otherwise the renewal would put the old certificate back.
+  if (had.certificate === 'acme' && sec.certificate !== 'acme') changes.push('acmeOff');
+  if (had.certificate !== 'self-signed' && sec.certificate === 'self-signed')
+    changes.push('certificateOff');
+  if (hasCeph(before) && hasCeph(after) && had.osdEncryption !== sec.osdEncryption)
+    unplanned.push('osdEncryption');
 
   // With new servers the choice may be meant for them alone; they are installed with it.
   if (before.storage.bootDisk !== after.storage.bootDisk && now.nodeCount <= was.nodeCount)

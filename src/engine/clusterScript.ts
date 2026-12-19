@@ -1,3 +1,4 @@
+import { osdFlags } from './hardening.ts';
 import { cephStorage, hasCeph } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -447,7 +448,7 @@ export function renderClusterScript(
       `    ${msg(m.osdSkipped)}`,
       '    return 0',
       '  fi',
-      '  run "$node" pveceph osd create "/dev/$dev"',
+      `  run "$node" pveceph osd create "/dev/$dev"${osdFlags(config)}`,
       '}',
       ...osds.map((o) =>
         [

@@ -382,6 +382,7 @@ export const wizard = {
       operate: 'Maintenance',
       alerts: 'Notifications',
       admins: 'Admin access',
+      security: 'Security',
     },
     questions: {
       servers: 'How many Proxmox servers?',
@@ -398,6 +399,7 @@ export const wizard = {
       operate: 'How often is it looked after?',
       alerts: 'Who hears about failures?',
       admins: 'Who manages it, and from where?',
+      security: 'How is access hardened?',
       compute: 'How much fits on the servers?',
       licensing: 'Which Proxmox subscription, and what does it cost?',
     },
@@ -607,6 +609,32 @@ export const wizard = {
     adminSources: 'Admin sources',
     adminSourcesHint: (management: string) =>
       `Addresses or subnets allowed to reach the GUI and SSH once the firewall is on, separated by commas. Empty: the management network${management ? ` (${management})` : ''}.`,
+    sshLabel: 'SSH with keys only',
+    sshDescription:
+      'Passwords no longer work for SSH, so they cannot be guessed. The servers keep using their own keys among each other.',
+    osdEncryptLabel: 'Encrypt the Ceph disks',
+    osdEncryptDescription:
+      'A disk that is replaced or stolen cannot be read. The keys are on the monitors, so a whole stolen server is not covered. Costs some CPU.',
+    diskEncryptionZfs:
+      'Disk encryption is not offered for ZFS: Proxmox calls it experimental, with known problems in replication and snapshots. Self-encrypting disks are an alternative.',
+    diskEncryptionShared:
+      'Disk encryption is set on the SAN or NAS itself; Proxmox does not see it.',
+    certificate: 'Certificate of the web interface',
+    certificates: {
+      'self-signed': { label: 'Proxmox’s own', description: 'Works at once; the browser warns.' },
+      acme: {
+        label: 'Let’s Encrypt',
+        description:
+          'Trusted and renewed automatically. Needs a public domain and API access to its DNS.',
+      },
+      custom: {
+        label: 'Your own CA',
+        description: 'From your company’s certificate authority; you renew it.',
+      },
+    },
+    syslog: 'Log server',
+    syslogHint:
+      'IPv4 address, optional. Gets a copy of every server’s log (syslog, TCP 514), so an intruder cannot erase the traces.',
     featuresTitle: 'Optional workloads & features',
     gpuLabel: 'GPU / PCIe passthrough',
     gpuDescription:

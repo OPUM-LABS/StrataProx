@@ -3,6 +3,7 @@ import {
   DEFAULT_NOTIFICATIONS,
   DEFAULT_REPORT,
   DEFAULT_ROOMS,
+  DEFAULT_SECURITY,
   type ProjectData,
 } from '../model/schema.ts';
 
@@ -58,6 +59,11 @@ export async function encodeShare(
   };
   for (const [key, value] of Object.entries(untouched))
     if (JSON.stringify(config[key]) === JSON.stringify(value)) delete config[key];
+  // The admin sources have no default of their own and always stay.
+  const security = config.security as Record<string, unknown>;
+  for (const [key, value] of Object.entries(DEFAULT_SECURITY))
+    if (key !== 'adminSources' && JSON.stringify(security[key]) === JSON.stringify(value))
+      delete security[key];
   const json = JSON.stringify(file);
   const packed = await pipe(new TextEncoder().encode(json), new CompressionStream('deflate-raw'));
   return `${VERSION}.${toBase64Url(packed)}`;

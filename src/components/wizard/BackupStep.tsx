@@ -3,6 +3,7 @@ import { backupHosts, backupSwitch } from '../../engine/switchFailure.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
+import { hasCeph } from '../../model/extraStorage.ts';
 import { NotificationsSchema, SecuritySchema } from '../../model/schema.ts';
 import { Field } from '../ui/Field.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
@@ -20,6 +21,7 @@ const splitList = (s: string) => s.split(/[\s,;]+/).filter(Boolean);
 const parseSources = zodParser(SecuritySchema.shape.adminSources, splitList);
 const parseAdmins = zodParser(SecuritySchema.shape.admins, splitList);
 const parseRealm = zodParser(SecuritySchema.shape.realm);
+const parseSyslog = zodParser(SecuritySchema.shape.syslogServer);
 const parseMailto = zodParser(NotificationsSchema.shape.mailto);
 
 export function BackupStep() {
@@ -261,6 +263,57 @@ export function BackupStep() {
               format={(v) => v.join(', ')}
               onCommit={(adminSources) => updateSecurity({ adminSources })}
               placeholder={management}
+              mono
+            />
+          )}
+        </Field>
+      </FormSection>
+
+      <FormSection id="security" title={g.titles.security} question={g.questions.security}>
+        <Toggle
+          field="security.sshKeysOnly"
+          label={b.sshLabel}
+          description={b.sshDescription}
+          checked={security.sshKeysOnly}
+          onChange={(sshKeysOnly) => updateSecurity({ sshKeysOnly })}
+        />
+        {hasCeph(config) ? (
+          <Toggle
+            field="security.osdEncryption"
+            label={b.osdEncryptLabel}
+            description={b.osdEncryptDescription}
+            checked={security.osdEncryption}
+            onChange={(osdEncryption) => updateSecurity({ osdEncryption })}
+          />
+        ) : (
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            {config.storage.primary === 'zfs-replication'
+              ? b.diskEncryptionZfs
+              : b.diskEncryptionShared}
+          </p>
+        )}
+        <Segmented
+          field="security.certificate"
+          label={b.certificate}
+          variant="cards"
+          columns={3}
+          value={security.certificate}
+          onChange={(certificate) => updateSecurity({ certificate })}
+          options={(['self-signed', 'acme', 'custom'] as const).map((v) => ({
+            value: v,
+            label: b.certificates[v].label,
+            description: b.certificates[v].description,
+          }))}
+        />
+        <Field label={b.syslog} hint={b.syslogHint} field="security.syslogServer">
+          {(id, hint) => (
+            <ValidatedInput
+              id={id}
+              describedBy={hint}
+              value={security.syslogServer}
+              parse={parseSyslog}
+              onCommit={(syslogServer) => updateSecurity({ syslogServer })}
+              className="max-w-80"
               mono
             />
           )}

@@ -102,4 +102,30 @@ export const backup: Translation<typeof en> = {
     detail:
       'Die Proxmox-VE-Benachrichtigungen decken Cephs Zustand nicht ab, und Cephs Alerts-Modul kann nur mailen. Mit Gotify oder einem Webhook Ceph wöchentlich prüfen (Etappe „Betreiben“) oder Ceph zusätzlich einen SMTP-Server geben.',
   },
+  'backup.unencrypted': {
+    label: 'Backups sind verschlüsselt',
+    title: 'Die Backups sind nicht verschlüsselt',
+    detail:
+      'Wer an den Backup-Server oder seine Disks kommt, kann die Daten jedes Gasts lesen. Verschlüsselt wird auf den Servern, das kostet wenig; der Schlüssel gehört in den Tresor.',
+    detailOffsite:
+      'Die Backups verlassen auch das Gebäude unverschlüsselt. Wer an eine der Kopien kommt, kann die Daten jedes Gasts lesen. Verschlüsselt wird auf den Servern, das kostet wenig; der Schlüssel gehört in den Tresor.',
+  },
+  'security.wide-sources': {
+    label: 'Wenige Netze erreichen GUI und SSH',
+    title: (nets) => `Sehr weite Admin-Quellen: ${nets}`,
+    detail:
+      'Die Firewall lässt über 65 000 Adressen an GUI und SSH, sie schützt sie also kaum. Das Management-Netz, ein VPN oder einzelne Admin-Computer angeben.',
+  },
+  'security.acme-domain': {
+    label: 'Let’s Encrypt kann die Domain prüfen',
+    title: (domain) => `Kein Let’s-Encrypt-Zertifikat für ${domain}`,
+    detail:
+      'Let’s Encrypt stellt nur Zertifikate für öffentliche Domains aus, die es prüfen kann. Für die Servernamen eine eigene Domain verwenden (Netzwerk, IP-Plan) oder ein Zertifikat der eigenen CA.',
+  },
+  'security.ssh-passwords': {
+    label: 'SSH nur mit Schlüsseln',
+    title: 'SSH nimmt Passwörter an',
+    detail:
+      'Proxmox VE lässt root per SSH mit Passwort anmelden, und das lässt sich erraten oder stehlen. Nur mit Schlüsseln geht das nicht mehr; der Cluster funktioniert weiter.',
+  },
 };

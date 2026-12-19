@@ -49,6 +49,9 @@ export const change: Translation<typeof en> = {
       'Der einzelne Server wird das erste Mitglied eines Clusters. Seine Gäste bleiben, wo sie sind; die Server, die beitreten, dürfen keine Gäste haben.',
   },
   addServer: {
+    secureTitle: (host) => `${host} wie die anderen Server absichern`,
+    secureDetail:
+      'Die Sicherheitseinstellungen, die der Cluster schon hat, für den neuen Server. Jede Zeile auf ihm ausführen; die SSH-Schlüssel der Admins kamen mit dem Cluster.',
     prepareTitle: (host) => `${host} vorbereiten`,
     prepareDetail: (host) =>
       `${host} wie unten verkabeln (seine Zeilen aus dem Switch-Port-Plan), Proxmox VE mit seiner Antwortdatei installieren (Etappe Vorbereiten) und sein Setup-Skript anwenden (Etappe Pro Server). Er tritt dem Cluster leer bei: keine Gäste darauf.`,
@@ -373,6 +376,25 @@ export const change: Translation<typeof en> = {
       'In der GUI unter Server → Updates → Repositories die Enterprise-Repositories aktivieren und die No-Subscription-Repositories deaktivieren, auch für Ceph, falls im Einsatz.',
     toNoSubscription:
       'In der GUI unter Server → Updates → Repositories prüfen, dass nur die No-Subscription-Repositories aktiv sind.',
+    onEvery: '# auf jedem Server',
+    sshOff: {
+      title: 'SSH mit Passwort wieder erlauben',
+      detail:
+        'Die Einstellung von Proxmox VE gilt wieder: root kann sich per SSH mit Passwort anmelden.',
+    },
+    syslogOff: {
+      title: 'Logs nicht mehr senden',
+      detail: 'Ab jetzt liegen die Logs nur noch auf den Servern selbst.',
+    },
+    acmeOff: {
+      title: 'Let’s-Encrypt-Erneuerung stoppen',
+      detail: 'Sonst würde die nächste Erneuerung das alte Zertifikat zurückbringen.',
+    },
+    certificateOff: {
+      title: 'Zurück zum Zertifikat von Proxmox VE',
+      detail:
+        'Die Weboberfläche verwendet wieder ihr eigenes Zertifikat, und Browser warnen davor.',
+    },
     haOff: {
       title: 'Hochverfügbarkeit ausschalten',
       detail:
@@ -680,6 +702,8 @@ export const change: Translation<typeof en> = {
     },
   },
   unplanned: {
+    osdEncryption:
+      'Die Verschlüsselung der Ceph-Disks: Eine OSD wird beim Anlegen verschlüsselt. Neue OSDs folgen dem Ziel; bestehende einzeln ersetzen, mit „Eine ausgefallene Disk ersetzen“, und dazwischen auf HEALTH_OK warten.',
     bootDisk:
       'Die Boot-Disks der Server: Ein anderer Aufbau bedeutet, den Server neu zu installieren. Einen Server nach dem anderen, mit „Einen ausgefallenen Server ersetzen“.',
     oob: 'Das Out-of-Band-Management (wie die BMCs angeschlossen sind): Das sind Verkabelung und Einstellungen an den BMCs. Einen Server nach dem anderen ändern und seine Fernkonsole testen, bevor der nächste folgt.',

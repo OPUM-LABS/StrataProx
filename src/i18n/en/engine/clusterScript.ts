@@ -76,6 +76,6 @@ export const clusterScript = {
     later: 'Still to do by you (needs a secret):',
     done: 'Done. Tick the matching steps in the StrataProx plan.',
     manual:
-      'Still by hand (see the plan): QDevice, HA resources for your VMs, replication jobs, shared storage, the backup storage and jobs, 2FA, and switching the firewall on (Operate stage).',
+      'Still by hand (see the plan): QDevice, HA resources for your VMs, replication jobs, shared storage, the backup storage and jobs, 2FA, the other security steps, and switching the firewall on (Operate stage).',
   },
 };

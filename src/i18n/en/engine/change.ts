@@ -50,6 +50,9 @@ export const change = {
       'The single server becomes the first member of a cluster. Its guests stay where they are; the servers that join must have no guests.',
   },
   addServer: {
+    secureTitle: (host: string) => `Secure ${host} like the other servers`,
+    secureDetail:
+      'The security settings the cluster already has, for the new server. Run every line on it; the SSH keys of the admins came with the cluster.',
     prepareTitle: (host: string) => `Prepare ${host}`,
     prepareDetail: (host: string) =>
       `Cable ${host} as below (its rows of the switch port plan), install Proxmox VE with its answer file (Prepare stage) and apply its setup script (Per server stage). It joins the cluster empty: no guests on it.`,
@@ -371,6 +374,23 @@ export const change = {
       'In the GUI under Server → Updates → Repositories, enable the enterprise repositories and disable the no-subscription ones, also for Ceph if it is used.',
     toNoSubscription:
       'In the GUI under Server → Updates → Repositories, check that only the no-subscription repositories are enabled.',
+    onEvery: '# on every server',
+    sshOff: {
+      title: 'Allow SSH with passwords again',
+      detail: 'The setting of Proxmox VE comes back: root can sign in over SSH with a password.',
+    },
+    syslogOff: {
+      title: 'Stop sending the logs',
+      detail: 'From now on the logs are only on the servers themselves.',
+    },
+    acmeOff: {
+      title: 'Stop the Let’s Encrypt renewal',
+      detail: 'Otherwise the next renewal would put the old certificate back.',
+    },
+    certificateOff: {
+      title: 'Back to the certificate of Proxmox VE',
+      detail: 'The web interface uses its own certificate again, and browsers warn about it.',
+    },
     haOff: {
       title: 'Switch off high availability',
       detail:
@@ -685,6 +705,8 @@ export const change = {
     },
   },
   unplanned: {
+    osdEncryption:
+      'The encryption of the Ceph disks: an OSD is encrypted when it is created. New OSDs follow the target; existing ones are replaced one at a time, with “Replace a failed disk”, waiting for HEALTH_OK in between.',
     bootDisk:
       'The boot disks of the servers: another layout means installing the server again. Do it one server at a time with “Replace a failed server”.',
     oob: 'Out-of-band management (how the BMCs are connected): it is cabling and settings on the BMCs. Change one server at a time, and test its remote console before the next.',

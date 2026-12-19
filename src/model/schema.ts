@@ -755,9 +755,25 @@ export const SecuritySchema = z.object({
       }),
     )
     .max(32),
+  /** SSH takes keys only; root stays allowed with a key, which the cluster needs itself. */
+  sshKeysOnly: z.boolean().default(false),
+  /** IPv4 of a log server that gets a copy of every server's log; empty = none. */
+  syslogServer: DeviceAddressSchema.default(''),
+  /** Certificate of the GUI: Proxmox's own, Let's Encrypt over DNS, or the company's CA. */
+  certificate: z.enum(['self-signed', 'acme', 'custom']).default('self-signed'),
+  /** New Ceph OSDs are encrypted; the keys are kept by the Ceph monitors. */
+  osdEncryption: z.boolean().default(false),
 });
 export type SecurityConfig = z.infer<typeof SecuritySchema>;
-export const DEFAULT_SECURITY: SecurityConfig = { admins: [], realm: 'pve', adminSources: [] };
+export const DEFAULT_SECURITY: SecurityConfig = {
+  admins: [],
+  realm: 'pve',
+  adminSources: [],
+  sshKeysOnly: false,
+  syslogServer: '',
+  certificate: 'self-signed',
+  osdEncryption: false,
+};
 
 /** Who is told about failures, and how (v1.7 item 6). */
 export const NotificationsSchema = z.object({

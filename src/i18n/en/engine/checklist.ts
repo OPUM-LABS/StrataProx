@@ -260,6 +260,8 @@ export const checklist = {
     mgrComment: '# on at least two nodes',
   },
   'storage.ceph-osd': {
+    encrypted:
+      'Each OSD is encrypted; Ceph’s monitors hold the keys. If all monitors are lost, so is the data.',
     title: 'Create OSDs and the VM pool',
     detailUniform: (osds: number, replicas: number) =>
       `${osds} OSD${osds === 1 ? '' : 's'} per node, one per data disk, same layout on every node. Pool size=${replicas}/min_size=2 with the "host" failure domain; let the PG autoscaler manage placement groups.`,
@@ -584,6 +586,43 @@ export const checklist = {
     detail: (sources: string, byDefault: boolean, cluster: boolean) =>
       `The file below holds an IP set per network and the ports each needs${cluster ? ' (API and SSH between the servers, Corosync, migration, Ceph where planned)' : ''}. The GUI and SSH stay reachable from ${sources}${byDefault ? ' (the management network; set other admin sources in the wizard, step 4)' : ''}. It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.`,
     statusComment: '# Status: disabled',
+  },
+  'security.ssh': {
+    title: 'Allow SSH with keys only (every server)',
+    detail: (cluster: boolean) =>
+      `First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key${cluster ? ', because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough' : ''}. If a login fails, the console of the server still takes the password.`,
+    copy: '# from the computer of each admin, with their own key',
+    tryKey: '# must show the host name without asking for the root password',
+    apply: '# on every server',
+    check: '# passwordauthentication no; permitrootlogin without-password or prohibit-password',
+  },
+  'security.syslog': {
+    title: 'Send the logs to the log server (every server)',
+    detail: (server: string) =>
+      `Every server sends a copy of its log to ${server} over TCP 514, sign-ins and started tasks included, and keeps it in a queue while the log server is away. The log server has to accept this and should not be a guest of this cluster. The lines travel unencrypted: use the management network.`,
+    journal: '# on every server: hand the journal to rsyslog',
+    forward: '# on every server',
+    test: '# on every server: the line must arrive at the log server',
+  },
+  'security.certificate': {
+    title: 'Trusted certificate for the web interface (every server)',
+    detailAcme:
+      'Let’s Encrypt checks the domain through a DNS record, so the servers need not be reachable from the internet. Account and DNS plugin are set up once, the certificate is ordered on every server and renews itself. Server names in certificates are public.',
+    detailCustom:
+      'Have a certificate issued for the full name of every server, with the whole chain in the file. Copy both files to /root on that server, install them, then delete the key there. Note the expiry date: nothing renews it.',
+    account: '# once, on one server; asks for the directory and the terms of Let’s Encrypt',
+    plugin: '# once; the file holds the API access to the DNS, delete it afterwards',
+    order: '# on every server',
+    upload: '# on every server',
+    check: '# issuer and expiry date',
+  },
+  'security.pbs': {
+    title: 'Keep the backups out of reach of the cluster',
+    detail: (vm: boolean, offsite: boolean) =>
+      `Someone who takes over the cluster must not be able to delete the backups. The token of the cluster may only write; pruning runs on the backup server. Give the backup server admin accounts and passwords of its own, not stored on the cluster, with a second factor${offsite ? ', and the offsite backup server different ones again' : ''}.${vm ? ' This backup server is a VM in the cluster, so a cluster admin can delete it with everything on it: only a copy outside the cluster protects against that.' : ''}`,
+    onPbs: '# on the Proxmox Backup Server',
+    permissions: '# must show Datastore.Backup, but neither Datastore.Prune nor Datastore.Modify',
+    others: '# nobody else with more rights than needed',
   },
   'alerts.target': {
     title: 'Set up the notifications',

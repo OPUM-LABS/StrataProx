@@ -119,6 +119,12 @@ function randomConfig(seed: number): ProjectConfig {
     },
   });
   c.security.admins = chance(0.6) ? ['alice', 'bob'] : [];
+  Object.assign(c.security, {
+    sshKeysOnly: chance(0.5),
+    syslogServer: chance(0.4) ? pick(['10.10.10.8', '10.10.10.9']) : '',
+    certificate: pick(['self-signed', 'acme', 'custom']),
+    osdEncryption: chance(0.4),
+  });
   c.notifications.channel = pick(['smtp', 'gotify', 'webhook', 'none'] as const);
   if (chance(0.5))
     Object.assign(c.rooms, {

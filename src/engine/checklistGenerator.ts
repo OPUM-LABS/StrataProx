@@ -28,6 +28,7 @@ import { describeZfs, zpoolCreate } from './storageCapacity.ts';
 import { SDN_ZONE_LABEL, renderSdnCommands } from './sdnGenerator.ts';
 import { failoverTests } from './failoverTests.ts';
 import { firewallPlan } from './firewall.ts';
+import { ACME_PLUGIN, certificateLines, osdFlags, sshLines, syslogLines } from './hardening.ts';
 import { NOTIFY_TARGET, alertAddress } from './notifications.ts';
 import { backupSize, keepOptions } from './backupSize.ts';
 import { switchPortPlan, switchPortTables } from './switchPortPlan.ts';
@@ -522,6 +523,9 @@ const STEPS: StepDef[] = [
         pool.content.join(',') === 'images,rootdir'
           ? ''
           : `\npvesm set ${pool.id} --content ${pool.content.join(',')}`;
+      const detail = cap.uniform
+        ? t.detailUniform(ceph.osdsPerNode, ceph.replicas)
+        : t.detailMixed(x.num(describeHosts(cap, x.locale)), ceph.replicas);
       const perNode = cap.uniform
         ? t.repeatComment(ceph.osdsPerNode)
         : cap.hosts
@@ -531,10 +535,8 @@ const STEPS: StepDef[] = [
             .join('\n');
       return {
         title: t.title,
-        detail: cap.uniform
-          ? t.detailUniform(ceph.osdsPerNode, ceph.replicas)
-          : t.detailMixed(x.num(describeHosts(cap, x.locale)), ceph.replicas),
-        commands: `ceph-volume lvm zap /dev/<disk> --destroy   ${t.zapComment}\npveceph osd create /dev/<disk>\n${perNode}\npveceph pool create ${pool.id} --size ${ceph.replicas} --min_size 2 --add_storages${poolContent}\nceph -s   ${t.healthComment}\nceph df   ${t.dfComment}`,
+        detail: x.c.security.osdEncryption ? `${detail} ${t.encrypted}` : detail,
+        commands: `ceph-volume lvm zap /dev/<disk> --destroy   ${t.zapComment}\npveceph osd create /dev/<disk>${osdFlags(x.c)}\n${perNode}\npveceph pool create ${pool.id} --size ${ceph.replicas} --min_size 2 --add_storages${poolContent}\nceph -s   ${t.healthComment}\nceph df   ${t.dfComment}`,
       };
     },
   },
@@ -1043,6 +1045,80 @@ const STEPS: StepDef[] = [
         title: t.title,
         detail: t.detail(fw.adminSources.join(', '), fw.adminDefault, x.d.isCluster),
         commands: `pve-firewall status   ${t.statusComment}`,
+      };
+    },
+  },
+
+  {
+    id: 'security.ssh',
+    phase: 'security',
+    when: (x) => x.c.security.sshKeysOnly,
+    build: (x) => {
+      const t = x.t['security.ssh'];
+      const ip = roleIp(x.plan, 'management', x.first) ?? x.first.fqdn;
+      return {
+        title: t.title,
+        detail: t.detail(x.d.isCluster),
+        commands: [
+          `ssh-copy-id root@${ip}   ${t.copy}`,
+          `ssh -o BatchMode=yes root@${ip} hostname   ${t.tryKey}`,
+          ...sshLines(t),
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'security.syslog',
+    phase: 'security',
+    when: (x) => x.c.security.syslogServer !== '',
+    build: (x) => {
+      const t = x.t['security.syslog'];
+      const { syslogServer } = x.c.security;
+      return {
+        title: t.title,
+        detail: t.detail(syslogServer),
+        commands: syslogLines(syslogServer, t).join('\n'),
+      };
+    },
+  },
+  {
+    id: 'security.certificate',
+    phase: 'security',
+    when: (x) => x.c.security.certificate !== 'self-signed',
+    build: (x) => {
+      const t = x.t['security.certificate'];
+      const { certificate } = x.c.security;
+      const acme = certificate === 'acme';
+      return {
+        title: t.title,
+        detail: acme ? t.detailAcme : t.detailCustom,
+        commands: [
+          ...(acme
+            ? [
+                `pvenode acme account register default <EMAIL>   ${t.account}`,
+                `pvenode acme plugin add dns ${ACME_PLUGIN} --api <DNS-PROVIDER> --data /root/dns-credentials   ${t.plugin}`,
+              ]
+            : []),
+          ...certificateLines(certificate, t),
+          `pvenode cert info   ${t.check}`,
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'security.pbs',
+    phase: 'security',
+    when: (x) => x.d.usesPbs,
+    build: (x) => {
+      const t = x.t['security.pbs'];
+      return {
+        title: t.title,
+        detail: t.detail(x.c.backup.pbsPlacement === 'vm', x.c.backup.offsiteCopy),
+        commands: [
+          t.onPbs,
+          `proxmox-backup-manager user permissions 'pve@pbs!cluster' --path /datastore/store1   ${t.permissions}`,
+          `proxmox-backup-manager acl list   ${t.others}`,
+        ].join('\n'),
       };
     },
   },

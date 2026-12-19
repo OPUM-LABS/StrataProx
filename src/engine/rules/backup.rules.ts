@@ -1,4 +1,5 @@
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
+import { isPrivateDomain, wideSources } from '../hardening.ts';
 import { backupSize, retentionSpan } from '../backupSize.ts';
 import { backupHosts, switchCount } from '../switchFailure.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
@@ -288,5 +289,76 @@ export const backupRules: Rule[] = [
           }
         : null;
     },
+  },
+  {
+    // Worse when the copy leaves the building or the network.
+    id: 'backup.unencrypted',
+    category: 'backup',
+    step: 'backup',
+    field: 'backup.encrypt',
+    docs: DOCS.pbsEncryption,
+    evaluate: ({ config, d, t }) => {
+      if (!d.usesPbs || config.backup.encrypt) return null;
+      const leaves = config.backup.offsiteCopy || config.backup.pbsPlacement === 'remote';
+      const r = t.backup['backup.unencrypted'];
+      return {
+        severity: leaves ? 'warning' : 'info',
+        title: r.title,
+        detail: leaves ? r.detailOffsite : r.detail,
+        inputs: { encrypt: false, leaves },
+      };
+    },
+  },
+  {
+    id: 'security.wide-sources',
+    category: 'operations',
+    step: 'backup',
+    field: 'security.adminSources',
+    docs: DOCS.firewallIpSets,
+    evaluate: ({ config, t }) => {
+      const wide = wideSources(config.security).join(', ');
+      return wide
+        ? {
+            severity: 'warning',
+            title: t.backup['security.wide-sources'].title(wide),
+            detail: t.backup['security.wide-sources'].detail,
+            inputs: { wide },
+          }
+        : null;
+    },
+  },
+  {
+    id: 'security.acme-domain',
+    category: 'operations',
+    step: 'backup',
+    field: 'security.certificate',
+    docs: DOCS.certificates,
+    evaluate: ({ config, t }) => {
+      const { domain } = config.network.addressing;
+      return config.security.certificate === 'acme' && isPrivateDomain(domain)
+        ? {
+            severity: 'warning',
+            title: t.backup['security.acme-domain'].title(domain),
+            detail: t.backup['security.acme-domain'].detail,
+            inputs: { domain },
+          }
+        : null;
+    },
+  },
+  {
+    id: 'security.ssh-passwords',
+    category: 'operations',
+    step: 'backup',
+    field: 'security.sshKeysOnly',
+    docs: DOCS.sshCluster,
+    evaluate: ({ config, t }) =>
+      config.security.sshKeysOnly
+        ? null
+        : {
+            severity: 'info',
+            title: t.backup['security.ssh-passwords'].title,
+            detail: t.backup['security.ssh-passwords'].detail,
+            inputs: {},
+          },
   },
 ];

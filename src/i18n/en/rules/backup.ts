@@ -100,4 +100,30 @@ export const backup = {
     detail:
       'The Proxmox VE notifications do not cover Ceph’s health, and Ceph’s alerts module can only mail. With Gotify or a webhook, check Ceph weekly (Operate stage) or give Ceph an SMTP server as well.',
   },
+  'backup.unencrypted': {
+    label: 'Backups are encrypted',
+    title: 'The backups are not encrypted',
+    detail:
+      'Whoever gets at the backup server or its disks can read the data of every guest. Encryption happens on the servers and costs little; the key belongs in the vault.',
+    detailOffsite:
+      'The backups also leave the building unencrypted. Whoever gets at either copy can read the data of every guest. Encryption happens on the servers and costs little; the key belongs in the vault.',
+  },
+  'security.wide-sources': {
+    label: 'Few networks reach the GUI and SSH',
+    title: (nets: string) => `Very wide admin sources: ${nets}`,
+    detail:
+      'The firewall lets more than 65,000 addresses reach the GUI and SSH, so it hardly protects them. Name the management network, a VPN or single admin computers.',
+  },
+  'security.acme-domain': {
+    label: 'Let’s Encrypt can check the domain',
+    title: (domain: string) => `No Let’s Encrypt certificate for ${domain}`,
+    detail:
+      'Let’s Encrypt only issues certificates for public domains it can check. Use a domain you own for the server names (Networking, IP plan), or a certificate of your own CA.',
+  },
+  'security.ssh-passwords': {
+    label: 'SSH with keys only',
+    title: 'SSH accepts passwords',
+    detail:
+      'Proxmox VE lets root sign in over SSH with a password, which can be guessed or stolen. With keys only, that is no longer possible; the cluster keeps working.',
+  },
 };

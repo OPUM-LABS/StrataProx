@@ -51,6 +51,7 @@ describe('change plan (v1.8 item 4)', () => {
     expect(p.change.map((s) => s.id)).toEqual([
       'change.add.pve4.prepare',
       'change.add.pve4',
+      'change.add.pve4.security',
       'change.ceph.pve4',
       'change.update.security.firewall',
     ]);
@@ -401,6 +402,7 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
       'change.repair.pve2.leave',
       'change.add.pve2.prepare',
       'change.add.pve2',
+      'change.add.pve2.security',
       'change.ceph.pve2',
     ]);
     const ceph = lineOrder(p.change[2]!.commands!);
@@ -413,7 +415,7 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
     expect(join).toMatch(/^pvecm add 10\.10\.10\.11 /);
     expect(join).toContain('pvecm updatecerts');
     // It ran a monitor: the new one gets one again.
-    expect(p.change[6]!.commands).toContain('pveceph mon create');
+    expect(p.change[7]!.commands).toContain('pveceph mon create');
     // The cluster is as planned: nothing to order, nothing new from the review.
     expect(p.order).toEqual([]);
     expect(p.rules.added).toEqual([]);
