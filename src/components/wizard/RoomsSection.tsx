@@ -58,7 +58,7 @@ export function RoomsSection() {
   const backupHere = backupRoom(config);
 
   return (
-    <FormSection title={c.title} description={c.description} terms={['room']}>
+    <FormSection id="rooms" title={c.title} description={c.description} terms={['room']}>
       <SubPanel title={c.namesTitle}>
         <PanelRow cols={2} note={c.namesHint}>
           {shown.map(({ room, key }, i) => {

@@ -74,6 +74,7 @@ export function NicNamesSection() {
 
   return (
     <FormSection
+      id="nic-names"
       field="network.nicNames"
       title={s.title}
       description={pve9 ? s.descriptionPve9 : s.descriptionPve8}

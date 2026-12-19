@@ -12,7 +12,7 @@ export function ModeQuestion() {
   const mode = useProject((s) => s.config.meta.mode);
   const updateMeta = useProject((s) => s.updateMeta);
   return (
-    <FormSection title={m.question} field="meta.mode">
+    <FormSection id="mode" title={m.question} field="meta.mode">
       <Segmented
         field="meta.mode"
         label={m.question}

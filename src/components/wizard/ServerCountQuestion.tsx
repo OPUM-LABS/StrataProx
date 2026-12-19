@@ -32,6 +32,7 @@ export function ServerCountQuestion() {
 
   return (
     <FormSection
+      id="servers"
       field="cluster.deployment"
       title={g.questions.servers}
       terms={isCluster ? ['quorum', 'qdevice'] : ['quorum']}

@@ -4,7 +4,7 @@ import { MESSAGES } from '../../i18n/messages.ts';
 import { SAMPLES } from '../../model/samples.ts';
 import { createDefaultProject } from '../../model/defaults.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
-import { advancedSummaries, railSummaries, stepOutcomes } from './outcomes.ts';
+import { railSummaries, stepOutcomes } from './outcomes.ts';
 
 const en = MESSAGES.en;
 const texts = (config: ProjectConfig) =>
@@ -53,7 +53,6 @@ describe('wizard outcomes', () => {
       for (const t of [MESSAGES.en, MESSAGES.de]) {
         const rail = railSummaries(config, plan, t);
         expect(Object.values(rail).every((line) => line.length > 0)).toBe(true);
-        expect(Object.values(advancedSummaries(config, t)).every((l) => l.length > 0)).toBe(true);
       }
     }
   });

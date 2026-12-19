@@ -3,7 +3,6 @@ import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { diffStorage } from '../src/engine/storageChange.ts';
 import { summaryFacts } from '../src/engine/summaryFacts.ts';
-import { advancedSummaries } from '../src/components/wizard/outcomes.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
 import { derive } from '../src/model/derive.ts';
 import { inactiveReason, type InactiveOption } from '../src/model/inactive.ts';
@@ -96,17 +95,5 @@ describe('options that do nothing, greyed out (v1.13 item 1)', () => {
     const after = structuredClone(before);
     after.storage.dedicatedStorageNetwork = !before.storage.dedicatedStorageNetwork;
     expect(diffStorage(before, after).unplanned).not.toContain('storageNetwork');
-  });
-
-  it('sums up the storage network as it takes effect', () => {
-    const sum = (patch: DeepPartial<ProjectConfig>) =>
-      advancedSummaries(cleanConfig(patch), MESSAGES.en).storage;
-    expect(sum(fc)).toBe('No storage traffic on the network');
-    expect(sum({ storage: { primary: 'ceph', storageTopology: 'full-mesh' } })).toBe(
-      'Storage on the full mesh',
-    );
-    expect(sum({ storage: { primary: 'ceph', dedicatedStorageNetwork: true } })).toBe(
-      'Dedicated storage network',
-    );
   });
 });

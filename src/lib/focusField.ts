@@ -1,3 +1,4 @@
+import { openSectionOf } from './sections.ts';
 import { toHash, type WizardStep } from './hashNav.ts';
 
 /**
@@ -40,7 +41,11 @@ export function goToField(
       if (attempts++ < 40) setTimeout(tryFocus, 25);
       return;
     }
-    // Open every fold around the field (e.g. a section inside "Advanced").
+    // Open every fold around the field: its section (shown on the next render), then details.
+    if (openSectionOf(el)) {
+      setTimeout(tryFocus, 0);
+      return;
+    }
     for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) {
       d.open = true;
     }
@@ -49,9 +54,10 @@ export function goToField(
     void el.offsetWidth; // restart the animation
     el.classList.add('field-flash');
     el.addEventListener('animationend', () => el.classList.remove('field-flash'), { once: true });
-    el.querySelector<HTMLElement>('input:not([type=hidden]), button, select, textarea')?.focus({
-      preventScroll: true,
-    });
+    // In a section's body, not the header button that folds it.
+    (el.querySelector('[data-section-body]') ?? el)
+      .querySelector<HTMLElement>('input:not([type=hidden]), button, select, textarea')
+      ?.focus({ preventScroll: true });
   };
   setTimeout(tryFocus, 0);
 }

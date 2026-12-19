@@ -13,7 +13,11 @@ export function ServersStep() {
       <ServerCountQuestion />
       <ModeQuestion />
       <BaseInstallSection />
-      <FormSection title={t.wizard.inventory.stepTitle} description={t.wizard.inventory.intro}>
+      <FormSection
+        id="inventory"
+        title={t.wizard.inventory.stepTitle}
+        description={t.wizard.inventory.intro}
+      >
         <CollectorPanel />
       </FormSection>
     </>

@@ -93,7 +93,7 @@ export const wizard = {
     colDns: 'DNS',
     colBoot: 'Boot disks',
     tableNote:
-      'Names and addresses come from Networking (advanced), boot disks from Storage. Change them there.',
+      'Names and addresses come from Networking, boot disks from Storage. Change them there.',
     keyboard: 'Keyboard layout',
     country: 'Country',
     countryHint: 'Two letters, e.g. ch, de, us.',
@@ -313,20 +313,6 @@ export const wizard = {
       bootSingle: 'single boot disk',
       noBackup: 'No backup',
       offsite: 'offsite copy',
-    },
-    advanced: {
-      network: (parts: string[]) => parts.join(' · '),
-      namesDefault: 'default interface names',
-      namesCustom: 'own interface names',
-      stackLinux: 'Linux bridges',
-      stackSdn: 'SDN',
-      jumbo: 'jumbo frames',
-      storageDedicated: 'Dedicated storage network',
-      storageShared: 'Storage on the VM network',
-      storageMesh: 'Storage on the full mesh',
-      storageOffNetwork: 'No storage traffic on the network',
-      backup: (repo: string, features: number) =>
-        `${repo} · ${features === 0 ? 'no extra features' : features === 1 ? '1 feature' : `${features} features`}`,
     },
     questions: {
       servers: 'How many Proxmox servers?',

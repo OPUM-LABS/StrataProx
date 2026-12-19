@@ -62,7 +62,13 @@ export const common: Translation<typeof en> = {
     sdn: 'SDN',
   },
   termAria: (term) => `Was ist ${term}?`,
-  advanced: 'Erweitert',
+  sections: {
+    list: (step) => `Abschnitte in ${step}`,
+    collapseAll: 'Alle einklappen',
+    expandAll: 'Alle ausklappen',
+    critical: 'Kritischer Befund in diesem Abschnitt',
+    warning: 'Warnung in diesem Abschnitt',
+  },
   stepOf: (n, total) => `Schritt ${n} von ${total}`,
   viewDeploymentPlan: 'Bereitstellungsplan anzeigen',
   labels: {

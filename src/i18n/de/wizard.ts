@@ -90,8 +90,7 @@ export const wizard: Translation<typeof en> = {
     colGateway: 'Gateway',
     colDns: 'DNS',
     colBoot: 'Boot-Disks',
-    tableNote:
-      'Namen und Adressen stammen aus Netzwerk (erweitert), Boot-Disks aus Speicher. Dort ändern.',
+    tableNote: 'Namen und Adressen stammen aus Netzwerk, Boot-Disks aus Speicher. Dort ändern.',
     keyboard: 'Tastaturlayout',
     country: 'Land',
     countryHint: 'Zwei Buchstaben, z. B. ch, de, us.',
@@ -311,20 +310,6 @@ export const wizard: Translation<typeof en> = {
       bootSingle: 'einzelne Boot-Disk',
       noBackup: 'Kein Backup',
       offsite: 'externe Kopie',
-    },
-    advanced: {
-      network: (parts) => parts.join(' · '),
-      namesDefault: 'Standard-Interfacenamen',
-      namesCustom: 'eigene Interfacenamen',
-      stackLinux: 'Linux-Bridges',
-      stackSdn: 'SDN',
-      jumbo: 'Jumbo Frames',
-      storageDedicated: 'Eigenes Speichernetzwerk',
-      storageShared: 'Speicher im VM-Netz',
-      storageMesh: 'Speicher im Full Mesh',
-      storageOffNetwork: 'Kein Speicherverkehr im Netz',
-      backup: (repo, features) =>
-        `${repo} · ${features === 0 ? 'keine Zusatzfunktionen' : features === 1 ? '1 Funktion' : `${features} Funktionen`}`,
     },
     questions: {
       servers: 'Wie viele Proxmox-Server?',

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
 import { isTwoSites, sanPortSpeed, usesHba } from '../../model/derive.ts';
@@ -34,8 +35,9 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 /**
  * Storages next to the main one (PLAN.md v1.13 item 3): an add button and one sub-panel per
  * storage, with its type, its Proxmox ID, the settings of its type and what it holds.
+ * `children`: settings these storages share.
  */
-export function ExtraStorageSection() {
+export function ExtraStorageSection({ children }: { children?: ReactNode }) {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updateStorage);
   const t = useT();
@@ -47,7 +49,7 @@ export function ExtraStorageSection() {
   const add = () => set([...extra, newExtraStorage(config, 'shared-file')]);
 
   return (
-    <FormSection title={x.title} field="storage.extra">
+    <FormSection id="extra-storage" title={x.title} field="storage.extra">
       <p className="text-sm text-slate-600 dark:text-slate-400">{x.intro}</p>
       {extra.length === 0 && <p className="text-sm text-slate-600 dark:text-slate-400">{x.none}</p>}
       {extra.map((entry, i) => (
@@ -69,6 +71,7 @@ export function ExtraStorageSection() {
         </Button>
         {!canAddExtra(config) && <InactiveNote text={x.max(MAX_EXTRA_STORAGES)} />}
       </div>
+      {children}
     </FormSection>
   );
 }

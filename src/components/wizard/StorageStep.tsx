@@ -32,7 +32,6 @@ const FAMILY_SWITCH: Record<SanProtocol, Record<'scsi' | 'nvme', SanProtocol>> =
   'nvme-fc': { scsi: 'fc', nvme: 'nvme-fc' },
 };
 import { Field } from '../ui/Field.tsx';
-import { Advanced } from '../ui/Advanced.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { OutcomeTags, Outcomes } from '../ui/Outcomes.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
@@ -83,7 +82,7 @@ export function StorageStep() {
   const t = useT();
   const s = t.storage.step;
   const g = t.wizard.guide;
-  const { outcomes, advanced } = useOutcomes();
+  const { outcomes } = useOutcomes();
   const off = useInactive();
   const labels = t.common.labels;
 
@@ -103,7 +102,7 @@ export function StorageStep() {
 
   return (
     <>
-      <FormSection title={g.questions.storage} terms={['ceph', 'zfsReplication']}>
+      <FormSection id="storage" title={g.questions.storage} terms={['ceph', 'zfsReplication']}>
         <Segmented
           field="storage.primary"
           label={s.primaryLabel}
@@ -269,10 +268,11 @@ export function StorageStep() {
 
       {ceph && <CephCapacitySection />}
 
-      <ExtraStorageSection />
-      {switched && !switched.includes('main-') && dualUplink}
+      <ExtraStorageSection>
+        {switched && !switched.includes('main-') && dualUplink}
+      </ExtraStorageSection>
 
-      <FormSection title={g.questions.boot} field="storage.bootDisk">
+      <FormSection id="boot" title={g.questions.boot} field="storage.bootDisk">
         <Segmented
           field="storage.bootDisk"
           label={s.bootLabel}
@@ -302,104 +302,106 @@ export function StorageStep() {
         <Outcomes items={outcomes.boot} />
       </FormSection>
 
-      <Advanced summary={advanced.storage}>
-        <FormSection title={s.networkTitle} terms={isCluster ? ['fullMesh', 'jumbo'] : ['jumbo']}>
-          <Toggle
-            field="storage.dedicatedStorageNetwork"
-            label={s.dedicatedLabel}
-            description={s.dedicatedDesc}
-            checked={storage.dedicatedStorageNetwork}
-            onChange={(dedicatedStorageNetwork) => update({ dedicatedStorageNetwork })}
-            inactive={off('storage.dedicatedStorageNetwork')}
+      <FormSection
+        id="storage-network"
+        title={s.networkTitle}
+        terms={isCluster ? ['fullMesh', 'jumbo'] : ['jumbo']}
+      >
+        <Toggle
+          field="storage.dedicatedStorageNetwork"
+          label={s.dedicatedLabel}
+          description={s.dedicatedDesc}
+          checked={storage.dedicatedStorageNetwork}
+          onChange={(dedicatedStorageNetwork) => update({ dedicatedStorageNetwork })}
+          inactive={off('storage.dedicatedStorageNetwork')}
+        />
+
+        {isCluster && (
+          <Segmented
+            field="storage.storageTopology"
+            label={s.topologyLabel}
+            variant="cards"
+            value={storage.storageTopology}
+            onChange={(storageTopology) => update({ storageTopology })}
+            inactive={off('storage.storageTopology')}
+            options={[
+              {
+                value: 'switched',
+                label: s.switched,
+                description: s.switchedDesc,
+              },
+              {
+                value: 'full-mesh',
+                label: s.fullMesh,
+                description: s.fullMeshDesc(nodeCount - 1),
+              },
+            ]}
           />
+        )}
 
-          {isCluster && (
-            <Segmented
-              field="storage.storageTopology"
-              label={s.topologyLabel}
-              variant="cards"
-              value={storage.storageTopology}
-              onChange={(storageTopology) => update({ storageTopology })}
-              inactive={off('storage.storageTopology')}
-              options={[
-                {
-                  value: 'switched',
-                  label: s.switched,
-                  description: s.switchedDesc,
-                },
-                {
-                  value: 'full-mesh',
-                  label: s.fullMesh,
-                  description: s.fullMeshDesc(nodeCount - 1),
-                },
-              ]}
-            />
-          )}
-
-          {isMesh && (
-            <SubPanel title={s.fullMesh}>
-              <PanelRow cols={1}>
-                <Segmented
-                  field="storage.meshMode"
-                  label={s.meshModeLabel}
-                  variant="cards"
-                  value={storage.meshMode}
-                  onChange={(meshMode) => update({ meshMode })}
-                  inactive={off('storage.meshMode')}
-                  options={[
-                    {
-                      value: 'frr-openfabric',
-                      label: labels.meshMode['frr-openfabric'],
-                      badge: s.recommended,
-                      description: s.meshModeDesc['frr-openfabric'],
-                    },
-                    {
-                      value: 'frr-ospf',
-                      label: labels.meshMode['frr-ospf'],
-                      description: s.meshModeDesc['frr-ospf'],
-                    },
-                    {
-                      value: 'routed-simple',
-                      label: labels.meshMode['routed-simple'],
-                      description: s.meshModeDesc['routed-simple'],
-                    },
-                    {
-                      value: 'broadcast-bond',
-                      label: labels.meshMode['broadcast-bond'],
-                      description: s.meshModeDesc['broadcast-bond'],
-                    },
-                  ]}
-                  columns={2}
-                />
-              </PanelRow>
-              <PanelRow cols={1}>
-                <div className="text-xs text-slate-600 dark:text-slate-400">
-                  <p className="font-medium text-slate-700 dark:text-slate-200">
-                    {s.meshCompareTitle}
-                  </p>
-                  <p className="mt-0.5">{s.meshCompare}</p>
-                </div>
-              </PanelRow>
-              <PanelRow cols={1}>
-                <Callout>
-                  {pveVersion === 9 ? (
-                    <>
-                      {s.pve9Before} <strong>{s.pve9Fabric}</strong> {s.pve9After}
-                    </>
-                  ) : (
-                    <>
-                      {s.pve8Install} <code>frr</code>
-                      {s.pve8Enable} <code>/etc/frr/daemons</code> {s.pve8Deploy}{' '}
-                      <code>/etc/frr/frr.conf</code> {s.pve8After}
-                    </>
-                  )}{' '}
-                  {s.corosyncOff}
-                </Callout>
-              </PanelRow>
-            </SubPanel>
-          )}
-        </FormSection>
-      </Advanced>
+        {isMesh && (
+          <SubPanel title={s.fullMesh}>
+            <PanelRow cols={1}>
+              <Segmented
+                field="storage.meshMode"
+                label={s.meshModeLabel}
+                variant="cards"
+                value={storage.meshMode}
+                onChange={(meshMode) => update({ meshMode })}
+                inactive={off('storage.meshMode')}
+                options={[
+                  {
+                    value: 'frr-openfabric',
+                    label: labels.meshMode['frr-openfabric'],
+                    badge: s.recommended,
+                    description: s.meshModeDesc['frr-openfabric'],
+                  },
+                  {
+                    value: 'frr-ospf',
+                    label: labels.meshMode['frr-ospf'],
+                    description: s.meshModeDesc['frr-ospf'],
+                  },
+                  {
+                    value: 'routed-simple',
+                    label: labels.meshMode['routed-simple'],
+                    description: s.meshModeDesc['routed-simple'],
+                  },
+                  {
+                    value: 'broadcast-bond',
+                    label: labels.meshMode['broadcast-bond'],
+                    description: s.meshModeDesc['broadcast-bond'],
+                  },
+                ]}
+                columns={2}
+              />
+            </PanelRow>
+            <PanelRow cols={1}>
+              <div className="text-xs text-slate-600 dark:text-slate-400">
+                <p className="font-medium text-slate-700 dark:text-slate-200">
+                  {s.meshCompareTitle}
+                </p>
+                <p className="mt-0.5">{s.meshCompare}</p>
+              </div>
+            </PanelRow>
+            <PanelRow cols={1}>
+              <Callout>
+                {pveVersion === 9 ? (
+                  <>
+                    {s.pve9Before} <strong>{s.pve9Fabric}</strong> {s.pve9After}
+                  </>
+                ) : (
+                  <>
+                    {s.pve8Install} <code>frr</code>
+                    {s.pve8Enable} <code>/etc/frr/daemons</code> {s.pve8Deploy}{' '}
+                    <code>/etc/frr/frr.conf</code> {s.pve8After}
+                  </>
+                )}{' '}
+                {s.corosyncOff}
+              </Callout>
+            </PanelRow>
+          </SubPanel>
+        )}
+      </FormSection>
     </>
   );
 }

@@ -143,7 +143,7 @@ export const storage = {
     label: 'Shared storage on both switches',
     title: (ids: string) => `${ids} hangs on one switch`,
     detail:
-      'If that switch fails, the storage is cut off and every VM disk on it stalls, although the servers still run. Cable the storage to both switches (Storage → Advanced → Shared storage on both switches).',
+      'If that switch fails, the storage is cut off and every VM disk on it stalls, although the servers still run. Cable the storage to both switches (Storage → “connected to”: pick both).',
   },
   'storage.metro-witness': {
     label: 'The mirrored arrays have a witness',

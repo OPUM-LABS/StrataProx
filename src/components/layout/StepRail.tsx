@@ -2,6 +2,7 @@ import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts'
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
+import { SectionList } from './SectionList.tsx';
 import { useSteps } from '../wizard/steps.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useOutcomes } from '../wizard/useOutcomes.ts';
@@ -28,7 +29,10 @@ export function StepRail({ current, onSelect }: StepRailProps) {
     id === 'servers' ? t.wizard.inventory.railRead(read, nodeCount) : rail[id];
   return (
     <nav aria-label={t.app.wizardSteps} className="print:hidden">
-      <ol ref={listRef} className="flex gap-1 overflow-x-auto lg:flex-col">
+      <ol
+        ref={listRef}
+        className="flex gap-1 overflow-x-auto lg:max-h-[calc(100vh-var(--header-h,4rem)-2rem)] lg:flex-col"
+      >
         {steps.map((step, i) => {
           const active = step.id === current;
           const Icon = step.icon;
@@ -87,6 +91,7 @@ export function StepRail({ current, onSelect }: StepRailProps) {
                   </span>
                 </span>
               </button>
+              {active && <SectionList label={t.common.steps[step.id].title} />}
             </li>
           );
         })}

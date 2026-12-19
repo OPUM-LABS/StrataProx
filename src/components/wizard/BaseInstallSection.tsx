@@ -37,7 +37,7 @@ export function BaseInstallSection() {
 
   return (
     <>
-      <FormSection title={s.question} field="install.done">
+      <FormSection id="install-done" title={s.question} field="install.done">
         <Segmented
           field="install.done"
           label={s.question}
@@ -52,7 +52,7 @@ export function BaseInstallSection() {
       </FormSection>
 
       {!i.done && (
-        <FormSection title={s.title} description={s.description}>
+        <FormSection id="install-plan" title={s.title} description={s.description}>
           {/* Focusable so the table can be scrolled with the keyboard on narrow screens. */}
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={s.tableCaption}>
             <table className="w-full min-w-[560px] text-sm">

@@ -67,7 +67,7 @@ export function SdnSection() {
   const s = t.wizard.sdn;
 
   return (
-    <FormSection field="network.sdn" title={s.title} description={s.description}>
+    <FormSection id="sdn" field="network.sdn" title={s.title} description={s.description}>
       <Segmented
         label={s.zoneType}
         variant="cards"

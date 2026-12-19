@@ -76,7 +76,14 @@ export const common = {
     sdn: 'SDN',
   },
   termAria: (term: string) => `What is ${term}?`,
-  advanced: 'Advanced',
+  /** The wizard's sections: the list in the step rail, folding, and a finding in one. */
+  sections: {
+    list: (step: string) => `Sections of ${step}`,
+    collapseAll: 'Collapse all',
+    expandAll: 'Expand all',
+    critical: 'Critical finding in this section',
+    warning: 'Warning in this section',
+  },
   stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
   viewDeploymentPlan: 'View deployment plan',
   /** Labels for enum values (mirrors src/model/labels.ts, which the exports keep in English). */

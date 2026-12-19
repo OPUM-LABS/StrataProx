@@ -144,7 +144,7 @@ export const storage: Translation<typeof en> = {
     label: 'Gemeinsamer Speicher an beiden Switches',
     title: (ids) => `${ids} hängt an einem Switch`,
     detail:
-      'Fällt dieser Switch aus, ist der Speicher abgeschnitten und jede VM-Disk darauf hängt, obwohl die Server weiterlaufen. Verkable den Speicher mit beiden Switches (Speicher → Erweitert → Gemeinsamer Speicher an beiden Switches).',
+      'Fällt dieser Switch aus, ist der Speicher abgeschnitten und jede VM-Disk darauf hängt, obwohl die Server weiterlaufen. Verkable den Speicher mit beiden Switches (Speicher → „angeschlossen an“: beide wählen).',
   },
   'storage.metro-witness': {
     label: 'Die gespiegelten Arrays haben einen Witness',

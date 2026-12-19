@@ -7,7 +7,6 @@ import { NotificationsSchema, SecuritySchema } from '../../model/schema.ts';
 import { Field } from '../ui/Field.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { useProject } from '../../store/projectStore.ts';
-import { Advanced } from '../ui/Advanced.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { OutcomeTags } from '../ui/Outcomes.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
@@ -44,13 +43,13 @@ export function BackupStep() {
   const t = useT();
   const b = t.wizard.backup;
   const g = t.wizard.guide;
-  const { outcomes, advanced } = useOutcomes();
+  const { outcomes } = useOutcomes();
   const solutionLabel = t.common.labels.backupSolution;
   const every = t.output.view.every;
 
   return (
     <>
-      <FormSection title={g.questions.backup} terms={['pbs', 'offsite']}>
+      <FormSection id="backup" title={g.questions.backup} terms={['pbs', 'offsite']}>
         <Segmented
           field="backup.solution"
           label={b.solution}
@@ -144,7 +143,7 @@ export function BackupStep() {
 
       {usesPbs && <BackupPlanSection />}
 
-      <FormSection title={g.questions.operate}>
+      <FormSection id="operate" title={g.questions.operate}>
         <Segmented
           field="operations.updateEvery"
           label={b.updateEvery}
@@ -171,7 +170,7 @@ export function BackupStep() {
         )}
       </FormSection>
 
-      <FormSection title={g.questions.alerts}>
+      <FormSection id="alerts" title={g.questions.alerts}>
         <Segmented
           field="notifications.channel"
           label={b.channel}
@@ -213,7 +212,7 @@ export function BackupStep() {
         )}
       </FormSection>
 
-      <FormSection title={g.questions.admins}>
+      <FormSection id="admins" title={g.questions.admins}>
         <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
           <Field label={b.admins} hint={b.adminsHint} field="security.admins">
             {(id, hint) => (
@@ -263,53 +262,51 @@ export function BackupStep() {
         </Field>
       </FormSection>
 
-      <Advanced summary={advanced.backup}>
-        <FormSection title={b.repoTitle}>
-          <Segmented
-            field="backup.repository"
-            label={b.repoLabel}
-            variant="cards"
-            value={backup.repository}
-            onChange={(repository) => update({ repository })}
-            options={[
-              {
-                value: 'enterprise',
-                label: b.enterpriseLabel,
-                description: b.enterpriseDescription,
-              },
-              {
-                value: 'no-subscription',
-                label: b.noSubLabel,
-                description: b.noSubDescription,
-              },
-            ]}
-          />
-        </FormSection>
+      <FormSection id="repository" title={b.repoTitle}>
+        <Segmented
+          field="backup.repository"
+          label={b.repoLabel}
+          variant="cards"
+          value={backup.repository}
+          onChange={(repository) => update({ repository })}
+          options={[
+            {
+              value: 'enterprise',
+              label: b.enterpriseLabel,
+              description: b.enterpriseDescription,
+            },
+            {
+              value: 'no-subscription',
+              label: b.noSubLabel,
+              description: b.noSubDescription,
+            },
+          ]}
+        />
+      </FormSection>
 
-        <FormSection title={b.featuresTitle}>
-          <Toggle
-            field="backup.features.gpuPassthrough"
-            label={b.gpuLabel}
-            description={b.gpuDescription}
-            checked={backup.features.gpuPassthrough}
-            onChange={(gpuPassthrough) => updateFeatures({ gpuPassthrough })}
-          />
-          <Toggle
-            field="backup.features.nestedVirt"
-            label={b.nestedLabel}
-            description={b.nestedDescription}
-            checked={backup.features.nestedVirt}
-            onChange={(nestedVirt) => updateFeatures({ nestedVirt })}
-          />
-          <Toggle
-            field="backup.features.vlanAwareBridges"
-            label={b.vlanAwareLabel}
-            description={b.vlanAwareDescription}
-            checked={backup.features.vlanAwareBridges}
-            onChange={(vlanAwareBridges) => updateFeatures({ vlanAwareBridges })}
-          />
-        </FormSection>
-      </Advanced>
+      <FormSection id="features" title={b.featuresTitle}>
+        <Toggle
+          field="backup.features.gpuPassthrough"
+          label={b.gpuLabel}
+          description={b.gpuDescription}
+          checked={backup.features.gpuPassthrough}
+          onChange={(gpuPassthrough) => updateFeatures({ gpuPassthrough })}
+        />
+        <Toggle
+          field="backup.features.nestedVirt"
+          label={b.nestedLabel}
+          description={b.nestedDescription}
+          checked={backup.features.nestedVirt}
+          onChange={(nestedVirt) => updateFeatures({ nestedVirt })}
+        />
+        <Toggle
+          field="backup.features.vlanAwareBridges"
+          label={b.vlanAwareLabel}
+          description={b.vlanAwareDescription}
+          checked={backup.features.vlanAwareBridges}
+          onChange={(vlanAwareBridges) => updateFeatures({ vlanAwareBridges })}
+        />
+      </FormSection>
     </>
   );
 }

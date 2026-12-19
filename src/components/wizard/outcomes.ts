@@ -12,15 +12,8 @@ import {
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
 import type { Messages } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
-import { nodesWithOwnNicNames } from '../../model/nicNames.ts';
 import type { ProjectConfig, TrafficRole } from '../../model/schema.ts';
 import type { Outcome } from '../ui/Outcomes.tsx';
-import {
-  dedicatedStorageInEffect,
-  fullMeshInEffect,
-  inactiveReason,
-  jumboInEffect,
-} from '../../model/inactive.ts';
 
 const STORAGE_ROLES: ReadonlySet<TrafficRole> = new Set(['storage', 'cephPublic', 'cephCluster']);
 
@@ -213,35 +206,5 @@ export function railSummaries(
       backup.solution === 'none'
         ? r.noBackup
         : join([t.common.labels.backupSolution[backup.solution], backup.offsiteCopy && r.offsite]),
-  };
-}
-
-/** The one-line summaries of the folded "Advanced" parts. */
-export function advancedSummaries(config: ProjectConfig, t: Messages) {
-  const a = t.wizard.guide.advanced;
-  const { network, backup } = config;
-  const customNames =
-    network.nicGroups.some((g) => g.names?.some((n) => n !== '')) ||
-    nodesWithOwnNicNames(config).length > 0;
-  const features = Object.values(backup.features).filter(Boolean).length;
-  return {
-    network: a.network([
-      customNames ? a.namesCustom : a.namesDefault,
-      network.stack === 'sdn' ? a.stackSdn : a.stackLinux,
-      ...(jumboInEffect(config) ? [a.jumbo] : []),
-    ]),
-    storage: fullMeshInEffect(config)
-      ? a.storageMesh
-      : inactiveReason(config, 'storage.dedicatedStorageNetwork')
-        ? a.storageOffNetwork
-        : dedicatedStorageInEffect(config)
-          ? a.storageDedicated
-          : a.storageShared,
-    backup: a.backup(
-      backup.repository === 'enterprise'
-        ? t.wizard.backup.enterpriseLabel
-        : t.wizard.backup.noSubLabel,
-      features,
-    ),
   };
 }

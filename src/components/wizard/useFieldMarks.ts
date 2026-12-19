@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react';
+import { updateSectionMarks } from '../../lib/sections.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 
 type Mark = 'critical' | 'warning';
@@ -34,6 +35,7 @@ export function useFieldMarks(root: RefObject<HTMLElement | null>): void {
           if (node.dataset.finding !== mark) node.dataset.finding = mark;
         } else if (node.dataset.finding) delete node.dataset.finding;
       }
+      updateSectionMarks(el);
     };
     apply();
     // Only added and removed nodes: the attributes set here do not trigger it again.
