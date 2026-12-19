@@ -699,6 +699,12 @@ Decisions:
 2. ✅ **Prerequisites.** _Done (2026-12-19):_ steps for the checksum, the Debian machine that builds the ISOs (no Windows or macOS version of the tool; WSL on Windows) and the USB sticks. Not tested in WSL yet.
 3. ✅ **Keyboard, country and time zone from the browser** for new projects ([`browserRegion.ts`](src/lib/browserRegion.ts)), and a button to take them over in existing ones.
 
+**v1.23: Naming conventions** (asked and done 2026-12-19).
+
+1. ✅ **One name pattern.** [`naming.ts`](src/model/naming.ts): `abc-pve-###`, `{type}` for the kind of device, `{room}` for the room, a first number, and names of their own for single servers. Servers are numbered across rooms. A plain prefix is stored as before, so older projects keep their names.
+2. ✅ **Device names** for switches, SAN, NAS, backup server and QDevice with `{type}` in the pattern: IP plan, switch port plan, out-of-band list, diagram, DNS step.
+3. ✅ **Existing servers**: the pattern, the leading zeros and the first number are read from the host names; a server that does not fit gets its own name. A name used twice is critical.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

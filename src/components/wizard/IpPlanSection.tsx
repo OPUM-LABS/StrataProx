@@ -25,8 +25,6 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 
 const A = NetworkSchema.shape.addressing.shape;
 const parseIp = zodParser(A.gateway);
-const parseDomain = zodParser(A.domain);
-const parsePrefix = zodParser(A.nodeNamePrefix);
 const parseSubnet = zodParser(VlanSchema.shape.subnet);
 const parseDevice = zodParser(DeviceAddressSchema);
 
@@ -79,34 +77,6 @@ export function IpPlanSection() {
 
       <SubPanel title={p.servers}>
         <PanelRow note={range && p.serverRange(range)}>
-          <Field
-            field="network.addressing.nodeNamePrefix"
-            label={n.hostnamePrefix}
-            hint={n.hostnamePrefixHint(`${a.nodeNamePrefix}1`, `${a.nodeNamePrefix}${count}`)}
-          >
-            {(id, hint) => (
-              <ValidatedInput
-                id={id}
-                describedBy={hint}
-                value={a.nodeNamePrefix}
-                parse={parsePrefix}
-                onCommit={(nodeNamePrefix) => updateAddressing({ nodeNamePrefix })}
-                mono
-              />
-            )}
-          </Field>
-          <Field label={n.dnsDomain} hint={n.dnsDomainHint} field="network.addressing.domain">
-            {(id, hint) => (
-              <ValidatedInput
-                id={id}
-                describedBy={hint}
-                value={a.domain}
-                parse={parseDomain}
-                onCommit={(domain) => updateAddressing({ domain })}
-                mono
-              />
-            )}
-          </Field>
           <Field
             field="network.addressing.firstHostId"
             label={n.firstHost}

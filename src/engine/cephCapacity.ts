@@ -1,3 +1,4 @@
+import { hostName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { CephMedia, OsdLayout, ProjectConfig } from '../model/schema.ts';
@@ -119,14 +120,13 @@ export function maxData(caps: number[], size: number): number {
 export function cephCapacity(config: ProjectConfig): CephCapacity {
   const ceph = config.storage.ceph;
   const n = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
-  const prefix = config.network.addressing.nodeNamePrefix;
   const size = ceph.replicas;
   const hosts: CephHost[] = Array.from({ length: n }, (_, i) => {
     const layout = osdLayout(config, i + 1);
     return {
       ...layout,
       node: i + 1,
-      hostname: `${prefix}${i + 1}`,
+      hostname: hostName(config, i + 1),
       rawTb: layout.osdsPerNode * layout.osdSizeTb,
       custom: ceph.nodes?.[String(i + 1)] !== undefined,
     };

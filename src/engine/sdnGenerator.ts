@@ -205,7 +205,11 @@ export function subnetId(zoneId: string, subnet: string): string {
 
 /** ID of the BGP controller of an exit node: letters and digits only, e.g. `bgppve1`. */
 export const bgpControllerId = (host: string) =>
-  `bgp${host.toLowerCase().replace(/[^a-z0-9]/g, '')}`.slice(0, 20);
+  // The end of a long name is kept: the number is there.
+  `bgp${host
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .slice(-17)}`;
 
 /** `pvesh` commands that create the zone, VNets and subnets, then apply the config. */
 export function renderSdnCommands(

@@ -1,3 +1,4 @@
+import { hostName } from '../model/naming.ts';
 import type { PrimaryStorage, ProjectConfig, StorageContent } from '../model/schema.ts';
 import { holdsDisks, planStorages, type PlanStorage } from '../model/extraStorage.ts';
 import { isMetro } from '../model/derive.ts';
@@ -147,7 +148,7 @@ export function diffStorage(before: ProjectConfig, after: ProjectConfig): Storag
     const hosts: string[] = [];
     for (let n = 1; n <= kept; n++)
       if (JSON.stringify(osdLayout(before, n)) !== JSON.stringify(osdLayout(after, n)))
-        hosts.push(`${after.network.addressing.nodeNamePrefix}${n}`);
+        hosts.push(hostName(after, n));
     if (hosts.length) changes.push({ area: 'osds', hosts });
   }
 

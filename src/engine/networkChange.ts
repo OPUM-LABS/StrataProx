@@ -1,3 +1,4 @@
+import { hostName } from '../model/naming.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { changedWhereActive } from '../model/inactive.ts';
@@ -87,7 +88,16 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
   const unplanned: UnplannedNetwork[] = [];
 
   if (b.switch.vlan8021q !== a.switch.vlan8021q) unplanned.push('switchVlans');
-  if (b.addressing.nodeNamePrefix !== a.addressing.nodeNamePrefix) unplanned.push('rename');
+  // Servers that stay under another name; added and removed ones are planned.
+  const count = (c: ProjectConfig) =>
+    c.cluster.deployment === 'cluster' ? c.cluster.nodeCount : 1;
+  const kept = Math.min(count(before), count(after));
+  if (
+    Array.from({ length: kept }, (_, i) => i + 1).some(
+      (n) => hostName(before, n) !== hostName(after, n),
+    )
+  )
+    unplanned.push('rename');
 
   // VLANs per traffic role. Management and Corosync are addresses, Ceph's are unplanned.
   const roles = new Set([

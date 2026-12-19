@@ -17,8 +17,9 @@ export const inventory: Translation<typeof en> = {
   cephConfigured:
     'Ceph ist auf diesem Server bereits eingerichtet; der Plan geht von einem neuen Ceph-Cluster aus.',
   hostUnusual: (host, planned) =>
-    `Der Hostname „${host}“ ist kein Präfix mit Nummer und wird daher nicht übernommen; im Plan bleibt dieser Server „${planned}“.`,
+    `Der Hostname „${host}“ ist als Servername nicht verwendbar; dieser Server bleibt im Plan „${planned}“.`,
   hostNames: (plan, server) => `Hostnamen: ${plan} … im Plan → ${server} … wie am Server`,
+  hostOwn: (plan, server) => `Name dieses Servers: ${plan} → ${server}`,
   hostNumber: (host, planned) => `Der Server heißt „${host}“, wird aber als „${planned}“ geladen.`,
   domain: (plan, server) => `Domain: ${plan} → ${server}`,
   pveVersion: (plan, server) => `Proxmox VE: ${plan} im Plan → ${server} installiert`,

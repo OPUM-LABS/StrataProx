@@ -197,6 +197,12 @@ export const network: Translation<typeof en> = {
     detail:
       'Ein Switch ohne 802.1Q verwirft getaggten Gastverkehr. VLANs auf den Switch-Ports aktivieren (Trunk) oder VLAN-aware Bridges deaktivieren.',
   },
+  'network.host-names': {
+    label: 'Server- und Gerätenamen sind eindeutig',
+    title: 'Ein Name ist doppelt vergeben',
+    detail: (names) =>
+      `Mehr als ein Server oder Gerät heisst ${names}. Den eigenen Namen oder die Startnummer unter «Namen» ändern: Im Cluster und im DNS darf jeder Name nur einmal vorkommen.`,
+  },
   'network.nic-names': {
     label: 'NIC-Namen sind eindeutig',
     title: (count) => (count === 1 ? 'Widersprüchlicher NIC-Name' : 'Widersprüchliche NIC-Namen'),

@@ -1,3 +1,4 @@
+import { hostName } from '../../model/naming.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { Locale } from '../../i18n/types.ts';
 import { APP_AUTHOR, APP_NAME, APP_ORG, APP_ORG_URL } from '../../lib/appInfo.ts';
@@ -49,7 +50,7 @@ import { fromVmware, leastHours, migrates, SOURCE_NAME } from '../migration.ts';
 import { ORG_TOPICS, reference, securityConcept } from '../securityConcept.ts';
 import { summaryFacts } from '../summaryFacts.ts';
 import { switchCount } from '../switchFailure.ts';
-import { switchPortPlan } from '../switchPortPlan.ts';
+import { switchPortPlan, switchTitle } from '../switchPortPlan.ts';
 import { exportTopologySvg } from '../topologySvg.ts';
 import { checkCommand } from '../verifyServers.ts';
 import { plain, rich, type Block, type Chapter, type Report, type Rich } from './model.ts';
@@ -683,15 +684,14 @@ function network({ config, plan, locale }: Context): Block[] {
     ),
   ];
   if (plan.mesh) {
-    const prefix = config.network.addressing.nodeNamePrefix;
     out.push(
       heading(2, t.mesh(M.common.labels.meshMode[plan.mesh.mode])),
       table(
         t.meshHead,
         plan.mesh.cabling.map((c, i) => [
           i + 1,
-          `${prefix}${c.a.node}:${c.a.port}`,
-          `${prefix}${c.b.node}:${c.b.port}`,
+          `${hostName(config, c.a.node)}:${c.a.port}`,
+          `${hostName(config, c.b.node)}:${c.b.port}`,
         ]),
       ),
     );
@@ -731,7 +731,7 @@ function switchPorts({ config, plan, locale }: Context): Block[] {
       heading(
         2,
         t.heading(
-          t.switchName(sw.letter, single),
+          switchTitle(sw, t.switchName(sw.letter, single)),
           sw.total,
           [
             ...sw.bySpeed.map((b) => `${b.count}× ${num(NIC_SPEED_LABEL[b.speed])}`),

@@ -15,9 +15,10 @@ export const inventory = {
     `The server is already in cluster “${name}” (${nodes} ${nodes === 1 ? 'node' : 'nodes'}). The plan’s cluster steps assume a new cluster.`,
   cephConfigured: 'Ceph is already set up on this server; the plan assumes a new Ceph cluster.',
   hostUnusual: (host: string, planned: string) =>
-    `The host name “${host}” is not a prefix plus a number, so it is not used; this server stays “${planned}” in the plan.`,
+    `The host name “${host}” cannot be used as a server name; this server stays “${planned}” in the plan.`,
   hostNames: (plan: string, server: string) =>
     `Host names: ${plan} … in the plan → ${server} … like the server`,
+  hostOwn: (plan: string, server: string) => `Name of this server: ${plan} → ${server}`,
   hostNumber: (host: string, planned: string) =>
     `The server is called “${host}” but you load it as “${planned}”.`,
   domain: (plan: string, server: string) => `Domain: ${plan} → ${server}`,

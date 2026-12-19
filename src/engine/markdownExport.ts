@@ -1,3 +1,4 @@
+import { hostName } from '../model/naming.ts';
 import { MESSAGES, type Locale } from '../i18n/index.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
 import { APP_AUTHOR, APP_NAME, APP_ORG, APP_ORG_URL } from '../lib/appInfo.ts';
@@ -198,15 +199,14 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
     ),
   );
   if (plan.mesh) {
-    const prefix = config.network.addressing.nodeNamePrefix;
     h(4, t.mesh(MESH_MODE_LABEL[plan.mesh.mode]));
     p(
       table(
         t.meshHead,
         plan.mesh.cabling.map((c, i) => [
           i + 1,
-          `${prefix}${c.a.node}:${c.a.port}`,
-          `${prefix}${c.b.node}:${c.b.port}`,
+          `${hostName(config, c.a.node)}:${c.a.port}`,
+          `${hostName(config, c.b.node)}:${c.b.port}`,
         ]),
       ),
     );

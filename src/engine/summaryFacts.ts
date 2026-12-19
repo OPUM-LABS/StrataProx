@@ -1,3 +1,4 @@
+import { serverNames } from '../model/naming.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { powerPlan } from './power.ts';
 import { formatEuro, licensing, TIER_NAME } from '../model/licensing.ts';
@@ -35,7 +36,6 @@ export function summaryFacts(
   const d = plan.derived;
   const storageNet = storageNetwork(config, plan);
   const { cluster, network, storage, backup } = config;
-  const prefix = network.addressing.nodeNamePrefix;
   const bonds = plan.links.filter((l) => l.kind === 'bond');
   const vlanIds = [
     ...new Set(plan.assignments.map((a) => a.vlan).filter((id): id is number => id !== null)),
@@ -61,10 +61,7 @@ export function summaryFacts(
       title: t.groups.cluster,
       facts: [
         [L.topology, d.isCluster ? v.cluster(d.nodeCount, cluster.clusterName) : v.standalone],
-        [
-          L.nodes,
-          `${prefix}1${d.nodeCount > 1 ? ` … ${prefix}${d.nodeCount}` : ''}.${network.addressing.domain}`,
-        ],
+        [L.nodes, `${serverNames(config)}.${network.addressing.domain}`],
         [
           L.quorum,
           d.isCluster

@@ -1,3 +1,4 @@
+import { withName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { isMetro } from '../model/derive.ts';
@@ -71,7 +72,7 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
   for (let i = 0; i < switches; i++)
     switchPorts.push({
       id: `switch-${i}`,
-      device: t.switchName(switchLetter(i), switches === 1),
+      device: withName(config, t.switchName(switchLetter(i), switches === 1), `switch-${i}`),
       port: shared ? t.inBand : t.mgmt,
       address: ip(freeId()),
       switch: null,
@@ -84,14 +85,15 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
   // Storage outside the servers: two controllers per SAN (four for a mirrored pair), one
   // management port per NAS. Controller A on switch A, B on B.
   for (const p of planStorages(config)) {
-    if (p.kind === 'shared-file') add(`nas-${p.id}`, t.nas(p.id), t.mgmt, freeId(), 0);
+    if (p.kind === 'shared-file')
+      add(`nas-${p.id}`, withName(config, t.nas(p.id), `nas-${p.id}`), t.mgmt, freeId(), 0);
     if (p.kind !== 'shared-block') continue;
     const arrays = p.main && isMetro(config.storage) ? ['A', 'B'] : [''];
     for (const array of arrays)
       ['A', 'B'].forEach((c, i) =>
         add(
           `san-${p.id}${array}-${c}`,
-          t.san(p.id, array),
+          withName(config, t.san(p.id, array), `san-${p.id}${array}`),
           t.controller(c),
           freeId(),
           i % switches,
@@ -102,7 +104,7 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
   // Backup hosts on site, next to the backup server's switch.
   for (const h of backupHosts(config))
     if (!(h === 'pbs' && config.backup.pbsPlacement === 'remote'))
-      add(`bmc-${h}`, t.backupHost[h], t.bmc, freeId(), backupSwitch(config));
+      add(`bmc-${h}`, withName(config, t.backupHost[h], h), t.bmc, freeId(), backupSwitch(config));
 
   return { placement, subnet, vlan, ports: [...ports, ...switchPorts] };
 }

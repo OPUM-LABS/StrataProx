@@ -4,7 +4,7 @@ import { readCollectorFile, type CollectorParse } from '../../engine/collector.t
 import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from '../../engine/collectorScript.ts';
 import type { InventoryLine } from '../../engine/inventory.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
-import { compareServer, identity, matchNode, splitHostname } from '../../engine/serverImport.ts';
+import { compareServer, identity, matchNode, serversNamed } from '../../engine/serverImport.ts';
 import { MAX_NODES } from '../../model/schema.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import type { ServerFacts } from '../../model/serverFacts.ts';
@@ -132,8 +132,7 @@ export function CollectorPanel() {
     ...loaded.flatMap((l) => (l.parse.ok ? [l.parse.value.host] : [])),
     ...Object.values(servers).map((f) => f.host),
   ]);
-  const numbered = [...hosts].map((h) => splitHostname(h)?.number ?? 0);
-  const wanted = Math.min(MAX_NODES, Math.max(hosts.size, ...numbered));
+  const wanted = Math.min(MAX_NODES, serversNamed(config, [...hosts]));
   const stored = Object.entries(servers)
     .map(([k, f]) => ({ node: Number(k), facts: f }))
     .filter((x) => x.node <= nodes.length)

@@ -1,3 +1,4 @@
+import { hostName } from '../../model/naming.ts';
 import { Cable, Info } from 'lucide-react';
 import { addressList, networkName } from '../../engine/addressPlan.ts';
 import { addressRange } from '../../engine/networkRenderer.ts';
@@ -182,12 +183,10 @@ export function NetworkMatrix() {
                     #{i + 1}
                   </td>
                   <td translate="no" className={`${td} font-mono text-xs`}>
-                    {config.network.addressing.nodeNamePrefix}
-                    {c.a.node}:{c.a.port}
+                    {hostName(config, c.a.node)}:{c.a.port}
                   </td>
                   <td translate="no" className={`${td} font-mono text-xs`}>
-                    {config.network.addressing.nodeNamePrefix}
-                    {c.b.node}:{c.b.port}
+                    {hostName(config, c.b.node)}:{c.b.port}
                   </td>
                 </tr>
               ))}

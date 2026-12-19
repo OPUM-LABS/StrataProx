@@ -2,7 +2,9 @@ import { coresPerServer } from '../model/derive.ts';
 import { MESSAGES, type Locale } from '../i18n/index.ts';
 import { ipToInt, networkCidr, parseCidr } from '../lib/ipv4.ts';
 import {
+  HostLabelSchema,
   MAX_SOCKETS,
+  NamePatternSchema,
   MAX_NODES,
   ProjectConfigSchema,
   type ProjectConfig,
@@ -17,6 +19,7 @@ import {
   type InventoryLine,
 } from './inventory.ts';
 import { namedNics } from '../model/nicNames.ts';
+import { hostName, namePattern, patternNumber, withPattern } from '../model/naming.ts';
 import { nodeInfo } from './networkRenderer.ts';
 
 /**
@@ -36,22 +39,109 @@ const addressing = ProjectConfigSchema.shape.network.shape.addressing.shape;
 const nodeCountOf = (c: ProjectConfig) =>
   c.cluster.deployment === 'cluster' ? c.cluster.nodeCount : 1;
 
-/** Host name as prefix + number (pve1 → pve, 1), when it has that form. */
-export function splitHostname(host: string): { prefix: string; number: number } | null {
-  const m = /^([a-z][a-z0-9-]*?)-?(\d+)$/.exec(host.toLowerCase());
-  if (!m || !addressing.nodeNamePrefix.safeParse(m[1]).success) return null;
-  return { prefix: m[1]!, number: Number(m[2]) };
+/**
+ * The pattern behind a host name: abc-pve-001 → abc-pve-###, 1. With several numbers in the
+ * name, the one that changes between the known servers counts, else the last one.
+ */
+export function inferPattern(
+  host: string,
+  others: readonly string[] = [],
+): { pattern: string; number: number } | null {
+  const runs = [...host.matchAll(/\d+/g)].map((m) => ({
+    before: host.slice(0, m.index),
+    digits: m[0],
+    after: host.slice(m.index + m[0].length),
+  }));
+  const alike = (r: (typeof runs)[number]) =>
+    others.flatMap((o) => {
+      if (o === host || !o.startsWith(r.before) || !o.endsWith(r.after)) return [];
+      const digits = o.slice(r.before.length, o.length - r.after.length);
+      return /^\d+$/.test(digits) ? [digits] : [];
+    });
+  const run = runs.findLast((r) => alike(r).length > 0) ?? runs.at(-1);
+  if (!run || run.digits.length > 4) return null;
+  // Only a leading zero tells the number of digits: 12 can be “#” or “##”.
+  const padded = [run.digits, ...alike(run)].find((d) => d.length > 1 && d.startsWith('0'));
+  const pattern = `${run.before}${'#'.repeat(padded?.length ?? 1)}${run.after}`;
+  return NamePatternSchema.safeParse(pattern).success
+    ? { pattern, number: Number(run.digits) }
+    : null;
 }
+
+const hostOf = (facts: ServerFacts) => facts.host.toLowerCase();
 
 /** The planned server a collected server is: by planned host name, else by its number. */
 export function matchNode(config: ProjectConfig, facts: ServerFacts): number | null {
   const n = nodeCountOf(config);
   for (let i = 1; i <= n; i++) {
     const info = nodeInfo(config, i);
-    if (facts.host === info.hostname || facts.fqdn === info.fqdn) return i;
+    if (hostOf(facts) === info.hostname || facts.fqdn === info.fqdn) return i;
   }
-  const split = splitHostname(facts.host);
-  return split && split.number >= 1 && split.number <= n ? split.number : null;
+  const number = inferPattern(hostOf(facts))?.number ?? 0;
+  return number >= 1 && number <= n ? number : null;
+}
+
+/** How many servers these host names stand for: their count, or more when numbers are missing. */
+export function serversNamed(config: ProjectConfig, hosts: readonly string[]): number {
+  const { start } = config.network.naming;
+  const numbers = hosts.flatMap((h) => {
+    const n = inferPattern(h.toLowerCase(), hosts)?.number;
+    return n === undefined ? [] : [n];
+  });
+  if (numbers.length === 0) return hosts.length;
+  const lowest = Math.min(...numbers);
+  const first = lowest > hosts.length ? lowest : Math.min(Math.max(start, 1), lowest);
+  return Math.max(hosts.length, Math.max(...numbers) - Math.max(first, 1) + 1);
+}
+
+/**
+ * The plan's names once server `node` is called as it really is. A running server keeps its
+ * name, so the plan follows: another pattern or start number while that fits the servers read
+ * before, else a name of its own. Unchanged when it is another planned server's name.
+ */
+function withHostName(
+  config: ProjectConfig,
+  node: number,
+  facts: ServerFacts,
+  known: Record<string, ServerFacts>,
+): ProjectConfig {
+  const host = hostOf(facts);
+  if (host === hostName(config, node) || !HostLabelSchema.safeParse(host).success) return config;
+  const { network } = config;
+  const count = nodeCountOf(config);
+  const others = Object.entries(known)
+    .map(([k, f]) => ({ node: Number(k), host: hostOf(f) }))
+    .filter((o) => o.node !== node && o.node <= count);
+  const fitting = others.filter((o) => o.host === hostName(config, o.node));
+
+  const own = { ...network.naming.own };
+  delete own[String(node)];
+  const keepOwn = (): ProjectConfig => ({
+    ...config,
+    network: {
+      ...network,
+      naming: { ...network.naming, own: { ...network.naming.own, [String(node)]: host } },
+    },
+  });
+  const follow = (pattern: string | null, number: number): ProjectConfig => {
+    const base = pattern === null ? network : { ...network, ...withPattern(network, pattern) };
+    const from = pattern === null ? network.naming.start : 1;
+    const planned = number - from + 1;
+    // Out of the planned numbers: the servers start somewhere else.
+    const start = planned >= 1 && planned <= count ? from : Math.max(0, number - node + 1);
+    const next = { ...config, network: { ...base, naming: { ...base.naming, start, own } } };
+    return fitting.every((o) => o.host === hostName(next, o.node)) ? next : keepOwn();
+  };
+
+  const number = patternNumber(config, node, host);
+  if (number !== null) return follow(null, number);
+  // A pattern with the room or type in it was typed on purpose: it stays.
+  if (namePattern(config).includes('{')) return keepOwn();
+  const found = inferPattern(
+    host,
+    others.map((o) => o.host),
+  );
+  return found ? follow(found.pattern, found.number) : keepOwn();
 }
 
 const domainOf = (facts: ServerFacts) => {
@@ -123,12 +213,17 @@ export function compareServer(
   if (facts.ceph) note(t.cephConfigured);
 
   // Names
-  const split = splitHostname(facts.host);
-  const planned = nodeInfo(config, node).hostname;
-  if (!split) note(t.hostUnusual(facts.host, planned));
-  else if (split.prefix !== a.nodeNamePrefix)
-    change(t.hostNames(`${a.nodeNamePrefix}1`, `${split.prefix}1`));
-  else if (split.number !== node) note(t.hostNumber(facts.host, planned));
+  const planned = hostName(config, node);
+  const named = withHostName(config, node, facts, known);
+  if (named.network.naming.own[String(node)] !== config.network.naming.own[String(node)])
+    change(t.hostOwn(planned, hostName(named, node)));
+  else if (named !== config) change(t.hostNames(hostName(config, 1), hostName(named, 1)));
+  else if (hostOf(facts) !== planned)
+    note(
+      HostLabelSchema.safeParse(hostOf(facts)).success
+        ? t.hostNumber(facts.host, planned)
+        : t.hostUnusual(facts.host, planned),
+    );
   const domain = domainOf(facts);
   if (domain && domain !== a.domain) change(t.domain(a.domain, domain));
 
@@ -187,10 +282,8 @@ export function applyServer(
   facts: ServerFacts,
   known: Record<string, ServerFacts> = {},
 ): ProjectConfig {
-  const next = applyInventory(config, node, facts);
+  const next = applyInventory(withHostName(config, node, facts, known), node, facts);
   const a = next.network.addressing;
-  const split = splitHostname(facts.host);
-  if (split) a.nodeNamePrefix = split.prefix;
   const domain = domainOf(facts);
   if (domain) a.domain = domain;
   const major = Number(facts.pveVersion.split('.')[0]);
@@ -256,9 +349,9 @@ const TRACKED: Tracked[] = [
     show: (c) => c.network.addressing.domain,
   },
   {
-    field: 'network.addressing.nodeNamePrefix',
-    provided: (f) => splitHostname(f.host) !== null,
-    show: (c) => c.network.addressing.nodeNamePrefix,
+    field: 'network.naming.pattern',
+    provided: (f) => HostLabelSchema.safeParse(hostOf(f)).success,
+    show: hostName,
   },
   {
     field: 'network.addressing.firstHostId',

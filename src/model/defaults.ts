@@ -1,5 +1,6 @@
 import {
   DEFAULT_INSTALL,
+  DEFAULT_NAMING,
   DEFAULT_NOTIFICATIONS,
   DEFAULT_OPERATIONS,
   DEFAULT_RETENTION,
@@ -74,6 +75,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       sdn: structuredClone(DEFAULT_SDN),
       oob: { ...DEFAULT_OOB },
       jumboFramesStorage: true,
+      naming: structuredClone(DEFAULT_NAMING),
       addressing: {
         gateway: '10.10.10.1',
         dnsServer: '10.10.10.1',

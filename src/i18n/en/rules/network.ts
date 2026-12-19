@@ -221,6 +221,12 @@ export const network = {
     detail:
       'Tagged guest traffic is dropped by a switch without 802.1Q. Enable VLANs on the switch ports (trunk), or turn off VLAN-aware bridges.',
   },
+  'network.host-names': {
+    label: 'Server and device names are unique',
+    title: 'A name is used twice',
+    detail: (names: string) =>
+      `More than one server or device is called ${names}. Change the name of its own or the start number under “Names”: in a cluster and in DNS every name can exist only once.`,
+  },
   'network.nic-names': {
     label: 'NIC names are unique',
     title: (count: number) => `Conflicting NIC name${count === 1 ? '' : 's'}`,

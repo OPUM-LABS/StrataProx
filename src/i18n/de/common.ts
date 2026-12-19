@@ -125,6 +125,14 @@ const FIXED: Record<string, string> = {
     'Nur Buchstaben, Ziffern, Leerzeichen und . _ ( ) / & , + -',
   'Use 1–15 letters, digits or dashes (Proxmox cluster name rules)':
     '1–15 Buchstaben, Ziffern oder Bindestriche (Regeln für Proxmox-Clusternamen)',
+  'Lowercase letters, digits and dashes; no dash at the start or end':
+    'Kleinbuchstaben, Ziffern und Bindestriche; kein Bindestrich am Anfang oder Ende',
+  'At most 15 characters': 'Höchstens 15 Zeichen',
+  'At most 40 characters': 'Höchstens 40 Zeichen',
+  'One group of 1 to 4 # for the number, e.g. abc-pve-###':
+    'Eine Gruppe von 1 bis 4 # für die Nummer, z. B. abc-pve-###',
+  'Lowercase letters, digits, dashes, {type} and {room}; no dash at the start or end':
+    'Kleinbuchstaben, Ziffern, Bindestriche, {type} und {room}; kein Bindestrich am Anfang oder Ende',
   'Lowercase letters, digits and dashes; must start with a letter':
     'Kleinbuchstaben, Ziffern und Bindestriche; muss mit einem Buchstaben beginnen',
   'Enter a valid DNS domain, e.g. home.arpa': 'Gültige DNS-Domain eingeben, z. B. home.arpa',

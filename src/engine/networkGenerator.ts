@@ -1,3 +1,4 @@
+import { hostName } from '../model/naming.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, type Derived } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -393,7 +394,7 @@ export function planNetwork(
   }
   const ownNames = nodesWithOwnNicNames(config);
   if (ownNames.length) {
-    notes.push(t.ownNicNames(ownNames.map((n) => `${network.addressing.nodeNamePrefix}${n}`)));
+    notes.push(t.ownNicNames(ownNames.map((n) => hostName(config, n))));
   }
   if (network.stack === 'sdn') {
     notes.push(t.sdnPhysicalLayer);

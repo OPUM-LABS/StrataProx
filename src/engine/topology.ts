@@ -1,3 +1,4 @@
+import { deviceName, shortName } from '../model/naming.ts';
 import {
   extraRoom,
   isMetro,
@@ -323,6 +324,13 @@ export function buildTopology(
   const cableCount = switchedIds.size * storageSwitches.length;
   const channel = cableCount ? cableCount * 5 + 4 : 0;
 
+  /** A box's second line, led by the device's name when the pattern gives it one. */
+  const mainId = planStorages(config).find((p) => p.main)?.id ?? '';
+  const named = (key: string, sub: string) => {
+    const name = deviceName(config, key);
+    return name ? `${name} · ${sub}` : sub;
+  };
+
   // ---- Side boxes: the witness, the backup target(s) and the offsite copy
   const showWitness = d.isCluster && (d.hasQDevice || d.isEvenNodeCount);
   const witness: TopoBox | null = showWitness
@@ -333,7 +341,9 @@ export function buildTopology(
         w: 0,
         h: 0,
         title: d.hasQDevice ? t.qdevice.title : t.qdevice.missingTitle,
-        sub: d.hasQDevice ? cluster.qdeviceAddress || 'corosync-qnetd' : t.qdevice.missingSub,
+        sub: d.hasQDevice
+          ? named('qdevice', cluster.qdeviceAddress || 'corosync-qnetd')
+          : t.qdevice.missingSub,
         tone: d.hasQDevice ? 'witness' : 'danger',
         traffic: ['witness'],
         dashed: !d.hasQDevice,
@@ -361,13 +371,17 @@ export function buildTopology(
       side(
         'pbs',
         vm ? t.pbs.vmTitle : t.pbs.title,
-        vm ? t.pbs.vmSub : placement === 'remote' ? t.pbs.remoteSub : t.pbs.dedicatedSub,
+        named(
+          'pbs',
+          vm ? t.pbs.vmSub : placement === 'remote' ? t.pbs.remoteSub : t.pbs.dedicatedSub,
+        ),
         vm ? 'danger' : 'backup',
         vm,
       ),
     );
   }
-  if (d.usesVeeam) backups.push(side('veeam', t.veeam.title, t.veeam.sub, 'backup'));
+  if (d.usesVeeam)
+    backups.push(side('veeam', t.veeam.title, named('veeam', t.veeam.sub), 'backup'));
   if (!d.hasBackup)
     backups.push(side('no-backup', t.noBackup.title, t.noBackup.sub, 'danger', true));
   const offsite: TopoBox | null =
@@ -715,7 +729,7 @@ export function buildTopology(
     w: swWs[i]!,
     h: SWITCH_H,
     title: swCount === 2 ? t.switchTitleRedundant('AB'[i]!) : t.switchTitle,
-    sub: swCount === 2 ? t.switchSubRedundant(caps) : caps,
+    sub: named(`switch-${i}`, swCount === 2 ? t.switchSubRedundant(caps) : caps),
     tone: 'muted',
     steps: ['network'],
   }));
@@ -840,7 +854,9 @@ export function buildTopology(
       tone: 'muted' as Tone,
     })),
   ];
-  const stacked = nodeW < 150;
+  // Long names: the address goes on a line of its own.
+  const longest = Math.max(...allHosts.map((h) => h.hostname.length));
+  const stacked = nodeW < 150 || longest * 6.7 + 95 > nodeW;
   const nodeH = 40 + (stacked ? 12 : 0) + rows.length * ROW_H + 6;
   const portX = (x: number, w: number, i: number, n: number) => x + ((i + 1) * w) / (n + 1);
   const nodes: TopoNode[] = ordered.slice(0, drawnCount).map((h, i) => {
@@ -851,7 +867,7 @@ export function buildTopology(
       y: nodeY,
       w: nodeW,
       h: nodeH,
-      title: h.hostname,
+      title: shortName(h.hostname, Math.max(6, Math.floor((nodeW - 20) / 6.7))),
       sub: roleIp(plan, 'management', h) ?? '',
       tone: 'muted',
       rows,
@@ -1138,7 +1154,10 @@ export function buildTopology(
         w: bw,
         h: 40,
         title: t.sanMetroTitle(side.toUpperCase()),
-        sub: t.sanSub(sanLabel(storage), storage.multipathPaths),
+        sub: named(
+          `san-${mainId}${side.toUpperCase()}`,
+          t.sanSub(sanLabel(storage), storage.multipathPaths),
+        ),
         tone: 'storage',
         steps: ['storage'],
       });
@@ -1218,9 +1237,12 @@ export function buildTopology(
       w,
       h: 40,
       title: block ? 'SAN' : 'NAS',
-      sub: block
-        ? t.sanSub(sanLabel(storage), storage.multipathPaths)
-        : t.nasSub(storage.sharedFileProtocol.toUpperCase()),
+      sub: named(
+        `${block ? 'san' : 'nas'}-${mainId}`,
+        block
+          ? t.sanSub(sanLabel(storage), storage.multipathPaths)
+          : t.nasSub(storage.sharedFileProtocol.toUpperCase()),
+      ),
       tone: 'storage',
       steps: ['storage'],
     });
@@ -1296,17 +1318,20 @@ export function buildTopology(
               y: at,
               h: 40,
               title: t.extraTitle(ex.kinds[p.kind as 'shared-file' | 'shared-block'], p.id),
-              sub: `${
-                p.kind === 'shared-block'
-                  ? t.sanSub(
-                      sanLabel({
-                        sharedBlockProtocol: p.blockProtocol,
-                        sanPortSpeed: p.sanPortSpeed,
-                      }),
-                      p.paths,
-                    )
-                  : t.nasSub(p.fileProtocol === 'nfs' ? 'NFS' : 'SMB')
-              } · ${holds}`,
+              sub: named(
+                `${p.kind === 'shared-file' ? 'nas' : 'san'}-${p.id}`,
+                `${
+                  p.kind === 'shared-block'
+                    ? t.sanSub(
+                        sanLabel({
+                          sharedBlockProtocol: p.blockProtocol,
+                          sanPortSpeed: p.sanPortSpeed,
+                        }),
+                        p.paths,
+                      )
+                    : t.nasSub(p.fileProtocol === 'nfs' ? 'NFS' : 'SMB')
+                } · ${holds}`,
+              ),
               tone,
               steps: ['storage'],
             };

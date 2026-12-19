@@ -22,6 +22,7 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { IpPlanSection } from './IpPlanSection.tsx';
+import { NamesSection } from './NamesSection.tsx';
 import { NicNamesSection } from './NicNamesSection.tsx';
 import { PortLayoutSection } from './PortLayoutSection.tsx';
 import { SdnSection } from './SdnSection.tsx';
@@ -257,6 +258,8 @@ export function NetworkStep() {
       </FormSection>
 
       {network.stack === 'sdn' && <SdnSection />}
+
+      <NamesSection />
 
       <IpPlanSection />
     </>

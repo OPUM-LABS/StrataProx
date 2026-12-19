@@ -1,3 +1,4 @@
+import { withName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { csvFile } from '../lib/csv.ts';
@@ -99,7 +100,7 @@ export function planDevices(
     add(
       'qdevice',
       { kind: 'qdevice' },
-      M.ipPlan.qdevice,
+      withName(config, M.ipPlan.qdevice, 'qdevice'),
       management,
       config.cluster.qdeviceAddress,
     );
@@ -107,7 +108,7 @@ export function planDevices(
     add(
       'pbs',
       { kind: 'pbs' },
-      M.oob.backupHost.pbs,
+      withName(config, M.oob.backupHost.pbs, 'pbs'),
       config.backup.pbsPlacement === 'remote' ? null : (networkOf(plan, 'backup') ?? management),
       config.backup.pbsAddress,
     );
@@ -118,23 +119,25 @@ export function planDevices(
       add(
         key,
         { kind: 'nas', extra: p.index, index: 0 },
-        M.oob.nas(p.id),
+        withName(config, M.oob.nas(p.id), `nas-${p.id}`),
         storage,
         p.addresses[0] ?? '',
       );
     const portals = portalCount(config, p);
     const perArray = p.main && isMetro(config.storage) ? portals / 2 : portals;
-    for (let i = 0; i < portals; i++)
+    for (let i = 0; i < portals; i++) {
+      const array = perArray < portals ? (i < perArray ? 'A' : 'B') : '';
       add(
         `${key}-${i}`,
         { kind: 'portal', extra: p.index, index: i },
         M.ipPlan.portal(
-          M.oob.san(p.id, perArray < portals ? (i < perArray ? 'A' : 'B') : ''),
+          withName(config, M.oob.san(p.id, array), `san-${p.id}${array}`),
           perArray > 1 ? (i % perArray) + 1 : null,
         ),
         storage,
         p.addresses[i] ?? '',
       );
+    }
   }
 
   const { gateway, dnsServer } = config.network.addressing;

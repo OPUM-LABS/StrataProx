@@ -1,3 +1,4 @@
+import { deviceName } from '../model/naming.ts';
 import { csvFile } from '../lib/csv.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../model/derive.ts';
 import { namedNics } from '../model/nicNames.ts';
@@ -41,6 +42,8 @@ export interface SwitchPortRow {
 export interface SwitchPorts {
   index: number;
   letter: string;
+  /** Its host name; null when the name pattern has no `{type}`. */
+  name: string | null;
   rows: SwitchPortRow[];
   /** Ports used per speed, slowest first (server ports). */
   bySpeed: { speed: NicSpeed; count: number }[];
@@ -80,6 +83,7 @@ export function switchPortPlan(config: ProjectConfig, plan: NetworkPlan): Switch
   const switches: SwitchPorts[] = Array.from({ length: switchCount(config) }, (_, index) => ({
     index,
     letter: switchLetter(index),
+    name: deviceName(config, `switch-${index}`),
     rows: [],
     bySpeed: [],
     oob: 0,
@@ -122,6 +126,10 @@ export function switchPortPlan(config: ProjectConfig, plan: NetworkPlan): Switch
   return { switches, available: config.network.switch.portsPerSwitch };
 }
 
+/** `Switch A · abc-sw-001`. */
+export const switchTitle = (sw: Pick<SwitchPorts, 'name'>, label: string): string =>
+  sw.name ? `${label} · ${sw.name}` : label;
+
 /** Switches with more server ports than entered as available. */
 export const overfullSwitches = (p: SwitchPortPlan): SwitchPorts[] =>
   p.available > 0 ? p.switches.filter((s) => s.total > p.available) : [];
@@ -137,7 +145,7 @@ export function switchPortCsv(
   for (const sw of p.switches)
     for (const r of sw.rows)
       rows.push([
-        t.switchName(sw.letter, single),
+        switchTitle(sw, t.switchName(sw.letter, single)),
         r.host,
         r.port,
         r.link,
@@ -188,7 +196,7 @@ export function switchPortTables(p: SwitchPortPlan, t: SwitchPortTexts): string 
         ...(sw.oob ? [t.oob(sw.oob)] : []),
       ].join(', ');
       return [
-        `# ${t.heading(t.switchName(sw.letter, single), sw.total, speeds)}`,
+        `# ${t.heading(switchTitle(sw, t.switchName(sw.letter, single)), sw.total, speeds)}`,
         ...table.map(line),
       ].join('\n');
     })

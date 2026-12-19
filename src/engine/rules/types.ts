@@ -109,6 +109,7 @@ export const DOCS = {
   vlan: `${PVE}chapter-sysadmin.html#sysadmin_network_vlan`,
   networkChoice: `${PVE}chapter-sysadmin.html#_choosing_a_network_configuration`,
   networkConfig: `${PVE}chapter-sysadmin.html#sysadmin_network_configuration`,
+  preparingNodes: `${PVE}chapter-pvecm.html#_preparing_nodes`,
   nicNames: `${PVE}chapter-sysadmin.html#_naming_conventions`,
   noSubscription: `${PVE}chapter-sysadmin.html#sysadmin_no_subscription_repo`,
   userManagement: `${PVE}chapter-pveum.html#pveum_users`,

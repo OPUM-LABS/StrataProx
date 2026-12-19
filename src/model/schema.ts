@@ -73,6 +73,66 @@ const hostnamePrefix = z.string().regex(/^[a-z][a-z0-9-]{0,30}$/, {
   error: 'Lowercase letters, digits and dashes; must start with a letter',
 });
 
+/** One label of a host name. */
+export const HostLabelSchema = z.string().regex(/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/, {
+  error: 'Lowercase letters, digits and dashes; no dash at the start or end',
+});
+
+/** What a name pattern tells apart with `{type}`, with the short name each gets. */
+export const DEFAULT_TYPE_NAMES = {
+  pve: 'pve',
+  pbs: 'pbs',
+  veeam: 'veeam',
+  nas: 'nas',
+  san: 'san',
+  sw: 'sw',
+  qdevice: 'qdev',
+};
+export type DeviceType = keyof typeof DEFAULT_TYPE_NAMES;
+
+const TypeNameSchema = HostLabelSchema.max(15, { error: 'At most 15 characters' });
+
+/** `abc-{type}-###`: the hashes are the number, one per digit; `{type}` and `{room}` once each. */
+export const NamePatternSchema = z
+  .string()
+  .max(40, { error: 'At most 40 characters' })
+  .refine((p) => (p.match(/#+/g) ?? []).length === 1 && !p.includes('#####'), {
+    error: 'One group of 1 to 4 # for the number, e.g. abc-pve-###',
+  })
+  .refine(
+    (p) => {
+      const rest = p.replace('{type}', 'x').replace('{room}', 'x').replace(/#+/, '0');
+      return /^[a-z0-9-]+$/.test(rest) && !/^-|-$/.test(rest) && /[a-z]/.test(rest);
+    },
+    { error: 'Lowercase letters, digits, dashes, {type} and {room}; no dash at the start or end' },
+  );
+
+/** Names of servers and devices (v1.23), see model/naming.ts. */
+export const NamingSchema = z.object({
+  /** '' = `addressing.nodeNamePrefix` and the plain number, as before v1.23. */
+  pattern: z.union([z.literal(''), NamePatternSchema]),
+  /** Number of the first server. Devices always count from 1. */
+  start: z.number().int().min(0).max(9000),
+  /** Servers that do not follow the pattern: name by node number. */
+  own: z.record(z.string().regex(/^\d+$/), HostLabelSchema),
+  types: z.object({
+    pve: TypeNameSchema,
+    pbs: TypeNameSchema,
+    veeam: TypeNameSchema,
+    nas: TypeNameSchema,
+    san: TypeNameSchema,
+    sw: TypeNameSchema,
+    qdevice: TypeNameSchema,
+  }),
+});
+export type Naming = z.infer<typeof NamingSchema>;
+export const DEFAULT_NAMING: Naming = {
+  pattern: '',
+  start: 1,
+  own: {},
+  types: { ...DEFAULT_TYPE_NAMES },
+};
+
 const dnsDomain = z
   .string()
   .regex(
@@ -384,6 +444,8 @@ export const NetworkSchema = z.object({
   sdn: SdnSchema.default(() => ({ ...structuredClone(DEFAULT_SDN), zoneId: 'guests' })),
   oob: OobSchema.default(() => ({ ...DEFAULT_OOB })),
   jumboFramesStorage: z.boolean(),
+  /** Added in v1.23 (defaults on load). */
+  naming: NamingSchema.default(() => structuredClone(DEFAULT_NAMING)),
   addressing: z.object({
     gateway: z.ipv4({ error: 'Enter an IPv4 address' }),
     dnsServer: z.ipv4({ error: 'Enter an IPv4 address' }),

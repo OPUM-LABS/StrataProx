@@ -1,3 +1,4 @@
+import { duplicateNames, hostName } from '../../model/naming.ts';
 import { nicNameProblems } from '../../model/nicNames.ts';
 import { planNetwork, portLayoutProblems, usesVni } from '../networkGenerator.ts';
 import { deviceConflicts, outsideDevices, subnetProblems } from '../addressPlan.ts';
@@ -393,6 +394,24 @@ export const networkRules: Rule[] = [
         : null,
   },
   {
+    id: 'network.host-names',
+    category: 'network',
+    step: 'network',
+    field: 'network.naming.pattern',
+    docs: DOCS.preparingNodes,
+    overridable: false,
+    evaluate: ({ config, t }) => {
+      const names = duplicateNames(config);
+      if (names.length === 0) return null;
+      return {
+        severity: 'critical',
+        title: t.network['network.host-names'].title,
+        detail: t.network['network.host-names'].detail(names.join(', ')),
+        inputs: { names: names.join(',') },
+      };
+    },
+  },
+  {
     id: 'network.nic-names',
     category: 'network',
     step: 'network',
@@ -407,7 +426,7 @@ export const networkRules: Rule[] = [
         title: t.network['network.nic-names'].title(problems.length),
         detail: t.network['network.nic-names'].detail(
           problems.map((p) => ({
-            where: `${p.node === null ? '' : `${config.network.addressing.nodeNamePrefix}${p.node} `}${p.nic.slot}`,
+            where: `${p.node === null ? '' : `${hostName(config, p.node)} `}${p.nic.slot}`,
             message: p.message,
           })),
         ),

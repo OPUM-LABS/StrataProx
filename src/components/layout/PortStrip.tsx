@@ -4,6 +4,7 @@ import type { Traffic } from '../../engine/topology.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { MESSAGES, useLocale, useT } from '../../i18n/index.ts';
 import { useFailure } from '../../store/failureStore.ts';
+import { shortName } from '../../model/naming.ts';
 import { useProject } from '../../store/projectStore.ts';
 import {
   failureOptions,
@@ -27,7 +28,10 @@ const SCALE = 1.4;
 const ROW = 26;
 const BLOCK = 20;
 const GAP = 3;
-const LABEL = 46;
+/** Room for the names: as wide as the longest, up to this many characters. */
+const MIN_LABEL = 46;
+const NAME_CHARS = 16;
+const CHAR = 6.7;
 /** Extra space between the Ethernet ports and the SAN's HBA ports. */
 const HBA_GAP = 8;
 /** Height of the hatched band that marks an HBA port, under its number. */
@@ -66,8 +70,10 @@ export function PortStrip() {
   const anyLost = rows.some((r) => r.lost || r.ports.some((p) => p.lost));
   const hatch = `hba-${useId()}`;
   const hbas = rows[0]?.ports.filter((p) => p.kind === 'hba') ?? [];
+  const names = rows.map((r) => shortName(r.hostname, NAME_CHARS));
+  const labelWidth = Math.max(MIN_LABEL, Math.max(0, ...names.map((n) => n.length)) * CHAR + 6);
   const width =
-    LABEL +
+    labelWidth +
     (hbas.length ? HBA_GAP : 0) +
     Math.max(0, ...rows.map((r) => r.ports.reduce((sum, p) => sum + w(p) + GAP, 0)));
   const used = [
@@ -111,7 +117,7 @@ export function PortStrip() {
           </pattern>
         </defs>
         {rows.map((r, i) => {
-          let x = LABEL;
+          let x = labelWidth;
           return (
             <g key={r.node} transform={`translate(0 ${i * ROW})`}>
               <text
@@ -123,7 +129,7 @@ export function PortStrip() {
                     : 'fill-slate-600 dark:fill-slate-400'
                 }`}
               >
-                {r.hostname}
+                {names[i]}
               </text>
               {r.ports.map((p, k) => {
                 if (p.kind === 'hba' && r.ports[k - 1]?.kind === 'nic') x += HBA_GAP;

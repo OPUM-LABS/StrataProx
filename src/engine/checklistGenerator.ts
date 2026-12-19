@@ -1,3 +1,4 @@
+import { deviceNames, hostName, serverNames } from '../model/naming.ts';
 import { isoToolCommands } from './answerFile.ts';
 import { oobPlan, type OobPort } from './oobPlan.ts';
 import { switchCount, switchLetter } from './switchFailure.ts';
@@ -131,8 +132,7 @@ interface StepDef {
   build: (x: Ctx) => Omit<ChecklistStep, 'id' | 'phase'>;
 }
 
-const nodeList = (x: Ctx) =>
-  x.nodes.length === 1 ? x.first.hostname : `${x.first.hostname} … ${x.nodes.at(-1)!.hostname}`;
+const nodeList = (x: Ctx) => serverNames(x.c);
 
 /** Room for the downloaded ISO and one copy per server, at about 2 GB each. */
 const isoSpaceGb = (servers: number) => 2 * (servers + 1);
@@ -278,7 +278,6 @@ const STEPS: StepDef[] = [
     when: (x) => x.plan.mesh !== undefined,
     build: (x) => {
       const t = x.t['prep.mesh-cabling'];
-      const prefix = x.c.network.addressing.nodeNamePrefix;
       return {
         title: t.title,
         detail: t.detail,
@@ -286,8 +285,8 @@ const STEPS: StepDef[] = [
           .mesh!.cabling.map((cab, i) =>
             t.cable(
               i + 1,
-              `${prefix}${cab.a.node}:${cab.a.port}`,
-              `${prefix}${cab.b.node}:${cab.b.port}`,
+              `${hostName(x.c, cab.a.node)}:${cab.a.port}`,
+              `${hostName(x.c, cab.b.node)}:${cab.b.port}`,
             ),
           )
           .join('\n'),
@@ -299,7 +298,11 @@ const STEPS: StepDef[] = [
     phase: 'prep',
     build: (x) => ({
       title: x.t['prep.dns-ntp'].title,
-      detail: x.t['prep.dns-ntp'].detail(nodeList(x), x.c.network.addressing.domain, x.ceph),
+      detail: x.t['prep.dns-ntp'].detail(
+        [nodeList(x), ...deviceNames(x.c).map((d) => d.name)].join(', '),
+        x.c.network.addressing.domain,
+        x.ceph,
+      ),
     }),
   },
   {
@@ -402,9 +405,7 @@ const STEPS: StepDef[] = [
     phase: 'network',
     build: (x) => {
       const t = x.t['network.pinning'];
-      const own = nodesWithOwnNicNames(x.c).map(
-        (n) => `${x.c.network.addressing.nodeNamePrefix}${n}`,
-      );
+      const own = nodesWithOwnNicNames(x.c).map((n) => hostName(x.c, n));
       const ownNote = own.length ? t.ownNames(own) : '';
       const auto = x.plan.nics.filter((n) => n.name === n.slot);
       const identify = `ip -br link\nethtool -P <iface>   ${t.macComment}`;
