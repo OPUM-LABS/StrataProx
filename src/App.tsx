@@ -12,6 +12,8 @@ import { OutputView } from './components/output/OutputView.tsx';
 import { PlanRail } from './components/output/PlanRail.tsx';
 import { DocsRail } from './components/docs/DocsRail.tsx';
 import { DocsView } from './components/docs/DocsView.tsx';
+import { GuestsRail } from './components/guests/GuestsRail.tsx';
+import { GuestsView } from './components/guests/GuestsView.tsx';
 import { PrintDocument } from './components/docs/PrintDocument.tsx';
 import { useDocumentLang, useT } from './i18n/index.ts';
 import { Banner } from './components/ui/Banner.tsx';
@@ -110,8 +112,8 @@ export default function App() {
             navigate(
               v === 'wizard'
                 ? { view: 'wizard', step: firstStep }
-                : v === 'docs'
-                  ? { view: 'docs' }
+                : v === 'docs' || v === 'guests'
+                  ? { view: v }
                   : { view: 'output', tab: 'overview' },
             )
           }
@@ -133,6 +135,8 @@ export default function App() {
                 <ChangeRail />
               ) : route.view === 'docs' ? (
                 <DocsRail />
+              ) : route.view === 'guests' ? (
+                <GuestsRail />
               ) : (
                 <PlanRail
                   current={route.tab}
@@ -218,6 +222,8 @@ export default function App() {
               />
             ) : route.view === 'docs' ? (
               <DocsView />
+            ) : route.view === 'guests' ? (
+              <GuestsView />
             ) : route.view === 'change' ? (
               <ChangeView
                 onEditTarget={() => navigate({ view: 'wizard', step: firstStep })}

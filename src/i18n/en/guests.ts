@@ -1,0 +1,318 @@
+/** English texts — namespace "guests" (src/engine/guestGuide.ts and the page "VMs & containers"). */
+export const guests = {
+  title: 'VMs & containers',
+  intro:
+    'What to choose, which settings matter, and commands that create a guest on the storage and networks of this plan.',
+  chaptersNav: 'Sections of this page',
+  docs: 'Docs',
+  decide: {
+    title: 'VM or container?',
+    question: 'What does the new guest need? Tick everything that applies.',
+    needs: {
+      windows: {
+        label: 'Windows, BSD or an appliance',
+        why: 'Containers run Linux only, on the kernel of the host.',
+      },
+      docker: {
+        label: 'Docker, Podman or Kubernetes',
+        why: 'Proxmox recommends running them inside a VM: better isolation, and no surprises when the host is updated.',
+      },
+      liveMigration: {
+        label: 'Moves to another server without interruption',
+        why: 'A running container cannot be live-migrated; it is restarted on the other server.',
+      },
+      untrusted: {
+        label: 'Used by strangers or reachable from the internet',
+        why: 'A VM has a kernel of its own, so a break-in stays inside it.',
+      },
+      kernel: {
+        label: 'Kernel modules or a kernel of its own',
+        why: 'A container shares the kernel of the host and cannot load modules.',
+      },
+      light: {
+        label: 'One small Linux service',
+        why: 'A container starts in seconds and needs little memory and disk.',
+      },
+      shareGpu: {
+        label: 'Shares a graphics card with other guests',
+        why: 'Several containers can use the same card at once. A VM takes the whole card for itself (except cards that can be split, such as vGPU or SR-IOV).',
+      },
+    },
+    vm: 'Use a VM',
+    container: 'Use a container',
+    noNeed:
+      'Nothing ticked: a VM is the safe choice. It can do everything; a container saves memory for small Linux services.',
+    against:
+      'These needs pull apart. Better make two guests: the part that needs the graphics card in a container, the rest in a VM.',
+  },
+  guide: {
+    vm: {
+      title: 'Virtual machines',
+      intro: 'These settings matter for every VM. The commands above already contain them.',
+      agent: {
+        title: 'Install the QEMU guest agent',
+        text: 'Switch it on in the VM’s options and install `qemu-guest-agent` inside the VM. Proxmox VE then shows the IP address, shuts the VM down cleanly and freezes the file system for a consistent backup.',
+      },
+      virtio: {
+        title: 'VirtIO for disks and network',
+        text: 'Disk on `SCSI` with the controller `VirtIO SCSI single` and `IO thread`, network card `VirtIO`. Linux has the drivers built in. Keep the disk cache at its default, “No cache”.',
+      },
+      cpu: {
+        title: (type: string) => `CPU type: ${type}`,
+        reason: {
+          single:
+            'With one server there is no live migration, so the VM can use every feature of the CPU.',
+          nested:
+            'Your plan uses nested virtualization, which needs the real CPU. Live migration then only works between servers with the same CPU.',
+          same: (model: string) =>
+            `All servers have the same CPU (${model}), so live migration works with it. If you add a server with another CPU, change the type to x86-64-v2-AES or x86-64-v3 first.`,
+          cluster:
+            'Live migration needs a CPU type that every server has. If all servers are Intel Haswell, AMD EPYC or newer, x86-64-v3 is faster. Choose “host” only if all servers have the same CPU.',
+        },
+      },
+      memory: {
+        title: 'Memory: plan for a server failure',
+        text: 'Give a VM what it needs, not what it might need one day. Leave ballooning on: it also shows how much the VM really uses. For databases, set minimum and maximum to the same value.',
+      },
+      discard: {
+        title: 'Give back deleted space (discard)',
+        thin: (storage: string) =>
+          `${storage} only stores what is used. With “Discard”, space deleted inside the VM becomes free again on the storage. Linux does this weekly with fstrim.timer.`,
+        thick: (storage: string) =>
+          `${storage} reserves the full size of every disk, so “Discard” brings nothing here. Create disks in the size you need; growing one later is easy, shrinking is not.`,
+      },
+      cloudInit: {
+        title: 'Templates instead of installing again',
+        text: 'For Linux, use the ready-made cloud image of the distribution with Cloud-Init: user, SSH key and IP address are set when you clone it. A new VM then takes a minute.',
+      },
+      backup: {
+        title: 'Backups',
+        pbs: 'The backup job of this plan contains all guests, so a new VM is included from the first night. To leave out a single disk, untick “Backup” on it. Test a restore now and then.',
+        other:
+          'Make sure the new guest is part of a backup job. A snapshot does not replace a backup.',
+      },
+      start: {
+        title: 'Start at boot, in the right order',
+        text: 'Switch on “Start at boot” and give DNS, domain controllers and databases a lower order number than the services that need them. VMs under HA ignore the order: HA starts them.',
+      },
+    },
+    windows: {
+      title: 'Windows VMs',
+      intro: 'Windows brings no VirtIO drivers and has requirements of its own.',
+      firmware: {
+        title: 'UEFI and machine type q35',
+        text: 'Choose `OVMF (UEFI)` and an EFI disk with pre-enrolled keys. Windows 11 requires it, and it is right for Windows Server too.',
+      },
+      tpm: {
+        title: 'TPM 2.0',
+        text: 'Add a TPM state disk with version 2.0. Windows 11 requires it. With BitLocker, keep the recovery key outside the VM.',
+      },
+      drivers: {
+        title: 'Drivers during the installation',
+        text: 'Attach the `virtio-win` ISO as a second CD drive. The installer shows no disk at first: choose “Load driver” and the folder `vioscsi`, then `NetKVM` for the network card.',
+      },
+      tools: {
+        title: 'Guest tools afterwards',
+        text: 'Run `virtio-win-guest-tools.exe` from the same CD. It installs the remaining drivers and the QEMU guest agent.',
+      },
+      secureBoot: {
+        title: 'Secure Boot certificates',
+        text: 'Microsoft’s certificates from 2011 expired in June 2026. New EFI disks on an up-to-date Proxmox VE contain the new ones. For older VMs, choose Hardware → EFI disk → Disk Action → Enroll Updated Certificates. With BitLocker, suspend its protection first.',
+      },
+    },
+    container: {
+      title: 'Containers (LXC)',
+      intro: 'A container is a small Linux system that shares the kernel of the host.',
+      unprivileged: {
+        title: 'Always unprivileged',
+        text: 'This is the default: root in the container is an ordinary user on the host. Changing it later means a backup and a restore, so start right. Leave “Nesting” on; current distributions need it for systemd.',
+      },
+      docker: {
+        title: 'Docker belongs in a VM',
+        text: 'It often runs in a container, but an update of the host can break it. Use one VM for all your Docker services instead.',
+      },
+      limits: {
+        title: 'Set limits',
+        text: 'A container uses the memory and cores of the host directly. Memory is a hard limit: above it, processes are killed. Cores and memory can be changed while it runs.',
+      },
+      mounts: {
+        title: 'Data: mount point or folder of the host',
+        text: 'A mount point on a storage is the normal way: it can be included in backups and moves with the container. A bind mount shows a folder of the host in the container: good for data shared by several containers, but it is never in the container’s backup.',
+      },
+      permissions: {
+        title: '“Permission denied” on a shared folder',
+        text: 'User 1000 in an unprivileged container is user 101000 on the host. Give the folder to that user: `chown -R 101000:101000 /mnt/bindmounts/media`. Do not make the container privileged for this.',
+      },
+      nas: {
+        title: 'A NAS share in a container',
+        text: 'An unprivileged container cannot mount NFS or SMB itself. Mount the share on the host, then pass the folder on with a bind mount: `pct set 200 --mp0 /mnt/bindmounts/media,mp=/media`. Every server the container may run on needs the same mount.',
+      },
+      migration: {
+        title: 'Moving means a restart',
+        text: 'A container is shut down, moved and started again, which takes seconds. If a service must not be interrupted, put it in a VM.',
+      },
+      updates: {
+        title: 'Updates are up to you',
+        text: 'The template is only the starting point. Update each container like any Linux system: `pct exec 200 -- apt-get update`, then `apt-get full-upgrade`.',
+      },
+    },
+    mistakes: {
+      title: 'Typical mistakes',
+      intro: 'What causes trouble most often.',
+      snapshot: {
+        title: 'Keeping snapshots as a backup',
+        text: 'A snapshot is on the same storage as the disk. If the storage is lost, both are gone. Delete snapshots a few days after an update; old ones slow down some storages.',
+      },
+      privileged: {
+        title: 'Privileged containers “because it works”',
+        text: 'Root in it is root on the host if someone breaks out. Solve permissions with the right owner of the folder, and devices with device passthrough.',
+      },
+      emulated: {
+        title: 'IDE disks and E1000 network cards',
+        text: 'They are emulated, slow and cost CPU time. Often a leftover of an imported VM: install the VirtIO drivers, then switch over.',
+      },
+      agentOff: {
+        title: 'Agent switched on, but not installed',
+        text: 'Proxmox VE then waits for an answer on every shutdown and backup. Install it in the VM or switch the option off.',
+      },
+      hostApps: {
+        title: 'Installing services on the host itself',
+        text: 'They get in the way of updates, are in no backup and do not move to another server. Use a small container.',
+      },
+      bindBackup: {
+        title: 'Forgetting the data next to the container',
+        text: 'Bind mounts and mount points without “Backup” are missing in the backup. Check each mount point, and back up shared folders separately.',
+      },
+    },
+  },
+  devices: {
+    title: 'Devices of the host',
+    question: 'Which guest gets the graphics card or the USB stick?',
+    intro:
+      'A card is either shared by the host with several containers, or given to one VM as a whole. Both at once is not possible.',
+    effect: 'What it means',
+    commands: 'Commands',
+    kinds: {
+      igpu: {
+        title: 'Intel or AMD graphics, shared with containers',
+        text: 'For video transcoding (Jellyfin, Plex, Frigate). The driver stays on the host, and any number of containers can use the card at once. Install only the matching VA-API driver in the container and check with `vainfo`.',
+        effect:
+          'The container runs on every server that has such a card under the same name. It is moved with a restart, as always.',
+      },
+      nvidia: {
+        title: 'NVIDIA card, shared with containers',
+        text: 'For AI models and transcoding. Install the NVIDIA driver on the host, and the same version in the container without its kernel module (`--no-kernel-module`).',
+        effect:
+          'After every driver update on the host, the containers need the same version. The device files must exist before the container starts.',
+      },
+      pci: {
+        title: 'The whole card for one VM',
+        text: 'For Windows with 3D, games, or full separation. The host and all other guests lose the card. Needs IOMMU in the BIOS, machine type q35 and UEFI.',
+        effect:
+          'No live migration. HA works only with a resource mapping and the same card in the other server; the VM restarts there.',
+      },
+      usb: {
+        title: 'USB stick, such as Zigbee or Z-Wave',
+        text: 'In a VM, pass it on by its ID. In a container, pass on its device file; the name can change when you replug it. A Coral USB stick changes its ID when it starts, so pass on the USB port instead.',
+        effect:
+          'The guest is tied to the server with the stick. For HA, use a coordinator on the network instead of a USB stick.',
+      },
+    },
+    mapping: 'Resource mapping in the documentation',
+    examples:
+      'The commands use VM 100 and container 200 as examples. “Create a guest” above puts in your own number.',
+  },
+  builder: {
+    title: 'Create a guest',
+    question: 'What do you want to create?',
+    intro:
+      'Run the commands on one of the servers. Your entries here are not saved in the project.',
+    kinds: {
+      linux: { label: 'Linux VM', description: 'From an installation ISO.' },
+      cloud: {
+        label: 'Linux VM from a template',
+        description: 'Debian cloud image, ready in a minute.',
+      },
+      windows: { label: 'Windows VM', description: 'Windows 11 or Server 2022 and newer.' },
+      container: { label: 'Container', description: 'Small Debian system.' },
+    },
+    fields: {
+      id: 'Number (ID)',
+      name: 'Name',
+      cores: 'Cores',
+      memory: 'Memory (GB)',
+      disk: 'Disk (GB)',
+      storage: 'Storage',
+      network: 'Network',
+      address: 'IP address',
+      addressHint: 'With prefix, e.g. 10.10.100.20/24. Empty = DHCP.',
+      gateway: 'Gateway',
+      device: 'Device of the host',
+      onboot: 'Start at boot',
+      ha: 'Restart on another server if one fails (HA)',
+    },
+    device: {
+      none: 'None',
+      igpu: 'Intel/AMD graphics',
+      nvidia: 'NVIDIA',
+      pci: 'Whole graphics card',
+      usb: 'USB stick',
+    },
+    commands: 'Commands',
+    afterTitle: 'Then, inside the guest',
+    after: {
+      linux: [
+        'Install the system from the console in the web interface.',
+        'Run apt install qemu-guest-agent (or the same package of your distribution), then shut the VM down and start it again.',
+        'Remove the ISO from the CD drive.',
+      ],
+      cloud: [
+        'Log in by SSH as the user admin with your key.',
+        'Run sudo apt install qemu-guest-agent, then shut the VM down and start it again.',
+      ],
+      windows: [
+        'In the installer choose “Load driver”: vioscsi for the disk, NetKVM for the network card.',
+        'Afterwards run virtio-win-guest-tools.exe from the CD with the drivers.',
+        'Remove both ISOs, install updates and activate Windows.',
+      ],
+      container: [
+        'Update the system: apt update && apt full-upgrade.',
+        'Create a user of your own and add your SSH key; root has no password.',
+      ],
+    },
+    warnings: {
+      noGateway: 'Without a gateway the guest reaches only its own network, not the internet.',
+      deviceVm:
+        'A VM with a device of the host cannot be live-migrated. Shut it down before maintenance on its server.',
+      deviceContainer:
+        'The container only starts on servers that have this device under the same name.',
+      haLocal: (storage: string) =>
+        `${storage} exists on each server separately. If a server fails, the guest’s disk is lost with it, so HA cannot restart it elsewhere. Choose a shared storage.`,
+      haReplication:
+        'With ZFS replication, HA starts the guest with the last copy. Set up a replication job for it, or it cannot start on another server.',
+      windowsSize: 'Windows 11 requires at least 4 GB of memory and a 64 GB disk.',
+      iommu:
+        'Passthrough is not switched on in this plan. Switch it on in the Backup & Operations step, so the server script prepares the servers.',
+    },
+  },
+  comments: {
+    isoList: 'names of the ISO files',
+    templateOnce: 'once: the template',
+    perVm: 'for each VM',
+    template: 'newest Debian template',
+    enter: 'a root shell in the container',
+    ha: 'HA watches the guest from now on',
+    renderNode: 'the card is renderD128; a second one is renderD129',
+    containerRuns: 'the container must be running',
+    nvidiaHost: 'the driver on the host works',
+    nvidiaNodes: 'creates the device files; also needed after every boot of the host',
+    nvidiaGuest: 'in the container: the same driver version, with --no-kernel-module',
+    findCard: 'address and ID of the card',
+    mapCard:
+      'Datacenter → Resource Mappings → PCI: add a mapping “gpu” with the card of each server',
+    pciExample: 'e.g. 0000:01:00 for all functions of the card',
+    usbSerial: 'which stick is which device file',
+    dialout: 'group 20 is dialout',
+    usbFind: 'the ID looks like 10c4:ea60',
+  },
+};

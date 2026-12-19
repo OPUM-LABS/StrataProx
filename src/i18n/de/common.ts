@@ -145,6 +145,9 @@ const FIXED: Record<string, string> = {
   'Project name is required': 'Projektname ist erforderlich',
   'Name the change': 'Die Änderung benennen',
   'Enter an IPv4 address': 'IPv4-Adresse eingeben',
+  'Enter an IPv4 address with prefix, e.g. 10.10.100.20/24':
+    'IPv4-Adresse mit Präfix eingeben, z. B. 10.10.100.20/24',
+  'Use letters, digits and hyphens only': 'Nur Buchstaben, Ziffern und Bindestriche verwenden',
   'Up to 8 lowercase letters or digits, starting with a letter':
     'Bis zu 8 Kleinbuchstaben oder Ziffern, beginnend mit einem Buchstaben',
   'Letters, digits, spaces and ( ) - _ . only':

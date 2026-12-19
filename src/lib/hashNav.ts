@@ -37,6 +37,8 @@ export type Route =
   | { view: 'compare' }
   /** The documents: overview, technical design, complete plan. */
   | { view: 'docs' }
+  /** VMs and containers: guide and commands (v1.26). */
+  | { view: 'guests' }
   /** A change to the running cluster (v1.8 item 4). */
   | { view: 'change'; repair?: Repair }
   /** A shared project in the link (see lib/shareLink.ts). */
@@ -54,7 +56,7 @@ export function parseHash(hash: string): Route {
     const r = m && RepairSchema.safeParse({ kind: m[1], node: Number(m[2]) });
     return r?.success ? { view, repair: r.data } : { view };
   }
-  if (view === 'compare' || view === 'docs') return { view };
+  if (view === 'compare' || view === 'docs' || view === 'guests') return { view };
   if (view === 'output')
     return {
       view,
@@ -68,7 +70,8 @@ export function parseHash(hash: string): Route {
 }
 
 export function toHash(route: Route): string {
-  if (route.view === 'compare' || route.view === 'docs') return `#/${route.view}`;
+  if (route.view === 'compare' || route.view === 'docs' || route.view === 'guests')
+    return `#/${route.view}`;
   if (route.view === 'change')
     return route.repair ? `#/change/${route.repair.kind}-${route.repair.node}` : '#/change';
   if (route.view === 'open') return `#/open/${route.payload}`;

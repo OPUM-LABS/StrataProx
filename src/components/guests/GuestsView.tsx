@@ -1,0 +1,169 @@
+import { ExternalLink } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import {
+  decideGuest,
+  DEVICE_DOCS,
+  deviceCommands,
+  GUEST_NEEDS,
+  guestGuide,
+  MAPPING_DOC,
+  type GuestNeed,
+  type GuideSection,
+} from '../../engine/guestGuide.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { Commands } from '../ui/Commands.tsx';
+import { FoldAll } from '../ui/FoldAll.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
+import { InlineCode } from '../ui/InlineCode.tsx';
+import { GuestBuilder } from './GuestBuilder.tsx';
+
+/** “VMs & containers” (PLAN.md v1.26): what to choose, why, and the commands for a new guest. */
+export function GuestsView() {
+  const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const locale = useLocale();
+  const t = useT().guests;
+  const guide = useMemo(() => guestGuide(config, servers, locale), [config, servers, locale]);
+  const part = (id: GuideSection['id']) => <Guide section={guide.find((s) => s.id === id)!} />;
+  return (
+    <div className="flex flex-col gap-5">
+      <header>
+        <p className="font-mono text-xs text-accent-700 dark:text-accent-400">{config.meta.name}</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t.title}</h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t.intro}</p>
+      </header>
+      <FoldAll />
+      <Decide />
+      <GuestBuilder />
+      {part('vm')}
+      {part('windows')}
+      {part('container')}
+      <Devices cluster={config.cluster.deployment === 'cluster'} />
+      {part('mistakes')}
+    </div>
+  );
+}
+
+function Decide() {
+  const t = useT().guests.decide;
+  const [needs, setNeeds] = useState<GuestNeed[]>([]);
+  const { choice, because, against } = decideGuest(needs);
+  return (
+    <FormSection id="guests-decide" title={t.title} question={t.question}>
+      <div className="@container">
+        <ul className="grid grid-cols-1 gap-x-6 gap-y-2.5 @lg:grid-cols-2">
+          {GUEST_NEEDS.map((n) => (
+            <li key={n}>
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={needs.includes(n)}
+                  onChange={(e) =>
+                    setNeeds(e.target.checked ? [...needs, n] : needs.filter((x) => x !== n))
+                  }
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-accent-500"
+                />
+                {t.needs[n].label}
+              </label>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div
+        aria-live="polite"
+        className="rounded-sm border-l-2 border-accent-500 bg-accent-500/10 px-4 py-3 text-sm"
+      >
+        <p className="font-semibold">{t[choice]}</p>
+        {because.length === 0 ? (
+          <p className="mt-1">{t.noNeed}</p>
+        ) : (
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            {because.map((n) => (
+              <li key={n}>{t.needs[n].why}</li>
+            ))}
+          </ul>
+        )}
+        {against.length > 0 && <p className="mt-2 font-medium">{t.against}</p>}
+      </div>
+    </FormSection>
+  );
+}
+
+function Guide({ section }: { section: GuideSection }) {
+  return (
+    <FormSection id={`guests-${section.id}`} title={section.title} description={section.intro}>
+      <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
+        {section.items.map((i) => (
+          <li key={i.id} className="py-3 first:pt-0 last:pb-0">
+            <h3 className="text-sm font-semibold">{i.title}</h3>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+              <InlineCode text={i.text} /> {i.doc && <DocLink href={i.doc} about={i.title} />}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </FormSection>
+  );
+}
+
+const DEVICES = ['igpu', 'nvidia', 'pci', 'usb'] as const;
+
+function Devices({ cluster }: { cluster: boolean }) {
+  const locale = useLocale();
+  const t = useT().guests.devices;
+  return (
+    <FormSection
+      id="guests-devices"
+      title={t.title}
+      question={t.question}
+      description={`${t.intro} ${t.examples}`}
+    >
+      {DEVICES.map((d) => {
+        const container = d === 'igpu' || d === 'nvidia';
+        return (
+          <section key={d} className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold">{t.kinds[d].title}</h3>
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              <InlineCode text={t.kinds[d].text} />{' '}
+              <DocLink href={DEVICE_DOCS[d]} about={t.kinds[d].title} />
+            </p>
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              <strong className="font-medium text-slate-900 dark:text-slate-100">
+                {t.effect}:
+              </strong>{' '}
+              {t.kinds[d].effect}{' '}
+              {d === 'pci' && cluster && <DocLink href={MAPPING_DOC} about={t.mapping} />}
+            </p>
+            <Commands
+              text={deviceCommands(d, container ? 200 : 100, { container, cluster }, locale).join(
+                '\n',
+              )}
+            />
+            {d === 'usb' && (
+              <Commands
+                text={deviceCommands(d, 200, { container: true, cluster }, locale).join('\n')}
+              />
+            )}
+          </section>
+        );
+      })}
+    </FormSection>
+  );
+}
+
+function DocLink({ href, about }: { href: string; about: string }) {
+  const t = useT().guests;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 font-medium whitespace-nowrap text-accent-700 underline underline-offset-2 dark:text-accent-400"
+    >
+      {t.docs}
+      <span className="sr-only">: {about}</span>
+      <ExternalLink className="h-3 w-3" aria-hidden />
+    </a>
+  );
+}

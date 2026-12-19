@@ -1,0 +1,320 @@
+import type { guests as en } from '../en/guests.ts';
+import type { Translation } from '../types.ts';
+
+export const guests: Translation<typeof en> = {
+  title: 'VMs & Container',
+  intro:
+    'Was du wählst, welche Einstellungen zählen, und Befehle, die einen Gast auf dem Speicher und in den Netzen dieses Plans anlegen.',
+  chaptersNav: 'Abschnitte dieser Seite',
+  docs: 'Doku',
+  decide: {
+    title: 'VM oder Container?',
+    question: 'Was braucht der neue Gast? Kreuze alles an, was zutrifft.',
+    needs: {
+      windows: {
+        label: 'Windows, BSD oder eine Appliance',
+        why: 'In Containern läuft nur Linux, auf dem Kernel des Hosts.',
+      },
+      docker: {
+        label: 'Docker, Podman oder Kubernetes',
+        why: 'Proxmox empfiehlt dafür eine VM: bessere Trennung und keine Überraschungen bei Updates des Hosts.',
+      },
+      liveMigration: {
+        label: 'Wechselt ohne Unterbrechung auf einen anderen Server',
+        why: 'Ein laufender Container lässt sich nicht live verschieben; er startet auf dem anderen Server neu.',
+      },
+      untrusted: {
+        label: 'Von Fremden genutzt oder aus dem Internet erreichbar',
+        why: 'Eine VM hat einen eigenen Kernel, ein Einbruch bleibt also in ihr.',
+      },
+      kernel: {
+        label: 'Kernel-Module oder ein eigener Kernel',
+        why: 'Ein Container teilt den Kernel des Hosts und kann keine Module laden.',
+      },
+      light: {
+        label: 'Ein kleiner Linux-Dienst',
+        why: 'Ein Container startet in Sekunden und braucht wenig RAM und Disk.',
+      },
+      shareGpu: {
+        label: 'Teilt sich eine Grafikkarte mit anderen Gästen',
+        why: 'Mehrere Container können dieselbe Karte gleichzeitig nutzen. Eine VM nimmt die ganze Karte für sich (ausser Karten, die sich aufteilen lassen, etwa mit vGPU oder SR-IOV).',
+      },
+    },
+    vm: 'Nimm eine VM',
+    container: 'Nimm einen Container',
+    noNeed:
+      'Nichts angekreuzt: Eine VM ist die sichere Wahl. Sie kann alles; ein Container spart RAM bei kleinen Linux-Diensten.',
+    against:
+      'Diese Anforderungen passen nicht zusammen. Mach besser zwei Gäste daraus: den Teil mit der Grafikkarte in einen Container, den Rest in eine VM.',
+  },
+  guide: {
+    vm: {
+      title: 'Virtuelle Maschinen',
+      intro: 'Diese Einstellungen zählen bei jeder VM. Die Befehle oben enthalten sie schon.',
+      agent: {
+        title: 'Den QEMU Guest Agent installieren',
+        text: 'Schalte ihn in den Optionen der VM ein und installiere `qemu-guest-agent` in der VM. Proxmox VE zeigt dann die IP-Adresse, fährt die VM sauber herunter und hält für ein konsistentes Backup kurz das Dateisystem an.',
+      },
+      virtio: {
+        title: 'VirtIO für Disks und Netzwerk',
+        text: 'Disk an `SCSI` mit dem Controller `VirtIO SCSI single` und `IO thread`, Netzwerkkarte `VirtIO`. Linux bringt die Treiber mit. Lass den Disk-Cache auf der Vorgabe „No cache“.',
+      },
+      cpu: {
+        title: (type) => `CPU-Typ: ${type}`,
+        reason: {
+          single:
+            'Mit einem Server gibt es keine Live-Migration, die VM kann also alle Funktionen der CPU nutzen.',
+          nested:
+            'Dein Plan nutzt verschachtelte Virtualisierung, und die braucht die echte CPU. Live-Migration geht dann nur zwischen Servern mit gleicher CPU.',
+          same: (model) =>
+            `Alle Server haben dieselbe CPU (${model}), Live-Migration geht also auch damit. Kommt ein Server mit anderer CPU dazu, stell den Typ vorher auf x86-64-v2-AES oder x86-64-v3 um.`,
+          cluster:
+            'Live-Migration braucht einen CPU-Typ, den jeder Server beherrscht. Sind alle Server Intel Haswell, AMD EPYC oder neuer, ist x86-64-v3 schneller. Nimm „host“ nur, wenn alle Server die gleiche CPU haben.',
+        },
+      },
+      memory: {
+        title: 'RAM: den Ausfall eines Servers einplanen',
+        text: 'Gib einer VM, was sie braucht, nicht was sie irgendwann brauchen könnte. Lass Ballooning an: Es zeigt auch, wie viel die VM wirklich nutzt. Setze bei Datenbanken Minimum und Maximum auf denselben Wert.',
+      },
+      discard: {
+        title: 'Gelöschten Platz zurückgeben (Discard)',
+        thin: (storage) =>
+          `${storage} speichert nur, was belegt ist. Mit „Discard“ wird in der VM gelöschter Platz auch auf dem Speicher wieder frei. Linux erledigt das wöchentlich mit fstrim.timer.`,
+        thick: (storage) =>
+          `${storage} reserviert jede Disk in voller Grösse, „Discard“ bringt hier nichts. Lege Disks so gross an, wie du sie brauchst: Vergrössern ist später einfach, verkleinern nicht.`,
+      },
+      cloudInit: {
+        title: 'Vorlagen statt Neuinstallation',
+        text: 'Nimm für Linux das fertige Cloud-Image der Distribution mit Cloud-Init: Benutzer, SSH-Schlüssel und IP-Adresse setzt du beim Klonen. Eine neue VM dauert dann eine Minute.',
+      },
+      backup: {
+        title: 'Backups',
+        pbs: 'Der Backup-Job dieses Plans enthält alle Gäste, eine neue VM ist also ab der ersten Nacht dabei. Soll eine einzelne Disk nicht dabei sein, entferne bei ihr das Häkchen „Backup“. Teste ab und zu eine Wiederherstellung.',
+        other:
+          'Achte darauf, dass der neue Gast in einem Backup-Job ist. Ein Snapshot ersetzt kein Backup.',
+      },
+      start: {
+        title: 'Beim Booten starten, in der richtigen Reihenfolge',
+        text: 'Schalte „Beim Booten starten“ ein und gib DNS, Domänencontrollern und Datenbanken eine kleinere Nummer als den Diensten, die sie brauchen. Für VMs unter HA gilt die Reihenfolge nicht: HA startet sie.',
+      },
+    },
+    windows: {
+      title: 'Windows-VMs',
+      intro: 'Windows bringt keine VirtIO-Treiber mit und stellt eigene Anforderungen.',
+      firmware: {
+        title: 'UEFI und Maschinentyp q35',
+        text: 'Wähle `OVMF (UEFI)` und eine EFI-Disk mit vorinstallierten Schlüsseln. Windows 11 verlangt das, und für Windows Server ist es ebenso richtig.',
+      },
+      tpm: {
+        title: 'TPM 2.0',
+        text: 'Füge eine TPM-Disk mit Version 2.0 hinzu. Windows 11 verlangt sie. Bewahre bei BitLocker den Wiederherstellungsschlüssel ausserhalb der VM auf.',
+      },
+      drivers: {
+        title: 'Treiber bei der Installation',
+        text: 'Binde das ISO `virtio-win` als zweites CD-Laufwerk ein. Der Installer zeigt zuerst keine Disk: Wähle „Treiber laden“ und den Ordner `vioscsi`, dann `NetKVM` für die Netzwerkkarte.',
+      },
+      tools: {
+        title: 'Danach die Gast-Werkzeuge',
+        text: 'Führe `virtio-win-guest-tools.exe` von derselben CD aus. Es installiert die übrigen Treiber und den QEMU Guest Agent.',
+      },
+      secureBoot: {
+        title: 'Zertifikate für Secure Boot',
+        text: 'Die Microsoft-Zertifikate von 2011 sind im Juni 2026 abgelaufen. Neue EFI-Disks auf einem aktuellen Proxmox VE enthalten die neuen. Wähle bei älteren VMs Hardware → EFI-Disk → Disk Action → Enroll Updated Certificates. Halte bei BitLocker vorher den Schutz an.',
+      },
+    },
+    container: {
+      title: 'Container (LXC)',
+      intro: 'Ein Container ist ein kleines Linux-System, das den Kernel des Hosts mitnutzt.',
+      unprivileged: {
+        title: 'Immer unprivilegiert',
+        text: 'Das ist die Vorgabe: root im Container ist auf dem Host ein gewöhnlicher Benutzer. Später ändern heisst sichern und wiederherstellen, also gleich richtig anfangen. Lass „Nesting“ an; aktuelle Distributionen brauchen es für systemd.',
+      },
+      docker: {
+        title: 'Docker gehört in eine VM',
+        text: 'Oft läuft es auch im Container, aber ein Update des Hosts kann es kaputt machen. Nimm stattdessen eine VM für alle deine Docker-Dienste.',
+      },
+      limits: {
+        title: 'Grenzen setzen',
+        text: 'Ein Container nutzt RAM und Kerne des Hosts direkt. Das RAM ist eine harte Grenze: Darüber werden Prozesse beendet. Kerne und RAM kannst du im laufenden Betrieb ändern.',
+      },
+      mounts: {
+        title: 'Daten: Mountpoint oder Ordner des Hosts',
+        text: 'Ein Mountpoint auf einem Speicher ist der normale Weg: Er kann ins Backup und zieht mit dem Container um. Ein Bind-Mount zeigt einen Ordner des Hosts im Container: gut für Daten, die mehrere Container teilen, aber nie im Backup des Containers.',
+      },
+      permissions: {
+        title: '„Permission denied“ bei einem geteilten Ordner',
+        text: 'Benutzer 1000 in einem unprivilegierten Container ist auf dem Host Benutzer 101000. Gib ihm den Ordner: `chown -R 101000:101000 /mnt/bindmounts/media`. Mach den Container deswegen nicht privilegiert.',
+      },
+      nas: {
+        title: 'Eine NAS-Freigabe im Container',
+        text: 'Ein unprivilegierter Container kann NFS oder SMB nicht selbst einhängen. Hänge die Freigabe auf dem Host ein und reiche den Ordner mit einem Bind-Mount weiter: `pct set 200 --mp0 /mnt/bindmounts/media,mp=/media`. Jeder Server, auf dem der Container laufen darf, braucht denselben Ordner.',
+      },
+      migration: {
+        title: 'Verschieben heisst neu starten',
+        text: 'Ein Container wird heruntergefahren, verschoben und wieder gestartet, das dauert Sekunden. Darf ein Dienst nicht unterbrochen werden, gehört er in eine VM.',
+      },
+      updates: {
+        title: 'Um Updates kümmerst du dich',
+        text: 'Die Vorlage ist nur der Anfang. Aktualisiere jeden Container wie jedes Linux: `pct exec 200 -- apt-get update`, dann `apt-get full-upgrade`.',
+      },
+    },
+    mistakes: {
+      title: 'Typische Fehler',
+      intro: 'Was am häufigsten Ärger macht.',
+      snapshot: {
+        title: 'Snapshots als Backup behalten',
+        text: 'Ein Snapshot liegt auf demselben Speicher wie die Disk. Ist der Speicher weg, ist beides weg. Lösche Snapshots ein paar Tage nach einem Update; alte bremsen manche Speicher.',
+      },
+      privileged: {
+        title: 'Privilegierte Container, „weil es dann geht“',
+        text: 'Wer daraus ausbricht, ist root auf dem Host. Löse Berechtigungen über den richtigen Besitzer des Ordners und Geräte über die Geräte-Weitergabe.',
+      },
+      emulated: {
+        title: 'IDE-Disks und E1000-Netzwerkkarten',
+        text: 'Sie werden nachgebildet, sind langsam und kosten CPU-Zeit. Oft ein Überbleibsel einer importierten VM: zuerst die VirtIO-Treiber installieren, dann umstellen.',
+      },
+      agentOff: {
+        title: 'Agent eingeschaltet, aber nicht installiert',
+        text: 'Proxmox VE wartet dann bei jedem Herunterfahren und Backup auf eine Antwort. Installiere ihn in der VM oder schalte die Option aus.',
+      },
+      hostApps: {
+        title: 'Dienste direkt auf dem Host installieren',
+        text: 'Sie stören bei Updates, sind in keinem Backup und ziehen nicht auf einen anderen Server um. Nimm einen kleinen Container.',
+      },
+      bindBackup: {
+        title: 'Die Daten neben dem Container vergessen',
+        text: 'Bind-Mounts und Mountpoints ohne „Backup“ fehlen im Backup. Prüfe jeden Mountpoint und sichere geteilte Ordner separat.',
+      },
+    },
+  },
+  devices: {
+    title: 'Geräte des Hosts',
+    question: 'Welcher Gast bekommt die Grafikkarte oder den USB-Stick?',
+    intro:
+      'Eine Karte teilt der Host entweder mit mehreren Containern, oder eine VM bekommt sie ganz. Beides zugleich geht nicht.',
+    effect: 'Was das bedeutet',
+    commands: 'Befehle',
+    kinds: {
+      igpu: {
+        title: 'Intel- oder AMD-Grafik, mit Containern geteilt',
+        text: 'Für die Umwandlung von Videos (Jellyfin, Plex, Frigate). Der Treiber bleibt auf dem Host, und beliebig viele Container können die Karte gleichzeitig nutzen. Installiere im Container nur den passenden VA-API-Treiber und prüfe mit `vainfo`.',
+        effect:
+          'Der Container läuft auf jedem Server, der so eine Karte unter demselben Namen hat. Verschoben wird er wie immer mit einem Neustart.',
+      },
+      nvidia: {
+        title: 'NVIDIA-Karte, mit Containern geteilt',
+        text: 'Für KI-Modelle und Videos. Installiere den NVIDIA-Treiber auf dem Host und dieselbe Version im Container ohne Kernel-Modul (`--no-kernel-module`).',
+        effect:
+          'Nach jedem Treiber-Update auf dem Host brauchen die Container dieselbe Version. Die Gerätedateien müssen da sein, bevor der Container startet.',
+      },
+      pci: {
+        title: 'Die ganze Karte für eine VM',
+        text: 'Für Windows mit 3D, Spiele oder volle Trennung. Der Host und alle anderen Gäste verlieren die Karte. Braucht IOMMU im BIOS, den Maschinentyp q35 und UEFI.',
+        effect:
+          'Keine Live-Migration. HA geht nur mit einem Resource Mapping und der gleichen Karte im anderen Server; die VM startet dort neu.',
+      },
+      usb: {
+        title: 'USB-Stick, etwa Zigbee oder Z-Wave',
+        text: 'Gib ihn einer VM über seine ID weiter. Einem Container gibst du die Gerätedatei; ihr Name kann sich beim Umstecken ändern. Ein Coral-USB-Stick wechselt beim Start seine ID, nimm dafür den USB-Anschluss.',
+        effect:
+          'Der Gast ist an den Server mit dem Stick gebunden. Nimm für HA einen Koordinator im Netzwerk statt eines USB-Sticks.',
+      },
+    },
+    mapping: 'Resource Mapping in der Dokumentation',
+    examples:
+      'Die Befehle nehmen VM 100 und Container 200 als Beispiel. „Einen Gast anlegen“ weiter oben setzt deine eigene Nummer ein.',
+  },
+  builder: {
+    title: 'Einen Gast anlegen',
+    question: 'Was möchtest du anlegen?',
+    intro:
+      'Führe die Befehle auf einem der Server aus. Deine Angaben hier werden nicht im Projekt gespeichert.',
+    kinds: {
+      linux: { label: 'Linux-VM', description: 'Von einem Installations-ISO.' },
+      cloud: {
+        label: 'Linux-VM aus einer Vorlage',
+        description: 'Debian-Cloud-Image, in einer Minute bereit.',
+      },
+      windows: { label: 'Windows-VM', description: 'Windows 11 oder Server 2022 und neuer.' },
+      container: { label: 'Container', description: 'Kleines Debian-System.' },
+    },
+    fields: {
+      id: 'Nummer (ID)',
+      name: 'Name',
+      cores: 'Kerne',
+      memory: 'RAM (GB)',
+      disk: 'Disk (GB)',
+      storage: 'Speicher',
+      network: 'Netzwerk',
+      address: 'IP-Adresse',
+      addressHint: 'Mit Präfix, z. B. 10.10.100.20/24. Leer = DHCP.',
+      gateway: 'Gateway',
+      device: 'Gerät des Hosts',
+      onboot: 'Beim Booten starten',
+      ha: 'Bei einem Ausfall auf einem anderen Server neu starten (HA)',
+    },
+    device: {
+      none: 'Keines',
+      igpu: 'Intel-/AMD-Grafik',
+      nvidia: 'NVIDIA',
+      pci: 'Ganze Grafikkarte',
+      usb: 'USB-Stick',
+    },
+    commands: 'Befehle',
+    afterTitle: 'Danach, im Gast',
+    after: {
+      linux: [
+        'Das System über die Konsole in der Weboberfläche installieren.',
+        'apt install qemu-guest-agent ausführen (oder dasselbe Paket deiner Distribution), dann die VM herunterfahren und wieder starten.',
+        'Das ISO aus dem CD-Laufwerk entfernen.',
+      ],
+      cloud: [
+        'Per SSH als Benutzer admin mit deinem Schlüssel anmelden.',
+        'sudo apt install qemu-guest-agent ausführen, dann die VM herunterfahren und wieder starten.',
+      ],
+      windows: [
+        'Im Installer „Treiber laden“ wählen: vioscsi für die Disk, NetKVM für die Netzwerkkarte.',
+        'Danach virtio-win-guest-tools.exe von der Treiber-CD ausführen.',
+        'Beide ISOs entfernen, Updates installieren und Windows aktivieren.',
+      ],
+      container: [
+        'Das System aktualisieren: apt update && apt full-upgrade.',
+        'Einen eigenen Benutzer anlegen und deinen SSH-Schlüssel eintragen; root hat kein Passwort.',
+      ],
+    },
+    warnings: {
+      noGateway: 'Ohne Gateway erreicht der Gast nur sein eigenes Netz, nicht das Internet.',
+      deviceVm:
+        'Eine VM mit einem Gerät des Hosts lässt sich nicht live verschieben. Fahr sie vor Wartungen an ihrem Server herunter.',
+      deviceContainer:
+        'Der Container startet nur auf Servern, die dieses Gerät unter demselben Namen haben.',
+      haLocal: (storage) =>
+        `${storage} gibt es auf jedem Server einzeln. Fällt ein Server aus, ist die Disk des Gastes mit weg, HA kann ihn also nicht anderswo starten. Nimm einen gemeinsamen Speicher.`,
+      haReplication:
+        'Mit ZFS-Replikation startet HA den Gast mit der letzten Kopie. Richte einen Replikationsjob für ihn ein, sonst kann er auf keinem anderen Server starten.',
+      windowsSize: 'Windows 11 verlangt mindestens 4 GB RAM und eine Disk mit 64 GB.',
+      iommu:
+        'Passthrough ist in diesem Plan nicht eingeschaltet. Schalte es im Schritt Backup & Betrieb ein, dann bereitet das Server-Skript die Server vor.',
+    },
+  },
+  comments: {
+    isoList: 'Namen der ISO-Dateien',
+    templateOnce: 'einmal: die Vorlage',
+    perVm: 'für jede VM',
+    template: 'neuste Debian-Vorlage',
+    enter: 'eine root-Shell im Container',
+    ha: 'ab jetzt überwacht HA den Gast',
+    renderNode: 'die Karte ist renderD128; eine zweite ist renderD129',
+    containerRuns: 'der Container muss laufen',
+    nvidiaHost: 'der Treiber auf dem Host läuft',
+    nvidiaNodes: 'legt die Gerätedateien an; auch nach jedem Start des Hosts nötig',
+    nvidiaGuest: 'im Container: dieselbe Treiberversion, mit --no-kernel-module',
+    findCard: 'Adresse und ID der Karte',
+    mapCard:
+      'Rechenzentrum → Resource Mappings → PCI: eine Zuordnung „gpu“ mit der Karte jedes Servers anlegen',
+    pciExample: 'z. B. 0000:01:00 für alle Funktionen der Karte',
+    usbSerial: 'welcher Stick welche Gerätedatei ist',
+    dialout: 'Gruppe 20 ist dialout',
+    usbFind: 'die ID sieht aus wie 10c4:ea60',
+  },
+};

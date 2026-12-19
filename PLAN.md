@@ -718,6 +718,15 @@ Decisions:
 
 Still by hand: SAN and NVMe-oF, metro arrays, the PVE 9 mesh fabric, Veeam, UPS, ACME certificates, HA resources and replication, the second factor and the failover tests.
 
+**v1.26: VMs & containers** (asked and done 2026-12-19). A page of its own (`#/guests`) for the guests that run on the planned infrastructure. The commands follow the Proxmox documentation; none has run on a real server yet.
+
+1. ✅ **VM or container**: tick what the guest needs, get the choice with its reasons ([`guestGuide.ts`](src/engine/guestGuide.ts)).
+2. ✅ **Commands for a new guest** on the plan's own storage and networks: Linux VM, Debian cloud template, Windows VM, container. CPU type from the plan (`host` for a single server, equal CPUs or nested virtualization, else `x86-64-v2-AES`). Warns where a host device or local disk rules out live migration or HA.
+3. ✅ **Guide**: VM settings, Windows, containers, typical mistakes, each with its section in the Proxmox documentation.
+4. ✅ **Devices of the host**: a GPU shared with several containers (Intel/AMD, NVIDIA) or given to one VM, USB sticks, and what each means for migration and HA.
+
+The entries of the command builder are not saved in the project.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

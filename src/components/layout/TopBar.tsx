@@ -1,4 +1,4 @@
-import { FileText, GitCompareArrows, ListChecks, Moon, Sun, Wand2 } from 'lucide-react';
+import { Boxes, FileText, GitCompareArrows, ListChecks, Moon, Sun, Wand2 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import {
   LOCALES,
@@ -22,11 +22,11 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { ProjectMenu } from './ProjectMenu.tsx';
 
 export type ImportOutcome = { ok: true; name: string } | { ok: false; errors: string[] };
-export type View = 'wizard' | 'output' | 'docs' | 'compare' | 'open' | 'change';
+export type View = 'wizard' | 'output' | 'docs' | 'guests' | 'compare' | 'open' | 'change';
 
 interface TopBarProps {
   view: View;
-  onViewChange: (view: 'wizard' | 'output' | 'docs') => void;
+  onViewChange: (view: 'wizard' | 'output' | 'docs' | 'guests') => void;
   onImport: (outcome: ImportOutcome) => void;
   onOpenSamples: () => void;
   onLibraryResult: (result: LibraryResult) => void;
@@ -102,7 +102,11 @@ export function TopBar({
     }
   };
 
-  const tab = (v: 'wizard' | 'output' | 'docs' | 'change', label: string, Icon: typeof Wand2) => (
+  const tab = (
+    v: 'wizard' | 'output' | 'docs' | 'guests' | 'change',
+    label: string,
+    Icon: typeof Wand2,
+  ) => (
     <button
       type="button"
       onClick={() => (v === 'change' ? onPlanChange() : onViewChange(v))}
@@ -178,6 +182,7 @@ export function TopBar({
         <div className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
           {tab('wizard', t.app.topBar.wizard, Wand2)}
           {tab('output', t.app.topBar.deploymentPlan, ListChecks)}
+          {tab('guests', t.guests.title, Boxes)}
           {tab('docs', t.app.topBar.documentation, FileText)}
           {tab('change', t.app.topBar.change, GitCompareArrows)}
         </div>
