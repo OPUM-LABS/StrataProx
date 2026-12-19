@@ -167,12 +167,17 @@ export const clusterImport = {
   },
   retentionUnknown: 'How many backups are kept. The backup server decides that, not the cluster.',
 
+  sshKeys: 'SSH accepts keys only',
+  sshPasswords: 'SSH accepts passwords',
+
   // Guests
   guests: (vms: number, cts: number) => `${vms} VM${s(vms)} and ${cts} container${s(cts)}`,
   load: (vcpu: number, ram: number) => `Together ${vcpu} vCPUs and ${ram} GB RAM`,
   guestsUnread: 'The guests: the file does not list them.',
   guestsOld:
     'Storage, network and start settings of the guests. This file comes from an older script; run the current one to get them.',
+  guestChecksOld:
+    'Snapshots, guest agent and CPU type of the guests. This file comes from an older script; run the current one to check them.',
   guestSystems: 'What each guest is for, and the addresses of VMs that get theirs by DHCP.',
   severalNets: (names: string) => `Only the first network card is kept of: ${names}`,
 };

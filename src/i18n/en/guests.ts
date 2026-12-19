@@ -409,6 +409,16 @@ export const guests = {
     draft: 'Draft',
     draftsHint: 'Not in the totals or the documentation.',
     adopted: 'Taken over from a server: some details are missing.',
+    /** Read from the servers. */
+    gaps: {
+      noBackup: 'No backup job includes this guest.',
+      disks: (disks: string) => `Not in the backup: ${disks}.`,
+      snapshots: (n: number, date: string) =>
+        n === 1 ? `Old snapshot from ${date}.` : `${n} snapshots, the oldest from ${date}.`,
+      agent: 'The guest agent is off.',
+      autostart: 'Does not start with the server.',
+      cpu: (type: string) => `Very old CPU type: ${type}.`,
+    },
     problems: {
       name: (id: number) => `Guest ${id} has the same name.`,
       address: (ip: string, name: string) => `${name} already uses the address ${ip}.`,

@@ -106,7 +106,11 @@ export function runCollectorSandbox(
     if (cluster) {
       put(
         'etc/pve/nodes/pve1/qemu-server/100.conf',
-        'description: S3cret note\ncipassword: S3cret\nsshkeys: S3cret\nnet0: virtio=AA:00:00:00:00:01,bridge=web\nonboot: 1\nscsi0: local-zfs:vm-100-disk-0,size=32G\n\n[before-update]\nnet0: virtio=AA:00:00:00:00:01,bridge=old\nscsi0: old:vm-100-disk-0\n',
+        'agent: 1\ndescription: S3cret note\ncipassword: S3cret\nsshkeys: S3cret\nnet0: virtio=AA:00:00:00:00:01,bridge=web\nonboot: 1\nscsi0: local-zfs:vm-100-disk-0,size=32G\n\n[before-update]\ndescription: S3cret\nsnaptime: 1700000000\nnet0: virtio=AA:00:00:00:00:01,bridge=old\nscsi0: old:vm-100-disk-0\n',
+      );
+      put(
+        'etc/pve/vzdump.cron',
+        '# old jobs\n0 1 * * 6 root vzdump 100 --mailto S3cret@example.com\n',
       );
       put('etc/pve/ha/resources.cfg', 'vm: 100\n\tcomment S3cret\n');
       put(
@@ -140,6 +144,10 @@ esac
 STRATAPROX_FAKE_HOST=$target exec bash -c "\${@: -1}"`,
     );
     stub('id', 'echo 0');
+    stub(
+      'sshd',
+      'echo "port 22"; echo "permitrootlogin yes"; echo "passwordauthentication no"; echo "banner S3cret"',
+    );
     stub('pveversion', 'echo "pve-manager/8.4.1/2a5fa54a8503f96d (running kernel: 6.8.12-9-pve)"');
     stub(
       'ethtool',

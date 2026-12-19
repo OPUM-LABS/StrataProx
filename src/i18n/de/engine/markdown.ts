@@ -13,6 +13,7 @@ export const markdown: Translation<typeof en> = {
   critical: 'Kritisch',
   warnings: 'Warnungen',
   recommendations: 'Empfehlungen',
+  unknown: 'Nicht bekannt: Die Server sagen es nicht',
   acceptedRisks: 'Akzeptierte Risiken',
   acceptedNote: 'Diese Abweichungen von bewährter Praxis wurden bewusst akzeptiert.',
   reason: 'Begründung',

@@ -99,6 +99,7 @@ describe('health checks', () => {
         ...t.network,
         ...t.storage,
         ...t.backup,
+        ...t.live,
       };
       const missing = registry.map((r) => r.id).filter((id) => !(id in all));
       expect(missing, locale).toEqual([]);

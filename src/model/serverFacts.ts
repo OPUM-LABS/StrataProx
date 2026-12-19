@@ -82,6 +82,24 @@ export const EMPTY_LIVE: ServerLive = {
   pings: null,
 };
 
+/** From a guest's configuration and the backup jobs; null = the file does not tell. */
+export const GuestCheckSchema = z.object({
+  /** A backup job of Proxmox VE includes it. */
+  backup: z.boolean().nullable(),
+  /** Its disks that backups leave out, e.g. mp0. */
+  noBackup: z.array(text(16)).max(300),
+  onboot: z.boolean(),
+  /** HA watches over it. */
+  ha: z.boolean(),
+  /** Snapshots, and the time of the oldest one in seconds; null = not read. */
+  snapshots: z.object({ count: z.number().int().min(0), oldest: z.number().min(0) }).nullable(),
+  /** QEMU guest agent; null for containers too. */
+  agent: z.boolean().nullable(),
+  /** CPU type of a VM; null for containers too. */
+  cpu: text(64).nullable(),
+});
+export type GuestLiveCheck = z.infer<typeof GuestCheckSchema>;
+
 /** A VM or container as Proxmox VE lists it for the whole cluster; templates are left out. */
 export const LiveGuestSchema = z.object({
   id: z.number().int().min(0),
@@ -95,6 +113,8 @@ export const LiveGuestSchema = z.object({
   diskGb: z.number().min(0),
   tags: z.array(text(128)).max(128),
   pool: text(256),
+  /** What the gap check looks at (v1.30); missing = not read. */
+  check: GuestCheckSchema.optional(),
 });
 export type LiveGuest = z.infer<typeof LiveGuestSchema>;
 
@@ -143,6 +163,16 @@ export const ServerFactsSchema = z.object({
     list: z.array(LiveGuestSchema).max(10_000).nullable().default(null),
   }),
   repository: z.enum(['enterprise', 'no-subscription']).nullable(),
+  /** For the gap check (v1.30); missing = read before, null = the file does not tell. */
+  setup: z
+    .object({
+      corosyncLinks: z.number().int().min(0).nullable(),
+      /** Backup jobs that are on. */
+      backupJobs: z.number().int().min(0).nullable(),
+      /** SSH accepts passwords. */
+      sshPasswords: z.boolean().nullable(),
+    })
+    .optional(),
   /** Added in v1.5 (empty for reads stored before). */
   live: ServerLiveSchema.default(() => structuredClone(EMPTY_LIVE)),
 });

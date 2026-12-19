@@ -7,6 +7,7 @@ import {
   type ImportArea,
 } from '../../engine/clusterImport.ts';
 import { collectorRoots, readCollectorFile } from '../../engine/collector.ts';
+import { evaluate } from '../../engine/rulesEngine.ts';
 import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from '../../engine/collectorScript.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -14,6 +15,8 @@ import type { ProjectData } from '../../model/schema.ts';
 import { setImportSession, useImportSession } from '../../store/importSession.ts';
 import { newProject } from '../../store/newProject.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
+import { SEVERITY_STYLE } from '../health/severity.ts';
+import { InlineCode } from '../ui/InlineCode.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
@@ -170,10 +173,55 @@ export function ImportClusterView({
                 </p>
               </div>
             )}
+            <Gaps project={result.project} created={created} />
           </Preview>
         )}
       </div>
     </div>
+  );
+}
+
+/** What the health check finds on the cluster; the sidebar shows the same in the project. */
+function Gaps({ project, created }: { project: ProjectData; created: boolean }) {
+  const t = useT();
+  const locale = useLocale();
+  const c = t.projects.importCluster;
+  const { findings, score } = useMemo(
+    () => evaluate(project.config, {}, undefined, locale, project.servers),
+    [project, locale],
+  );
+  return (
+    <section className="rounded-lg border border-slate-200 dark:border-slate-800">
+      <header className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+        <h3 className="font-semibold">{c.gaps}</h3>
+        <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+          {c.gapsHint(score)} {created && c.gapsCreated}
+        </p>
+      </header>
+      {findings.length === 0 ? (
+        <p className="px-4 py-3 text-sm">{c.noGaps}</p>
+      ) : (
+        <ul className="flex flex-col gap-3 px-4 py-3 text-sm">
+          {findings.map((f) => {
+            const { icon: Icon, text } = SEVERITY_STYLE[f.severity];
+            return (
+              <li key={f.ruleId} className="flex items-start gap-2">
+                <Icon
+                  className={`mt-0.5 h-4 w-4 shrink-0 ${text}`}
+                  aria-label={t.common.labels.severity[f.severity]}
+                />
+                <div className="min-w-0 flex-1 break-words">
+                  <p className="font-medium">{f.title}</p>
+                  <p className="mt-0.5 text-slate-600 dark:text-slate-400">
+                    <InlineCode text={f.detail} />
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 

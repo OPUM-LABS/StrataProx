@@ -11,6 +11,9 @@ export const backup: Translation<typeof en> = {
   'backup.none': {
     label: 'Backups sind geplant',
     title: 'Kein Backup geplant',
+    titleJobs: 'Backups ohne Backup-Server',
+    detailJobs:
+      'Die Backup-Jobs schreiben volle Kopien auf einen Storage. Das funktioniert, aber jede braucht wieder den ganzen Platz, niemand prüft sie später, und wer die Server kontrolliert, kann sie löschen. Ein Proxmox Backup Server speichert nur, was sich geändert hat, prüft es und hält es getrennt.',
     detail:
       'HA, RAID, Ceph-Replikation und Snapshots schützen vor Hardwareausfällen – nicht vor Löschen, Datenkorruption, Ransomware oder dem Verlust des ganzen Clusters. Proxmox Backup Server oder ein anderes Backup-Ziel einplanen.',
   },

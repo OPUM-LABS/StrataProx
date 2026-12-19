@@ -2,6 +2,7 @@ import { ArrowRight, BookOpen, ShieldAlert, Undo2 } from 'lucide-react';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { SEVERITY_STYLE } from './severity.ts';
@@ -36,6 +37,12 @@ export function FindingCard({ finding: f, onAccept, onRevoke }: FindingCardProps
             <InlineCode text={f.detail} />
           </p>
 
+          {f.readAt && (
+            <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+              {t.health.card.readAt(new Date(f.readAt).toLocaleDateString(locale))}
+            </p>
+          )}
+
           {accepted && f.acceptance && (
             <blockquote className="mt-2 border-l-2 border-amber-500/50 pl-2 text-xs text-slate-700 italic dark:text-slate-300">
               “{f.acceptance.reason}”
@@ -59,10 +66,13 @@ export function FindingCard({ finding: f, onAccept, onRevoke }: FindingCardProps
             <button
               type="button"
               className={action}
-              onClick={() => goToField(f.step, f.field, mode)}
+              onClick={() => {
+                if (f.live === 'guests') window.location.hash = toHash({ view: 'guests' });
+                else goToField(f.step, f.field, mode);
+              }}
             >
               <ArrowRight className="h-3 w-3" aria-hidden />
-              {t.health.card.goToSetting}
+              {f.live === 'guests' ? t.health.card.goToGuests : t.health.card.goToSetting}
             </button>
             {f.docs && (
               <a className={action} href={f.docs} target="_blank" rel="noopener noreferrer">

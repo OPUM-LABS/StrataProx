@@ -8,6 +8,7 @@ import { derive, describeNics } from '../../model/derive.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { FindingCard } from '../health/FindingCard.tsx';
+import { UnknownCard } from '../health/UnknownCard.tsx';
 import { RiskDialog } from '../health/RiskDialog.tsx';
 import { ScoreRing } from '../health/ScoreRing.tsx';
 import { SEVERITY_STYLE } from '../health/severity.ts';
@@ -26,7 +27,7 @@ export function HealthSidebar({ step }: { step?: WizardStep }) {
   const [accepting, setAccepting] = useState<Finding | null>(null);
   const d = useMemo(() => derive(config), [config]);
 
-  const { findings, counts, passed, score } = evaluation;
+  const { findings, counts, passed, unknown, score } = evaluation;
   const open = (sev: Finding['severity']) =>
     findings.filter((f) => f.status === 'open' && f.severity === sev);
   const accepted = findings.filter((f) => f.status === 'accepted');
@@ -153,6 +154,17 @@ export function HealthSidebar({ step }: { step?: WizardStep }) {
               <FindingCard key={f.ruleId} finding={f} {...cardProps} />
             ))}
           </Group>
+
+          {unknown.length > 0 && (
+            <Collapsible title={ts.withCount(ts.groupUnknown, unknown.length)}>
+              <p className="mb-2 text-xs text-slate-600 dark:text-slate-400">{ts.unknownHint}</p>
+              <ul className="flex flex-col gap-2">
+                {unknown.map((u) => (
+                  <UnknownCard key={u.ruleId} check={u} />
+                ))}
+              </ul>
+            </Collapsible>
+          )}
 
           <Collapsible title={ts.passedChecks(passed.length)}>
             <ul className="flex flex-col gap-1 text-xs text-slate-600 dark:text-slate-400">

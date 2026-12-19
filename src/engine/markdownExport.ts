@@ -66,7 +66,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
   const v = M.output.view;
   const plan = planNetwork(config, undefined, locale);
   const d = plan.derived;
-  const evaluation = evaluate(config, riskAcceptances, undefined, locale);
+  const evaluation = evaluate(config, riskAcceptances, undefined, locale, servers);
   const ha = haReadiness(config, d, evaluation, locale);
   const dp = buildDeploymentPlan(config, plan, locale, servers);
   const progress = planProgress(dp, checklistState);
@@ -144,6 +144,10 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
         (f) => `- **${f.title}** — ${f.detail}${f.docs ? ` ([${t.docs}](${f.docs}))` : ''}`,
       ),
     );
+  }
+  if (evaluation.unknown.length) {
+    h(4, t.unknown);
+    p(...evaluation.unknown.map((u) => `- ${u.title}`));
   }
   if (accepted.length) {
     h(4, t.acceptedRisks);

@@ -74,15 +74,21 @@ const GUEST_CONFIGS = `# /etc/pve/nodes/pve1/qemu-server/100.conf
 net0: virtio=BC:24:11:00:00:01,bridge=vmbr0,firewall=1,tag=100
 onboot: 1
 ostype: l26
+agent: 1
+cpu: x86-64-v2-AES
 scsi0: ceph_vms:vm-100-disk-0,size=32G
 ide2: none,media=cdrom
 # /etc/pve/nodes/pve2/qemu-server/101.conf
 hostpci0: 0000:41:00.0,pcie=1
 ipconfig0: ip=10.0.100.21/24,gw=10.0.100.1
 net0: virtio=BC:24:11:00:00:02,bridge=vmbr0,tag=100
+onboot: 1
+agent: enabled=1,fstrim_cloned_disks=1
+cpu: cputype=host
 scsi0: ceph_vms:vm-101-disk-0,size=64G
 # /etc/pve/nodes/pve3/lxc/200.conf
 net0: name=eth0,bridge=vmbr0,gw=10.0.200.1,hwaddr=BC:24:11:00:00:03,ip=10.0.200.5/24,tag=200,type=veth
+onboot: 1
 rootfs: ceph_vms:vm-200-disk-0,size=8G`;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -243,9 +249,11 @@ export function fakeServer(s: FakeServer, all = SERVERS): Raw {
       { vmid: 9000, type: 'qemu', name: 'tmpl', node: 'pve1', status: 'stopped', template: 1 },
     ],
     guestConfigs: GUEST_CONFIGS,
+    guestDetails: 1,
     operations: {
       sources:
         '# /etc/apt/sources.list.d/pve.list\ndeb https://enterprise.proxmox.com/debian/pve trixie pve-enterprise',
+      ssh: 'permitrootlogin yes\npasswordauthentication yes\nkbdinteractiveauthentication no',
       subscription: 'key: pve2s-xx\nlevel: s\nstatus: active',
       timeSync: null,
     },

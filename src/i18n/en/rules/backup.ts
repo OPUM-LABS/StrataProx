@@ -9,6 +9,9 @@ export const backup = {
   'backup.none': {
     label: 'Backups are planned',
     title: 'No backup planned',
+    titleJobs: 'Backups without a backup server',
+    detailJobs:
+      'The backup jobs write full copies to a storage. They work, but each one needs the whole space again, nothing checks them later, and whoever controls the servers can delete them. A Proxmox Backup Server stores only what changed, verifies it and keeps it apart.',
     detail:
       'HA, RAID, Ceph replication and snapshots protect against hardware failure — not against deletion, corruption, ransomware or a lost cluster. Plan Proxmox Backup Server or another backup target.',
   },

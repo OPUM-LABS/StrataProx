@@ -29,7 +29,7 @@ function keyNumbers(project: ProjectData, locale: Locale): Facts {
   const t = MESSAGES[locale].projects.compareView;
   const { config, riskAcceptances, checklistState, servers } = project;
   const plan = planNetwork(config);
-  const evaluation = evaluate(config, riskAcceptances, undefined, locale);
+  const evaluation = evaluate(config, riskAcceptances, undefined, locale, servers);
   const ha = haReadiness(config, plan.derived, evaluation, locale);
   const progress = planProgress(buildDeploymentPlan(config, plan, locale, servers), checklistState);
   const c = evaluation.counts;

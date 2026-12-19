@@ -24,7 +24,8 @@ the server room) and can be installed as an app.
   **live topology diagram** that highlights what the current step changes.
 - **Import a running cluster:** a read-only script collects the setup of all servers into one file;
   the app makes a project of it, with networks, storage, backup and guests, and lists what it could
-  not match and what no server can tell.
+  not match and what no server can tell. The health check then finds gaps on it, such as guests
+  without a backup, old snapshots or a single Corosync link.
 - **SDN zone generator:** VLAN, VXLAN, EVPN or simple zones with VNets and subnets, rendered as
   `pvesh` commands and checked for tag, subnet and gateway conflicts.
 - **Real interface names:** optionally map nic0 … nicN to the names on the hosts (`eno1`,

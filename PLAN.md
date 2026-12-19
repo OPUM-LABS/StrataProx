@@ -749,6 +749,15 @@ Still by hand: SAN and NVMe-oF, metro arrays, the PVE 9 mesh fabric, Veeam, UPS,
 
 Not tried on a real cluster yet.
 
+**v1.30: gap check for a running cluster** (asked and done 2026-12-19).
+
+1. ✅ **Gaps on the servers** ([`live.rules.ts`](src/engine/rules/live.rules.ts)): guests and disks without a backup, snapshots older than 30 days, a single Corosync link, different versions, Ceph warnings; as recommendations guest agent, autostart and old CPU types. They are part of the health check, so they can be accepted with a reason, but only a new read of the servers makes them go away. The guests have them in their list too.
+2. ✅ **Not known is no gap** ([`unread.ts`](src/engine/rules/unread.ts)): what no server tells (UPS, offsite copy, admin accounts, notifications, switches, out-of-band management, where the backup server runs) counts neither as a finding nor as passed. The user changes the setting, or says “That is right”; then it counts.
+3. ✅ **Script**: also reads the agent and CPU lines of the guests, the times of their snapshots (not their names), how many jobs the old `vzdump.cron` has and whether SSH accepts passwords. A file of the older script loads; what it lacks is not checked.
+4. ✅ The import page shows the gaps before the project is created.
+
+Not covered: whether the backups succeed and can be restored, and what the backup server itself does (verify, prune, sync).
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

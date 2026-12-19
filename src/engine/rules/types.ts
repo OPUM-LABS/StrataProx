@@ -2,6 +2,7 @@ import type { WizardStep } from '../../lib/hashNav.ts';
 import type { Derived } from '../../model/derive.ts';
 import type { Locale } from '../../i18n/types.ts';
 import type { Messages } from '../../i18n/messages.ts';
+import type { LiveCluster } from '../liveCluster.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 
 export type Severity = 'critical' | 'warning' | 'info';
@@ -23,6 +24,8 @@ export type RuleTexts = Messages['rules'];
 export interface RuleContext {
   config: ProjectConfig;
   d: Derived;
+  /** The servers as last read; null = not read. */
+  live: LiveCluster | null;
   /** Texts for the findings, in the language being evaluated. */
   t: RuleTexts;
   locale: Locale;
@@ -57,7 +60,13 @@ export interface Rule {
    * Only warnings can be accepted at all: a critical finding is never overridable.
    */
   overridable?: boolean;
-  evaluate: (ctx: RuleContext) => RuleHit | null;
+  /**
+   * A gap on the running servers (v1.30), not in the plan: only a new read makes it go away.
+   * `guests` are shown on the page of the guests instead of a wizard step.
+   */
+  live?: 'guests' | 'servers';
+  /** null = checked and fine, undefined = cannot be told. */
+  evaluate: (ctx: RuleContext) => RuleHit | null | undefined;
 }
 
 /** A rule that ran and reported nothing, with its label in the evaluated language. */
@@ -65,6 +74,15 @@ export interface PassedCheck {
   id: string;
   category: RuleCategory;
   label: string;
+}
+
+/** A check on something the servers did not tell; it does not count. */
+export interface UnknownCheck {
+  ruleId: string;
+  /** What the plan assumes until someone answers it. */
+  title: string;
+  step: WizardStep;
+  field?: string;
 }
 
 export interface Finding {
@@ -76,6 +94,9 @@ export interface Finding {
   step: WizardStep;
   field?: string;
   docs?: string;
+  live?: 'guests' | 'servers';
+  /** When the servers were read, for `live` findings. */
+  readAt?: string;
   overridable: boolean;
   fingerprint: string;
   /** `accepted` = the user accepted this exact risk; `open` otherwise. */
@@ -141,6 +162,11 @@ export const DOCS = {
   zfs: `${PVE}chapter-sysadmin.html#chapter_zfs`,
   installerZfs: `${PVE}chapter-pve-installation.html#advanced_zfs_options`,
   qmMemory: `${PVE}chapter-qm.html#qm_memory`,
+  guestAgent: `${PVE}chapter-qm.html#qm_qemu_agent`,
+  guestStartup: `${PVE}chapter-qm.html#qm_startup_and_shutdown`,
+  snapshots: `${PVE}chapter-qm.html#qm_snapshots`,
+  containerBackup: `${PVE}chapter-pct.html#_backup_of_container_mount_points`,
+  updates: `${PVE}chapter-sysadmin.html#system_software_updates`,
   qmCpu: `${PVE}chapter-qm.html#qm_cpu`,
   passthroughRequirements: `${PVE}chapter-qm.html#_general_requirements`,
   passthroughClusters: `${PVE}chapter-qm.html#_use_in_clusters`,

@@ -1,3 +1,4 @@
+import { unreadRules } from '../engine/rules/unread.ts';
 import { withDeviceAddresses, type DeviceRef } from '../engine/addressPlan.ts';
 import { applyServer } from '../engine/serverImport.ts';
 import type { Guest } from '../model/guests.ts';
@@ -95,6 +96,8 @@ export interface ProjectState extends ProjectData {
 
   acceptRisk: (ruleId: string, acceptance: Omit<RiskAcceptance, 'acceptedAt'>) => void;
   revokeRisk: (ruleId: string) => void;
+  /** Says that the plan is right about something no server told (v1.30): from now on it counts. */
+  confirmCheck: (ruleId: string) => void;
 
   setChecklistStep: (stepId: string, done: boolean) => void;
   resetChecklist: () => void;
@@ -386,6 +389,12 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               delete rest[ruleId];
               return { riskAcceptances: rest };
             }),
+
+          confirmCheck: (ruleId) =>
+            setConfig((c) => ({
+              ...c,
+              meta: { ...c.meta, unread: unreadRules(c).filter((id) => id !== ruleId) },
+            })),
 
           setChecklistStep: (stepId, done) =>
             set((s) => ({ checklistState: { ...s.checklistState, [stepId]: done } })),

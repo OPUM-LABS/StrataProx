@@ -7,9 +7,10 @@ import { evaluate, type Evaluation } from './rulesEngine.ts';
 export function useEvaluation(): Evaluation {
   const config = useProject((s) => s.config);
   const acceptances = useProject((s) => s.riskAcceptances);
+  const servers = useProject((s) => s.servers);
   const locale = useLocale();
   return useMemo(
-    () => evaluate(config, acceptances, undefined, locale),
-    [config, acceptances, locale],
+    () => evaluate(config, acceptances, undefined, locale, servers),
+    [config, acceptances, locale, servers],
   );
 }

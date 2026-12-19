@@ -32,15 +32,25 @@ export const backupRules: Rule[] = [
     step: 'backup',
     field: 'backup.solution',
     docs: DOCS.backupJobs,
-    evaluate: ({ config, t }) =>
-      config.backup.solution === 'none'
+    evaluate: ({ config, live, t }): RuleHit | null | undefined => {
+      if (config.backup.solution !== 'none') return null;
+      // An import without a backup server: the jobs can still write to another storage.
+      const jobs = config.meta.running ? live?.setup?.backupJobs : 0;
+      if (jobs === null || jobs === undefined) return undefined;
+      return jobs
         ? {
+            severity: 'info',
+            title: t.backup['backup.none'].titleJobs,
+            detail: t.backup['backup.none'].detailJobs,
+            inputs: { solution: 'none', jobs: true },
+          }
+        : {
             severity: 'critical',
             title: t.backup['backup.none'].title,
             detail: t.backup['backup.none'].detail,
             inputs: { solution: 'none' },
-          }
-        : null,
+          };
+    },
   },
   {
     id: 'backup.pbs-in-cluster',

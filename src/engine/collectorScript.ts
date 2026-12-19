@@ -78,12 +78,14 @@ only() {
   [ -r "$ROOT$2" ] || { echo null; return; }
   s "$(grep -E "$1" "$ROOT$2" 2>/dev/null)"
 }
-# every guest's hardware lines, without snapshots, notes, users, passwords and keys
+# every guest's hardware lines and the times of its snapshots, without their names, notes,
+# users, passwords and keys
 guest_configs() {
   local f out=""
   for f in "$ROOT"/etc/pve/nodes/*/qemu-server/*.conf "$ROOT"/etc/pve/nodes/*/lxc/*.conf; do
     [ -r "$f" ] || continue
-    out+="# \${f#"$ROOT"}"$'\\n'"$(sed '/^\\[/,$d' "$f" | grep -E '^(net|ipconfig|ide|sata|scsi|virtio|mp|hostpci|usb)[0-9]+:|^(rootfs|onboot|ostype):')"$'\\n'
+    out+="# \${f#"$ROOT"}"$'\\n'"$(sed '/^\\[/,$d' "$f" | grep -E '^(net|ipconfig|ide|sata|scsi|virtio|mp|hostpci|usb)[0-9]+:|^(rootfs|onboot|ostype|agent|cpu):')"$'\\n'
+    out+="$(sed -n '/^\\[/,$p' "$f" | grep -E '^snaptime: [0-9]+$')"$'\\n'
   done
   if [ -n "$out" ]; then s "$out"; else echo null; fi
 }
@@ -264,13 +266,16 @@ trap 'rm -f "$TMP"' EXIT
   printf '"corosync":%s,' "$(file /etc/pve/corosync.conf)"
   printf '"ha":%s,' "$(text ha-manager status)"
   printf '"haResources":%s,' "$(only '^(vm|ct):' /etc/pve/ha/resources.cfg)"
-  printf '"jobs":%s,' "$(only '^[a-z]+:|^[[:space:]]+(schedule|storage|enabled|all|vmid|exclude|pool|prune-backups|mode)[[:space:]]' /etc/pve/jobs.cfg)"
+  printf '"jobs":%s,' "$(only '^[a-z]+:|^[[:space:]]+(schedule|storage|enabled|all|vmid|exclude|pool|prune-backups|mode|node)[[:space:]]' /etc/pve/jobs.cfg)"
+  # Jobs of old versions are kept here; only how many, as a line can hold a mail address.
+  printf '"oldJobs":%s,' "$(grep -cE '^[^#]*vzdump' "$ROOT/etc/pve/vzdump.cron" 2>/dev/null || [ $? = 1 ] && true || echo null)"
   printf '"datacenter":%s' "$(only '^migration:' /etc/pve/datacenter.cfg)"
   printf '},'
   printf '"guests":%s,' "$(json pvesh get /cluster/resources --type vm --output-format json)"
-  printf '"guestConfigs":%s,' "$(guest_configs)"
+  printf '"guestConfigs":%s,"guestDetails":1,' "$(guest_configs)"
   printf '"operations":{'
   printf '"sources":%s,' "$(files '/etc/apt/sources.list /etc/apt/sources.list.d/*')"
+  printf '"ssh":%s,' "$(s "$(run sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) ')")"
   printf '"subscription":%s,' "$(text pvesubscription get)"
   printf '"timeSync":%s' "$(text chronyc tracking)"
   printf '},'

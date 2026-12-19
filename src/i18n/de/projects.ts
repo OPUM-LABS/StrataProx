@@ -58,6 +58,11 @@ export const projects: Translation<typeof en> = {
     check: 'Bitte prüfen',
     checkHint:
       'Gelbes Dreieck: Dein Cluster ist anders, als der Plan es zeigen kann. Fragezeichen: Die Server sagen es nicht.',
+    gaps: 'Mögliche Lücken',
+    gapsHint: (score) =>
+      `Was die Prüfung an diesem Cluster findet. Zustandswert: ${score} von 100; nicht Bekanntes zählt nicht.`,
+    gapsCreated: 'Die Spalte „Architektur-Zustand“ im Projekt zeigt dasselbe, mit Links.',
+    noGaps: 'Nichts gefunden.',
     found: 'Erkannt',
     foundHint: 'Übernommen, wie es auf den Servern ist.',
     areas: {

@@ -411,6 +411,15 @@ export const guests: Translation<typeof en> = {
     draft: 'Entwurf',
     draftsHint: 'Nicht in der Summe und nicht in der Dokumentation.',
     adopted: 'Von einem Server übernommen: Einige Angaben fehlen.',
+    gaps: {
+      noBackup: 'Kein Backup-Job schliesst diesen Gast ein.',
+      disks: (disks) => `Nicht im Backup: ${disks}.`,
+      snapshots: (n, date) =>
+        n === 1 ? `Alter Snapshot vom ${date}.` : `${n} Snapshots, der älteste vom ${date}.`,
+      agent: 'Der Guest Agent ist aus.',
+      autostart: 'Startet nicht mit dem Server.',
+      cpu: (type) => `Sehr alter CPU-Typ: ${type}.`,
+    },
     problems: {
       name: (id) => `Gast ${id} hat denselben Namen.`,
       address: (ip, name) => `${name} nutzt die Adresse ${ip} schon.`,

@@ -18,6 +18,7 @@ export const markdown = {
   critical: 'Critical',
   warnings: 'Warnings',
   recommendations: 'Recommendations',
+  unknown: 'Not known: the servers do not tell',
   acceptedRisks: 'Accepted risks',
   acceptedNote: 'These deviations from best practice were accepted deliberately.',
   reason: 'Reason',

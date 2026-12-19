@@ -123,7 +123,8 @@ const storageFor = (config: ProjectConfig, content: 'iso' | 'vztmpl') =>
 const thin = (s: PlanStorage | undefined) => s?.kind !== 'shared-block';
 
 /** Only on one server: a guest there cannot start elsewhere without a copy. */
-const local = (s: PlanStorage | undefined) => s?.kind === 'local-zfs' || s?.kind === 'local-lvm';
+export const local = (s: PlanStorage | undefined) =>
+  s?.kind === 'local-zfs' || s?.kind === 'local-lvm';
 
 // ------------------------------------------------------------------- the guide
 

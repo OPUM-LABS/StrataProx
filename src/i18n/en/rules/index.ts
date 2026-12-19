@@ -1,6 +1,7 @@
 import { backup } from './backup.ts';
 import { cluster } from './cluster.ts';
+import { live } from './live.ts';
 import { network } from './network.ts';
 import { storage } from './storage.ts';
 /** Health-check texts, one catalog per rules file. */
-export const rules = { cluster, network, storage, backup };
+export const rules = { cluster, network, storage, backup, live };

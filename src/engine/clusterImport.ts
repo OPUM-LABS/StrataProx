@@ -44,9 +44,10 @@ import {
   readSetup,
   type Carrier,
   type ClusterSetup,
-  type Section,
   type ServerSetup,
 } from './clusterSetup.ts';
+import { UNREAD_RULES } from './rules/unread.ts';
+import type { Section } from './pveConfig.ts';
 import { adoptGuest, liveGuests } from './guestCompare.ts';
 import { inventoryNicGroups, nicSummary } from './inventory.ts';
 import { applyServer } from './serverImport.ts';
@@ -188,10 +189,28 @@ class Importer {
     this.network();
     this.backup();
     this.guests();
+    this.unread();
     // Changed after it was created: the app replaces an untouched project without asking.
     const { createdAt } = this.config.meta;
     this.config.meta.updatedAt = new Date(Date.parse(createdAt) + 1).toISOString();
     return this.project;
+  }
+
+  /** Checks on what no server told: left out of the health score until they are answered. */
+  private unread() {
+    const { config, setup, t } = this;
+    const told = setup.servers.map((s) => s.facts.setup?.sshPasswords ?? null);
+    const known = new Set<string>();
+    if (told.every((x) => x !== null)) {
+      config.security.sshKeysOnly = !told.includes(true);
+      known.add('security.ssh-passwords');
+      this.add('found', 'cluster', config.security.sshKeysOnly ? t.sshKeys : t.sshPasswords, {
+        step: 'backup',
+        field: 'security.sshKeysOnly',
+      });
+    }
+    if (setup.servers.some((s) => s.switches > 0)) known.add('spof.single-switch');
+    config.meta.unread = UNREAD_RULES.filter((id) => !known.has(id));
   }
 
   // ------------------------------------------------------------------- cluster
@@ -1112,7 +1131,11 @@ class Importer {
         field: 'cluster.compute.plannedVcpu',
       });
     if (setup.guests === null && list.length > 0) this.add('missing', 'guests', t.guestsOld);
-    else if (list.length > 0) this.add('missing', 'guests', t.guestSystems);
+    else if (list.length > 0) {
+      this.add('missing', 'guests', t.guestSystems);
+      if (list.some((g) => g.check && !g.check.snapshots))
+        this.add('missing', 'guests', t.guestChecksOld);
+    }
     const several = project.guests.filter((g) => (setup.guests?.get(g.id)?.nets.length ?? 0) > 1);
     if (several.length > 0)
       this.add(

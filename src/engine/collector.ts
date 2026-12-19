@@ -1,3 +1,4 @@
+import { readChecks, readSetupFacts, type GuestChecks } from './guestChecks.ts';
 import type {
   LiveGuest,
   ServerDisk,
@@ -139,9 +140,10 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     storages: arr(storage.pveStorage)
       .map((s) => ({ id: str(obj(s).storage), type: str(obj(s).type) }))
       .filter((s) => s.id),
-    guests: readGuests(root.guests),
+    guests: readGuests(root.guests, readChecks(root)),
     repository: readRepository(str(obj(root.operations).sources)),
     live: readLive(root),
+    setup: readSetupFacts(root),
   };
 }
 
@@ -355,7 +357,7 @@ function readCluster(v: Json): ServerFacts['cluster'] {
 /** Tags go into a command again, so only what Proxmox VE allows in one is kept. */
 const TAG = /^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/;
 
-function readGuest(g: Record<string, Json>): LiveGuest {
+function readGuest(g: Record<string, Json>, checks: GuestChecks): LiveGuest {
   const gb = (v: Json) => Math.round(((num(v) ?? 0) / 2 ** 30) * 100) / 100;
   return {
     id: num(g.vmid) ?? 0,
@@ -371,10 +373,11 @@ function readGuest(g: Record<string, Json>): LiveGuest {
       .filter((x) => TAG.test(x) && x.length <= 128)
       .slice(0, 128),
     pool: str(g.pool).slice(0, 256),
+    ...checks(num(g.vmid) ?? 0, str(g.pool), str(g.node)),
   };
 }
 
-function readGuests(v: Json): ServerFacts['guests'] {
+function readGuests(v: Json, checks: GuestChecks): ServerFacts['guests'] {
   const guests = arr(v)
     .map(obj)
     .filter((g) => ['qemu', 'lxc'].includes(str(g.type)) && !flag(g.template));
@@ -383,7 +386,7 @@ function readGuests(v: Json): ServerFacts['guests'] {
     vcpu: guests.reduce((s, g) => s + (num(g.maxcpu) ?? 0), 0),
     ramGb: Math.round(guests.reduce((s, g) => s + (num(g.maxmem) ?? 0), 0) / 2 ** 30),
     // Not an answer (the command is missing or failed) is not the same as no guests.
-    list: Array.isArray(v) ? guests.map(readGuest) : null,
+    list: Array.isArray(v) ? guests.map((g) => readGuest(g, checks)) : null,
   };
 }
 

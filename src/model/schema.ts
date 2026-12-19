@@ -193,6 +193,8 @@ export const MetaSchema = z.object({
   mode: z.enum(['new', 'existing']).default('new'),
   /** Read from a running cluster (v1.29): the steps for new servers are not for it. */
   running: z.boolean().optional(),
+  /** Health checks on things no server told, until the user answers them (v1.30). */
+  unread: z.array(z.string().max(64)).max(64).optional(),
   createdAt: isoDate,
   updatedAt: isoDate,
 });

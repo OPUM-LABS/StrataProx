@@ -170,6 +170,10 @@ export const clusterImport: Translation<typeof en> = {
   guestsUnread: 'Die Gäste: Die Datei enthält sie nicht.',
   guestsOld:
     'Storage, Netz und Autostart der Gäste. Die Datei stammt von einem älteren Skript; mit dem aktuellen sind sie dabei.',
+  guestChecksOld:
+    'Snapshots, Guest Agent und CPU-Typ der Gäste. Die Datei stammt von einem älteren Skript; mit dem aktuellen lassen sie sich prüfen.',
+  sshKeys: 'SSH nimmt nur Schlüssel an',
+  sshPasswords: 'SSH nimmt Passwörter an',
   guestSystems: 'Wofür jeder Gast da ist, und die Adressen von VMs, die ihre per DHCP bekommen.',
   severalNets: (names) => `Nur die erste Netzwerkkarte übernommen bei: ${names}`,
 };

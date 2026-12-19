@@ -3,8 +3,11 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { Guest, GuestKind } from '../model/guests.ts';
 import type { ProjectConfig } from '../model/schema.ts';
+import { liveCluster } from './liveCluster.ts';
+import { isOld, OLD_CPU } from './rules/live.rules.ts';
 import { addressList } from './addressPlan.ts';
 import {
+  local,
   devicesFor,
   GUEST_DEFAULTS,
   guestCommands,
@@ -171,11 +174,47 @@ export function guestProblems(
   }
   if (guest.storage) {
     const storages = guestStorages(config, guest.kind === 'container');
-    if (!storages.some((s) => s.id === guest.storage)) out.push(t.storage(guest.storage));
+    const storage = storages.find((s) => s.id === guest.storage);
+    if (!storage) out.push(t.storage(guest.storage));
+    // Of the others, their commands say it.
+    else if (guest.adopted && guest.ha && local(storage))
+      out.push(MESSAGES[locale].guests.builder.warnings.haLocal(guest.storage));
   }
   if (guest.network && !guestNetworks(config, plan).some((n) => n.id === guest.network))
     out.push(t.network(guest.network));
   return out;
+}
+
+/** What the last read of the servers says about a saved guest (PLAN.md v1.30). */
+export function guestGaps(
+  guest: Guest,
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+  locale: Locale = 'en',
+): GuestNotices {
+  const t = MESSAGES[locale].guests.list.gaps;
+  const live = liveCluster(servers, config.cluster.nodeCount);
+  const found = live?.guests.find((g) => g.id === guest.id);
+  const check =
+    (found?.type === 'container') === (guest.kind === 'container') ? found?.check : undefined;
+  if (!live || !found || !check) return { warnings: [], notes: [] };
+  const veeam = ['veeam', 'pbs+veeam'].includes(config.backup.solution);
+  const old = check.snapshots && isOld(check.snapshots.oldest, live.readAt);
+  const date = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(locale);
+  return {
+    warnings: [
+      ...(check.backup === false && !veeam ? [t.noBackup] : []),
+      ...(check.backup !== false && check.noBackup.length > 0 && !veeam
+        ? [t.disks(check.noBackup.join(', '))]
+        : []),
+      ...(old ? [t.snapshots(check.snapshots!.count, date(check.snapshots!.oldest))] : []),
+    ],
+    notes: [
+      ...(check.agent === false ? [t.agent] : []),
+      ...(found.running && !check.onboot && !check.ha ? [t.autostart] : []),
+      ...(check.cpu && OLD_CPU.test(check.cpu) ? [t.cpu(check.cpu)] : []),
+    ],
+  };
 }
 
 export interface GuestNotices {
@@ -196,11 +235,12 @@ export function guestNotices(
 ): GuestNotices {
   const others = guests.filter((g) => g.id !== guest.id);
   const problems = guestProblems(guest, others, config, plan, locale);
+  const gaps = guestGaps(guest, config, servers, locale);
   // Of a guest taken over, too little is known to judge its commands.
-  if (guest.adopted) return { warnings: problems, notes: [] };
+  if (guest.adopted) return { warnings: [...problems, ...gaps.warnings], notes: gaps.notes };
   const { warnings, fixable } = guestCommands(guest, config, plan, servers, locale);
   return {
-    warnings: [...problems, ...fixable],
-    notes: warnings.filter((w) => !fixable.includes(w)),
+    warnings: [...problems, ...fixable, ...gaps.warnings],
+    notes: [...warnings.filter((w) => !fixable.includes(w)), ...gaps.notes],
   };
 }

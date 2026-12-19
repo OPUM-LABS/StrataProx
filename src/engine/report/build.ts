@@ -127,7 +127,7 @@ export function buildReport(
     project,
     config,
     plan,
-    evaluation: evaluate(config, project.riskAcceptances, undefined, locale),
+    evaluation: evaluate(config, project.riskAcceptances, undefined, locale, project.servers),
     locale,
     level,
     on: (id) => chapterOn(config.report, id),
@@ -868,6 +868,8 @@ function review({ evaluation, locale }: Context): Block[] {
       ]),
     });
   }
+  if (evaluation.unknown.length)
+    out.push(heading(2, t.unknown), list(evaluation.unknown.map((u) => u.title)));
   return out;
 }
 
