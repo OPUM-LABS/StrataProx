@@ -49,7 +49,7 @@ const empty: Pick<GuestSpec, 'storage' | 'network' | 'address' | 'gateway' | 'de
 };
 
 /** Commands for one new guest, on the plan's own storage and networks. */
-export function GuestBuilder() {
+export function GuestBuilder({ onKind }: { onKind: (kind: GuestKind) => void }) {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const plan = useNetworkPlan();
@@ -65,7 +65,10 @@ export function GuestBuilder() {
     ha: false,
   });
   const set = (patch: Partial<GuestSpec>) => setSpec((s) => ({ ...s, ...patch }));
-  const pickKind = (kind: GuestKind) => set({ kind, ...GUEST_DEFAULTS[kind], device: 'none' });
+  const pickKind = (kind: GuestKind) => {
+    set({ kind, ...GUEST_DEFAULTS[kind], device: 'none' });
+    onKind(kind);
+  };
 
   const storages = guestStorages(config, spec.kind === 'container');
   const networks = guestNetworks(config, plan);

@@ -6,12 +6,15 @@ import {
   deviceCommands,
   GUEST_NEEDS,
   guestGuide,
+  guideApplies,
   MAPPING_DOC,
+  type GuestKind,
   type GuestNeed,
   type GuideSection,
 } from '../../engine/guestGuide.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
+import { setFolded } from '../../lib/sections.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Commands } from '../ui/Commands.tsx';
 import { FoldAll } from '../ui/FoldAll.tsx';
@@ -26,7 +29,18 @@ export function GuestsView() {
   const locale = useLocale();
   const t = useT().guests;
   const guide = useMemo(() => guestGuide(config, servers, locale), [config, servers, locale]);
-  const part = (id: GuideSection['id']) => <Guide section={guide.find((s) => s.id === id)!} />;
+  const [kind, setKind] = useState<GuestKind>('linux');
+  const pickKind = (next: GuestKind) => {
+    setKind(next);
+    // The new choice decides again; what was folded or opened by hand before is forgotten.
+    setFolded(
+      guide.map((s) => `guests-${s.id}`),
+      null,
+    );
+  };
+  const part = (id: GuideSection['id']) => (
+    <Guide section={guide.find((s) => s.id === id)!} startsFolded={!guideApplies(id, kind)} />
+  );
   return (
     <div className="flex flex-col gap-5">
       <header>
@@ -36,7 +50,7 @@ export function GuestsView() {
       </header>
       <FoldAll />
       <Decide />
-      <GuestBuilder />
+      <GuestBuilder onKind={pickKind} />
       {part('vm')}
       {part('windows')}
       {part('container')}
@@ -91,9 +105,14 @@ function Decide() {
   );
 }
 
-function Guide({ section }: { section: GuideSection }) {
+function Guide({ section, startsFolded }: { section: GuideSection; startsFolded: boolean }) {
   return (
-    <FormSection id={`guests-${section.id}`} title={section.title} description={section.intro}>
+    <FormSection
+      id={`guests-${section.id}`}
+      title={section.title}
+      description={section.intro}
+      startsFolded={startsFolded}
+    >
       <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
         {section.items.map((i) => (
           <li key={i.id} className="py-3 first:pt-0 last:pb-0">

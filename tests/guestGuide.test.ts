@@ -9,6 +9,7 @@ import {
   GUEST_KINDS,
   guestCommands,
   guestGuide,
+  guideApplies,
   guestNetworks,
   guestStorages,
   type GuestSpec,
@@ -177,6 +178,17 @@ describe('the guide', () => {
       .flatMap((s) => s.items)
       .flatMap((i) => i.doc ?? []);
     expect([...docs, ...Object.values(DEVICE_DOCS)].filter((d) => !/#\w+$/.test(d))).toEqual([]);
+  });
+
+  it('opens only the parts for the chosen kind of guest', () => {
+    const open = (kind: GuestSpec['kind']) =>
+      guestGuide(cleanConfig())
+        .map((s) => s.id)
+        .filter((id) => guideApplies(id, kind));
+    expect(open('linux')).toEqual(['vm', 'mistakes']);
+    expect(open('cloud')).toEqual(['vm', 'mistakes']);
+    expect(open('windows')).toEqual(['vm', 'windows', 'mistakes']);
+    expect(open('container')).toEqual(['container', 'mistakes']);
   });
 
   it('has an address of its own', () => {

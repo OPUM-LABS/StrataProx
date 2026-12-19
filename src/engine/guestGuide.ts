@@ -230,6 +230,13 @@ export function guestGuide(
 export type GuestKind = 'linux' | 'cloud' | 'windows' | 'container';
 export const GUEST_KINDS: readonly GuestKind[] = ['linux', 'cloud', 'windows', 'container'];
 
+/** Whether a part of the guide matters for this kind of guest; the page folds the others. */
+export function guideApplies(section: GuideSectionId, kind: GuestKind): boolean {
+  if (section === 'mistakes') return true;
+  if (section === 'container') return kind === 'container';
+  return section === 'windows' ? kind === 'windows' : kind !== 'container';
+}
+
 /**
  * `igpu` and `nvidia` share the card with the host; `pci` gives a whole card to one VM;
  * `folder` shows a directory of the host in a VM (virtiofs).

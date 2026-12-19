@@ -722,7 +722,7 @@ Still by hand: SAN and NVMe-oF, metro arrays, the PVE 9 mesh fabric, Veeam, UPS,
 
 1. ✅ **VM or container**: tick what the guest needs, get the choice with its reasons ([`guestGuide.ts`](src/engine/guestGuide.ts)).
 2. ✅ **Commands for a new guest** on the plan's own storage and networks: Linux VM, Debian cloud template, Windows VM, container. CPU type from the plan (`host` for a single server, equal CPUs or nested virtualization, else `x86-64-v2-AES`). Warns where a host device or local disk rules out live migration or HA.
-3. ✅ **Guide**: VM settings, Windows, containers, typical mistakes, each with its section in the Proxmox documentation.
+3. ✅ **Guide**: VM settings, Windows, containers, typical mistakes, each with its section in the Proxmox documentation. The parts for the chosen kind of guest are open, the others folded.
 4. ✅ **Devices of the host**: a GPU shared with several containers (Intel/AMD, NVIDIA) or given to one VM, USB sticks, and what each means for migration and HA.
 5. ✅ **Resource mappings** (asked 2026-12-19): USB sticks and shared folders (virtiofs) for VMs use a cluster-wide mapping, as whole cards already did. The warnings say what a mapping allows (start on another server, HA) and what it does not (live migration, except some NVIDIA cards, experimental).
 
