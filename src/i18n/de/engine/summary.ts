@@ -42,6 +42,8 @@ export const summary: Translation<typeof en> = {
     pbsPlacement: 'PBS-Platzierung',
     offsiteCopy: 'Externe Kopie',
     security: 'Sicherheit',
+    ups: 'USV',
+    monitoring: 'Monitoring',
     features: 'Funktionen',
   },
   values: {
@@ -51,6 +53,12 @@ export const summary: Translation<typeof en> = {
     syslog: (ip) => `Logs an ${ip}`,
     certAcme: 'Let’s-Encrypt-Zertifikat',
     certCustom: 'Zertifikat der eigenen CA',
+    ups: (count, minutes) => `${count}× für ${minutes} Minuten bei voller Last`,
+    monitoring: {
+      influxdb: 'InfluxDB',
+      graphite: 'Graphite',
+      agent: 'anderes System, über die API',
+    },
     hardware: (cores, ram) => `${cores} Kerne · ${ram} RAM`,
     load: (vcpu, ram) => `${vcpu} vCPU · ${ram} RAM`,
     vcpus: (n, perCore) => `${n} vCPU (${perCore} pro Kern)`,

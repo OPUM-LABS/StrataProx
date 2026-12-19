@@ -47,6 +47,9 @@ export interface ProjectState extends ProjectData {
   updateOperations: (patch: Partial<Config['operations']>) => void;
   updateSecurity: (patch: Partial<Config['security']>) => void;
   updateNotifications: (patch: Partial<Config['notifications']>) => void;
+  updateMigration: (patch: Partial<Config['migration']>) => void;
+  updatePower: (patch: Partial<Config['power']>) => void;
+  updateMonitoring: (patch: Partial<Config['monitoring']>) => void;
   updateRooms: (patch: Partial<Config['rooms']>) => void;
   /** What the Documentation page was set to. */
   updateReport: (patch: Partial<Config['report']>) => void;
@@ -171,6 +174,11 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           updateNotifications: (patch) =>
             setConfig((c) => ({ ...c, notifications: { ...c.notifications, ...patch } })),
           updateReport: (patch) => setConfig((c) => ({ ...c, report: { ...c.report, ...patch } })),
+          updateMigration: (patch) =>
+            setConfig((c) => ({ ...c, migration: { ...c.migration, ...patch } })),
+          updatePower: (patch) => setConfig((c) => ({ ...c, power: { ...c.power, ...patch } })),
+          updateMonitoring: (patch) =>
+            setConfig((c) => ({ ...c, monitoring: { ...c.monitoring, ...patch } })),
           updateRooms: (patch) => setConfig((c) => ({ ...c, rooms: { ...c.rooms, ...patch } })),
           updateNetwork: (patch) =>
             setConfig((c) => ({ ...c, network: { ...c.network, ...patch } })),

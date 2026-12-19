@@ -120,6 +120,24 @@ export const backup = {
     detail:
       'Let’s Encrypt only issues certificates for public domains it can check. Use a domain you own for the server names (Networking, IP plan), or a certificate of your own CA.',
   },
+  'migration.vsan': {
+    label: 'The importer can read the VMware disks',
+    title: 'VMs on vSAN cannot be imported directly',
+    detail:
+      'The importer of Proxmox VE cannot read vSAN. The disks must first move to another datastore (NFS or local VMFS), which needs space for them and time. Accept this once that space is there.',
+  },
+  'power.no-ups': {
+    label: 'A UPS is planned',
+    title: 'No UPS planned',
+    detail:
+      'In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down.',
+  },
+  'power.short-runtime': {
+    label: 'The battery lasts long enough',
+    title: (minutes: number) => `A battery for ${minutes} minutes is short`,
+    detail: (needed: number) =>
+      `The servers start to shut down with ${needed} minutes left. With this battery that is at once or too late, even in a short power failure. Plan at least ${needed + 5} minutes.`,
+  },
   'security.ssh-passwords': {
     label: 'SSH with keys only',
     title: 'SSH accepts passwords',

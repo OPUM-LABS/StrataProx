@@ -1,6 +1,7 @@
 import type { ProjectConfig } from '../model/schema.ts';
 import { backupRoom, derive, qdeviceRoom, storageRoom, switchRoom } from '../model/derive.ts';
 import { hasCeph } from '../model/extraStorage.ts';
+import { sendsMetrics } from './monitoring.ts';
 import { osdLayout } from './cephCapacity.ts';
 import { dualHomed, qdeviceDualHomed, storageDualHomed, switchCount } from './switchFailure.ts';
 
@@ -23,6 +24,8 @@ export type SettingArea =
   | 'veeamOff'
   | 'offsiteOff'
   | 'encryptionOff'
+  | 'monitoringOff'
+  | 'upsOff'
   | 'sshOff'
   | 'syslogOff'
   | 'acmeOff'
@@ -73,6 +76,13 @@ export function diffSettings(
   if (was.usesVeeam && !now.usesVeeam) changes.push('veeamOff');
   if (was.hasBackup && now.hasBackup && b.offsiteCopy && !a.offsiteCopy) changes.push('offsiteOff');
   if (was.usesPbs && now.usesPbs && b.encrypt && !a.encrypt) changes.push('encryptionOff');
+
+  // Sending figures is replaced by its step; only a way that is no longer used is removed.
+  const watched = before.monitoring.system;
+  const watch = after.monitoring.system;
+  if (watched !== 'none' && (watch === 'none' || sendsMetrics(before) !== sendsMetrics(after)))
+    changes.push('monitoringOff');
+  if (before.power.ups !== 'none' && after.power.ups === 'none') changes.push('upsOff');
 
   const had = before.security;
   const sec = after.security;

@@ -1,4 +1,5 @@
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
+import { SHUTDOWN_MIN } from '../power.ts';
 import { isPrivateDomain, wideSources } from '../hardening.ts';
 import { backupSize, retentionSpan } from '../backupSize.ts';
 import { backupHosts, switchCount } from '../switchFailure.ts';
@@ -360,5 +361,55 @@ export const backupRules: Rule[] = [
             detail: t.backup['security.ssh-passwords'].detail,
             inputs: {},
           },
+  },
+  {
+    id: 'migration.vsan',
+    category: 'operations',
+    step: 'backup',
+    field: 'migration.vsan',
+    docs: DOCS.migrate,
+    evaluate: ({ config, t }) =>
+      config.migration.source === 'vmware' && config.migration.vsan
+        ? {
+            severity: 'warning',
+            title: t.backup['migration.vsan'].title,
+            detail: t.backup['migration.vsan'].detail,
+            inputs: { vsan: true },
+          }
+        : null,
+  },
+  {
+    id: 'power.no-ups',
+    category: 'operations',
+    step: 'backup',
+    field: 'power.ups',
+    docs: DOCS.shutdownPolicy,
+    evaluate: ({ config, t }) =>
+      config.power.ups === 'none'
+        ? {
+            severity: 'info',
+            title: t.backup['power.no-ups'].title,
+            detail: t.backup['power.no-ups'].detail,
+            inputs: {},
+          }
+        : null,
+  },
+  {
+    id: 'power.short-runtime',
+    category: 'operations',
+    step: 'backup',
+    field: 'power.runtimeMin',
+    docs: DOCS.shutdownPolicy,
+    evaluate: ({ config, t }) => {
+      const { ups, runtimeMin } = config.power;
+      return ups !== 'none' && runtimeMin < SHUTDOWN_MIN + 5
+        ? {
+            severity: 'warning',
+            title: t.backup['power.short-runtime'].title(runtimeMin),
+            detail: t.backup['power.short-runtime'].detail(SHUTDOWN_MIN),
+            inputs: { runtimeMin },
+          }
+        : null;
+    },
   },
 ];

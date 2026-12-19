@@ -1,3 +1,4 @@
+import { powerPlan } from './power.ts';
 import { formatEuro, licensing, TIER_NAME } from '../model/licensing.ts';
 import { coresPerServer, isMetro, METRO_NAMES, sanLabel } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -173,6 +174,15 @@ export function summaryFacts(
         ],
         [L.features, features.join(', ') || v.none],
         [L.security, security.join(', ') || v.none],
+        ...(config.power.ups === 'none'
+          ? []
+          : ([[L.ups, v.ups(powerPlan(config)!.count, config.power.runtimeMin)]] as [
+              string,
+              string,
+            ][])),
+        ...(config.monitoring.system === 'none'
+          ? []
+          : ([[L.monitoring, v.monitoring[config.monitoring.system]]] as [string, string][])),
       ],
     },
   ];

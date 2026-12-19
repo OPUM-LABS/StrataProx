@@ -5,6 +5,7 @@ export const firewall = {
     'Written switched off (enable: 0): switch it on in the Operate stage, with a console open.',
   ],
   ipset: {
+    monitoring: 'monitoring system',
     management: 'admin sources: GUI, SSH and consoles',
     nodes: 'the servers’ management addresses',
     corosync: 'Corosync links',
@@ -12,6 +13,8 @@ export const firewall = {
     ceph: 'Ceph networks',
   },
   rule: {
+    ups: 'UPS status between the servers (NUT)',
+    monitoring: 'API for the monitoring system',
     gui: 'web GUI and API from the admin sources',
     ssh: 'SSH from the admin sources',
     api: 'API between the servers',

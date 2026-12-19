@@ -19,6 +19,8 @@ import type { Locale } from '../i18n/types.ts';
 import { MAX_NODES, type Change, type ProjectConfig, type Repair } from '../model/schema.ts';
 import type { WizardStep } from '../lib/hashNav.ts';
 import { CEPH_MIN_SIZE, osdLayout } from './cephCapacity.ts';
+import { METRICS_ID, MONITOR_USER, sendsMetrics } from './monitoring.ts';
+import { POWERDOWN_SCRIPT } from './power.ts';
 import { diffSettings, type SettingArea, type UnplannedSetting } from './settingsChange.ts';
 import { osdFlags, RSYSLOG_FILE, serverHardening, SSHD_FILE } from './hardening.ts';
 import { NOTIFY_TARGET } from './notifications.ts';
@@ -84,7 +86,7 @@ export interface ChangeDiff {
 }
 
 /** Phases whose changed steps are safe to apply on a running cluster, step by step. */
-const UPDATE_PHASES = new Set(['ha', 'backup', 'security', 'alerts']);
+const UPDATE_PHASES = new Set(['ha', 'backup', 'security', 'alerts', 'monitoring', 'power']);
 
 const isCluster = (c: ProjectConfig) => c.cluster.deployment === 'cluster';
 
@@ -630,6 +632,21 @@ export function buildChangePlan(
         return step(id, 'backup', x.encryptionOff.title, x.encryptionOff.detail, [
           `cp /etc/pve/priv/storage/pbs1.enc /root/pbs1.enc   ${x.encryptionOff.copy}`,
           'pvesm set pbs1 --delete encryption-key',
+        ]);
+      case 'monitoringOff':
+        return step(
+          id,
+          'monitoring',
+          x.monitoringOff.title,
+          x.monitoringOff.detail,
+          sendsMetrics(before)
+            ? [`pvesh delete /cluster/metrics/server/${METRICS_ID}`]
+            : [`pveum user delete ${MONITOR_USER}`],
+        );
+      case 'upsOff':
+        return step(id, 'power', x.upsOff.title, x.upsOff.detail, [
+          `apt purge -y nut nut-client nut-server nut-snmp   ${x.onEvery}`,
+          `rm -f ${POWERDOWN_SCRIPT}   ${x.onEvery}`,
         ]);
       case 'sshOff':
         return step(id, 'security', x.sshOff.title, x.sshOff.detail, [

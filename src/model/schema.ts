@@ -791,6 +791,58 @@ export const DEFAULT_NOTIFICATIONS: NotificationsConfig = {
   updates: true,
 };
 
+/** VMs that come from another platform (v1.20). Their data is the storage's planned data. */
+export const MigrationSchema = z.object({
+  source: z.enum(['none', 'vmware']).default('none'),
+  /** How many VMs; 0 = not known yet. */
+  vms: z.int().min(0).max(5000).default(0),
+  /** Speed of the line between the ESXi hosts and the new servers. */
+  link: z.enum(['1G', '10G', '25G']).default('10G'),
+  /** The VMs' disks are on vSAN, which the importer cannot read. */
+  vsan: z.boolean().default(false),
+  /** Windows among them: needs the VirtIO drivers. */
+  windows: z.boolean().default(true),
+});
+export type MigrationConfig = z.infer<typeof MigrationSchema>;
+export const DEFAULT_MIGRATION: MigrationConfig = {
+  source: 'none',
+  vms: 0,
+  link: '10G',
+  vsan: false,
+  windows: true,
+};
+
+/** Power supply and UPS (v1.20). */
+export const PowerSchema = z.object({
+  /** UPSs per room: one behind one of the two power supplies, or one behind each. */
+  ups: z.enum(['none', 'one', 'two']).default('none'),
+  /** How the servers hear from the UPS: its network card, or USB to one server. */
+  connection: z.enum(['network', 'usb']).default('network'),
+  /** Watts one server draws under load; 0 = not known. */
+  serverWatts: z.int().min(0).max(20_000).default(0),
+  /** Watts of switches, storage and the rest, per room. */
+  otherWatts: z.int().min(0).max(100_000).default(0),
+  /** Minutes the battery lasts at full load. */
+  runtimeMin: z.int().min(1).max(480).default(15),
+});
+export type PowerConfig = z.infer<typeof PowerSchema>;
+export const DEFAULT_POWER: PowerConfig = {
+  ups: 'none',
+  connection: 'network',
+  serverWatts: 0,
+  otherWatts: 0,
+  runtimeMin: 15,
+};
+
+/** A system that records and watches the servers' figures (v1.20). */
+export const MonitoringSchema = z.object({
+  /** `influxdb`/`graphite`: Proxmox VE sends its figures; `agent`: the system asks the API. */
+  system: z.enum(['none', 'influxdb', 'graphite', 'agent']).default('none'),
+  server: DeviceAddressSchema.default(''),
+});
+export type MonitoringConfig = z.infer<typeof MonitoringSchema>;
+export const DEFAULT_MONITORING: MonitoringConfig = { system: 'none', server: '' };
+
 /** How much a document of the Documentation page tells, from customer to administrator. */
 export const REPORT_LEVELS = ['overview', 'design', 'full'] as const;
 export type ReportLevel = (typeof REPORT_LEVELS)[number];
@@ -803,6 +855,7 @@ export const REPORT_CHAPTERS = [
   'capacity',
   'backup',
   'security',
+  'migration',
   'facts',
   'network',
   'addresses',
@@ -814,6 +867,7 @@ export const REPORT_CHAPTERS = [
   'qdevice',
   'setup',
   'operate',
+  'handover',
   'files',
 ] as const;
 export type ReportChapter = (typeof REPORT_CHAPTERS)[number];
@@ -867,6 +921,12 @@ export const ProjectConfigSchema = z
     rooms: RoomsSchema.default(() => structuredClone(DEFAULT_ROOMS)),
     /** Added in v1.16 (defaults on load). */
     report: ReportSchema.default(() => structuredClone(DEFAULT_REPORT)),
+    /** Added in v1.20 (defaults on load). */
+    migration: MigrationSchema.default(() => ({ ...DEFAULT_MIGRATION })),
+    /** Added in v1.20 (defaults on load). */
+    power: PowerSchema.default(() => ({ ...DEFAULT_POWER })),
+    /** Added in v1.20 (defaults on load). */
+    monitoring: MonitoringSchema.default(() => ({ ...DEFAULT_MONITORING })),
   })
   .superRefine((c, ctx) => {
     // Structural consistency only. Risky-but-possible designs are the rule engine's job

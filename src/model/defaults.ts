@@ -10,6 +10,9 @@ import {
   DEFAULT_ZFS,
   DEFAULT_OOB,
   DEFAULT_SAN_MIRROR,
+  DEFAULT_MIGRATION,
+  DEFAULT_MONITORING,
+  DEFAULT_POWER,
   DEFAULT_REPORT,
   DEFAULT_ROOMS,
   type ProjectConfig,
@@ -123,6 +126,9 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
     notifications: { ...DEFAULT_NOTIFICATIONS },
     rooms: structuredClone(DEFAULT_ROOMS),
     report: structuredClone(DEFAULT_REPORT),
+    migration: { ...DEFAULT_MIGRATION },
+    power: { ...DEFAULT_POWER },
+    monitoring: { ...DEFAULT_MONITORING },
   };
 }
 

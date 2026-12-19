@@ -681,7 +681,17 @@ Decisions:
 1. ✅ **An optional chapter “Security concept”.** _Done (2026-12-19):_ off by default, at every level. One table says per topic what is planned and what is open, a second one what only the organisation can settle. [`securityConcept.ts`](src/engine/securityConcept.ts) takes the open points from the checks, the failure simulation and the settings, so it cannot contradict the design review; an accepted risk stays listed as accepted.
 2. ✅ **References to a standard or law, if chosen:** ISO/IEC 27001:2022, BSI IT-Grundschutz (Edition 2023), NIS2 Article 21, Swiss DSG/DSV. Sources and the day they were checked are noted next to `REFERENCES`; they need a look when an edition changes. The document never says that a plan complies.
 
+**v1.20: moving in, power, monitoring and handover** (asked and done 2026-12-19).
+
+1. ✅ **Moving from VMware.** _Done (2026-12-19):_ optional (`migration`), steps at the start of the Operate stage from the VM list (CSV) to switching the old side off, a customer chapter and the least copy time (planned data ÷ line speed). Limits follow the Proxmox wiki “Migrate to Proxmox VE”; vSAN gives a warning. [`migration.ts`](src/engine/migration.ts).
+2. ✅ **Power and UPS.** _Done (2026-12-19):_ none, one or two UPSs per room, size from the watts (80 % load, power factor 0.9), NUT over SNMP or USB. [`power.ts`](src/engine/power.ts) writes the NUT files and, with HA or Ceph, a script run before the battery is empty: HA policy to `freeze`, guests stopped and `noout` set with Ceph. With HA across two rooms a server only shuts itself down while the other room has power. Not tested on real servers yet.
+3. ✅ **Monitoring.** _Done (2026-12-19):_ figures sent to InfluxDB or Graphite, or a read-only API token for Zabbix, Checkmk, PRTG; a list of what to watch that follows the plan. [`monitoring.ts`](src/engine/monitoring.ts).
+4. ✅ **Handover record.** _Done (2026-12-19):_ optional chapter, off by default: the plan's checks (ticked ones filled in), open points and accepted risks, what is handed over, signatures.
+
 ## Open ideas
+
+- **Windows Server licensing** (asked 2026-12-19, for later): cover Windows Server guests next to the Proxmox subscriptions: per-core licences and how many VMs they allow on every server a VM can move to, CALs, OEM/ROK versions (bound to the server's vendor) and activation by KMS, AD or MAK. To check in Microsoft's current terms first.
+- **Moving from Hyper-V** (asked 2026-12-19, for later): a second source next to VMware (`migration.source`), with its own steps.
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.
 

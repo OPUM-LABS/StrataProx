@@ -97,6 +97,8 @@ export function firewallPlan(
       rules.push({ source: '+nodes', proto: 'udp', dport: '4789', comment: t.rule.vxlan });
     if (sdn === 'evpn')
       rules.push({ source: '+nodes', proto: 'tcp', dport: '179', comment: t.rule.bgp });
+    if (config.power.ups !== 'none' && config.power.connection === 'usb')
+      rules.push({ source: '+nodes', proto: 'tcp', dport: '3493', comment: t.rule.ups });
   }
   if (
     hasCeph(config) &&
@@ -111,6 +113,10 @@ export function firewallPlan(
       { source: '+ceph', proto: 'tcp', dport: '6789', comment: t.rule.cephMonLegacy },
       { source: '+ceph', proto: 'tcp', dport: '6800:7300', comment: t.rule.cephOsd },
     );
+
+  const { system, server } = config.monitoring;
+  if (system === 'agent' && server && set('monitoring', t.ipset.monitoring, [{ cidr: server }]))
+    rules.push({ source: '+monitoring', proto: 'tcp', dport: '8006', comment: t.rule.monitoring });
 
   return { adminSources, adminDefault: configured.length === 0, ipsets, rules };
 }

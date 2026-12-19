@@ -31,11 +31,15 @@ the server room) and can be installed as an app.
   plan) as Word, PDF or Markdown, or copied with its formatting for OneNote. An optional security
   concept lists what is planned, what is open and what the organisation must settle, with references
   to ISO 27001, BSI IT-Grundschutz, NIS2 or the Swiss data protection law (no proof of compliance).
+- **Moving from VMware, UPS, monitoring and handover:** steps for moving existing VMs group by group,
+  the size of the UPS and a shutdown before its battery is empty, read access or figures for a
+  monitoring system, and a handover record to fill in and sign.
 - **Export:** all files as a ZIP, JSON project files and links.
 - **English and German:** follows the browser language, switchable in the top bar. Everything is
   translated, including health checks, the checklist, the QDevice guide and the comments in
   generated configs (commands stay unchanged). Documents can have a language of their own.
-- **Sample projects:** 3-node Ceph, 2-node homelab with QDevice, full mesh, iSCSI SAN, single host.
+- **Sample projects:** 3-node Ceph, ZFS replication, 2-node homelab with QDevice, full mesh, iSCSI SAN,
+  NFS NAS, a cluster across two rooms, single host.
 
 See [PLAN.md](PLAN.md) for the design and roadmap.
 

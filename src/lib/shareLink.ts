@@ -1,6 +1,9 @@
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
 import {
+  DEFAULT_MIGRATION,
+  DEFAULT_MONITORING,
   DEFAULT_NOTIFICATIONS,
+  DEFAULT_POWER,
   DEFAULT_REPORT,
   DEFAULT_ROOMS,
   DEFAULT_SECURITY,
@@ -56,6 +59,9 @@ export async function encodeShare(
     report: DEFAULT_REPORT,
     rooms: DEFAULT_ROOMS,
     notifications: DEFAULT_NOTIFICATIONS,
+    migration: DEFAULT_MIGRATION,
+    power: DEFAULT_POWER,
+    monitoring: DEFAULT_MONITORING,
   };
   for (const [key, value] of Object.entries(untouched))
     if (JSON.stringify(config[key]) === JSON.stringify(value)) delete config[key];

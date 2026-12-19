@@ -24,7 +24,7 @@ import { prepareIsoCommands, renderAnswerFile } from '../answerFile.ts';
 import { retentionSpan } from '../backupSize.ts';
 import { BOM_GROUPS, billOfMaterials } from '../billOfMaterials.ts';
 import { cephCapacity, formatTb } from '../cephCapacity.ts';
-import { storageCapacity } from '../storageCapacity.ts';
+import { plannedDataTb, storageCapacity } from '../storageCapacity.ts';
 import { COLLECTOR_FILENAME } from '../collectorScript.ts';
 import { computeSizing, formatGb } from '../computeSizing.ts';
 import {
@@ -45,6 +45,7 @@ import {
 import { addressRange, allNodes } from '../networkRenderer.ts';
 import { qdeviceGuide } from '../qdeviceGuide.ts';
 import { evaluate, type Evaluation } from '../rulesEngine.ts';
+import { leastHours, migrates } from '../migration.ts';
 import { ORG_TOPICS, reference, securityConcept } from '../securityConcept.ts';
 import { summaryFacts } from '../summaryFacts.ts';
 import { switchCount } from '../switchFailure.ts';
@@ -66,9 +67,11 @@ const OVERVIEW: ReportChapter[] = [
   'capacity',
   'backup',
   'security',
+  'migration',
   'risks',
   'parts',
   'costs',
+  'handover',
 ];
 const FULL_ONLY: ReportChapter[] = ['qdevice', 'setup', 'operate', 'files'];
 
@@ -80,11 +83,11 @@ export const chaptersOf = (level: ReportLevel): ReportChapter[] =>
 
 /**
  * Whether a chapter is in the document: as chosen, else on, except the customer's prices and
- * the security concept, which not every plan needs.
+ * the security concept and the handover record, which not every plan needs.
  */
 export const chapterOn = (report: ReportConfig, id: ReportChapter): boolean =>
   report.chapters[report.level]?.[id] ??
-  !(id === 'security' || (id === 'costs' && report.level === 'overview'));
+  !(id === 'security' || id === 'handover' || (id === 'costs' && report.level === 'overview'));
 
 export interface ReportResult {
   report: Report;
@@ -201,6 +204,8 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
   capacity,
   backup,
   security,
+  migration,
+  handover,
   facts: ({ config, plan, locale }) =>
     // Prices have a chapter of their own, so that one switch decides about them.
     summaryFacts(config, plan, locale, false).flatMap((g) => [
@@ -319,6 +324,8 @@ function failures({ config, plan, locale }: Context): Block[] {
     else if (ha) add(t.room, 'short', t.roomHa, unknown, replica);
     else add(t.room, 'stop', t.roomManual, replica);
   }
+
+  if (config.power.ups !== 'none') add(t.power, 'stop', t.powerText);
 
   if (!d.hasBackup) add(t.data, 'stop', t.dataLost);
   else
@@ -439,6 +446,88 @@ function security({ config, plan, evaluation, locale }: Context): Block[] {
     ),
     ...(framework === 'dsv' && config.security.syslogServer ? [note(t.dsvLogs)] : []),
     note(t.noCompliance),
+  ];
+}
+
+/** The move from VMware, for the people whose systems move. */
+function migration({ config, locale }: Context): Block[] {
+  if (!migrates(config)) return [];
+  const M = MESSAGES[locale];
+  const t = M.engine.report.migration;
+  const tb = plannedDataTb(config);
+  const hours = leastHours(config);
+  return [
+    text(t.intro),
+    table(undefined, [
+      [t.vms, config.migration.vms || t.open],
+      [t.data, tb === null ? t.open : M.common.num(formatTb(tb))],
+      ...(hours === null
+        ? []
+        : [[t.time, t.timeText(M.common.num(hours < 10 ? hours.toFixed(1) : hours.toFixed(0)))]]),
+    ]),
+    ...(config.migration.vsan ? [note(t.vsan)] : []),
+    heading(2, t.stepsTitle),
+    list([...t.steps]),
+    text(t.downtime),
+    text(t.back),
+  ];
+}
+
+/** To fill in and sign at the handover: the plan's checks, open points and what is given. */
+function handover(c: Context): Block[] {
+  const { config, plan, evaluation, locale, project } = c;
+  const t = MESSAGES[locale].engine.report.handover;
+  const { customer, company } = config.report;
+  const blank = '\u00a0';
+  const points = evaluation.findings.filter(
+    (f) => f.status === 'accepted' || f.severity !== 'info',
+  );
+  // Filing the documents is no check; they are in the list of what is handed over.
+  const checks = c.deployment().verify.filter((x) => x.id !== 'validate.document');
+  const licences = config.backup.repository === 'enterprise';
+  const given = [
+    t.given.docs,
+    t.given.project,
+    t.given.passwords,
+    ...(config.security.admins.length ? [t.given.accounts] : []),
+    ...(plan.derived.usesPbs && config.backup.encrypt ? [t.given.backupKey] : []),
+    ...(licences ? [t.given.licences] : []),
+    t.given.routines,
+    t.given.contacts,
+  ];
+  return [
+    text(t.intro),
+    heading(2, t.checksTitle),
+    table(
+      t.checksHead,
+      checks.map((s) => [
+        s.title,
+        isDone(project.checklistState, s.key) ? t.passed : blank,
+        blank,
+        blank,
+      ]),
+    ),
+    heading(2, t.openTitle),
+    points.length
+      ? list(
+          points.map((f) => `${f.title} (${f.status === 'accepted' ? t.accepted : t.openPoint})`),
+        )
+      : text(t.noOpen),
+    text(t.ownPoints),
+    table(
+      t.ownHead,
+      [0, 1, 2].map(() => [blank, blank, blank]),
+    ),
+    heading(2, t.givenTitle),
+    table(
+      t.givenHead,
+      given.map((g) => [g, blank]),
+    ),
+    heading(2, t.signTitle),
+    table(t.signHead, [
+      [customer.trim() ? `${t.customer}: ${customer.trim()}` : t.customer, blank, blank, blank],
+      [company.trim() ? `${t.contractor}: ${company.trim()}` : t.contractor, blank, blank, blank],
+    ]),
   ];
 }
 

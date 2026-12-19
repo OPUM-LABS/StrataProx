@@ -2,6 +2,7 @@ import { addressCsv } from './addressPlan.ts';
 import { hasCeph } from '../model/extraStorage.ts';
 import { NOTIFY_CFG, NOTIFY_PRIV, renderNotifications } from './notifications.ts';
 import { CLUSTER_FW_PATH, renderClusterFw } from './firewall.ts';
+import { powerFiles } from './power.ts';
 import { renderClusterScript } from './clusterScript.ts';
 import { switchPortCsv, switchPortPlan } from './switchPortPlan.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
@@ -277,6 +278,7 @@ export function buildDeploymentPlan(
           });
       }
     }
+    if (s.id === 'power.ups') step.files.push(...powerFiles(config, plan, locale));
     if (s.id === 'security.firewall')
       step.files.push({
         name: CLUSTER_FW_PATH,

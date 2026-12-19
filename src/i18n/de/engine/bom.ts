@@ -57,6 +57,10 @@ export const bom: Translation<typeof en> = {
   sasCableReason: 'Eines pro HBA-Port, zu einem Array-Controller; die kurze Maximallänge beachten',
   fcReason: (paths, metro) =>
     `${paths} pro Server, einer pro Pfad zum SAN${metro ? ', jeder zu beiden Arrays gezont' : ''}`,
+  ups: (va) => (va ? `USV, mindestens ${va} VA` : 'USV, Grösse offen'),
+  upsReason: (minutes) => `${minutes} Minuten bei voller Last`,
+  upsCard: 'Netzwerkkarte für die USV (SNMP)',
+  upsCardReason: 'sagt den Servern, wann sie herunterfahren; eine pro USV',
   qdevice: 'QDevice-Host',
   qdeviceReason: 'Tie-Break-Stimme; jede kleine Linux-Maschine außerhalb des Clusters',
   pbs: 'Proxmox Backup Server',

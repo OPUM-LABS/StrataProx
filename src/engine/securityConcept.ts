@@ -242,6 +242,7 @@ export function securityConcept(
         storage.bootDisk !== 'single' && p.bootDisks,
         ceph && p.copies,
         mirrored && p.mirrored,
+        config.power.ups !== 'none' && p.ups,
         room && p.rooms(siteName(config, 0), siteName(config, 1)),
       ],
       open: [
@@ -250,6 +251,7 @@ export function securityConcept(
         central && !mirrored && o.centralStorage,
         storage.bootDisk === 'single' && o.bootDisk,
         rooms && !room && o.room,
+        config.power.ups === 'none' && o.noUps,
       ],
     },
     logging: {
@@ -257,6 +259,7 @@ export function securityConcept(
         s.admins.length > 0 && p.taskLog,
         s.syslogServer !== '' && p.syslog(s.syslogServer),
         notifications.channel !== 'none' && p.alerts,
+        config.monitoring.system !== 'none' && p.monitoring,
       ],
       open: [s.syslogServer === '' && o.noSyslog],
     },

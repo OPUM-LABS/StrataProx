@@ -13,6 +13,7 @@ import type { CephMedia, NicSpeed, ProjectConfig } from '../model/schema.ts';
 import { osdLayout } from './cephCapacity.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
+import { powerPlan } from './power.ts';
 import { switchPortPlan } from './switchPortPlan.ts';
 import { oobCables, oobPlan } from './oobPlan.ts';
 import {
@@ -186,6 +187,15 @@ export function billOfMaterials(
       );
       add(id('sas-cable'), 'network', n * p.paths, t.sasCable(hba.speed), why(t.sasCableReason));
     }
+  }
+
+  const power = powerPlan(config);
+  if (power) {
+    // The same size everywhere: the larger room decides.
+    const va = Math.max(...power.rooms.map((r) => r.va ?? 0));
+    add('ups', 'other', power.count, t.ups(va), t.upsReason(config.power.runtimeMin));
+    if (config.power.connection === 'network')
+      add('ups-card', 'other', power.count, t.upsCard, t.upsCardReason);
   }
 
   // ---- Other machines: witness, backup, shared storage

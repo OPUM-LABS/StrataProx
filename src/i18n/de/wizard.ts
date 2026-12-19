@@ -379,6 +379,9 @@ export const wizard: Translation<typeof en> = {
       alerts: 'Benachrichtigungen',
       admins: 'Admin-Zugriff',
       security: 'Sicherheit',
+      monitoring: 'Monitoring',
+      power: 'Strom & USV',
+      migration: 'Umzug bestehender VMs',
     },
     questions: {
       servers: 'Wie viele Proxmox-Server?',
@@ -396,6 +399,9 @@ export const wizard: Translation<typeof en> = {
       alerts: 'Wer erfährt von Ausfällen?',
       admins: 'Wer verwaltet ihn, und von wo?',
       security: 'Wie wird der Zugriff abgesichert?',
+      monitoring: 'Was zeichnet die Werte der Server auf und überwacht sie?',
+      power: 'Was passiert bei einem Stromausfall?',
+      migration: 'Woher kommen die VMs?',
       compute: 'Wie viel passt auf die Server?',
       licensing: 'Welche Proxmox-Subskription, und was kostet sie?',
     },
@@ -646,6 +652,74 @@ export const wizard: Translation<typeof en> = {
     syslog: 'Log-Server',
     syslogHint:
       'IPv4-Adresse, optional. Bekommt eine Kopie der Logs jedes Servers (Syslog, TCP 514), damit ein Eindringling die Spuren nicht löschen kann.',
+    migration: {
+      source: 'Herkunft der VMs',
+      sources: {
+        none: { label: 'Neue VMs', description: 'Es muss nichts umziehen.' },
+        vmware: {
+          label: 'Von VMware',
+          description: 'Umzug mit dem Import von Proxmox VE, Gruppe für Gruppe.',
+        },
+      },
+      vms: 'Anzahl VMs',
+      vmsHint: '0 = noch nicht bekannt.',
+      link: 'Leitung zu den ESXi-Hosts',
+      data: (tb, hours) =>
+        `${tb} TB brauchen über diese Leitung mindestens ${hours} Stunden; in der Praxis deutlich mehr.`,
+      noData:
+        'Gib im Schritt Speicher die geplanten Daten ein, um zu sehen, wie lange das Kopieren mindestens dauert.',
+      vsan: 'Die Disks liegen auf vSAN',
+      vsanDescription:
+        'Der Import kann vSAN nicht lesen: Sie brauchen einen Umweg über einen anderen Datastore.',
+      windows: 'Windows ist dabei',
+      windowsDescription: 'Ergänzt die Schritte um die VirtIO-Treiber.',
+    },
+    power: {
+      ups: 'USV',
+      options: {
+        none: { label: 'Keine USV', description: 'Ein Stromausfall stoppt alles hart.' },
+        one: { label: 'Eine', description: 'Ein Netzteil an der USV, eines am Stromnetz.' },
+        two: {
+          label: 'Zwei',
+          description: 'Jedes Netzteil an einer eigenen USV; eine darf ausfallen.',
+        },
+      },
+      perRoom: 'So viele in jedem der beiden Räume.',
+      connection: 'Wie die Server von ihr hören',
+      network: 'Netzwerkkarte',
+      usb: 'USB an einem Server',
+      connectionHint: 'Eine Netzwerkkarte hängt nicht davon ab, dass ein bestimmter Server läuft.',
+      serverWatts: 'Watt pro Server',
+      serverWattsHint:
+        'Unter Last, aus dem Rechner des Herstellers oder dem BMC. Leer: Die Grösse bleibt offen.',
+      otherWatts: 'Andere Geräte (W)',
+      otherWattsHint: 'Switches, Speicher, Router; pro Raum.',
+      runtime: 'Minuten auf Batterie',
+      runtimeHint: 'Bei voller Last. Die letzten 10 brauchen die Server zum Herunterfahren.',
+      size: (count, va) =>
+        `${count === 1 ? 'Eine USV' : `${count} USVs, jede`} mit mindestens ${va} VA.`,
+      sizeOpen: 'Gib die Watt pro Server ein, um die Grösse zu erhalten.',
+    },
+    monitoring: {
+      system: 'Monitoring-System',
+      options: {
+        none: {
+          label: 'Keines',
+          description: 'Nur die Benachrichtigungen oben und die eingebauten Grafiken.',
+        },
+        influxdb: {
+          label: 'InfluxDB',
+          description: 'Proxmox sendet seine Werte dorthin, z. B. für Grafana.',
+        },
+        graphite: { label: 'Graphite', description: 'Dasselbe für ein vorhandenes Graphite.' },
+        agent: {
+          label: 'Zabbix, Checkmk, PRTG …',
+          description: 'Das System fragt die Proxmox-API ab, nur lesend.',
+        },
+      },
+      server: 'Adresse des Systems',
+      serverHint: 'IPv4. Betreibe es ausserhalb dieses Clusters, sonst fällt es mit ihm aus.',
+    },
     featuresTitle: 'Optionale Workloads & Funktionen',
     gpuLabel: 'GPU- / PCIe-Passthrough',
     gpuDescription:

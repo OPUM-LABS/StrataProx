@@ -20,6 +20,7 @@ export const report = {
     capacity: 'Performance and storage',
     backup: 'Backup and recovery',
     security: 'Security concept',
+    migration: 'Moving from VMware',
     facts: 'Technical data',
     network: 'Network',
     addresses: 'IP addresses',
@@ -31,6 +32,7 @@ export const report = {
     qdevice: 'QDevice guide',
     setup: 'Setup',
     operate: 'Operation',
+    handover: 'Handover record',
     files: 'Files and scripts',
   } satisfies Record<ReportChapter, string>,
   customer: 'For',
@@ -68,6 +70,9 @@ export const report = {
   },
 
   failures: {
+    power: 'A longer power failure',
+    powerText:
+      'The battery (UPS) lets the servers shut down cleanly, so no data is damaged. All systems stop until the power is back.',
     intro: 'What the planned design does in the most common failures:',
     head: ['What fails', 'Effect', 'What happens'],
     effect: {
@@ -219,6 +224,8 @@ export const report = {
       copies: 'Ceph stores the data several times, on different servers.',
       mirrored: 'Two central storage systems mirror each other.',
       rooms: (a: string, b: string) => `One of the two rooms (${a}, ${b}) can fail.`,
+      ups: 'A UPS lets the servers shut down cleanly in a power failure.',
+      monitoring: 'A monitoring system records and watches the servers.',
       taskLog: 'Changes to the platform are logged with the name of the administrator.',
       syslog: (server: string) => `The logs are also kept on a separate server (${server}).`,
       alerts: 'Failures are reported automatically.',
@@ -239,6 +246,7 @@ export const report = {
       centralStorage: 'If the whole central storage fails, the virtual machines on it stop.',
       bootDisk: 'The system disk of each server is not mirrored.',
       room: 'If one of the two rooms fails, some or all systems stop.',
+      noUps: 'There is no UPS: a power failure stops all servers hard.',
       noSyslog: 'The logs are only on the servers themselves.',
     },
     orgTitle: 'To be settled by the organisation',
@@ -283,6 +291,59 @@ export const report = {
       'Where Article 4 DSV requires logging, the logs of the processing are kept for at least one year, separate from the system. That concerns the applications; the storage time is set on the log server.',
     noCompliance:
       'This chapter is neither a certificate nor legal advice. It does not confirm that a standard or law is met.',
+  },
+
+  migration: {
+    intro:
+      'The virtual machines move from VMware to the new servers one group after another, not all at once.',
+    vms: 'Virtual machines',
+    data: 'Data',
+    time: 'Time to copy all the data',
+    timeText: (hours: string) =>
+      `at least ${hours} hours over the network line, in practice clearly more`,
+    open: 'still open',
+    stepsTitle: 'How it goes',
+    steps: [
+      'All virtual machines are listed, with what depends on them and how long they may be down.',
+      'One unimportant machine moves first as a test. It shows how long the others will take.',
+      'The others follow group by group, at agreed times. Each one is switched off, copied and started on the new servers.',
+      'Someone who works with the system confirms that it runs.',
+      'The old environment stays switched off but available for at least two weeks.',
+    ],
+    downtime:
+      'Every virtual machine is down while it moves. How long depends on its size; the test shows it.',
+    back: 'Until the old environment is dismantled, there is a way back for each machine. What changed on the new servers in the meantime would then be lost.',
+    vsan: 'The data is on VMware vSAN and must first be copied to another storage. That needs extra space and time.',
+  },
+
+  handover: {
+    intro:
+      'This record is filled in and signed when the installation is handed over. The checks are those of the plan.',
+    checksTitle: 'Checks',
+    checksHead: ['Check', 'Passed', 'Date', 'Remarks'],
+    passed: 'yes',
+    openTitle: 'Open points',
+    noOpen: 'The plan has no open warnings and no accepted risks.',
+    openPoint: 'open',
+    accepted: 'accepted risk',
+    ownPoints: 'Further open points, with who settles them and by when:',
+    ownHead: ['Point', 'Who', 'By when'],
+    givenTitle: 'Handed over',
+    givenHead: ['What', 'Received'],
+    given: {
+      docs: 'Documentation: technical design and complete plan',
+      project: 'Project file and configuration files',
+      passwords: 'Passwords of the servers (root) and of their remote management',
+      accounts: 'Administrator accounts with a second factor',
+      backupKey: 'Key of the encrypted backups, kept outside the installation',
+      licences: 'Subscription keys and their expiry dates',
+      routines: 'Routines for running it (updates, checks, restore tests) explained',
+      contacts: 'Contacts for support and emergencies',
+    },
+    signTitle: 'Signatures',
+    signHead: ['', 'Name', 'Date', 'Signature'],
+    customer: 'Customer',
+    contractor: 'Contractor',
   },
 
   addressesHead: ['IP address', 'Device', 'Port', 'Network', 'VLAN', 'Subnet'],

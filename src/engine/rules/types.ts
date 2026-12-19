@@ -115,6 +115,8 @@ export const DOCS = {
   sshCluster: `${PVE}chapter-pvecm.html#_role_of_ssh_in_proxmox_ve_clusters`,
   certificates: `${PVE}chapter-sysadmin.html#sysadmin_certificate_management`,
   firewallIpSets: `${PVE}chapter-pve-firewall.html#pve_firewall_ip_sets`,
+  migrate: 'https://pve.proxmox.com/wiki/Migrate_to_Proxmox_VE#Migration',
+  shutdownPolicy: `${PVE}chapter-ha-manager.html#ha_manager_shutdown_policy`,
   pbsEncryption: `${PBS}backup-client.html#client-side-encryption`,
   sdnZones: `${PVE}chapter-pvesdn.html#pvesdn_config_zone`,
   sdnVnets: `${PVE}chapter-pvesdn.html#pvesdn_config_vnet`,

@@ -17,6 +17,7 @@ export const report: Translation<typeof en> = {
     capacity: 'Leistung und Speicherplatz',
     backup: 'Backup und Wiederherstellung',
     security: 'Sicherheitskonzept',
+    migration: 'Umzug von VMware',
     facts: 'Technische Daten',
     network: 'Netzwerk',
     addresses: 'IP-Adressen',
@@ -28,6 +29,7 @@ export const report: Translation<typeof en> = {
     qdevice: 'QDevice-Anleitung',
     setup: 'Einrichtung',
     operate: 'Betrieb',
+    handover: 'Übergabeprotokoll',
     files: 'Dateien und Skripte',
   },
   customer: 'Für',
@@ -66,6 +68,9 @@ export const report: Translation<typeof en> = {
   },
 
   failures: {
+    power: 'Der Strom, für längere Zeit',
+    powerText:
+      'Dank der Batterie (USV) fahren die Server sauber herunter, und es werden keine Daten beschädigt. Alle Systeme stehen still, bis der Strom zurück ist.',
     intro: 'So verhält sich der geplante Aufbau bei den häufigsten Ausfällen:',
     head: ['Was ausfällt', 'Auswirkung', 'Was passiert'],
     effect: {
@@ -228,6 +233,8 @@ export const report: Translation<typeof en> = {
       copies: 'Ceph speichert die Daten mehrfach, auf verschiedenen Servern.',
       mirrored: 'Zwei zentrale Speichersysteme spiegeln sich gegenseitig.',
       rooms: (a, b) => `Einer der beiden Räume (${a}, ${b}) darf ausfallen.`,
+      ups: 'Bei Stromausfall fahren die Server dank einer USV sauber herunter.',
+      monitoring: 'Ein Monitoring-System zeichnet die Werte der Server auf und überwacht sie.',
       taskLog: 'Änderungen an der Plattform werden mit dem Namen der Person protokolliert.',
       syslog: (server) =>
         `Die Protokolle liegen zusätzlich auf einem separaten Server (${server}).`,
@@ -251,6 +258,7 @@ export const report: Translation<typeof en> = {
         'Fällt der zentrale Speicher ganz aus, stehen die virtuellen Maschinen darauf still.',
       bootDisk: 'Die Systemdisk jedes Servers ist nicht gespiegelt.',
       room: 'Fällt einer der beiden Räume aus, stehen einige oder alle Systeme still.',
+      noUps: 'Es ist keine USV geplant: Ein Stromausfall stoppt alle Server hart.',
       noSyslog: 'Die Protokolle liegen nur auf den Servern selbst.',
     },
     orgTitle: 'Von der Organisation zu regeln',
@@ -295,6 +303,59 @@ export const report: Translation<typeof en> = {
       'Wo Artikel 4 DSV eine Protokollierung verlangt, werden die Protokolle der Bearbeitung mindestens ein Jahr lang getrennt vom System aufbewahrt. Das betrifft die Anwendungen; die Aufbewahrungsdauer wird am Log-Server eingestellt.',
     noCompliance:
       'Dieses Kapitel ist weder ein Zertifikat noch eine Rechtsberatung. Es bestätigt nicht, dass eine Norm oder ein Gesetz erfüllt ist.',
+  },
+
+  migration: {
+    intro:
+      'Die virtuellen Maschinen ziehen Gruppe für Gruppe von VMware auf die neuen Server um, nicht alle auf einmal.',
+    vms: 'Virtuelle Maschinen',
+    data: 'Daten',
+    time: 'Zeit, um alle Daten zu kopieren',
+    timeText: (hours) =>
+      `mindestens ${hours} Stunden über die Netzwerkleitung, in der Praxis deutlich mehr`,
+    open: 'noch offen',
+    stepsTitle: 'So läuft es ab',
+    steps: [
+      'Alle virtuellen Maschinen werden aufgelistet, mit ihren Abhängigkeiten und dem erlaubten Unterbruch.',
+      'Zuerst zieht eine unwichtige Maschine als Test um. Sie zeigt, wie lange die anderen brauchen.',
+      'Die anderen folgen Gruppe für Gruppe zu vereinbarten Zeiten. Jede wird ausgeschaltet, kopiert und auf den neuen Servern gestartet.',
+      'Jemand, der mit dem System arbeitet, bestätigt, dass es läuft.',
+      'Die alte Umgebung bleibt mindestens zwei Wochen ausgeschaltet, aber verfügbar.',
+    ],
+    downtime:
+      'Jede virtuelle Maschine steht still, während sie umzieht. Wie lange, hängt von ihrer Grösse ab; der Test zeigt es.',
+    back: 'Bis die alte Umgebung abgebaut ist, gibt es für jede Maschine einen Weg zurück. Was sich inzwischen auf den neuen Servern geändert hat, wäre dann verloren.',
+    vsan: 'Die Daten liegen auf VMware vSAN und müssen zuerst auf einen anderen Speicher kopiert werden. Das braucht zusätzlich Platz und Zeit.',
+  },
+
+  handover: {
+    intro:
+      'Dieses Protokoll wird bei der Übergabe der Installation ausgefüllt und unterschrieben. Die Prüfungen sind die des Plans.',
+    checksTitle: 'Prüfungen',
+    checksHead: ['Prüfung', 'Bestanden', 'Datum', 'Bemerkungen'],
+    passed: 'ja',
+    openTitle: 'Offene Punkte',
+    noOpen: 'Der Plan hat keine offenen Warnungen und keine akzeptierten Risiken.',
+    openPoint: 'offen',
+    accepted: 'akzeptiertes Risiko',
+    ownPoints: 'Weitere offene Punkte, wer sie erledigt und bis wann:',
+    ownHead: ['Punkt', 'Wer', 'Bis wann'],
+    givenTitle: 'Übergeben',
+    givenHead: ['Was', 'Erhalten'],
+    given: {
+      docs: 'Dokumentation: technisches Konzept und vollständiger Plan',
+      project: 'Projektdatei und Konfigurationsdateien',
+      passwords: 'Passwörter der Server (root) und ihrer Fernwartung',
+      accounts: 'Administratorkonten mit zweitem Faktor',
+      backupKey: 'Schlüssel der verschlüsselten Backups, ausserhalb der Installation aufbewahrt',
+      licences: 'Subscription-Schlüssel und ihre Ablaufdaten',
+      routines: 'Routinen für den Betrieb (Updates, Kontrollen, Restore-Tests) erklärt',
+      contacts: 'Ansprechpersonen für Support und Notfälle',
+    },
+    signTitle: 'Unterschriften',
+    signHead: ['', 'Name', 'Datum', 'Unterschrift'],
+    customer: 'Auftraggeber',
+    contractor: 'Auftragnehmer',
   },
 
   addressesHead: ['IP-Adresse', 'Gerät', 'Port', 'Netz', 'VLAN', 'Subnetz'],

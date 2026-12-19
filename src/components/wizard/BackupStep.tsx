@@ -14,6 +14,9 @@ import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { BackupPlanSection } from './BackupPlanSection.tsx';
+import { MigrationSection } from './MigrationSection.tsx';
+import { MonitoringSection } from './MonitoringSection.tsx';
+import { PowerSection } from './PowerSection.tsx';
 import { UplinkSwitches } from './UplinkSwitches.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
@@ -219,6 +222,9 @@ export function BackupStep() {
         )}
       </FormSection>
 
+      <MonitoringSection />
+      <PowerSection />
+
       <FormSection id="admins" title={g.titles.admins} question={g.questions.admins}>
         <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
           <Field label={b.admins} hint={b.adminsHint} field="security.admins">
@@ -319,6 +325,8 @@ export function BackupStep() {
           )}
         </Field>
       </FormSection>
+
+      <MigrationSection />
 
       <FormSection id="features" title={b.featuresTitle}>
         <Toggle

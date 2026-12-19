@@ -383,6 +383,9 @@ export const wizard = {
       alerts: 'Notifications',
       admins: 'Admin access',
       security: 'Security',
+      monitoring: 'Monitoring',
+      power: 'Power & UPS',
+      migration: 'Moving existing VMs',
     },
     questions: {
       servers: 'How many Proxmox servers?',
@@ -400,6 +403,9 @@ export const wizard = {
       alerts: 'Who hears about failures?',
       admins: 'Who manages it, and from where?',
       security: 'How is access hardened?',
+      monitoring: 'What records and watches the servers?',
+      power: 'What happens in a power failure?',
+      migration: 'Where do the VMs come from?',
       compute: 'How much fits on the servers?',
       licensing: 'Which Proxmox subscription, and what does it cost?',
     },
@@ -635,6 +641,69 @@ export const wizard = {
     syslog: 'Log server',
     syslogHint:
       'IPv4 address, optional. Gets a copy of every server’s log (syslog, TCP 514), so an intruder cannot erase the traces.',
+    migration: {
+      source: 'Source of the VMs',
+      sources: {
+        none: { label: 'New VMs', description: 'Nothing has to move.' },
+        vmware: {
+          label: 'From VMware',
+          description: 'Moved with the importer of Proxmox VE, group by group.',
+        },
+      },
+      vms: 'Number of VMs',
+      vmsHint: '0 = not known yet.',
+      link: 'Line to the ESXi hosts',
+      data: (tb: string, hours: string) =>
+        `${tb} TB need at least ${hours} hours over this line; in practice clearly more.`,
+      noData: 'Enter the planned data in the Storage step to see how long the copy takes at least.',
+      vsan: 'The disks are on vSAN',
+      vsanDescription: 'The importer cannot read vSAN: they need a detour over another datastore.',
+      windows: 'Windows among them',
+      windowsDescription: 'Adds the VirtIO drivers to the steps.',
+    },
+    power: {
+      ups: 'UPS',
+      options: {
+        none: { label: 'No UPS', description: 'A power failure stops everything hard.' },
+        one: { label: 'One', description: 'One power supply on the UPS, one on the mains.' },
+        two: { label: 'Two', description: 'Each power supply on its own UPS; one can fail.' },
+      },
+      perRoom: 'This many in each of the two rooms.',
+      connection: 'How the servers hear from it',
+      network: 'Network card',
+      usb: 'USB to one server',
+      connectionHint: 'A network card does not depend on one server running.',
+      serverWatts: 'Watts per server',
+      serverWattsHint:
+        'Under load, from the vendor’s power calculator or the BMC. Empty: size stays open.',
+      otherWatts: 'Other devices (W)',
+      otherWattsHint: 'Switches, storage, router; per room.',
+      runtime: 'Minutes on battery',
+      runtimeHint: 'At full load. The servers need the last 10 to shut down.',
+      size: (count: number, va: string) =>
+        `${count === 1 ? 'A UPS' : `${count} UPSs, each`} with at least ${va} VA.`,
+      sizeOpen: 'Enter the watts per server to get the size.',
+    },
+    monitoring: {
+      system: 'Monitoring system',
+      options: {
+        none: {
+          label: 'None',
+          description: 'Only the notifications above and the built-in graphs.',
+        },
+        influxdb: {
+          label: 'InfluxDB',
+          description: 'Proxmox sends its figures there, e.g. for Grafana.',
+        },
+        graphite: { label: 'Graphite', description: 'The same, for an existing Graphite.' },
+        agent: {
+          label: 'Zabbix, Checkmk, PRTG …',
+          description: 'The system asks the Proxmox API, read only.',
+        },
+      },
+      server: 'Address of the system',
+      serverHint: 'IPv4. Run it outside this cluster, or it fails with it.',
+    },
     featuresTitle: 'Optional workloads & features',
     gpuLabel: 'GPU / PCIe passthrough',
     gpuDescription:

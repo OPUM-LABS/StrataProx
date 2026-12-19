@@ -122,6 +122,24 @@ export const backup: Translation<typeof en> = {
     detail:
       'Let’s Encrypt stellt nur Zertifikate für öffentliche Domains aus, die es prüfen kann. Für die Servernamen eine eigene Domain verwenden (Netzwerk, IP-Plan) oder ein Zertifikat der eigenen CA.',
   },
+  'migration.vsan': {
+    label: 'Der Import kann die VMware-Disks lesen',
+    title: 'VMs auf vSAN lassen sich nicht direkt importieren',
+    detail:
+      'Der Import von Proxmox VE kann vSAN nicht lesen. Die Disks müssen zuerst auf einen anderen Datastore (NFS oder lokales VMFS), und das braucht Platz und Zeit. Akzeptiere das, sobald dieser Platz vorhanden ist.',
+  },
+  'power.no-ups': {
+    label: 'Eine USV ist geplant',
+    title: 'Keine USV geplant',
+    detail:
+      'Bei einem Stromausfall stoppen alle Server im selben Moment hart; da hilft keine Redundanz im Cluster. Zuletzt geschriebene Daten können verloren gehen. Eine USV gibt ihnen Zeit zum Herunterfahren.',
+  },
+  'power.short-runtime': {
+    label: 'Die Batterie hält lange genug',
+    title: (minutes) => `Eine Batterie für ${minutes} Minuten ist knapp`,
+    detail: (needed) =>
+      `Die Server beginnen mit dem Herunterfahren, wenn noch ${needed} Minuten übrig sind. Mit dieser Batterie ist das sofort oder zu spät, auch bei einem kurzen Stromausfall. Plane mindestens ${needed + 5} Minuten.`,
+  },
   'security.ssh-passwords': {
     label: 'SSH nur mit Schlüsseln',
     title: 'SSH nimmt Passwörter an',

@@ -411,6 +411,15 @@ export const change = {
         'Give the guests a general CPU type again instead of "host", so they can move between servers with different CPUs. It takes effect once the guest was shut down and started.',
       each: '# per guest that uses the type "host"',
     },
+    monitoringOff: {
+      title: 'Remove the old way of monitoring',
+      detail:
+        'Only once the new one shows figures, if there is one. The history on the monitoring server stays.',
+    },
+    upsOff: {
+      title: 'Stop the shutdown by the UPS',
+      detail: 'On every server. Afterwards a longer power failure stops the servers hard.',
+    },
     alertsOff: {
       title: 'Remove the notification target',
       detail:

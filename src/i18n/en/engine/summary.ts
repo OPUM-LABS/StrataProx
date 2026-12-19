@@ -42,6 +42,8 @@ export const summary = {
     pbsPlacement: 'PBS placement',
     offsiteCopy: 'Offsite copy',
     security: 'Security',
+    ups: 'UPS',
+    monitoring: 'Monitoring',
     features: 'Features',
   },
   values: {
@@ -51,6 +53,12 @@ export const summary = {
     syslog: (ip: string) => `logs to ${ip}`,
     certAcme: 'Let’s Encrypt certificate',
     certCustom: 'certificate of the own CA',
+    ups: (count: number, minutes: number) => `${count}× for ${minutes} minutes at full load`,
+    monitoring: {
+      influxdb: 'InfluxDB',
+      graphite: 'Graphite',
+      agent: 'another system, through the API',
+    },
     hardware: (cores: string, ram: string) => `${cores} cores · ${ram} RAM`,
     load: (vcpu: string, ram: string) => `${vcpu} vCPU · ${ram} RAM`,
     vcpus: (n: number, perCore: number) => `${n} vCPU (${perCore} per core)`,

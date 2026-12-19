@@ -8,6 +8,7 @@ export const firewall: Translation<typeof en> = {
     'Ausgeschaltet geschrieben (enable: 0): in der Etappe „Betreiben“ einschalten, mit offener Konsole.',
   ],
   ipset: {
+    monitoring: 'Monitoring-System',
     management: 'Admin-Quellen: GUI, SSH und Konsolen',
     nodes: 'Management-Adressen der Server',
     corosync: 'Corosync-Links',
@@ -15,6 +16,8 @@ export const firewall: Translation<typeof en> = {
     ceph: 'Ceph-Netze',
   },
   rule: {
+    ups: 'USV-Status zwischen den Servern (NUT)',
+    monitoring: 'API für das Monitoring-System',
     gui: 'Web-GUI und API von den Admin-Quellen',
     ssh: 'SSH von den Admin-Quellen',
     api: 'API zwischen den Servern',

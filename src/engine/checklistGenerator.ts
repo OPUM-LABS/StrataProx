@@ -31,6 +31,9 @@ import { firewallPlan } from './firewall.ts';
 import { ACME_PLUGIN, certificateLines, osdFlags, sshLines, syslogLines } from './hardening.ts';
 import { NOTIFY_TARGET, alertAddress } from './notifications.ts';
 import { backupSize, keepOptions } from './backupSize.ts';
+import { ESXI_STORAGE, MAX_DISKS, leastHours, migrates } from './migration.ts';
+import { METRICS_ID, MONITOR_USER, metricsCommand, sendsMetrics } from './monitoring.ts';
+import { powerPlan, powerReturnCommands } from './power.ts';
 import { switchPortPlan, switchPortTables } from './switchPortPlan.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -65,6 +68,8 @@ export const PHASES = [
   { id: 'features', title: 'Optional features' },
   { id: 'security', title: 'Security' },
   { id: 'alerts', title: 'Notifications' },
+  { id: 'monitoring', title: 'Monitoring' },
+  { id: 'power', title: 'Power and UPS' },
   { id: 'validate', title: 'Validation & handover' },
   { id: 'operate', title: 'Operation' },
 ] as const;
@@ -149,6 +154,31 @@ const STEPS: StepDef[] = [
           .map((r) => r.map((cell, i) => (i < 3 ? cell.padEnd(widths[i]! + 2) : cell)).join(''))
           .join('\n'),
         listing: { title: f.listingTitle, download: 'strataprox-oob-addresses.txt' },
+      };
+    },
+  },
+  {
+    id: 'prep.power',
+    phase: 'prep',
+    when: (x) => x.c.power.ups !== 'none',
+    build: (x) => {
+      const t = x.t['prep.power'];
+      const { rooms } = powerPlan(x.c)!;
+      const two = x.c.power.ups === 'two';
+      return {
+        title: t.title,
+        detail: t.detail(two, x.c.power.runtimeMin),
+        commands: rooms
+          .flatMap((r) => [
+            ...(r.name ? [`# ${t.room(r.name)}`] : []),
+            ...(r.va === null
+              ? [t.unknownSize(r.ups.join(', '))]
+              : r.ups.map((u) => t.size(u, r.va!, r.watts!))),
+            t.supply(1, r.ups[0]!),
+            two ? t.supply(2, r.ups[1]!) : t.mains,
+          ])
+          .join('\n'),
+        listing: { title: t.listing, download: 'strataprox-power.txt' },
       };
     },
   },
@@ -988,6 +1018,24 @@ const STEPS: StepDef[] = [
     }),
   },
   {
+    id: 'validate.power',
+    phase: 'validate',
+    when: (x) => x.c.power.ups !== 'none',
+    build: (x) => {
+      const t = x.t['validate.power'];
+      const back = powerReturnCommands(x.c, t);
+      return {
+        title: t.title,
+        detail: t.detail(x.d.isCluster, powerPlan(x.c)!.rooms.length > 1 && x.c.cluster.haRequired),
+        commands: [
+          `upsc ${powerPlan(x.c)!.rooms[0]!.ups[0]!}@localhost battery.runtime   ${t.runtimeComment}`,
+          `upsmon -c fsd   ${t.fsdComment}`,
+          ...(back.length ? ['', t.back, ...back] : []),
+        ].join('\n'),
+      };
+    },
+  },
+  {
     id: 'validate.document',
     phase: 'validate',
     build: ({ t }) => ({
@@ -1167,6 +1215,109 @@ const STEPS: StepDef[] = [
     },
   },
 
+  // --------------------------------------------------------------- monitoring
+  {
+    id: 'monitoring.metrics',
+    phase: 'monitoring',
+    when: (x) => sendsMetrics(x.c),
+    build: (x) => {
+      const t = x.t['monitoring.metrics'];
+      const influx = x.c.monitoring.system === 'influxdb';
+      return {
+        title: t.title,
+        detail: t.detail(influx, x.d.usesPbs),
+        commands: [
+          metricsCommand(x.c),
+          `pvesh get /cluster/metrics/server/${METRICS_ID}   ${t.checkComment}`,
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'monitoring.agent',
+    phase: 'monitoring',
+    when: (x) => x.c.monitoring.system === 'agent',
+    build: (x) => {
+      const t = x.t['monitoring.agent'];
+      return {
+        title: t.title,
+        detail: t.detail(x.c.monitoring.server),
+        commands: [
+          `pveum user add ${MONITOR_USER}`,
+          `pveum acl modify / -user ${MONITOR_USER} -role PVEAuditor   ${t.roleComment}`,
+          `pveum user token add ${MONITOR_USER} read -privsep 0   ${t.tokenComment}`,
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'monitoring.watch',
+    phase: 'monitoring',
+    when: (x) => x.c.monitoring.system !== 'none',
+    build: (x) => {
+      const t = x.t['monitoring.watch'];
+      const l = t.lines;
+      return {
+        title: t.title,
+        detail: t.detail,
+        commands: [
+          l.reach,
+          ...(x.d.isCluster ? [l.quorum] : []),
+          l.space(x.ceph ? Math.round(cephCapacity(x.c).safeRatio * 100) : 80),
+          l.ram(x.d.isCluster && x.c.cluster.haRequired),
+          l.disks,
+          ...(x.ceph ? [l.ceph] : []),
+          ...(x.d.hasBackup ? [l.backup] : []),
+          ...(x.c.power.ups !== 'none' ? [l.ups] : []),
+          l.certificate,
+        ].join('\n'),
+        listing: { title: t.listing, download: 'strataprox-monitoring.txt' },
+      };
+    },
+  },
+
+  // -------------------------------------------------------------------- power
+  {
+    id: 'power.ups',
+    phase: 'power',
+    when: (x) => x.c.power.ups !== 'none',
+    build: (x) => {
+      const t = x.t['power.ups'];
+      const p = powerPlan(x.c)!;
+      const usb = x.c.power.connection === 'usb';
+      const shared =
+        x.c.storage.primary === 'shared-block' || x.c.storage.primary === 'shared-file';
+      const { ha, sharedNote, rooms } = t;
+      return {
+        title: t.title,
+        detail: [
+          t.detail(usb),
+          x.d.isCluster && (x.c.cluster.haRequired || x.ceph) ? t.script.why(x.ceph) : '',
+          p.rooms.length > 1 && x.c.cluster.haRequired ? rooms : '',
+          x.d.isCluster && x.c.cluster.haRequired ? ha : '',
+          shared ? sharedNote : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+        commands: [
+          `apt install -y nut${usb ? '' : ' nut-snmp'}   ${t.each}`,
+          `chown root:nut /etc/nut/* && chmod 640 /etc/nut/*   ${t.filesFirst}`,
+          ...(x.d.isCluster && (x.c.cluster.haRequired || x.ceph)
+            ? ['chmod 755 /usr/local/sbin/strataprox-powerdown']
+            : []),
+          usb
+            ? `systemctl restart nut-driver-enumerator nut-server; systemctl restart nut-monitor   ${t.usbComment}`
+            : 'systemctl restart nut-driver-enumerator nut-server nut-monitor',
+          ...p.rooms.flatMap((r) =>
+            r.ups.map((u, i) =>
+              `upsc ${u}@localhost ups.status   ${i === 0 ? t.statusComment(usb ? r.hosts[0]!.hostname : r.name) : ''}`.trimEnd(),
+            ),
+          ),
+        ].join('\n'),
+      };
+    },
+  },
+
   // ------------------------------------------------------------------ operate
   // One-time steps first (no interval), then routines: a tick means the routine is in
   // the team's calendar.
@@ -1191,6 +1342,100 @@ const STEPS: StepDef[] = [
         ].join('\n'),
       };
     },
+  },
+  // Moving the VMs: once the firewall is on and before the routines.
+  {
+    id: 'migrate.inventory',
+    phase: 'operate',
+    when: (x) => migrates(x.c),
+    build: (x) => {
+      const t = x.t['migrate.inventory'];
+      return {
+        title: t.title,
+        detail: t.detail(x.c.migration.vms),
+        commands: [t.columns.join(';'), t.example.join(';')].join('\n'),
+        listing: { title: t.listing, download: 'strataprox-vms.csv' },
+      };
+    },
+  },
+  {
+    id: 'migrate.prepare',
+    phase: 'operate',
+    when: (x) => migrates(x.c),
+    build: (x) => ({
+      title: x.t['migrate.prepare'].title,
+      detail: x.t['migrate.prepare'].detail(x.c.migration.vsan, x.c.migration.windows),
+    }),
+  },
+  {
+    id: 'migrate.connect',
+    phase: 'operate',
+    when: (x) => migrates(x.c),
+    build: (x) => {
+      const t = x.t['migrate.connect'];
+      return {
+        title: t.title,
+        detail: t.detail,
+        commands: [
+          `pvesm add esxi ${ESXI_STORAGE} --server <ESXI-IP> --username root --password --skip-cert-verification 1   ${t.certComment}`,
+          `pvesm list ${ESXI_STORAGE}   ${t.listComment}`,
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'migrate.pilot',
+    phase: 'operate',
+    when: (x) => migrates(x.c),
+    build: (x) => {
+      const t = x.t['migrate.pilot'];
+      return { title: t.title, detail: t.detail(x.d.hasBackup) };
+    },
+  },
+  {
+    id: 'migrate.waves',
+    phase: 'operate',
+    when: (x) => migrates(x.c),
+    build: (x) => {
+      const t = x.t['migrate.waves'];
+      const hours = leastHours(x.c);
+      const main = planStorages(x.c)[0]!.id;
+      return {
+        title: t.title,
+        detail: t.detail(
+          MAX_DISKS,
+          hours === null ? null : x.num(hours < 10 ? hours.toFixed(1) : String(Math.round(hours))),
+        ),
+        commands: `qm import <VMID> '${ESXI_STORAGE}:<VM.vmx>' --storage ${main}   ${t.importComment}`,
+      };
+    },
+  },
+  {
+    id: 'migrate.after',
+    phase: 'operate',
+    when: (x) => migrates(x.c),
+    build: (x) => {
+      const t = x.t['migrate.after'];
+      const ha = x.d.isCluster && x.c.cluster.haRequired;
+      return {
+        title: t.title,
+        detail: t.detail(x.c.migration.windows, ha, x.d.hasBackup),
+        commands: [
+          `qm set <VMID> --agent enabled=1 --onboot 1   ${t.agentComment}`,
+          ...(ha ? [`ha-manager add vm:<VMID> --state started   ${t.haComment}`] : []),
+        ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'migrate.finish',
+    phase: 'operate',
+    when: (x) => migrates(x.c),
+    build: (x) => ({
+      title: x.t['migrate.finish'].title,
+      detail: x.t['migrate.finish'].detail,
+      commands: `pvesm remove ${ESXI_STORAGE}`,
+    }),
   },
   {
     id: 'operate.updates',

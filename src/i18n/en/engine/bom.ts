@@ -55,6 +55,10 @@ export const bom = {
   sasCableReason: 'One per HBA port, to one array controller; mind the short maximum length',
   fcReason: (paths: number, metro: boolean) =>
     `${paths} per server, one per path to the SAN${metro ? ', each zoned to both arrays' : ''}`,
+  ups: (va: number) => (va ? `UPS, at least ${va} VA` : 'UPS, size open'),
+  upsReason: (minutes: number) => `${minutes} minutes at full load`,
+  upsCard: 'Network card for the UPS (SNMP)',
+  upsCardReason: 'tells the servers when to shut down; one per UPS',
   qdevice: 'QDevice host',
   qdeviceReason: 'tie-break vote; any small Linux machine outside the cluster',
   pbs: 'Proxmox Backup Server',

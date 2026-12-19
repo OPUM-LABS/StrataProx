@@ -82,7 +82,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-89 of 93 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
+91 of 96 checks passed · 0 critical · 0 warnings · 5 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -90,6 +90,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the node switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **HA with ZFS replication may lose recent writes** — Replication is asynchronous (shortest interval 1 minute). When HA recovers a guest on another node it starts from the last replicated snapshot; changes since then are lost. Suitable where an RPO of minutes is acceptable. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesr.html#pvesr_schedule_time_format))
 - **No-subscription repository on an HA cluster** — Updates from pve-no-subscription are tested less thoroughly than the enterprise repository, and there is no vendor support. For production HA clusters a subscription is recommended. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_no_subscription_repo))
+- **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 
 ### Network
 
@@ -1908,7 +1909,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-89 of 93 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
+91 of 96 checks passed · 0 critical · 0 warnings · 5 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -1916,6 +1917,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the node switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **3-node Ceph cannot self-heal** — Three nodes run size=3/min_size=2 pools fine, but after a node failure Ceph has nowhere to re-create the third copy and stays degraded until the node returns. A 4th node allows automatic recovery. ([docs](https://pve.proxmox.com/pve-docs/chapter-pveceph.html#_recommendations_for_a_healthy_ceph_cluster))
 - **Ceph needs raw disks** — Use an HBA (or RAID controller in IT/passthrough mode) — never hardware RAID volumes as OSDs. Prefer enterprise SSDs/NVMe with power-loss protection, and plan RAM: roughly 4–8 GiB per OSD plus MON/MGR. ([docs](https://pve.proxmox.com/pve-docs/chapter-pveceph.html#_recommendations_for_a_healthy_ceph_cluster))
+- **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 
 ### Network
 
@@ -4235,7 +4237,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-87 of 93 checks passed · 0 critical · 0 warnings · 6 recommendations · 0 accepted risks
+89 of 96 checks passed · 0 critical · 0 warnings · 7 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -4245,6 +4247,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 - **Ceph needs raw disks** — Use an HBA (or RAID controller in IT/passthrough mode) — never hardware RAID volumes as OSDs. Prefer enterprise SSDs/NVMe with power-loss protection, and plan RAM: roughly 4–8 GiB per OSD plus MON/MGR. ([docs](https://pve.proxmox.com/pve-docs/chapter-pveceph.html#_recommendations_for_a_healthy_ceph_cluster))
 - **Full mesh: plan for growth and keep Corosync separate** — Adding a node later means re-cabling to switches. Do not run Corosync only over the mesh — use it at most as an additional link besides a switched Corosync network. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#pvecm_cluster_network_requirements))
 - **No-subscription repository on an HA cluster** — Updates from pve-no-subscription are tested less thoroughly than the enterprise repository, and there is no vendor support. For production HA clusters a subscription is recommended. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_no_subscription_repo))
+- **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 
 ### Network
 
@@ -6560,12 +6563,13 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-90 of 93 checks passed · 0 critical · 0 warnings · 2 recommendations · 1 accepted risk
+92 of 96 checks passed · 0 critical · 0 warnings · 3 recommendations · 1 accepted risk
 
 #### Recommendations
 
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the node switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
+- **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 
 #### Accepted risks
 
@@ -8765,13 +8769,14 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-90 of 93 checks passed · 0 critical · 0 warnings · 3 recommendations · 0 accepted risks
+92 of 96 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
 
 #### Recommendations
 
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the node switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **HA with ZFS replication may lose recent writes** — Replication is asynchronous (shortest interval 1 minute). When HA recovers a guest on another node it starts from the last replicated snapshot; changes since then are lost. Suitable where an RPO of minutes is acceptable. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesr.html#pvesr_schedule_time_format))
+- **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 
 ### Network
 
@@ -10913,7 +10918,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-89 of 93 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
+91 of 96 checks passed · 0 critical · 0 warnings · 5 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -10921,6 +10926,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 - **Verify MTU 9000 end to end** — A single port left at MTU 1500 causes hard-to-debug stalls (small packets work, large ones are dropped). After setup, test every storage path with \`ping -M do -s 8972 <peer>\`. ([docs](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_network_configuration))
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the node switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Use thick LVM on shared LUNs** — Put a shared (thick) LVM volume group on the multipath device — LVM-thin is not cluster-safe. PVE 9 adds snapshots on shared LVM as a technology preview (volume chains); on older setups there are no VM snapshots on this storage. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath_setup))
+- **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 
 ### Network
 
@@ -13782,7 +13788,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-87 of 93 checks passed · 0 critical · 0 warnings · 5 recommendations · 1 accepted risk
+89 of 96 checks passed · 0 critical · 0 warnings · 6 recommendations · 1 accepted risk
 
 #### Recommendations
 
@@ -13791,6 +13797,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 - **SDN VLAN zone** — VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the node switch ports (trunk). Changes take effect only after Apply. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_config_zone))
 - **Use thick LVM on shared LUNs** — Put a shared (thick) LVM volume group on the multipath device — LVM-thin is not cluster-safe. PVE 9 adds snapshots on shared LVM as a technology preview (volume chains); on older setups there are no VM snapshots on this storage. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#storage_multipath_setup))
 - **Veeam needs its plug-in and workers** — Veeam Backup & Replication 12.2 or later with the Proxmox VE plug-in. It deploys small worker VMs on the cluster that read guest disks; give them network access to the Veeam repository. ([docs](https://helpcenter.veeam.com/docs/vbr/userguide/pve_system_requirements.html))
+- **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 
 #### Accepted risks
 
@@ -16611,11 +16618,12 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-92 of 93 checks passed · 0 critical · 0 warnings · 1 recommendation · 0 accepted risks
+94 of 96 checks passed · 0 critical · 0 warnings · 2 recommendations · 0 accepted risks
 
 #### Recommendations
 
 - **Replication needs a second node** — Storage replication (pvesr) copies ZFS volumes between cluster nodes. On a standalone host this is plain local ZFS — backups are the only copy. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvesr.html#_managing_jobs))
+- **No UPS planned** — In a power failure all servers stop hard at the same moment; no redundancy in the cluster helps. Data written last can be lost. A UPS gives them time to shut down. ([docs](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_shutdown_policy))
 
 ### Network
 

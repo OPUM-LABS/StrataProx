@@ -415,6 +415,15 @@ export const change: Translation<typeof en> = {
         'Den Gästen statt „host“ wieder einen allgemeinen CPU-Typ geben, damit sie zwischen Servern mit verschiedenen CPUs wechseln können. Das gilt, sobald der Gast heruntergefahren und neu gestartet wurde.',
       each: '# pro Gast mit dem Typ „host“',
     },
+    monitoringOff: {
+      title: 'Die alte Art der Überwachung entfernen',
+      detail:
+        'Erst wenn die neue Werte zeigt, falls es eine gibt. Der Verlauf auf dem Monitoring-Server bleibt.',
+    },
+    upsOff: {
+      title: 'Das Herunterfahren durch die USV beenden',
+      detail: 'Auf jedem Server. Danach stoppt ein längerer Stromausfall die Server hart.',
+    },
     alertsOff: {
       title: 'Benachrichtigungsziel entfernen',
       detail:

@@ -29,6 +29,8 @@ export const checklist = {
     features: 'Optional features',
     security: 'Security',
     alerts: 'Notifications',
+    monitoring: 'Monitoring',
+    power: 'Power and UPS',
     validate: 'Validation & handover',
     operate: 'Operation',
   } satisfies Record<PhaseId, string>,
@@ -48,6 +50,18 @@ export const checklist = {
     inBand: 'in-band, no cable',
     listingTitle: 'Out-of-band addresses',
     columns: ['device', 'port', 'address', 'cabled to'],
+  },
+  'prep.power': {
+    title: 'Connect power supplies and UPS',
+    detail: (two: boolean, minutes: number) =>
+      `${two ? 'Every server has two power supplies, each on its own UPS and, if possible, its own circuit: one UPS can fail or be serviced without anything stopping.' : 'Every server has two power supplies: one on the UPS, one straight on the mains, so a failed UPS stops nothing.'} Switches, the storage and the line to the internet belong on the UPS too. Order a battery that lasts ${minutes} minutes at full load. Plug servers with a single power supply into the UPS.`,
+    listing: 'Power plan',
+    room: (name: string) => `room ${name}`,
+    size: (ups: string, va: number, watts: number) =>
+      `${ups}: at least ${va} VA (${watts} W, at most 80 % load)`,
+    unknownSize: (ups: string) => `${ups}: size open, the watts of the servers are not entered`,
+    supply: (n: number, ups: string) => `power supply ${n} of every device -> ${ups}`,
+    mains: 'power supply 2 of every device -> mains',
   },
   'prep.virtualization': {
     title: (iommu: boolean) =>
@@ -549,6 +563,78 @@ export const checklist = {
       recover: 'Plug it back in; the direct route must return within seconds.',
     },
   },
+  'monitoring.metrics': {
+    title: 'Send the figures to the monitoring server',
+    detail: (influx: boolean, pbs: boolean) =>
+      `Proxmox VE then reports CPU, RAM, storage and network of every server and guest by itself; a tool like Grafana draws the history. ${influx ? 'Create the organisation, the bucket and a token that may only write to it in InfluxDB first. Without a trusted certificate on that server, Proxmox VE sends nothing: use `--influxdbproto http` only in a network you trust.' : 'Graphite has no login: let only the Proxmox servers reach its port.'}${pbs ? ' The Proxmox Backup Server has the same setting of its own (Configuration → Metric Server).' : ''}`,
+    checkComment: '# shows the entry; the first figures arrive within a minute',
+  },
+  'monitoring.agent': {
+    title: 'Give the monitoring system read access',
+    detail: (server: string) =>
+      `Systems like Zabbix, Checkmk or PRTG ask the Proxmox API. They get a user of their own that can see everything but change nothing. The token is shown once: enter it in the monitoring system and keep it in the vault. ${server ? `The firewall lets ${server} reach the API.` : 'No address is entered for the monitoring system, so the firewall blocks it: add it in the wizard or to the admin sources.'}`,
+    roleComment: '# read only',
+    tokenComment: '# shows the token once',
+  },
+  'monitoring.watch': {
+    title: 'Set up what is watched',
+    detail:
+      'Figures alone help nobody: set an alarm for each line and trigger one of them as a test. The notifications of Proxmox VE report failed jobs; these are for what fills up or wears out slowly.',
+    listing: 'What to watch',
+    lines: {
+      reach: 'server does not answer: at once',
+      quorum: 'cluster without quorum, or a Corosync link down: at once',
+      space: (percent: number) => `storage above ${percent} % full: plan more space`,
+      ram: (ha: boolean): string =>
+        ha
+          ? 'RAM: the guests no longer fit on the servers left after a failure'
+          : 'RAM of a server above 90 %',
+      disks: 'SMART errors, or SSD wear above 80 %',
+      ceph: 'Ceph not HEALTH_OK for more than 15 minutes',
+      backup: 'last good backup of a guest older than 2 days',
+      ups: 'UPS on battery, or its battery needs replacing',
+      certificate: 'certificate expires in less than 14 days',
+    },
+  },
+  'power.ups': {
+    title: 'Shut down in time when the power fails',
+    detail: (usb: boolean) =>
+      `${usb ? 'One server hears from the UPS over USB and tells the others over the network.' : 'Every server asks the network card of the UPS itself; that card and the management switch must be on the UPS too.'} Network UPS Tools (NUT) starts the shutdown when the battery has 10 minutes left. Install it, then put the files below in place and replace everything in angle brackets, then start it.`,
+    rooms:
+      'While the other room has power, the servers of a room only shut down themselves, and HA moves their guests there first.',
+    ha: 'While the power is out, HA must not move guests to servers that are about to stop as well; the script sets that, and it is set back afterwards.',
+    sharedNote:
+      'The central storage must run longer than the servers: shut it down after them, with the tools of its vendor.',
+    lowComment: (minutes: number) => `start the shutdown with ${minutes} minutes of battery left`,
+    each: '# on every server',
+    filesFirst: '# after the files below are in place',
+    usbComment: '# the first two only on the server with the USB cable',
+    statusComment: (where: string) =>
+      `# ${where ? `${where}: ` : ''}OL = on mains, OB = on battery`,
+    room: (name: string) => `servers in room ${name}`,
+    script: {
+      why: (ceph: boolean): string =>
+        ceph
+          ? 'The script stops the guests first and waits for the other servers, because the guests’ disks need Ceph to the end.'
+          : 'A small script tells the cluster before the servers stop.',
+      head: 'Called by upsmon when the battery is nearly empty.',
+      otherRoom: 'The other room has power: only this server stops, HA moves its guests there.',
+      freeze: 'HA keeps the guests where they are until their server is back.',
+      remember: 'Remember what runs, to start it again later.',
+      stop: 'Stop the guests here, then wait (3 minutes at most) for those on the other servers.',
+    },
+  },
+  'validate.power': {
+    title: 'Test the power failure',
+    detail: (cluster: boolean, rooms: boolean) =>
+      `In a maintenance window, before the VMs matter. First pull the mains plug of the UPS for a minute: the status must change to OB and nothing may stop. ${rooms ? 'Then shut down one room alone, with its plugs out: its guests must start in the other room. At last, ' : 'Then, '}with the plugs of all UPSs out, start the real shutdown${cluster ? ' on all servers at the same time' : ''} and measure the time; it must stay well below 10 minutes. If the mains comes back before the battery is empty, the servers stay off: switch them on from their BMC.`,
+    runtimeComment: '# seconds the battery lasts at the current load',
+    fsdComment: '# on every server: shuts down as if the battery were empty',
+    back: '# once the power is back and all servers are up:',
+    cephComment: '# all OSDs up; only the noout warning is left',
+    policyComment: '# planned restarts move the guests again',
+    startComment: '# on every server: starts what ran before',
+  },
   'validate.restore': {
     title: 'Test a restore',
     detail:
@@ -646,6 +732,61 @@ export const checklist = {
       'The Proxmox VE notifications do not cover Ceph’s own health. Ceph’s alerts module mails a warning when the health changes, checked every 5 minutes. The password goes in as a placeholder: replace it when you run the line.',
     sslComment: '# the module speaks SSL only, no STARTTLS',
     testComment: '# mails the current health as a test',
+  },
+
+  'migrate.inventory': {
+    title: 'VMware: list the VMs and plan the order',
+    detail: (vms: number) =>
+      `One line per VM${vms ? ` (${vms} planned)` : ''}. Note the network settings now: the network adapter changes, and they must be entered again. VMs that depend on each other move in the same evening; start with the unimportant ones, and move databases and domain controllers last.`,
+    listing: 'List of VMs',
+    columns: [
+      'VM',
+      'system',
+      'firmware (BIOS/UEFI)',
+      'disks (GB)',
+      'IP, VLAN',
+      'depends on',
+      'group',
+      'downtime allowed',
+      'moved on',
+      'checked by',
+    ],
+    example: ['web1', 'Debian 12', 'UEFI', '40', '10.10.40.21, VLAN 40', 'db1', '1', '1 h', '', ''],
+  },
+  'migrate.prepare': {
+    title: 'VMware: prepare every VM',
+    detail: (vsan: boolean, windows: boolean) =>
+      `Make a last backup. Delete the snapshots, they slow the import down. Remove VMware Tools, which is hard to do later.${windows ? ' On Windows, install the VirtIO drivers and remove fixed IP addresses. ' : ' '}Encrypted disks cannot be imported: remove the encryption policy first. A virtual TPM does not come along: have the recovery keys ready (BitLocker) or pause the disk encryption in the VM.${vsan ? ' **The importer cannot read vSAN:** move the disks to another datastore first (Storage vMotion to NFS or local VMFS).' : ''}`,
+  },
+  'migrate.connect': {
+    title: 'VMware: add the ESXi host as a source',
+    detail:
+      'Datacenter → Storage → Add → ESXi, or on a server as below; one entry per ESXi host. Connect to the host itself, not to vCenter, which is much slower. Tested by Proxmox from ESXi 6.5 to 8.0.',
+    certComment: '# asks for the password; the option is for ESXi’s own certificate',
+    listComment: '# lists the VMs it can import',
+  },
+  'migrate.pilot': {
+    title: 'VMware: move one unimportant VM as a test',
+    detail: (backup: boolean) =>
+      `Do every step with it, up to a login from a user, and measure the time. Check that it starts (BIOS stays SeaBIOS, UEFI becomes OVMF), has its network${backup ? ', is in the next backup and can be restored' : ''}. Only then set the dates for the others.`,
+  },
+  'migrate.waves': {
+    title: 'VMware: move the VMs group by group',
+    detail: (disks: number, hours: string | null) =>
+      `Per VM: shut it down in VMware, select it in the ESXi storage, click Import, choose storage and network, start the import, then the VM. At most ${disks} disks at the same time, or the ESXi host blocks. “Live import” starts the VM during the copy and shortens the downtime; if it fails, everything written since is lost, so try it on the test VM first.${hours ? ` The line alone needs at least ${hours} hours for all the data; expect clearly more, since disks and the ESXi host are usually slower.` : ''} **Never run a VM on both sides.** The way back: shut it down in Proxmox VE and start it in VMware; what changed since is lost.`,
+    importComment: '# the same on the command line, names from the list above',
+  },
+  'migrate.after': {
+    title: 'VMware: finish every VM',
+    detail: (windows: boolean, ha: boolean, backup: boolean) =>
+      `Enter the network settings again; the adapter has a new name and MAC address (adjust DHCP reservations). Install the QEMU guest agent.${windows ? ' On Windows, start with a SATA disk if it does not boot, then change the disk to VirtIO.' : ''}${ha ? ' Add the VM to HA.' : ''}${backup ? ' Check that it is in the next backup.' : ''} Have someone who uses it confirm that it works.`,
+    agentComment: '# the agent must also be installed in the VM',
+    haComment: '# restarts on another server when one fails',
+  },
+  'migrate.finish': {
+    title: 'VMware: switch the old environment off',
+    detail:
+      'Keep the old VMs switched off but do not delete them, for at least two weeks and until every moved VM was restored from a new backup once. Then remove the source here, erase the old disks and cancel the VMware licences; mind the notice period. The old backup software may still be needed to read old backups.',
   },
 
   'operate.firewall-on': {

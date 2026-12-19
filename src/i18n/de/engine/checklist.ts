@@ -25,6 +25,8 @@ export const checklist: Translation<typeof en> = {
     features: 'Optionale Funktionen',
     security: 'Sicherheit',
     alerts: 'Benachrichtigungen',
+    monitoring: 'Monitoring',
+    power: 'Strom und USV',
     validate: 'Validierung & Übergabe',
     operate: 'Betrieb',
   },
@@ -45,6 +47,17 @@ export const checklist: Translation<typeof en> = {
     inBand: 'In-Band, kein Kabel',
     listingTitle: 'Out-of-Band-Adressen',
     columns: ['Gerät', 'Port', 'Adresse', 'verkabelt mit'],
+  },
+  'prep.power': {
+    title: 'Netzteile und USV anschliessen',
+    detail: (two, minutes) =>
+      `${two ? 'Jeder Server hat zwei Netzteile, jedes an einer eigenen USV und wenn möglich an einem eigenen Stromkreis: Eine USV kann ausfallen oder gewartet werden, ohne dass etwas stillsteht.' : 'Jeder Server hat zwei Netzteile: eines an der USV, eines direkt am Stromnetz. So legt eine defekte USV nichts lahm.'} Auch Switches, Speicher und der Internetanschluss gehören an die USV. Eine Batterie bestellen, die bei voller Last ${minutes} Minuten hält. Server mit nur einem Netzteil kommen an die USV.`,
+    listing: 'Stromplan',
+    room: (name) => `Raum ${name}`,
+    size: (ups, va, watts) => `${ups}: mindestens ${va} VA (${watts} W, höchstens 80 % Last)`,
+    unknownSize: (ups) => `${ups}: Grösse offen, der Verbrauch der Server ist nicht eingetragen`,
+    supply: (n, ups) => `Netzteil ${n} von jedem Gerät -> ${ups}`,
+    mains: 'Netzteil 2 von jedem Gerät -> Stromnetz',
   },
   'prep.virtualization': {
     title: (iommu: boolean) =>
@@ -550,6 +563,78 @@ export const checklist: Translation<typeof en> = {
       recover: 'Wieder einstecken; die direkte Route muss in Sekunden zurück sein.',
     },
   },
+  'monitoring.metrics': {
+    title: 'Messwerte an den Monitoring-Server senden',
+    detail: (influx, pbs) =>
+      `Proxmox VE meldet dann CPU, RAM, Speicher und Netzwerk jedes Servers und Gasts von selbst; ein Werkzeug wie Grafana zeichnet den Verlauf. ${influx ? 'Zuerst in InfluxDB die Organisation, den Bucket und ein Token anlegen, das nur dort schreiben darf. Ohne vertrauenswürdiges Zertifikat auf jenem Server sendet Proxmox VE nichts: `--influxdbproto http` nur in einem Netz verwenden, dem man vertraut.' : 'Graphite kennt keine Anmeldung: Nur die Proxmox-Server sollen seinen Port erreichen.'}${pbs ? ' Der Proxmox Backup Server hat dieselbe Einstellung nochmals für sich (Configuration → Metric Server).' : ''}`,
+    checkComment: '# zeigt den Eintrag; die ersten Werte kommen innert einer Minute',
+  },
+  'monitoring.agent': {
+    title: 'Dem Monitoring-System Lesezugriff geben',
+    detail: (server) =>
+      `Systeme wie Zabbix, Checkmk oder PRTG fragen die Proxmox-API ab. Sie erhalten einen eigenen Benutzer, der alles sieht, aber nichts ändern kann. Das Token wird einmal angezeigt: im Monitoring-System eintragen und im Passwort-Tresor ablegen. ${server ? `Die Firewall lässt ${server} an die API.` : 'Für das Monitoring-System ist keine Adresse eingetragen, deshalb sperrt die Firewall es aus: im Wizard eintragen oder zu den Admin-Quellen hinzufügen.'}`,
+    roleComment: '# nur lesen',
+    tokenComment: '# zeigt das Token einmal',
+  },
+  'monitoring.watch': {
+    title: 'Einrichten, was überwacht wird',
+    detail:
+      'Messwerte allein nützen niemandem: für jede Zeile einen Alarm einrichten und einen davon zum Test auslösen. Die Benachrichtigungen von Proxmox VE melden fehlgeschlagene Jobs; hier geht es um das, was sich langsam füllt oder abnutzt.',
+    listing: 'Was überwacht wird',
+    lines: {
+      reach: 'Server antwortet nicht: sofort',
+      quorum: 'Cluster ohne Quorum oder ein Corosync-Link unterbrochen: sofort',
+      space: (percent) => `Speicher über ${percent} % voll: mehr Platz planen`,
+      ram: (ha) =>
+        ha
+          ? 'RAM: Die Gäste passen nach einem Ausfall nicht mehr auf die übrigen Server'
+          : 'RAM eines Servers über 90 %',
+      disks: 'SMART-Fehler oder SSD-Abnutzung über 80 %',
+      ceph: 'Ceph länger als 15 Minuten nicht HEALTH_OK',
+      backup: 'letztes gutes Backup eines Gasts älter als 2 Tage',
+      ups: 'USV läuft auf Batterie, oder ihre Batterie muss ersetzt werden',
+      certificate: 'Zertifikat läuft in weniger als 14 Tagen ab',
+    },
+  },
+  'power.ups': {
+    title: 'Bei Stromausfall rechtzeitig herunterfahren',
+    detail: (usb) =>
+      `${usb ? 'Ein Server hört über USB von der USV und sagt es den anderen über das Netzwerk.' : 'Jeder Server fragt die Netzwerkkarte der USV selbst ab; diese Karte und der Management-Switch müssen ebenfalls an der USV hängen.'} Die Network UPS Tools (NUT) starten das Herunterfahren, wenn die Batterie noch 10 Minuten hält. Installieren, dann die Dateien unten ablegen und alles in spitzen Klammern ersetzen, dann starten.`,
+    rooms:
+      'Solange der andere Raum Strom hat, fahren die Server eines Raums nur sich selbst herunter, und HA verschiebt ihre Gäste vorher dorthin.',
+    ha: 'Bei Stromausfall darf HA keine Gäste auf Server verschieben, die ebenfalls gleich stoppen; das stellt das Skript um, und danach wird es zurückgestellt.',
+    sharedNote:
+      'Der zentrale Speicher muss länger laufen als die Server: nach ihnen herunterfahren, mit den Werkzeugen des Herstellers.',
+    lowComment: (minutes) => `mit ${minutes} Minuten Restlaufzeit herunterfahren`,
+    each: '# auf jedem Server',
+    filesFirst: '# nachdem die Dateien unten abgelegt sind',
+    usbComment: '# die ersten zwei nur auf dem Server mit dem USB-Kabel',
+    statusComment: (where) => `# ${where ? `${where}: ` : ''}OL = am Netz, OB = auf Batterie`,
+    room: (name) => `Server in Raum ${name}`,
+    script: {
+      why: (ceph) =>
+        ceph
+          ? 'Das Skript stoppt zuerst die Gäste und wartet auf die anderen Server, weil die Disks der Gäste Ceph bis zum Schluss brauchen.'
+          : 'Ein kleines Skript sagt es dem Cluster, bevor die Server stoppen.',
+      head: 'Wird von upsmon aufgerufen, wenn die Batterie fast leer ist.',
+      otherRoom:
+        'Der andere Raum hat Strom: Nur dieser Server stoppt, HA verschiebt seine Gäste dorthin.',
+      freeze: 'HA lässt die Gäste, wo sie sind, bis ihr Server zurück ist.',
+      remember: 'Merken, was läuft, um es später wieder zu starten.',
+      stop: 'Gäste hier stoppen, dann (höchstens 3 Minuten) auf die der anderen Server warten.',
+    },
+  },
+  'validate.power': {
+    title: 'Den Stromausfall testen',
+    detail: (cluster, rooms) =>
+      `In einem Wartungsfenster, bevor die VMs wichtig sind. Zuerst für eine Minute den Netzstecker der USV ziehen: Der Status muss auf OB wechseln, und nichts darf stoppen. ${rooms ? 'Danach einen Raum allein herunterfahren, seine Stecker gezogen: Seine Gäste müssen im anderen Raum starten. Zuletzt' : 'Danach'} die Stecker aller USVs ziehen, das echte Herunterfahren${cluster ? ' auf allen Servern gleichzeitig' : ''} auslösen und die Zeit messen; sie muss deutlich unter 10 Minuten liegen. Kommt der Strom zurück, bevor die Batterie leer ist, bleiben die Server aus: über ihr BMC einschalten.`,
+    runtimeComment: '# so viele Sekunden hält die Batterie bei der jetzigen Last',
+    fsdComment: '# auf jedem Server: fährt herunter, als wäre die Batterie leer',
+    back: '# sobald der Strom zurück ist und alle Server laufen:',
+    cephComment: '# alle OSDs sind up; nur die noout-Warnung bleibt',
+    policyComment: '# geplante Neustarts verschieben die Gäste wieder',
+    startComment: '# auf jedem Server: startet, was vorher lief',
+  },
   'validate.restore': {
     title: 'Wiederherstellung testen',
     detail:
@@ -643,6 +728,61 @@ export const checklist: Translation<typeof en> = {
       'Die Proxmox-VE-Benachrichtigungen decken Cephs eigenen Zustand nicht ab. Cephs Alerts-Modul mailt eine Warnung, wenn sich der Zustand ändert, geprüft alle 5 Minuten. Das Passwort steht als Platzhalter da: beim Ausführen der Zeile ersetzen.',
     sslComment: '# das Modul kann nur SSL, kein STARTTLS',
     testComment: '# mailt den aktuellen Zustand als Test',
+  },
+
+  'migrate.inventory': {
+    title: 'VMware: VMs auflisten und Reihenfolge planen',
+    detail: (vms) =>
+      `Eine Zeile pro VM${vms ? ` (${vms} geplant)` : ''}. Die Netzwerkeinstellungen jetzt notieren: Der Netzwerkadapter ändert sich, und sie müssen neu eingetragen werden. VMs, die voneinander abhängen, ziehen am selben Abend um; mit den unwichtigen beginnen, Datenbanken und Domänencontroller zuletzt.`,
+    listing: 'Liste der VMs',
+    columns: [
+      'VM',
+      'System',
+      'Firmware (BIOS/UEFI)',
+      'Disks (GB)',
+      'IP, VLAN',
+      'hängt ab von',
+      'Gruppe',
+      'erlaubter Unterbruch',
+      'umgezogen am',
+      'geprüft von',
+    ],
+    example: ['web1', 'Debian 12', 'UEFI', '40', '10.10.40.21, VLAN 40', 'db1', '1', '1 h', '', ''],
+  },
+  'migrate.prepare': {
+    title: 'VMware: jede VM vorbereiten',
+    detail: (vsan, windows) =>
+      `Ein letztes Backup machen. Die Snapshots löschen, sie bremsen den Import. Die VMware Tools entfernen, später ist das schwierig.${windows ? ' Unter Windows die VirtIO-Treiber installieren und feste IP-Adressen entfernen. ' : ' '}Verschlüsselte Disks lassen sich nicht importieren: zuerst die Verschlüsselungsrichtlinie entfernen. Ein virtuelles TPM kommt nicht mit: die Wiederherstellungsschlüssel bereithalten (BitLocker) oder die Disk-Verschlüsselung in der VM aussetzen.${vsan ? ' **Der Import kann vSAN nicht lesen:** die Disks zuerst auf einen anderen Datastore verschieben (Storage vMotion auf NFS oder lokales VMFS).' : ''}`,
+  },
+  'migrate.connect': {
+    title: 'VMware: den ESXi-Host als Quelle hinzufügen',
+    detail:
+      'Datacenter → Storage → Add → ESXi, oder auf einem Server wie unten; ein Eintrag pro ESXi-Host. Direkt mit dem Host verbinden, nicht mit vCenter, das ist viel langsamer. Von Proxmox getestet mit ESXi 6.5 bis 8.0.',
+    certComment: '# fragt nach dem Passwort; die Option ist für das eigene Zertifikat von ESXi',
+    listComment: '# zeigt die VMs, die sich importieren lassen',
+  },
+  'migrate.pilot': {
+    title: 'VMware: eine unwichtige VM zum Test umziehen',
+    detail: (backup) =>
+      `Mit ihr jeden Schritt machen, bis sich jemand an ihr anmeldet, und die Zeit messen. Prüfen, dass sie startet (BIOS bleibt SeaBIOS, UEFI wird OVMF), ihr Netzwerk hat${backup ? ', im nächsten Backup ist und sich wiederherstellen lässt' : ''}. Erst dann die Termine für die anderen festlegen.`,
+  },
+  'migrate.waves': {
+    title: 'VMware: die VMs gruppenweise umziehen',
+    detail: (disks, hours) =>
+      `Pro VM: in VMware herunterfahren, im ESXi-Speicher auswählen, auf Import klicken, Speicher und Netzwerk wählen, den Import starten, danach die VM. Höchstens ${disks} Disks gleichzeitig, sonst blockiert der ESXi-Host. „Live import“ startet die VM schon während des Kopierens und verkürzt den Unterbruch; schlägt er fehl, ist alles seither Geschriebene verloren, deshalb zuerst mit der Test-VM ausprobieren.${hours ? ` Allein die Leitung braucht für alle Daten mindestens ${hours} Stunden; mit deutlich mehr rechnen, denn Disks und ESXi-Host sind meist langsamer.` : ''} **Eine VM nie auf beiden Seiten laufen lassen.** Der Weg zurück: in Proxmox VE herunterfahren und in VMware starten; was sich seither geändert hat, ist verloren.`,
+    importComment: '# dasselbe auf der Kommandozeile, Namen aus der Liste oben',
+  },
+  'migrate.after': {
+    title: 'VMware: jede VM fertigstellen',
+    detail: (windows, ha, backup) =>
+      `Die Netzwerkeinstellungen neu eintragen; der Adapter hat einen neuen Namen und eine neue MAC-Adresse (DHCP-Reservierungen anpassen). Den QEMU Guest Agent installieren.${windows ? ' Startet Windows nicht, zuerst eine SATA-Disk verwenden und sie danach auf VirtIO umstellen.' : ''}${ha ? ' Die VM zu HA hinzufügen.' : ''}${backup ? ' Prüfen, dass sie im nächsten Backup ist.' : ''} Jemanden, der sie benutzt, bestätigen lassen, dass sie funktioniert.`,
+    agentComment: '# der Agent muss auch in der VM installiert sein',
+    haComment: '# startet auf einem anderen Server neu, wenn einer ausfällt',
+  },
+  'migrate.finish': {
+    title: 'VMware: die alte Umgebung abschalten',
+    detail:
+      'Die alten VMs ausgeschaltet lassen, aber nicht löschen: mindestens zwei Wochen und bis jede umgezogene VM einmal aus einem neuen Backup wiederhergestellt wurde. Danach hier die Quelle entfernen, die alten Disks löschen und die VMware-Lizenzen kündigen; die Kündigungsfrist beachten. Die alte Backup-Software wird vielleicht noch gebraucht, um alte Backups zu lesen.',
   },
 
   'operate.firewall-on': {

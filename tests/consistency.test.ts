@@ -126,6 +126,16 @@ function randomConfig(seed: number): ProjectConfig {
     osdEncryption: chance(0.4),
   });
   c.notifications.channel = pick(['smtp', 'gotify', 'webhook', 'none'] as const);
+  Object.assign(c.monitoring, {
+    system: pick(['none', 'influxdb', 'graphite', 'agent']),
+    server: pick(['', '10.10.10.40', '10.10.10.41']),
+  });
+  Object.assign(c.power, {
+    ups: pick(['none', 'one', 'two']),
+    connection: pick(['network', 'usb']),
+    serverWatts: pick([0, 450]),
+  });
+  Object.assign(c.migration, { source: pick(['none', 'vmware']), vsan: chance(0.3) });
   if (chance(0.5))
     Object.assign(c.rooms, {
       servers: Array.from({ length: n }, () => pick(['a', 'b'])),
@@ -256,6 +266,8 @@ describe('the parts of the app agree on random configurations', () => {
             'backup',
             'security',
             'notifications',
+            'monitoring',
+            'power',
           ] as const)
             for (const key of Object.keys(before[section])) {
               // Sizes of servers and clusters have tests of their own.
