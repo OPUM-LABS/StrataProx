@@ -49,7 +49,12 @@ export function BackupStep() {
 
   return (
     <>
-      <FormSection id="backup" title={g.questions.backup} terms={['pbs', 'offsite']}>
+      <FormSection
+        id="backup"
+        title={g.titles.backup}
+        question={g.questions.backup}
+        terms={['pbs', 'offsite']}
+      >
         <Segmented
           field="backup.solution"
           label={b.solution}
@@ -143,7 +148,7 @@ export function BackupStep() {
 
       {usesPbs && <BackupPlanSection />}
 
-      <FormSection id="operate" title={g.questions.operate}>
+      <FormSection id="operate" title={g.titles.operate} question={g.questions.operate}>
         <Segmented
           field="operations.updateEvery"
           label={b.updateEvery}
@@ -170,7 +175,7 @@ export function BackupStep() {
         )}
       </FormSection>
 
-      <FormSection id="alerts" title={g.questions.alerts}>
+      <FormSection id="alerts" title={g.titles.alerts} question={g.questions.alerts}>
         <Segmented
           field="notifications.channel"
           label={b.channel}
@@ -212,7 +217,7 @@ export function BackupStep() {
         )}
       </FormSection>
 
-      <FormSection id="admins" title={g.questions.admins}>
+      <FormSection id="admins" title={g.titles.admins} question={g.questions.admins}>
         <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
           <Field label={b.admins} hint={b.adminsHint} field="security.admins">
             {(id, hint) => (

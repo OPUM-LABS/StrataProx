@@ -10,6 +10,8 @@ interface FormSectionProps {
   /** Stable name, unique in its step: the rail's list and the folded state use it. */
   id: string;
   title: string;
+  /** What the section asks, in plain words, as a line under the title. */
+  question?: string;
   description?: ReactNode;
   children: ReactNode;
   field?: string;
@@ -21,7 +23,15 @@ interface FormSectionProps {
  * A titled group of related fields inside a wizard step. The header bar marks where it
  * begins and folds it; a folded section stays mounted, so findings in it still count.
  */
-export function FormSection({ id, title, description, children, field, terms }: FormSectionProps) {
+export function FormSection({
+  id,
+  title,
+  question,
+  description,
+  children,
+  field,
+  terms,
+}: FormSectionProps) {
   const t = useT();
   const root = useRef<HTMLElement>(null);
   const bodyId = useId();
@@ -69,6 +79,7 @@ export function FormSection({ id, title, description, children, field, terms }: 
         )}
       </div>
       <div id={bodyId} data-section-body hidden={!open} className="pt-3 pb-4">
+        {question && <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{question}</p>}
         {description && (
           <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{description}</p>
         )}

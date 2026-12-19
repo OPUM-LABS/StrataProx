@@ -102,7 +102,12 @@ export function StorageStep() {
 
   return (
     <>
-      <FormSection id="storage" title={g.questions.storage} terms={['ceph', 'zfsReplication']}>
+      <FormSection
+        id="storage"
+        title={g.titles.storage}
+        question={g.questions.storage}
+        terms={['ceph', 'zfsReplication']}
+      >
         <Segmented
           field="storage.primary"
           label={s.primaryLabel}
@@ -272,7 +277,12 @@ export function StorageStep() {
         {switched && !switched.includes('main-') && dualUplink}
       </ExtraStorageSection>
 
-      <FormSection id="boot" title={g.questions.boot} field="storage.bootDisk">
+      <FormSection
+        id="boot"
+        title={g.titles.boot}
+        question={g.questions.boot}
+        field="storage.bootDisk"
+      >
         <Segmented
           field="storage.bootDisk"
           label={s.bootLabel}

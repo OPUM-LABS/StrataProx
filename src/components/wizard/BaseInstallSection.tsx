@@ -37,7 +37,12 @@ export function BaseInstallSection() {
 
   return (
     <>
-      <FormSection id="install-done" title={s.question} field="install.done">
+      <FormSection
+        id="install-done"
+        title={t.wizard.guide.titles.install}
+        question={s.question}
+        field="install.done"
+      >
         <Segmented
           field="install.done"
           label={s.question}

@@ -40,7 +40,7 @@ export function BackupPlanSection() {
 
   return (
     <>
-      <FormSection id="retention" title={g.questions.retention}>
+      <FormSection id="retention" title={g.titles.retention} question={g.questions.retention}>
         <Field label={b.schedule} hint={b.scheduleHint} field="backup.schedule">
           {(id, hint) => (
             <ValidatedInput
@@ -85,7 +85,7 @@ export function BackupPlanSection() {
         />
       </FormSection>
 
-      <FormSection id="datastore" title={g.questions.datastore}>
+      <FormSection id="datastore" title={g.titles.datastore} question={g.questions.datastore}>
         <div className="flex flex-wrap gap-4">
           <Field label={b.dataTb} hint={b.dataTbHint} field="backup.dataTb" className="w-48">
             {(id, hint) => (

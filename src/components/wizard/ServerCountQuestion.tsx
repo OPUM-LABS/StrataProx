@@ -16,7 +16,7 @@ import { useOutcomes } from './useOutcomes.ts';
 const parseClusterName = zodParser(ClusterSchema.shape.clusterName);
 const parseQdeviceAddress = zodParser(ClusterSchema.shape.qdeviceAddress);
 
-/** “How many Proxmox servers?”: first question in both modes, above the mode choice. */
+/** “Servers & quorum”: first question in both modes, above the mode choice. */
 export function ServerCountQuestion() {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updateCluster);
@@ -34,7 +34,8 @@ export function ServerCountQuestion() {
     <FormSection
       id="servers"
       field="cluster.deployment"
-      title={g.questions.servers}
+      title={g.titles.servers}
+      question={g.questions.servers}
       terms={isCluster ? ['quorum', 'qdevice'] : ['quorum']}
     >
       <div className="flex flex-wrap items-start gap-x-8 gap-y-5">

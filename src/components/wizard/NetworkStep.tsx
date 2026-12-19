@@ -66,7 +66,8 @@ export function NetworkStep() {
       <FormSection
         id="ports"
         field="network.nicGroups"
-        title={g.questions.ports}
+        title={g.titles.ports}
+        question={g.questions.ports}
         description={n.nicsDescription}
         terms={['bond']}
       >
@@ -132,7 +133,12 @@ export function NetworkStep() {
         <PortLayoutSection outcomes={outcomes.ports} />
       </FormSection>
 
-      <FormSection id="switches" title={g.questions.switches} terms={['vlan', 'lacp', 'mlag']}>
+      <FormSection
+        id="switches"
+        title={g.titles.switches}
+        question={g.questions.switches}
+        terms={['vlan', 'lacp', 'mlag']}
+      >
         <Toggle
           field="network.switch.vlan8021q"
           label={n.vlanLabel}

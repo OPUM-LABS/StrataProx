@@ -46,7 +46,7 @@ export function ClusterStep() {
         </>
       )}
 
-      <FormSection id="ha" title={g.questions.ha} terms={['ha']}>
+      <FormSection id="ha" title={g.titles.ha} question={g.questions.ha} terms={['ha']}>
         <Segmented
           field="cluster.haRequired"
           label={c.haRequired}
@@ -65,7 +65,8 @@ export function ClusterStep() {
 
       <FormSection
         id="compute"
-        title={g.questions.compute}
+        title={g.titles.compute}
+        question={g.questions.compute}
         description={t.wizard.compute.description}
       >
         <div className="grid gap-5 sm:grid-cols-2">

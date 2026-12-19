@@ -71,7 +71,7 @@ export const clusterScript: Translation<typeof en> = {
     aclExists: '= Gruppe %s hat die Rolle Administrator auf /',
     userExists: '= Benutzer %s besteht',
     noAdmins:
-      '! Keine Admin-Namen im Plan (Schritt Backup, „Wer verwaltet ihn, und von wo?“): die Benutzer von Hand anlegen.',
+      '! Keine Admin-Namen im Plan (Schritt Backup, „Admin-Zugriff“): die Benutzer von Hand anlegen.',
     later: 'Noch von dir zu tun (braucht ein Geheimnis):',
     done: 'Fertig. Die passenden Schritte im StrataProx-Plan abhaken.',
     manual:

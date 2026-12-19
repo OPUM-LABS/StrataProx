@@ -5,14 +5,19 @@ import { useProject } from '../../store/projectStore.ts';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 
-/** “Are the servers already there?”: switches between planning new hardware and existing servers. */
+/** “New or existing”: switches between planning new hardware and existing servers. */
 export function ModeQuestion() {
   const t = useT();
   const m = t.wizard.mode;
   const mode = useProject((s) => s.config.meta.mode);
   const updateMeta = useProject((s) => s.updateMeta);
   return (
-    <FormSection id="mode" title={m.question} field="meta.mode">
+    <FormSection
+      id="mode"
+      title={t.wizard.guide.titles.mode}
+      question={m.question}
+      field="meta.mode"
+    >
       <Segmented
         field="meta.mode"
         label={m.question}
