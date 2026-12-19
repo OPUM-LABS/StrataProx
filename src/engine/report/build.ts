@@ -25,7 +25,7 @@ import { addressList, networkName } from '../addressPlan.ts';
 import { retentionSpan } from '../backupSize.ts';
 import { BOM_GROUPS, billOfMaterials } from '../billOfMaterials.ts';
 import { guestNetworks } from '../guestGuide.ts';
-import { guestSystem, guestTotals } from '../guestList.ts';
+import { guestSystem, guestTotals, guestDiskGb, guestStorageIds } from '../guestList.ts';
 import { cephCapacity, formatTb } from '../cephCapacity.ts';
 import { plannedDataTb, storageCapacity } from '../storageCapacity.ts';
 import { COLLECTOR_FILENAME } from '../collectorScript.ts';
@@ -534,7 +534,7 @@ function guests({ project, config, plan, locale, level }: Context): Block[] {
   const system = (g: Guest) => M.guests.list.system[guestSystem(g)];
   const total = guestTotals(saved);
   const intro = text(t.intro(total.count, total.cores, gb(total.memoryGb), gb(total.diskGb)));
-  const size = (g: Guest) => [g.cores, gb(g.memoryGb), gb(g.diskGb)];
+  const size = (g: Guest) => [g.cores, gb(g.memoryGb), gb(guestDiskGb(g))];
   if (level === 'overview')
     return [
       intro,
@@ -549,32 +549,68 @@ function guests({ project, config, plan, locale, level }: Context): Block[] {
   const yes = (g: Guest, v: boolean) =>
     g.adopted ? '–' : v ? M.engine.report.yes : M.engine.report.no;
   const pools = saved.some((g) => g.pool);
-  const address = (g: Guest) =>
-    g.address || (!g.adopted && (g.kind === 'container' || g.kind === 'cloud') ? 'DHCP' : '–');
+  const address = (g: Guest, own = g.address) =>
+    own || (!g.adopted && (g.kind === 'container' || g.kind === 'cloud') ? 'DHCP' : '–');
   const shared = saved.filter((g) => g.folders.length > 0);
   const extras = saved.filter((g) => g.device !== 'none' || g.folders.length > 0);
   const adopted = saved.filter((g) => g.adopted);
+  const disks = saved.flatMap((g) => g.disks.map((d) => ({ g, d })));
+  const network = (id: string) => networks.get(id) ?? (id || '–');
   return [
     intro,
     table(
       [t.id, t.name, t.purpose, t.system, t.cores, t.memory, t.disk, t.storage],
-      saved.map((g) => [g.id, g.name, g.purpose, system(g), ...size(g), g.storage || '–']),
+      saved.map((g) => [
+        g.id,
+        g.name,
+        g.purpose,
+        system(g),
+        ...size(g),
+        guestStorageIds(g).join(', ') || '–',
+      ]),
       true,
     ),
     heading(2, t.networkTitle),
     table(
       [t.name, t.network, t.address, t.gateway, t.onboot, t.ha, ...(pools ? [t.pool] : [])],
-      saved.map((g) => [
-        g.name,
-        networks.get(g.network) ?? (g.network || '–'),
-        address(g),
-        g.gateway || '–',
-        yes(g, g.onboot),
-        yes(g, g.ha),
-        ...(pools ? [g.pool || '–'] : []),
+      // Further network cards have a row of their own.
+      saved.flatMap((g) => [
+        [
+          g.name,
+          network(g.network),
+          address(g),
+          g.gateway || '–',
+          yes(g, g.onboot),
+          yes(g, g.ha),
+          ...(pools ? [g.pool || '–'] : []),
+        ],
+        ...g.nets.map((n) => [
+          g.name,
+          network(n.network),
+          address(g, n.address),
+          '–',
+          '',
+          '',
+          ...(pools ? [''] : []),
+        ]),
       ]),
       true,
     ),
+    ...(disks.length > 0
+      ? [
+          heading(2, t.disksTitle),
+          table(
+            [t.name, t.disk, t.storage, t.path, t.backup],
+            disks.map(({ g, d }) => [
+              g.name,
+              gb(d.sizeGb),
+              d.storage || '–',
+              d.path || '–',
+              d.backup ? M.engine.report.yes : M.engine.report.no,
+            ]),
+          ),
+        ]
+      : []),
     ...(extras.length > 0
       ? [
           heading(2, t.extrasTitle),

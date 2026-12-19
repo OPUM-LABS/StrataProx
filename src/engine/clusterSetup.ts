@@ -1,4 +1,4 @@
-import type { Guest } from '../model/guests.ts';
+import type { Guest, GuestDisk } from '../model/guests.ts';
 import type { CephMedia } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { containsIp, networkCidr } from '../lib/ipv4.ts';
@@ -60,10 +60,8 @@ export interface ServerSetup {
 }
 
 export interface GuestSetup {
-  storage: string;
-  /** Size of the first disk in GB; 0 = not told. */
-  diskGb: number;
-  disks: number;
+  /** The first one is the boot disk; `sizeGb` 0 = not told. */
+  disks: GuestDisk[];
   ostype: string;
   /** Folders of the server in a container. */
   binds: { host: string; guest: string; nested: boolean }[];
@@ -234,12 +232,15 @@ function readGuest(body: string): GuestSetup {
     const m = /^(\w+):\s*(.*)$/.exec(l);
     if (m) lines.set(m[1]!, m[2]!);
   }
+  // The disk a VM starts from comes first, whatever its name.
+  const boot = /order=([^,\s]+)/.exec(lines.get('boot') ?? '')?.[1]?.split(';') ?? [];
+  const rank = (k: string) =>
+    k === 'rootfs' ? -1 : boot.includes(k) ? boot.indexOf(k) : boot.length;
   const disks = [...lines]
     .filter(([k]) => k === 'rootfs' || /^(scsi|virtio|sata|ide|mp)\d+$/.test(k))
     // Not a CD, nor a folder or device of the server.
     .filter(([, v]) => !/media=cdrom|:iso\//.test(v) && !v.startsWith('/'))
-    .sort(([a], [b]) => (a === 'rootfs' ? -1 : b === 'rootfs' ? 1 : 0));
-  const storage = disks.map(([, v]) => /^([A-Za-z][\w.-]*):/.exec(v)?.[1]).find(Boolean) ?? '';
+    .sort(([a], [b]) => rank(a) - rank(b) || natural(a, b));
   const nets = [...lines]
     .filter(([k]) => /^net\d+$/.test(k))
     .sort(([a], [b]) => natural(a, b))
@@ -253,7 +254,10 @@ function readGuest(body: string): GuestSetup {
         gateway: o.gw ?? ip.gw ?? '',
       };
     });
-  const size = /(?:^|,)size=(\d+(?:\.\d+)?)([KMGT])/.exec(disks[0]?.[1] ?? '');
+  const sizeOf = (v: string) => {
+    const size = /(?:^|,)size=(\d+(?:\.\d+)?)([KMGT])/.exec(v);
+    return size ? Number(size[1]) * { K: 2 ** -20, M: 2 ** -10, G: 1, T: 1024 }[size[2] as 'G'] : 0;
+  };
   const binds = [
     ...[...lines]
       .filter(([k, v]) => /^mp\d+$/.test(k) && v.startsWith('/') && !v.startsWith('/dev/'))
@@ -265,11 +269,16 @@ function readGuest(body: string): GuestSetup {
       .map((m) => ({ host: m[1]!, guest: `/${m[2]!.replace(/^\//, '')}`, nested: true })),
   ];
   return {
-    storage,
-    diskGb: size
-      ? Number(size[1]) * { K: 2 ** -20, M: 2 ** -10, G: 1, T: 1024 }[size[2] as 'G']
-      : 0,
-    disks: disks.length,
+    disks: disks.map(([k, v]) => {
+      const o = options(v);
+      return {
+        storage: /^([A-Za-z][\w.-]*):/.exec(v)?.[1] ?? '',
+        sizeGb: sizeOf(v),
+        path: k.startsWith('mp') ? (o.mp ?? '') : '',
+        // Off by default for the mount points of a container, on for disks.
+        backup: k.startsWith('mp') ? o.backup === '1' : o.backup !== '0',
+      };
+    }),
     ostype: lines.get('ostype') ?? '',
     binds,
     onboot: lines.get('onboot') === '1',

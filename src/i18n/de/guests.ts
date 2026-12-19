@@ -316,6 +316,21 @@ export const guests: Translation<typeof en> = {
       onboot: 'Beim Booten starten',
       ha: 'Bei einem Ausfall auf einem anderen Server neu starten (HA)',
     },
+    disks: {
+      title: 'Weitere Disks',
+      add: 'Disk hinzufügen',
+      name: (n) => `Disk ${n}`,
+      remove: (n) => `Disk ${n} entfernen`,
+      path: 'Ordner im Container',
+      backup: 'In Backups einschliessen',
+    },
+    nets: {
+      title: 'Weitere Netzwerkkarten',
+      hint: 'Nur die erste Karte hat ein Gateway.',
+      add: 'Netzwerkkarte hinzufügen',
+      name: (n) => `Netzwerkkarte ${n}`,
+      remove: (n) => `Netzwerkkarte ${n} entfernen`,
+    },
     folders: {
       title: 'Geteilte Ordner',
       hint: 'Ordner des Hosts, die auch der Gast sieht, etwa eine eingehängte NAS-Freigabe.',
@@ -337,6 +352,9 @@ export const guests: Translation<typeof en> = {
       'Für den Ordner WinFsp installieren und den Dienst „VirtIO-FS Service“ starten. Der Ordner erscheint dann als Laufwerk.',
     severalWindows: (tags) =>
       `Für mehrere Ordner WinFsp installieren und den Dienst „VirtIO-FS Service“ gestoppt lassen: Er zeigt nur einen. Stattdessen mit dem WinFsp-Launcher je Ordner eine Instanz starten, wie es die Dokumentation von virtio-win beschreibt. Die Mount-Tags sind: ${tags}.`,
+    formatDisks: (count) =>
+      `${count === 1 ? 'Die weitere Disk' : `Die ${count} weiteren Disks`} einrichten: Partition und Dateisystem anlegen, dann einhängen.`,
+    setNets: 'Die Adressen der weiteren Netzwerkkarten einstellen, ohne ein zweites Gateway.',
     commands: 'Befehle',
     afterTitle: 'Danach, im Gast',
     after: {
@@ -463,7 +481,7 @@ export const guests: Translation<typeof en> = {
       'Diesen Gast gibt es schon. Die Befehle bringen ihn auf den Stand des Projekts, ausgehend vom letzten Einlesen der Server.',
     nothing: 'Nichts auszuführen: Beim letzten Einlesen entsprach der Gast dem Projekt.',
     notCompared:
-      'Beim Einlesen fehlen Speicher, Netzwerk, IP-Adresse, Start beim Booten, HA, Geräte und geteilte Ordner. Änderst du hier etwas davon, ändere es auch auf dem Server.',
+      'Nicht verglichen werden Speicher, Netzwerk, IP-Adresse, weitere Disks und Netzwerkkarten, Start beim Booten, HA, Geräte und geteilte Ordner. Änderst du hier etwas davon, ändere es auch auf dem Server.',
     all: 'Alle Befehle, wie für einen neuen Gast',
     restart: 'wirkt nach dem Herunterfahren und Starten der VM',
     whichDisk: 'die Boot-Disk; ist es nicht scsi0, die nächste Zeile anpassen',

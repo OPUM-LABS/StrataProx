@@ -7,6 +7,7 @@ import {
   type GuestDevice,
   type GuestKind,
   type SharedFolder,
+  type GuestDisk,
 } from '../model/guests.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
@@ -342,11 +343,11 @@ export function folderTags(folders: readonly SharedFolder[]): string[] {
   return tags;
 }
 
-/** Commands that show folders of the host in guest `id`. */
+/** Commands that show folders of the host in guest `id`; a container's `disks` come first. */
 export function folderCommands(
   folders: readonly SharedFolder[],
   id: number,
-  { container, nodes }: { container: boolean; nodes: readonly string[] },
+  { container, nodes, disks = 0 }: { container: boolean; nodes: readonly string[]; disks?: number },
   locale: Locale = 'en',
 ): string[] {
   const t = MESSAGES[locale].guests.comments;
@@ -379,7 +380,7 @@ export function folderCommands(
       ? [
           [
             `pct set ${id}`,
-            ...points.map((f, i) => `--mp${i} ${f.host},mp=${f.guest}${options}`),
+            ...points.map((f, i) => `--mp${disks + i} ${f.host},mp=${f.guest}${options}`),
           ].join(points.length > 1 ? ' \\\n  ' : ' '),
         ]
       : []),
@@ -417,6 +418,17 @@ export const GUEST_DEFAULTS: Record<
   windows: { id: 100, name: 'windows-vm', cores: 4, memoryGb: 8, diskGb: 80 },
   container: { id: 200, name: 'container', cores: 2, memoryGb: 1, diskGb: 8 },
 };
+
+/** `/data`, or `/data2`, `/data3`, … when it is taken. */
+export function freeDiskPath(taken: readonly string[]): string {
+  let path = '/data';
+  for (let n = 2; taken.includes(path); n++) path = `/data${n}`;
+  return path;
+}
+
+/** Where a container mounts further disk `i`; every one needs a place. */
+const diskPath = (disk: GuestDisk, i: number): string =>
+  disk.path || (i === 0 ? '/data' : `/data${i + 1}`);
 
 export const TEMPLATE_ID = 9000;
 const CLOUD_IMAGE = 'debian-13-generic-amd64.qcow2';
@@ -461,6 +473,25 @@ export function guestCommands(
   const gateway = spec.address ? spec.gateway || net.gateway : '';
   const ip = `ip=${spec.address || 'dhcp'}${gateway ? `,gw=${gateway}` : ''}`;
   const disk = `${thin(storage) ? 'discard=on,' : ''}iothread=1,ssd=1`;
+  const moreStorages = spec.disks.map(
+    (d) => storages.find((s) => s.id === d.storage) ?? storages[0],
+  );
+  const moreDisks = spec.disks.map((d, i) => {
+    const s = moreStorages[i];
+    const id = s?.id ?? store;
+    // Proxmox VE backs up further disks of a VM by default, but not those of a container.
+    if (container)
+      return `--mp${i} ${id}:${d.sizeGb},mp=${diskPath(d, i)},backup=${d.backup ? 1 : 0}`;
+    const file = s?.kind === 'local-dir' ? 'format=qcow2,' : '';
+    return `--scsi${i + 1} ${id}:${d.sizeGb},${file}${thin(s) ? 'discard=on,' : ''}iothread=1,ssd=1${d.backup ? '' : ',backup=0'}`;
+  });
+  const moreNets = spec.nets.map((n, i) => {
+    const to = networks.find((x) => x.id === n.network) ?? networks[0]!;
+    const on = `bridge=${to.bridge}${to.tag === null ? '' : `,tag=${to.tag}`}`;
+    return container
+      ? `--net${i + 1} name=eth${i + 1},${on},ip=${n.address || 'dhcp'},firewall=1`
+      : `--net${i + 1} virtio,${on},firewall=1`;
+  });
   const nic = `--net0 virtio,bridge=${net.bridge}${tag},firewall=1`;
   const device = devicesFor(kind).includes(spec.device) ? spec.device : 'none';
   const marks = [`--tags ${GUEST_TAG}`, ...(spec.onboot ? ['--onboot 1'] : [])];
@@ -486,6 +517,8 @@ export function guestCommands(
           ...base,
           ...(device === 'pci' ? uefi : []),
           `--scsi0 ${store}:${spec.diskGb},${qcow2}${disk}`,
+          ...moreDisks,
+          ...moreNets,
           `--ide2 '${iso}:iso/<LINUX-ISO>,media=cdrom' --boot 'order=scsi0;ide2'`,
           ...marks,
         ),
@@ -500,6 +533,8 @@ export function guestCommands(
           ...uefi,
           `--tpmstate0 ${store}:1,version=v2.0`,
           `--scsi0 ${store}:${spec.diskGb},${qcow2}${disk}`,
+          ...moreDisks,
+          ...moreNets,
           `--ide0 '${iso}:iso/<VIRTIO-WIN-ISO>,media=cdrom'`,
           `--ide2 '${iso}:iso/<WINDOWS-ISO>,media=cdrom' --boot 'order=scsi0;ide2'`,
           ...marks,
@@ -525,6 +560,9 @@ export function guestCommands(
         command(
           `qm set ${id} --cores ${spec.cores} --memory ${memory}`,
           `--ciuser admin --sshkeys '<PUBLIC-KEY-FILE>' --ipconfig0 ${ip}`,
+          ...moreDisks,
+          ...moreNets,
+          ...spec.nets.map((n, i) => `--ipconfig${i + 1} ip=${n.address || 'dhcp'}`),
           ...marks,
         ),
         `qm disk resize ${id} scsi0 ${spec.diskGb}G`,
@@ -544,6 +582,8 @@ export function guestCommands(
           `--cores ${spec.cores} --memory ${memory} --swap 512`,
           `--rootfs ${store}:${spec.diskGb}`,
           `--net0 name=eth0,bridge=${net.bridge}${tag},${ip},firewall=1`,
+          ...moreDisks,
+          ...moreNets,
           ...marks,
         ),
         `pct start ${id}`,
@@ -562,7 +602,12 @@ export function guestCommands(
     out.push(
       '',
       `# ${t.builder.folders.title}`,
-      ...folderCommands(folders, id, { container, nodes }, locale),
+      ...folderCommands(
+        folders,
+        id,
+        { container, nodes, disks: container ? spec.disks.length : 0 },
+        locale,
+      ),
     );
   if (!container) out.push('', `qm start ${id}`);
   const ha = spec.ha && cluster;
@@ -575,7 +620,13 @@ export function guestCommands(
   const w = t.builder.warnings;
   const fixable = [
     ...((kind === 'cloud' || container) && spec.address && !gateway ? [w.noGateway] : []),
-    ...(ha && local(storage) ? [w.haLocal(store)] : []),
+    ...(ha
+      ? [
+          ...new Set(
+            [storage, ...moreStorages].flatMap((s) => (s && local(s) ? [w.haLocal(s.id)] : [])),
+          ),
+        ]
+      : []),
     ...(kind === 'windows' && (spec.memoryGb < 4 || spec.diskGb < 64) ? [w.windowsSize] : []),
     ...(device === 'pci' && !config.backup.features.gpuPassthrough ? [w.iommu] : []),
   ];
@@ -588,9 +639,15 @@ export function guestCommands(
     ...(container && folders.some((f) => !f.nested) ? [w.mountPoint] : []),
     ...(container && folders.some((f) => f.nested) ? [w.entry] : []),
     ...(container && cluster && folders.length > 0 ? [w.mountEverywhere] : []),
-    ...(ha && storage?.kind === 'zfs-replication' ? [w.haReplication] : []),
+    ...(ha && [storage, ...moreStorages].some((s) => s?.kind === 'zfs-replication')
+      ? [w.haReplication]
+      : []),
   ];
-  const after = [...t.builder.after[kind]];
+  const after = [
+    ...t.builder.after[kind],
+    ...(spec.disks.length > 0 && !container ? [t.builder.formatDisks(spec.disks.length)] : []),
+    ...(spec.nets.length > 0 && kind !== 'cloud' && !container ? [t.builder.setNets] : []),
+  ];
   if (folders.length > 0)
     after.push(
       ...(container

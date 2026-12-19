@@ -34,6 +34,9 @@ import { PanelRow } from '../ui/SubPanel.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { GuestState } from './GuestState.tsx';
+import { MoreDisks } from './MoreDisks.tsx';
+import { MoreNets } from './MoreNets.tsx';
+import { PlanSelect } from './PlanSelect.tsx';
 import { SharedFolders } from './SharedFolders.tsx';
 import { useGuestActions } from './useGuestActions.ts';
 
@@ -72,7 +75,10 @@ export function GuestEditor({ guest }: { guest: Guest }) {
     else if (before.kind !== guest.kind) resetGuide();
   };
 
-  const storages = guestStorages(config, guest.kind === 'container');
+  const storages = guestStorages(config, guest.kind === 'container').map((s) => ({
+    id: s.id,
+    label: s.id,
+  }));
   const networks = guestNetworks(config, plan);
   const addressed = guest.kind === 'container' || guest.kind === 'cloud';
   const check = live && checkGuest(guest, live.guests, locale);
@@ -94,33 +100,6 @@ export function GuestEditor({ guest }: { guest: Guest }) {
       )}
     </Field>
   );
-  const select = (
-    key: 'storage' | 'network',
-    label: string,
-    options: { id: string; label: string }[],
-  ) => (
-    <Field label={label}>
-      {(id) => (
-        <select
-          id={id}
-          value={guest[key]}
-          onChange={(e) => set({ [key]: e.target.value })}
-          className={`${inputClass} font-mono`}
-        >
-          {/* Not known, or no longer in the plan: shown as it is until another one is chosen. */}
-          {!options.some((o) => o.id === guest[key]) && (
-            <option value={guest[key]}>{guest[key] || b.notKnown}</option>
-          )}
-          {options.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      )}
-    </Field>
-  );
-
   return (
     <>
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -247,14 +226,21 @@ export function GuestEditor({ guest }: { guest: Guest }) {
             {number('cores', f.cores, 1, 1024)}
             {number('memoryGb', f.memory, 1, 65_536)}
             {number('diskGb', f.disk, guest.kind === 'container' ? 2 : 4, 1_000_000)}
-            {select(
-              'storage',
-              f.storage,
-              storages.map((s) => ({ id: s.id, label: s.id })),
-            )}
+            <PlanSelect
+              label={f.storage}
+              value={guest.storage}
+              options={storages}
+              onChange={(storage) => set({ storage })}
+            />
           </PanelRow>
+          <MoreDisks guest={guest} storages={storages} onChange={(disks) => set({ disks })} />
           <PanelRow bare cols={2} note={addressed ? f.addressHint : f.addressNote}>
-            {select('network', f.network, networks)}
+            <PlanSelect
+              label={f.network}
+              value={guest.network}
+              options={networks}
+              onChange={(network) => set({ network })}
+            />
             <Field label={f.address}>
               {(id) => (
                 <ValidatedInput
@@ -281,6 +267,7 @@ export function GuestEditor({ guest }: { guest: Guest }) {
               </Field>
             )}
           </PanelRow>
+          <MoreNets guest={guest} networks={networks} onChange={(nets) => set({ nets })} />
           <Toggle
             label={f.draft}
             description={f.draftHint}
@@ -303,6 +290,7 @@ export function GuestEditor({ guest }: { guest: Guest }) {
           <SharedFolders
             kind={guest.kind}
             folders={guest.folders}
+            taken={guest.kind === 'container' ? guest.disks.map((d) => d.path) : []}
             onChange={(folders) => set({ folders })}
           />
         </FormSection>

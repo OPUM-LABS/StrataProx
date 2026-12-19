@@ -34,6 +34,8 @@ const spec = (kind: GuestSpec['kind'], patch: Partial<GuestSpec> = {}): GuestSpe
   ha: false,
   device: 'none',
   folders: [],
+  disks: [],
+  nets: [],
   pool: '',
   ...patch,
 });
@@ -182,6 +184,31 @@ describe('commands for a new guest', () => {
     expect(vm.after.filter((a) => a.includes('mount -t virtiofs'))).toHaveLength(3);
   });
 
+  it('creates further disks and network cards', () => {
+    const disks = [
+      { storage: '', sizeGb: 100, path: '', backup: true },
+      { storage: '', sizeGb: 50, path: '', backup: false },
+    ];
+    const nets = [{ network: '', address: '10.0.5.2/24' }];
+    const vm = build(spec('linux', { disks, nets }));
+    expect(vm.code).toMatch(/--scsi1 \S+:100,\S*iothread=1,ssd=1 /);
+    expect(vm.code).toMatch(/--scsi2 \S+:50,\S*ssd=1,backup=0 /);
+    expect(vm.code).toContain('--net1 virtio,bridge=');
+    expect(vm.after.join(' ')).toContain('2 further disks');
+
+    // The template stays as it is; only the clone gets them.
+    const [template, clone] = build(spec('cloud', { disks, nets })).code.split('qm clone');
+    expect(template).not.toMatch(/--scsi1|--net1/);
+    expect(clone).toMatch(/--scsi1 [\s\S]*--net1 [\s\S]*--ipconfig1 ip=10\.0\.5\.2\/24/);
+
+    // Its folders are numbered after the disks, and nothing is backed up unless told.
+    const ct = build(spec('container', { disks, nets, folders: [DEFAULT_FOLDER] })).code;
+    expect(ct).toMatch(/--mp0 \S+:100,mp=\/data,backup=1/);
+    expect(ct).toMatch(/--mp1 \S+:50,mp=\/data2,backup=0/);
+    expect(ct).toContain(`--mp2 ${DEFAULT_FOLDER.host},`);
+    expect(ct).toMatch(/--net1 name=eth1,bridge=\S+,ip=10\.0\.5\.2\/24,firewall=1/);
+  });
+
   it('hints at a missing gateway', () => {
     const config = cleanConfig({ network: { stack: 'linux' } });
     const warnings = (gateway: string) =>
@@ -208,6 +235,8 @@ describe('commands for a new guest', () => {
                   device,
                   ha: true,
                   folders: [DEFAULT_FOLDER, { host: '/mnt/nas', guest: '/data', nested: true }],
+                  disks: [{ storage: '', sizeGb: 10, path: '/srv', backup: false }],
+                  nets: [{ network: '', address: '' }],
                 }),
                 cleanConfig(nodes(count)),
                 locale,

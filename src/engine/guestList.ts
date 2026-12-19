@@ -9,6 +9,7 @@ import { addressList } from './addressPlan.ts';
 import {
   local,
   devicesFor,
+  freeDiskPath,
   GUEST_DEFAULTS,
   guestCommands,
   guestNetworks,
@@ -59,6 +60,8 @@ export function newGuest(
     ha: false,
     device: 'none',
     folders: [],
+    disks: [],
+    nets: [],
     adopted: false,
     draft: false,
   };
@@ -85,6 +88,7 @@ export function copyGuest(
     name: freeGuestName(guest.name, guests),
     address: '',
     gateway: '',
+    nets: guest.nets.map((n) => ({ ...n, address: '' })),
     draft: false,
   };
 }
@@ -105,6 +109,9 @@ export function changeKind(
     guest[key] === was[key] ? now[key] : guest[key];
   const untouched = guest.name.replace(/-\d+$/, '') === was.name;
   const storages = guestStorages(config, kind === 'container');
+  const taken = [...guest.folders.map((f) => f.guest), ...guest.disks.map((d) => d.path)];
+  const fits = (storage: string) =>
+    storage === '' || storages.some((s) => s.id === storage) ? storage : (storages[0]?.id ?? '');
   return {
     ...guest,
     kind,
@@ -117,13 +124,28 @@ export function changeKind(
     cores: size('cores'),
     memoryGb: size('memoryGb'),
     diskGb: size('diskGb'),
-    storage:
-      guest.storage === '' || storages.some((s) => s.id === guest.storage)
-        ? guest.storage
-        : (storages[0]?.id ?? ''),
+    storage: fits(guest.storage),
+    disks: guest.disks.map((d) => {
+      const path = kind !== 'container' || d.path ? d.path : freeDiskPath(taken);
+      taken.push(path);
+      return { ...d, storage: fits(d.storage), path };
+    }),
     device: devicesFor(kind).includes(guest.device) ? guest.device : 'none',
   };
 }
+
+/** All disks of a guest together. */
+export const guestDiskGb = (g: Guest): number =>
+  Math.round(g.disks.reduce((sum, d) => sum + d.sizeGb, g.diskGb) * 100) / 100;
+/** Its storages or networks, each once, the first one's first. */
+export const guestStorageIds = (g: Guest): string[] => [
+  ...new Set([g.storage, ...g.disks.map((d) => d.storage)].filter(Boolean)),
+];
+export const guestNetworkIds = (g: Guest): string[] => [
+  ...new Set([g.network, ...g.nets.map((n) => n.network)].filter(Boolean)),
+];
+export const guestAddresses = (g: Guest): string[] =>
+  [g.address, ...g.nets.map((n) => n.address)].filter(Boolean);
 
 export interface GuestTotals {
   count: number;
@@ -134,13 +156,13 @@ export interface GuestTotals {
 /** What the guests need together; drafts do not count. */
 export function guestTotals(all: readonly Guest[]): GuestTotals {
   const guests = all.filter((g) => !g.draft);
-  const sum = (key: 'cores' | 'memoryGb' | 'diskGb') =>
-    Math.round(guests.reduce((s, g) => s + g[key], 0) * 10) / 10;
+  const sum = (of: (g: Guest) => number) =>
+    Math.round(guests.reduce((s, g) => s + of(g), 0) * 10) / 10;
   return {
     count: guests.length,
-    cores: sum('cores'),
-    memoryGb: sum('memoryGb'),
-    diskGb: sum('diskGb'),
+    cores: sum((g) => g.cores),
+    memoryGb: sum((g) => g.memoryGb),
+    diskGb: sum(guestDiskGb),
   };
 }
 
@@ -161,16 +183,19 @@ function planLimits(
 ): string[] {
   const t = MESSAGES[locale].guests.list.problems;
   const storages = guestStorages(config, guest.kind === 'container');
+  const networks = guestNetworks(config, plan);
   return [
     // The installer's own storages are on every server; the plan lists them only as the main one.
-    ...(guest.storage &&
-    !(config.meta.running && INSTALLER_STORAGES.includes(guest.storage)) &&
-    !storages.some((s) => s.id === guest.storage)
-      ? [t.storage(guest.storage)]
-      : []),
-    ...(guest.network && !guestNetworks(config, plan).some((n) => n.id === guest.network)
-      ? [t.network(guest.network)]
-      : []),
+    ...guestStorageIds(guest)
+      .filter(
+        (id) =>
+          !(config.meta.running && INSTALLER_STORAGES.includes(id)) &&
+          !storages.some((s) => s.id === id),
+      )
+      .map(t.storage),
+    ...guestNetworkIds(guest)
+      .filter((id) => !networks.some((n) => n.id === id))
+      .map(t.network),
   ];
 }
 
@@ -204,24 +229,25 @@ export function guestProblems(
   const name = guest.name.toLowerCase();
   const sameName = others.find((g) => g.name.toLowerCase() === name);
   if (sameName) out.push(t.name(sameName.id));
-  if (guest.address) {
-    const ip = ipOf(guest.address);
-    const sameIp = others.find((g) => ipOf(g.address) === ip);
+  const own = guestAddresses(guest).map(ipOf);
+  const planned = own.length > 0 ? addressList(config, plan, locale) : [];
+  for (const ip of new Set(own)) {
+    const sameIp = others.find((g) => guestAddresses(g).some((a) => ipOf(a) === ip));
     if (sameIp) out.push(t.address(ip, sameIp.name));
-    const device = addressList(config, plan, locale).find(
-      (r) => r.address === ip && !r.suggested,
-    )?.device;
+    if (own.filter((x) => x === ip).length > 1) out.push(t.address(ip, guest.name));
+    const device = planned.find((r) => r.address === ip && !r.suggested)?.device;
     if (device) out.push(t.address(ip, device));
   }
   const limits = planLimits(guest, config, plan, locale);
   // What the plan of a running cluster cannot hold is no fault of the guest (guestNotices).
   if (!config.meta.running) out.push(...limits);
-  const storage = guestStorages(config, guest.kind === 'container').find(
-    (s) => s.id === guest.storage,
-  );
   // Of the others, their commands say it.
-  if (storage && guest.adopted && guest.ha && local(storage))
-    out.push(MESSAGES[locale].guests.builder.warnings.haLocal(guest.storage));
+  if (guest.adopted && guest.ha) {
+    const ids = guestStorageIds(guest);
+    for (const s of guestStorages(config, guest.kind === 'container'))
+      if (ids.includes(s.id) && local(s))
+        out.push(MESSAGES[locale].guests.builder.warnings.haLocal(s.id));
+  }
   return out;
 }
 

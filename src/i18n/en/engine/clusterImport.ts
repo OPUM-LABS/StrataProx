@@ -186,6 +186,4 @@ export const clusterImport = {
     'Snapshots, guest agent and CPU type of the guests. This file comes from an older script; run the current one to check them.',
   guestSystems: 'What each guest is for, and the addresses of VMs that get theirs by DHCP.',
   foldersLeft: (names: string) => `Not every mounted folder could be taken over of: ${names}`,
-  severalDisks: (names: string) => `Only the first disk is kept of: ${names}`,
-  severalNets: (names: string) => `Only the first network card is kept of: ${names}`,
 };

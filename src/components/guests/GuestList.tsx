@@ -1,6 +1,14 @@
 import { Copy, Trash2 } from 'lucide-react';
 import { checkGuest } from '../../engine/guestCompare.ts';
-import { guestNotices, guestSystem, guestTotals } from '../../engine/guestList.ts';
+import {
+  guestAddresses,
+  guestDiskGb,
+  guestNetworkIds,
+  guestNotices,
+  guestStorageIds,
+  guestSystem,
+  guestTotals,
+} from '../../engine/guestList.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { GUEST_TAG } from '../../model/guests.ts';
@@ -74,7 +82,12 @@ export function GuestList() {
             )}
             {g.purpose && <p className="text-sm">{g.purpose}</p>}
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              {[l.size(g.cores, num(g.memoryGb), num(g.diskGb)), g.storage, g.network, g.address]
+              {[
+                l.size(g.cores, num(g.memoryGb), num(guestDiskGb(g))),
+                ...[guestStorageIds(g), guestNetworkIds(g), guestAddresses(g)].map((x) =>
+                  x.join(', '),
+                ),
+              ]
                 .filter(Boolean)
                 .join(' · ')}
             </p>

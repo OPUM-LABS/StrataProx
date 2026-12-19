@@ -11,6 +11,9 @@ export const GUEST_TAG = 'strataprox';
 export const MAX_GUESTS = 5000;
 /** Proxmox VE has `virtiofs0` to `virtiofs9`. */
 export const MAX_FOLDERS = 10;
+/** Next to the first one: as many as fit on one SCSI controller, and what anyone needs. */
+export const MAX_MORE_DISKS = 14;
+export const MAX_MORE_NETS = 7;
 
 export const GUEST_KINDS = ['linux', 'cloud', 'windows', 'container'] as const;
 export type GuestKind = (typeof GUEST_KINDS)[number];
@@ -66,6 +69,25 @@ export const SharedFolderSchema = z.object({
 export type SharedFolder = z.infer<typeof SharedFolderSchema>;
 
 const PlanId = z.string().max(64);
+
+/** A disk next to the first one (v1.33). */
+export const GuestDiskSchema = z.object({
+  /** '' = the plan's first storage. */
+  storage: PlanId,
+  sizeGb: z.number().min(0.001).max(1_000_000),
+  /** Where a container mounts it; a VM sets that inside. */
+  path: z.union([GuestPathSchema, z.literal('')]),
+  backup: z.boolean(),
+});
+export type GuestDisk = z.infer<typeof GuestDiskSchema>;
+
+/** A network card next to the first one, which has the gateway (v1.33). */
+export const GuestNetSchema = z.object({
+  network: PlanId,
+  address: GuestAddressSchema,
+});
+export type GuestNet = z.infer<typeof GuestNetSchema>;
+
 export const GuestSchema = z.object({
   kind: z.enum(GUEST_KINDS),
   id: z.int().min(100).max(999_999_999),
@@ -88,6 +110,8 @@ export const GuestSchema = z.object({
   ha: z.boolean(),
   device: z.enum(GUEST_DEVICES),
   folders: z.array(SharedFolderSchema).max(MAX_FOLDERS),
+  disks: z.array(GuestDiskSchema).max(MAX_MORE_DISKS).default([]),
+  nets: z.array(GuestNetSchema).max(MAX_MORE_NETS).default([]),
   /**
    * Taken over from a server: only its type, ID, name, size and pool are known, until
    * someone completes it. `linux` then stands for any VM.

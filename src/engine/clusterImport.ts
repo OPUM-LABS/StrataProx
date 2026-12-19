@@ -10,6 +10,9 @@ import {
   type Guest,
   MAX_FOLDERS,
   SharedFolderSchema,
+  GuestPathSchema,
+  MAX_MORE_DISKS,
+  MAX_MORE_NETS,
 } from '../model/guests.ts';
 import { hostName } from '../model/naming.ts';
 import { namedNics } from '../model/nicNames.ts';
@@ -387,7 +390,8 @@ class Importer {
     const extraTo = { step: 'storage', field: 'storage.extra' } as const;
     const used = new Map<string, number>();
     for (const g of setup.guests?.values() ?? [])
-      if (g.storage) used.set(g.storage, (used.get(g.storage) ?? 0) + 1);
+      for (const id of new Set(g.disks.map((d) => d.storage)))
+        if (id) used.set(id, (used.get(id) ?? 0) + 1);
 
     const disks = setup.storages
       .filter(holdsDisks)
@@ -1169,22 +1173,41 @@ class Importer {
       n && ids.has(n.bridge)
         ? n.bridge
         : vnets.find((v) => n?.tag && n.tag === v.tag && n.bridge === trunk)?.id;
+    type Net = { bridge: string; tag: number | null; address: string };
+    // Another network than the plan's keeps its name, so the list can point it out.
+    const networkOf = (n: Net): string => {
+      if (!n.bridge) return '';
+      const tag = n.tag ?? carrierOf(this.ref.ifaces, n.bridge)?.vlan ?? null;
+      const plan = sdn ? vnetOf(n) : tag === vlans.vm.id ? 'vmbr0' : undefined;
+      return (plan ?? netLabel(n.bridge, n.tag)).slice(0, 64);
+    };
+    const addressOf = (n: Net): string => {
+      const address = guestAddress(n.address);
+      return GuestAddressSchema.safeParse(address).success ? address : '';
+    };
     project.guests = list.map((g): Guest => {
       const own = setup.guests?.get(g.id);
       const net = own?.nets[0];
-      const address = guestAddress(net?.address ?? '');
-      const tag = net ? (net.tag ?? carrierOf(this.ref.ifaces, net.bridge)?.vlan ?? null) : null;
-      const plan = sdn ? vnetOf(net) : tag === vlans.vm.id ? 'vmbr0' : undefined;
+      const [first, ...more] = own?.disks ?? [];
       const windows = g.type === 'vm' && own?.ostype.startsWith('w');
       return {
         ...adoptGuest(g),
         ...(windows ? { kind: 'windows' as const } : {}),
-        ...(own?.diskGb ? { diskGb: round(own.diskGb) } : {}),
+        ...(first?.sizeGb ? { diskGb: round(first.sizeGb) } : {}),
+        disks: more.slice(0, MAX_MORE_DISKS).map((d) => ({
+          storage: d.storage.slice(0, 64),
+          sizeGb: Math.min(1_000_000, Math.max(0.01, round(d.sizeGb))),
+          path: GuestPathSchema.safeParse(d.path).success ? d.path : '',
+          backup: d.backup,
+        })),
+        nets: (own?.nets ?? []).slice(1, 1 + MAX_MORE_NETS).map((n) => ({
+          network: networkOf(n),
+          address: addressOf(n),
+        })),
         folders: this.folders(own?.binds ?? []),
-        storage: (own?.storage ?? '').slice(0, 64),
-        // Another network than the plan's keeps its name, so the list can point it out.
-        network: net?.bridge ? (plan ?? netLabel(net.bridge, net.tag)).slice(0, 64) : '',
-        address: GuestAddressSchema.safeParse(address).success ? address : '',
+        storage: (first?.storage ?? '').slice(0, 64),
+        network: net ? networkOf(net) : '',
+        address: net ? addressOf(net) : '',
         gateway: GuestGatewaySchema.safeParse(net?.gateway ?? '').success
           ? (net?.gateway ?? '')
           : '',
@@ -1216,18 +1239,6 @@ class Importer {
       if (list.some((g) => g.check && !g.check.snapshots))
         this.add('missing', 'guests', t.guestChecksOld);
     }
-    const disks = project.guests.filter((g) => (setup.guests?.get(g.id)?.disks ?? 0) > 1);
-    if (disks.length > 0)
-      this.add(
-        'unclear',
-        'guests',
-        t.severalDisks(
-          disks
-            .map((g) => g.name)
-            .slice(0, 10)
-            .join(', '),
-        ),
-      );
     const left = project.guests.filter(
       (g) => (setup.guests?.get(g.id)?.binds.length ?? 0) > g.folders.length,
     );
@@ -1237,18 +1248,6 @@ class Importer {
         'guests',
         t.foldersLeft(
           left
-            .map((g) => g.name)
-            .slice(0, 10)
-            .join(', '),
-        ),
-      );
-    const several = project.guests.filter((g) => (setup.guests?.get(g.id)?.nets.length ?? 0) > 1);
-    if (several.length > 0)
-      this.add(
-        'unclear',
-        'guests',
-        t.severalNets(
-          several
             .map((g) => g.name)
             .slice(0, 10)
             .join(', '),

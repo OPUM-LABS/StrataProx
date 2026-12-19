@@ -18,8 +18,9 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 const parseHostPath = zodParser(HostPathSchema);
 
 /** A folder whose paths no other one uses yet. */
-function nextFolder(folders: readonly SharedFolder[]): SharedFolder {
-  const taken = (f: SharedFolder) => folders.some((x) => x.host === f.host || x.guest === f.guest);
+function nextFolder(folders: readonly SharedFolder[], paths: readonly string[]): SharedFolder {
+  const taken = (f: SharedFolder) =>
+    paths.includes(f.guest) || folders.some((x) => x.host === f.host || x.guest === f.guest);
   let next = DEFAULT_FOLDER;
   for (let n = 2; taken(next); n++)
     next = { ...DEFAULT_FOLDER, host: `/mnt/bindmounts/folder${n}`, guest: `/mnt/folder${n}` };
@@ -30,10 +31,13 @@ function nextFolder(folders: readonly SharedFolder[]): SharedFolder {
 export function SharedFolders({
   kind,
   folders,
+  taken,
   onChange,
 }: {
   kind: GuestKind;
   folders: readonly SharedFolder[];
+  /** Paths in the guest that its disks use. */
+  taken: readonly string[];
   onChange: (folders: SharedFolder[]) => void;
 }) {
   const b = useT().guests.builder;
@@ -50,9 +54,12 @@ export function SharedFolders({
           onChange(folders.map((x, j) => (j === i ? { ...x, ...p } : x)));
         // Two folders at one place would hide each other.
         const parseGuest = zodParser(
-          GuestPathSchema.refine((p) => !folders.some((x, j) => j !== i && x.guest === p), {
-            error: 'Another folder already uses this path',
-          }),
+          GuestPathSchema.refine(
+            (p) => !taken.includes(p) && !folders.some((x, j) => j !== i && x.guest === p),
+            {
+              error: 'Another folder already uses this path',
+            },
+          ),
         );
         return (
           <SubPanel
@@ -110,7 +117,7 @@ export function SharedFolders({
         <Button
           className="self-start"
           icon={<Plus className="h-4 w-4" aria-hidden />}
-          onClick={() => onChange([...folders, nextFolder(folders)])}
+          onClick={() => onChange([...folders, nextFolder(folders, taken)])}
         >
           {t.add}
         </Button>

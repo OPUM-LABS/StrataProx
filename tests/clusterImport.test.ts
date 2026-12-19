@@ -307,8 +307,28 @@ describe('the collector for the import', SCRIPT_TEST, () => {
     ]);
     const text = r.lines.map((l) => l.text).join('\n');
     expect(text).toContain('tank (pve1, pve2, pve3)');
-    expect(text).toContain('Only the first disk is kept of: dns');
+    expect(r.project.guests[2]!.disks).toEqual([
+      { storage: 'ceph_vms', sizeGb: 1, path: '/data', backup: false },
+    ]);
     expect(text).toContain('Not every mounted folder could be taken over of: dns');
+  });
+
+  it('takes over every disk and network card, the boot disk first', () => {
+    const r = importCluster(
+      fakeCluster((s) => {
+        s.guestConfigs = s.guestConfigs.replace(
+          'ostype: l26',
+          'ostype: l26\nboot: order=virtio5;ide2\nide1: slow:vm-1-disk-9,size=100G,backup=0\nvirtio5: fast:vm-1-disk-1,size=40G\nscsi10: fast:vm-1-disk-3,size=512M\nnet1: virtio=AA:BB:CC:00:11:22,bridge=vmbr7\nipconfig1: ip=10.9.9.5/24',
+        );
+      }),
+      newProject(),
+    );
+    if (!r.ok) throw new Error(r.error);
+    const g = r.project.guests.find((x) => x.disks.length > 0)!;
+    expect(g).toMatchObject({ diskGb: 40, storage: 'fast' });
+    expect(g.disks).toContainEqual({ storage: 'slow', sizeGb: 100, path: '', backup: false });
+    expect(g.disks).toContainEqual({ storage: 'fast', sizeGb: 0.5, path: '', backup: true });
+    expect(g.nets).toEqual([{ network: 'vmbr7', address: '10.9.9.5/24' }]);
   });
 
   it('knows a VLAN on the zone’s bridge as its VNet, and traffic that shares a network', () => {

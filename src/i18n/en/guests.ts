@@ -314,6 +314,21 @@ export const guests = {
       onboot: 'Start at boot',
       ha: 'Restart on another server if one fails (HA)',
     },
+    disks: {
+      title: 'Further disks',
+      add: 'Add disk',
+      name: (n: number) => `Disk ${n}`,
+      remove: (n: number) => `Remove disk ${n}`,
+      path: 'Folder in the container',
+      backup: 'Include in backups',
+    },
+    nets: {
+      title: 'Further network cards',
+      hint: 'Only the first card has a gateway.',
+      add: 'Add network card',
+      name: (n: number) => `Network card ${n}`,
+      remove: (n: number) => `Remove network card ${n}`,
+    },
     folders: {
       title: 'Shared folders',
       hint: 'Folders of the host that the guest sees too, such as a mounted NAS share.',
@@ -335,6 +350,9 @@ export const guests = {
       'For the folder, install WinFsp and start the service “VirtIO-FS Service”. The folder then appears as a drive.',
     severalWindows: (tags: string) =>
       `For several folders, install WinFsp and leave the service “VirtIO-FS Service” stopped: it shows only one. Start one instance per folder with the WinFsp launcher instead, as the virtio-win documentation describes. The mount tags are: ${tags}.`,
+    formatDisks: (count: number) =>
+      `Set up the ${count === 1 ? 'further disk' : `${count} further disks`}: create a partition and a file system, then mount ${count === 1 ? 'it' : 'them'}.`,
+    setNets: 'Set the addresses of the further network cards, without a second gateway.',
     commands: 'Commands',
     afterTitle: 'Then, inside the guest',
     after: {
@@ -465,7 +483,7 @@ export const guests = {
       'This guest exists already. These commands bring it to what the project says, as of the last read of the servers.',
     nothing: 'Nothing to run: as last read, the guest matches the project.',
     notCompared:
-      'A read does not tell the storage, network, IP address, start at boot, HA, devices and shared folders. If you change one of these, change it on the server too.',
+      'This comparison leaves out storage, network, IP address, further disks and network cards, start at boot, HA, devices and shared folders. If you change one of these, change it on the server too.',
     all: 'All commands, as for a new guest',
     restart: 'takes effect after a shutdown and start of the VM',
     whichDisk: 'the boot disk; if it is not scsi0, change the next line',

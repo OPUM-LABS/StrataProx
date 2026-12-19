@@ -765,7 +765,7 @@ Not covered: whether the backups succeed and can be restored, and what the backu
 3. ✅ Traffic that shares a network is no conflict, a device is reached directly when the servers have an address in its network, and nothing is said about two switches while their number is not known.
 4. ✅ A VLAN on the SDN zone's bridge is the VNet with that tag. Windows, the real disk size and folders of the server (`mp0: /path`, `lxc.mount.entry`) are taken over; ZFS pools that are no storage of Proxmox VE are named.
 
-Still open: one disk and one network card per guest; one size for all servers.
+Still open: one size for all servers. Several disks and network cards came with v1.33.
 
 **v1.32: local disks as the main storage** (2026-12-19): a fifth main storage next to ZFS with replication, Ceph, SAN and NAS, for clusters whose guests are on LVM-thin or in a directory.
 
@@ -774,6 +774,15 @@ Still open: one disk and one network card per guest; one size for all servers.
 3. ✅ Deployment steps, parts, change plan (to and from it) and guest commands (qcow2 in a directory, for snapshots).
 4. ✅ A local directory as an additional storage too.
 5. ✅ The import takes the storage most guests are on as the main one, whatever its kind, and names storages that only some servers have.
+
+**v1.33: several disks and network cards per guest** (2026-12-19)
+
+1. ✅ `disks` (size, storage, folder in a container, in backups or not) and `nets` (network, address) next to the first disk and card, which stay where they were; older projects load unchanged.
+2. ✅ Commands for all four kinds (`scsi1…`, `mp0…`, `net1…`, `ipconfig1…`); a cloud template stays as it is, only its clone gets them.
+3. ✅ Totals, duplicate addresses, storages and networks outside the plan, HA on local storage, the list and the report include them.
+4. ✅ The import takes all of them over, the boot disk first.
+
+Not compared with the servers: the collector's guest list tells only the boot disk.
 
 ## Open ideas
 

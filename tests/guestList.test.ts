@@ -53,6 +53,28 @@ describe('guests of the project', () => {
     expect(freeGuestName('db', web)).toBe('db');
   });
 
+  it('counts further disks and network cards everywhere', () => {
+    const disk = { storage: 'gone', sizeGb: 100, path: '', backup: true };
+    const net = { network: 'nowhere', address: '10.0.5.2/24' };
+    const a = guest({ name: 'a', disks: [disk, disk], nets: [net] });
+    expect(guestTotals([a]).diskGb).toBe(232);
+    expect(problems(a)).toEqual([
+      'The storage gone is not in the plan.',
+      'The network nowhere is not in the plan.',
+    ]);
+    const b = guest({ id: 101, name: 'b', address: '10.0.5.2/16' });
+    expect(problems(b, [a])).toContain('a already uses the address 10.0.5.2.');
+    expect(problems({ ...b, nets: [{ network: '', address: '10.0.5.2/24' }] })).toHaveLength(1);
+    expect(copyGuest(a, [a]).nets).toEqual([{ ...net, address: '' }]);
+    // A container needs a place for every disk, and only storages that take containers.
+    const ct = changeKind(a, 'container', [a], config);
+    expect(ct.disks.map((d) => d.path)).toEqual(['/data', '/data2']);
+    expect(ct.disks[0]!.storage).not.toBe('gone');
+    // Projects from before have neither.
+    const old = { ...guest(), disks: undefined, nets: undefined };
+    expect(GuestSchema.parse(old)).toMatchObject({ disks: [], nets: [] });
+  });
+
   it('adds up what the guests need', () => {
     expect(guestTotals([guest(), guest({ memoryGb: 0.5 })])).toEqual({
       count: 2,
@@ -231,6 +253,20 @@ describe('guests in the documents', () => {
   it('has the chapter only with guests', () => {
     expect(doc('full', 'en').available).not.toContain('guests');
     expect(doc('full', 'en', ...full).available).toContain('guests');
+  });
+
+  it('lists further disks and gives every network card a row', () => {
+    const g = guest({
+      name: 'db',
+      disks: [{ storage: 'x1', sizeGb: 77, path: '', backup: false }],
+      nets: [{ network: 'lan9', address: '10.0.5.2/24' }],
+    });
+    const { report } = doc('full', 'en', g);
+    const text = reportMarkdown(report);
+    expect(text).toContain('Further disks');
+    expect(text).toContain('| db | 77 GB | x1 | – | No |');
+    expect(text).toContain('| db | lan9 | 10.0.5.2/24 | – |');
+    expect(JSON.stringify(doc('full', 'de', g).report)).toContain('Weitere Disks');
   });
 
   it('leaves drafts out', () => {
