@@ -312,7 +312,7 @@ describe('collected servers against the plan', SCRIPT_TEST, () => {
     const texts = compareServer(cleanConfig(), 1, {
       ...f,
       virtualization: false,
-      guests: { count: 2, vcpu: 4, ramGb: 8 },
+      guests: { count: 2, vcpu: 4, ramGb: 8, list: null },
       cluster: { name: 'old', nodes: ['a', 'b'] },
     }).lines.map((l) => l.text);
     expect(texts.join('\n')).toMatch(/virtualization .* is off/);

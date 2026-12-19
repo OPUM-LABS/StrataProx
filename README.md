@@ -39,7 +39,8 @@ the server room) and can be installed as an app.
   monitoring system, and a handover record to fill in and sign.
 - **VMs & containers:** whether a new guest should be a VM or a container, recommended settings,
   sharing a GPU, USB stick or folder, and commands that create the guest on the plan's storage and networks.
-  Guests are saved in the project, tagged in Proxmox VE and listed in the documentation.
+  Guests are saved in the project, tagged in Proxmox VE, listed in the documentation
+  and compared with the real servers.
 - **Export:** all files as a ZIP, JSON project files and links.
 - **English and German:** follows the browser language, switchable in the top bar. Everything is
   translated, including health checks, the checklist, the QDevice guide and the comments in

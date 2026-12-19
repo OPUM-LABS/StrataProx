@@ -47,7 +47,7 @@ const read = (host: string, disks: ServerDisk[]): ServerFacts => ({
   cluster: null,
   ceph: false,
   storages: [],
-  guests: { count: 0, vcpu: 0, ramGb: 0 },
+  guests: { count: 0, vcpu: 0, ramGb: 0, list: null },
   repository: null,
   live: structuredClone(EMPTY_LIVE),
 });

@@ -1,4 +1,5 @@
-import { Copy, Pencil, Trash2 } from 'lucide-react';
+import { Check, CircleHelp, Copy, Pencil, Trash2, TriangleAlert } from 'lucide-react';
+import { checkGuest, type GuestCheck, type LiveGuests } from '../../engine/guestCompare.ts';
 import { guestProblems, guestSystem, guestTotals } from '../../engine/guestList.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -8,12 +9,14 @@ import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 
 interface GuestListProps {
+  /** The servers as last read; null = not read yet. */
+  live: LiveGuests | null;
   onEdit: (guest: Guest) => void;
   onCopy: (guest: Guest) => void;
 }
 
 /** The guests saved in the project, their totals and what collides (PLAN.md v1.27). */
-export function GuestList({ onEdit, onCopy }: GuestListProps) {
+export function GuestList({ live, onEdit, onCopy }: GuestListProps) {
   const t = useT();
   const l = t.guests.list;
   const locale = useLocale();
@@ -70,6 +73,9 @@ export function GuestList({ onEdit, onCopy }: GuestListProps) {
                     />
                   </div>
                 </div>
+                {live && (
+                  <OnServers check={checkGuest(g, live.guests, locale)} complete={live.complete} />
+                )}
                 {g.purpose && <p className="text-sm">{g.purpose}</p>}
                 <p className="text-xs text-slate-600 dark:text-slate-400">
                   {[
@@ -111,5 +117,42 @@ export function GuestList({ onEdit, onCopy }: GuestListProps) {
         </>
       )}
     </FormSection>
+  );
+}
+
+const STATE = {
+  created: { icon: Check, className: 'text-emerald-700 dark:text-emerald-400' },
+  different: { icon: TriangleAlert, className: 'text-amber-800 dark:text-amber-300' },
+  missing: { icon: CircleHelp, className: 'text-slate-600 dark:text-slate-400' },
+} as const;
+
+/** Where the guest really is, and what differs from the project. */
+function OnServers({ check, complete }: { check: GuestCheck; complete: boolean }) {
+  const t = useT().guests.check;
+  const { icon: Icon, className } = STATE[check.state];
+  return (
+    <div className={`text-xs ${className}`}>
+      <p className="flex items-center gap-1.5 font-medium">
+        <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        {check.live
+          ? t.state[check.state === 'different' ? 'different' : 'created'](
+              check.live.node,
+              check.live.running ? t.running : t.stopped,
+            )
+          : complete
+            ? t.state.missing
+            : t.state.unread}
+      </p>
+      {check.differences.map((d) => (
+        <p key={d} className="mt-0.5 pl-5">
+          {d}
+        </p>
+      ))}
+      {check.tagCommand && (
+        <p className="mt-0.5 pl-5 break-words text-slate-600 dark:text-slate-400">
+          {t.tag(check.tagCommand)}
+        </p>
+      )}
+    </div>
   );
 }

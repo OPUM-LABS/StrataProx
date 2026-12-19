@@ -273,6 +273,8 @@ export const guests: Translation<typeof en> = {
       network: 'Netzwerk',
       address: 'IP-Adresse',
       addressHint: 'Mit Präfix, z. B. 10.10.100.20/24. Leer = DHCP.',
+      addressNote:
+        'Mit Präfix, z. B. 10.10.100.20/24. Für die Liste und die Dokumentation: Du stellst sie im Gast selbst ein.',
       gateway: 'Gateway',
       device: 'Gerät des Hosts',
       folderHost: 'Ordner auf dem Host',
@@ -387,6 +389,37 @@ export const guests: Translation<typeof en> = {
       storage: (id) => `Den Speicher ${id} gibt es im Plan nicht mehr.`,
       network: (id) => `Das Netzwerk ${id} gibt es im Plan nicht mehr.`,
     },
+  },
+  check: {
+    title: 'Mit den Servern vergleichen',
+    intro:
+      'Führe den Befehl auf einem Server aus und lade die Datei hier. Danach zeigt die App, welche Gäste es gibt, was von deinen Angaben abweicht und was sie noch nicht kennt. Verglichen werden Name, Kerne, RAM, Boot-Disk und Pool.',
+    readAt: (date) => `Stand: ${date}`,
+    none: 'Alle Gäste auf den Servern sind im Projekt.',
+    partial: 'Noch nicht alle geplanten Server wurden gelesen.',
+    unknownTitle: 'Auf den Servern, aber nicht im Projekt',
+    adopt: 'Übernehmen',
+    adoptOne: (name) => `${name} übernehmen`,
+    adoptAll: 'Alle übernehmen',
+    running: 'läuft',
+    stopped: 'gestoppt',
+    state: {
+      created: (node, status) => `Auf ${node}, ${status}`,
+      different: (node, status) => `Auf ${node}, ${status}, mit Abweichungen`,
+      missing: 'Auf den Servern nicht gefunden',
+      unread: 'Auf den bisher gelesenen Servern nicht gefunden',
+    },
+    differences: {
+      other: (name) => `Diese ID gehört auf den Servern einem anderen Gast: ${name}.`,
+      name: (real) => `Dort heisst er ${real}.`,
+      cores: (plan, real) => `Kerne: ${plan} im Projekt, ${real} auf dem Server.`,
+      memory: (plan, real) => `RAM: ${plan} GB im Projekt, ${real} GB auf dem Server.`,
+      disk: (plan, real) => `Disk: ${plan} GB im Projekt, ${real} GB auf dem Server.`,
+      pool: (plan, real) =>
+        `Pool: ${plan || 'keiner'} im Projekt, ${real || 'keiner'} auf dem Server.`,
+    },
+    tag: (command) => `Der Tag fehlt. So setzt du ihn: ${command}`,
+    idOnServer: (id, name) => `Die ID ${id} ist auf den Servern schon vergeben: ${name}.`,
   },
   comments: {
     onHost: 'auf dem Host',

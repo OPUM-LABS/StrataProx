@@ -82,6 +82,22 @@ export const EMPTY_LIVE: ServerLive = {
   pings: null,
 };
 
+/** A VM or container as Proxmox VE lists it for the whole cluster; templates are left out. */
+export const LiveGuestSchema = z.object({
+  id: z.number().int().min(0),
+  type: z.enum(['vm', 'container']),
+  name: text(256),
+  node: text(64),
+  running: z.boolean(),
+  cores: z.number().int().min(0),
+  memoryGb: z.number().min(0),
+  /** The boot disk; 0 = not told. */
+  diskGb: z.number().min(0),
+  tags: z.array(text(128)).max(128),
+  pool: text(256),
+});
+export type LiveGuest = z.infer<typeof LiveGuestSchema>;
+
 export const ServerFactsSchema = z.object({
   collectedAt: text(64),
   host: text(253),
@@ -123,6 +139,8 @@ export const ServerFactsSchema = z.object({
     count: z.number().int().min(0),
     vcpu: z.number().int().min(0),
     ramGb: z.number().min(0),
+    /** Added in v1.27; null = not read. */
+    list: z.array(LiveGuestSchema).max(10_000).nullable().default(null),
   }),
   repository: z.enum(['enterprise', 'no-subscription']).nullable(),
   /** Added in v1.5 (empty for reads stored before). */

@@ -92,7 +92,7 @@ function asPlanned(config: ProjectConfig, node: number): ServerFacts {
         : null,
     ceph: config.storage.primary === 'ceph',
     storages: [],
-    guests: { count: 0, vcpu: 0, ramGb: 0 },
+    guests: { count: 0, vcpu: 0, ramGb: 0, list: null },
     repository: config.backup.repository,
     live: {
       ifaces: [...ifaces.values()],

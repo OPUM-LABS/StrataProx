@@ -1,4 +1,5 @@
 import type {
+  LiveGuest,
   ServerDisk,
   ServerFacts,
   ServerIface,
@@ -340,6 +341,28 @@ function readCluster(v: Json): ServerFacts['cluster'] {
   };
 }
 
+/** Tags go into a command again, so only what Proxmox VE allows in one is kept. */
+const TAG = /^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/;
+
+function readGuest(g: Record<string, Json>): LiveGuest {
+  const gb = (v: Json) => Math.round(((num(v) ?? 0) / 2 ** 30) * 100) / 100;
+  return {
+    id: num(g.vmid) ?? 0,
+    type: str(g.type) === 'lxc' ? 'container' : 'vm',
+    name: str(g.name).slice(0, 256),
+    node: str(g.node).slice(0, 64),
+    running: str(g.status) === 'running',
+    cores: Math.ceil(num(g.maxcpu) ?? 0),
+    memoryGb: gb(g.maxmem),
+    diskGb: gb(g.maxdisk),
+    tags: str(g.tags)
+      .split(/[;, ]+/)
+      .filter((x) => TAG.test(x) && x.length <= 128)
+      .slice(0, 128),
+    pool: str(g.pool).slice(0, 256),
+  };
+}
+
 function readGuests(v: Json): ServerFacts['guests'] {
   const guests = arr(v)
     .map(obj)
@@ -348,6 +371,8 @@ function readGuests(v: Json): ServerFacts['guests'] {
     count: guests.length,
     vcpu: guests.reduce((s, g) => s + (num(g.maxcpu) ?? 0), 0),
     ramGb: Math.round(guests.reduce((s, g) => s + (num(g.maxmem) ?? 0), 0) / 2 ** 30),
+    // Not an answer (the command is missing or failed) is not the same as no guests.
+    list: Array.isArray(v) ? guests.map(readGuest) : null,
   };
 }
 

@@ -271,6 +271,8 @@ export const guests = {
       network: 'Network',
       address: 'IP address',
       addressHint: 'With prefix, e.g. 10.10.100.20/24. Empty = DHCP.',
+      addressNote:
+        'With prefix, e.g. 10.10.100.20/24. For the list and the documentation: you set it inside the guest.',
       gateway: 'Gateway',
       device: 'Device of the host',
       folderHost: 'Folder on the host',
@@ -386,6 +388,41 @@ export const guests = {
       storage: (id: string) => `The storage ${id} is no longer in the plan.`,
       network: (id: string) => `The network ${id} is no longer in the plan.`,
     },
+  },
+  check: {
+    title: 'Compare with the servers',
+    intro:
+      'Run the command on one server and load the file here. The app then shows which guests exist, what differs from your entries and what it does not know yet. It compares name, cores, memory, boot disk and pool.',
+    readAt: (date: string) => `As of ${date}`,
+    none: 'Every guest on the servers is in the project.',
+    partial: 'Not every planned server has been read yet.',
+    unknownTitle: 'On the servers, but not in the project',
+    adopt: 'Take over',
+    adoptOne: (name: string) => `Take over ${name}`,
+    adoptAll: 'Take over all',
+    running: 'running',
+    stopped: 'stopped',
+    state: {
+      created: (node: string, status: string) => `On ${node}, ${status}`,
+      different: (node: string, status: string) => `On ${node}, ${status}, with differences`,
+      missing: 'Not found on the servers',
+      unread: 'Not found on the servers read so far',
+    },
+    differences: {
+      other: (name: string) => `This ID belongs to another guest on the servers: ${name}.`,
+      name: (real: string) => `Its name there is ${real}.`,
+      cores: (plan: number, real: number) =>
+        `Cores: ${plan} in the project, ${real} on the server.`,
+      memory: (plan: string, real: string) =>
+        `Memory: ${plan} GB in the project, ${real} GB on the server.`,
+      disk: (plan: string, real: string) =>
+        `Disk: ${plan} GB in the project, ${real} GB on the server.`,
+      pool: (plan: string, real: string) =>
+        `Pool: ${plan || 'none'} in the project, ${real || 'none'} on the server.`,
+    },
+    tag: (command: string) => `The tag is missing. Add it with: ${command}`,
+    idOnServer: (id: number, name: string) =>
+      `The ID ${id} is already used on the servers: ${name}.`,
   },
   comments: {
     onHost: 'on the host',

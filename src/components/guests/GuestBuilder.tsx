@@ -26,6 +26,7 @@ import {
   type GuestKind,
   type SharedFolder,
 } from '../../model/guests.ts';
+import type { LiveGuest } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -55,10 +56,13 @@ export interface GuestStart {
 /** One guest on the plan's own storage and networks: its commands, and saving it. */
 export function GuestBuilder({
   start,
+  live,
   onKind,
   onNew,
 }: {
   start: GuestStart;
+  /** Guests on the servers as last read. */
+  live: readonly LiveGuest[];
   onKind: (kind: GuestKind) => void;
   onNew: () => void;
 }) {
@@ -81,7 +85,11 @@ export function GuestBuilder({
   const others = guests.filter((g) => g !== saved);
   const set = (patch: Partial<typeof spec>) => setSpec((s) => ({ ...s, ...patch }));
   const pickKind = (kind: GuestKind) => {
-    const { cores, memoryGb, diskGb, id, name } = newGuest(kind, guests);
+    const { cores, memoryGb, diskGb, id, name } = newGuest(
+      kind,
+      guests,
+      live.map((l) => l.id),
+    );
     set({ kind, device: 'none', cores, memoryGb, diskGb, ...(saved ? {} : { id, name }) });
     onKind(kind);
   };
@@ -96,14 +104,14 @@ export function GuestBuilder({
     folders,
     storage: pick(storages, spec.storage),
     network: pick(networks, spec.network),
-    address: addressed ? spec.address : '',
-    gateway: addressed && spec.address ? spec.gateway : '',
+    gateway: spec.address ? spec.gateway : '',
     ha: spec.ha && config.cluster.deployment === 'cluster',
     adopted: false,
   } satisfies Guest);
   const result = guestCommands(guest, config, plan, servers, locale);
   const idTaken = others.find((g) => g.id === guest.id);
   const problems = guestProblems(guest, others, config, plan, locale);
+  const onServer = saved?.id === guest.id ? undefined : live.find((l) => l.id === guest.id);
   const changed = JSON.stringify(guest) !== JSON.stringify(saved);
   const number = (
     key: 'id' | 'cores' | 'memoryGb' | 'diskGb',
@@ -204,23 +212,21 @@ export function GuestBuilder({
           storages.map((s) => ({ id: s.id, label: s.id })),
         )}
       </PanelRow>
-      <PanelRow bare cols={2} note={addressed ? f.addressHint : undefined}>
+      <PanelRow bare cols={2} note={addressed ? f.addressHint : f.addressNote}>
         {select('network', f.network, networks)}
-        {addressed && (
-          <Field label={f.address}>
-            {(id) => (
-              <ValidatedInput
-                id={id}
-                mono
-                value={spec.address}
-                parse={parseAddress}
-                placeholder="DHCP"
-                onCommit={(address) => set({ address })}
-              />
-            )}
-          </Field>
-        )}
-        {addressed && spec.address && (
+        <Field label={f.address}>
+          {(id) => (
+            <ValidatedInput
+              id={id}
+              mono
+              value={spec.address}
+              parse={parseAddress}
+              placeholder={addressed ? 'DHCP' : undefined}
+              onCommit={(address) => set({ address })}
+            />
+          )}
+        </Field>
+        {spec.address && (
           <Field label={f.gateway}>
             {(id) => (
               <ValidatedInput
@@ -245,7 +251,11 @@ export function GuestBuilder({
       {config.cluster.deployment === 'cluster' && (
         <Toggle label={f.ha} checked={spec.ha} onChange={(ha) => set({ ha })} />
       )}
-      {[...problems, ...result.warnings].map((w) => (
+      {[
+        ...(onServer ? [t.check.idOnServer(guest.id, onServer.name)] : []),
+        ...problems,
+        ...result.warnings,
+      ].map((w) => (
         <Banner key={w} tone="warning" title={w} />
       ))}
       {idTaken && <Banner tone="error" title={b.save.idTaken(guest.id, idTaken.name)} />}

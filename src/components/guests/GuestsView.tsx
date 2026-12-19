@@ -15,6 +15,7 @@ import {
   type GuestNeed,
   type GuideSection,
 } from '../../engine/guestGuide.ts';
+import { liveGuests } from '../../engine/guestCompare.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import type { Guest, GuestKind } from '../../model/guests.ts';
@@ -27,6 +28,7 @@ import { InlineCode } from '../ui/InlineCode.tsx';
 import { freeGuestName, newGuest, nextGuestId } from '../../engine/guestList.ts';
 import { GuestBuilder, type GuestStart } from './GuestBuilder.tsx';
 import { GuestList } from './GuestList.tsx';
+import { GuestServerCheck } from './GuestServerCheck.tsx';
 
 /** “VMs & containers” (PLAN.md v1.26): what to choose, why, and the commands for a new guest. */
 export function GuestsView() {
@@ -36,6 +38,8 @@ export function GuestsView() {
   const t = useT().guests;
   const guide = useMemo(() => guestGuide(config, servers, locale), [config, servers, locale]);
   const [kind, setKind] = useState<GuestKind>('linux');
+  const live = useMemo(() => liveGuests(servers, allNodes(config).length), [servers, config]);
+  const liveIds = live?.guests.map((g) => g.id) ?? [];
   const pickKind = (next: GuestKind) => {
     setKind(next);
     // The new choice decides again; what was folded or opened by hand before is forgotten.
@@ -47,7 +51,7 @@ export function GuestsView() {
   // A new key starts the form afresh with another guest.
   const [form, setForm] = useState<GuestStart & { key: number }>(() => ({
     key: 0,
-    guest: newGuest('linux', projectStore.getState().guests),
+    guest: newGuest('linux', projectStore.getState().guests, liveIds),
     saved: null,
   }));
   const open = (guest: Guest, saved: number | null) => {
@@ -57,10 +61,7 @@ export function GuestsView() {
   };
   const copy = (guest: Guest) => {
     const { guests } = projectStore.getState();
-    const id = nextGuestId(
-      guests.map((g) => g.id),
-      guest.kind,
-    );
+    const id = nextGuestId([...guests.map((g) => g.id), ...liveIds], guest.kind);
     // Two guests cannot have the same address.
     open({ ...guest, id, name: freeGuestName(guest.name, guests), address: '', gateway: '' }, null);
   };
@@ -79,10 +80,12 @@ export function GuestsView() {
       <GuestBuilder
         key={form.key}
         start={form}
+        live={live?.guests ?? []}
         onKind={pickKind}
-        onNew={() => open(newGuest(kind, projectStore.getState().guests), null)}
+        onNew={() => open(newGuest(kind, projectStore.getState().guests, liveIds), null)}
       />
-      <GuestList onEdit={(g) => open(g, g.id)} onCopy={copy} />
+      <GuestList live={live} onEdit={(g) => open(g, g.id)} onCopy={copy} />
+      <GuestServerCheck live={live} />
       {part('vm')}
       {part('windows')}
       {part('container')}

@@ -58,7 +58,17 @@ export async function encodeShare(
 ): Promise<string> {
   const data: ProjectData = {
     ...project,
-    servers: servers ? project.servers : {},
+    servers: !servers
+      ? {}
+      : guests
+        ? project.servers
+        : Object.fromEntries(
+            // What was read names the guests on the servers too.
+            Object.entries(project.servers).map(([node, f]) => [
+              node,
+              { ...f, guests: { ...f.guests, list: null } },
+            ]),
+          ),
     guests: guests ? project.guests : [],
   };
   const file = JSON.parse(serializeProject(data, now)) as {

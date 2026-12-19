@@ -26,16 +26,17 @@ export function freeGuestName(name: string, guests: readonly Guest[]): string {
   return `${base}-${n}`;
 }
 
-/** A new guest of this kind with the next free ID. */
-export function newGuest(kind: GuestKind, guests: readonly Guest[]): Guest {
+/** A new guest of this kind with the next free ID, also on the servers. */
+export function newGuest(
+  kind: GuestKind,
+  guests: readonly Guest[],
+  liveIds: readonly number[] = [],
+): Guest {
   const defaults = GUEST_DEFAULTS[kind];
   return {
     kind,
     ...defaults,
-    id: nextGuestId(
-      guests.map((g) => g.id),
-      kind,
-    ),
+    id: nextGuestId([...guests.map((g) => g.id), ...liveIds], kind),
     name: freeGuestName(defaults.name, guests),
     purpose: '',
     storage: '',

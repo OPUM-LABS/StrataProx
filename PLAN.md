@@ -732,6 +732,7 @@ Still by hand: SAN and NVMe-oF, metro arrays, the PVE 9 mesh fabric, Veeam, UPS,
 1. ✅ **Saved guests**: “Create a guest” adds them to the project, with a list to edit, copy and remove them, free IDs, totals, and warnings about equal names and addresses or a storage or network that left the plan ([`guestList.ts`](src/engine/guestList.ts)). They are stored next to the config (`guests`), so a cancelled change keeps them, and are left out of share links unless asked.
 2. ✅ **Tag and pool**: every command sets the tag `strataprox`; with a pool, it is created first if it is missing.
 3. ✅ **Documentation**: a chapter “Virtual machines and containers”, short for the customer, with network, devices, shared folders and what the backup leaves out in the other two levels.
+4. ✅ **Comparison with the servers**: the collector's list of guests is kept ([`guestCompare.ts`](src/engine/guestCompare.ts)). Each saved guest shows as created, different or not found, with the command for a missing tag; guests the project does not know can be taken over. The app has no connection to the servers, so this is the state of the last read.
 
 ## Open ideas
 

@@ -1,43 +1,18 @@
-import { Check, CircleHelp, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { readCollectorFile } from '../../engine/collector.ts';
+import { useMemo } from 'react';
 import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from '../../engine/collectorScript.ts';
 import { isDone } from '../../engine/deploymentPlan.ts';
-import { matchNode } from '../../engine/serverImport.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { checkCommand, verifyServers, type CheckLine } from '../../engine/verifyServers.ts';
+import { checkCommand, verifyServers } from '../../engine/verifyServers.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { Commands } from '../ui/Commands.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { CollectorInput, type CollectorText } from '../wizard/CollectorInput.tsx';
-
-const ICON = {
-  pass: { icon: Check, className: 'text-emerald-600 dark:text-emerald-400' },
-  fail: { icon: X, className: 'text-red-600 dark:text-red-400' },
-  unknown: { icon: CircleHelp, className: 'text-slate-500 dark:text-slate-400' },
-} as const;
-
-function Lines({ lines }: { lines: CheckLine[] }) {
-  const c = useT().output.check;
-  return (
-    <ul className="flex flex-col gap-1 text-sm">
-      {lines.map((l, i) => {
-        const { icon: Icon, className } = ICON[l.state];
-        return (
-          <li key={i} className="flex items-start gap-2">
-            <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${className}`} aria-hidden />
-            <span className="sr-only">{c.state[l.state]}: </span>
-            <span className="break-words">{l.text}</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
+import { CollectorInput } from '../wizard/CollectorInput.tsx';
+import { CheckLines } from './CheckLines.tsx';
+import { useServerReads } from './useServerReads.ts';
 
 /**
  * Check the setup by reading the servers again (PLAN.md v1.5 item 3): the collector command
@@ -50,11 +25,10 @@ export function CheckPanel() {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const state = useProject((s) => s.checklistState);
-  const storeServer = useProject((s) => s.storeServer);
   const setStep = useProject((s) => s.setChecklistStep);
   const network = useNetworkPlan();
   const plan = useDeploymentPlan();
-  const [messages, setMessages] = useState<CheckLine[]>([]);
+  const { messages, load } = useServerReads();
   const report = useMemo(
     () => verifyServers(config, network, servers, locale),
     [config, network, servers, locale],
@@ -74,32 +48,6 @@ export function CheckPanel() {
   const tickable = report.passing.filter((k) => titles.has(k) && !isDone(state, k));
   const failing = report.failing.filter((k) => titles.has(k));
 
-  const load = (items: CollectorText[]) => {
-    const out: CheckLine[] = [];
-    for (const { source, text } of items)
-      for (const { host, parse } of readCollectorFile(text)) {
-        const name = host || source;
-        if (!parse.ok) {
-          const e = t.wizard.inventory.errors;
-          const why =
-            parse.error === 'unreachable' ? e.unreachable(parse.detail ?? '') : e[parse.error];
-          out.push({ state: 'fail', text: `${name}: ${why}` });
-          continue;
-        }
-        const node = matchNode(config, parse.value);
-        if (node === null) {
-          out.push({ state: 'fail', text: c.unmatched(parse.value.host) });
-          continue;
-        }
-        storeServer(node, parse.value);
-        out.push({
-          state: 'pass',
-          text: c.loaded(parse.value.host, plan.nodes[node - 1]?.hostname ?? ''),
-        });
-      }
-    setMessages(out);
-  };
-
   const read = report.servers.filter((s) => s.collectedAt);
   return (
     <FormSection id="plan-check" title={c.title} description={c.intro}>
@@ -112,14 +60,14 @@ export function CheckPanel() {
         foldable
       />
       <CollectorInput onLoad={load} />
-      <div aria-live="polite">{messages.length > 0 && <Lines lines={messages} />}</div>
+      <div aria-live="polite">{messages.length > 0 && <CheckLines lines={messages} />}</div>
 
       {read.length > 0 && (
         <>
           {report.cluster.length > 0 && (
             <div className="flex flex-col gap-1">
               <h3 className="text-sm font-medium">{c.cluster}</h3>
-              <Lines lines={report.cluster} />
+              <CheckLines lines={report.cluster} />
             </div>
           )}
           {report.servers.map((s) => (
@@ -132,7 +80,7 @@ export function CheckPanel() {
                     : c.notRead}
                 </span>
               </h3>
-              {s.lines.length > 0 && <Lines lines={s.lines} />}
+              {s.lines.length > 0 && <CheckLines lines={s.lines} />}
             </div>
           ))}
           {failing.length > 0 && (
