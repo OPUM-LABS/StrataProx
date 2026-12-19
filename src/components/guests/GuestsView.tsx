@@ -1,10 +1,12 @@
 import { ExternalLink } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   BIND_DOC,
   decideGuest,
   DEFAULT_FOLDER,
   DEVICE_DOCS,
+  folderCommands,
+  VIRTIOFS_DOC,
   deviceCommands,
   GUEST_NEEDS,
   guestGuide,
@@ -129,7 +131,7 @@ function Guide({ section, startsFolded }: { section: GuideSection; startsFolded:
   );
 }
 
-const DEVICES = ['igpu', 'nvidia', 'pci', 'usb', 'folder'] as const;
+const DEVICES = ['igpu', 'nvidia', 'pci', 'usb'] as const;
 
 function Devices({ nodes }: { nodes: string[] }) {
   const locale = useLocale();
@@ -178,30 +180,55 @@ function Devices({ nodes }: { nodes: string[] }) {
           </section>
         );
       })}
-      <section className="flex flex-col gap-2">
-        <h3 className="text-sm font-semibold">{t.containerFolder.title}</h3>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          <InlineCode text={t.containerFolder.text} />{' '}
-          <DocLink href={BIND_DOC} about={t.containerFolder.title} />
-        </p>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          <strong className="font-medium text-slate-900 dark:text-slate-100">{t.effect}:</strong>{' '}
-          <InlineCode text={t.containerFolder.effect} />
-        </p>
-        <Commands
-          text={deviceCommands('folder', 200, { container: true, nodes }, locale).join('\n')}
-        />
+      <FolderKind
+        texts={t.vmFolder}
+        doc={VIRTIOFS_DOC}
+        commands={folderCommands([DEFAULT_FOLDER], 100, { container: false, nodes }, locale)}
+      />
+      <FolderKind
+        texts={t.containerFolder}
+        doc={BIND_DOC}
+        commands={folderCommands([DEFAULT_FOLDER], 200, { container: true, nodes }, locale)}
+      >
         <p className="text-sm text-slate-600 dark:text-slate-400">{t.containerFolder.nested}</p>
         <Commands
-          text={deviceCommands(
-            'folder',
+          text={folderCommands(
+            [{ ...DEFAULT_FOLDER, nested: true }],
             200,
-            { container: true, nodes, folder: { ...DEFAULT_FOLDER, nested: true } },
+            { container: true, nodes },
             locale,
           ).join('\n')}
         />
-      </section>
+      </FolderKind>
     </FormSection>
+  );
+}
+
+function FolderKind({
+  texts,
+  doc,
+  commands,
+  children,
+}: {
+  texts: { title: string; text: string; effect: string };
+  doc: string;
+  commands: string[];
+  children?: ReactNode;
+}) {
+  const t = useT().guests.devices;
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold">{texts.title}</h3>
+      <p className="text-sm text-slate-600 dark:text-slate-400">
+        <InlineCode text={texts.text} /> <DocLink href={doc} about={texts.title} />
+      </p>
+      <p className="text-sm text-slate-600 dark:text-slate-400">
+        <strong className="font-medium text-slate-900 dark:text-slate-100">{t.effect}:</strong>{' '}
+        <InlineCode text={texts.effect} />
+      </p>
+      <Commands text={commands.join('\n')} />
+      {children}
+    </section>
   );
 }
 

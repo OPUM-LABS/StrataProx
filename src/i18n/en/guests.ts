@@ -221,17 +221,17 @@ export const guests = {
         effect:
           'No live migration. With a mapping, a VM can start on another server that has the same kind of stick. A Zigbee network stays with its own stick, though: for HA, use a coordinator on the network instead.',
       },
-      folder: {
-        title: 'Shared folder for a VM (virtiofs)',
-        text: 'Shows a folder of the host in a VM, without a network share. From Proxmox VE 8.4, always through a directory mapping. In Linux, mount it with `mount -t virtiofs media /mnt/media`. Windows needs WinFsp and the VirtIO-FS service from the guest tools.',
-        effect:
-          'No live migration, no snapshots and no hibernation while the folder is attached. The VM can start on another server, but the mapping does not copy the files: the folder must have the same contents there, for example from a NAS. Its files are not in the VM’s backup. If the VM must move while running, mount an NFS or SMB share inside it instead.',
-      },
     },
     mapping: {
       title: 'Resource mappings: one name on every server',
       text: 'A mapping gives a device or folder one name in the whole cluster and records what it is on each server. The VM uses the name, so it can be shut down and started on another server, and HA picks the right device there. You find them under Datacenter → Resource Mappings. They work for VMs, not for containers.',
       live: 'A mapping alone does not make live migration possible: a running VM with a device or folder of the host stays on its server.',
+    },
+    vmFolder: {
+      title: 'Shared folder for a VM (virtiofs)',
+      text: 'Shows a folder of the host in a VM, without a network share. From Proxmox VE 8.4, always through a directory mapping. In Linux, mount it with `mount -t virtiofs media /mnt/media`. Windows needs WinFsp and the VirtIO-FS service from the guest tools.',
+      effect:
+        'No live migration, no snapshots and no hibernation while the folder is attached. The VM can start on another server, but the mapping does not copy the files: the folder must have the same contents there, for example from a NAS. Its files are not in the VM’s backup. If the VM must move while running, mount an NFS or SMB share inside it instead.',
     },
     containerFolder: {
       title: 'Shared folder for a container (bind mount)',
@@ -276,20 +276,27 @@ export const guests = {
       onboot: 'Start at boot',
       ha: 'Restart on another server if one fails (HA)',
     },
+    folders: {
+      title: 'Shared folders',
+      hint: 'Folders of the host that the guest sees too, such as a mounted NAS share.',
+      add: 'Add folder',
+      remove: (path: string) => `Remove ${path}`,
+    },
     device: {
       none: 'None',
       igpu: 'Intel/AMD graphics',
       nvidia: 'NVIDIA',
       pci: 'Whole graphics card',
       usb: 'USB stick',
-      folder: 'Shared folder',
     },
-    mountLinux: (path: string) =>
-      `Mount the folder: mkdir -p ${path} && mount -t virtiofs media ${path}. To keep it after a restart, add this line to /etc/fstab: media ${path} virtiofs rw,relatime 0 0`,
-    checkFolder: (path: string) =>
-      `Check that everything is there: ls ${path}. If access is denied, see “Permission denied” under Containers.`,
+    mountLinux: (tag: string, path: string) =>
+      `Mount the folder: mkdir -p ${path} && mount -t virtiofs ${tag} ${path}. To keep it after a restart, add this line to /etc/fstab: ${tag} ${path} virtiofs rw,relatime 0 0`,
+    checkFolder: (paths: string) =>
+      `Check that everything is there: ls ${paths}. If access is denied, see “Permission denied” under Containers.`,
     mountWindows:
       'For the folder, install WinFsp and start the service “VirtIO-FS Service”. The folder then appears as a drive.',
+    severalWindows: (tags: string) =>
+      `For several folders, install WinFsp and leave the service “VirtIO-FS Service” stopped: it shows only one. Start one instance per folder with the WinFsp launcher instead, as the virtio-win documentation describes. The mount tags are: ${tags}.`,
     commands: 'Commands',
     afterTitle: 'Then, inside the guest',
     after: {
@@ -314,19 +321,19 @@ export const guests = {
     },
     warnings: {
       mountPoint:
-        'The files in the folder are not in the container’s backup, and the container can have no snapshots.',
+        'The files in shared folders are not in the container’s backup, and the container can have no snapshots.',
       entry:
-        'Proxmox VE does not know this mount: the web interface does not show it, nothing checks it before a move, and its files are not in the backup. What is mounted after the container started may be missing in it; then restart the container.',
+        'Proxmox VE does not know a mount with further file systems below it: the web interface does not show it, nothing checks it before a move, and its files are not in the backup. What is mounted after the container started may be missing in it; then restart the container.',
       mountEverywhere:
-        'Mount the folder on every server the container may run on, under the same path. Proxmox VE does not do that for you.',
+        'Mount the folders on every server the container may run on, under the same paths. Proxmox VE does not do that for you.',
       noGateway: 'Without a gateway the guest reaches only its own network, not the internet.',
       pciVm:
         'No live migration: shut the VM down to move it. Through the mapping it can start on every server that has such a card, also by HA. Only some NVIDIA cards can move while running (experimental).',
       usbVm:
         'No live migration: shut the VM down to move it. Through the mapping it can start on every server that has such a stick, also by HA.',
       folderCluster:
-        'No live migration and no snapshots while the folder is attached. The VM can start on another server if the folder has the same contents there, for example from a NAS.',
-      folderSingle: 'No snapshots and no hibernation while the folder is attached.',
+        'No live migration and no snapshots while a folder is attached. The VM can start on another server if its folders have the same contents there, for example from a NAS.',
+      folderSingle: 'No snapshots and no hibernation while a folder is attached.',
       deviceContainer:
         'The container only starts on servers that have this device under the same name.',
       haLocal: (storage: string) =>
@@ -362,7 +369,7 @@ export const guests = {
     dialout: 'group 20 is dialout',
     usbFind: 'the ID looks like 10c4:ea60',
     mapUsb: 'once: the mapping; leave out servers without such a stick',
-    mapFolder: 'once: the mapping; the folder must exist',
+    mapFolder: 'once: the mapping, as the folder’s name in the cluster; the folder must exist',
     everyServer: 'on every server',
     virtiofsd: 'the service behind shared folders',
   },

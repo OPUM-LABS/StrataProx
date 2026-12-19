@@ -238,26 +238,22 @@ export function guideApplies(section: GuideSectionId, kind: GuestKind): boolean 
   return section === 'windows' ? kind === 'windows' : kind !== 'container';
 }
 
-/**
- * `igpu` and `nvidia` share the card with the host; `pci` gives a whole card to one VM;
- * `folder` shows a directory of the host in a VM (virtiofs) or a container (bind mount).
- */
-export type GuestDevice = 'none' | 'igpu' | 'nvidia' | 'pci' | 'usb' | 'folder';
+/** `igpu` and `nvidia` share the card with the host; `pci` gives a whole card to one VM. */
+export type GuestDevice = 'none' | 'igpu' | 'nvidia' | 'pci' | 'usb';
 export const devicesFor = (kind: GuestKind): readonly GuestDevice[] =>
-  kind === 'container'
-    ? ['none', 'igpu', 'nvidia', 'usb', 'folder']
-    : ['none', 'pci', 'usb', 'folder'];
+  kind === 'container' ? ['none', 'igpu', 'nvidia', 'usb'] : ['none', 'pci', 'usb'];
 
 export const DEVICE_DOCS: Record<Exclude<GuestDevice, 'none'>, string> = {
   igpu: `${PCT}#pct_options`,
   nvidia: `${PCT}#pct_options`,
   pci: `${QM}#qm_pci_passthrough`,
   usb: `${QM}#qm_usb_passthrough`,
-  folder: `${QM}#qm_virtiofs`,
 };
+export const VIRTIOFS_DOC = `${QM}#qm_virtiofs`;
 export const BIND_DOC = `${PCT}#_bind_mount_points`;
 export const MAPPING_DOC = `${QM}#resource_mapping`;
 
+/** A folder of the host in a VM (virtiofs) or a container (bind mount). */
 export interface SharedFolder {
   /** On the host and in the guest. */
   host: string;
@@ -271,34 +267,6 @@ export const DEFAULT_FOLDER: SharedFolder = {
   nested: false,
 };
 
-/**
- * Bind mount for a container. A mount point (`mp0`) is a plain bind without the mounts below
- * the folder; those need `rbind`, which only a raw LXC entry offers. `shared=1` lets the
- * container migrate, and without `replicate=0` a replication job fails on the bind mount.
- */
-function containerFolder(
-  id: number,
-  { host, guest, nested }: SharedFolder,
-  cluster: boolean,
-  t: (typeof MESSAGES)['en']['guests']['comments'],
-): string[] {
-  const where = cluster ? t.everyServer : t.onHost;
-  if (!nested)
-    return [
-      `ls ${host}   # ${where}: ${t.folderThere}`,
-      `pct set ${id} --mp0 ${host},mp=${guest}${cluster ? ',shared=1,replicate=0' : ''}`,
-      `pct reboot ${id}`,
-    ];
-  const conf = `/etc/pve/lxc/${id}.conf`;
-  return [
-    `ls ${host}/* > /dev/null; findmnt -R ${host}   # ${where}: ${t.allMounts}`,
-    `# ${t.entryFirst}`,
-    `{ echo 'lxc.mount.entry: ${host} ${guest.slice(1)} none rbind,create=dir 0 0'; cat ${conf}; } > /root/${id}.conf`,
-    `cp /root/${id}.conf ${conf}`,
-    `pct reboot ${id}`,
-  ];
-}
-
 /** Creates a cluster-wide mapping: one name, and what it stands for on each server. */
 const mapping = (type: 'usb' | 'dir', id: string, nodes: readonly string[], what: string) =>
   [
@@ -310,11 +278,7 @@ const mapping = (type: 'usb' | 'dir', id: string, nodes: readonly string[], what
 export function deviceCommands(
   device: Exclude<GuestDevice, 'none'>,
   id: number,
-  {
-    container,
-    nodes,
-    folder = DEFAULT_FOLDER,
-  }: { container: boolean; nodes: readonly string[]; folder?: SharedFolder },
+  { container, nodes }: { container: boolean; nodes: readonly string[] },
   locale: Locale = 'en',
 ): string[] {
   const t = MESSAGES[locale].guests.comments;
@@ -363,15 +327,86 @@ export function deviceCommands(
             `qm set ${id} --usb0 mapping=usb-stick`,
           ]
         : [`lsusb   # ${t.usbFind}`, `qm set ${id} --usb0 'host=<VENDOR:PRODUCT>'`];
-    case 'folder':
-      if (container) return containerFolder(id, folder, cluster, t);
-      return [
-        `apt-get install -y virtiofsd   # ${cluster ? t.everyServer : t.virtiofsd}`,
-        `# ${t.mapFolder}`,
-        mapping('dir', 'media', nodes, `path=${folder.host}`),
-        `qm set ${id} --virtiofs0 dirid=media`,
-      ];
   }
+}
+
+// ------------------------------------------------------------------- shared folders
+
+/** Proxmox VE has `virtiofs0` to `virtiofs9`. */
+export const MAX_FOLDERS = 10;
+
+/** Name of each folder's mapping, from the last part of its path; also its tag in the VM. */
+export function folderTags(folders: readonly SharedFolder[]): string[] {
+  const tags: string[] = [];
+  for (const { host } of folders) {
+    const last = host
+      .split('/')
+      .at(-1)!
+      .replace(/[^A-Za-z0-9_-]/g, '-');
+    const base = /^[A-Za-z]./.test(last) ? last : `dir-${last}`;
+    let tag = base;
+    for (let n = 2; tags.includes(tag); n++) tag = `${base}-${n}`;
+    tags.push(tag);
+  }
+  return tags;
+}
+
+/** Commands that show folders of the host in guest `id`. */
+export function folderCommands(
+  folders: readonly SharedFolder[],
+  id: number,
+  { container, nodes }: { container: boolean; nodes: readonly string[] },
+  locale: Locale = 'en',
+): string[] {
+  const t = MESSAGES[locale].guests.comments;
+  const cluster = nodes.length > 1;
+  const where = cluster ? t.everyServer : t.onHost;
+  if (!container) {
+    const tags = folderTags(folders);
+    return [
+      `apt-get install -y virtiofsd   # ${cluster ? t.everyServer : t.virtiofsd}`,
+      `# ${t.mapFolder}`,
+      ...folders.map((f, i) => mapping('dir', tags[i]!, nodes, `path=${f.host}`)),
+      [`qm set ${id}`, ...tags.map((tag, i) => `--virtiofs${i} dirid=${tag}`)].join(
+        folders.length > 1 ? ' \\\n  ' : ' ',
+      ),
+    ];
+  }
+  // A mount point (`mp0`) is a plain bind without the mounts below the folder; those need
+  // `rbind`, which only a raw LXC entry offers. `shared=1` lets the container migrate, and
+  // without `replicate=0` a replication job fails on the bind mount.
+  const points = folders.filter((f) => !f.nested);
+  const entries = folders.filter((f) => f.nested);
+  const conf = `/etc/pve/lxc/${id}.conf`;
+  const options = cluster ? ',shared=1,replicate=0' : '';
+  return [
+    ...points.map((f) => `ls ${f.host}   # ${where}: ${t.folderThere}`),
+    ...entries.map(
+      (f) => `ls ${f.host}/* > /dev/null; findmnt -R ${f.host}   # ${where}: ${t.allMounts}`,
+    ),
+    ...(points.length > 0
+      ? [
+          [
+            `pct set ${id}`,
+            ...points.map((f, i) => `--mp${i} ${f.host},mp=${f.guest}${options}`),
+          ].join(points.length > 1 ? ' \\\n  ' : ' '),
+        ]
+      : []),
+    ...(entries.length > 0
+      ? [
+          `# ${t.entryFirst}`,
+          '{',
+          ...entries.map(
+            (f) =>
+              `  echo 'lxc.mount.entry: ${f.host} ${f.guest.slice(1)} none rbind,create=dir 0 0'`,
+          ),
+          `  cat ${conf}`,
+          `} > /root/${id}.conf`,
+          `cp /root/${id}.conf ${conf}`,
+        ]
+      : []),
+    `pct reboot ${id}`,
+  ];
 }
 
 // ------------------------------------------------------------------- the commands
@@ -392,8 +427,7 @@ export interface GuestSpec {
   onboot: boolean;
   ha: boolean;
   device: GuestDevice;
-  /** For the device `folder`. */
-  folder: SharedFolder;
+  folders: readonly SharedFolder[];
 }
 
 export const GUEST_DEFAULTS: Record<
@@ -532,8 +566,15 @@ export function guestCommands(
   if (device !== 'none')
     out.push(
       '',
-      `# ${device === 'folder' && container ? t.devices.containerFolder.title : t.devices.kinds[device].title}`,
-      ...deviceCommands(device, id, { container, nodes, folder: spec.folder }, locale),
+      `# ${t.devices.kinds[device].title}`,
+      ...deviceCommands(device, id, { container, nodes }, locale),
+    );
+  const { folders } = spec;
+  if (folders.length > 0)
+    out.push(
+      '',
+      `# ${t.builder.folders.title}`,
+      ...folderCommands(folders, id, { container, nodes }, locale),
     );
   if (!container) out.push('', `qm start ${id}`);
   const ha = spec.ha && cluster;
@@ -546,26 +587,30 @@ export function guestCommands(
   const w = t.builder.warnings;
   const warnings = [
     ...((kind === 'cloud' || container) && spec.address && !gateway ? [w.noGateway] : []),
-    ...(device !== 'none' && device !== 'folder' && cluster
+    ...(device !== 'none' && cluster
       ? [container ? w.deviceContainer : device === 'usb' ? w.usbVm : w.pciVm]
       : []),
-    ...(device === 'folder' && !container ? [cluster ? w.folderCluster : w.folderSingle] : []),
-    ...(device === 'folder' && container
-      ? [spec.folder.nested ? w.entry : w.mountPoint, ...(cluster ? [w.mountEverywhere] : [])]
-      : []),
+    ...(folders.length > 0 && !container ? [cluster ? w.folderCluster : w.folderSingle] : []),
+    ...(container && folders.some((f) => !f.nested) ? [w.mountPoint] : []),
+    ...(container && folders.some((f) => f.nested) ? [w.entry] : []),
+    ...(container && cluster && folders.length > 0 ? [w.mountEverywhere] : []),
     ...(ha && local(storage) ? [w.haLocal(store)] : []),
     ...(ha && storage?.kind === 'zfs-replication' ? [w.haReplication] : []),
     ...(kind === 'windows' && (spec.memoryGb < 4 || spec.diskGb < 64) ? [w.windowsSize] : []),
     ...(device === 'pci' && !config.backup.features.gpuPassthrough ? [w.iommu] : []),
   ];
   const after = [...t.builder.after[kind]];
-  if (device === 'folder')
+  if (folders.length > 0)
     after.push(
-      kind === 'windows'
-        ? t.builder.mountWindows
-        : container
-          ? t.builder.checkFolder(spec.folder.guest)
-          : t.builder.mountLinux(spec.folder.guest),
+      ...(container
+        ? [t.builder.checkFolder(folders.map((f) => f.guest).join(' '))]
+        : kind === 'windows'
+          ? [
+              folders.length > 1
+                ? t.builder.severalWindows(folderTags(folders).join(', '))
+                : t.builder.mountWindows,
+            ]
+          : folderTags(folders).map((tag, i) => t.builder.mountLinux(tag, folders[i]!.guest))),
     );
   return { code: out.join('\n'), after, warnings };
 }

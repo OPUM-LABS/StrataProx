@@ -147,6 +147,7 @@ const FIXED: Record<string, string> = {
   'Enter an IPv4 address': 'IPv4-Adresse eingeben',
   'Enter an IPv4 address with prefix, e.g. 10.10.100.20/24':
     'IPv4-Adresse mit Präfix eingeben, z. B. 10.10.100.20/24',
+  'Another folder already uses this path': 'Diesen Pfad nutzt schon ein anderer Ordner',
   'Enter a path without spaces, e.g. /mnt/media':
     'Pfad ohne Leerzeichen eingeben, z. B. /mnt/media',
   'Never share a system folder; use one of its own, e.g. /mnt/bindmounts/media':

@@ -223,17 +223,17 @@ export const guests: Translation<typeof en> = {
         effect:
           'Keine Live-Migration. Mit einem Mapping kann eine VM auf einem anderen Server mit einem gleichen Stick starten. Ein Zigbee-Netz bleibt aber bei seinem eigenen Stick: Nimm für HA besser einen Koordinator im Netzwerk.',
       },
-      folder: {
-        title: 'Geteilter Ordner für eine VM (virtiofs)',
-        text: 'Zeigt einen Ordner des Hosts in einer VM, ohne Netzwerkfreigabe. Ab Proxmox VE 8.4, immer über ein Directory Mapping. Unter Linux hängst du ihn mit `mount -t virtiofs media /mnt/media` ein. Windows braucht WinFsp und den VirtIO-FS-Dienst aus den Gast-Werkzeugen.',
-        effect:
-          'Keine Live-Migration, keine Snapshots und kein Ruhezustand, solange der Ordner verbunden ist. Die VM kann auf einem anderen Server starten, aber das Mapping kopiert keine Dateien: Der Ordner muss dort denselben Inhalt haben, etwa von einem NAS. Seine Dateien sind nicht im Backup der VM. Muss die VM im laufenden Betrieb wechseln, hänge stattdessen in ihr eine NFS- oder SMB-Freigabe ein.',
-      },
     },
     mapping: {
       title: 'Resource Mappings: ein Name auf jedem Server',
       text: 'Ein Mapping gibt einem Gerät oder Ordner einen Namen im ganzen Cluster und hält fest, was das auf jedem Server ist. Die VM nutzt den Namen, du kannst sie also herunterfahren und auf einem anderen Server starten, und HA nimmt dort das richtige Gerät. Du findest sie unter Rechenzentrum → Resource Mappings. Sie gelten für VMs, nicht für Container.',
       live: 'Ein Mapping allein macht keine Live-Migration möglich: Eine laufende VM mit einem Gerät oder Ordner des Hosts bleibt auf ihrem Server.',
+    },
+    vmFolder: {
+      title: 'Geteilter Ordner für eine VM (virtiofs)',
+      text: 'Zeigt einen Ordner des Hosts in einer VM, ohne Netzwerkfreigabe. Ab Proxmox VE 8.4, immer über ein Directory Mapping. Unter Linux hängst du ihn mit `mount -t virtiofs media /mnt/media` ein. Windows braucht WinFsp und den VirtIO-FS-Dienst aus den Gast-Werkzeugen.',
+      effect:
+        'Keine Live-Migration, keine Snapshots und kein Ruhezustand, solange der Ordner verbunden ist. Die VM kann auf einem anderen Server starten, aber das Mapping kopiert keine Dateien: Der Ordner muss dort denselben Inhalt haben, etwa von einem NAS. Seine Dateien sind nicht im Backup der VM. Muss die VM im laufenden Betrieb wechseln, hänge stattdessen in ihr eine NFS- oder SMB-Freigabe ein.',
     },
     containerFolder: {
       title: 'Geteilter Ordner für einen Container (Bind-Mount)',
@@ -278,20 +278,27 @@ export const guests: Translation<typeof en> = {
       onboot: 'Beim Booten starten',
       ha: 'Bei einem Ausfall auf einem anderen Server neu starten (HA)',
     },
+    folders: {
+      title: 'Geteilte Ordner',
+      hint: 'Ordner des Hosts, die auch der Gast sieht, etwa eine eingehängte NAS-Freigabe.',
+      add: 'Ordner hinzufügen',
+      remove: (path) => `${path} entfernen`,
+    },
     device: {
       none: 'Keines',
       igpu: 'Intel-/AMD-Grafik',
       nvidia: 'NVIDIA',
       pci: 'Ganze Grafikkarte',
       usb: 'USB-Stick',
-      folder: 'Geteilter Ordner',
     },
-    mountLinux: (path) =>
-      `Den Ordner einhängen: mkdir -p ${path} && mount -t virtiofs media ${path}. Damit er nach einem Neustart bleibt, diese Zeile in /etc/fstab eintragen: media ${path} virtiofs rw,relatime 0 0`,
-    checkFolder: (path) =>
-      `Prüfen, ob alles da ist: ls ${path}. Wird der Zugriff verweigert, hilft „Permission denied“ unter Container.`,
+    mountLinux: (tag, path) =>
+      `Den Ordner einhängen: mkdir -p ${path} && mount -t virtiofs ${tag} ${path}. Damit er nach einem Neustart bleibt, diese Zeile in /etc/fstab eintragen: ${tag} ${path} virtiofs rw,relatime 0 0`,
+    checkFolder: (paths) =>
+      `Prüfen, ob alles da ist: ls ${paths}. Wird der Zugriff verweigert, hilft „Permission denied“ unter Container.`,
     mountWindows:
       'Für den Ordner WinFsp installieren und den Dienst „VirtIO-FS Service“ starten. Der Ordner erscheint dann als Laufwerk.',
+    severalWindows: (tags) =>
+      `Für mehrere Ordner WinFsp installieren und den Dienst „VirtIO-FS Service“ gestoppt lassen: Er zeigt nur einen. Stattdessen mit dem WinFsp-Launcher je Ordner eine Instanz starten, wie es die Dokumentation von virtio-win beschreibt. Die Mount-Tags sind: ${tags}.`,
     commands: 'Befehle',
     afterTitle: 'Danach, im Gast',
     after: {
@@ -316,19 +323,19 @@ export const guests: Translation<typeof en> = {
     },
     warnings: {
       mountPoint:
-        'Die Dateien im Ordner sind nicht im Backup des Containers, und der Container kann keine Snapshots haben.',
+        'Die Dateien in geteilten Ordnern sind nicht im Backup des Containers, und der Container kann keine Snapshots haben.',
       entry:
-        'Proxmox VE kennt diesen Mount nicht: Die Weboberfläche zeigt ihn nicht, vor einem Umzug prüft ihn nichts, und seine Dateien sind nicht im Backup. Was erst nach dem Start des Containers eingehängt wird, kann darin fehlen; starte den Container dann neu.',
+        'Proxmox VE kennt einen Mount mit weiteren Dateisystemen darunter nicht: Die Weboberfläche zeigt ihn nicht, vor einem Umzug prüft ihn nichts, und seine Dateien sind nicht im Backup. Was erst nach dem Start des Containers eingehängt wird, kann darin fehlen; starte den Container dann neu.',
       mountEverywhere:
-        'Hänge den Ordner auf jedem Server, auf dem der Container laufen darf, unter demselben Pfad ein. Proxmox VE macht das nicht für dich.',
+        'Hänge die Ordner auf jedem Server, auf dem der Container laufen darf, unter denselben Pfaden ein. Proxmox VE macht das nicht für dich.',
       noGateway: 'Ohne Gateway erreicht der Gast nur sein eigenes Netz, nicht das Internet.',
       pciVm:
         'Keine Live-Migration: Fahr die VM herunter, um sie zu verschieben. Über das Mapping kann sie auf jedem Server mit so einer Karte starten, auch durch HA. Nur manche NVIDIA-Karten können im laufenden Betrieb wechseln (experimentell).',
       usbVm:
         'Keine Live-Migration: Fahr die VM herunter, um sie zu verschieben. Über das Mapping kann sie auf jedem Server mit so einem Stick starten, auch durch HA.',
       folderCluster:
-        'Keine Live-Migration und keine Snapshots, solange der Ordner verbunden ist. Die VM kann auf einem anderen Server starten, wenn der Ordner dort denselben Inhalt hat, etwa von einem NAS.',
-      folderSingle: 'Keine Snapshots und kein Ruhezustand, solange der Ordner verbunden ist.',
+        'Keine Live-Migration und keine Snapshots, solange ein Ordner verbunden ist. Die VM kann auf einem anderen Server starten, wenn ihre Ordner dort denselben Inhalt haben, etwa von einem NAS.',
+      folderSingle: 'Keine Snapshots und kein Ruhezustand, solange ein Ordner verbunden ist.',
       deviceContainer:
         'Der Container startet nur auf Servern, die dieses Gerät unter demselben Namen haben.',
       haLocal: (storage) =>
@@ -365,7 +372,7 @@ export const guests: Translation<typeof en> = {
     dialout: 'Gruppe 20 ist dialout',
     usbFind: 'die ID sieht aus wie 10c4:ea60',
     mapUsb: 'einmal: das Mapping; Server ohne so einen Stick weglassen',
-    mapFolder: 'einmal: das Mapping; der Ordner muss existieren',
+    mapFolder: 'einmal: das Mapping, der Name des Ordners im Cluster; der Ordner muss existieren',
     everyServer: 'auf jedem Server',
     virtiofsd: 'der Dienst hinter geteilten Ordnern',
   },
