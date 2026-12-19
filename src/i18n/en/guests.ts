@@ -2,8 +2,19 @@
 export const guests = {
   title: 'VMs & containers',
   intro:
-    'What to choose, which settings matter, and commands that create a guest on the storage and networks of this plan.',
-  chaptersNav: 'Sections of this page',
+    'The VMs and containers of this project: choose one on the left, or create a new one. The guide below helps with the settings.',
+  rail: {
+    guests: 'Guests',
+    all: 'All guests',
+    vm: 'VM',
+    container: 'CT',
+    guide: 'Guide',
+    state: {
+      created: 'On the servers',
+      different: 'On the servers, with differences',
+      missing: 'Not found on the servers',
+    },
+  },
   docs: 'Docs',
   decide: {
     title: 'VM or container?',
@@ -149,7 +160,7 @@ export const guests = {
       },
       nested: {
         title: 'Datasets of the share are empty in the container',
-        text: 'A mount point passes on one file system only. If the share contains more of them, such as the child datasets of a TrueNAS share, there are two ways. A few fixed datasets: one mount point each (`mp0`, `mp1`, …), so Proxmox VE still shows and checks them. Many or changing ones: a single `lxc.mount.entry` with `rbind` in the container’s configuration. “Create a guest” writes both.',
+        text: 'A mount point passes on one file system only. If the share contains more of them, such as the child datasets of a TrueNAS share, there are two ways. A few fixed datasets: one mount point each (`mp0`, `mp1`, …), so Proxmox VE still shows and checks them. Many or changing ones: a single `lxc.mount.entry` with `rbind` in the container’s configuration. The commands of each guest use the right one.',
       },
       migration: {
         title: 'Moving means a restart',
@@ -242,13 +253,24 @@ export const guests = {
         'If further file systems are mounted below the folder, such as the datasets of a TrueNAS share, a mount point leaves them empty. This entry in the container’s configuration includes them. Proxmox VE does not show or check it:',
     },
     examples:
-      'The commands use VM 100 and container 200 as examples. “Create a guest” above puts in your own number.',
+      'The commands use VM 100 and container 200 as examples. The page of each guest has its own commands.',
   },
   builder: {
-    title: 'Create a guest',
-    question: 'What do you want to create?',
+    settings: 'Settings',
+    extras: 'Devices and shared folders',
+    kind: 'Kind of guest',
     intro:
-      'Run the commands on one of the servers. Add the guest to the project to find it again in the list below and in the documentation.',
+      'Run the commands on one of the servers to create the guest. Then read the servers under “All guests”, and the app shows here what to run after a change.',
+    autosave: 'changes are saved automatically',
+    copy: 'Copy',
+    remove: 'Remove',
+    notKnown: 'Not known',
+    adoptedText:
+      'Choose the kind, storage and network, and fill in the rest. Until then, the documentation shows these details as not known.',
+    adoptedDone: 'Details are complete',
+    idFixed: 'Proxmox VE cannot change the ID of an existing guest.',
+    idInvalid: 'Enter a number from 100 to 999999999',
+    idTaken: (id: number, name: string) => `${name} already has the ID ${id}`,
     kinds: {
       linux: { label: 'Linux VM', description: 'From an installation ISO.' },
       cloud: {
@@ -280,15 +302,6 @@ export const guests = {
       folderNested: 'Further file systems are mounted below it (e.g. TrueNAS datasets)',
       onboot: 'Start at boot',
       ha: 'Restart on another server if one fails (HA)',
-    },
-    save: {
-      add: 'Add to project',
-      update: 'Save changes',
-      another: 'Create another',
-      saved: 'Saved in the project.',
-      unsaved: 'Changes not saved yet.',
-      idTaken: (id: number, name: string) =>
-        `${name} in this project already has the ID ${id}. Choose another one.`,
     },
     folders: {
       title: 'Shared folders',
@@ -361,9 +374,11 @@ export const guests = {
   },
   list: {
     title: 'Guests of this project',
+    createVm: 'Create VM',
+    createContainer: 'Create container',
     intro: (tag: string) =>
-      `What you have added to the project. The commands give every guest the tag “${tag}”, so you find it in the Proxmox VE interface too.`,
-    empty: 'No guests yet. Fill in “Create a guest” and choose “Add to project”.',
+      `All VMs and containers saved in the project. The commands give every guest the tag “${tag}”, so you find it in the Proxmox VE interface too.`,
+    empty: 'No guests yet. Create the first one, or take over existing ones below.',
     system: {
       linux: 'Linux VM',
       cloud: 'Linux VM',
@@ -376,12 +391,11 @@ export const guests = {
     total: (count: number) => `${count} ${count === 1 ? 'guest' : 'guests'}`,
     planned: (vcpu: number, memory: string) =>
       `Planned in the wizard: ${[vcpu ? `${vcpu} cores` : '', memory ? `${memory} GB memory` : ''].filter(Boolean).join(' · ')}.`,
-    edit: (name: string) => `Edit ${name}`,
     copy: (name: string) => `Copy ${name}`,
     remove: (name: string) => `Remove ${name}`,
     removeConfirm: (name: string) =>
       `Remove “${name}” from the project? The guest on the servers stays as it is.`,
-    adopted: 'Taken over from a server. Edit it to add what is missing.',
+    adopted: 'Taken over from a server: some details are missing.',
     problems: {
       name: (id: number) => `Guest ${id} has the same name.`,
       address: (ip: string, name: string) => `${name} already uses the address ${ip}.`,
@@ -421,8 +435,23 @@ export const guests = {
         `Pool: ${plan || 'none'} in the project, ${real || 'none'} on the server.`,
     },
     tag: (command: string) => `The tag is missing. Add it with: ${command}`,
-    idOnServer: (id: number, name: string) =>
-      `The ID ${id} is already used on the servers: ${name}.`,
+  },
+  change: {
+    title: 'Change on the servers',
+    intro:
+      'This guest exists already. These commands bring it to what the project says, as of the last read of the servers.',
+    nothing: 'Nothing to run: as last read, the guest matches the project.',
+    notCompared:
+      'A read does not tell the storage, network, IP address, start at boot, HA, devices and shared folders. If you change one of these, change it on the server too.',
+    all: 'All commands, as for a new guest',
+    restart: 'takes effect after a shutdown and start of the VM',
+    whichDisk: 'the boot disk; if it is not scsi0, change the next line',
+    partition:
+      'After the disk has grown, enlarge the partition and file system inside the VM too. Cloud images do that at the next start.',
+    noShrink:
+      'The disk on the server is larger than in the project. Shrinking it would destroy data, so there is no command for it. Enter the real size here.',
+    otherGuest: (name: string) =>
+      `On the servers this ID belongs to “${name}”. The commands rename that guest. If it is another one, choose a different ID here instead.`,
   },
   comments: {
     onHost: 'on the host',

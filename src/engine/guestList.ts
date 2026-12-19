@@ -3,7 +3,13 @@ import type { Locale } from '../i18n/types.ts';
 import type { Guest, GuestKind } from '../model/guests.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { addressList } from './addressPlan.ts';
-import { GUEST_DEFAULTS, guestNetworks, guestStorages, TEMPLATE_ID } from './guestGuide.ts';
+import {
+  devicesFor,
+  GUEST_DEFAULTS,
+  guestNetworks,
+  guestStorages,
+  TEMPLATE_ID,
+} from './guestGuide.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 
 /** The guests saved in the project (PLAN.md v1.27): free IDs, totals and what collides. Pure. */
@@ -49,6 +55,66 @@ export function newGuest(
     device: 'none',
     folders: [],
     adopted: false,
+  };
+}
+
+/** Puts a new guest on the plan's first storage and network. */
+export function placeGuest(guest: Guest, config: ProjectConfig, plan: NetworkPlan): Guest {
+  return {
+    ...guest,
+    storage: guestStorages(config, guest.kind === 'container')[0]?.id ?? '',
+    network: guestNetworks(config, plan)[0]?.id ?? '',
+  };
+}
+
+/** A copy under a free ID and name; two guests cannot have the same address. */
+export function copyGuest(
+  guest: Guest,
+  guests: readonly Guest[],
+  liveIds: readonly number[] = [],
+): Guest {
+  return {
+    ...guest,
+    id: nextGuestId([...guests.map((g) => g.id), ...liveIds], guest.kind),
+    name: freeGuestName(guest.name, guests),
+    address: '',
+    gateway: '',
+  };
+}
+
+/**
+ * Another kind of guest: what still had the old kind's default gets the new one's, and what
+ * the new kind cannot have goes.
+ */
+export function changeKind(
+  guest: Guest,
+  kind: GuestKind,
+  guests: readonly Guest[],
+  config: ProjectConfig,
+): Guest {
+  const was = GUEST_DEFAULTS[guest.kind];
+  const now = GUEST_DEFAULTS[kind];
+  const size = (key: 'cores' | 'memoryGb' | 'diskGb') =>
+    guest[key] === was[key] ? now[key] : guest[key];
+  const untouched = guest.name.replace(/-\d+$/, '') === was.name;
+  const storages = guestStorages(config, kind === 'container');
+  return {
+    ...guest,
+    kind,
+    name: untouched
+      ? freeGuestName(
+          now.name,
+          guests.filter((g) => g.id !== guest.id),
+        )
+      : guest.name,
+    cores: size('cores'),
+    memoryGb: size('memoryGb'),
+    diskGb: size('diskGb'),
+    storage:
+      guest.storage === '' || storages.some((s) => s.id === guest.storage)
+        ? guest.storage
+        : (storages[0]?.id ?? ''),
+    device: devicesFor(kind).includes(guest.device) ? guest.device : 'none',
   };
 }
 

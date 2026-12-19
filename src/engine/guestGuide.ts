@@ -421,6 +421,10 @@ export const GUEST_DEFAULTS: Record<
 export const TEMPLATE_ID = 9000;
 const CLOUD_IMAGE = 'debian-13-generic-amd64.qcow2';
 
+/** Creates a pool unless it is there. */
+export const ensurePool = (pool: string): string =>
+  `pveum pool list --output-format json | grep -Eq '"poolid" ?: ?"${pool.replaceAll('.', '[.]')}"' || pveum pool add ${pool}`;
+
 export interface GuestCommands {
   code: string;
   /** What is left to do inside the guest, in order. */
@@ -468,12 +472,7 @@ export function guestCommands(
   // A whole graphics card works best with UEFI and q35.
   const uefi = [`--machine q35 --bios ovmf --efidisk0 ${store}:1,efitype=4m,pre-enrolled-keys=1`];
 
-  if (spec.pool)
-    out.push(
-      `# ${c.poolOnce}`,
-      `pveum pool list --output-format json | grep -Eq '"poolid" ?: ?"${spec.pool.replaceAll('.', '[.]')}"' || pveum pool add ${spec.pool}`,
-      '',
-    );
+  if (spec.pool) out.push(`# ${c.poolOnce}`, ensurePool(spec.pool), '');
   switch (kind) {
     case 'linux':
       out.push(

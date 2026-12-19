@@ -15,92 +15,82 @@ import {
   type GuestNeed,
   type GuideSection,
 } from '../../engine/guestGuide.ts';
-import { liveGuests } from '../../engine/guestCompare.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import type { Guest, GuestKind } from '../../model/guests.ts';
-import { goToSection, setFolded } from '../../lib/sections.ts';
-import { projectStore, useProject } from '../../store/projectStore.ts';
+import { useRoute } from '../../lib/hashNav.ts';
+import { useProject } from '../../store/projectStore.ts';
 import { Commands } from '../ui/Commands.tsx';
 import { FoldAll } from '../ui/FoldAll.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
-import { freeGuestName, newGuest, nextGuestId } from '../../engine/guestList.ts';
-import { GuestBuilder, type GuestStart } from './GuestBuilder.tsx';
+import { GuestEditor } from './GuestEditor.tsx';
 import { GuestList } from './GuestList.tsx';
 import { GuestServerCheck } from './GuestServerCheck.tsx';
 
-/** “VMs & containers” (PLAN.md v1.26): what to choose, why, and the commands for a new guest. */
+/**
+ * “VMs & containers” (PLAN.md v1.28): the guest chosen in the list on the left, or all of
+ * them; below, the guide, with the parts open that matter for this guest.
+ */
 export function GuestsView() {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
+  const guests = useProject((s) => s.guests);
+  const [route] = useRoute();
   const locale = useLocale();
   const t = useT().guests;
   const guide = useMemo(() => guestGuide(config, servers, locale), [config, servers, locale]);
-  const [kind, setKind] = useState<GuestKind>('linux');
-  const live = useMemo(() => liveGuests(servers, allNodes(config).length), [servers, config]);
-  const liveIds = live?.guests.map((g) => g.id) ?? [];
-  const pickKind = (next: GuestKind) => {
-    setKind(next);
-    // The new choice decides again; what was folded or opened by hand before is forgotten.
-    setFolded(
-      guide.map((s) => `guests-${s.id}`),
-      null,
-    );
-  };
-  // A new key starts the form afresh with another guest.
-  const [form, setForm] = useState<GuestStart & { key: number }>(() => ({
-    key: 0,
-    guest: newGuest('linux', projectStore.getState().guests, liveIds),
-    saved: null,
-  }));
-  const open = (guest: Guest, saved: number | null) => {
-    setForm((f) => ({ key: f.key + 1, guest, saved }));
-    if (guest.kind !== kind) pickKind(guest.kind);
-    goToSection('guests-builder');
-  };
-  const copy = (guest: Guest) => {
-    const { guests } = projectStore.getState();
-    const id = nextGuestId([...guests.map((g) => g.id), ...liveIds], guest.kind);
-    // Two guests cannot have the same address.
-    open({ ...guest, id, name: freeGuestName(guest.name, guests), address: '', gateway: '' }, null);
-  };
+  const guest = route.view === 'guests' ? guests.find((g) => g.id === route.guest) : undefined;
   const part = (id: GuideSection['id']) => (
-    <Guide section={guide.find((s) => s.id === id)!} startsFolded={!guideApplies(id, kind)} />
+    <Guide
+      section={guide.find((s) => s.id === id)!}
+      startsFolded={!guest || !guideApplies(id, guest.kind)}
+    />
   );
   return (
     <div className="flex flex-col gap-5">
-      <header>
-        <p className="font-mono text-xs text-accent-700 dark:text-accent-400">{config.meta.name}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t.intro}</p>
-      </header>
-      <FoldAll />
-      <Decide />
-      <GuestBuilder
-        key={form.key}
-        start={form}
-        live={live?.guests ?? []}
-        onKind={pickKind}
-        onNew={() => open(newGuest(kind, projectStore.getState().guests, liveIds), null)}
-      />
-      <GuestList live={live} onEdit={(g) => open(g, g.id)} onCopy={copy} />
-      <GuestServerCheck live={live} />
+      {guest ? (
+        <GuestEditor key={guest.id} guest={guest} />
+      ) : (
+        <>
+          <header>
+            <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
+              {config.meta.name}
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t.title}</h1>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t.intro}</p>
+          </header>
+          <GuestList />
+          <GuestServerCheck />
+        </>
+      )}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">{t.rail.guide}</h2>
+        <FoldAll />
+      </div>
+      <Decide startsFolded={guests.length > 0} />
       {part('vm')}
       {part('windows')}
       {part('container')}
-      <Devices nodes={allNodes(config).map((n) => n.hostname)} />
+      <Devices
+        nodes={allNodes(config).map((n) => n.hostname)}
+        startsFolded={!guest || (guest.device === 'none' && guest.folders.length === 0)}
+      />
       {part('mistakes')}
     </div>
   );
 }
 
-function Decide() {
+function Decide({ startsFolded }: { startsFolded: boolean }) {
   const t = useT().guests.decide;
   const [needs, setNeeds] = useState<GuestNeed[]>([]);
   const { choice, because, against } = decideGuest(needs);
   return (
-    <FormSection id="guests-decide" title={t.title} question={t.question}>
+    <FormSection
+      id="guests-decide"
+      title={t.title}
+      question={t.question}
+      startsFolded={startsFolded}
+    >
       <div className="@container">
         <ul className="grid grid-cols-1 gap-x-6 gap-y-2.5 @lg:grid-cols-2">
           {GUEST_NEEDS.map((n) => (
@@ -164,7 +154,7 @@ function Guide({ section, startsFolded }: { section: GuideSection; startsFolded:
 
 const DEVICES = ['igpu', 'nvidia', 'pci', 'usb'] as const;
 
-function Devices({ nodes }: { nodes: string[] }) {
+function Devices({ nodes, startsFolded }: { nodes: string[]; startsFolded: boolean }) {
   const locale = useLocale();
   const t = useT().guests.devices;
   return (
@@ -173,6 +163,7 @@ function Devices({ nodes }: { nodes: string[] }) {
       title={t.title}
       question={t.question}
       description={`${t.intro} ${t.examples}`}
+      startsFolded={startsFolded}
     >
       {nodes.length > 1 && (
         <section className="flex flex-col gap-2">

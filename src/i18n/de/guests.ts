@@ -4,8 +4,19 @@ import type { Translation } from '../types.ts';
 export const guests: Translation<typeof en> = {
   title: 'VMs & Container',
   intro:
-    'Was du wählst, welche Einstellungen zählen, und Befehle, die einen Gast auf dem Speicher und in den Netzen dieses Plans anlegen.',
-  chaptersNav: 'Abschnitte dieser Seite',
+    'Die VMs und Container dieses Projekts: Wähle links einen Gast oder lege einen neuen an. Die Anleitung darunter hilft bei den Einstellungen.',
+  rail: {
+    guests: 'Gäste',
+    all: 'Alle Gäste',
+    vm: 'VM',
+    container: 'CT',
+    guide: 'Anleitung',
+    state: {
+      created: 'Auf den Servern',
+      different: 'Auf den Servern, mit Abweichungen',
+      missing: 'Auf den Servern nicht gefunden',
+    },
+  },
   docs: 'Doku',
   decide: {
     title: 'VM oder Container?',
@@ -151,7 +162,7 @@ export const guests: Translation<typeof en> = {
       },
       nested: {
         title: 'Datasets der Freigabe sind im Container leer',
-        text: 'Ein Mountpoint reicht nur ein Dateisystem weiter. Enthält die Freigabe weitere, etwa die untergeordneten Datasets einer TrueNAS-Freigabe, gibt es zwei Wege. Wenige feste Datasets: je ein Mountpoint (`mp0`, `mp1`, …), dann zeigt und prüft Proxmox VE sie weiterhin. Viele oder wechselnde: ein einziger `lxc.mount.entry` mit `rbind` in der Konfiguration des Containers. „Einen Gast anlegen“ schreibt beides.',
+        text: 'Ein Mountpoint reicht nur ein Dateisystem weiter. Enthält die Freigabe weitere, etwa die untergeordneten Datasets einer TrueNAS-Freigabe, gibt es zwei Wege. Wenige feste Datasets: je ein Mountpoint (`mp0`, `mp1`, …), dann zeigt und prüft Proxmox VE sie weiterhin. Viele oder wechselnde: ein einziger `lxc.mount.entry` mit `rbind` in der Konfiguration des Containers. Die Befehle jedes Gasts nehmen den passenden.',
       },
       migration: {
         title: 'Verschieben heisst neu starten',
@@ -244,13 +255,24 @@ export const guests: Translation<typeof en> = {
         'Sind unter dem Ordner weitere Dateisysteme eingehängt, etwa die Datasets einer TrueNAS-Freigabe, bleiben sie mit einem Mountpoint leer. Dieser Eintrag in der Konfiguration des Containers nimmt sie mit. Proxmox VE zeigt und prüft ihn nicht:',
     },
     examples:
-      'Die Befehle nehmen VM 100 und Container 200 als Beispiel. „Einen Gast anlegen“ weiter oben setzt deine eigene Nummer ein.',
+      'Die Befehle nehmen VM 100 und Container 200 als Beispiel. Die Seite jedes Gasts hat ihre eigenen Befehle.',
   },
   builder: {
-    title: 'Einen Gast anlegen',
-    question: 'Was möchtest du anlegen?',
+    settings: 'Einstellungen',
+    extras: 'Geräte und geteilte Ordner',
+    kind: 'Art des Gasts',
     intro:
-      'Führe die Befehle auf einem der Server aus. Nimm den Gast ins Projekt auf, dann findest du ihn in der Liste weiter unten und in der Dokumentation wieder.',
+      'Führe die Befehle auf einem der Server aus, um den Gast anzulegen. Lies danach unter „Alle Gäste“ die Server ein, dann zeigt die App hier, was nach einer Änderung auszuführen ist.',
+    autosave: 'Änderungen werden automatisch gespeichert',
+    copy: 'Kopieren',
+    remove: 'Entfernen',
+    notKnown: 'Nicht bekannt',
+    adoptedText:
+      'Wähle Art, Speicher und Netzwerk und ergänze den Rest. Bis dahin stehen diese Angaben in der Dokumentation als nicht bekannt.',
+    adoptedDone: 'Angaben sind vollständig',
+    idFixed: 'Proxmox VE kann die ID eines bestehenden Gasts nicht ändern.',
+    idInvalid: 'Eine Zahl von 100 bis 999999999 eingeben',
+    idTaken: (id, name) => `${name} hat schon die ID ${id}`,
     kinds: {
       linux: { label: 'Linux-VM', description: 'Von einem Installations-ISO.' },
       cloud: {
@@ -282,14 +304,6 @@ export const guests: Translation<typeof en> = {
       folderNested: 'Darunter sind weitere Dateisysteme eingehängt (z. B. TrueNAS-Datasets)',
       onboot: 'Beim Booten starten',
       ha: 'Bei einem Ausfall auf einem anderen Server neu starten (HA)',
-    },
-    save: {
-      add: 'Ins Projekt aufnehmen',
-      update: 'Änderungen speichern',
-      another: 'Weiteren anlegen',
-      saved: 'Im Projekt gespeichert.',
-      unsaved: 'Änderungen noch nicht gespeichert.',
-      idTaken: (id, name) => `${name} in diesem Projekt hat schon die ID ${id}. Wähle eine andere.`,
     },
     folders: {
       title: 'Geteilte Ordner',
@@ -362,9 +376,11 @@ export const guests: Translation<typeof en> = {
   },
   list: {
     title: 'Gäste dieses Projekts',
+    createVm: 'VM anlegen',
+    createContainer: 'Container anlegen',
     intro: (tag) =>
-      `Was du ins Projekt aufgenommen hast. Die Befehle geben jedem Gast den Tag „${tag}“, so findest du ihn auch in der Oberfläche von Proxmox VE.`,
-    empty: 'Noch keine Gäste. Fülle „Einen Gast anlegen“ aus und wähle „Ins Projekt aufnehmen“.',
+      `Alle VMs und Container, die im Projekt gespeichert sind. Die Befehle geben jedem Gast den Tag „${tag}“, so findest du ihn auch in der Oberfläche von Proxmox VE.`,
+    empty: 'Noch keine Gäste. Lege den ersten an oder übernimm weiter unten bestehende.',
     system: {
       linux: 'Linux-VM',
       cloud: 'Linux-VM',
@@ -377,12 +393,11 @@ export const guests: Translation<typeof en> = {
     total: (count) => `${count} ${count === 1 ? 'Gast' : 'Gäste'}`,
     planned: (vcpu, memory) =>
       `Im Assistenten geplant: ${[vcpu ? `${vcpu} Kerne` : '', memory ? `${memory} GB RAM` : ''].filter(Boolean).join(' · ')}.`,
-    edit: (name) => `${name} bearbeiten`,
     copy: (name) => `${name} kopieren`,
     remove: (name) => `${name} entfernen`,
     removeConfirm: (name) =>
       `„${name}“ aus dem Projekt entfernen? Der Gast auf den Servern bleibt, wie er ist.`,
-    adopted: 'Von einem Server übernommen. Bearbeite ihn, um Fehlendes zu ergänzen.',
+    adopted: 'Von einem Server übernommen: Einige Angaben fehlen.',
     problems: {
       name: (id) => `Gast ${id} hat denselben Namen.`,
       address: (ip, name) => `${name} nutzt die Adresse ${ip} schon.`,
@@ -419,7 +434,23 @@ export const guests: Translation<typeof en> = {
         `Pool: ${plan || 'keiner'} im Projekt, ${real || 'keiner'} auf dem Server.`,
     },
     tag: (command) => `Der Tag fehlt. So setzt du ihn: ${command}`,
-    idOnServer: (id, name) => `Die ID ${id} ist auf den Servern schon vergeben: ${name}.`,
+  },
+  change: {
+    title: 'Auf den Servern ändern',
+    intro:
+      'Diesen Gast gibt es schon. Die Befehle bringen ihn auf den Stand des Projekts, ausgehend vom letzten Einlesen der Server.',
+    nothing: 'Nichts auszuführen: Beim letzten Einlesen entsprach der Gast dem Projekt.',
+    notCompared:
+      'Beim Einlesen fehlen Speicher, Netzwerk, IP-Adresse, Start beim Booten, HA, Geräte und geteilte Ordner. Änderst du hier etwas davon, ändere es auch auf dem Server.',
+    all: 'Alle Befehle, wie für einen neuen Gast',
+    restart: 'wirkt nach dem Herunterfahren und Starten der VM',
+    whichDisk: 'die Boot-Disk; ist es nicht scsi0, die nächste Zeile anpassen',
+    partition:
+      'Ist die Disk grösser, vergrössere auch Partition und Dateisystem in der VM. Cloud-Images machen das beim nächsten Start selbst.',
+    noShrink:
+      'Die Disk auf dem Server ist grösser als im Projekt. Verkleinern würde Daten zerstören, deshalb gibt es dafür keinen Befehl. Trage hier die echte Grösse ein.',
+    otherGuest: (name) =>
+      `Auf den Servern gehört diese ID zu „${name}“. Die Befehle benennen diesen Gast um. Ist es ein anderer, wähle hier stattdessen eine andere ID.`,
   },
   comments: {
     onHost: 'auf dem Host',

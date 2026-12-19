@@ -2,11 +2,14 @@ import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { guestCommands } from '../src/engine/guestGuide.ts';
 import {
+  changeKind,
+  copyGuest,
   freeGuestName,
   guestProblems,
   guestTotals,
   newGuest,
   nextGuestId,
+  placeGuest,
 } from '../src/engine/guestList.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { roleIp, allNodes } from '../src/engine/networkRenderer.ts';
@@ -82,6 +85,36 @@ describe('guests of the project', () => {
     expect(s().guests.map((g) => g.id)).toEqual([101, 300]);
     s().removeGuest(101);
     expect(s().guests.map((g) => g.id)).toEqual([300]);
+  });
+});
+
+describe('a new, copied or changed guest', () => {
+  it('starts on a storage and network of the plan', () => {
+    for (const kind of GUEST_KINDS) {
+      const g = placeGuest(guest({ kind }), config, plan);
+      expect(g.storage).not.toBe('');
+      expect(problems(g)).toEqual([]);
+      expect(GuestSchema.safeParse(g).success).toBe(true);
+    }
+  });
+
+  it('is copied under a free ID and name, without the address', () => {
+    const web = guest({ name: 'web', address: '10.9.9.9/24', purpose: 'Shop' });
+    expect(copyGuest(web, [web], [101])).toMatchObject({
+      id: 102,
+      name: 'web-2',
+      address: '',
+      purpose: 'Shop',
+    });
+  });
+
+  it('takes the defaults of its new kind, but keeps what was entered', () => {
+    const plain = changeKind(guest(), 'windows', [], config);
+    expect(plain).toMatchObject({ id: 100, name: 'windows-vm', memoryGb: 8, diskGb: 80 });
+    const own = guest({ name: 'web', cores: 6, device: 'pci', storage: 'gone' });
+    const ct = changeKind(own, 'container', [own], config);
+    expect(ct).toMatchObject({ name: 'web', cores: 6, memoryGb: 1, device: 'none' });
+    expect(problems(ct)).toEqual([]);
   });
 });
 

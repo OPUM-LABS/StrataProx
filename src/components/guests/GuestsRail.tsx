@@ -1,23 +1,111 @@
+import { Box, Monitor, Plus } from 'lucide-react';
+import { checkGuest, type GuestCheck } from '../../engine/guestCompare.ts';
 import { useT } from '../../i18n/index.ts';
+import { useRoute } from '../../lib/hashNav.ts';
+import type { MouseEvent } from 'react';
+import { useProject } from '../../store/projectStore.ts';
 import { JumpRail } from '../ui/JumpRail.tsx';
+import { useGuestActions } from './useGuestActions.ts';
 
-/** The left column of “VMs & containers”: its sections in order. */
+const DOT: Record<GuestCheck['state'], string> = {
+  created: 'bg-emerald-500',
+  different: 'bg-amber-500',
+  missing: 'border border-slate-400 dark:border-slate-500',
+};
+
+const entry =
+  'flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500';
+const look = (active: boolean) =>
+  active
+    ? 'bg-slate-200 font-medium text-slate-900 dark:bg-slate-800 dark:text-white'
+    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900';
+
+/** The left column of “VMs & containers”: every guest as in Proxmox VE, then the guide. */
 export function GuestsRail() {
   const t = useT().guests;
+  const r = t.rail;
+  const guests = useProject((s) => s.guests);
+  const [route] = useRoute();
+  const { live, open, create } = useGuestActions();
+  const id = route.view === 'guests' ? route.guest : undefined;
+  const current = guests.some((g) => g.id === id) ? id : undefined;
+  const link = (guest: number | undefined) => ({
+    href: guest ? `#/guests/${guest}` : '#/guests',
+    'aria-current': guest === current ? ('page' as const) : undefined,
+    onClick: (e: MouseEvent) => {
+      e.preventDefault();
+      open(guest);
+    },
+    className: `${entry} ${look(guest === current)}`,
+  });
   return (
-    <JumpRail
-      label={t.chaptersNav}
-      items={[
-        { id: 'guests-decide', title: t.decide.title },
-        { id: 'guests-builder', title: t.builder.title },
-        { id: 'guests-list', title: t.list.title },
-        { id: 'guests-check', title: t.check.title },
-        { id: 'guests-vm', title: t.guide.vm.title },
-        { id: 'guests-windows', title: t.guide.windows.title },
-        { id: 'guests-container', title: t.guide.container.title },
-        { id: 'guests-devices', title: t.devices.title },
-        { id: 'guests-mistakes', title: t.guide.mistakes.title },
-      ]}
-    />
+    <div className="flex flex-col gap-3 lg:gap-5">
+      <nav aria-label={t.list.title} className="print:hidden">
+        <div className="mb-1 flex items-center justify-between gap-2 pl-3">
+          <p className="text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-400">
+            {r.guests}
+          </p>
+          <div className="flex gap-1">
+            {(
+              [
+                ['linux', r.vm, t.list.createVm],
+                ['container', r.container, t.list.createContainer],
+              ] as const
+            ).map(([kind, short, long]) => (
+              <button
+                key={kind}
+                type="button"
+                aria-label={long}
+                title={long}
+                onClick={() => create(kind)}
+                className="inline-flex items-center gap-0.5 rounded-sm border border-slate-300 px-1.5 py-0.5 text-xs font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:hover:bg-slate-800"
+              >
+                <Plus className="h-3 w-3" aria-hidden />
+                {short}
+              </button>
+            ))}
+          </div>
+        </div>
+        <ul className="flex gap-1 overflow-x-auto lg:max-h-[45vh] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto">
+          <li className="shrink-0">
+            <a {...link(undefined)}>{r.all}</a>
+          </li>
+          {guests.map((g) => {
+            const state = live && checkGuest(g, live.guests).state;
+            const Icon = g.kind === 'container' ? Box : Monitor;
+            return (
+              <li key={g.id} className="min-w-0 shrink-0">
+                <a {...link(g.id)} title={`${g.id} (${g.name})`}>
+                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="font-mono text-xs">{g.id}</span> ({g.name})
+                  </span>
+                  {state && (
+                    <span
+                      role="img"
+                      aria-label={r.state[state]}
+                      title={r.state[state]}
+                      className={`h-2 w-2 shrink-0 rounded-full ${DOT[state]}`}
+                    />
+                  )}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      <JumpRail
+        label={r.guide}
+        heading={r.guide}
+        items={[
+          { id: 'guests-decide', title: t.decide.title },
+          { id: 'guests-vm', title: t.guide.vm.title },
+          { id: 'guests-windows', title: t.guide.windows.title },
+          { id: 'guests-container', title: t.guide.container.title },
+          { id: 'guests-devices', title: t.devices.title },
+          { id: 'guests-mistakes', title: t.guide.mistakes.title },
+        ]}
+      />
+    </div>
   );
 }

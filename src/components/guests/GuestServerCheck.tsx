@@ -1,11 +1,12 @@
 import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from '../../engine/collectorScript.ts';
-import { adoptGuest, unknownGuests, type LiveGuests } from '../../engine/guestCompare.ts';
+import { adoptGuest, unknownGuests } from '../../engine/guestCompare.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { checkCommand } from '../../engine/verifyServers.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { useServerReads } from '../output/useServerReads.ts';
+import { useGuestActions } from './useGuestActions.ts';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { Commands } from '../ui/Commands.tsx';
@@ -13,7 +14,8 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { CollectorInput } from '../wizard/CollectorInput.tsx';
 
 /** Reads the servers again and offers the guests the project does not know (PLAN.md v1.27). */
-export function GuestServerCheck({ live }: { live: LiveGuests | null }) {
+export function GuestServerCheck() {
+  const { live } = useGuestActions();
   const t = useT();
   const c = t.guests.check;
   const l = t.guests.list;

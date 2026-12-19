@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { parseCollected } from '../src/engine/collector.ts';
-import { adoptGuest, checkGuest, liveGuests, unknownGuests } from '../src/engine/guestCompare.ts';
+import {
+  adoptGuest,
+  changeCommands,
+  checkGuest,
+  liveGuests,
+  unknownGuests,
+} from '../src/engine/guestCompare.ts';
 import { newGuest } from '../src/engine/guestList.ts';
 import { decodeShare, encodeShare } from '../src/lib/shareLink.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
@@ -172,6 +178,52 @@ describe('comparison with the project', () => {
       expect(g.adopted).toBe(true);
     }
     expect(checkGuest(adoptGuest(all()[1]!), all()).differences).toEqual([]);
+  });
+});
+
+describe('commands for an existing guest', () => {
+  const run = (g: Guest, live = all()) => changeCommands(g, checkGuest(g, live));
+
+  it('has nothing to say about a guest as planned, a missing one or another kind', () => {
+    expect(run(guest({ name: 'web' }))).toEqual({ code: '', notes: [] });
+    expect(run(guest({ id: 555 }))).toEqual({ code: '', notes: [] });
+    expect(run(guest({ kind: 'container', id: 100 }))).toEqual({ code: '', notes: [] });
+  });
+
+  it('changes a VM to what the project says', () => {
+    const { code, notes } = run(
+      guest({ name: 'shop', cores: 4, memoryGb: 8, diskGb: 64, pool: 'prod' }),
+    );
+    expect(code).toContain('qm set 100 --name shop --sockets 1 --cores 4 --memory 8192');
+    expect(code).toContain('qm disk resize 100 scsi0 64G');
+    expect(code).toContain('pveum pool modify prod --vms 100');
+    expect(code).not.toContain('--tags');
+    expect(notes.join()).toContain('web');
+  });
+
+  it('changes a container, its pool and its tag', () => {
+    const { code } = run(
+      guest({ kind: 'container', name: 'media', memoryGb: 2, diskGb: 16, pool: 'new' }),
+    );
+    expect(code.split('\n')).toEqual([
+      'pct set 200 --memory 2048',
+      'pct resize 200 rootfs 16G',
+      'pveum pool modify home --vms 200 --delete 1',
+      expect.stringContaining('|| pveum pool add new'),
+      'pveum pool modify new --vms 200',
+      "pct set 200 --tags 'a;strataprox'",
+    ]);
+  });
+
+  it('never shrinks a disk', () => {
+    const { code, notes } = run(guest({ name: 'web', diskGb: 16 }));
+    expect(code).toBe('');
+    expect(notes).toHaveLength(1);
+  });
+
+  it('never puts a pool name from a file into a command unchecked', () => {
+    const live = all().map((g) => ({ ...g, pool: 'x; reboot' }));
+    expect(run(guest({ name: 'web' }), live).code).not.toContain('reboot');
   });
 });
 

@@ -1,0 +1,120 @@
+import { Plus, Trash2 } from 'lucide-react';
+import { DEFAULT_FOLDER } from '../../engine/guestGuide.ts';
+import { useT } from '../../i18n/index.ts';
+import { zodParser } from '../../lib/parsers.ts';
+import {
+  GuestPathSchema,
+  HostPathSchema,
+  MAX_FOLDERS,
+  type GuestKind,
+  type SharedFolder,
+} from '../../model/guests.ts';
+import { Button } from '../ui/Button.tsx';
+import { Field } from '../ui/Field.tsx';
+import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
+import { Toggle } from '../ui/Toggle.tsx';
+import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+
+const parseHostPath = zodParser(HostPathSchema);
+
+/** A folder whose paths no other one uses yet. */
+function nextFolder(folders: readonly SharedFolder[]): SharedFolder {
+  const taken = (f: SharedFolder) => folders.some((x) => x.host === f.host || x.guest === f.guest);
+  let next = DEFAULT_FOLDER;
+  for (let n = 2; taken(next); n++)
+    next = { ...DEFAULT_FOLDER, host: `/mnt/bindmounts/folder${n}`, guest: `/mnt/folder${n}` };
+  return next;
+}
+
+/** The folders of the host that the guest sees too: add, change, remove. */
+export function SharedFolders({
+  kind,
+  folders,
+  onChange,
+}: {
+  kind: GuestKind;
+  folders: readonly SharedFolder[];
+  onChange: (folders: SharedFolder[]) => void;
+}) {
+  const b = useT().guests.builder;
+  const f = b.fields;
+  const t = b.folders;
+  return (
+    <section aria-label={t.title} className="flex flex-col gap-3">
+      <div>
+        <h3 className="text-sm font-medium">{t.title}</h3>
+        <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{t.hint}</p>
+      </div>
+      {folders.map((folder, i) => {
+        const patch = (p: Partial<SharedFolder>) =>
+          onChange(folders.map((x, j) => (j === i ? { ...x, ...p } : x)));
+        // Two folders at one place would hide each other.
+        const parseGuest = zodParser(
+          GuestPathSchema.refine((p) => !folders.some((x, j) => j !== i && x.guest === p), {
+            error: 'Another folder already uses this path',
+          }),
+        );
+        return (
+          <SubPanel
+            key={i}
+            title={folder.host}
+            meta={
+              <Button
+                variant="danger"
+                icon={<Trash2 className="h-4 w-4" aria-hidden />}
+                onClick={() => onChange(folders.filter((_, j) => j !== i))}
+              >
+                {t.remove(folder.host.split('/').at(-1)!)}
+              </Button>
+            }
+          >
+            <PanelRow cols={2}>
+              <Field label={f.folderHost}>
+                {(id) => (
+                  <ValidatedInput
+                    id={id}
+                    mono
+                    value={folder.host}
+                    parse={parseHostPath}
+                    onCommit={(host) => patch({ host })}
+                  />
+                )}
+              </Field>
+              {kind !== 'windows' && (
+                <Field label={f.folderGuest}>
+                  {(id) => (
+                    <ValidatedInput
+                      id={id}
+                      mono
+                      value={folder.guest}
+                      parse={parseGuest}
+                      onCommit={(guest) => patch({ guest })}
+                    />
+                  )}
+                </Field>
+              )}
+            </PanelRow>
+            {kind === 'container' && (
+              <PanelRow>
+                <Toggle
+                  label={f.folderNested}
+                  checked={folder.nested}
+                  onChange={(nested) => patch({ nested })}
+                />
+              </PanelRow>
+            )}
+          </SubPanel>
+        );
+      })}
+      {folders.length < MAX_FOLDERS && (
+        <Button
+          className="self-start"
+          icon={<Plus className="h-4 w-4" aria-hidden />}
+          onClick={() => onChange([...folders, nextFolder(folders)])}
+        >
+          {t.add}
+        </Button>
+      )}
+    </section>
+  );
+}

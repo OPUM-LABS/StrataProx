@@ -734,6 +734,11 @@ Still by hand: SAN and NVMe-oF, metro arrays, the PVE 9 mesh fabric, Veeam, UPS,
 3. ✅ **Documentation**: a chapter “Virtual machines and containers”, short for the customer, with network, devices, shared folders and what the backup leaves out in the other two levels.
 4. ✅ **Comparison with the servers**: the collector's list of guests is kept ([`guestCompare.ts`](src/engine/guestCompare.ts)). Each saved guest shows as created, different or not found, with the command for a missing tag; guests the project does not know can be taken over. The app has no connection to the servers, so this is the state of the last read.
 
+**v1.28: the guest list as in Proxmox VE** (asked and done 2026-12-19). The page “VMs & containers” shows the project's guests in its left column (`#/guests/<id>` opens one); the guide follows below, as a group of its own.
+
+1. ✅ **One guest at a time**: creating or copying saves a guest right away, and every valid change goes straight into the project. Only a complete, free ID counts. “All guests” is the overview with totals and the comparison with the servers.
+2. ✅ **Commands for a change**: for a guest that is on the servers, `qm set`, `pct set`, a disk resize and the pool bring it to what the project says, as of the last read. A disk only grows. Storage, network, start, HA, devices and folders are not in the read, and the page says so.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

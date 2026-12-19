@@ -1,28 +1,23 @@
-import { Check, CircleHelp, Copy, Pencil, Trash2, TriangleAlert } from 'lucide-react';
-import { checkGuest, type GuestCheck, type LiveGuests } from '../../engine/guestCompare.ts';
+import { Copy, Trash2 } from 'lucide-react';
+import { checkGuest } from '../../engine/guestCompare.ts';
 import { guestProblems, guestSystem, guestTotals } from '../../engine/guestList.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { GUEST_TAG, type Guest } from '../../model/guests.ts';
+import { GUEST_TAG } from '../../model/guests.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
+import { GuestState } from './GuestState.tsx';
+import { useGuestActions } from './useGuestActions.ts';
 import { FormSection } from '../ui/FormSection.tsx';
 
-interface GuestListProps {
-  /** The servers as last read; null = not read yet. */
-  live: LiveGuests | null;
-  onEdit: (guest: Guest) => void;
-  onCopy: (guest: Guest) => void;
-}
-
 /** The guests saved in the project, their totals and what collides (PLAN.md v1.27). */
-export function GuestList({ live, onEdit, onCopy }: GuestListProps) {
+export function GuestList() {
   const t = useT();
   const l = t.guests.list;
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const guests = useProject((s) => s.guests);
-  const removeGuest = useProject((s) => s.removeGuest);
+  const { live, open, create, copy, remove } = useGuestActions();
   const plan = useNetworkPlan();
   const num = (x: number) => t.common.num(String(x));
   const total = guestTotals(guests);
@@ -30,7 +25,15 @@ export function GuestList({ live, onEdit, onCopy }: GuestListProps) {
   return (
     <FormSection id="guests-list" title={l.title} description={l.intro(GUEST_TAG)}>
       {guests.length === 0 ? (
-        <p className="text-sm text-slate-600 dark:text-slate-400">{l.empty}</p>
+        <>
+          <p className="text-sm text-slate-600 dark:text-slate-400">{l.empty}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" onClick={() => create('linux')}>
+              {l.createVm}
+            </Button>
+            <Button onClick={() => create('container')}>{l.createContainer}</Button>
+          </div>
+        </>
       ) : (
         <>
           <ul className="divide-y divide-slate-200 rounded-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
@@ -38,7 +41,18 @@ export function GuestList({ live, onEdit, onCopy }: GuestListProps) {
               <li key={g.id} className="flex flex-col gap-1.5 px-4 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                   <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <h3 className="font-mono text-sm font-semibold break-all">{g.name}</h3>
+                    <h3 className="font-mono text-sm font-semibold break-all">
+                      <a
+                        href={`#/guests/${g.id}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          open(g.id);
+                        }}
+                        className="underline decoration-slate-400 underline-offset-4 hover:decoration-accent-500"
+                      >
+                        {g.name}
+                      </a>
+                    </h3>
                     <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
                       {g.id}
                     </span>
@@ -50,18 +64,10 @@ export function GuestList({ live, onEdit, onCopy }: GuestListProps) {
                     <Button
                       variant="ghost"
                       className="px-2!"
-                      aria-label={l.edit(g.name)}
-                      title={l.edit(g.name)}
-                      icon={<Pencil className="h-4 w-4" aria-hidden />}
-                      onClick={() => onEdit(g)}
-                    />
-                    <Button
-                      variant="ghost"
-                      className="px-2!"
                       aria-label={l.copy(g.name)}
                       title={l.copy(g.name)}
                       icon={<Copy className="h-4 w-4" aria-hidden />}
-                      onClick={() => onCopy(g)}
+                      onClick={() => copy(g)}
                     />
                     <Button
                       variant="danger"
@@ -69,12 +75,12 @@ export function GuestList({ live, onEdit, onCopy }: GuestListProps) {
                       aria-label={l.remove(g.name)}
                       title={l.remove(g.name)}
                       icon={<Trash2 className="h-4 w-4" aria-hidden />}
-                      onClick={() => window.confirm(l.removeConfirm(g.name)) && removeGuest(g.id)}
+                      onClick={() => remove(g)}
                     />
                   </div>
                 </div>
                 {live && (
-                  <OnServers check={checkGuest(g, live.guests, locale)} complete={live.complete} />
+                  <GuestState check={checkGuest(g, live.guests, locale)} complete={live.complete} />
                 )}
                 {g.purpose && <p className="text-sm">{g.purpose}</p>}
                 <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -117,42 +123,5 @@ export function GuestList({ live, onEdit, onCopy }: GuestListProps) {
         </>
       )}
     </FormSection>
-  );
-}
-
-const STATE = {
-  created: { icon: Check, className: 'text-emerald-700 dark:text-emerald-400' },
-  different: { icon: TriangleAlert, className: 'text-amber-800 dark:text-amber-300' },
-  missing: { icon: CircleHelp, className: 'text-slate-600 dark:text-slate-400' },
-} as const;
-
-/** Where the guest really is, and what differs from the project. */
-function OnServers({ check, complete }: { check: GuestCheck; complete: boolean }) {
-  const t = useT().guests.check;
-  const { icon: Icon, className } = STATE[check.state];
-  return (
-    <div className={`text-xs ${className}`}>
-      <p className="flex items-center gap-1.5 font-medium">
-        <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        {check.live
-          ? t.state[check.state === 'different' ? 'different' : 'created'](
-              check.live.node,
-              check.live.running ? t.running : t.stopped,
-            )
-          : complete
-            ? t.state.missing
-            : t.state.unread}
-      </p>
-      {check.differences.map((d) => (
-        <p key={d} className="mt-0.5 pl-5">
-          {d}
-        </p>
-      ))}
-      {check.tagCommand && (
-        <p className="mt-0.5 pl-5 break-words text-slate-600 dark:text-slate-400">
-          {t.tag(check.tagCommand)}
-        </p>
-      )}
-    </div>
   );
 }

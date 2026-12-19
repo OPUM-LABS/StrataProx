@@ -1,5 +1,6 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
+import { ensurePool } from './guestGuide.ts';
 import { GUEST_TAG, GuestNameSchema, GuestPoolSchema, type Guest } from '../model/guests.ts';
 import type { LiveGuest, ServerFacts } from '../model/serverFacts.ts';
 
@@ -95,6 +96,62 @@ export function checkGuest(
       ? null
       : `${container ? 'pct' : 'qm'} set ${guest.id} --tags '${[...found.tags, GUEST_TAG].join(';')}'`,
   };
+}
+
+const POOL = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
+
+/**
+ * Commands that bring an existing guest to what the project says; empty when nothing differs
+ * or another kind of guest has the ID. A disk only ever grows: shrinking destroys data.
+ */
+export function changeCommands(
+  guest: Guest,
+  { state, live, tagCommand }: GuestCheck,
+  locale: Locale = 'en',
+): { code: string; notes: string[] } {
+  const container = guest.kind === 'container';
+  if (!live || container !== (live.type === 'container')) return { code: '', notes: [] };
+  const t = MESSAGES[locale].guests.change;
+  const { id } = guest;
+  const tool = container ? 'pct' : 'qm';
+  const out: string[] = [];
+  const notes: string[] = [];
+  if (state === 'different') {
+    const options: string[] = [];
+    if (live.name !== guest.name) {
+      options.push(`--${container ? 'hostname' : 'name'} ${guest.name}`);
+      notes.push(t.otherGuest(live.name));
+    }
+    const size: string[] = [];
+    // The server tells the total of all sockets.
+    if (live.cores !== guest.cores)
+      size.push(`${container ? '' : '--sockets 1 '}--cores ${guest.cores}`);
+    if (!near(guest.memoryGb, live.memoryGb, false))
+      size.push(`--memory ${Math.round(guest.memoryGb * 1024)}`);
+    options.push(...size);
+    if (options.length > 0)
+      out.push(
+        `${tool} set ${id} ${options.join(' ')}${size.length > 0 && !container ? `   # ${t.restart}` : ''}`,
+      );
+    if (live.diskGb > 0 && !near(guest.diskGb, live.diskGb, container)) {
+      if (guest.diskGb < live.diskGb) notes.push(t.noShrink);
+      else if (container) out.push(`pct resize ${id} rootfs ${guest.diskGb}G`);
+      else {
+        out.push(
+          `qm config ${id} | grep -E '^(scsi|virtio|sata|ide)[0-9]+:'   # ${t.whichDisk}`,
+          `qm disk resize ${id} scsi0 ${guest.diskGb}G`,
+        );
+        notes.push(t.partition);
+      }
+    }
+    if (live.pool !== guest.pool) {
+      if (POOL.test(live.pool)) out.push(`pveum pool modify ${live.pool} --vms ${id} --delete 1`);
+      if (guest.pool)
+        out.push(ensurePool(guest.pool), `pveum pool modify ${guest.pool} --vms ${id}`);
+    }
+  }
+  if (tagCommand) out.push(tagCommand);
+  return { code: out.join('\n'), notes };
 }
 
 /** Guests on the servers that the project does not know. */

@@ -18,12 +18,17 @@ describe('hash navigation', () => {
     ['#/output/', { view: 'output', tab: 'overview' }],
     ['#/output/constructor', { view: 'output', tab: 'overview' }],
     ['#/somewhere/else', DEFAULT_ROUTE],
+    ['#/guests', { view: 'guests' }],
+    ['#/guests/100', { view: 'guests', guest: 100 }],
+    ['#/guests/99', { view: 'guests' }],
+    ['#/guests/web', { view: 'guests' }],
   ])('parses %j', (hash, route) => expect(parseHash(hash)).toEqual(route));
 
   it('round-trips every route', () => {
     const routes: Route[] = [
       { view: 'wizard', step: 'backup' },
       { view: 'output', tab: 'cluster' },
+      { view: 'guests', guest: 100 },
     ];
     for (const r of routes) expect(parseHash(toHash(r))).toEqual(r);
   });
