@@ -196,6 +196,15 @@ export const topology = {
     disk: {
       labelOsd: (host: string) => `An OSD on ${host} fails`,
       labelBoot: (host: string) => `A boot disk on ${host} fails`,
+      labelZfs: (host: string) => `A VM disk (ZFS) on ${host} fails`,
+      zfsDown: (host: string, layout: 'mirror' | 'raidz1' | 'raidz2') =>
+        `${host}'s ZFS pool keeps running on the other disks. ${
+          layout === 'mirror'
+            ? 'If the other disk of the same mirror fails too, the pool is lost'
+            : layout === 'raidz1'
+              ? 'If one more disk fails, the pool is lost'
+              : 'One more disk may fail, a third one loses the pool'
+        }: replace the disk soon.`,
       bootMirror: (host: string) =>
         `${host}'s boot mirror runs on one disk: replace it soon, the next failure stops the server.`,
       bootSingle: (host: string) => `${host} has a single boot disk: the server goes down with it.`,
@@ -221,10 +230,10 @@ export const topology = {
       activeBackup: 'active-backup switches to the other port; nothing else changes.',
       meshRerouted: (a: string, b: string) =>
         `${a} and ${b} reach each other through another server: one more hop, and that server's cables carry both.`,
-      meshCut: (a: string, b: string) =>
-        `${a} and ${b} lose each other on the mesh: static routes and the broadcast bond do not reroute.`,
-      meshCutCeph: (a: string, b: string) =>
-        `${a} and ${b} lose each other on the mesh (static routes and the broadcast bond do not reroute): Ceph marks OSDs down and I/O stalls until the cable is back.`,
+      meshCut: (a: string, b: string, pair: boolean) =>
+        `${a} and ${b} lose each other on the mesh (${pair ? 'there is no other way round' : 'static routes and the broadcast bond do not reroute'}): replication and live migration between them stop until the cable is back. The guests keep running.`,
+      meshCutCeph: (a: string, b: string, pair: boolean) =>
+        `${a} and ${b} lose each other on the mesh (${pair ? 'there is no other way round' : 'static routes and the broadcast bond do not reroute'}): Ceph marks OSDs down and I/O stalls until the cable is back.`,
     },
   },
 };

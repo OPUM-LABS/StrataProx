@@ -231,9 +231,11 @@ export function lostParts(
     case 'disk': {
       const { node } = scenario;
       const serverLost =
-        scenario.kind === 'server' || (!hasCeph(config) && config.storage.bootDisk === 'single');
+        scenario.kind === 'server' ||
+        (!scenario.zfs && !hasCeph(config) && config.storage.bootDisk === 'single');
       if (!serverLost) {
-        if (hasCeph(config)) lost.osds.push({ node, all: false });
+        if (scenario.kind === 'disk' && !scenario.zfs && hasCeph(config))
+          lost.osds.push({ node, all: false });
         break;
       }
       serversDown(config, plan, lost, [node]);

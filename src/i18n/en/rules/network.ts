@@ -115,6 +115,16 @@ export const network = {
     detail:
       'If the only switch fails, every node loses Corosync at once and the whole cluster stops, HA included. Use two switches (MLAG/stacking) or at least put Corosync link1 on a second, independent switch.',
   },
+  'spof.single-uplink': {
+    label: 'Every network reaches both switches',
+    title: (links: string) => `Only on one switch: ${links}`,
+    what: (traffic: ('vm' | 'ceph' | 'storage' | 'corosync')[]) =>
+      traffic
+        .map((x) => ({ vm: 'VMs', ceph: 'Ceph', storage: 'storage', corosync: 'Corosync' })[x])
+        .join(', '),
+    detail: (fences: boolean) =>
+      `There are two switches, but these links are a single port to one of them. If that switch fails, this traffic stops on every server${fences ? ', and without Corosync HA restarts all servers at once' : ''}. Give each of these links a second port of the same speed, or move the traffic to a link with two ports (assign the ports yourself).`,
+  },
   'network.oob-none': {
     label: 'Out-of-band management is planned',
     title: 'No out-of-band management planned',
@@ -135,9 +145,9 @@ export const network = {
   },
   'network.dedicated-storage-ports': {
     label: 'Dedicated storage network has ports',
-    title: 'Dedicated storage network with too few NICs',
-    detail: (nics: number) =>
-      `A dedicated storage network needs its own ports. With ${nics} NIC${nics === 1 ? '' : 's'} either storage shares links with other traffic or something else loses redundancy.`,
+    title: 'No ports left for the dedicated storage network',
+    detail: (link: string) =>
+      `A dedicated storage network is chosen, but the storage shares ${link} with the VMs: there is no free port that is fast enough. Add two ports of 10 GbE or more, or assign the ports yourself.`,
   },
   'network.slow-links': {
     label: 'Links fast enough for migration and storage',

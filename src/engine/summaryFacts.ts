@@ -10,7 +10,7 @@ import type { ExtraStorage, ProjectConfig } from '../model/schema.ts';
 import { describeZfs, storageCapacity } from './storageCapacity.ts';
 import { contentOf } from '../model/extraStorage.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
-import { dedicatedStorageInEffect } from '../model/inactive.ts';
+import { storageNetwork } from './switchFailure.ts';
 
 export interface FactGroup {
   title: string;
@@ -31,6 +31,7 @@ export function summaryFacts(
   const v = t.values;
   const labels = m.common.labels;
   const d = plan.derived;
+  const storageNet = storageNetwork(config, plan);
   const { cluster, network, storage, backup } = config;
   const prefix = network.addressing.nodeNamePrefix;
   const bonds = plan.links.filter((l) => l.kind === 'bond');
@@ -131,7 +132,7 @@ export function summaryFacts(
           L.storageNetwork,
           plan.mesh
             ? v.fullMesh(labels.meshMode[plan.mesh.mode])
-            : dedicatedStorageInEffect(config)
+            : storageNet.links.length > 0 && storageNet.shared === null
               ? v.dedicated
               : v.shared,
         ],

@@ -300,7 +300,9 @@ function OpenChange({
       <section className="border-t border-slate-200 py-4 dark:border-slate-800">
         <h2 className="text-sm font-semibold">{c.differs}</h2>
         {plan.change.length === 0 && network.length === 0 && storage.length === 0 ? (
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{c.nothing}</p>
+          plan.unplanned.length === 0 && (
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{c.nothing}</p>
+          )
         ) : (
           <ul className="mt-1 list-disc pl-5 text-sm">
             {plan.change.map((s) => (

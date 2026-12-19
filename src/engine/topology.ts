@@ -221,6 +221,8 @@ const ROW_H = 17;
 const MAX_DRAWN = 4;
 /** Narrowest server card (wide / narrow layout); below this fewer servers are drawn. */
 const MIN_NODE_W = { wide: 112, narrow: 84 };
+/** Narrowest switch box that still shows its name. */
+const MIN_SWITCH_W = 104;
 /** From this width lane labels say what each lane carries and side boxes flank the switches. */
 const WIDE = 680;
 
@@ -579,8 +581,22 @@ export function buildTopology(
   // A room in use without servers gets a column of its own beside them (wide).
   const emptyRoom: 'a' | 'b' | null =
     wide && twoRooms ? (countA === 0 ? 'a' : countA === ordered.length ? 'b' : null) : null;
-  // Room for a switch, and for the hosts' column when they stand there too.
-  const EMPTY_W = emptyRoom === 'b' && rightHosts.length ? 120 + 28 + 150 : 180;
+  // What the switches of a room need beside its hosts' column (room A's stands in the gutter).
+  const sideW = 150;
+  const swGap = 28;
+  const switchRowW = (room: 'a' | 'b') => {
+    const count = order.filter((i) => switchRoom(config, i) === room).length;
+    const beside =
+      room === 'a'
+        ? leftHosts.length
+          ? Math.max(0, PAD + sideW + 28 - areaL)
+          : 0
+        : rightHosts.length
+          ? sideW + (count ? 28 : 0)
+          : 0;
+    return count * MIN_SWITCH_W + Math.max(0, count - 1) * swGap + beside + (count ? 14 : 0);
+  };
+  const EMPTY_W = emptyRoom ? Math.max(180, switchRowW(emptyRoom)) : 0;
   const srvL = emptyRoom === 'a' ? areaL + EMPTY_W + gap * 2 : areaL;
   const srvR = emptyRoom === 'b' ? areaR - EMPTY_W - gap * 2 : areaR;
   const fits = Math.floor((srvR - srvL + gap) / (minW + gap));
@@ -591,27 +607,61 @@ export function buildTopology(
   // Two rooms: a wider gap before the first server of room B, when it is drawn.
   const splitAt = twoRooms && !emptyRoom ? countA : Infinity;
   const siteGap = splitAt > 0 && splitAt < slots ? gap * 2 : 0;
-  const nodeW = Math.min(240, (srvR - srvL - gap * (slots - 1) - siteGap) / slots);
-  const rowX0 = srvL + (srvR - srvL - (nodeW * slots + gap * (slots - 1) + siteGap)) / 2;
-  const slotX = (i: number) => rowX0 + i * (nodeW + gap) + (i >= splitAt ? siteGap : 0);
   /** The room of each slot (the "more" box takes the room of the last hidden server). */
   const slotSite = (i: number): 0 | 1 =>
     siteOf(config, ordered[i < drawnCount ? i : ordered.length - 1]!.index);
-  /** The line between the rooms' areas. */
-  const firstB = twoRooms
-    ? Array.from({ length: slots }, (_, i) => i).find((i) => slotSite(i) === 1)
-    : undefined;
+  /** Slots that stand in room A when both rooms have some. */
+  const inA = twoRooms
+    ? Array.from({ length: slots }, (_, i) => i).filter((i) => slotSite(i) === 0).length
+    : slots;
+  const split = inA > 0 && inA < slots;
+  const row = (count: number, w: number) => count * w + (count - 1) * gap;
+  // Each room is as wide as its servers or its switches need. A drawing too narrow for both
+  // is laid out wider (and scaled down when shown).
+  const needA = split ? Math.max(row(inA, minW), wide ? switchRowW('a') : 0) : 0;
+  const needB = split ? Math.max(row(slots - inA, minW), wide ? switchRowW('b') : 0) : 0;
+  const missing = split
+    ? needA + needB + siteGap + gap - (srvR - srvL)
+    : emptyRoom
+      ? row(slots, minW) - (srvR - srvL)
+      : 0;
+  if (wide && missing > 0.5)
+    return buildTopology(config, plan, locale, {
+      width: W + Math.ceil(missing),
+      failure: failureScenario,
+    });
+  const evenW = Math.min(240, (srvR - srvL - gap * (slots - 1) - siteGap) / slots);
+  const evenX0 = srvL + (srvR - srvL - (evenW * slots + gap * (slots - 1) + siteGap)) / 2;
+  /** The line between the rooms' areas: between their servers, moved when a room needs more. */
+  const half = (gap + siteGap) / 2;
   const splitX =
     emptyRoom === 'a'
       ? areaL + EMPTY_W + gap
       : emptyRoom === 'b'
         ? areaR - EMPTY_W - gap
-        : firstB !== undefined && firstB > 0
-          ? (slotX(firstB - 1) + nodeW + slotX(firstB)) / 2
+        : split
+          ? Math.min(
+              Math.max(evenX0 + row(inA, evenW) + half, wide ? srvL + needA + half : 0),
+              wide ? srvR - needB - half : Infinity,
+            )
           : undefined;
+  // Servers are equally wide in both rooms, each room's in the middle of its area.
+  const areas =
+    split && splitX !== undefined
+      ? [
+          { lo: srvL, hi: splitX - half, count: inA },
+          { lo: splitX + half, hi: srvR, count: slots - inA },
+        ]
+      : [{ lo: srvL, hi: srvR, count: slots }];
+  const nodeW = Math.min(evenW, ...areas.map((a) => (a.hi - a.lo - gap * (a.count - 1)) / a.count));
+  const slotX = (i: number) => {
+    const second = areas.length > 1 && i >= inA;
+    const a = areas[second ? 1 : 0]!;
+    const x0 = a.lo + (a.hi - a.lo - row(a.count, nodeW)) / 2;
+    return x0 + (second ? i - inA : i) * (nodeW + gap);
+  };
 
   // ---- Side columns and switches (wide: room A's hosts left, room B's right)
-  const sideW = 150;
   let midL = areaL;
   let midR = areaR;
   const column = (list: TopoBox[], x: number) => {
@@ -627,17 +677,24 @@ export function buildTopology(
     column(rightHosts, W - PAD - sideW);
     midR = W - PAD - sideW - 28;
   }
-  const swGap = 28;
   const caps = [
     network.switch.vlan8021q ? t.switchCaps.vlan : t.switchCaps.noVlan,
     network.switch.lacp8023ad ? t.switchCaps.lacp : t.switchCaps.noLacp,
   ].join(' · ');
   // Two rooms (wide): every switch stands over its own room's servers.
   const swBands: { lo: number; hi: number; list: number[] }[] =
-    wide && twoRooms && splitX !== undefined && swCount > 1
+    wide && twoRooms && splitX !== undefined
       ? [
-          { lo: midL, hi: splitX - 14, list: order.filter((i) => switchRoom(config, i) === 'a') },
-          { lo: splitX + 14, hi: midR, list: order.filter((i) => switchRoom(config, i) === 'b') },
+          {
+            lo: midL,
+            hi: Math.min(midR, splitX - 14),
+            list: order.filter((i) => switchRoom(config, i) === 'a'),
+          },
+          {
+            lo: Math.max(midL, splitX + 14),
+            hi: midR,
+            list: order.filter((i) => switchRoom(config, i) === 'b'),
+          },
         ].filter((b) => b.list.length > 0)
       : [{ lo: midL, hi: midR, list: order }];
   const swXs: number[] = [];

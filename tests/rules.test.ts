@@ -172,6 +172,38 @@ const cases: Case[] = [
     'warning',
   ],
   [
+    'one switch without HA',
+    cleanConfig({
+      cluster: { haRequired: false },
+      network: { switch: { redundantSwitches: false } },
+    }),
+    'spof.single-switch',
+    'info',
+  ],
+  ['every link on both switches', cleanConfig(), 'spof.single-uplink', undefined],
+  [
+    'full mesh leaves one uplink',
+    cleanConfig({
+      network: { nicGroups: [{ count: 3, speed: '100G' }] },
+      storage: { storageTopology: 'full-mesh' },
+    }),
+    'spof.single-uplink',
+    'warning',
+  ],
+  [
+    'VMs on a single port',
+    cleanConfig({
+      network: {
+        nicGroups: [
+          { count: 2, speed: '1G' },
+          { count: 1, speed: '10G' },
+        ],
+      },
+    }),
+    'spof.single-uplink',
+    'warning',
+  ],
+  [
     'no VLANs, too few NICs',
     cleanConfig({
       network: { switch: { vlan8021q: false }, nicGroups: [{ count: 2, speed: '25G' }] },
@@ -256,10 +288,19 @@ const cases: Case[] = [
   ],
   ['Ceph on 25 GbE', cleanConfig(), 'ceph.network-speed', undefined],
   [
-    'Ceph without dedicated net',
-    cleanConfig({ storage: { dedicatedStorageNetwork: false } }),
+    'Ceph without dedicated net, sharing the VMs’ ports',
+    cleanConfig({
+      storage: { dedicatedStorageNetwork: false },
+      network: { nicGroups: [{ count: 2, speed: '25G' }] },
+    }),
     'ceph.dedicated-network',
     'warning',
+  ],
+  [
+    'Ceph on ports of its own, whatever the switch says',
+    cleanConfig({ storage: { dedicatedStorageNetwork: false } }),
+    'ceph.dedicated-network',
+    undefined,
   ],
   [
     'Ceph mesh counts as dedicated',

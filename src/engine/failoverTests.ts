@@ -1,4 +1,4 @@
-import { hasCeph } from '../model/extraStorage.ts';
+import { hasCeph, ZFS_POOL } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -93,7 +93,21 @@ export function failoverTests(
         );
         break;
       case 'disk':
-        if (ceph)
+        if (s.zfs)
+          add(
+            'validate.fail-zfs-disk',
+            s,
+            t.zfsDisk.title(host(s.node)),
+            t.zfsDisk.action(host(s.node)),
+            [
+              t.on(host(s.node)),
+              `zpool status ${ZFS_POOL}`,
+              `zpool offline ${ZFS_POOL} <DISK>`,
+              `zpool status ${ZFS_POOL}`,
+            ],
+            t.zfsDisk.recover(ZFS_POOL),
+          );
+        else if (ceph)
           add(
             'validate.fail-osd',
             s,

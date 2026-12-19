@@ -93,6 +93,16 @@ export const network: Translation<typeof en> = {
     detail:
       'Fällt der einzige Switch aus, verlieren alle Knoten gleichzeitig Corosync und der gesamte Cluster steht still, HA eingeschlossen. Zwei Switches (MLAG/Stacking) verwenden oder zumindest Corosync link1 auf einen zweiten, unabhängigen Switch legen.',
   },
+  'spof.single-uplink': {
+    label: 'Jedes Netz erreicht beide Switches',
+    title: (links) => `Nur an einem Switch: ${links}`,
+    what: (traffic) =>
+      traffic
+        .map((x) => ({ vm: 'VMs', ceph: 'Ceph', storage: 'Speicher', corosync: 'Corosync' })[x])
+        .join(', '),
+    detail: (fences) =>
+      `Es gibt zwei Switches, aber diese Links sind ein einzelner Port an einem davon. Fällt dieser Switch aus, steht dieser Verkehr auf jedem Server still${fences ? ', und ohne Corosync startet HA alle Server gleichzeitig neu' : ''}. Jedem dieser Links einen zweiten Port gleicher Geschwindigkeit geben oder den Verkehr auf einen Link mit zwei Ports legen (Ports selbst zuweisen).`,
+  },
   'network.oob-none': {
     label: 'Out-of-Band-Management ist geplant',
     title: 'Kein Out-of-Band-Management geplant',
@@ -113,9 +123,9 @@ export const network: Translation<typeof en> = {
   },
   'network.dedicated-storage-ports': {
     label: 'Dediziertes Speichernetz hat Ports',
-    title: 'Dediziertes Speichernetz mit zu wenigen NICs',
-    detail: (nics) =>
-      `Ein dediziertes Speichernetz braucht eigene Ports. Mit ${nics} ${nics === 1 ? 'NIC' : 'NICs'} teilt sich der Speicherverkehr entweder die Links mit anderem Verkehr, oder an anderer Stelle geht Redundanz verloren.`,
+    title: 'Keine Ports frei für das dedizierte Speichernetz',
+    detail: (link) =>
+      `Ein dediziertes Speichernetz ist gewählt, aber der Speicher teilt sich ${link} mit den VMs: Kein freier Port ist schnell genug. Zwei Ports mit mindestens 10 GbE ergänzen oder die Ports selbst zuweisen.`,
   },
   'network.slow-links': {
     label: 'Links schnell genug für Migration und Speicher',

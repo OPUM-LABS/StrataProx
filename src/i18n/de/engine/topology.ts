@@ -195,6 +195,15 @@ export const topology: Translation<typeof en> = {
     disk: {
       labelOsd: (host) => `Ein OSD auf ${host} fällt aus`,
       labelBoot: (host) => `Eine Boot-Disk auf ${host} fällt aus`,
+      labelZfs: (host) => `Eine VM-Disk (ZFS) auf ${host} fällt aus`,
+      zfsDown: (host, layout) =>
+        `Der ZFS-Pool von ${host} läuft auf den anderen Disks weiter. ${
+          layout === 'mirror'
+            ? 'Fällt auch die andere Disk desselben Mirrors aus, ist der Pool verloren'
+            : layout === 'raidz1'
+              ? 'Fällt noch eine Disk aus, ist der Pool verloren'
+              : 'Eine weitere Disk darf ausfallen, mit der dritten ist der Pool verloren'
+        }: Die Disk bald tauschen.`,
       bootMirror: (host) =>
         `Der Boot-Mirror von ${host} läuft auf einer Disk: bald tauschen, der nächste Ausfall stoppt den Server.`,
       bootSingle: (host) => `${host} hat nur eine Boot-Disk: Der Server fällt mit ihr aus.`,
@@ -220,10 +229,10 @@ export const topology: Translation<typeof en> = {
       activeBackup: 'active-backup wechselt auf den anderen Port; sonst ändert sich nichts.',
       meshRerouted: (a, b) =>
         `${a} und ${b} erreichen sich über einen anderen Server: ein Hop mehr, und dessen Kabel tragen beides.`,
-      meshCut: (a, b) =>
-        `${a} und ${b} verlieren sich im Mesh: Statische Routen und der Broadcast-Bond leiten nicht um.`,
-      meshCutCeph: (a, b) =>
-        `${a} und ${b} verlieren sich im Mesh (statische Routen und der Broadcast-Bond leiten nicht um): Ceph markiert OSDs als down und I/O hängt, bis das Kabel zurück ist.`,
+      meshCut: (a, b, pair) =>
+        `${a} und ${b} verlieren sich im Mesh (${pair ? 'es gibt keinen anderen Weg' : 'statische Routen und der Broadcast-Bond leiten nicht um'}): Replikation und Live-Migration zwischen ihnen stehen still, bis das Kabel zurück ist. Die Gäste laufen weiter.`,
+      meshCutCeph: (a, b, pair) =>
+        `${a} und ${b} verlieren sich im Mesh (${pair ? 'es gibt keinen anderen Weg' : 'statische Routen und der Broadcast-Bond leiten nicht um'}): Ceph markiert OSDs als down und I/O hängt, bis das Kabel zurück ist.`,
     },
   },
 };

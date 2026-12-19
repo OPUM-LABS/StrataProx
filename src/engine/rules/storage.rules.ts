@@ -1,4 +1,9 @@
-import { storageDualHomed, switchCount, switchedStorages } from '../switchFailure.ts';
+import {
+  storageDualHomed,
+  storageNetwork,
+  switchCount,
+  switchedStorages,
+} from '../switchFailure.ts';
 import { planNetwork, type Link, type NetworkPlan } from '../networkGenerator.ts';
 import {
   isMetro,
@@ -97,7 +102,12 @@ export const storageRules: Rule[] = [
     field: 'storage.dedicatedStorageNetwork',
     docs: DOCS.cephRecommendations,
     evaluate: ({ config, d, t }) =>
-      d.isHyperConverged && d.isCluster && !config.storage.dedicatedStorageNetwork && !d.isFullMesh
+      // What the ports do decides, not the switch: with it on, network.dedicated-storage-ports
+      // says that the ports do not allow it.
+      d.isHyperConverged &&
+      d.isCluster &&
+      !config.storage.dedicatedStorageNetwork &&
+      storageNetwork(config, planNetwork(config)).shared !== null
         ? {
             severity: 'warning',
             title: t.storage['ceph.dedicated-network'].title,

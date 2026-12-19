@@ -39,7 +39,8 @@ import {
 export type FailureScenario =
   | { kind: 'switch'; index: number }
   | { kind: 'server'; node: number }
-  | { kind: 'disk'; node: number }
+  /** An OSD or a boot disk; with `zfs` a disk of the server's own ZFS pool for the VMs. */
+  | { kind: 'disk'; node: number; zfs?: true }
   | { kind: 'bond-cable'; node: number; link: string }
   | { kind: 'mesh-cable'; cable: number }
   | { kind: 'site'; site: 0 | 1 };
@@ -122,7 +123,14 @@ export function simulateFailure(
     case 'server':
       return finish(config, scenario, plan, serverEffects(config, plan, scenario.node, locale));
     case 'disk':
-      return finish(config, scenario, plan, diskEffects(config, plan, scenario.node, locale));
+      return finish(
+        config,
+        scenario,
+        plan,
+        scenario.zfs
+          ? zfsDiskEffects(config, scenario.node, locale)
+          : diskEffects(config, plan, scenario.node, locale),
+      );
     case 'bond-cable':
       return finish(config, scenario, plan, bondCableEffects(config, plan, scenario, locale));
     case 'mesh-cable':
@@ -213,6 +221,17 @@ function serverEffects(
   return effects;
 }
 
+/** Whether the VMs are on ZFS disks of their own, apart from the boot disks. */
+const ownZfsDisks = (config: ProjectConfig) =>
+  config.storage.primary === 'zfs-replication' && config.storage.zfs.place === 'own';
+
+/** A disk of the VMs' ZFS pool: what is left depends on the layout. */
+function zfsDiskEffects(config: ProjectConfig, node: number, locale: Locale): FailureEffect[] {
+  const t = MESSAGES[locale].engine.topology.failure.disk;
+  const host = allNodes(config)[node - 1]?.hostname ?? `#${node}`;
+  return [{ severity: 'warning', text: t.zfsDown(host, config.storage.zfs.layout) }];
+}
+
 function diskEffects(
   config: ProjectConfig,
   plan: NetworkPlan,
@@ -297,7 +316,12 @@ function meshCableEffects(
   const ceph = hasCeph(config);
   return reroutes
     ? [{ severity: 'warning', text: t.cable.meshRerouted(a, b) }]
-    : [{ severity: 'critical', text: ceph ? t.cable.meshCutCeph(a, b) : t.cable.meshCut(a, b) }];
+    : [
+        // Without Ceph the mesh carries the replication and migrations: the guests run on.
+        ceph
+          ? { severity: 'critical', text: t.cable.meshCutCeph(a, b, nodes.length === 2) }
+          : { severity: 'warning', text: t.cable.meshCut(a, b, nodes.length === 2) },
+      ];
 }
 
 /**
@@ -482,6 +506,8 @@ export function failureOptions(
     scenario: { kind: 'disk', node: worst },
     label: hasCeph(config) ? t.disk.labelOsd(host) : t.disk.labelBoot(host),
   });
+  if (ownZfsDisks(config))
+    out.push({ scenario: { kind: 'disk', node: worst, zfs: true }, label: t.disk.labelZfs(host) });
   for (const l of uplinksOf(plan))
     if (l.kind === 'bond' && l.members.length > 1)
       out.push({

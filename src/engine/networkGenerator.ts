@@ -11,7 +11,7 @@ import type {
   TrafficRole,
   SdnZoneType,
 } from '../model/schema.ts';
-import { jumboInEffect } from '../model/inactive.ts';
+import { dedicatedStorageInEffect, jumboInEffect } from '../model/inactive.ts';
 import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
 
 /**
@@ -28,8 +28,9 @@ import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
  *  3. Pair same-speed NICs into bonds (802.3ad with LACP, otherwise active-backup).
  *  4. Frontend (vmbr0, VM traffic) → fastest link.
  *     Storage-class traffic (Ceph / iSCSI / NFS / replication) → next fast link, else mesh,
- *     else shares the frontend link via VLAN.
- *     Ceph cluster network → a further spare fast link, if any.
+ *     else shares the frontend link via VLAN. A single port next to a bond only when the
+ *     project asks for a dedicated storage network; RoCE only goes to RDMA-capable ports.
+ *     Ceph cluster network → a further spare fast link, as redundant as the storage link.
  *     Management → slowest spare link, else vmbr0.
  *  5. Corosync link0/link1 → on two different physical paths where possible.
  *  6. Within each link, roles are tagged with their VLAN when the link is shared and the
@@ -535,22 +536,45 @@ function autoLayout({ config, d, nics, storageRoles, bondMode, notes, t }: Layou
   rawLinks.sort((a, b) => b.gbps - a.gbps || b.members.length - a.members.length);
 
   // --- 4. Purposes -------------------------------------------------------------------
-  const frontend = rawLinks[0];
+  // RoCE runs on RDMA-capable ports only, so the storage link is one of those.
+  const roce = planStorages(config).some(
+    (p) => p.kind === 'shared-block' && p.blockProtocol === 'nvme-roce',
+  );
+  const rdma = (l: Omit<Link, 'name'>) => l.members.every((m) => m.rdma);
+  // The VMs leave the only RDMA link to the storage when another one serves them as well:
+  // as redundant, and 10 GbE or faster.
+  const rdmaLinks = roce ? rawLinks.filter(rdma) : [];
+  const frontend =
+    (rdmaLinks.length === 1
+      ? rawLinks.find(
+          (l) => !rdma(l) && l.gbps >= 10 && l.members.length >= rdmaLinks[0]!.members.length,
+        )
+      : undefined) ?? rawLinks[0];
   const spare = () => rawLinks.filter((l) => l.purposes.length === 0);
   if (frontend) frontend.purposes.push('frontend');
+  // A link of its own is no gain when it gives up redundancy: a single port next to a bond
+  // only serves the storage when the project asks for a dedicated storage network.
+  const worthIt = (l: Omit<Link, 'name'>) =>
+    l.members.length >= (frontend?.members.length ?? 1) || dedicatedStorageInEffect(config);
 
   const needsStorageLink =
     storageRoles.some((r) => r !== 'migration') ||
     (storage.primary === 'zfs-replication' && d.isCluster);
   let storageLink: Omit<Link, 'name'> | undefined;
   if (frontend && !mesh && needsStorageLink) {
-    storageLink = spare().find((l) => l.gbps >= Math.min(10, frontend.gbps));
+    storageLink = spare().find((l) =>
+      rdmaLinks.length
+        ? rdma(l) && (worthIt(l) || !rdma(frontend))
+        : worthIt(l) && l.gbps >= Math.min(10, frontend.gbps),
+    );
     if (storageLink) storageLink.purposes.push('storage');
   }
 
   let cephClusterLink: Omit<Link, 'name'> | undefined;
   if (hasCeph(config) && !mesh && storageLink) {
-    cephClusterLink = spare().find((l) => l.gbps >= 10);
+    cephClusterLink = spare().find(
+      (l) => l.gbps >= 10 && l.members.length >= storageLink!.members.length,
+    );
     if (cephClusterLink) cephClusterLink.purposes.push('cephCluster');
   }
 

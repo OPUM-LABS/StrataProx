@@ -71,6 +71,54 @@ export function switchCabling(config: ProjectConfig, plan: NetworkPlan): Record<
 export const switchesOf = (cabling: Record<string, number[]>, link: string): number[] =>
   [...new Set(cabling[link] ?? [])].sort();
 
+/** Traffic that stops something when its link is gone. */
+export type VitalTraffic = 'vm' | 'ceph' | 'storage' | 'corosync';
+
+/**
+ * Links that reach only one switch although there are two, with the traffic that has no
+ * other way: the failure of that switch stops the VMs, the storage or the quorum.
+ */
+export function singleSwitchLinks(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+): { link: string; traffic: VitalTraffic[] }[] {
+  const cabling = switchCabling(config, plan);
+  const linkOf = (role: TrafficRole) => plan.assignments.find((a) => a.role === role)?.link;
+  const rings = [linkOf('corosync0'), linkOf('corosync1')].filter((l) => l !== undefined);
+  const reached = new Set(rings.flatMap((l) => cabling[l] ?? []));
+  return uplinksOf(plan)
+    .filter((l) => switchesOf(cabling, l.name).length === 1)
+    .map((l) => {
+      const carries = (...roles: TrafficRole[]) => roles.some((r) => linkOf(r) === l.name);
+      const traffic: VitalTraffic[] = [
+        ...(carries('vm') ? (['vm'] as const) : []),
+        ...(carries('cephPublic', 'cephCluster') ? (['ceph'] as const) : []),
+        ...(carries('storage') ? (['storage'] as const) : []),
+        // Corosync only when no ring reaches the other switch.
+        ...(rings.includes(l.name) && reached.size === 1 ? (['corosync'] as const) : []),
+      ];
+      return { link: l.name, traffic };
+    })
+    .filter((l) => l.traffic.length > 0);
+}
+
+/**
+ * The links of the storage traffic (Ceph, NAS, Ethernet SAN, ZFS replication), and the one
+ * among them that the VMs use too, if any.
+ */
+export function storageNetwork(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+): { links: string[]; shared: string | null } {
+  const roles: TrafficRole[] = ['storage', 'cephPublic', 'cephCluster'];
+  if (config.storage.primary === 'zfs-replication') roles.push('migration');
+  const links = [
+    ...new Set(plan.assignments.filter((a) => roles.includes(a.role)).map((a) => a.link)),
+  ];
+  const frontend = plan.links.find((l) => l.purposes.includes('frontend'))?.name;
+  return { links, shared: links.find((l) => l === frontend) ?? null };
+}
+
 /** The first switch standing in a room, if any (v1.14 rooms). */
 function switchIn(config: ProjectConfig, room: Room | null): number | null {
   // Every switch in one room: keep the fixed ones.

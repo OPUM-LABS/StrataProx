@@ -364,6 +364,71 @@ export const change: Translation<typeof en> = {
       '# die Paketquellen-Datei unten schreiben, die alte PBS-Zeile (.list) entfernen, dann:',
     running: '# active (running)',
   },
+  settings: {
+    everyServer: {
+      title: (title) => `${title} (jeder Server)`,
+      detail: (detail) => `Auf jedem Server, einer nach dem anderen. ${detail}`,
+    },
+    toEnterprise:
+      'In der GUI unter Server → Updates → Repositories die Enterprise-Repositories aktivieren und die No-Subscription-Repositories deaktivieren, auch für Ceph, falls im Einsatz.',
+    toNoSubscription:
+      'In der GUI unter Server → Updates → Repositories prüfen, dass nur die No-Subscription-Repositories aktiv sind.',
+    haOff: {
+      title: 'Hochverfügbarkeit ausschalten',
+      detail:
+        'Die Gäste verlassen die HA-Verwaltung und laufen weiter; nach einem Serverausfall startet sie niemand anderswo neu. Übrige HA-Regeln oder -Gruppen lassen sich in der GUI löschen (Datacenter → HA).',
+      list: '# zeigt die Gäste unter HA',
+      remove: '# einmal pro Gast; er läuft weiter',
+      policy: '# /etc/pve/datacenter.cfg: die Zeile "ha: shutdown_policy=migrate" entfernen',
+    },
+    gpuOff: {
+      title: 'GPU-Passthrough zurücknehmen (jeder Server)',
+      detail:
+        'Zuerst die durchgereichten Geräte aus den Gästen entfernen (Hardware → PCI Device). Danach ein Server nach dem anderen, seine Gäste vorher verschoben.',
+      reboot: '# ein Server nach dem anderen, Gäste vorher verschoben',
+    },
+    nestedOff: {
+      title: 'Verschachtelte Virtualisierung zurücknehmen',
+      detail:
+        'Den Gästen statt „host“ wieder einen allgemeinen CPU-Typ geben, damit sie zwischen Servern mit verschiedenen CPUs wechseln können. Das gilt, sobald der Gast heruntergefahren und neu gestartet wurde.',
+      each: '# pro Gast mit dem Typ „host“',
+    },
+    alertsOff: {
+      title: 'Benachrichtigungsziel entfernen',
+      detail:
+        'Zuerst die Regeln, dann das Ziel, auf das sie zeigen. Danach erfährt niemand von einem fehlgeschlagenen Backup oder einem gefenceten Server, ausser das eingebaute Mail-Ziel erreicht jemanden.',
+    },
+    cephAlertsOff: {
+      title: 'E-Mail-Alarme von Ceph ausschalten',
+      detail:
+        'Die eigenen E-Mails von Ceph brauchen den SMTP-Server, den das Ziel nicht mehr nutzt.',
+    },
+    pbsOff: {
+      title: 'Proxmox Backup Server ausser Betrieb nehmen',
+      detail:
+        'Erst wenn die neuen Backups laufen und testweise wiederhergestellt wurden. Der Job und der Speichereintrag gehen; die Backups bleiben auf dem Backup-Server. Ihn behalten, bis das letzte noch benötigte Backup abgelaufen ist.',
+      list: '# zeigt die Jobs mit ihrer ID',
+      storage: '# entfernt nur den Eintrag, nicht die Backups',
+    },
+    veeamOff: {
+      title: 'Veeam ausser Betrieb nehmen',
+      detail:
+        'Erst wenn die neuen Backups laufen und testweise wiederhergestellt wurden. Die Jobs in der Veeam-Konsole deaktivieren, dort die Proxmox-VE-Server und ihre Worker entfernen und das Repository behalten, bis das letzte noch benötigte Backup abgelaufen ist.',
+    },
+    offsiteOff: {
+      title: 'Externe Kopie beenden',
+      detail:
+        'Es verlassen keine neuen Kopien mehr das Gebäude: Ein Brand oder Ransomware trifft dann die einzigen Backups. Bestehende Kopien bleiben, bis sie gelöscht werden. Bei Veeam den Backup-Copy-Job in der Konsole deaktivieren.',
+      onOffsite: '# auf dem externen Backup-Server:',
+      onPrimary: '# auf dem Backup-Server hier:',
+    },
+    encryptionOff: {
+      title: 'Backup-Verschlüsselung ausschalten',
+      detail:
+        'Neue Backups werden unverschlüsselt geschrieben, und das erste überträgt alles neu. Den Schlüssel behalten: Ohne ihn lassen sich die bisherigen Backups nicht wiederherstellen.',
+      copy: '# auch ausserhalb des Clusters aufbewahren',
+    },
+  },
   update: {
     title: (title) => `Anpassen: ${title}`,
     detail: (detail) =>
@@ -601,6 +666,10 @@ export const change: Translation<typeof en> = {
             : 'Zurück zu MTU 1500 in den Speichernetzen';
         case 'ports':
           return 'Netzwerkports, Bonds oder Bond-Modi';
+        case 'bridges':
+          return c.vlanAware
+            ? 'VM-Bridges werden VLAN-aware'
+            : 'VM-Bridges sind nicht mehr VLAN-aware';
         case 'gateway':
           return 'Standard-Gateway oder DNS-Server';
         case 'addresses':
@@ -611,6 +680,19 @@ export const change: Translation<typeof en> = {
     },
   },
   unplanned: {
+    bootDisk:
+      'Die Boot-Disks der Server: Ein anderer Aufbau bedeutet, den Server neu zu installieren. Einen Server nach dem anderen, mit „Einen ausgefallenen Server ersetzen“.',
+    oob: 'Das Out-of-Band-Management (wie die BMCs angeschlossen sind): Das sind Verkabelung und Einstellungen an den BMCs. Einen Server nach dem anderen ändern und seine Fernkonsole testen, bevor der nächste folgt.',
+    pbsPlacement:
+      'Der Ort des Proxmox Backup Servers: Den neuen neben dem alten aufsetzen, die Backups mit einem Sync-Job übernehmen lassen, dann den Speichereintrag auf ihn richten.',
+    hostUplinks:
+      'Die Kabel von QDevice, Backup-Server oder Speicher zu den Switches: ein Port oder einer an jedem Switch. Einstecken und den Bond auf dem Gerät selbst einrichten.',
+    storageAddress:
+      'Die Adresse des NAS oder SAN: Proxmox VE nutzt weiter die alte. Die Gäste darauf stoppen oder verschieben, bevor der Speichereintrag mit der neuen Adresse neu angelegt wird.',
+    rooms:
+      'Switches, Speicher, Backup-Server oder QDevice ziehen in einen anderen Raum um. Ein Gerät nach dem anderen, und im laufenden Betrieb nur, was einen redundanten Partner hat.',
+    cephExtra:
+      'Die Kopien oder Disks des weiteren Ceph-Speichers. StrataProx plant sie nur für Ceph als Hauptspeicher; vor dem Senken oder Erhöhen den freien Platz prüfen.',
     cephNetwork:
       'Die Adressen der Server im öffentlichen oder im Cluster-Netz von Ceph ändern sich (anderes Subnetz oder erste Host-ID): damit ändert sich die Adresse jedes Monitors, was die Ceph-Dokumentation als Umzug der Monitore behandelt. StrataProx plant das nicht; die Adressen behalten oder der Ceph-Anleitung mit Konsolenzugang folgen.',
     rename:

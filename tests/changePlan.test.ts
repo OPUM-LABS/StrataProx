@@ -230,11 +230,15 @@ describe('change plan (v1.8 item 4)', () => {
       'clusterName',
       'downgrade',
     ]);
-    // Sizing and boot disks of servers still to be installed are not a change to the cluster.
+    // Sizing is not a change to the cluster, nor are the boot disks of servers still to be
+    // installed. Other boot disks in the servers that run are named, not planned.
     const sizing = structuredClone(before);
     sizing.storage.ceph.plannedDataTb = 99;
-    sizing.storage.bootDisk = 'single';
     expect(diffProjects(before, sizing)).toEqual({ items: [], unplanned: [] });
+    sizing.storage.bootDisk = 'single';
+    expect(diffProjects(before, sizing)).toEqual({ items: [], unplanned: ['bootDisk'] });
+    sizing.cluster.nodeCount = 4;
+    expect(diffProjects(before, sizing).unplanned).toEqual([]);
   });
 
   it('keeps the state before in the store, and cancelling puts it back', () => {

@@ -1,0 +1,132 @@
+import type { ProjectConfig } from '../model/schema.ts';
+import { backupRoom, derive, qdeviceRoom, storageRoom, switchRoom } from '../model/derive.ts';
+import { hasCeph } from '../model/extraStorage.ts';
+import { osdLayout } from './cephCapacity.ts';
+import { dualHomed, qdeviceDualHomed, storageDualHomed, switchCount } from './switchFailure.ts';
+
+/**
+ * Settings that differ between a running cluster and its target outside the network and the
+ * storage. A step that changes or is new in the target is found by comparing the deployment
+ * plans (changePlan.ts); here are the ones a comparison cannot turn into a step: something
+ * switched off has no step in the target, and some settings are set on every server.
+ */
+export type SettingArea =
+  | 'haOff'
+  | 'repository'
+  | 'gpuOn'
+  | 'gpuOff'
+  | 'nestedOn'
+  | 'nestedOff'
+  | 'alertsOff'
+  | 'cephAlertsOff'
+  | 'pbsOff'
+  | 'veeamOff'
+  | 'offsiteOff'
+  | 'encryptionOff';
+
+/** Differences that are work on the hardware or a new installation: named, not planned. */
+export type UnplannedSetting =
+  'bootDisk' | 'oob' | 'pbsPlacement' | 'hostUplinks' | 'storageAddress' | 'rooms' | 'cephExtra';
+
+const usesSharedStorage = (c: ProjectConfig) =>
+  c.storage.primary === 'shared-block' || c.storage.primary === 'shared-file';
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+export function diffSettings(
+  before: ProjectConfig,
+  after: ProjectConfig,
+): { changes: SettingArea[]; unplanned: UnplannedSetting[] } {
+  const was = derive(before);
+  const now = derive(after);
+  const b = before.backup;
+  const a = after.backup;
+  const changes: SettingArea[] = [];
+  const unplanned: UnplannedSetting[] = [];
+
+  if (was.isCluster && now.isCluster && before.cluster.haRequired && !after.cluster.haRequired)
+    changes.push('haOff');
+  // An upgrade writes the target's repositories itself.
+  if (b.repository !== a.repository && before.meta.pveVersion === after.meta.pveVersion)
+    changes.push('repository');
+  if (b.features.gpuPassthrough !== a.features.gpuPassthrough)
+    changes.push(a.features.gpuPassthrough ? 'gpuOn' : 'gpuOff');
+  if (b.features.nestedVirt !== a.features.nestedVirt)
+    changes.push(a.features.nestedVirt ? 'nestedOn' : 'nestedOff');
+
+  const mail = (c: ProjectConfig) => hasCeph(c) && c.notifications.channel === 'smtp';
+  if (before.notifications.channel !== 'none' && after.notifications.channel === 'none')
+    changes.push('alertsOff');
+  if (mail(before) && hasCeph(after) && !mail(after)) changes.push('cephAlertsOff');
+
+  if (was.usesPbs && !now.usesPbs) changes.push('pbsOff');
+  if (was.usesVeeam && !now.usesVeeam) changes.push('veeamOff');
+  if (was.hasBackup && now.hasBackup && b.offsiteCopy && !a.offsiteCopy) changes.push('offsiteOff');
+  if (was.usesPbs && now.usesPbs && b.encrypt && !a.encrypt) changes.push('encryptionOff');
+
+  // With new servers the choice may be meant for them alone; they are installed with it.
+  if (before.storage.bootDisk !== after.storage.bootDisk && now.nodeCount <= was.nodeCount)
+    unplanned.push('bootDisk');
+  if (!same(before.network.oob, after.network.oob)) unplanned.push('oob');
+  if (was.usesPbs && now.usesPbs && b.pbsPlacement !== a.pbsPlacement)
+    unplanned.push('pbsPlacement');
+
+  // The cables of the devices beside the servers; a second switch is a change to the ports.
+  if (switchCount(before) === switchCount(after)) {
+    const uplinks = (c: ProjectConfig) => ({
+      qdevice: qdeviceDualHomed(c),
+      pbs: derive(c).usesPbs && dualHomed(c, 'pbs'),
+      veeam: derive(c).usesVeeam && dualHomed(c, 'veeam'),
+      storage: usesSharedStorage(c) && storageDualHomed(c),
+    });
+    const u = uplinks(before);
+    const v = uplinks(after);
+    const kept = {
+      qdevice: before.cluster.qdevice === after.cluster.qdevice,
+      pbs: was.usesPbs && now.usesPbs && b.pbsPlacement === a.pbsPlacement,
+      veeam: was.usesVeeam && now.usesVeeam,
+      storage: before.storage.primary === after.storage.primary,
+    };
+    if ((Object.keys(kept) as (keyof typeof kept)[]).some((k) => kept[k] && u[k] !== v[k]))
+      unplanned.push('hostUplinks');
+  }
+
+  if (
+    usesSharedStorage(before) &&
+    before.storage.primary === after.storage.primary &&
+    before.storage.sharedBlockProtocol === after.storage.sharedBlockProtocol &&
+    before.storage.sharedFileProtocol === after.storage.sharedFileProtocol &&
+    before.storage.sharedAddresses.some(
+      (x, i) => x && after.storage.sharedAddresses[i] && x !== after.storage.sharedAddresses[i],
+    )
+  )
+    unplanned.push('storageAddress');
+
+  // Devices that stand in another room; the servers' moves are planned (sites).
+  const places = (c: ProjectConfig) => ({
+    switches: Array.from({ length: switchCount(c) }, (_, i) => switchRoom(c, i)).join(),
+    storage: usesSharedStorage(c) ? storageRoom(c) : null,
+    backup: derive(c).hasBackup ? backupRoom(c) : null,
+    qdevice: derive(c).hasQDevice ? qdeviceRoom(c) : null,
+  });
+  const p = places(before);
+  const q = places(after);
+  if (
+    (switchCount(before) === switchCount(after) && p.switches !== q.switches) ||
+    (['storage', 'backup', 'qdevice'] as const).some((k) => p[k] && q[k] && p[k] !== q[k])
+  )
+    unplanned.push('rooms');
+
+  // Ceph next to another main storage: its copies and disks are not planned.
+  const extraCeph = (c: ProjectConfig) => c.storage.primary !== 'ceph' && hasCeph(c);
+  if (extraCeph(before) && extraCeph(after)) {
+    const kept = Math.min(was.nodeCount, now.nodeCount);
+    const layouts = (c: ProjectConfig) =>
+      Array.from({ length: kept }, (_, i) => osdLayout(c, i + 1));
+    if (
+      before.storage.ceph.replicas !== after.storage.ceph.replicas ||
+      !same(layouts(before), layouts(after))
+    )
+      unplanned.push('cephExtra');
+  }
+  return { changes, unplanned };
+}

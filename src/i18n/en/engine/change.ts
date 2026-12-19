@@ -362,6 +362,70 @@ export const change = {
     writeFilesPbs: '# write the repository file below, remove the old PBS line (.list), then:',
     running: '# active (running)',
   },
+  settings: {
+    everyServer: {
+      title: (title: string) => `${title} (every server)`,
+      detail: (detail: string) => `On every server, one after the other. ${detail}`,
+    },
+    toEnterprise:
+      'In the GUI under Server → Updates → Repositories, enable the enterprise repositories and disable the no-subscription ones, also for Ceph if it is used.',
+    toNoSubscription:
+      'In the GUI under Server → Updates → Repositories, check that only the no-subscription repositories are enabled.',
+    haOff: {
+      title: 'Switch off high availability',
+      detail:
+        'The guests leave HA management and keep running; after a server failure nobody restarts them elsewhere. HA rules or groups that are left over can be deleted in the GUI (Datacenter → HA).',
+      list: '# lists the guests under HA',
+      remove: '# once per guest; it keeps running',
+      policy: '# /etc/pve/datacenter.cfg: remove the line "ha: shutdown_policy=migrate"',
+    },
+    gpuOff: {
+      title: 'Undo GPU passthrough (every server)',
+      detail:
+        'First remove the passed-through devices from the guests (Hardware → PCI Device). Then one server at a time, with its guests moved away.',
+      reboot: '# one server at a time, guests moved away first',
+    },
+    nestedOff: {
+      title: 'Undo nested virtualization',
+      detail:
+        'Give the guests a general CPU type again instead of "host", so they can move between servers with different CPUs. It takes effect once the guest was shut down and started.',
+      each: '# per guest that uses the type "host"',
+    },
+    alertsOff: {
+      title: 'Remove the notification target',
+      detail:
+        'The rules go first, then the target they point to. Afterwards nobody hears about a failed backup or a fenced server unless the built-in mail target reaches someone.',
+    },
+    cephAlertsOff: {
+      title: 'Switch off the Ceph e-mail alerts',
+      detail: "Ceph's own e-mails need the SMTP server, which the target no longer uses.",
+    },
+    pbsOff: {
+      title: 'Take the Proxmox Backup Server out of use',
+      detail:
+        'Only once the new backups work and were restored as a test. The job and the storage entry go; the backups stay on the backup server. Keep it until the last backup you may need has expired.',
+      list: '# lists the jobs with their ID',
+      storage: '# removes only the entry, not the backups',
+    },
+    veeamOff: {
+      title: 'Take Veeam out of use',
+      detail:
+        'Only once the new backups work and were restored as a test. Disable the jobs in the Veeam console, remove the Proxmox VE servers and their workers there, and keep the repository until the last backup you may need has expired.',
+    },
+    offsiteOff: {
+      title: 'Stop the offsite copy',
+      detail:
+        'No new copies leave the building: a fire or ransomware then hits the only backups. The copies that exist stay until you delete them. With Veeam, disable the backup copy job in its console.',
+      onOffsite: '# on the offsite backup server:',
+      onPrimary: '# on the backup server here:',
+    },
+    encryptionOff: {
+      title: 'Switch off backup encryption',
+      detail:
+        'New backups are written unencrypted, and the first one transfers everything again. Keep the key: without it the backups made so far cannot be restored.',
+      copy: '# keep it outside the cluster too',
+    },
+  },
   update: {
     title: (title: string) => `Update: ${title}`,
     detail: (detail: string) =>
@@ -607,6 +671,10 @@ export const change = {
             : 'Back to MTU 1500 on the storage networks';
         case 'ports':
           return 'Network ports, bonds or bond modes';
+        case 'bridges':
+          return c.vlanAware
+            ? 'VM bridges become VLAN-aware'
+            : 'VM bridges are no longer VLAN-aware';
         case 'gateway':
           return 'Default gateway or DNS server';
         case 'addresses':
@@ -617,6 +685,19 @@ export const change = {
     },
   },
   unplanned: {
+    bootDisk:
+      'The boot disks of the servers: another layout means installing the server again. Do it one server at a time with “Replace a failed server”.',
+    oob: 'Out-of-band management (how the BMCs are connected): it is cabling and settings on the BMCs. Change one server at a time, and test its remote console before the next.',
+    pbsPlacement:
+      'The place of the Proxmox Backup Server: set up the new one next to the old, let it take over the backups with a sync job, then point the storage entry to it.',
+    hostUplinks:
+      'The cables of the QDevice, the backup server or the storage to the switches: one port or one on each switch. Plug them in and set the bond on the device itself.',
+    storageAddress:
+      'The address of the NAS or SAN: Proxmox VE keeps using the old one. Stop the guests on it, or move them, before its storage entry is created again with the new address.',
+    rooms:
+      'Switches, storage, the backup server or the QDevice move to another room. Move one device at a time, and only what has a redundant partner while guests run.',
+    cephExtra:
+      'The copies or disks of the additional Ceph storage. StrataProx plans these only for Ceph as the main storage; watch the free space before you lower or raise them.',
     cephNetwork:
       "The servers' addresses on Ceph's public or cluster network change (another subnet or first host ID): every monitor's address changes with them, which the Ceph documentation treats as a migration of the monitors. StrataProx does not plan it; keep the addresses, or follow the Ceph guide with console access.",
     rename:

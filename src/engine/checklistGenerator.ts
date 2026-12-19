@@ -901,7 +901,7 @@ const STEPS: StepDef[] = [
   {
     id: 'backup.offsite',
     phase: 'backup',
-    when: (x) => x.c.backup.offsiteCopy,
+    when: (x) => x.d.hasBackup && x.c.backup.offsiteCopy,
     build: (x) => {
       const o = x.t['backup.offsite'];
       if (!x.d.usesPbs) return { title: o.title, detail: o.detailVeeam };

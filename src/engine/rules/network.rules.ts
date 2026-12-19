@@ -2,6 +2,7 @@ import { nicNameProblems } from '../../model/nicNames.ts';
 import { planNetwork, portLayoutProblems, usesVni } from '../networkGenerator.ts';
 import { deviceConflicts, outsideDevices, subnetProblems } from '../addressPlan.ts';
 import { SDN_ZONE_LABEL, sdnProblems } from '../sdnGenerator.ts';
+import { singleSwitchLinks, storageNetwork, switchCount } from '../switchFailure.ts';
 import { overfullSwitches, switchPortPlan } from '../switchPortPlan.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { TrafficRole } from '../../model/schema.ts';
@@ -82,14 +83,39 @@ export const networkRules: Rule[] = [
     field: 'network.switch.redundantSwitches',
     docs: DOCS.corosyncRedundancy,
     evaluate: ({ config, d, t }) =>
-      d.isCluster && config.cluster.haRequired && !config.network.switch.redundantSwitches
+      d.isCluster && !config.network.switch.redundantSwitches
         ? {
-            severity: 'warning',
+            // Without HA nobody promised that the cluster survives it: worth knowing only.
+            severity: config.cluster.haRequired ? 'warning' : 'info',
             title: t.network['spof.single-switch'].title,
             detail: t.network['spof.single-switch'].detail,
-            inputs: { ha: true, redundantSwitches: false },
+            inputs: { ha: config.cluster.haRequired, redundantSwitches: false },
           }
         : null,
+  },
+  {
+    // Two switches, but traffic that stops something hangs on a port to one of them. With a
+    // single NIC spof.single-nic says it already.
+    id: 'spof.single-uplink',
+    category: 'spof',
+    step: 'network',
+    field: 'network.nicGroups',
+    docs: DOCS.bond,
+    evaluate: ({ config, d, t }) => {
+      if (switchCount(config) < 2 || d.totalNics < 2) return null;
+      const single = singleSwitchLinks(config, planNetwork(config));
+      if (!single.length) return null;
+      const x = t.network['spof.single-uplink'];
+      const links = single.map((l) => `${l.link} (${x.what(l.traffic)})`).join(', ');
+      return {
+        severity: 'warning',
+        title: x.title(links),
+        detail: x.detail(
+          config.cluster.haRequired && single.some((l) => l.traffic.includes('corosync')),
+        ),
+        inputs: { links: single.map((l) => l.link).join(', '), redundantSwitches: true },
+      };
+    },
   },
   {
     // Out-of-band management (network.oob): the way back in when a server's network is gone.
@@ -149,15 +175,17 @@ export const networkRules: Rule[] = [
     step: 'network',
     field: 'network.nicGroups',
     docs: DOCS.networkChoice,
-    evaluate: ({ config, d, t }) =>
-      dedicatedStorageInEffect(config) && d.totalNics < 3
-        ? {
-            severity: 'warning',
-            title: t.network['network.dedicated-storage-ports'].title,
-            detail: t.network['network.dedicated-storage-ports'].detail(d.totalNics),
-            inputs: { nics: d.totalNics, dedicated: true },
-          }
-        : null,
+    evaluate: ({ config, d, t }) => {
+      if (!dedicatedStorageInEffect(config)) return null;
+      const link = storageNetwork(config, planNetwork(config)).shared;
+      if (!link) return null;
+      return {
+        severity: 'warning',
+        title: t.network['network.dedicated-storage-ports'].title,
+        detail: t.network['network.dedicated-storage-ports'].detail(link),
+        inputs: { nics: d.totalNics, dedicated: true, link },
+      };
+    },
   },
   {
     id: 'network.slow-links',

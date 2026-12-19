@@ -1,4 +1,5 @@
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
+import { planNetwork } from './networkGenerator.ts';
 import { changedWhereActive } from '../model/inactive.ts';
 
 /**
@@ -27,6 +28,8 @@ export type NetworkChange =
   | { area: 'mtu'; on: boolean }
   /** NICs, port assignment, bond modes or the switch features bonds rely on. */
   | { area: 'ports' }
+  /** The VM bridges become VLAN-aware, or stop being it. */
+  | { area: 'bridges'; vlanAware: boolean }
   /** The default gateway or the DNS server. */
   | { area: 'gateway' }
   /** The servers' management addresses or domain. */
@@ -69,10 +72,13 @@ export function riskOf(change: NetworkChange): NetworkRisk {
     case 'stack':
     case 'mtu':
     case 'ports':
+    case 'bridges':
     case 'gateway':
       return 'server';
   }
 }
+
+const vlanAware = (c: ProjectConfig) => planNetwork(c).bridges.some((b) => b.vlanAware);
 
 export function diffNetwork(before: ProjectConfig, after: ProjectConfig): NetworkDiff {
   const b = before.network;
@@ -132,6 +138,11 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
     b.switch.redundantSwitches !== a.switch.redundantSwitches
   )
     changes.push({ area: 'ports' });
+  if (
+    before.backup.features.vlanAwareBridges !== after.backup.features.vlanAwareBridges &&
+    vlanAware(before) !== vlanAware(after)
+  )
+    changes.push({ area: 'bridges', vlanAware: vlanAware(after) });
   if (changedWhereActive(before, after, 'network.jumboFramesStorage'))
     changes.push({ area: 'mtu', on: a.jumboFramesStorage });
 

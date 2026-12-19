@@ -517,6 +517,13 @@ export const checklist = {
       recover:
         'Afterwards `ceph osd in <ID>` and `systemctl start ceph-osd@<ID>`, then wait for HEALTH_OK.',
     },
+    zfsDisk: {
+      title: (host: string) => `Failover test: a VM disk (ZFS) on ${host} fails`,
+      action: (host: string) =>
+        `On ${host}, take one disk of the VMs' ZFS pool offline (or pull it, if it is hot-swap).`,
+      recover: (pool: string) =>
+        `Afterwards \`zpool online ${pool} <DISK>\` and wait until the resilver has finished.`,
+    },
     bootDisk: {
       title: (host: string) => `Failover test: a boot disk on ${host} fails`,
       action: (host: string) =>

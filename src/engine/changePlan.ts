@@ -1,5 +1,6 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import {
+  derive,
   isMetro,
   isNvme,
   isTwoSites,
@@ -18,6 +19,8 @@ import type { Locale } from '../i18n/types.ts';
 import { MAX_NODES, type Change, type ProjectConfig, type Repair } from '../model/schema.ts';
 import type { WizardStep } from '../lib/hashNav.ts';
 import { CEPH_MIN_SIZE, osdLayout } from './cephCapacity.ts';
+import { diffSettings, type SettingArea, type UnplannedSetting } from './settingsChange.ts';
+import { NOTIFY_TARGET } from './notifications.ts';
 import { CEPH_POOL } from './clusterScript.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
 import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
@@ -65,11 +68,14 @@ export type ChangeItem =
   /** Servers that move to the other site, or a cluster split onto two sites (v1.12 item 6). */
   | { kind: 'sites'; split: boolean; moves: { host: string; index: number; to: 0 | 1 }[] }
   | { kind: 'update'; stepId: string; title: string }
+  /** A setting switched off, or one set on every server (settingsChange.ts). */
+  | { kind: 'setting'; area: SettingArea }
   /** A change to the network, with what it can interrupt (v1.9 item 2). */
   | ({ kind: 'network' } & ClassifiedChange)
   | ({ kind: 'storage' } & ClassifiedStorageChange);
 
-export type UnplannedArea = UnplannedNetwork | UnplannedStorage | 'clusterName' | 'downgrade';
+export type UnplannedArea =
+  UnplannedNetwork | UnplannedStorage | UnplannedSetting | 'clusterName' | 'downgrade';
 
 export interface ChangeDiff {
   items: ChangeItem[];
@@ -146,7 +152,8 @@ export function quickChanges(c: ProjectConfig): QuickChange[] {
  */
 export function repairFor(c: ProjectConfig, scenario: FailureScenario): Repair | null {
   if (scenario.kind === 'server') return { kind: 'server', node: scenario.node };
-  if (scenario.kind !== 'disk') return null;
+  // A disk of the VMs' ZFS pool is swapped with `zpool replace`: no plan of its own.
+  if (scenario.kind !== 'disk' || scenario.zfs) return null;
   if (c.storage.primary === 'ceph') return { kind: 'osd', node: scenario.node };
   if (c.storage.bootDisk === 'zfs-mirror') return { kind: 'boot-disk', node: scenario.node };
   return c.storage.bootDisk === 'single' ? { kind: 'server', node: scenario.node } : null;
@@ -182,6 +189,14 @@ function stepContent(s: PlanStep) {
   return JSON.stringify([s.commands ?? '', s.files.map((f) => f.code)]);
 }
 
+/** The witness gets another address: it is removed and set up again under the new one. */
+const qdeviceMoved = (before: ProjectConfig, after: ProjectConfig) =>
+  before.cluster.qdevice === 'available' &&
+  after.cluster.qdevice === 'available' &&
+  before.cluster.qdeviceAddress !== '' &&
+  after.cluster.qdeviceAddress !== '' &&
+  before.cluster.qdeviceAddress !== after.cluster.qdeviceAddress;
+
 export function diffProjects(before: ProjectConfig, after: ProjectConfig): ChangeDiff {
   const items: ChangeItem[] = [];
   const unplanned: UnplannedArea[] = [];
@@ -194,6 +209,8 @@ export function diffProjects(before: ProjectConfig, after: ProjectConfig): Chang
   const sto = diffStorage(before, after);
   items.push(...sto.changes.map((c) => ({ kind: 'storage' as const, ...c })));
   unplanned.push(...sto.unplanned);
+  const settings = diffSettings(before, after);
+  unplanned.push(...settings.unplanned);
   if (
     isCluster(before) &&
     isCluster(after) &&
@@ -204,7 +221,10 @@ export function diffProjects(before: ProjectConfig, after: ProjectConfig): Chang
 
   if (after.meta.pveVersion > before.meta.pveVersion)
     items.push({ kind: 'upgrade', from: before.meta.pveVersion, to: after.meta.pveVersion });
-  if (before.cluster.qdevice !== after.cluster.qdevice && isCluster(after))
+  if (
+    isCluster(after) &&
+    (before.cluster.qdevice !== after.cluster.qdevice || qdeviceMoved(before, after))
+  )
     items.push({ kind: 'qdevice', setup: after.cluster.qdevice === 'available' });
   if (!isCluster(before) && isCluster(after))
     items.push({ kind: 'create-cluster', host: now[0]!.hostname });
@@ -249,6 +269,7 @@ export function diffProjects(before: ProjectConfig, after: ProjectConfig): Chang
     if (!UPDATE_PHASES.has(s.phase) || old.get(s.id) === stepContent(s)) continue;
     items.push({ kind: 'update', stepId: s.id, title: s.title });
   }
+  items.push(...settings.changes.map((area) => ({ kind: 'setting' as const, area })));
   return { items, unplanned };
 }
 
@@ -439,6 +460,9 @@ export function buildChangePlan(
         });
         break;
       }
+      case 'setting':
+        updates.push(settingStep(item.area));
+        break;
     }
   }
 
@@ -454,7 +478,7 @@ export function buildChangePlan(
   const wantsQdevice = isCluster(target) && target.cluster.qdevice === 'available';
   const q = t.qdevice;
   const qdeviceOff =
-    hadQdevice && (membership || qdevice === false)
+    hadQdevice && (membership || qdevice !== null)
       ? [
           step(
             'change.qdevice.remove',
@@ -521,6 +545,93 @@ export function buildChangePlan(
     ...siteSteps(),
     ...updates,
   ];
+
+  /** A setting switched off, or one set on every server. */
+  function settingStep(area: SettingArea): PlanStep {
+    const x = t.settings;
+    const id = `change.setting.${area}`;
+    // Set on every server: the step of the target's deployment plan, for all of them.
+    const perServer = (stepId: string): PlanStep => {
+      const s = buildDeploymentPlan(target, plan, locale).perNode[0]!.find((p) => p.id === stepId)!;
+      return {
+        ...s,
+        id,
+        key: id,
+        title: x.everyServer.title(s.title),
+        detail: x.everyServer.detail(s.detail),
+        scripted: false,
+      };
+    };
+    const endpoint = before.notifications.channel;
+    switch (area) {
+      case 'repository': {
+        const s = perServer('repos.configure');
+        s.detail += ` ${repo === 'enterprise' ? x.toEnterprise : x.toNoSubscription}`;
+        s.commands = [s.commands, 'apt update'].filter(Boolean).join('\n');
+        return s;
+      }
+      case 'gpuOn':
+        return perServer('features.iommu');
+      case 'nestedOn':
+        return perServer('features.nested');
+      case 'haOff':
+        return step(id, 'ha', x.haOff.title, x.haOff.detail, [
+          `ha-manager status   ${x.haOff.list}`,
+          `ha-manager remove vm:<VMID>   ${x.haOff.remove}`,
+          x.haOff.policy,
+        ]);
+      case 'gpuOff':
+        return step(id, 'features', x.gpuOff.title, x.gpuOff.detail, [
+          "sed -i '/^vfio/d' /etc/modules",
+          'update-initramfs -u -k all',
+          `reboot   ${x.gpuOff.reboot}`,
+        ]);
+      case 'nestedOff':
+        return step(id, 'features', x.nestedOff.title, x.nestedOff.detail, [
+          `qm set <VMID> --cpu x86-64-v2-AES   ${x.nestedOff.each}`,
+        ]);
+      case 'alertsOff':
+        return step(id, 'alerts', x.alertsOff.title, x.alertsOff.detail, [
+          `pvesh delete /cluster/notifications/matchers/${NOTIFY_TARGET}-errors`,
+          ...(before.notifications.updates
+            ? [`pvesh delete /cluster/notifications/matchers/${NOTIFY_TARGET}-updates`]
+            : []),
+          `pvesh delete /cluster/notifications/endpoints/${endpoint}/${NOTIFY_TARGET}`,
+        ]);
+      case 'cephAlertsOff':
+        return step(id, 'alerts', x.cephAlertsOff.title, x.cephAlertsOff.detail, [
+          'ceph mgr module disable alerts',
+        ]);
+      case 'pbsOff':
+        return step(id, 'backup', x.pbsOff.title, x.pbsOff.detail, [
+          `pvesh get /cluster/backup   ${x.pbsOff.list}`,
+          'pvesh delete /cluster/backup/<JOB-ID>',
+          `pvesm remove pbs1   ${x.pbsOff.storage}`,
+        ]);
+      case 'veeamOff':
+        return step(id, 'backup', x.veeamOff.title, x.veeamOff.detail);
+      case 'offsiteOff':
+        return step(
+          id,
+          'backup',
+          x.offsiteOff.title,
+          x.offsiteOff.detail,
+          derive(target).usesPbs && derive(before).usesPbs
+            ? [
+                x.offsiteOff.onOffsite,
+                'proxmox-backup-manager sync-job remove offsite',
+                x.offsiteOff.onPrimary,
+                'proxmox-backup-manager user delete-token sync@pbs offsite',
+              ]
+            : [],
+        );
+      case 'encryptionOff':
+        return step(id, 'backup', x.encryptionOff.title, x.encryptionOff.detail, [
+          `cp /etc/pve/priv/storage/pbs1.enc /root/pbs1.enc   ${x.encryptionOff.copy}`,
+          'pvesm set pbs1 --delete encryption-key',
+        ]);
+    }
+  }
 
   /**
    * One SAN array becomes a mirrored pair, or the pair one array (v1.12 item 6). Adding: the
