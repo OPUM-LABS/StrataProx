@@ -222,6 +222,44 @@ export const SAMPLES: Sample[] = [
     },
   ),
   sample(
+    'nas-3-node',
+    '3-node cluster with NFS NAS',
+    'HA with the VMs on a NAS with two controllers, reached over a 10 GbE storage network of its own on two switches. Simple to run; the NAS is the one part everything depends on.',
+    ['NAS', 'NFS', 'HA'],
+    (c) => {
+      c.cluster.clusterName = 'pve-nas';
+      c.cluster.compute = {
+        coresPerSocket: 16,
+        socketsPerNode: 1,
+        ramPerNodeGb: 256,
+        plannedVcpu: 80,
+        plannedRamGb: 300,
+      };
+      c.network.nicGroups = [
+        { count: 2, speed: '1G' },
+        { count: 4, speed: '10G' },
+      ];
+      c.network.switch = {
+        ...c.network.switch,
+        vlan8021q: true,
+        lacp8023ad: true,
+        redundantSwitches: true,
+      };
+      c.storage.primary = 'shared-file';
+      c.storage.sharedFileProtocol = 'nfs';
+      c.storage.sharedCapacityTb = 20;
+      c.storage.plannedDataTb = 10;
+      c.storage.dedicatedStorageNetwork = true;
+      c.backup.offsiteCopy = true;
+      c.backup.repository = 'enterprise';
+      c.backup.pbsSubscription = 'community';
+    },
+    {
+      'spof.nas':
+        'NAS with two controllers and redundant power, connected to both switches; backups are on a separate server.',
+    },
+  ),
+  sample(
     'metro-4-node',
     '4-node cluster across two rooms',
     'Two servers, a switch and a SAN array in each room; the arrays mirror each other and the QDevice stands in a third room. If either room fails, the other one carries on.',

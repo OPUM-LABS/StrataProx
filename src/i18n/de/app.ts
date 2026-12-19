@@ -69,6 +69,11 @@ export const app: Translation<typeof en> = {
         description:
           'Vorhandenes Dual-Controller-SAN per iSCSI-Multipath mit gemeinsamem LVM, QDevice wegen der geraden Knotenzahl, PBS plus Veeam.',
       },
+      'nas-3-node': {
+        title: '3-Knoten-Cluster mit NFS-NAS',
+        description:
+          'HA mit den VMs auf einem NAS mit zwei Controllern, erreichbar über ein eigenes 10-GbE-Speichernetz an zwei Switches. Einfach zu betreiben; das NAS ist der eine Teil, von dem alles abhängt.',
+      },
       'metro-4-node': {
         title: '4-Knoten-Cluster über zwei Räume',
         description:

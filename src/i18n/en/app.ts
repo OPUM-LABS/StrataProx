@@ -66,6 +66,11 @@ export const app = {
         description:
           'Existing dual-controller SAN via iSCSI multipath with shared LVM, QDevice for the even node count, PBS plus Veeam.',
       },
+      'nas-3-node': {
+        title: '3-node cluster with NFS NAS',
+        description:
+          'HA with the VMs on a NAS with two controllers, reached over a 10 GbE storage network of its own on two switches. Simple to run; the NAS is the one part everything depends on.',
+      },
       'metro-4-node': {
         title: '4-node cluster across two rooms',
         description:
