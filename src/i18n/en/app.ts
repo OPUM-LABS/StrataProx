@@ -46,6 +46,11 @@ export const app = {
         description:
           'Hyper-converged HA cluster with 12 NVMe OSDs, redundant switches, LACP bonds and separate Ceph public and cluster networks.',
       },
+      'zfs-3-node': {
+        title: '3-node cluster with ZFS replication',
+        description:
+          'HA without shared storage: every server keeps its VMs on mirrored SSDs and replicates them to another one over a 10 GbE network of its own. A failover loses the changes since the last replication.',
+      },
       'homelab-2-node': {
         title: '2-node homelab + QDevice',
         description:
@@ -60,6 +65,11 @@ export const app = {
         title: '4-node cluster with iSCSI SAN',
         description:
           'Existing dual-controller SAN via iSCSI multipath with shared LVM, QDevice for the even node count, PBS plus Veeam.',
+      },
+      'metro-4-node': {
+        title: '4-node cluster across two rooms',
+        description:
+          'Two servers, a switch and a SAN array in each room; the arrays mirror each other and the QDevice stands in a third room. If either room fails, the other one carries on.',
       },
       standalone: {
         title: 'Single host',

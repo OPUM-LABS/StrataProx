@@ -94,6 +94,39 @@ export const SAMPLES: Sample[] = [
     },
   ),
   sample(
+    'zfs-3-node',
+    '3-node cluster with ZFS replication',
+    'HA without shared storage: every server keeps its VMs on mirrored SSDs and replicates them to another one over a 10 GbE network of its own. A failover loses the changes since the last replication.',
+    ['ZFS', 'Replication', 'HA'],
+    (c) => {
+      c.cluster.clusterName = 'pve-zfs';
+      c.cluster.compute = {
+        coresPerSocket: 16,
+        socketsPerNode: 1,
+        ramPerNodeGb: 256,
+        plannedVcpu: 80,
+        plannedRamGb: 300,
+      };
+      c.network.nicGroups = [
+        { count: 2, speed: '1G' },
+        { count: 4, speed: '10G' },
+      ];
+      c.network.switch = {
+        ...c.network.switch,
+        vlan8021q: true,
+        lacp8023ad: true,
+        redundantSwitches: true,
+      };
+      c.storage.primary = 'zfs-replication';
+      c.storage.zfs = { ...c.storage.zfs, disksPerNode: 6, diskSizeTb: 3.84, layout: 'mirror' };
+      c.storage.plannedDataTb = 6;
+      c.storage.dedicatedStorageNetwork = true;
+      c.backup.offsiteCopy = true;
+      c.backup.repository = 'enterprise';
+      c.backup.pbsSubscription = 'community';
+    },
+  ),
+  sample(
     'homelab-2-node',
     '2-node homelab + QDevice',
     'Two small hosts with ZFS replication and mirrored boot disks, HA thanks to a QDevice on the backup server, a separate Corosync link, two switches and an offsite backup copy.',
@@ -186,6 +219,52 @@ export const SAMPLES: Sample[] = [
     {
       'spof.nas':
         'Dual-controller SAN with redundant power, connected over two independent fabrics.',
+    },
+  ),
+  sample(
+    'metro-4-node',
+    '4-node cluster across two rooms',
+    'Two servers, a switch and a SAN array in each room; the arrays mirror each other and the QDevice stands in a third room. If either room fails, the other one carries on.',
+    ['Two rooms', 'SAN', 'QDevice'],
+    (c) => {
+      c.cluster.nodeCount = 4;
+      c.cluster.clusterName = 'pve-metro';
+      c.cluster.qdevice = 'available';
+      c.cluster.compute = {
+        coresPerSocket: 24,
+        socketsPerNode: 1,
+        ramPerNodeGb: 512,
+        plannedVcpu: 160,
+        plannedRamGb: 700,
+      };
+      c.network.nicGroups = [
+        { count: 2, speed: '1G' },
+        { count: 4, speed: '25G' },
+      ];
+      c.network.switch = {
+        ...c.network.switch,
+        vlan8021q: true,
+        lacp8023ad: true,
+        redundantSwitches: true,
+      };
+      c.storage.primary = 'shared-block';
+      c.storage.sharedBlockProtocol = 'iscsi';
+      c.storage.sanMirror = { mode: 'metro', vendor: 'other', witness: true };
+      c.storage.multipathPaths = 2;
+      c.storage.sharedCapacityTb = 30;
+      c.storage.plannedDataTb = 15;
+      c.storage.dedicatedStorageNetwork = true;
+      c.rooms = {
+        ...c.rooms,
+        servers: ['a', 'a', 'b', 'b'],
+        switches: ['a', 'b'],
+        storage: 'a',
+        backup: 'b',
+        qdevice: 'c',
+      };
+      c.backup.offsiteCopy = true;
+      c.backup.repository = 'enterprise';
+      c.backup.pbsSubscription = 'community';
     },
   ),
   sample(

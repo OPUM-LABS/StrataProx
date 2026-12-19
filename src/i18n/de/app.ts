@@ -49,6 +49,11 @@ export const app: Translation<typeof en> = {
         description:
           'Hyperkonvergenter HA-Cluster mit 12 NVMe-OSDs, redundanten Switches, LACP-Bonds und getrennten Ceph-Public- und -Cluster-Netzwerken.',
       },
+      'zfs-3-node': {
+        title: '3-Knoten-Cluster mit ZFS-Replikation',
+        description:
+          'HA ohne gemeinsamen Speicher: Jeder Server hält seine VMs auf gespiegelten SSDs und repliziert sie über ein eigenes 10-GbE-Netz auf einen anderen. Beim Failover gehen die Änderungen seit der letzten Replikation verloren.',
+      },
       'homelab-2-node': {
         title: '2-Knoten-Homelab + QDevice',
         description:
@@ -63,6 +68,11 @@ export const app: Translation<typeof en> = {
         title: '4-Knoten-Cluster mit iSCSI-SAN',
         description:
           'Vorhandenes Dual-Controller-SAN per iSCSI-Multipath mit gemeinsamem LVM, QDevice wegen der geraden Knotenzahl, PBS plus Veeam.',
+      },
+      'metro-4-node': {
+        title: '4-Knoten-Cluster über zwei Räume',
+        description:
+          'In jedem Raum zwei Server, ein Switch und ein SAN-Array; die Arrays spiegeln sich, und der QDevice steht in einem dritten Raum. Fällt ein Raum aus, läuft der andere weiter.',
       },
       standalone: {
         title: 'Einzelner Host',
