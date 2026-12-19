@@ -167,13 +167,19 @@ export const network: Translation<typeof en> = {
     label: 'Cluster legt seine Gastnetze mit SDN fest',
     title: 'Gastnetze pro Server festgelegt',
     detail:
-      'Mit Linux-Bridges wird jedes Gast-VLAN auf jedem Server von Hand eingerichtet, und ein Server, dem eines fehlt, kann die Gäste darin nicht ausführen – Migration und HA brechen. Proxmox SDN legt die VLANs einmal für den ganzen Cluster fest und schreibt sie auf jeden Server (Rechenzentrum → SDN). Auswählbar unter Netzwerk → Erweitert → Netzwerk-Stack.',
+      'Mit Linux-Bridges wird jedes Gast-VLAN auf jedem Server von Hand eingerichtet, und ein Server, dem eines fehlt, kann die Gäste darin nicht ausführen – Migration und HA brechen. Proxmox SDN legt die VLANs einmal für den ganzen Cluster fest und schreibt sie auf jeden Server (Rechenzentrum → SDN). Auswählbar unter Netzwerk → Netzwerk-Stack.',
   },
   'sdn.vlan-switch': {
     label: 'VLAN-Zone hat VLAN-Unterstützung am Switch',
     title: 'SDN-VLAN-Zone ohne VLAN-Unterstützung am Switch',
     detail:
       'VNets einer VLAN-Zone senden 802.1Q-getaggte Frames, die ein Switch ohne VLAN-Unterstützung verwirft. VLANs am Switch aktivieren oder eine VXLAN-/EVPN-Zone verwenden, die über das bestehende Netz tunnelt.',
+  },
+  'sdn.slow-tunnels': {
+    label: 'VXLAN-/EVPN-Tunnel laufen über schnelle Ports',
+    title: (zone, gbps) => `${zone}-Tunnel laufen über ${common.num(String(gbps))} GbE`,
+    detail: (link, gbps, vmLink, vmGbps) =>
+      `Die Tunnel nutzen das Management-Netz. Der gesamte VM-Verkehr zwischen den Servern teilt sich damit ${link} (${common.num(String(gbps))} GbE), während ${vmLink} (${common.num(String(vmGbps))} GbE) nichts davon trägt. Unter „Netzwerkports“ die Zuweisung auf „Manuell“ stellen und „Mgmt“ auf ${vmLink} verschieben oder eine VLAN-Zone verwenden.`,
   },
   'network.vlan-aware-without-8021q': {
     label: 'VLAN-aware Bridges haben VLAN-Unterstützung',

@@ -1,7 +1,7 @@
 import { nicNameProblems } from '../../model/nicNames.ts';
-import { planNetwork, portLayoutProblems } from '../networkGenerator.ts';
+import { planNetwork, portLayoutProblems, usesVni } from '../networkGenerator.ts';
 import { deviceConflicts, outsideDevices, subnetProblems } from '../addressPlan.ts';
-import { sdnProblems } from '../sdnGenerator.ts';
+import { SDN_ZONE_LABEL, sdnProblems } from '../sdnGenerator.ts';
 import { overfullSwitches, switchPortPlan } from '../switchPortPlan.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { TrafficRole } from '../../model/schema.ts';
@@ -322,6 +322,31 @@ export const networkRules: Rule[] = [
             inputs: { zone: 'vlan', vlan: false },
           }
         : null,
+  },
+  {
+    // Only where faster ports for VM traffic exist: without them there is nothing to move to.
+    id: 'sdn.slow-tunnels',
+    category: 'network',
+    step: 'network',
+    field: 'network.portLayout',
+    docs: DOCS.sdnVxlanZone,
+    evaluate: ({ config, d, t }) => {
+      const { stack, sdn } = config.network;
+      if (stack !== 'sdn' || !usesVni(sdn.zoneType) || !d.isCluster) return null;
+      const plan = planNetwork(config);
+      const mgmt = plan.assignments.find((a) => a.role === 'management')?.link;
+      const tunnels = plan.links.find((l) => l.name === mgmt);
+      const vm = plan.links.find((l) => l.purposes.includes('frontend'));
+      if (!tunnels || !vm || tunnels.gbps >= 10 || vm.gbps <= tunnels.gbps) return null;
+      const r = t.network['sdn.slow-tunnels'];
+      const zone = SDN_ZONE_LABEL[sdn.zoneType];
+      return {
+        severity: 'warning',
+        title: r.title(zone, tunnels.gbps),
+        detail: r.detail(tunnels.name, tunnels.gbps, vm.name, vm.gbps),
+        inputs: { zone: sdn.zoneType, tunnels: tunnels.gbps, vm: vm.gbps },
+      };
+    },
   },
   {
     id: 'network.vlan-aware-without-8021q',

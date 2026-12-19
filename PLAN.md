@@ -662,6 +662,7 @@ Decisions:
 
 1. ✅ **One source for VM VLANs with SDN.** _Done (2026-12-19):_ with SDN, the row “VM traffic” of the IP plan shows the VNets' VLANs and links to them; its own values wait for a plan without SDN. Network tables, documents, summary and switch ports have one row or tag per VNet (before, the IP plan's VLAN also stayed on the switch ports). VXLAN, EVPN and simple zones put no VM VLAN on the switches and are carried by the management network.
 2. ✅ **The default zone is called `main`.** _Done (2026-12-19):_ “guests” sounded like a guest Wi-Fi. Existing projects keep their zone ID, because a zone cannot be renamed. Switching to SDN takes over the VM VLAN of the IP plan while the VNets are untouched.
+3. ✅ **A warning for slow tunnels.** _Done (2026-12-19):_ `sdn.slow-tunnels` warns when a VXLAN or EVPN zone of a cluster runs over management ports below 10 GbE while the VM link is faster, and says how to move “Mgmt” there.
 
 ## Open ideas
 

@@ -191,13 +191,19 @@ export const network = {
     label: 'Cluster defines its guest networks with SDN',
     title: 'Guest networks defined per server',
     detail:
-      'With Linux bridges every guest VLAN is set up on each server by hand, and a server that misses one cannot run the guests that use it, which breaks migration and HA. Proxmox SDN defines the VLANs once for the whole cluster and writes them to every server (Datacenter → SDN). Choose it under Networking → Advanced → Network stack.',
+      'With Linux bridges every guest VLAN is set up on each server by hand, and a server that misses one cannot run the guests that use it, which breaks migration and HA. Proxmox SDN defines the VLANs once for the whole cluster and writes them to every server (Datacenter → SDN). Choose it under Networking → Network stack.',
   },
   'sdn.vlan-switch': {
     label: 'VLAN zone has switch VLAN support',
     title: 'SDN VLAN zone without switch VLAN support',
     detail:
       'VLAN zone VNets send 802.1Q-tagged frames, which a switch without VLAN support drops. Enable VLANs on the switch, or use a VXLAN/EVPN zone that tunnels over the existing network.',
+  },
+  'sdn.slow-tunnels': {
+    label: 'VXLAN/EVPN tunnels run on fast ports',
+    title: (zone: string, gbps: number) => `${zone} tunnels run over ${gbps} GbE`,
+    detail: (link: string, gbps: number, vmLink: string, vmGbps: number) =>
+      `The tunnels use the management network, so all VM traffic between servers shares ${link} (${gbps} GbE) with it, while ${vmLink} (${vmGbps} GbE) carries none of it. Under “Network ports” set the assignment to “Manual” and move “Mgmt” to ${vmLink}, or use a VLAN zone.`,
   },
   'network.vlan-aware-without-8021q': {
     label: 'VLAN-aware bridges have VLAN support',

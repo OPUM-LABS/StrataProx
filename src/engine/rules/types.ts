@@ -116,6 +116,7 @@ export const DOCS = {
   sdnVnets: `${PVE}chapter-pvesdn.html#pvesdn_config_vnet`,
   sdnSubnets: `${PVE}chapter-pvesdn.html#pvesdn_config_subnet`,
   sdnVlanZone: `${PVE}chapter-pvesdn.html#pvesdn_zone_plugin_vlan`,
+  sdnVxlanZone: `${PVE}chapter-pvesdn.html#pvesdn_zone_plugin_vxlan`,
   cephRecommendations: `${PVE}chapter-pveceph.html#_recommendations_for_a_healthy_ceph_cluster`,
   cephPools: `${PVE}chapter-pveceph.html#pve_ceph_pools`,
   cephOsds: `${PVE}chapter-pveceph.html#pve_ceph_osds`,

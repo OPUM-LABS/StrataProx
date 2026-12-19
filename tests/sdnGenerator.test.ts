@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateChecklist } from '../src/engine/checklistGenerator.ts';
 import { exportMarkdown } from '../src/engine/markdownExport.ts';
-import { planNetwork, vlanLabel } from '../src/engine/networkGenerator.ts';
+import { planNetwork, portLayoutFromPlan, vlanLabel } from '../src/engine/networkGenerator.ts';
 import { switchPortPlan } from '../src/engine/switchPortPlan.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import {
@@ -232,6 +232,28 @@ describe('SDN problems and rules', () => {
     const c = sdn({ vnets: TWO }, { network: { switch: { vlan8021q: false } } });
     expect(ruleHit(c, 'sdn.vlan-switch')?.severity).toBe('warning');
     expect(ruleHit(sdn({ zoneType: 'vxlan', vnets: TWO }), 'sdn.vlan-switch')).toBeUndefined();
+  });
+
+  it('warns when tunnels run over slow management ports while faster ones exist', () => {
+    const c = createDefaultProject().config;
+    const hit = () => ruleHit(c, 'sdn.slow-tunnels');
+    expect(hit()).toBeUndefined();
+    for (const zoneType of ['vxlan', 'evpn'] as const) {
+      c.network.sdn.zoneType = zoneType;
+      expect(hit()?.severity).toBe('warning');
+      expect(hit()?.detail).toContain('nic1 (1 GbE)');
+      expect(hit()?.detail).toContain('bond0 (10 GbE)');
+    }
+    // What the warning advises: management on the VM link.
+    const layout = portLayoutFromPlan(planNetwork(c));
+    for (const l of layout) l.roles = l.roles.filter((r) => r !== 'management');
+    layout.find((l) => l.roles.includes('frontend'))!.roles.push('management');
+    c.network.portLayout = layout;
+    expect(hit()).toBeUndefined();
+    // Nothing faster to move to.
+    delete c.network.portLayout;
+    c.network.nicGroups = [{ count: 4, speed: '1G' }] as typeof c.network.nicGroups;
+    expect(hit()).toBeUndefined();
   });
 
   it('flags a zone without VNets', () => {
