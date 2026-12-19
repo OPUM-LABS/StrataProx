@@ -7,6 +7,7 @@ import {
   DEFAULT_CEPH,
   DEFAULT_COMPUTE,
   DEFAULT_SDN,
+  DEFAULT_ZFS,
   DEFAULT_OOB,
   DEFAULT_SAN_MIRROR,
   DEFAULT_REPORT,
@@ -93,6 +94,9 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       storageTopology: 'switched',
       meshMode: 'frr-openfabric',
       ceph: structuredClone(DEFAULT_CEPH),
+      zfs: { ...DEFAULT_ZFS },
+      sharedCapacityTb: 0,
+      plannedDataTb: 0,
       extra: [],
     },
     backup: {

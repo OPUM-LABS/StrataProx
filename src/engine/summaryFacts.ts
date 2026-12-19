@@ -7,6 +7,7 @@ import { describeSdn } from './sdnGenerator.ts';
 import { cephCapacity, describeHosts, formatTb, pct } from './cephCapacity.ts';
 import { computeSizing, formatGb, formatRatio, formatShare, VCPU_NOTE } from './computeSizing.ts';
 import type { ExtraStorage, ProjectConfig } from '../model/schema.ts';
+import { describeZfs, storageCapacity } from './storageCapacity.ts';
 import { contentOf } from '../model/extraStorage.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { dedicatedStorageInEffect } from '../model/inactive.ts';
@@ -122,7 +123,7 @@ export function summaryFacts(
               ],
             ] as [string, string][])
           : []),
-        ...(storage.primary === 'ceph' ? cephFacts(config, locale) : []),
+        ...(storage.primary === 'ceph' ? cephFacts(config, locale) : capacityFacts(config, locale)),
         ...(storage.primary === 'shared-file'
           ? ([[L.protocol, storage.sharedFileProtocol.toUpperCase()]] as [string, string][])
           : []),
@@ -164,6 +165,30 @@ export function summaryFacts(
       ],
     },
   ];
+}
+
+/** Disks and space of ZFS, or the capacity of a SAN or NAS when it is given. */
+function capacityFacts(config: ProjectConfig, locale: Locale): [string, string][] {
+  const m = MESSAGES[locale];
+  const t = m.engine.summary;
+  const tb = (x: number) => m.common.num(formatTb(x));
+  const cap = storageCapacity(config);
+  const out: [string, string][] = [];
+  if (config.storage.primary === 'zfs-replication')
+    out.push([t.labels.zfsDisks, describeZfs(config, locale)]);
+  if (cap)
+    out.push([
+      t.labels.capacity,
+      t.values.capacity(
+        cap.rawTb === null ? null : tb(cap.rawTb),
+        tb(cap.usableTb),
+        tb(cap.recommendedTb),
+        cap.replicated,
+      ),
+    ]);
+  if (cap?.plannedTb && cap.plannedFill !== null)
+    out.push([t.labels.plannedData, t.values.plannedData(tb(cap.plannedTb), pct(cap.plannedFill))]);
+  return out;
 }
 
 function cephFacts(config: ProjectConfig, locale: Locale): [string, string][] {

@@ -43,6 +43,7 @@ import { UplinkSwitches } from './UplinkSwitches.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 import { useInactive } from './useInactive.ts';
 import { CephCapacitySection } from './CephCapacitySection.tsx';
+import { StorageCapacitySection } from './StorageCapacitySection.tsx';
 import { ExtraStorageSection } from './ExtraStorageSection.tsx';
 import { hasCeph } from '../../model/extraStorage.ts';
 
@@ -271,6 +272,7 @@ export function StorageStep() {
         </SubPanel>
       </FormSection>
 
+      {storage.primary !== 'ceph' && <StorageCapacitySection />}
       {ceph && <CephCapacitySection />}
 
       <ExtraStorageSection>

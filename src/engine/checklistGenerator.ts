@@ -1,6 +1,12 @@
 import { oobPlan, type OobPort } from './oobPlan.ts';
 import { switchCount, switchLetter } from './switchFailure.ts';
-import { cephStorage, hasCeph, planStorages, type PlanStorage } from '../model/extraStorage.ts';
+import {
+  cephStorage,
+  hasCeph,
+  planStorages,
+  ZFS_POOL,
+  type PlanStorage,
+} from '../model/extraStorage.ts';
 import type { Derived } from '../model/derive.ts';
 import {
   isMetro,
@@ -18,6 +24,7 @@ import { RAM_TIGHT, computeSizing, formatGb } from './computeSizing.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, roleSubnet, type NodeInfo } from './networkRenderer.ts';
 import { cephCapacity, describeHosts, describeLayout } from './cephCapacity.ts';
+import { describeZfs, zpoolCreate } from './storageCapacity.ts';
 import { SDN_ZONE_LABEL, renderSdnCommands } from './sdnGenerator.ts';
 import { failoverTests } from './failoverTests.ts';
 import { firewallPlan } from './firewall.ts';
@@ -535,10 +542,24 @@ const STEPS: StepDef[] = [
     id: 'storage.zfs-pools',
     phase: 'storage',
     when: (x) => x.c.storage.primary === 'zfs-replication',
-    build: (x) => ({
-      title: x.t['storage.zfs-pools'].title,
-      detail: x.t['storage.zfs-pools'].detail(x.d.isCluster),
-    }),
+    build: (x) => {
+      const t = x.t['storage.zfs-pools'];
+      const { zfs, bootDisk } = x.c.storage;
+      if (zfs.place === 'own')
+        return {
+          title: t.title,
+          detail: t.detailOwn(describeZfs(x.c, x.locale), x.d.isCluster),
+          commands: `${zpoolCreate(zfs, ZFS_POOL)}   ${t.everyNode}\nzpool status ${ZFS_POOL}\npvesm add zfspool ${ZFS_POOL} --pool ${ZFS_POOL} --sparse 1 --content images,rootdir   ${t.once}`,
+        };
+      // The installer made the pool with the mirrored boot disks.
+      if (bootDisk === 'zfs-mirror')
+        return {
+          title: t.titleSystem,
+          detail: t.detailSystem,
+          commands: 'zpool status rpool\npvesm status --storage local-zfs',
+        };
+      return { title: t.title, detail: t.detail(x.d.isCluster) };
+    },
   },
   {
     id: 'storage.zfs-replication',

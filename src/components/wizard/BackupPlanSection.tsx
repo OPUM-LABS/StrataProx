@@ -31,10 +31,7 @@ export function BackupPlanSection() {
   const { backup } = config;
   const span = retentionSpan(backup.retention);
   const size = backupSize(config);
-  const cephData =
-    config.storage.primary === 'ceph' && config.storage.ceph.plannedDataTb > 0
-      ? String(config.storage.ceph.plannedDataTb)
-      : '';
+  const storageData = backup.dataTb > 0 ? null : backupDataTb(config);
   const tb = (n: number) =>
     t.common.num(n < 10 ? String(Math.round(n * 10) / 10) : String(Math.round(n)));
 
@@ -96,7 +93,7 @@ export function BackupPlanSection() {
                 parse={parseTb}
                 format={formatTb}
                 onCommit={(dataTb) => update({ dataTb })}
-                placeholder={cephData}
+                placeholder={storageData === null ? '' : String(storageData)}
                 mono
               />
             )}

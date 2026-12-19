@@ -25,6 +25,7 @@ export const bom = {
   bootKitReason: '1 per server, mirrored by the controller',
   media: { nvme: 'NVMe SSD', ssd: 'SATA/SAS SSD', hdd: 'HDD' },
   osd: (media: string, sizeTb: string) => `${media}, ${sizeTb} TB (Ceph OSD)`,
+  zfsDisk: (media: string, sizeTb: string) => `${media}, ${sizeTb} TB (ZFS pool)`,
   osdEven: (perNode: number) => `${perNode} per server`,
   osdServers: (servers: number) => `on ${servers} server${servers === 1 ? '' : 's'}`,
   switch: 'Switch',

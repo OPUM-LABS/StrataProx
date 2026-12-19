@@ -195,6 +195,21 @@ export const storage = {
   },
 
   // --- Shared storage ------------------------------------------------------
+  'storage.zfs-hw-raid': {
+    label: 'ZFS for the VMs is not on hardware RAID',
+    title: 'ZFS for the VMs on hardware RAID',
+    detail:
+      'The VMs are to be stored with ZFS on the boot disks, but those are behind a hardware RAID controller. ZFS needs direct access to the disks. Give the VMs disks of their own, or set up the boot disks as a ZFS RAID1 mirror.',
+  },
+  'storage.capacity': {
+    label: 'The storage has room for the planned data',
+    titleNoFit: (planned: string) => `${planned} does not fit on the storage`,
+    titleHeadroom: (planned: string) => `${planned} leaves too little reserve on the storage`,
+    detailNoFit: (usable: string, recommended: string, replicated: boolean) =>
+      `It holds at most ${usable}${replicated ? ' with one replica per VM' : ''}. Plan more or larger disks, or less data: at most ${recommended}.`,
+    detailHeadroom: (usable: string, recommended: string, replicated: boolean) =>
+      `It fits (${usable} usable${replicated ? ' with one replica per VM' : ''}), but there is too little room for growth and snapshots. Plan for at most ${recommended}.`,
+  },
   'storage.multipath': {
     label: 'SAN has multiple paths',
     title: 'Single path to the SAN',

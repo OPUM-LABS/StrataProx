@@ -88,9 +88,11 @@ export const report = {
     localDisks: (names: string) =>
       `Virtual machines on the server’s own extra storage (${names}) stay off until it is back.`,
     dataDisk: 'One data disk',
+    dataDiskPool:
+      'No data is lost, because the other disks of the server hold it as well. The disk is replaced while everything keeps running.',
     dataDiskText:
       'No data is lost, because more copies exist. The disk is replaced while everything keeps running.',
-    systemDisk: 'One system disk',
+    systemDisk: 'One boot disk',
     systemDiskMirror: 'The second, mirrored disk takes over. The failed one is replaced.',
     systemDiskSingle: 'The whole server fails, with the effects described above.',
     switch: 'One network switch',
@@ -129,6 +131,7 @@ export const report = {
     roomHa: 'One failed server is already allowed for.',
     storage: 'Usable storage',
     storageText: (tb: string) => `${tb} recommended at most, so that a failure can be absorbed`,
+    storageReserve: (tb: string) => `${tb} recommended at most, so that there is room for growth`,
     planned: 'Planned data',
   },
 

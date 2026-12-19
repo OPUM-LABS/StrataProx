@@ -18,6 +18,7 @@ import {
   formatTb,
   pct,
 } from '../cephCapacity.ts';
+import { storageCapacity } from '../storageCapacity.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
 import {
   hasCeph,
@@ -308,6 +309,48 @@ export const storageRules: Rule[] = [
   },
 
   // --- Shared storage ------------------------------------------------------
+  {
+    id: 'storage.zfs-hw-raid',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.zfs.place',
+    docs: DOCS.zfs,
+    evaluate: ({ config: { storage }, t }) =>
+      storage.primary === 'zfs-replication' &&
+      storage.zfs.place === 'system' &&
+      storage.bootDisk === 'hw-raid'
+        ? {
+            severity: 'warning',
+            title: t.storage['storage.zfs-hw-raid'].title,
+            detail: t.storage['storage.zfs-hw-raid'].detail,
+            inputs: { bootDisk: storage.bootDisk },
+          }
+        : null,
+  },
+  {
+    id: 'storage.capacity',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.plannedDataTb',
+    docs: DOCS.storage,
+    evaluate: ({ config, t }) => {
+      const cap = storageCapacity(config);
+      if (!cap || cap.plannedTb === null || cap.plannedTb <= cap.recommendedTb) return null;
+      const r = t.storage['storage.capacity'];
+      const planned = formatTb(cap.plannedTb);
+      const full = cap.plannedTb > cap.usableTb;
+      return {
+        severity: full ? 'critical' : 'warning',
+        title: full ? r.titleNoFit(planned) : r.titleHeadroom(planned),
+        detail: (full ? r.detailNoFit : r.detailHeadroom)(
+          formatTb(cap.usableTb),
+          formatTb(cap.recommendedTb),
+          cap.replicated,
+        ),
+        inputs: { kind: cap.kind, planned: cap.plannedTb, usable: cap.usableTb },
+      };
+    },
+  },
   {
     id: 'storage.multipath',
     category: 'storage',

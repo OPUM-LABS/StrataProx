@@ -138,12 +138,15 @@ export const change: Translation<typeof en> = {
     detail: {
       ceph: 'Erst wenn kein Gast mehr darauf ist. Der Pool und sein Speicher gehen; Ceph selbst (OSDs, Monitore) bleibt, bis du es bewusst entfernst (pveceph osd destroy, pveceph mon destroy, pveceph purge), was seine Disks freigibt.',
       zfs: 'Erst wenn kein Gast mehr darauf ist. Der Speicher wird abgeschaltet, nicht gelöscht: sein Pool ist der Boot-Pool der Server (rpool), der bleibt.',
+      zfsOwn:
+        'Erst wenn kein Gast mehr darauf liegt. Der Speicher verlässt Proxmox VE. Der Pool und seine Disks bleiben, wie sie sind; um die Disks wiederzuverwenden, den Pool auf jedem Server von Hand löschen (zpool destroy), was alles darauf löscht.',
       shared:
         'Erst wenn kein Gast mehr darauf ist. Der Speicher verlässt Proxmox VE; die Daten auf dem SAN oder NAS bleiben, bis du sie dort löschst.',
     },
     empty: '# nichts mehr übrig',
     cephDf: '# vm-pool: STORED 0',
     noJobs: '# kein Replikationsjob mehr',
+    zfsOwnKeep: '# der Pool auf jedem Server bleibt',
     zfsKeep: '# für Gäste aus; der Pool bleibt',
     vg: '# auf einem Server: die LUN ist danach frei',
     lun: '# auf jedem Server: danach die LUN am SAN abmelden und ihre WWID entfernen (multipath -w <WWID>)',
@@ -419,10 +422,10 @@ export const change: Translation<typeof en> = {
       s.state === 'unknown'
         ? s.reason === 'noData'
           ? 'Platz: unbekannt. Die Datenmenge der Gäste eintragen (Schritt Speicher, geplante Daten), um ihn zu prüfen.'
-          : 'Platz: nicht geprüft. StrataProx kennt nur den Platz von Ceph; prüfen, dass der neue Speicher die Gäste fasst.'
+          : 'Platz: nicht geprüft. Die Kapazität des neuen Speichers steht nicht im Plan; prüfen, dass er die Gäste fasst.'
         : s.state === 'ok'
-          ? `Platz: passt. ${tb(s.dataTb)} Daten, bis ${tb(s.safeTb)} bleibt Raum zum Heilen nach einem Ausfall.`
-          : `Platz: passt nicht. ${tb(s.dataTb)} Daten, aber nur ${tb(s.safeTb)} lassen Raum zum Heilen nach einem Ausfall${s.full ? ', und über 95 % schreibt Ceph nicht mehr' : ''}. Vor dem Start Disks oder Server ergänzen.`,
+          ? `Platz: passt. ${tb(s.dataTb)} Daten, bis ${tb(s.safeTb)} bleibt genug Reserve.`
+          : `Platz: passt nicht. ${tb(s.dataTb)} Daten, aber nur bis ${tb(s.safeTb)} bleibt genug Reserve${s.full ? ', und über 95 % schreibt Ceph nicht mehr' : ''}. Vor dem Start mehr Platz einplanen.`,
   },
   mirror: {
     onHost: (host) => `# auf ${host}, ein Server nach dem anderen:`,
@@ -618,6 +621,8 @@ export const change: Translation<typeof en> = {
       'Das Speichernetz (ein eigenes Netz, oder der Full Mesh und sein Routing): es ändert die Verkabelung und verlegt den Speicherverkehr. Nicht von StrataProx geplant; mit Ceph zieht es auch die Monitore um.',
     extraReplaced:
       'Ein weiterer Speicher behält seine ID, wechselt aber Typ oder Protokoll: Das ist ein anderer Speicher unter altem Namen. Zuerst den alten entfernen (Gäste und Backups vorher umgezogen), dann den neuen unter einer eigenen ID hinzufügen.',
+    zfsDisks:
+      'Der ZFS-Pool der Server (seine Disks, sein Aufbau oder der Ort der VMs). Den Umbau eines Pools plant StrataProx nicht. Ein Mirror lässt sich um weitere Paare erweitern; ein anderer Aufbau bedeutet einen neuen Pool und den Umzug der Gäste.',
     sanMirror:
       'Das gespiegelte Paar wechselt zu einer anderen Spiegelungsfunktion: Das bedeutet andere Arrays. Als neues SAN mit eigenem Protokoll oder Namen planen und die Gäste dorthin umziehen.',
     clusterName:

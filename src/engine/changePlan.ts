@@ -7,7 +7,13 @@ import {
   siteName,
   siteOf,
 } from '../model/derive.ts';
-import { hasCeph, holdsDisks, planStorages, type PlanStorage } from '../model/extraStorage.ts';
+import {
+  hasCeph,
+  holdsDisks,
+  mainStorageId,
+  planStorages,
+  type PlanStorage,
+} from '../model/extraStorage.ts';
 import type { Locale } from '../i18n/types.ts';
 import { MAX_NODES, type Change, type ProjectConfig, type Repair } from '../model/schema.ts';
 import type { WizardStep } from '../lib/hashNav.ts';
@@ -87,12 +93,7 @@ function protocolOf(c: ProjectConfig): string {
  * to one of the same kind gets the protocol as a suffix (v1.10 item 4).
  */
 function storageId(c: ProjectConfig, suffix: string | null): string {
-  const base = {
-    'zfs-replication': 'local-zfs',
-    ceph: CEPH_POOL,
-    'shared-block': 'san-lvm',
-    'shared-file': 'nas-vm',
-  }[c.storage.primary];
+  const base = mainStorageId(c);
   return suffix && c.storage.primary.startsWith('shared') ? `${base}-${suffix}` : base;
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -1583,7 +1584,9 @@ export function buildChangePlan(
         : [];
     });
     if (steps.length === 0) return [];
-    steps[0]!.detail += ` ${t.retire.newDisks}`;
+    // The installer's own pool needs no new disks.
+    if (to === 'ceph' || target.storage.zfs.place === 'own')
+      steps[0]!.detail += ` ${t.retire.newDisks}`;
     const id = storageId(target, null);
     steps.push(
       step('change.setup.check', 'storage', t.shared.checkTitle(id), t.shared.checkDetail, [
@@ -1614,7 +1617,13 @@ export function buildChangePlan(
       b.primary === 'ceph'
         ? [empty, `ceph df   ${x.cephDf}`, `pveceph pool destroy ${CEPH_POOL} --remove_storages`]
         : b.primary === 'zfs-replication'
-          ? [empty, `pvesr list   ${x.noJobs}`, `pvesm set ${from} --disable 1   ${x.zfsKeep}`]
+          ? [
+              empty,
+              `pvesr list   ${x.noJobs}`,
+              b.zfs.place === 'own'
+                ? `pvesm remove ${from}   ${x.zfsOwnKeep}`
+                : `pvesm set ${from} --disable 1   ${x.zfsKeep}`,
+            ]
           : b.primary === 'shared-block'
             ? [
                 empty,
@@ -1635,7 +1644,13 @@ export function buildChangePlan(
         'storage',
         x.title(from),
         x.detail[
-          b.primary === 'ceph' ? 'ceph' : b.primary === 'zfs-replication' ? 'zfs' : 'shared'
+          b.primary === 'ceph'
+            ? 'ceph'
+            : b.primary !== 'zfs-replication'
+              ? 'shared'
+              : b.zfs.place === 'own'
+                ? 'zfsOwn'
+                : 'zfs'
         ],
         commands,
       ),

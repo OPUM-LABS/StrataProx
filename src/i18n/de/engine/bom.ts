@@ -28,6 +28,7 @@ export const bom: Translation<typeof en> = {
   bootKitReason: '1 pro Server, vom Controller gespiegelt',
   media: { nvme: 'NVMe-SSD', ssd: 'SATA/SAS-SSD', hdd: 'HDD' },
   osd: (media, sizeTb) => `${media}, ${sizeTb} TB (Ceph-OSD)`,
+  zfsDisk: (media, sizeTb) => `${media}, ${sizeTb} TB (ZFS-Pool)`,
   osdEven: (perNode) => `${perNode} pro Server`,
   osdServers: (servers) => `auf ${servers} Server${servers === 1 ? '' : 'n'}`,
   switch: 'Switch',

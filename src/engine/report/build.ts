@@ -24,6 +24,7 @@ import { prepareIsoCommands, renderAnswerFile } from '../answerFile.ts';
 import { retentionSpan } from '../backupSize.ts';
 import { BOM_GROUPS, billOfMaterials } from '../billOfMaterials.ts';
 import { cephCapacity, formatTb } from '../cephCapacity.ts';
+import { storageCapacity } from '../storageCapacity.ts';
 import { COLLECTOR_FILENAME } from '../collectorScript.ts';
 import { computeSizing, formatGb } from '../computeSizing.ts';
 import {
@@ -274,8 +275,10 @@ function failures({ config, plan, locale }: Context): Block[] {
   else if (ha) add(t.server, 'short', t.serverHa, unknown, replica, local);
   else add(t.server, 'stop', t.serverManual, replica, local);
 
+  const zfsDisks = storage.primary === 'zfs-replication' && storage.zfs.place === 'own';
   if (hasCeph(config) && verdictOf(config, plan, { kind: 'disk', node: 1 }) !== 'outage')
     add(t.dataDisk, 'none', t.dataDiskText);
+  else if (zfsDisks) add(t.dataDisk, 'none', t.dataDiskPool);
   if (storage.bootDisk === 'single')
     add(
       t.systemDisk,
@@ -345,10 +348,16 @@ function capacity({ config, plan, locale }: Context): Block[] {
     s.guestRoom.vcpus,
   );
   if (room) rows.push([t.room, s.ha ? `${room}. ${t.roomHa}` : room]);
+  const own = storageCapacity(config);
+  if (own) {
+    rows.push([t.storage, `${tb(own.usableTb)}, ${t.storageReserve(tb(own.recommendedTb))}`]);
+    if (own.plannedTb !== null) rows.push([t.planned, tb(own.plannedTb)]);
+  }
   if (hasCeph(config)) {
     const cap = cephCapacity(config);
-    rows.push([t.storage, `${tb(cap.usableTb)}, ${t.storageText(tb(cap.recommendedTb))}`]);
-    if (cap.plannedTb !== null) rows.push([t.planned, tb(cap.plannedTb)]);
+    const extra = config.storage.primary === 'ceph' ? '' : ' (Ceph)';
+    rows.push([t.storage + extra, `${tb(cap.usableTb)}, ${t.storageText(tb(cap.recommendedTb))}`]);
+    if (cap.plannedTb !== null) rows.push([t.planned + extra, tb(cap.plannedTb)]);
   }
   return [table(undefined, rows)];
 }

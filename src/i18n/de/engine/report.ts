@@ -87,9 +87,11 @@ export const report: Translation<typeof en> = {
     localDisks: (names) =>
       `Virtuelle Maschinen auf dem eigenen Zusatzspeicher des Servers (${names}) bleiben aus, bis er zurück ist.`,
     dataDisk: 'Eine Daten-Disk',
+    dataDiskPool:
+      'Es gehen keine Daten verloren, weil die anderen Disks des Servers sie ebenfalls enthalten. Die Disk wird im laufenden Betrieb ersetzt.',
     dataDiskText:
       'Es gehen keine Daten verloren, weil es weitere Kopien gibt. Die Disk wird im laufenden Betrieb ersetzt.',
-    systemDisk: 'Eine System-Disk',
+    systemDisk: 'Eine Boot-Disk',
     systemDiskMirror: 'Die zweite, gespiegelte Disk übernimmt. Die defekte wird ersetzt.',
     systemDiskSingle: 'Der ganze Server fällt aus, mit den oben beschriebenen Folgen.',
     switch: 'Ein Netzwerk-Switch',
@@ -137,6 +139,7 @@ export const report: Translation<typeof en> = {
     roomHa: 'Der Ausfall eines Servers ist schon eingerechnet.',
     storage: 'Nutzbarer Speicherplatz',
     storageText: (tb) => `höchstens ${tb} empfohlen, damit ein Ausfall aufgefangen werden kann`,
+    storageReserve: (tb) => `höchstens ${tb} empfohlen, damit Platz für Wachstum bleibt`,
     planned: 'Geplante Daten',
   },
 

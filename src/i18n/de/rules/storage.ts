@@ -196,6 +196,21 @@ export const storage: Translation<typeof en> = {
   },
 
   // --- Shared storage ------------------------------------------------------
+  'storage.zfs-hw-raid': {
+    label: 'ZFS für die VMs liegt nicht auf Hardware-RAID',
+    title: 'ZFS für die VMs auf Hardware-RAID',
+    detail:
+      'Die VMs sollen mit ZFS auf den Boot-Disks liegen, aber diese hängen an einem Hardware-RAID-Controller. ZFS braucht direkten Zugriff auf die Disks. Gib den VMs eigene Disks oder richte die Boot-Disks als ZFS-RAID1-Mirror ein.',
+  },
+  'storage.capacity': {
+    label: 'Der Speicher hat Platz für die geplanten Daten',
+    titleNoFit: (planned) => `${dec(planned)} passen nicht auf den Speicher`,
+    titleHeadroom: (planned) => `${dec(planned)} lassen auf dem Speicher zu wenig Reserve`,
+    detailNoFit: (usable, recommended, replicated) =>
+      `Er fasst höchstens ${dec(usable)}${replicated ? ' mit einem Replikat pro VM' : ''}. Mehr oder größere Disks einplanen, oder weniger Daten: höchstens ${dec(recommended)}.`,
+    detailHeadroom: (usable, recommended, replicated) =>
+      `Die Daten passen (${dec(usable)} nutzbar${replicated ? ' mit einem Replikat pro VM' : ''}), aber es bleibt zu wenig Platz für Wachstum und Snapshots. Höchstens ${dec(recommended)} einplanen.`,
+  },
   'storage.multipath': {
     label: 'SAN hat mehrere Pfade',
     title: 'Nur ein Pfad zum SAN',

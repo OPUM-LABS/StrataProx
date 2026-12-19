@@ -273,6 +273,13 @@ export const checklist = {
     dfComment: '# check raw and usable capacity',
   },
   'storage.zfs-pools': {
+    titleSystem: 'Check the ZFS pool on every node',
+    detailSystem:
+      'The VMs go on the pool the installer created on the mirrored boot disks. It must be ONLINE on every node.',
+    detailOwn: (disks: string, cluster: boolean) =>
+      `${disks}. Create the pool with the same name on every node${cluster ? ', as replication needs it' : ''}, then add the storage once for the whole cluster.`,
+    everyNode: '# on every node',
+    once: '# once',
     title: 'Create identical ZFS pools on every node',
     detail: (cluster: boolean) =>
       `Node → Disks → ZFS → Create (mirror or RAIDZ as needed). The pool and storage name must be identical on all nodes${cluster ? ' for replication to work' : ''}; add the storage once at datacenter level.`,

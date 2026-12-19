@@ -1,6 +1,7 @@
 import { overfullSwitches, switchPortPlan } from '../../engine/switchPortPlan.ts';
 import { oobPlan } from '../../engine/oobPlan.ts';
 import { cephCapacity, formatTb } from '../../engine/cephCapacity.ts';
+import { mainSpace, storageCapacity } from '../../engine/storageCapacity.ts';
 import {
   computeSizing,
   formatGb,
@@ -93,6 +94,9 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
         ];
 
   const primary: Outcome[] = [];
+  const space = storageCapacity(config);
+  if (space)
+    primary.push({ tone: 'good', text: o.cephUsable(t.common.num(formatTb(space.usableTb))) });
   if (storage.primary === 'ceph') {
     const cap = cephCapacity(config);
     primary.push({ tone: 'good', text: o.cephUsable(t.common.num(formatTb(cap.usableTb))) });
@@ -199,6 +203,7 @@ export function railSummaries(
   const { cluster, network, storage, backup } = config;
   const join = (parts: (string | false)[]) => parts.filter(Boolean).join(' · ');
   const bonds = plan.links.filter((l) => l.kind === 'bond').length;
+  const space = mainSpace(config);
   const boot = { 'zfs-mirror': r.bootMirror, 'hw-raid': r.bootHwRaid, single: r.bootSingle }[
     storage.bootDisk
   ];
@@ -215,8 +220,8 @@ export function railSummaries(
     ]),
     storage: join([
       t.common.labels.primaryStorage[storage.primary],
-      storage.primary === 'ceph' && r.usable(t.common.num(formatTb(cephCapacity(config).usableTb))),
-      storage.primary !== 'ceph' && boot,
+      space !== null && r.usable(t.common.num(formatTb(space.usableTb))),
+      space === null && boot,
     ]),
     backup:
       backup.solution === 'none'

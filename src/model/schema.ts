@@ -441,6 +441,30 @@ export const DEFAULT_CEPH: CephConfig = {
 };
 
 /**
+ * The main storage as ZFS on each server: a pool on disks of its own, or the VMs on the boot
+ * disks. Added in v1.18.
+ */
+export const ZfsSchema = z.object({
+  place: z.enum(['own', 'system']),
+  disksPerNode: z.number().int().min(2).max(MAX_OSDS_PER_NODE),
+  /** Size of one disk in decimal TB, as printed on the drive. */
+  diskSizeTb: OsdLayoutSchema.shape.osdSizeTb,
+  media: CephMediaSchema,
+  layout: z.enum(['mirror', 'raidz1', 'raidz2']),
+  /** `system` (the boot disks): size of one boot disk, in TB; 0 = not specified. */
+  systemDiskTb: z.number().min(0).max(100),
+});
+export type ZfsConfig = z.infer<typeof ZfsSchema>;
+export const DEFAULT_ZFS: ZfsConfig = {
+  place: 'own',
+  disksPerNode: 4,
+  diskSizeTb: 1.92,
+  media: 'ssd',
+  layout: 'mirror',
+  systemDiskTb: 0,
+};
+
+/**
  * SAN protocols: SCSI over iSCSI, Fibre Channel or SAS, and NVMe over Fabrics over TCP,
  * RoCE (RDMA) or Fibre Channel. iSCSI, NVMe/TCP and NVMe/RoCE run on the Ethernet storage
  * network; the others on HBAs of their own.
@@ -563,6 +587,15 @@ export const StorageSchema = z.object({
   meshMode: MeshModeSchema,
   /** Added in v1.1; older projects get the defaults on load. */
   ceph: CephSchema.default(() => structuredClone(DEFAULT_CEPH)),
+  /**
+   * Added in v1.18. Older projects were planned on the installer's own pool (`local-zfs`), so
+   * they load as that, without disks nobody entered.
+   */
+  zfs: ZfsSchema.default(() => ({ ...DEFAULT_ZFS, place: 'system' as const })),
+  /** Usable capacity of the main SAN or NAS, as its vendor states it, in TB; 0 = not given. */
+  sharedCapacityTb: z.number().min(0).max(100_000).default(0),
+  /** Data the guests hold, in TB, on a main storage other than Ceph; 0 = not specified. */
+  plannedDataTb: z.number().min(0).max(100_000).default(0),
   /** Storages next to the main one (v1.13 item 3). Older projects have none. */
   extra: z.array(ExtraStorageSchema).max(MAX_EXTRA_STORAGES).default([]),
 });

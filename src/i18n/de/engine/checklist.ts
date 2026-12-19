@@ -270,6 +270,13 @@ export const checklist: Translation<typeof en> = {
     dfComment: '# Brutto- und nutzbare Kapazität prüfen',
   },
   'storage.zfs-pools': {
+    titleSystem: 'Den ZFS-Pool auf jedem Knoten prüfen',
+    detailSystem:
+      'Die VMs liegen auf dem Pool, den der Installer auf den gespiegelten Boot-Disks angelegt hat. Er muss auf jedem Knoten ONLINE sein.',
+    detailOwn: (disks: string, cluster: boolean) =>
+      `${disks}. Den Pool auf jedem Knoten unter demselben Namen anlegen${cluster ? ', das braucht die Replikation' : ''}, dann den Speicher einmal für den ganzen Cluster hinzufügen.`,
+    everyNode: '# auf jedem Knoten',
+    once: '# einmal',
     title: 'Identische ZFS-Pools auf jedem Knoten anlegen',
     detail: (cluster: boolean) =>
       `Knoten → Disks → ZFS → Erstellen (Mirror oder RAIDZ nach Bedarf). Pool- und Speichername müssen auf allen Knoten identisch sein${cluster ? ', damit die Replikation funktioniert' : ''}; den Speicher einmal auf Rechenzentrumsebene hinzufügen.`,

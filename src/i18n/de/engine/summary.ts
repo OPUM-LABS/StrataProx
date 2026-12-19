@@ -32,7 +32,9 @@ export const summary: Translation<typeof en> = {
     extra: (id) => `Weiterer: ${id}`,
     protocol: 'Protokoll',
     storageNetwork: 'Speichernetzwerk',
-    bootDisks: 'Bootdisks',
+    bootDisks: 'Boot-Disks',
+    zfsDisks: 'ZFS-Disks',
+    capacity: 'Kapazität',
     cephOsds: 'Ceph-OSDs',
     cephCapacity: 'Ceph-Kapazität',
     plannedData: 'Geplante Daten',
@@ -84,6 +86,8 @@ export const summary: Translation<typeof en> = {
     osdsMixed: (count, hosts) => `${count} OSDs – ${hosts}`,
     cephCapacity: (raw, usable, size, minSize, plan, stranded) =>
       `${raw} brutto · ${usable} nutzbar (size ${size}/min ${minSize}) · Planung ≤ ${plan}${stranded ? ` · ${stranded} brutto nicht nutzbar (ungleiche Knoten)` : ''}`,
+    capacity: (raw, usable, plan, replicated) =>
+      `${raw ? `${raw} brutto · ` : ''}${usable} nutzbar${replicated ? ' (ein Replikat pro VM)' : ''} · Planung ≤ ${plan}`,
     plannedData: (tb, fill) => `${tb} (${fill} der nutzbaren Kapazität)`,
   },
   ha: {

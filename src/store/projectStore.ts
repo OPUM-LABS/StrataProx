@@ -303,7 +303,18 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               return { ...c, network };
             }),
           updateStorage: (patch) =>
-            setConfig((c) => ({ ...c, storage: { ...c.storage, ...patch } })),
+            setConfig((c) => {
+              const storage = { ...c.storage, ...patch };
+              // The planned data belongs to the guests: it follows them to another storage type.
+              const ceph = storage.primary === 'ceph';
+              if (ceph !== (c.storage.primary === 'ceph')) {
+                if (ceph && c.storage.plannedDataTb > 0)
+                  storage.ceph = { ...storage.ceph, plannedDataTb: c.storage.plannedDataTb };
+                if (!ceph && c.storage.ceph.plannedDataTb > 0)
+                  storage.plannedDataTb = c.storage.ceph.plannedDataTb;
+              }
+              return { ...c, storage };
+            }),
           updateCeph: (patch) =>
             setConfig((c) => ({
               ...c,

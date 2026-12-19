@@ -565,7 +565,7 @@ export const wizard = {
     encryptDescription:
       'On the servers, before they leave. Neither the PBS nor the offsite copy can read them; without the key nothing can be restored.',
     dataTb: 'Data to back up (TB)',
-    dataTbHint: 'All guest disks together. Empty: Ceph’s planned data.',
+    dataTbHint: 'All guest disks together. Empty: the planned data of the storage.',
     changeRate: 'Change per day (%)',
     changeRateHint: 'Typical: 1–5 %.',
     pbsDiskTb: 'PBS datastore (TB)',

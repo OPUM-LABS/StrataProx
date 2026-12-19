@@ -40,13 +40,16 @@ const BASE_ID: Record<ExtraKind, string> = {
   'local-lvm': 'scratch-lvm',
 };
 
+/** The pool and storage of ZFS on disks of its own; the installer's pool is `local-zfs`. */
+export const ZFS_POOL = 'vm-zfs';
+
 /** IDs the installer, the main storage and the backup server already use. */
 export function reservedIds(config: ProjectConfig): string[] {
   const own: Record<ProjectConfig['storage']['primary'], string[]> = {
     ceph: ['vm-pool'],
     'shared-block': ['san-lvm', 'san-iscsi'],
     'shared-file': ['nas-vm'],
-    'zfs-replication': [],
+    'zfs-replication': [ZFS_POOL],
   };
   const pbs = config.backup.solution.includes('pbs') ? ['pbs1'] : [];
   return ['local', 'local-lvm', 'local-zfs', ...own[config.storage.primary], ...pbs];
@@ -168,10 +171,16 @@ const MAIN_ID: Record<ProjectConfig['storage']['primary'], string> = {
   'zfs-replication': 'local-zfs',
 };
 
+/** The main storage's ID in Proxmox VE. */
+export const mainStorageId = ({ storage }: ProjectConfig): string =>
+  storage.primary === 'zfs-replication' && storage.zfs.place === 'own'
+    ? ZFS_POOL
+    : MAIN_ID[storage.primary];
+
 export function planStorages(config: ProjectConfig): PlanStorage[] {
   const s = config.storage;
   const main: PlanStorage = {
-    id: MAIN_ID[s.primary],
+    id: mainStorageId(config),
     main: true,
     kind: s.primary,
     fileProtocol: s.sharedFileProtocol,

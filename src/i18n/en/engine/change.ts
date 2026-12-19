@@ -139,12 +139,15 @@ export const change = {
     detail: {
       ceph: 'Only once no guest is left on it. The pool and its storage go; Ceph itself (OSDs, monitors) stays until you remove it on purpose (pveceph osd destroy, pveceph mon destroy, pveceph purge), which frees its disks.',
       zfs: 'Only once no guest is left on it. The storage is switched off, not deleted: its pool is the servers’ boot pool (rpool), which stays.',
+      zfsOwn:
+        'Only once no guest is left on it. The storage leaves Proxmox VE. The pool and its disks stay as they are; to reuse the disks, delete the pool on each server by hand (zpool destroy), which deletes everything on it.',
       shared:
         'Only once no guest is left on it. The storage leaves Proxmox VE; the data on the SAN or NAS stays until you delete it there.',
     },
     empty: '# nothing left',
     cephDf: '# vm-pool: STORED 0',
     noJobs: '# no replication job left',
+    zfsOwnKeep: '# the pool on each server stays',
     zfsKeep: '# off for guests; the pool stays',
     vg: '# on one server: the LUN is free afterwards',
     lun: '# on every server: then unmap the LUN at the SAN, and remove its WWID (multipath -w <WWID>)',
@@ -417,10 +420,10 @@ export const change = {
       s.state === 'unknown'
         ? s.reason === 'noData'
           ? 'Space: unknown. Enter the data the guests hold (Storage step, planned data) to check it.'
-          : 'Space: not checked. StrataProx knows only the space of Ceph; check that the new storage holds the guests.'
+          : 'Space: not checked. The capacity of the new storage is not in the plan; check that it holds the guests.'
         : s.state === 'ok'
-          ? `Space: fits. ${tb(s.dataTb)} of data, up to ${tb(s.safeTb)} keeps room to heal after a failure.`
-          : `Space: does not fit. ${tb(s.dataTb)} of data, but only ${tb(s.safeTb)} keeps room to heal after a failure${s.full ? ', and Ceph stops writing above 95 %' : ''}. Add disks or servers before you start.`,
+          ? `Space: fits. ${tb(s.dataTb)} of data, up to ${tb(s.safeTb)} keeps enough reserve.`
+          : `Space: does not fit. ${tb(s.dataTb)} of data, but only up to ${tb(s.safeTb)} keeps enough reserve${s.full ? ', and Ceph stops writing above 95 %' : ''}. Plan more space before you start.`,
   },
   mirror: {
     onHost: (host: string) => `# on ${host}, one server at a time:`,
@@ -624,6 +627,8 @@ export const change = {
       'The storage network (a separate network, or the full mesh and its routing): it changes the cabling and moves the storage traffic. Not planned by StrataProx; with Ceph it moves the monitors too.',
     extraReplaced:
       'An extra storage keeps its ID but changes its type or protocol: that is another storage under the old name. Remove the old one first (its guests and backups moved away), then add the new one under an ID of its own.',
+    zfsDisks:
+      'The ZFS pool of the servers (its disks, its layout or where the VMs are). StrataProx does not plan rebuilding a pool. A mirror can grow by further pairs; another layout means a new pool and moving the guests.',
     sanMirror:
       'The mirrored pair changes to another mirroring feature: that means other arrays. Plan it as a new SAN with its own protocol or name, and move the guests to it.',
     clusterName:

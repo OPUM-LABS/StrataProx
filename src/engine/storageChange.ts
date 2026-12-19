@@ -1,7 +1,8 @@
 import type { PrimaryStorage, ProjectConfig, StorageContent } from '../model/schema.ts';
 import { holdsDisks, planStorages, type PlanStorage } from '../model/extraStorage.ts';
 import { isMetro } from '../model/derive.ts';
-import { CEPH_FULL, cephCapacity, osdLayout } from './cephCapacity.ts';
+import { CEPH_FULL, osdLayout } from './cephCapacity.ts';
+import { mainSpace, plannedDataTb } from './storageCapacity.ts';
 import { changedWhereActive, fullMeshInEffect } from '../model/inactive.ts';
 
 /**
@@ -63,7 +64,7 @@ export interface ClassifiedStorageChange {
 }
 
 /** Storage differences StrataProx does not plan, each with its reason. */
-export type UnplannedStorage = 'storageNetwork' | 'sanMirror' | 'extraReplaced';
+export type UnplannedStorage = 'storageNetwork' | 'sanMirror' | 'extraReplaced' | 'zfsDisks';
 
 export interface StorageDiff {
   changes: ClassifiedStorageChange[];
@@ -94,26 +95,25 @@ const nodes = (c: ProjectConfig) => (c.cluster.deployment === 'cluster' ? c.clus
 
 /** The guests' data: what the target plans, else what the cluster today was planned with. */
 function dataTb(before: ProjectConfig, after: ProjectConfig): number | null {
-  const tb = after.storage.ceph.plannedDataTb || before.storage.ceph.plannedDataTb;
-  return tb > 0 ? tb : null;
+  return plannedDataTb(after) ?? plannedDataTb(before);
 }
 
 /**
- * Space where the data ends up. Only Ceph's space is modelled; during a move the old copy
+ * Space where the data ends up, when its size is in the plan; during a move the old copy
  * is kept until the guest is checked (decision (b) of v1.10), so the peak on the new storage
  * is the whole data and the old storage does not grow.
  */
 export function spaceCheck(before: ProjectConfig, after: ProjectConfig): SpaceCheck {
-  if (after.storage.primary !== 'ceph') return { state: 'unknown', reason: 'notModelled' };
+  const cap = mainSpace(after);
+  if (!cap) return { state: 'unknown', reason: 'notModelled' };
   const data = dataTb(before, after);
   if (data === null) return { state: 'unknown', reason: 'noData' };
-  const cap = cephCapacity(after);
   return {
     state: data <= cap.recommendedTb + 1e-9 ? 'ok' : 'over',
     dataTb: data,
     safeTb: cap.recommendedTb,
     usableTb: cap.usableTb,
-    full: data > cap.usableTb * CEPH_FULL,
+    full: after.storage.primary === 'ceph' && data > cap.usableTb * CEPH_FULL,
   };
 }
 
@@ -150,6 +150,16 @@ export function diffStorage(before: ProjectConfig, after: ProjectConfig): Storag
         hosts.push(`${after.network.addressing.nodeNamePrefix}${n}`);
     if (hosts.length) changes.push({ area: 'osds', hosts });
   }
+
+  // Another pool under the same VMs; the size of the boot disks is only a number to plan with.
+  const pool = ({ storage: { zfs } }: ProjectConfig) =>
+    zfs.place === 'system' ? 'system' : JSON.stringify({ ...zfs, systemDiskTb: 0 });
+  if (
+    b.primary === 'zfs-replication' &&
+    a.primary === 'zfs-replication' &&
+    pool(before) !== pool(after)
+  )
+    unplanned.push('zfsDisks');
 
   // The storage network's cabling: a separate network or a full mesh moves storage traffic.
   if (

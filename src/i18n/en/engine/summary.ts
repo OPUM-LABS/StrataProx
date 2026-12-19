@@ -33,6 +33,8 @@ export const summary = {
     protocol: 'Protocol',
     storageNetwork: 'Storage network',
     bootDisks: 'Boot disks',
+    zfsDisks: 'ZFS disks',
+    capacity: 'Capacity',
     cephOsds: 'Ceph OSDs',
     cephCapacity: 'Ceph capacity',
     plannedData: 'Planned data',
@@ -97,6 +99,9 @@ export const summary = {
       stranded: string | null,
     ) =>
       `${raw} raw · ${usable} usable (size ${size}/min ${minSize}) · plan ≤ ${plan}${stranded ? ` · ${stranded} raw unusable (uneven nodes)` : ''}`,
+    /** `raw` is null for a SAN or NAS. */
+    capacity: (raw: string | null, usable: string, plan: string, replicated: boolean) =>
+      `${raw ? `${raw} raw · ` : ''}${usable} usable${replicated ? ' (one replica per VM)' : ''} · plan ≤ ${plan}`,
     plannedData: (tb: string, fill: string) => `${tb} (${fill} of usable)`,
   },
   ha: {

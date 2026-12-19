@@ -664,6 +664,13 @@ Decisions:
 2. ✅ **The default zone is called `main`.** _Done (2026-12-19):_ “guests” sounded like a guest Wi-Fi. Existing projects keep their zone ID, because a zone cannot be renamed. Switching to SDN takes over the VM VLAN of the IP plan while the VNets are untouched.
 3. ✅ **A warning for slow tunnels.** _Done (2026-12-19):_ `sdn.slow-tunnels` warns when a VXLAN or EVPN zone of a cluster runs over management ports below 10 GbE while the VM link is faster, and says how to move “Mgmt” there.
 
+**v1.18: the space of every storage** (asked and done 2026-12-19).
+
+1. ✅ **ZFS from its disks, SAN and NAS as given.** _Done (2026-12-19):_ [`storageCapacity.ts`](src/engine/storageCapacity.ts) works out raw and usable space and “plan at most” (80 %) with the same card as Ceph. ZFS: own disks (count, size, type, mirror/RAIDZ1/RAIDZ2) or the boot disks; replication counts each VM twice. RAIDZ is counted as VM disks use it (16K blocks on 4K sectors: at most 2/3), not as N−P. SAN and NAS: the vendor's usable capacity, optional.
+2. ✅ **Used in the whole plan.** _Done (2026-12-19):_ the finding `storage.capacity`, summary, documents, parts list, backup size and the space check of a planned storage change. ZFS on its own disks is the pool and storage `vm-zfs`, with `zpool create` for its layout; older projects load as “on the boot disks” (`local-zfs`). The planned data follows the guests to another storage type.
+3. ✅ **One name for the boot disks.** _Done (2026-12-19):_ “boot disks” everywhere, not “system disks”; `storage.zfs-hw-raid` warns when the VMs' ZFS would sit on boot disks behind a hardware RAID controller.
+4. Left out: the space of additional storages.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

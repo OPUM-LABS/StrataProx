@@ -571,7 +571,7 @@ export const wizard: Translation<typeof en> = {
     encryptDescription:
       'Auf den Servern, bevor sie sie verlassen. Weder der PBS noch die Offsite-Kopie kann sie lesen; ohne Schlüssel lässt sich nichts wiederherstellen.',
     dataTb: 'Zu sichernde Daten (TB)',
-    dataTbHint: 'Alle Gast-Disks zusammen. Leer: die geplanten Ceph-Daten.',
+    dataTbHint: 'Alle Gast-Disks zusammen. Leer: die geplanten Daten des Speichers.',
     changeRate: 'Änderung pro Tag (%)',
     changeRateHint: 'Üblich: 1–5 %.',
     pbsDiskTb: 'PBS-Datastore (TB)',

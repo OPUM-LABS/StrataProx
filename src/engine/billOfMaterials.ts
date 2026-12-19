@@ -111,6 +111,17 @@ export function billOfMaterials(
     }
   }
 
+  if (config.storage.primary === 'zfs-replication' && config.storage.zfs.place === 'own') {
+    const { zfs } = config.storage;
+    add(
+      'zfs',
+      'disks',
+      zfs.disksPerNode * n,
+      t.zfsDisk(t.media[zfs.media], MESSAGES[locale].common.num(String(zfs.diskSizeTb))),
+      t.osdEven(zfs.disksPerNode),
+    );
+  }
+
   // ---- Network: switches, cables from the port plan, peer link, mesh
   const portPlan = switchPortPlan(config, plan);
   const swCount = portPlan.switches.length;

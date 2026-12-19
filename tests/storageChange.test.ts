@@ -198,6 +198,7 @@ describe('guests moved to the new storage (v1.10 item 5)', () => {
   const toCeph = () => {
     const before = sample('homelab-2-node');
     expect(before.storage.primary).toBe('zfs-replication');
+    before.storage.zfs.place = 'system';
     const target = structuredClone(before);
     target.storage.primary = 'ceph';
     return change(before, target);
@@ -235,6 +236,7 @@ describe('guests moved to the new storage (v1.10 item 5)', () => {
     const before = sample('ceph-3-node');
     const target = structuredClone(before);
     target.storage.primary = 'zfs-replication';
+    target.storage.zfs.place = 'system';
     const guest = change(before, target).find((s) => s.id === 'change.moves.guest')!;
     expect(guest.title).toBe('Move each guest from vm-pool to local-zfs');
     expect(guest.commands).not.toContain('pvesr delete');
@@ -266,6 +268,7 @@ describe('a new primary storage as one plan (v1.10 item 6)', () => {
   it('ZFS → Ceph: Ceph ready and checked, then the guests, then ZFS out of use', () => {
     const before = sample('ceph-3-node');
     before.storage.primary = 'zfs-replication';
+    before.storage.zfs.place = 'system';
     const target = sample('ceph-3-node');
     const steps = change(before, target);
     expect(storageIds(steps)).toEqual([

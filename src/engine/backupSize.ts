@@ -1,3 +1,4 @@
+import { plannedDataTb } from './storageCapacity.ts';
 import { hasCeph } from '../model/extraStorage.ts';
 import type { ProjectConfig, Retention } from '../model/schema.ts';
 
@@ -48,10 +49,12 @@ export interface BackupSize {
   span: RetentionSpan;
 }
 
-/** The data the backups hold: the backup setting, else Ceph's planned data. */
+/** The data the backups hold: the backup setting, else the planned data of the storage. */
 export function backupDataTb(config: ProjectConfig): number | null {
   const own = config.backup.dataTb;
   if (own > 0) return own;
+  const main = plannedDataTb(config);
+  if (main !== null) return main;
   const ceph = hasCeph(config) ? config.storage.ceph.plannedDataTb : 0;
   return ceph > 0 ? ceph : null;
 }

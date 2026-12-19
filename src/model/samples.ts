@@ -122,6 +122,8 @@ export const SAMPLES: Sample[] = [
       };
       c.network.jumboFramesStorage = false;
       c.storage.primary = 'zfs-replication';
+      c.storage.zfs = { ...c.storage.zfs, disksPerNode: 2, media: 'nvme' };
+      c.storage.plannedDataTb = 1;
       c.storage.bootDisk = 'zfs-mirror';
       c.backup.offsiteCopy = true;
       c.backup.repository = 'no-subscription';
@@ -171,6 +173,8 @@ export const SAMPLES: Sample[] = [
         redundantSwitches: true,
       };
       c.storage.primary = 'shared-block';
+      c.storage.sharedCapacityTb = 20;
+      c.storage.plannedDataTb = 12;
       c.storage.sharedBlockProtocol = 'iscsi';
       c.storage.multipathPaths = 2;
       c.storage.dedicatedStorageNetwork = true;
@@ -202,6 +206,7 @@ export const SAMPLES: Sample[] = [
         redundantSwitches: true,
       };
       c.storage.primary = 'zfs-replication';
+      c.storage.zfs = { ...c.storage.zfs, place: 'system', systemDiskTb: 1.92 };
       c.backup.pbsPlacement = 'remote';
       c.backup.repository = 'no-subscription';
     },

@@ -1,3 +1,4 @@
+import { CapacityCard } from './CapacityCard.tsx';
 import { InventoryButton } from './InventoryDialog.tsx';
 import { ChevronRight } from 'lucide-react';
 import { useMemo } from 'react';
@@ -119,108 +120,63 @@ export function CephCapacitySection() {
 
       {cap.nodes > 1 && <PerNodeDisks cap={cap} />}
 
-      <CapacityCard cap={cap} />
+      <Space cap={cap} />
     </FormSection>
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
-  return (
-    <div className="flex flex-col">
-      <dt className="text-xs text-slate-600 dark:text-slate-400">{label}</dt>
-      <dd className="font-mono text-lg font-semibold tabular-nums">{value}</dd>
-      <dd className="text-xs text-slate-600 dark:text-slate-400">{sub}</dd>
-    </div>
-  );
-}
-
-function CapacityCard({ cap }: { cap: CephCapacity }) {
+function Space({ cap }: { cap: CephCapacity }) {
   const locale = useLocale();
   const planned = cap.plannedTb;
-  const plannedPos = cap.plannedFill === null ? null : Math.min(cap.plannedFill, 1);
-  const plannedTone =
-    cap.plannedFill === null
-      ? ''
-      : cap.plannedFill >= CEPH_NEARFULL
-        ? 'text-red-700 dark:text-red-400'
-        : planned !== null && planned > cap.recommendedTb
-          ? 'text-amber-700 dark:text-amber-400'
-          : 'text-emerald-700 dark:text-emerald-400';
   const t = useT();
   const c = t.storage.ceph;
   const num = t.common.num;
 
   return (
-    <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
-      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Stat
-          label={c.raw}
-          value={num(formatTb(cap.rawTb))}
-          sub={
-            cap.uniform
-              ? c.rawUniform(cap.osdCount, num(formatTb(cap.osdSizeTb)))
-              : c.rawMixed(cap.osdCount, cap.nodes)
-          }
-        />
-        <Stat
-          label={c.usable}
-          value={num(formatTb(cap.usableTb))}
-          sub={c.usableSub(cap.size, num(formatTib(cap.usableTb)))}
-        />
-        <Stat
-          label={c.planAtMost}
-          value={num(formatTb(cap.recommendedTb))}
-          sub={c.planAtMostSub(pct(cap.safeRatio), num(formatTib(cap.recommendedTb)))}
-        />
-        <div className="flex flex-col">
-          <dt className="text-xs text-slate-600 dark:text-slate-400">{c.plannedData}</dt>
-          <dd className={`font-mono text-lg font-semibold tabular-nums ${plannedTone}`}>
-            {planned === null ? '—' : num(formatTb(planned))}
-          </dd>
-          <dd className="text-xs text-slate-600 dark:text-slate-400">
-            {cap.plannedFill === null ? c.notSpecified : c.ofUsable(pct(cap.plannedFill))}
-          </dd>
-        </div>
-      </dl>
-
-      {/* Fill bar: 0 … usable capacity. The numbers above carry the same information. */}
-      <div className="mt-4" aria-hidden>
-        <div className="relative h-3 overflow-hidden bg-slate-100 dark:bg-slate-800">
-          <div
-            className="absolute inset-y-0 left-0 bg-emerald-500/70"
-            style={{ width: pct(cap.safeRatio).replace(' ', '') }}
-          />
-          <div
-            className="absolute inset-y-0 bg-amber-400/70"
-            style={{
-              left: pct(cap.safeRatio).replace(' ', ''),
-              width: `${Math.round((CEPH_NEARFULL - cap.safeRatio) * 100)}%`,
-            }}
-          />
-          <div
-            className="absolute inset-y-0 right-0 bg-red-500/70"
-            style={{ width: `${Math.round((1 - CEPH_NEARFULL) * 100)}%` }}
-          />
-          {plannedPos !== null && (
-            <div
-              className="absolute inset-y-0 w-0.5 bg-slate-900 dark:bg-white"
-              style={{ left: `calc(${(plannedPos * 100).toFixed(1)}% - 1px)` }}
-            />
-          )}
-        </div>
-        <div className="mt-1 flex justify-between font-mono text-[10px] text-slate-600 dark:text-slate-400">
-          <span>0</span>
-          <span>{c.barScale(pct(cap.safeRatio), pct(CEPH_NEARFULL), pct(CEPH_FULL))}</span>
-          <span>{num(formatTb(cap.usableTb))}</span>
-        </div>
-      </div>
-
-      <p className="mt-3 text-xs text-slate-600 dark:text-slate-400">
-        {limitExplanation(cap, locale)}{' '}
-        {!cap.selfHealing && cap.nodes >= cap.size && c.noSelfHealing(cap.nodes, cap.size)}
-        {cap.strandedTb > 0.01 && ` ${c.stranded(num(formatTb(cap.strandedTb)))}`}
-      </p>
-    </div>
+    <CapacityCard
+      stats={[
+        {
+          label: c.raw,
+          value: num(formatTb(cap.rawTb)),
+          sub: cap.uniform
+            ? c.rawUniform(cap.osdCount, num(formatTb(cap.osdSizeTb)))
+            : c.rawMixed(cap.osdCount, cap.nodes),
+        },
+        {
+          label: c.usable,
+          value: num(formatTb(cap.usableTb)),
+          sub: c.usableSub(cap.size, num(formatTib(cap.usableTb))),
+        },
+        {
+          label: c.planAtMost,
+          value: num(formatTb(cap.recommendedTb)),
+          sub: c.planAtMostSub(pct(cap.safeRatio), num(formatTib(cap.recommendedTb))),
+        },
+      ]}
+      planned={{
+        label: c.plannedData,
+        value: planned === null ? '—' : num(formatTb(planned)),
+        sub: cap.plannedFill === null ? c.notSpecified : c.ofUsable(pct(cap.plannedFill)),
+      }}
+      plannedTone={
+        cap.plannedFill === null
+          ? 'none'
+          : cap.plannedFill >= CEPH_NEARFULL
+            ? 'full'
+            : planned !== null && planned > cap.recommendedTb
+              ? 'over'
+              : 'ok'
+      }
+      plannedFill={cap.plannedFill}
+      safe={cap.safeRatio}
+      nearfull={CEPH_NEARFULL}
+      scale={c.barScale(pct(cap.safeRatio), pct(CEPH_NEARFULL), pct(CEPH_FULL))}
+      usable={num(formatTb(cap.usableTb))}
+    >
+      {limitExplanation(cap, locale)}{' '}
+      {!cap.selfHealing && cap.nodes >= cap.size && c.noSelfHealing(cap.nodes, cap.size)}
+      {cap.strandedTb > 0.01 && ` ${c.stranded(num(formatTb(cap.strandedTb)))}`}
+    </CapacityCard>
   );
 }
 

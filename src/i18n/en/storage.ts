@@ -105,7 +105,7 @@ export const storage = {
     multipathHint:
       'Independent paths via separate NICs/HBAs and switches, fabrics or array controllers.',
     fileProtocol: 'File protocol',
-    bootLabel: 'Proxmox VE system disk',
+    bootLabel: 'Proxmox VE boot disk',
     bootMirror: 'ZFS RAID1 mirror',
     bootMirrorDesc: 'Two disks, selectable in the installer. Survives a disk failure.',
     bootSingle: 'Single disk',
@@ -150,6 +150,51 @@ export const storage = {
     pve8Deploy: 'and deploy a per-node',
     pve8After: '(generated in the plan).',
     corosyncOff: 'Keep Corosync off the mesh-only links.',
+  },
+  /** Disks and space of a main storage other than Ceph. */
+  capacity: {
+    zfsTitle: 'ZFS disks & capacity',
+    zfsDescription: 'Every server gets the same pool.',
+    sharedTitle: 'Capacity',
+    sharedDescription: {
+      san: 'Optional: checks that the planned data fits on the SAN.',
+      nas: 'Optional: checks that the planned data fits on the NAS.',
+    },
+    place: 'Where are the VMs stored?',
+    placeOwn: 'Disks of their own',
+    placeOwnDesc: 'Separate from the system: easier to extend and to replace.',
+    placeSystem: 'On the boot disks',
+    placeSystemDesc: 'No extra disks. For small setups; VMs and system share the space.',
+    disks: 'Disks per server',
+    disksHint: 'Not counting the boot disks.',
+    oddDisks: 'Mirrors need pairs: one disk stays unused.',
+    layout: 'Pool layout',
+    layouts: { mirror: 'Mirror', raidz1: 'RAIDZ1', raidz2: 'RAIDZ2' },
+    layoutDesc: {
+      mirror: 'Pairs of disks. Fastest for VMs; one disk per pair may fail.',
+      raidz1: 'From 3 disks. Slower for VMs; any one disk may fail.',
+      raidz2: 'From 4 disks. Slower for VMs; any two disks may fail.',
+    },
+    systemDisk: 'Size of one boot disk (TB, optional)',
+    sharedCapacity: 'Usable capacity (TB, optional)',
+    sharedCapacityHint: 'After RAID, from the data sheet or the storage’s web interface.',
+    sharedMetroHint: 'Of one array: both hold the same data.',
+    rawSub: (servers: number, pool: string) =>
+      servers === 1 ? `${pool} in the pool` : `${servers} servers, each pool ${pool}`,
+    usableReplicated: 'with one replica per VM',
+    usableAlone: 'for VMs',
+    planAtMostSub: (percent: string) => `${percent} of usable`,
+    barScale: (safe: string) => `plan up to ${safe} · rest is reserve`,
+    noteReplica:
+      'Replication stores every VM a second time, on another server: that takes half of the space. Each further replica needs the same space again.',
+    noteRaidz:
+      'RAIDZ leaves VM disks at most two thirds of the space, however many disks there are: every 16K block gets its own parity.',
+    noteSystem: 'Proxmox VE itself needs some of it, too.',
+    noteReserve: 'The reserve is for growth and snapshots.',
+    noteZfsFull: 'ZFS also gets slower the fuller it is.',
+    onBootDisks: 'On the boot disks',
+    pool: (n: number, size: string, media: string, layout: string) =>
+      `${n} × ${size} ${media} per server (${layout === 'Mirror' ? 'mirror' : layout})`,
   },
   ceph: {
     title: 'Ceph disks & capacity',
