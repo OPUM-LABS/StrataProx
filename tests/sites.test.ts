@@ -209,6 +209,7 @@ describe('two sites (v1.12 item 5)', () => {
             multipathPaths: 2,
             content: ['images'],
             room: 'a',
+            addresses: [],
           },
         ],
       },

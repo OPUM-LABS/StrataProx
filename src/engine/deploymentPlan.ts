@@ -1,3 +1,4 @@
+import { addressCsv } from './addressPlan.ts';
 import { hasCeph } from '../model/extraStorage.ts';
 import { NOTIFY_CFG, NOTIFY_PRIV, renderNotifications } from './notifications.ts';
 import { CLUSTER_FW_PATH, renderClusterFw } from './firewall.ts';
@@ -125,6 +126,12 @@ export function buildDeploymentPlan(
         download: 'strataprox-switch-ports.csv',
       });
     }
+    if (s.id === 'prep.dns-ntp')
+      step.files.push({
+        name: 'ip-addresses.csv',
+        code: addressCsv(config, plan, locale),
+        download: 'strataprox-ip-addresses.csv',
+      });
     return step;
   });
 

@@ -217,6 +217,14 @@ export const DEFAULT_ROOMS: Rooms = {
   offsite: 'external',
 };
 
+/** Address of a device outside the servers; '' = not decided yet (commands show a placeholder). */
+export const DeviceAddressSchema = z.union([
+  z.ipv4({ error: 'Enter an IPv4 address' }),
+  z.literal(''),
+]);
+/** A NAS has one address, a SAN one per portal; missing entries are not decided yet. */
+const StorageAddressesSchema = z.array(DeviceAddressSchema).max(16).default([]);
+
 export const ClusterSchema = z.object({
   deployment: z.enum(['standalone', 'cluster']),
   nodeCount: z.number().int().min(1).max(MAX_NODES),
@@ -224,7 +232,7 @@ export const ClusterSchema = z.object({
   /** External QDevice/witness (corosync-qnetd). Asked for when the node count is even. */
   qdevice: z.enum(['none', 'available']),
   /** IPv4 of the QDevice/witness host; empty = not decided yet (guides show a placeholder). */
-  qdeviceAddress: z.union([z.ipv4({ error: 'Enter an IPv4 address' }), z.literal('')]).default(''),
+  qdeviceAddress: DeviceAddressSchema.default(''),
   /**
    * The QDevice host has a second NIC on the other switch, so a switch failure does not cost
    * the tie-break vote. Only with redundant switches, and the default there
@@ -515,6 +523,8 @@ export const ExtraStorageSchema = z.object({
   content: z.array(z.enum(STORAGE_CONTENTS)).min(1),
   /** The room it stands in (v1.14); a local storage is in its servers. */
   room: ServerRoomSchema.default('a'),
+  /** Addresses on the storage network. Added in v1.15. */
+  addresses: StorageAddressesSchema,
 });
 export type ExtraStorage = z.infer<typeof ExtraStorageSchema>;
 export const MAX_EXTRA_STORAGES = 6;
@@ -543,6 +553,8 @@ export const StorageSchema = z.object({
   sharedDualUplink: z.boolean().default(true),
   /** The one switch with a single uplink; null = the switch in its room. Added in v1.14. */
   sharedUplink: UplinkSwitchSchema.nullable().default(null),
+  /** Addresses of the main NAS or SAN on the storage network. Added in v1.15. */
+  sharedAddresses: StorageAddressesSchema,
   /** `full-mesh` = storage network cabled directly node-to-node, without a switch. */
   storageTopology: z.enum(['switched', 'full-mesh']),
   meshMode: MeshModeSchema,
@@ -582,6 +594,8 @@ export type SubscriptionTier = z.infer<typeof SubscriptionTierSchema>;
 export const BackupSchema = z.object({
   solution: BackupSolutionSchema,
   pbsPlacement: z.enum(['dedicated', 'vm', 'remote']),
+  /** Address of the Proxmox Backup Server. Added in v1.15. */
+  pbsAddress: DeviceAddressSchema.default(''),
   offsiteCopy: z.boolean(),
   /**
    * The backup server (a PBS of its own, or Veeam) has a second NIC on the other switch, so a

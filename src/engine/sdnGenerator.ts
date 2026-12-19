@@ -1,7 +1,7 @@
 import { rules as enRules } from '../i18n/en/rules/index.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { containsIp, ipToInt, networkCidr, parseCidr } from '../lib/ipv4.ts';
+import { containsIp, ipToInt, networkCidr, overlaps, parseCidr } from '../lib/ipv4.ts';
 import type { ProjectConfig, SdnZoneType, TrafficRole, Vnet } from '../model/schema.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp } from './networkRenderer.ts';
@@ -96,12 +96,6 @@ export function planSdn(config: ProjectConfig, plan: NetworkPlan): SdnPlan | nul
     exitNodes: sdn.zoneType === 'evpn' ? nodes.slice(0, 2).map((n) => n.hostname) : [],
     vnets: sdn.vnets,
   };
-}
-
-function overlaps(a: string, b: string): boolean {
-  const x = parseCidr(a);
-  const y = parseCidr(b);
-  return x.network < y.network + y.size && y.network < x.network + x.size;
 }
 
 /** Everything that makes the SDN design invalid or risky. Empty when SDN is not used. */

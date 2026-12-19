@@ -1,5 +1,6 @@
 import type { WizardStep } from '../../lib/hashNav.ts';
 import type { Derived } from '../../model/derive.ts';
+import type { Locale } from '../../i18n/types.ts';
 import type { Messages } from '../../i18n/messages.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 
@@ -24,6 +25,7 @@ export interface RuleContext {
   d: Derived;
   /** Texts for the findings, in the language being evaluated. */
   t: RuleTexts;
+  locale: Locale;
 }
 
 /** What a rule reports when it fires. */

@@ -550,18 +550,21 @@ export function buildChangePlan(
         : [];
     };
     const paths = target.storage.multipathPaths;
+    // Array B's portals follow array A's, in the plan that has both arrays.
+    const addressesB = (item.change.to === 'metro' ? target : before).storage.sharedAddresses;
+    const portalB = addressesB[1] || '<ARRAY-B-PORTAL-IP>';
     const perHost = (lines: string[]) => hosts.map((h) => [x.onHost(h), ...lines].join('\n'));
     const portals = (verb: string) =>
       Array.from(
         { length: paths },
         (_, i) =>
-          `-t ${proto === 'nvme-roce' ? 'rdma' : 'tcp'} -a <ARRAY-B-PORTAL-IP-${i + 1}> -s 8009${verb}`,
+          `-t ${proto === 'nvme-roce' ? 'rdma' : 'tcp'} -a ${addressesB[paths + i] || `<ARRAY-B-PORTAL-IP-${i + 1}>`} -s 8009${verb}`,
       );
     if (item.change.to === 'metro') {
       const add: Record<string, string[]> = {
         iscsi: [
-          'iscsiadm -m discovery -t sendtargets -p <ARRAY-B-PORTAL-IP>',
-          'iscsiadm -m node -p <ARRAY-B-PORTAL-IP> --login',
+          `iscsiadm -m discovery -t sendtargets -p ${portalB}`,
+          `iscsiadm -m node -p ${portalB} --login`,
           `multipath -ll   ${x.pathsBoth(paths)}`,
         ],
         fc: [
@@ -593,8 +596,8 @@ export function buildChangePlan(
     }
     const drop: Record<string, string[]> = {
       iscsi: [
-        'iscsiadm -m node -p <ARRAY-B-PORTAL-IP> --logout',
-        'iscsiadm -m node -p <ARRAY-B-PORTAL-IP> -o delete',
+        `iscsiadm -m node -p ${portalB} --logout`,
+        `iscsiadm -m node -p ${portalB} -o delete`,
       ],
       fc: [
         `multipath -ll   ${x.failedPaths}`,

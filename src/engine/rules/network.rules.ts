@@ -1,7 +1,10 @@
 import { nicNameProblems } from '../../model/nicNames.ts';
 import { planNetwork, portLayoutProblems } from '../networkGenerator.ts';
+import { deviceConflicts, outsideDevices, subnetProblems } from '../addressPlan.ts';
 import { sdnProblems } from '../sdnGenerator.ts';
 import { overfullSwitches, switchPortPlan } from '../switchPortPlan.ts';
+import { MESSAGES } from '../../i18n/messages.ts';
+import type { TrafficRole } from '../../model/schema.ts';
 import { DOCS, type Rule } from './types.ts';
 import { dedicatedStorageInEffect, jumboInEffect } from '../../model/inactive.ts';
 
@@ -376,6 +379,67 @@ export const networkRules: Rule[] = [
         title: t.network['network.port-layout'].title,
         detail: t.network['network.port-layout'].detail(problems),
         inputs: { problems: problems.map((p) => JSON.stringify(p)).join(',') },
+      };
+    },
+  },
+  {
+    id: 'network.subnets',
+    category: 'network',
+    step: 'network',
+    field: 'network.addressing.networks',
+    docs: DOCS.networkConfig,
+    overridable: false,
+    evaluate: ({ config, t, locale }) => {
+      const problems = subnetProblems(config, planNetwork(config));
+      if (!problems.length) return null;
+      const M = MESSAGES[locale];
+      const name = (n: TrafficRole | 'oob') =>
+        n === 'oob' ? M.engine.network.ipPlan.oob : M.common.labels.trafficRole[n];
+      const r = t.network['network.subnets'];
+      return {
+        severity: 'critical',
+        title: r.title,
+        detail: r.detail(problems.map((p) => t.network.subnetProblem(p, name)).join('; ')),
+        inputs: { problems: problems.map((p) => Object.values(p).join(' ')).join('|') },
+      };
+    },
+  },
+  {
+    id: 'network.address-conflict',
+    category: 'network',
+    step: 'network',
+    field: 'network.addressing.devices',
+    docs: DOCS.networkConfig,
+    overridable: false,
+    evaluate: ({ config, t, locale }) => {
+      const conflicts = deviceConflicts(config, planNetwork(config), locale);
+      if (!conflicts.length) return null;
+      const r = t.network['network.address-conflict'];
+      return {
+        severity: 'critical',
+        title: r.title,
+        detail: r.detail(conflicts.map((c) => r.conflict(c.address, c.device, c.other)).join('; ')),
+        inputs: { addresses: conflicts.map((c) => c.address).join('|') },
+      };
+    },
+  },
+  {
+    id: 'network.address-outside',
+    category: 'network',
+    step: 'network',
+    field: 'network.addressing.devices',
+    docs: DOCS.networkConfig,
+    evaluate: ({ config, t, locale }) => {
+      const devices = outsideDevices(config, planNetwork(config), locale);
+      if (!devices.length) return null;
+      const r = t.network['network.address-outside'];
+      return {
+        severity: 'warning',
+        title: r.title,
+        detail: r.detail(
+          devices.map((d) => r.device(d.label, d.address, d.network!.subnet)).join('; '),
+        ),
+        inputs: { addresses: devices.map((d) => `${d.key}=${d.address}`).join('|') },
       };
     },
   },

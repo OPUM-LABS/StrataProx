@@ -18,13 +18,14 @@ import {
 
 /**
  * Default VLAN plan (PLAN.md §7.4). Management is untagged by default so a node is
- * reachable on a plain access port during installation.
+ * reachable on a plain access port during installation. Storage (NAS, Ethernet SAN) and Ceph
+ * public differ: with Ceph on a full mesh they are two interfaces on every server.
  */
 export const DEFAULT_VLANS: Record<TrafficRole, Vlan> = {
   management: { id: null, subnet: '10.10.10.0/24' },
   corosync0: { id: 20, subnet: '10.10.20.0/24' },
   corosync1: { id: 21, subnet: '10.10.21.0/24' },
-  storage: { id: 30, subnet: '10.10.30.0/24' },
+  storage: { id: 32, subnet: '10.10.32.0/24' },
   cephPublic: { id: 30, subnet: '10.10.30.0/24' },
   cephCluster: { id: 31, subnet: '10.10.31.0/24' },
   migration: { id: 40, subnet: '10.10.40.0/24' },
@@ -87,6 +88,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       dedicatedStorageNetwork: false,
       sharedDualUplink: true,
       sharedUplink: null,
+      sharedAddresses: [],
       storageTopology: 'switched',
       meshMode: 'frr-openfabric',
       ceph: structuredClone(DEFAULT_CEPH),
@@ -95,6 +97,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
     backup: {
       solution: 'pbs',
       pbsPlacement: 'dedicated',
+      pbsAddress: '',
       offsiteCopy: false,
       dualUplink: true,
       uplink: null,

@@ -1,3 +1,5 @@
+import type { SubnetProblem } from '../../../engine/addressPlan.ts';
+import type { TrafficRole } from '../../../model/schema.ts';
 import type { PortLayoutProblem } from '../../../engine/networkGenerator.ts';
 import type { SdnProblemText } from '../../../engine/sdnGenerator.ts';
 import type { SdnZoneType } from '../../../model/schema.ts';
@@ -8,6 +10,20 @@ const ZONE: Record<SdnZoneType, string> = {
   evpn: 'EVPN',
   simple: 'Simple',
 };
+
+/** One problem of the IP plan's networks as a sentence; `name` gives a network's name. */
+function subnetProblem(p: SubnetProblem, name: (n: TrafficRole | 'oob') => string): string {
+  switch (p.code) {
+    case 'overlap':
+      return `the subnets of ${name(p.a)} and ${name(p.b)} overlap`;
+    case 'gatewayOutside':
+      return `the gateway ${p.gateway} is not a host address in the management subnet ${p.subnet}`;
+    case 'gatewayIsServer':
+      return `${p.host} has the same address as the gateway (${p.gateway})`;
+    case 'serversDontFit':
+      return `not all servers fit in the subnet ${p.subnet} (${name(p.network)})`;
+  }
+}
 
 /** One SDN problem as a sentence. The English text is also the acceptance fingerprint. */
 function sdnProblem(p: SdnProblemText): string {
@@ -49,6 +65,30 @@ export interface NicNameIssue {
 export const network = {
   /** Not a rule: the sentence for one SDN problem (also used by the SDN section). */
   sdnProblem,
+  subnetProblem,
+  'network.subnets': {
+    label: 'Subnets and gateway fit together',
+    title: 'IP plan: subnets do not fit together',
+    /** `problems`: sentences from subnetProblem(), joined with "; ". */
+    detail: (problems: string) =>
+      `${problems[0]!.toUpperCase()}${problems.slice(1)}. Change this under Networking → IP plan.`,
+  },
+  'network.address-conflict': {
+    label: 'No IP address is used twice',
+    title: 'IP address used twice',
+    conflict: (address: string, device: string, other: string) =>
+      `${address}: ${device} and ${other}`,
+    detail: (conflicts: string) =>
+      `${conflicts}. Two devices with the same address disturb each other. Change it under Networking → IP plan.`,
+  },
+  'network.address-outside': {
+    label: 'Devices are in their network',
+    title: 'Device is outside its network',
+    device: (device: string, address: string, subnet: string) =>
+      `${device} (${address}) is not in ${subnet}`,
+    detail: (devices: string) =>
+      `${devices}. Its traffic then goes through the gateway instead of directly: slower, and dependent on the router.`,
+  },
   'spof.single-nic': {
     label: 'Redundant network interfaces',
     title: 'Single NIC per node',

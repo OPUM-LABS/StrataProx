@@ -144,6 +144,17 @@ export const network = {
       `Keeps normal operation below the ${nearfull} nearfull warning, with room for growth and rebalancing.`,
   },
   /** oobPlan.ts: names of the out-of-band ports. */
+  /** The IP plan: devices, the address list and its CSV. */
+  ipPlan: {
+    qdevice: 'QDevice (witness)',
+    portal: (san: string, n: number | null) => `${san}, portal${n === null ? '' : ` ${n}`}`,
+    gateway: 'Gateway',
+    vnetGateway: (id: string) => `Gateway of ${id}`,
+    oob: 'Out-of-band',
+    elsewhere: 'Another site',
+    suggested: 'suggested',
+    csvHeader: ['IP address', 'device', 'port', 'network', 'VLAN', 'subnet', 'status'],
+  },
   oob: {
     switchName: (letter: string, single: boolean) => (single ? 'Switch' : `Switch ${letter}`),
     bmc: 'BMC',

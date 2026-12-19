@@ -67,7 +67,7 @@ export function evaluate(
   const passed: PassedCheck[] = [];
 
   for (const rule of rules) {
-    const hit = rule.evaluate({ config, d, t });
+    const hit = rule.evaluate({ config, d, t, locale });
     if (!hit) {
       passed.push({
         id: rule.id,

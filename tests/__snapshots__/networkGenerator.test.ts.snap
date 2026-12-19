@@ -898,7 +898,7 @@ management → vmbr0.10 (link bond0, vlan 10, mtu 1500)
 corosync0 → vmbr0.20 (link bond0, vlan 20, mtu 1500)
 corosync1 → bond1.21 (link bond1, vlan 21, mtu 1500)
 vm → vmbr0 (link bond0, vlan 100, mtu 1500)
-storage → bond1.30 (link bond1, vlan 30, mtu 9000)
+storage → bond1.32 (link bond1, vlan 32, mtu 9000)
 migration → bond1.40 (link bond1, vlan 40, mtu 9000)
 ## notes
 Backup traffic to the backup server uses the management network unless you route it elsewhere.
@@ -968,10 +968,10 @@ auto bond1.21
 iface bond1.21 inet static
         address 10.10.21.11/24
 
-# Storage · VLAN 30
-auto bond1.30
-iface bond1.30 inet static
-        address 10.10.30.11/24
+# Storage · VLAN 32
+auto bond1.32
+iface bond1.32 inet static
+        address 10.10.32.11/24
         mtu 9000
 
 # Migration · VLAN 40

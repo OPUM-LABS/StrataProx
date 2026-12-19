@@ -1,3 +1,4 @@
+import { withDeviceAddresses, type DeviceRef } from '../engine/addressPlan.ts';
 import { applyServer } from '../engine/serverImport.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { useStore } from 'zustand';
@@ -53,6 +54,8 @@ export interface ProjectState extends ProjectData {
   updateSwitch: (patch: Partial<Config['network']['switch']>) => void;
   updateAddressing: (patch: Partial<Omit<Config['network']['addressing'], 'vlans'>>) => void;
   updateVlan: (role: TrafficRole, patch: Partial<Vlan>) => void;
+  /** Addresses of devices outside the servers (the IP plan). */
+  setDeviceAddresses: (entries: readonly { ref: DeviceRef; address: string }[]) => void;
   addNicGroup: (group?: NicGroup) => void;
   updateNicGroup: (index: number, patch: Partial<NicGroup>) => void;
   /** Removes NIC group `index`; port layout and per-node names of later groups move up. */
@@ -178,6 +181,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               ...c,
               network: { ...c.network, addressing: { ...c.network.addressing, ...patch } },
             })),
+          setDeviceAddresses: (entries) => setConfig((c) => withDeviceAddresses(c, entries)),
           updateVlan: (role, patch) =>
             setConfig((c) => {
               const a = c.network.addressing;

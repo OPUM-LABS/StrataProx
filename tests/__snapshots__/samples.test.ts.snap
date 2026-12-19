@@ -77,7 +77,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-78 of 82 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
+81 of 85 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -296,6 +296,28 @@ _Before any server is installed._
   See Network in the overview.
 
 - [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve2 in home.arpa and make sure an NTP source is reachable — Corosync needs accurate time.
+
+  \`ip-addresses.csv\`
+
+  \`\`\`
+  IP address,device,port,network,VLAN,subnet,status
+  10.10.10.1,Gateway,,Management,,10.10.10.0/24,
+  10.10.10.5,QDevice (witness),,Management,,10.10.10.0/24,
+  10.10.10.6,Proxmox Backup Server,,Management,,10.10.10.0/24,suggested
+  10.10.10.11,pve1,nic1,Management,,10.10.10.0/24,
+  10.10.10.12,pve2,nic1,Management,,10.10.10.0/24,
+  10.10.20.11,pve1,nic0,Corosync link0,,10.10.20.0/24,
+  10.10.20.12,pve2,nic0,Corosync link0,,10.10.20.0/24,
+  10.10.21.11,pve1,nic1.21,Corosync link1,21,10.10.21.0/24,
+  10.10.21.12,pve2,nic1.21,Corosync link1,21,10.10.21.0/24,
+  10.10.40.11,pve1,vmbr0.40,Migration,40,10.10.40.0/24,
+  10.10.40.12,pve2,vmbr0.40,Migration,40,10.10.40.0/24,
+  10.10.99.2,Switch A,Management,Out-of-band,,10.10.99.0/24,
+  10.10.99.3,Switch B,Management,Out-of-band,,10.10.99.0/24,
+  10.10.99.4,Proxmox Backup Server,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.11,pve1,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.12,pve2,BMC,Out-of-band,,10.10.99.0/24,
+  \`\`\`
 
 - [ ] **6. Prepare the QDevice host** — A small Debian-based machine outside the cluster (not a VM on it), reachable from all nodes on TCP 5403, with SSH root login allowed temporarily for the setup.
 
@@ -1847,7 +1869,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-78 of 82 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
+81 of 85 checks passed · 0 critical · 0 warnings · 4 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -1961,6 +1983,35 @@ _Before any server is installed._
   See Network in the overview.
 
 - [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve3 in home.arpa and make sure an NTP source is reachable — Corosync and Ceph need accurate time.
+
+  \`ip-addresses.csv\`
+
+  \`\`\`
+  IP address,device,port,network,VLAN,subnet,status
+  10.10.10.1,Gateway,,Management,,10.10.10.0/24,
+  10.10.10.5,Proxmox Backup Server,,Management,,10.10.10.0/24,suggested
+  10.10.10.11,pve1,nic1,Management,,10.10.10.0/24,
+  10.10.10.12,pve2,nic1,Management,,10.10.10.0/24,
+  10.10.10.13,pve3,nic1,Management,,10.10.10.0/24,
+  10.10.20.11,pve1,nic0,Corosync link0,,10.10.20.0/24,
+  10.10.20.12,pve2,nic0,Corosync link0,,10.10.20.0/24,
+  10.10.20.13,pve3,nic0,Corosync link0,,10.10.20.0/24,
+  10.10.21.11,pve1,nic1.21,Corosync link1,21,10.10.21.0/24,
+  10.10.21.12,pve2,nic1.21,Corosync link1,21,10.10.21.0/24,
+  10.10.21.13,pve3,nic1.21,Corosync link1,21,10.10.21.0/24,
+  10.10.30.11,pve1,bond1.30,Ceph public,30,10.10.30.0/24,
+  10.10.30.12,pve2,bond1.30,Ceph public,30,10.10.30.0/24,
+  10.10.30.13,pve3,bond1.30,Ceph public,30,10.10.30.0/24,
+  10.10.40.11,pve1,bond1.40,Migration,40,10.10.40.0/24,
+  10.10.40.12,pve2,bond1.40,Migration,40,10.10.40.0/24,
+  10.10.40.13,pve3,bond1.40,Migration,40,10.10.40.0/24,
+  10.10.99.2,Switch A,Management,Out-of-band,,10.10.99.0/24,
+  10.10.99.3,Switch B,Management,Out-of-band,,10.10.99.0/24,
+  10.10.99.4,Proxmox Backup Server,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.11,pve1,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.12,pve2,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.13,pve3,BMC,Out-of-band,,10.10.99.0/24,
+  \`\`\`
 
 - [ ] **6. Download and verify the Proxmox VE 9 ISO** — Get the ISO from proxmox.com, verify its SHA256 checksum and write it to a USB stick (e.g. with \`dd\` or Etcher — not in ISO mode with Rufus).
 
@@ -4127,7 +4178,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-76 of 82 checks passed · 0 critical · 0 warnings · 6 recommendations · 0 accepted risks
+79 of 85 checks passed · 0 critical · 0 warnings · 6 recommendations · 0 accepted risks
 
 #### Recommendations
 
@@ -4234,6 +4285,32 @@ _Before any server is installed._
   \`\`\`
 
 - [ ] **6. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve3 in home.arpa and make sure an NTP source is reachable — Corosync and Ceph need accurate time.
+
+  \`ip-addresses.csv\`
+
+  \`\`\`
+  IP address,device,port,network,VLAN,subnet,status
+  10.10.10.1,Gateway,,Management,,10.10.10.0/24,
+  10.10.10.5,Proxmox Backup Server,,Management,,10.10.10.0/24,suggested
+  10.10.10.11,pve1,vmbr0,Management,,10.10.10.0/24,
+  10.10.10.12,pve2,vmbr0,Management,,10.10.10.0/24,
+  10.10.10.13,pve3,vmbr0,Management,,10.10.10.0/24,
+  10.10.20.11,pve1,vmbr0.20,Corosync link0,20,10.10.20.0/24,
+  10.10.20.12,pve2,vmbr0.20,Corosync link0,20,10.10.20.0/24,
+  10.10.20.13,pve3,vmbr0.20,Corosync link0,20,10.10.20.0/24,
+  10.10.21.11,pve1,vmbr0.21,Corosync link1,21,10.10.21.0/24,
+  10.10.21.12,pve2,vmbr0.21,Corosync link1,21,10.10.21.0/24,
+  10.10.21.13,pve3,vmbr0.21,Corosync link1,21,10.10.21.0/24,
+  10.10.30.11,pve1,lo (FRR),Ceph public,,10.10.30.0/24,
+  10.10.30.12,pve2,lo (FRR),Ceph public,,10.10.30.0/24,
+  10.10.30.13,pve3,lo (FRR),Ceph public,,10.10.30.0/24,
+  10.10.99.2,Switch A,Management,Out-of-band,,10.10.99.0/24,
+  10.10.99.3,Switch B,Management,Out-of-band,,10.10.99.0/24,
+  10.10.99.4,Proxmox Backup Server,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.11,pve1,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.12,pve2,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.13,pve3,BMC,Out-of-band,,10.10.99.0/24,
+  \`\`\`
 
 - [ ] **7. Download and verify the Proxmox VE 9 ISO** — Get the ISO from proxmox.com, verify its SHA256 checksum and write it to a USB stick (e.g. with \`dd\` or Etcher — not in ISO mode with Rufus).
 
@@ -6354,7 +6431,7 @@ Proxmox VE 9 deployment plan · generated by StrataProx on 2026-12-17
 | --- | --- |
 | NICs per node | 2× 1 GbE + 4× 10 GbE |
 | Bonds | bond0 (2× 10 GbE, 802.3ad), bond1 (2× 10 GbE, 802.3ad) |
-| VLANs | 21, 30, 40, 100 |
+| VLANs | 21, 32, 40, 100 |
 | Corosync | link0 on nic0, link1 on nic1.21 |
 | Stack | Proxmox SDN on Linux bridges |
 | SDN | VLAN zone guests on vmbr0 · 1 VNet (100) |
@@ -6403,7 +6480,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-76 of 82 checks passed · 0 critical · 0 warnings · 5 recommendations · 1 accepted risk
+79 of 85 checks passed · 0 critical · 0 warnings · 5 recommendations · 1 accepted risk
 
 #### Recommendations
 
@@ -6431,7 +6508,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 | Corosync link0 | \`nic0\` | nic0 (1 GbE) | untagged | 10.10.20.0/24 | 10.10.20.11 – .14 | 1500 |
 | Corosync link1 | \`nic1.21\` | nic1 (1 GbE) | 21 | 10.10.21.0/24 | 10.10.21.11 – .14 | 1500 |
 | VM traffic | \`vmbr0\` | bond0 = nic2 + nic3 (2× 10 GbE, 802.3ad) | 100 | 10.10.100.0/24 | — | 1500 |
-| Storage | \`bond1.30\` | bond1 = nic4 + nic5 (2× 10 GbE, 802.3ad) | 30 | 10.10.30.0/24 | 10.10.30.11 – .14 | 9000 |
+| Storage | \`bond1.32\` | bond1 = nic4 + nic5 (2× 10 GbE, 802.3ad) | 32 | 10.10.32.0/24 | 10.10.32.11 – .14 | 9000 |
 | Migration | \`bond1.40\` | bond1 = nic4 + nic5 (2× 10 GbE, 802.3ad) | 40 | 10.10.40.0/24 | 10.10.40.11 – .14 | 9000 |
 
 #### Physical ports (per server)
@@ -6472,7 +6549,7 @@ Any small, always-on Debian-based machine that is independent from the cluster:
 - A VM on a NAS or another hypervisor — never a VM on this cluster itself, it would go down with it.
 - Ideally on separate power and a different switch than at least one of the nodes.
 
-> ⚠ Enter the witness IP in the wizard (Cluster & Compute) to fill it into the commands below.
+> ⚠ Enter the QDevice’s address in the wizard (Networking → IP plan) to fill it into the commands below.
 
 #### 3. Prepare the witness
 
@@ -6621,31 +6698,31 @@ _Before any server is installed._
   # Switch A: 12 ports (4× 1 GbE, 8× 10 GbE)
   server  port  link   LAG         speed   untagged  tagged  MTU   description
   pve1    nic2  bond0  pve1-bond0  10 GbE  –         100     1500  pve1 nic2 (bond0)
-  pve1    nic4  bond1  pve1-bond1  10 GbE  –         30,40   9000  pve1 nic4 (bond1)
+  pve1    nic4  bond1  pve1-bond1  10 GbE  –         32,40   9000  pve1 nic4 (bond1)
   pve1    nic0  nic0   –           1 GbE   20        –       1500  pve1 nic0
   pve2    nic2  bond0  pve2-bond0  10 GbE  –         100     1500  pve2 nic2 (bond0)
-  pve2    nic4  bond1  pve2-bond1  10 GbE  –         30,40   9000  pve2 nic4 (bond1)
+  pve2    nic4  bond1  pve2-bond1  10 GbE  –         32,40   9000  pve2 nic4 (bond1)
   pve2    nic0  nic0   –           1 GbE   20        –       1500  pve2 nic0
   pve3    nic2  bond0  pve3-bond0  10 GbE  –         100     1500  pve3 nic2 (bond0)
-  pve3    nic4  bond1  pve3-bond1  10 GbE  –         30,40   9000  pve3 nic4 (bond1)
+  pve3    nic4  bond1  pve3-bond1  10 GbE  –         32,40   9000  pve3 nic4 (bond1)
   pve3    nic0  nic0   –           1 GbE   20        –       1500  pve3 nic0
   pve4    nic2  bond0  pve4-bond0  10 GbE  –         100     1500  pve4 nic2 (bond0)
-  pve4    nic4  bond1  pve4-bond1  10 GbE  –         30,40   9000  pve4 nic4 (bond1)
+  pve4    nic4  bond1  pve4-bond1  10 GbE  –         32,40   9000  pve4 nic4 (bond1)
   pve4    nic0  nic0   –           1 GbE   20        –       1500  pve4 nic0
 
   # Switch B: 12 ports (4× 1 GbE, 8× 10 GbE)
   server  port  link   LAG         speed   untagged  tagged  MTU   description
   pve1    nic3  bond0  pve1-bond0  10 GbE  –         100     1500  pve1 nic3 (bond0)
-  pve1    nic5  bond1  pve1-bond1  10 GbE  –         30,40   9000  pve1 nic5 (bond1)
+  pve1    nic5  bond1  pve1-bond1  10 GbE  –         32,40   9000  pve1 nic5 (bond1)
   pve1    nic1  nic1   –           1 GbE   native    21      1500  pve1 nic1
   pve2    nic3  bond0  pve2-bond0  10 GbE  –         100     1500  pve2 nic3 (bond0)
-  pve2    nic5  bond1  pve2-bond1  10 GbE  –         30,40   9000  pve2 nic5 (bond1)
+  pve2    nic5  bond1  pve2-bond1  10 GbE  –         32,40   9000  pve2 nic5 (bond1)
   pve2    nic1  nic1   –           1 GbE   native    21      1500  pve2 nic1
   pve3    nic3  bond0  pve3-bond0  10 GbE  –         100     1500  pve3 nic3 (bond0)
-  pve3    nic5  bond1  pve3-bond1  10 GbE  –         30,40   9000  pve3 nic5 (bond1)
+  pve3    nic5  bond1  pve3-bond1  10 GbE  –         32,40   9000  pve3 nic5 (bond1)
   pve3    nic1  nic1   –           1 GbE   native    21      1500  pve3 nic1
   pve4    nic3  bond0  pve4-bond0  10 GbE  –         100     1500  pve4 nic3 (bond0)
-  pve4    nic5  bond1  pve4-bond1  10 GbE  –         30,40   9000  pve4 nic5 (bond1)
+  pve4    nic5  bond1  pve4-bond1  10 GbE  –         32,40   9000  pve4 nic5 (bond1)
   pve4    nic1  nic1   –           1 GbE   native    21      1500  pve4 nic1
   \`\`\`
 
@@ -6654,34 +6731,74 @@ _Before any server is installed._
   \`\`\`
   switch,server,port,link,LAG,speed,untagged VLAN,tagged VLANs,MTU,description
   Switch A,pve1,nic2,bond0,pve1-bond0,10 GbE,,100,1500,pve1 nic2 (bond0)
-  Switch A,pve1,nic4,bond1,pve1-bond1,10 GbE,,30 40,9000,pve1 nic4 (bond1)
+  Switch A,pve1,nic4,bond1,pve1-bond1,10 GbE,,32 40,9000,pve1 nic4 (bond1)
   Switch A,pve1,nic0,nic0,,1 GbE,20,,1500,pve1 nic0
   Switch A,pve2,nic2,bond0,pve2-bond0,10 GbE,,100,1500,pve2 nic2 (bond0)
-  Switch A,pve2,nic4,bond1,pve2-bond1,10 GbE,,30 40,9000,pve2 nic4 (bond1)
+  Switch A,pve2,nic4,bond1,pve2-bond1,10 GbE,,32 40,9000,pve2 nic4 (bond1)
   Switch A,pve2,nic0,nic0,,1 GbE,20,,1500,pve2 nic0
   Switch A,pve3,nic2,bond0,pve3-bond0,10 GbE,,100,1500,pve3 nic2 (bond0)
-  Switch A,pve3,nic4,bond1,pve3-bond1,10 GbE,,30 40,9000,pve3 nic4 (bond1)
+  Switch A,pve3,nic4,bond1,pve3-bond1,10 GbE,,32 40,9000,pve3 nic4 (bond1)
   Switch A,pve3,nic0,nic0,,1 GbE,20,,1500,pve3 nic0
   Switch A,pve4,nic2,bond0,pve4-bond0,10 GbE,,100,1500,pve4 nic2 (bond0)
-  Switch A,pve4,nic4,bond1,pve4-bond1,10 GbE,,30 40,9000,pve4 nic4 (bond1)
+  Switch A,pve4,nic4,bond1,pve4-bond1,10 GbE,,32 40,9000,pve4 nic4 (bond1)
   Switch A,pve4,nic0,nic0,,1 GbE,20,,1500,pve4 nic0
   Switch B,pve1,nic3,bond0,pve1-bond0,10 GbE,,100,1500,pve1 nic3 (bond0)
-  Switch B,pve1,nic5,bond1,pve1-bond1,10 GbE,,30 40,9000,pve1 nic5 (bond1)
+  Switch B,pve1,nic5,bond1,pve1-bond1,10 GbE,,32 40,9000,pve1 nic5 (bond1)
   Switch B,pve1,nic1,nic1,,1 GbE,native,21,1500,pve1 nic1
   Switch B,pve2,nic3,bond0,pve2-bond0,10 GbE,,100,1500,pve2 nic3 (bond0)
-  Switch B,pve2,nic5,bond1,pve2-bond1,10 GbE,,30 40,9000,pve2 nic5 (bond1)
+  Switch B,pve2,nic5,bond1,pve2-bond1,10 GbE,,32 40,9000,pve2 nic5 (bond1)
   Switch B,pve2,nic1,nic1,,1 GbE,native,21,1500,pve2 nic1
   Switch B,pve3,nic3,bond0,pve3-bond0,10 GbE,,100,1500,pve3 nic3 (bond0)
-  Switch B,pve3,nic5,bond1,pve3-bond1,10 GbE,,30 40,9000,pve3 nic5 (bond1)
+  Switch B,pve3,nic5,bond1,pve3-bond1,10 GbE,,32 40,9000,pve3 nic5 (bond1)
   Switch B,pve3,nic1,nic1,,1 GbE,native,21,1500,pve3 nic1
   Switch B,pve4,nic3,bond0,pve4-bond0,10 GbE,,100,1500,pve4 nic3 (bond0)
-  Switch B,pve4,nic5,bond1,pve4-bond1,10 GbE,,30 40,9000,pve4 nic5 (bond1)
+  Switch B,pve4,nic5,bond1,pve4-bond1,10 GbE,,32 40,9000,pve4 nic5 (bond1)
   Switch B,pve4,nic1,nic1,,1 GbE,native,21,1500,pve4 nic1
   \`\`\`
 
   See Network in the overview.
 
 - [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 … pve4 in home.arpa and make sure an NTP source is reachable — Corosync needs accurate time.
+
+  \`ip-addresses.csv\`
+
+  \`\`\`
+  IP address,device,port,network,VLAN,subnet,status
+  10.10.10.1,Gateway,,Management,,10.10.10.0/24,
+  10.10.10.5,QDevice (witness),,Management,,10.10.10.0/24,suggested
+  10.10.10.6,Proxmox Backup Server,,Management,,10.10.10.0/24,suggested
+  10.10.10.11,pve1,nic1,Management,,10.10.10.0/24,
+  10.10.10.12,pve2,nic1,Management,,10.10.10.0/24,
+  10.10.10.13,pve3,nic1,Management,,10.10.10.0/24,
+  10.10.10.14,pve4,nic1,Management,,10.10.10.0/24,
+  10.10.20.11,pve1,nic0,Corosync link0,,10.10.20.0/24,
+  10.10.20.12,pve2,nic0,Corosync link0,,10.10.20.0/24,
+  10.10.20.13,pve3,nic0,Corosync link0,,10.10.20.0/24,
+  10.10.20.14,pve4,nic0,Corosync link0,,10.10.20.0/24,
+  10.10.21.11,pve1,nic1.21,Corosync link1,21,10.10.21.0/24,
+  10.10.21.12,pve2,nic1.21,Corosync link1,21,10.10.21.0/24,
+  10.10.21.13,pve3,nic1.21,Corosync link1,21,10.10.21.0/24,
+  10.10.21.14,pve4,nic1.21,Corosync link1,21,10.10.21.0/24,
+  10.10.32.5,"SAN san-lvm, portal",,Storage,32,10.10.32.0/24,suggested
+  10.10.32.11,pve1,bond1.32,Storage,32,10.10.32.0/24,
+  10.10.32.12,pve2,bond1.32,Storage,32,10.10.32.0/24,
+  10.10.32.13,pve3,bond1.32,Storage,32,10.10.32.0/24,
+  10.10.32.14,pve4,bond1.32,Storage,32,10.10.32.0/24,
+  10.10.40.11,pve1,bond1.40,Migration,40,10.10.40.0/24,
+  10.10.40.12,pve2,bond1.40,Migration,40,10.10.40.0/24,
+  10.10.40.13,pve3,bond1.40,Migration,40,10.10.40.0/24,
+  10.10.40.14,pve4,bond1.40,Migration,40,10.10.40.0/24,
+  10.10.99.2,Switch A,Management,Out-of-band,,10.10.99.0/24,
+  10.10.99.3,Switch B,Management,Out-of-band,,10.10.99.0/24,
+  10.10.99.4,SAN san-lvm,Controller A,Out-of-band,,10.10.99.0/24,
+  10.10.99.5,SAN san-lvm,Controller B,Out-of-band,,10.10.99.0/24,
+  10.10.99.6,Proxmox Backup Server,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.7,Veeam server,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.11,pve1,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.12,pve2,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.13,pve3,BMC,Out-of-band,,10.10.99.0/24,
+  10.10.99.14,pve4,BMC,Out-of-band,,10.10.99.0/24,
+  \`\`\`
 
 - [ ] **6. Prepare the QDevice host** — A small Debian-based machine outside the cluster (not a VM on it), reachable from all nodes on TCP 5403, with SSH root login allowed temporarily for the setup.
 
@@ -6918,10 +7035,10 @@ auto nic1.21
 iface nic1.21 inet static
         address 10.10.21.11/24
 
-# Storage · VLAN 30
-auto bond1.30
-iface bond1.30 inet static
-        address 10.10.30.11/24
+# Storage · VLAN 32
+auto bond1.32
+iface bond1.32 inet static
+        address 10.10.32.11/24
         mtu 9000
 
 # Migration · VLAN 40
@@ -7074,10 +7191,10 @@ fi
   iface nic1.21 inet static
           address 10.10.21.11/24
 
-  # Storage · VLAN 30
-  auto bond1.30
-  iface bond1.30 inet static
-          address 10.10.30.11/24
+  # Storage · VLAN 32
+  auto bond1.32
+  iface bond1.32 inet static
+          address 10.10.32.11/24
           mtu 9000
 
   # Migration · VLAN 40
@@ -7109,7 +7226,7 @@ fi
 - [ ] **9. Test jumbo frames end to end** — A failing large ping with working small pings means an MTU mismatch somewhere on the path.
 
   \`\`\`sh
-  ping -M do -s 8972 -c 3 10.10.30.12
+  ping -M do -s 8972 -c 3 10.10.32.12
   \`\`\`
 
 ### pve2.home.arpa
@@ -7339,10 +7456,10 @@ auto nic1.21
 iface nic1.21 inet static
         address 10.10.21.12/24
 
-# Storage · VLAN 30
-auto bond1.30
-iface bond1.30 inet static
-        address 10.10.30.12/24
+# Storage · VLAN 32
+auto bond1.32
+iface bond1.32 inet static
+        address 10.10.32.12/24
         mtu 9000
 
 # Migration · VLAN 40
@@ -7495,10 +7612,10 @@ fi
   iface nic1.21 inet static
           address 10.10.21.12/24
 
-  # Storage · VLAN 30
-  auto bond1.30
-  iface bond1.30 inet static
-          address 10.10.30.12/24
+  # Storage · VLAN 32
+  auto bond1.32
+  iface bond1.32 inet static
+          address 10.10.32.12/24
           mtu 9000
 
   # Migration · VLAN 40
@@ -7530,7 +7647,7 @@ fi
 - [ ] **9. Test jumbo frames end to end** — A failing large ping with working small pings means an MTU mismatch somewhere on the path.
 
   \`\`\`sh
-  ping -M do -s 8972 -c 3 10.10.30.11
+  ping -M do -s 8972 -c 3 10.10.32.11
   \`\`\`
 
 ### pve3.home.arpa
@@ -7760,10 +7877,10 @@ auto nic1.21
 iface nic1.21 inet static
         address 10.10.21.13/24
 
-# Storage · VLAN 30
-auto bond1.30
-iface bond1.30 inet static
-        address 10.10.30.13/24
+# Storage · VLAN 32
+auto bond1.32
+iface bond1.32 inet static
+        address 10.10.32.13/24
         mtu 9000
 
 # Migration · VLAN 40
@@ -7916,10 +8033,10 @@ fi
   iface nic1.21 inet static
           address 10.10.21.13/24
 
-  # Storage · VLAN 30
-  auto bond1.30
-  iface bond1.30 inet static
-          address 10.10.30.13/24
+  # Storage · VLAN 32
+  auto bond1.32
+  iface bond1.32 inet static
+          address 10.10.32.13/24
           mtu 9000
 
   # Migration · VLAN 40
@@ -7951,7 +8068,7 @@ fi
 - [ ] **9. Test jumbo frames end to end** — A failing large ping with working small pings means an MTU mismatch somewhere on the path.
 
   \`\`\`sh
-  ping -M do -s 8972 -c 3 10.10.30.11
+  ping -M do -s 8972 -c 3 10.10.32.11
   \`\`\`
 
 ### pve4.home.arpa
@@ -8181,10 +8298,10 @@ auto nic1.21
 iface nic1.21 inet static
         address 10.10.21.14/24
 
-# Storage · VLAN 30
-auto bond1.30
-iface bond1.30 inet static
-        address 10.10.30.14/24
+# Storage · VLAN 32
+auto bond1.32
+iface bond1.32 inet static
+        address 10.10.32.14/24
         mtu 9000
 
 # Migration · VLAN 40
@@ -8337,10 +8454,10 @@ fi
   iface nic1.21 inet static
           address 10.10.21.14/24
 
-  # Storage · VLAN 30
-  auto bond1.30
-  iface bond1.30 inet static
-          address 10.10.30.14/24
+  # Storage · VLAN 32
+  auto bond1.32
+  iface bond1.32 inet static
+          address 10.10.32.14/24
           mtu 9000
 
   # Migration · VLAN 40
@@ -8372,7 +8489,7 @@ fi
 - [ ] **9. Test jumbo frames end to end** — A failing large ping with working small pings means an MTU mismatch somewhere on the path.
 
   \`\`\`sh
-  ping -M do -s 8972 -c 3 10.10.30.11
+  ping -M do -s 8972 -c 3 10.10.32.11
   \`\`\`
 
 ## 4. Cluster & storage
@@ -8973,7 +9090,7 @@ _Prove that failures are survived and backups restore._
 
 When the setup is done, run this on one server and load the file it writes in StrataProx (Verify): it compares every server with the plan.
 \`\`\`sh
-bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11,10.10.30.11:9000,10.10.40.11:9000,10.10.10.12,10.10.20.12,10.10.21.12,10.10.30.12:9000,10.10.40.12:9000,10.10.10.13,10.10.20.13,10.10.21.13,10.10.30.13:9000,10.10.40.13:9000,10.10.10.14,10.10.20.14,10.10.21.14,10.10.30.14:9000,10.10.40.14:9000,10.10.10.1
+bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11,10.10.32.11:9000,10.10.40.11:9000,10.10.10.12,10.10.20.12,10.10.21.12,10.10.32.12:9000,10.10.40.12:9000,10.10.10.13,10.10.20.13,10.10.21.13,10.10.32.13:9000,10.10.40.13:9000,10.10.10.14,10.10.20.14,10.10.21.14,10.10.32.14:9000,10.10.40.14:9000,10.10.10.1
 \`\`\`
 
 - [ ] **1. Failover test: Switch A fails** — In a maintenance window, power Switch A off (or pull all its server cables). Expect: bond0 runs on 1 of 2 ports: less bandwidth, no further redundancy. bond1 runs on 1 of 2 ports: less bandwidth, no further redundancy. Corosync keeps quorum over nic1. san-lvm keeps serving over its ports on Switch B. The QDevice keeps its vote over its NIC on Switch B. The backup server keeps running over its NIC on Switch B. Power Switch A back on and check that every bond is back on all its ports and both Corosync links are connected.
@@ -9172,7 +9289,7 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 ### Architecture review
 
-81 of 82 checks passed · 0 critical · 0 warnings · 1 recommendation · 0 accepted risks
+84 of 85 checks passed · 0 critical · 0 warnings · 1 recommendation · 0 accepted risks
 
 #### Recommendations
 
@@ -9238,6 +9355,17 @@ _Before any server is installed._
   See Network in the overview.
 
 - [ ] **5. Reserve IPs, create DNS records, provide NTP** — Create A/PTR records for pve1 in home.arpa and make sure an NTP source is reachable — Corosync needs accurate time.
+
+  \`ip-addresses.csv\`
+
+  \`\`\`
+  IP address,device,port,network,VLAN,subnet,status
+  10.10.10.1,Gateway,,Management,,10.10.10.0/24,
+  10.10.10.11,pve1,vmbr0,Management,,10.10.10.0/24,
+  10.10.99.2,Switch A,Management,Out-of-band,,10.10.99.0/24,
+  10.10.99.3,Switch B,Management,Out-of-band,,10.10.99.0/24,
+  10.10.99.11,pve1,BMC,Out-of-band,,10.10.99.0/24,
+  \`\`\`
 
 - [ ] **6. Download and verify the Proxmox VE 9 ISO** — Get the ISO from proxmox.com, verify its SHA256 checksum and write it to a USB stick (e.g. with \`dd\` or Etcher — not in ISO mode with Rufus).
 

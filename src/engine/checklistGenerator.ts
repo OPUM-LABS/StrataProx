@@ -585,11 +585,10 @@ const STEPS: StepDef[] = [
     phase: 'storage',
     when: (x) =>
       x.c.storage.primary === 'shared-block' && x.c.storage.sharedBlockProtocol === 'iscsi',
-    build: ({ t }) => ({
+    build: ({ t, c }) => ({
       title: t['storage.iscsi'].title,
       detail: t['storage.iscsi'].detail,
-      commands:
-        'pvesm add iscsi san-iscsi --portal <PORTAL-IP> --target <IQN> --content none\niscsiadm -m session',
+      commands: `pvesm add iscsi san-iscsi --portal ${c.storage.sharedAddresses[0] || '<PORTAL-IP>'} --target <IQN> --content none\niscsiadm -m session`,
     }),
   },
   {
@@ -660,7 +659,8 @@ const STEPS: StepDef[] = [
       const transport = p === 'nvme-roce' ? 'rdma' : 'tcp';
       const portals = Array.from(
         { length: sanPaths(x.c) },
-        (_, i) => `-t ${transport} -a <PORTAL-IP-${i + 1}> -s 8009`,
+        (_, i) =>
+          `-t ${transport} -a ${x.c.storage.sharedAddresses[i] || `<PORTAL-IP-${i + 1}>`} -s 8009`,
       );
       return {
         title: tt.title(p === 'nvme-roce' ? 'RoCE' : 'TCP'),
@@ -751,8 +751,8 @@ const STEPS: StepDef[] = [
       detail: x.t['storage.nas'].detail,
       commands:
         x.c.storage.sharedFileProtocol === 'nfs'
-          ? 'pvesm add nfs nas-vm --server <NAS-IP> --export /export/pve --content images,rootdir'
-          : 'pvesm add cifs nas-vm --server <NAS-IP> --share pve --username <user> --password --content images,rootdir',
+          ? `pvesm add nfs nas-vm --server ${x.c.storage.sharedAddresses[0] || '<NAS-IP>'} --export /export/pve --content images,rootdir`
+          : `pvesm add cifs nas-vm --server ${x.c.storage.sharedAddresses[0] || '<NAS-IP>'} --share pve --username <user> --password --content images,rootdir`,
     }),
   },
 
@@ -808,7 +808,7 @@ const STEPS: StepDef[] = [
     id: 'backup.pbs-connect',
     phase: 'backup',
     when: (x) => x.d.usesPbs,
-    build: ({ t }) => {
+    build: ({ t, c: config }) => {
       const c = t['backup.pbs-connect'];
       return {
         title: c.title,
@@ -822,7 +822,7 @@ const STEPS: StepDef[] = [
           'proxmox-backup-manager cert info | grep Fingerprint',
           '',
           c.onPve,
-          `pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint <PBS-FINGERPRINT>   ${c.passwordComment}`,
+          `pvesm add pbs pbs1 --server ${config.backup.pbsAddress || '<PBS-IP>'} --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint <PBS-FINGERPRINT>   ${c.passwordComment}`,
         ].join('\n'),
       };
     },
@@ -896,7 +896,7 @@ const STEPS: StepDef[] = [
           '',
           o.onOffsite,
           'proxmox-backup-manager datastore create store1 /mnt/datastore/store1',
-          o.remoteComment,
+          o.remoteComment(x.c.backup.pbsAddress || '<PBS-IP>'),
           "proxmox-backup-manager sync-job create offsite --store store1 --remote primary --remote-store store1 --schedule '05:00' --remove-vanished false",
           `proxmox-backup-manager prune-job create keep --store store1 --schedule '07:00' ${keepOptions(x.c.backup.retention)}`,
           "proxmox-backup-manager datastore update store1 --gc-schedule '08:00'",
@@ -1309,8 +1309,8 @@ function extraStep(x: Ctx, p: PlanStorage): ChecklistStep | null {
         title: t.nasTitle(p.id, nfs ? 'NFS' : 'SMB/CIFS'),
         detail: t.nasDetail(holds),
         commands: nfs
-          ? `pvesm add nfs ${p.id} --server <NAS-IP> --export /export/${p.id} --content ${content}`
-          : `pvesm add cifs ${p.id} --server <NAS-IP> --share ${p.id} --username <user> --password --content ${content}`,
+          ? `pvesm add nfs ${p.id} --server ${p.addresses[0] || '<NAS-IP>'} --export /export/${p.id} --content ${content}`
+          : `pvesm add cifs ${p.id} --server ${p.addresses[0] || '<NAS-IP>'} --share ${p.id} --username <user> --password --content ${content}`,
       };
     }
     case 'shared-block':
@@ -1368,7 +1368,8 @@ function extraSan(
             `cat >> /etc/nvme/discovery.conf <<'EOF'`,
             ...Array.from(
               { length: p.paths },
-              (_, i) => `-t ${transport} -a <${p.id.toUpperCase()}-PORTAL-${i + 1}> -s 8009`,
+              (_, i) =>
+                `-t ${transport} -a ${p.addresses[i] || `<${p.id.toUpperCase()}-PORTAL-${i + 1}>`} -s 8009`,
             ),
             'EOF',
             `nvme connect-all   ${x.t['storage.nvme-connect'].connectComment}`,
@@ -1387,7 +1388,7 @@ function extraSan(
   }
   const hostSide =
     proto === 'iscsi'
-      ? `pvesm add iscsi ${p.id}-iscsi --portal <${p.id.toUpperCase()}-PORTAL> --target <IQN> --content none\niscsiadm -m session`
+      ? `pvesm add iscsi ${p.id}-iscsi --portal ${p.addresses[0] || `<${p.id.toUpperCase()}-PORTAL>`} --target <IQN> --content none\niscsiadm -m session`
       : proto === 'fc'
         ? `cat /sys/class/fc_host/host*/port_name   ${x.t['storage.fc'].wwpnComment}`
         : `cat /sys/class/scsi_host/host*/host_sas_address   ${x.t['storage.sas'].addressComment}`;

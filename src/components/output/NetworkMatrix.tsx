@@ -1,4 +1,5 @@
 import { Cable, Info } from 'lucide-react';
+import { addressList, networkName } from '../../engine/addressPlan.ts';
 import { addressRange } from '../../engine/networkRenderer.ts';
 import { describeLink } from '../../engine/networkGenerator.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -71,6 +72,43 @@ export function NetworkMatrix() {
                 </td>
                 <td translate="no" className={`${td} font-mono text-xs`}>
                   {a.mtu}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Section>
+
+      <Section
+        title={t.output.network.addressesTitle}
+        description={t.output.network.addressesDescription}
+      >
+        <table className="w-full min-w-[640px] text-sm">
+          <thead className="border-b border-slate-200 dark:border-slate-800">
+            <tr>
+              <th className={th}>{t.output.network.colAddress}</th>
+              <th className={th}>{t.output.network.colDevice}</th>
+              <th className={th}>{t.output.network.colPort}</th>
+              <th className={th}>{t.output.network.colNetwork}</th>
+              <th className={th}>{t.output.network.colVlan}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+            {addressList(config, plan, locale).map((r, i) => (
+              <tr key={i}>
+                <td translate="no" className={`${td} font-mono text-xs whitespace-nowrap`}>
+                  {r.address}
+                  {r.suggested && (
+                    <span className="block font-sans text-[11px] text-slate-600 dark:text-slate-400">
+                      {t.output.network.suggested}
+                    </span>
+                  )}
+                </td>
+                <td className={`${td} text-xs`}>{r.device}</td>
+                <td className={`${td} text-xs`}>{r.port || '—'}</td>
+                <td className={`${td} text-xs`}>{networkName(r, locale)}</td>
+                <td translate="no" className={`${td} font-mono text-xs`}>
+                  {r.vlan ?? '—'}
                 </td>
               </tr>
             ))}

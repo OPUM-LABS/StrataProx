@@ -1,4 +1,3 @@
-import { ServerMark } from '../ui/ServerMark.tsx';
 import { InventoryButton } from './InventoryDialog.tsx';
 import { Plus, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
@@ -8,12 +7,8 @@ import { NIC_SPEED_LABEL, derive } from '../../model/derive.ts';
 import {
   MAX_NIC_GROUPS,
   MAX_NICS_PER_GROUP,
-  MAX_NODES,
   NIC_SPEEDS,
-  NetworkSchema,
   OobSchema,
-  TRAFFIC_ROLES,
-  VlanSchema,
   type NicSpeed,
 } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -26,25 +21,19 @@ import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { IpPlanSection } from './IpPlanSection.tsx';
 import { NicNamesSection } from './NicNamesSection.tsx';
 import { PortLayoutSection } from './PortLayoutSection.tsx';
 import { SdnSection } from './SdnSection.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 import { useInactive } from './useInactive.ts';
 
-const A = NetworkSchema.shape.addressing.shape;
-const parseIp = zodParser(A.gateway);
-const parseDomain = zodParser(A.domain);
-const parsePrefix = zodParser(A.nodeNamePrefix);
-const parseSubnet = zodParser(VlanSchema.shape.subnet);
 const parseOobSubnet = zodParser(OobSchema.shape.subnet);
 
 export function NetworkStep() {
   const config = useProject((s) => s.config);
   const updateNetwork = useProject((st) => st.updateNetwork);
   const updateSwitch = useProject((st) => st.updateSwitch);
-  const updateAddressing = useProject((st) => st.updateAddressing);
-  const updateVlan = useProject((st) => st.updateVlan);
   const addNicGroup = useProject((st) => st.addNicGroup);
   const updateNicGroup = useProject((st) => st.updateNicGroup);
   const removeNicGroup = useProject((st) => st.removeNicGroup);
@@ -52,14 +41,11 @@ export function NetworkStep() {
   const { network } = config;
   const { oob } = network;
   const d = useMemo(() => derive(config), [config]);
-  const a = network.addressing;
-  const lastHost = a.firstHostId + d.nodeCount - 1;
   const t = useT();
   const n = t.wizard.network;
   const g = t.wizard.guide;
   const { outcomes } = useOutcomes();
   const off = useInactive();
-  const roleLabel = t.common.labels.trafficRole;
 
   return (
     <>
@@ -272,123 +258,7 @@ export function NetworkStep() {
 
       {network.stack === 'sdn' && <SdnSection />}
 
-      <FormSection id="addressing" title={n.advancedTitle} description={n.advancedNote}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={n.gateway} field="network.addressing.gateway">
-            {(id) => (
-              <ValidatedInput
-                id={id}
-                value={a.gateway}
-                parse={parseIp}
-                onCommit={(gateway) => updateAddressing({ gateway })}
-                mono
-              />
-            )}
-          </Field>
-          <Field label={n.dnsServer} field="network.addressing.dnsServer">
-            {(id) => (
-              <ValidatedInput
-                id={id}
-                value={a.dnsServer}
-                parse={parseIp}
-                onCommit={(dnsServer) => updateAddressing({ dnsServer })}
-                mono
-              />
-            )}
-          </Field>
-          <Field label={n.dnsDomain} hint={n.dnsDomainHint} field="network.addressing.domain">
-            {(id, hint) => (
-              <ValidatedInput
-                id={id}
-                describedBy={hint}
-                value={a.domain}
-                parse={parseDomain}
-                onCommit={(domain) => updateAddressing({ domain })}
-                mono
-              />
-            )}
-          </Field>
-          <Field
-            field="network.addressing.nodeNamePrefix"
-            label={n.hostnamePrefix}
-            hint={n.hostnamePrefixHint(`${a.nodeNamePrefix}1`, `${a.nodeNamePrefix}${d.nodeCount}`)}
-          >
-            {(id, hint) => (
-              <ValidatedInput
-                id={id}
-                describedBy={hint}
-                value={a.nodeNamePrefix}
-                parse={parsePrefix}
-                onCommit={(nodeNamePrefix) => updateAddressing({ nodeNamePrefix })}
-                mono
-              />
-            )}
-          </Field>
-          <Field
-            field="network.addressing.firstHostId"
-            label={n.firstHost}
-            hint={n.firstHostHint(`.${a.firstHostId}${d.nodeCount > 1 ? ` – .${lastHost}` : ''}`)}
-          >
-            {(id, hint) => (
-              <NumberStepper
-                id={id}
-                describedBy={hint}
-                value={a.firstHostId}
-                min={1}
-                max={254 - MAX_NODES}
-                onChange={(firstHostId) => updateAddressing({ firstHostId })}
-              />
-            )}
-          </Field>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[440px] table-fixed text-sm">
-            <thead>
-              <tr className="text-left text-xs text-slate-600 dark:text-slate-400">
-                <th className="w-32 pb-2 font-medium">{n.colTraffic}</th>
-                <th className="w-28 pb-2 font-medium">{n.colVlanId}</th>
-                <th className="pb-2 font-medium">{n.colSubnet}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {TRAFFIC_ROLES.map((role) => (
-                <tr key={role} className="align-top">
-                  <td className="py-1 pr-3 whitespace-nowrap">
-                    {roleLabel[role]}
-                    {role === 'management' && (
-                      <span className="mt-1 block">
-                        <ServerMark field="network.addressing.vlans.management.subnet" />
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-1 pr-3">
-                    <ValidatedInput
-                      value={a.vlans[role].id}
-                      parse={parseVlanId}
-                      format={formatVlanId}
-                      onCommit={(id) => updateVlan(role, { id })}
-                      placeholder={n.untagged}
-                      ariaLabel={n.vlanIdAria(roleLabel[role])}
-                      mono
-                    />
-                  </td>
-                  <td className="py-1">
-                    <ValidatedInput
-                      value={a.vlans[role].subnet}
-                      parse={parseSubnet}
-                      onCommit={(subnet) => updateVlan(role, { subnet })}
-                      ariaLabel={n.subnetAria(roleLabel[role])}
-                      mono
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{n.vlanTableNote}</p>
-        </div>
-      </FormSection>
+      <IpPlanSection />
     </>
   );
 }

@@ -33,9 +33,6 @@ export const wizard = {
       'With an even number of nodes a split leaves both halves without a majority. A small external host running corosync-qnetd (VM elsewhere, Raspberry Pi, PBS host) adds the tie-breaking vote.',
     qdeviceHintOdd: (votes: number) =>
       `Optional with an odd count: the QDevice then holds ${votes} votes (Proxmox's last-man-standing mode). It helps a stretched cluster whose rooms are uneven, e.g. 2 + 1 servers, survive losing either room; otherwise it adds little and becomes a point of failure for quorum.`,
-    qdeviceAddress: 'Witness (QDevice) IP',
-    qdeviceAddressHint: 'Optional. Fills the commands in the QDevice guide and checklist.',
-    qdeviceAddressPlaceholder: 'e.g. 10.10.10.5',
     qdeviceGuide: 'QDevice & 2-node HA guide →',
     qdeviceDualLabel: 'QDevice connected to',
     qdeviceDualDescription:
@@ -201,6 +198,24 @@ export const wizard = {
     excluded:
       'Not included: Veeam, guest operating systems such as Windows Server, and a second PBS for the offsite copy.',
   },
+  ipPlan: {
+    title: 'IP plan',
+    question: 'Which addresses does everything get?',
+    description: 'Used in the generated configs and commands.',
+    networks: 'Networks',
+    servers: 'Servers',
+    serverRange: (range: string) => `Management addresses: ${range}`,
+    devices: 'Other devices',
+    suggestionNote:
+      'A suggestion is free in this plan, but not checked in your network. Until you use it, the commands keep a placeholder.',
+    devicesNote: 'Devices you plan later appear here on their own.',
+    colDevice: 'Device',
+    colNetwork: 'Network',
+    colAddress: 'IP address',
+    suggestion: (ip: string) => `e.g. ${ip}`,
+    addressAria: (device: string) => `IP address of ${device}`,
+    useSuggestions: (n: number) => (n === 1 ? 'Use suggestion' : `Use ${n} suggestions`),
+  },
   network: {
     nicsDescription:
       'All nodes are assumed to have the same NICs. Add one row per speed class, e.g. 2× 1 GbE onboard + 2× 10 GbE add-in card.',
@@ -254,8 +269,6 @@ export const wizard = {
     jumboLabel: 'Jumbo frames (MTU 9000) for storage traffic',
     jumboDescription:
       'Lower CPU overhead for Ceph/iSCSI/NFS. Must be configured end to end: NICs, bonds, bridges and every switch port.',
-    advancedTitle: 'Addressing & VLANs',
-    advancedNote: 'Used for generated configs',
     gateway: 'Default gateway',
     dnsServer: 'DNS server',
     dnsDomain: 'DNS domain',

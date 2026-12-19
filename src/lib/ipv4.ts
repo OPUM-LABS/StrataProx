@@ -39,3 +39,9 @@ export function containsIp(cidr: string, ip: string): boolean {
   const n = ipToInt(ip);
   return n >= network && n < network + size;
 }
+
+export function overlaps(a: string, b: string): boolean {
+  const x = parseCidr(a);
+  const y = parseCidr(b);
+  return x.network < y.network + y.size && y.network < x.network + x.size;
+}

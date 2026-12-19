@@ -352,16 +352,17 @@ The preview has a node selector (pve1…pveN, IPs increment), copy button, downl
 
 ### 7.4 VLAN / addressing defaults (editable)
 
-| Role                  | VLAN          | Subnet        |
-| --------------------- | ------------- | ------------- |
-| Management            | untagged / 10 | 10.10.10.0/24 |
-| Corosync link0        | 20            | 10.10.20.0/24 |
-| Corosync link1        | 21            | 10.10.21.0/24 |
-| Storage / Ceph public | 30            | 10.10.30.0/24 |
-| Ceph cluster          | 31            | 10.10.31.0/24 |
-| Migration             | 40            | 10.10.40.0/24 |
-| Backup                | 50            | 10.10.50.0/24 |
-| VM networks           | 100+          | user-defined  |
+| Role               | VLAN          | Subnet        |
+| ------------------ | ------------- | ------------- |
+| Management         | untagged / 10 | 10.10.10.0/24 |
+| Corosync link0     | 20            | 10.10.20.0/24 |
+| Corosync link1     | 21            | 10.10.21.0/24 |
+| Ceph public        | 30            | 10.10.30.0/24 |
+| Ceph cluster       | 31            | 10.10.31.0/24 |
+| Storage (NAS, SAN) | 32            | 10.10.32.0/24 |
+| Migration          | 40            | 10.10.40.0/24 |
+| Backup             | 50            | 10.10.50.0/24 |
+| VM networks        | 100+          | user-defined  |
 
 ---
 

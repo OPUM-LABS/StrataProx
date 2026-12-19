@@ -32,9 +32,6 @@ export const wizard: Translation<typeof en> = {
       'Bei einer geraden Knotenanzahl bleiben nach einer Teilung beide Hälften ohne Mehrheit. Ein kleiner externer Host mit corosync-qnetd (VM an anderer Stelle, Raspberry Pi, PBS-Host) liefert die entscheidende Stimme.',
     qdeviceHintOdd: (votes) =>
       `Optional bei ungerader Anzahl: Das QDevice hält dann ${votes} Stimmen (Proxmox' Last-Man-Standing-Modus). Es hilft einem gestreckten Cluster mit ungleichen Räumen, z. B. 2 + 1 Server, den Verlust jedes Raums zu überstehen; sonst bringt es wenig und wird zu einem Ausfallpunkt für das Quorum.`,
-    qdeviceAddress: 'Witness-IP (QDevice)',
-    qdeviceAddressHint: 'Optional. Ergänzt die Befehle in der QDevice-Anleitung und Checkliste.',
-    qdeviceAddressPlaceholder: 'z. B. 10.10.10.5',
     qdeviceGuide: 'Anleitung QDevice & 2-Knoten-HA →',
     qdeviceDualLabel: 'QDevice angeschlossen an',
     qdeviceDualDescription:
@@ -197,6 +194,24 @@ export const wizard: Translation<typeof en> = {
     excluded:
       'Nicht enthalten: Veeam, Gast-Betriebssysteme wie Windows Server und ein zweiter PBS für die Offsite-Kopie.',
   },
+  ipPlan: {
+    title: 'IP-Plan',
+    question: 'Welche Adressen bekommt was?',
+    description: 'Landet in den erzeugten Konfigurationen und Befehlen.',
+    networks: 'Netze',
+    servers: 'Server',
+    serverRange: (range) => `Management-Adressen: ${range}`,
+    devices: 'Andere Geräte',
+    suggestionNote:
+      'Ein Vorschlag ist im Plan frei, aber nicht in deinem Netz geprüft. Bis du ihn übernimmst, behalten die Befehle einen Platzhalter.',
+    devicesNote: 'Später geplante Geräte erscheinen hier von selbst.',
+    colDevice: 'Gerät',
+    colNetwork: 'Netz',
+    colAddress: 'IP-Adresse',
+    suggestion: (ip) => `z. B. ${ip}`,
+    addressAria: (device) => `IP-Adresse von ${device}`,
+    useSuggestions: (n) => (n === 1 ? 'Vorschlag übernehmen' : `${n} Vorschläge übernehmen`),
+  },
   network: {
     nicsDescription:
       'Es wird angenommen, dass alle Knoten dieselben NICs haben. Eine Zeile pro Geschwindigkeitsklasse hinzufügen, z. B. 2× 1 GbE onboard + 2× 10 GbE Steckkarte.',
@@ -251,8 +266,6 @@ export const wizard: Translation<typeof en> = {
     jumboLabel: 'Jumbo Frames (MTU 9000) für Speicherverkehr',
     jumboDescription:
       'Weniger CPU-Last für Ceph/iSCSI/NFS. Muss durchgängig konfiguriert sein: NICs, Bonds, Bridges und jeder Switch-Port.',
-    advancedTitle: 'Adressierung & VLANs',
-    advancedNote: 'Für die erzeugten Konfigurationen',
     gateway: 'Standard-Gateway',
     dnsServer: 'DNS-Server',
     dnsDomain: 'DNS-Domain',

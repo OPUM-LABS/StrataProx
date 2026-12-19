@@ -458,8 +458,8 @@ export const checklist = {
     onPrimary: '# on the primary PBS: a read-only token for the offsite copy',
     secretComment: '# shows the secret once: keep it in the vault',
     onOffsite: '# on the offsite PBS',
-    remoteComment:
-      '# Configuration → Remotes → Add: name primary, <PBS-IP>, auth ID sync@pbs!offsite, the token secret, the fingerprint',
+    remoteComment: (ip: string) =>
+      `# Configuration → Remotes → Add: name primary, ${ip}, auth ID sync@pbs!offsite, the token secret, the fingerprint`,
   },
   'backup.veeam': {
     title: 'Connect Veeam Backup & Replication',

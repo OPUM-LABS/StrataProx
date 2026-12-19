@@ -14,7 +14,6 @@ import { UplinkSwitches } from './UplinkSwitches.tsx';
 import { useOutcomes } from './useOutcomes.ts';
 
 const parseClusterName = zodParser(ClusterSchema.shape.clusterName);
-const parseQdeviceAddress = zodParser(ClusterSchema.shape.qdeviceAddress);
 
 /** “Servers & quorum”: first question in both modes, above the mode choice. */
 export function ServerCountQuestion() {
@@ -88,25 +87,6 @@ export function ServerCountQuestion() {
                 { value: 'none', label: c.qdeviceNo },
               ]}
             />
-            {cluster.qdevice === 'available' && (
-              <Field
-                field="cluster.qdeviceAddress"
-                label={c.qdeviceAddress}
-                hint={c.qdeviceAddressHint}
-              >
-                {(id, hint) => (
-                  <ValidatedInput
-                    id={id}
-                    describedBy={hint}
-                    value={cluster.qdeviceAddress}
-                    parse={parseQdeviceAddress}
-                    onCommit={(qdeviceAddress) => update({ qdeviceAddress })}
-                    placeholder={c.qdeviceAddressPlaceholder}
-                    mono
-                  />
-                )}
-              </Field>
-            )}
           </PanelRow>
           {cluster.qdevice === 'available' && config.network.switch.redundantSwitches && (
             <PanelRow cols={1}>

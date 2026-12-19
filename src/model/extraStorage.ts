@@ -89,6 +89,7 @@ export function newExtraStorage(config: ProjectConfig, kind: ExtraKind): ExtraSt
     multipathPaths: 2,
     content: [...DEFAULT_CONTENT[kind]],
     room: 'a',
+    addresses: [],
   };
 }
 
@@ -156,6 +157,8 @@ export interface PlanStorage {
   sanPortSpeed: ExtraStorage['sanPortSpeed'];
   paths: number;
   content: StorageContent[];
+  /** Its addresses: one for a NAS, one per portal for a SAN; '' or missing = not decided. */
+  addresses: string[];
 }
 
 const MAIN_ID: Record<ProjectConfig['storage']['primary'], string> = {
@@ -176,6 +179,7 @@ export function planStorages(config: ProjectConfig): PlanStorage[] {
     sanPortSpeed: s.sanPortSpeed,
     paths: s.multipathPaths,
     content: ['images', 'rootdir'],
+    addresses: s.sharedAddresses,
   };
   const extra = s.extra.flatMap((e, index): PlanStorage[] =>
     kindBlocked(config, e.kind, index)
@@ -191,6 +195,7 @@ export function planStorages(config: ProjectConfig): PlanStorage[] {
             sanPortSpeed: e.sanPortSpeed,
             paths: e.multipathPaths,
             content: contentOf(e),
+            addresses: e.addresses,
           },
         ],
   );

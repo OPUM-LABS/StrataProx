@@ -57,7 +57,7 @@ describe('project store', () => {
       redundantSwitches: true,
       portsPerSwitch: 0,
     });
-    expect(config.network.addressing.vlans.storage).toEqual({ id: 33, subnet: '10.10.30.0/24' });
+    expect(config.network.addressing.vlans.storage).toEqual({ id: 33, subnet: '10.10.32.0/24' });
     expect(config.meta.updatedAt).toBe('2026-06-01T12:00:00.000Z');
   });
 

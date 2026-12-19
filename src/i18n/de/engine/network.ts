@@ -123,6 +123,17 @@ export const network: Translation<typeof en> = {
     fillTarget: (nearfull) =>
       `Hält den Normalbetrieb unter der Nearfull-Warnung von ${nearfull}, mit Reserve für Wachstum und Rebalancing.`,
   },
+  /** The IP plan: devices, the address list and its CSV. */
+  ipPlan: {
+    qdevice: 'QDevice (Witness)',
+    portal: (san, n) => `${san}, Portal${n === null ? '' : ` ${n}`}`,
+    gateway: 'Gateway',
+    vnetGateway: (id) => `Gateway von ${id}`,
+    oob: 'Out-of-Band',
+    elsewhere: 'Anderer Standort',
+    suggested: 'Vorschlag',
+    csvHeader: ['IP-Adresse', 'Gerät', 'Port', 'Netz', 'VLAN', 'Subnetz', 'Status'],
+  },
   oob: {
     switchName: (letter, single) => (single ? 'Switch' : `Switch ${letter}`),
     bmc: 'BMC',

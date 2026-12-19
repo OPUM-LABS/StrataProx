@@ -4,6 +4,19 @@ import { common } from '../common.ts';
 
 const role = (r: keyof typeof common.labels.trafficRole) => common.labels.trafficRole[r];
 
+const subnetProblem: typeof en.subnetProblem = (p, name) => {
+  switch (p.code) {
+    case 'overlap':
+      return `die Subnetze von ${name(p.a)} und ${name(p.b)} überschneiden sich`;
+    case 'gatewayOutside':
+      return `das Gateway ${p.gateway} ist keine Host-Adresse im Management-Subnetz ${p.subnet}`;
+    case 'gatewayIsServer':
+      return `${p.host} hat dieselbe Adresse wie das Gateway (${p.gateway})`;
+    case 'serversDontFit':
+      return `nicht alle Server passen ins Subnetz ${p.subnet} (${name(p.network)})`;
+  }
+};
+
 export const network: Translation<typeof en> = {
   sdnProblem: (p) => {
     switch (p.code) {
@@ -32,6 +45,27 @@ export const network: Translation<typeof en> = {
       case 'noCoreRoute':
         return `EVPN-Zone ${p.zone}: kein BGP zu den Core-Routern, also kennt das Netz außerhalb des Clusters ${p.subnets} nicht – trage die Core-Router ein, setze auf dem Core statische Routen zu den Exit-Knoten oder schalte SNAT ein`;
     }
+  },
+  subnetProblem,
+  'network.subnets': {
+    label: 'Subnetze und Gateway passen zusammen',
+    title: 'IP-Plan: Subnetze passen nicht zusammen',
+    detail: (problems) =>
+      `${problems[0]!.toUpperCase()}${problems.slice(1)}. Ändere das unter Netzwerk → IP-Plan.`,
+  },
+  'network.address-conflict': {
+    label: 'Keine IP-Adresse ist doppelt vergeben',
+    title: 'IP-Adresse doppelt vergeben',
+    conflict: (address, device, other) => `${address}: ${device} und ${other}`,
+    detail: (conflicts) =>
+      `${conflicts}. Zwei Geräte mit derselben Adresse stören sich gegenseitig. Ändere sie unter Netzwerk → IP-Plan.`,
+  },
+  'network.address-outside': {
+    label: 'Geräte liegen in ihrem Netz',
+    title: 'Gerät liegt außerhalb seines Netzes',
+    device: (device, address, subnet) => `${device} (${address}) liegt nicht in ${subnet}`,
+    detail: (devices) =>
+      `${devices}. Der Verkehr läuft dann über das Gateway statt direkt: langsamer und vom Router abhängig.`,
   },
   'spof.single-nic': {
     label: 'Redundante Netzwerkschnittstellen',
