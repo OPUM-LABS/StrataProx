@@ -8,6 +8,9 @@ export const guests: Translation<typeof en> = {
   rail: {
     guests: 'Gäste',
     all: 'Alle Gäste',
+    drafts: 'Entwürfe',
+    warning: 'Warnung',
+    note: 'Hinweis',
     vm: 'VM',
     container: 'CT',
     guide: 'Anleitung',
@@ -263,13 +266,18 @@ export const guests: Translation<typeof en> = {
     kind: 'Art des Gasts',
     intro:
       'Führe die Befehle auf einem der Server aus, um den Gast anzulegen. Lies danach unter „Alle Gäste“ die Server ein, dann zeigt die App hier, was nach einer Änderung auszuführen ist.',
-    autosave: 'Änderungen werden automatisch gespeichert',
+    autosave: 'alle Änderungen gespeichert',
+    discard: 'Änderungen verwerfen',
+    discardHint: 'Zurück zum Stand, als du den Gast geöffnet hast',
     copy: 'Kopieren',
     remove: 'Entfernen',
     notKnown: 'Nicht bekannt',
     adoptedText:
       'Wähle Art, Speicher und Netzwerk und ergänze den Rest. Bis dahin stehen diese Angaben in der Dokumentation als nicht bekannt.',
     adoptedDone: 'Angaben sind vollständig',
+    draftLive:
+      'Auf den Servern gibt es einen Gast mit der ID dieses Entwurfs. Ist es dieser, ist er kein Entwurf mehr.',
+    draftDone: 'Kein Entwurf mehr',
     idFixed: 'Proxmox VE kann die ID eines bestehenden Gasts nicht ändern.',
     idInvalid: 'Eine Zahl von 100 bis 999999999 eingeben',
     idTaken: (id, name) => `${name} hat schon die ID ${id}`,
@@ -302,6 +310,9 @@ export const guests: Translation<typeof en> = {
       folderHost: 'Ordner auf dem Host',
       folderGuest: 'Ordner im Gast',
       folderNested: 'Darunter sind weitere Dateisysteme eingehängt (z. B. TrueNAS-Datasets)',
+      draft: 'Entwurf',
+      draftHint:
+        'Nur eine Idee oder für später geplant: nicht in der Summe, der Dokumentation und im Vergleich. ID, Name und IP-Adresse bleiben reserviert.',
       onboot: 'Beim Booten starten',
       ha: 'Bei einem Ausfall auf einem anderen Server neu starten (HA)',
     },
@@ -397,6 +408,8 @@ export const guests: Translation<typeof en> = {
     remove: (name) => `${name} entfernen`,
     removeConfirm: (name) =>
       `„${name}“ aus dem Projekt entfernen? Der Gast auf den Servern bleibt, wie er ist.`,
+    draft: 'Entwurf',
+    draftsHint: 'Nicht in der Summe und nicht in der Dokumentation.',
     adopted: 'Von einem Server übernommen: Einige Angaben fehlen.',
     problems: {
       name: (id) => `Gast ${id} hat denselben Namen.`,

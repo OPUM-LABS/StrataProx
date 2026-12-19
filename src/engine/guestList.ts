@@ -1,3 +1,4 @@
+import type { ServerFacts } from '../model/serverFacts.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { Guest, GuestKind } from '../model/guests.ts';
@@ -6,6 +7,7 @@ import { addressList } from './addressPlan.ts';
 import {
   devicesFor,
   GUEST_DEFAULTS,
+  guestCommands,
   guestNetworks,
   guestStorages,
   TEMPLATE_ID,
@@ -55,6 +57,7 @@ export function newGuest(
     device: 'none',
     folders: [],
     adopted: false,
+    draft: false,
   };
 }
 
@@ -67,7 +70,7 @@ export function placeGuest(guest: Guest, config: ProjectConfig, plan: NetworkPla
   };
 }
 
-/** A copy under a free ID and name; two guests cannot have the same address. */
+/** A real guest under a free ID and name; two guests cannot have the same address. */
 export function copyGuest(
   guest: Guest,
   guests: readonly Guest[],
@@ -79,6 +82,7 @@ export function copyGuest(
     name: freeGuestName(guest.name, guests),
     address: '',
     gateway: '',
+    draft: false,
   };
 }
 
@@ -124,7 +128,9 @@ export interface GuestTotals {
   memoryGb: number;
   diskGb: number;
 }
-export function guestTotals(guests: readonly Guest[]): GuestTotals {
+/** What the guests need together; drafts do not count. */
+export function guestTotals(all: readonly Guest[]): GuestTotals {
+  const guests = all.filter((g) => !g.draft);
   const sum = (key: 'cores' | 'memoryGb' | 'diskGb') =>
     Math.round(guests.reduce((s, g) => s + g[key], 0) * 10) / 10;
   return {
@@ -170,4 +176,31 @@ export function guestProblems(
   if (guest.network && !guestNetworks(config, plan).some((n) => n.id === guest.network))
     out.push(t.network(guest.network));
   return out;
+}
+
+export interface GuestNotices {
+  /** What should be changed. */
+  warnings: string[];
+  /** What a wanted choice costs, e.g. no live migration with a graphics card. */
+  notes: string[];
+}
+
+/** Everything the page says about a guest: the list marks guests that have any of it. */
+export function guestNotices(
+  guest: Guest,
+  guests: readonly Guest[],
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  servers: Record<string, ServerFacts> = {},
+  locale: Locale = 'en',
+): GuestNotices {
+  const others = guests.filter((g) => g.id !== guest.id);
+  const problems = guestProblems(guest, others, config, plan, locale);
+  // Of a guest taken over, too little is known to judge its commands.
+  if (guest.adopted) return { warnings: problems, notes: [] };
+  const { warnings, fixable } = guestCommands(guest, config, plan, servers, locale);
+  return {
+    warnings: [...problems, ...fixable],
+    notes: warnings.filter((w) => !fixable.includes(w)),
+  };
 }

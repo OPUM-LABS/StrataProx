@@ -6,6 +6,9 @@ export const guests = {
   rail: {
     guests: 'Guests',
     all: 'All guests',
+    drafts: 'Drafts',
+    warning: 'Warning',
+    note: 'Note',
     vm: 'VM',
     container: 'CT',
     guide: 'Guide',
@@ -261,13 +264,18 @@ export const guests = {
     kind: 'Kind of guest',
     intro:
       'Run the commands on one of the servers to create the guest. Then read the servers under “All guests”, and the app shows here what to run after a change.',
-    autosave: 'changes are saved automatically',
+    autosave: 'all changes saved',
+    discard: 'Discard changes',
+    discardHint: 'Back to how the guest was when you opened it',
     copy: 'Copy',
     remove: 'Remove',
     notKnown: 'Not known',
     adoptedText:
       'Choose the kind, storage and network, and fill in the rest. Until then, the documentation shows these details as not known.',
     adoptedDone: 'Details are complete',
+    draftLive:
+      'The servers have a guest with the ID of this draft. If it is this one, it is no longer a draft.',
+    draftDone: 'No longer a draft',
     idFixed: 'Proxmox VE cannot change the ID of an existing guest.',
     idInvalid: 'Enter a number from 100 to 999999999',
     idTaken: (id: number, name: string) => `${name} already has the ID ${id}`,
@@ -300,6 +308,9 @@ export const guests = {
       folderHost: 'Folder on the host',
       folderGuest: 'Folder in the guest',
       folderNested: 'Further file systems are mounted below it (e.g. TrueNAS datasets)',
+      draft: 'Draft',
+      draftHint:
+        'Only an idea or planned for later: not in the totals, the documentation or the comparison. Its ID, name and IP address stay reserved.',
       onboot: 'Start at boot',
       ha: 'Restart on another server if one fails (HA)',
     },
@@ -395,6 +406,8 @@ export const guests = {
     remove: (name: string) => `Remove ${name}`,
     removeConfirm: (name: string) =>
       `Remove “${name}” from the project? The guest on the servers stays as it is.`,
+    draft: 'Draft',
+    draftsHint: 'Not in the totals or the documentation.',
     adopted: 'Taken over from a server: some details are missing.',
     problems: {
       name: (id: number) => `Guest ${id} has the same name.`,

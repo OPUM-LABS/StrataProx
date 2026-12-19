@@ -8,7 +8,7 @@ export function InlineCode({ text }: { text: string }) {
           <code
             translate="no"
             key={i}
-            className="rounded bg-slate-100 px-1 py-px font-mono text-[0.92em] dark:bg-slate-800"
+            className="rounded bg-slate-100 px-1 py-px font-mono text-[0.92em] wrap-anywhere dark:bg-slate-800"
           >
             {p}
           </code>

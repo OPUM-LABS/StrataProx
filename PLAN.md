@@ -736,8 +736,9 @@ Still by hand: SAN and NVMe-oF, metro arrays, the PVE 9 mesh fabric, Veeam, UPS,
 
 **v1.28: the guest list as in Proxmox VE** (asked and done 2026-12-19). The page “VMs & containers” shows the project's guests in its left column (`#/guests/<id>` opens one); the guide follows below, as a group of its own.
 
-1. ✅ **One guest at a time**: creating or copying saves a guest right away, and every valid change goes straight into the project. Only a complete, free ID counts. “All guests” is the overview with totals and the comparison with the servers.
+1. ✅ **One guest at a time**: creating or copying saves a guest right away, and every valid change goes straight into the project. Only a complete, free ID counts. “Discard changes” takes back every change since the guest was opened; opening another one makes them final. “All guests” is the overview with totals and the comparison with the servers.
 2. ✅ **Commands for a change**: for a guest that is on the servers, `qm set`, `pct set`, a disk resize and the pool bring it to what the project says, as of the last read. A disk only grows. Storage, network, start, HA, devices and folders are not in the read, and the page says so.
+3. ✅ **Warning sign and drafts**: the list marks guests with something to change (a name or address used twice, a storage or network no longer in the plan, a missing gateway, HA on local storage, too small for Windows 11, passthrough not switched on), and with a plain info sign the price of a wanted choice (no live migration with a graphics card). A draft is not in the totals, documents or comparison; its ID, name and address stay reserved. Not called “template”: in Proxmox VE that is something to clone from.
 
 ## Open ideas
 

@@ -517,9 +517,9 @@ function migration({ config, locale }: Context): Block[] {
   ];
 }
 
-/** The guests saved in the project; a customer sees what there is, not how it is connected. */
+/** The guests saved in the project, without drafts; a customer sees what there is, not how it is connected. */
 function guests({ project, config, plan, locale, level }: Context): Block[] {
-  const saved = project.guests ?? [];
+  const saved = (project.guests ?? []).filter((g) => !g.draft);
   if (saved.length === 0) return [];
   const M = MESSAGES[locale];
   const t = M.engine.report.guests;

@@ -183,5 +183,6 @@ export function adoptGuest(live: LiveGuest): Guest {
     device: 'none',
     folders: [],
     adopted: true,
+    draft: false,
   };
 }

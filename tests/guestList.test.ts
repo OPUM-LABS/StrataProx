@@ -5,6 +5,7 @@ import {
   changeKind,
   copyGuest,
   freeGuestName,
+  guestNotices,
   guestProblems,
   guestTotals,
   newGuest,
@@ -85,6 +86,35 @@ describe('guests of the project', () => {
     expect(s().guests.map((g) => g.id)).toEqual([101, 300]);
     s().removeGuest(101);
     expect(s().guests.map((g) => g.id)).toEqual([300]);
+  });
+});
+
+describe('drafts and warnings', () => {
+  it('counts no drafts, but keeps their ID, name and address reserved', () => {
+    const idea = guest({ name: 'idea', address: '10.9.9.9/24', draft: true });
+    expect(guestTotals([idea, guest({ id: 101 })]).count).toBe(1);
+    expect(nextGuestId([idea.id], 'linux')).toBe(101);
+    expect(problems(guest({ id: 101, name: 'idea', address: '10.9.9.9/24' }), [idea])).toHaveLength(
+      2,
+    );
+    expect(copyGuest(idea, [idea]).draft).toBe(false);
+  });
+
+  it('reads guests saved before there were drafts', () => {
+    const old: Partial<Guest> = guest();
+    delete old.draft;
+    expect(GuestSchema.parse(old).draft).toBe(false);
+  });
+
+  it('tells what should be changed from the price of a wanted choice', () => {
+    const warn = (g: Guest) => guestNotices(g, [g], config, plan).warnings;
+    expect(warn(guest())).toEqual([]);
+    expect(warn(guest({ kind: 'windows', memoryGb: 2 }))).toHaveLength(1);
+    expect(warn(guest({ kind: 'windows', memoryGb: 2, adopted: true }))).toEqual([]);
+    const folders = [{ host: '/mnt/a', guest: '/mnt/a', nested: false }];
+    const media = guest({ kind: 'container', folders });
+    expect(warn(media)).toEqual([]);
+    expect(guestNotices(media, [media], config, plan).notes).not.toEqual([]);
   });
 });
 
@@ -201,6 +231,14 @@ describe('guests in the documents', () => {
   it('has the chapter only with guests', () => {
     expect(doc('full', 'en').available).not.toContain('guests');
     expect(doc('full', 'en', ...full).available).toContain('guests');
+  });
+
+  it('leaves drafts out', () => {
+    const idea = guest({ id: 400, name: 'idea', draft: true });
+    expect(doc('full', 'en', idea).available).not.toContain('guests');
+    const text = reportMarkdown(doc('full', 'en', ...full, idea).report);
+    expect(text).toContain('media');
+    expect(text).not.toContain('idea');
   });
 
   it('shows the customer no addresses, and the administrator everything', () => {

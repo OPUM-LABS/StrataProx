@@ -1,5 +1,5 @@
-import { Copy, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Copy, Trash2, Undo2 } from 'lucide-react';
+import { Fragment, useState } from 'react';
 import { changeCommands, checkGuest } from '../../engine/guestCompare.ts';
 import {
   devicesFor,
@@ -21,6 +21,7 @@ import {
   type Guest,
   type GuestKind,
 } from '../../model/guests.ts';
+import { editGuest, guestBefore } from '../../store/guestEdits.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -42,7 +43,10 @@ const parsePool = zodParser(GuestPoolSchema);
 const parseAddress = zodParser(GuestAddressSchema);
 const parseGateway = zodParser(GuestGatewaySchema);
 
-/** One saved guest: every valid change goes straight into the project (PLAN.md v1.28). */
+/**
+ * One saved guest: every valid change goes straight into the project, and all of them can be
+ * taken back until another guest is open (PLAN.md v1.28).
+ */
 export function GuestEditor({ guest }: { guest: Guest }) {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
@@ -55,7 +59,17 @@ export function GuestEditor({ guest }: { guest: Guest }) {
   const f = b.fields;
   const { live, open, copy, remove, resetGuide } = useGuestActions();
   const others = guests.filter((g) => g.id !== guest.id);
-  const set = (patch: Partial<Guest>) => saveGuest({ ...guest, ...patch }, guest.id);
+  const set = (patch: Partial<Guest>) => editGuest(guest, { ...guest, ...patch });
+  const before = guestBefore(guest);
+  // Inputs keep what was typed but is not valid; a new key clears that too.
+  const [round, setRound] = useState(0);
+  const discard = () => {
+    if (!before) return;
+    saveGuest(before, guest.id);
+    setRound((r) => r + 1);
+    if (before.id !== guest.id) open(before.id);
+    else if (before.kind !== guest.kind) resetGuide();
+  };
 
   const storages = guestStorages(config, guest.kind === 'container');
   const networks = guestNetworks(config, plan);
@@ -117,10 +131,19 @@ export function GuestEditor({ guest }: { guest: Guest }) {
             {guest.id} ({guest.name})
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            {guest.draft && `${t.list.draft} · `}
             {t.list.system[guestSystem(guest)]} · {b.autosave}
           </p>
         </div>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
+          <Button
+            icon={<Undo2 className="h-4 w-4" aria-hidden />}
+            title={b.discardHint}
+            disabled={!before}
+            onClick={discard}
+          >
+            {b.discard}
+          </Button>
           <Button icon={<Copy className="h-4 w-4" aria-hidden />} onClick={() => copy(guest)}>
             {b.copy}
           </Button>
@@ -133,7 +156,16 @@ export function GuestEditor({ guest }: { guest: Guest }) {
           </Button>
         </div>
       </header>
-      {check && <GuestState check={check} complete={live.complete} />}
+      {check && !(guest.draft && !check.live) && (
+        <GuestState check={check} complete={live.complete} />
+      )}
+      {guest.draft && check?.live && (
+        <Banner tone="info" title={b.draftLive}>
+          <span className="mt-2 block">
+            <Button onClick={() => set({ draft: false })}>{b.draftDone}</Button>
+          </span>
+        </Banner>
+      )}
       {guest.adopted && (
         <Banner tone="info" title={t.list.adopted}>
           <span className="mt-1 block">{b.adoptedText}</span>
@@ -146,126 +178,133 @@ export function GuestEditor({ guest }: { guest: Guest }) {
         <Banner key={p} tone="warning" title={p} />
       ))}
 
-      <FormSection id="guest-settings" title={b.settings}>
-        <Segmented
-          label={b.kind}
-          hideLabel
-          variant="cards"
-          columns={4}
-          value={guest.kind}
-          options={GUEST_KINDS.map((k) => ({ value: k, ...b.kinds[k] }))}
-          onChange={(kind: GuestKind) => {
-            saveGuest(changeKind(guest, kind, guests, config), guest.id);
-            resetGuide();
-          }}
-        />
-        <PanelRow bare cols={2}>
-          <Field label={f.name}>
-            {(id) => (
-              <ValidatedInput
-                id={id}
-                mono
-                value={guest.name}
-                parse={parseName}
-                onCommit={(name) => set({ name })}
-              />
-            )}
-          </Field>
-          <Field label={f.id} hint={check?.live ? b.idFixed : undefined}>
-            {(id, describedBy) => (
-              <IdInput
-                id={id}
-                describedBy={describedBy}
-                value={guest.id}
-                others={others}
-                onCommit={(next) => {
-                  set({ id: next });
-                  open(next);
-                }}
-              />
-            )}
-          </Field>
-          <Field label={f.purpose}>
-            {(id) => (
-              <ValidatedInput
-                id={id}
-                value={guest.purpose}
-                parse={parsePurpose}
-                onCommit={(purpose) => set({ purpose })}
-              />
-            )}
-          </Field>
-          <Field label={f.pool} hint={f.poolHint}>
-            {(id, describedBy) => (
-              <ValidatedInput
-                id={id}
-                describedBy={describedBy}
-                mono
-                value={guest.pool}
-                parse={parsePool}
-                onCommit={(pool) => set({ pool })}
-              />
-            )}
-          </Field>
-        </PanelRow>
-        <PanelRow bare cols={2}>
-          {number('cores', f.cores, 1, 1024)}
-          {number('memoryGb', f.memory, 1, 65_536)}
-          {number('diskGb', f.disk, guest.kind === 'container' ? 2 : 4, 1_000_000)}
-          {select(
-            'storage',
-            f.storage,
-            storages.map((s) => ({ id: s.id, label: s.id })),
-          )}
-        </PanelRow>
-        <PanelRow bare cols={2} note={addressed ? f.addressHint : f.addressNote}>
-          {select('network', f.network, networks)}
-          <Field label={f.address}>
-            {(id) => (
-              <ValidatedInput
-                id={id}
-                mono
-                value={guest.address}
-                parse={parseAddress}
-                placeholder={addressed ? 'DHCP' : undefined}
-                onCommit={(address) => set({ address })}
-              />
-            )}
-          </Field>
-          {guest.address && (
-            <Field label={f.gateway}>
+      <Fragment key={round}>
+        <FormSection id="guest-settings" title={b.settings}>
+          <Segmented
+            label={b.kind}
+            hideLabel
+            variant="cards"
+            columns={4}
+            value={guest.kind}
+            options={GUEST_KINDS.map((k) => ({ value: k, ...b.kinds[k] }))}
+            onChange={(kind: GuestKind) => {
+              editGuest(guest, changeKind(guest, kind, guests, config));
+              resetGuide();
+            }}
+          />
+          <PanelRow bare cols={2}>
+            <Field label={f.name}>
               {(id) => (
                 <ValidatedInput
                   id={id}
                   mono
-                  value={guest.gateway}
-                  parse={parseGateway}
-                  onCommit={(gateway) => set({ gateway })}
+                  value={guest.name}
+                  parse={parseName}
+                  onCommit={(name) => set({ name })}
                 />
               )}
             </Field>
+            <Field label={f.id} hint={check?.live ? b.idFixed : undefined}>
+              {(id, describedBy) => (
+                <IdInput
+                  id={id}
+                  describedBy={describedBy}
+                  value={guest.id}
+                  others={others}
+                  onCommit={(next) => {
+                    set({ id: next });
+                    open(next);
+                  }}
+                />
+              )}
+            </Field>
+            <Field label={f.purpose}>
+              {(id) => (
+                <ValidatedInput
+                  id={id}
+                  value={guest.purpose}
+                  parse={parsePurpose}
+                  onCommit={(purpose) => set({ purpose })}
+                />
+              )}
+            </Field>
+            <Field label={f.pool} hint={f.poolHint}>
+              {(id, describedBy) => (
+                <ValidatedInput
+                  id={id}
+                  describedBy={describedBy}
+                  mono
+                  value={guest.pool}
+                  parse={parsePool}
+                  onCommit={(pool) => set({ pool })}
+                />
+              )}
+            </Field>
+          </PanelRow>
+          <PanelRow bare cols={2}>
+            {number('cores', f.cores, 1, 1024)}
+            {number('memoryGb', f.memory, 1, 65_536)}
+            {number('diskGb', f.disk, guest.kind === 'container' ? 2 : 4, 1_000_000)}
+            {select(
+              'storage',
+              f.storage,
+              storages.map((s) => ({ id: s.id, label: s.id })),
+            )}
+          </PanelRow>
+          <PanelRow bare cols={2} note={addressed ? f.addressHint : f.addressNote}>
+            {select('network', f.network, networks)}
+            <Field label={f.address}>
+              {(id) => (
+                <ValidatedInput
+                  id={id}
+                  mono
+                  value={guest.address}
+                  parse={parseAddress}
+                  placeholder={addressed ? 'DHCP' : undefined}
+                  onCommit={(address) => set({ address })}
+                />
+              )}
+            </Field>
+            {guest.address && (
+              <Field label={f.gateway}>
+                {(id) => (
+                  <ValidatedInput
+                    id={id}
+                    mono
+                    value={guest.gateway}
+                    parse={parseGateway}
+                    onCommit={(gateway) => set({ gateway })}
+                  />
+                )}
+              </Field>
+            )}
+          </PanelRow>
+          <Toggle
+            label={f.draft}
+            description={f.draftHint}
+            checked={guest.draft}
+            onChange={(draft) => set({ draft })}
+          />
+          <Toggle label={f.onboot} checked={guest.onboot} onChange={(onboot) => set({ onboot })} />
+          {config.cluster.deployment === 'cluster' && (
+            <Toggle label={f.ha} checked={guest.ha} onChange={(ha) => set({ ha })} />
           )}
-        </PanelRow>
-        <Toggle label={f.onboot} checked={guest.onboot} onChange={(onboot) => set({ onboot })} />
-        {config.cluster.deployment === 'cluster' && (
-          <Toggle label={f.ha} checked={guest.ha} onChange={(ha) => set({ ha })} />
-        )}
-      </FormSection>
+        </FormSection>
 
-      <FormSection id="guest-extras" title={b.extras}>
-        <Segmented
-          label={f.device}
-          value={guest.device}
-          options={devicesFor(guest.kind).map((d) => ({ value: d, label: b.device[d] }))}
-          onChange={(device) => set({ device })}
-        />
-        <SharedFolders
-          kind={guest.kind}
-          folders={guest.folders}
-          onChange={(folders) => set({ folders })}
-        />
-      </FormSection>
-
+        <FormSection id="guest-extras" title={b.extras}>
+          <Segmented
+            label={f.device}
+            value={guest.device}
+            options={devicesFor(guest.kind).map((d) => ({ value: d, label: b.device[d] }))}
+            onChange={(device) => set({ device })}
+          />
+          <SharedFolders
+            kind={guest.kind}
+            folders={guest.folders}
+            onChange={(folders) => set({ folders })}
+          />
+        </FormSection>
+      </Fragment>
       <GuestCommandsSection
         guest={guest}
         change={check && changeCommands(guest, check, locale)}
@@ -293,7 +332,7 @@ function GuestCommandsSection({
   const create = (foldable: boolean) => (
     <>
       {result.warnings.map((w) => (
-        <Banner key={w} tone="warning" title={w} />
+        <Banner key={w} tone={result.fixable.includes(w) ? 'warning' : 'info'} title={w} />
       ))}
       <CodeBlock
         key={String(foldable)}

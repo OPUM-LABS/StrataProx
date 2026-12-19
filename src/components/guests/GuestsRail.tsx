@@ -1,8 +1,11 @@
-import { Box, Monitor, Plus } from 'lucide-react';
+import { Box, Info, Monitor, Plus, TriangleAlert } from 'lucide-react';
 import { checkGuest, type GuestCheck } from '../../engine/guestCompare.ts';
-import { useT } from '../../i18n/index.ts';
+import { guestNotices } from '../../engine/guestList.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import { useRoute } from '../../lib/hashNav.ts';
-import type { MouseEvent } from 'react';
+import { useMemo, type MouseEvent } from 'react';
+import type { Guest } from '../../model/guests.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { JumpRail } from '../ui/JumpRail.tsx';
 import { useGuestActions } from './useGuestActions.ts';
@@ -25,6 +28,10 @@ export function GuestsRail() {
   const t = useT().guests;
   const r = t.rail;
   const guests = useProject((s) => s.guests);
+  const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const plan = useNetworkPlan();
+  const locale = useLocale();
   const [route] = useRoute();
   const { live, open, create } = useGuestActions();
   const id = route.view === 'guests' ? route.guest : undefined;
@@ -38,6 +45,50 @@ export function GuestsRail() {
     },
     className: `${entry} ${look(guest === current)}`,
   });
+  const drafts = guests.filter((g) => g.draft);
+  const notices = useMemo(
+    () =>
+      new Map(guests.map((g) => [g.id, guestNotices(g, guests, config, plan, servers, locale)])),
+    [guests, config, plan, servers, locale],
+  );
+  const item = (g: Guest) => {
+    const found = live && checkGuest(g, live.guests);
+    // A draft need not be on the servers.
+    const state = found && (found.live || !g.draft) ? found.state : null;
+    const { warnings, notes } = notices.get(g.id)!;
+    const reasons = [...warnings, ...notes];
+    // Yellow only for what should be changed.
+    const Sign = warnings.length > 0 ? TriangleAlert : Info;
+    const Icon = g.kind === 'container' ? Box : Monitor;
+    return (
+      <li key={g.id} className="min-w-0 shrink-0">
+        <a {...link(g.id)} title={`${g.id} (${g.name})`}>
+          <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className={`min-w-0 flex-1 truncate ${g.draft ? 'italic' : ''}`}>
+            <span className="font-mono text-xs">{g.id}</span> ({g.name})
+          </span>
+          {reasons.length > 0 && (
+            <span
+              role="img"
+              aria-label={`${warnings.length > 0 ? r.warning : r.note}: ${reasons.join(' ')}`}
+              title={reasons.join('\n')}
+              className={`shrink-0 ${warnings.length > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-600 dark:text-slate-300'}`}
+            >
+              <Sign className="h-3.5 w-3.5" aria-hidden />
+            </span>
+          )}
+          {state && (
+            <span
+              role="img"
+              aria-label={r.state[state]}
+              title={r.state[state]}
+              className={`h-2 w-2 shrink-0 rounded-full ${DOT[state]}`}
+            />
+          )}
+        </a>
+      </li>
+    );
+  };
   return (
     <div className="flex flex-col gap-3 lg:gap-5">
       <nav aria-label={t.list.title} className="print:hidden">
@@ -70,28 +121,13 @@ export function GuestsRail() {
           <li className="shrink-0">
             <a {...link(undefined)}>{r.all}</a>
           </li>
-          {guests.map((g) => {
-            const state = live && checkGuest(g, live.guests).state;
-            const Icon = g.kind === 'container' ? Box : Monitor;
-            return (
-              <li key={g.id} className="min-w-0 shrink-0">
-                <a {...link(g.id)} title={`${g.id} (${g.name})`}>
-                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">
-                    <span className="font-mono text-xs">{g.id}</span> ({g.name})
-                  </span>
-                  {state && (
-                    <span
-                      role="img"
-                      aria-label={r.state[state]}
-                      title={r.state[state]}
-                      className={`h-2 w-2 shrink-0 rounded-full ${DOT[state]}`}
-                    />
-                  )}
-                </a>
-              </li>
-            );
-          })}
+          {guests.filter((g) => !g.draft).map(item)}
+          {drafts.length > 0 && (
+            <li className="shrink-0 self-center px-3 py-1 text-xs font-semibold tracking-wide text-slate-600 uppercase lg:mt-2 lg:self-auto dark:text-slate-400">
+              {r.drafts}
+            </li>
+          )}
+          {drafts.map(item)}
         </ul>
       </nav>
       <JumpRail

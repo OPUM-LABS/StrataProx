@@ -403,10 +403,10 @@ export function folderCommands(
 // ------------------------------------------------------------------- the commands
 
 /**
- * A storage or network that is no longer in the plan falls back to the first. `purpose` and
- * `adopted` say nothing to the commands.
+ * A storage or network that is no longer in the plan falls back to the first. `purpose`,
+ * `adopted` and `draft` say nothing to the commands.
  */
-export type GuestSpec = Omit<Guest, 'purpose' | 'adopted'>;
+export type GuestSpec = Omit<Guest, 'purpose' | 'adopted' | 'draft'>;
 
 export const GUEST_DEFAULTS: Record<
   GuestKind,
@@ -429,8 +429,10 @@ export interface GuestCommands {
   code: string;
   /** What is left to do inside the guest, in order. */
   after: string[];
-  /** What the choices cost. */
+  /** What the choices cost, and what to change (`fixable`). */
   warnings: string[];
+  /** Those of the warnings that go away with another choice, not the price of a wanted one. */
+  fixable: string[];
 }
 
 export function guestCommands(
@@ -569,8 +571,14 @@ export function guestCommands(
   if (container) out.push('', `pct enter ${id}   # ${c.enter}`);
 
   const w = t.builder.warnings;
-  const warnings = [
+  const fixable = [
     ...((kind === 'cloud' || container) && spec.address && !gateway ? [w.noGateway] : []),
+    ...(ha && local(storage) ? [w.haLocal(store)] : []),
+    ...(kind === 'windows' && (spec.memoryGb < 4 || spec.diskGb < 64) ? [w.windowsSize] : []),
+    ...(device === 'pci' && !config.backup.features.gpuPassthrough ? [w.iommu] : []),
+  ];
+  const warnings = [
+    ...fixable,
     ...(device !== 'none' && cluster
       ? [container ? w.deviceContainer : device === 'usb' ? w.usbVm : w.pciVm]
       : []),
@@ -578,10 +586,7 @@ export function guestCommands(
     ...(container && folders.some((f) => !f.nested) ? [w.mountPoint] : []),
     ...(container && folders.some((f) => f.nested) ? [w.entry] : []),
     ...(container && cluster && folders.length > 0 ? [w.mountEverywhere] : []),
-    ...(ha && local(storage) ? [w.haLocal(store)] : []),
     ...(ha && storage?.kind === 'zfs-replication' ? [w.haReplication] : []),
-    ...(kind === 'windows' && (spec.memoryGb < 4 || spec.diskGb < 64) ? [w.windowsSize] : []),
-    ...(device === 'pci' && !config.backup.features.gpuPassthrough ? [w.iommu] : []),
   ];
   const after = [...t.builder.after[kind]];
   if (folders.length > 0)
@@ -596,5 +601,5 @@ export function guestCommands(
             ]
           : folderTags(folders).map((tag, i) => t.builder.mountLinux(tag, folders[i]!.guest))),
     );
-  return { code: out.join('\n'), after, warnings };
+  return { code: out.join('\n'), after, warnings, fixable };
 }

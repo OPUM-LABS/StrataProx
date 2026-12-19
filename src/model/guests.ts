@@ -93,6 +93,8 @@ export const GuestSchema = z.object({
    * someone completes it. `linux` then stands for any VM.
    */
   adopted: z.boolean().default(false),
+  /** Only an idea or planned for later: not in the totals or the documents. */
+  draft: z.boolean().default(false),
 });
 export type Guest = z.infer<typeof GuestSchema>;
 

@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   BIND_DOC,
   decideGuest,
@@ -18,6 +18,7 @@ import {
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { useRoute } from '../../lib/hashNav.ts';
+import { keepEditsOf } from '../../store/guestEdits.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Commands } from '../ui/Commands.tsx';
 import { FoldAll } from '../ui/FoldAll.tsx';
@@ -40,6 +41,9 @@ export function GuestsView() {
   const t = useT().guests;
   const guide = useMemo(() => guestGuide(config, servers, locale), [config, servers, locale]);
   const guest = route.view === 'guests' ? guests.find((g) => g.id === route.guest) : undefined;
+  const openId = route.view === 'guests' ? route.guest : undefined;
+  useEffect(() => keepEditsOf(openId), [openId]);
+  useEffect(() => () => keepEditsOf(undefined), []);
   const part = (id: GuideSection['id']) => (
     <Guide
       section={guide.find((s) => s.id === id)!}
