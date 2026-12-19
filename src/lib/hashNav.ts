@@ -35,6 +35,8 @@ export type Route =
   | { view: 'wizard'; step: WizardStep }
   | { view: 'output'; tab: OutputTab }
   | { view: 'compare' }
+  /** A running cluster as a new project (v1.29). */
+  | { view: 'import' }
   /** The documents: overview, technical design, complete plan. */
   | { view: 'docs' }
   /** VMs and containers: all of them, or the one with this ID (v1.28). */
@@ -58,7 +60,7 @@ export function parseHash(hash: string): Route {
   }
   if (view === 'guests')
     return /^[1-9]\d{2,8}$/.test(sub ?? '') ? { view, guest: Number(sub) } : { view };
-  if (view === 'compare' || view === 'docs') return { view };
+  if (view === 'compare' || view === 'docs' || view === 'import') return { view };
   if (view === 'output')
     return {
       view,
@@ -72,7 +74,8 @@ export function parseHash(hash: string): Route {
 }
 
 export function toHash(route: Route): string {
-  if (route.view === 'compare' || route.view === 'docs') return `#/${route.view}`;
+  if (route.view === 'compare' || route.view === 'docs' || route.view === 'import')
+    return `#/${route.view}`;
   if (route.view === 'guests') return route.guest ? `#/guests/${route.guest}` : '#/guests';
   if (route.view === 'change')
     return route.repair ? `#/change/${route.repair.kind}-${route.repair.node}` : '#/change';

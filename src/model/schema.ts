@@ -191,6 +191,8 @@ export const MetaSchema = z.object({
    * the wizard starts by reading them (v1.4; defaults on load).
    */
   mode: z.enum(['new', 'existing']).default('new'),
+  /** Read from a running cluster (v1.29): the steps for new servers are not for it. */
+  running: z.boolean().optional(),
   createdAt: isoDate,
   updatedAt: isoDate,
 });
@@ -594,11 +596,13 @@ export const EXTRA_KINDS = [
 ] as const;
 export type ExtraKind = (typeof EXTRA_KINDS)[number];
 
-/** A Proxmox storage ID: a letter, then letters, digits and dashes. */
+/** A Proxmox storage ID, as Proxmox VE itself allows it. */
 export const StorageIdSchema = z
   .string()
   .trim()
-  .regex(/^[a-z][a-z0-9-]{0,31}$/, { error: 'Lowercase letters, digits and dashes' });
+  .regex(/^[A-Za-z]([A-Za-z0-9._-]{0,30}[A-Za-z0-9])?$/, {
+    error: 'A letter, then letters, digits, dots, dashes or underscores',
+  });
 
 export const ExtraStorageSchema = z.object({
   /** Storage ID in Proxmox (`pvesm`), e.g. `nas-iso`. */
@@ -621,6 +625,11 @@ export const MAX_EXTRA_STORAGES = 6;
 
 export const StorageSchema = z.object({
   primary: PrimaryStorageSchema,
+  /**
+   * What the main storage is called on a running cluster (v1.29). It counts only for the kind
+   * it was read for, so another main storage gets the plan's own name.
+   */
+  mainName: z.object({ primary: PrimaryStorageSchema, id: StorageIdSchema }).optional(),
   sharedBlockProtocol: z.enum(SAN_PROTOCOLS),
   /**
    * Speed of one HBA port for Fibre Channel or SAS. Ignored for iSCSI; a speed the protocol

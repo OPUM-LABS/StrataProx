@@ -740,6 +740,15 @@ Still by hand: SAN and NVMe-oF, metro arrays, the PVE 9 mesh fabric, Veeam, UPS,
 2. ✅ **Commands for a change**: for a guest that is on the servers, `qm set`, `pct set`, a disk resize and the pool bring it to what the project says, as of the last read. A disk only grows. Storage, network, start, HA, devices and folders are not in the read, and the page says so.
 3. ✅ **Warning sign and drafts**: the list marks guests with something to change (a name or address used twice, a storage or network no longer in the plan, a missing gateway, HA on local storage, too small for Windows 11, passthrough not switched on), and with a plain info sign the price of a wanted choice (no live migration with a graphics card). A draft is not in the totals, documents or comparison; its ID, name and address stay reserved. Not called “template”: in Proxmox VE that is something to clone from.
 
+**v1.29: import a running cluster** (asked and done 2026-12-19). Projects → “Import existing cluster…” (`#/import`) and the welcome box turn a running cluster, or one server, into a new project.
+
+1. ✅ **One file for everything**: `--cluster` also reads the Ceph networks, pools and usage, HA resources, backup jobs, the migration network and the hardware lines of every guest. Still read-only, and only named lines are taken, so no password, token, cloud-init secret or note gets into the file. That also holds for SDN now: before, its IPAM token and DNS key could be in the file. All parts are optional, so files of the older script load too and the list names what they lack.
+2. ✅ **From file to project** ([`clusterSetup.ts`](src/engine/clusterSetup.ts) reads, [`clusterImport.ts`](src/engine/clusterImport.ts) decides): servers, names, addresses, networks by role with VLAN and ports, bonds, SDN zone, storages under their real names (`storage.mainName`), OSDs, backup server, job and retention, HA, QDevice and all guests.
+3. ✅ **Recognised, unclear, not known**: the page shows all three before anything is created; afterwards each line leads to its field. Where the plan cannot say what the cluster has (several guest VLANs without SDN, addresses that do not count up, one Corosync link, LVM-thin as the main storage), a line says what the plan shows instead.
+4. ✅ **Safe**: an imported project is marked as running (`meta.running`), and the deployment plan says at the top that its steps are for new servers.
+
+Not tried on a real cluster yet.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

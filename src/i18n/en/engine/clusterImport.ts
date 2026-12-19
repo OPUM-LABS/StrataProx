@@ -1,0 +1,178 @@
+const s = (n: number) => (n === 1 ? '' : 's');
+
+/** What the cluster import took over, could not match, or cannot know (PLAN.md v1.29). */
+export const clusterImport = {
+  kinds: {
+    ceph: 'Ceph',
+    'shared-block': 'SAN',
+    'shared-file': 'NAS',
+    'local-zfs': 'local ZFS',
+    'local-lvm': 'local LVM',
+  },
+  media: { nvme: 'NVMe', ssd: 'SSD', hdd: 'HDD' },
+  layouts: { mirror: 'mirrored', raidz1: 'RAID-Z1', raidz2: 'RAID-Z2' },
+  roles: {
+    management: 'Management',
+    corosync0: 'Corosync link 0',
+    corosync1: 'Corosync link 1',
+    vm: 'Guests',
+    storage: 'Storage',
+    cephPublic: 'Ceph public',
+    cephCluster: 'Ceph cluster',
+    migration: 'Migration',
+    backup: 'Backup',
+  },
+
+  // Cluster and servers
+  cluster: (name: string, n: number, hosts: string) =>
+    `Cluster “${name}” with ${n} servers: ${hosts}`,
+  standalone: (host: string) => `One server without a cluster: ${host}`,
+  clusterName: (real: string, plan: string) =>
+    `The cluster name “${real}” does not fit the rules for new clusters; the plan says “${plan}”.`,
+  unread: (hosts: string) =>
+    `Not in the file: ${hosts}. Name and address are known from the cluster, the hardware is taken to be the same. Run the script with --cluster, or load their files too.`,
+  hostName: (real: string, plan: string) =>
+    `The host name “${real}” cannot be used in the plan; the server is called “${plan}” there.`,
+  qdevice: (ip: string) => `QDevice at ${ip}`,
+  qdeviceName: (host: string) =>
+    `There is a QDevice, but it is set by name (${host}). Enter its IP address.`,
+  noQdevice: 'No QDevice',
+  ha: (n: number) => `High availability for ${n} guest${s(n)}`,
+  noHa: 'No guest uses high availability',
+  compute: (cores: number, ram: number) => `Per server ${cores} cores and ${ram} GB RAM`,
+  computeDiffers:
+    'The servers differ in CPU or RAM. The plan counts with the smallest of them for all.',
+  version: (v: string) => `Proxmox VE ${v}`,
+  versions: (v: string) =>
+    `The servers run different versions (${v}). Bring them all to the same one.`,
+  rooms: 'Which rooms the servers, switches and storage stand in. The plan assumes one room.',
+  other: 'Admin accounts, SSH settings, certificates, notifications and UPS.',
+
+  // Network
+  ports: (text: string) => `Ports per server: ${text}`,
+  portsDiffer: (hosts: string, ref: string) =>
+    `Other ports than ${ref}: ${hosts}. The plan gives all servers the same ports, those of ${ref}.`,
+  network: (role: string, subnet: string, iface: string, vlan: number | null) =>
+    `${role}: ${subnet} on ${iface}${vlan === null ? '' : `, VLAN ${vlan}`}`,
+  notOnServer: (role: string, subnet: string, host: string) =>
+    `${role}: ${subnet} is configured, but no port of ${host} has an address in it, as with a full mesh. Check how it is connected.`,
+  noManagement: 'The management network: the server has no default route.',
+  corosyncUnknown:
+    'The network of Corosync was not found in the file. The plan puts it on the management network.',
+  oneCorosync:
+    'Corosync has only one link. The plan always has two, so it shows a second one you do not have. A second link is worth adding.',
+  moreCorosync: (n: number) => `Corosync has ${n} links; the plan shows the first two.`,
+  noCephNetwork:
+    'The networks of Ceph. This file comes from an older script; run the current one, or enter them.',
+  storageRouted: (ips: string) =>
+    `The storage (${ips}) is in none of the servers’ networks, so it is reached through a router. The plan expects a storage network.`,
+  migrationMoved:
+    'Migrations run over the management network. The plan shows them on the storage network, which is usually faster.',
+  migrationManagement:
+    'Migrations have no network of their own; they run over the management network.',
+  guestNetwork: (bridge: string, vlan: number | null) =>
+    `Guests on ${bridge}${vlan === null ? ', untagged' : `, VLAN ${vlan}`}`,
+  guestNetworkOld:
+    'The network of the guests. This file comes from an older script; run the current one, or enter it.',
+  guestSubnet: (plan: string) =>
+    `The guests’ subnet: the servers do not know it. The plan shows ${plan} until you enter yours.`,
+  guestNetworks: (all: string, main: string) =>
+    `The guests use several networks (${all}). Without SDN the plan has only one; it shows ${main}. Guests in the others are marked in the list.`,
+  bridgeName: (bridge: string) =>
+    `The guests’ bridge is ${bridge}; the plan always calls it vmbr0. Change that name in commands you copy.`,
+  sdn: (zone: string, type: string, vnets: string) =>
+    `SDN zone “${zone}” (${type}) with the networks ${vnets}`,
+  sdnLeft: (vnets: string) => `Not in the plan, which holds one SDN zone: ${vnets}`,
+  sdnOther: (zones: string) =>
+    `SDN is set up in a way the plan does not know, or without networks: ${zones}`,
+  bonds: (list: string) => `Ports as they are used, with ${list}`,
+  noBonds: 'Ports as they are used, without bonds',
+  bondMode: (list: string) =>
+    `The plan knows LACP and active-backup only; it shows active-backup for ${list}.`,
+  layoutDiffers: (hosts: string, ref: string) =>
+    `Ports used differently than on ${ref}: ${hosts}. The plan shows ${ref} for all.`,
+  noLayout: (bridge: string) =>
+    `No port was found below the bridge ${bridge}, so the plan spreads the ports itself.`,
+  openVSwitch:
+    'The servers use Open vSwitch. The plan works with Linux bridges and spreads the ports itself.',
+  twoStorageLinks: (a: string, b: string) =>
+    `The shared storage (${a}) and Ceph (${b}) use different ports; the plan shows them on the same ones.`,
+  mtu: (mtu: number) => `Storage network with MTU ${mtu}`,
+  switches: (n: number) => `${n} switch${n === 1 ? '' : 'es'} seen over LLDP`,
+  switchesUnknown: 'How many switches there are, and whether bonds span both.',
+  oob: 'Out-of-band management (iDRAC, iLO, IPMI), if there is any.',
+  hostId: (host: string, real: string, plan: string) => `${host} has ${real}, not ${plan}`,
+  hostIds: (list: string) =>
+    `The plan counts addresses up from server to server, the same in every network. Different on the cluster: ${list}. Addresses in documents and commands are wrong there.`,
+
+  // Storage
+  main: (kind: string, id: string) => `Main storage: ${kind}, called “${id}”`,
+  noMain: (list: string) =>
+    `The guests’ storage (${list}) cannot be a main storage in the plan. It shows ZFS on the boot disks instead.`,
+  noStorage:
+    'No storage for guests was found in the file. The plan shows ZFS on the boot disks instead.',
+  san: (protocol: string) => `SAN over ${protocol}`,
+  sanProtocol: 'The protocol of the SAN could not be told. The plan says iSCSI; check it.',
+  sharedCapacity: 'The usable capacity of the SAN or NAS.',
+  boot: (text: string) => `Boot disk: ${text}`,
+  systemStorage: (id: string, n: number) =>
+    `${n} guest${s(n)} on “${id}”, the installer’s own storage. The plan does not list it next to the main storage, so these guests are marked in the list.`,
+  secondCeph: (id: string) => `“${id}” is another Ceph pool; the plan holds one.`,
+  otherStorage: (id: string, type: string) => `“${id}” (${type}) has no counterpart in the plan.`,
+  extra: (list: string) => `More storages: ${list}`,
+  addressByName: (id: string, host: string) =>
+    `“${id}” is reached by name (${host}). Enter the IP address.`,
+  noOsds: 'The Ceph disks (OSDs) were not found in the file. Enter them.',
+  osds: (all: number, per: number, size: string, media: string) =>
+    `${all} Ceph disks (OSDs), ${per} per server with ${size} TB ${media}`,
+  mixedOsds: 'Ceph disks of different size or type in one server. The plan shows the usual one.',
+  withoutOsds: (hosts: string) =>
+    `No Ceph disks: ${hosts}. The plan gives every server some, so its capacity is too high.`,
+  replicas: (pool: string, n: number) => `Pool “${pool}” keeps ${n} copies`,
+  replicasOther: (pool: string, n: number) =>
+    `The number of copies of pool “${pool}”: not told, or not 2 or 3. The plan says ${n}.`,
+  stored: (tb: string) =>
+    `${tb} TB of data in the pool today. Raise it in the plan if the data will grow.`,
+  zfsSystem: 'ZFS on the boot disks',
+  zfsPool: (name: string, n: number, size: string, layout: string) =>
+    `ZFS pool “${name}” with ${n} disks of ${size} TB, ${layout}`,
+  zfsUnclear: (name: string) =>
+    `The disks of the ZFS pool “${name}” could not be matched. Enter their number, size and layout.`,
+
+  // Backup
+  repository: {
+    enterprise: 'Enterprise package repository',
+    'no-subscription': 'No-subscription package repository',
+  },
+  pbs: (server: string, encrypted: boolean) =>
+    `Proxmox Backup Server at ${server}, ${encrypted ? 'encrypted' : 'without encryption'}`,
+  pbsByName: (server: string) => `The backup server is set by name (${server}). Enter its IP.`,
+  morePbs: (ids: string) => `Several backup storages (${ids}); the plan holds one backup server.`,
+  pbsPlacement: 'Where the backup server runs: on its own hardware, as a VM or at another site.',
+  vzdumpOnly: (ids: string) =>
+    `Backups go to ${ids} without a backup server. The plan knows only Proxmox Backup Server and Veeam, so it says “no backup”.`,
+  noPbs: 'No backup was found. If Veeam or another product does it, set it in the plan.',
+  jobsOld:
+    'The backup job. This file comes from an older script; run the current one, or enter it.',
+  noJob: 'No backup job is set up in Proxmox VE.',
+  schedule: (when: string) => `Backup job at ${when}`,
+  moreJobs: (n: number) => `${n} backup jobs; the plan holds one.`,
+  retention: (list: string) => `Backups kept: ${list}`,
+  keep: {
+    last: 'latest',
+    daily: 'daily',
+    weekly: 'weekly',
+    monthly: 'monthly',
+    yearly: 'yearly',
+  },
+  retentionUnknown: 'How many backups are kept. The backup server decides that, not the cluster.',
+
+  // Guests
+  guests: (vms: number, cts: number) => `${vms} VM${s(vms)} and ${cts} container${s(cts)}`,
+  load: (vcpu: number, ram: number) => `Together ${vcpu} vCPUs and ${ram} GB RAM`,
+  guestsUnread: 'The guests: the file does not list them.',
+  guestsOld:
+    'Storage, network and start settings of the guests. This file comes from an older script; run the current one to get them.',
+  guestSystems: 'What each guest is for, and the addresses of VMs that get theirs by DHCP.',
+  severalNets: (names: string) => `Only the first network card is kept of: ${names}`,
+};

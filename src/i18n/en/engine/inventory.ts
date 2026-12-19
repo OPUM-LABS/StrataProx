@@ -10,7 +10,7 @@ export const inventory = {
   noVirtualization:
     'CPU virtualization (VT-x / AMD-V) is off: switch it on in the BIOS before you run VMs.',
   guests: (n: number) =>
-    `${n} ${n === 1 ? 'guest exists' : 'guests exist'} on this server. StrataProx plans fresh installs; changing a server in use is not covered.`,
+    `${n} ${n === 1 ? 'guest exists' : 'guests exist'} on this server, so it is in use. This page plans fresh installs; take over a running cluster with Projects → Import existing cluster.`,
   inCluster: (name: string, nodes: number) =>
     `The server is already in cluster “${name}” (${nodes} ${nodes === 1 ? 'node' : 'nodes'}). The plan’s cluster steps assume a new cluster.`,
   cephConfigured: 'Ceph is already set up on this server; the plan assumes a new Ceph cluster.',

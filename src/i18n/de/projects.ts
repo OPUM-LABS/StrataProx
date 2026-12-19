@@ -21,6 +21,62 @@ export const projects: Translation<typeof en> = {
   failed: 'Das Projekt konnte nicht gewechselt werden',
   failedBody: (reason) => `Es wurde nichts geändert. Grund: ${reason}`,
   imported: (name) => `„${name}“ wurde zu den Projekten hinzugefügt und geöffnet.`,
+  importCluster: {
+    menu: 'Bestehenden Cluster importieren…',
+    welcome: 'Meinen laufenden Cluster importieren',
+    title: 'Bestehenden Cluster importieren',
+    intro:
+      'Macht aus einem laufenden Proxmox-VE-Cluster oder einem einzelnen Server ein neues Projekt: Server, Netze, Storage, Backup und alle Gäste. Du siehst, was erkannt wurde, bevor etwas angelegt wird, und dein offenes Projekt bleibt, wie es ist.',
+    back: 'Zurück',
+    step1: '1. Das Skript auf einem Server ausführen',
+    step1Text:
+      'Kopiere das Skript auf einen beliebigen Server des Clusters und führe es dort als root aus. Es liest die anderen Server über SSH.',
+    scriptHint:
+      'Es liest nur und ändert nichts. Falls du eine Datei von einer früheren Version des Skripts hast, führe dieses noch einmal aus: Es liest mehr.',
+    run: 'Auf dem Server, als root',
+    privacy:
+      'Das Skript schreibt eine Datei nach /root und zeigt ihren Namen. Kopiere diese Datei auf deinen Computer. Sie enthält Namen, Adressen, MAC-Adressen und Seriennummern, aber keine Passwörter oder Schlüssel. Sie wird nur in deinem Browser gelesen; nichts wird hochgeladen.',
+    step2: '2. Die Datei laden',
+    step2Text: 'Eine Datei für den ganzen Cluster oder eine pro Server.',
+    loaded: (files) => `Geladen: ${files}`,
+    clear: 'Entfernen',
+    notRead: 'Nicht alle Server konnten gelesen werden',
+    failed: 'Daraus lässt sich kein Projekt machen',
+    errors: {
+      none: 'In diesen Dateien war kein Server lesbar.',
+      mixed:
+        'Diese Dateien stammen aus verschiedenen Clustern oder von Servern, die in keinem gemeinsamen Cluster sind. Ein Projekt enthält einen Cluster oder einen einzelnen Server: Lade sie nacheinander.',
+      tooMany: 'Der Cluster hat mehr Server, als ein Projekt aufnehmen kann.',
+      invalid: 'Ein Wert in der Datei passt nicht ins Projekt. Bitte melde diese Zeile:',
+    },
+    step3: '3. Prüfen und Projekt anlegen',
+    todo: 'Was übernommen wurde',
+    counts: (found, unclear, missing) =>
+      `${found} erkannt · ${unclear} unklar · ${missing} nicht bekannt`,
+    create: (name) => `Projekt „${name}“ anlegen`,
+    createHint: 'Du kannst danach alles ändern. Auf deinen Servern wird nichts geändert.',
+    check: 'Bitte prüfen',
+    checkHint:
+      'Gelbes Dreieck: Dein Cluster ist anders, als der Plan es zeigen kann. Fragezeichen: Die Server sagen es nicht.',
+    found: 'Erkannt',
+    foundHint: 'Übernommen, wie es auf den Servern ist.',
+    areas: {
+      cluster: 'Cluster',
+      network: 'Netzwerk',
+      storage: 'Storage',
+      guests: 'Gäste',
+      backup: 'Backup',
+    },
+    states: { found: 'Erkannt', unclear: 'Unklar', missing: 'Nicht bekannt' },
+    show: 'Zeigen',
+    showLabel: (text) => `Im Wizard zeigen: ${text}`,
+    created: (name) => `Das Projekt „${name}“ ist angelegt und offen`,
+    createdText:
+      'Geh die offenen Punkte unten durch. „Zeigen“ führt zum Feld; mit der Zurück-Taste des Browsers kommst du wieder hierher. Beim Schliessen oder Neuladen der Seite geht die Liste verloren.',
+    toWizard: 'Wizard öffnen',
+    toGuests: 'Gäste zeigen',
+    again: 'Weiteren Cluster importieren',
+  },
   share: {
     title: 'Als Link teilen',
     text: 'Das ganze Projekt in einem Link, für Kollegen oder ein Ticket. Das Projekt steckt im Link selbst: Nichts wird hochgeladen, und wer den Link hat, kann es lesen.',

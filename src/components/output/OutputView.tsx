@@ -8,6 +8,7 @@ import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FoldAll } from '../ui/FoldAll.tsx';
 import { CheckPanel } from './CheckPanel.tsx';
@@ -21,13 +22,17 @@ import { Summary } from './Summary.tsx';
 const PBS_INSTALL = 'backup.pbs-install';
 const INSTALL = 'install.nodes';
 
+/** Stages that set up new servers, so not for a cluster that was imported. */
+const RUNNING_TABS: OutputTab[] = ['overview', 'prepare', 'node', 'cluster', 'export'];
+
 interface OutputViewProps {
   tab: OutputTab;
   onTabChange: (tab: OutputTab) => void;
+  onPlanChange: () => void;
 }
 
 /** Deployment plan: one ordered path from overview to verification (PLAN.md v1.2 item 8). */
-export function OutputView({ tab, onTabChange }: OutputViewProps) {
+export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const config = useProject((s) => s.config);
   const state = useProject((s) => s.checklistState);
   const reset = useProject((s) => s.resetChecklist);
@@ -70,6 +75,15 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">{stage.title}</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{stage.intro}</p>
       </header>
+
+      {config.meta.running && RUNNING_TABS.includes(tab) && (
+        <Banner tone="warning" title={t.output.view.runningTitle(config.cluster.clusterName)}>
+          <p>{t.output.view.runningText}</p>
+          <Button className="mt-2" onClick={onPlanChange}>
+            {t.output.view.runningChange}
+          </Button>
+        </Banner>
+      )}
 
       {tab !== 'export' && <FoldAll />}
 

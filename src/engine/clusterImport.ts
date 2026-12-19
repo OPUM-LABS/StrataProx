@@ -1,0 +1,1154 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import type { WizardStep } from '../lib/hashNav.ts';
+import { containsIp, intToIp, ipToInt, networkCidr, parseCidr } from '../lib/ipv4.ts';
+import { CONTENT_BY_KIND, reservedIds } from '../model/extraStorage.ts';
+import { GuestAddressSchema, GuestGatewaySchema, MAX_GUESTS, type Guest } from '../model/guests.ts';
+import { hostName } from '../model/naming.ts';
+import { namedNics } from '../model/nicNames.ts';
+import {
+  CalendarEventSchema,
+  ClusterSchema,
+  HostLabelSchema,
+  InstallSchema,
+  MAX_EXTRA_STORAGES,
+  MAX_NODES,
+  MAX_OSDS_PER_NODE,
+  MAX_VNETS,
+  ProjectDataSchema,
+  RetentionSchema,
+  SDN_ZONE_TYPES,
+  SdnIdSchema,
+  STORAGE_CONTENTS,
+  StorageIdSchema,
+  VnetSchema,
+  type CephMedia,
+  type ExtraKind,
+  type ExtraStorage,
+  type OsdLayout,
+  type PortLink,
+  type PortRole,
+  type ProjectConfig,
+  type ProjectData,
+  type Retention,
+  type SdnZoneType,
+  type StorageContent,
+  type TrafficRole,
+  type Vlan,
+} from '../model/schema.ts';
+import { natural } from './collector.ts';
+import {
+  carrierOf,
+  guestAddress,
+  ifaceIn,
+  readSetup,
+  type Carrier,
+  type ClusterSetup,
+  type Section,
+  type ServerSetup,
+} from './clusterSetup.ts';
+import { adoptGuest, liveGuests } from './guestCompare.ts';
+import { inventoryNicGroups, nicSummary } from './inventory.ts';
+import { applyServer } from './serverImport.ts';
+
+/**
+ * A running cluster as a new project (PLAN.md v1.29). It takes over what the servers say, and
+ * lists next to it what the plan cannot say the same way and what no server can tell. Nothing
+ * is guessed silently: a value the plan needs and the cluster does not have is in the list. Pure.
+ */
+
+export type ImportArea = 'cluster' | 'network' | 'storage' | 'guests' | 'backup';
+export const IMPORT_AREAS: ImportArea[] = ['cluster', 'network', 'storage', 'guests', 'backup'];
+
+export interface ImportLine {
+  area: ImportArea;
+  /** found: taken over; unclear: taken over differently or not at all; missing: nobody told. */
+  state: 'found' | 'unclear' | 'missing';
+  text: string;
+  /** Where to look at it in the wizard. */
+  to?: { step: WizardStep; field?: string };
+}
+
+export type ClusterImport =
+  | { ok: true; project: ProjectData; lines: ImportLine[] }
+  | { ok: false; error: 'none' | 'mixed' | 'tooMany' | 'invalid'; detail?: string };
+
+type Json = Record<string, unknown>;
+
+/** `base` is a new project: what the cluster does not tell stays as it is there. */
+export function importCluster(
+  files: Json[],
+  base: ProjectData,
+  locale: Locale = 'en',
+): ClusterImport {
+  const roots = newestPerHost(files);
+  if (roots.length === 0) return { ok: false, error: 'none' };
+  const setup = readSetup(roots);
+  // One project is one cluster, or one server without a cluster.
+  const names = new Set(setup.servers.map((s) => s.facts.cluster?.name ?? `=${s.facts.host}`));
+  if (names.size > 1) return { ok: false, error: 'mixed' };
+  if (setup.nodes.length > MAX_NODES) return { ok: false, error: 'tooMany' };
+
+  const importer = new Importer(setup, structuredClone(base), locale);
+  const project = importer.run();
+  const checked = ProjectDataSchema.safeParse(project);
+  if (!checked.success) {
+    const issue = checked.error.issues[0];
+    return {
+      ok: false,
+      error: 'invalid',
+      detail: `${issue?.path.join('.') ?? ''}: ${issue?.message ?? ''}`,
+    };
+  }
+  return { ok: true, project: checked.data, lines: importer.lines };
+}
+
+/** A server read twice counts once, with its newest read. */
+function newestPerHost(files: Json[]): Json[] {
+  const by = new Map<string, Json>();
+  for (const root of files) {
+    const host = String((root.system as Json | null)?.hostname ?? '');
+    const old = by.get(host);
+    if (!old || String(root.collectedAt) > String(old.collectedAt)) by.set(host, root);
+  }
+  return [...by.values()];
+}
+
+const ipOf = (cidr: string) => cidr.split('/')[0]!;
+const isIp = (v: string) => /^\d+\.\d+\.\d+\.\d+$/.test(v);
+const round = (n: number, digits = 2) => Math.round(n * 10 ** digits) / 10 ** digits;
+
+/** The most frequent value; null for an empty list. */
+function most<T>(values: T[], key: (v: T) => string): T | null {
+  const count = new Map<string, { n: number; v: T }>();
+  for (const v of values) {
+    const k = key(v);
+    count.set(k, { n: (count.get(k)?.n ?? 0) + 1, v });
+  }
+  return [...count.values()].sort((a, b) => b.n - a.n)[0]?.v ?? null;
+}
+
+/** Storage types of Proxmox VE and the plan's kinds; others have no counterpart. */
+function kindOf(s: Section): ExtraKind | null {
+  switch (s.type) {
+    case 'rbd':
+      return 'ceph';
+    case 'lvm':
+      return s.props.shared === '1' ? 'shared-block' : 'local-lvm';
+    case 'lvmthin':
+      return 'local-lvm';
+    case 'zfspool':
+      return 'local-zfs';
+    case 'nfs':
+    case 'cifs':
+      return 'shared-file';
+    default:
+      return null;
+  }
+}
+const MAIN_KINDS: ExtraKind[] = ['ceph', 'shared-block', 'shared-file', 'local-zfs'];
+const contentOf = (s: Section) => (s.props.content ?? '').split(',').map((c) => c.trim());
+const holdsDisks = (s: Section) => contentOf(s).some((c) => c === 'images' || c === 'rootdir');
+
+class Importer {
+  readonly lines: ImportLine[] = [];
+  private readonly t;
+  private readonly num;
+  private readonly config: ProjectConfig;
+  /** Servers in plan order; `setup` is missing for one the file could not read. */
+  private readonly nodes: { name: string; ip: string; setup?: ServerSetup }[];
+  /** The server the shared settings are read from. */
+  private readonly ref: ServerSetup;
+  private readonly refNode: number;
+
+  private readonly setup: ClusterSetup;
+  private readonly project: ProjectData;
+  private readonly locale: Locale;
+
+  constructor(setup: ClusterSetup, project: ProjectData, locale: Locale) {
+    this.setup = setup;
+    this.project = project;
+    this.locale = locale;
+    this.t = MESSAGES[locale].engine.clusterImport;
+    this.num = (n: number) => MESSAGES[locale].common.num(String(n));
+    this.config = project.config;
+    this.nodes = this.order();
+    this.refNode = this.nodes.findIndex((n) => n.setup) + 1;
+    this.ref = this.nodes[this.refNode - 1]!.setup!;
+  }
+
+  private add(state: ImportLine['state'], area: ImportArea, text: string, to?: ImportLine['to']) {
+    this.lines.push({ area, state, text, ...(to ? { to } : {}) });
+  }
+
+  run(): ProjectData {
+    this.cluster();
+    this.servers();
+    this.storage();
+    this.network();
+    this.backup();
+    this.guests();
+    // Changed after it was created: the app replaces an untouched project without asking.
+    const { createdAt } = this.config.meta;
+    this.config.meta.updatedAt = new Date(Date.parse(createdAt) + 1).toISOString();
+    return this.project;
+  }
+
+  // ------------------------------------------------------------------- cluster
+
+  /** By name; by address when only that order counts up, as the plan's addresses do. */
+  private order() {
+    const nodes = this.setup.nodes
+      .map((n) => {
+        const setup = this.setup.servers.find((s) => s.facts.host === n.name);
+        return { name: n.name, ip: ipOf(setup?.facts.management?.cidr ?? n.ip), setup };
+      })
+      .sort((a, b) => natural(a.name, b.name));
+    const countsUp = (list: typeof nodes) =>
+      list.every((n, i) => isIp(n.ip) && ipToInt(n.ip) === ipToInt(list[0]!.ip) + i);
+    if (countsUp(nodes) || !nodes.every((n) => isIp(n.ip))) return nodes;
+    const byIp = [...nodes].sort((a, b) => ipToInt(a.ip) - ipToInt(b.ip));
+    return countsUp(byIp) ? byIp : nodes;
+  }
+
+  private cluster() {
+    const { config, setup, t } = this;
+    const count = this.nodes.length;
+    const name = setup.name || this.nodes[0]!.name;
+    config.meta.name = name.slice(0, 80);
+    config.meta.mode = 'existing';
+    config.meta.running = true;
+    config.install.done = true;
+    const clustered = setup.name !== '' && count > 1;
+    config.cluster.deployment = clustered ? 'cluster' : 'standalone';
+    config.cluster.nodeCount = clustered ? count : 1;
+    const to = { step: 'servers', field: 'cluster.nodeCount' } as const;
+    const names = this.nodes.map((n) => n.name).join(', ');
+    if (!clustered) this.add('found', 'cluster', t.standalone(name), to);
+    else {
+      this.add('found', 'cluster', t.cluster(setup.name, count, names), to);
+      if (ClusterSchema.shape.clusterName.safeParse(setup.name).success)
+        config.cluster.clusterName = setup.name;
+      else
+        this.add('unclear', 'cluster', t.clusterName(setup.name, config.cluster.clusterName), {
+          step: 'cluster',
+          field: 'cluster.nodeCount',
+        });
+    }
+    const unread = this.nodes.filter((n) => !n.setup).map((n) => n.name);
+    if (unread.length > 0) this.add('missing', 'cluster', t.unread(unread.join(', ')));
+
+    const zone = this.ref.timezone;
+    if (InstallSchema.shape.timezone.safeParse(zone).success) config.install.timezone = zone;
+
+    const qTo = { step: 'cluster', field: 'cluster.qdevice' } as const;
+    config.cluster.qdevice = 'none';
+    if (setup.qdevice !== null) {
+      config.cluster.qdevice = 'available';
+      if (isIp(setup.qdevice)) {
+        config.cluster.qdeviceAddress = setup.qdevice;
+        this.add('found', 'cluster', t.qdevice(setup.qdevice), qTo);
+      } else
+        this.add('unclear', 'cluster', t.qdeviceName(setup.qdevice || '?'), {
+          step: 'network',
+          field: 'network.addressing.devices',
+        });
+    } else if (clustered) this.add('found', 'cluster', t.noQdevice, qTo);
+
+    const ha = setup.ha.size;
+    config.cluster.haRequired = clustered && ha > 0;
+    if (clustered)
+      this.add('found', 'cluster', ha > 0 ? t.ha(ha) : t.noHa, {
+        step: 'cluster',
+        field: 'cluster.haRequired',
+      });
+  }
+
+  private servers() {
+    const { t } = this;
+    const known: Record<string, ServerSetup['facts']> = {};
+    // The Ceph disks come from its OSDs, not from disks that are still free.
+    this.config.storage.primary = 'zfs-replication';
+    let config = this.config;
+    const ports = nicSummary(groupsOf(this.ref), 'en');
+    const otherPorts: string[] = [];
+    const versions = new Set<string>();
+    this.nodes.forEach((n, i) => {
+      if (!n.setup) return;
+      const node = i + 1;
+      const { facts } = n.setup;
+      const same = nicSummary(groupsOf(n.setup), 'en') === ports;
+      if (!same) otherPorts.push(n.name);
+      known[node] = facts;
+      versions.add(facts.pveVersion);
+      config = applyServer(
+        config,
+        node,
+        same ? facts : { ...facts, nics: this.ref.facts.nics },
+        known,
+      );
+    });
+    // Servers differ in their number: the first one's address sets the count.
+    const first = applyServer(config, this.refNode, this.ref.facts, known);
+    config.network.addressing = {
+      ...config.network.addressing,
+      firstHostId: first.network.addressing.firstHostId,
+      gateway: first.network.addressing.gateway,
+      dnsServer: first.network.addressing.dnsServer,
+      vlans: first.network.addressing.vlans,
+    };
+    this.nodes.forEach((n, i) => {
+      const host = n.name.toLowerCase();
+      if (hostName(config, i + 1) === host) return;
+      if (HostLabelSchema.safeParse(host).success) config.network.naming.own[String(i + 1)] = host;
+      else
+        this.add('unclear', 'cluster', t.hostName(n.name, hostName(config, i + 1)), {
+          step: 'network',
+          field: 'network.naming.pattern',
+        });
+    });
+    Object.assign(this.config, config);
+    this.project.servers = known;
+
+    const c = this.config.cluster.compute;
+    const cores = c.coresPerSocket * c.socketsPerNode;
+    const computeTo = { step: 'cluster', field: 'cluster.compute.coresPerSocket' } as const;
+    if (cores > 0) this.add('found', 'cluster', t.compute(cores, c.ramPerNodeGb), computeTo);
+    const sizes = new Set(
+      Object.values(known).map(
+        (f) => `${f.cpu?.sockets}/${f.cpu?.coresPerSocket}/${f.memGib && Math.round(f.memGib)}`,
+      ),
+    );
+    if (sizes.size > 1) this.add('unclear', 'cluster', t.computeDiffers, computeTo);
+    this.add('found', 'cluster', t.version([...versions].join(', ')));
+    if (versions.size > 1) this.add('unclear', 'cluster', t.versions([...versions].join(', ')));
+    const portsTo = { step: 'network', field: 'network.nicGroups' } as const;
+    this.add(
+      'found',
+      'network',
+      t.ports(nicSummary(this.config.network.nicGroups, this.locale)),
+      portsTo,
+    );
+    if (otherPorts.length > 0)
+      this.add(
+        'unclear',
+        'network',
+        t.portsDiffer(otherPorts.join(', '), this.ref.facts.host),
+        portsTo,
+      );
+  }
+
+  // ------------------------------------------------------------------- storage
+
+  private storage() {
+    const { config, setup, t } = this;
+    const { storage } = config;
+    const to = { step: 'storage', field: 'storage.primary' } as const;
+    const extraTo = { step: 'storage', field: 'storage.extra' } as const;
+    const used = new Map<string, number>();
+    for (const g of setup.guests?.values() ?? [])
+      if (g.storage) used.set(g.storage, (used.get(g.storage) ?? 0) + 1);
+
+    const disks = setup.storages
+      .filter(holdsDisks)
+      .map((s) => ({ s, kind: kindOf(s), guests: used.get(s.id) ?? 0 }))
+      .sort(
+        (a, b) => b.guests - a.guests || rank(a.kind) - rank(b.kind) || natural(a.s.id, b.s.id),
+      );
+    const main = disks.find((d) => d.kind && MAIN_KINDS.includes(d.kind));
+    if (!main) {
+      storage.primary = 'zfs-replication';
+      storage.zfs.place = 'system';
+      this.add(
+        'unclear',
+        'storage',
+        disks.length > 0
+          ? t.noMain(disks.map((d) => `${d.s.id} (${d.s.type})`).join(', '))
+          : t.noStorage,
+        to,
+      );
+    } else {
+      const { s } = main;
+      const kind = main.kind as Exclude<ExtraKind, 'local-lvm'>;
+      storage.primary = kind === 'local-zfs' ? 'zfs-replication' : kind;
+      if (StorageIdSchema.safeParse(s.id).success)
+        storage.mainName = { primary: storage.primary, id: s.id };
+      this.add('found', 'storage', t.main(t.kinds[kind], s.id), to);
+      if (kind === 'ceph') this.ceph(s);
+      else if (kind === 'local-zfs') this.zfs(s);
+      else if (kind === 'shared-file') {
+        storage.sharedFileProtocol = s.type === 'cifs' ? 'smb' : 'nfs';
+        storage.sharedAddresses = this.addressesOf(s);
+      } else {
+        const san = this.san();
+        storage.sharedBlockProtocol = san.protocol;
+        storage.sharedAddresses = san.addresses;
+        if (setup.multipathPaths > 0) storage.multipathPaths = Math.min(8, setup.multipathPaths);
+        this.add(
+          san.sure ? 'found' : 'unclear',
+          'storage',
+          san.sure ? t.san(san.label) : t.sanProtocol,
+          to,
+        );
+      }
+    }
+
+    const boot = this.ref.facts.bootDisk;
+    if (boot)
+      this.add('found', 'storage', t.boot(MESSAGES[this.locale].engine.inventory.bootDisks[boot]), {
+        step: 'storage',
+        field: 'storage.bootDisk',
+      });
+
+    const taken: string[] = [];
+    for (const s of setup.storages) {
+      if (s === main?.s || s.id === 'local' || s.type === 'pbs' || s.type === 'iscsi') continue;
+      const guests = used.get(s.id) ?? 0;
+      const system = s.id === 'local-lvm' || s.id === 'local-zfs';
+      // The installer's own storage: only of interest when guests are on it.
+      if (system && guests === 0) continue;
+      const kind = kindOf(s);
+      const content = kind
+        ? STORAGE_CONTENTS.filter(
+            (c): c is StorageContent =>
+              contentOf(s).includes(c) && CONTENT_BY_KIND[kind].includes(c),
+          )
+        : [];
+      if (system && main) {
+        this.add('unclear', 'storage', t.systemStorage(s.id, guests), extraTo);
+      } else if (kind === 'ceph' && storage.primary === 'ceph') {
+        this.add('unclear', 'storage', t.secondCeph(s.id), extraTo);
+      } else if (
+        kind === null ||
+        content.length === 0 ||
+        !StorageIdSchema.safeParse(s.id).success ||
+        reservedIds(config).includes(s.id) ||
+        storage.extra.length >= MAX_EXTRA_STORAGES
+      ) {
+        if (!system) this.add('unclear', 'storage', t.otherStorage(s.id, s.type), extraTo);
+      } else {
+        const san = kind === 'shared-block' ? this.san() : null;
+        const entry: ExtraStorage = {
+          id: s.id,
+          kind,
+          fileProtocol: s.type === 'cifs' ? 'smb' : 'nfs',
+          blockProtocol: san?.protocol ?? 'iscsi',
+          sanPortSpeed: '32G',
+          multipathPaths: Math.min(8, setup.multipathPaths || 2),
+          content,
+          room: 'a',
+          addresses: kind === 'shared-file' ? this.addressesOf(s) : (san?.addresses ?? []),
+        };
+        storage.extra.push(entry);
+        taken.push(`${s.id} (${t.kinds[kind]})`);
+        if (kind === 'ceph') this.ceph(s);
+      }
+    }
+    if (taken.length > 0) this.add('found', 'storage', t.extra(taken.join(', ')), extraTo);
+    if (storage.primary === 'shared-block' || storage.primary === 'shared-file')
+      this.add('missing', 'storage', t.sharedCapacity, {
+        step: 'storage',
+        field: 'storage.sharedCapacityTb',
+      });
+  }
+
+  /** A NAS by its address; by name it stays open. */
+  private addressesOf(s: Section): string[] {
+    const server = s.props.server ?? '';
+    const ip = isIp(server) ? server : (this.ref.hosts.get(server) ?? '');
+    if (!ip)
+      this.add('unclear', 'storage', this.t.addressByName(s.id, server || '?'), {
+        step: 'network',
+        field: 'network.addressing.devices',
+      });
+    return ip ? [ip] : [];
+  }
+
+  private san() {
+    const portals = this.setup.storages
+      .filter((s) => s.type === 'iscsi')
+      .map((s) => (s.props.portal ?? '').split(':')[0]!)
+      .filter(isIp);
+    const transports = new Set(this.ref.facts.disks.map((d) => d.transport));
+    const protocol: 'iscsi' | 'fc' | null =
+      portals.length > 0 || transports.has('iscsi') ? 'iscsi' : transports.has('fc') ? 'fc' : null;
+    return {
+      protocol: protocol ?? ('iscsi' as const),
+      label: protocol === 'fc' ? 'Fibre Channel' : 'iSCSI',
+      sure: protocol !== null,
+      addresses: [...new Set(portals)].slice(0, 16),
+    };
+  }
+
+  /** A disk size as printed on the drive: that of a real disk when one is close. */
+  private nominalTb(tb: number): number {
+    const real = this.setup.servers
+      .flatMap((s) => s.facts.disks.map((d) => d.sizeBytes / 1e12))
+      .filter((d) => Math.abs(d - tb) <= tb * 0.04)
+      .sort((a, b) => Math.abs(a - tb) - Math.abs(b - tb))[0];
+    return Math.min(100, Math.max(0.1, round(real ?? tb)));
+  }
+
+  private ceph(s: Section) {
+    const { config, setup, t } = this;
+    const c = config.storage.ceph;
+    const to = { step: 'storage', field: 'storage.ceph.osdsPerNode' } as const;
+    const osds = setup.ceph?.osds ?? [];
+    const layoutOf = (host: string): { layout: OsdLayout; mixed: boolean } | null => {
+      const own = osds.filter((o) => o.host === host);
+      if (own.length === 0) return null;
+      const size = most(
+        own.map((o) => this.nominalTb(o.sizeTb)),
+        String,
+      )!;
+      const media = most(
+        own.map((o) => o.media),
+        String,
+      ) as CephMedia;
+      return {
+        layout: {
+          osdsPerNode: Math.min(MAX_OSDS_PER_NODE, own.length),
+          osdSizeTb: size,
+          media,
+        },
+        mixed: own.some((o) => this.nominalTb(o.sizeTb) !== size || o.media !== media),
+      };
+    };
+    const layouts = this.nodes.map((n) => layoutOf(n.name));
+    const key = (l: OsdLayout) => `${l.osdsPerNode}/${l.osdSizeTb}/${l.media}`;
+    const usual = most(
+      layouts.flatMap((l) => (l ? [l.layout] : [])),
+      key,
+    );
+    if (!usual) this.add('unclear', 'storage', t.noOsds, to);
+    else {
+      Object.assign(c, usual);
+      const differ = Object.fromEntries(
+        layouts.flatMap((l, i) =>
+          l && key(l.layout) !== key(usual) ? [[String(i + 1), l.layout]] : [],
+        ),
+      );
+      if (Object.keys(differ).length > 0) c.nodes = differ;
+      this.add(
+        'found',
+        'storage',
+        t.osds(osds.length, usual.osdsPerNode, this.num(usual.osdSizeTb), t.media[usual.media]),
+        to,
+      );
+      if (layouts.some((l) => l?.mixed)) this.add('unclear', 'storage', t.mixedOsds, to);
+      const without = this.nodes.filter((_, i) => !layouts[i]).map((n) => n.name);
+      if (without.length > 0) this.add('unclear', 'storage', t.withoutOsds(without.join(', ')), to);
+    }
+    const name = s.props.pool ?? 'rbd';
+    const pool = setup.ceph?.pools.find((p) => p.name === name);
+    const sizeTo = { step: 'storage', field: 'storage.ceph.replicas' } as const;
+    if (pool?.size === 2 || pool?.size === 3) {
+      c.replicas = pool.size;
+      this.add('found', 'storage', t.replicas(name, pool.size), sizeTo);
+    } else
+      this.add(pool ? 'unclear' : 'missing', 'storage', t.replicasOther(name, c.replicas), sizeTo);
+    const stored = round(pool?.storedTb ?? 0, 1);
+    if (stored > 0) {
+      c.plannedDataTb = stored;
+      this.add('found', 'storage', t.stored(this.num(stored)), {
+        step: 'storage',
+        field: 'storage.ceph.plannedDataTb',
+      });
+    }
+  }
+
+  private zfs(s: Section) {
+    const { t } = this;
+    const { zfs } = this.config.storage;
+    const name = (s.props.pool ?? '').split('/')[0]!;
+    const pool = this.ref.pools.find((p) => p.name === name);
+    const tb = pool && pool.diskBytes > 0 ? this.nominalTb(pool.diskBytes / 1e12) : 0;
+    const to = { step: 'storage', field: 'storage.zfs.place' } as const;
+    if (name === 'rpool') {
+      zfs.place = 'system';
+      zfs.systemDiskTb = tb;
+      this.add('found', 'storage', t.zfsSystem, to);
+      return;
+    }
+    zfs.place = 'own';
+    if (!pool || pool.layout === 'other' || pool.disks < 2 || tb === 0) {
+      this.add('unclear', 'storage', t.zfsUnclear(name), to);
+      return;
+    }
+    zfs.layout = pool.layout;
+    zfs.disksPerNode = Math.min(MAX_OSDS_PER_NODE, pool.disks);
+    zfs.diskSizeTb = tb;
+    const disk = this.ref.facts.disks.find((d) => round(d.sizeBytes / 1e12) === tb);
+    if (disk) zfs.media = disk.transport === 'nvme' ? 'nvme' : disk.rotational ? 'hdd' : 'ssd';
+    this.add(
+      'found',
+      'storage',
+      t.zfsPool(name, zfs.disksPerNode, this.num(tb), t.layouts[pool.layout]),
+      to,
+    );
+  }
+
+  // ------------------------------------------------------------------- network
+
+  private network() {
+    const { config, setup, ref, t } = this;
+    const { network } = config;
+    const { vlans } = network.addressing;
+    const links = [...ref.ifaces.values()];
+    const clustered = config.cluster.deployment === 'cluster';
+    const to = { step: 'network', field: 'network.addressing.networks' } as const;
+    /** Roles whose network the cluster has, with that network. */
+    const real = new Map<TrafficRole, { subnet: string; iface: string }>();
+
+    const set = (role: TrafficRole, subnet: string): boolean => {
+      const at = ifaceIn(ref, subnet);
+      if (!at) {
+        this.add('unclear', 'network', t.notOnServer(t.roles[role], subnet, ref.facts.host), to);
+        vlans[role] = { id: vlans[role].id, subnet: networkCidr(subnet) };
+        return false;
+      }
+      const carrier = carrierOf(ref.ifaces, at.iface.name);
+      const cidr = networkCidr(at.address);
+      vlans[role] = { id: carrier?.vlan ?? null, subnet: cidr };
+      real.set(role, { subnet: cidr, iface: at.iface.name });
+      this.add(
+        'found',
+        'network',
+        t.network(t.roles[role], cidr, at.iface.name, vlans[role].id),
+        to,
+      );
+      return true;
+    };
+    /** A role without a network of its own uses that of another one. */
+    const share = (role: TrafficRole, other: TrafficRole) => {
+      vlans[role] = { ...vlans[other] };
+      const r = real.get(other);
+      if (r) real.set(role, r);
+    };
+
+    // Management
+    const mgmt = ref.facts.management;
+    if (mgmt) set('management', networkCidr(mgmt.cidr));
+    else this.add('missing', 'network', t.noManagement, to);
+
+    // Corosync
+    if (clustered) {
+      const ring = setup.rings.find((r) => r.node === ref.facts.host)?.addresses ?? [];
+      const ips = ring.map((a) => (isIp(a) ? a : (ref.hosts.get(a) ?? '')));
+      const subnetOf = (ip: string) => {
+        for (const i of links) for (const a of i.addrs) if (ipOf(a) === ip) return networkCidr(a);
+        return null;
+      };
+      const nets = ips.map(subnetOf);
+      if (nets[0]) set('corosync0', nets[0]);
+      else {
+        share('corosync0', 'management');
+        this.add(setup.rings.length > 0 ? 'unclear' : 'missing', 'network', t.corosyncUnknown, to);
+      }
+      if (nets[1]) set('corosync1', nets[1]);
+      else {
+        share('corosync1', 'corosync0');
+        if (nets[0]) this.add('unclear', 'network', t.oneCorosync, to);
+      }
+      if (ring.length > 2) this.add('unclear', 'network', t.moreCorosync(ring.length));
+    }
+
+    // Storage networks
+    const ceph =
+      config.storage.primary === 'ceph' || config.storage.extra.some((e) => e.kind === 'ceph');
+    if (ceph) {
+      const net = setup.ceph?.publicNet ?? '';
+      if (net) {
+        set('cephPublic', net);
+        const inner = setup.ceph!.clusterNet;
+        if (inner && inner !== net) set('cephCluster', inner);
+        else share('cephCluster', 'cephPublic');
+      } else this.add('missing', 'network', t.noCephNetwork, to);
+    }
+    const shared = [
+      ...config.storage.sharedAddresses,
+      ...config.storage.extra.flatMap((e) => e.addresses),
+    ].filter((a) => a !== '');
+    const direct = shared.map((ip) => ifaceIn(ref, `${ip}/32`)?.address ?? this.netOf(ip));
+    const storageNet = direct.find((n) => n !== null);
+    if (storageNet) set('storage', networkCidr(storageNet));
+    else if (shared.length > 0)
+      this.add('unclear', 'network', t.storageRouted(shared.join(', ')), to);
+
+    // Migration
+    const storageRole: TrafficRole | null = ceph
+      ? 'cephPublic'
+      : real.has('storage')
+        ? 'storage'
+        : null;
+    if (clustered) {
+      if (setup.migration) set('migration', setup.migration);
+      else {
+        share('migration', storageRole ?? 'management');
+        this.add('unclear', 'network', storageRole ? t.migrationMoved : t.migrationManagement, to);
+      }
+    }
+
+    // The backup server's network
+    const pbs = setup.storages.find((s) => s.type === 'pbs')?.props.server ?? '';
+    const pbsNet = isIp(pbs) ? this.netOf(pbs) : null;
+    if (pbsNet) vlans.backup = this.vlanOf(networkCidr(pbsNet));
+    else share('backup', 'management');
+
+    // Guests
+    const bridge = this.guestNetwork();
+
+    // Switches and ports
+    const bonds = links.filter((i) => i.kind === 'bond');
+    const tagged = links.some((i) => i.kind === 'vlan' || i.vlanAware);
+    network.switch.vlan8021q = tagged || Object.values(vlans).some((v) => v.id !== null);
+    network.switch.lacp8023ad = bonds.some((b) => b.bondMode === '802.3ad');
+    network.switch.redundantSwitches = ref.switches !== 1 && network.switch.redundantSwitches;
+    const switchTo = { step: 'network', field: 'network.switch.redundantSwitches' } as const;
+    if (ref.switches > 0) this.add('found', 'network', t.switches(ref.switches), switchTo);
+    else this.add('missing', 'network', t.switchesUnknown, switchTo);
+    config.backup.features.vlanAwareBridges = ref.ifaces.get(bridge)?.vlanAware ?? false;
+
+    const carrier = (role: TrafficRole) => {
+      const r = real.get(role);
+      return r ? carrierOf(ref.ifaces, r.iface) : null;
+    };
+    const storageCarrier = storageRole ? carrier(storageRole) : carrier('migration');
+    const jumbo = (storageCarrier?.link.mtu ?? 0) >= 9000;
+    network.jumboFramesStorage = jumbo;
+    if (storageRole)
+      this.add('found', 'network', t.mtu(storageCarrier?.link.mtu ?? 1500), {
+        step: 'network',
+        field: 'network.jumboFramesStorage',
+      });
+    this.ports(
+      bridge,
+      storageRole ?? 'migration',
+      new Map([...real].map(([k, v]) => [k, v.subnet])),
+    );
+    this.hostIds(new Map([...real].map(([k, v]) => [k, v.subnet])));
+    // Nothing on the servers tells of it.
+    network.oob.placement = 'none';
+    this.add('missing', 'network', t.oob, { step: 'network', field: 'network.oob.placement' });
+    this.add('missing', 'cluster', t.rooms, { step: 'cluster', field: 'rooms.servers' });
+    this.add('missing', 'cluster', t.other);
+  }
+
+  /** The network of the reference server an address is in, as the server's address there. */
+  private netOf(ip: string): string | null {
+    for (const i of this.ref.ifaces.values())
+      for (const a of i.addrs) if (Number(a.split('/')[1]) < 32 && containsIp(a, ip)) return a;
+    return null;
+  }
+
+  private vlanOf(subnet: string): Vlan {
+    const at = ifaceIn(this.ref, subnet);
+    return { id: at ? (carrierOf(this.ref.ifaces, at.iface.name)?.vlan ?? null) : null, subnet };
+  }
+
+  /** What guests are connected to; returns the bridge (or the zone's bridge). */
+  private guestNetwork(): string {
+    const { config, setup, ref, t } = this;
+    const { network } = config;
+    const zoneBridge = this.sdn();
+    if (zoneBridge !== null) return zoneBridge;
+    network.stack = 'linux';
+    const to = { step: 'network', field: 'network.addressing.networks' } as const;
+    const nets = [...(setup.guests?.values() ?? [])].flatMap((g) => g.nets.slice(0, 1));
+    const wire = (n: (typeof nets)[number]) =>
+      n.tag ?? carrierOf(ref.ifaces, n.bridge)?.vlan ?? null;
+    const key = (n: (typeof nets)[number]) => `${n.bridge}/${n.tag ?? ''}`;
+    const all = new Map(nets.filter((n) => n.bridge).map((n) => [key(n), n]));
+    const main = most(
+      nets.filter((n) => n.bridge),
+      key,
+    );
+    const mgmtIface = ref.facts.management?.iface ?? '';
+    const bridge =
+      main?.bridge ??
+      (ref.ifaces.get(mgmtIface)?.kind === 'bridge' ? mgmtIface : undefined) ??
+      [...ref.ifaces.values()].find((i) => i.kind === 'bridge')?.name ??
+      'vmbr0';
+    const { vlans } = network.addressing;
+    const tag = main ? wire(main) : null;
+    const known = nets
+      .filter((n) => main && key(n) === key(main))
+      .flatMap((n) => (guestAddress(n.address) ? [networkCidr(n.address)] : []));
+    const onHost = ref.ifaces.get(bridge)?.addrs[0];
+    const subnet =
+      most(known, String) ?? (onHost && (main?.tag ?? null) === null ? networkCidr(onHost) : null);
+    vlans.vm = { id: tag, subnet: subnet ?? vlans.vm.subnet };
+    if (main) this.add('found', 'network', t.guestNetwork(bridge, tag), to);
+    if (!main && setup.guests === null) this.add('missing', 'network', t.guestNetworkOld, to);
+    if (!subnet) this.add('missing', 'network', t.guestSubnet(vlans.vm.subnet), to);
+    if (all.size > 1)
+      this.add(
+        'unclear',
+        'network',
+        t.guestNetworks(
+          [...all.values()].map((n) => netLabel(n.bridge, n.tag)).join(', '),
+          netLabel(main!.bridge, main!.tag),
+        ),
+        to,
+      );
+    if (bridge !== 'vmbr0') this.add('unclear', 'network', t.bridgeName(bridge), to);
+    return bridge;
+  }
+
+  /** Takes over the SDN zone with the most networks; null without one. */
+  private sdn(): string | null {
+    const { setup, t } = this;
+    const { network } = this.config;
+    const to = { step: 'network', field: 'network.stack' } as const;
+    const known = (z: Section) => (SDN_ZONE_TYPES as readonly string[]).includes(z.type);
+    const of = (z: Section) => setup.vnets.filter((v) => v.props.zone === z.id);
+    const zones = setup.zones
+      .filter((z) => known(z) && SdnIdSchema.safeParse(z.id).success && of(z).length > 0)
+      .sort((a, b) => of(b).length - of(a).length);
+    const zone = zones[0];
+    if (!zone) {
+      if (setup.zones.length > 0)
+        this.add(
+          'unclear',
+          'network',
+          t.sdnOther(setup.zones.map((z) => `${z.id} (${z.type})`).join(', ')),
+          to,
+        );
+      return null;
+    }
+    const left: string[] = setup.vnets.filter((v) => v.props.zone !== zone.id).map((v) => v.id);
+    const vnets = of(zone).flatMap((v) => {
+      const sub = setup.subnets.find((s) => s.props.vnet === v.id);
+      const cidr = /(\d+\.\d+\.\d+\.\d+)[-/](\d+)$/.exec(sub?.id ?? '');
+      const parsed = VnetSchema.safeParse({
+        id: v.id,
+        alias: (v.props.alias ?? '').replace(/[^\w\s().-]/g, '').slice(0, 64),
+        tag: Number(v.props.tag) || 1,
+        subnet: cidr ? `${cidr[1]}/${cidr[2]}` : '',
+        gateway: isIp(sub?.props.gateway ?? '') ? sub!.props.gateway : '',
+        snat: sub?.props.snat === '1',
+      });
+      if (!parsed.success) left.push(v.id);
+      return parsed.success ? [parsed.data] : [];
+    });
+    if (vnets.length === 0) {
+      this.add('unclear', 'network', t.sdnOther(`${zone.id} (${zone.type})`), to);
+      return null;
+    }
+    left.push(...vnets.slice(MAX_VNETS).map((v) => v.id));
+    network.stack = 'sdn';
+    Object.assign(network.sdn, {
+      zoneId: zone.id,
+      zoneType: zone.type as SdnZoneType,
+      vnets: vnets.slice(0, MAX_VNETS),
+    });
+    const asn = Number(setup.controllers.find((c) => c.type === 'evpn')?.props.asn);
+    const vrf = Number(zone.props['vrf-vxlan']);
+    if (asn > 0) network.sdn.evpnAsn = asn;
+    if (vrf > 0) network.sdn.evpnVrfVni = vrf;
+    this.add('found', 'network', t.sdn(zone.id, zone.type, vnets.map((v) => v.id).join(', ')), to);
+    if (left.length > 0) this.add('unclear', 'network', t.sdnLeft(left.join(', ')), to);
+    const mgmt = this.ref.facts.management?.iface ?? 'vmbr0';
+    const first = [...this.ref.ifaces.values()].find(
+      (i) => i.kind === 'bridge' && carrierOf(this.ref.ifaces, i.name),
+    );
+    return (
+      zone.props.bridge ??
+      (this.ref.ifaces.get(mgmt)?.kind === 'bridge' ? mgmt : (first?.name ?? 'vmbr0'))
+    );
+  }
+
+  /** The ports as they are bonded and used, from the reference server. */
+  private ports(bridge: string, storageRole: TrafficRole, nets: Map<TrafficRole, string>) {
+    const { config, ref, t } = this;
+    const { network } = config;
+    const to = { step: 'network', field: 'network.portLayout' } as const;
+    if (ref.openVSwitch) {
+      this.add('unclear', 'network', t.openVSwitch, to);
+      return;
+    }
+    const layoutOf = (s: ServerSetup, node: number): PortLink[] => {
+      const refs = new Map(
+        namedNics(config, node).map((n) => [n.name, `${n.group}.${n.position}`]),
+      );
+      const at = (role: TrafficRole): Carrier | null => {
+        const net = nets.get(role);
+        const found = net ? ifaceIn(s, net) : null;
+        return found ? carrierOf(s.ifaces, found.iface.name) : null;
+      };
+      const roles = new Map<string, Set<PortRole>>();
+      const give = (c: Carrier | null, role: PortRole) => {
+        if (c) roles.set(c.link.name, (roles.get(c.link.name) ?? new Set()).add(role));
+      };
+      give(carrierOf(s.ifaces, bridge), 'frontend');
+      give(at('management'), 'management');
+      const storage = at(storageRole);
+      give(storage, 'storage');
+      const inner = at('cephCluster');
+      if (inner && inner.link.name !== storage?.link.name) give(inner, 'cephCluster');
+      const ring = at('corosync0');
+      if (ring && ring.link.name !== at('management')?.link.name) give(ring, 'corosync');
+      return [...s.ifaces.values()].flatMap((i): PortLink[] => {
+        if (i.kind !== 'bond' && i.kind !== 'nic') return [];
+        const members =
+          i.kind === 'bond'
+            ? [...s.ifaces.values()].filter((m) => m.kind === 'nic' && m.master === i.name)
+            : s.ifaces.get(i.master)?.kind === 'bond'
+              ? []
+              : [i];
+        const ports = members.flatMap((m) => refs.get(m.name) ?? []).sort(natural);
+        const own = [...(roles.get(i.name) ?? [])];
+        // A single port nobody uses stays unassigned; a bond is kept, as it is there.
+        if (ports.length === 0 || (i.kind === 'nic' && own.length === 0)) return [];
+        return [
+          {
+            ports,
+            roles: own,
+            ...(ports.length > 1
+              ? {
+                  bondMode:
+                    i.bondMode === '802.3ad' ? ('802.3ad' as const) : ('active-backup' as const),
+                }
+              : {}),
+          },
+        ];
+      });
+    };
+    const layout = layoutOf(ref, this.refNode);
+    if (!layout.some((l) => l.roles.includes('frontend'))) {
+      this.add('unclear', 'network', t.noLayout(bridge), to);
+      return;
+    }
+    network.portLayout = layout;
+    const bonds = [...ref.ifaces.values()].filter((i) => i.kind === 'bond');
+    this.add(
+      'found',
+      'network',
+      bonds.length > 0
+        ? t.bonds(bonds.map((b) => `${b.name} (${b.bondMode || '?'})`).join(', '))
+        : t.noBonds,
+      to,
+    );
+    const odd = bonds.filter((b) => !['802.3ad', 'active-backup'].includes(b.bondMode));
+    if (odd.length > 0)
+      this.add(
+        'unclear',
+        'network',
+        t.bondMode(odd.map((b) => `${b.name} (${b.bondMode || '?'})`).join(', ')),
+        to,
+      );
+    const shape = (l: PortLink[]) =>
+      JSON.stringify(l.map((x) => [x.ports, [...x.roles].sort(), x.bondMode]).sort());
+    const differ = this.nodes.filter(
+      (n, i) => n.setup && shape(layoutOf(n.setup, i + 1)) !== shape(layout),
+    );
+    if (differ.length > 0)
+      this.add(
+        'unclear',
+        'network',
+        t.layoutDiffers(differ.map((n) => n.name).join(', '), ref.facts.host),
+        to,
+      );
+
+    const apart = (['storage', 'cephPublic'] as const).map((r) => {
+      const net = nets.get(r);
+      const at = net ? ifaceIn(ref, net) : null;
+      return at ? carrierOf(ref.ifaces, at.iface.name)?.link.name : undefined;
+    });
+    if (apart[0] && apart[1] && apart[0] !== apart[1])
+      this.add('unclear', 'network', t.twoStorageLinks(apart[0], apart[1]), to);
+  }
+
+  /** The plan counts the last number up from server to server, the same in every network. */
+  private hostIds(nets: Map<TrafficRole, string>) {
+    const { firstHostId } = this.config.network.addressing;
+    const wrong: string[] = [];
+    for (const subnet of new Set(nets.values())) {
+      const { network } = parseCidr(subnet);
+      this.nodes.forEach((n, i) => {
+        const at = n.setup && ifaceIn(n.setup, subnet);
+        const plan = intToIp(network + firstHostId + i);
+        if (at && ipOf(at.address) !== plan)
+          wrong.push(this.t.hostId(n.name, ipOf(at.address), plan));
+      });
+    }
+    if (wrong.length > 0) {
+      const shown = wrong.slice(0, 8).join('; ');
+      this.add('unclear', 'network', this.t.hostIds(wrong.length > 8 ? `${shown}; …` : shown), {
+        step: 'network',
+        field: 'network.addressing.firstHostId',
+      });
+    }
+  }
+
+  // ------------------------------------------------------------------- backup
+
+  private backup() {
+    const { config, setup, t } = this;
+    const { backup } = config;
+    const to = { step: 'backup', field: 'backup.solution' } as const;
+    const repo = this.ref.facts.repository;
+    if (repo) {
+      backup.repository = repo;
+      const level = /^\s*level:\s*([cbsp])\b/m.exec(setup.subscription)?.[1];
+      if (level)
+        backup.subscription = (
+          { c: 'community', b: 'basic', s: 'standard', p: 'premium' } as const
+        )[level as 'c'];
+      this.add('found', 'backup', t.repository[repo], {
+        step: 'cluster',
+        field: 'backup.repository',
+      });
+    }
+    const servers = setup.storages.filter((s) => s.type === 'pbs');
+    const jobs = setup.jobs ?? [];
+    const target = servers.find((s) => jobs.some((j) => j.props.storage === s.id)) ?? servers[0];
+    if (target) {
+      backup.solution = 'pbs';
+      const server = target.props.server ?? '';
+      const ip = isIp(server) ? server : (this.ref.hosts.get(server) ?? '');
+      backup.pbsAddress = ip;
+      backup.encrypt = target.props['encryption-key'] !== undefined;
+      this.add('found', 'backup', t.pbs(server || '?', backup.encrypt), to);
+      if (!ip)
+        this.add('unclear', 'backup', t.pbsByName(server || '?'), {
+          step: 'network',
+          field: 'network.addressing.devices',
+        });
+      if (servers.length > 1)
+        this.add('unclear', 'backup', t.morePbs(servers.map((s) => s.id).join(', ')), to);
+      this.add('missing', 'backup', t.pbsPlacement, {
+        step: 'backup',
+        field: 'backup.pbsPlacement',
+      });
+    } else {
+      backup.solution = 'none';
+      const where = [...new Set(jobs.map((j) => j.props.storage).filter(Boolean))].join(', ');
+      this.add('unclear', 'backup', where ? t.vzdumpOnly(where) : t.noPbs, to);
+    }
+
+    const job =
+      jobs.find((j) => j.props.all === '1' && j.props.storage === target?.id) ??
+      jobs.find((j) => j.props.storage === target?.id) ??
+      jobs[0];
+    const jobTo = { step: 'backup', field: 'backup.schedule' } as const;
+    if (setup.jobs === null) this.add('missing', 'backup', t.jobsOld, jobTo);
+    else if (!job) this.add('missing', 'backup', t.noJob, jobTo);
+    else {
+      const schedule = job.props.schedule ?? '';
+      if (CalendarEventSchema.safeParse(schedule).success) {
+        backup.schedule = schedule;
+        this.add('found', 'backup', t.schedule(schedule), jobTo);
+      }
+      if (jobs.length > 1) this.add('unclear', 'backup', t.moreJobs(jobs.length), jobTo);
+    }
+    const keep =
+      retentionOf(job?.props['prune-backups']) ?? retentionOf(target?.props['prune-backups']);
+    if (keep) {
+      backup.retention = keep;
+      this.add('found', 'backup', t.retention(this.keeps(keep)), {
+        step: 'backup',
+        field: 'backup.retention',
+      });
+    } else if (target)
+      this.add('missing', 'backup', t.retentionUnknown, {
+        step: 'backup',
+        field: 'backup.retention',
+      });
+  }
+
+  private keeps(r: Retention): string {
+    return Object.entries(r)
+      .filter(([, n]) => n > 0)
+      .map(([level, n]) => `${n} ${this.t.keep[level as keyof Retention]}`)
+      .join(', ');
+  }
+
+  // ------------------------------------------------------------------- guests
+
+  private guests() {
+    const { config, project, setup, t } = this;
+    const live = liveGuests(project.servers, config.cluster.nodeCount);
+    const fits = (live?.guests ?? []).filter((g) => g.id >= 100 && g.id <= 999_999_999);
+    const byId = new Map(fits.map((g) => [g.id, g]));
+    const list = [...byId.values()].sort((a, b) => a.id - b.id).slice(0, MAX_GUESTS);
+    const { vlans } = config.network.addressing;
+    const sdn = config.network.stack === 'sdn';
+    const ids = new Set(config.network.sdn.vnets.map((v) => v.id));
+    project.guests = list.map((g): Guest => {
+      const own = setup.guests?.get(g.id);
+      const net = own?.nets[0];
+      const address = guestAddress(net?.address ?? '');
+      const tag = net ? (net.tag ?? carrierOf(this.ref.ifaces, net.bridge)?.vlan ?? null) : null;
+      const inPlan = sdn ? ids.has(net?.bridge ?? '') : tag === vlans.vm.id;
+      return {
+        ...adoptGuest(g),
+        storage: (own?.storage ?? '').slice(0, 64),
+        // Another network than the plan's keeps its name, so the list can point it out.
+        network: net?.bridge
+          ? (inPlan ? (sdn ? net.bridge : 'vmbr0') : netLabel(net.bridge, net.tag)).slice(0, 64)
+          : '',
+        address: GuestAddressSchema.safeParse(address).success ? address : '',
+        gateway: GuestGatewaySchema.safeParse(net?.gateway ?? '').success
+          ? (net?.gateway ?? '')
+          : '',
+        onboot: own?.onboot ?? false,
+        ha: setup.ha.has(g.id),
+        device: own?.pci && g.type === 'vm' ? 'pci' : 'none',
+      };
+    });
+    if (live === null) {
+      this.add('missing', 'guests', t.guestsUnread);
+      return;
+    }
+    const vms = list.filter((g) => g.type === 'vm').length;
+    this.add('found', 'guests', t.guests(vms, list.length - vms));
+    const c = config.cluster.compute;
+    c.plannedVcpu = list.reduce((s, g) => s + g.cores, 0);
+    c.plannedRamGb = Math.round(list.reduce((s, g) => s + g.memoryGb, 0));
+    if (list.length > 0)
+      this.add('found', 'guests', t.load(c.plannedVcpu, c.plannedRamGb), {
+        step: 'cluster',
+        field: 'cluster.compute.plannedVcpu',
+      });
+    if (setup.guests === null && list.length > 0) this.add('missing', 'guests', t.guestsOld);
+    else if (list.length > 0) this.add('missing', 'guests', t.guestSystems);
+    const several = project.guests.filter((g) => (setup.guests?.get(g.id)?.nets.length ?? 0) > 1);
+    if (several.length > 0)
+      this.add(
+        'unclear',
+        'guests',
+        t.severalNets(
+          several
+            .map((g) => g.name)
+            .slice(0, 10)
+            .join(', '),
+        ),
+      );
+  }
+}
+
+const rank = (k: ExtraKind | null) => {
+  const i = k ? MAIN_KINDS.indexOf(k) : -1;
+  return i < 0 ? MAIN_KINDS.length : i;
+};
+const netLabel = (bridge: string, tag: number | null) =>
+  tag === null ? bridge : `${bridge} VLAN ${tag}`;
+
+function retentionOf(prune: string | undefined): Retention | null {
+  if (!prune) return null;
+  const keep = new Map(
+    [...prune.matchAll(/keep-(\w+)=(\d+)/g)].map((m) => [m[1]!, Number(m[2])] as const),
+  );
+  const r = RetentionSchema.safeParse({
+    last: keep.get('last') ?? 0,
+    daily: keep.get('daily') ?? 0,
+    weekly: keep.get('weekly') ?? 0,
+    monthly: keep.get('monthly') ?? 0,
+    yearly: keep.get('yearly') ?? 0,
+  });
+  return r.success && Object.values(r.data).some((n) => n > 0) ? r.data : null;
+}
+
+/** Ports per speed, to tell servers with other ports apart. */
+const groupsOf = (s: ServerSetup) => inventoryNicGroups(s.facts);

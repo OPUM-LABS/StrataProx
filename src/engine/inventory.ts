@@ -20,7 +20,10 @@ import type { ServerDisk, ServerFacts, ServerNic } from '../model/serverFacts.ts
  * and the Ceph disks of that server.
  */
 
-export type Inventory = Pick<ServerFacts, 'host' | 'nics' | 'disks'>;
+export type Inventory = Pick<ServerFacts, 'host' | 'nics' | 'disks'> & {
+  /** Ceph already runs there: a disk still free says nothing about its OSDs. */
+  ceph?: boolean;
+};
 type InventoryNic = ServerNic;
 type InventoryDisk = ServerDisk;
 
@@ -69,6 +72,7 @@ const toTb = (bytes: number) => Math.max(0.1, Math.min(100, Math.round(bytes / 1
 
 /** OSD layout from the free disks: their count, the most common size and media. */
 export function inventoryOsdLayout(inv: Inventory): { layout: OsdLayout; mixed: boolean } | null {
+  if (inv.ceph) return null;
   const free = freeDisks(inv);
   if (free.length === 0) return null;
   const count = new Map<string, { n: number; tb: number; media: CephMedia }>();
@@ -198,8 +202,9 @@ export function compareInventory(
   if (config.storage.primary === 'ceph') {
     const osd = inventoryOsdLayout(inv);
     const current = effectiveLayout(config, node);
-    if (!osd) lines.push({ kind: 'note', text: t.noFreeDisks });
-    else {
+    if (!osd) {
+      if (!inv.ceph) lines.push({ kind: 'note', text: t.noFreeDisks });
+    } else {
       if (sameLayout(osd.layout, current))
         lines.push({ kind: 'same', text: t.cephSame(layoutText(current, locale)) });
       else
@@ -210,7 +215,7 @@ export function compareInventory(
       if (osd.mixed) lines.push({ kind: 'note', text: t.mixedDisks });
     }
     const used = inv.disks.filter((d) => d.used).map((d) => d.name);
-    if (used.length) lines.push({ kind: 'note', text: t.usedDisks(used.join(', ')) });
+    if (used.length && !inv.ceph) lines.push({ kind: 'note', text: t.usedDisks(used.join(', ')) });
   }
 
   return lines;

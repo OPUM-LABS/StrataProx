@@ -129,6 +129,8 @@ const FIXED: Record<string, string> = {
     'Nur Buchstaben, Ziffern, Leerzeichen und . _ ( ) / & , + -',
   'Use 1–15 letters, digits or dashes (Proxmox cluster name rules)':
     '1–15 Buchstaben, Ziffern oder Bindestriche (Regeln für Proxmox-Clusternamen)',
+  'A letter, then letters, digits, dots, dashes or underscores':
+    'Ein Buchstabe, dann Buchstaben, Ziffern, Punkte, Bindestriche oder Unterstriche',
   'Lowercase letters, digits and dashes; no dash at the start or end':
     'Kleinbuchstaben, Ziffern und Bindestriche; kein Bindestrich am Anfang oder Ende',
   'At most 15 characters': 'Höchstens 15 Zeichen',

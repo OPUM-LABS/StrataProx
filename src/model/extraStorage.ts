@@ -52,7 +52,14 @@ export function reservedIds(config: ProjectConfig): string[] {
     'zfs-replication': [ZFS_POOL],
   };
   const pbs = config.backup.solution.includes('pbs') ? ['pbs1'] : [];
-  return ['local', 'local-lvm', 'local-zfs', ...own[config.storage.primary], ...pbs];
+  return [
+    'local',
+    'local-lvm',
+    'local-zfs',
+    ...own[config.storage.primary],
+    mainStorageId(config),
+    ...pbs,
+  ];
 }
 
 /** Why a kind cannot be added (or chosen for entry `index`), or null. */
@@ -173,9 +180,11 @@ const MAIN_ID: Record<ProjectConfig['storage']['primary'], string> = {
 
 /** The main storage's ID in Proxmox VE. */
 export const mainStorageId = ({ storage }: ProjectConfig): string =>
-  storage.primary === 'zfs-replication' && storage.zfs.place === 'own'
-    ? ZFS_POOL
-    : MAIN_ID[storage.primary];
+  storage.mainName?.primary === storage.primary
+    ? storage.mainName.id
+    : storage.primary === 'zfs-replication' && storage.zfs.place === 'own'
+      ? ZFS_POOL
+      : MAIN_ID[storage.primary];
 
 export function planStorages(config: ProjectConfig): PlanStorage[] {
   const s = config.storage;

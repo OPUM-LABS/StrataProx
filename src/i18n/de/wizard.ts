@@ -88,7 +88,7 @@ export const wizard: Translation<typeof en> = {
     newDescription: 'Zum Planen oder Offerieren von Hardware, die es noch nicht gibt.',
     existingLabel: 'Meine Server sind schon da',
     existingDescription:
-      'Zuerst jeden Server einlesen; der Wizard geht von dem aus, was installiert ist (Neuinstallationen, noch keine Gäste).',
+      'Zuerst jeden Server einlesen; der Wizard geht von dem aus, was installiert ist. Für Neuinstallationen; einen laufenden Cluster importierst du im Menü Projekte.',
   },
   inventory: {
     stepTitle: 'Deine Server einlesen',

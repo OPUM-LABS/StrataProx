@@ -414,8 +414,8 @@ export const guests: Translation<typeof en> = {
     problems: {
       name: (id) => `Gast ${id} hat denselben Namen.`,
       address: (ip, name) => `${name} nutzt die Adresse ${ip} schon.`,
-      storage: (id) => `Den Speicher ${id} gibt es im Plan nicht mehr.`,
-      network: (id) => `Das Netzwerk ${id} gibt es im Plan nicht mehr.`,
+      storage: (id) => `Den Speicher ${id} gibt es im Plan nicht.`,
+      network: (id) => `Das Netzwerk ${id} gibt es im Plan nicht.`,
     },
   },
   check: {

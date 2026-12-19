@@ -1,0 +1,283 @@
+import { describe, expect, it } from 'vitest';
+import { importCluster, type ImportLine } from '../src/engine/clusterImport.ts';
+import { collectorRoots } from '../src/engine/collector.ts';
+import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { compareServer, serverMarks } from '../src/engine/serverImport.ts';
+import { guestProblems } from '../src/engine/guestList.ts';
+import { createDefaultProject } from '../src/model/defaults.ts';
+import { mainStorageId } from '../src/model/extraStorage.ts';
+import { hostName } from '../src/model/naming.ts';
+import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
+import { fakeCluster, fakeServer, SERVERS, STORAGE_CFG, type Raw } from './clusterFixture.ts';
+import { runCollectorSandbox } from './collectorSandbox.ts';
+import { SCRIPT_TEST } from './helpers.ts';
+
+const run = (roots: Raw[]) => {
+  const r = importCluster(roots, createDefaultProject());
+  if (!r.ok) throw new Error(`${r.error} ${r.detail ?? ''}`);
+  return { ...r, config: r.project.config };
+};
+const of = (lines: ImportLine[], state: ImportLine['state']) =>
+  lines.filter((l) => l.state === state).map((l) => l.text);
+
+describe('import of a running cluster', () => {
+  it('takes over servers, names, addresses and options', () => {
+    const { config, project } = run(fakeCluster());
+    expect(config.meta).toMatchObject({ name: 'prod', mode: 'existing', running: true });
+    expect(config.install).toMatchObject({ done: true, timezone: 'Europe/Zurich' });
+    expect(config.cluster).toMatchObject({
+      deployment: 'cluster',
+      nodeCount: 3,
+      clusterName: 'prod',
+      haRequired: true,
+      qdevice: 'none',
+    });
+    expect([1, 2, 3].map((n) => hostName(config, n))).toEqual(['pve1', 'pve2', 'pve3']);
+    expect(config.network.addressing).toMatchObject({
+      gateway: '192.168.10.1',
+      dnsServer: '192.168.10.2',
+      domain: 'example.net',
+      firstHostId: 11,
+    });
+    expect(Object.keys(project.servers)).toEqual(['1', '2', '3']);
+  });
+
+  it('plans the networks and ports as they are', () => {
+    const { config } = run(fakeCluster());
+    const plan = planNetwork(config);
+    expect(plan.assignments.map((a) => `${a.role} ${a.link} ${a.vlan ?? '-'} ${a.subnet}`)).toEqual(
+      [
+        'management eno1 - 192.168.10.0/24',
+        'corosync0 eno2 - 192.168.20.0/24',
+        'corosync1 eno1 - 192.168.10.0/24',
+        'vm bond0 100 10.0.100.0/24',
+        'storage bond0 30 192.168.30.0/24',
+        'cephPublic bond0 30 192.168.30.0/24',
+        'migration bond0 30 192.168.30.0/24',
+      ],
+    );
+    expect(plan.links.find((l) => l.name === 'bond0')?.bondMode).toBe('802.3ad');
+    expect(config.network.jumboFramesStorage).toBe(true);
+  });
+
+  it('reads Ceph from its OSDs and keeps the real storage names', () => {
+    const { config } = run(fakeCluster());
+    expect(config.storage.ceph).toEqual({
+      osdsPerNode: 3,
+      osdSizeTb: 3.84,
+      media: 'nvme',
+      replicas: 3,
+      plannedDataTb: 2.3,
+    });
+    expect(mainStorageId(config)).toBe('ceph_vms');
+    // Another main storage gets the plan's own name again.
+    expect(
+      mainStorageId({ ...config, storage: { ...config.storage, primary: 'shared-file' } }),
+    ).toBe('nas-vm');
+    expect(config.storage.extra).toMatchObject([
+      { id: 'NAS_iso', kind: 'shared-file', content: ['iso', 'vztmpl'], addresses: ['192.168.30.50'] }, // prettier-ignore
+    ]);
+  });
+
+  it('shows a server with other disks, and one without any', () => {
+    const { config, lines } = run(
+      fakeCluster((s) => {
+        const nodes = s.storage.cephOsdTree.nodes;
+        nodes.find((n: Raw) => n.name === 'pve2').children = [3];
+        nodes.find((n: Raw) => n.name === 'pve3').children = [];
+      }),
+    );
+    expect(config.storage.ceph.nodes).toEqual({
+      '2': { osdsPerNode: 1, osdSizeTb: 3.84, media: 'nvme' },
+    });
+    expect(of(lines, 'unclear').join()).toContain('No Ceph disks: pve3');
+  });
+
+  it('takes over the backup server, its job and how long backups stay', () => {
+    const { config } = run(fakeCluster());
+    expect(config.backup).toMatchObject({
+      solution: 'pbs',
+      pbsAddress: '192.168.10.60',
+      encrypt: true,
+      schedule: '22:30',
+      repository: 'enterprise',
+      subscription: 'standard',
+      retention: { last: 0, daily: 7, weekly: 3, monthly: 0, yearly: 0 },
+    });
+  });
+
+  it('adds every guest with storage, network, address, start and HA; templates stay out', () => {
+    const { project, config } = run(fakeCluster());
+    expect(project.guests).toMatchObject([
+      { id: 100, name: 'web', storage: 'ceph_vms', network: 'vmbr0', onboot: true, ha: true },
+      { id: 101, address: '10.0.100.21/24', gateway: '10.0.100.1', device: 'pci', ha: false },
+      { id: 200, kind: 'container', memoryGb: 0.5, address: '10.0.200.5/24' },
+    ]);
+    const plan = planNetwork(config);
+    const problems = project.guests.map((g) => guestProblems(g, [], config, plan).length);
+    // Only the container in the second VLAN, which the plan does not have.
+    expect(problems).toEqual([0, 0, 1]);
+  });
+
+  it('says what it could not match and what nobody told', () => {
+    const { lines } = run(fakeCluster());
+    expect(of(lines, 'unclear')).toEqual([
+      'The guests use several networks (vmbr0 VLAN 100, vmbr0 VLAN 200). Without SDN the plan has only one; it shows vmbr0 VLAN 100. Guests in the others are marked in the list.',
+    ]);
+    expect(of(lines, 'missing')).toHaveLength(6);
+  });
+
+  it('agrees with the servers afterwards, and survives an export', () => {
+    const { project, config } = run(fakeCluster());
+    for (const [node, facts] of Object.entries(project.servers)) {
+      const report = compareServer(config, Number(node), facts, project.servers);
+      expect(report.lines.filter((l) => l.kind === 'change')).toEqual([]);
+      // Known to be in use: no word about fresh installs.
+      expect(report.lines.map((l) => l.text).join()).not.toContain('Import existing cluster');
+    }
+    const marks = Object.values(serverMarks(config, project.servers));
+    expect(marks.every((m) => m.state === 'from')).toBe(true);
+    const back = parseProjectFile(serializeProject(project));
+    expect(back.ok && back.project).toEqual(project);
+  });
+});
+
+describe('clusters that do not fit the plan', () => {
+  it('reads files of the older script and names what they lack', () => {
+    const { config, lines, project } = run(
+      fakeCluster((s) => {
+        for (const k of ['cephConf', 'cephPools', 'cephDf']) delete s.storage[k];
+        for (const k of ['haResources', 'jobs', 'datacenter']) delete s.cluster[k];
+        delete s.guestConfigs;
+      }),
+    );
+    expect(config.storage.ceph.osdsPerNode).toBe(3);
+    expect(project.guests).toHaveLength(3);
+    const missing = of(lines, 'missing').join('\n');
+    for (const part of ['networks of Ceph', 'The backup job', 'network of the guests', 'copies'])
+      expect(missing).toContain(part);
+  });
+
+  it('names a server the file does not have', () => {
+    const { config, lines, project } = run([fakeServer(SERVERS[0]!), fakeServer(SERVERS[2]!)]);
+    expect(config.cluster.nodeCount).toBe(3);
+    expect(Object.keys(project.servers)).toEqual(['1', '3']);
+    expect(of(lines, 'missing').join()).toContain('Not in the file: pve2');
+  });
+
+  it('points out addresses that do not count up', () => {
+    const { config, lines } = run(
+      fakeCluster((s, i) => {
+        if (i === 2) s.network.addresses[1].addr_info[0].local = '192.168.20.99';
+      }),
+    );
+    expect(config.network.addressing.firstHostId).toBe(11);
+    expect(of(lines, 'unclear').join()).toContain('pve3 has 192.168.20.99, not 192.168.20.13');
+  });
+
+  it('orders the servers by address when their names do not', () => {
+    const rename: Record<string, string> = { pve1: 'zeus', pve2: 'apollo', pve3: 'hera' };
+    const named = JSON.parse(
+      JSON.stringify(fakeCluster()).replace(/\bpve[123]\b/g, (m) => rename[m]!),
+    ) as Raw[];
+    const { config, lines } = run(named);
+    expect([1, 2, 3].map((n) => hostName(config, n))).toEqual(['zeus', 'apollo', 'hera']);
+    expect(of(lines, 'unclear').join()).not.toContain('counts addresses up');
+  });
+
+  it('takes one server with its own ZFS pool', () => {
+    const one = fakeServer(SERVERS[0]!);
+    one.cluster = { status: [{ type: 'node', name: 'pve1' }], corosync: null, ha: null };
+    one.storage.storageCfg = 'zfspool: tank\n\tpool tank/vm\n\tcontent images,rootdir';
+    one.storage.zpoolList = 'tank\t7680000000000\t100\tONLINE';
+    one.storage.zpoolStatus =
+      '  pool: tank\n state: ONLINE\nconfig:\n\n\tNAME STATE\n\ttank ONLINE\n\t  mirror-0 ONLINE\n\t    nvme-a ONLINE\n\t    nvme-b ONLINE\n\t  mirror-1 ONLINE\n\t    nvme-c ONLINE\n\t    nvme-d ONLINE\n\tlogs\n\t  nvme-e ONLINE\n\nerrors: No known data errors';
+    one.storage.cephStatus = null;
+    one.storage.cephOsdTree = null;
+    one.storage.cephConf = null;
+    const { config } = run([one]);
+    expect(config.cluster).toMatchObject({ deployment: 'standalone', nodeCount: 1 });
+    expect(config.storage.primary).toBe('zfs-replication');
+    expect(config.storage.zfs).toMatchObject({
+      place: 'own',
+      layout: 'mirror',
+      disksPerNode: 4,
+      diskSizeTb: 3.84,
+      media: 'nvme',
+    });
+    expect(mainStorageId(config)).toBe('tank');
+  });
+
+  it('takes over an SDN zone', () => {
+    const { config, project } = run(
+      fakeCluster((s) => {
+        s.network.sdn =
+          '# /etc/pve/sdn/zones.cfg\nvlan: prod\n\tbridge vmbr0\n\tipam pve\n# /etc/pve/sdn/vnets.cfg\nvnet: web\n\tzone prod\n\talias Web (DMZ)\n\ttag 100\nvnet: db\n\tzone prod\n\ttag 110\n# /etc/pve/sdn/subnets.cfg\nsubnet: prod-10.0.100.0-24\n\tvnet web\n\tgateway 10.0.100.1';
+        s.guestConfigs = s.guestConfigs.replaceAll('bridge=vmbr0', 'bridge=web');
+      }),
+    );
+    expect(config.network.stack).toBe('sdn');
+    expect(config.network.sdn).toMatchObject({
+      zoneType: 'vlan',
+      zoneId: 'prod',
+      vnets: [
+        { id: 'web', alias: 'Web (DMZ)', tag: 100, subnet: '10.0.100.0/24', gateway: '10.0.100.1' },
+        { id: 'db', tag: 110, subnet: '' },
+      ],
+    });
+    expect(project.guests[0]!.network).toBe('web');
+  });
+
+  it('takes the storage most guests are on, and a SAN over Fibre Channel', () => {
+    const { config, lines } = run(
+      fakeCluster((s) => {
+        s.storage.storageCfg = `${STORAGE_CFG}\n\nlvm: san1\n\tvgname vg-san\n\tshared 1\n\tcontent images,rootdir`;
+        s.storage.disks.blockdevices.push({ name: 'sdx', size: 8e12, tran: 'fc', type: 'disk' });
+        s.guestConfigs = s.guestConfigs.replaceAll('ceph_vms:', 'san1:');
+      }),
+    );
+    expect(config.storage).toMatchObject({ primary: 'shared-block', sharedBlockProtocol: 'fc' });
+    expect(mainStorageId(config)).toBe('san1');
+    expect(config.storage.extra.map((e) => e.id)).toEqual(['ceph_vms', 'NAS_iso']);
+    expect(config.storage.ceph.osdsPerNode).toBe(3);
+    expect(of(lines, 'missing').join()).toContain('usable capacity');
+  });
+
+  it('reads a QDevice', () => {
+    const { config } = run(
+      fakeCluster((s) => {
+        s.cluster.corosync = s.cluster.corosync.replace(
+          'provider: corosync_votequorum',
+          'provider: corosync_votequorum\n  device {\n    model: net\n    net {\n      host: 192.168.10.5\n    }\n  }',
+        );
+      }),
+    );
+    expect(config.cluster).toMatchObject({ qdevice: 'available', qdeviceAddress: '192.168.10.5' });
+  });
+
+  it('refuses servers of different clusters and empty files', () => {
+    const other = fakeServer({ ...SERVERS[0]!, host: 'other1' });
+    other.cluster.status[0].name = 'test';
+    const base = createDefaultProject();
+    expect(importCluster([...fakeCluster(), other], base)).toEqual({ ok: false, error: 'mixed' });
+    expect(importCluster([], base)).toEqual({ ok: false, error: 'none' });
+  });
+});
+
+describe('the collector for the import', SCRIPT_TEST, () => {
+  it('reads the cluster’s setup without its secrets', () => {
+    const text = runCollectorSandbox(['--cluster', '--stdout'], { cluster: true });
+    for (const secret of ['S3cret', 'cipassword', 'sshkeys', 'api-token', 'description'])
+      expect(text).not.toContain(secret);
+    const roots = collectorRoots(text);
+    expect(roots).toHaveLength(2);
+    const { config, project } = run(roots);
+    expect(config.cluster).toMatchObject({ clusterName: 'lab', nodeCount: 3, haRequired: true });
+    expect(config.backup.schedule).toBe('21:30');
+    expect(config.network.sdn.vnets.map((v) => v.id)).toEqual(['web']);
+    expect(project.guests).toMatchObject([
+      // The snapshot below has another network and storage.
+      { id: 100, name: 'web', storage: 'local-zfs', network: 'web', onboot: true, ha: true },
+    ]);
+  });
+});

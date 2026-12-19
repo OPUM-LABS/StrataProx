@@ -103,6 +103,22 @@ export function runCollectorSandbox(
       'etc/apt/sources.list.d/pve-enterprise.list',
       'deb https://enterprise.proxmox.com/debian/pve bookworm pve-enterprise\n',
     );
+    if (cluster) {
+      put(
+        'etc/pve/nodes/pve1/qemu-server/100.conf',
+        'description: S3cret note\ncipassword: S3cret\nsshkeys: S3cret\nnet0: virtio=AA:00:00:00:00:01,bridge=web\nonboot: 1\nscsi0: local-zfs:vm-100-disk-0,size=32G\n\n[before-update]\nnet0: virtio=AA:00:00:00:00:01,bridge=old\nscsi0: old:vm-100-disk-0\n',
+      );
+      put('etc/pve/ha/resources.cfg', 'vm: 100\n\tcomment S3cret\n');
+      put(
+        'etc/pve/jobs.cfg',
+        'vzdump: backup-1\n\tcomment S3cret\n\tschedule 21:30\n\tall 1\n\tenabled 1\n\tstorage backup\n',
+      );
+      put('etc/pve/datacenter.cfg', 'http_proxy: http://u:S3cret@proxy:3128\nkeyboard: de\n');
+      put('etc/pve/sdn/zones.cfg', 'vlan: lab\n\tbridge vmbr0\n');
+      put('etc/pve/sdn/vnets.cfg', 'vnet: web\n\tzone lab\n\ttag 50\n');
+      put('etc/pve/sdn/ipams.cfg', 'netbox: nb\n\ttoken api-token\n');
+      put('etc/pve/sdn/dns.cfg', 'powerdns: dns\n\tkey api-token\n');
+    }
     mkdirSync(join(root, 'root'), { recursive: true });
 
     // ---------------------------------------------------------------- stubs
@@ -205,7 +221,10 @@ esac`,
     else
       echo '[{"type":"node","name":"pve1","ip":"10.10.10.11","local":1,"online":1}]'
     fi ;;
-  /cluster/resources) echo '[]' ;;
+  /cluster/resources)
+    if [ -n "\${STRATAPROX_FAKE_CLUSTER:-}" ]; then
+      echo '[{"vmid":100,"type":"qemu","name":"web","node":"pve1","status":"running","maxcpu":2,"maxmem":4294967296,"maxdisk":34359738368}]'
+    else echo '[]'; fi ;;
   /nodes/*/storage) echo '[{"storage":"local","type":"dir","active":1},{"storage":"backup","type":"pbs","active":1}]' ;;
 esac`,
     );

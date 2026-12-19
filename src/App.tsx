@@ -6,6 +6,7 @@ import { AppFooter } from './components/layout/AppFooter.tsx';
 import { ChangeRail } from './components/layout/ChangeRail.tsx';
 import { TopBar, type ImportOutcome } from './components/layout/TopBar.tsx';
 import { ChangeView } from './components/change/ChangeView.tsx';
+import { ImportClusterView } from './components/import/ImportClusterView.tsx';
 import { CompareView } from './components/compare/CompareView.tsx';
 import { OpenShared } from './components/layout/OpenShared.tsx';
 import { OutputView } from './components/output/OutputView.tsx';
@@ -29,7 +30,8 @@ import { useRoute, type WizardStep } from './lib/hashNav.ts';
 import { usePrintMode } from './lib/printing.ts';
 import { STORAGE_PREFIX } from './lib/appInfo.ts';
 import type { Sample } from './model/samples.ts';
-import { projectLibrary } from './store/projectLibrary.ts';
+import type { ProjectData } from './model/schema.ts';
+import { projectLibrary, type LibraryResult } from './store/projectLibrary.ts';
 import { BACKUP_KEY, projectStore, useProject } from './store/projectStore.ts';
 
 const WELCOME_KEY = `${STORAGE_PREFIX}:welcome`;
@@ -64,17 +66,23 @@ export default function App() {
     localStorage.setItem(WELCOME_KEY, 'dismissed');
     setWelcomeDismissed(true);
   };
-  const pickSample = (sample: Sample) => {
-    // An untouched project is simply replaced; otherwise the sample becomes a project of its
-    // own and the open one stays in the list.
-    if (pristine) projectStore.getState().loadProject(sample.build());
+  /**
+   * An untouched project is simply replaced; otherwise the new one becomes a project of its
+   * own and the open one stays in the list.
+   */
+  const openNew = (project: ProjectData): LibraryResult => {
+    if (pristine) projectStore.getState().loadProject(project);
     else {
-      const added = projectLibrary().add(sample.build());
+      const added = projectLibrary().add(project);
       setLibraryError(added.ok ? null : added.error);
-      if (!added.ok) return;
+      if (!added.ok) return added;
     }
-    setSamplesOpen(false);
     dismissWelcome();
+    return { ok: true };
+  };
+  const pickSample = (sample: Sample) => {
+    if (!openNew(sample.build()).ok) return;
+    setSamplesOpen(false);
     navigate({ view: 'wizard', step: 'cluster' });
   };
   const pickMode = (next: 'new' | 'existing') => {
@@ -95,7 +103,7 @@ export default function App() {
         : null;
   const StepComponent = step ? STEP_COMPONENTS[step] : null;
   // Pages without the step rail and the health sidebar.
-  const fullWidth = route.view === 'compare' || route.view === 'open';
+  const fullWidth = route.view === 'compare' || route.view === 'open' || route.view === 'import';
 
   return (
     <>
@@ -125,6 +133,7 @@ export default function App() {
           onOpenSamples={() => setSamplesOpen(true)}
           onLibraryResult={(r) => setLibraryError(r.ok ? null : r.error)}
           onCompare={() => navigate({ view: 'compare' })}
+          onImportCluster={() => navigate({ view: 'import' })}
           onPlanChange={() => navigate({ view: 'change' })}
         />
 
@@ -174,6 +183,9 @@ export default function App() {
                   </Button>
                   <Button onClick={() => pickMode('existing')}>
                     {t.wizard.mode.existingLabel}
+                  </Button>
+                  <Button onClick={() => navigate({ view: 'import' })}>
+                    {t.projects.importCluster.welcome}
                   </Button>
                 </span>
                 {t.app.welcome.before}{' '}
@@ -238,6 +250,7 @@ export default function App() {
               <OutputView
                 tab={route.tab}
                 onTabChange={(tab) => navigate({ view: 'output', tab })}
+                onPlanChange={() => navigate({ view: 'change' })}
               />
             ) : route.view === 'docs' ? (
               <DocsView />
@@ -256,6 +269,13 @@ export default function App() {
                   if (r.ok) navigate({ view: 'output', tab: 'overview' });
                 }}
                 onBack={() => navigate({ view: 'output', tab: 'overview' })}
+              />
+            ) : route.view === 'import' ? (
+              <ImportClusterView
+                onCreate={openNew}
+                onOpenWizard={() => navigate({ view: 'wizard', step: 'servers' })}
+                onOpenGuests={() => navigate({ view: 'guests' })}
+                onBack={() => navigate({ view: 'wizard', step: firstStep })}
               />
             ) : route.view === 'open' ? (
               <OpenShared

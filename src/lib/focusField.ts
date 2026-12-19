@@ -8,7 +8,7 @@ import { toHash, type WizardStep } from './hashNav.ts';
  * frames, so it also works in background tabs).
  */
 /** Fields of the server count question, which opens the Servers step for existing servers. */
-const SERVER_COUNT_FIELDS = new Set(['cluster.deployment', 'cluster.nodeCount']);
+const SERVER_COUNT_FIELDS = new Set(['cluster.deployment', 'cluster.nodeCount', 'cluster.qdevice']);
 
 /** The step that shows `field`: the server count moves to the Servers step for existing servers. */
 export function stepOfField(

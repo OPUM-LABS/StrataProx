@@ -26,18 +26,18 @@ export interface CollectedItem {
   parse: CollectorParse;
 }
 
-type Json = unknown;
-const obj = (v: Json): Record<string, Json> =>
+export type Json = unknown;
+export const obj = (v: Json): Record<string, Json> =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, Json>) : {};
-const arr = (v: Json): Json[] => (Array.isArray(v) ? v : []);
-const str = (v: Json): string =>
+export const arr = (v: Json): Json[] => (Array.isArray(v) ? v : []);
+export const str = (v: Json): string =>
   typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '';
-const num = (v: Json): number | null => {
+export const num = (v: Json): number | null => {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
   return Number.isFinite(n) ? n : null;
 };
 /** lsblk prints booleans as true/false (new) or "0"/"1" (old). */
-const flag = (v: Json): boolean => v === true || v === 1 || v === '1';
+export const flag = (v: Json): boolean => v === true || v === 1 || v === '1';
 
 /** Natural order: eno2 before eno10. */
 export const natural = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
@@ -81,6 +81,17 @@ export function readCollectorFile(text: string): CollectedItem[] {
   const items = [...read, ...failed];
   return items.length > 0 ? items : [{ host: '', parse: { ok: false, error: 'noNics' } }];
 }
+
+/** The raw data of every server in a file that could be read, for the cluster import. */
+export function collectorRoots(text: string): Record<string, Json>[] {
+  const r = readJson(text);
+  if (!('root' in r)) return [];
+  const all = r.root.strataprox === 'collector-bundle' ? arr(r.root.servers).map(obj) : [r.root];
+  return all.filter((root) => fromRoot(root).ok);
+}
+
+/** One server's facts from its raw data, already checked by `collectorRoots`. */
+export const factsOf = (root: Record<string, Json>): ServerFacts => toFacts(root);
 
 function fromRoot(root: Record<string, Json>): CollectorParse {
   if (root.strataprox !== 'collector') return { ok: false, error: 'notCollector' };

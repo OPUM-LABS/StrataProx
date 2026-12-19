@@ -2,6 +2,7 @@ import { bom } from './bom.ts';
 import { change } from './change.ts';
 import { firewall } from './firewall.ts';
 import { checklist } from './checklist.ts';
+import { clusterImport } from './clusterImport.ts';
 import { clusterScript } from './clusterScript.ts';
 import { pbsScript } from './pbsScript.ts';
 import { install } from './install.ts';
@@ -21,6 +22,7 @@ export const engine = {
   change,
   firewall,
   checklist,
+  clusterImport,
   clusterScript,
   pbsScript,
   install,

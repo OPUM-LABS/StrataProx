@@ -208,9 +208,12 @@ export function compareServer(
 
   // Situations this mode does not plan for, and settings to fix on the server first.
   if (!facts.virtualization) note(t.noVirtualization);
-  if (facts.guests.count > 0) note(t.guests(facts.guests.count));
-  if (facts.cluster) note(t.inCluster(facts.cluster.name, facts.cluster.nodes.length));
-  if (facts.ceph) note(t.cephConfigured);
+  // An imported cluster (v1.29) is known to be in use.
+  if (!config.meta.running) {
+    if (facts.guests.count > 0) note(t.guests(facts.guests.count));
+    if (facts.cluster) note(t.inCluster(facts.cluster.name, facts.cluster.nodes.length));
+    if (facts.ceph) note(t.cephConfigured);
+  }
 
   // Names
   const planned = hostName(config, node);
@@ -330,7 +333,8 @@ interface Tracked {
 }
 
 const layout = (c: ProjectConfig, node: number) => effectiveLayout(c, node);
-const freeDisks = (f: ServerFacts) => f.disks.some((d) => !d.used && d.transport !== 'usb');
+const freeDisks = (f: ServerFacts) =>
+  !f.ceph && f.disks.some((d) => !d.used && d.transport !== 'usb');
 
 const TRACKED: Tracked[] = [
   {

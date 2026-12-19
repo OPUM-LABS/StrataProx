@@ -22,7 +22,8 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { ProjectMenu } from './ProjectMenu.tsx';
 
 export type ImportOutcome = { ok: true; name: string } | { ok: false; errors: string[] };
-export type View = 'wizard' | 'output' | 'docs' | 'guests' | 'compare' | 'open' | 'change';
+export type View =
+  'wizard' | 'output' | 'docs' | 'guests' | 'compare' | 'import' | 'open' | 'change';
 
 interface TopBarProps {
   view: View;
@@ -31,6 +32,7 @@ interface TopBarProps {
   onOpenSamples: () => void;
   onLibraryResult: (result: LibraryResult) => void;
   onCompare: () => void;
+  onImportCluster: () => void;
   onPlanChange: () => void;
 }
 
@@ -43,6 +45,7 @@ export function TopBar({
   onOpenSamples,
   onLibraryResult,
   onCompare,
+  onImportCluster,
   onPlanChange,
 }: TopBarProps) {
   const name = useProject((s) => s.config.meta.name);
@@ -154,6 +157,7 @@ export function TopBar({
             onResult={onLibraryResult}
             onCompare={onCompare}
             onSamples={onOpenSamples}
+            onImportCluster={onImportCluster}
             onImport={() => fileInput.current?.click()}
             onExport={handleExport}
             onReset={handleReset}

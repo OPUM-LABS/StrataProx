@@ -73,6 +73,20 @@ files() {
   for p in "\${pats[@]}"; do for f in $ROOT$p; do [ -r "$f" ] && out+="# \${f#"$ROOT"}"$'\\n'"$(cat "$f")"$'\\n'; done; done
   if [ -n "$out" ]; then s "$out"; else echo null; fi
 }
+# only the lines of a file that match, so nothing secret can come along, or null
+only() {
+  [ -r "$ROOT$2" ] || { echo null; return; }
+  s "$(grep -E "$1" "$ROOT$2" 2>/dev/null)"
+}
+# every guest's hardware lines, without snapshots, notes, users, passwords and keys
+guest_configs() {
+  local f out=""
+  for f in "$ROOT"/etc/pve/nodes/*/qemu-server/*.conf "$ROOT"/etc/pve/nodes/*/lxc/*.conf; do
+    [ -r "$f" ] || continue
+    out+="# \${f#"$ROOT"}"$'\\n'"$(sed '/^\\[/,$d' "$f" | grep -E '^(net|ipconfig|ide|sata|scsi|virtio|mp|hostpci|usb)[0-9]+:|^(rootfs|onboot|ostype):')"$'\\n'
+  done
+  if [ -n "$out" ]; then s "$out"; else echo null; fi
+}
 # a command's text output as a JSON string, or null
 text() {
   have "$1" || { echo null; return; }
@@ -233,7 +247,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"interfaces":%s,"interfacesD":%s,' "$(file /etc/network/interfaces)" "$(files '/etc/network/interfaces.d/*')"
   printf '"resolv":%s,"hosts":%s,' "$(file /etc/resolv.conf)" "$(file /etc/hosts)"
   printf '"lldp":%s,' "$(json lldpctl -f json)"
-  printf '"sdn":%s' "$(files '/etc/pve/sdn/*.cfg')"
+  printf '"sdn":%s' "$(files '/etc/pve/sdn/zones.cfg /etc/pve/sdn/vnets.cfg /etc/pve/sdn/subnets.cfg /etc/pve/sdn/controllers.cfg')"
   printf '},'
   printf '"storage":{'
   printf '"disks":%s,' "$(json lsblk -J -b -o NAME,PATH,SIZE,ROTA,TRAN,TYPE,MODEL,SERIAL,VENDOR,WWN,FSTYPE,MOUNTPOINT,RM,HCTL)"
@@ -241,14 +255,20 @@ trap 'rm -f "$TMP"' EXIT
   printf '"vgs":%s,"pvs":%s,' "$(json vgs --reportformat json --units b)" "$(json pvs --reportformat json --units b)"
   printf '"storageCfg":%s,"pveStorage":%s,' "$(file /etc/pve/storage.cfg)" "$(json pvesh get /storage --output-format json)"
   printf '"multipath":%s,' "$(text multipath -ll)"
-  printf '"cephStatus":%s,"cephOsdTree":%s' "$(ceph_json -s)" "$(ceph_json osd tree)"
+  printf '"cephStatus":%s,"cephOsdTree":%s,' "$(ceph_json -s)" "$(ceph_json osd tree)"
+  printf '"cephConf":%s,' "$(only '^[[:space:]]*(public|cluster)[ _]network[[:space:]]*=' /etc/pve/ceph.conf)"
+  printf '"cephPools":%s,"cephDf":%s' "$(ceph_json osd pool ls detail)" "$(ceph_json df)"
   printf '},'
   printf '"cluster":{'
   printf '"status":%s,' "$(json pvesh get /cluster/status --output-format json)"
   printf '"corosync":%s,' "$(file /etc/pve/corosync.conf)"
-  printf '"ha":%s' "$(text ha-manager status)"
+  printf '"ha":%s,' "$(text ha-manager status)"
+  printf '"haResources":%s,' "$(only '^(vm|ct):' /etc/pve/ha/resources.cfg)"
+  printf '"jobs":%s,' "$(only '^[a-z]+:|^[[:space:]]+(schedule|storage|enabled|all|vmid|exclude|pool|prune-backups|mode)[[:space:]]' /etc/pve/jobs.cfg)"
+  printf '"datacenter":%s' "$(only '^migration:' /etc/pve/datacenter.cfg)"
   printf '},'
   printf '"guests":%s,' "$(json pvesh get /cluster/resources --type vm --output-format json)"
+  printf '"guestConfigs":%s,' "$(guest_configs)"
   printf '"operations":{'
   printf '"sources":%s,' "$(files '/etc/apt/sources.list /etc/apt/sources.list.d/*')"
   printf '"subscription":%s,' "$(text pvesubscription get)"

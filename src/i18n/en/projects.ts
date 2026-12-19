@@ -18,6 +18,63 @@ export const projects = {
   failed: 'The project could not be switched',
   failedBody: (reason: string) => `Nothing was changed. Reason: ${reason}`,
   imported: (name: string) => `“${name}” was added to your projects and opened.`,
+  /** A running cluster as a new project (PLAN.md v1.29). */
+  importCluster: {
+    menu: 'Import existing cluster…',
+    welcome: 'Import my running cluster',
+    title: 'Import an existing cluster',
+    intro:
+      'Turns a running Proxmox VE cluster, or a single server, into a new project: servers, networks, storage, backup and all guests. You see what was recognised before anything is created, and your open project stays as it is.',
+    back: 'Back',
+    step1: '1. Run the script on one server',
+    step1Text:
+      'Copy the script to any server of the cluster and run it there as root. It reads the other servers over SSH.',
+    scriptHint:
+      'It only reads and changes nothing. If you have a file from an earlier version of the script, run this one again: it reads more.',
+    run: 'On the server, as root',
+    privacy:
+      'The script writes one file to /root and prints its name. Copy that file to this computer. It holds names, addresses, MAC addresses and serial numbers, but no passwords or keys. It is read in your browser only; nothing is uploaded.',
+    step2: '2. Load the file',
+    step2Text: 'One file for the whole cluster, or one per server.',
+    loaded: (files: string) => `Loaded: ${files}`,
+    clear: 'Remove',
+    notRead: 'Not every server could be read',
+    failed: 'No project can be made from this',
+    errors: {
+      none: 'No server in these files could be read.',
+      mixed:
+        'These files come from different clusters, or from servers that are in no cluster together. A project holds one cluster or one single server: load them one after the other.',
+      tooMany: 'The cluster has more servers than a project can hold.',
+      invalid: 'A value in the file does not fit the project. Please report this line:',
+    },
+    step3: '3. Check and create the project',
+    todo: 'What was taken over',
+    counts: (found: number, unclear: number, missing: number) =>
+      `${found} recognised · ${unclear} unclear · ${missing} not known`,
+    create: (name: string) => `Create project “${name}”`,
+    createHint: 'You can change everything afterwards. Nothing is changed on your servers.',
+    check: 'Please check',
+    checkHint:
+      'A yellow triangle: your cluster differs from what the plan can show. A question mark: the servers do not tell.',
+    found: 'Recognised',
+    foundHint: 'Taken over as it is on the servers.',
+    areas: {
+      cluster: 'Cluster',
+      network: 'Network',
+      storage: 'Storage',
+      guests: 'Guests',
+      backup: 'Backup',
+    },
+    states: { found: 'Recognised', unclear: 'Unclear', missing: 'Not known' },
+    show: 'Show',
+    showLabel: (text: string) => `Show in the wizard: ${text}`,
+    created: (name: string) => `The project “${name}” was created and is open`,
+    createdText:
+      'Go through the open points below. “Show” leads to the field; your browser’s Back button brings you back here. The list is gone when you close or reload the page.',
+    toWizard: 'Open the wizard',
+    toGuests: 'Show the guests',
+    again: 'Import another cluster',
+  },
   share: {
     title: 'Share as a link',
     text: 'The whole project in one link, for a colleague or a ticket. The project travels in the link itself: nothing is uploaded, and whoever has the link can read it.',

@@ -412,8 +412,8 @@ export const guests = {
     problems: {
       name: (id: number) => `Guest ${id} has the same name.`,
       address: (ip: string, name: string) => `${name} already uses the address ${ip}.`,
-      storage: (id: string) => `The storage ${id} is no longer in the plan.`,
-      network: (id: string) => `The network ${id} is no longer in the plan.`,
+      storage: (id: string) => `The storage ${id} is not in the plan.`,
+      network: (id: string) => `The network ${id} is not in the plan.`,
     },
   },
   check: {
