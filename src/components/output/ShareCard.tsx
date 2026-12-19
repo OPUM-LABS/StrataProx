@@ -11,11 +11,13 @@ import { Toggle } from '../ui/Toggle.tsx';
 /** Links longer than this are cut by some chat tools and mail programs. */
 const SAFE_LENGTH = 2000;
 
-/** The project as a link (PLAN.md v1.5 item 7); server facts only when chosen. */
+/** The project as a link (PLAN.md v1.5 item 7); server facts and guests only when chosen. */
 export function ShareCard() {
   const state = useProject((s) => s);
   const hasServers = Object.keys(state.servers).length > 0;
   const [servers, setServers] = useState(false);
+  const hasGuests = state.guests.length > 0;
+  const [guests, setGuests] = useState(false);
   const [url, setUrl] = useState('');
   // The link last copied: a changed project makes a new link, no longer copied.
   const [copiedUrl, setCopiedUrl] = useState('');
@@ -27,13 +29,16 @@ export function ShareCard() {
 
   useEffect(() => {
     let current = true;
-    void encodeShare(pickProjectData(state), { servers: servers && hasServers }).then((payload) => {
+    void encodeShare(pickProjectData(state), {
+      servers: servers && hasServers,
+      guests: guests && hasGuests,
+    }).then((payload) => {
       if (current) setUrl(shareUrl(payload, window.location));
     });
     return () => {
       current = false;
     };
-  }, [state, servers, hasServers]);
+  }, [state, servers, hasServers, guests, hasGuests]);
 
   return (
     <FormSection id="plan-share" title={s.title} description={s.text}>
@@ -70,6 +75,14 @@ export function ShareCard() {
           description={s.includeServersDescription}
           checked={servers}
           onChange={setServers}
+        />
+      )}
+      {hasGuests && (
+        <Toggle
+          label={s.includeGuests}
+          description={s.includeGuestsDescription}
+          checked={guests}
+          onChange={setGuests}
         />
       )}
     </FormSection>

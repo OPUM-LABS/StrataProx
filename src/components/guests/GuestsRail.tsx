@@ -10,6 +10,7 @@ export function GuestsRail() {
       items={[
         { id: 'guests-decide', title: t.decide.title },
         { id: 'guests-builder', title: t.builder.title },
+        { id: 'guests-list', title: t.list.title },
         { id: 'guests-vm', title: t.guide.vm.title },
         { id: 'guests-windows', title: t.guide.windows.title },
         { id: 'guests-container', title: t.guide.container.title },

@@ -250,7 +250,7 @@ export const guests: Translation<typeof en> = {
     title: 'Einen Gast anlegen',
     question: 'Was möchtest du anlegen?',
     intro:
-      'Führe die Befehle auf einem der Server aus. Deine Angaben hier werden nicht im Projekt gespeichert.',
+      'Führe die Befehle auf einem der Server aus. Nimm den Gast ins Projekt auf, dann findest du ihn in der Liste weiter unten und in der Dokumentation wieder.',
     kinds: {
       linux: { label: 'Linux-VM', description: 'Von einem Installations-ISO.' },
       cloud: {
@@ -263,6 +263,9 @@ export const guests: Translation<typeof en> = {
     fields: {
       id: 'Nummer (ID)',
       name: 'Name',
+      purpose: 'Zweck',
+      pool: 'Pool',
+      poolHint: 'Optional: für Berechtigungen oder Backup-Jobs einer Gruppe.',
       cores: 'Kerne',
       memory: 'RAM (GB)',
       disk: 'Disk (GB)',
@@ -277,6 +280,14 @@ export const guests: Translation<typeof en> = {
       folderNested: 'Darunter sind weitere Dateisysteme eingehängt (z. B. TrueNAS-Datasets)',
       onboot: 'Beim Booten starten',
       ha: 'Bei einem Ausfall auf einem anderen Server neu starten (HA)',
+    },
+    save: {
+      add: 'Ins Projekt aufnehmen',
+      update: 'Änderungen speichern',
+      another: 'Weiteren anlegen',
+      saved: 'Im Projekt gespeichert.',
+      unsaved: 'Änderungen noch nicht gespeichert.',
+      idTaken: (id, name) => `${name} in diesem Projekt hat schon die ID ${id}. Wähle eine andere.`,
     },
     folders: {
       title: 'Geteilte Ordner',
@@ -347,6 +358,36 @@ export const guests: Translation<typeof en> = {
         'Passthrough ist in diesem Plan nicht eingeschaltet. Schalte es im Schritt Backup & Betrieb ein, dann bereitet das Server-Skript die Server vor.',
     },
   },
+  list: {
+    title: 'Gäste dieses Projekts',
+    intro: (tag) =>
+      `Was du ins Projekt aufgenommen hast. Die Befehle geben jedem Gast den Tag „${tag}“, so findest du ihn auch in der Oberfläche von Proxmox VE.`,
+    empty: 'Noch keine Gäste. Fülle „Einen Gast anlegen“ aus und wähle „Ins Projekt aufnehmen“.',
+    system: {
+      linux: 'Linux-VM',
+      cloud: 'Linux-VM',
+      windows: 'Windows-VM',
+      container: 'Container',
+      vm: 'VM',
+    },
+    size: (cores, memory, disk) =>
+      `${cores} ${cores === 1 ? 'Kern' : 'Kerne'} · ${memory} GB RAM · ${disk} GB Disk`,
+    total: (count) => `${count} ${count === 1 ? 'Gast' : 'Gäste'}`,
+    planned: (vcpu, memory) =>
+      `Im Assistenten geplant: ${[vcpu ? `${vcpu} Kerne` : '', memory ? `${memory} GB RAM` : ''].filter(Boolean).join(' · ')}.`,
+    edit: (name) => `${name} bearbeiten`,
+    copy: (name) => `${name} kopieren`,
+    remove: (name) => `${name} entfernen`,
+    removeConfirm: (name) =>
+      `„${name}“ aus dem Projekt entfernen? Der Gast auf den Servern bleibt, wie er ist.`,
+    adopted: 'Von einem Server übernommen. Bearbeite ihn, um Fehlendes zu ergänzen.',
+    problems: {
+      name: (id) => `Gast ${id} hat denselben Namen.`,
+      address: (ip, name) => `${name} nutzt die Adresse ${ip} schon.`,
+      storage: (id) => `Den Speicher ${id} gibt es im Plan nicht mehr.`,
+      network: (id) => `Das Netzwerk ${id} gibt es im Plan nicht mehr.`,
+    },
+  },
   comments: {
     onHost: 'auf dem Host',
     folderThere: 'der Ordner muss eingehängt sein',
@@ -356,6 +397,7 @@ export const guests: Translation<typeof en> = {
     isoList: 'Namen der ISO-Dateien',
     templateOnce: 'einmal: die Vorlage',
     perVm: 'für jede VM',
+    poolOnce: 'der Pool, falls es ihn noch nicht gibt',
     template: 'neuste Debian-Vorlage',
     enter: 'eine root-Shell im Container',
     ha: 'ab jetzt überwacht HA den Gast',

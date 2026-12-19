@@ -1,5 +1,6 @@
 import { withDeviceAddresses, type DeviceRef } from '../engine/addressPlan.ts';
 import { applyServer } from '../engine/serverImport.ts';
+import type { Guest } from '../model/guests.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { useStore } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
@@ -84,6 +85,9 @@ export interface ProjectState extends ProjectData {
   storeServer: (node: number, facts: ServerFacts) => void;
   /** Forgets the collected facts of server `node` (the plan stays as it is). */
   forgetServer: (node: number) => void;
+  /** Adds a guest, or puts it in the place of guest `replaces`; the list stays in ID order. */
+  saveGuest: (guest: Guest, replaces?: number) => void;
+  removeGuest: (id: number) => void;
   /** Gives node `node` (1-based) its own OSD layout, or `null` to use the default again. */
   setCephNode: (node: number, layout: OsdLayout | null) => void;
   updateBackup: (patch: Partial<Omit<Config['backup'], 'features'>>) => void;
@@ -133,6 +137,7 @@ export function pickProjectData(state: ProjectData): ProjectData {
     riskAcceptances: state.riskAcceptances,
     checklistState: state.checklistState,
     servers: state.servers,
+    guests: state.guests,
     ...(state.change ? { change: state.change } : {}),
   };
 }
@@ -398,6 +403,19 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               delete servers[String(node)];
               return { servers };
             }),
+          saveGuest: (guest, replaces) => {
+            set((s) => ({
+              guests: [
+                ...s.guests.filter((g) => g.id !== guest.id && g.id !== replaces),
+                guest,
+              ].sort((a, b) => a.id - b.id),
+            }));
+            setConfig((c) => c);
+          },
+          removeGuest: (id) => {
+            set((s) => ({ guests: s.guests.filter((g) => g.id !== id) }));
+            setConfig((c) => c);
+          },
           startChange: (name, repair) =>
             set((s) =>
               s.change
@@ -444,6 +462,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               riskAcceptances: structuredClone(s.riskAcceptances),
               checklistState: withoutChangeTicks(s.checklistState),
               servers: structuredClone(s.servers),
+              guests: structuredClone(s.guests),
             };
             set({ change: undefined, checklistState: withoutChangeTicks(s.checklistState) });
             return before;

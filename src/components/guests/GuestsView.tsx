@@ -12,19 +12,21 @@ import {
   guestGuide,
   guideApplies,
   MAPPING_DOC,
-  type GuestKind,
   type GuestNeed,
   type GuideSection,
 } from '../../engine/guestGuide.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { setFolded } from '../../lib/sections.ts';
-import { useProject } from '../../store/projectStore.ts';
+import type { Guest, GuestKind } from '../../model/guests.ts';
+import { goToSection, setFolded } from '../../lib/sections.ts';
+import { projectStore, useProject } from '../../store/projectStore.ts';
 import { Commands } from '../ui/Commands.tsx';
 import { FoldAll } from '../ui/FoldAll.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
-import { GuestBuilder } from './GuestBuilder.tsx';
+import { freeGuestName, newGuest, nextGuestId } from '../../engine/guestList.ts';
+import { GuestBuilder, type GuestStart } from './GuestBuilder.tsx';
+import { GuestList } from './GuestList.tsx';
 
 /** “VMs & containers” (PLAN.md v1.26): what to choose, why, and the commands for a new guest. */
 export function GuestsView() {
@@ -42,6 +44,26 @@ export function GuestsView() {
       null,
     );
   };
+  // A new key starts the form afresh with another guest.
+  const [form, setForm] = useState<GuestStart & { key: number }>(() => ({
+    key: 0,
+    guest: newGuest('linux', projectStore.getState().guests),
+    saved: null,
+  }));
+  const open = (guest: Guest, saved: number | null) => {
+    setForm((f) => ({ key: f.key + 1, guest, saved }));
+    if (guest.kind !== kind) pickKind(guest.kind);
+    goToSection('guests-builder');
+  };
+  const copy = (guest: Guest) => {
+    const { guests } = projectStore.getState();
+    const id = nextGuestId(
+      guests.map((g) => g.id),
+      guest.kind,
+    );
+    // Two guests cannot have the same address.
+    open({ ...guest, id, name: freeGuestName(guest.name, guests), address: '', gateway: '' }, null);
+  };
   const part = (id: GuideSection['id']) => (
     <Guide section={guide.find((s) => s.id === id)!} startsFolded={!guideApplies(id, kind)} />
   );
@@ -54,7 +76,13 @@ export function GuestsView() {
       </header>
       <FoldAll />
       <Decide />
-      <GuestBuilder onKind={pickKind} />
+      <GuestBuilder
+        key={form.key}
+        start={form}
+        onKind={pickKind}
+        onNew={() => open(newGuest(kind, projectStore.getState().guests), null)}
+      />
+      <GuestList onEdit={(g) => open(g, g.id)} onCopy={copy} />
       {part('vm')}
       {part('windows')}
       {part('container')}

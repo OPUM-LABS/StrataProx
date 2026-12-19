@@ -142,5 +142,6 @@ export function createDefaultProject(now: Date = new Date()): ProjectData {
     riskAcceptances: {},
     checklistState: {},
     servers: {},
+    guests: [],
   };
 }

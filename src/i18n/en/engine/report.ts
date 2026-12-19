@@ -22,6 +22,7 @@ export const report = {
     security: 'Security concept',
     migration: 'Moving the existing VMs',
     windows: 'Windows Server licences',
+    guests: 'Virtual machines and containers',
     facts: 'Technical data',
     network: 'Network',
     addresses: 'IP addresses',
@@ -315,6 +316,35 @@ export const report = {
       'Every virtual machine is down while it moves. How long depends on its size; the test shows it.',
     back: 'Until the old environment is dismantled, there is a way back for each machine. What changed on the new servers in the meantime would then be lost.',
     vsan: 'The data is on VMware vSAN and must first be copied to another storage. That needs extra space and time.',
+  },
+
+  guests: {
+    intro: (count: number, cores: number, memory: string, disk: string) =>
+      `${count === 1 ? 'One virtual machine or container is' : `${count} virtual machines and containers are`} recorded, with ${cores} virtual cores, ${memory} of memory and ${disk} of disk space in total.`,
+    id: 'ID',
+    name: 'Name',
+    purpose: 'Purpose',
+    system: 'Type',
+    cores: 'Cores',
+    memory: 'Memory',
+    disk: 'Disk',
+    storage: 'Storage',
+    networkTitle: 'Network and operation',
+    network: 'Network',
+    address: 'IP address',
+    gateway: 'Gateway',
+    pool: 'Pool',
+    onboot: 'Starts at boot',
+    ha: 'High availability',
+    extrasTitle: 'Devices and shared folders',
+    device: 'Device of the host',
+    folders: 'Shared folders (host → guest)',
+    tag: (tag: string) =>
+      `Guests created with the commands of this plan carry the tag \`${tag}\` in Proxmox VE.`,
+    foldersNote: (names: string) =>
+      `Shared folders are not part of the backup of these guests and need one of their own: ${names}.`,
+    unknown: (names: string) =>
+      `Taken over from a server, so part of the details is not recorded (–): ${names}.`,
   },
 
   windows: {

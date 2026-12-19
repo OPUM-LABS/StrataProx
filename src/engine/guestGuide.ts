@@ -1,6 +1,13 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { planStorages, type PlanStorage } from '../model/extraStorage.ts';
+import {
+  GUEST_TAG,
+  type Guest,
+  type GuestDevice,
+  type GuestKind,
+  type SharedFolder,
+} from '../model/guests.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
@@ -228,9 +235,6 @@ export function guestGuide(
 
 // ------------------------------------------------------------------- devices
 
-export type GuestKind = 'linux' | 'cloud' | 'windows' | 'container';
-export const GUEST_KINDS: readonly GuestKind[] = ['linux', 'cloud', 'windows', 'container'];
-
 /** Whether a part of the guide matters for this kind of guest; the page folds the others. */
 export function guideApplies(section: GuideSectionId, kind: GuestKind): boolean {
   if (section === 'mistakes') return true;
@@ -238,8 +242,6 @@ export function guideApplies(section: GuideSectionId, kind: GuestKind): boolean 
   return section === 'windows' ? kind === 'windows' : kind !== 'container';
 }
 
-/** `igpu` and `nvidia` share the card with the host; `pci` gives a whole card to one VM. */
-export type GuestDevice = 'none' | 'igpu' | 'nvidia' | 'pci' | 'usb';
 export const devicesFor = (kind: GuestKind): readonly GuestDevice[] =>
   kind === 'container' ? ['none', 'igpu', 'nvidia', 'usb'] : ['none', 'pci', 'usb'];
 
@@ -253,14 +255,6 @@ export const VIRTIOFS_DOC = `${QM}#qm_virtiofs`;
 export const BIND_DOC = `${PCT}#_bind_mount_points`;
 export const MAPPING_DOC = `${QM}#resource_mapping`;
 
-/** A folder of the host in a VM (virtiofs) or a container (bind mount). */
-export interface SharedFolder {
-  /** On the host and in the guest. */
-  host: string;
-  guest: string;
-  /** Further file systems are mounted below it, e.g. the datasets of a TrueNAS share. */
-  nested: boolean;
-}
 export const DEFAULT_FOLDER: SharedFolder = {
   host: '/mnt/bindmounts/media',
   guest: '/mnt/media',
@@ -331,9 +325,6 @@ export function deviceCommands(
 }
 
 // ------------------------------------------------------------------- shared folders
-
-/** Proxmox VE has `virtiofs0` to `virtiofs9`. */
-export const MAX_FOLDERS = 10;
 
 /** Name of each folder's mapping, from the last part of its path; also its tag in the VM. */
 export function folderTags(folders: readonly SharedFolder[]): string[] {
@@ -411,24 +402,11 @@ export function folderCommands(
 
 // ------------------------------------------------------------------- the commands
 
-export interface GuestSpec {
-  kind: GuestKind;
-  id: number;
-  name: string;
-  cores: number;
-  memoryGb: number;
-  diskGb: number;
-  /** Storage ID and network ID; one no longer in the plan falls back to the first. */
-  storage: string;
-  network: string;
-  /** Address with prefix; '' = DHCP. Only cloud images and containers are told it. */
-  address: string;
-  gateway: string;
-  onboot: boolean;
-  ha: boolean;
-  device: GuestDevice;
-  folders: readonly SharedFolder[];
-}
+/**
+ * A storage or network that is no longer in the plan falls back to the first. `purpose` and
+ * `adopted` say nothing to the commands.
+ */
+export type GuestSpec = Omit<Guest, 'purpose' | 'adopted'>;
 
 export const GUEST_DEFAULTS: Record<
   GuestKind,
@@ -440,7 +418,7 @@ export const GUEST_DEFAULTS: Record<
   container: { id: 200, name: 'container', cores: 2, memoryGb: 1, diskGb: 8 },
 };
 
-const TEMPLATE_ID = 9000;
+export const TEMPLATE_ID = 9000;
 const CLOUD_IMAGE = 'debian-13-generic-amd64.qcow2';
 
 export interface GuestCommands {
@@ -477,7 +455,8 @@ export function guestCommands(
   const disk = `${thin(storage) ? 'discard=on,' : ''}iothread=1,ssd=1`;
   const nic = `--net0 virtio,bridge=${net.bridge}${tag},firewall=1`;
   const device = devicesFor(kind).includes(spec.device) ? spec.device : 'none';
-  const onboot = spec.onboot ? ['--onboot 1'] : [];
+  const marks = [`--tags ${GUEST_TAG}`, ...(spec.onboot ? ['--onboot 1'] : [])];
+  const pool = spec.pool ? ` --pool ${spec.pool}` : '';
   const command = (...parts: string[]) => parts.join(' \\\n  ');
   const iso = storageFor(config, 'iso');
   const out: string[] = [];
@@ -489,17 +468,23 @@ export function guestCommands(
   // A whole graphics card works best with UEFI and q35.
   const uefi = [`--machine q35 --bios ovmf --efidisk0 ${store}:1,efitype=4m,pre-enrolled-keys=1`];
 
+  if (spec.pool)
+    out.push(
+      `# ${c.poolOnce}`,
+      `pveum pool list --output-format json | grep -Eq '"poolid" ?: ?"${spec.pool.replaceAll('.', '[.]')}"' || pveum pool add ${spec.pool}`,
+      '',
+    );
   switch (kind) {
     case 'linux':
       out.push(
         `pvesm list ${iso} --content iso   # ${c.isoList}`,
         command(
-          `qm create ${id} --name ${name} --ostype l26`,
+          `qm create ${id} --name ${name}${pool} --ostype l26`,
           ...base,
           ...(device === 'pci' ? uefi : []),
           `--scsi0 ${store}:${spec.diskGb},${disk}`,
           `--ide2 '${iso}:iso/<LINUX-ISO>,media=cdrom' --boot 'order=scsi0;ide2'`,
-          ...onboot,
+          ...marks,
         ),
       );
       break;
@@ -507,14 +492,14 @@ export function guestCommands(
       out.push(
         `pvesm list ${iso} --content iso   # ${c.isoList}`,
         command(
-          `qm create ${id} --name ${name} --ostype win11`,
+          `qm create ${id} --name ${name}${pool} --ostype win11`,
           ...base,
           ...uefi,
           `--tpmstate0 ${store}:1,version=v2.0`,
           `--scsi0 ${store}:${spec.diskGb},${disk}`,
           `--ide0 '${iso}:iso/<VIRTIO-WIN-ISO>,media=cdrom'`,
           `--ide2 '${iso}:iso/<WINDOWS-ISO>,media=cdrom' --boot 'order=scsi0;ide2'`,
-          ...onboot,
+          ...marks,
         ),
       );
       break;
@@ -533,11 +518,11 @@ export function guestCommands(
         `qm template ${TEMPLATE_ID}`,
         '',
         `# ${c.perVm}`,
-        `qm clone ${TEMPLATE_ID} ${id} --name ${name} --full 1`,
+        `qm clone ${TEMPLATE_ID} ${id} --name ${name} --full 1${pool}`,
         command(
           `qm set ${id} --cores ${spec.cores} --memory ${memory}`,
           `--ciuser admin --sshkeys '<PUBLIC-KEY-FILE>' --ipconfig0 ${ip}`,
-          ...onboot,
+          ...marks,
         ),
         `qm disk resize ${id} scsi0 ${spec.diskGb}G`,
       );
@@ -551,12 +536,12 @@ export function guestCommands(
         `pveam download ${templates} "$TEMPLATE"`,
         '',
         command(
-          `pct create ${id} "${templates}:vztmpl/$TEMPLATE" --hostname ${name}`,
+          `pct create ${id} "${templates}:vztmpl/$TEMPLATE" --hostname ${name}${pool}`,
           '--unprivileged 1 --features nesting=1',
           `--cores ${spec.cores} --memory ${memory} --swap 512`,
           `--rootfs ${store}:${spec.diskGb}`,
           `--net0 name=eth0,bridge=${net.bridge}${tag},${ip},firewall=1`,
-          ...onboot,
+          ...marks,
         ),
         `pct start ${id}`,
       );

@@ -1,3 +1,4 @@
+import { GUEST_TAG, type Guest } from '../../model/guests.ts';
 import { hostName } from '../../model/naming.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { Locale } from '../../i18n/types.ts';
@@ -23,6 +24,8 @@ import {
 import { addressList, networkName } from '../addressPlan.ts';
 import { retentionSpan } from '../backupSize.ts';
 import { BOM_GROUPS, billOfMaterials } from '../billOfMaterials.ts';
+import { guestNetworks } from '../guestGuide.ts';
+import { guestSystem, guestTotals } from '../guestList.ts';
 import { cephCapacity, formatTb } from '../cephCapacity.ts';
 import { plannedDataTb, storageCapacity } from '../storageCapacity.ts';
 import { COLLECTOR_FILENAME } from '../collectorScript.ts';
@@ -70,6 +73,7 @@ const OVERVIEW: ReportChapter[] = [
   'security',
   'migration',
   'windows',
+  'guests',
   'risks',
   'parts',
   'costs',
@@ -208,6 +212,7 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
   security,
   migration,
   windows,
+  guests,
   handover,
   facts: ({ config, plan, locale }) =>
     // Prices have a chapter of their own, so that one switch decides about them.
@@ -509,6 +514,78 @@ function migration({ config, locale }: Context): Block[] {
     list([...t.steps]),
     text(t.downtime),
     text(t.back),
+  ];
+}
+
+/** The guests saved in the project; a customer sees what there is, not how it is connected. */
+function guests({ project, config, plan, locale, level }: Context): Block[] {
+  const saved = project.guests ?? [];
+  if (saved.length === 0) return [];
+  const M = MESSAGES[locale];
+  const t = M.engine.report.guests;
+  const gb = (x: number) => M.common.num(formatGb(x));
+  const system = (g: Guest) => M.guests.list.system[guestSystem(g)];
+  const total = guestTotals(saved);
+  const intro = text(t.intro(total.count, total.cores, gb(total.memoryGb), gb(total.diskGb)));
+  const size = (g: Guest) => [g.cores, gb(g.memoryGb), gb(g.diskGb)];
+  if (level === 'overview')
+    return [
+      intro,
+      table(
+        [t.name, t.purpose, t.system, t.cores, t.memory, t.disk],
+        saved.map((g) => [g.name, g.purpose, system(g), ...size(g)]),
+      ),
+    ];
+
+  const names = (list: readonly Guest[]) => list.map((g) => g.name).join(', ');
+  const networks = new Map(guestNetworks(config, plan).map((n) => [n.id, n.label]));
+  const yes = (g: Guest, v: boolean) =>
+    g.adopted ? '–' : v ? M.engine.report.yes : M.engine.report.no;
+  const pools = saved.some((g) => g.pool);
+  const address = (g: Guest) =>
+    g.address || (!g.adopted && (g.kind === 'container' || g.kind === 'cloud') ? 'DHCP' : '–');
+  const shared = saved.filter((g) => g.folders.length > 0);
+  const extras = saved.filter((g) => g.device !== 'none' || g.folders.length > 0);
+  const adopted = saved.filter((g) => g.adopted);
+  return [
+    intro,
+    table(
+      [t.id, t.name, t.purpose, t.system, t.cores, t.memory, t.disk, t.storage],
+      saved.map((g) => [g.id, g.name, g.purpose, system(g), ...size(g), g.storage || '–']),
+      true,
+    ),
+    heading(2, t.networkTitle),
+    table(
+      [t.name, t.network, t.address, t.gateway, t.onboot, t.ha, ...(pools ? [t.pool] : [])],
+      saved.map((g) => [
+        g.name,
+        networks.get(g.network) ?? (g.network || '–'),
+        address(g),
+        g.gateway || '–',
+        yes(g, g.onboot),
+        yes(g, g.ha),
+        ...(pools ? [g.pool || '–'] : []),
+      ]),
+      true,
+    ),
+    ...(extras.length > 0
+      ? [
+          heading(2, t.extrasTitle),
+          table(
+            [t.name, t.device, t.folders],
+            extras.map((g) => [
+              g.name,
+              g.device === 'none' ? '–' : M.guests.builder.device[g.device],
+              g.folders
+                .map((f) => (g.kind === 'windows' ? f.host : `${f.host} → ${f.guest}`))
+                .join(', ') || '–',
+            ]),
+          ),
+        ]
+      : []),
+    ...(shared.length > 0 ? [note(t.foldersNote(names(shared)))] : []),
+    ...(adopted.length > 0 ? [note(t.unknown(names(adopted)))] : []),
+    text(t.tag(GUEST_TAG)),
   ];
 }
 

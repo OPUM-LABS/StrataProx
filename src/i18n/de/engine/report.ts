@@ -19,6 +19,7 @@ export const report: Translation<typeof en> = {
     security: 'Sicherheitskonzept',
     migration: 'Umzug der bestehenden VMs',
     windows: 'Windows-Server-Lizenzen',
+    guests: 'Virtuelle Maschinen und Container',
     facts: 'Technische Daten',
     network: 'Netzwerk',
     addresses: 'IP-Adressen',
@@ -327,6 +328,35 @@ export const report: Translation<typeof en> = {
       'Jede virtuelle Maschine steht still, während sie umzieht. Wie lange, hängt von ihrer Grösse ab; der Test zeigt es.',
     back: 'Bis die alte Umgebung abgebaut ist, gibt es für jede Maschine einen Weg zurück. Was sich inzwischen auf den neuen Servern geändert hat, wäre dann verloren.',
     vsan: 'Die Daten liegen auf VMware vSAN und müssen zuerst auf einen anderen Speicher kopiert werden. Das braucht zusätzlich Platz und Zeit.',
+  },
+
+  guests: {
+    intro: (count, cores, memory, disk) =>
+      `${count === 1 ? 'Eine virtuelle Maschine oder ein Container ist' : `${count} virtuelle Maschinen und Container sind`} erfasst, zusammen mit ${cores} virtuellen Kernen, ${memory} RAM und ${disk} Speicherplatz.`,
+    id: 'ID',
+    name: 'Name',
+    purpose: 'Zweck',
+    system: 'Art',
+    cores: 'Kerne',
+    memory: 'RAM',
+    disk: 'Disk',
+    storage: 'Speicher',
+    networkTitle: 'Netzwerk und Betrieb',
+    network: 'Netzwerk',
+    address: 'IP-Adresse',
+    gateway: 'Gateway',
+    pool: 'Pool',
+    onboot: 'Startet beim Booten',
+    ha: 'Hochverfügbarkeit',
+    extrasTitle: 'Geräte und geteilte Ordner',
+    device: 'Gerät des Hosts',
+    folders: 'Geteilte Ordner (Host → Gast)',
+    tag: (tag) =>
+      `Gäste, die mit den Befehlen dieses Plans angelegt wurden, tragen in Proxmox VE den Tag \`${tag}\`.`,
+    foldersNote: (names) =>
+      `Geteilte Ordner sind nicht im Backup dieser Gäste und brauchen ein eigenes: ${names}.`,
+    unknown: (names) =>
+      `Von einem Server übernommen, deshalb ist ein Teil der Angaben nicht erfasst (–): ${names}.`,
   },
 
   windows: {

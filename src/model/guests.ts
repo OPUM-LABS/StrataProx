@@ -1,0 +1,105 @@
+import { z } from 'zod';
+
+/**
+ * The virtual machines and containers of a project (PLAN.md v1.27). They are kept next to the
+ * config, not in it: a change to the cluster that is cancelled must not take them away. Their
+ * names and paths end up in shell commands, so everything here is checked strictly.
+ */
+
+/** Marks every guest created with the app's commands. */
+export const GUEST_TAG = 'strataprox';
+export const MAX_GUESTS = 5000;
+/** Proxmox VE has `virtiofs0` to `virtiofs9`. */
+export const MAX_FOLDERS = 10;
+
+export const GUEST_KINDS = ['linux', 'cloud', 'windows', 'container'] as const;
+export type GuestKind = (typeof GUEST_KINDS)[number];
+/** `igpu` and `nvidia` share the card with the host; `pci` gives a whole card to one VM. */
+export const GUEST_DEVICES = ['none', 'igpu', 'nvidia', 'pci', 'usb'] as const;
+export type GuestDevice = (typeof GUEST_DEVICES)[number];
+
+// English messages: ValidatedInput translates them (i18n/de/common.ts).
+/** A DNS name, as Proxmox VE asks for; dots separate its parts. */
+export const GuestNameSchema = z
+  .string()
+  .max(63, { error: 'At most 63 characters' })
+  .regex(
+    /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*$/,
+    {
+      error: 'Use letters, digits and hyphens only',
+    },
+  );
+export const GuestAddressSchema = z.union([
+  z.cidrv4({ error: 'Enter an IPv4 address with prefix, e.g. 10.10.100.20/24' }),
+  z.literal(''),
+]);
+export const GuestGatewaySchema = z.union([
+  z.ipv4({ error: 'Enter an IPv4 address' }),
+  z.literal(''),
+]);
+export const GuestPoolSchema = z.union([
+  z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, {
+    error: 'Use letters, digits, dots, dashes or underscores, e.g. production',
+  }),
+  z.literal(''),
+]);
+export const GuestPurposeSchema = z.string().max(120, { error: 'At most 120 characters' });
+
+// One word per path part: the commands and the container's configuration split at spaces.
+const PATH = /^(?:\/[A-Za-z0-9_][A-Za-z0-9._-]*)+$/;
+const SYSTEM = /^\/(?:bin|boot|dev|etc|lib|lib64|proc|root|run|sbin|sys|usr|var)(?:\/|$)/;
+export const GuestPathSchema = z.string().max(255).regex(PATH, {
+  error: 'Enter a path without spaces, e.g. /mnt/media',
+});
+export const HostPathSchema = GuestPathSchema.refine((p) => !SYSTEM.test(p), {
+  error: 'Never share a system folder; use one of its own, e.g. /mnt/bindmounts/media',
+});
+
+/** A folder of the host in a VM (virtiofs) or a container (bind mount). */
+export const SharedFolderSchema = z.object({
+  /** On the host and in the guest. */
+  host: HostPathSchema,
+  guest: GuestPathSchema,
+  /** Further file systems are mounted below it, e.g. the datasets of a TrueNAS share. */
+  nested: z.boolean(),
+});
+export type SharedFolder = z.infer<typeof SharedFolderSchema>;
+
+const PlanId = z.string().max(64);
+export const GuestSchema = z.object({
+  kind: z.enum(GUEST_KINDS),
+  id: z.int().min(100).max(999_999_999),
+  name: GuestNameSchema,
+  /** What it is for, in the user's words; only the documents use it. */
+  purpose: GuestPurposeSchema.default(''),
+  cores: z.int().min(1).max(1024),
+  /** A container read from a server can have less than 1 GB. */
+  memoryGb: z.number().min(0.01).max(65_536),
+  diskGb: z.number().min(0).max(1_000_000),
+  /** Storage ID and network ID of the plan; '' = the first one. */
+  storage: PlanId,
+  network: PlanId,
+  /** Address with prefix; '' = DHCP. Only cloud images and containers are told it. */
+  address: GuestAddressSchema,
+  gateway: GuestGatewaySchema,
+  /** Resource pool in Proxmox VE; '' = none. */
+  pool: GuestPoolSchema.default(''),
+  onboot: z.boolean(),
+  ha: z.boolean(),
+  device: z.enum(GUEST_DEVICES),
+  folders: z.array(SharedFolderSchema).max(MAX_FOLDERS),
+  /**
+   * Taken over from a server: only its type, ID, name, size and pool are known, until
+   * someone completes it. `linux` then stands for any VM.
+   */
+  adopted: z.boolean().default(false),
+});
+export type Guest = z.infer<typeof GuestSchema>;
+
+/** The ID is what identifies a guest, so each one can be there only once. */
+export const GuestsSchema = z
+  .array(GuestSchema)
+  .max(MAX_GUESTS)
+  .refine((g) => new Set(g.map((x) => x.id)).size === g.length, {
+    error: 'Two guests have the same ID',
+  });

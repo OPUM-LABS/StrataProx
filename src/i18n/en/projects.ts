@@ -26,6 +26,9 @@ export const projects = {
     includeServers: 'Include the data read from the servers',
     includeServersDescription:
       'Serial numbers, MAC and IP addresses of your servers. Leave it off when the link leaves your team.',
+    includeGuests: 'Include the VMs and containers',
+    includeGuestsDescription:
+      'Names, IP addresses and shared folders of your guests. Leave it off when the link leaves your team.',
     length: (n: number) => `${n.toLocaleString('en')} characters`,
     long: 'Longer than about 2,000 characters: some chat tools and mail programs cut such links. Send the project file instead if it does not arrive whole.',
     link: 'Link',

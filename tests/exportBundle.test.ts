@@ -16,6 +16,7 @@ const project = (id: string): ProjectData => ({
   riskAcceptances: {},
   checklistState: {},
   servers: {},
+  guests: [],
 });
 
 describe('ZIP writer', () => {

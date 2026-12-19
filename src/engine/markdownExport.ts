@@ -25,7 +25,8 @@ import { checkCommand } from './verifyServers.ts';
 export type ExportProject = Pick<
   ProjectData,
   'config' | 'riskAcceptances' | 'checklistState' | 'servers'
->;
+> &
+  Partial<Pick<ProjectData, 'guests'>>;
 
 export interface MarkdownOptions {
   now?: Date;

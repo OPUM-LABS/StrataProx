@@ -29,6 +29,9 @@ export const projects: Translation<typeof en> = {
     includeServers: 'Von den Servern gelesene Daten mitgeben',
     includeServersDescription:
       'Seriennummern, MAC- und IP-Adressen deiner Server. Ausgeschaltet lassen, wenn der Link das Team verlässt.',
+    includeGuests: 'VMs und Container mitgeben',
+    includeGuestsDescription:
+      'Namen, IP-Adressen und geteilte Ordner deiner Gäste. Ausgeschaltet lassen, wenn der Link das Team verlässt.',
     length: (n) => `${n.toLocaleString('de-CH')} Zeichen`,
     long: 'Länger als etwa 2000 Zeichen: Manche Chat- und Mailprogramme schneiden solche Links ab. Kommt er nicht vollständig an, die Projektdatei schicken.',
     link: 'Link',

@@ -1,22 +1,31 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { z } from 'zod';
 import {
   DEFAULT_FOLDER,
   devicesFor,
-  GUEST_DEFAULTS,
-  GUEST_KINDS,
   guestCommands,
   guestNetworks,
   guestStorages,
-  type GuestKind,
-  type GuestSpec,
-  MAX_FOLDERS,
-  type SharedFolder,
 } from '../../engine/guestGuide.ts';
+import { guestProblems, newGuest } from '../../engine/guestList.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
+import {
+  GUEST_KINDS,
+  GuestAddressSchema,
+  GuestGatewaySchema,
+  GuestNameSchema,
+  GuestPathSchema,
+  GuestPoolSchema,
+  GuestPurposeSchema,
+  GuestSchema,
+  HostPathSchema,
+  MAX_FOLDERS,
+  type Guest,
+  type GuestKind,
+  type SharedFolder,
+} from '../../model/guests.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -29,69 +38,73 @@ import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 
-// English messages: ValidatedInput translates them (i18n/de/common.ts).
-const parseName = zodParser(
-  z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/, {
-    error: 'Use letters, digits and hyphens only',
-  }),
-);
-const parseAddress = zodParser(
-  z.union([
-    z.cidrv4({ error: 'Enter an IPv4 address with prefix, e.g. 10.10.100.20/24' }),
-    z.literal(''),
-  ]),
-);
-const parseGateway = zodParser(
-  z.union([z.ipv4({ error: 'Enter an IPv4 address' }), z.literal('')]),
-);
+const parseName = zodParser(GuestNameSchema);
+const parsePurpose = zodParser(GuestPurposeSchema);
+const parsePool = zodParser(GuestPoolSchema);
+const parseAddress = zodParser(GuestAddressSchema);
+const parseGateway = zodParser(GuestGatewaySchema);
+const parseHostPath = zodParser(HostPathSchema);
 
-// One word per path part: the commands and the container's configuration split at spaces.
-const PATH = /^(?:\/[A-Za-z0-9_][A-Za-z0-9._-]*)+$/;
-const SYSTEM = /^\/(?:bin|boot|dev|etc|lib|lib64|proc|root|run|sbin|sys|usr|var)(?:\/|$)/;
-const guestPath = z.string().regex(PATH, {
-  error: 'Enter a path without spaces, e.g. /mnt/media',
-});
-const parseHostPath = zodParser(
-  guestPath.refine((p) => !SYSTEM.test(p), {
-    error: 'Never share a system folder; use one of its own, e.g. /mnt/bindmounts/media',
-  }),
-);
+/** What the form starts with: a new guest, a copy, or a saved one to edit. */
+export interface GuestStart {
+  guest: Guest;
+  /** ID of the saved guest it edits; null = a new one. */
+  saved: number | null;
+}
 
-const empty: Pick<GuestSpec, 'storage' | 'network' | 'address' | 'gateway' | 'device'> = {
-  storage: '',
-  network: '',
-  address: '',
-  gateway: '',
-  device: 'none',
-};
-
-/** Commands for one new guest, on the plan's own storage and networks. */
-export function GuestBuilder({ onKind }: { onKind: (kind: GuestKind) => void }) {
+/** One guest on the plan's own storage and networks: its commands, and saving it. */
+export function GuestBuilder({
+  start,
+  onKind,
+  onNew,
+}: {
+  start: GuestStart;
+  onKind: (kind: GuestKind) => void;
+  onNew: () => void;
+}) {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
+  const guests = useProject((s) => s.guests);
+  const saveGuest = useProject((s) => s.saveGuest);
   const plan = useNetworkPlan();
   const locale = useLocale();
   const t = useT().guests;
   const b = t.builder;
   const f = b.fields;
-  const [spec, setSpec] = useState<Omit<GuestSpec, 'folders'>>({
-    kind: 'linux',
-    ...GUEST_DEFAULTS.linux,
-    ...empty,
-    onboot: true,
-    ha: false,
-  });
-  const [folders, setFolders] = useState<FolderEntry[]>([]);
+  const [spec, setSpec] = useState<Omit<Guest, 'folders'>>(start.guest);
+  const [folders, setFolders] = useState<FolderEntry[]>(() =>
+    start.guest.folders.map((x, key) => ({ ...x, key })),
+  );
+  const [savedId, setSavedId] = useState(start.saved);
+  // Removed from the list in the meantime: it is a new guest again.
+  const saved = guests.find((g) => g.id === savedId) ?? null;
+  const others = guests.filter((g) => g !== saved);
   const set = (patch: Partial<typeof spec>) => setSpec((s) => ({ ...s, ...patch }));
   const pickKind = (kind: GuestKind) => {
-    set({ kind, ...GUEST_DEFAULTS[kind], device: 'none' });
+    const { cores, memoryGb, diskGb, id, name } = newGuest(kind, guests);
+    set({ kind, device: 'none', cores, memoryGb, diskGb, ...(saved ? {} : { id, name }) });
     onKind(kind);
   };
 
   const storages = guestStorages(config, spec.kind === 'container');
   const networks = guestNetworks(config, plan);
   const addressed = spec.kind === 'container' || spec.kind === 'cloud';
-  const result = guestCommands({ ...spec, folders }, config, plan, servers, locale);
+  const pick = (options: readonly { id: string }[], id: string) =>
+    options.some((o) => o.id === id) ? id : (options[0]?.id ?? '');
+  const guest = GuestSchema.parse({
+    ...spec,
+    folders,
+    storage: pick(storages, spec.storage),
+    network: pick(networks, spec.network),
+    address: addressed ? spec.address : '',
+    gateway: addressed && spec.address ? spec.gateway : '',
+    ha: spec.ha && config.cluster.deployment === 'cluster',
+    adopted: false,
+  } satisfies Guest);
+  const result = guestCommands(guest, config, plan, servers, locale);
+  const idTaken = others.find((g) => g.id === guest.id);
+  const problems = guestProblems(guest, others, config, plan, locale);
+  const changed = JSON.stringify(guest) !== JSON.stringify(saved);
   const number = (
     key: 'id' | 'cores' | 'memoryGb' | 'diskGb',
     label: string,
@@ -119,7 +132,7 @@ export function GuestBuilder({ onKind }: { onKind: (kind: GuestKind) => void }) 
       {(id) => (
         <select
           id={id}
-          value={options.some((o) => o.id === spec[key]) ? spec[key] : options[0]?.id}
+          value={pick(options, spec[key])}
           onChange={(e) => set({ [key]: e.target.value })}
           className={`${inputClass} font-mono`}
         >
@@ -158,6 +171,28 @@ export function GuestBuilder({ onKind }: { onKind: (kind: GuestKind) => void }) 
           )}
         </Field>
         {number('id', f.id, 100, 999_999_999)}
+        <Field label={f.purpose}>
+          {(id) => (
+            <ValidatedInput
+              id={id}
+              value={spec.purpose}
+              parse={parsePurpose}
+              onCommit={(purpose) => set({ purpose })}
+            />
+          )}
+        </Field>
+        <Field label={f.pool} hint={f.poolHint}>
+          {(id, describedBy) => (
+            <ValidatedInput
+              id={id}
+              describedBy={describedBy}
+              mono
+              value={spec.pool}
+              parse={parsePool}
+              onCommit={(pool) => set({ pool })}
+            />
+          )}
+        </Field>
       </PanelRow>
       <PanelRow bare cols={2}>
         {number('cores', f.cores, 1, 128)}
@@ -210,9 +245,26 @@ export function GuestBuilder({ onKind }: { onKind: (kind: GuestKind) => void }) 
       {config.cluster.deployment === 'cluster' && (
         <Toggle label={f.ha} checked={spec.ha} onChange={(ha) => set({ ha })} />
       )}
-      {result.warnings.map((w) => (
+      {[...problems, ...result.warnings].map((w) => (
         <Banner key={w} tone="warning" title={w} />
       ))}
+      {idTaken && <Banner tone="error" title={b.save.idTaken(guest.id, idTaken.name)} />}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          variant="primary"
+          disabled={Boolean(idTaken) || !changed}
+          onClick={() => {
+            saveGuest(guest, saved?.id);
+            setSavedId(guest.id);
+          }}
+        >
+          {saved ? b.save.update : b.save.add}
+        </Button>
+        {saved && <Button onClick={onNew}>{b.save.another}</Button>}
+        <span role="status" className="text-sm text-slate-600 dark:text-slate-400">
+          {saved && (changed ? b.save.unsaved : b.save.saved)}
+        </span>
+      </div>
       <CodeBlock title={b.commands} code={result.code} />
       <div>
         <h3 className="text-sm font-semibold">{b.afterTitle}</h3>
@@ -261,9 +313,12 @@ function SharedFolders({
           onChange(folders.map((x) => (x.key === folder.key ? { ...x, ...p } : x)));
         // Two folders at one place would hide each other.
         const parseGuest = zodParser(
-          guestPath.refine((p) => !folders.some((x) => x.key !== folder.key && x.guest === p), {
-            error: 'Another folder already uses this path',
-          }),
+          GuestPathSchema.refine(
+            (p) => !folders.some((x) => x.key !== folder.key && x.guest === p),
+            {
+              error: 'Another folder already uses this path',
+            },
+          ),
         );
         return (
           <SubPanel

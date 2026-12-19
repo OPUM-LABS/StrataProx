@@ -727,7 +727,11 @@ Still by hand: SAN and NVMe-oF, metro arrays, the PVE 9 mesh fabric, Veeam, UPS,
 5. ✅ **Resource mappings** (asked 2026-12-19): USB sticks and shared folders (virtiofs) for VMs use a cluster-wide mapping, as whole cards already did. The warnings say what a mapping allows (start on another server, HA) and what it does not (live migration, except some NVIDIA cards, experimental).
 6. ✅ **Shared folder for a container** (asked 2026-12-19): a mount point with `shared=1,replicate=0` in a cluster, so it can migrate and replicate, or an `lxc.mount.entry` with `rbind` when further file systems are mounted below the folder (TrueNAS datasets), which a mount point leaves out. A guest can have several folders, next to a device (asked 2026-12-19).
 
-The entries of the command builder are not saved in the project.
+**v1.27: guests in the project** (asked and done 2026-12-19). The guests created with the app are kept, documented and traced. A tag marks them, because a guest can have several tags but only one pool; a pool is optional.
+
+1. ✅ **Saved guests**: “Create a guest” adds them to the project, with a list to edit, copy and remove them, free IDs, totals, and warnings about equal names and addresses or a storage or network that left the plan ([`guestList.ts`](src/engine/guestList.ts)). They are stored next to the config (`guests`), so a cancelled change keeps them, and are left out of share links unless asked.
+2. ✅ **Tag and pool**: every command sets the tag `strataprox`; with a pool, it is created first if it is missing.
+3. ✅ **Documentation**: a chapter “Virtual machines and containers”, short for the customer, with network, devices, shared folders and what the backup leaves out in the other two levels.
 
 ## Open ideas
 

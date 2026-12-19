@@ -15,6 +15,7 @@ function reportOf(project: ProjectData, locale: Locale): ReportResult {
     project.riskAcceptances,
     project.checklistState,
     project.servers,
+    project.guests,
     locale,
   ];
   if (!last || inputs.some((x, i) => x !== last!.inputs[i]))

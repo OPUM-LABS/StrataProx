@@ -248,7 +248,7 @@ export const guests = {
     title: 'Create a guest',
     question: 'What do you want to create?',
     intro:
-      'Run the commands on one of the servers. Your entries here are not saved in the project.',
+      'Run the commands on one of the servers. Add the guest to the project to find it again in the list below and in the documentation.',
     kinds: {
       linux: { label: 'Linux VM', description: 'From an installation ISO.' },
       cloud: {
@@ -261,6 +261,9 @@ export const guests = {
     fields: {
       id: 'Number (ID)',
       name: 'Name',
+      purpose: 'Purpose',
+      pool: 'Pool',
+      poolHint: 'Optional: for permissions or backup jobs of a group.',
       cores: 'Cores',
       memory: 'Memory (GB)',
       disk: 'Disk (GB)',
@@ -275,6 +278,15 @@ export const guests = {
       folderNested: 'Further file systems are mounted below it (e.g. TrueNAS datasets)',
       onboot: 'Start at boot',
       ha: 'Restart on another server if one fails (HA)',
+    },
+    save: {
+      add: 'Add to project',
+      update: 'Save changes',
+      another: 'Create another',
+      saved: 'Saved in the project.',
+      unsaved: 'Changes not saved yet.',
+      idTaken: (id: number, name: string) =>
+        `${name} in this project already has the ID ${id}. Choose another one.`,
     },
     folders: {
       title: 'Shared folders',
@@ -345,6 +357,36 @@ export const guests = {
         'Passthrough is not switched on in this plan. Switch it on in the Backup & Operations step, so the server script prepares the servers.',
     },
   },
+  list: {
+    title: 'Guests of this project',
+    intro: (tag: string) =>
+      `What you have added to the project. The commands give every guest the tag “${tag}”, so you find it in the Proxmox VE interface too.`,
+    empty: 'No guests yet. Fill in “Create a guest” and choose “Add to project”.',
+    system: {
+      linux: 'Linux VM',
+      cloud: 'Linux VM',
+      windows: 'Windows VM',
+      container: 'Container',
+      vm: 'VM',
+    },
+    size: (cores: number, memory: string, disk: string) =>
+      `${cores} ${cores === 1 ? 'core' : 'cores'} · ${memory} GB memory · ${disk} GB disk`,
+    total: (count: number) => `${count} ${count === 1 ? 'guest' : 'guests'}`,
+    planned: (vcpu: number, memory: string) =>
+      `Planned in the wizard: ${[vcpu ? `${vcpu} cores` : '', memory ? `${memory} GB memory` : ''].filter(Boolean).join(' · ')}.`,
+    edit: (name: string) => `Edit ${name}`,
+    copy: (name: string) => `Copy ${name}`,
+    remove: (name: string) => `Remove ${name}`,
+    removeConfirm: (name: string) =>
+      `Remove “${name}” from the project? The guest on the servers stays as it is.`,
+    adopted: 'Taken over from a server. Edit it to add what is missing.',
+    problems: {
+      name: (id: number) => `Guest ${id} has the same name.`,
+      address: (ip: string, name: string) => `${name} already uses the address ${ip}.`,
+      storage: (id: string) => `The storage ${id} is no longer in the plan.`,
+      network: (id: string) => `The network ${id} is no longer in the plan.`,
+    },
+  },
   comments: {
     onHost: 'on the host',
     folderThere: 'the folder must be mounted',
@@ -353,6 +395,7 @@ export const guests = {
     isoList: 'names of the ISO files',
     templateOnce: 'once: the template',
     perVm: 'for each VM',
+    poolOnce: 'the pool, if it is not there yet',
     template: 'newest Debian template',
     enter: 'a root shell in the container',
     ha: 'HA watches the guest from now on',

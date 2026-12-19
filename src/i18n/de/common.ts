@@ -112,6 +112,10 @@ export const common: Translation<typeof en> = {
 };
 
 const FIXED: Record<string, string> = {
+  'At most 63 characters': 'Höchstens 63 Zeichen',
+  'Use letters, digits, dots, dashes or underscores, e.g. production':
+    'Buchstaben, Ziffern, Punkte, Binde- oder Unterstriche verwenden, z. B. produktion',
+  'Two guests have the same ID': 'Zwei Gäste haben dieselbe ID',
   'A schedule like 21:00 or mon..fri 22:30': 'Ein Zeitplan wie 21:00 oder mon..fri 22:30',
   'User names: letters, digits, dots, dashes or underscores, e.g. alice':
     'Benutzernamen: Buchstaben, Ziffern, Punkte, Binde- oder Unterstriche, z. B. alice',

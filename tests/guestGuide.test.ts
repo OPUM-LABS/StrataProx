@@ -8,7 +8,6 @@ import {
   folderTags,
   devicesFor,
   GUEST_DEFAULTS,
-  GUEST_KINDS,
   guestCommands,
   guestGuide,
   guideApplies,
@@ -19,6 +18,7 @@ import {
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { LOCALES } from '../src/i18n/types.ts';
 import { parseHash, toHash } from '../src/lib/hashNav.ts';
+import { GUEST_KINDS } from '../src/model/guests.ts';
 import { PrimaryStorageSchema } from '../src/model/schema.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
 import { cleanConfig, nodes } from './helpers.ts';
@@ -34,6 +34,7 @@ const spec = (kind: GuestSpec['kind'], patch: Partial<GuestSpec> = {}): GuestSpe
   ha: false,
   device: 'none',
   folders: [],
+  pool: '',
   ...patch,
 });
 const build = (s: GuestSpec, config: ProjectConfig = cleanConfig(), locale?: 'en' | 'de') =>

@@ -1,0 +1,106 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import type { Guest, GuestKind } from '../model/guests.ts';
+import type { ProjectConfig } from '../model/schema.ts';
+import { addressList } from './addressPlan.ts';
+import { GUEST_DEFAULTS, guestNetworks, guestStorages, TEMPLATE_ID } from './guestGuide.ts';
+import type { NetworkPlan } from './networkGenerator.ts';
+
+/** The guests saved in the project (PLAN.md v1.27): free IDs, totals and what collides. Pure. */
+
+/** The first free ID, from 100 for VMs and 200 for containers. */
+export function nextGuestId(used: Iterable<number>, kind: GuestKind): number {
+  const taken = new Set([...used, TEMPLATE_ID]);
+  let id = GUEST_DEFAULTS[kind].id;
+  while (taken.has(id)) id++;
+  return id;
+}
+
+/** `name`, or `name-2`, `name-3`, … when another guest has it. */
+export function freeGuestName(name: string, guests: readonly Guest[]): string {
+  const taken = new Set(guests.map((g) => g.name));
+  if (!taken.has(name)) return name;
+  const base = name.replace(/-\d+$/, '').slice(0, 56).replace(/-+$/, '');
+  let n = 2;
+  while (taken.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}
+
+/** A new guest of this kind with the next free ID. */
+export function newGuest(kind: GuestKind, guests: readonly Guest[]): Guest {
+  const defaults = GUEST_DEFAULTS[kind];
+  return {
+    kind,
+    ...defaults,
+    id: nextGuestId(
+      guests.map((g) => g.id),
+      kind,
+    ),
+    name: freeGuestName(defaults.name, guests),
+    purpose: '',
+    storage: '',
+    network: '',
+    address: '',
+    gateway: '',
+    pool: '',
+    onboot: true,
+    ha: false,
+    device: 'none',
+    folders: [],
+    adopted: false,
+  };
+}
+
+export interface GuestTotals {
+  count: number;
+  cores: number;
+  memoryGb: number;
+  diskGb: number;
+}
+export function guestTotals(guests: readonly Guest[]): GuestTotals {
+  const sum = (key: 'cores' | 'memoryGb' | 'diskGb') =>
+    Math.round(guests.reduce((s, g) => s + g[key], 0) * 10) / 10;
+  return {
+    count: guests.length,
+    cores: sum('cores'),
+    memoryGb: sum('memoryGb'),
+    diskGb: sum('diskGb'),
+  };
+}
+
+/** The system of a guest; of a VM taken over from a server it is not known. */
+export const guestSystem = (g: Guest): GuestKind | 'vm' =>
+  g.adopted && g.kind !== 'container' ? 'vm' : g.kind;
+
+const ipOf = (address: string) => address.split('/')[0]!;
+
+/** What collides with other guests or no longer fits the plan. `others` are without `guest`. */
+export function guestProblems(
+  guest: Guest,
+  others: readonly Guest[],
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale = 'en',
+): string[] {
+  const t = MESSAGES[locale].guests.list.problems;
+  const out: string[] = [];
+  const name = guest.name.toLowerCase();
+  const sameName = others.find((g) => g.name.toLowerCase() === name);
+  if (sameName) out.push(t.name(sameName.id));
+  if (guest.address) {
+    const ip = ipOf(guest.address);
+    const sameIp = others.find((g) => ipOf(g.address) === ip);
+    if (sameIp) out.push(t.address(ip, sameIp.name));
+    const device = addressList(config, plan, locale).find(
+      (r) => r.address === ip && !r.suggested,
+    )?.device;
+    if (device) out.push(t.address(ip, device));
+  }
+  if (guest.storage) {
+    const storages = guestStorages(config, guest.kind === 'container');
+    if (!storages.some((s) => s.id === guest.storage)) out.push(t.storage(guest.storage));
+  }
+  if (guest.network && !guestNetworks(config, plan).some((n) => n.id === guest.network))
+    out.push(t.network(guest.network));
+  return out;
+}

@@ -16,7 +16,8 @@ import {
  * A project as a link (PLAN.md v1.5 item 7): the project file, compressed (deflate) and
  * base64url-encoded into the hash, `#/open/1.<data>`. The hash never reaches a server, so
  * nothing is sent anywhere; opening the link goes through the same migration and validation
- * as an import. Collected server facts (serial numbers, addresses) are left out unless asked.
+ * as an import. Collected server facts (serial numbers, addresses)
+ * and the guests (names, addresses) are left out unless asked.
  */
 
 const VERSION = '1';
@@ -49,12 +50,21 @@ function fromBase64Url(text: string): Uint8Array {
 /** The link data of `project` (what follows `#/open/`). */
 export async function encodeShare(
   project: ProjectData,
-  { servers = false, now = new Date() }: { servers?: boolean; now?: Date } = {},
+  {
+    servers = false,
+    guests = false,
+    now = new Date(),
+  }: { servers?: boolean; guests?: boolean; now?: Date } = {},
 ): Promise<string> {
-  const data = servers ? project : { ...project, servers: {} };
-  const file = JSON.parse(serializeProject(data, now)) as {
-    project: { config: Record<string, unknown> };
+  const data: ProjectData = {
+    ...project,
+    servers: servers ? project.servers : {},
+    guests: guests ? project.guests : [],
   };
+  const file = JSON.parse(serializeProject(data, now)) as {
+    project: { config: Record<string, unknown>; guests?: unknown };
+  };
+  if (data.guests.length === 0) delete file.project.guests;
   // Untouched settings come back as the schema's defaults; left out, the link stays short.
   const { config } = file.project;
   const untouched = {

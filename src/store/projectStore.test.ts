@@ -130,6 +130,7 @@ describe('project store', () => {
     expect(Object.keys(saved.state).sort()).toEqual([
       'checklistState',
       'config',
+      'guests',
       'riskAcceptances',
       'servers',
     ]);

@@ -1,0 +1,182 @@
+import { spawnSync } from 'node:child_process';
+import { describe, expect, it } from 'vitest';
+import { guestCommands } from '../src/engine/guestGuide.ts';
+import {
+  freeGuestName,
+  guestProblems,
+  guestTotals,
+  newGuest,
+  nextGuestId,
+} from '../src/engine/guestList.ts';
+import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { roleIp, allNodes } from '../src/engine/networkRenderer.ts';
+import { buildReport } from '../src/engine/report/build.ts';
+import { reportMarkdown } from '../src/engine/report/markdown.ts';
+import { decodeShare, encodeShare } from '../src/lib/shareLink.ts';
+import { GUEST_KINDS, GuestSchema, type Guest } from '../src/model/guests.ts';
+import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
+import { createDefaultProject } from '../src/model/defaults.ts';
+import { createProjectStore } from '../src/store/projectStore.ts';
+import { cleanConfig } from './helpers.ts';
+
+const config = cleanConfig();
+const plan = planNetwork(config);
+const guest = (patch: Partial<Guest> = {}): Guest => ({
+  ...newGuest(patch.kind ?? 'linux', []),
+  ...patch,
+});
+const problems = (g: Guest, others: Guest[] = []) => guestProblems(g, others, config, plan);
+const projectWith = (...guests: Guest[]) => ({ ...createDefaultProject(), config, guests });
+const memory = () => {
+  const data: Record<string, string> = {};
+  return {
+    getItem: (k: string) => data[k] ?? null,
+    setItem: (k: string, v: string) => void (data[k] = v),
+    removeItem: (k: string) => void delete data[k],
+  };
+};
+
+describe('guests of the project', () => {
+  it('suggests free IDs and names, and leaves the template its ID', () => {
+    expect(nextGuestId([], 'linux')).toBe(100);
+    expect(nextGuestId([100, 101, 103], 'windows')).toBe(102);
+    expect(nextGuestId([100], 'container')).toBe(200);
+    const upTo8999 = Array.from({ length: 8900 }, (_, i) => 100 + i);
+    expect(nextGuestId(upTo8999, 'linux')).toBe(9001);
+    const web = [guest({ name: 'web' }), guest({ name: 'web-2' })];
+    expect(freeGuestName('web', web)).toBe('web-3');
+    expect(freeGuestName('web-2', web)).toBe('web-3');
+    expect(freeGuestName('db', web)).toBe('db');
+  });
+
+  it('adds up what the guests need', () => {
+    expect(guestTotals([guest(), guest({ memoryGb: 0.5 })])).toEqual({
+      count: 2,
+      cores: 4,
+      memoryGb: 4.5,
+      diskGb: 64,
+    });
+  });
+
+  it('finds what collides or left the plan', () => {
+    expect(problems(guest(), [guest({ id: 101, name: 'db' })])).toEqual([]);
+    expect(problems(guest({ name: 'DB' }), [guest({ id: 101, name: 'db' })])).toHaveLength(1);
+    const at = (address: string, id = 100) =>
+      guest({ kind: 'container', name: `g${id}`, id, address });
+    expect(problems(at('10.9.9.9/24'), [at('10.9.9.9/16', 101)])).toHaveLength(1);
+    const server = roleIp(plan, 'management', allNodes(config)[0]!)!;
+    expect(problems(at(`${server}/24`))[0]).toContain(allNodes(config)[0]!.hostname);
+    expect(problems(guest({ storage: 'gone', network: 'gone' }))).toHaveLength(2);
+  });
+
+  it('saves, replaces and removes by ID, and keeps guests when a change is cancelled', () => {
+    const store = createProjectStore(memory());
+    const s = () => store.getState();
+    s().saveGuest(guest({ id: 105 }));
+    s().startChange('More RAM');
+    s().saveGuest(guest({ id: 101, name: 'db' }));
+    expect(s().guests.map((g) => g.id)).toEqual([101, 105]);
+    s().cancelChange();
+    expect(s().guests).toHaveLength(2);
+    s().saveGuest(guest({ id: 300 }), 105);
+    expect(s().guests.map((g) => g.id)).toEqual([101, 300]);
+    s().removeGuest(101);
+    expect(s().guests.map((g) => g.id)).toEqual([300]);
+  });
+});
+
+describe('stored guests', () => {
+  it('loads older files without guests, and refuses two with one ID', () => {
+    const file = JSON.parse(serializeProject(projectWith(guest())));
+    expect(parseProjectFile(JSON.stringify(file))).toMatchObject({ ok: true });
+    file.project.guests.push(file.project.guests[0]);
+    expect(parseProjectFile(JSON.stringify(file)).ok).toBe(false);
+    delete file.project.guests;
+    const old = parseProjectFile(JSON.stringify(file));
+    expect(old.ok && old.project.guests).toEqual([]);
+  });
+
+  it('refuses text that could change a command', () => {
+    const bad: Partial<Guest>[] = [
+      { name: 'a;reboot' },
+      { name: 'a b' },
+      { pool: '$(id)' },
+      { address: '10.0.0.1/24; id' },
+      { folders: [{ host: '/mnt/a b', guest: '/mnt/a', nested: false }] },
+      { folders: [{ host: '/etc/pve', guest: '/mnt/a', nested: false }] },
+    ];
+    for (const patch of bad) expect(GuestSchema.safeParse(guest(patch)).success).toBe(false);
+    expect(GuestSchema.safeParse(guest({ name: 'web.example.com', pool: 'prod' })).success).toBe(
+      true,
+    );
+  });
+
+  it('stays out of share links unless asked', async () => {
+    const p = projectWith(guest({ name: 'secret-vm' }));
+    const without = await decodeShare(await encodeShare(p));
+    expect(without.ok && without.project.guests).toEqual([]);
+    const full = await decodeShare(await encodeShare(p, { guests: true }));
+    expect(full.ok && full.project.guests).toEqual(p.guests);
+  });
+});
+
+describe('tag and pool in the commands', () => {
+  it('marks every kind once, and creates the pool only when it is missing', () => {
+    for (const kind of GUEST_KINDS) {
+      const { code } = guestCommands(guest({ kind }), config, plan);
+      expect(code.match(/--tags strataprox/g)).toHaveLength(1);
+      expect(code).not.toMatch(/ --pool |pveum/);
+      const pooled = guestCommands(guest({ kind, pool: 'prod.a' }), config, plan).code;
+      expect(pooled.match(/ --pool prod\.a/g)).toHaveLength(1);
+      expect(pooled).toContain('|| pveum pool add prod.a');
+    }
+  });
+
+  it('recognises an existing pool', () => {
+    const line = guestCommands(guest({ pool: 'prod' }), config, plan)
+      .code.split('\n')
+      .find((l) => l.startsWith('pveum'))!;
+    const run = (pools: string) =>
+      spawnSync('bash', [
+        '-c',
+        `pveum() { if [ "$2" = list ]; then echo '${pools}'; else echo added; fi; }; ${line}`,
+      ]).stdout.toString();
+    expect(run('[{"poolid":"prod"}]')).toBe('');
+    expect(run('[{"poolid":"prod2"}]')).toBe('added\n');
+  });
+});
+
+describe('guests in the documents', () => {
+  const doc = (level: 'overview' | 'full', locale: 'en' | 'de', ...guests: Guest[]) => {
+    const c = cleanConfig();
+    c.report = { ...c.report, level };
+    return buildReport({ ...projectWith(...guests), config: c }, { locale });
+  };
+  const full = [
+    guest({ name: 'web', purpose: 'Web shop', storage: 'x1' }),
+    guest({
+      kind: 'container',
+      id: 200,
+      name: 'media',
+      device: 'igpu',
+      address: '10.9.9.9/24',
+      folders: [{ host: '/mnt/bindmounts/media', guest: '/mnt/media', nested: false }],
+    }),
+    guest({ id: 300, name: 'old', adopted: true, storage: '', network: '' }),
+  ];
+
+  it('has the chapter only with guests', () => {
+    expect(doc('full', 'en').available).not.toContain('guests');
+    expect(doc('full', 'en', ...full).available).toContain('guests');
+  });
+
+  it('shows the customer no addresses, and the administrator everything', () => {
+    for (const locale of ['en', 'de'] as const) {
+      const simple = reportMarkdown(doc('overview', locale, ...full).report);
+      expect(simple).toContain('Web shop');
+      expect(simple).not.toContain('10.9.9.9');
+      const all = reportMarkdown(doc('full', locale, ...full).report);
+      for (const text of ['10.9.9.9/24', '/mnt/media', 'strataprox']) expect(all).toContain(text);
+    }
+  });
+});

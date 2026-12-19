@@ -1,3 +1,4 @@
+import { GuestsSchema } from './guests.ts';
 import { ServerFactsSchema } from './serverFacts.ts';
 import { z } from 'zod';
 
@@ -954,6 +955,7 @@ export const REPORT_CHAPTERS = [
   'security',
   'migration',
   'windows',
+  'guests',
   'facts',
   'network',
   'addresses',
@@ -1155,6 +1157,8 @@ export const ProjectDataSchema = z.preprocess(
     checklistState: z.record(z.string(), z.boolean()),
     /** Collector facts per server, keyed by node number (v1.4; defaults on load). */
     servers: z.record(NodeKeySchema, ServerFactsSchema).default(() => ({})),
+    /** Virtual machines and containers (v1.27; defaults on load). */
+    guests: GuestsSchema.default(() => []),
     /** An open change to the running cluster (v1.8; absent = none). */
     change: ChangeSchema.optional(),
   }),

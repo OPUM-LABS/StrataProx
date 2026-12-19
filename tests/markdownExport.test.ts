@@ -12,6 +12,7 @@ const project = (config = cleanConfig(), extra: Partial<ProjectData> = {}): Proj
   riskAcceptances: {},
   checklistState: {},
   servers: {},
+  guests: [],
   ...extra,
 });
 const headings = (md: string) => md.split('\n').filter((l) => /^## /.test(l));
