@@ -22,8 +22,9 @@ import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
-import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
+import { PanelRow } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { ReportDocument } from './ReportDocument.tsx';
 import { useReport } from './useReport.ts';
@@ -96,22 +97,25 @@ export function DocsView() {
         </Banner>
       )}
 
-      <Segmented
-        label={d.level}
-        variant="cards"
-        columns={3}
-        value={settings.level}
-        options={REPORT_LEVELS.map((l) => ({
-          value: l,
-          label: t.engine.report.levels[l],
-          description: d.levels[l],
-        }))}
-        onChange={(level) => update({ level })}
-      />
+      <FormSection id="docs-level" title={d.level}>
+        <Segmented
+          label={d.level}
+          hideLabel
+          variant="cards"
+          columns={3}
+          value={settings.level}
+          options={REPORT_LEVELS.map((l) => ({
+            value: l,
+            label: t.engine.report.levels[l],
+            description: d.levels[l],
+          }))}
+          onChange={(level) => update({ level })}
+        />
+      </FormSection>
 
-      <h2 className="sr-only">{d.settings}</h2>
-      <SubPanel title={d.contents}>
+      <FormSection id="docs-set-contents" title={d.contents}>
         <PanelRow
+          bare
           cols={3}
           note={`${d.contentsNote}${available.includes('costs') ? ` ${d.costsNote}` : ''}`}
         >
@@ -127,11 +131,11 @@ export function DocsView() {
             </label>
           ))}
         </PanelRow>
-      </SubPanel>
+      </FormSection>
 
       {chapterOn(settings, 'security') && (
-        <SubPanel title={d.security}>
-          <PanelRow cols={1} note={d.frameworkHint}>
+        <FormSection id="docs-set-security" title={d.security}>
+          <PanelRow bare cols={1} note={d.frameworkHint}>
             <Segmented
               label={d.framework}
               value={settings.framework ?? 'none'}
@@ -142,11 +146,11 @@ export function DocsView() {
               onChange={(f) => update({ framework: f === 'none' ? null : f })}
             />
           </PanelRow>
-        </SubPanel>
+        </FormSection>
       )}
 
-      <SubPanel title={d.titlePage}>
-        <PanelRow>
+      <FormSection id="docs-set-title" title={d.titlePage}>
+        <PanelRow bare>
           <Field label={d.customer}>
             {(id) => (
               <ValidatedInput
@@ -168,7 +172,7 @@ export function DocsView() {
             )}
           </Field>
         </PanelRow>
-        <PanelRow cols={1}>
+        <PanelRow bare cols={1}>
           <Field label={d.introduction} hint={d.introductionHint}>
             {(id, describedBy) => (
               <textarea
@@ -183,7 +187,7 @@ export function DocsView() {
             )}
           </Field>
         </PanelRow>
-        <PanelRow cols={1}>
+        <PanelRow bare cols={1}>
           <Segmented
             label={d.language}
             value={settings.language ?? ui}
@@ -191,13 +195,10 @@ export function DocsView() {
             onChange={(language) => update({ language })}
           />
         </PanelRow>
-      </SubPanel>
+      </FormSection>
 
-      <section aria-labelledby="docs-export">
-        <h2 id="docs-export" className="mb-3 text-lg font-semibold">
-          {d.exportTitle}
-        </h2>
-        <div className="grid gap-x-6 md:grid-cols-2">
+      <FormSection id="docs-export" title={d.exportTitle}>
+        <div className="grid gap-4 md:grid-cols-2">
           <ExportCard icon={FileType} title={d.word} text={d.wordText}>
             <Button
               variant="primary"
@@ -237,14 +238,11 @@ export function DocsView() {
         <p role="status" className="text-sm text-red-700 dark:text-red-400">
           {done && !done.ok && (done.action === 'diagram' ? d.diagramSaved : d.failed)}
         </p>
-      </section>
+      </FormSection>
 
-      <section aria-labelledby="docs-preview">
-        <h2 id="docs-preview" className="mb-3 text-lg font-semibold">
-          {d.preview}
-        </h2>
+      <FormSection id="docs-preview" title={d.preview}>
         <ReportDocument report={report} top={2} anchor="docs" />
-      </section>
+      </FormSection>
     </div>
   );
 }
@@ -261,7 +259,7 @@ function ExportCard({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2.5 border-t border-slate-200 py-4 dark:border-slate-800">
+    <div className="flex flex-col gap-3 rounded-sm border border-slate-200 p-4 dark:border-slate-800">
       <h3 className="flex items-center gap-2 text-sm font-semibold">
         <Icon className="h-4 w-4 text-accent-700 dark:text-accent-400" aria-hidden />
         {title}

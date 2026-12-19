@@ -8,6 +8,7 @@ import { createZip } from '../../lib/zip.ts';
 import { projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { ShareCard } from './ShareCard.tsx';
 
@@ -34,61 +35,65 @@ export function ExportPanel() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <ExportCard
-          icon={<FileArchive className="h-5 w-5" aria-hidden />}
-          title={e.zipTitle}
-          text={e.zipText}
-        >
-          <Button
-            onClick={() =>
-              downloadBytes(zipFileName(config.meta.name), createZip(files), 'application/zip')
-            }
-          >
-            {e.downloadZip}
-          </Button>
-          <span className="text-xs text-slate-600 dark:text-slate-400">
-            {e.zipCount(files.length)}
-          </span>
-        </ExportCard>
-        <ExportCard
-          icon={<FileJson className="h-5 w-5" aria-hidden />}
-          title={e.jsonTitle}
-          text={e.jsonText}
-        >
-          <Button
-            variant="ghost"
-            onClick={() =>
-              downloadText(
-                projectFileName(config.meta.name),
-                serializeProject(pickProjectData(projectStore.getState())),
-                'application/json',
-              )
-            }
-          >
-            {e.downloadJson}
-          </Button>
-        </ExportCard>
-        <ExportCard
-          icon={<FileText className="h-5 w-5" aria-hidden />}
-          title={t.app.topBar.documentation}
-          text={e.docsText}
-        >
-          <Button onClick={() => (window.location.hash = toHash({ view: 'docs' }))}>
-            {e.openDocs}
-          </Button>
-        </ExportCard>
-      </div>
+      <FormSection id="plan-files" title={e.files}>
+        <div className="@container">
+          <div className="grid gap-4 @md:grid-cols-2 @3xl:grid-cols-3">
+            <ExportCard
+              icon={<FileArchive className="h-5 w-5" aria-hidden />}
+              title={e.zipTitle}
+              text={e.zipText}
+            >
+              <Button
+                onClick={() =>
+                  downloadBytes(zipFileName(config.meta.name), createZip(files), 'application/zip')
+                }
+              >
+                {e.downloadZip}
+              </Button>
+              <span className="text-xs text-slate-600 dark:text-slate-400">
+                {e.zipCount(files.length)}
+              </span>
+            </ExportCard>
+            <ExportCard
+              icon={<FileJson className="h-5 w-5" aria-hidden />}
+              title={e.jsonTitle}
+              text={e.jsonText}
+            >
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  downloadText(
+                    projectFileName(config.meta.name),
+                    serializeProject(pickProjectData(projectStore.getState())),
+                    'application/json',
+                  )
+                }
+              >
+                {e.downloadJson}
+              </Button>
+            </ExportCard>
+            <ExportCard
+              icon={<FileText className="h-5 w-5" aria-hidden />}
+              title={t.app.topBar.documentation}
+              text={e.docsText}
+            >
+              <Button onClick={() => (window.location.hash = toHash({ view: 'docs' }))}>
+                {e.openDocs}
+              </Button>
+            </ExportCard>
+          </div>
+        </div>
+
+        <Segmented
+          label={e.language}
+          hint={e.languageDescription}
+          value={locale}
+          options={LOCALES.map((l) => ({ value: l, label: LOCALE_LABEL[l] }))}
+          onChange={(l) => setChosen(l === ui ? null : l)}
+        />
+      </FormSection>
 
       <ShareCard />
-
-      <Segmented
-        label={e.language}
-        hint={e.languageDescription}
-        value={locale}
-        options={LOCALES.map((l) => ({ value: l, label: LOCALE_LABEL[l] }))}
-        onChange={(l) => setChosen(l === ui ? null : l)}
-      />
     </div>
   );
 }
@@ -105,11 +110,11 @@ function ExportCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-3 border-t border-slate-200 py-5 dark:border-slate-800">
-      <h2 className="flex items-center gap-2 text-sm font-semibold">
+    <section className="flex flex-col gap-3 rounded-sm border border-slate-200 p-4 dark:border-slate-800">
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
         <span className="text-accent-700 dark:text-accent-400">{icon}</span>
         {title}
-      </h2>
+      </h3>
       <p className="flex-1 text-xs text-slate-600 dark:text-slate-400">{text}</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 [&>button]:whitespace-nowrap">
         {children}

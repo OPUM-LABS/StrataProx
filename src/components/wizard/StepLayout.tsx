@@ -1,10 +1,10 @@
-import { ArrowLeft, ArrowRight, ChevronsDownUp, ChevronsUpDown, FileText } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FileText } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
-import { setFolded, useSections } from '../../lib/sections.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { TopologyPanel } from '../topology/TopologyPanel.tsx';
 import { Button } from '../ui/Button.tsx';
+import { FoldAll } from '../ui/FoldAll.tsx';
 import { useSteps } from './steps.ts';
 import { useFieldMarks } from './useFieldMarks.ts';
 
@@ -27,8 +27,6 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
   useFieldMarks(root);
-  const { sections, folded } = useSections();
-  const allFolded = sections.length > 0 && sections.every((s) => folded.has(s.id));
 
   return (
     <div ref={root} className="flex flex-col gap-5">
@@ -47,26 +45,7 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
       {step !== 'servers' && <TopologyPanel step={step} />}
 
       <div className="flex flex-col gap-6">
-        {sections.length > 1 && (
-          <Button
-            className="self-end"
-            icon={
-              allFolded ? (
-                <ChevronsUpDown className="h-4 w-4" aria-hidden />
-              ) : (
-                <ChevronsDownUp className="h-4 w-4" aria-hidden />
-              )
-            }
-            onClick={() =>
-              setFolded(
-                sections.map((s) => s.id),
-                !allFolded,
-              )
-            }
-          >
-            {allFolded ? t.common.sections.expandAll : t.common.sections.collapseAll}
-          </Button>
-        )}
+        <FoldAll />
         {children}
       </div>
 

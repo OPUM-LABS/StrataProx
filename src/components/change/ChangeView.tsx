@@ -23,6 +23,8 @@ import { SEVERITY_STYLE } from '../health/severity.ts';
 import { PlanSteps } from '../output/PlanSteps.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
+import { FoldAll } from '../ui/FoldAll.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 
 interface ChangeViewProps {
@@ -110,73 +112,76 @@ function StartChange({ initial }: { initial?: Repair | undefined }) {
   return (
     <>
       <QuickStart />
-      <form
-        className="flex flex-col gap-2 border-t border-slate-200 py-4 dark:border-slate-800"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const r = parseName.safeParse(
-            name.trim() || (repair ? c.repairName(repair.kind, host) : ''),
-          );
-          if (!r.success) {
-            setError(t.common.validationError(r.error.issues[0]?.message ?? ''));
-            return;
-          }
-          start(r.data, repair);
-        }}
-      >
-        <h2 className="text-sm font-semibold">{c.ownTitle}</h2>
-        <div className="flex flex-wrap items-end gap-3">
-          <Segmented
-            label={c.kindLabel}
-            value={kind}
-            options={(['plan', ...kinds] as Kind[]).map((k) => ({ value: k, label: c.kinds[k] }))}
-            onChange={setKind}
-          />
+      <FormSection id="change-own" title={c.ownTitle}>
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const r = parseName.safeParse(
+              name.trim() || (repair ? c.repairName(repair.kind, host) : ''),
+            );
+            if (!r.success) {
+              setError(t.common.validationError(r.error.issues[0]?.message ?? ''));
+              return;
+            }
+            start(r.data, repair);
+          }}
+        >
+          <div className="flex flex-wrap items-end gap-3">
+            <Segmented
+              label={c.kindLabel}
+              value={kind}
+              options={(['plan', ...kinds] as Kind[]).map((k) => ({ value: k, label: c.kinds[k] }))}
+              onChange={setKind}
+            />
+            {repair && (
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                {c.serverLabel}
+                <select
+                  value={node}
+                  onChange={(e) => setNode(Number(e.target.value))}
+                  className={select}
+                >
+                  {nodes.map((n) => (
+                    <option key={n.index} value={n.index}>
+                      {n.hostname}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
           {repair && (
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              {c.serverLabel}
-              <select
-                value={node}
-                onChange={(e) => setNode(Number(e.target.value))}
-                className={select}
-              >
-                {nodes.map((n) => (
-                  <option key={n.index} value={n.index}>
-                    {n.hostname}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              {c.repairText[repair.kind]}
+            </p>
           )}
-        </div>
-        {repair && (
-          <p className="text-sm text-slate-600 dark:text-slate-400">{c.repairText[repair.kind]}</p>
-        )}
-        <label htmlFor={id} className="text-sm font-medium">
-          {c.nameLabel}
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <input
-            id={id}
-            value={name}
-            maxLength={80}
-            placeholder={repair ? c.repairName(repair.kind, host) : c.namePlaceholder}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={`${id}-hint`}
-            onChange={(e) => {
-              setName(e.target.value);
-              setError(null);
-            }}
-            className="min-w-64 flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
-          />
-          <Button type="submit" variant="primary">
-            {c.start}
-          </Button>
-        </div>
-        <p id={`${id}-hint`} className="text-xs text-slate-600 dark:text-slate-400">
-          {error ?? c.nameHint}
-        </p>
-      </form>
+          <label htmlFor={id} className="text-sm font-medium">
+            {c.nameLabel}
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <input
+              id={id}
+              value={name}
+              maxLength={80}
+              placeholder={repair ? c.repairName(repair.kind, host) : c.namePlaceholder}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={`${id}-hint`}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(null);
+              }}
+              className="min-w-64 flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+            />
+            <Button type="submit" variant="primary">
+              {c.start}
+            </Button>
+          </div>
+          <p id={`${id}-hint`} className="text-xs text-slate-600 dark:text-slate-400">
+            {error ?? c.nameHint}
+          </p>
+        </form>
+      </FormSection>
     </>
   );
 }
@@ -207,8 +212,7 @@ function QuickStart() {
     if (target.field) goToField(target.step, target.field, config.meta.mode);
   };
   return (
-    <section className="flex flex-col gap-2 border-t border-slate-200 py-4 dark:border-slate-800">
-      <h2 className="text-sm font-semibold">{c.quickTitle}</h2>
+    <FormSection id="change-quick" title={c.quickTitle}>
       <div className="flex flex-wrap gap-2">
         {quickChanges(config).map((q) => (
           <Button key={q} onClick={() => run(q)}>
@@ -217,7 +221,7 @@ function QuickStart() {
         ))}
       </div>
       <p className="text-xs text-slate-600 dark:text-slate-400">{c.quickHint}</p>
-    </section>
+    </FormSection>
   );
 }
 
@@ -297,145 +301,150 @@ function OpenChange({
         </Banner>
       )}
 
-      <section className="border-t border-slate-200 py-4 dark:border-slate-800">
-        <h2 className="text-sm font-semibold">{c.differs}</h2>
-        {plan.change.length === 0 && network.length === 0 && storage.length === 0 ? (
-          plan.unplanned.length === 0 && (
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{c.nothing}</p>
-          )
-        ) : (
-          <ul className="mt-1 list-disc pl-5 text-sm">
-            {plan.change.map((s) => (
-              <li key={s.key}>{s.title}</li>
-            ))}
-          </ul>
-        )}
-        {network.length > 0 && (
-          <>
-            <h3 className="mt-3 text-sm font-semibold">{c.network}</h3>
-            {RISKS.filter((r) => network.some((n) => n.risk === r)).map((r) => (
-              <div key={r} className="mt-2">
-                <p className="text-sm">
-                  <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${RISK_STYLE[r]}`}>
-                    {e.network.risk[r]}
-                  </span>{' '}
-                  <span className="text-xs text-slate-600 dark:text-slate-400">
-                    {e.network.riskHint[r]}{' '}
-                    {r === 'server'
-                      ? e.network.planned
-                      : r === 'none'
-                        ? e.network.plannedNone
-                        : network.some((n) => n.risk === 'cluster' && n.change.area !== 'zone')
-                          ? `${e.network.plannedCluster}${network.some((n) => n.change.area === 'zone') ? ` ${e.network.zonePending}` : ''}`
-                          : e.network.pending}
-                  </span>
-                </p>
-                {r === 'server' && (
-                  <label className="mt-1 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
-                    {e.network.minutesLabel}
-                    <input
-                      type="number"
-                      min={1}
-                      max={60}
-                      value={change.safetyMinutes ?? DEFAULT_SAFETY_MINUTES}
-                      onChange={(ev) => setMinutes(Number(ev.target.value))}
-                      className="w-16 rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-sm dark:border-slate-700 dark:bg-slate-950"
-                    />
-                  </label>
-                )}
-                <ul className="mt-1 list-disc pl-5 text-sm">
-                  {network
-                    .filter((n) => n.risk === r)
-                    .map((n) => {
-                      const text = e.network.describe(
-                        n.change,
-                        n.change.area === 'vlan' ? t.common.labels.trafficRole[n.change.role] : '',
-                      );
-                      return <li key={text}>{text}</li>;
-                    })}
-                </ul>
-              </div>
-            ))}
-          </>
-        )}
-        {storage.length > 0 && (
-          <>
-            <h3 className="mt-3 text-sm font-semibold">{c.storage}</h3>
-            {CLASSES.filter((k) => storage.some((s) => s.class === k)).map((k) => (
-              <div key={k} className="mt-2">
-                <p className="text-sm">
-                  <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${CLASS_STYLE[k]}`}>
-                    {e.storage.cls[k]}
-                  </span>{' '}
-                  <span className="text-xs text-slate-600 dark:text-slate-400">
-                    {e.storage.clsHint[k]}
-                  </span>
-                </p>
-                <ul className="mt-1 list-disc pl-5 text-sm">
-                  {storage
-                    .filter((s) => s.class === k)
-                    .map((s) => {
-                      const text = e.storage.describe(s.change, t.common.labels.primaryStorage);
-                      return (
-                        <li key={text}>
-                          {text}
-                          <span className="block text-xs text-slate-600 dark:text-slate-400">
-                            {e.storage.planned}
-                          </span>
-                          {s.space && (
-                            <span
-                              className={`block text-xs ${s.space.state === 'over' ? 'font-medium text-red-700 dark:text-red-300' : 'text-slate-600 dark:text-slate-400'}`}
-                            >
-                              {e.storage.space(s.space, formatTb)}
-                            </span>
-                          )}
-                        </li>
-                      );
-                    })}
-                </ul>
-              </div>
-            ))}
-          </>
-        )}
-        {plan.order.length > 0 && (
-          <>
-            <h3 className="mt-3 text-sm font-semibold">{c.order}</h3>
+      <FoldAll />
+
+      <FormSection id="change-differs" title={c.differs}>
+        <div>
+          {plan.change.length === 0 && network.length === 0 && storage.length === 0 ? (
+            plan.unplanned.length === 0 && (
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{c.nothing}</p>
+            )
+          ) : (
             <ul className="mt-1 list-disc pl-5 text-sm">
-              {plan.order.map((l) => (
-                <li key={l.id}>
-                  {l.count}× {l.item}
-                </li>
+              {plan.change.map((s) => (
+                <li key={s.key}>{s.title}</li>
               ))}
             </ul>
-          </>
-        )}
-        {(plan.rules.added.length > 0 || plan.rules.resolved.length > 0) && (
-          <>
-            <h3 className="mt-3 text-sm font-semibold">{c.rules}</h3>
-            <ul className="mt-1 flex flex-col gap-1 text-sm">
-              {plan.rules.added.map((f) => (
-                <RuleLine key={`+${f.ruleId}`} finding={f} tag={c.rulesNew} />
+          )}
+          {network.length > 0 && (
+            <>
+              <h3 className="mt-3 text-sm font-semibold">{c.network}</h3>
+              {RISKS.filter((r) => network.some((n) => n.risk === r)).map((r) => (
+                <div key={r} className="mt-2">
+                  <p className="text-sm">
+                    <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${RISK_STYLE[r]}`}>
+                      {e.network.risk[r]}
+                    </span>{' '}
+                    <span className="text-xs text-slate-600 dark:text-slate-400">
+                      {e.network.riskHint[r]}{' '}
+                      {r === 'server'
+                        ? e.network.planned
+                        : r === 'none'
+                          ? e.network.plannedNone
+                          : network.some((n) => n.risk === 'cluster' && n.change.area !== 'zone')
+                            ? `${e.network.plannedCluster}${network.some((n) => n.change.area === 'zone') ? ` ${e.network.zonePending}` : ''}`
+                            : e.network.pending}
+                    </span>
+                  </p>
+                  {r === 'server' && (
+                    <label className="mt-1 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                      {e.network.minutesLabel}
+                      <input
+                        type="number"
+                        min={1}
+                        max={60}
+                        value={change.safetyMinutes ?? DEFAULT_SAFETY_MINUTES}
+                        onChange={(ev) => setMinutes(Number(ev.target.value))}
+                        className="w-16 rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-sm dark:border-slate-700 dark:bg-slate-950"
+                      />
+                    </label>
+                  )}
+                  <ul className="mt-1 list-disc pl-5 text-sm">
+                    {network
+                      .filter((n) => n.risk === r)
+                      .map((n) => {
+                        const text = e.network.describe(
+                          n.change,
+                          n.change.area === 'vlan'
+                            ? t.common.labels.trafficRole[n.change.role]
+                            : '',
+                        );
+                        return <li key={text}>{text}</li>;
+                      })}
+                  </ul>
+                </div>
               ))}
-              {plan.rules.resolved.map((f) => (
-                <RuleLine key={`-${f.ruleId}`} finding={f} tag={c.rulesResolved} resolved />
+            </>
+          )}
+          {storage.length > 0 && (
+            <>
+              <h3 className="mt-3 text-sm font-semibold">{c.storage}</h3>
+              {CLASSES.filter((k) => storage.some((s) => s.class === k)).map((k) => (
+                <div key={k} className="mt-2">
+                  <p className="text-sm">
+                    <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${CLASS_STYLE[k]}`}>
+                      {e.storage.cls[k]}
+                    </span>{' '}
+                    <span className="text-xs text-slate-600 dark:text-slate-400">
+                      {e.storage.clsHint[k]}
+                    </span>
+                  </p>
+                  <ul className="mt-1 list-disc pl-5 text-sm">
+                    {storage
+                      .filter((s) => s.class === k)
+                      .map((s) => {
+                        const text = e.storage.describe(s.change, t.common.labels.primaryStorage);
+                        return (
+                          <li key={text}>
+                            {text}
+                            <span className="block text-xs text-slate-600 dark:text-slate-400">
+                              {e.storage.planned}
+                            </span>
+                            {s.space && (
+                              <span
+                                className={`block text-xs ${s.space.state === 'over' ? 'font-medium text-red-700 dark:text-red-300' : 'text-slate-600 dark:text-slate-400'}`}
+                              >
+                                {e.storage.space(s.space, formatTb)}
+                              </span>
+                            )}
+                          </li>
+                        );
+                      })}
+                  </ul>
+                </div>
               ))}
-            </ul>
-          </>
-        )}
-        {plan.unplanned.length > 0 && (
-          <>
-            <h3 className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-amber-800 dark:text-amber-300">
-              <CircleAlert className="h-4 w-4" aria-hidden />
-              {c.unplanned}
-            </h3>
-            <ul className="mt-1 list-disc pl-5 text-sm text-slate-700 dark:text-slate-300">
-              {plan.unplanned.map((a) => (
-                <li key={a}>{e.unplanned[a]}</li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
+            </>
+          )}
+          {plan.order.length > 0 && (
+            <>
+              <h3 className="mt-3 text-sm font-semibold">{c.order}</h3>
+              <ul className="mt-1 list-disc pl-5 text-sm">
+                {plan.order.map((l) => (
+                  <li key={l.id}>
+                    {l.count}× {l.item}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {(plan.rules.added.length > 0 || plan.rules.resolved.length > 0) && (
+            <>
+              <h3 className="mt-3 text-sm font-semibold">{c.rules}</h3>
+              <ul className="mt-1 flex flex-col gap-1 text-sm">
+                {plan.rules.added.map((f) => (
+                  <RuleLine key={`+${f.ruleId}`} finding={f} tag={c.rulesNew} />
+                ))}
+                {plan.rules.resolved.map((f) => (
+                  <RuleLine key={`-${f.ruleId}`} finding={f} tag={c.rulesResolved} resolved />
+                ))}
+              </ul>
+            </>
+          )}
+          {plan.unplanned.length > 0 && (
+            <>
+              <h3 className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-amber-800 dark:text-amber-300">
+                <CircleAlert className="h-4 w-4" aria-hidden />
+                {c.unplanned}
+              </h3>
+              <ul className="mt-1 list-disc pl-5 text-sm text-slate-700 dark:text-slate-300">
+                {plan.unplanned.map((a) => (
+                  <li key={a}>{e.unplanned[a]}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </FormSection>
 
       {stages.map((s, i) => (
         <section
@@ -449,7 +458,7 @@ function OpenChange({
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400">{s.text.intro}</p>
           </div>
-          <PlanSteps steps={s.steps} />
+          <PlanSteps steps={s.steps} level={3} />
         </section>
       ))}
     </>

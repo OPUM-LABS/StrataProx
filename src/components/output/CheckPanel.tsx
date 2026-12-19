@@ -12,6 +12,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { Commands } from '../ui/Commands.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
 import { CollectorInput, type CollectorText } from '../wizard/CollectorInput.tsx';
 
 const ICON = {
@@ -101,18 +102,7 @@ export function CheckPanel() {
 
   const read = report.servers.filter((s) => s.collectedAt);
   return (
-    <section
-      aria-labelledby="check-title"
-      className="flex flex-col gap-3 border-t border-slate-200 py-4 dark:border-slate-800"
-    >
-      <div>
-        <h2 id="check-title" className="text-sm font-semibold">
-          {c.title}
-        </h2>
-        <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-          {c.intro}
-        </p>
-      </div>
+    <FormSection id="plan-check" title={c.title} description={c.intro}>
       <Commands text={checkCommand(config, network, COLLECTOR_FILENAME)} />
       <CodeBlock
         title={t.wizard.inventory.script}
@@ -164,6 +154,6 @@ export function CheckPanel() {
           </div>
         </>
       )}
-    </section>
+    </FormSection>
   );
 }

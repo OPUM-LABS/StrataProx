@@ -11,6 +11,7 @@ import { useMemo, type ReactNode } from 'react';
 import { checklistProgress, generateChecklist } from '../../engine/checklistGenerator.ts';
 import { haReadiness } from '../../engine/haReadiness.ts';
 import { summaryFacts } from '../../engine/summaryFacts.ts';
+import { FormSection } from '../ui/FormSection.tsx';
 import { BomCard } from './BomCard.tsx';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -96,26 +97,21 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
         </Card>
       </div>
 
-      <Card title={t.output.summary.topology}>
-        <div className="flex flex-col gap-2">
-          <div className="flex justify-end">
-            <TopologyExpand />
-          </div>
-          <TopologyDiagram />
-        </div>
-      </Card>
+      <FormSection id="plan-topology" title={t.output.summary.topology} aside={<TopologyExpand />}>
+        <TopologyDiagram />
+      </FormSection>
 
       {/* Architecture */}
-      <div className="grid gap-4 md:grid-cols-2">
-        {summaryFacts(config, plan, locale).map((g) => (
-          <FactCard key={g.title} title={g.title} facts={g.facts} />
+      <div className="grid gap-5 md:grid-cols-2 [&>section:has(>[hidden])]:self-start">
+        {summaryFacts(config, plan, locale).map((g, i) => (
+          <FactCard key={g.title} id={`plan-facts-${i}`} title={g.title} facts={g.facts} />
         ))}
       </div>
 
       <BomCard />
 
       {/* Findings */}
-      <Card title={t.output.summary.openIssues(open.length)}>
+      <FormSection id="plan-issues" title={t.output.summary.openIssues(open.length)}>
         {open.length === 0 ? (
           <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-300">
             <CheckCircle2 className="h-4 w-4" aria-hidden /> {t.output.summary.noOpenIssues}
@@ -142,15 +138,15 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
             })}
           </ul>
         )}
-      </Card>
+      </FormSection>
 
       {accepted.length > 0 && (
-        <section className="rounded-xl border border-amber-400/60 bg-amber-50 p-5 dark:border-amber-500/40 dark:bg-amber-950/30">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200">
-            <ShieldAlert className="h-4 w-4" aria-hidden />
-            {t.output.summary.acceptedRisks(accepted.length)}
-          </h2>
-          <ul className="mt-3 flex flex-col gap-3">
+        <FormSection
+          id="plan-accepted"
+          title={t.output.summary.acceptedRisks(accepted.length)}
+          lead={<ShieldAlert className="h-4 w-4 text-amber-700 dark:text-amber-400" aria-hidden />}
+        >
+          <ul className="flex flex-col gap-3">
             {accepted.map((f) => (
               <li key={f.ruleId} className="text-sm">
                 <p className="font-medium">
@@ -171,7 +167,7 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
               </li>
             ))}
           </ul>
-        </section>
+        </FormSection>
       )}
 
       <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -185,18 +181,17 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
   );
 }
 
-function Card({ title, children }: { title?: string; children: ReactNode }) {
+function Card({ children }: { children: ReactNode }) {
   return (
     <section className="border-t border-slate-200 py-5 break-inside-avoid dark:border-slate-800">
-      {title && <h2 className="mb-3 text-sm font-semibold">{title}</h2>}
       {children}
     </section>
   );
 }
 
-function FactCard({ title, facts }: { title: string; facts: [string, string][] }) {
+function FactCard({ id, title, facts }: { id: string; title: string; facts: [string, string][] }) {
   return (
-    <Card title={title}>
+    <FormSection id={id} title={title}>
       <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-sm">
         {facts.map(([k, v]) => (
           <div key={k} className="contents">
@@ -205,6 +200,6 @@ function FactCard({ title, facts }: { title: string; facts: [string, string][] }
           </div>
         ))}
       </dl>
-    </Card>
+    </FormSection>
   );
 }

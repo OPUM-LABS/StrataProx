@@ -6,6 +6,7 @@ import { useLocale, useT } from '../../i18n/index.ts';
 import { downloadText } from '../../lib/download.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
 
 /** The bill of materials in the overview: counts and reasons, grouped, with a CSV download. */
 export function BomCard() {
@@ -16,27 +17,21 @@ export function BomCard() {
   const lines = useMemo(() => billOfMaterials(config, plan, locale), [config, plan, locale]);
 
   return (
-    <section
-      aria-labelledby="bom-title"
-      className="border-t border-slate-200 py-5 break-inside-avoid dark:border-slate-800"
-    >
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 id="bom-title" className="text-sm font-semibold">
-            {t.title}
-          </h2>
-          <p className="text-xs text-slate-600 dark:text-slate-400">{t.intro}</p>
-        </div>
+    <FormSection
+      id="plan-bom"
+      title={t.title}
+      description={t.intro}
+      aside={
         <Button
           icon={<ShoppingCart className="h-4 w-4" />}
           onClick={() =>
             downloadText('strataprox-bill-of-materials.csv', bomCsv(lines, locale), 'text/csv')
           }
-          className="print:hidden"
         >
           {t.download}
         </Button>
-      </div>
+      }
+    >
       <table className="w-full text-sm">
         <thead className="sr-only">
           <tr>
@@ -73,6 +68,6 @@ export function BomCard() {
           );
         })}
       </table>
-    </section>
+    </FormSection>
   );
 }

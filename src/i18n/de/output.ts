@@ -61,6 +61,7 @@ export const output: Translation<typeof en> = {
     totalProgress: (done, total) => `${done} von ${total} Schritten erledigt`,
     server: 'Server',
     next: (stage) => `Weiter: ${stage}`,
+    doneLabel: (step) => `Erledigt: ${step}`,
     nothingToDo: 'In dieser Etappe ist für dein Design nichts zu tun.',
     lines: (n) => `${n} ${n === 1 ? 'Zeile' : 'Zeilen'}`,
     show: 'Anzeigen',
@@ -213,7 +214,6 @@ export const output: Translation<typeof en> = {
       full: 'Für alle, die es aufbauen: alles, mit jedem Schritt, Befehl und Skript.',
     },
     contents: 'Kapitel',
-    settings: 'Einstellungen des Dokuments',
     contentsNote:
       'Jede Stufe merkt sich ihre eigenen Kapitel. Kapitel ohne Inhalt sind nicht aufgeführt.',
     costsNote: 'Preise stehen nur im Kapitel „Lizenzkosten“.',
@@ -267,6 +267,7 @@ export const output: Translation<typeof en> = {
       'Die Übersicht erwähnt sie nicht. Löse oder akzeptiere sie, bevor du sie weitergibst.',
   },
   export: {
+    files: 'Dateien und Dokumente',
     docsText:
       'Der Plan zum Lesen oder Weitergeben, von der kurzen Übersicht für Kunden bis zum vollständigen Plan: als Word, PDF oder Markdown oder kopiert für OneNote.',
     openDocs: 'Dokumentation öffnen',

@@ -2,7 +2,13 @@ import { ServerMark } from './ServerMark.tsx';
 import { ChevronDown, Info } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
-import { registerSection, setFolded, useSections } from '../../lib/sections.ts';
+import {
+  isFolded,
+  keepInView,
+  registerSection,
+  setFolded,
+  useSections,
+} from '../../lib/sections.ts';
 import { FindingDot } from './FindingDot.tsx';
 import { Term, type GlossaryTerm } from './Term.tsx';
 
@@ -17,10 +23,20 @@ interface FormSectionProps {
   field?: string;
   /** Technical terms of this section, shown as one-sentence glossary tips beside the title. */
   terms?: GlossaryTerm[];
+  /** Before the title: an icon, or the checkbox of a plan step. */
+  lead?: ReactNode;
+  /** After the title: tags, links or a button of the whole section. */
+  aside?: ReactNode;
+  /** Heading level: 3 for sections under a heading of their own. */
+  level?: 2 | 3;
+  /** Done: the title is struck through and the section starts folded. */
+  done?: boolean;
+  /** Folded until opened. */
+  startsFolded?: boolean;
 }
 
 /**
- * A titled group of related fields inside a wizard step, in one frame. The header bar folds
+ * A titled part of a page, in one frame: related fields in the wizard, a step of the plan. The header bar folds
  * it and stays below the top bar while its content scrolls, so it is always clear which
  * section a field belongs to. A folded section stays mounted, so findings in it still count.
  */
@@ -32,23 +48,25 @@ export function FormSection({
   children,
   field,
   terms,
+  lead,
+  aside,
+  level = 2,
+  done = false,
+  startsFolded = done,
 }: FormSectionProps) {
   const t = useT();
   const root = useRef<HTMLElement>(null);
   const bodyId = useId();
-  const { folded, marks } = useSections();
-  const open = !folded.has(id);
-  useEffect(() => registerSection(id, title, root.current!), [id, title]);
+  const sections = useSections();
+  const { marks } = sections;
+  const open = !isFolded(sections, id, startsFolded);
+  const Heading = `h${level}` as const;
+  useEffect(
+    () => registerSection(id, title, root.current!, startsFolded),
+    [id, title, startsFolded],
+  );
 
-  const toggle = () => {
-    const el = root.current!;
-    // Folded from the stuck header, the section shrinks to a spot above the window: go there.
-    const stuck =
-      open &&
-      el.getBoundingClientRect().top < el.firstElementChild!.getBoundingClientRect().top - 1;
-    setFolded([id], open);
-    if (stuck) setTimeout(() => el.scrollIntoView({ block: 'start' }), 0);
-  };
+  const toggle = () => keepInView(root.current!, () => setFolded([id], open));
 
   return (
     <section
@@ -58,7 +76,8 @@ export function FormSection({
       className="scroll-mt-[calc(var(--header-h,4rem)+1rem)] rounded-sm border border-slate-300 dark:border-slate-700"
     >
       <div className="sticky top-[var(--header-h,4rem)] z-10 flex flex-wrap items-center gap-x-4 gap-y-1 bg-slate-200 pr-3 focus-within:z-[15] dark:bg-slate-800">
-        <h2 className="min-w-0 flex-1 basis-60 text-base font-semibold">
+        {lead && <span className="-mr-4 flex items-center pl-3">{lead}</span>}
+        <Heading className="min-w-0 flex-1 basis-40 text-base font-semibold sm:basis-60">
           <button
             type="button"
             aria-expanded={open}
@@ -70,10 +89,19 @@ export function FormSection({
               aria-hidden
               className={`h-4 w-4 shrink-0 transition-transform ${open ? '' : '-rotate-90'}`}
             />
-            {title}
+            <span
+              className={`min-w-0 break-words ${done ? 'font-medium text-slate-600 line-through dark:text-slate-400' : ''}`}
+            >
+              {title}
+            </span>
             {!open && marks[id] && <FindingDot mark={marks[id]} />}
           </button>
-        </h2>
+        </Heading>
+        {aside && (
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 pl-3 text-xs">
+            {aside}
+          </span>
+        )}
         {field && <ServerMark field={field} />}
         {terms && terms.length > 0 && (
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 pl-3 text-xs text-slate-700 dark:text-slate-300">

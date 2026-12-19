@@ -5,6 +5,7 @@ import { copyText } from '../../lib/clipboard.ts';
 import { encodeShare, shareUrl } from '../../lib/shareLink.ts';
 import { pickProjectData, useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 
 /** Links longer than this are cut by some chat tools and mail programs. */
@@ -35,9 +36,7 @@ export function ShareCard() {
   }, [state, servers, hasServers]);
 
   return (
-    <section className="flex flex-col gap-3 border-t border-slate-200 py-5 dark:border-slate-800">
-      <h2 className="flex items-center gap-2 text-sm font-semibold">{s.title}</h2>
-      <p className="text-xs text-slate-600 dark:text-slate-400">{s.text}</p>
+    <FormSection id="plan-share" title={s.title} description={s.text}>
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={linkId} className="sr-only">
           {s.link}
@@ -73,6 +72,6 @@ export function ShareCard() {
           onChange={setServers}
         />
       )}
-    </section>
+    </FormSection>
   );
 }

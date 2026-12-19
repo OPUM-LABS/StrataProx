@@ -9,10 +9,11 @@ import { useT } from '../../i18n/index.ts';
 import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
+import { FoldAll } from '../ui/FoldAll.tsx';
 import { CheckPanel } from './CheckPanel.tsx';
 import { ExportPanel } from './ExportPanel.tsx';
 import { InstallCard } from './InstallCard.tsx';
-import { EmbedFold, PlanSteps, ScriptCard } from './PlanSteps.tsx';
+import { PlanSteps, QDeviceSuggestion, ScriptCard } from './PlanSteps.tsx';
 import { stageText } from './planStages.ts';
 import { Summary } from './Summary.tsx';
 
@@ -51,6 +52,8 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{stage.intro}</p>
       </header>
 
+      {tab !== 'export' && <FoldAll />}
+
       {tab === 'overview' && (
         <>
           <Summary
@@ -58,7 +61,7 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
             onResetProgress={() => window.confirm(t.output.checklist.confirmReset) && reset()}
           />
           <AlreadyDone steps={plan.alreadyDone} />
-          {suggestGuide && <EmbedFold embed="qdevice-guide" />}
+          {suggestGuide && <QDeviceSuggestion />}
         </>
       )}
       {tab === 'prepare' && (

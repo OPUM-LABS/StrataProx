@@ -10,6 +10,7 @@ import { INSTALL_KEYBOARDS, InstallSchema } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field } from '../ui/Field.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 
@@ -46,15 +47,11 @@ export function InstallCard() {
       region.timezone !== i.timezone);
 
   return (
-    <section
-      aria-labelledby="install-card"
-      className="flex flex-col gap-4 rounded-xl border border-slate-200 p-4 dark:border-slate-800"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="install-card" className="text-sm font-semibold">
-          {s.title}
-        </h2>
-        <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs print:hidden">
+    <FormSection
+      id="plan-install"
+      title={s.title}
+      aside={
+        <>
           {(i.method === 'auto' ? (['tool', 'media'] as const) : (['media'] as const)).map((d) => (
             <a
               key={d}
@@ -67,8 +64,9 @@ export function InstallCard() {
               {d === 'tool' ? s.toolDocs : s.mediaDocs}
             </a>
           ))}
-        </p>
-      </div>
+        </>
+      }
+    >
       <div>
         <Segmented
           field="install.method"
@@ -179,6 +177,6 @@ export function InstallCard() {
         )}
         <p className="text-xs text-slate-600 dark:text-slate-400">{s.regionNote}</p>
       </div>
-    </section>
+    </FormSection>
   );
 }

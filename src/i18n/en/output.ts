@@ -62,6 +62,7 @@ export const output = {
     totalProgress: (done: number, total: number) => `${done} of ${total} steps done`,
     server: 'Server',
     next: (stage: string) => `Next: ${stage}`,
+    doneLabel: (step: string) => `Done: ${step}`,
     nothingToDo: 'Nothing to do in this stage for your design.',
     lines: (n: number) => `${n} line${n === 1 ? '' : 's'}`,
     show: 'Show',
@@ -213,7 +214,6 @@ export const output = {
       full: 'For whoever builds it: everything, with every step, command and script.',
     } satisfies Record<ReportLevel, string>,
     contents: 'Chapters',
-    settings: 'Document settings',
     contentsNote: 'Each level remembers its own chapters. Chapters without content are not listed.',
     costsNote: 'Prices appear only in the chapter “Licence costs”.',
     security: 'Security concept',
@@ -262,6 +262,7 @@ export const output = {
     openText: 'The overview does not mention them. Solve or accept them before you hand it out.',
   },
   export: {
+    files: 'Files and documents',
     docsText:
       'The plan to read or hand out, from a short overview for a customer to the complete plan: as Word, PDF or Markdown, or copied for OneNote.',
     openDocs: 'Open Documentation',
