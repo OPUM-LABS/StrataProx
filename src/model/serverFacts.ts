@@ -97,6 +97,19 @@ export const GuestCheckSchema = z.object({
   agent: z.boolean().nullable(),
   /** CPU type of a VM; null for containers too. */
   cpu: text(64).nullable(),
+  /** Folders of the server in a container (v1.34); missing = not read. */
+  folders: z
+    .array(
+      z.object({
+        host: text(255),
+        /** The container starts without the folder too. */
+        optional: z.boolean(),
+      }),
+    )
+    .max(300)
+    .optional(),
+  /** Fixed IP addresses in its settings (v1.34). */
+  addresses: z.array(text(64)).max(64).optional(),
 });
 export type GuestLiveCheck = z.infer<typeof GuestCheckSchema>;
 
@@ -171,6 +184,13 @@ export const ServerFactsSchema = z.object({
       backupJobs: z.number().int().min(0).nullable(),
       /** SSH accepts passwords. */
       sshPasswords: z.boolean().nullable(),
+      /** ZFS pools of this server without `rpool` (v1.34); `known` = a storage of Proxmox VE. */
+      zpools: z
+        .array(z.object({ name: text(64), known: z.boolean() }))
+        .max(64)
+        .optional(),
+      /** Addresses of the backup servers among the storages (v1.34). */
+      backupServers: z.array(text(253)).max(64).optional(),
     })
     .optional(),
   /** Added in v1.5 (empty for reads stored before). */

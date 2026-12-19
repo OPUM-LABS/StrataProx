@@ -1,6 +1,13 @@
 import type { GuestLiveCheck, ServerFacts } from '../model/serverFacts.ts';
 import { num, obj, str, type Json } from './collector.ts';
-import { child, options, parseCorosync, parseSections, splitFiles } from './pveConfig.ts';
+import {
+  child,
+  mountedFolders,
+  options,
+  parseCorosync,
+  parseSections,
+  splitFiles,
+} from './pveConfig.ts';
 
 /**
  * What the gap check needs from the collector's raw data (PLAN.md v1.30): which guests the
@@ -89,6 +96,15 @@ export function readChecks(root: Record<string, Json>): GuestChecks {
           details && config.vm
             ? (options(cpu).cputype ?? (cpu.split(',')[0] || 'kvm64')).slice(0, 64)
             : null,
+        folders: mountedFolders(config.body).map((f) => ({
+          // `/pool/` is the same folder as `/pool`.
+          host: f.host.replace(/(.)\/+$/, '$1').slice(0, 255),
+          optional: f.optional,
+        })),
+        addresses: [...lines]
+          .filter(([k]) => /^(net|ipconfig)\d+$/.test(k))
+          .map(([, v]) => (options(v).ip ?? '').split('/')[0]!)
+          .filter((ip) => /^\d+(\.\d+){3}$/.test(ip)),
       },
     };
   };
@@ -106,10 +122,26 @@ export function readSetupFacts(root: Record<string, Json>): ServerFacts['setup']
       .map((l) => l.trim().split(/\s+/))
       .map(([key = '', value = '']) => [key, value]),
   );
+  const storage = obj(root.storage);
+  const storages = parseSections(str(storage.storageCfg));
   const password = ssh.get('passwordauthentication');
   return {
     corosyncLinks: nodes.length > 1 ? Math.min(...nodes) : null,
     backupJobs: jobs && jobs.length + oldJobs(root),
+    zpools: str(storage.zpoolList)
+      .split('\n')
+      .map((l) => l.split('\t')[0]!.trim())
+      // The boot pool holds the system.
+      .filter((name) => name && name !== 'rpool')
+      .map((name) => ({
+        name,
+        known: storages.some(
+          (s) => s.type === 'zfspool' && (s.props.pool ?? '').split('/')[0] === name,
+        ),
+      })),
+    backupServers: storages.flatMap((s) =>
+      s.type === 'pbs' && s.props.server ? [s.props.server] : [],
+    ),
     sshPasswords:
       password === undefined
         ? null

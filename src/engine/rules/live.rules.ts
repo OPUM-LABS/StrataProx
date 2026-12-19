@@ -16,7 +16,7 @@ const SHOWN = 10;
 /** A finding about the guests that `has` picks; undefined when no guest tells. */
 function guestRule(
   { live, t }: RuleContext,
-  id: 'live.guest-backup' | 'live.guest-disks' | 'live.snapshots' | 'live.agent' | 'live.autostart' | 'live.cpu-type', // prettier-ignore
+  id: 'live.guest-backup' | 'live.guest-disks' | 'live.snapshots' | 'live.agent' | 'live.autostart' | 'live.cpu-type' | 'live.folder-optional' | 'live.folder-pool' | 'live.old-copy', // prettier-ignore
   severity: RuleHit['severity'] | ((hit: LiveGuest[]) => RuleHit['severity']),
   has: (guest: LiveGuest) => boolean | null | undefined,
   note: (guest: LiveGuest) => string = () => '',
@@ -76,6 +76,131 @@ export const liveRules: Rule[] = [
             (g) => g.check && g.check.backup !== false && g.check.noBackup.length > 0,
             (g) => g.check?.noBackup.join(' ') ?? '',
           ),
+  },
+  {
+    id: 'live.folder-optional',
+    category: 'operations',
+    step: 'backup',
+    live: 'guests',
+    docs: DOCS.bindMounts,
+    evaluate: (ctx) =>
+      guestRule(
+        ctx,
+        'live.folder-optional',
+        'warning',
+        (g) => runningFolders(g)?.some((f) => f.optional),
+        (g) => paths((g.check?.folders ?? []).filter((f) => f.optional).map((f) => f.host)),
+      ),
+  },
+  {
+    id: 'live.folder-pool',
+    category: 'operations',
+    step: 'backup',
+    live: 'guests',
+    docs: DOCS.bindMounts,
+    evaluate: (ctx) => {
+      const pools = zfsPools(ctx);
+      if (!pools) return undefined;
+      const whole = (host: string) => pools.some((p) => host === `/${p.name}`);
+      return guestRule(
+        ctx,
+        'live.folder-pool',
+        'warning',
+        (g) => runningFolders(g)?.some((f) => whole(f.host)),
+        (g) => paths((g.check?.folders ?? []).map((f) => f.host).filter(whole)),
+      );
+    },
+  },
+  {
+    id: 'live.folder-backup',
+    category: 'backup',
+    step: 'backup',
+    live: 'guests',
+    docs: DOCS.containerBackup,
+    evaluate: (ctx) => {
+      const { live } = ctx;
+      const t = ctx.t.live['live.folder-backup'];
+      const told = live?.guests.map(runningFolders).filter((f) => f !== null) ?? [];
+      const pools = zfsPools(ctx)?.filter((p) => !p.known);
+      if (told.length === 0 && !pools) return undefined;
+      const folders = [...new Set(told.flat().map((f) => f.host))].sort();
+      const outside = [...new Set(pools?.map((p) => p.name))].sort();
+      if (folders.length === 0 && outside.length === 0) return null;
+      const some = (list: string[]) =>
+        ctx.t.live.names(list.slice(0, SHOWN).join(', '), Math.max(0, list.length - SHOWN));
+      return {
+        // On a share of a NAS the backup is most likely the NAS's own matter.
+        severity: outside.length > 0 ? 'warning' : 'info',
+        title: t.title,
+        detail: [
+          folders.length > 0 ? `${t.folders} ${some(folders)}` : '',
+          outside.length > 0 ? `${t.pools} ${some(outside)}` : '',
+          t.detail,
+        ]
+          .filter(Boolean)
+          .join(' '),
+        inputs: { folders: folders.join(','), pools: outside.join(',') },
+      };
+    },
+  },
+  {
+    id: 'live.backup-server',
+    category: 'backup',
+    step: 'backup',
+    field: 'backup.pbsPlacement',
+    live: 'guests',
+    docs: DOCS.pbsOnPve,
+    evaluate: ({ config, live, t }) => {
+      const servers = new Set(live?.servers.flatMap((s) => s.setup?.backupServers ?? []));
+      // Once the plan says that it is a VM, `backup.pbs-in-cluster` tells the same.
+      if (!live || servers.size === 0 || config.backup.pbsPlacement === 'vm') return undefined;
+      const names = new Set([...servers].map((s) => s.split('.')[0]!.toLowerCase()));
+      const on = live.guests.filter((g) => g.running);
+      const sure = on.find(
+        (g) => g.check?.addresses?.some((ip) => servers.has(ip)) || names.has(g.name.toLowerCase()),
+      );
+      // Of a VM with DHCP only the name gives a hint.
+      const guest = sure ?? on.find((g) => /(^|[^a-z])(pbs|bkp|backup)([^a-z]|$)/i.test(g.name));
+      if (!guest) return on.some((g) => g.check?.addresses) ? null : undefined;
+      const r = t.live['live.backup-server'];
+      const name = `${guest.name} (${guest.id})`;
+      return {
+        severity: sure ? 'warning' : 'info',
+        title: sure ? r.title : r.maybe,
+        detail: [
+          sure ? r.is(name) : r.mayBe(name),
+          r.detail,
+          ...(guest.check?.backup ? [r.itself] : []),
+        ].join(' '),
+        inputs: { guest: guest.id, sure: Boolean(sure) },
+      };
+    },
+  },
+  {
+    id: 'live.old-copy',
+    category: 'operations',
+    step: 'backup',
+    live: 'guests',
+    docs: DOCS.guestStartup,
+    evaluate: (ctx) => {
+      const on = ctx.live?.guests.filter((g) => g.running) ?? [];
+      const starts = (g: LiveGuest) => Boolean(g.check?.onboot || ctx.live?.ha.has(g.id));
+      const twin = (g: LiveGuest) =>
+        g.running
+          ? undefined
+          : on.find(
+              (o) =>
+                o.name.toLowerCase() === g.name.toLowerCase() ||
+                o.check?.addresses?.some((ip) => g.check?.addresses?.includes(ip)),
+            );
+      return guestRule(
+        ctx,
+        'live.old-copy',
+        (hit) => (hit.some(starts) ? 'warning' : 'info'),
+        (g) => (g.check?.addresses ? twin(g) !== undefined : null),
+        (g) => ctx.t.live['live.old-copy'].note(twin(g)!.id, starts(g)),
+      );
+    },
   },
   {
     id: 'live.snapshots',
@@ -240,6 +365,18 @@ export const liveRules: Rule[] = [
       }),
   },
 ];
+
+/** The folders of the server in a container that runs; null = not told, or it is off. */
+const runningFolders = (g: LiveGuest) =>
+  (g.running && g.type === 'container' && g.check?.folders) || null;
+/** The first path; the page of the guest has them all. */
+const paths = (list: string[]) => `${list[0] ?? ''}${list.length > 1 ? ', …' : ''}`;
+
+/** ZFS pools of all servers without their boot pool; undefined = not told. */
+function zfsPools({ live }: RuleContext) {
+  const told = live?.servers.flatMap((s) => (s.setup?.zpools ? [s.setup.zpools] : [])) ?? [];
+  return told.length > 0 ? told.flat() : undefined;
+}
 
 /** The one port that carries all networks with an address of this server; null = several. */
 function onlyPort(s: ServerFacts): string | null {

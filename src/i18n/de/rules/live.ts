@@ -18,6 +18,44 @@ export const live: Translation<typeof en> = {
     detail:
       'Die Disks in Klammern sind nicht im Backup: Bei einer VM ist die Backup-Option der Disk aus, und zusätzliche Mount Points eines Containers fehlen, solange sie dort nicht eingeschaltet ist. Einschalten oder akzeptieren, falls die Daten anderswo liegen.',
   },
+  'live.folder-optional': {
+    label: 'Container starten nicht ohne ihre Ordner',
+    title: (n) => `Start auch ohne die eingebundenen Ordner: ${guests(n)}`,
+    detail:
+      'Diese Ordner des Servers sind mit der Option „optional“ eingebunden. Fehlt einer beim Start, etwa weil ein Pool oder eine Freigabe nicht eingehängt ist, startet der Container trotzdem und schreibt auf die eigene Disk. Die Daten liegen dann an zwei Orten, und die Disk kann volllaufen. „optional“ aus der Zeile in der Konfiguration des Containers entfernen, damit er stattdessen aus bleibt.',
+  },
+  'live.folder-pool': {
+    label: 'Kein Container sieht einen ganzen ZFS-Pool',
+    title: (n) => `Ganzer ZFS-Pool eingebunden: ${guests(n)}`,
+    detail:
+      'Ein Fehler oder Einbruch im Container erreicht alles auf dem Pool, was sein Benutzer lesen oder ändern darf, auch die Daten anderer Gäste. Nur die Ordner einbinden, die er braucht.',
+  },
+  'live.folder-backup': {
+    label: 'Keine Daten ausserhalb der Backups von Proxmox VE',
+    title: 'Daten ohne bekanntes Backup',
+    folders: 'In Container eingebundene Ordner:',
+    pools: 'ZFS-Pools, die kein Storage in Proxmox VE sind:',
+    detail:
+      'Die Backup-Jobs lassen sie aus. Eine Kopie auf einem anderen Server schützt vor dessen Ausfall, aber eine gelöschte oder verschlüsselte Datei ist auch dort weg, sofern keine älteren Snapshots aufbewahrt werden. Separat sichern; geschieht das schon, akzeptieren.',
+  },
+  'live.backup-server': {
+    label: 'Der Backup-Server ist keiner der Gäste',
+    title: 'Der Backup-Server läuft im Cluster, den er sichert',
+    maybe: 'Läuft der Backup-Server im Cluster, den er sichert?',
+    is: (name) => `Es ist der Gast ${name}.`,
+    mayBe: (name) => `Der Name von ${name} deutet darauf hin.`,
+    detail:
+      'Gehen der Cluster oder sein Speicher verloren, können die Backups ebenfalls weg sein, und ohne den Backup-Server lässt sich nichts wiederherstellen. Auf separater Hardware betreiben oder die Backups auf einen zweiten an einem anderen Ort kopieren. Wo er läuft, lässt sich im Schritt Backup & Betrieb eintragen.',
+    itself:
+      'Ein Backup-Job schliesst ihn ein: Er sichert sich selbst, was bei seinem Verlust nichts nützt.',
+  },
+  'live.old-copy': {
+    label: 'Keine alten Kopien laufender Gäste',
+    title: (n) => `Vermutlich alte Kopien: ${guests(n)}`,
+    note: (id, starts) => `wie ${id}${starts ? ', startet von selbst' : ''}`,
+    detail:
+      'Sie sind aus, haben aber denselben Namen oder dieselbe IP-Adresse wie ein laufender Gast. Laufen beide, stören sie sich im Netzwerk, und mit geteilten Ordnern schreiben beide in dieselben Dateien. „Beim Booten starten“ bei ihnen ausschalten und sie löschen, sobald sie entbehrlich sind.',
+  },
   'live.snapshots': {
     label: 'Keine vergessenen Snapshots',
     title: (n) => `Alte Snapshots: ${guests(n)}`,

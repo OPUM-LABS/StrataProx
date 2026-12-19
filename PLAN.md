@@ -784,6 +784,16 @@ Still open: one size for all servers. Several disks and network cards came with 
 
 Not compared with the servers: the collector's guest list tells only the boot disk.
 
+**v1.34: more gaps on a running cluster** (2026-12-19): five checks that first came up when a real cluster was looked through by hand. Fixed rules over what the script already reads, so the script did not change.
+
+1. ✅ `live.folder-optional`: an `lxc.mount.entry` with `optional`; without the folder the container writes to its own disk.
+2. ✅ `live.folder-pool`: a whole ZFS pool mounted in a container (at its default path, `/<pool>`).
+3. ✅ `live.folder-backup`: mounted folders, and ZFS pools that are no storage of Proxmox VE; no backup job includes them.
+4. ✅ `live.old-copy`: a guest that is off with the name or address of a running one; a warning when it starts by itself.
+5. ✅ `live.backup-server`: the backup server is one of the guests; sure by address or name, else a question.
+
+Projects imported before have to read their file once more; until then these checks count neither as a gap nor as passed.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

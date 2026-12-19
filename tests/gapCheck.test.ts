@@ -34,7 +34,7 @@ describe('gaps on a running cluster', () => {
   it('finds none on a cluster without any, and says so', () => {
     const { findings, passed } = check();
     expect(findings.filter((f) => f.live).map((f) => f.ruleId)).toEqual([]);
-    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(11);
+    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(16);
   });
 
   it.each([
@@ -77,6 +77,105 @@ describe('gaps on a running cluster', () => {
       )(s);
     });
     expect(f?.detail).toMatch(/^web \(100: scsi0\), dns \(200: mp0\)\. /);
+  });
+
+  const mounts = (lines: string) => (s: Raw) => {
+    config('size=8G', `size=8G\n${lines}`)(s);
+    s.storage.zpoolList = 'rpool\t1\t1\tONLINE\ntank\t1\t1\tONLINE';
+  };
+
+  it('finds folders without which a container starts all the same', () => {
+    const entry = (options: string) =>
+      mounts(`lxc.mount.entry: /tank/media srv/media none rbind,create=dir${options} 0 0`);
+    expect(hit('live.folder-optional', entry(''))).toBeUndefined();
+    const f = hit('live.folder-optional', entry(',optional'));
+    expect(f).toMatchObject({
+      severity: 'warning',
+      title: '1 guest would start without its folders',
+    });
+    expect(f?.detail).toMatch(/^dns \(200: \/tank\/media\)\. /);
+    // Off, it is most likely an old copy.
+    const off = (s: Raw) => {
+      entry(',optional')(s);
+      s.guests[2].status = 'stopped';
+    };
+    expect(hit('live.folder-optional', off)).toBeUndefined();
+    // Devices are no folders.
+    expect(
+      hit('live.folder-optional', mounts('lxc.mount.entry: /dev/dri dev/dri none bind,optional')),
+    ).toBeUndefined();
+  });
+
+  it('finds a whole ZFS pool in a container, not a folder of it', () => {
+    expect(hit('live.folder-pool', mounts('mp0: /tank/media,mp=/media'))).toBeUndefined();
+    expect(hit('live.folder-pool', mounts('mp0: /tank/,mp=/all'))?.detail).toMatch(
+      /^dns \(200: \/tank\)\. /,
+    );
+  });
+
+  it('names folders and pools that no backup job includes', () => {
+    const f = hit('live.folder-backup', mounts('mp0: /tank/media,mp=/media'));
+    expect(f?.severity).toBe('warning');
+    expect(f?.detail).toContain('containers: /tank/media. ZFS pools that are no storage');
+    expect(f?.detail).toContain('Proxmox VE: tank. ');
+    // Known to Proxmox VE: only the folder is left.
+    const known = hit('live.folder-backup', (s) => {
+      mounts('mp0: /tank/media,mp=/media')(s);
+      s.storage.storageCfg += '\n\nzfspool: fast\n\tpool tank/vm\n\tcontent images';
+    });
+    expect(known?.severity).toBe('info');
+    expect(known?.detail).not.toContain('ZFS pools');
+  });
+
+  it('finds the backup server among the guests, or asks', () => {
+    const named =
+      (name: string, ip = '') =>
+      (s: Raw) => {
+        s.guests[1].name = name;
+        if (ip) config('ip=10.0.100.21/24', `ip=${ip}/24`)(s);
+      };
+    const sure = hit('live.backup-server', named('gpu', '192.168.10.60'));
+    expect(sure?.severity).toBe('warning');
+    expect(sure?.detail).toMatch(/^It is the guest gpu \(101\)\. .*backs itself up/);
+    const maybe = hit('live.backup-server', named('my-bkp'));
+    expect(maybe).toMatchObject({ severity: 'info' });
+    expect(maybe?.title).toMatch(/\?$/);
+    expect(hit('live.backup-server', named('backups3d'))).toBeUndefined();
+    // Once the plan says so, the other check tells it.
+    const p = project(named('my-bkp'));
+    p.config.backup.pbsPlacement = 'vm';
+    expect(check(p).findings.map((f) => f.ruleId)).not.toContain('live.backup-server');
+  });
+
+  it('finds old copies, and warns when one starts by itself', () => {
+    const copy =
+      (onboot: number, status = 'stopped') =>
+      (s: Raw) => {
+        s.guests.push({ ...s.guests[2], vmid: 900, name: 'dns-old', status });
+        s.guestConfigs += `\n# /etc/pve/nodes/pve3/lxc/900.conf\nnet0: name=eth0,bridge=vmbr0,ip=10.0.200.5/24\nonboot: ${onboot}\nrootfs: ceph_vms:vm-900-disk-0,size=8G`;
+      };
+    const off = hit('live.old-copy', copy(0));
+    expect(off).toMatchObject({ severity: 'info', title: '1 guest looks like an old copy' });
+    expect(off?.detail).toMatch(/^dns-old \(900: as 200\)\. /);
+    const starts = hit('live.old-copy', copy(1));
+    expect(starts?.severity).toBe('warning');
+    expect(starts?.detail).toContain('(900: as 200, starts by itself)');
+    expect(hit('live.old-copy', copy(1, 'running'))).toBeUndefined();
+  });
+
+  it('says nothing about folders and copies in a project read before', () => {
+    const p = project();
+    for (const s of Object.values(p.servers)) {
+      delete s.setup?.zpools;
+      delete s.setup?.backupServers;
+      for (const g of s.guests.list ?? []) {
+        delete g.check?.folders;
+        delete g.check?.addresses;
+      }
+    }
+    const e = check(p);
+    const ids = [...e.findings.map((f) => f.ruleId), ...e.passed.map((r) => r.id)];
+    expect(ids.filter((id) => /live\.(folder|backup-server|old)/.test(id))).toEqual([]);
   });
 
   it('finds snapshots after 30 days, not before', () => {

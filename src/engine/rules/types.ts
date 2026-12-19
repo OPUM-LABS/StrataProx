@@ -166,6 +166,7 @@ export const DOCS = {
   guestStartup: `${PVE}chapter-qm.html#qm_startup_and_shutdown`,
   snapshots: `${PVE}chapter-qm.html#qm_snapshots`,
   containerBackup: `${PVE}chapter-pct.html#_backup_of_container_mount_points`,
+  bindMounts: `${PVE}chapter-pct.html#_bind_mount_points`,
   updates: `${PVE}chapter-sysadmin.html#system_software_updates`,
   qmCpu: `${PVE}chapter-qm.html#qm_cpu`,
   passthroughRequirements: `${PVE}chapter-qm.html#_general_requirements`,

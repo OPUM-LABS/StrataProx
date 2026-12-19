@@ -9,6 +9,8 @@ import {
   parseSections,
   splitFiles,
   type Section,
+  mountedFolders,
+  type MountedFolder,
 } from './pveConfig.ts';
 import { haGuests } from './guestChecks.ts';
 import { arr, factsOf, flag, natural, num, obj, str, type Json } from './collector.ts';
@@ -64,7 +66,7 @@ export interface GuestSetup {
   disks: GuestDisk[];
   ostype: string;
   /** Folders of the server in a container. */
-  binds: { host: string; guest: string; nested: boolean }[];
+  binds: MountedFolder[];
   onboot: boolean;
   pci: boolean;
   nets: { bridge: string; tag: number | null; address: string; gateway: string }[];
@@ -258,16 +260,6 @@ function readGuest(body: string): GuestSetup {
     const size = /(?:^|,)size=(\d+(?:\.\d+)?)([KMGT])/.exec(v);
     return size ? Number(size[1]) * { K: 2 ** -20, M: 2 ** -10, G: 1, T: 1024 }[size[2] as 'G'] : 0;
   };
-  const binds = [
-    ...[...lines]
-      .filter(([k, v]) => /^mp\d+$/.test(k) && v.startsWith('/') && !v.startsWith('/dev/'))
-      .map(([, v]) => ({ host: v.split(',')[0]!, guest: options(v).mp ?? '', nested: false })),
-    // `lxc.mount.entry: /pool/media srv/media none rbind,create=dir`, the path in the container
-    // without its first slash.
-    ...[...body.matchAll(/^lxc\.mount\.entry:\s*(\/\S+)\s+(\S+)/gm)]
-      .filter((m) => !m[1]!.startsWith('/dev/'))
-      .map((m) => ({ host: m[1]!, guest: `/${m[2]!.replace(/^\//, '')}`, nested: true })),
-  ];
   return {
     disks: disks.map(([k, v]) => {
       const o = options(v);
@@ -280,7 +272,7 @@ function readGuest(body: string): GuestSetup {
       };
     }),
     ostype: lines.get('ostype') ?? '',
-    binds,
+    binds: mountedFolders(body),
     onboot: lines.get('onboot') === '1',
     pci: [...lines.keys()].some((k) => k.startsWith('hostpci')),
     nets,

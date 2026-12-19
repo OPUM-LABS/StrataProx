@@ -17,6 +17,44 @@ export const live = {
     detail:
       'The disks in brackets are not in the backup: a VM’s disk has its backup option off, and a container’s extra mount point is left out unless it is turned on there. Turn it on, or accept it if the data is kept elsewhere.',
   },
+  'live.folder-optional': {
+    label: 'Containers do not start without their folders',
+    title: (n: number) => `${guests(n)} would start without ${n === 1 ? 'its' : 'their'} folders`,
+    detail:
+      'These folders of the server are mounted with the option “optional”. If one is missing at the start, for example because a pool or share is not mounted, the container starts anyway and writes to its own disk. The data then lies in two places and the disk can fill up. Remove “optional” from the line in the container’s configuration, so that it stays off instead.',
+  },
+  'live.folder-pool': {
+    label: 'No container sees a whole ZFS pool',
+    title: (n: number) => `${guests(n)} with a whole ZFS pool mounted`,
+    detail:
+      'A mistake or a break-in in the container reaches everything on the pool that its user may read or change, also the data of other guests. Mount only the folders it needs.',
+  },
+  'live.folder-backup': {
+    label: 'No data outside the backups of Proxmox VE',
+    title: 'Data without a known backup',
+    folders: 'Folders mounted in containers:',
+    pools: 'ZFS pools that are no storage in Proxmox VE:',
+    detail:
+      'The backup jobs leave these out. Copying them to another server protects against its failure, but a deleted or encrypted file is gone there too unless older snapshots are kept. Back them up separately; if that happens already, accept this.',
+  },
+  'live.backup-server': {
+    label: 'The backup server is not among the guests',
+    title: 'The backup server runs in the cluster it backs up',
+    maybe: 'Does the backup server run in the cluster it backs up?',
+    is: (name: string) => `It is the guest ${name}.`,
+    mayBe: (name: string) => `The name of ${name} suggests it.`,
+    detail:
+      'If the cluster or its storage is lost, the backups can go with it, and they cannot be restored before the backup server is back. Run it on separate hardware, or copy the backups to a second one elsewhere. In the Backup & Operations step you can enter where it runs.',
+    itself: 'A backup job includes it too: it backs itself up, which is no help if it is lost.',
+  },
+  'live.old-copy': {
+    label: 'No old copies of running guests',
+    title: (n: number) =>
+      `${guests(n)} ${n === 1 ? 'looks like an old copy' : 'look like old copies'}`,
+    note: (id: number, starts: boolean) => `as ${id}${starts ? ', starts by itself' : ''}`,
+    detail:
+      'They are off, but have the same name or IP address as a running guest. If both run, they disturb each other in the network, and with shared folders both write to the same files. Turn off “Start at boot” for them, and delete them once you no longer need them.',
+  },
   'live.snapshots': {
     label: 'No forgotten snapshots',
     title: (n: number) => `Old snapshots on ${guests(n)}`,

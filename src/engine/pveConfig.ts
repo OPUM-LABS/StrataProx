@@ -54,6 +54,36 @@ export function splitFiles(text: string): { path: string; body: string }[] {
     });
 }
 
+export interface MountedFolder {
+  host: string;
+  guest: string;
+  /** An `lxc.mount.entry`, which can hold further file systems. */
+  nested: boolean;
+  /** Without the folder on the server the container starts all the same. */
+  optional: boolean;
+}
+
+/** Folders of the server in a container's configuration, without its volumes and devices. */
+export function mountedFolders(body: string): MountedFolder[] {
+  const own = (host: string) => host.startsWith('/') && !/^\/(dev|sys|proc)\//.test(host);
+  return [
+    ...[...body.matchAll(/^mp\d+:\s*(.*)$/gm)].map((m) => ({
+      host: m[1]!.split(',')[0]!,
+      guest: options(m[1]!).mp ?? '',
+      nested: false,
+      optional: false,
+    })),
+    // `lxc.mount.entry: /pool/media srv/media none rbind,create=dir`, the path in the container
+    // without its first slash.
+    ...[...body.matchAll(/^lxc\.mount\.entry:\s*(\S+)\s+(\S+)(?:\s+\S+\s+(\S+))?/gm)].map((m) => ({
+      host: m[1]!,
+      guest: `/${m[2]!.replace(/^\//, '')}`,
+      nested: true,
+      optional: (m[3] ?? '').split(',').includes('optional'),
+    })),
+  ].filter((f) => own(f.host));
+}
+
 export const options = (v: string): Record<string, string> =>
   Object.fromEntries(
     v.split(',').flatMap((p) => {
