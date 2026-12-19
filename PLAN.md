@@ -676,6 +676,11 @@ Decisions:
 3. ✅ **One name for the boot disks.** _Done (2026-12-19):_ “boot disks” everywhere, not “system disks”; `storage.zfs-hw-raid` warns when the VMs' ZFS would sit on boot disks behind a hardware RAID controller.
 4. Left out: the space of additional storages.
 
+**v1.19: the security concept** (asked and done 2026-12-19).
+
+1. ✅ **An optional chapter “Security concept”.** _Done (2026-12-19):_ off by default, at every level. One table says per topic what is planned and what is open, a second one what only the organisation can settle. [`securityConcept.ts`](src/engine/securityConcept.ts) takes the open points from the checks, the failure simulation and the settings, so it cannot contradict the design review; an accepted risk stays listed as accepted.
+2. ✅ **References to a standard or law, if chosen:** ISO/IEC 27001:2022, BSI IT-Grundschutz (Edition 2023), NIS2 Article 21, Swiss DSG/DSV. Sources and the day they were checked are noted next to `REFERENCES`; they need a look when an edition changes. The document never says that a plan complies.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

@@ -182,6 +182,17 @@ export const output: Translation<typeof en> = {
     contentsNote:
       'Jede Stufe merkt sich ihre eigenen Kapitel. Kapitel ohne Inhalt sind nicht aufgeführt.',
     costsNote: 'Preise stehen nur im Kapitel „Lizenzkosten“.',
+    security: 'Sicherheitskonzept',
+    framework: 'Verweise auf eine Norm oder ein Gesetz',
+    frameworkHint:
+      'Ergänzt eine Spalte mit der passenden Stelle. Das Dokument behauptet nie, dass eine Norm oder ein Gesetz erfüllt ist.',
+    frameworks: {
+      none: 'Keine',
+      iso27001: 'ISO 27001',
+      grundschutz: 'BSI IT-Grundschutz',
+      nis2: 'NIS-2 (EU)',
+      dsv: 'Datenschutz (CH)',
+    },
     titlePage: 'Titel und Einleitung',
     customer: 'Kunde oder Empfänger',
     company: 'Erstellt von',

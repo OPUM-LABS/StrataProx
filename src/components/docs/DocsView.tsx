@@ -12,7 +12,12 @@ import { downloadBytes, downloadText } from '../../lib/download.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { printDocument } from '../../lib/printing.ts';
 import { svgToPng } from '../../lib/svgPng.ts';
-import { REPORT_LEVELS, ReportSchema, type ReportChapter } from '../../model/schema.ts';
+import {
+  REPORT_LEVELS,
+  ReportSchema,
+  SECURITY_FRAMEWORKS,
+  type ReportChapter,
+} from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -123,6 +128,22 @@ export function DocsView() {
           ))}
         </PanelRow>
       </SubPanel>
+
+      {chapterOn(settings, 'security') && (
+        <SubPanel title={d.security}>
+          <PanelRow cols={1} note={d.frameworkHint}>
+            <Segmented
+              label={d.framework}
+              value={settings.framework ?? 'none'}
+              options={(['none', ...SECURITY_FRAMEWORKS] as const).map((f) => ({
+                value: f,
+                label: d.frameworks[f],
+              }))}
+              onChange={(f) => update({ framework: f === 'none' ? null : f })}
+            />
+          </PanelRow>
+        </SubPanel>
+      )}
 
       <SubPanel title={d.titlePage}>
         <PanelRow>

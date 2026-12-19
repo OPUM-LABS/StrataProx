@@ -1,4 +1,5 @@
-import type { ReportChapter, ReportLevel } from '../../../model/schema.ts';
+import type { OrgTopic, SecurityTopic } from '../../../engine/securityConcept.ts';
+import type { ReportChapter, ReportLevel, SecurityFramework } from '../../../model/schema.ts';
 
 const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
@@ -18,6 +19,7 @@ export const report = {
     failures: 'When something fails',
     capacity: 'Performance and storage',
     backup: 'Backup and recovery',
+    security: 'Security concept',
     facts: 'Technical data',
     network: 'Network',
     addresses: 'IP addresses',
@@ -163,6 +165,124 @@ export const report = {
     encrypted: 'Encrypted',
     test: 'Restore is tested',
     every: { month: 'Every month', quarter: 'Every quarter', year: 'Every year' },
+  },
+
+  security: {
+    intro:
+      'This chapter sums up what the plan does for information security and which points are still open. It describes the plan, not the finished installation.',
+    frameworkIntro: {
+      iso27001:
+        'The references point to ISO/IEC 27001:2022: numbers with an A to Annex A, the others to the chapters of the standard.',
+      grundschutz:
+        'The references point to the building blocks of the BSI IT-Grundschutz Compendium, Edition 2023, and to the BSI standards 200-2 and 200-3.',
+      nis2: 'The references point to the NIS2 Directive, (EU) 2022/2555. Whether it applies depends on the country, the sector and the size of the organisation.',
+      dsv: 'The references point to the articles of the Swiss Data Protection Act (DSG, SR 235.1) and its Ordinance (DSV, SR 235.11, as at 1 December 2025). They concern personal data.',
+    } satisfies Record<SecurityFramework, string>,
+    reference: 'Reference',
+    nothing: '—',
+    accepted: (title: string) => `${title} (accepted risk).`,
+    planTitle: 'In the plan',
+    planHead: ['Topic', 'Planned', 'Still open'],
+    topics: {
+      access: 'Access',
+      network: 'Network protection',
+      encryption: 'Encryption',
+      backup: 'Backups',
+      availability: 'Availability',
+      logging: 'Logs and alerts',
+      updates: 'Updates',
+    } satisfies Record<SecurityTopic, string>,
+    every: { week: 'every week', month: 'every month', quarter: 'every quarter' },
+    planned: {
+      admins: 'Every administrator has an account of their own.',
+      adminsDirectory:
+        'Every administrator has an account of their own, from the directory of the organisation.',
+      secondFactor: 'Administrators sign in with a second factor.',
+      sshKeys: 'Remote access to the servers (SSH) works only with keys, not with passwords.',
+      vlans: 'The kinds of network traffic are separated from each other.',
+      firewall: (from: string) =>
+        `A firewall lets only these addresses reach the administration: ${from}.`,
+      oob: 'The remote maintenance of the servers has a network of its own.',
+      backupsEncrypted: 'Backups are encrypted before they leave the servers.',
+      disksEncrypted: 'The Ceph data disks are encrypted.',
+      certificate: 'The web interface has a trusted certificate.',
+      backup: 'Backups are made regularly.',
+      offsite: 'A second copy is kept in another place.',
+      remote: 'The backups are kept in another place.',
+      backupRights: 'The servers can write backups, but not delete them.',
+      backupVerified: 'Stored backups are checked for damage.',
+      restoreTest: (every: string) => `Restoring is tested: ${every.toLowerCase()}.`,
+      serverHa: 'If a server fails, its virtual machines restart on the others.',
+      serverManual: 'If a server fails, its virtual machines are started on another one by hand.',
+      switches: 'One network switch can fail.',
+      bootDisks: 'The system disks of the servers are mirrored.',
+      copies: 'Ceph stores the data several times, on different servers.',
+      mirrored: 'Two central storage systems mirror each other.',
+      rooms: (a: string, b: string) => `One of the two rooms (${a}, ${b}) can fail.`,
+      taskLog: 'Changes to the platform are logged with the name of the administrator.',
+      syslog: (server: string) => `The logs are also kept on a separate server (${server}).`,
+      alerts: 'Failures are reported automatically.',
+      updates: (every: string, cluster: boolean) =>
+        `Updates are installed ${every}${cluster ? ', one server at a time' : ''}.`,
+      enterprise: 'They come from the tested enterprise source, with a subscription.',
+      lifecycle: 'The end of support of the platform is checked regularly.',
+    },
+    open: {
+      centralEncryption: 'The encryption of the central storage is set on the storage itself.',
+      disksPlain: 'The data disks in the servers are not encrypted.',
+      disksPartly: 'Only the Ceph data disks are encrypted, the other ones are not.',
+      ownCertificate: 'The web interface uses its own certificate, which browsers warn about.',
+      veeamEncryption: 'The encryption of the Veeam backups is set in Veeam.',
+      server: 'If a server fails, some or all systems stop.',
+      single: 'There is only one server: if it fails, all systems stop.',
+      switch: 'If a network switch fails, connections are lost.',
+      centralStorage: 'If the whole central storage fails, the virtual machines on it stop.',
+      bootDisk: 'The system disk of each server is not mirrored.',
+      room: 'If one of the two rooms fails, some or all systems stop.',
+      noSyslog: 'The logs are only on the servers themselves.',
+    },
+    orgTitle: 'To be settled by the organisation',
+    orgIntro:
+      'No technical plan can cover these points. They are listed so that none is forgotten.',
+    orgHead: ['Topic', 'To settle'],
+    org: {
+      responsibility: {
+        title: 'Responsibility',
+        text: 'Who is responsible for information security, and who for running the platform?',
+      },
+      risk: {
+        title: 'Risks and need for protection',
+        text: 'Which data and systems are there, and how well must they be protected? Review this regularly.',
+      },
+      incident: {
+        title: 'Security incidents',
+        text: 'Who decides in an incident, who is informed, and which reports to authorities are required?',
+      },
+      physical: {
+        title: 'Access to the rooms',
+        text: 'Who may enter the server rooms? Power, cooling, fire and water protection.',
+      },
+      guests: {
+        title: 'Virtual machines',
+        text: 'Updates, malware protection, accounts and logs inside the virtual machines and applications.',
+      },
+      training: {
+        title: 'Training',
+        text: 'Staff and administrators know the rules and typical attacks.',
+      },
+      suppliers: {
+        title: 'Service providers',
+        text: 'Contracts with everyone who has access to the systems or stores backups.',
+      },
+      disposal: {
+        title: 'Deletion and disposal',
+        text: 'How long data is kept, and how disks are erased or destroyed.',
+      },
+    } satisfies Record<OrgTopic, { title: string; text: string }>,
+    dsvLogs:
+      'Where Article 4 DSV requires logging, the logs of the processing are kept for at least one year, separate from the system. That concerns the applications; the storage time is set on the log server.',
+    noCompliance:
+      'This chapter is neither a certificate nor legal advice. It does not confirm that a standard or law is met.',
   },
 
   addressesHead: ['IP address', 'Device', 'Port', 'Network', 'VLAN', 'Subnet'],

@@ -802,6 +802,7 @@ export const REPORT_CHAPTERS = [
   'failures',
   'capacity',
   'backup',
+  'security',
   'facts',
   'network',
   'addresses',
@@ -817,6 +818,10 @@ export const REPORT_CHAPTERS = [
 ] as const;
 export type ReportChapter = (typeof REPORT_CHAPTERS)[number];
 
+/** Standards and laws the security concept can point to (securityConcept.ts). */
+export const SECURITY_FRAMEWORKS = ['iso27001', 'grundschutz', 'nis2', 'dsv'] as const;
+export type SecurityFramework = (typeof SECURITY_FRAMEWORKS)[number];
+
 /** What the Documentation page was set to; only the documents use it, never the plan. */
 export const ReportSchema = z.object({
   level: z.enum(REPORT_LEVELS).default('overview'),
@@ -825,6 +830,8 @@ export const ReportSchema = z.object({
   customer: z.string().max(120, { error: 'At most 120 characters' }).default(''),
   company: z.string().max(120, { error: 'At most 120 characters' }).default(''),
   intro: z.string().max(4000).default(''),
+  /** Reference column of the chapter `security`; null = none. */
+  framework: z.enum(SECURITY_FRAMEWORKS).nullable().default(null),
   /** Chapters switched on or off by hand, per level; missing = that level's default. */
   chapters: z
     .partialRecord(z.enum(REPORT_LEVELS), z.partialRecord(z.enum(REPORT_CHAPTERS), z.boolean()))
@@ -837,6 +844,7 @@ export const DEFAULT_REPORT: ReportConfig = {
   customer: '',
   company: '',
   intro: '',
+  framework: null,
   chapters: {},
 };
 

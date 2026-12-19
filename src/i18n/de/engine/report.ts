@@ -16,6 +16,7 @@ export const report: Translation<typeof en> = {
     failures: 'Wenn etwas ausfällt',
     capacity: 'Leistung und Speicherplatz',
     backup: 'Backup und Wiederherstellung',
+    security: 'Sicherheitskonzept',
     facts: 'Technische Daten',
     network: 'Netzwerk',
     addresses: 'IP-Adressen',
@@ -171,6 +172,129 @@ export const report: Translation<typeof en> = {
     encrypted: 'Verschlüsselt',
     test: 'Wiederherstellung wird getestet',
     every: { month: 'Jeden Monat', quarter: 'Jedes Quartal', year: 'Jedes Jahr' },
+  },
+
+  security: {
+    intro:
+      'Dieses Kapitel fasst zusammen, was der Plan für die Informationssicherheit vorsieht und welche Punkte noch offen sind. Es beschreibt den Plan, nicht die fertige Installation.',
+    frameworkIntro: {
+      iso27001:
+        'Die Verweise beziehen sich auf ISO/IEC 27001:2022: Nummern mit A auf den Anhang A, die übrigen auf die Kapitel der Norm.',
+      grundschutz:
+        'Die Verweise beziehen sich auf die Bausteine des BSI-IT-Grundschutz-Kompendiums, Edition 2023, und auf die BSI-Standards 200-2 und 200-3.',
+      nis2: 'Die Verweise beziehen sich auf die NIS-2-Richtlinie (EU) 2022/2555. Ob sie gilt, hängt von Land, Branche und Grösse der Organisation ab.',
+      dsv: 'Die Verweise beziehen sich auf die Artikel des Schweizer Datenschutzgesetzes (DSG, SR 235.1) und der Datenschutzverordnung (DSV, SR 235.11, Stand 1. Dezember 2025). Sie betreffen Personendaten.',
+    },
+    reference: 'Verweis',
+    nothing: '—',
+    accepted: (title) => `${title} (akzeptiertes Risiko).`,
+    planTitle: 'Im Plan',
+    planHead: ['Thema', 'Vorgesehen', 'Noch offen'],
+    topics: {
+      access: 'Zugriff',
+      network: 'Schutz des Netzwerks',
+      encryption: 'Verschlüsselung',
+      backup: 'Backups',
+      availability: 'Verfügbarkeit',
+      logging: 'Protokolle und Meldungen',
+      updates: 'Updates',
+    },
+    every: { week: 'jede Woche', month: 'jeden Monat', quarter: 'jedes Quartal' },
+    planned: {
+      admins: 'Jede Person in der Administration hat ein eigenes Konto.',
+      adminsDirectory:
+        'Jede Person in der Administration hat ein eigenes Konto aus dem Verzeichnis der Organisation.',
+      secondFactor: 'Die Anmeldung zur Administration braucht einen zweiten Faktor.',
+      sshKeys:
+        'Der Fernzugriff auf die Server (SSH) geht nur mit Schlüsseln, nicht mit Passwörtern.',
+      vlans: 'Die Arten von Netzwerkverkehr sind voneinander getrennt.',
+      firewall: (from) => `Eine Firewall lässt nur diese Adressen an die Administration: ${from}.`,
+      oob: 'Die Fernwartung der Server hat ein eigenes Netz.',
+      backupsEncrypted: 'Backups werden verschlüsselt, bevor sie die Server verlassen.',
+      disksEncrypted: 'Die Datendisks von Ceph sind verschlüsselt.',
+      certificate: 'Die Weboberfläche hat ein vertrauenswürdiges Zertifikat.',
+      backup: 'Backups werden regelmässig erstellt.',
+      offsite: 'Eine zweite Kopie liegt an einem anderen Ort.',
+      remote: 'Die Backups liegen an einem anderen Ort.',
+      backupRights: 'Die Server können Backups schreiben, aber nicht löschen.',
+      backupVerified: 'Gespeicherte Backups werden auf Schäden geprüft.',
+      restoreTest: (every) =>
+        `Die Wiederherstellung wird getestet: ${every.charAt(0).toLowerCase()}${every.slice(1)}.`,
+      serverHa: 'Fällt ein Server aus, starten seine virtuellen Maschinen auf den anderen neu.',
+      serverManual:
+        'Fällt ein Server aus, werden seine virtuellen Maschinen von Hand auf einem anderen gestartet.',
+      switches: 'Ein Netzwerk-Switch darf ausfallen.',
+      bootDisks: 'Die Systemdisks der Server sind gespiegelt.',
+      copies: 'Ceph speichert die Daten mehrfach, auf verschiedenen Servern.',
+      mirrored: 'Zwei zentrale Speichersysteme spiegeln sich gegenseitig.',
+      rooms: (a, b) => `Einer der beiden Räume (${a}, ${b}) darf ausfallen.`,
+      taskLog: 'Änderungen an der Plattform werden mit dem Namen der Person protokolliert.',
+      syslog: (server) =>
+        `Die Protokolle liegen zusätzlich auf einem separaten Server (${server}).`,
+      alerts: 'Ausfälle werden automatisch gemeldet.',
+      updates: (every, cluster) =>
+        `Updates werden ${every} installiert${cluster ? ', ein Server nach dem anderen' : ''}.`,
+      enterprise: 'Sie kommen aus der geprüften Enterprise-Quelle, mit Subscription.',
+      lifecycle: 'Das Support-Ende der Plattform wird regelmässig geprüft.',
+    },
+    open: {
+      centralEncryption:
+        'Die Verschlüsselung des zentralen Speichers wird am Speicher selbst eingestellt.',
+      disksPlain: 'Die Datendisks in den Servern sind nicht verschlüsselt.',
+      disksPartly: 'Nur die Datendisks von Ceph sind verschlüsselt, die übrigen nicht.',
+      ownCertificate: 'Die Weboberfläche verwendet ihr eigenes Zertifikat, vor dem Browser warnen.',
+      veeamEncryption: 'Die Verschlüsselung der Veeam-Backups wird in Veeam eingestellt.',
+      server: 'Fällt ein Server aus, stehen einige oder alle Systeme still.',
+      single: 'Es gibt nur einen Server: Fällt er aus, stehen alle Systeme still.',
+      switch: 'Fällt ein Netzwerk-Switch aus, gehen Verbindungen verloren.',
+      centralStorage:
+        'Fällt der zentrale Speicher ganz aus, stehen die virtuellen Maschinen darauf still.',
+      bootDisk: 'Die Systemdisk jedes Servers ist nicht gespiegelt.',
+      room: 'Fällt einer der beiden Räume aus, stehen einige oder alle Systeme still.',
+      noSyslog: 'Die Protokolle liegen nur auf den Servern selbst.',
+    },
+    orgTitle: 'Von der Organisation zu regeln',
+    orgIntro:
+      'Diese Punkte kann kein technischer Plan abdecken. Sie sind aufgeführt, damit keiner vergessen geht.',
+    orgHead: ['Thema', 'Zu regeln'],
+    org: {
+      responsibility: {
+        title: 'Verantwortung',
+        text: 'Wer ist für die Informationssicherheit verantwortlich, wer für den Betrieb der Plattform?',
+      },
+      risk: {
+        title: 'Risiken und Schutzbedarf',
+        text: 'Welche Daten und Systeme gibt es, und wie gut müssen sie geschützt sein? Regelmässig überprüfen.',
+      },
+      incident: {
+        title: 'Sicherheitsvorfälle',
+        text: 'Wer entscheidet bei einem Vorfall, wer wird informiert, und welche Meldungen an Behörden sind Pflicht?',
+      },
+      physical: {
+        title: 'Zugang zu den Räumen',
+        text: 'Wer darf in die Serverräume? Strom, Kühlung, Brand- und Wasserschutz.',
+      },
+      guests: {
+        title: 'Virtuelle Maschinen',
+        text: 'Updates, Schutz vor Schadsoftware, Konten und Protokolle in den virtuellen Maschinen und Anwendungen.',
+      },
+      training: {
+        title: 'Schulung',
+        text: 'Mitarbeitende und Administration kennen die Regeln und typische Angriffe.',
+      },
+      suppliers: {
+        title: 'Dienstleister',
+        text: 'Verträge mit allen, die Zugriff auf die Systeme haben oder Backups aufbewahren.',
+      },
+      disposal: {
+        title: 'Löschen und Entsorgen',
+        text: 'Wie lange Daten aufbewahrt und wie Disks gelöscht oder zerstört werden.',
+      },
+    },
+    dsvLogs:
+      'Wo Artikel 4 DSV eine Protokollierung verlangt, werden die Protokolle der Bearbeitung mindestens ein Jahr lang getrennt vom System aufbewahrt. Das betrifft die Anwendungen; die Aufbewahrungsdauer wird am Log-Server eingestellt.',
+    noCompliance:
+      'Dieses Kapitel ist weder ein Zertifikat noch eine Rechtsberatung. Es bestätigt nicht, dass eine Norm oder ein Gesetz erfüllt ist.',
   },
 
   addressesHead: ['IP-Adresse', 'Gerät', 'Port', 'Netz', 'VLAN', 'Subnetz'],

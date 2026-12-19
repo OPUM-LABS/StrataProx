@@ -45,6 +45,7 @@ import {
 import { addressRange, allNodes } from '../networkRenderer.ts';
 import { qdeviceGuide } from '../qdeviceGuide.ts';
 import { evaluate, type Evaluation } from '../rulesEngine.ts';
+import { ORG_TOPICS, reference, securityConcept } from '../securityConcept.ts';
 import { summaryFacts } from '../summaryFacts.ts';
 import { switchCount } from '../switchFailure.ts';
 import { switchPortPlan } from '../switchPortPlan.ts';
@@ -64,6 +65,7 @@ const OVERVIEW: ReportChapter[] = [
   'failures',
   'capacity',
   'backup',
+  'security',
   'risks',
   'parts',
   'costs',
@@ -76,9 +78,13 @@ export const chaptersOf = (level: ReportLevel): ReportChapter[] =>
     level === 'overview' ? OVERVIEW.includes(c) : level === 'full' || !FULL_ONLY.includes(c),
   );
 
-/** Whether a chapter is in the document: as chosen, else on, except the customer's prices. */
+/**
+ * Whether a chapter is in the document: as chosen, else on, except the customer's prices and
+ * the security concept, which not every plan needs.
+ */
 export const chapterOn = (report: ReportConfig, id: ReportChapter): boolean =>
-  report.chapters[report.level]?.[id] ?? !(id === 'costs' && report.level === 'overview');
+  report.chapters[report.level]?.[id] ??
+  !(id === 'security' || (id === 'costs' && report.level === 'overview'));
 
 export interface ReportResult {
   report: Report;
@@ -194,6 +200,7 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
   failures,
   capacity,
   backup,
+  security,
   facts: ({ config, plan, locale }) =>
     // Prices have a chapter of their own, so that one switch decides about them.
     summaryFacts(config, plan, locale, false).flatMap((g) => [
@@ -400,6 +407,39 @@ function backup({ config, plan, locale }: Context): Block[] {
   if (usesPbs) rows.push([t.encrypted, yes(b.encrypt)]);
   rows.push([t.test, t.every[config.operations.restoreTestEvery]]);
   return [table(undefined, rows)];
+}
+
+/** What the plan does for security and what it leaves open; never a claim of compliance. */
+function security({ config, plan, evaluation, locale }: Context): Block[] {
+  const t = MESSAGES[locale].engine.report.security;
+  const { framework } = config.report;
+  const head = (h: readonly string[]) => [...h, ...(framework ? [t.reference] : [])];
+  return [
+    text(t.intro),
+    ...(framework ? [text(t.frameworkIntro[framework])] : []),
+    heading(2, t.planTitle),
+    table(
+      head(t.planHead),
+      securityConcept(config, plan, evaluation, locale).map((r) => [
+        [{ text: t.topics[r.topic], bold: true }],
+        r.planned.join(' ') || t.nothing,
+        r.open.join(' ') || t.nothing,
+        ...(framework ? [reference(framework, r.topic, locale)] : []),
+      ]),
+    ),
+    heading(2, t.orgTitle),
+    text(t.orgIntro),
+    table(
+      head(t.orgHead),
+      ORG_TOPICS.map((id) => [
+        [{ text: t.org[id].title, bold: true }],
+        t.org[id].text,
+        ...(framework ? [reference(framework, id, locale)] : []),
+      ]),
+    ),
+    ...(framework === 'dsv' && config.security.syslogServer ? [note(t.dsvLogs)] : []),
+    note(t.noCompliance),
+  ];
 }
 
 function risks({ evaluation, locale, level }: Context): Block[] {

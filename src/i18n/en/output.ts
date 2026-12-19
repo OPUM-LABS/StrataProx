@@ -182,6 +182,17 @@ export const output = {
     settings: 'Document settings',
     contentsNote: 'Each level remembers its own chapters. Chapters without content are not listed.',
     costsNote: 'Prices appear only in the chapter “Licence costs”.',
+    security: 'Security concept',
+    framework: 'References to a standard or law',
+    frameworkHint:
+      'Adds a column that names the matching section. The document never claims that a standard or law is met.',
+    frameworks: {
+      none: 'None',
+      iso27001: 'ISO 27001',
+      grundschutz: 'BSI IT-Grundschutz',
+      nis2: 'NIS2 (EU)',
+      dsv: 'Data protection (CH)',
+    },
     titlePage: 'Title and introduction',
     customer: 'Customer or recipient',
     company: 'Prepared by',
