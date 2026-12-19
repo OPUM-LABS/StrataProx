@@ -181,8 +181,8 @@ export function TopBar({
 
         <div className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
           {tab('wizard', t.app.topBar.wizard, Wand2)}
-          {tab('output', t.app.topBar.deploymentPlan, ListChecks)}
           {tab('guests', t.guests.title, Boxes)}
+          {tab('output', t.app.topBar.deploymentPlan, ListChecks)}
           {tab('docs', t.app.topBar.documentation, FileText)}
           {tab('change', t.app.topBar.change, GitCompareArrows)}
         </div>
