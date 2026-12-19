@@ -5,7 +5,7 @@ exports[`network profiles (snapshots) > 2× 1G + 2× 10G Ceph 1`] = `
 management → nic1 (link nic1, vlan -, mtu 1500)
 corosync0 → nic0 (link nic0, vlan -, mtu 1500)
 corosync1 → nic1.21 (link nic1, vlan 21, mtu 1500)
-vm → vmbr0 (link bond0, vlan 100, mtu 1500)
+vm → vnet100 (link bond0, vlan 100, mtu 1500)
 cephPublic → vmbr0.30 (link bond0, vlan 30, mtu 9000)
 migration → vmbr0.40 (link bond0, vlan 40, mtu 9000)
 ## notes
@@ -109,7 +109,7 @@ exports[`network profiles (snapshots) > 2× 1G + 4× 25G Ceph 1`] = `
 management → nic1 (link nic1, vlan -, mtu 1500)
 corosync0 → nic0 (link nic0, vlan -, mtu 1500)
 corosync1 → nic1.21 (link nic1, vlan 21, mtu 1500)
-vm → vmbr0 (link bond0, vlan 100, mtu 1500)
+vm → vnet100 (link bond0, vlan 100, mtu 1500)
 cephPublic → bond1.30 (link bond1, vlan 30, mtu 9000)
 migration → bond1.40 (link bond1, vlan 40, mtu 9000)
 ## notes
@@ -226,7 +226,7 @@ exports[`network profiles (snapshots) > 2× same speed (ZFS replication) 1`] = `
 management → vmbr0 (link bond0, vlan -, mtu 1500)
 corosync0 → vmbr0.20 (link bond0, vlan 20, mtu 1500)
 corosync1 → vmbr0.21 (link bond0, vlan 21, mtu 1500)
-vm → vmbr0 (link bond0, vlan 100, mtu 1500)
+vm → vnet100 (link bond0, vlan 100, mtu 1500)
 migration → vmbr0.40 (link bond0, vlan 40, mtu 1500)
 ## notes
 Both Corosync links share one physical path; a second NIC or bond would give real link redundancy.
@@ -313,7 +313,7 @@ exports[`network profiles (snapshots) > 3-node FRR OSPF mesh (PVE 8) 1`] = `
 management → vmbr0 (link bond0, vlan -, mtu 1500)
 corosync0 → vmbr0.20 (link bond0, vlan 20, mtu 1500)
 corosync1 → vmbr0.21 (link bond0, vlan 21, mtu 1500)
-vm → vmbr0 (link bond0, vlan 100, mtu 1500)
+vm → vnet100 (link bond0, vlan 100, mtu 1500)
 cephPublic → nic2 + nic3 (link mesh, vlan -, mtu 9000)
 migration → nic2 + nic3 (link mesh, vlan -, mtu 9000, shares cephPublic)
 ## notes
@@ -437,7 +437,7 @@ exports[`network profiles (snapshots) > 3-node FRR OpenFabric mesh 1`] = `
 management → vmbr0 (link bond0, vlan -, mtu 1500)
 corosync0 → vmbr0.20 (link bond0, vlan 20, mtu 1500)
 corosync1 → vmbr0.21 (link bond0, vlan 21, mtu 1500)
-vm → vmbr0 (link bond0, vlan 100, mtu 1500)
+vm → vnet100 (link bond0, vlan 100, mtu 1500)
 cephPublic → lo (FRR) (link mesh, vlan -, mtu 9000)
 migration → lo (FRR) (link mesh, vlan -, mtu 9000, shares cephPublic)
 ## notes
@@ -574,7 +574,7 @@ exports[`network profiles (snapshots) > 3-node routed-simple mesh 1`] = `
 management → vmbr0 (link bond0, vlan -, mtu 1500)
 corosync0 → vmbr0.20 (link bond0, vlan 20, mtu 1500)
 corosync1 → vmbr0.21 (link bond0, vlan 21, mtu 1500)
-vm → vmbr0 (link bond0, vlan 100, mtu 1500)
+vm → vnet100 (link bond0, vlan 100, mtu 1500)
 cephPublic → nic2 + nic3 (link mesh, vlan -, mtu 9000)
 migration → nic2 + nic3 (link mesh, vlan -, mtu 9000, shares cephPublic)
 ## notes
@@ -677,7 +677,7 @@ exports[`network profiles (snapshots) > 4× 10G Ceph 1`] = `
 management → vmbr0 (link bond0, vlan -, mtu 1500)
 corosync0 → vmbr0.20 (link bond0, vlan 20, mtu 1500)
 corosync1 → bond1.21 (link bond1, vlan 21, mtu 1500)
-vm → vmbr0 (link bond0, vlan 100, mtu 1500)
+vm → vnet100 (link bond0, vlan 100, mtu 1500)
 cephPublic → bond1.30 (link bond1, vlan 30, mtu 9000)
 migration → bond1.40 (link bond1, vlan 40, mtu 9000)
 ## notes
@@ -897,7 +897,7 @@ exports[`network profiles (snapshots) > tagged management, iSCSI 1`] = `
 management → vmbr0.10 (link bond0, vlan 10, mtu 1500)
 corosync0 → vmbr0.20 (link bond0, vlan 20, mtu 1500)
 corosync1 → bond1.21 (link bond1, vlan 21, mtu 1500)
-vm → vmbr0 (link bond0, vlan 100, mtu 1500)
+vm → vnet100 (link bond0, vlan 100, mtu 1500)
 storage → bond1.32 (link bond1, vlan 32, mtu 9000)
 migration → bond1.40 (link bond1, vlan 40, mtu 9000)
 ## notes

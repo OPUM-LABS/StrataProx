@@ -199,6 +199,7 @@ export const wizard: Translation<typeof en> = {
     question: 'Welche Adressen bekommt was?',
     description: 'Landet in den erzeugten Konfigurationen und Befehlen.',
     networks: 'Netze',
+    vnetsDefine: 'Durch die VNets festgelegt',
     servers: 'Server',
     serverRange: (range) => `Management-Adressen: ${range}`,
     devices: 'Andere Geräte',
@@ -484,7 +485,7 @@ export const wizard: Translation<typeof en> = {
   sdn: {
     title: 'SDN-Zone & VNets',
     description:
-      'Gastnetze, clusterweit von Proxmox SDN verwaltet. Die Befehle sind Teil des Bereitstellungsplans.',
+      'Die Netze der virtuellen Maschinen, einmal für den ganzen Cluster festgelegt. Die eigenen Netze der Server (Management, Corosync, Speicher) stehen im IP-Plan.',
     zoneType: 'Zonentyp',
     zoneDescription: {
       vlan: 'Taggt den Gastverkehr mit 802.1Q-VLANs auf der VM-Bridge. Die einfachste Wahl, wenn die Switches die VLANs führen.',

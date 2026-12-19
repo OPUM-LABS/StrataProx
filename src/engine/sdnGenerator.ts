@@ -2,8 +2,14 @@ import { rules as enRules } from '../i18n/en/rules/index.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { containsIp, ipToInt, networkCidr, overlaps, parseCidr } from '../lib/ipv4.ts';
-import type { ProjectConfig, SdnZoneType, TrafficRole, Vnet } from '../model/schema.ts';
-import type { NetworkPlan } from './networkGenerator.ts';
+import {
+  DEFAULT_SDN,
+  type ProjectConfig,
+  type SdnZoneType,
+  type TrafficRole,
+  type Vnet,
+} from '../model/schema.ts';
+import { usesVni, VXLAN_OVERHEAD, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp } from './networkRenderer.ts';
 
 /**
@@ -18,8 +24,6 @@ export const SDN_ZONE_LABEL: Record<SdnZoneType, string> = {
   simple: 'Simple',
 };
 
-/** VXLAN adds 50 bytes of headers; guests must use the underlay MTU minus this. */
-export const VXLAN_OVERHEAD = 50;
 export const EVPN_CONTROLLER_ID = 'evpn';
 
 export interface SdnPlan {
@@ -73,8 +77,10 @@ export function guestVnet(vlans: ProjectConfig['network']['addressing']['vlans']
   };
 }
 
-/** True for zones whose VNet tag is a VXLAN VNI rather than an 802.1Q VLAN ID. */
-export const usesVni = (type: SdnZoneType) => type === 'vxlan' || type === 'evpn';
+/** No VNets, or only the one a new project has: switching to SDN then takes the plan's VM VLAN. */
+export const untouchedVnets = (vnets: Vnet[]) =>
+  vnets.length === 0 || JSON.stringify(vnets) === JSON.stringify(DEFAULT_SDN.vnets);
+
 /** Zones in which the Proxmox nodes route for the guests (gateway on the node). */
 export const routesOnNode = (type: SdnZoneType) => type === 'evpn' || type === 'simple';
 
@@ -271,7 +277,7 @@ export function renderSdnCommands(
   return lines.join('\n') + '\n';
 }
 
-/** One line for the summary, e.g. “VLAN zone guests on vmbr0 · 2 VNets (100, 200)”. */
+/** One line for the summary, e.g. “VLAN zone main on vmbr0 · 2 VNets (100, 200)”. */
 export function describeSdn(
   config: ProjectConfig,
   plan: NetworkPlan,

@@ -56,7 +56,7 @@ export interface SwitchPortPlan {
   available: number;
 }
 
-/** VLANs on a link: the untagged one and the tagged ones (VM VLANs of an SDN VLAN zone too). */
+/** VLANs on a link: the untagged one and the tagged ones (the VNets of an SDN VLAN zone too). */
 function linkVlans(
   config: ProjectConfig,
   plan: NetworkPlan,
@@ -64,12 +64,10 @@ function linkVlans(
 ): { untagged: number | 'native' | null; tagged: number[] } {
   const vlans = config.network.addressing.vlans;
   const here = plan.assignments.filter((a) => a.link === link.name);
-  const plain = here.find((a) => a.vlan === null);
+  // VNets without a VLAN (tunnels, routing) are not on the wire as a network of their own.
+  const plain = here.find((a) => a.vlan === null && !a.vnet);
   const untagged = plain ? (vlans[plain.sharesAddressWith ?? plain.role].id ?? 'native') : null;
   const tagged = new Set(here.flatMap((a) => (a.vlan === null ? [] : [a.vlan])));
-  const { stack, sdn } = config.network;
-  if (stack === 'sdn' && sdn.zoneType === 'vlan' && here.some((a) => a.role === 'vm'))
-    for (const v of sdn.vnets) tagged.add(v.tag);
   if (typeof untagged === 'number') tagged.delete(untagged);
   return { untagged, tagged: [...tagged].sort((a, b) => a - b) };
 }

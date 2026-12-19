@@ -8,7 +8,7 @@ import { prepareIsoCommands, renderAnswerFile } from './answerFile.ts';
 import { COLLECTOR_FILENAME } from './collectorScript.ts';
 import { buildDeploymentPlan, isDone, planProgress, type PlanStep } from './deploymentPlan.ts';
 import { haReadiness } from './haReadiness.ts';
-import { describeLink, planNetwork, roleLabel } from './networkGenerator.ts';
+import { describeLink, planNetwork, roleLabel, vlanLabel } from './networkGenerator.ts';
 import { addressRange, allNodes } from './networkRenderer.ts';
 import { qdeviceGuide } from './qdeviceGuide.ts';
 import { evaluate } from './rulesEngine.ts';
@@ -169,8 +169,8 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
         roleLabel(a.role, locale),
         `\`${a.iface}\``,
         carrier(a.link),
-        a.vlan ?? t.untagged,
-        a.subnet,
+        vlanLabel(a, t.untagged),
+        a.subnet || '—',
         a.hostAddressed
           ? `${addressRange(config, plan, a.role)}${a.sharesAddressWith ? ` (${t.shares(roleLabel(a.sharesAddressWith, locale))})` : ''}`
           : '—',

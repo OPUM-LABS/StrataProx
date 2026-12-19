@@ -34,7 +34,13 @@ import {
 } from '../deploymentPlan.ts';
 import { simulateFailure, worstServer, type FailureScenario, type Verdict } from '../failures.ts';
 import { langOf, type ExportProject } from '../markdownExport.ts';
-import { describeLink, planNetwork, roleLabel, type NetworkPlan } from '../networkGenerator.ts';
+import {
+  describeLink,
+  planNetwork,
+  roleLabel,
+  vlanLabel,
+  type NetworkPlan,
+} from '../networkGenerator.ts';
 import { addressRange, allNodes } from '../networkRenderer.ts';
 import { qdeviceGuide } from '../qdeviceGuide.ts';
 import { evaluate, type Evaluation } from '../rulesEngine.ts';
@@ -471,8 +477,8 @@ function network({ config, plan, locale }: Context): Block[] {
         roleLabel(a.role, locale),
         a.iface,
         carrier(a.link),
-        a.vlan ?? t.untagged,
-        a.subnet,
+        vlanLabel(a, t.untagged),
+        a.subnet || '—',
         a.hostAddressed
           ? `${addressRange(config, plan, a.role)}${a.sharesAddressWith ? ` (${t.shares(roleLabel(a.sharesAddressWith, locale))})` : ''}`
           : '—',

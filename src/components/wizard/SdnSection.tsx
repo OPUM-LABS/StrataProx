@@ -6,8 +6,8 @@ import {
   routesOnNode,
   sdnProblems,
   type SdnProblem,
-  usesVni,
 } from '../../engine/sdnGenerator.ts';
+import { usesVni } from '../../engine/networkGenerator.ts';
 import { useT } from '../../i18n/index.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { hostIp } from '../../lib/ipv4.ts';

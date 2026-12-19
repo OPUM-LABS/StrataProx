@@ -304,7 +304,7 @@ export type SdnConfig = z.infer<typeof SdnSchema>;
 
 export const DEFAULT_SDN: SdnConfig = {
   zoneType: 'vlan',
-  zoneId: 'guests',
+  zoneId: 'main',
   vnets: [
     { id: 'vnet100', alias: 'VMs', tag: 100, subnet: '10.10.100.0/24', gateway: '', snat: false },
   ],
@@ -377,8 +377,11 @@ export const NetworkSchema = z.object({
     .array(PortLinkSchema)
     .max(MAX_NIC_GROUPS * MAX_NICS_PER_GROUP)
     .optional(),
-  /** Zones and VNets generated when `stack` is 'sdn'. Added in v1.1 (defaults on load). */
-  sdn: SdnSchema.default(() => structuredClone(DEFAULT_SDN)),
+  /**
+   * Zones and VNets generated when `stack` is 'sdn'. Added in v1.1 (defaults on load). Projects
+   * without it were planned when the zone was called “guests”: a zone cannot be renamed.
+   */
+  sdn: SdnSchema.default(() => ({ ...structuredClone(DEFAULT_SDN), zoneId: 'guests' })),
   oob: OobSchema.default(() => ({ ...DEFAULT_OOB })),
   jumboFramesStorage: z.boolean(),
   addressing: z.object({

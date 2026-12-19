@@ -203,6 +203,7 @@ export const wizard = {
     question: 'Which addresses does everything get?',
     description: 'Used in the generated configs and commands.',
     networks: 'Networks',
+    vnetsDefine: 'Defined by the VNets',
     servers: 'Servers',
     serverRange: (range: string) => `Management addresses: ${range}`,
     devices: 'Other devices',
@@ -487,7 +488,7 @@ export const wizard = {
   sdn: {
     title: 'SDN zone & VNets',
     description:
-      'Guest networks managed cluster-wide by Proxmox SDN. The commands are part of the deployment plan.',
+      'The networks of the virtual machines, defined once for the whole cluster. The servers’ own networks (management, Corosync, storage) are in the IP plan.',
     zoneType: 'Zone type',
     zoneDescription: {
       vlan: 'Tags guest traffic with 802.1Q VLANs on the VM bridge. Simplest choice when the switches carry the VLANs.',

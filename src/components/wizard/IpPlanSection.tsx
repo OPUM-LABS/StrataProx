@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { addressRange } from '../../engine/networkRenderer.ts';
 import { planDevices } from '../../engine/addressPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { goToField } from '../../lib/focusField.ts';
 import { networkCidr } from '../../lib/ipv4.ts';
 import { formatVlanId, parseVlanId, zodParser } from '../../lib/parsers.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -136,6 +137,8 @@ function VlanTable() {
   const roleLabel = t.common.labels.trafficRole;
   const vlans = useProject((s) => s.config.network.addressing.vlans);
   const updateVlan = useProject((s) => s.updateVlan);
+  const { stack, sdn } = useProject((s) => s.config.network);
+  const mode = useProject((s) => s.config.meta.mode);
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[440px] table-fixed text-sm">
@@ -157,26 +160,46 @@ function VlanTable() {
                   </span>
                 )}
               </td>
-              <td className="py-1 pr-3">
-                <ValidatedInput
-                  value={vlans[role].id}
-                  parse={parseVlanId}
-                  format={formatVlanId}
-                  onCommit={(id) => updateVlan(role, { id })}
-                  placeholder={n.untagged}
-                  ariaLabel={n.vlanIdAria(roleLabel[role])}
-                  mono
-                />
-              </td>
-              <td className="py-1">
-                <ValidatedInput
-                  value={vlans[role].subnet}
-                  parse={parseSubnet}
-                  onCommit={(subnet) => updateVlan(role, { subnet })}
-                  ariaLabel={n.subnetAria(roleLabel[role])}
-                  mono
-                />
-              </td>
+              {role === 'vm' && stack === 'sdn' ? (
+                // The VNets are the VM networks; the values here wait for a plan without SDN.
+                <>
+                  <td translate="no" className="py-2.5 pr-3 font-mono">
+                    {(sdn.zoneType === 'vlan' && sdn.vnets.map((v) => v.tag).join(', ')) || '—'}
+                  </td>
+                  <td className="py-2.5">
+                    <button
+                      type="button"
+                      className="text-left underline underline-offset-2 hover:text-accent-700 dark:hover:text-accent-400"
+                      onClick={() => goToField('network', 'network.sdn', mode)}
+                    >
+                      {t.wizard.ipPlan.vnetsDefine}
+                    </button>
+                  </td>
+                </>
+              ) : (
+                <>
+                  <td className="py-1 pr-3">
+                    <ValidatedInput
+                      value={vlans[role].id}
+                      parse={parseVlanId}
+                      format={formatVlanId}
+                      onCommit={(id) => updateVlan(role, { id })}
+                      placeholder={n.untagged}
+                      ariaLabel={n.vlanIdAria(roleLabel[role])}
+                      mono
+                    />
+                  </td>
+                  <td className="py-1">
+                    <ValidatedInput
+                      value={vlans[role].subnet}
+                      parse={parseSubnet}
+                      onCommit={(subnet) => updateVlan(role, { subnet })}
+                      ariaLabel={n.subnetAria(roleLabel[role])}
+                      mono
+                    />
+                  </td>
+                </>
+              )}
             </tr>
           ))}
         </tbody>

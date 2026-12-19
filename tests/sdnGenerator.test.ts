@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { generateChecklist } from '../src/engine/checklistGenerator.ts';
 import { exportMarkdown } from '../src/engine/markdownExport.ts';
-import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { planNetwork, vlanLabel } from '../src/engine/networkGenerator.ts';
+import { switchPortPlan } from '../src/engine/switchPortPlan.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import {
   describeSdn,
   guestVnet,
+  untouchedVnets,
   planSdn,
   renderSdnCommands,
   sdnProblems,
@@ -159,7 +161,7 @@ describe('renderSdnCommands', () => {
     );
     const simple = sdn({ zoneType: 'simple', vnets: TWO });
     const text = renderSdnCommands(simple, planNetwork(simple))!;
-    expect(text).toContain('--zone guests --type simple --ipam pve');
+    expect(text).toContain('--zone main --type simple --ipam pve');
     expect(text).not.toContain('--tag');
   });
 
@@ -248,15 +250,15 @@ describe('SDN problems and rules', () => {
 describe('SDN in other outputs', () => {
   it('summarises the zone', () => {
     const c = sdn({ vnets: TWO });
-    expect(describeSdn(c, planNetwork(c))).toBe('VLAN zone guests on vmbr0 · 2 VNets (200, 210)');
+    expect(describeSdn(c, planNetwork(c))).toBe('VLAN zone main on vmbr0 · 2 VNets (200, 210)');
     const net = summaryFacts(c, planNetwork(c)).find((g) => g.title === 'Network')!;
-    expect(Object.fromEntries(net.facts).SDN).toContain('VLAN zone guests');
+    expect(Object.fromEntries(net.facts).SDN).toContain('VLAN zone main');
   });
 
   it('puts the commands into the checklist and Markdown export', () => {
     const c = sdn({ vnets: TWO });
     const step = generateChecklist(c).find((s) => s.id === 'features.sdn')!;
-    expect(step.detail).toContain('VLAN zone “guests” and its 2 VNets');
+    expect(step.detail).toContain('VLAN zone “main” and its 2 VNets');
     expect(step.commands).toContain('pvesh set /cluster/sdn');
     const md = exportMarkdown(
       { config: c, riskAcceptances: {}, checklistState: {}, servers: {} },
@@ -271,7 +273,10 @@ describe('SDN in other outputs', () => {
       config: { network: Record<string, unknown> };
     };
     delete legacy.config.network.sdn;
-    expect(ProjectDataSchema.parse(legacy).config.network.sdn.vnets[0]?.id).toBe('vnet100');
+    const loaded = ProjectDataSchema.parse(legacy).config.network.sdn;
+    expect(loaded.vnets[0]?.id).toBe('vnet100');
+    // Planned when the zone was called so; a zone cannot be renamed.
+    expect(loaded.zoneId).toBe('guests');
   });
 });
 
@@ -320,5 +325,56 @@ describe('SDN by default for clusters (v1.8)', () => {
     expect(lanes).toContain('SDN VLAN 100, 200');
     c.network.stack = 'linux';
     expect(JSON.stringify(buildTopology(c))).not.toContain('SDN VLAN');
+  });
+});
+
+describe('the VNets are the VM networks of an SDN plan', () => {
+  const plan = (patch: Partial<ProjectConfig['network']['sdn']>) => {
+    const c = createDefaultProject().config;
+    c.network.sdn = {
+      ...c.network.sdn,
+      vnets: [
+        vnet({ id: 'web', tag: 230, subnet: '10.10.230.0/24' }),
+        vnet({ id: 'db', tag: 231, subnet: '' }),
+      ],
+      ...patch,
+    };
+    return { c, net: planNetwork(c) };
+  };
+  const tagged = ({ c, net }: ReturnType<typeof plan>) =>
+    JSON.stringify(switchPortPlan(c, net))
+      .match(/"tagged":\[[^\]]*\]/g)!
+      .join();
+
+  it('puts their VLANs on the switch ports, not the one of the IP plan', () => {
+    const p = plan({});
+    expect(p.c.network.addressing.vlans.vm?.id).toBe(100);
+    expect(p.net.assignments.filter((a) => a.role === 'vm').map((a) => [a.iface, a.vlan])).toEqual([
+      ['web', 230],
+      ['db', 231],
+    ]);
+    expect(tagged(p)).toMatch(/\b230,231\b/);
+    expect(tagged(p)).not.toMatch(/\b100\b/);
+  });
+
+  it('has no VM VLAN on the switches with tunnels', () => {
+    const p = plan({ zoneType: 'vxlan' });
+    const vm = p.net.assignments.filter((a) => a.role === 'vm');
+    expect(vm.map((a) => vlanLabel(a, 'untagged'))).toEqual(['VNI 230', 'VNI 231']);
+    expect(vm[0]?.mtu).toBe(1450);
+    expect(vm[0]?.link).toBe(p.net.assignments.find((a) => a.role === 'management')?.link);
+    expect(tagged(p)).not.toMatch(/\b(100|230|231)\b/);
+  });
+
+  it('uses the VLAN of the IP plan again without SDN', () => {
+    const { c } = plan({});
+    c.network.stack = 'linux';
+    expect(planNetwork(c).assignments.find((a) => a.role === 'vm')?.vlan).toBe(100);
+  });
+
+  it('takes over the VM VLAN only while the VNets are untouched', () => {
+    expect(untouchedVnets(createDefaultProject().config.network.sdn.vnets)).toBe(true);
+    expect(untouchedVnets([])).toBe(true);
+    expect(untouchedVnets(plan({}).c.network.sdn.vnets)).toBe(false);
   });
 });

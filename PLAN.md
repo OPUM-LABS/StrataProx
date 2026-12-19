@@ -658,6 +658,11 @@ Decisions:
 2. ✅ **Word, and formatted copy for OneNote.** _Done (2026-12-19):_ [`report/docx.ts`](src/engine/report/docx.ts) writes the `.docx` in the browser with the ZIP writer of v1.5, no library: Word's built-in style names (so a company template applies), repeated table headings, page numbers, a table of contents from the technical design on, the diagram as a PNG. “Copy formatted” puts headings, lists and tables on the clipboard as HTML; the diagram is copied on its own, because pasted pictures do not arrive everywhere. Checked against the ISO 29500 schema; not yet opened in Word or pasted into OneNote.
 3. ✅ **The export stage keeps what the build needs:** the ZIP, the project file and the link. The old print document is gone; Ctrl/Cmd+P prints the document as set on the Documentation page. README.md in the ZIP is unchanged.
 
+**v1.17: the VNets are the VM networks** (asked and done 2026-12-19).
+
+1. ✅ **One source for VM VLANs with SDN.** _Done (2026-12-19):_ with SDN, the row “VM traffic” of the IP plan shows the VNets' VLANs and links to them; its own values wait for a plan without SDN. Network tables, documents, summary and switch ports have one row or tag per VNet (before, the IP plan's VLAN also stayed on the switch ports). VXLAN, EVPN and simple zones put no VM VLAN on the switches and are carried by the management network.
+2. ✅ **The default zone is called `main`.** _Done (2026-12-19):_ “guests” sounded like a guest Wi-Fi. Existing projects keep their zone ID, because a zone cannot be renamed. Switching to SDN takes over the VM VLAN of the IP plan while the VNets are untouched.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

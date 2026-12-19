@@ -94,6 +94,8 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
     const was = b.addressing.vlans[role];
     const now = a.addressing.vlans[role];
     if (same(was, now)) continue;
+    // With SDN the VNets are the VM networks, so this one is not used.
+    if (role === 'vm' && (b.stack === 'sdn' || a.stack === 'sdn')) continue;
     const op = !was ? 'add' : !now ? 'remove' : 'change';
     if (role === 'management') addresses = true;
     else if (COROSYNC_ROLES.includes(role)) corosync = true;

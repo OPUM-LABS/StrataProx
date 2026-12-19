@@ -1,7 +1,7 @@
 import { Cable, Info } from 'lucide-react';
 import { addressList, networkName } from '../../engine/addressPlan.ts';
 import { addressRange } from '../../engine/networkRenderer.ts';
-import { describeLink } from '../../engine/networkGenerator.ts';
+import { describeLink, vlanLabel } from '../../engine/networkGenerator.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -45,22 +45,22 @@ export function NetworkMatrix() {
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
             {plan.assignments.map((a) => (
-              <tr key={a.role}>
+              <tr key={a.vnet ?? a.role}>
                 <td className={`${td} font-medium whitespace-nowrap`}>{roleLabel(a.role)}</td>
                 <td translate="no" className={`${td} font-mono text-xs`}>
                   {a.iface}
                 </td>
                 <td className={`${td} text-xs`}>{linkLabel(a.link)}</td>
                 <td translate="no" className={`${td} font-mono text-xs`}>
-                  {a.vlan ?? t.output.network.untagged}
-                  {a.role === 'vm' && a.vlan !== null && (
+                  {vlanLabel(a, t.output.network.untagged)}
+                  {a.role === 'vm' && a.vlan !== null && !a.vnet && (
                     <span className="block font-sans text-[11px] text-slate-600 dark:text-slate-400">
                       {t.output.network.perGuestNic}
                     </span>
                   )}
                 </td>
                 <td translate="no" className={`${td} font-mono text-xs`}>
-                  {a.subnet}
+                  {a.subnet || '—'}
                 </td>
                 <td translate="no" className={`${td} font-mono text-xs`}>
                   {a.hostAddressed ? addressRange(config, plan, a.role) : '—'}

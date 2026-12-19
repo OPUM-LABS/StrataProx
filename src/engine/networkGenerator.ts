@@ -9,6 +9,7 @@ import type {
   PortRole,
   ProjectConfig,
   TrafficRole,
+  SdnZoneType,
 } from '../model/schema.ts';
 import { jumboInEffect } from '../model/inactive.ts';
 import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
@@ -80,8 +81,12 @@ export interface RoleAssignment {
   link: string;
   /** Interface holding the host address: `vmbr0`, `vmbr0.20`, `bond1`, `lo`… */
   iface: string;
-  /** VLAN tag on the wire; null = untagged. For VM traffic: the default VM VLAN. */
+  /** VLAN tag on the wire; null = untagged. For VM traffic without SDN: the default VM VLAN. */
   vlan: number | null;
+  /** VM traffic with SDN: the VNet this row stands for (one row per VNet). */
+  vnet?: string;
+  /** VNI of a VNet in a VXLAN or EVPN zone; such a VNet has no VLAN on the wire. */
+  vni?: number;
   subnet: string;
   /** False for VM traffic (the host has no address in guest networks). */
   hostAddressed: boolean;
@@ -120,6 +125,15 @@ export interface NetworkPlan {
   notes: string[];
   derived: Derived;
 }
+
+/** VXLAN adds 50 bytes of headers; guests must use the underlay MTU minus this. */
+export const VXLAN_OVERHEAD = 50;
+/** True for zones whose VNet tag is a VXLAN VNI rather than an 802.1Q VLAN ID. */
+export const usesVni = (type: SdnZoneType) => type === 'vxlan' || type === 'evpn';
+
+/** The VLAN of a row as the tables show it: the tag, a VNet's VNI, or `untagged`. */
+export const vlanLabel = (a: RoleAssignment, untagged: string): string | number =>
+  a.vlan ?? (a.vni ? `VNI ${a.vni}` : a.vnet ? '—' : untagged);
 
 const ROLE_PRIORITY: TrafficRole[] = [
   'management',
@@ -329,8 +343,27 @@ export function planNetwork(
     }
   }
 
-  // VM traffic on vmbr0.
-  if (fe) {
+  // VM traffic. With SDN the VNets say which networks there are, not the IP plan: tagged on the
+  // VM bridge in a VLAN zone, else carried by the host's own network (tunnels or routing).
+  if (network.stack === 'sdn') {
+    const { zoneType, vnets } = network.sdn;
+    const mgmt = assignments.find((a) => a.role === 'management');
+    const overlay = usesVni(zoneType);
+    const carrier = zoneType === 'vlan' ? fe?.name : (mgmt?.link ?? fe?.name);
+    if (carrier)
+      for (const v of vnets)
+        assignments.push({
+          role: 'vm',
+          link: carrier,
+          iface: v.id,
+          vlan: zoneType === 'vlan' ? v.tag : null,
+          vnet: v.id,
+          ...(overlay ? { vni: v.tag } : {}),
+          subnet: v.subnet,
+          hostAddressed: false,
+          mtu: overlay ? (mgmt?.mtu ?? 1500) - VXLAN_OVERHEAD : 1500,
+        });
+  } else if (fe) {
     const br = bridges[0]!;
     assignments.push({
       role: 'vm',

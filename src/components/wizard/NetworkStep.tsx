@@ -12,7 +12,7 @@ import {
   type NicSpeed,
 } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { guestVnet } from '../../engine/sdnGenerator.ts';
+import { guestVnet, untouchedVnets } from '../../engine/sdnGenerator.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -226,7 +226,7 @@ export function NetworkStep() {
           value={network.stack}
           onChange={(stack) =>
             updateNetwork(
-              stack === 'sdn' && network.sdn.vnets.length === 0
+              stack === 'sdn' && untouchedVnets(network.sdn.vnets)
                 ? { stack, sdn: { ...network.sdn, vnets: [guestVnet(network.addressing.vlans)] } }
                 : { stack },
             )
