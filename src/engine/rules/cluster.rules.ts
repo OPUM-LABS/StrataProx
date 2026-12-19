@@ -216,7 +216,9 @@ export const clusterRules: Rule[] = [
     step: 'cluster',
     field: 'cluster.compute.plannedRamGb',
     docs: DOCS.qmMemory,
-    evaluate: ({ config, t }) => {
+    evaluate: ({ config, live, t }) => {
+      // The plan has one size for all servers; `live.ram` looks at each one.
+      if (config.meta.running && live?.guests.length) return undefined;
       const s = computeSizing(config);
       if (s.ramUse === null || s.ramUse <= RAM_TIGHT) return null;
       const r = t.cluster['compute.ram-fit'];

@@ -5,6 +5,7 @@ const guests = (n: number) => (n === 1 ? '1 Gast' : `${n} Gäste`);
 
 export const live: Translation<typeof en> = {
   names: (names, more) => `${names}${more > 0 ? ` und ${more} weitere` : ''}.`,
+  off: 'aus',
   'live.guest-backup': {
     label: 'Jeder Gast ist in einem Backup-Job',
     title: (n) => `${guests(n)} ohne Backup-Job`,
@@ -28,6 +29,19 @@ export const live: Translation<typeof en> = {
     title: 'Corosync hat nur einen Link',
     detail:
       'Fällt dieses Netz aus oder ist es überlastet, verlieren sich die Server: Am Cluster lässt sich nichts mehr ändern, und mit HA starten die Server neu. Einen zweiten Link in einem anderen Netz ergänzen, am besten mit eigenen Ports und Switches.',
+  },
+  'live.single-port': {
+    label: 'Die Server haben mehr als einen Netzwerkweg',
+    title: (n) => `Alle Netze auf einem Port (${n === 1 ? '1 Server' : `${n} Server`})`,
+    detail: (ports) =>
+      `${ports}. Management, Cluster und Gäste teilen sich diesen Port. Fallen der Port, sein Kabel oder der Switch aus, ist der Server samt Gästen abgeschnitten; viel Verkehr stört auch Corosync. Einen zweiten Port bündeln oder wenigstens Corosync einen eigenen geben.`,
+  },
+  'live.ram': {
+    label: 'Die laufenden Gäste passen in den RAM',
+    server: (host, used, has) => `${host}: ${used} von ${has} GB`,
+    title: (n) => `Wenig RAM frei auf ${n === 1 ? '1 Server' : `${n} Servern`}`,
+    detail: (list) =>
+      `${list}. So viel dürfen die laufenden Gäste nutzen; auch Proxmox VE und der ZFS-Cache brauchen etwas. Geht der RAM aus, beendet der Server einen Gast. Gästen weniger geben oder einen auf einen anderen Server verschieben.`,
   },
   'live.versions': {
     label: 'Alle Server haben dieselbe Version',

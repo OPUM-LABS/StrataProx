@@ -3,6 +3,8 @@ const guests = (n: number) => (n === 1 ? '1 guest' : `${n} guests`);
 
 export const live = {
   names: (names: string, more: number) => `${names}${more > 0 ? ` and ${more} more` : ''}.`,
+  /** Note at a guest that does not run. */
+  off: 'off',
   'live.guest-backup': {
     label: 'Every guest is in a backup job',
     title: (n: number) => `${guests(n)} without a backup job`,
@@ -26,6 +28,19 @@ export const live = {
     title: 'Corosync has only one link',
     detail:
       'If that network fails or is overloaded, the servers lose each other: the cluster can no longer be changed, and with HA the servers restart. Add a second link on another network, best on ports and switches of its own.',
+  },
+  'live.single-port': {
+    label: 'The servers have more than one network path',
+    title: (n: number) => `All networks on one port (${n === 1 ? '1 server' : `${n} servers`})`,
+    detail: (ports: string) =>
+      `${ports}. Management, cluster and guests share this port. If the port, its cable or the switch fails, the server is cut off and its guests with it; heavy traffic also disturbs Corosync. Bond a second port, or at least give Corosync a port of its own.`,
+  },
+  'live.ram': {
+    label: 'The running guests fit into the RAM',
+    server: (host: string, used: string, has: string) => `${host}: ${used} of ${has} GB`,
+    title: (n: number) => `Little RAM left on ${n === 1 ? '1 server' : `${n} servers`}`,
+    detail: (list: string) =>
+      `${list}. That is what its running guests may use; Proxmox VE and the ZFS cache need some too. When the RAM runs out, the server stops a guest. Give guests less, or move one to another server.`,
   },
   'live.versions': {
     label: 'All servers have the same version',

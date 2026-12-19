@@ -3,7 +3,9 @@ import { importCluster, type ImportLine } from '../src/engine/clusterImport.ts';
 import { collectorRoots } from '../src/engine/collector.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { compareServer, serverMarks } from '../src/engine/serverImport.ts';
-import { guestProblems } from '../src/engine/guestList.ts';
+import { guestNotices } from '../src/engine/guestList.ts';
+import { evaluate } from '../src/engine/rulesEngine.ts';
+import { newProject } from '../src/store/newProject.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { mainStorageId } from '../src/model/extraStorage.ts';
 import { hostName } from '../src/model/naming.ts';
@@ -114,7 +116,7 @@ describe('import of a running cluster', () => {
       { id: 200, kind: 'container', memoryGb: 0.5, address: '10.0.200.5/24' },
     ]);
     const plan = planNetwork(config);
-    const problems = project.guests.map((g) => guestProblems(g, [], config, plan).length);
+    const problems = project.guests.map((g) => guestNotices(g, [], config, plan).notes.length);
     // Only the container in the second VLAN, which the plan does not have.
     expect(problems).toEqual([0, 0, 1]);
   });
@@ -279,5 +281,48 @@ describe('the collector for the import', SCRIPT_TEST, () => {
       // The snapshot below has another network and storage.
       { id: 100, name: 'web', storage: 'local-zfs', network: 'web', onboot: true, ha: true },
     ]);
+  });
+
+  it('takes Windows, sizes and the folders of a server from the guests’ settings', () => {
+    const r = importCluster(
+      fakeCluster((s) => {
+        s.guestConfigs = s.guestConfigs
+          .replace('ostype: l26', 'ostype: win11')
+          .replace(
+            'size=8G',
+            'size=8G\nmp0: /tank/media,mp=/srv/media\nmp1: ceph_vms:v,mp=/data,size=1G\nlxc.mount.entry: /tank/docs srv/docs none rbind,create=dir',
+          );
+        s.storage.zpoolList = 'tank\t1000000000000\t1\tONLINE';
+        s.storage.zpoolStatus =
+          '  pool: tank\n state: ONLINE\nconfig:\n\n\tNAME  STATE\n\ttank  ONLINE\n\t  sdx  ONLINE\n\nerrors: none';
+      }),
+      newProject(),
+    );
+    if (!r.ok) throw new Error(r.error);
+    expect(r.project.guests.map((g) => g.kind)).toEqual(['windows', 'linux', 'container']);
+    expect(r.project.guests[2]!.diskGb).toBe(8);
+    expect(r.project.guests[2]!.folders).toEqual([
+      { host: '/tank/media', guest: '/srv/media', nested: false },
+      { host: '/tank/docs', guest: '/srv/docs', nested: true },
+    ]);
+    const text = r.lines.map((l) => l.text).join('\n');
+    expect(text).toContain('tank (pve1, pve2, pve3)');
+    expect(text).toContain('Only the first disk is kept of: dns');
+  });
+
+  it('knows a VLAN on the zone’s bridge as its VNet, and traffic that shares a network', () => {
+    const r = importCluster(
+      fakeCluster((s) => {
+        s.network.sdn =
+          '# /etc/pve/sdn/zones.cfg\nvlan: lan\n\tbridge vmbr0\n# /etc/pve/sdn/vnets.cfg\nvnet: web\n\tzone lan\n\ttag 100\nvnet: dns\n\tzone lan\n\ttag 200';
+        s.cluster.corosync = s.cluster.corosync.replace(/\n\s+ring1_addr.*/g, '');
+        s.cluster.datacenter = 'migration: secure,network=192.168.20.0/24';
+      }),
+      newProject(),
+    );
+    if (!r.ok) throw new Error(r.error);
+    expect(r.project.guests.map((g) => g.network)).toEqual(['web', 'web', 'dns']);
+    const ids = evaluate(r.project.config, {}, undefined, 'en', r.project.servers).findings;
+    expect(ids.map((f) => f.ruleId)).not.toContain('network.subnets');
   });
 });

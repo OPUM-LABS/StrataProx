@@ -7,7 +7,7 @@ import {
   guestNetworks,
   guestStorages,
 } from '../../engine/guestGuide.ts';
-import { changeKind, guestGaps, guestProblems, guestSystem } from '../../engine/guestList.ts';
+import { changeKind, guestSystem, savedNotices } from '../../engine/guestList.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
@@ -54,7 +54,7 @@ export function GuestEditor({ guest }: { guest: Guest }) {
   const saveGuest = useProject((s) => s.saveGuest);
   const plan = useNetworkPlan();
   const locale = useLocale();
-  const gaps = guestGaps(guest, config, servers, locale);
+  const saved = savedNotices(guest, guests, config, plan, servers, locale);
   const t = useT().guests;
   const b = t.builder;
   const f = b.fields;
@@ -175,10 +175,10 @@ export function GuestEditor({ guest }: { guest: Guest }) {
           </span>
         </Banner>
       )}
-      {[...guestProblems(guest, others, config, plan, locale), ...gaps.warnings].map((p) => (
+      {saved.warnings.map((p) => (
         <Banner key={p} tone="warning" title={p} />
       ))}
-      {gaps.notes.length > 0 && <Banner tone="info" title={gaps.notes.join(' ')} />}
+      {saved.notes.length > 0 && <Banner tone="info" title={saved.notes.join(' ')} />}
 
       <Fragment key={round}>
         <FormSection id="guest-settings" title={b.settings}>

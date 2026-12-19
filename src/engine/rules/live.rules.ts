@@ -1,4 +1,6 @@
-import type { LiveGuest } from '../../model/serverFacts.ts';
+import { MESSAGES } from '../../i18n/messages.ts';
+import { RAM_TIGHT } from '../computeSizing.ts';
+import type { LiveGuest, ServerFacts } from '../../model/serverFacts.ts';
 import { DOCS, type Rule, type RuleContext, type RuleHit } from './types.ts';
 
 /**
@@ -15,7 +17,7 @@ const SHOWN = 10;
 function guestRule(
   { live, t }: RuleContext,
   id: 'live.guest-backup' | 'live.guest-disks' | 'live.snapshots' | 'live.agent' | 'live.autostart' | 'live.cpu-type', // prettier-ignore
-  severity: RuleHit['severity'],
+  severity: RuleHit['severity'] | ((hit: LiveGuest[]) => RuleHit['severity']),
   has: (guest: LiveGuest) => boolean | null | undefined,
   note: (guest: LiveGuest) => string = () => '',
 ): RuleHit | null | undefined {
@@ -25,10 +27,10 @@ function guestRule(
   if (hit.length === 0) return null;
   const names = hit
     .slice(0, SHOWN)
-    .map((g) => `${g.name || g.id}${note(g) && ` (${note(g)})`}`)
+    .map((g) => `${g.name} (${[g.id, note(g)].filter(Boolean).join(': ')})`)
     .join(', ');
   return {
-    severity,
+    severity: typeof severity === 'function' ? severity(hit) : severity,
     title: t.live[id].title(hit.length),
     detail: `${t.live.names(names, hit.length - Math.min(hit.length, SHOWN))} ${t.live[id].detail}`,
     inputs: { guests: hit.map((g) => `${g.id}${note(g)}`).join(',') },
@@ -46,10 +48,17 @@ export const liveRules: Rule[] = [
       // Veeam has its own jobs; without any job and backup server `backup.none` says it all.
       ctx.d.usesVeeam || (ctx.config.backup.solution === 'none' && !ctx.live?.setup?.backupJobs)
         ? undefined
-        : guestRule(ctx, 'live.guest-backup', 'warning', (g) => {
-            const backup = g.check?.backup;
-            return typeof backup === 'boolean' ? !backup : null;
-          }),
+        : guestRule(
+            ctx,
+            'live.guest-backup',
+            // Guests that are off are often leftovers: worth knowing, no more.
+            (hit) => (hit.some((g) => g.running) ? 'warning' : 'info'),
+            (g) => {
+              const backup = g.check?.backup;
+              return typeof backup === 'boolean' ? !backup : null;
+            },
+            (g) => (g.running ? '' : ctx.t.live.off),
+          ),
   },
   {
     id: 'live.guest-disks',
@@ -97,6 +106,58 @@ export const liveRules: Rule[] = [
             title: t.live['live.corosync-link'].title,
             detail: t.live['live.corosync-link'].detail,
             inputs: { links },
+          }
+        : null;
+    },
+  },
+  {
+    id: 'live.single-port',
+    category: 'spof',
+    step: 'network',
+    field: 'network.portLayout',
+    live: 'servers',
+    docs: DOCS.bond,
+    evaluate: ({ config, live, d, t }) => {
+      if (!config.meta.running || !d.isCluster || !live || d.totalNics === 1) return undefined;
+      const ports = live.servers.flatMap((s) => {
+        const port = onlyPort(s);
+        return port ? [`${s.host}: ${port}`] : [];
+      });
+      return ports.length > 0
+        ? {
+            severity: 'warning',
+            title: t.live['live.single-port'].title(ports.length),
+            detail: t.live['live.single-port'].detail(ports.sort().join(', ')),
+            inputs: { ports: ports.join(',') },
+          }
+        : null;
+    },
+  },
+  {
+    id: 'live.ram',
+    category: 'operations',
+    step: 'cluster',
+    field: 'cluster.compute.plannedRamGb',
+    live: 'servers',
+    docs: DOCS.qmMemory,
+    evaluate: ({ config, live, t, locale }) => {
+      const read = live?.servers.filter((s) => s.memGib) ?? [];
+      if (!config.meta.running || !live?.guests.length || read.length === 0) return undefined;
+      const num = (n: number) => MESSAGES[locale].common.num(String(Math.round(n)));
+      const tight = read.flatMap((s) => {
+        const used = live.guests
+          .filter((g) => g.running && g.node === s.host)
+          .reduce((sum, g) => sum + g.memoryGb, 0);
+        return used > s.memGib! * RAM_TIGHT
+          ? [t.live['live.ram'].server(s.host, num(used), num(s.memGib!))]
+          : [];
+      });
+      return tight.length > 0
+        ? {
+            severity: 'warning',
+            title: t.live['live.ram'].title(tight.length),
+            detail: t.live['live.ram'].detail(tight.join(', ')),
+            inputs: { servers: tight.length, tight: tight.join(',') },
           }
         : null;
     },
@@ -179,6 +240,26 @@ export const liveRules: Rule[] = [
       }),
   },
 ];
+
+/** The one port that carries all networks with an address of this server; null = several. */
+function onlyPort(s: ServerFacts): string | null {
+  const by = new Map(s.live.ifaces.map((i) => [i.name, i]));
+  const portsOf = (name: string, depth = 0): string[] => {
+    const i = by.get(name);
+    if (!i || depth > 6) return [];
+    if (i.kind === 'nic' || i.kind === 'bond') return [name];
+    // `vmbr1.99` is a VLAN on vmbr1.
+    if (i.kind === 'vlan') return portsOf(name.replace(/\.\d+$/, ''), depth + 1);
+    return s.live.ifaces
+      .filter((m) => m.master === name && ['nic', 'bond', 'vlan'].includes(m.kind))
+      .flatMap((m) => portsOf(m.name, depth + 1));
+  };
+  const ports = new Set(
+    s.live.ifaces.filter((i) => i.addrs.length > 0).flatMap((i) => portsOf(i.name)),
+  );
+  const [port] = ports;
+  return ports.size === 1 && by.get(port!)?.kind === 'nic' ? port! : null;
+}
 
 /** `oldest` in seconds, 0 = no snapshot; `readAt` is when the servers were read. */
 export const isOld = (oldest: number, readAt: string) =>

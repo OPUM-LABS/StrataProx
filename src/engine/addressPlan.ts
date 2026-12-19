@@ -310,7 +310,9 @@ export function subnetProblems(config: ProjectConfig, plan: NetworkPlan): Subnet
   ];
   nets.forEach((a, i) => {
     for (const b of nets.slice(i + 1))
-      if (overlaps(a.subnet, b.subnet)) out.push({ code: 'overlap', a: a.name, b: b.name });
+      // On a running cluster two kinds of traffic can share one network.
+      if (config.meta.running && networkCidr(a.subnet) === networkCidr(b.subnet)) continue;
+      else if (overlaps(a.subnet, b.subnet)) out.push({ code: 'overlap', a: a.name, b: b.name });
   });
   const nodes = allNodes(config);
   for (const a of own)

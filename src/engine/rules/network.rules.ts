@@ -1,3 +1,4 @@
+import { containsIp, networkCidr } from '../../lib/ipv4.ts';
 import { duplicateNames, hostName } from '../../model/naming.ts';
 import { nicNameProblems } from '../../model/nicNames.ts';
 import { planNetwork, portLayoutProblems, usesVni } from '../networkGenerator.ts';
@@ -217,7 +218,8 @@ export const networkRules: Rule[] = [
     field: 'network.switch.lacp8023ad',
     docs: DOCS.bond,
     evaluate: ({ config, d, t }) =>
-      d.totalNics >= 2 && !config.network.switch.lacp8023ad
+      // Of a running cluster it is known which bonds there are.
+      d.totalNics >= 2 && !config.network.switch.lacp8023ad && !config.meta.running
         ? {
             severity: 'info',
             title: t.network['network.lacp-unsupported'].title,
@@ -501,8 +503,16 @@ export const networkRules: Rule[] = [
     step: 'network',
     field: 'network.addressing.devices',
     docs: DOCS.networkConfig,
-    evaluate: ({ config, t, locale }) => {
-      const devices = outsideDevices(config, planNetwork(config), locale);
+    evaluate: ({ config, live, t, locale }) => {
+      // Servers with an address in the device's network reach it directly.
+      const direct = (ip: string) =>
+        !!live &&
+        live.servers.every((s) =>
+          s.live.ifaces.some((i) => i.addrs.some((a) => containsIp(networkCidr(a), ip))),
+        );
+      const devices = outsideDevices(config, planNetwork(config), locale).filter(
+        (x) => !direct(x.address),
+      );
       if (!devices.length) return null;
       const r = t.network['network.address-outside'];
       return {

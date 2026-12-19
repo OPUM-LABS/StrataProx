@@ -23,6 +23,13 @@ export const ASSUMED: Record<string, (d: Derived) => boolean> = {
   'spof.single-switch': (d) => d.isCluster,
 };
 
+/** Rules that build on an answer: without it they say nothing. */
+export const DEPENDS: Record<string, string> = {
+  'spof.single-uplink': 'spof.single-switch',
+  'backup.single-uplink': 'spof.single-switch',
+  'network.mlag-without-lacp': 'spof.single-switch',
+};
+
 /** Projects imported before v1.30 have no list of their own. */
 export const unreadRules = (config: ProjectConfig): readonly string[] =>
   config.meta.running ? (config.meta.unread ?? UNREAD_RULES) : [];

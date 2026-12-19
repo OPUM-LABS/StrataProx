@@ -34,14 +34,14 @@ describe('gaps on a running cluster', () => {
   it('finds none on a cluster without any, and says so', () => {
     const { findings, passed } = check();
     expect(findings.filter((f) => f.live).map((f) => f.ruleId)).toEqual([]);
-    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(9);
+    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(11);
   });
 
   it.each([
-    ['vmid 100,200', '1 guest', 'gpu.'],
-    ['all 1\n\texclude 100,101', '2 guests', 'web, gpu.'],
-    ['pool prod', '2 guests', 'gpu, dns.'],
-    ['all 1\n\tnode pve1', '2 guests', 'gpu, dns.'],
+    ['vmid 100,200', '1 guest', 'gpu (101).'],
+    ['all 1\n\texclude 100,101', '2 guests', 'web (100), gpu (101).'],
+    ['pool prod', '2 guests', 'gpu (101), dns (200).'],
+    ['all 1\n\tnode pve1', '2 guests', 'gpu (101), dns (200).'],
   ])('finds the guests a job with “%s” leaves out', (props, count, names) => {
     const f = hit('live.guest-backup', (s) => {
       job(props)(s);
@@ -76,7 +76,7 @@ describe('gaps on a running cluster', () => {
         'size=8G\nmp0: ceph_vms:vm-200-disk-1,mp=/data,size=9G\nmp1: /srv,mp=/srv\nmp2: ceph_vms:vm-200-disk-2,mp=/db,backup=1',
       )(s);
     });
-    expect(f?.detail).toMatch(/^web \(scsi0\), dns \(mp0\)\. /);
+    expect(f?.detail).toMatch(/^web \(100: scsi0\), dns \(200: mp0\)\. /);
   });
 
   it('finds snapshots after 30 days, not before', () => {
@@ -92,13 +92,71 @@ describe('gaps on a running cluster', () => {
       config(/onboot: 1\n/g, '')(s);
     };
     expect(hit('live.agent', change)?.title).toBe('Guest agent off on 1 VM');
-    expect(hit('live.cpu-type', change)?.detail).toMatch(/^web\./);
+    expect(hit('live.cpu-type', change)?.detail).toMatch(/^web \(100\)\./);
     // HA starts web itself.
-    expect(hit('live.autostart', change)?.detail).toMatch(/^gpu, dns\./);
+    expect(hit('live.autostart', change)?.detail).toMatch(/^gpu \(101\), dns \(200\)\./);
   });
 
   it('lists them before advice on the design', () => {
     expect(check(project(job('vmid 100'))).findings[0]?.ruleId).toBe('live.guest-backup');
+  });
+
+  it('only mentions guests without a backup that are off', () => {
+    const f = hit('live.guest-backup', (s) => {
+      job('vmid 100,200')(s);
+      s.guests[1].status = 'stopped';
+    });
+    expect(f?.severity).toBe('info');
+    expect(f?.detail).toMatch(/^gpu \(101: off\)/);
+  });
+
+  it('finds servers with everything on one port', () => {
+    const f = hit('live.single-port', (s, i) => {
+      if (i !== 0) return;
+      s.network.addresses = [
+        { ifname: 'vmbr1', addr_info: [{ family: 'inet', local: '192.168.10.11', prefixlen: 24 }] },
+        { ifname: 'vmbr1.20', addr_info: [{ family: 'inet', local: '192.168.20.11', prefixlen: 24 }] }, // prettier-ignore
+      ];
+      s.network.links.push({
+        ifname: 'vmbr1.20',
+        link_type: 'ether',
+        link: 'vmbr1',
+        mtu: 1500,
+        flags: ['UP', 'LOWER_UP'],
+        linkinfo: { info_kind: 'vlan', info_data: { id: 20 } },
+      });
+    });
+    expect(f?.title).toBe('All networks on one port (1 server)');
+    expect(f?.detail).toMatch(/^pve1: eno1\./);
+  });
+
+  it('compares the running guests with the RAM of their own server', () => {
+    const big = (status: string) => (s: Raw) => {
+      s.guests[0].maxmem = 240 * 2 ** 30;
+      s.guests[0].status = status;
+    };
+    expect(hit('live.ram', big('running'))?.detail).toMatch(/^pve1: 240 of 251 GB\./);
+    expect(hit('live.ram', big('stopped'))).toBeUndefined();
+    expect(hit('compute.ram-fit', big('running'))).toBeUndefined();
+  });
+
+  it('lets the old copy of a guest keep its name and address while it is off', () => {
+    const copy = (status: string) =>
+      project((s) => {
+        s.guests.push({ ...s.guests[2], vmid: 900, status });
+        s.guestConfigs += `\n${s.guestConfigs.split('\n').slice(-3).join('\n')}`.replace('200.conf', '900.conf'); // prettier-ignore
+      });
+    const warnings = (p: ReturnType<typeof project>, id: number) =>
+      guestNotices(
+        p.guests.find((g) => g.id === id)!,
+        p.guests,
+        p.config,
+        planNetwork(p.config),
+        p.servers,
+      ).warnings;
+    expect(warnings(copy('stopped'), 200)).toEqual([]);
+    expect(warnings(copy('stopped'), 900)).toEqual([]);
+    expect(warnings(copy('running'), 200).length).toBeGreaterThan(0);
   });
 
   it('finds a single Corosync link, different versions and Ceph warnings', () => {
@@ -212,6 +270,7 @@ describe('the script', () => {
     const raw = JSON.parse(text) as Raw;
     expect(raw.guestConfigs).toContain('snaptime: 1700000000');
     expect(raw.guestConfigs).toContain('agent: 1');
+    expect(raw.guestConfigs).toContain('lxc.mount.entry: /tank/media srv/media');
     expect(raw.guestConfigs).not.toContain('before-update');
     expect(raw.guestConfigs).not.toContain('bridge=old');
     expect(raw.cluster.oldJobs).toBe(1);

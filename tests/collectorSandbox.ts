@@ -106,7 +106,7 @@ export function runCollectorSandbox(
     if (cluster) {
       put(
         'etc/pve/nodes/pve1/qemu-server/100.conf',
-        'agent: 1\ndescription: S3cret note\ncipassword: S3cret\nsshkeys: S3cret\nnet0: virtio=AA:00:00:00:00:01,bridge=web\nonboot: 1\nscsi0: local-zfs:vm-100-disk-0,size=32G\n\n[before-update]\ndescription: S3cret\nsnaptime: 1700000000\nnet0: virtio=AA:00:00:00:00:01,bridge=old\nscsi0: old:vm-100-disk-0\n',
+        'agent: 1\nlxc.mount.entry: /tank/media srv/media none rbind 0 0\ndescription: S3cret note\ncipassword: S3cret\nsshkeys: S3cret\nnet0: virtio=AA:00:00:00:00:01,bridge=web\nonboot: 1\nscsi0: local-zfs:vm-100-disk-0,size=32G\n\n[before-update]\ndescription: S3cret\nsnaptime: 1700000000\nnet0: virtio=AA:00:00:00:00:01,bridge=old\nscsi0: old:vm-100-disk-0\n',
       );
       put(
         'etc/pve/vzdump.cron',

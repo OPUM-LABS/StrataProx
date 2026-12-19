@@ -107,8 +107,10 @@ export const clusterImport = {
 
   // Storage
   main: (kind: string, id: string) => `Main storage: ${kind}, called “${id}”`,
+  otherPools: (list: string) =>
+    `ZFS pools that are no storage in Proxmox VE: ${list}. They are not in the plan, and the backup jobs do not include what is on them.`,
   noMain: (list: string) =>
-    `The guests’ storage (${list}) cannot be a main storage in the plan. It shows ZFS on the boot disks instead.`,
+    `The guests’ storage (${list}) cannot be a main storage in the plan. It shows ZFS on the boot disks instead, which is not there.`,
   noStorage:
     'No storage for guests was found in the file. The plan shows ZFS on the boot disks instead.',
   san: (protocol: string) => `SAN over ${protocol}`,
@@ -172,12 +174,13 @@ export const clusterImport = {
 
   // Guests
   guests: (vms: number, cts: number) => `${vms} VM${s(vms)} and ${cts} container${s(cts)}`,
-  load: (vcpu: number, ram: number) => `Together ${vcpu} vCPUs and ${ram} GB RAM`,
+  load: (vcpu: number, ram: number) => `Running guests together: ${vcpu} vCPUs and ${ram} GB RAM`,
   guestsUnread: 'The guests: the file does not list them.',
   guestsOld:
     'Storage, network and start settings of the guests. This file comes from an older script; run the current one to get them.',
   guestChecksOld:
     'Snapshots, guest agent and CPU type of the guests. This file comes from an older script; run the current one to check them.',
   guestSystems: 'What each guest is for, and the addresses of VMs that get theirs by DHCP.',
+  severalDisks: (names: string) => `Only the first disk is kept of: ${names}`,
   severalNets: (names: string) => `Only the first network card is kept of: ${names}`,
 };

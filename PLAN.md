@@ -758,6 +758,15 @@ Not tried on a real cluster yet.
 
 Not covered: whether the backups succeed and can be restored, and what the backup server itself does (verify, prune, sync).
 
+**v1.31: first real cluster** (2026-12-19): the import read all three servers of a home cluster; the script ran without errors. Fixed from it:
+
+1. ✅ Guests that are off no longer count as load, and their missing backup is only a note. An old copy that is off may have the name and address of the guest that runs.
+2. ✅ RAM is compared per server with its running guests; a new check finds servers with all networks on one port.
+3. ✅ Traffic that shares a network is no conflict, a device is reached directly when the servers have an address in its network, and nothing is said about two switches while their number is not known.
+4. ✅ A VLAN on the SDN zone's bridge is the VNet with that tag. Windows, the real disk size and folders of the server (`mp0: /path`, `lxc.mount.entry`) are taken over; ZFS pools that are no storage of Proxmox VE are named.
+
+Still open: guests on local storage (LVM-thin, directory) have no main storage of their own in the plan, which shows ZFS instead; one disk and one network card per guest; one size for all servers.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

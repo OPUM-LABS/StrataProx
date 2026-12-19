@@ -61,6 +61,12 @@ export interface ServerSetup {
 
 export interface GuestSetup {
   storage: string;
+  /** Size of the first disk in GB; 0 = not told. */
+  diskGb: number;
+  disks: number;
+  ostype: string;
+  /** Folders of the server in a container. */
+  binds: { host: string; guest: string; nested: boolean }[];
   onboot: boolean;
   pci: boolean;
   nets: { bridge: string; tag: number | null; address: string; gateway: string }[];
@@ -230,7 +236,8 @@ function readGuest(body: string): GuestSetup {
   }
   const disks = [...lines]
     .filter(([k]) => k === 'rootfs' || /^(scsi|virtio|sata|ide|mp)\d+$/.test(k))
-    .filter(([, v]) => !/media=cdrom|:iso\//.test(v))
+    // Not a CD, nor a folder or device of the server.
+    .filter(([, v]) => !/media=cdrom|:iso\//.test(v) && !v.startsWith('/'))
     .sort(([a], [b]) => (a === 'rootfs' ? -1 : b === 'rootfs' ? 1 : 0));
   const storage = disks.map(([, v]) => /^([A-Za-z][\w.-]*):/.exec(v)?.[1]).find(Boolean) ?? '';
   const nets = [...lines]
@@ -246,8 +253,25 @@ function readGuest(body: string): GuestSetup {
         gateway: o.gw ?? ip.gw ?? '',
       };
     });
+  const size = /(?:^|,)size=(\d+(?:\.\d+)?)([KMGT])/.exec(disks[0]?.[1] ?? '');
+  const binds = [
+    ...[...lines]
+      .filter(([k, v]) => /^mp\d+$/.test(k) && v.startsWith('/') && !v.startsWith('/dev/'))
+      .map(([, v]) => ({ host: v.split(',')[0]!, guest: options(v).mp ?? '', nested: false })),
+    // `lxc.mount.entry: /pool/media srv/media none rbind,create=dir`, the path in the container
+    // without its first slash.
+    ...[...body.matchAll(/^lxc\.mount\.entry:\s*(\/\S+)\s+(\S+)/gm)]
+      .filter((m) => !m[1]!.startsWith('/dev/'))
+      .map((m) => ({ host: m[1]!, guest: `/${m[2]!.replace(/^\//, '')}`, nested: true })),
+  ];
   return {
     storage,
+    diskGb: size
+      ? Number(size[1]) * { K: 2 ** -20, M: 2 ** -10, G: 1, T: 1024 }[size[2] as 'G']
+      : 0,
+    disks: disks.length,
+    ostype: lines.get('ostype') ?? '',
+    binds,
     onboot: lines.get('onboot') === '1',
     pci: [...lines.keys()].some((k) => k.startsWith('hostpci')),
     nets,

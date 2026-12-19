@@ -150,6 +150,42 @@ export const guestSystem = (g: Guest): GuestKind | 'vm' =>
 
 const ipOf = (address: string) => address.split('/')[0]!;
 
+/** Storage and network that are not in the plan. */
+function planLimits(
+  guest: Guest,
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale,
+): string[] {
+  const t = MESSAGES[locale].guests.list.problems;
+  const storages = guestStorages(config, guest.kind === 'container');
+  return [
+    ...(guest.storage && !storages.some((s) => s.id === guest.storage)
+      ? [t.storage(guest.storage)]
+      : []),
+    ...(guest.network && !guestNetworks(config, plan).some((n) => n.id === guest.network)
+      ? [t.network(guest.network)]
+      : []),
+  ];
+}
+
+/**
+ * The guests one can collide with. On a running cluster a guest that is off disturbs nobody:
+ * often it is the old copy of one that runs under the same name and address.
+ */
+function rivals(
+  guest: Guest,
+  guests: readonly Guest[],
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+): Guest[] {
+  const others = guests.filter((g) => g.id !== guest.id);
+  const live = config.meta.running ? liveCluster(servers, config.cluster.nodeCount) : null;
+  if (!live) return others;
+  const off = new Set(live.guests.filter((g) => !g.running).map((g) => g.id));
+  return off.has(guest.id) ? [] : others.filter((g) => !off.has(g.id));
+}
+
 /** What collides with other guests or no longer fits the plan. `others` are without `guest`. */
 export function guestProblems(
   guest: Guest,
@@ -172,16 +208,15 @@ export function guestProblems(
     )?.device;
     if (device) out.push(t.address(ip, device));
   }
-  if (guest.storage) {
-    const storages = guestStorages(config, guest.kind === 'container');
-    const storage = storages.find((s) => s.id === guest.storage);
-    if (!storage) out.push(t.storage(guest.storage));
-    // Of the others, their commands say it.
-    else if (guest.adopted && guest.ha && local(storage))
-      out.push(MESSAGES[locale].guests.builder.warnings.haLocal(guest.storage));
-  }
-  if (guest.network && !guestNetworks(config, plan).some((n) => n.id === guest.network))
-    out.push(t.network(guest.network));
+  const limits = planLimits(guest, config, plan, locale);
+  // What the plan of a running cluster cannot hold is no fault of the guest (guestNotices).
+  if (!config.meta.running) out.push(...limits);
+  const storage = guestStorages(config, guest.kind === 'container').find(
+    (s) => s.id === guest.storage,
+  );
+  // Of the others, their commands say it.
+  if (storage && guest.adopted && guest.ha && local(storage))
+    out.push(MESSAGES[locale].guests.builder.warnings.haLocal(guest.storage));
   return out;
 }
 
@@ -203,13 +238,14 @@ export function guestGaps(
   const date = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(locale);
   return {
     warnings: [
-      ...(check.backup === false && !veeam ? [t.noBackup] : []),
+      ...(check.backup === false && !veeam && found.running ? [t.noBackup] : []),
       ...(check.backup !== false && check.noBackup.length > 0 && !veeam
         ? [t.disks(check.noBackup.join(', '))]
         : []),
       ...(old ? [t.snapshots(check.snapshots!.count, date(check.snapshots!.oldest))] : []),
     ],
     notes: [
+      ...(check.backup === false && !veeam && !found.running ? [t.noBackup] : []),
       ...(check.agent === false ? [t.agent] : []),
       ...(found.running && !check.onboot && !check.ha ? [t.autostart] : []),
       ...(check.cpu && OLD_CPU.test(check.cpu) ? [t.cpu(check.cpu)] : []),
@@ -224,6 +260,23 @@ export interface GuestNotices {
   notes: string[];
 }
 
+/** Everything the page says about a guest, without what its commands say. */
+export function savedNotices(
+  guest: Guest,
+  guests: readonly Guest[],
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  servers: Record<string, ServerFacts>,
+  locale: Locale,
+): GuestNotices {
+  const gaps = guestGaps(guest, config, servers, locale);
+  const others = rivals(guest, guests, config, servers);
+  return {
+    warnings: [...guestProblems(guest, others, config, plan, locale), ...gaps.warnings],
+    notes: [...gaps.notes, ...(config.meta.running ? planLimits(guest, config, plan, locale) : [])],
+  };
+}
+
 /** Everything the page says about a guest: the list marks guests that have any of it. */
 export function guestNotices(
   guest: Guest,
@@ -233,14 +286,12 @@ export function guestNotices(
   servers: Record<string, ServerFacts> = {},
   locale: Locale = 'en',
 ): GuestNotices {
-  const others = guests.filter((g) => g.id !== guest.id);
-  const problems = guestProblems(guest, others, config, plan, locale);
-  const gaps = guestGaps(guest, config, servers, locale);
+  const saved = savedNotices(guest, guests, config, plan, servers, locale);
   // Of a guest taken over, too little is known to judge its commands.
-  if (guest.adopted) return { warnings: [...problems, ...gaps.warnings], notes: gaps.notes };
+  if (guest.adopted) return saved;
   const { warnings, fixable } = guestCommands(guest, config, plan, servers, locale);
   return {
-    warnings: [...problems, ...fixable, ...gaps.warnings],
-    notes: [...warnings.filter((w) => !fixable.includes(w)), ...gaps.notes],
+    warnings: [...saved.warnings, ...fixable],
+    notes: [...warnings.filter((w) => !fixable.includes(w)), ...saved.notes],
   };
 }

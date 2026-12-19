@@ -102,8 +102,10 @@ export const clusterImport: Translation<typeof en> = {
     `Der Plan zählt die Adressen von Server zu Server hoch, in jedem Netz gleich. Anders im Cluster: ${list}. In Dokumenten und Befehlen stimmen die Adressen dort nicht.`,
 
   main: (kind, id) => `Haupt-Storage: ${kind}, Name „${id}“`,
+  otherPools: (list) =>
+    `ZFS-Pools, die in Proxmox VE kein Storage sind: ${list}. Sie stehen nicht im Plan, und was darauf liegt, ist nicht in den Backup-Jobs.`,
   noMain: (list) =>
-    `Der Storage der Gäste (${list}) kann im Plan kein Haupt-Storage sein. Der Plan zeigt stattdessen ZFS auf den Boot-Disks.`,
+    `Der Storage der Gäste (${list}) kann im Plan kein Haupt-Storage sein. Der Plan zeigt stattdessen ZFS auf den Boot-Disks, das es hier nicht gibt.`,
   noStorage:
     'In der Datei wurde kein Storage für Gäste gefunden. Der Plan zeigt stattdessen ZFS auf den Boot-Disks.',
   san: (protocol) => `SAN über ${protocol}`,
@@ -166,7 +168,7 @@ export const clusterImport: Translation<typeof en> = {
     'Wie viele Backups aufbewahrt werden. Das bestimmt der Backup-Server, nicht der Cluster.',
 
   guests: (vms, cts) => `${vms} VM${vms === 1 ? '' : 's'} und ${cts} Container`,
-  load: (vcpu, ram) => `Zusammen ${vcpu} vCPUs und ${ram} GB RAM`,
+  load: (vcpu, ram) => `Laufende Gäste zusammen: ${vcpu} vCPUs und ${ram} GB RAM`,
   guestsUnread: 'Die Gäste: Die Datei enthält sie nicht.',
   guestsOld:
     'Storage, Netz und Autostart der Gäste. Die Datei stammt von einem älteren Skript; mit dem aktuellen sind sie dabei.',
@@ -175,5 +177,6 @@ export const clusterImport: Translation<typeof en> = {
   sshKeys: 'SSH nimmt nur Schlüssel an',
   sshPasswords: 'SSH nimmt Passwörter an',
   guestSystems: 'Wofür jeder Gast da ist, und die Adressen von VMs, die ihre per DHCP bekommen.',
+  severalDisks: (names) => `Nur die erste Disk übernommen bei: ${names}`,
   severalNets: (names) => `Nur die erste Netzwerkkarte übernommen bei: ${names}`,
 };

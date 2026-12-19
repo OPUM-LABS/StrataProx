@@ -3,7 +3,14 @@ import type { Locale } from '../i18n/types.ts';
 import type { WizardStep } from '../lib/hashNav.ts';
 import { containsIp, intToIp, ipToInt, networkCidr, parseCidr } from '../lib/ipv4.ts';
 import { CONTENT_BY_KIND, reservedIds } from '../model/extraStorage.ts';
-import { GuestAddressSchema, GuestGatewaySchema, MAX_GUESTS, type Guest } from '../model/guests.ts';
+import {
+  GuestAddressSchema,
+  GuestGatewaySchema,
+  MAX_GUESTS,
+  type Guest,
+  MAX_FOLDERS,
+  SharedFolderSchema,
+} from '../model/guests.ts';
 import { hostName } from '../model/naming.ts';
 import { namedNics } from '../model/nicNames.ts';
 import {
@@ -464,6 +471,22 @@ class Importer {
       }
     }
     if (taken.length > 0) this.add('found', 'storage', t.extra(taken.join(', ')), extraTo);
+    const pools = new Map<string, string[]>();
+    for (const s of setup.servers)
+      for (const p of s.pools)
+        if (
+          p.name !== 'rpool' &&
+          !setup.storages.some(
+            (x) => x.type === 'zfspool' && (x.props.pool ?? '').split('/')[0] === p.name,
+          )
+        )
+          pools.set(p.name, [...(pools.get(p.name) ?? []), s.facts.host]);
+    if (pools.size > 0)
+      this.add(
+        'unclear',
+        'storage',
+        t.otherPools([...pools].map(([name, hosts]) => `${name} (${hosts.join(', ')})`).join(', ')),
+      );
     if (storage.primary === 'shared-block' || storage.primary === 'shared-file')
       this.add('missing', 'storage', t.sharedCapacity, {
         step: 'storage',
@@ -1085,6 +1108,16 @@ class Importer {
 
   // ------------------------------------------------------------------- guests
 
+  /** Folders of the servers in a container, as far as the project can hold them. */
+  private folders(binds: { host: string; guest: string; nested: boolean }[]) {
+    return binds
+      .flatMap((b) => {
+        const parsed = SharedFolderSchema.safeParse(b);
+        return parsed.success ? [parsed.data] : [];
+      })
+      .slice(0, MAX_FOLDERS);
+  }
+
   private guests() {
     const { config, project, setup, t } = this;
     const live = liveGuests(project.servers, config.cluster.nodeCount);
@@ -1093,20 +1126,29 @@ class Importer {
     const list = [...byId.values()].sort((a, b) => a.id - b.id).slice(0, MAX_GUESTS);
     const { vlans } = config.network.addressing;
     const sdn = config.network.stack === 'sdn';
-    const ids = new Set(config.network.sdn.vnets.map((v) => v.id));
+    const { vnets, zoneId } = config.network.sdn;
+    const ids = new Set(vnets.map((v) => v.id));
+    const trunk = setup.zones.find((z) => z.id === zoneId)?.props.bridge;
+    // A VLAN on the zone's bridge is the same network as the VNet with that tag.
+    const vnetOf = (n: { bridge: string; tag: number | null } | undefined) =>
+      n && ids.has(n.bridge)
+        ? n.bridge
+        : vnets.find((v) => n?.tag && n.tag === v.tag && n.bridge === trunk)?.id;
     project.guests = list.map((g): Guest => {
       const own = setup.guests?.get(g.id);
       const net = own?.nets[0];
       const address = guestAddress(net?.address ?? '');
       const tag = net ? (net.tag ?? carrierOf(this.ref.ifaces, net.bridge)?.vlan ?? null) : null;
-      const inPlan = sdn ? ids.has(net?.bridge ?? '') : tag === vlans.vm.id;
+      const plan = sdn ? vnetOf(net) : tag === vlans.vm.id ? 'vmbr0' : undefined;
+      const windows = g.type === 'vm' && own?.ostype.startsWith('w');
       return {
         ...adoptGuest(g),
+        ...(windows ? { kind: 'windows' as const } : {}),
+        ...(own?.diskGb ? { diskGb: round(own.diskGb) } : {}),
+        folders: this.folders(own?.binds ?? []),
         storage: (own?.storage ?? '').slice(0, 64),
         // Another network than the plan's keeps its name, so the list can point it out.
-        network: net?.bridge
-          ? (inPlan ? (sdn ? net.bridge : 'vmbr0') : netLabel(net.bridge, net.tag)).slice(0, 64)
-          : '',
+        network: net?.bridge ? (plan ?? netLabel(net.bridge, net.tag)).slice(0, 64) : '',
         address: GuestAddressSchema.safeParse(address).success ? address : '',
         gateway: GuestGatewaySchema.safeParse(net?.gateway ?? '').success
           ? (net?.gateway ?? '')
@@ -1123,8 +1165,11 @@ class Importer {
     const vms = list.filter((g) => g.type === 'vm').length;
     this.add('found', 'guests', t.guests(vms, list.length - vms));
     const c = config.cluster.compute;
-    c.plannedVcpu = list.reduce((s, g) => s + g.cores, 0);
-    c.plannedRamGb = Math.round(list.reduce((s, g) => s + g.memoryGb, 0));
+    // Guests that are off use neither; without any running one, all of them count.
+    const on = list.filter((g) => g.running);
+    const load = on.length > 0 ? on : list;
+    c.plannedVcpu = load.reduce((s, g) => s + g.cores, 0);
+    c.plannedRamGb = Math.round(load.reduce((s, g) => s + g.memoryGb, 0));
     if (list.length > 0)
       this.add('found', 'guests', t.load(c.plannedVcpu, c.plannedRamGb), {
         step: 'cluster',
@@ -1136,6 +1181,18 @@ class Importer {
       if (list.some((g) => g.check && !g.check.snapshots))
         this.add('missing', 'guests', t.guestChecksOld);
     }
+    const disks = project.guests.filter((g) => (setup.guests?.get(g.id)?.disks ?? 0) > 1);
+    if (disks.length > 0)
+      this.add(
+        'unclear',
+        'guests',
+        t.severalDisks(
+          disks
+            .map((g) => g.name)
+            .slice(0, 10)
+            .join(', '),
+        ),
+      );
     const several = project.guests.filter((g) => (setup.guests?.get(g.id)?.nets.length ?? 0) > 1);
     if (several.length > 0)
       this.add(

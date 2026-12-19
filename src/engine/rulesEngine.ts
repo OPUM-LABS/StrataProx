@@ -4,7 +4,7 @@ import type { WizardStep } from '../lib/hashNav.ts';
 import { backupRules } from './rules/backup.rules.ts';
 import { clusterRules } from './rules/cluster.rules.ts';
 import { liveRules } from './rules/live.rules.ts';
-import { ASSUMED, unreadRules } from './rules/unread.ts';
+import { ASSUMED, DEPENDS, unreadRules } from './rules/unread.ts';
 import { liveCluster } from './liveCluster.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { networkRules } from './rules/network.rules.ts';
@@ -81,7 +81,7 @@ export function evaluate(
 
   for (const rule of rules) {
     const hit = rule.evaluate({ config, d, live, t, locale });
-    if (hit === undefined) continue;
+    if (hit === undefined || unread.has(DEPENDS[rule.id] ?? '')) continue;
     const assumed = ASSUMED[rule.id];
     // An assumed default that was changed into a risk is the user's answer.
     if (unread.has(rule.id) && (assumed ? !hit && assumed(d) : hit)) {

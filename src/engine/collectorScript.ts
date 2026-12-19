@@ -84,7 +84,7 @@ guest_configs() {
   local f out=""
   for f in "$ROOT"/etc/pve/nodes/*/qemu-server/*.conf "$ROOT"/etc/pve/nodes/*/lxc/*.conf; do
     [ -r "$f" ] || continue
-    out+="# \${f#"$ROOT"}"$'\\n'"$(sed '/^\\[/,$d' "$f" | grep -E '^(net|ipconfig|ide|sata|scsi|virtio|mp|hostpci|usb)[0-9]+:|^(rootfs|onboot|ostype|agent|cpu):')"$'\\n'
+    out+="# \${f#"$ROOT"}"$'\\n'"$(sed '/^\\[/,$d' "$f" | grep -E '^(net|ipconfig|ide|sata|scsi|virtio|mp|hostpci|usb)[0-9]+:|^(rootfs|onboot|ostype|agent|cpu|lxc\\.mount\\.entry):')"$'\\n'
     out+="$(sed -n '/^\\[/,$p' "$f" | grep -E '^snaptime: [0-9]+$')"$'\\n'
   done
   if [ -n "$out" ]; then s "$out"; else echo null; fi
