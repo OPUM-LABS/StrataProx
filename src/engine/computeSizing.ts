@@ -1,5 +1,5 @@
 import { hasCeph } from '../model/extraStorage.ts';
-import { derive } from '../model/derive.ts';
+import { coresPerServer, derive } from '../model/derive.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { cephCapacity } from './cephCapacity.ts';
 
@@ -50,6 +50,11 @@ export interface ComputeSizing {
   /** Planned guest RAM as a share of the guest RAM (1 = full). */
   ramUse: number | null;
   ramUseAfterFailure: number | null;
+  /**
+   * What the hardware alone leaves for guests, with HA counted with one server down: RAM in
+   * GB, and vCPUs at `VCPU_NOTE` per core. null = the server's RAM or cores are not given.
+   */
+  guestRoom: { ramGb: number | null; vcpus: number | null };
   vcpuRatio: number | null;
   vcpuRatioAfterFailure: number | null;
 }
@@ -77,7 +82,8 @@ export function computeSizing(config: ProjectConfig): ComputeSizing {
   const largest = Math.max(...hosts.map((h) => h.guestGb));
   const guestRamAfterFailureGb = d.isCluster ? guestRamGb - largest : null;
   const ramKnown = ram > 0 && c.plannedRamGb > 0;
-  const cpuKnown = c.coresPerNode > 0 && c.plannedVcpu > 0;
+  const cores = coresPerServer(config);
+  const cpuKnown = cores > 0 && c.plannedVcpu > 0;
   const share = (planned: number, available: number | null) =>
     available === null ? null : available > 0 ? planned / available : Infinity;
 
@@ -93,9 +99,13 @@ export function computeSizing(config: ProjectConfig): ComputeSizing {
     ramUse: ramKnown ? share(c.plannedRamGb, guestRamGb) : null,
     ramUseAfterFailure:
       ramKnown && d.isCluster ? share(c.plannedRamGb, guestRamAfterFailureGb) : null,
-    vcpuRatio: cpuKnown ? c.plannedVcpu / (c.coresPerNode * n) : null,
+    guestRoom: {
+      ramGb: ram > 0 ? ((ha ? guestRamAfterFailureGb : null) ?? guestRamGb) : null,
+      vcpus: cores > 0 ? cores * (ha ? n - 1 : n) * VCPU_NOTE : null,
+    },
+    vcpuRatio: cpuKnown ? c.plannedVcpu / (coresPerServer(config) * n) : null,
     vcpuRatioAfterFailure:
-      cpuKnown && d.isCluster ? c.plannedVcpu / (c.coresPerNode * (n - 1)) : null,
+      cpuKnown && d.isCluster ? c.plannedVcpu / (coresPerServer(config) * (n - 1)) : null,
   };
 }
 

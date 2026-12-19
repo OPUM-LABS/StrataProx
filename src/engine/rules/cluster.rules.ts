@@ -14,6 +14,7 @@ import {
   serversAt,
   siteName,
   siteRoom,
+  coresPerServer,
 } from '../../model/derive.ts';
 import { DOCS, type Rule } from './types.ts';
 
@@ -278,7 +279,7 @@ export const clusterRules: Rule[] = [
         detail: r.detail(s.ha),
         inputs: {
           vcpu: config.cluster.compute.plannedVcpu,
-          cores: config.cluster.compute.coresPerNode,
+          cores: coresPerServer(config),
           nodes: s.nodes,
           ha: s.ha,
         },

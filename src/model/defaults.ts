@@ -105,6 +105,8 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       changeRatePct: 2,
       pbsDiskTb: 0,
       repository: 'no-subscription',
+      subscription: 'community',
+      pbsSubscription: 'none',
       features: { gpuPassthrough: false, nestedVirt: false, vlanAwareBridges: true },
     },
     install: { ...DEFAULT_INSTALL },

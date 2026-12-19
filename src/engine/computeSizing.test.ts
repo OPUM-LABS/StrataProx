@@ -25,7 +25,8 @@ describe('compute sizing', () => {
         c.storage.bootDisk = 'zfs-mirror';
         c.storage.ceph.osdsPerNode = 4;
         c.cluster.compute = {
-          coresPerNode: 32,
+          coresPerSocket: 32,
+          socketsPerNode: 1,
           ramPerNodeGb: 256,
           plannedVcpu: 0,
           plannedRamGb: 0,
@@ -56,7 +57,8 @@ describe('compute sizing', () => {
         c.storage.primary = 'shared-file';
         c.storage.bootDisk = 'single';
         c.cluster.compute = {
-          coresPerNode: 16,
+          coresPerSocket: 16,
+          socketsPerNode: 1,
           ramPerNodeGb: 104,
           plannedVcpu: 96,
           plannedRamGb: 150,
@@ -76,7 +78,13 @@ describe('compute sizing', () => {
     const s = computeSizing(
       config((c) => {
         c.cluster.deployment = 'standalone';
-        c.cluster.compute = { coresPerNode: 8, ramPerNodeGb: 64, plannedVcpu: 8, plannedRamGb: 32 };
+        c.cluster.compute = {
+          coresPerSocket: 8,
+          socketsPerNode: 1,
+          ramPerNodeGb: 64,
+          plannedVcpu: 8,
+          plannedRamGb: 32,
+        };
       }),
     );
     expect(s.ramUseAfterFailure).toBeNull();

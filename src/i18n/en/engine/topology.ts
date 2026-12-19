@@ -143,7 +143,7 @@ export const topology = {
       haNoRoom: (host: string, use: string) =>
         `${host}'s guests do not fit on the others (${use} of their RAM): HA cannot restart all of them.`,
       haUnknown: (host: string) =>
-        `HA restarts ${host}'s guests on the others. Whether they fit is unknown: give RAM and the planned load under Compute.`,
+        `HA restarts ${host}'s guests on the others. Whether they fit is unknown: give RAM and the planned load under “CPU & RAM”.`,
       vcpuHigh: (ratio: string) => `CPU overcommit rises to ${ratio} on the remaining servers.`,
       noHa: (host: string) => `HA is off: ${host}'s guests stay down until it is back.`,
       cephRecovers: (host: string) =>

@@ -5,6 +5,16 @@ import { LOCALES, type Locale } from './types.ts';
 
 export const LOCALE_KEY = `${STORAGE_PREFIX}:locale`;
 
+/** The first of the browser's languages (most wanted first) the app has; else English. */
+export function preferredLocale(languages: readonly string[]): Locale {
+  for (const l of languages) {
+    const base = l.toLowerCase().split('-')[0];
+    const match = LOCALES.find((x) => x === base);
+    if (match) return match;
+  }
+  return 'en';
+}
+
 function initialLocale(): Locale {
   try {
     const saved = localStorage.getItem(LOCALE_KEY);
@@ -13,7 +23,7 @@ function initialLocale(): Locale {
     // Storage unavailable: fall through to the browser language.
   }
   const langs = typeof navigator === 'undefined' ? [] : navigator.languages;
-  return langs.some((l) => l.toLowerCase().startsWith('de')) ? 'de' : 'en';
+  return preferredLocale(langs);
 }
 
 // A tiny external store, so every component re-renders when the language changes.

@@ -4,7 +4,7 @@ import type { bom as en } from '../../en/engine/bom.ts';
 /** Texte der Bestellliste (src/engine/billOfMaterials.ts). */
 export const bom: Translation<typeof en> = {
   title: 'Was zu bestellen ist',
-  intro: 'Mengen für diesen Plan, jeweils mit Grund. Preise und Modelle wählst du selbst.',
+  intro: 'Mengen für diesen Plan, jeweils mit Grund. Modelle und Hardwarepreise wählst du selbst.',
   download: 'Als CSV herunterladen',
   colCount: 'Anzahl',
   colItem: 'Position',
@@ -79,4 +79,8 @@ export const bom: Translation<typeof en> = {
   metroWitness: 'Witness für die gespiegelten Arrays',
   metroWitnessReason:
     'in einem dritten Raum: entscheidet, welches Array weiterläuft, wenn die Spiegelverbindung ausfällt',
+  subscription: (product, tier) => `${product} ${tier}, Subskription für 1 Jahr`,
+  perSocket: (servers, cpus) => `eine pro CPU-Sockel: ${servers} Server × ${cpus}`,
+  perBackupServer: 'eine pro Backup-Server',
+  listPrice: (price) => `${price} pro Jahr (Listenpreis, netto)`,
 };

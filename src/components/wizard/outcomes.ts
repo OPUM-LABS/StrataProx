@@ -8,6 +8,7 @@ import {
   formatShare,
   RAM_TIGHT,
   VCPU_HIGH,
+  VCPU_NOTE,
 } from '../../engine/computeSizing.ts';
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
 import type { Messages } from '../../i18n/index.ts';
@@ -126,7 +127,8 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
   return {
     servers,
     ha,
-    compute: computeOutcomes(config, t),
+    guestRoom: guestRoomOutcomes(config, t),
+    load: loadOutcomes(config, t),
     ports,
     switches,
     oob,
@@ -136,8 +138,25 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
   };
 }
 
+/** What the hardware leaves for guests, whatever the load (with HA, with one server down). */
+function guestRoomOutcomes(config: ProjectConfig, t: Messages): Outcome[] {
+  const o = t.wizard.guide.outcome;
+  const num = t.common.num;
+  const s = computeSizing(config);
+  const { ramGb, vcpus } = s.guestRoom;
+  if (ramGb === null && vcpus === null) return [{ tone: 'neutral', text: o.roomUnknown }];
+  return [
+    ramGb !== null && {
+      tone: ramGb > 0 ? ('good' as const) : ('warn' as const),
+      text: o.roomRam(num(formatGb(ramGb)), s.ha),
+    },
+    vcpus !== null && { tone: 'good' as const, text: o.roomVcpu(vcpus, VCPU_NOTE, s.ha) },
+    ramGb !== null && { tone: 'neutral' as const, text: o.reserved(num(formatGb(s.reservedGb))) },
+  ].filter((x) => x !== false);
+}
+
 /** Fit of the planned load: RAM in normal operation and with one server down, vCPU ratio. */
-function computeOutcomes(config: ProjectConfig, t: Messages): Outcome[] {
+function loadOutcomes(config: ProjectConfig, t: Messages): Outcome[] {
   const o = t.wizard.guide.outcome;
   const num = t.common.num;
   const s = computeSizing(config);
@@ -166,9 +185,6 @@ function computeOutcomes(config: ProjectConfig, t: Messages): Outcome[] {
       tone: ratio > VCPU_HIGH ? 'warn' : 'neutral',
       text: o.vcpu(num(formatRatio(ratio))),
     });
-  if (config.cluster.compute.ramPerNodeGb > 0)
-    out.push({ tone: 'neutral', text: o.reserved(num(formatGb(s.reservedGb))) });
-  if (out.length === 0) out.push({ tone: 'neutral', text: o.computeUnknown });
   return out;
 }
 

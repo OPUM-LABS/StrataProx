@@ -15,10 +15,12 @@ export const summary: Translation<typeof en> = {
     quorum: 'Quorum',
     toleratedFailures: 'Tolerierte Ausfälle',
     perServer: 'Pro Server',
+    guestRoom: 'Platz für Gäste',
     plannedLoad: 'Geplante Last',
     guestRam: 'Gast-RAM',
     vcpuRatio: 'vCPU pro Kern',
     pve: 'Proxmox VE',
+    subscriptions: 'Subskriptionen',
     nicsPerNode: 'NICs pro Knoten',
     bonds: 'Bonds',
     vlans: 'VLANs',
@@ -42,6 +44,8 @@ export const summary: Translation<typeof en> = {
   values: {
     hardware: (cores, ram) => `${cores} Kerne · ${ram} RAM`,
     load: (vcpu, ram) => `${vcpu} vCPU · ${ram} RAM`,
+    vcpus: (n, perCore) => `${n} vCPU (${perCore} pro Kern)`,
+    guestRoom: (room, ha) => `${room}${ha ? ' · mit 1 ausgefallenen Server' : ''}`,
     ramUse: (use, after) => `${use} belegt${after ? ` · ${after} mit 1 ausgefallenen Server` : ''}`,
     ratio: (ratio, after) => `${ratio}${after ? ` · ${after} mit 1 ausgefallenen Server` : ''}`,
     cluster: (nodes, name) => `${nodes}-Knoten-Cluster „${name}“`,
@@ -49,6 +53,8 @@ export const summary: Translation<typeof en> = {
     quorum: (votes, hasQDevice, address, required) =>
       `${votes} Stimmen${hasQDevice ? ` (inkl. QDevice${address ? ` ${address}` : ''})` : ''}, ${required} erforderlich`,
     nodeCount: (n) => `${n} Knoten`,
+    pveSubscription: (tier, cpus) => `Proxmox VE ${tier} (${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'})`,
+    subscriptions: (list, price) => `${list} · ${price} pro Jahr (Listenpreis, netto)`,
     pve: (version, enterprise) =>
       `${version}.x · ${enterprise ? 'Enterprise' : 'No-Subscription'}-Repository`,
     bond: (name, speed, mode) => `${name} (2× ${speed}, ${mode})`,

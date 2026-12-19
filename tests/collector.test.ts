@@ -35,7 +35,7 @@ const nodesOf = (c: ProjectConfig) =>
 function fakeCollected(config: ProjectConfig, node: number): string {
   const a = config.network.addressing;
   const host = `${a.nodeNamePrefix}${node}`;
-  const { coresPerNode, ramPerNodeGb } = config.cluster.compute;
+  const { coresPerSocket, socketsPerNode, ramPerNodeGb } = config.cluster.compute;
   const part = (name: string, extra: object) => ({ name, type: 'part', ...extra });
   const disk = (name: string, size: number, tran: string, model: string, children?: object[]) => ({
     name,
@@ -88,15 +88,15 @@ function fakeCollected(config: ProjectConfig, node: number): string {
       fqdn: `${host}.${a.domain}`,
       pveversion: `pve-manager/${config.meta.pveVersion}.1.0/abcdef (running kernel: 6.8)`,
       dmi: { sys_vendor: 'Supermicro', product_name: 'AS-1115S', product_serial: `S${node}` },
-      cpu: coresPerNode
+      cpu: coresPerSocket
         ? {
             lscpu: [
               {
                 field: 'Model name:',
                 data: 'AMD EPYC',
                 children: [
-                  { field: 'Core(s) per socket:', data: String(coresPerNode) },
-                  { field: 'Socket(s):', data: '1' },
+                  { field: 'Core(s) per socket:', data: String(coresPerSocket) },
+                  { field: 'Socket(s):', data: String(socketsPerNode) },
                 ],
               },
             ],
@@ -290,7 +290,11 @@ describe('collected servers against the plan', SCRIPT_TEST, () => {
     const next = applyServer(config, 1, f);
     expect(next.network.addressing.domain).toBe('lab.example.com');
     expect(next.network.addressing.firstHostId).toBe(11);
-    expect(next.cluster.compute).toMatchObject({ coresPerNode: 32, ramPerNodeGb: 128 });
+    expect(next.cluster.compute).toMatchObject({
+      coresPerSocket: 16,
+      socketsPerNode: 2,
+      ramPerNodeGb: 128,
+    });
     expect(next.storage.ceph).toMatchObject({ osdsPerNode: 4, osdSizeTb: 3.84, media: 'nvme' });
     expect(compareServer(next, 1, f).changes).toBe(0);
   });
@@ -317,16 +321,16 @@ describe('collected servers against the plan', SCRIPT_TEST, () => {
   });
 
   it('sizes compute for the smallest server', () => {
-    const config = cleanConfig({ cluster: { compute: { coresPerNode: 16, ramPerNodeGb: 256 } } });
+    const config = cleanConfig({ cluster: { compute: { coresPerSocket: 16, ramPerNodeGb: 256 } } });
     const big = facts(fakeCollected(config, 1));
     const small = facts(
       fakeCollected(
-        cleanConfig({ cluster: { compute: { coresPerNode: 8, ramPerNodeGb: 128 } } }),
+        cleanConfig({ cluster: { compute: { coresPerSocket: 8, ramPerNodeGb: 128 } } }),
         2,
       ),
     );
     const next = applyServer(config, 1, big, { '2': small });
-    expect(next.cluster.compute).toMatchObject({ coresPerNode: 8, ramPerNodeGb: 128 });
+    expect(next.cluster.compute).toMatchObject({ coresPerSocket: 8, ramPerNodeGb: 128 });
   });
 
   it.each(SAMPLES.map((s) => [s.title, s] as const))(
@@ -363,7 +367,7 @@ describe('collected servers against the plan', SCRIPT_TEST, () => {
         dnsServer: '192.168.99.53',
       });
       a.vlans.management = { ...a.vlans.management!, subnet: '192.168.99.0/24' };
-      config.cluster.compute = { ...config.cluster.compute, coresPerNode: 0, ramPerNodeGb: 0 };
+      config.cluster.compute = { ...config.cluster.compute, coresPerSocket: 0, ramPerNodeGb: 0 };
 
       const known: Record<string, ServerFacts> = {};
       for (let n = 1; n <= nodesOf(real); n++) {
@@ -390,7 +394,7 @@ describe('collected servers against the plan', SCRIPT_TEST, () => {
   });
 
   it('marks fields that came from the servers and where a server reports something else', () => {
-    let config = cleanConfig({ cluster: { compute: { coresPerNode: 16, ramPerNodeGb: 256 } } });
+    let config = cleanConfig({ cluster: { compute: { coresPerSocket: 16, ramPerNodeGb: 256 } } });
     const real = structuredClone(config);
     config.network.addressing.domain = 'example.org';
     const servers: Record<string, ServerFacts> = {};

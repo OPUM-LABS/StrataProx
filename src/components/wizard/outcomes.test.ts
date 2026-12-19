@@ -46,6 +46,35 @@ describe('wizard outcomes', () => {
     expect(railSummaries(config, planNetwork(config), en).backup).toBe('No backup');
   });
 
+  it('shows the room for guests without a planned load', () => {
+    const config = structuredClone(createDefaultProject().config);
+    expect(texts(config).guestRoom).toEqual([
+      'neutral:Enter RAM and cores to see the room for guests',
+    ]);
+    expect(texts(config).load).toEqual([]);
+    // 3 servers with ZFS boot disks and 4 Ceph OSDs each: 4 + 16 + 16 + 2 GB are the host's.
+    Object.assign(config.cluster, { deployment: 'cluster', nodeCount: 3, haRequired: true });
+    config.storage.primary = 'ceph';
+    config.storage.bootDisk = 'zfs-mirror';
+    config.storage.ceph.osdsPerNode = 4;
+    Object.assign(config.cluster.compute, {
+      ramPerNodeGb: 256,
+      socketsPerNode: 2,
+      coresPerSocket: 16,
+    });
+    expect(texts(config).guestRoom).toEqual([
+      'good:Room for guests: 436 GB RAM, even with 1 server down',
+      'good:Up to 256 vCPUs (4 per core), even with 1 server down',
+      expect.stringContaining('38 GB'),
+    ]);
+    expect(texts(config).load).toEqual([]);
+    config.cluster.haRequired = false;
+    expect(texts(config).guestRoom!.slice(0, 2)).toEqual([
+      'good:Room for guests: 654 GB RAM',
+      'good:Up to 384 vCPUs (4 per core)',
+    ]);
+  });
+
   it('has outcome texts in both languages for every sample', () => {
     for (const s of SAMPLES) {
       const config = s.build().config;

@@ -34,6 +34,8 @@ export const inventory = {
   computeChange: (plan: string, server: string) =>
     `Per server: ${plan} in the plan → ${server} on the server`,
   computeSame: (server: string) => `CPU and RAM per server match the plan: ${server}`,
+  sockets: (plan: number, server: number) =>
+    `CPUs per server: ${plan} in the plan → ${server} on the server`,
   computeDiffers:
     'The servers differ in CPU or RAM; compute sizing uses the smallest, so the load also fits there.',
   bootDisk: (plan: string, server: string) =>

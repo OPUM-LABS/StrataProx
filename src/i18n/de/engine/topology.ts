@@ -142,7 +142,7 @@ export const topology: Translation<typeof en> = {
       haNoRoom: (host, use) =>
         `Die Gäste von ${host} passen nicht auf die anderen (${use} von deren RAM): HA kann nicht alle neu starten.`,
       haUnknown: (host) =>
-        `HA startet die Gäste von ${host} auf den anderen neu. Ob sie passen, ist offen: RAM und geplante Last unter Compute angeben.`,
+        `HA startet die Gäste von ${host} auf den anderen neu. Ob sie passen, ist offen: RAM und geplante Last unter „CPU & RAM“ angeben.`,
       vcpuHigh: (ratio) => `Die CPU-Überbuchung steigt auf den übrigen Servern auf ${ratio}.`,
       noHa: (host) => `HA ist aus: Die Gäste von ${host} stehen, bis er zurück ist.`,
       cephRecovers: (host) =>

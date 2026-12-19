@@ -2,27 +2,33 @@ import { ModeQuestion } from './ModeQuestion.tsx';
 import { ServerCountQuestion } from './ServerCountQuestion.tsx';
 import { useT } from '../../i18n/index.ts';
 import { integerParser } from '../../lib/parsers.ts';
-import { type ComputeConfig } from '../../model/schema.ts';
+import { MAX_SOCKETS, type ComputeConfig } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { useOutcomes } from './useOutcomes.ts';
+import { NumberStepper } from '../ui/NumberStepper.tsx';
+import { LicensingSection } from './LicensingSection.tsx';
 import { RoomsSection } from './RoomsSection.tsx';
 
 /** The compute fields: 0 means "not specified" and shows as an empty field. */
-const COMPUTE_FIELDS: {
-  key: keyof ComputeConfig;
+interface ComputeFieldProps {
+  field: Exclude<keyof ComputeConfig, 'socketsPerNode'>;
   max: number;
   label: 'cores' | 'ram' | 'vcpu' | 'guestRam';
   hint?: 'coresHint' | 'vcpuHint' | 'guestRamHint';
-}[] = [
-  { key: 'coresPerNode', max: 1024, label: 'cores', hint: 'coresHint' },
-  { key: 'ramPerNodeGb', max: 65_536, label: 'ram' },
-  { key: 'plannedVcpu', max: 1_000_000, label: 'vcpu', hint: 'vcpuHint' },
-  { key: 'plannedRamGb', max: 10_000_000, label: 'guestRam', hint: 'guestRamHint' },
+}
+const HARDWARE_FIELDS: ComputeFieldProps[] = [
+  { field: 'coresPerSocket', max: 1024, label: 'cores', hint: 'coresHint' },
+  { field: 'ramPerNodeGb', max: 65_536, label: 'ram' },
+];
+const LOAD_FIELDS: ComputeFieldProps[] = [
+  { field: 'plannedRamGb', max: 10_000_000, label: 'guestRam', hint: 'guestRamHint' },
+  { field: 'plannedVcpu', max: 1_000_000, label: 'vcpu', hint: 'vcpuHint' },
 ];
 const formatOptional = (n: number) => (n === 0 ? '' : String(n));
 
@@ -69,31 +75,69 @@ export function ClusterStep() {
         question={g.questions.compute}
         description={t.wizard.compute.description}
       >
-        <div className="grid gap-5 sm:grid-cols-2">
-          {COMPUTE_FIELDS.map((f) => (
+        <SubPanel title={t.wizard.compute.hardwareTitle}>
+          <PanelRow cols={3}>
             <Field
-              key={f.key}
-              field={`cluster.compute.${f.key}`}
-              label={t.wizard.compute[f.label]}
-              hint={f.hint && t.wizard.compute[f.hint]}
+              field="cluster.compute.socketsPerNode"
+              label={t.wizard.compute.sockets}
+              hint={t.wizard.compute.socketsHint}
             >
               {(id, hint) => (
-                <ValidatedInput
+                <NumberStepper
                   id={id}
                   describedBy={hint}
-                  value={cluster.compute[f.key]}
-                  parse={integerParser(0, f.max, { emptyAs: 0 })}
-                  format={formatOptional}
-                  onCommit={(v) => updateCompute({ [f.key]: v })}
-                  className="max-w-40"
-                  mono
+                  value={cluster.compute.socketsPerNode}
+                  min={1}
+                  max={MAX_SOCKETS}
+                  onChange={(socketsPerNode) => updateCompute({ socketsPerNode })}
                 />
               )}
             </Field>
-          ))}
-        </div>
-        <Outcomes items={outcomes.compute} />
+            {HARDWARE_FIELDS.map((f) => (
+              <ComputeField key={f.field} {...f} />
+            ))}
+          </PanelRow>
+          <PanelRow cols={1}>
+            <Outcomes items={outcomes.guestRoom} />
+          </PanelRow>
+        </SubPanel>
+        <SubPanel title={t.wizard.compute.loadTitle}>
+          <PanelRow note={t.wizard.compute.loadNote}>
+            {LOAD_FIELDS.map((f) => (
+              <ComputeField key={f.field} {...f} />
+            ))}
+          </PanelRow>
+          {outcomes.load.length > 0 && (
+            <PanelRow cols={1}>
+              <Outcomes items={outcomes.load} />
+            </PanelRow>
+          )}
+        </SubPanel>
       </FormSection>
+
+      <LicensingSection />
     </>
+  );
+}
+
+function ComputeField({ field, max, label, hint }: ComputeFieldProps) {
+  const value = useProject((s) => s.config.cluster.compute[field]);
+  const update = useProject((s) => s.updateCompute);
+  const c = useT().wizard.compute;
+  return (
+    <Field field={`cluster.compute.${field}`} label={c[label]} hint={hint && c[hint]}>
+      {(id, describedBy) => (
+        <ValidatedInput
+          id={id}
+          describedBy={describedBy}
+          value={value}
+          parse={integerParser(0, max, { emptyAs: 0 })}
+          format={formatOptional}
+          onCommit={(v) => update({ [field]: v })}
+          className="max-w-40"
+          mono
+        />
+      )}
+    </Field>
   );
 }

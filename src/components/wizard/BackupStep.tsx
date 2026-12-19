@@ -267,28 +267,6 @@ export function BackupStep() {
         </Field>
       </FormSection>
 
-      <FormSection id="repository" title={b.repoTitle}>
-        <Segmented
-          field="backup.repository"
-          label={b.repoLabel}
-          variant="cards"
-          value={backup.repository}
-          onChange={(repository) => update({ repository })}
-          options={[
-            {
-              value: 'enterprise',
-              label: b.enterpriseLabel,
-              description: b.enterpriseDescription,
-            },
-            {
-              value: 'no-subscription',
-              label: b.noSubLabel,
-              description: b.noSubDescription,
-            },
-          ]}
-        />
-      </FormSection>
-
       <FormSection id="features" title={b.featuresTitle}>
         <Toggle
           field="backup.features.gpuPassthrough"

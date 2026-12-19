@@ -155,16 +155,47 @@ export const wizard: Translation<typeof en> = {
   },
 
   compute: {
-    description:
-      'Optional. Summen genügen; ein Feld leer lassen, wenn du den Wert noch nicht kennst.',
-    cores: 'CPU-Kerne pro Server',
-    coresHint: 'Physische Kerne, alle Sockel zusammen (keine Threads).',
+    description: 'Optional. Leer lassen, was du noch nicht kennst.',
+    hardwareTitle: 'Hardware pro Server',
+    loadTitle: 'Geplante Last (optional)',
+    loadNote:
+      'Falls bekannt: prüft, ob alle Gäste laufen können, mit HA auch bei einem Serverausfall.',
+    cores: 'Kerne pro CPU',
+    coresHint: 'Physische Kerne laut Datenblatt, keine Threads (Hyper-Threading/SMT).',
+    sockets: 'CPUs pro Server',
+    socketsHint: 'Bestückte Sockel, nicht Kerne. Danach wird Proxmox VE lizenziert.',
     ram: 'RAM pro Server (GB)',
     vcpu: 'vCPUs aller Gäste',
     vcpuHint: 'VMs und Container zusammen.',
     guestRam: 'RAM aller Gäste (GB)',
     guestRamHint: 'Konfigurierter Speicher, VMs und Container zusammen.',
     unit: 'GB',
+  },
+  licensing: {
+    description:
+      'Jede Subskription schaltet das Enterprise-Repository frei: gründlicher getestete Updates. Alle Server eines Clusters brauchen dieselbe Stufe.',
+    pve: (cpus) => `Proxmox VE (für ${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'})`,
+    pbs: 'Proxmox Backup Server (für 1 Server)',
+    none: 'Keine',
+    noneDetail: 'No-Subscription-Repository, kein Support. Gut für Labore und Homelabs.',
+    noTickets: 'Enterprise-Repository, kein Support',
+    tickets: (n) => (n === null ? 'Unbegrenzt Tickets' : `${n} Tickets pro Jahr`),
+    response: {
+      '1d': 'Antwort in 1 Arbeitstag',
+      '4h': 'bei kritischen Fällen Antwort in 4 Std.',
+      '2h': 'bei kritischen Fällen Antwort in 2 Std.',
+    },
+    perYear: (price) => `${price} / Jahr`,
+    free: 'Kostenlos',
+    costTitle: 'Kosten pro Jahr',
+    pveLine: (servers, cpus, price) =>
+      `${servers} Server × ${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'} × ${price}`,
+    pbsLine: (price) => `1 Backup-Server × ${price}`,
+    total: 'Summe pro Jahr',
+    asOf: (date) =>
+      `Listenpreise von proxmox.com, Stand ${date}, netto ohne MwSt. Aktuelle Preise:`,
+    excluded:
+      'Nicht enthalten: Veeam, Gast-Betriebssysteme wie Windows Server und ein zweiter PBS für die Offsite-Kopie.',
   },
   network: {
     nicsDescription:
@@ -249,7 +280,11 @@ export const wizard: Translation<typeof en> = {
       backup: 'Wie du Daten nach einem Fehler oder Ausfall zurückbekommst.',
     },
     outcome: {
-      computeUnknown: 'Hardware und Last eintragen, um die Passung zu prüfen',
+      roomUnknown: 'RAM und Kerne eintragen, um den Platz für Gäste zu sehen',
+      roomRam: (gb, ha) =>
+        `Platz für Gäste: ${gb} RAM${ha ? ', auch mit 1 ausgefallenen Server' : ''}`,
+      roomVcpu: (n, perCore, ha) =>
+        `Bis ${n} vCPUs (${perCore} pro Kern)${ha ? ', auch mit 1 ausgefallenen Server' : ''}`,
       ramFits: (use) => `RAM zu ${use} belegt`,
       ramNoFit: (use) => `RAM reicht nicht (${use})`,
       fitsAfterFailure: (use) => `Passt auch mit 1 ausgefallenen Server (RAM ${use})`,
@@ -317,6 +352,7 @@ export const wizard: Translation<typeof en> = {
       mode: 'Neu oder bestehend',
       ha: 'Hochverfügbarkeit (HA)',
       compute: 'CPU & RAM',
+      licensing: 'Lizenzen & Kosten',
       install: 'Installationsstand',
       ports: 'Netzwerkports',
       switches: 'Switches',
@@ -344,7 +380,8 @@ export const wizard: Translation<typeof en> = {
       operate: 'Wie oft wird er gepflegt?',
       alerts: 'Wer erfährt von Ausfällen?',
       admins: 'Wer verwaltet ihn, und von wo?',
-      compute: 'Wie viel soll darauf laufen?',
+      compute: 'Wie viel passt auf die Server?',
+      licensing: 'Welche Proxmox-Subskription, und was kostet sie?',
     },
   },
   portLayout: {
@@ -503,14 +540,6 @@ export const wizard: Translation<typeof en> = {
     offsitePbs:
       'Ein zweiter PBS (oder Band-/S3-Ziel) an einem anderen Standort, befüllt per PBS-Sync-Jobs.',
     offsiteOther: 'Backup-Kopierjob an einen zweiten Standort oder in ein Cloud-Repository.',
-    repoTitle: 'Paket-Repository',
-    repoLabel: 'Proxmox-VE-Repository',
-    enterpriseLabel: 'Enterprise (Subskription)',
-    enterpriseDescription:
-      'Am gründlichsten getestete Updates und Zugang zum Support. Empfohlen für den Produktivbetrieb.',
-    noSubLabel: 'No-Subscription',
-    noSubDescription:
-      'Kostenlose, öffentlich verfügbare Updates; weniger umfassend getestet. Gut für Labore und Homelabs.',
     schedule: 'Backup-Zeit',
     scheduleHint: 'Ein Proxmox-Zeitplan: 21:00 jeden Tag oder mon..fri 22:30.',
     retention: 'Aufbewahren',

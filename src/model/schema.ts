@@ -134,10 +134,14 @@ export const MetaSchema = z.object({
   updatedAt: isoDate,
 });
 
+export const MAX_SOCKETS = 8;
+
 /** Hardware per server and the planned guest load, for the compute sizing (0 = not specified). */
 export const ComputeSchema = z.object({
-  /** Physical CPU cores per server, all sockets together (not threads). */
-  coresPerNode: z.number().int().min(0).max(1024),
+  /** Physical cores of one CPU (not threads); a server has `coresPerServer` of them. */
+  coresPerSocket: z.number().int().min(0).max(1024),
+  /** Occupied CPU sockets per server: Proxmox VE is licensed by them. Added in v1.14. */
+  socketsPerNode: z.number().int().min(1).max(MAX_SOCKETS).default(1),
   /** RAM per server in GB. */
   ramPerNodeGb: z.number().int().min(0).max(65_536),
   /** vCPUs of all guests together. */
@@ -148,7 +152,8 @@ export const ComputeSchema = z.object({
 export type ComputeConfig = z.infer<typeof ComputeSchema>;
 
 export const DEFAULT_COMPUTE: ComputeConfig = {
-  coresPerNode: 0,
+  coresPerSocket: 0,
+  socketsPerNode: 1,
   ramPerNodeGb: 0,
   plannedVcpu: 0,
   plannedRamGb: 0,
@@ -571,6 +576,9 @@ export const CalendarEventSchema = z
   .trim()
   .regex(/^[A-Za-z0-9:*,./\- ]{1,64}$/, { error: 'A schedule like 21:00 or mon..fri 22:30' });
 
+export const SubscriptionTierSchema = z.enum(['community', 'basic', 'standard', 'premium']);
+export type SubscriptionTier = z.infer<typeof SubscriptionTierSchema>;
+
 export const BackupSchema = z.object({
   solution: BackupSolutionSchema,
   pbsPlacement: z.enum(['dedicated', 'vm', 'remote']),
@@ -594,7 +602,12 @@ export const BackupSchema = z.object({
   changeRatePct: z.number().min(0.1).max(50).default(2),
   /** Usable space of the PBS datastore, in TB; 0 = not specified. */
   pbsDiskTb: z.number().min(0).max(100_000).default(0),
+  /** The Proxmox VE (and Ceph) package repository; `enterprise` needs a subscription. */
   repository: z.enum(['enterprise', 'no-subscription']),
+  /** Level of the Proxmox VE subscription, with the enterprise repository. Added in v1.14. */
+  subscription: SubscriptionTierSchema.default('community'),
+  /** Subscription of the Proxmox Backup Server, its own product. Added in v1.14. */
+  pbsSubscription: z.union([SubscriptionTierSchema, z.literal('none')]).default('none'),
   features: z.object({
     gpuPassthrough: z.boolean(),
     nestedVirt: z.boolean(),
@@ -811,13 +824,41 @@ export function upgradeSites(config: unknown): unknown {
   };
 }
 
+/**
+ * Before v1.14 the enterprise repository was set for Proxmox VE and the PBS together: keep
+ * the PBS on it, with the smallest subscription.
+ */
+function upgradePbsSubscription(config: unknown): unknown {
+  if (!isObject(config) || !isObject(config.backup)) return config;
+  const { backup } = config;
+  if ('pbsSubscription' in backup || backup.repository !== 'enterprise') return config;
+  return { ...config, backup: { ...backup, pbsSubscription: 'community' } };
+}
+
+/** Before v1.14 the cores were given per server, without the number of CPUs (one then). */
+function upgradeCores(config: unknown): unknown {
+  if (!isObject(config) || !isObject(config.cluster) || !isObject(config.cluster.compute))
+    return config;
+  const { coresPerNode, ...compute } = config.cluster.compute;
+  if ('coresPerSocket' in compute || typeof coresPerNode !== 'number') return config;
+  const sockets = typeof compute.socketsPerNode === 'number' ? compute.socketsPerNode : 1;
+  const coresPerSocket = Math.ceil(coresPerNode / Math.max(1, sockets));
+  return {
+    ...config,
+    cluster: { ...config.cluster, compute: { ...compute, coresPerSocket } },
+  };
+}
+
+const upgradeConfig = (config: unknown) =>
+  upgradeCores(upgradePbsSubscription(upgradeSites(config)));
+
 const upgradeProject = (data: unknown): unknown => {
   if (!isObject(data)) return data;
   const { change } = data;
   return {
     ...data,
-    config: upgradeSites(data.config),
-    ...(isObject(change) && { change: { ...change, before: upgradeSites(change.before) } }),
+    config: upgradeConfig(data.config),
+    ...(isObject(change) && { change: { ...change, before: upgradeConfig(change.before) } }),
   };
 };
 

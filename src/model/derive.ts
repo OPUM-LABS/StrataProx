@@ -289,3 +289,7 @@ export function describeNics(config: ProjectConfig, locale: Locale = 'en'): stri
     .map((g) => m.engine.network.nicGroup(g.count, m.common.num(NIC_SPEED_LABEL[g.speed])))
     .join(' + ');
 }
+
+/** Physical cores of one server, all CPUs together; 0 = not specified. */
+export const coresPerServer = (config: ProjectConfig): number =>
+  config.cluster.compute.coresPerSocket * config.cluster.compute.socketsPerNode;

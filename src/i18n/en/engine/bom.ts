@@ -1,4 +1,4 @@
-/** Texts of the bill of materials (src/engine/billOfMaterials.ts): counts only, no prices. */
+/** Texts of the bill of materials (src/engine/billOfMaterials.ts): counts, prices only for subscriptions. */
 export const bom = {
   title: 'What to order',
   intro: 'Counts for this plan, each with the reason. Prices and models are up to you.',
@@ -76,4 +76,9 @@ export const bom = {
   metroOther: 'metro mirroring',
   metroWitness: 'Witness for the mirrored arrays',
   metroWitnessReason: 'in a third room: decides which array carries on when the mirror link fails',
+  subscription: (product: string, tier: string) => `${product} ${tier} subscription, 1 year`,
+  perSocket: (servers: number, cpus: number) =>
+    `one per CPU socket: ${servers} server${servers === 1 ? '' : 's'} × ${cpus}`,
+  perBackupServer: 'one per backup server',
+  listPrice: (price: string) => `${price} per year (list price, net)`,
 };

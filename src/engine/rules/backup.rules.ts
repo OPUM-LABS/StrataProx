@@ -131,7 +131,7 @@ export const backupRules: Rule[] = [
   {
     id: 'operations.no-subscription',
     category: 'operations',
-    step: 'backup',
+    step: 'cluster',
     field: 'backup.repository',
     docs: DOCS.noSubscription,
     evaluate: ({ config, d, t }) =>

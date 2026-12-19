@@ -21,10 +21,11 @@ import {
   storageDualHomed,
   switchedStorages,
 } from './switchFailure.ts';
+import { formatEuro, licensing, TIER_NAME } from '../model/licensing.ts';
 import { hasCeph, onHba, planStorages } from '../model/extraStorage.ts';
 
 /**
- * What to order for the plan (PLAN.md v1.6 item 3): counts only, no prices, each with the
+ * What to order for the plan (PLAN.md v1.6 item 3): counts, each with the
  * reason it is needed. Pure; built from the plan, the port plan and the disk layout.
  */
 
@@ -231,6 +232,26 @@ export function billOfMaterials(
         t.forStorage(p.id, t.localReason(holds)),
       );
   }
+
+  // ---- Proxmox subscriptions, with their list price
+  const lic = licensing(config);
+  const perYear = (eur: number) => t.listPrice(formatEuro(eur, locale));
+  if (lic.pve.choice !== 'none')
+    add(
+      'pve-subscription',
+      'other',
+      lic.sockets,
+      t.subscription('Proxmox VE', TIER_NAME[lic.pve.choice]),
+      `${t.perSocket(lic.servers, lic.socketsPerServer)}; ${perYear(lic.pve.perYear)}`,
+    );
+  if (lic.pbs && lic.pbs.choice !== 'none')
+    add(
+      'pbs-subscription',
+      'other',
+      1,
+      t.subscription('Proxmox Backup Server', TIER_NAME[lic.pbs.choice]),
+      `${t.perBackupServer}; ${perYear(lic.pbs.perYear)}`,
+    );
 
   return lines;
 }

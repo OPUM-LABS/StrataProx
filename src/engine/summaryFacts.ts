@@ -1,10 +1,11 @@
-import { isMetro, METRO_NAMES, sanLabel } from '../model/derive.ts';
+import { formatEuro, licensing, TIER_NAME } from '../model/licensing.ts';
+import { coresPerServer, isMetro, METRO_NAMES, sanLabel } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_LABEL, describeNics } from '../model/derive.ts';
 import { describeSdn } from './sdnGenerator.ts';
 import { cephCapacity, describeHosts, formatTb, pct } from './cephCapacity.ts';
-import { computeSizing, formatGb, formatRatio, formatShare } from './computeSizing.ts';
+import { computeSizing, formatGb, formatRatio, formatShare, VCPU_NOTE } from './computeSizing.ts';
 import type { ExtraStorage, ProjectConfig } from '../model/schema.ts';
 import { contentOf } from '../model/extraStorage.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
@@ -58,6 +59,7 @@ export function summaryFacts(
         [L.toleratedFailures, v.nodeCount(d.toleratedNodeFailures)],
         ...computeFacts(config, locale),
         [L.pve, v.pve(config.meta.pveVersion, backup.repository === 'enterprise')],
+        [L.subscriptions, subscriptions(config, locale)],
       ],
     },
     {
@@ -198,6 +200,17 @@ function cephFacts(config: ProjectConfig, locale: Locale): [string, string][] {
   ];
 }
 
+/** `Proxmox VE Basic (3 CPUs), PBS Community · €1,670 per year`, or none. */
+function subscriptions(config: ProjectConfig, locale: Locale): string {
+  const v = MESSAGES[locale].engine.summary.values;
+  const { pve, pbs, sockets, perYear } = licensing(config);
+  const parts = [
+    pve.choice !== 'none' && v.pveSubscription(TIER_NAME[pve.choice], sockets),
+    pbs && pbs.choice !== 'none' && `PBS ${TIER_NAME[pbs.choice]}`,
+  ].filter(Boolean);
+  return parts.length ? v.subscriptions(parts.join(', '), formatEuro(perYear, locale)) : v.none;
+}
+
 /** Compute sizing rows; only those whose inputs were given. */
 function computeFacts(config: ProjectConfig, locale: Locale): [string, string][] {
   const m = MESSAGES[locale];
@@ -208,14 +221,19 @@ function computeFacts(config: ProjectConfig, locale: Locale): [string, string][]
   const s = computeSizing(config);
   const out: [string, string][] = [];
   const num = m.common.num;
-  if (c.coresPerNode || c.ramPerNodeGb)
+  if (coresPerServer(config) || c.ramPerNodeGb)
     out.push([
       L.perServer,
       v.hardware(
-        c.coresPerNode ? String(c.coresPerNode) : dash,
+        coresPerServer(config) ? String(coresPerServer(config)) : dash,
         c.ramPerNodeGb ? formatGb(c.ramPerNodeGb) : dash,
       ),
     ]);
+  const room = [
+    s.guestRoom.ramGb !== null && `${formatGb(s.guestRoom.ramGb)} RAM`,
+    s.guestRoom.vcpus !== null && v.vcpus(s.guestRoom.vcpus, VCPU_NOTE),
+  ].filter(Boolean);
+  if (room.length) out.push([L.guestRoom, v.guestRoom(num(room.join(' · ')), s.ha)]);
   if (c.plannedVcpu || c.plannedRamGb)
     out.push([
       L.plannedLoad,

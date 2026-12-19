@@ -1,6 +1,12 @@
+import { coresPerServer } from '../model/derive.ts';
 import { MESSAGES, type Locale } from '../i18n/index.ts';
 import { ipToInt, networkCidr, parseCidr } from '../lib/ipv4.ts';
-import { MAX_NODES, ProjectConfigSchema, type ProjectConfig } from '../model/schema.ts';
+import {
+  MAX_SOCKETS,
+  MAX_NODES,
+  ProjectConfigSchema,
+  type ProjectConfig,
+} from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { installedRamGb } from './collector.ts';
 import {
@@ -63,16 +69,20 @@ function managementOf(facts: ServerFacts, node: number) {
   return { subnet, firstHostId: ok ? firstHostId : null, gateway: m.gateway };
 }
 
-/** Physical cores and installed RAM; with other servers known, the smallest of all. */
+/** Physical cores, installed RAM (with other servers known, the smallest) and CPU sockets. */
 function computeOf(facts: ServerFacts, others: ServerFacts[]) {
   const all = [facts, ...others];
   const cores = all
     .map((f) => (f.cpu ? f.cpu.sockets * f.cpu.coresPerSocket : 0))
     .filter((c) => c > 0);
   const ram = all.map((f) => (f.memGib ? installedRamGb(f.memGib) : 0)).filter((r) => r > 0);
+  // The most of all: every occupied socket needs a licence.
+  const sockets = Math.min(MAX_SOCKETS, Math.max(0, ...all.map((f) => f.cpu?.sockets ?? 0)));
   return {
-    cores: cores.length ? Math.min(...cores) : 0,
+    // Spread over that many CPUs, the plan never has more cores than the smallest server.
+    coresPerSocket: cores.length ? Math.max(1, Math.floor(Math.min(...cores) / sockets)) : 0,
     ram: ram.length ? Math.min(...ram) : 0,
+    sockets,
     differ: new Set(cores).size > 1 || new Set(ram).size > 1,
   };
 }
@@ -148,15 +158,19 @@ export function compareServer(
     .filter(([k]) => Number(k) !== node && Number(k) <= nodeCountOf(config))
     .map(([, f]) => f);
   const comp = computeOf(facts, others);
+  const cores = comp.coresPerSocket * comp.sockets;
+  const plannedCores = coresPerServer(config);
   const c = config.cluster.compute;
-  if (comp.cores > 0 || comp.ram > 0) {
-    const plan = t.compute(c.coresPerNode || '–', c.ramPerNodeGb || '–');
-    const server = t.compute(comp.cores || '–', comp.ram || '–');
-    if ((comp.cores && comp.cores !== c.coresPerNode) || (comp.ram && comp.ram !== c.ramPerNodeGb))
+  if (cores > 0 || comp.ram > 0) {
+    const plan = t.compute(plannedCores || '–', c.ramPerNodeGb || '–');
+    const server = t.compute(cores || '–', comp.ram || '–');
+    if ((cores && cores !== plannedCores) || (comp.ram && comp.ram !== c.ramPerNodeGb))
       change(t.computeChange(plan, server));
     else same(t.computeSame(server));
     if (comp.differ) note(t.computeDiffers);
   }
+  if (comp.sockets && comp.sockets !== c.socketsPerNode)
+    change(t.sockets(c.socketsPerNode, comp.sockets));
 
   // Boot disks
   if (facts.bootDisk && facts.bootDisk !== config.storage.bootDisk)
@@ -195,7 +209,8 @@ export function applyServer(
     .filter(([k]) => Number(k) !== node && Number(k) <= nodeCountOf(config))
     .map(([, f]) => f);
   const comp = computeOf(facts, others);
-  if (comp.cores) next.cluster.compute.coresPerNode = comp.cores;
+  if (comp.coresPerSocket) next.cluster.compute.coresPerSocket = comp.coresPerSocket;
+  if (comp.sockets) next.cluster.compute.socketsPerNode = comp.sockets;
   if (comp.ram) next.cluster.compute.ramPerNodeGb = comp.ram;
   if (facts.bootDisk) next.storage.bootDisk = facts.bootDisk;
   return next;
@@ -256,9 +271,14 @@ const TRACKED: Tracked[] = [
     show: (c) => c.network.addressing.vlans.management?.subnet ?? '',
   },
   {
-    field: 'cluster.compute.coresPerNode',
+    field: 'cluster.compute.coresPerSocket',
     provided: (f) => !!f.cpu?.sockets,
-    show: (c) => String(c.cluster.compute.coresPerNode),
+    show: (c) => String(c.cluster.compute.coresPerSocket),
+  },
+  {
+    field: 'cluster.compute.socketsPerNode',
+    provided: (f) => !!f.cpu?.sockets,
+    show: (c) => String(c.cluster.compute.socketsPerNode),
   },
   {
     field: 'cluster.compute.ramPerNodeGb',

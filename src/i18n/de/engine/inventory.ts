@@ -32,6 +32,7 @@ export const inventory: Translation<typeof en> = {
   compute: (cores, ram) => `${cores} Kerne · ${ram} GB RAM`,
   computeChange: (plan, server) => `Pro Server: ${plan} im Plan → ${server} am Server`,
   computeSame: (server) => `CPU und RAM pro Server wie geplant: ${server}`,
+  sockets: (plan, server) => `CPUs pro Server: ${plan} im Plan → ${server} am Server`,
   computeDiffers:
     'Die Server unterscheiden sich bei CPU oder RAM; die Dimensionierung nimmt den kleinsten, damit die Last auch dort passt.',
   bootDisk: (plan, server) => `Boot-Disks: ${plan} im Plan → ${server} am Server`,

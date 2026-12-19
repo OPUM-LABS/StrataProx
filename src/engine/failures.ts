@@ -12,6 +12,7 @@ import {
   siteRoom,
   storageRoom,
   switchRoom,
+  coresPerServer,
 } from '../model/derive.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { CEPH_FULL, CEPH_NEARFULL, cephCapacity, maxData, pct } from './cephCapacity.ts';
@@ -381,7 +382,7 @@ function siteEffects(
         else add('info', t.server.haRestarts(name, pct(use)));
       }
       if (s.cpuKnown) {
-        const cpu = c.plannedVcpu / (c.coresPerNode * (d.nodeCount - lost.length));
+        const cpu = c.plannedVcpu / (coresPerServer(config) * (d.nodeCount - lost.length));
         if (cpu > VCPU_HIGH) add('warning', t.server.vcpuHigh(formatRatio(cpu)));
       }
     } else add('warning', t.server.noHa(name));

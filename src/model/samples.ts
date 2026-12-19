@@ -64,7 +64,8 @@ export const SAMPLES: Sample[] = [
     (c) => {
       c.cluster.clusterName = 'pve-ceph';
       c.cluster.compute = {
-        coresPerNode: 32,
+        coresPerSocket: 32,
+        socketsPerNode: 1,
         ramPerNodeGb: 384,
         plannedVcpu: 192,
         plannedRamGb: 500,
@@ -89,6 +90,7 @@ export const SAMPLES: Sample[] = [
       };
       c.backup.offsiteCopy = true;
       c.backup.repository = 'enterprise';
+      c.backup.pbsSubscription = 'community';
     },
   ),
   sample(
@@ -99,7 +101,13 @@ export const SAMPLES: Sample[] = [
     (c) => {
       c.cluster.nodeCount = 2;
       c.cluster.clusterName = 'homelab';
-      c.cluster.compute = { coresPerNode: 8, ramPerNodeGb: 64, plannedVcpu: 24, plannedRamGb: 40 };
+      c.cluster.compute = {
+        coresPerSocket: 8,
+        socketsPerNode: 1,
+        ramPerNodeGb: 64,
+        plannedVcpu: 24,
+        plannedRamGb: 40,
+      };
       c.cluster.qdevice = 'available';
       c.cluster.qdeviceAddress = '10.10.10.5';
       c.network.nicGroups = [
@@ -169,6 +177,7 @@ export const SAMPLES: Sample[] = [
       c.backup.solution = 'pbs+veeam';
       c.backup.offsiteCopy = true;
       c.backup.repository = 'enterprise';
+      c.backup.pbsSubscription = 'community';
     },
     {
       'spof.nas':

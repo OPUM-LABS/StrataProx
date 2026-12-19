@@ -1220,11 +1220,16 @@ export function buildChangePlan(
     const ha = cluster && before.cluster.haRequired;
     const cephBefore = before.storage.primary === 'ceph';
     const enterprise = repo === 'enterprise';
-    const sources = (name: string, uri: string, component: string) => ({
+    const sources = (
+      name: string,
+      uri: string,
+      component: string,
+      fromEnterprise = enterprise,
+    ) => ({
       name: `/etc/apt/sources.list.d/${name}`,
       code: [
         'Types: deb',
-        `URIs: ${enterprise ? 'https://enterprise.proxmox.com' : 'http://download.proxmox.com'}/debian/${uri}`,
+        `URIs: ${fromEnterprise ? 'https://enterprise.proxmox.com' : 'http://download.proxmox.com'}/debian/${uri}`,
         'Suites: trixie',
         `Components: ${component}`,
         'Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg',
@@ -1321,9 +1326,9 @@ export function buildChangePlan(
         'proxmox-backup-manager datastore update store1 --delete maintenance-mode',
       ]);
       s.files = [
-        enterprise
-          ? sources('pbs-enterprise.sources', 'pbs', 'pbs-enterprise')
-          : sources('proxmox.sources', 'pbs', 'pbs-no-subscription'),
+        target.backup.pbsSubscription !== 'none'
+          ? sources('pbs-enterprise.sources', 'pbs', 'pbs-enterprise', true)
+          : sources('proxmox.sources', 'pbs', 'pbs-no-subscription', false),
       ];
       out.push(s);
     }

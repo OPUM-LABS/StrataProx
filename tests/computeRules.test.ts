@@ -12,7 +12,7 @@ const hit = (config: ProjectConfig, id: string) =>
 function load(share: (guestRam: number, afterFailure: number) => number, vcpu = 0): ProjectConfig {
   const config = cleanConfig({
     cluster: {
-      compute: { coresPerNode: 32, ramPerNodeGb: 128, plannedVcpu: vcpu, plannedRamGb: 0 },
+      compute: { coresPerSocket: 32, ramPerNodeGb: 128, plannedVcpu: vcpu, plannedRamGb: 0 },
     },
   });
   const s = computeSizing(config);
@@ -92,7 +92,8 @@ describe('compute rules', () => {
     delete old.config.cluster.compute;
     const parsed = ProjectDataSchema.parse(old);
     expect(parsed.config.cluster.compute).toEqual({
-      coresPerNode: 0,
+      coresPerSocket: 0,
+      socketsPerNode: 1,
       ramPerNodeGb: 0,
       plannedVcpu: 0,
       plannedRamGb: 0,

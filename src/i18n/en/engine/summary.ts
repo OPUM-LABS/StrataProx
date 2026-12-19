@@ -15,10 +15,12 @@ export const summary = {
     quorum: 'Quorum',
     toleratedFailures: 'Tolerated failures',
     perServer: 'Per server',
+    guestRoom: 'Room for guests',
     plannedLoad: 'Planned load',
     guestRam: 'Guest RAM',
     vcpuRatio: 'vCPU per core',
     pve: 'Proxmox VE',
+    subscriptions: 'Subscriptions',
     nicsPerNode: 'NICs per node',
     bonds: 'Bonds',
     vlans: 'VLANs',
@@ -42,6 +44,8 @@ export const summary = {
   values: {
     hardware: (cores: string, ram: string) => `${cores} cores · ${ram} RAM`,
     load: (vcpu: string, ram: string) => `${vcpu} vCPU · ${ram} RAM`,
+    vcpus: (n: number, perCore: number) => `${n} vCPU (${perCore} per core)`,
+    guestRoom: (room: string, ha: boolean) => `${room}${ha ? ' · with 1 server down' : ''}`,
     ramUse: (use: string, after: string | null) =>
       `${use} used${after ? ` · ${after} with 1 server down` : ''}`,
     ratio: (ratio: string, after: string | null) =>
@@ -52,6 +56,9 @@ export const summary = {
     quorum: (votes: number, hasQDevice: boolean, address: string, required: number) =>
       `${votes} votes${hasQDevice ? ` (incl. QDevice${address ? ` ${address}` : ''})` : ''}, ${required} required`,
     nodeCount: (n: number) => plural(n, 'node'),
+    pveSubscription: (tier: string, cpus: number) =>
+      `Proxmox VE ${tier} (${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'})`,
+    subscriptions: (list: string, price: string) => `${list} · ${price} per year (list price, net)`,
     pve: (version: number, enterprise: boolean) =>
       `${version}.x · ${enterprise ? 'enterprise' : 'no-subscription'} repository`,
     bond: (name: string, speed: string, mode: string) => `${name} (2× ${speed}, ${mode})`,

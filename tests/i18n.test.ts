@@ -1,3 +1,4 @@
+import { preferredLocale } from '../src/i18n/locale.ts';
 import { describe, expect, it } from 'vitest';
 import { generateChecklist } from '../src/engine/checklistGenerator.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
@@ -180,4 +181,14 @@ describe('engine output in German', () => {
       expect(prose(plan.notes)).toEqual([]);
     });
   }
+});
+
+describe('language of a first visit', () => {
+  it('takes the first browser language the app has', () => {
+    expect(preferredLocale(['en-US', 'de-CH', 'fr-CH'])).toBe('en');
+    expect(preferredLocale(['de-CH', 'en-US'])).toBe('de');
+    expect(preferredLocale(['fr-CH', 'de-CH', 'en'])).toBe('de');
+    expect(preferredLocale(['fr-FR'])).toBe('en');
+    expect(preferredLocale([])).toBe('en');
+  });
 });
