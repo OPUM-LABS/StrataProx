@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cpuAdvice,
   decideGuest,
+  DEFAULT_FOLDER,
   DEVICE_DOCS,
   devicesFor,
   GUEST_DEFAULTS,
@@ -31,6 +32,7 @@ const spec = (kind: GuestSpec['kind'], patch: Partial<GuestSpec> = {}): GuestSpe
   onboot: true,
   ha: false,
   device: 'none',
+  folder: DEFAULT_FOLDER,
   ...patch,
 });
 const build = (s: GuestSpec, config: ProjectConfig = cleanConfig(), locale?: 'en' | 'de') =>
@@ -137,6 +139,28 @@ describe('commands for a new guest', () => {
     expect(folder.warnings.join()).toMatch(/snapshots/);
   });
 
+  it('lets a container with a shared folder migrate and replicate', () => {
+    const folder = { host: '/mnt/nas', guest: '/data', nested: false };
+    const cluster = build(spec('container', { device: 'folder', folder }));
+    expect(cluster.code).toContain('--mp0 /mnt/nas,mp=/data,shared=1,replicate=0');
+    expect(cluster.warnings).toHaveLength(2);
+    const single = build(spec('container', { device: 'folder', folder }), cleanConfig(nodes(1)));
+    expect(single.code).toContain('--mp0 /mnt/nas,mp=/data\n');
+    expect(single.warnings).toHaveLength(1);
+  });
+
+  it('includes the mounts below a folder with an rbind entry at the top', () => {
+    const { code } = build(
+      spec('container', {
+        device: 'folder',
+        folder: { host: '/mnt/nas', guest: '/data', nested: true },
+      }),
+    );
+    // The path in the container has no leading slash in a raw LXC entry.
+    expect(code).toContain("echo 'lxc.mount.entry: /mnt/nas data none rbind,create=dir 0 0'; cat");
+    expect(code).not.toContain('--mp0');
+  });
+
   it('hints at a missing gateway', () => {
     const config = cleanConfig({ network: { stack: 'linux' } });
     const warnings = (gateway: string) =>
@@ -159,7 +183,7 @@ describe('commands for a new guest', () => {
           for (const kind of GUEST_KINDS)
             for (const device of devicesFor(kind)) {
               const { code } = build(
-                spec(kind, { device, ha: true }),
+                spec(kind, { device, ha: true, folder: { ...DEFAULT_FOLDER, nested: count > 1 } }),
                 cleanConfig(nodes(count)),
                 locale,
               );

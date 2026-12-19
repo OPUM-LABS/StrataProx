@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { z } from 'zod';
 import {
+  DEFAULT_FOLDER,
   devicesFor,
   GUEST_DEFAULTS,
   GUEST_KINDS,
@@ -9,6 +10,7 @@ import {
   guestStorages,
   type GuestKind,
   type GuestSpec,
+  type SharedFolder,
 } from '../../engine/guestGuide.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -40,13 +42,28 @@ const parseGateway = zodParser(
   z.union([z.ipv4({ error: 'Enter an IPv4 address' }), z.literal('')]),
 );
 
-const empty: Pick<GuestSpec, 'storage' | 'network' | 'address' | 'gateway' | 'device'> = {
-  storage: '',
-  network: '',
-  address: '',
-  gateway: '',
-  device: 'none',
-};
+// One word per path part: the commands and the container's configuration split at spaces.
+const PATH = /^(?:\/[A-Za-z0-9_][A-Za-z0-9._-]*)+$/;
+const SYSTEM = /^\/(?:bin|boot|dev|etc|lib|lib64|proc|root|run|sbin|sys|usr|var)(?:\/|$)/;
+const guestPath = z.string().regex(PATH, {
+  error: 'Enter a path without spaces, e.g. /mnt/media',
+});
+const parseGuestPath = zodParser(guestPath);
+const parseHostPath = zodParser(
+  guestPath.refine((p) => !SYSTEM.test(p), {
+    error: 'Never share a system folder; use one of its own, e.g. /mnt/bindmounts/media',
+  }),
+);
+
+const empty: Pick<GuestSpec, 'storage' | 'network' | 'address' | 'gateway' | 'device' | 'folder'> =
+  {
+    storage: '',
+    network: '',
+    address: '',
+    gateway: '',
+    device: 'none',
+    folder: DEFAULT_FOLDER,
+  };
 
 /** Commands for one new guest, on the plan's own storage and networks. */
 export function GuestBuilder({ onKind }: { onKind: (kind: GuestKind) => void }) {
@@ -65,6 +82,7 @@ export function GuestBuilder({ onKind }: { onKind: (kind: GuestKind) => void }) 
     ha: false,
   });
   const set = (patch: Partial<GuestSpec>) => setSpec((s) => ({ ...s, ...patch }));
+  const setFolder = (patch: Partial<SharedFolder>) => set({ folder: { ...spec.folder, ...patch } });
   const pickKind = (kind: GuestKind) => {
     set({ kind, ...GUEST_DEFAULTS[kind], device: 'none' });
     onKind(kind);
@@ -187,6 +205,41 @@ export function GuestBuilder({ onKind }: { onKind: (kind: GuestKind) => void }) 
         options={devicesFor(spec.kind).map((d) => ({ value: d, label: b.device[d] }))}
         onChange={(device) => set({ device })}
       />
+      {spec.device === 'folder' && (
+        <PanelRow bare cols={2}>
+          <Field label={f.folderHost}>
+            {(id) => (
+              <ValidatedInput
+                id={id}
+                mono
+                value={spec.folder.host}
+                parse={parseHostPath}
+                onCommit={(host) => setFolder({ host })}
+              />
+            )}
+          </Field>
+          {spec.kind !== 'windows' && (
+            <Field label={f.folderGuest}>
+              {(id) => (
+                <ValidatedInput
+                  id={id}
+                  mono
+                  value={spec.folder.guest}
+                  parse={parseGuestPath}
+                  onCommit={(guest) => setFolder({ guest })}
+                />
+              )}
+            </Field>
+          )}
+        </PanelRow>
+      )}
+      {spec.device === 'folder' && spec.kind === 'container' && (
+        <Toggle
+          label={f.folderNested}
+          checked={spec.folder.nested}
+          onChange={(nested) => setFolder({ nested })}
+        />
+      )}
       <Toggle label={f.onboot} checked={spec.onboot} onChange={(onboot) => set({ onboot })} />
       {config.cluster.deployment === 'cluster' && (
         <Toggle label={f.ha} checked={spec.ha} onChange={(ha) => set({ ha })} />

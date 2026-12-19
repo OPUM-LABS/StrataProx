@@ -147,6 +147,10 @@ const FIXED: Record<string, string> = {
   'Enter an IPv4 address': 'IPv4-Adresse eingeben',
   'Enter an IPv4 address with prefix, e.g. 10.10.100.20/24':
     'IPv4-Adresse mit Präfix eingeben, z. B. 10.10.100.20/24',
+  'Enter a path without spaces, e.g. /mnt/media':
+    'Pfad ohne Leerzeichen eingeben, z. B. /mnt/media',
+  'Never share a system folder; use one of its own, e.g. /mnt/bindmounts/media':
+    'Nie einen Systemordner teilen; nimm einen eigenen, z. B. /mnt/bindmounts/media',
   'Use letters, digits and hyphens only': 'Nur Buchstaben, Ziffern und Bindestriche verwenden',
   'Up to 8 lowercase letters or digits, starting with a letter':
     'Bis zu 8 Kleinbuchstaben oder Ziffern, beginnend mit einem Buchstaben',

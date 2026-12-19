@@ -1,7 +1,9 @@
 import { ExternalLink } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
+  BIND_DOC,
   decideGuest,
+  DEFAULT_FOLDER,
   DEVICE_DOCS,
   deviceCommands,
   GUEST_NEEDS,
@@ -176,6 +178,29 @@ function Devices({ nodes }: { nodes: string[] }) {
           </section>
         );
       })}
+      <section className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold">{t.containerFolder.title}</h3>
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          <InlineCode text={t.containerFolder.text} />{' '}
+          <DocLink href={BIND_DOC} about={t.containerFolder.title} />
+        </p>
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          <strong className="font-medium text-slate-900 dark:text-slate-100">{t.effect}:</strong>{' '}
+          <InlineCode text={t.containerFolder.effect} />
+        </p>
+        <Commands
+          text={deviceCommands('folder', 200, { container: true, nodes }, locale).join('\n')}
+        />
+        <p className="text-sm text-slate-600 dark:text-slate-400">{t.containerFolder.nested}</p>
+        <Commands
+          text={deviceCommands(
+            'folder',
+            200,
+            { container: true, nodes, folder: { ...DEFAULT_FOLDER, nested: true } },
+            locale,
+          ).join('\n')}
+        />
+      </section>
     </FormSection>
   );
 }

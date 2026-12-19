@@ -139,7 +139,7 @@ export const guests: Translation<typeof en> = {
       },
       mounts: {
         title: 'Daten: Mountpoint oder Ordner des Hosts',
-        text: 'Ein Mountpoint auf einem Speicher ist der normale Weg: Er kann ins Backup und zieht mit dem Container um. Ein Bind-Mount zeigt einen Ordner des Hosts im Container: gut für Daten, die mehrere Container teilen, aber nie im Backup des Containers.',
+        text: 'Ein Mountpoint auf einem Speicher ist der normale Weg: Er kann ins Backup und zieht mit dem Container um. Ein Bind-Mount zeigt einen Ordner des Hosts im Container: gut für Daten, die mehrere Container teilen, aber nie im Backup des Containers, und der Container kann keine Snapshots haben.',
       },
       permissions: {
         title: '„Permission denied“ bei einem geteilten Ordner',
@@ -147,7 +147,11 @@ export const guests: Translation<typeof en> = {
       },
       nas: {
         title: 'Eine NAS-Freigabe im Container',
-        text: 'Ein unprivilegierter Container kann NFS oder SMB nicht selbst einhängen. Hänge die Freigabe auf dem Host ein und reiche den Ordner mit einem Bind-Mount weiter: `pct set 200 --mp0 /mnt/bindmounts/media,mp=/media`. Jeder Server, auf dem der Container laufen darf, braucht denselben Ordner.',
+        text: 'Ein unprivilegierter Container kann NFS oder SMB nicht selbst einhängen. Hänge die Freigabe auf dem Host ein und reiche den Ordner mit einem Bind-Mount weiter: `pct set 200 --mp0 /mnt/bindmounts/media,mp=/mnt/media,shared=1,replicate=0`. Im Cluster erlaubt `shared=1` das Verschieben des Containers, und mit `replicate=0` schlägt ein Replikationsjob nicht fehl. Jeder Server, auf dem der Container laufen darf, braucht denselben Ordner.',
+      },
+      nested: {
+        title: 'Datasets der Freigabe sind im Container leer',
+        text: 'Ein Mountpoint reicht nur ein Dateisystem weiter. Enthält die Freigabe weitere, etwa die untergeordneten Datasets einer TrueNAS-Freigabe, gibt es zwei Wege. Wenige feste Datasets: je ein Mountpoint (`mp0`, `mp1`, …), dann zeigt und prüft Proxmox VE sie weiterhin. Viele oder wechselnde: ein einziger `lxc.mount.entry` mit `rbind` in der Konfiguration des Containers. „Einen Gast anlegen“ schreibt beides.',
       },
       migration: {
         title: 'Verschieben heisst neu starten',
@@ -231,6 +235,14 @@ export const guests: Translation<typeof en> = {
       text: 'Ein Mapping gibt einem Gerät oder Ordner einen Namen im ganzen Cluster und hält fest, was das auf jedem Server ist. Die VM nutzt den Namen, du kannst sie also herunterfahren und auf einem anderen Server starten, und HA nimmt dort das richtige Gerät. Du findest sie unter Rechenzentrum → Resource Mappings. Sie gelten für VMs, nicht für Container.',
       live: 'Ein Mapping allein macht keine Live-Migration möglich: Eine laufende VM mit einem Gerät oder Ordner des Hosts bleibt auf ihrem Server.',
     },
+    containerFolder: {
+      title: 'Geteilter Ordner für einen Container (Bind-Mount)',
+      text: 'Zeigt einen Ordner des Hosts in einem oder mehreren Containern, etwa eine auf dem Host eingehängte NAS-Freigabe. Der normale Weg ist ein Mountpoint: Die Weboberfläche zeigt ihn, und `shared=1` sagt Proxmox VE, dass es den Ordner auf jedem Server gibt.',
+      effect:
+        'Der Container kann auf jeden Server wechseln, auf dem der Ordner eingehängt ist. `shared=1` hängt ihn dort nicht ein. Die Dateien sind nicht im Backup des Containers.',
+      nested:
+        'Sind unter dem Ordner weitere Dateisysteme eingehängt, etwa die Datasets einer TrueNAS-Freigabe, bleiben sie mit einem Mountpoint leer. Dieser Eintrag in der Konfiguration des Containers nimmt sie mit. Proxmox VE zeigt und prüft ihn nicht:',
+    },
     examples:
       'Die Befehle nehmen VM 100 und Container 200 als Beispiel. „Einen Gast anlegen“ weiter oben setzt deine eigene Nummer ein.',
   },
@@ -260,6 +272,9 @@ export const guests: Translation<typeof en> = {
       addressHint: 'Mit Präfix, z. B. 10.10.100.20/24. Leer = DHCP.',
       gateway: 'Gateway',
       device: 'Gerät des Hosts',
+      folderHost: 'Ordner auf dem Host',
+      folderGuest: 'Ordner im Gast',
+      folderNested: 'Darunter sind weitere Dateisysteme eingehängt (z. B. TrueNAS-Datasets)',
       onboot: 'Beim Booten starten',
       ha: 'Bei einem Ausfall auf einem anderen Server neu starten (HA)',
     },
@@ -271,8 +286,10 @@ export const guests: Translation<typeof en> = {
       usb: 'USB-Stick',
       folder: 'Geteilter Ordner',
     },
-    mountLinux:
-      'Den Ordner einhängen: mkdir -p /mnt/media && mount -t virtiofs media /mnt/media. Damit er nach einem Neustart bleibt, diese Zeile in /etc/fstab eintragen: media /mnt/media virtiofs rw,relatime 0 0',
+    mountLinux: (path) =>
+      `Den Ordner einhängen: mkdir -p ${path} && mount -t virtiofs media ${path}. Damit er nach einem Neustart bleibt, diese Zeile in /etc/fstab eintragen: media ${path} virtiofs rw,relatime 0 0`,
+    checkFolder: (path) =>
+      `Prüfen, ob alles da ist: ls ${path}. Wird der Zugriff verweigert, hilft „Permission denied“ unter Container.`,
     mountWindows:
       'Für den Ordner WinFsp installieren und den Dienst „VirtIO-FS Service“ starten. Der Ordner erscheint dann als Laufwerk.',
     commands: 'Befehle',
@@ -298,6 +315,12 @@ export const guests: Translation<typeof en> = {
       ],
     },
     warnings: {
+      mountPoint:
+        'Die Dateien im Ordner sind nicht im Backup des Containers, und der Container kann keine Snapshots haben.',
+      entry:
+        'Proxmox VE kennt diesen Mount nicht: Die Weboberfläche zeigt ihn nicht, vor einem Umzug prüft ihn nichts, und seine Dateien sind nicht im Backup. Was erst nach dem Start des Containers eingehängt wird, kann darin fehlen; starte den Container dann neu.',
+      mountEverywhere:
+        'Hänge den Ordner auf jedem Server, auf dem der Container laufen darf, unter demselben Pfad ein. Proxmox VE macht das nicht für dich.',
       noGateway: 'Ohne Gateway erreicht der Gast nur sein eigenes Netz, nicht das Internet.',
       pciVm:
         'Keine Live-Migration: Fahr die VM herunter, um sie zu verschieben. Über das Mapping kann sie auf jedem Server mit so einer Karte starten, auch durch HA. Nur manche NVIDIA-Karten können im laufenden Betrieb wechseln (experimentell).',
@@ -318,6 +341,11 @@ export const guests: Translation<typeof en> = {
     },
   },
   comments: {
+    onHost: 'auf dem Host',
+    folderThere: 'der Ordner muss eingehängt sein',
+    allMounts: 'muss jedes Dataset auflisten',
+    entryFirst:
+      'der Eintrag kommt an den Anfang: am Ende könnte er in einem Snapshot-Abschnitt landen',
     isoList: 'Namen der ISO-Dateien',
     templateOnce: 'einmal: die Vorlage',
     perVm: 'für jede VM',

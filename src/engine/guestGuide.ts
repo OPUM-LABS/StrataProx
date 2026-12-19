@@ -205,6 +205,7 @@ export function guestGuide(
         item('mounts', c.mounts, `${PCT}#_bind_mount_points`),
         item('permissions', c.permissions, `${PCT}#_unprivileged_containers`),
         item('nas', c.nas, `${PCT}#_bind_mount_points`),
+        item('nested', c.nested, `${PCT}#_bind_mount_points`),
         item('migration', c.migration, `${PCT}#pct_migration`),
         item('updates', c.updates, `${PCT}#pct_container_images`),
       ],
@@ -239,11 +240,13 @@ export function guideApplies(section: GuideSectionId, kind: GuestKind): boolean 
 
 /**
  * `igpu` and `nvidia` share the card with the host; `pci` gives a whole card to one VM;
- * `folder` shows a directory of the host in a VM (virtiofs).
+ * `folder` shows a directory of the host in a VM (virtiofs) or a container (bind mount).
  */
 export type GuestDevice = 'none' | 'igpu' | 'nvidia' | 'pci' | 'usb' | 'folder';
 export const devicesFor = (kind: GuestKind): readonly GuestDevice[] =>
-  kind === 'container' ? ['none', 'igpu', 'nvidia', 'usb'] : ['none', 'pci', 'usb', 'folder'];
+  kind === 'container'
+    ? ['none', 'igpu', 'nvidia', 'usb', 'folder']
+    : ['none', 'pci', 'usb', 'folder'];
 
 export const DEVICE_DOCS: Record<Exclude<GuestDevice, 'none'>, string> = {
   igpu: `${PCT}#pct_options`,
@@ -252,7 +255,49 @@ export const DEVICE_DOCS: Record<Exclude<GuestDevice, 'none'>, string> = {
   usb: `${QM}#qm_usb_passthrough`,
   folder: `${QM}#qm_virtiofs`,
 };
+export const BIND_DOC = `${PCT}#_bind_mount_points`;
 export const MAPPING_DOC = `${QM}#resource_mapping`;
+
+export interface SharedFolder {
+  /** On the host and in the guest. */
+  host: string;
+  guest: string;
+  /** Further file systems are mounted below it, e.g. the datasets of a TrueNAS share. */
+  nested: boolean;
+}
+export const DEFAULT_FOLDER: SharedFolder = {
+  host: '/mnt/bindmounts/media',
+  guest: '/mnt/media',
+  nested: false,
+};
+
+/**
+ * Bind mount for a container. A mount point (`mp0`) is a plain bind without the mounts below
+ * the folder; those need `rbind`, which only a raw LXC entry offers. `shared=1` lets the
+ * container migrate, and without `replicate=0` a replication job fails on the bind mount.
+ */
+function containerFolder(
+  id: number,
+  { host, guest, nested }: SharedFolder,
+  cluster: boolean,
+  t: (typeof MESSAGES)['en']['guests']['comments'],
+): string[] {
+  const where = cluster ? t.everyServer : t.onHost;
+  if (!nested)
+    return [
+      `ls ${host}   # ${where}: ${t.folderThere}`,
+      `pct set ${id} --mp0 ${host},mp=${guest}${cluster ? ',shared=1,replicate=0' : ''}`,
+      `pct reboot ${id}`,
+    ];
+  const conf = `/etc/pve/lxc/${id}.conf`;
+  return [
+    `ls ${host}/* > /dev/null; findmnt -R ${host}   # ${where}: ${t.allMounts}`,
+    `# ${t.entryFirst}`,
+    `{ echo 'lxc.mount.entry: ${host} ${guest.slice(1)} none rbind,create=dir 0 0'; cat ${conf}; } > /root/${id}.conf`,
+    `cp /root/${id}.conf ${conf}`,
+    `pct reboot ${id}`,
+  ];
+}
 
 /** Creates a cluster-wide mapping: one name, and what it stands for on each server. */
 const mapping = (type: 'usb' | 'dir', id: string, nodes: readonly string[], what: string) =>
@@ -265,7 +310,11 @@ const mapping = (type: 'usb' | 'dir', id: string, nodes: readonly string[], what
 export function deviceCommands(
   device: Exclude<GuestDevice, 'none'>,
   id: number,
-  { container, nodes }: { container: boolean; nodes: readonly string[] },
+  {
+    container,
+    nodes,
+    folder = DEFAULT_FOLDER,
+  }: { container: boolean; nodes: readonly string[]; folder?: SharedFolder },
   locale: Locale = 'en',
 ): string[] {
   const t = MESSAGES[locale].guests.comments;
@@ -315,10 +364,11 @@ export function deviceCommands(
           ]
         : [`lsusb   # ${t.usbFind}`, `qm set ${id} --usb0 'host=<VENDOR:PRODUCT>'`];
     case 'folder':
+      if (container) return containerFolder(id, folder, cluster, t);
       return [
         `apt-get install -y virtiofsd   # ${cluster ? t.everyServer : t.virtiofsd}`,
         `# ${t.mapFolder}`,
-        mapping('dir', 'media', nodes, 'path=/mnt/bindmounts/media'),
+        mapping('dir', 'media', nodes, `path=${folder.host}`),
         `qm set ${id} --virtiofs0 dirid=media`,
       ];
   }
@@ -342,6 +392,8 @@ export interface GuestSpec {
   onboot: boolean;
   ha: boolean;
   device: GuestDevice;
+  /** For the device `folder`. */
+  folder: SharedFolder;
 }
 
 export const GUEST_DEFAULTS: Record<
@@ -480,8 +532,8 @@ export function guestCommands(
   if (device !== 'none')
     out.push(
       '',
-      `# ${t.devices.kinds[device].title}`,
-      ...deviceCommands(device, id, { container, nodes }, locale),
+      `# ${device === 'folder' && container ? t.devices.containerFolder.title : t.devices.kinds[device].title}`,
+      ...deviceCommands(device, id, { container, nodes, folder: spec.folder }, locale),
     );
   if (!container) out.push('', `qm start ${id}`);
   const ha = spec.ha && cluster;
@@ -497,7 +549,10 @@ export function guestCommands(
     ...(device !== 'none' && device !== 'folder' && cluster
       ? [container ? w.deviceContainer : device === 'usb' ? w.usbVm : w.pciVm]
       : []),
-    ...(device === 'folder' ? [cluster ? w.folderCluster : w.folderSingle] : []),
+    ...(device === 'folder' && !container ? [cluster ? w.folderCluster : w.folderSingle] : []),
+    ...(device === 'folder' && container
+      ? [spec.folder.nested ? w.entry : w.mountPoint, ...(cluster ? [w.mountEverywhere] : [])]
+      : []),
     ...(ha && local(storage) ? [w.haLocal(store)] : []),
     ...(ha && storage?.kind === 'zfs-replication' ? [w.haReplication] : []),
     ...(kind === 'windows' && (spec.memoryGb < 4 || spec.diskGb < 64) ? [w.windowsSize] : []),
@@ -505,6 +560,12 @@ export function guestCommands(
   ];
   const after = [...t.builder.after[kind]];
   if (device === 'folder')
-    after.push(kind === 'windows' ? t.builder.mountWindows : t.builder.mountLinux);
+    after.push(
+      kind === 'windows'
+        ? t.builder.mountWindows
+        : container
+          ? t.builder.checkFolder(spec.folder.guest)
+          : t.builder.mountLinux(spec.folder.guest),
+    );
   return { code: out.join('\n'), after, warnings };
 }

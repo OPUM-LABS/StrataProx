@@ -137,7 +137,7 @@ export const guests = {
       },
       mounts: {
         title: 'Data: mount point or folder of the host',
-        text: 'A mount point on a storage is the normal way: it can be included in backups and moves with the container. A bind mount shows a folder of the host in the container: good for data shared by several containers, but it is never in the container’s backup.',
+        text: 'A mount point on a storage is the normal way: it can be included in backups and moves with the container. A bind mount shows a folder of the host in the container: good for data shared by several containers, but it is never in the container’s backup, and the container can have no snapshots.',
       },
       permissions: {
         title: '“Permission denied” on a shared folder',
@@ -145,7 +145,11 @@ export const guests = {
       },
       nas: {
         title: 'A NAS share in a container',
-        text: 'An unprivileged container cannot mount NFS or SMB itself. Mount the share on the host, then pass the folder on with a bind mount: `pct set 200 --mp0 /mnt/bindmounts/media,mp=/media`. Every server the container may run on needs the same mount.',
+        text: 'An unprivileged container cannot mount NFS or SMB itself. Mount the share on the host, then pass the folder on with a bind mount: `pct set 200 --mp0 /mnt/bindmounts/media,mp=/mnt/media,shared=1,replicate=0`. In a cluster, `shared=1` allows moving the container, and `replicate=0` keeps a replication job from failing. Every server the container may run on needs the same mount.',
+      },
+      nested: {
+        title: 'Datasets of the share are empty in the container',
+        text: 'A mount point passes on one file system only. If the share contains more of them, such as the child datasets of a TrueNAS share, there are two ways. A few fixed datasets: one mount point each (`mp0`, `mp1`, …), so Proxmox VE still shows and checks them. Many or changing ones: a single `lxc.mount.entry` with `rbind` in the container’s configuration. “Create a guest” writes both.',
       },
       migration: {
         title: 'Moving means a restart',
@@ -229,6 +233,14 @@ export const guests = {
       text: 'A mapping gives a device or folder one name in the whole cluster and records what it is on each server. The VM uses the name, so it can be shut down and started on another server, and HA picks the right device there. You find them under Datacenter → Resource Mappings. They work for VMs, not for containers.',
       live: 'A mapping alone does not make live migration possible: a running VM with a device or folder of the host stays on its server.',
     },
+    containerFolder: {
+      title: 'Shared folder for a container (bind mount)',
+      text: 'Shows a folder of the host in one or more containers, such as a NAS share mounted on the host. The normal way is a mount point: the web interface shows it, and `shared=1` tells Proxmox VE that the folder exists on every server.',
+      effect:
+        'The container can move to every server that has the folder mounted. `shared=1` does not mount it there. The files are not in the container’s backup.',
+      nested:
+        'If further file systems are mounted below the folder, such as the datasets of a TrueNAS share, a mount point leaves them empty. This entry in the container’s configuration includes them. Proxmox VE does not show or check it:',
+    },
     examples:
       'The commands use VM 100 and container 200 as examples. “Create a guest” above puts in your own number.',
   },
@@ -258,6 +270,9 @@ export const guests = {
       addressHint: 'With prefix, e.g. 10.10.100.20/24. Empty = DHCP.',
       gateway: 'Gateway',
       device: 'Device of the host',
+      folderHost: 'Folder on the host',
+      folderGuest: 'Folder in the guest',
+      folderNested: 'Further file systems are mounted below it (e.g. TrueNAS datasets)',
       onboot: 'Start at boot',
       ha: 'Restart on another server if one fails (HA)',
     },
@@ -269,8 +284,10 @@ export const guests = {
       usb: 'USB stick',
       folder: 'Shared folder',
     },
-    mountLinux:
-      'Mount the folder: mkdir -p /mnt/media && mount -t virtiofs media /mnt/media. To keep it after a restart, add this line to /etc/fstab: media /mnt/media virtiofs rw,relatime 0 0',
+    mountLinux: (path: string) =>
+      `Mount the folder: mkdir -p ${path} && mount -t virtiofs media ${path}. To keep it after a restart, add this line to /etc/fstab: media ${path} virtiofs rw,relatime 0 0`,
+    checkFolder: (path: string) =>
+      `Check that everything is there: ls ${path}. If access is denied, see “Permission denied” under Containers.`,
     mountWindows:
       'For the folder, install WinFsp and start the service “VirtIO-FS Service”. The folder then appears as a drive.',
     commands: 'Commands',
@@ -296,6 +313,12 @@ export const guests = {
       ],
     },
     warnings: {
+      mountPoint:
+        'The files in the folder are not in the container’s backup, and the container can have no snapshots.',
+      entry:
+        'Proxmox VE does not know this mount: the web interface does not show it, nothing checks it before a move, and its files are not in the backup. What is mounted after the container started may be missing in it; then restart the container.',
+      mountEverywhere:
+        'Mount the folder on every server the container may run on, under the same path. Proxmox VE does not do that for you.',
       noGateway: 'Without a gateway the guest reaches only its own network, not the internet.',
       pciVm:
         'No live migration: shut the VM down to move it. Through the mapping it can start on every server that has such a card, also by HA. Only some NVIDIA cards can move while running (experimental).',
@@ -316,6 +339,10 @@ export const guests = {
     },
   },
   comments: {
+    onHost: 'on the host',
+    folderThere: 'the folder must be mounted',
+    allMounts: 'must list every dataset',
+    entryFirst: 'the entry goes to the top: at the end it could land in a snapshot section',
     isoList: 'names of the ISO files',
     templateOnce: 'once: the template',
     perVm: 'for each VM',
