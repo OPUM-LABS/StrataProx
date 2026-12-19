@@ -1,5 +1,18 @@
-import { osdFlags } from './hardening.ts';
-import { cephStorage, hasCeph } from '../model/extraStorage.ts';
+import {
+  JOURNALD_CONF,
+  JOURNALD_FILE,
+  osdFlags,
+  RSYSLOG_FILE,
+  rsyslogConf,
+  SSHD_CONF,
+  SSHD_FILE,
+} from './hardening.ts';
+import { generateChecklist } from './checklistGenerator.ts';
+import { PBS_SCRIPT_FILENAME } from './pbsScript.ts';
+import { qdeviceSetupCommand } from '../model/derive.ts';
+import { renderSdnCommands } from './sdnGenerator.ts';
+import { zpoolCreate } from './storageCapacity.ts';
+import { cephStorage, hasCeph, ZFS_POOL } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -25,9 +38,17 @@ import { sq, type SetupScript } from './setupScript.ts';
  * switched off and never over a file that differs; the admins group with its ACL and the
  * admin users, without passwords; and, for mail, the notification target and matchers,
  * without the SMTP password. What needs a secret is listed at the end as still to do.
+ *
+ * Since v1.25 it also lets the servers join over SSH, sets up the QDevice, SDN, ZFS pools
+ * (disks as for the OSDs), NFS and SMB shares, the backup storage, key and job, the log
+ * server, uploaded certificates and SSH with keys only. Values the plan does not have are
+ * asked for; an empty answer leaves that part for later. Shared block storage (SAN) stays
+ * manual: a mistake there hits the data of every server at once.
  */
 
 export const CLUSTER_SCRIPT_FILENAME = 'strataprox-cluster.sh';
+/** The same script for a single server, which has no cluster to create. */
+export const STORAGE_SCRIPT_FILENAME = 'strataprox-storage.sh';
 export const CEPH_POOL = 'vm-pool';
 
 /** The Ceph pool of this plan: `vm-pool` for the main storage, else the extra storage's ID. */
@@ -62,21 +83,40 @@ export function plannedOsds(
   });
 }
 
+/** Disks of each server's ZFS pool: free ones of the planned type; only if there are enough. */
+export function plannedZfsDisks(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+): Record<string, ServerDisk[]> {
+  const { zfs } = config.storage;
+  return Object.fromEntries(
+    allNodes(config).flatMap((n) => {
+      const free = (servers[String(n.index)]?.disks ?? [])
+        .filter((d) => !d.used && media(d) === zfs.media)
+        .slice(0, zfs.disksPerNode);
+      return free.length === zfs.disksPerNode ? [[n.hostname, free]] : [];
+    }),
+  );
+}
+
+/** The lines of a step that are commands, not comments. */
+const commandLines = (commands: string | undefined): string[] =>
+  (commands ?? '').split('\n').filter((l) => l.trim() !== '' && !l.startsWith('#'));
+
 export function renderClusterScript(
   config: ProjectConfig,
   plan: NetworkPlan,
   servers: Record<string, ServerFacts> = {},
   locale: Locale = 'en',
-): SetupScript | null {
+): SetupScript {
   const isCluster = config.cluster.deployment === 'cluster';
   const ceph = hasCeph(config);
-  if (!isCluster && !ceph) return null;
   const t = MESSAGES[locale].engine.clusterScript;
   const base = MESSAGES[locale].engine.script;
   const m = t.msg;
   const nodes = allNodes(config);
   const first = nodes[0]!;
-  const file = CLUSTER_SCRIPT_FILENAME;
+  const file = isCluster ? CLUSTER_SCRIPT_FILENAME : STORAGE_SCRIPT_FILENAME;
   const covers: string[] = [];
   const msg = (format: string, ...args: string[]) => ['msg', sq(format), ...args].join(' ');
   const section = (title: string) => ['', `# --- ${title}`, `section ${sq(title)}`];
@@ -89,10 +129,10 @@ export function renderClusterScript(
 
   const out: string[] = [
     '#!/usr/bin/env bash',
-    `# ${t.title(config.cluster.clusterName, first.hostname)}`,
+    `# ${isCluster ? t.title(config.cluster.clusterName, first.hostname) : t.titleSingle(first.hostname)}`,
     `# ${base.project(config.meta.name.replace(/\s+/g, ' '), config.meta.pveVersion)}`,
     '#',
-    ...t.intro.map((l) => `# ${l}`),
+    ...(isCluster ? t.intro : t.introSingle).map((l) => `# ${l}`),
     '#',
     `#   bash ${file}`,
     `#   bash ${file} --apply`,
@@ -147,7 +187,7 @@ export function renderClusterScript(
     'on() {',
     '  local node="$1"; shift',
     '  if [ "$node" = "$FIRST" ]; then "$@"; return; fi',
-    '  ssh -o BatchMode=yes -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf \'%q \' "$@")"',
+    '  ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf \'%q \' "$@")" </dev/null',
     '}',
     '',
     '# run NODE CMD...: show it in a dry run, run it with --apply.',
@@ -160,7 +200,7 @@ export function renderClusterScript(
     '  fi',
     `  ${msg(m.running, '"$node"', '"$*"')}`,
     '  if [ "$node" = "$FIRST" ]; then "$@"; return; fi',
-    '  ssh -t -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf \'%q \' "$@")"',
+    '  ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf \'%q \' "$@")"',
     '}',
     '',
     '# put FILE: write stdin to FILE in /etc/pve (shared by the cluster); never over a file',
@@ -212,6 +252,36 @@ export function renderClusterScript(
     '  for p in "$@"; do objs="$(printf \'%s\\n\' "$objs" | grep -F "$p" || true)"; done',
     '  [ -n "$objs" ]',
     '}',
+    '# put_on NODE FILE: write stdin to FILE on one server; CHANGED=1 if it differed.',
+    'put_on() {',
+    '  local node="$1" f="${STRATAPROX_ROOT:-}$2" new',
+    '  new="$(cat)"',
+    '  CHANGED=0',
+    '  if [ "$(on "$node" cat "$f" 2>/dev/null || true)" = "$new" ]; then',
+    `    ${msg(m.fileSame, '"$node: $2"')}`,
+    '    return 0',
+    '  fi',
+    '  CHANGED=1',
+    '  CHANGES=$((CHANGES + 1))',
+    '  if [ "$APPLY" -eq 0 ]; then',
+    `    ${msg(m.wouldWrite, '"$node: $2"')}`,
+    '    return 0',
+    '  fi',
+    `  ${msg(m.writing, '"$node: $2"')}`,
+    '  on "$node" bash -c \'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" >"$1"\' _ "$f" "$new"',
+    '}',
+    '',
+    '# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later.',
+    'ask() {',
+    "  ANSWER=''",
+    '  read -r -p "$1 " ANSWER || true',
+    '  ANSWER="${ANSWER:-${2:-}}"',
+    '}',
+    '# An address or a name with a dot, as a server or a storage needs it.',
+    'is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }',
+    '',
+    '# storage_exists ID: is the storage set up already?',
+    `storage_exists() { grep -qE "^[a-z]+: $1$" "\${STRATAPROX_ROOT:-}/etc/pve/storage.cfg" 2>/dev/null; }`,
     'LATER=()',
     '# Whatever needs a secret is listed when the script ends, also when it stops early.',
     'show_later() {',
@@ -242,7 +312,7 @@ export function renderClusterScript(
 
   if (isCluster) {
     // ---------------------------------------------------------------- cluster
-    covers.push('cluster.create');
+    covers.push('cluster.create', 'cluster.join');
     out.push(
       ...section(t.sections.cluster),
       'if pvecm status >/dev/null 2>&1; then',
@@ -294,22 +364,107 @@ export function renderClusterScript(
       '  [ "$n" = "$FIRST" ] && continue',
       '  [[ "$JOINED" == *" $n "* ]] || MISSING+=("$n")',
       'done',
-      'if [ "${#MISSING[@]}" -gt 0 ]; then',
-      `  ${msg(m.joinsMissing, '"${MISSING[*]}"', '"$FIRST"')}`,
-      '  for n in "${MISSING[@]}"; do',
-      '    case "$n" in',
+      'join_command() {',
+      '  case "$1" in',
       ...nodes
         .slice(1)
         .map(
           (n) =>
-            `      ${n.hostname}) ${msg(m.joinCommand, n.hostname, sq(`pvecm add ${roleIp(plan, 'management', first) ?? first.fqdn}${links(n)}`))} ;;`,
+            `    ${n.hostname}) echo ${sq(`pvecm add ${roleIp(plan, 'management', first) ?? first.fqdn}${links(n)}`)} ;;`,
         ),
-      '    esac',
+      '  esac',
+      '}',
+      'LEFT=()',
+      'for n in ${MISSING[@]+"${MISSING[@]}"}; do',
+      `  if [ "$APPLY" -eq 1 ] && confirm ${sq(m.askJoin)} "$n" "$n" "$FIRST"; then`,
+      '    read -r -a JOIN <<<"$(join_command "$n")"',
+      '    if run "$n" "${JOIN[@]}"; then',
+      '      for _ in $(seq 30); do',
+      `        pvecm nodes 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $3 }' | grep -qx "$n" && continue 2`,
+      '        sleep 2',
+      '      done',
+      '    fi',
+      '  fi',
+      '  LEFT+=("$n")',
+      'done',
+      'if [ "${#LEFT[@]}" -gt 0 ]; then',
+      `  ${msg(m.joinsMissing, '"${LEFT[*]}"', '"$FIRST"')}`,
+      '  for n in "${LEFT[@]}"; do',
+      `    ${msg(m.joinCommand, '"$n"', '"$(join_command "$n")"')}`,
       '  done',
       `  ${msg(m.runAgain)}`,
       '  exit 0',
       'fi',
       `${msg(m.allJoined, '"${#NODES[@]}"')}`,
+    );
+    if (plan.derived.hasQDevice) {
+      covers.push('cluster.qdevice');
+      const known = config.cluster.qdeviceAddress;
+      out.push(
+        ...section(t.sections.qdevice),
+        'if pvecm status 2>/dev/null | grep -qi qdevice; then',
+        `  ${msg(m.qdeviceExists)}`,
+        'else',
+        `  WITNESS=${sq(known)}`,
+        ...(known
+          ? []
+          : [
+              `  if [ "$APPLY" -eq 1 ]; then ask ${sq(t.ask.witness)}; WITNESS="$ANSWER"; else WITNESS='<QDEVICE-IP>'; fi`,
+            ]),
+        `  if [ "$APPLY" -eq 1 ] && { ! is_host "$WITNESS" || ! confirm ${sq(m.askQdevice)} "$WITNESS"; }; then`,
+        `    LATER+=(${sq(t.later.qdevice)})`,
+        '  else',
+        `    run "$FIRST" ssh -t -o StrictHostKeyChecking=accept-new "root@$WITNESS" 'apt-get update && apt-get install -y corosync-qnetd'`,
+        '    for n in "${NODES[@]}"; do',
+        '      on "$n" dpkg -s corosync-qdevice >/dev/null 2>&1 || run "$n" apt-get install -y corosync-qdevice',
+        '    done',
+        `    run "$FIRST" ${qdeviceSetupCommand(config, '"$WITNESS"')}`,
+        '  fi',
+        'fi',
+      );
+    }
+  }
+
+  // -------------------------------------------------------------------- sdn
+  const sdn = renderSdnCommands(config, plan, locale);
+  if (sdn) {
+    covers.push('features.sdn');
+    out.push(
+      ...section(t.sections.sdn),
+      'SDN_NEW=0',
+      '# sdn LIST KEY ID CREATE...: create the entry ID unless the list has it.',
+      'sdn() {',
+      '  local list="$1" key="$2" id="$3"; shift 3',
+      `  if json_has "$(pvesh get "$list" --output-format json 2>/dev/null || true)" "\\"$key\\":\\"$id\\""; then`,
+      `    ${msg(m.sdnExists, '"$id"')}`,
+      '    return 0',
+      '  fi',
+      '  SDN_NEW=1',
+      '  run "$FIRST" "$@"',
+      '}',
+    );
+    if (config.network.sdn.zoneType === 'evpn')
+      out.push(
+        'for n in "${NODES[@]}"; do',
+        '  on "$n" dpkg -s frr-pythontools >/dev/null 2>&1 || run "$n" apt-get install -y frr-pythontools',
+        'done',
+      );
+    for (const line of sdn.split('\n')) {
+      const create = /^pvesh create (\S+) --(\S+) (\S+)/.exec(line);
+      // Proxmox lists a subnet under an ID of its own, with its network as `cidr`.
+      if (create)
+        out.push(
+          `sdn ${create[1]} ${create[2] === 'subnet' ? 'cidr' : create[2]} ${create[3]} ${line}`,
+        );
+    }
+    out.push(
+      'if [ "$SDN_NEW" -eq 1 ]; then',
+      `  if [ "$APPLY" -eq 0 ] || confirm ${sq(m.askSdn)}; then`,
+      '    run "$FIRST" pvesh set /cluster/sdn',
+      '  else',
+      `    LATER+=(${sq(t.later.sdn)})`,
+      '  fi',
+      'fi',
     );
   }
 
@@ -470,6 +625,226 @@ export function renderClusterScript(
     );
   }
 
+  // ------------------------------------------------------------------ zfs pools
+  const { zfs, primary } = config.storage;
+  if (primary === 'zfs-replication' && zfs.place === 'own') {
+    covers.push('storage.zfs-pools');
+    const disks = plannedZfsDisks(config, servers);
+    out.push(
+      ...section(t.sections.zfs),
+      '# by_id NODE DISK: the lasting name of a disk, so the pool survives a new disk order.',
+      'by_id() {',
+      `  on "$1" bash -c 'for l in /dev/disk/by-id/*; do case "$l" in *-part*|*/wwn-*|*/nvme-eui*|*/lvm-*|*/dm-*) continue ;; esac; if [ "$(readlink -f "$l")" = "/dev/$1" ]; then echo "$l"; exit 0; fi; done; echo "/dev/$1"' _ "$2"`,
+      '}',
+      '# zfs_disks NODE SERIAL:NAME...: DISKS gets the disks; fails if one is gone or not empty.',
+      'zfs_disks() {',
+      '  local node="$1" d serial name dev parts fs; shift',
+      '  DISKS=() SHOW=()',
+      '  for d in "$@"; do',
+      '    serial="${d%%:*}" name="${d##*:}"',
+      `    dev="$(on "$node" lsblk -dn -o NAME,SERIAL | awk -v s="$serial" -v n="$name" '(s != "" && $2 == s) || (s == "" && $1 == n) { print $1; exit }')" || true`,
+      `    if [ -z "$dev" ]; then ${msg(m.diskGone, '"$node"', '"$name"', '"$serial"')}; return 1; fi`,
+      '    parts="$(on "$node" lsblk -n -o NAME "/dev/$dev" | tail -n +2)" || true',
+      '    fs="$(on "$node" lsblk -dn -o FSTYPE "/dev/$dev")" || true',
+      `    if [ -n "$parts" ] || [ -n "\${fs// /}" ]; then ${msg(m.diskHasData, '"$node"', '"$dev"')}; return 1; fi`,
+      '    DISKS+=("$(by_id "$node" "$dev")") SHOW+=("/dev/$dev")',
+      '  done',
+      '}',
+      'POOLS=0',
+    );
+    for (const n of nodes) {
+      const own = disks[n.hostname];
+      const exists = `on ${n.hostname} zpool list -H -o name 2>/dev/null | grep -qx ${ZFS_POOL}`;
+      if (!own) {
+        out.push(
+          `if ${exists}; then`,
+          `  ${msg(m.zpoolExists, n.hostname, ZFS_POOL)}`,
+          '  POOLS=$((POOLS + 1))',
+          'else',
+          `  ${msg(servers[String(n.index)] ? m.zfsFewDisks : m.zfsNoRead, n.hostname)}`,
+          'fi',
+        );
+        continue;
+      }
+      const create = zpoolCreate(zfs, ZFS_POOL)
+        .replace(/\s*\\\n\s*/g, ' ')
+        .replace(/\/dev\/disk\/by-id\/<DISK-(\d+)>/g, (_, i) => `"\${DISKS[${Number(i) - 1}]}"`);
+      out.push(
+        `if ${exists}; then`,
+        `  ${msg(m.zpoolExists, n.hostname, ZFS_POOL)}`,
+        '  POOLS=$((POOLS + 1))',
+        `elif zfs_disks ${n.hostname} ${own.map((d) => sq(`${d.serial}:${d.name}`)).join(' ')}; then`,
+        `  if [ "$APPLY" -eq 0 ] || confirm ${sq(m.askZpool)} ${n.hostname} "\${SHOW[*]}"; then`,
+        `    run ${n.hostname} ${create}`,
+        '    POOLS=$((POOLS + 1))',
+        '  else',
+        `    ${msg(m.osdSkipped)}`,
+        '  fi',
+        'fi',
+      );
+    }
+    out.push(
+      `if storage_exists ${ZFS_POOL}; then`,
+      `  ${msg(m.storageExists, ZFS_POOL)}`,
+      'elif [ "$POOLS" -eq "${#NODES[@]}" ]; then',
+      `  run "$FIRST" pvesm add zfspool ${ZFS_POOL} --pool ${ZFS_POOL} --sparse 1 --content images,rootdir`,
+      'else',
+      `  ${msg(m.zfsStorageLater, ZFS_POOL)}`,
+      'fi',
+    );
+  }
+
+  // ------------------------------------------------------------------ shares, backup
+  const steps = generateChecklist(config, plan, locale);
+  /** Adds a storage with the step's own command; placeholders are asked for. */
+  const addStorage = (line: string): string[] => {
+    const id = /^pvesm add \S+ (\S+)/.exec(line)![1]!;
+    const asks: string[] = [];
+    const valid: string[] = [];
+    const take = (question: string, host: boolean, fallback = '') => {
+      const v = `V${asks.length}`;
+      asks.push(`  ask ${sq(question)}${fallback ? ` ${sq(fallback)}` : ''}; ${v}="$ANSWER"`);
+      valid.push(host ? `is_host "$${v}"` : `[ -n "$${v}" ]`);
+      return `"$${v}"`;
+    };
+    const command = line
+      .replace(/\s{3}#.*$/, '')
+      .replace(/--(export|share) (\S+)/, (_, o: 'export' | 'share', d: string) =>
+        // A path from the plan's text is only a suggestion.
+        d.startsWith('<') ? `--${o} ${d}` : `--${o} ${take(t.ask[o](id, d), false, d)}`,
+      )
+      .replace(/<([^>]+)>/g, (_, name: string) =>
+        take(t.ask.value(id, name), /IP|ADDRESS|SERVER/i.test(name)),
+      );
+    return [
+      `if storage_exists ${id}; then`,
+      `  ${msg(m.storageExists, id)}`,
+      'elif [ "$APPLY" -eq 0 ]; then',
+      '  CHANGES=$((CHANGES + 1))',
+      `  ${msg(m.wouldRun, '"$FIRST"', sq(line.replace(/\s{3}#.*$/, '')))}`,
+      'else',
+      ...asks,
+      `  if ${valid.join(' && ') || 'true'}; then`,
+      `    run "$FIRST" ${command} || LATER+=(${sq(t.later.storage(id))})`,
+      '  else',
+      `    LATER+=(${sq(t.later.storage(id))})`,
+      '  fi',
+      'fi',
+    ];
+  };
+  const shares = steps.filter((s) => {
+    if (!s.id.startsWith('storage.')) return false;
+    const lines = commandLines(s.commands);
+    return lines.length > 0 && lines.every((l) => /^pvesm add (nfs|cifs) /.test(l));
+  });
+  if (shares.length > 0) {
+    out.push(...section(t.sections.shares));
+    for (const s of shares) {
+      covers.push(s.id);
+      for (const l of commandLines(s.commands)) out.push(...addStorage(l));
+    }
+  }
+
+  const commandsOf = (id: string) => commandLines(steps.find((s) => s.id === id)?.commands);
+  const pbs = commandsOf('backup.pbs-connect').find((l) => l.startsWith('pvesm add pbs'));
+  if (pbs) {
+    covers.push('backup.pbs-connect', 'backup.job');
+    out.push(
+      ...section(t.sections.backup),
+      msg(m.pbsFirst, PBS_SCRIPT_FILENAME),
+      ...addStorage(pbs),
+    );
+    out.push(
+      'if [ "$APPLY" -eq 1 ] && ! storage_exists pbs1; then',
+      `  ${msg(m.pbsLater)}`,
+      'else',
+    );
+    const autogen = commandsOf('backup.encryption').find((l) => l.includes('--encryption-key'));
+    if (autogen) {
+      covers.push('backup.encryption');
+      out.push(
+        '  if [ -e "${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; then',
+        `    ${msg(m.keyExists)}`,
+        '  else',
+        `    run "$FIRST" ${autogen.replace(/\s{3}#.*$/, '')}`,
+        `    LATER+=(${sq(t.later.paperKey)})`,
+        '  fi',
+      );
+    }
+    const job = commandsOf('backup.job').find((l) => l.startsWith('pvesh create'))!;
+    out.push(
+      `  if json_has "$(pvesh get /cluster/backup --output-format json 2>/dev/null || true)" '"storage":"pbs1"'; then`,
+      `    ${msg(m.jobExists)}`,
+      '  else',
+      `    run "$FIRST" ${job.replace(/\s{3}#.*$/, '')}`,
+      '  fi',
+      'fi',
+    );
+  }
+
+  // ------------------------------------------------------------------ every server
+  const { syslogServer, certificate, sshKeysOnly } = config.security;
+  if (syslogServer) {
+    covers.push('security.syslog');
+    out.push(
+      ...section(t.sections.syslog),
+      'for n in "${NODES[@]}"; do',
+      '  on "$n" dpkg -s rsyslog >/dev/null 2>&1 || run "$n" apt-get install -y rsyslog',
+      `  put_on "$n" ${JOURNALD_FILE} <<'STRATAPROX_CONF'`,
+      JOURNALD_CONF,
+      'STRATAPROX_CONF',
+      '  if [ "$CHANGED" -eq 1 ]; then run "$n" systemctl restart systemd-journald; fi',
+      `  put_on "$n" ${RSYSLOG_FILE} <<'STRATAPROX_CONF'`,
+      rsyslogConf(syslogServer),
+      'STRATAPROX_CONF',
+      '  if [ "$CHANGED" -eq 1 ]; then',
+      `    run "$n" bash -c 'rsyslogd -N1 && systemctl restart rsyslog && logger "StrataProx test from $(hostname)"'`,
+      '  fi',
+      'done',
+    );
+  }
+  if (certificate === 'custom') {
+    covers.push('security.certificate');
+    out.push(
+      ...section(t.sections.certificate),
+      'for n in "${NODES[@]}"; do',
+      `  if on "$n" bash -c 'test -e "/root/$(hostname -f).pem" && test -e "/root/$(hostname -f).key"'; then`,
+      `    run "$n" bash -c 'pvenode cert set "/root/$(hostname -f).pem" "/root/$(hostname -f).key" --force 1 --restart 1 && rm "/root/$(hostname -f).key"'`,
+      '  else',
+      `    ${msg(m.noCertificate, '"$n"')}`,
+      '  fi',
+      'done',
+    );
+  }
+  if (sshKeysOnly) {
+    covers.push('security.ssh');
+    const ip = roleIp(plan, 'management', first) ?? first.fqdn;
+    out.push(
+      ...section(t.sections.ssh),
+      '# Keys of people: every key that is not one of the servers’ own.',
+      `KEYS="$(grep -cvE '^ *(#|$)|root@(${nodes.map((n) => n.hostname).join('|')})$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"`,
+      'TODO=()',
+      'for n in "${NODES[@]}"; do',
+      `  [ "$(on "$n" cat "\${STRATAPROX_ROOT:-}${SSHD_FILE}" 2>/dev/null || true)" = ${sq(SSHD_CONF)} ] || TODO+=("$n")`,
+      'done',
+      'if [ "${#TODO[@]}" -eq 0 ]; then',
+      `  ${msg(m.sshDone)}`,
+      'elif [ "${KEYS:-0}" -eq 0 ]; then',
+      `  ${msg(m.sshNoKeys)}`,
+      `  LATER+=(${sq(t.later.sshKeys(ip))})`,
+      `elif [ "$APPLY" -eq 1 ] && ! confirm ${sq(m.askSsh)} "$KEYS"; then`,
+      `  LATER+=(${sq(t.later.sshKeys(ip))})`,
+      'else',
+      '  for n in "${TODO[@]}"; do',
+      `    put_on "$n" ${SSHD_FILE} <<'STRATAPROX_CONF'`,
+      SSHD_CONF,
+      'STRATAPROX_CONF',
+      `    run "$n" bash -c 'sshd -t && systemctl reload ssh'`,
+      '  done',
+      'fi',
+    );
+  }
+
   // ------------------------------------------------------------------ result
   out.push(
     ...section(base.sections.done),
@@ -480,7 +855,7 @@ export function renderClusterScript(
     'else',
     `  ${msg(base.msg.modeDry)}`,
     'fi',
-    msg(m.manual),
+    msg(isCluster ? m.manual : m.manualSingle),
   );
 
   return { filename: file, code: out.join('\n') + '\n', covers };

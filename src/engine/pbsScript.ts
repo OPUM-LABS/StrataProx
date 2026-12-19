@@ -1,0 +1,279 @@
+import { derive } from '../model/derive.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import type { ProjectConfig } from '../model/schema.ts';
+import { generateChecklist } from './checklistGenerator.ts';
+import type { NetworkPlan } from './networkGenerator.ts';
+import { sq, type SetupScript } from './setupScript.ts';
+
+/**
+ * Backup server script (PLAN.md v1.25), run on the Proxmox Backup Server once it is
+ * installed: repositories, updates, the datastore, the cluster's write-only token, pruning,
+ * garbage collection and verification; with `--offsite` the pull copy on the second one.
+ *
+ * It runs the commands of the plan's own backup steps, each behind a check whether that
+ * entry exists already. Without options it only shows them. It never formats a disk: if
+ * nothing is mounted at the datastore's path it asks before using the system disk. Token
+ * secrets are shown once by Proxmox Backup Server and not stored by the script.
+ */
+
+export const PBS_SCRIPT_FILENAME = 'strataprox-pbs.sh';
+
+const STORE_PATH = '/mnt/datastore/store1';
+const PBM = 'proxmox-backup-manager';
+
+export function renderPbsScript(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale = 'en',
+): SetupScript | null {
+  if (!derive(config).usesPbs) return null;
+  const t = MESSAGES[locale].engine.pbsScript;
+  const base = MESSAGES[locale].engine.script;
+  const m = t.msg;
+  const offsite = config.backup.offsiteCopy;
+  const msg = (format: string, ...args: string[]) => ['msg', sq(format), ...args].join(' ');
+  const section = (title: string) => ['', `# --- ${title}`, `section ${sq(title)}`];
+  const steps = generateChecklist(config, plan, locale);
+  const commands = (id: string) =>
+    (steps.find((s) => s.id === id)?.commands ?? '')
+      .split('\n')
+      .filter((l) => l.startsWith(`${PBM} `))
+      .map((l) => l.replace(/\s{3}#.*$/, ''));
+
+  /** A step's command behind the check whether its result exists. */
+  const guarded = (line: string): string[] => {
+    const token = /^\S+ user generate-token (\S+) (\S+)/.exec(line);
+    if (token)
+      return [
+        `if pbs_has 'user list-tokens ${token[1]}' '${token[2]}"'; then`,
+        `  ${msg(m.tokenExists, sq(`${token[1]}!${token[2]}`))}`,
+        'else',
+        `  run ${line}`,
+        `  if [ "$APPLY" -eq 1 ]; then read -r -p ${sq(`${t.copySecret} `)} _ || true; fi`,
+        'fi',
+      ];
+    const acl = /^\S+ acl update (\S+) (\S+) --auth-id '([^']+)'/.exec(line);
+    const created = /^\S+ (\S+) create (\S+)/.exec(line);
+    const gc = /--gc-schedule '([^']+)'/.exec(line);
+    const [list, patterns, name] = acl
+      ? [
+          'acl list',
+          [`"path":"${acl[1]}"`, `"roleid":"${acl[2]}"`, `"ugid":"${acl[3]}"`],
+          `${acl[3]}: ${acl[2]}`,
+        ]
+      : created
+        ? [
+            `${created[1]} list`,
+            [
+              `"${created[1] === 'user' ? 'userid' : /-job$/.test(created[1]!) ? 'id' : 'name'}":"${created[2]}"`,
+            ],
+            `${created[1]} ${created[2]}`,
+          ]
+        : ['datastore show store1', [`"gc-schedule":"${gc?.[1]}"`], `gc-schedule ${gc?.[1]}`];
+    return [
+      `if pbs_has ${sq(list)} ${patterns.map(sq).join(' ')}; then`,
+      `  ${msg(m.exists, sq(name))}`,
+      'else',
+      `  run ${line}`,
+      'fi',
+    ];
+  };
+
+  const out: string[] = [
+    '#!/usr/bin/env bash',
+    `# ${t.title}`,
+    `# ${base.project(config.meta.name.replace(/\s+/g, ' '), config.meta.pveVersion)}`,
+    '#',
+    ...t.intro.map((l) => `# ${l}`),
+    '#',
+    `#   bash ${PBS_SCRIPT_FILENAME}`,
+    `#   bash ${PBS_SCRIPT_FILENAME} --apply`,
+    ...(offsite ? [`#   bash ${PBS_SCRIPT_FILENAME} --offsite --apply`] : []),
+    'set -euo pipefail',
+    '',
+    'APPLY=0 OFFSITE=0 CHANGES=0',
+    'ROOT="${STRATAPROX_ROOT:-}"',
+    '',
+    'usage() {',
+    `  cat <<'STRATAPROX_USAGE'`,
+    `${base.usage}: bash ${PBS_SCRIPT_FILENAME} [--apply]${offsite ? ' [--offsite]' : ''}`,
+    `  --apply    ${t.options.apply}`,
+    ...(offsite ? [`  --offsite  ${t.options.offsite}`] : []),
+    'STRATAPROX_USAGE',
+    '}',
+    '',
+    '# printf-style message: msg FORMAT [VALUE...]',
+    `msg() { local f="$1"; shift; printf "$f\\n" "$@"; }`,
+    `section() { printf '\\n== %s ==\\n' "$1"; }`,
+    `fail() { msg "$@" >&2; exit 1; }`,
+    '',
+    'for arg in "$@"; do',
+    '  case "$arg" in',
+    '    --apply) APPLY=1 ;;',
+    ...(offsite ? ['    --offsite) OFFSITE=1 ;;'] : []),
+    '    -h | --help) usage; exit 0 ;;',
+    `    *) msg ${sq(base.msg.unknownOption)} "$arg" >&2; usage >&2; exit 2 ;;`,
+    '  esac',
+    'done',
+    '',
+    'confirm() {',
+    '  local reply',
+    `  read -r -p "$1 ${base.ask} " reply || return 1`,
+    `  [[ "$reply" =~ ^[${base.yes}] ]]`,
+    '}',
+    '',
+    '# run CMD...: show it in a dry run, run it with --apply.',
+    'run() {',
+    '  CHANGES=$((CHANGES + 1))',
+    '  if [ "$APPLY" -eq 0 ]; then',
+    `    ${msg(base.msg.wouldRun, '"$*"')}`,
+    '    return 0',
+    '  fi',
+    `  ${msg(base.msg.running, '"$*"')}`,
+    '  "$@"',
+    '}',
+    '',
+    '# pbs_has "LIST COMMAND" PATTERN...: does one entry of the list match every pattern?',
+    'pbs_has() {',
+    '  local objs list="$1" p; shift',
+    `  objs="$(${PBM} $list --output-format json 2>/dev/null | tr -d ' \\n' | sed 's/},{/}\\n{/g' || true)"`,
+    '  for p in "$@"; do objs="$(printf \'%s\\n\' "$objs" | grep -F "$p" || true)"; done',
+    '  [ -n "$objs" ]',
+    '}',
+    ...section(base.sections.checks),
+    `if [ "$APPLY" -eq 1 ] && [ "$(id -u)" -ne 0 ]; then fail ${sq(m.needRoot)}; fi`,
+    `command -v ${PBM} >/dev/null 2>&1 || fail ${sq(m.notPbs)}`,
+    `if [ "$APPLY" -eq 1 ]; then ${msg(base.msg.modeApply)}; else ${msg(base.msg.modeDry)}; fi`,
+    ...section(base.sections.repos),
+  ];
+
+  if (config.backup.repository === 'no-subscription') {
+    out.push(
+      '# Debian release of this server: trixie (PBS 4) or bookworm (PBS 3).',
+      'CODENAME="$(. "$ROOT/etc/os-release" && echo "$VERSION_CODENAME")"',
+      `if [ -n "$(grep -rhs '^[^#]*pbs-no-subscription' "$ROOT/etc/apt/sources.list" "$ROOT/etc/apt/sources.list.d" || true)" ]; then`,
+      `  ${msg(m.reposDone)}`,
+      'else',
+      '  CHANGES=$((CHANGES + 1))',
+      '  if [ "$APPLY" -eq 0 ]; then',
+      `    ${msg(m.reposWould)}`,
+      '  elif [ "$CODENAME" = bookworm ]; then',
+      `    echo 'deb http://download.proxmox.com/debian/pbs bookworm pbs-no-subscription' >"$ROOT/etc/apt/sources.list.d/pbs-no-subscription.list"`,
+      '  else',
+      `    printf 'Types: deb\\nURIs: http://download.proxmox.com/debian/pbs\\nSuites: %s\\nComponents: pbs-no-subscription\\nSigned-By: /usr/share/keyrings/proxmox-archive-keyring.gpg\\n' "$CODENAME" >"$ROOT/etc/apt/sources.list.d/proxmox.sources"`,
+      '  fi',
+      'fi',
+      '# The enterprise repository needs a subscription key: switch it off.',
+      'F="$ROOT/etc/apt/sources.list.d/pbs-enterprise.sources"',
+      `if [ -f "$F" ] && ! grep -q '^Enabled: no' "$F"; then run bash -c 'echo "Enabled: no" >>"$1"' _ "$F"; fi`,
+      'F="$ROOT/etc/apt/sources.list.d/pbs-enterprise.list"',
+      `if grep -qs '^deb' "$F"; then run sed -i 's/^deb/# deb/' "$F"; fi`,
+    );
+  } else {
+    out.push(
+      `if ${PBM} subscription get 2>/dev/null | grep -qiw active; then`,
+      `  ${msg(base.msg.subscriptionActive)}`,
+      'elif [ "$APPLY" -eq 0 ]; then',
+      `  ${msg(m.subscription)}`,
+      'else',
+      "  KEY=''",
+      `  read -r -p ${sq(`${base.askKey} `)} KEY || true`,
+      `  if [ -n "$KEY" ]; then run ${PBM} subscription set "$KEY" || KEY=''; fi`,
+      `  if [ -z "$KEY" ]; then ${msg(m.subscription)}; fi`,
+      'fi',
+    );
+  }
+
+  out.push(
+    ...section(base.sections.upgrade),
+    `if [ "$APPLY" -eq 1 ]; then apt-get update || ${msg(base.msg.updateFailed)}; fi`,
+    `UPDATES="$(apt-get -s full-upgrade 2>/dev/null | grep -c '^Inst ' || true)"`,
+    'if [ "${UPDATES:-0}" -eq 0 ]; then',
+    `  ${msg(base.msg.upToDate)}`,
+    'elif [ "$APPLY" -eq 0 ]; then',
+    `  ${msg(base.msg.wouldRun, sq('apt-get full-upgrade'))}`,
+    `elif confirm "$(${msg(base.msg.askUpgrade, '"$UPDATES"')})"; then`,
+    '  run apt-get full-upgrade',
+    'else',
+    `  ${msg(base.msg.upgradeHint)}`,
+    'fi',
+    ...section(t.sections.datastore),
+    `if pbs_has 'datastore list' '"name":"store1"'; then`,
+    `  ${msg(m.exists, sq('datastore store1'))}`,
+    'else',
+    `  if ! mountpoint -q ${STORE_PATH}; then`,
+    `    ${msg(m.notMounted, STORE_PATH)}`,
+    `    if [ "$APPLY" -eq 1 ] && ! confirm ${sq(t.askSystemDisk)}; then`,
+    `      ${msg(m.mountFirst)}`,
+    '      exit 0',
+    '    fi',
+    '  fi',
+    `  run ${commands('backup.pbs-install')[0]!}`,
+    'fi',
+  );
+
+  const offsiteLines = offsite ? commands('backup.offsite') : [];
+  const second = offsiteLines.findIndex((l) => l.includes(' datastore create '));
+  if (offsite) {
+    const server = config.backup.pbsAddress;
+    out.push(
+      '',
+      'if [ "$OFFSITE" -eq 1 ]; then',
+      ...section(t.sections.copy),
+      `if pbs_has 'remote list' '"name":"primary"'; then`,
+      `  ${msg(m.exists, sq('remote primary'))}`,
+      'elif [ "$APPLY" -eq 0 ]; then',
+      '  CHANGES=$((CHANGES + 1))',
+      `  ${msg(m.remoteWould)}`,
+      'else',
+      `  read -r -p ${sq(`${t.askPrimary(server)} `)} SERVER || true`,
+      `  SERVER="\${SERVER:-${server}}"`,
+      `  read -r -p ${sq(`${t.askFingerprint} `)} PRINT || true`,
+      `  read -r -s -p ${sq(`${t.askSecret} `)} SECRET || true`,
+      '  echo',
+      `  if [ -z "$SERVER" ] || [ -z "$PRINT" ] || [ -z "$SECRET" ]; then fail ${sq(m.remoteLater)}; fi`,
+      '  CHANGES=$((CHANGES + 1))',
+      `  ${msg(m.remoteAdd, '"$SERVER"')}`,
+      `  ${PBM} remote create primary --host "$SERVER" --auth-id 'sync@pbs!offsite' --fingerprint "$PRINT" --password "$SECRET"`,
+      'fi',
+      ...offsiteLines.slice(second + 1).flatMap(guarded),
+      'else',
+    );
+  }
+  out.push(
+    ...section(t.sections.access),
+    ...commands('backup.pbs-connect')
+      .filter((l) => !l.includes(' cert info'))
+      .flatMap(guarded),
+    ...section(t.sections.jobs),
+    ...commands('backup.pbs-maintenance').flatMap(guarded),
+  );
+  if (offsite)
+    out.push(
+      ...section(t.sections.offsiteAccess),
+      ...offsiteLines.slice(0, second).flatMap(guarded),
+      'fi',
+    );
+
+  out.push(
+    ...section(base.sections.done),
+    'if [ "$CHANGES" -eq 0 ]; then',
+    `  ${msg(base.msg.nothingChanged)}`,
+    'elif [ "$APPLY" -eq 1 ]; then',
+    `  ${msg(m.done)}`,
+    'else',
+    `  ${msg(base.msg.modeDry)}`,
+    'fi',
+    'if [ "$OFFSITE" -eq 0 ]; then',
+    `  ${msg(m.fingerprint)}`,
+    `  ${PBM} cert info 2>/dev/null | grep -i fingerprint || true`,
+    'fi',
+  );
+
+  return {
+    filename: PBS_SCRIPT_FILENAME,
+    code: out.join('\n') + '\n',
+    covers: ['backup.pbs-maintenance', ...(offsite ? ['backup.offsite'] : [])],
+  };
+}

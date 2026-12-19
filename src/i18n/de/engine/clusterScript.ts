@@ -3,10 +3,17 @@ import type { Translation } from '../../types.ts';
 
 export const clusterScript: Translation<typeof en> = {
   title: (cluster, first) => `StrataProx Cluster- und Speicher-Skript für ${cluster}, auf ${first}`,
+  titleSingle: (host) => `StrataProx Speicher- und Sicherheits-Skript für ${host}`,
+  introSingle: [
+    'Als root auf dem Server ausführen, wenn sein Einrichtungsskript angewendet ist.',
+    'Ohne Optionen zeigt es nur, was es tun würde; mit --apply tut es es.',
+    'Es fragt, bevor es eine Disk verwendet, und löscht nie eine mit Daten.',
+  ],
   intro: [
     'Als root auf dem ersten Server ausführen, wenn jeder Server sein Setup-Skript angewendet hat.',
     'Ohne Optionen zeigt es nur, was es tun würde; mit --apply tut es es.',
-    'Nach dem Anlegen des Clusters hält es an, bis die anderen Server beigetreten sind; dann erneut ausführen.',
+    'Es lässt die anderen Server beitreten, richtet Speicher, Backup und Sicherheit ein und fragt, was',
+    'der Plan nicht weiss; leere Antworten lassen den Teil für später. Es darf beliebig oft laufen.',
     'OSDs kommen nur auf Disks, die beim Einlesen mit dem Collector leer waren und es noch sind;',
     'es fragt vor jeder und löscht nie eine Disk mit Daten.',
     'Es schreibt auch die Firewall-Datei (ausgeschaltet), die Admin-Benutzer und, bei Mail, das',
@@ -24,12 +31,71 @@ export const clusterScript: Translation<typeof en> = {
     firewall: 'Firewall (ausgeschaltet geschrieben)',
     admins: 'Admin-Benutzer',
     notifications: 'Benachrichtigungen',
+    qdevice: 'QDevice',
+    sdn: 'Software-Defined Network',
+    zfs: 'ZFS-Pools',
+    shares: 'Netzwerkspeicher',
+    backup: 'Backup',
+    syslog: 'Log-Server',
+    certificate: 'Zertifikate',
+    ssh: 'SSH nur mit Schlüsseln',
   },
   later: {
     smtpPassword: (target) =>
       `SMTP-Passwort: Rechenzentrum → Benachrichtigungen → ${target} → Bearbeiten (oder leer lassen bei einem Relay ohne Anmeldung)`,
+    qdevice: 'QDevice: Debian auf dem Witness installieren, dann dieses Skript erneut ausführen.',
+    sdn: 'Netzwerkänderungen anwenden: Rechenzentrum → SDN → Anwenden.',
+    storage: (id) =>
+      `Speicher ${id}: dieses Skript erneut ausführen, sobald die Angaben vorliegen.`,
+    paperKey:
+      'Den Schlüssel ausdrucken und ausserhalb des Clusters aufbewahren; ohne ihn ist kein Backup lesbar: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text',
+    sshKeys: (ip) =>
+      `SSH nur mit Schlüsseln: auf dem eigenen Computer ssh-copy-id root@${ip} ausführen, die Anmeldung testen, dann dieses Skript erneut ausführen.`,
+  },
+  ask: {
+    witness: 'Adresse des QDevice-Witness (leer = später):',
+    export: (id, path) => `${id}: freigegebener Pfad auf dem NAS [${path}]:`,
+    share: (id, name) => `${id}: Name der Freigabe [${name}]:`,
+    value: (id, name) =>
+      name === 'PBS-IP'
+        ? 'Adresse des Backup-Servers (leer = später):'
+        : name === 'PBS-FINGERPRINT'
+          ? 'Fingerprint des Backup-Servers, wie sein Skript ihn zeigt:'
+          : name === 'NAS-IP'
+            ? `${id}: Adresse des NAS (leer = später):`
+            : `${id}: ${name} (leer = später):`,
   },
   msg: {
+    askJoin:
+      '%s jetzt dem Cluster beitreten lassen? Es fragt nach dem root-Passwort von %s, dann von %s.',
+    qdeviceExists: '= Ein QDevice ist eingerichtet.',
+    askQdevice:
+      '%s jetzt als QDevice einrichten? Dies installiert dort corosync-qnetd und fragt nach dem root-Passwort.',
+    sdnExists: '= SDN: %s besteht',
+    askSdn: 'Die Netzwerkänderungen jetzt auf allen Servern anwenden?',
+    zpoolExists: '= %s: Pool %s besteht',
+    askZpool: 'Den ZFS-Pool auf %s aus %s anlegen? Alles auf diesen Disks geht verloren.',
+    zfsFewDisks:
+      '! %s: weniger freie Disks des geplanten Typs als geplant. Den Server neu einlesen oder den Pool von Hand anlegen.',
+    zfsNoRead:
+      '! %s wurde nicht mit dem Collector gelesen, seine Disks sind unbekannt. Im Schritt Server einlesen und dieses Skript neu herunterladen.',
+    zfsStorageLater:
+      'Speicher %s folgt, wenn jeder Server den Pool hat: dieses Skript erneut ausführen.',
+    storageExists: '= Speicher %s ist eingerichtet',
+    pbsFirst:
+      'Zuerst %s auf dem Backup-Server ausführen: Es zeigt das Token-Secret und den Fingerprint, nach denen hier gefragt wird.',
+    pbsLater: 'Schlüssel und Backup-Job folgen, wenn der Backup-Server verbunden ist.',
+    keyExists: '= Der Schlüssel besteht',
+    jobExists: '= Ein Backup-Job auf pbs1 besteht',
+    noCertificate:
+      '! %s: kein Zertifikat gefunden. /root/<voller Hostname>.pem und .key dorthin kopieren, dann dieses Skript erneut ausführen.',
+    sshDone: '= Jeder Server nimmt nur SSH-Schlüssel an.',
+    sshNoKeys:
+      '! Noch kein Schlüssel eines Administrators hinterlegt; ohne Passwörter käme niemand mehr hinein.',
+    askSsh:
+      '%s Administrator-Schlüssel hinterlegt. Ist die Anmeldung mit Schlüssel getestet, und darf die Passwort-Anmeldung auf allen Servern aus?',
+    manualSingle:
+      'Weiterhin von Hand (siehe Plan): der zweite Faktor und das Einschalten der Firewall (Etappe Betreiben).',
     needRoot: 'Als root ausführen: --apply legt den Cluster an.',
     wouldRun: '> würde auf %s ausführen: %s',
     running: '> %s: %s',
@@ -57,7 +123,7 @@ export const clusterScript: Translation<typeof en> = {
     askOsd: 'Auf %s /dev/%s (%s) ein OSD anlegen? Alles auf der Disk geht verloren.',
     osdSkipped: '  nicht angelegt',
     noRead:
-      '! %s wurde nicht mit dem Collector gelesen, seine OSD-Disks sind unbekannt: von Hand anlegen (pveceph osd create /dev/<disk>).',
+      '! %s wurde nicht mit dem Collector gelesen, seine OSD-Disks sind unbekannt. Im Schritt Server einlesen und dieses Skript neu herunterladen, oder von Hand anlegen (pveceph osd create /dev/<disk>).',
     poolExists: '= Pool %s besteht',
     fileSame: '= %s ist wie geplant',
     fileDiffers:
@@ -72,9 +138,9 @@ export const clusterScript: Translation<typeof en> = {
     userExists: '= Benutzer %s besteht',
     noAdmins:
       '! Keine Admin-Namen im Plan (Schritt Backup, „Admin-Zugriff“): die Benutzer von Hand anlegen.',
-    later: 'Noch von dir zu tun (braucht ein Geheimnis):',
+    later: 'Noch von dir zu tun:',
     done: 'Fertig. Die passenden Schritte im StrataProx-Plan abhaken.',
     manual:
-      'Weiterhin von Hand (siehe Plan): QDevice, HA-Ressourcen für deine VMs, Replikationsjobs, gemeinsamer Speicher, Backup-Speicher und -Jobs, 2FA, die weiteren Sicherheitsschritte und das Einschalten der Firewall (Etappe Betreiben).',
+      'Weiterhin von Hand (siehe Plan): HA-Ressourcen und Replikationsjobs für deine VMs, gemeinsamer Blockspeicher (SAN), der zweite Faktor und das Einschalten der Firewall (Etappe Betreiben).',
   },
 };

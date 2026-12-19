@@ -813,7 +813,7 @@ function stepBlocks({ project, locale, on }: Context, steps: PlanStep[]): Block[
       kind: 'step',
       done: isDone(project.checklistState, s.key),
       title: `${i + 1}. ${s.title}`,
-      note: [s.every && `(${M.output.view.every[s.every]})`, s.scripted && t.scripted]
+      note: [s.every && `(${M.output.view.every[s.every]})`, s.kind !== 'hand' && t.kind[s.kind]]
         .filter(Boolean)
         .join(' '),
       detail: rich(s.detail),
@@ -882,10 +882,12 @@ function setup(c: Context): Block[] {
 
   if (dp.nodes.length > 1) stage(v.stages.cluster.title, v.stages.cluster.intro);
   else stage(v.standaloneTitle, v.standaloneIntro);
-  if (dp.clusterScript) {
-    out.push(text(t.clusterScript(dp.clusterScript.filename, dp.nodes[0]!.hostname)));
-    if (files) out.push(code(dp.clusterScript.code, 'sh'));
+  if (dp.pbsScript) {
+    out.push(text(t.pbsScript(dp.pbsScript.filename)));
+    if (files) out.push(code(dp.pbsScript.code, 'sh'));
   }
+  out.push(text(t.clusterScript(dp.clusterScript.filename, dp.nodes[0]!.hostname)));
+  if (files) out.push(code(dp.clusterScript.code, 'sh'));
   steps(dp.cluster);
 
   stage(v.stages.verify.title, v.stages.verify.intro);

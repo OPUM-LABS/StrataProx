@@ -5,6 +5,7 @@ import { NOTIFY_CFG, NOTIFY_PRIV, renderNotifications } from './notifications.ts
 import { CLUSTER_FW_PATH, renderClusterFw } from './firewall.ts';
 import { powerFiles } from './power.ts';
 import { renderClusterScript } from './clusterScript.ts';
+import { renderPbsScript } from './pbsScript.ts';
 import { switchPortCsv, switchPortPlan } from './switchPortPlan.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -53,9 +54,23 @@ export interface PlanStep extends ChecklistStep {
   key: string;
   files: PlanFile[];
   embed?: PlanEmbed;
-  /** The server's setup script carries this step out. */
-  scripted?: boolean;
+  /** Who does this step (v1.25): a script, the check after the setup, or you. */
+  kind: StepKind;
+  /** File name of the script that carries it out, for `kind: 'script'`. */
+  script?: string;
 }
+
+export type StepKind = 'script' | 'check' | 'hand';
+
+/** Steps that only look whether something is right; the check reads it from the servers. */
+const CHECKED = new Set(['network.bonds', 'network.mtu', 'repos.time', 'cluster.verify']);
+
+const carriedOut = (step: PlanStep, scripts: (SetupScript | null)[]): void => {
+  const script = scripts.find((s) => s?.covers.includes(step.id));
+  if (!script) return;
+  step.kind = 'script';
+  step.script = script.filename;
+};
 
 /** A plan step left out because the collected servers show it is done (v1.4 item 3). */
 export interface DoneStep {
@@ -75,8 +90,10 @@ export interface DeploymentPlan {
   perNode: PlanStep[][];
   /** Setup script per node (same order as `nodes`). */
   scripts: SetupScript[];
-  /** Cluster & storage script, run on the first server; null for a single server without Ceph. */
-  clusterScript: SetupScript | null;
+  /** Cluster & storage script, run on the first (or only) server. */
+  clusterScript: SetupScript;
+  /** Run on the Proxmox Backup Server; null without one. */
+  pbsScript: SetupScript | null;
   cluster: PlanStep[];
   verify: PlanStep[];
   /** Routines and one-time steps for running the cluster (v1.7). */
@@ -98,7 +115,12 @@ function stageOf(step: ChecklistStep, fabric: boolean): WorkStage {
   return 'cluster';
 }
 
-const plain = (s: ChecklistStep, key = s.id): PlanStep => ({ ...s, key, files: [] });
+const plain = (s: ChecklistStep, key = s.id): PlanStep => ({
+  ...s,
+  key,
+  files: [],
+  kind: CHECKED.has(s.id) ? 'check' : 'hand',
+});
 
 export function nodeStepKey(stepId: string, node: number): string {
   return `${stepId}@${node}`;
@@ -155,10 +177,9 @@ export function buildDeploymentPlan(
   const scripts = nodes.map((n) => renderSetupScript(config, plan, n, locale));
   const perNode = nodes.map((n, i) => {
     const peer = n.index === 1 ? nodes[1] : nodes[0];
-    const covered = new Set(scripts[i]!.covers);
     return nodeSteps.map((s) => {
       const step = plain(s, nodeStepKey(s.id, n.index));
-      if (covered.has(s.id)) step.scripted = true;
+      carriedOut(step, [scripts[i]!]);
       switch (s.id) {
         case 'install.nodes': {
           step.title = ct['install.nodes'].title(n.hostname);
@@ -251,10 +272,16 @@ export function buildDeploymentPlan(
     ...clusterSteps.filter((s) => s.phase !== 'cluster' && s.id !== 'network.mesh'),
   ];
   const clusterScript = renderClusterScript(config, plan, servers, locale);
-  const clusterCovered = new Set(clusterScript?.covers ?? []);
+  const pbsScript = renderPbsScript(config, plan, locale);
   const cluster = ordered.map((s) => {
     const step = plain(s);
-    if (clusterCovered.has(s.id)) step.scripted = true;
+    carriedOut(step, [clusterScript, pbsScript]);
+    if (s.id === 'backup.pbs-install' && pbsScript) {
+      // The script creates the datastore; what is left is the installation and its disks.
+      const pbs = ct['backup.pbs-install'];
+      step.detail = s.detail.replace(pbs.detail, pbs.detailScript);
+      step.commands = undefined;
+    }
     if (s.id === 'network.mesh' && fabric) {
       step.files.push({
         name: ct['network.mesh'].fabricFile,
@@ -305,6 +332,7 @@ export function buildDeploymentPlan(
     perNode,
     scripts,
     clusterScript,
+    pbsScript,
     cluster,
     verify: byStage('verify').map((s) => plain(s)),
     operate: byStage('operate').map((s) => plain(s)),

@@ -79,7 +79,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
     list.forEach((s, i) => {
       const tick = isDone(checklistState, s.key) ? 'x' : ' ';
       out.push(
-        `- [${tick}] **${i + 1}. ${s.title}**${s.every ? ` _(${v.every[s.every]})_` : ''}${s.scripted ? ` ${t.scripted}` : ''} — ${s.detail}`,
+        `- [${tick}] **${i + 1}. ${s.title}**${s.every ? ` _(${v.every[s.every]})_` : ''}${s.kind === 'hand' ? '' : ` ${t.kind[s.kind]}`} — ${s.detail}`,
       );
       const extra: string[] = [];
       if (s.commands) extra.push(code(s.commands, s.listing ? 'text' : 'sh'));
@@ -264,10 +264,12 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
     : { title: v.standaloneTitle, intro: v.standaloneIntro };
   h(2, `4. ${clusterStage.title}`);
   p(`_${clusterStage.intro}_`);
-  if (dp.clusterScript) {
-    p(t.clusterScript(dp.clusterScript.filename, dp.nodes[0]!.hostname));
-    if (files) p(code(dp.clusterScript.code, 'sh'));
+  if (dp.pbsScript) {
+    p(t.pbsScript(dp.pbsScript.filename));
+    if (files) p(code(dp.pbsScript.code, 'sh'));
   }
+  p(t.clusterScript(dp.clusterScript.filename, dp.nodes[0]!.hostname));
+  if (files) p(code(dp.clusterScript.code, 'sh'));
   steps(dp.cluster);
 
   // ---------------------------------------------------------------- verify

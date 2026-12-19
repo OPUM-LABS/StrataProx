@@ -1,10 +1,11 @@
-import { CalendarClock, ChevronRight, TerminalSquare } from 'lucide-react';
+import { CalendarClock, ChevronRight, ListChecks, TerminalSquare } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { isDone, type PlanEmbed, type PlanStep } from '../../engine/deploymentPlan.ts';
 import type { SetupScript } from '../../engine/setupScript.ts';
 import { useT } from '../../i18n/index.ts';
 import { keepInView, setFolded } from '../../lib/sections.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { Commands } from '../ui/Commands.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -29,7 +30,7 @@ export function PlanSteps({ steps, level = 2 }: { steps: PlanStep[]; level?: 2 |
       {steps.map((step, i) => (
         <PlanStepItem
           key={step.key}
-          n={i + 1}
+          n={steps.length > 1 ? i + 1 : null}
           step={step}
           level={level}
           done={isDone(state, step.key)}
@@ -47,7 +48,8 @@ function PlanStepItem({
   done,
   onToggle,
 }: {
-  n: number;
+  /** Position in the list; null for a step on its own. */
+  n: number | null;
   step: PlanStep;
   level: 2 | 3;
   done: boolean;
@@ -55,12 +57,11 @@ function PlanStepItem({
 }) {
   const t = useT();
   const id = `plan-${step.key}`;
-  const commandLines = step.commands?.split('\n').length ?? 0;
   return (
     <li>
       <FormSection
         id={id}
-        title={`${n}. ${step.title}`}
+        title={n === null ? step.title : `${n}. ${step.title}`}
         level={level}
         done={done}
         description={<InlineCode text={step.detail} />}
@@ -81,44 +82,127 @@ function PlanStepItem({
           />
         }
         aside={
-          (step.every || step.scripted) && (
-            <>
-              {step.every && (
-                <span className="inline-flex items-center gap-1 rounded bg-slate-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-800 dark:text-slate-300">
-                  <CalendarClock className="h-3 w-3" aria-hidden />
-                  {t.output.view.every[step.every]}
-                </span>
-              )}
-              {step.scripted && (
-                <span
-                  title={t.output.view.script.badgeTitle}
-                  className="inline-flex items-center gap-1 rounded bg-accent-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-accent-700 dark:text-accent-400"
-                >
-                  <TerminalSquare className="h-3 w-3" aria-hidden />
-                  {t.output.view.script.badge}
-                </span>
-              )}
-            </>
+          step.every && (
+            <span className="inline-flex items-center gap-1 rounded bg-slate-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-800 dark:text-slate-300">
+              <CalendarClock className="h-3 w-3" aria-hidden />
+              {t.output.view.every[step.every]}
+            </span>
           )
         }
       >
-        {step.commands &&
-          (step.listing || commandLines > MAX_INLINE_LINES ? (
-            <CodeBlock
-              foldable
-              title={step.listing?.title ?? t.output.view.commands}
-              code={step.commands}
-              filename={step.listing?.download ?? `${step.id.replace('.', '-')}.sh`}
-            />
-          ) : (
-            <Commands text={step.commands} />
-          ))}
-        {step.files.map((f) => (
-          <CodeBlock key={f.name} foldable title={f.name} code={f.code} filename={f.download} />
-        ))}
-        {step.embed && <EmbedFold embed={step.embed} />}
+        <StepBody step={step} />
       </FormSection>
     </li>
+  );
+}
+
+/** Commands, files and views of a step. */
+function StepBody({ step }: { step: PlanStep }) {
+  const t = useT();
+  const commandLines = step.commands?.split('\n').length ?? 0;
+  return (
+    <>
+      {step.commands &&
+        (step.listing || commandLines > MAX_INLINE_LINES ? (
+          <CodeBlock
+            foldable
+            title={step.listing?.title ?? t.output.view.commands}
+            code={step.commands}
+            filename={step.listing?.download ?? `${step.id.replace('.', '-')}.sh`}
+          />
+        ) : (
+          <Commands text={step.commands} />
+        ))}
+      {step.files.map((f) => (
+        <CodeBlock key={f.name} foldable title={f.name} code={f.code} filename={f.download} />
+      ))}
+      {step.embed && <EmbedFold embed={step.embed} />}
+    </>
+  );
+}
+
+/** Steps done elsewhere (by a script or the check): one line each, the manual way folded. */
+function CompactSteps({ steps, byHand }: { steps: PlanStep[]; byHand: string }) {
+  const state = useProject((s) => s.checklistState);
+  const setStep = useProject((s) => s.setChecklistStep);
+  const t = useT();
+  return (
+    <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
+      {steps.map((step) => {
+        const done = isDone(state, step.key);
+        return (
+          <li key={step.key} className="flex items-start gap-3 py-2.5">
+            <input
+              type="checkbox"
+              checked={done}
+              aria-label={t.output.view.doneLabel(step.title)}
+              onChange={(e) => setStep(step.key, e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-accent-500"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <p className="text-sm font-medium">{step.title}</p>
+              <details className="group/hand print:hidden">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded text-xs font-medium text-accent-700 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400">
+                  <ChevronRight
+                    className="h-3.5 w-3.5 transition-transform group-open/hand:rotate-90"
+                    aria-hidden
+                  />
+                  {byHand}
+                  <span className="sr-only">: {step.title}</span>
+                </summary>
+                <div className="mt-2 flex flex-col gap-3">
+                  <p className="text-sm text-slate-600 dark:text-slate-400">
+                    <InlineCode text={step.detail} />
+                  </p>
+                  <StepBody step={step} />
+                </div>
+              </details>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The steps you do yourself, under their own heading. */
+export function HandSteps({ steps }: { steps: PlanStep[] }) {
+  const t = useT();
+  const hand = steps.filter((s) => s.kind === 'hand');
+  if (hand.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="plan-by-hand">
+      <div>
+        <h2 id="plan-by-hand" className="text-lg font-semibold">
+          {t.output.view.hand.title}
+        </h2>
+        <p className="text-sm text-slate-600 dark:text-slate-400">{t.output.view.hand.text}</p>
+      </div>
+      <PlanSteps steps={hand} level={3} />
+    </section>
+  );
+}
+
+/** The steps the check in the Verify stage proves. */
+export function CheckedSteps({ steps, onCheck }: { steps: PlanStep[]; onCheck: () => void }) {
+  const t = useT();
+  const state = useProject((s) => s.checklistState);
+  const c = t.output.view.checked;
+  const checked = steps.filter((s) => s.kind === 'check');
+  if (checked.length === 0) return null;
+  return (
+    <FormSection
+      id={`plan-checked-${checked[0]!.key}`}
+      title={c.title}
+      description={c.text}
+      done={checked.every((s) => isDone(state, s.key))}
+      lead={<ListChecks className="h-5 w-5 text-accent-700 dark:text-accent-400" aria-hidden />}
+    >
+      <CompactSteps steps={checked} byHand={c.byHand} />
+      <div>
+        <Button onClick={onCheck}>{c.go}</Button>
+      </div>
+    </FormSection>
   );
 }
 
@@ -143,38 +227,69 @@ function EmbedFold({ embed }: { embed: PlanEmbed }) {
   );
 }
 
-/** The server's setup script: how to run it, and the script itself folded. */
+export type ScriptKind = 'server' | 'cluster' | 'single' | 'pbs';
+
+/** A script as one step: how to run it, what it does (each ticked), and the script itself. */
 export function ScriptCard({
   script,
+  kind,
   host,
   address,
-  cluster = false,
+  steps,
 }: {
   script: SetupScript;
+  kind: ScriptKind;
   host: string;
   address: string | null;
-  /** The cluster & storage script instead of a server's setup script. */
-  cluster?: boolean;
+  /** All steps of the stage; those of this script are shown. */
+  steps: PlanStep[];
 }) {
   const t = useT();
   const s = t.output.view.script;
+  const state = useProject((p) => p.checklistState);
+  const setStep = useProject((p) => p.setChecklistStep);
+  const own = steps.filter((x) => x.script === script.filename);
+  const open = own.filter((x) => !isDone(state, x.key));
+  const { title, text } = {
+    server: { title: s.title(host), text: s.text },
+    cluster: { title: s.clusterTitle(host), text: s.clusterText },
+    single: { title: s.singleTitle(host), text: s.singleText },
+    pbs: { title: s.pbsTitle, text: s.pbsText },
+  }[kind];
   const usage = [
     s.copy,
-    `scp ${script.filename} root@${address ?? host}:`,
+    `scp ${script.filename} root@${address || host}:`,
     s.dryRun,
     `bash ${script.filename}`,
     s.apply,
     `bash ${script.filename} --apply`,
+    ...(kind === 'pbs' && script.covers.includes('backup.offsite')
+      ? [s.offsite, `bash ${script.filename} --offsite --apply`]
+      : []),
   ].join('\n');
   return (
     <FormSection
-      id={cluster ? 'plan-cluster-script' : `plan-script-${host}`}
-      title={cluster ? s.clusterTitle(host) : s.title(host)}
-      description={<InlineCode text={cluster ? s.clusterText : s.text} />}
+      id={kind === 'server' ? `plan-script-${host}` : `plan-${kind}-script`}
+      title={title}
+      description={<InlineCode text={text} />}
+      done={own.length > 0 && open.length === 0}
       lead={<TerminalSquare className="h-5 w-5 text-accent-700 dark:text-accent-400" aria-hidden />}
     >
       <Commands text={usage} />
       <CodeBlock foldable title={script.filename} code={script.code} filename={script.filename} />
+      {own.length > 0 && (
+        <div>
+          <h3 className="text-sm font-semibold">{s.does}</h3>
+          <CompactSteps steps={own} byHand={s.byHand} />
+          {open.length > 0 ? (
+            <Button variant="primary" onClick={() => open.forEach((x) => setStep(x.key, true))}>
+              {s.tickAll(open.length)}
+            </Button>
+          ) : (
+            <p className="text-sm text-slate-600 dark:text-slate-400">{s.allTicked}</p>
+          )}
+        </div>
+      )}
     </FormSection>
   );
 }

@@ -66,8 +66,10 @@ export function clusterSandbox(
   stub(
     'pvecm',
     `case "$1" in
-  status) [ -f "$S/cluster" ] || exit 2; echo "Name:             $(cat "$S/cluster")" ;;
+  status) [ -f "$S/cluster" ] || exit 2; echo "Name:             $(cat "$S/cluster")"; cat "$S/qdevice" 2>/dev/null; true ;;
   create) log "$@"; echo "$2" > "$S/cluster"; echo pve1 > "$S/members" ;;
+  add) log "$@"; echo "$H" >> "$S/members" ;;
+  qdevice) log "$@"; echo Qdevice > "$S/qdevice" ;;
   nodes) [ -f "$S/members" ] || exit 2
     echo "Membership information"; echo "    Nodeid      Votes Name"
     i=0; while read -r m; do i=$((i + 1)); echo "         $i          1 $m"; done < "$S/members" ;;
@@ -76,9 +78,13 @@ esac`,
   stub(
     'pvesh',
     `case "$1" in
-  get) printf '{"migration":%s,"ha":%s}' "$(cat "$S/migration" 2>/dev/null || echo null)" "$(cat "$S/ha" 2>/dev/null || echo null)" ;;
+  get) if [ "$2" != /cluster/options ]; then
+      printf '['; grep -F "$2 " "$S/objects" 2>/dev/null | cut -d' ' -f2- | paste -sd, - ; printf ']'; exit 0; fi
+    printf '{"migration":%s,"ha":%s}' "$(cat "$S/migration" 2>/dev/null || echo null)" "$(cat "$S/ha" 2>/dev/null || echo null)" ;;
+  create) log "$@"; path="$2"; shift 2; o=; while [ $# -gt 1 ]; do k="\${1#--}"; [ "$k" = subnet ] && k=cidr; o="$o,\\"$k\\":\\"$2\\""; shift 2; done
+    echo "$path {\${o#,}}" >> "$S/objects" ;;
   set) log "$@"
-    case "$4" in
+    case "\${4:-}" in
       secure,network=*) printf '{"type": "secure", "network": "%s"}' "\${4#*=}" > "$S/migration" ;;
       shutdown_policy=*) printf '{"shutdown_policy": "%s"}' "\${4#*=}" > "$S/ha" ;;
     esac ;;
@@ -102,7 +108,28 @@ esac`,
     `t="\${@: -2:1}"; t=\${t#root@}; host=pve\${t: -1}
 STRATAPROX_FAKE_HOST=$host exec bash -c "\${@: -1}"`,
   );
-  stub('dpkg', '[ -f "$S/ceph-$H" ]');
+  stub('sleep', '');
+  stub(
+    'dpkg',
+    `case "$2" in corosync-*|rsyslog|frr-*) grep -qx "$H $2" "$S/packages" 2>/dev/null ;; *) [ -f "$S/ceph-$H" ] ;; esac`,
+  );
+  stub('apt-get', 'log "$@"; for a; do p=$a; done; echo "$H $p" >> "$S/packages"');
+  for (const c of ['systemctl', 'rsyslogd', 'logger', 'sshd', 'pvenode']) stub(c, 'log "$@"');
+  stub(
+    'pvesm',
+    `log "$@"
+case "$1" in
+  add) printf '%s: %s\\n\\tcontent images\\n\\n' "$2" "$3" >> "${root}/etc/pve/storage.cfg" ;;
+  set) mkdir -p "${root}/etc/pve/priv/storage"; touch "${root}/etc/pve/priv/storage/$2.enc" ;;
+esac`,
+  );
+  stub(
+    'zpool',
+    `case "$1" in
+  list) grep "^$H " "$S/zpools" 2>/dev/null | cut -d' ' -f2; true ;;
+  create) log "$@"; echo "$H $4" >> "$S/zpools" ;;
+esac`,
+  );
   stub(
     'pveceph',
     `log "$@"

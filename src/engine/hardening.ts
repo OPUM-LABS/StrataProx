@@ -13,7 +13,14 @@ type T = Omit<CT['security.ssh'], 'detail'> &
 // Read before sshd_config itself, and sshd takes the first value it finds.
 export const SSHD_FILE = '/etc/ssh/sshd_config.d/10-strataprox.conf';
 export const RSYSLOG_FILE = '/etc/rsyslog.d/90-strataprox.conf';
-const JOURNALD_FILE = '/etc/systemd/journald.conf.d/strataprox.conf';
+export const JOURNALD_FILE = '/etc/systemd/journald.conf.d/strataprox.conf';
+export const SSHD_CONF =
+  'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password';
+export const JOURNALD_CONF = '[Journal]\nForwardToSyslog=yes';
+export const rsyslogConf = (server: string) =>
+  `*.* action(type="omfwd" target="${server}" port="514" protocol="tcp" queue.type="LinkedList" queue.filename="strataprox" queue.saveOnShutdown="on" action.resumeRetryCount="-1")`;
+const pf = (text: string) => `printf '${text.replace(/\n/g, '\\n')}\\n'`;
+
 /** ID of the DNS plugin that proves the domain to the certificate authority. */
 export const ACME_PLUGIN = 'dns1';
 
@@ -34,7 +41,7 @@ export function wideSources(security: SecurityConfig): string[] {
 }
 
 export const sshLines = (t: Pick<T, 'apply' | 'check'>): string[] => [
-  `printf 'PasswordAuthentication no\\nKbdInteractiveAuthentication no\\nPermitRootLogin prohibit-password\\n' > ${SSHD_FILE} && sshd -t && systemctl reload ssh   ${t.apply}`,
+  `${pf(SSHD_CONF)} > ${SSHD_FILE} && sshd -t && systemctl reload ssh   ${t.apply}`,
   `sshd -T | grep -E '^(passwordauthentication|permitrootlogin) '   ${t.check}`,
 ];
 
@@ -43,8 +50,8 @@ export const syslogLines = (
   t: Pick<T, 'journal' | 'forward' | 'test'>,
 ): string[] => [
   'apt install -y rsyslog',
-  `mkdir -p /etc/systemd/journald.conf.d && printf '[Journal]\\nForwardToSyslog=yes\\n' > ${JOURNALD_FILE} && systemctl restart systemd-journald   ${t.journal}`,
-  `printf '*.* action(type="omfwd" target="${server}" port="514" protocol="tcp" queue.type="LinkedList" queue.filename="strataprox" queue.saveOnShutdown="on" action.resumeRetryCount="-1")\\n' > ${RSYSLOG_FILE} && rsyslogd -N1 && systemctl restart rsyslog   ${t.forward}`,
+  `mkdir -p /etc/systemd/journald.conf.d && ${pf(JOURNALD_CONF)} > ${JOURNALD_FILE} && systemctl restart systemd-journald   ${t.journal}`,
+  `${pf(rsyslogConf(server))} > ${RSYSLOG_FILE} && rsyslogd -N1 && systemctl restart rsyslog   ${t.forward}`,
   `logger "StrataProx test from $(hostname)"   ${t.test}`,
 ];
 

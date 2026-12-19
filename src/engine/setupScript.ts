@@ -2,16 +2,18 @@ import { hasCeph } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
-import type { NetworkPlan } from './networkGenerator.ts';
+import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, renderFrr, renderInterfaces, roleIp, type NodeInfo } from './networkRenderer.ts';
 
 /**
  * Per-server setup script (PLAN.md v1.2 item 6).
  *
  * A bash script that writes this server's generated files and runs the commands that go
- * with them. Without options it is a dry run that prints a diff per file; `--apply` keeps a
- * backup of every replaced file and asks before reloading the network. It covers the
- * checklist steps listed in `covers`; everything else stays manual.
+ * with them: subscription or free repositories, updates, vfio, fixed names for the network
+ * cards (matched to the plan by speed), host names and the network. Without options it is a
+ * dry run that prints a diff per file; `--apply` keeps a backup of every replaced file and
+ * asks before updates, reloading the network and rebooting. The network file is written only
+ * once the cards it names exist. `covers` lists the checklist steps it carries out.
  */
 
 export interface SetupScript {
@@ -22,6 +24,7 @@ export interface SetupScript {
 }
 
 const EOF = 'STRATAPROX_EOF';
+const VFIO_FILE = '/etc/modules-load.d/strataprox-vfio.conf';
 const SOURCES = '/etc/apt/sources.list.d';
 const KEYRING = 'Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg';
 
@@ -87,7 +90,8 @@ export function renderSetupScript(
     '',
     `HOST=${sq(node.hostname)}`,
     `PVE=${sq(String(pve))}`,
-    'APPLY=0 UPGRADE=0 YES=0 FORCE=0',
+    'APPLY=0 UPGRADE=0 YES=0 FORCE=0 REBOOT=0 PINNED=0',
+    'SYSNET="${STRATAPROX_SYSNET:-/sys/class/net}"',
     'STAMP="$(date +%Y%m%d-%H%M%S)"',
     'PENDING=()',
     '',
@@ -253,8 +257,40 @@ export function renderSetupScript(
     }
     out.push('if [ "${#PENDING[@]}" -gt "$BEFORE" ]; then run apt-get update; fi');
   } else {
-    out.push(msg(m.subscription));
+    covers.push('repos.configure');
+    out.push(
+      `if command -v pvesubscription >/dev/null 2>&1 && pvesubscription get 2>/dev/null | grep -qi '^status: *active'; then`,
+      `  ${msg(m.subscriptionActive)}`,
+      'elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then',
+      `  ${msg(m.subscription)}`,
+      'else',
+      "  KEY=''",
+      `  read -r -p ${sq(`${t.askKey} `)} KEY || true`,
+      `  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi`,
+      `  if [ -z "$KEY" ]; then ${msg(m.subscription)}; fi`,
+      'fi',
+    );
   }
+
+  // ------------------------------------------------------------------ updates
+  // Before the network changes: the installer's simple network reaches the repositories.
+  covers.push('repos.upgrade');
+  out.push(
+    ...section(t.sections.upgrade),
+    'if ! command -v apt-get >/dev/null 2>&1; then UPDATES=0; else',
+    `  if [ "$APPLY" -eq 1 ]; then run apt-get update || ${msg(m.updateFailed)}; fi`,
+    `  UPDATES="$(apt-get -s full-upgrade 2>/dev/null | grep -c '^Inst ' || true)"`,
+    'fi',
+    'if [ "$UPDATES" -eq 0 ]; then',
+    `  ${msg(m.upToDate)}`,
+    'elif [ "$APPLY" -eq 0 ]; then',
+    `  ${msg(m.wouldRun, sq('apt-get full-upgrade'))}`,
+    `elif [ "$UPGRADE" -eq 1 ] || confirm "$(${msg(m.askUpgrade, '"$UPDATES"')})"; then`,
+    '  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi',
+    'else',
+    `  ${msg(m.upgradeHint)}`,
+    'fi',
+  );
 
   // ------------------------------------------------------------------ hosts
   if (cluster) {
@@ -267,11 +303,100 @@ export function renderSetupScript(
     out.push('add_hosts');
   }
 
+  // ------------------------------------------------------------------ iommu
+  if (config.backup.features.gpuPassthrough) {
+    covers.push('features.iommu');
+    out.push(
+      ...section(t.sections.iommu),
+      ...heredoc(VFIO_FILE, 'vfio\nvfio_iommu_type1\nvfio_pci'),
+      `if pending ${VFIO_FILE}; then`,
+      '  run update-initramfs -u -k all',
+      '  REBOOT=1',
+      'fi',
+      'if [ -d /sys/kernel/iommu_groups ] && [ -z "$(ls /sys/kernel/iommu_groups)" ]; then',
+      `  ${msg(m.noIommu)}`,
+      'fi',
+    );
+  }
+
+  // ------------------------------------------------------------------ network cards
+  // The network file names the cards; written before they exist, it would cut the server off.
+  const nics = planForNode(config, node.index, plan).nics;
+  covers.push('network.pinning');
+  out.push(
+    ...section(t.sections.nics),
+    '# Fastest speed a card supports in Mb/s, 0 if it does not say.',
+    'max_speed() {',
+    '  local v',
+    `  v="$(ethtool "$1" 2>/dev/null | sed -n '/Supported link modes/,/Supported pause/p' | grep -oE '[0-9]+base' | tr -dc '0-9\\n' | sort -n | tail -n 1 || true)"`,
+    '  echo "${v:-0}"',
+    '}',
+    `WANT=(${nics.map((n) => `${n.name}:${n.gbps * 1000}`).join(' ')})`,
+    'MISSING=()',
+    'for w in "${WANT[@]}"; do [ -e "$SYSNET/${w%%:*}" ] || MISSING+=("${w%%:*}"); done',
+    '# "<speed> <name>" of every physical card, slowest first, as the plan orders them.',
+    'CARDS="$(for d in "$SYSNET"/*; do',
+    '  if [ -e "$d/device" ]; then echo "$(max_speed "${d##*/}") ${d##*/}"; fi',
+    'done | sort -k1,1n -k2,2V)"',
+    'NICS_OK=1',
+    'if [ "${#MISSING[@]}" -eq 0 ]; then',
+    `  ${msg(m.nicsFound, '"${#WANT[@]}"')}`,
+    '  for w in "${WANT[@]}"; do',
+    '    S="$(max_speed "${w%%:*}")"',
+    '    if [ "$S" -ne 0 ] && [ "$S" -lt "${w##*:}" ]; then',
+    '      NICS_OK=0',
+    `      ${msg(m.nicSpeed, '"${w%%:*}"', '"$S"', '"${w##*:}"')}`,
+    '    fi',
+    '  done',
+    'else',
+    '  NICS_OK=0',
+    `  ${msg(m.nicsMissing, '"${MISSING[*]}"')}`,
+    `  if [ -n "$CARDS" ]; then printf '%s\\n' "$CARDS" | while read -r S C; do`,
+    `    printf '    %s  %s  %s Mb/s\\n' "$C" "$(cat "$SYSNET/$C/address" 2>/dev/null || true)" "$S"`,
+    '  done; fi',
+    ...(pve === 9 && nics.every((n) => n.name === n.slot)
+      ? [
+          '  # As many cards as planned, each at least as fast: slowest to fastest, each gets its name.',
+          '  # Virtual cards state no speed: then the order of their names counts.',
+          '  FIT=1 KNOWN=0 i=0',
+          `  if printf '%s\\n' "$CARDS" | grep -qE '^[1-9]'; then KNOWN=1; fi`,
+          `  for S in $(printf '%s\\n' "$CARDS" | cut -d' ' -f1); do`,
+          '    W="${WANT[$i]:-none:999999999}"',
+          '    if [ "${W%%:*}" = none ] || { [ "$KNOWN" -eq 1 ] && [ "$S" -lt "${W##*:}" ]; }; then FIT=0; fi',
+          '    i=$((i + 1))',
+          '  done',
+          '  if [ "${#MISSING[@]}" -eq "${#WANT[@]}" ] && [ "$i" -eq "${#WANT[@]}" ] && [ "$FIT" -eq 1 ]; then',
+          '    i=0',
+          '    PIN=()',
+          "    for C in $(printf '%s\\n' \"$CARDS\" | cut -d' ' -f2); do",
+          '      PIN+=("$C:${WANT[$i]%%:*}")',
+          '      i=$((i + 1))',
+          '    done',
+          `    if [ "$KNOWN" -eq 1 ]; then ${msg(m.nicMap)}; else ${msg(m.nicMapOrder)}; fi`,
+          `    for p in "\${PIN[@]}"; do printf '    %s -> %s\\n' "\${p%%:*}" "\${p##*:}"; done`,
+          `    if [ "$APPLY" -eq 0 ] || confirm ${sq(m.askPin)}; then`,
+          '      for p in "${PIN[@]}"; do',
+          '        run pve-network-interface-pinning generate --interface "${p%%:*}" --target-name "${p##*:}"',
+          '      done',
+          '      PINNED=1 REBOOT=1',
+          '    fi',
+          '  else',
+          `    ${msg(m.nicsDiffer)}`,
+          '  fi',
+        ]
+      : [`  ${msg(m.nicsDiffer)}`]),
+    'fi',
+  );
+
   // ------------------------------------------------------------------ network
   covers.push('network.deploy');
   out.push(
     ...section(t.sections.network),
+    'if [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then',
+    `  if [ "$PINNED" -eq 1 ]; then ${msg(m.networkAfterReboot)}; else ${msg(m.networkSkipped)}; fi`,
+    'else',
     ...heredoc('/etc/network/interfaces', renderInterfaces(config, plan, node, locale)),
+    'fi',
     'if pending /etc/network/interfaces; then',
     '  if [ "$APPLY" -eq 0 ]; then',
     `    ${msg(m.wouldRun, sq('ifreload -a'))}`,
@@ -305,18 +430,6 @@ export function renderSetupScript(
     );
   }
 
-  // ------------------------------------------------------------------ upgrade
-  // Not listed in `covers`: updates run only with --upgrade.
-  out.push(
-    ...section(t.sections.upgrade),
-    'if [ "$UPGRADE" -eq 1 ]; then',
-    '  run apt-get update',
-    '  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi',
-    'else',
-    `  ${msg(m.upgradeHint)}`,
-    'fi',
-  );
-
   // ------------------------------------------------------------------ result
   out.push(
     ...section(t.sections.done),
@@ -327,6 +440,14 @@ export function renderSetupScript(
     `  ${msg(m.tick)}`,
     'else',
     `  ${msg(m.modeDry)}`,
+    'fi',
+    '# A newer kernel than the running one, fixed names or the vfio modules need a reboot.',
+    'NEWEST="$(ls -v /lib/modules 2>/dev/null | tail -n 1 || true)"',
+    'if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi',
+    'if [ "$REBOOT" -eq 1 ]; then',
+    `  ${msg(m.reboot)}`,
+    `  if [ "$PINNED" -eq 1 ]; then ${msg(m.runAgain)}; fi`,
+    `  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm ${sq(m.askReboot)}; then run reboot; fi`,
     'fi',
   );
 

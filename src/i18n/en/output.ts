@@ -75,16 +75,36 @@ export const output = {
       year: 'yearly',
     } satisfies Record<Interval, string>,
     script: {
-      title: (host: string) => `Setup script for ${host}`,
-      text: 'Carries out the steps marked “Script” in one go. Without options it only shows what would change; with `--apply` it keeps a backup of every replaced file and asks before reloading the network.',
+      title: (host: string) => `Run the setup script on ${host}`,
+      text: 'One script does everything below. Without options it only shows what would change. With `--apply` it keeps a backup of every replaced file and asks before it installs updates, reloads the network or reboots. Run it again after a reboot: it continues with what is left.',
       copy: '# copy it to the server',
       dryRun: '# on the server: show what would change',
       apply: '# make the changes',
-      clusterTitle: (host: string) => `Cluster & storage script, run on ${host}`,
+      clusterTitle: (host: string) => `Run the cluster script on ${host}`,
       clusterText:
-        'Carries out the steps marked “Script” from the first server, after every server has its setup script applied. It creates the cluster and stops until the other servers have joined; run it again then for Ceph. It also writes the firewall file (still switched off), the admin users and the mail notifications; passwords stay with you, and it lists them at the end. Without options it only shows what it would do; with `--apply` it does it, asking before each OSD disk. It never erases a disk that holds data.',
-      badge: 'Script',
-      badgeTitle: 'Carried out by a script',
+        'One script does everything below, for all servers, once each of them has its setup script applied. It asks for what the plan does not know, such as passwords; an empty answer leaves that part for later. It asks before it uses a disk and never erases one that holds data. Run it as often as you like: it continues with what is left.',
+      singleTitle: (host: string) => `Run the storage & security script on ${host}`,
+      singleText:
+        'One script does everything below, once the setup script is applied. It asks for what the plan does not know, such as passwords; an empty answer leaves that part for later. It asks before it uses a disk and never erases one that holds data.',
+      pbsTitle: 'Run the backup server script',
+      pbsText:
+        'One script for the Proxmox Backup Server: repositories, updates, the datastore, write-only access for the cluster, and the jobs below. Keep the token secret and the fingerprint it shows: the cluster script asks for them.',
+      offsite: '# on the offsite backup server, afterwards',
+      does: 'What it does',
+      tickAll: (n: number) =>
+        n === 1 ? 'The script ran: tick this step' : `The script ran: tick these ${n} steps`,
+      allTicked: 'All of these steps are ticked.',
+      byHand: 'Do it by hand',
+    },
+    hand: {
+      title: 'By hand',
+      text: 'What no script can do for you.',
+    },
+    checked: {
+      title: 'Checked for you',
+      text: 'Nothing to do here: the check in the Verify stage reads these from the servers and ticks them.',
+      go: 'Go to the check',
+      byHand: 'Check by hand',
     },
     embeds: {
       'network-matrix': 'Port and VLAN plan',

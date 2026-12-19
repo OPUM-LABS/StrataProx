@@ -295,6 +295,7 @@ const step = (
 ): PlanStep => ({
   id,
   key: id,
+  kind: 'hand',
   phase,
   title,
   detail,
@@ -459,7 +460,8 @@ export function buildChangePlan(
           key: `change.update.${s.id}`,
           title: t.update.title(s.title),
           detail: t.update.detail(s.detail),
-          scripted: false,
+          kind: 'hand',
+          script: undefined,
         });
         break;
       }
@@ -562,7 +564,8 @@ export function buildChangePlan(
         key: id,
         title: x.everyServer.title(s.title),
         detail: x.everyServer.detail(s.detail),
-        scripted: false,
+        kind: 'hand',
+        script: undefined,
       };
     };
     const endpoint = before.notifications.channel;

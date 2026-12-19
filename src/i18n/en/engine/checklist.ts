@@ -472,6 +472,8 @@ export const checklist = {
     title: (placement: string) => `Install Proxmox Backup Server (${placement})`,
     detail:
       'Install from the PBS ISO, configure its repositories like PVE, and create a datastore on fast, preferably SSD-backed storage.',
+    detailScript:
+      'Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest.',
     size: (disk: string, stored: string, data: string, rate: string) =>
       `Size the datastore for about ${disk} TB: the kept backups hold up to ${stored} TB for ${data} TB of data at ${rate} % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).`,
     sizeUnknown:

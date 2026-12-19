@@ -72,12 +72,10 @@ afterEach(() => {
 
 describe('cluster & storage script', SCRIPT_TEST, () => {
   for (const s of SAMPLES) {
-    it(`${s.id}: is valid bash, or not needed for a single server without Ceph`, () => {
+    it(`${s.id}: is valid bash`, () => {
       const config = s.build(NOW).config;
       const r = renderClusterScript(config, planNetwork(config), {});
-      if (config.cluster.deployment !== 'cluster' && config.storage.primary !== 'ceph')
-        expect(r).toBeNull();
-      else execFileSync('bash', ['-n'], { input: r!.code });
+      execFileSync('bash', ['-n'], { input: r.code });
     });
   }
 
@@ -93,7 +91,7 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     );
     expect(box.log()).toEqual([]);
 
-    const first = box.run(['--apply'], YES);
+    const first = box.run(['--apply']);
     expect(first.code).toBe(0);
     expect(first.out).toContain('Then run this script again');
     expect(box.log()).toEqual([
@@ -105,6 +103,10 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     box.join('pve2', 'pve3');
     expect(box.run(['--apply'], YES).code).toBe(0);
     expect(box.log().slice(3)).toEqual([
+      'pve1: pvesh create /cluster/sdn/zones --zone main --type vlan --bridge vmbr0 --ipam pve',
+      'pve1: pvesh create /cluster/sdn/vnets --vnet vnet100 --zone main --tag 100 --alias VMs',
+      'pve1: pvesh create /cluster/sdn/vnets/vnet100/subnets --subnet 10.10.100.0/24 --type subnet',
+      'pve1: pvesh set /cluster/sdn',
       'pve1: pveum group add admins --comment Proxmox VE administrators',
       'pve1: pveum acl modify / --groups admins --roles Administrator',
       'pve1: pveum user add alice@pve --groups admins',
@@ -129,18 +131,18 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     const again = box.run(['--apply'], YES);
     expect(again.out).toContain('Nothing needed to change.');
     expect(again.out).toContain('= pve2: /dev/nvme1n1 is an OSD');
-    expect(box.log()).toHaveLength(22);
+    expect(box.log()).toHaveLength(26);
   });
 
   it('writes the day-2 setup: firewall switched off, admins, mail target; secrets left to do', () => {
     const config = sample('ceph-3-node');
     box = clusterSandbox(script(config));
-    box.run(['--apply'], YES);
+    box.run(['--apply']);
     box.join('pve2', 'pve3');
     const dry = box.run([]);
     expect(dry.out).toContain('> would write /etc/pve/firewall/cluster.fw');
     expect(dry.out).toContain('> would add smtp: strataprox to /etc/pve/notifications.cfg');
-    expect(dry.out).toContain('Still to do by you (needs a secret):');
+    expect(dry.out).toContain('Still to do by you:');
     expect(dry.out).toContain('  pveum passwd alice@pve');
 
     box.run(['--apply'], YES);
@@ -166,7 +168,7 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     box = clusterSandbox(script(sample('ceph-3-node')));
     box.put('etc/pve/firewall/cluster.fw', '[OPTIONS]\nenable: 1\n');
     box.put('etc/pve/notifications.cfg', 'sendmail: mail-to-root\n\tmailto-user root@pam\n');
-    box.run(['--apply'], YES);
+    box.run(['--apply']);
     box.join('pve2', 'pve3');
     const r = box.run(['--apply'], YES);
     expect(r.out).toContain('! /etc/pve/firewall/cluster.fw exists and differs from the plan');
@@ -201,7 +203,7 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
 
   it('never creates an OSD on a disk that holds data, and asks before each one', () => {
     box = clusterSandbox(script(sample('ceph-3-node')), { pve2: 'nvme1n1' });
-    box.run(['--apply'], YES); // creates the cluster
+    box.run(['--apply']); // creates the cluster
     box.join('pve2', 'pve3');
     // Nobody answers: every OSD is skipped.
     const asked = box.run(['--apply']);
@@ -210,6 +212,7 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     );
     expect(box.log().filter((l) => l.includes('osd create'))).toEqual([]);
     // No to the first disk, yes to the rest.
+    // (The first question is whether to apply the SDN, asked and declined above.)
     box.run(['--apply'], 'n\n' + YES);
     expect(box.log()).not.toContain('pve1: pveceph osd create /dev/nvme0n1');
     expect(box.log()).toContain('pve1: pveceph osd create /dev/nvme1n1');
@@ -231,7 +234,7 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     // Read as sdb, now the server calls the disk with serial S10 nvme0n1.
     servers['1'] = read('pve1', [disk('sdb', 'S10')]);
     box = clusterSandbox(script(sample('ceph-3-node'), servers));
-    box.run(['--apply'], YES);
+    box.run(['--apply']);
     box.join('pve2', 'pve3');
     box.run(['--apply'], YES);
     expect(box.log()).toContain('pve1: pveceph osd create /dev/nvme0n1');
@@ -240,7 +243,7 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
 
   it('waits for the Ceph network before setting up Ceph', () => {
     box = clusterSandbox(script(sample('ceph-3-node')));
-    box.run(['--apply'], YES);
+    box.run(['--apply']);
     box.join('pve2', 'pve3');
     box.down('10.10.30.13');
     const r = box.run(['--apply'], YES);
@@ -263,6 +266,114 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     const code = script(sample('ceph-3-node'), servers);
     expect(code).toContain("msg '! %s was not read with the collector");
     expect(code).not.toContain('osd pve3');
+  });
+});
+
+describe('cluster script: joins, storage, backup and security', SCRIPT_TEST, () => {
+  it('lets the servers join over SSH, one question each, and goes on in the same run', () => {
+    box = clusterSandbox(script(sample('ceph-3-node')));
+    const r = box.run(['--apply'], YES);
+    expect(r.out).toContain('= All 3 servers are in the cluster.');
+    expect(box.log()).toContain(
+      'pve2: pvecm add 10.10.10.11 --link0 10.10.20.12 --link1 10.10.21.12',
+    );
+    expect(box.log()).toContain('pve1: pveceph mon create');
+  });
+
+  it('stops with the join command of a server whose join was declined', () => {
+    box = clusterSandbox(script(sample('ceph-3-node')));
+    const r = box.run(['--apply'], 'y\nn\n');
+    expect(r.out).toContain('Not in the cluster yet: pve3.');
+    expect(r.out).not.toContain('on pve2: pvecm add');
+    expect(box.log().some((l) => l.includes('pveceph'))).toBe(false);
+  });
+
+  it('connects the backup server, then creates the key and one job', () => {
+    box = clusterSandbox(script(sample('ceph-3-node')));
+    const before = box.run(['--apply'], YES);
+    expect(before.out).toContain('Storage pbs1: run this script again');
+    expect(box.log().some((l) => l.includes('pvesm add pbs'))).toBe(false);
+    const n = box.log().length;
+    box.run(['--apply'], '10.10.10.50\nAA:BB\n');
+    expect(box.log().slice(n)).toEqual([
+      'pve1: pvesm add pbs pbs1 --server 10.10.10.50 --datastore store1 --username pve@pbs!cluster --password --fingerprint AA:BB',
+      'pve1: pvesm set pbs1 --encryption-key autogen',
+      expect.stringContaining('pve1: pvesh create /cluster/backup --schedule'),
+    ]);
+    const again = box.run(['--apply'], YES);
+    expect(again.out).toContain('= A backup job to pbs1 exists');
+    expect(again.out).toContain('Nothing needed to change.');
+  });
+
+  it('creates ZFS pools on empty disks only, and the storage once every server has one', () => {
+    const config = sample('zfs-3-node');
+    config.storage.zfs = {
+      ...config.storage.zfs,
+      place: 'own',
+      disksPerNode: 2,
+      media: 'nvme',
+      layout: 'mirror',
+    };
+    box = clusterSandbox(script(config), { pve2: 'nvme1n1' });
+    const r = box.run(['--apply'], YES);
+    expect(r.out).toContain('! pve2: /dev/nvme1n1 is not empty');
+    expect(r.out).toContain('Storage vm-zfs follows once every server has the pool');
+    const pools = box.log().filter((l) => l.includes('zpool create'));
+    expect(pools).toHaveLength(2);
+    expect(pools[0]).toMatch(
+      /^pve1: zpool create -o ashift=12 vm-zfs mirror \/dev\/\S+ \/dev\/\S+$/,
+    );
+    expect(box.log().some((l) => l.includes('pvesm add zfspool'))).toBe(false);
+    box.write('data', '\n');
+    box.run(['--apply'], YES);
+    expect(box.log().filter((l) => l.includes('zpool create'))).toHaveLength(3);
+    expect(box.log()).toContain(
+      'pve1: pvesm add zfspool vm-zfs --pool vm-zfs --sparse 1 --content images,rootdir',
+    );
+  });
+
+  it('sets up the QDevice once, and leaves it for later without an address', () => {
+    const config = sample('homelab-2-node');
+    config.cluster.qdeviceAddress = '10.10.10.5';
+    box = clusterSandbox(script(config));
+    box.run(['--apply'], YES);
+    box.run(['--apply'], YES);
+    expect(box.log().filter((l) => l.includes('pvecm qdevice'))).toEqual([
+      'pve1: pvecm qdevice setup 10.10.10.5',
+    ]);
+    box.cleanup();
+    config.cluster.qdeviceAddress = '';
+    box = clusterSandbox(script(config));
+    const r = box.run(['--apply'], 'y\n\n');
+    expect(r.out).toContain('QDevice: install Debian on the witness');
+    expect(box.log().some((l) => l.includes('qdevice'))).toBe(false);
+  });
+
+  it('adds the NAS share with the answers given', () => {
+    box = clusterSandbox(script(sample('nas-3-node')));
+    const answers = YES.slice(0, 4) + '10.10.10.5\n' + 'y\n'.repeat(3);
+    box.run(['--apply'], answers);
+    const log = box.log().filter((l) => l.includes('pvesm add nfs'));
+    for (const l of log) expect(l).not.toMatch(/[<>]/);
+    expect(script(sample('nas-3-node'))).toContain('pvesm add nfs');
+  });
+
+  it('switches SSH passwords off only when an administrator key is stored', () => {
+    const config = sample('ceph-3-node');
+    config.security.sshKeysOnly = true;
+    box = clusterSandbox(script(config));
+    box.put('root/.ssh/authorized_keys', 'ssh-rsa AAA root@pve1\nssh-rsa AAA root@pve2\n');
+    const r = box.run(['--apply'], YES);
+    expect(r.out).toContain('No key of an administrator is stored yet');
+    expect(box.file('etc/ssh/sshd_config.d/10-strataprox.conf')).toBeNull();
+    box.put('root/.ssh/authorized_keys', 'ssh-rsa AAA root@pve1\nssh-ed25519 AAA alice@laptop\n');
+    // Nobody confirms the login was tried: still nothing.
+    box.run(['--apply'], '');
+    expect(box.file('etc/ssh/sshd_config.d/10-strataprox.conf')).toBeNull();
+    box.run(['--apply'], YES);
+    expect(box.file('etc/ssh/sshd_config.d/10-strataprox.conf')).toContain(
+      'PasswordAuthentication no',
+    );
   });
 });
 
@@ -289,11 +400,11 @@ describe('planned OSD disks', () => {
 });
 
 describe('plan with the cluster script', () => {
-  it('marks the steps it carries out and has none for a single server without Ceph', () => {
+  it('marks the steps it carries out, for a single server too', () => {
     const config = sample('ceph-3-node');
     const plan = buildDeploymentPlan(config, planNetwork(config), 'en', threeRead());
     expect(plan.clusterScript?.filename).toBe('strataprox-cluster.sh');
-    expect(plan.cluster.filter((s) => s.scripted).map((s) => s.id)).toEqual(
+    expect(plan.cluster.filter((s) => s.kind === 'script').map((s) => s.id)).toEqual(
       expect.arrayContaining([
         'cluster.create',
         'storage.ceph-init',
@@ -304,10 +415,15 @@ describe('plan with the cluster script', () => {
         'ha.policy',
       ]),
     );
-    expect(plan.cluster.find((s) => s.id === 'cluster.join')?.scripted).toBeUndefined();
+    expect(plan.cluster.find((s) => s.id === 'cluster.join')?.script).toBe('strataprox-cluster.sh');
+    expect(plan.cluster.find((s) => s.id === 'cluster.verify')?.kind).toBe('check');
+    expect(plan.cluster.find((s) => s.id === 'security.2fa')?.kind).toBe('hand');
     const single = sample('ceph-3-node');
     single.cluster.deployment = 'standalone';
     single.storage.primary = 'zfs-replication';
-    expect(buildDeploymentPlan(single, planNetwork(single)).clusterScript).toBeNull();
+    const alone = buildDeploymentPlan(single, planNetwork(single)).clusterScript;
+    expect(alone.filename).toBe('strataprox-storage.sh');
+    expect(alone.code).not.toContain('pvecm create');
+    expect(alone.covers).toContain('security.admins');
   });
 });

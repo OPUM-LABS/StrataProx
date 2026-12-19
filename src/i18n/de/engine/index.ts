@@ -3,6 +3,7 @@ import { change } from './change.ts';
 import { firewall } from './firewall.ts';
 import { checklist } from './checklist.ts';
 import { clusterScript } from './clusterScript.ts';
+import { pbsScript } from './pbsScript.ts';
 import { install } from './install.ts';
 import { inventory } from './inventory.ts';
 import { markdown } from './markdown.ts';
@@ -22,6 +23,7 @@ export const engine: Translation<typeof en> = {
   firewall,
   checklist,
   clusterScript,
+  pbsScript,
   install,
   inventory,
   markdown,

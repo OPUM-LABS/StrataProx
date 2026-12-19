@@ -1,0 +1,48 @@
+import type { pbsScript as en } from '../../en/engine/pbsScript.ts';
+import type { Translation } from '../../types.ts';
+
+export const pbsScript: Translation<typeof en> = {
+  title: 'StrataProx-Skript für den Backup-Server',
+  intro: [
+    'Als root auf dem Proxmox Backup Server ausführen, sobald er installiert ist.',
+    'Ohne Optionen zeigt es nur, was es tun würde; mit --apply tut es es.',
+    'Es formatiert nie eine Disk. Token-Secrets werden einmal angezeigt und hier nicht gespeichert.',
+  ],
+  options: {
+    apply: 'Paketquellen, Datastore, Zugriff und Jobs einrichten',
+    offsite: 'dies ist der externe Backup-Server: holt die Kopie vom ersten',
+  },
+  sections: {
+    datastore: 'Datastore',
+    access: 'Zugriff für den Cluster',
+    jobs: 'Pruning, Garbage Collection und Verifizierung',
+    offsiteAccess: 'Lesezugriff für die externe Kopie',
+    copy: 'Externe Kopie',
+  },
+  copySecret:
+    'Den Wert oben jetzt kopieren: Er wird nur dieses eine Mal angezeigt. Dann Enter drücken.',
+  askSystemDisk: 'Den Datastore trotzdem auf der System-Disk anlegen?',
+  askPrimary: (known) => `Adresse des ersten Backup-Servers${known ? ` [${known}]` : ''}:`,
+  askFingerprint: 'Sein Fingerprint (das Skript zeigt ihn dort am Ende an):',
+  askSecret: 'Secret des Tokens sync@pbs!offsite:',
+  msg: {
+    needRoot: 'Als root ausführen: --apply ändert diesen Server.',
+    notPbs: 'Dies ist kein Proxmox Backup Server (proxmox-backup-manager nicht gefunden).',
+    exists: '= %s besteht',
+    tokenExists:
+      '= Token %s besteht. Ist sein Secret verloren: den Token in der Weboberfläche löschen und dieses Skript erneut ausführen.',
+    reposDone: '= Die freie Paketquelle ist eingerichtet.',
+    reposWould: '> würde die freie Paketquelle eintragen (pbs-no-subscription)',
+    subscription:
+      'Noch kein Subscription-Key: Ohne ihn gibt das Enterprise-Repository keine Updates. Später: dieses Skript erneut ausführen.',
+    notMounted: '! Unter %s ist nichts eingehängt: Die Backups kämen auf die System-Disk.',
+    mountFirst:
+      'Zuerst die Disk einrichten: Weboberfläche → Administration → Storage/Disks → Verzeichnis oder ZFS, Name store1. Dann dieses Skript erneut ausführen.',
+    remoteWould: '> würde nach dem ersten Backup-Server fragen und ihn verbinden',
+    remoteAdd: '> verbinde mit dem ersten Backup-Server %s',
+    remoteLater:
+      'Adresse, Fingerprint und Secret sind alle nötig. Dieses Skript damit erneut ausführen.',
+    done: 'Fertig. Die passenden Schritte im StrataProx-Plan abhaken.',
+    fingerprint: 'Das Cluster-Skript fragt nach dem Token-Secret und diesem Fingerprint:',
+  },
+};

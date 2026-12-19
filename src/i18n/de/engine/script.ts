@@ -7,12 +7,13 @@ export const script: Translation<typeof en> = {
   intro: [
     'Ohne Optionen zeigt dieses Skript nur, was sich ändern würde; es wird nichts geschrieben.',
     'Mit --apply schreibt es die Dateien (die alten bleiben als *.strataprox-<Zeit>.bak erhalten)',
-    'und fragt, bevor es das Netzwerk neu lädt.',
+    'und fragt, bevor es Updates installiert, das Netzwerk neu lädt und neu startet.',
+    'Nach einem Neustart erneut ausführen: Es macht mit dem Rest weiter.',
   ],
   usage: 'Aufruf',
   options: {
     apply: 'Dateien schreiben und Befehle ausführen',
-    upgrade: 'danach alle Updates installieren (apt full-upgrade)',
+    upgrade: 'alle Updates ohne Nachfrage installieren',
     yes: 'nicht nachfragen (für Automatisierung)',
     force: 'Host-Prüfungen überspringen (Hostname, Proxmox-VE-Version)',
   },
@@ -20,6 +21,8 @@ export const script: Translation<typeof en> = {
     checks: 'Prüfungen',
     repos: 'Paketquellen',
     hosts: 'Hostnamen (/etc/hosts)',
+    iommu: 'PCIe-Passthrough (vfio)',
+    nics: 'Netzwerkkarten',
     network: 'Netzwerkkonfiguration',
     frr: 'Full-Mesh-Routing (FRR)',
     upgrade: 'Updates',
@@ -27,7 +30,32 @@ export const script: Translation<typeof en> = {
   },
   yes: 'jJyY',
   ask: '[j/N]',
+  askKey: 'Subscription-Key dieses Servers (leer = später):',
   msg: {
+    subscriptionActive: '= Die Subscription ist aktiv.',
+    updateFailed:
+      '! Die Paketlisten liessen sich nicht aktualisieren. Netzwerk und Paketquellen prüfen.',
+    upToDate: '= Keine Updates zu installieren.',
+    askUpgrade: 'Jetzt %s Updates installieren?',
+    noIommu:
+      '! Keine IOMMU-Gruppen: VT-d oder AMD-Vi im BIOS einschalten (ältere Intel-Systeme brauchen auch intel_iommu=on).',
+    nicsFound: '= Alle %s geplanten Netzwerkkarten sind da.',
+    nicSpeed:
+      '! %s kann %s Mb/s, geplant sind %s. Die Namen passen nicht zum Plan: im Schritt Netzwerk korrigieren.',
+    nicsMissing: '! Nicht auf diesem Server: %s. Vorhanden sind:',
+    nicMap: 'Nach ihrer Geschwindigkeit bekommen die Karten diese Namen:',
+    nicMapOrder:
+      '! Die Karten nennen keine Geschwindigkeit (ein virtueller Server?). In ihrer jetzigen Reihenfolge bekommen sie diese Namen; bitte prüfen:',
+    askPin: 'Diese Namen jetzt fest vergeben?',
+    nicsDiffer:
+      '! Anzahl, Geschwindigkeit oder Namen der Karten weichen vom Plan ab. Die echten Namen im Schritt Netzwerk eintragen (oder den Server dort einlesen), dann dieses Skript neu herunterladen.',
+    networkAfterReboot:
+      'Die Netzwerkkonfiguration folgt nach dem Neustart, wenn die Karten ihre Namen haben.',
+    networkSkipped:
+      '! Netzwerkkonfiguration nicht geschrieben: Sie würde Karten nennen, die es nicht gibt, und den Server vom Netz trennen.',
+    reboot: 'Ein Neustart ist nötig.',
+    runAgain: 'Dieses Skript danach erneut ausführen: Es macht mit dem Netzwerk weiter.',
+    askReboot: 'Jetzt neu starten?',
     unknownOption: 'Unbekannte Option: %s',
     needRoot: 'Als root ausführen: --apply schreibt nach /etc.',
     notPve:
@@ -45,14 +73,13 @@ export const script: Translation<typeof en> = {
     wouldRun: '> würde ausführen: %s',
     running: '> %s',
     subscription:
-      'Enterprise-Repository: zuerst den Subscription-Key eintragen (pvesubscription set <KEY>). Die Paketquellen bleiben unverändert.',
+      'Noch kein Subscription-Key: Ohne ihn gibt das Enterprise-Repository keine Updates. Später: dieses Skript erneut ausführen oder pvesubscription set <KEY>.',
     hostDiffers: '! %s steht mit einer anderen Adresse in /etc/hosts. Bitte von Hand prüfen.',
     sshWarning:
       '! Du bist per SSH verbunden. Das Neuladen des Netzwerks kann diese Sitzung trennen; Konsole oder BMC sind sicherer.',
     askReload: 'Neue Netzwerkkonfiguration jetzt anwenden (ifreload -a)?',
     reloadLater: 'Nicht angewendet. Später über die Konsole: ifreload -a',
-    upgradeHint:
-      'Als Nächstes: apt update && apt full-upgrade, dann neu starten (oder erneut mit --upgrade ausführen).',
+    upgradeHint: 'Updates nicht installiert. Später: dieses Skript erneut ausführen.',
     changed: 'Geändert: %s',
     nothingChanged: 'Es musste nichts geändert werden.',
     tick: 'Die passenden Schritte im StrataProx-Plan abhaken.',

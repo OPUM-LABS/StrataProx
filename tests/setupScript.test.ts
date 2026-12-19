@@ -84,12 +84,13 @@ describe('setup script', SCRIPT_TEST, () => {
     expect(s8).not.toContain('.sources <<');
   });
 
-  it('leaves the repositories alone with a subscription', () => {
+  it('keeps the repositories with a subscription and asks for its key', () => {
     const config = sample('ceph-3-node');
     config.backup.repository = 'enterprise';
     const s = script(config);
     expect(s.code).not.toContain('put_file /etc/apt');
-    expect(s.covers).not.toContain('repos.configure');
+    expect(s.covers).toContain('repos.configure');
+    expect(s.code).toContain('pvesubscription set "$KEY"');
   });
 
   it('adds FRR on PVE 8 meshes only', () => {
@@ -145,7 +146,7 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
       'Types: deb\nURIs: https://enterprise.proxmox.com/debian/pve\n',
     );
     mkdirSync(bin);
-    for (const cmd of ['ifreload', 'apt-get', 'systemctl', 'dpkg']) {
+    for (const cmd of ['ifreload', 'apt-get', 'systemctl', 'dpkg', 'reboot', 'update-initramfs']) {
       writeFileSync(join(bin, cmd), `#!/bin/sh\necho "${cmd} $*" >> ${sq(log)}\n`, { mode: 0o755 });
     }
     writeFileSync(join(bin, 'id'), '#!/bin/sh\necho 0\n', { mode: 0o755 });
@@ -202,5 +203,95 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('Not applied. Later, from the console: ifreload -a');
     expect(existsSync(log) ? readFileSync(log, 'utf8') : '').not.toContain('ifreload');
+  });
+
+  /** Fake network cards: name → fastest supported speed in Mb/s (0 = states none). */
+  function cards(root: string, list: Record<string, number>) {
+    rmSync(join(root, 'net'), { recursive: true, force: true });
+    for (const name of Object.keys(list))
+      mkdirSync(join(root, 'net', name, 'device'), { recursive: true });
+    writeFileSync(
+      join(root, 'bin/ethtool'),
+      `#!/bin/sh\ncase "$1" in\n${Object.entries(list)
+        .map(
+          ([n, s]) =>
+            `${n}) ${s ? `printf 'Supported link modes: ${s}baseT/Full\\nSupported pause\\n'` : ':'} ;;`,
+        )
+        .join('\n')}\nesac\n`,
+      { mode: 0o755 },
+    );
+    writeFileSync(
+      join(root, 'bin/pve-network-interface-pinning'),
+      `#!/bin/sh\necho "pin $*" >> ${sq(join(root, 'calls.log'))}\n`,
+      { mode: 0o755 },
+    );
+    writeFileSync(join(root, 'bin/hostname'), '#!/bin/sh\necho pve1\n', { mode: 0o755 });
+    writeFileSync(join(root, 'bin/pveversion'), '#!/bin/sh\necho pve-manager/9.1.2/abc\n', {
+      mode: 0o755,
+    });
+  }
+  const onCards = (root: string, input: string, ...args: string[]) =>
+    spawnSync('bash', [join(root, 'setup.sh'), ...args], {
+      encoding: 'utf8',
+      input,
+      env: {
+        ...process.env,
+        PATH: `${join(root, 'bin')}:${process.env.PATH}`,
+        STRATAPROX_SYSNET: join(root, 'net'),
+        SSH_CONNECTION: '',
+      },
+    });
+  const planned = (config: ProjectConfig) => planNetwork(config).nics;
+
+  it('pins the planned names by speed and leaves the network alone until the reboot', () => {
+    const config = sample('ceph-3-node');
+    config.meta.pveVersion = 9;
+    const { root, log } = sandbox(config);
+    const nics = planned(config);
+    // Found in another order than planned: the speed decides.
+    cards(root, Object.fromEntries(nics.map((n, i) => [`enp${9 - i}s0`, n.gbps * 1000])));
+    const old = readFileSync(join(root, 'etc/network/interfaces'), 'utf8');
+    const r = onCards(root, '\n' + 'y\n'.repeat(3), '--apply');
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    const pins = readFileSync(log, 'utf8')
+      .split('\n')
+      .filter((l) => l.startsWith('pin '));
+    expect(pins).toHaveLength(nics.length);
+    const speed = (card: string) => nics[9 - Number(/enp(\d+)s0/.exec(card)![1])]!.gbps;
+    for (const l of pins) {
+      const [, card, name] = /--interface (\S+) --target-name (\S+)/.exec(l)!;
+      expect(speed(card!)).toBe(nics.find((n) => n.name === name)!.gbps);
+    }
+    expect(r.stdout).toContain('The network configuration follows after the reboot');
+    expect(readFileSync(join(root, 'etc/network/interfaces'), 'utf8')).toBe(old);
+
+    // After the reboot the cards have their names: the network is written.
+    cards(root, Object.fromEntries(nics.map((n) => [n.name, n.gbps * 1000])));
+    onCards(root, '\n' + 'y\n'.repeat(3), '--apply');
+    expect(readFileSync(join(root, 'etc/network/interfaces'), 'utf8')).not.toBe(old);
+  });
+
+  it('never writes a network configuration for cards that do not exist', () => {
+    const config = sample('ceph-3-node');
+    config.meta.pveVersion = 9;
+    const { root, log } = sandbox(config);
+    cards(root, { eno1: 1000 });
+    const old = readFileSync(join(root, 'etc/network/interfaces'), 'utf8');
+    const r = onCards(root, '', '--apply', '--yes');
+    expect(r.stdout).toContain('! Network configuration not written');
+    expect(r.stdout).toContain('eno1');
+    expect(readFileSync(join(root, 'etc/network/interfaces'), 'utf8')).toBe(old);
+    expect(readFileSync(log, 'utf8')).not.toMatch(/pin |ifreload/);
+  });
+
+  it('takes the order of the names for virtual cards, which state no speed', () => {
+    const config = sample('ceph-3-node');
+    config.meta.pveVersion = 9;
+    const { root } = sandbox(config);
+    cards(root, Object.fromEntries(planned(config).map((_, i) => [`ens${18 + i}`, 0])));
+    const r = onCards(root, '');
+    expect(r.stdout).toContain('The cards state no speed');
+    expect(r.stdout).toContain('ens18 -> ');
   });
 });

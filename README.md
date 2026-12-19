@@ -26,7 +26,8 @@ the server room) and can be installed as an app.
   written reason**; the acceptance is voided when the relevant inputs change.
 - **Deployment plan:** summary with HA readiness, network/VLAN matrix, per-node
   `/etc/network/interfaces`, FRR configs for switchless full-mesh Ceph (OpenFabric/OSPF) or PVE 9 SDN
-  Fabrics, cluster commands, a tailored implementation checklist, and a **QDevice & 2-node HA guide**.
+  Fabrics, scripts for the servers, the cluster and the backup server that show every change before
+  they make it, the steps left to do by hand, and a **QDevice & 2-node HA guide**.
 - **Documentation:** the plan in three levels (overview for a customer, technical design, complete
   plan) as Word, PDF or Markdown, or copied with its formatting for OneNote. An optional security
   concept lists what is planned, what is open and what the organisation must settle, with references

@@ -74,16 +74,38 @@ export const output: Translation<typeof en> = {
       year: 'jährlich',
     },
     script: {
-      title: (host) => `Einrichtungsskript für ${host}`,
-      text: 'Erledigt die mit „Skript“ markierten Schritte in einem Durchgang. Ohne Optionen zeigt es nur, was sich ändern würde; mit `--apply` sichert es jede ersetzte Datei und fragt, bevor es das Netzwerk neu lädt.',
+      title: (host) => `Einrichtungsskript auf ${host} ausführen`,
+      text: 'Ein Skript erledigt alles, was hier steht. Ohne Optionen zeigt es nur, was sich ändern würde. Mit `--apply` sichert es jede ersetzte Datei und fragt, bevor es Updates installiert, das Netzwerk neu lädt oder neu startet. Führe es nach einem Neustart erneut aus: Es macht mit dem Rest weiter.',
       copy: '# auf den Server kopieren',
       dryRun: '# auf dem Server: anzeigen, was sich ändern würde',
       apply: '# Änderungen vornehmen',
-      clusterTitle: (host) => `Cluster- und Speicher-Skript, auf ${host} ausführen`,
+      clusterTitle: (host) => `Cluster-Skript auf ${host} ausführen`,
       clusterText:
-        'Führt die mit „Skript“ markierten Schritte vom ersten Server aus, nachdem jeder Server sein Setup-Skript angewendet hat. Es legt den Cluster an und hält an, bis die anderen Server beigetreten sind; dann für Ceph erneut ausführen. Es schreibt auch die Firewall-Datei (noch ausgeschaltet), die Admin-Benutzer und die Mail-Benachrichtigungen; Passwörter bleiben bei dir, es listet sie am Ende auf. Ohne Optionen zeigt es nur, was es tun würde; mit `--apply` tut es es und fragt vor jeder OSD-Disk. Es löscht nie eine Disk mit Daten.',
-      badge: 'Skript',
-      badgeTitle: 'Wird von einem Skript erledigt',
+        'Ein Skript erledigt alles, was hier steht, für alle Server, sobald jeder sein Einrichtungsskript angewendet hat. Es fragt nach dem, was der Plan nicht weiss, etwa Passwörtern; eine leere Antwort lässt den Teil für später. Es fragt, bevor es eine Disk verwendet, und löscht nie eine mit Daten. Du kannst es beliebig oft ausführen: Es macht mit dem Rest weiter.',
+      singleTitle: (host) => `Speicher- und Sicherheits-Skript auf ${host} ausführen`,
+      singleText:
+        'Ein Skript erledigt alles, was hier steht, sobald das Einrichtungsskript angewendet ist. Es fragt nach dem, was der Plan nicht weiss, etwa Passwörtern; eine leere Antwort lässt den Teil für später. Es fragt, bevor es eine Disk verwendet, und löscht nie eine mit Daten.',
+      pbsTitle: 'Skript auf dem Backup-Server ausführen',
+      pbsText:
+        'Ein Skript für den Proxmox Backup Server: Paketquellen, Updates, der Datastore, reiner Schreibzugriff für den Cluster und die Jobs hier. Bewahre das Token-Secret und den Fingerprint auf, die es zeigt: Das Cluster-Skript fragt danach.',
+      offsite: '# danach auf dem externen Backup-Server',
+      does: 'Was es erledigt',
+      tickAll: (n) =>
+        n === 1
+          ? 'Das Skript ist gelaufen: diesen Schritt abhaken'
+          : `Das Skript ist gelaufen: diese ${n} Schritte abhaken`,
+      allTicked: 'Alle diese Schritte sind abgehakt.',
+      byHand: 'Von Hand erledigen',
+    },
+    hand: {
+      title: 'Von Hand',
+      text: 'Was dir kein Skript abnehmen kann.',
+    },
+    checked: {
+      title: 'Wird für dich geprüft',
+      text: 'Hier ist nichts zu tun: Die Prüfung in der Etappe Prüfen liest dies von den Servern und hakt es ab.',
+      go: 'Zur Prüfung',
+      byHand: 'Von Hand prüfen',
     },
     embeds: {
       'network-matrix': 'Port- und VLAN-Plan',

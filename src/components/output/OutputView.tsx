@@ -13,9 +13,13 @@ import { FoldAll } from '../ui/FoldAll.tsx';
 import { CheckPanel } from './CheckPanel.tsx';
 import { ExportPanel } from './ExportPanel.tsx';
 import { InstallCard } from './InstallCard.tsx';
-import { PlanSteps, QDeviceSuggestion, ScriptCard } from './PlanSteps.tsx';
+import { CheckedSteps, HandSteps, PlanSteps, QDeviceSuggestion, ScriptCard } from './PlanSteps.tsx';
 import { stageText } from './planStages.ts';
 import { Summary } from './Summary.tsx';
+
+/** These come before the script of their server, not with the other steps by hand. */
+const PBS_INSTALL = 'backup.pbs-install';
+const INSTALL = 'install.nodes';
 
 interface OutputViewProps {
   tab: OutputTab;
@@ -40,6 +44,21 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
     !network.derived.hasQDevice &&
     (guide.applicability === 'required' || guide.applicability === 'recommended');
   const next = OUTPUT_TABS[OUTPUT_TABS.indexOf(tab) + 1];
+
+  const install = (plan.perNode[nodeIndex - 1] ?? []).filter((s) => s.id === INSTALL);
+  const pbsInCluster = config.backup.pbsPlacement === 'vm';
+  const backupServer = plan.pbsScript && (
+    <>
+      <PlanSteps steps={plan.cluster.filter((s) => s.id === PBS_INSTALL)} />
+      <ScriptCard
+        kind="pbs"
+        script={plan.pbsScript}
+        host="<PBS-IP>"
+        address={config.backup.pbsAddress}
+        steps={plan.cluster}
+      />
+    </>
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -84,34 +103,48 @@ export function OutputView({ tab, onTabChange }: OutputViewProps) {
               onSelect={setSelected}
             />
           )}
-          {plan.scripts[nodeIndex - 1] && (
-            <ScriptCard
-              script={plan.scripts[nodeIndex - 1]!}
-              host={plan.nodes[nodeIndex - 1]!.hostname}
-              address={roleIp(network, 'management', plan.nodes[nodeIndex - 1]!)}
-            />
-          )}
           <AlreadyDone
             steps={plan.alreadyDone
               .filter((d) => d.id === 'install.nodes' || d.id === 'repos.configure')
               .filter((d) => d.hosts.includes(plan.nodes[nodeIndex - 1]?.hostname ?? ''))
               .map((d) => ({ ...d, hosts: [plan.nodes[nodeIndex - 1]!.hostname] }))}
           />
-          <PlanSteps key={nodeIndex} steps={plan.perNode[nodeIndex - 1] ?? []} />
+          {install.length > 0 && <PlanSteps key={`install-${nodeIndex}`} steps={install} />}
+          {plan.scripts[nodeIndex - 1] && (
+            <ScriptCard
+              key={`script-${nodeIndex}`}
+              kind="server"
+              steps={plan.perNode[nodeIndex - 1] ?? []}
+              script={plan.scripts[nodeIndex - 1]!}
+              host={plan.nodes[nodeIndex - 1]!.hostname}
+              address={roleIp(network, 'management', plan.nodes[nodeIndex - 1]!)}
+            />
+          )}
+          <HandSteps
+            key={nodeIndex}
+            steps={(plan.perNode[nodeIndex - 1] ?? []).filter((s) => s.id !== INSTALL)}
+          />
+          <CheckedSteps
+            steps={plan.perNode[nodeIndex - 1] ?? []}
+            onCheck={() => onTabChange('verify')}
+          />
         </>
       )}
       {tab === 'cluster' && (
         <>
           <AlreadyDone steps={plan.alreadyDone.filter((d) => d.reason === 'cluster')} />
-          {plan.clusterScript && plan.nodes[0] && (
-            <ScriptCard
-              cluster
-              script={plan.clusterScript}
-              host={plan.nodes[0].hostname}
-              address={roleIp(network, 'management', plan.nodes[0])}
-            />
-          )}
-          <PlanSteps steps={plan.cluster} />
+          {/* A backup server inside the cluster needs the cluster first. */}
+          {!pbsInCluster && backupServer}
+          <ScriptCard
+            kind={isCluster ? 'cluster' : 'single'}
+            script={plan.clusterScript}
+            host={plan.nodes[0]!.hostname}
+            address={roleIp(network, 'management', plan.nodes[0]!)}
+            steps={plan.cluster}
+          />
+          {pbsInCluster && backupServer}
+          <HandSteps steps={plan.cluster.filter((s) => s.id !== PBS_INSTALL)} />
+          <CheckedSteps steps={plan.cluster} onCheck={() => onTabChange('verify')} />
         </>
       )}
       {tab === 'verify' && (

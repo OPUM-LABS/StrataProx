@@ -55,7 +55,8 @@ export function exportFiles(
     stepFiles(`2-servers/${n.hostname}`, dp.perNode[i] ?? []);
   });
 
-  if (dp.clusterScript) add(`3-cluster/${dp.clusterScript.filename}`, dp.clusterScript.code, true);
+  add(`3-cluster/${dp.clusterScript.filename}`, dp.clusterScript.code, true);
+  if (dp.pbsScript) add(`3-cluster/${dp.pbsScript.filename}`, dp.pbsScript.code, true);
   stepFiles('3-cluster', dp.cluster);
   stepFiles('5-operate', dp.operate);
   return out;

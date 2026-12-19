@@ -40,11 +40,13 @@ export const markdown = {
   setupScript: (file: string) =>
     `Setup script \`${file}\`: carries out the steps marked (script). Run \`bash ${file}\` to see what would change, \`bash ${file} --apply\` to make the changes.`,
   clusterScript: (file: string, host: string) =>
-    `Cluster & storage script \`${file}\`, run on ${host}: carries out the steps marked (script). It stops after creating the cluster until the other servers have joined; run it again then.`,
+    `Cluster & storage script \`${file}\`, run on ${host}: carries out the steps marked (script) and asks for what the plan does not know. Run it as often as needed: it continues with what is left.`,
   check: 'Check the setup against the plan',
   checkIntro:
     'When the setup is done, run this on one server and load the file it writes in StrataProx (Verify): it compares every server with the plan.',
-  scripted: '(script)',
+  kind: { script: '(script)', check: '(check)' },
+  pbsScript: (file: string) =>
+    `Backup server script \`${file}\`, run on the Proxmox Backup Server once it is installed: creates the datastore, the access for the cluster and the pruning and verification jobs. Keep the token secret and the fingerprint it shows: the cluster script asks for them.`,
   files: (names: string) => `Files: ${names}`,
   seeNetwork: 'See Network in the overview.',
   seeGuide: 'See the QDevice guide in the overview.',

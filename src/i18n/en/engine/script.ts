@@ -8,12 +8,13 @@ export const script = {
   intro: [
     'Without options this script only shows what would change; nothing is written.',
     'With --apply it writes the files (the old ones are kept as *.strataprox-<time>.bak)',
-    'and asks before reloading the network.',
+    'and asks before installing updates, reloading the network and rebooting.',
+    'Run it again after a reboot: it continues with what is left.',
   ],
   usage: 'Usage',
   options: {
     apply: 'write the files and run the commands',
-    upgrade: 'then install all updates (apt full-upgrade)',
+    upgrade: 'install all updates without asking',
     yes: 'do not ask (for automation)',
     force: 'skip the host checks (hostname, Proxmox VE version)',
   },
@@ -21,6 +22,8 @@ export const script = {
     checks: 'Checks',
     repos: 'Package repositories',
     hosts: 'Host names (/etc/hosts)',
+    iommu: 'PCIe passthrough (vfio)',
+    nics: 'Network cards',
     network: 'Network configuration',
     frr: 'Full mesh routing (FRR)',
     upgrade: 'Updates',
@@ -29,7 +32,32 @@ export const script = {
   /** Answers that count as yes, as a regular expression character class. */
   yes: 'yY',
   ask: '[y/N]',
+  askKey: 'Subscription key of this server (empty = later):',
   msg: {
+    subscriptionActive: '= The subscription is active.',
+    updateFailed:
+      '! The package lists could not be updated. Check the network and the repositories.',
+    upToDate: '= No updates to install.',
+    askUpgrade: 'Install %s updates now?',
+    noIommu:
+      '! No IOMMU groups: switch on VT-d or AMD-Vi in the BIOS (older Intel systems also need intel_iommu=on).',
+    nicsFound: '= All %s planned network cards exist.',
+    nicSpeed:
+      '! %s supports %s Mb/s, planned are %s. The names do not match the plan: correct them in the Networking step.',
+    nicsMissing: '! Not on this server: %s. These cards are:',
+    nicMap: 'By their speed, the cards get these names:',
+    nicMapOrder:
+      '! The cards state no speed (a virtual server?). In their present order they get these names; check them:',
+    askPin: 'Pin these names now?',
+    nicsDiffer:
+      '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.',
+    networkAfterReboot:
+      'The network configuration follows after the reboot, once the cards have their names.',
+    networkSkipped:
+      '! Network configuration not written: it would name cards that do not exist and cut this server off.',
+    reboot: 'A reboot is needed.',
+    runAgain: 'Run this script again afterwards: it continues with the network.',
+    askReboot: 'Reboot now?',
     unknownOption: 'Unknown option: %s',
     needRoot: 'Run as root: --apply writes to /etc.',
     notPve: 'This is not a Proxmox VE host (pveversion not found). --force skips this check.',
@@ -44,13 +72,13 @@ export const script = {
     wouldRun: '> would run: %s',
     running: '> %s',
     subscription:
-      'Enterprise repository: enter the subscription key first (pvesubscription set <KEY>). The repositories stay as they are.',
+      'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.',
     hostDiffers: '! %s is in /etc/hosts with another address. Check it by hand.',
     sshWarning:
       '! You are connected over SSH. Reloading the network can cut this session; the console or BMC is safer.',
     askReload: 'Apply the new network configuration now (ifreload -a)?',
     reloadLater: 'Not applied. Later, from the console: ifreload -a',
-    upgradeHint: 'Next: apt update && apt full-upgrade, then reboot (or run again with --upgrade).',
+    upgradeHint: 'Updates not installed. Later: run this script again.',
     changed: 'Changed: %s',
     nothingChanged: 'Nothing needed to change.',
     tick: 'Tick the matching steps in the StrataProx plan.',

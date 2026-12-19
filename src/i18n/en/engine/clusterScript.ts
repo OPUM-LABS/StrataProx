@@ -5,10 +5,17 @@
 export const clusterScript = {
   title: (cluster: string, first: string) =>
     `StrataProx cluster & storage script for ${cluster}, run on ${first}`,
+  titleSingle: (host: string) => `StrataProx storage & security script for ${host}`,
+  introSingle: [
+    'Run it as root on the server once its setup script is applied.',
+    'Without options it only shows what it would do; with --apply it does it.',
+    'It asks before it uses a disk and never erases one that holds data.',
+  ],
   intro: [
     'Run it as root on the first server once every server has its setup script applied.',
     'Without options it only shows what it would do; with --apply it does it.',
-    'It stops after creating the cluster until the other servers have joined; run it again then.',
+    'It lets the other servers join, sets up storage, backup and security, and asks for what the',
+    'plan does not know; an empty answer leaves that part for later. Run it as often as you like.',
     'OSDs go only on disks that were empty when the collector read them and still are;',
     'it asks before each one and never erases a disk that holds data.',
     'It also writes the firewall file (switched off), the admin users and, for mail, the',
@@ -26,12 +33,68 @@ export const clusterScript = {
     firewall: 'Firewall (written switched off)',
     admins: 'Admin users',
     notifications: 'Notifications',
+    qdevice: 'QDevice',
+    sdn: 'Software-defined network',
+    zfs: 'ZFS pools',
+    shares: 'Network storage',
+    backup: 'Backup',
+    syslog: 'Log server',
+    certificate: 'Certificates',
+    ssh: 'SSH with keys only',
   },
   later: {
     smtpPassword: (target: string) =>
       `SMTP password: Datacenter → Notifications → ${target} → Edit (or leave it empty for a relay without login)`,
+    qdevice: 'QDevice: install Debian on the witness, then run this script again.',
+    sdn: 'Apply the network changes: Datacenter → SDN → Apply.',
+    storage: (id: string) => `Storage ${id}: run this script again once you have its details.`,
+    paperKey:
+      'Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text',
+    sshKeys: (ip: string) =>
+      `SSH with keys only: from your computer run ssh-copy-id root@${ip}, try the login, then run this script again.`,
+  },
+  ask: {
+    witness: 'Address of the QDevice witness (empty = later):',
+    export: (id: string, path: string) => `${id}: exported path on the NAS [${path}]:`,
+    share: (id: string, name: string) => `${id}: name of the share [${name}]:`,
+    value: (id: string, name: string) =>
+      name === 'PBS-IP'
+        ? 'Address of the backup server (empty = later):'
+        : name === 'PBS-FINGERPRINT'
+          ? 'Fingerprint of the backup server, as its script shows it:'
+          : name === 'NAS-IP'
+            ? `${id}: address of the NAS (empty = later):`
+            : `${id}: ${name} (empty = later):`,
   },
   msg: {
+    askJoin: 'Let %s join the cluster now? It asks for the root password of %s, then of %s.',
+    qdeviceExists: '= A QDevice is set up.',
+    askQdevice:
+      'Set up %s as QDevice now? This installs corosync-qnetd there and asks for its root password.',
+    sdnExists: '= SDN: %s exists',
+    askSdn: 'Apply the network changes on all servers now?',
+    zpoolExists: '= %s: pool %s exists',
+    askZpool: 'Create the ZFS pool on %s from %s? Everything on these disks is lost.',
+    zfsFewDisks:
+      '! %s: fewer free disks of the planned type than planned. Read the server again, or create the pool by hand.',
+    zfsNoRead:
+      '! %s was not read with the collector, so its disks are unknown. Read it in the Servers step and download this script again.',
+    zfsStorageLater: 'Storage %s follows once every server has the pool: run this script again.',
+    storageExists: '= Storage %s is set up',
+    pbsFirst:
+      'Run %s on the backup server first: it shows the token secret and the fingerprint asked for here.',
+    pbsLater: 'Encryption key and backup job follow once the backup server is connected.',
+    keyExists: '= The encryption key exists',
+    jobExists: '= A backup job to pbs1 exists',
+    noCertificate:
+      '! %s: no certificate found. Copy /root/<full host name>.pem and .key there, then run this script again.',
+    sshDone: '= Every server takes SSH keys only.',
+    sshNoKeys:
+      '! No key of an administrator is stored yet; switching passwords off would lock you out.',
+    askSsh:
+      '%s administrator key(s) are stored. Have you logged in with a key, and may password login be switched off on all servers?',
+    manualSingle:
+      'Still by hand (see the plan): the second factor, and switching the firewall on (Operate stage).',
     needRoot: 'Run as root: --apply creates the cluster.',
     wouldRun: '> would run on %s: %s',
     running: '> %s: %s',
@@ -59,7 +122,7 @@ export const clusterScript = {
     askOsd: 'Create an OSD on %s /dev/%s (%s)? Everything on the disk is lost.',
     osdSkipped: '  not created',
     noRead:
-      '! %s was not read with the collector, so its OSD disks are unknown: create them by hand (pveceph osd create /dev/<disk>).',
+      '! %s was not read with the collector, so its OSD disks are unknown. Read it in the Servers step and download this script again, or create them by hand (pveceph osd create /dev/<disk>).',
     poolExists: '= Pool %s exists',
     fileSame: '= %s is as planned',
     fileDiffers:
@@ -73,9 +136,9 @@ export const clusterScript = {
     aclExists: '= Group %s has the Administrator role on /',
     userExists: '= User %s exists',
     noAdmins: '! No admin names in the plan (Backup step, “Admin access”): add the users by hand.',
-    later: 'Still to do by you (needs a secret):',
+    later: 'Still to do by you:',
     done: 'Done. Tick the matching steps in the StrataProx plan.',
     manual:
-      'Still by hand (see the plan): QDevice, HA resources for your VMs, replication jobs, shared storage, the backup storage and jobs, 2FA, the other security steps, and switching the firewall on (Operate stage).',
+      'Still by hand (see the plan): HA resources and replication jobs for your VMs, shared block storage (SAN), the second factor, and switching the firewall on (Operate stage).',
   },
 };

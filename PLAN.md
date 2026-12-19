@@ -709,6 +709,15 @@ Decisions:
 
 1. ✅ **The wizard's section frame everywhere.** `FormSection` (gray header bar, sticks while its content scrolls, folds) also frames the plan's steps and cards, the Documentation page and the Change page. Each plan step has its checkbox in the header; a done step folds, and “Collapse all” works per stage.
 
+**v1.25: One way per step** (asked and done 2026-12-19). Every step of the plan is done by a script, by the check or by hand, never a mix; the manual way stays folded under each scripted step. No script has run on a real server yet.
+
+1. ✅ **Server script** also asks for the subscription key, installs updates, loads vfio and gives the network cards their planned names (matched by speed). It never writes a network configuration that names cards the server does not have.
+2. ✅ **Cluster script** lets the servers join, and sets up QDevice, SDN, ZFS pools, NAS shares, backup storage, encryption key and job, log server, certificates and SSH with keys only. It asks for what the plan does not know; an empty answer leaves that for later. A single server gets one too (`strataprox-storage.sh`).
+3. ✅ **Backup server script** ([`pbsScript.ts`](src/engine/pbsScript.ts)): repositories, datastore, tokens, pruning and verification; `--offsite` for the second server.
+4. ✅ **The page**: a script is one step with the list of what it does; “By hand” and “Checked for you” follow.
+
+Still by hand: SAN and NVMe-oF, metro arrays, the PVE 9 mesh fabric, Veeam, UPS, ACME certificates, HA resources and replication, the second factor and the failover tests.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.
