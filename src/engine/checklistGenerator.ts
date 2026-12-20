@@ -1,3 +1,4 @@
+import { arcLimitCommands, zfsForGuests, zfsOnHdd } from './zfsAdvice.ts';
 import { storageHosts } from './perServer.ts';
 import { backupJobsOf, jobCommand } from './backupJobs.ts';
 import { deviceNames, hostName, serverNames } from '../model/naming.ts';
@@ -692,6 +693,19 @@ const STEPS: StepDef[] = [
             : []),
           `pvesm status --storage ${id}   ${t.everyNode}`,
         ].join('\n'),
+      };
+    },
+  },
+  {
+    id: 'storage.zfs-ram',
+    phase: 'storage',
+    when: (x) => zfsForGuests(x.c),
+    build: (x) => {
+      const t = x.t['storage.zfs-ram'];
+      return {
+        title: t.title,
+        detail: `${t.detail} ${zfsOnHdd(x.c) ? t.hdd : t.ssd}`,
+        commands: arcLimitCommands(x.c, t),
       };
     },
   },

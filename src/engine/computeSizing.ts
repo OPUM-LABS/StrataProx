@@ -1,4 +1,4 @@
-import { hasCeph } from '../model/extraStorage.ts';
+import { hasCeph, planStorages } from '../model/extraStorage.ts';
 import { allCompute, derive } from '../model/derive.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { cephCapacity } from './cephCapacity.ts';
@@ -59,12 +59,17 @@ export interface ComputeSizing {
   vcpuRatioAfterFailure: number | null;
 }
 
+/** Any ZFS pool on the servers, so ZFS takes RAM for its cache. */
+export const usesZfs = (config: ProjectConfig): boolean =>
+  config.storage.primary === 'zfs-replication' ||
+  config.storage.bootDisk === 'zfs-mirror' ||
+  planStorages(config).some((p) => p.kind === 'local-zfs');
+
 export function computeSizing(config: ProjectConfig): ComputeSizing {
   const d = derive(config);
   const c = config.cluster.compute;
   const n = d.nodeCount;
-  const zfs =
-    config.storage.primary === 'zfs-replication' || config.storage.bootDisk === 'zfs-mirror';
+  const zfs = usesZfs(config);
   const ceph = hasCeph(config) ? cephCapacity(config) : null;
   const compute = allCompute(config);
 

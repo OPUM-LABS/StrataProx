@@ -111,6 +111,46 @@ export const storage = {
     multipathHint:
       'Independent paths via separate NICs/HBAs and switches, fabrics or array controllers.',
     fileProtocol: 'File protocol',
+    zfsCache: {
+      title: 'ZFS cache',
+      description:
+        'What makes ZFS faster, in the order to try it. This is advice for your plan; nothing here is ordered or set up by itself.',
+      parts: {
+        ram: 'RAM (ARC)',
+        slog: 'SLOG (log device)',
+        special: 'Special device (metadata)',
+        l2arc: 'L2ARC (cache SSD)',
+      },
+      verdicts: {
+        open: 'RAM not entered',
+        ok: 'As planned',
+        more: 'Give it more',
+        maybe: 'Only in some cases',
+        no: 'Not needed',
+      },
+      ram: {
+        unknown:
+          'ZFS keeps what is read often in RAM. This does more than any extra disk, so do it first. Enter the RAM per server under “Cluster & Compute” to see whether it is enough.',
+        enough: (planned: string, rule: string | null) =>
+          `The plan keeps ${planned} per server for it${rule ? `; the rule of thumb asks for ${rule}` : ''}. If reading is slow later, add RAM before you buy a cache SSD.`,
+        short: (planned: string, rule: string | null) =>
+          `The plan keeps ${planned} per server for it, but the rule of thumb for this pool asks for ${rule}. It also works with less, only with more reading from the disks. Raise the limit when the guests leave room, or plan more RAM.`,
+      },
+      slog: {
+        ssd: 'It takes the synchronous writes of databases and NFS. The pool is on SSDs already, so a separate log rarely speeds it up.',
+        hdd: 'Speeds up synchronous writes, as databases and NFS make them, and nothing else. Use only SSDs with power-loss protection; a few GB are enough. A mirror keeps the speed, and the last writes safe, if one fails.',
+      },
+      slogWeak:
+        'A small SSD with power-loss protection would take the synchronous writes off the consumer SSDs, which makes them faster and wears them less. Better data disks help more; a SLOG is for when you want to keep the ones you have. Never use a consumer SSD for it.',
+      special: {
+        ssd: 'It keeps metadata on faster disks. Here everything is on SSDs already.',
+        hdd: 'Keeps metadata and, if set, small blocks on SSDs: good for many small files, of little use for VM disks. Always as a mirror: if it is lost, the whole pool is lost. Plan it as permanent, since it often cannot be removed.',
+      },
+      l2arc: {
+        ssd: 'A cache SSD is no faster than the pool itself, takes RAM for its index and wears out.',
+        hdd: 'Helps only when the server cannot take more RAM and the same data is read again and again. Its index takes RAM away from the faster cache. If it fails, nothing is lost.',
+      },
+    },
     ssd: {
       title: 'Kind of SSDs',
       description:

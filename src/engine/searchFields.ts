@@ -1,3 +1,4 @@
+import { zfsForGuests } from './zfsAdvice.ts';
 import { asksBootSsd, asksDataSsd } from './ssdWear.ts';
 import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
 import type { Messages } from '../i18n/messages.ts';
@@ -505,6 +506,15 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
       'ssd consumer enterprise plp power-loss wear endurance tbw dwpd verschleiss lebensdauer homelab',
     via: 'storage.bootDisk',
     on: asksBootSsd,
+  },
+  {
+    field: 'storage.zfsAdvice',
+    step: 'storage',
+    label: (t) => t.storage.step.zfsCache.title,
+    words:
+      'arc l2arc slog zil log special device vdev metadata ram memory arbeitsspeicher cache zfs_arc_max',
+    via: 'storage.primary',
+    on: zfsForGuests,
   },
   {
     field: 'storage.dedicatedStorageNetwork',

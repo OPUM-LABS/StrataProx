@@ -344,6 +344,17 @@ export const checklist: Translation<typeof en> = {
     detail: (cluster: boolean) =>
       `Knoten → Disks → ZFS → Erstellen (Mirror oder RAIDZ nach Bedarf). Pool- und Speichername müssen auf allen Knoten identisch sein${cluster ? ', damit die Replikation funktioniert' : ''}; den Speicher einmal auf Rechenzentrumsebene hinzufügen.`,
   },
+  'storage.zfs-ram': {
+    title: 'Den RAM für ZFS begrenzen',
+    detail:
+      'Auf jedem Knoten. Ohne Grenze nimmt ZFS die Hälfte des RAM oder mehr für seinen Cache, und den Gästen fehlt er. Der Installer setzt erst seit Proxmox VE 8.1 eine. Die Befehle setzen 10 % des RAM, höchstens 16 GiB, womit dieser Plan rechnet; eine vorhandene Grenze bleibt.',
+    ssd: 'Der Pool liegt auf SSDs: Er braucht kein L2ARC und kein Special Device.',
+    hdd: 'Der Pool liegt auf Festplatten: Vor einer SSD für L2ARC, SLOG oder Metadaten prüfen, ob sie zur Last passt.',
+    look: '# zeigt eine bereits gesetzte Grenze',
+    set: '# nur wenn es keine gibt:',
+    min: '# bei so viel RAM läge das Standard-Minimum über der Grenze',
+    boot: '# gilt auch ab dem nächsten Start',
+  },
   'storage.ssd-care': {
     title: 'Die Consumer-SSDs schonen',
     detail:

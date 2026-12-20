@@ -202,6 +202,12 @@ export const storage: Translation<typeof en> = {
     detail:
       'Ceph bestätigt einen Schreibvorgang erst, wenn er sicher auf den Disks mehrerer Server ist. SSDs ohne Power-Loss-Protection werden dabei sehr langsam, manchmal langsamer als eine Festplatte, und nutzen sich schnell ab. Enterprise-SSDs mit Power-Loss-Protection verwenden, auch gebrauchte. Geht das nicht, passt ZFS mit Replikation besser zu Consumer-SSDs.',
   },
+  'storage.zfs-hdd': {
+    label: 'ZFS für die VMs liegt nicht auf Festplatten',
+    title: 'VMs mit ZFS auf Festplatten',
+    detail:
+      'Festplatten schaffen wenige Zugriffe pro Sekunde, und mehrere VMs brauchen viele gleichzeitig. Ein Cache überdeckt das nur zum Teil. Die VMs auf SSDs legen und die Festplatten für grosse Dateien und Backups behalten. Müssen es Festplatten sein, eher Spiegel als RAIDZ verwenden; der Abschnitt „ZFS-Cache“ sagt, welche Ergänzungen helfen.',
+  },
   'storage.consumer-zfs': {
     label: 'ZFS für die VMs liegt auf Enterprise-SSDs',
     title: 'VMs mit ZFS auf Consumer-SSDs',

@@ -114,6 +114,46 @@ export const storage: Translation<typeof en> = {
     multipathHint:
       'Unabhängige Pfade über getrennte NICs/HBAs und Switches, Fabrics oder Array-Controller.',
     fileProtocol: 'Dateiprotokoll',
+    zfsCache: {
+      title: 'ZFS-Cache',
+      description:
+        'Was ZFS schneller macht, in der Reihenfolge zum Ausprobieren. Das sind Ratschläge für deinen Plan; nichts davon wird von selbst bestellt oder eingerichtet.',
+      parts: {
+        ram: 'RAM (ARC)',
+        slog: 'SLOG (Log-Disk)',
+        special: 'Special Device (Metadaten)',
+        l2arc: 'L2ARC (Cache-SSD)',
+      },
+      verdicts: {
+        open: 'RAM nicht eingegeben',
+        ok: 'Wie geplant',
+        more: 'Mehr geben',
+        maybe: 'Nur in manchen Fällen',
+        no: 'Nicht nötig',
+      },
+      ram: {
+        unknown:
+          'ZFS behält im RAM, was oft gelesen wird. Das bringt mehr als jede zusätzliche Disk, also zuerst hier ansetzen. Gib den RAM pro Server unter „Cluster & Compute“ ein, um zu sehen, ob er reicht.',
+        enough: (planned, rule) =>
+          `Der Plan hält dafür ${planned} pro Server frei${rule ? `; die Faustregel verlangt ${rule}` : ''}. Ist das Lesen später langsam, zuerst RAM nachrüsten und dann erst an eine Cache-SSD denken.`,
+        short: (planned, rule) =>
+          `Der Plan hält dafür ${planned} pro Server frei, die Faustregel für diesen Pool verlangt aber ${rule}. Es geht auch mit weniger, dann wird mehr von den Disks gelesen. Erhöhe die Grenze, wenn die Gäste Platz lassen, oder plane mehr RAM.`,
+      },
+      slog: {
+        ssd: 'Er nimmt die synchronen Schreibvorgänge von Datenbanken und NFS auf. Der Pool liegt schon auf SSDs, darum macht ihn ein eigenes Log selten schneller.',
+        hdd: 'Beschleunigt synchrone Schreibvorgänge, wie sie Datenbanken und NFS machen, und sonst nichts. Nur SSDs mit Power-Loss-Protection verwenden; ein paar GB reichen. Ein Spiegel erhält das Tempo und die letzten Schreibvorgänge, wenn eine ausfällt.',
+      },
+      slogWeak:
+        'Eine kleine SSD mit Power-Loss-Protection würde den Consumer-SSDs die synchronen Schreibvorgänge abnehmen: Sie werden schneller und nutzen sich weniger ab. Bessere Daten-Disks bringen mehr; ein SLOG lohnt sich, wenn du die vorhandenen behalten willst. Nie eine Consumer-SSD dafür nehmen.',
+      special: {
+        ssd: 'Es hält Metadaten auf schnelleren Disks. Hier liegt schon alles auf SSDs.',
+        hdd: 'Hält Metadaten und auf Wunsch kleine Blöcke auf SSDs: gut für viele kleine Dateien, wenig Nutzen für VM-Disks. Immer als Spiegel: Geht es verloren, ist der ganze Pool verloren. Als dauerhaft planen, denn oft lässt es sich nicht mehr entfernen.',
+      },
+      l2arc: {
+        ssd: 'Eine Cache-SSD ist nicht schneller als der Pool selbst, braucht RAM für ihr Verzeichnis und nutzt sich ab.',
+        hdd: 'Hilft nur, wenn der Server nicht mehr RAM aufnehmen kann und dieselben Daten immer wieder gelesen werden. Sein Verzeichnis nimmt dem schnelleren Cache RAM weg. Fällt es aus, geht nichts verloren.',
+      },
+    },
     ssd: {
       title: 'Art der SSDs',
       description:

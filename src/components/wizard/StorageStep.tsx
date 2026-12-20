@@ -44,6 +44,7 @@ import { useOutcomes } from './useOutcomes.ts';
 import { useInactive } from './useInactive.ts';
 import { CephCapacitySection } from './CephCapacitySection.tsx';
 import { StorageCapacitySection } from './StorageCapacitySection.tsx';
+import { ZfsCacheSection } from './ZfsCacheSection.tsx';
 import { SsdSection } from './SsdSection.tsx';
 import { ExtraStorageSection } from './ExtraStorageSection.tsx';
 import { hasCeph } from '../../model/extraStorage.ts';
@@ -321,6 +322,7 @@ export function StorageStep() {
       </FormSection>
 
       <SsdSection />
+      <ZfsCacheSection />
 
       <FormSection
         id="storage-network"

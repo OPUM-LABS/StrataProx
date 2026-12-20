@@ -1,3 +1,4 @@
+import { zfsOnHdd } from '../zfsAdvice.ts';
 import { asksBootSsd, consumerCeph, consumerZfsPools } from '../ssdWear.ts';
 import {
   storageDualHomed,
@@ -288,6 +289,22 @@ export const storageRules: Rule[] = [
         inputs: { ssd: 'consumer' },
       };
     },
+  },
+  {
+    id: 'storage.zfs-hdd',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.zfs.media',
+    docs: DOCS.zfs,
+    evaluate: ({ config, t }) =>
+      zfsOnHdd(config)
+        ? {
+            severity: 'info',
+            title: t.storage['storage.zfs-hdd'].title,
+            detail: t.storage['storage.zfs-hdd'].detail,
+            inputs: { media: 'hdd' },
+          }
+        : null,
   },
   {
     id: 'storage.consumer-zfs',

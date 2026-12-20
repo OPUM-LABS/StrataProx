@@ -348,6 +348,17 @@ export const checklist = {
     detail: (cluster: boolean) =>
       `Node → Disks → ZFS → Create (mirror or RAIDZ as needed). The pool and storage name must be identical on all nodes${cluster ? ' for replication to work' : ''}; add the storage once at datacenter level.`,
   },
+  'storage.zfs-ram': {
+    title: 'Limit the RAM ZFS takes',
+    detail:
+      'On every node. Without a limit, ZFS takes half of the RAM or more for its cache, and the guests run short. The installer sets one only since Proxmox VE 8.1. The commands set 10 % of the RAM, at most 16 GiB, as this plan counts on; a limit that is already there stays.',
+    ssd: 'The pool is on SSDs: it needs no L2ARC and no special device.',
+    hdd: 'The pool is on hard disks: before adding an SSD for L2ARC, SLOG or metadata, check that it fits the load.',
+    look: '# shows a limit that is already set',
+    set: '# only if there is none:',
+    min: '# with this much RAM, the default minimum would be above the limit',
+    boot: '# also valid from the next start',
+  },
   'storage.ssd-care': {
     title: 'Go easy on the consumer SSDs',
     detail:
