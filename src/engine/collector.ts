@@ -18,7 +18,7 @@ import { COLLECTOR_VERSION } from './collectorScript.ts';
  */
 
 export type CollectorError =
-  'empty' | 'notJson' | 'notCollector' | 'version' | 'noNics' | 'unreachable';
+  'empty' | 'notJson' | 'project' | 'notCollector' | 'version' | 'noNics' | 'unreachable';
 export type CollectorParse =
   | { ok: true; value: ServerFacts }
   | { ok: false; error: CollectorError; /** What ssh said, for 'unreachable'. */ detail?: string };
@@ -98,6 +98,8 @@ export function collectorRoots(text: string): Record<string, Json>[] {
 export const factsOf = (root: Record<string, Json>): ServerFacts => toFacts(root);
 
 function fromRoot(root: Record<string, Json>): CollectorParse {
+  // An exported project (model/projectFile.ts): it has its own import.
+  if (root.app === 'strataprox') return { ok: false, error: 'project' };
   if (root.strataprox !== 'collector') return { ok: false, error: 'notCollector' };
   if (root.version !== COLLECTOR_VERSION) return { ok: false, error: 'version' };
   const facts = toFacts(root);

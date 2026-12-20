@@ -75,6 +75,9 @@ iface vmbr0.40 inet static
         address 10.10.40.11/24
         mtu 9000
 
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
+
 ## frr
 -
 ## sdn
@@ -192,6 +195,9 @@ iface bond1.40 inet static
         address 10.10.40.11/24
         mtu 9000
 
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
+
 ## frr
 -
 ## sdn
@@ -280,6 +286,9 @@ iface vmbr0.21 inet static
 auto vmbr0.40
 iface vmbr0.40 inet static
         address 10.10.40.11/24
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 
 ## frr
 -
@@ -377,6 +386,9 @@ auto nic3
 iface nic3 inet static
         address 10.10.30.11/32
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 
 ## frr
 # /etc/frr/frr.conf — pve1
@@ -499,6 +511,9 @@ iface nic2 inet manual
 auto nic3
 iface nic3 inet manual
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 
 ## frr
 # /etc/frr/frr.conf — pve1
@@ -643,6 +658,9 @@ iface nic3 inet static
         up ip route add 10.10.30.13/32 dev nic3
         down ip route del 10.10.30.13/32
 
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
+
 ## frr
 -
 ## sdn
@@ -756,6 +774,9 @@ iface bond1.40 inet static
         address 10.10.40.11/24
         mtu 9000
 
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
+
 ## frr
 -
 ## sdn
@@ -827,6 +848,9 @@ iface vmbr0 inet static
         bridge-stp off
         bridge-fd 0
 
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
+
 ## frr
 -
 ## sdn
@@ -878,6 +902,9 @@ iface vmbr0 inet static
         bridge-fd 0
         bridge-vlan-aware yes
         bridge-vids 2-4094
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 
 ## frr
 -
@@ -979,6 +1006,9 @@ auto bond1.40
 iface bond1.40 inet static
         address 10.10.40.11/24
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 
 ## frr
 -

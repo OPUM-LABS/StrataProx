@@ -238,6 +238,10 @@ export function renderInterfaces(
   // Full mesh.
   if (plan.mesh) out.push(...renderMeshInterfaces(config, plan, node, locale));
 
+  // Proxmox writes the SDN there; without this line no VNet comes up. At the end, as its
+  // documentation says: https://pve.proxmox.com/pve-docs/chapter-pvesdn.html#pvesdn_installation
+  out.push(stanza([t.source, 'source /etc/network/interfaces.d/*']));
+
   return out.join('\n\n') + '\n';
 }
 

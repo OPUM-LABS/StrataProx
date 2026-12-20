@@ -116,6 +116,8 @@ export const wizard: Translation<typeof en> = {
       empty: 'Die Datei ist leer.',
       notJson:
         'Das ist kein JSON. Die Datei des Collectors laden oder alles einfügen, was er mit --stdout ausgegeben hat.',
+      project:
+        'Das ist ein gespeichertes Projekt und keine Datei, die von Servern gelesen wurde. Öffne es mit „Projekt importieren (JSON)“ im Menü „Projekte“ oben in der Leiste.',
       notCollector: 'Dieses JSON stammt nicht vom StrataProx-Collector.',
       version:
         'Diese Datei stammt von einer anderen Version des Collectors. Das Skript oben erneut herunterladen und ausführen.',

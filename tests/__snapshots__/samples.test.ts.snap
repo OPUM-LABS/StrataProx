@@ -739,6 +739,9 @@ iface nic1.21 inet static
 auto vmbr0.40
 iface vmbr0.40 inet static
         address 10.10.40.11/24
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -883,6 +886,9 @@ fi
   auto vmbr0.40
   iface vmbr0.40 inet static
           address 10.10.40.11/24
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -1204,6 +1210,9 @@ iface nic1.21 inet static
 auto vmbr0.40
 iface vmbr0.40 inet static
         address 10.10.40.12/24
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -1348,6 +1357,9 @@ fi
   auto vmbr0.40
   iface vmbr0.40 inet static
           address 10.10.40.12/24
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -3234,6 +3246,9 @@ auto bond1.40
 iface bond1.40 inet static
         address 10.10.40.11/24
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -3390,6 +3405,9 @@ fi
   iface bond1.40 inet static
           address 10.10.40.11/24
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -3743,6 +3761,9 @@ auto bond1.40
 iface bond1.40 inet static
         address 10.10.40.12/24
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -3899,6 +3920,9 @@ fi
   iface bond1.40 inet static
           address 10.10.40.12/24
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -4252,6 +4276,9 @@ auto bond1.40
 iface bond1.40 inet static
         address 10.10.40.13/24
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -4408,6 +4435,9 @@ fi
   iface bond1.40 inet static
           address 10.10.40.13/24
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -6296,6 +6326,9 @@ iface nic2 inet manual
 auto nic3
 iface nic3 inet manual
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -6452,6 +6485,9 @@ fi
   auto nic3
   iface nic3 inet manual
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -6790,6 +6826,9 @@ iface nic2 inet manual
 auto nic3
 iface nic3 inet manual
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -6946,6 +6985,9 @@ fi
   auto nic3
   iface nic3 inet manual
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -7284,6 +7326,9 @@ iface nic2 inet manual
 auto nic3
 iface nic3 inet manual
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -7440,6 +7485,9 @@ fi
   auto nic3
   iface nic3 inet manual
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -9394,6 +9442,9 @@ auto bond1.40
 iface bond1.40 inet static
         address 10.10.40.11/24
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -9550,6 +9601,9 @@ fi
   iface bond1.40 inet static
           address 10.10.40.11/24
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -9903,6 +9957,9 @@ auto bond1.40
 iface bond1.40 inet static
         address 10.10.40.12/24
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -10059,6 +10116,9 @@ fi
   iface bond1.40 inet static
           address 10.10.40.12/24
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -10412,6 +10472,9 @@ auto bond1.40
 iface bond1.40 inet static
         address 10.10.40.13/24
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -10568,6 +10631,9 @@ fi
   iface bond1.40 inet static
           address 10.10.40.13/24
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -12350,6 +12416,9 @@ iface vmbr0 inet manual
 auto nic1.21
 iface nic1.21 inet static
         address 10.10.21.11/24
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -12495,6 +12564,9 @@ fi
   auto nic1.21
   iface nic1.21 inet static
           address 10.10.21.11/24
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -12837,6 +12909,9 @@ iface vmbr0 inet manual
 auto nic1.21
 iface nic1.21 inet static
         address 10.10.21.12/24
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -12982,6 +13057,9 @@ fi
   auto nic1.21
   iface nic1.21 inet static
           address 10.10.21.12/24
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -13324,6 +13402,9 @@ iface vmbr0 inet manual
 auto nic1.21
 iface nic1.21 inet static
         address 10.10.21.13/24
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -13469,6 +13550,9 @@ fi
   auto nic1.21
   iface nic1.21 inet static
           address 10.10.21.13/24
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -15543,6 +15627,9 @@ auto bond1.40
 iface bond1.40 inet static
         address 10.10.40.11/24
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -15699,6 +15786,9 @@ fi
   iface bond1.40 inet static
           address 10.10.40.11/24
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -16054,6 +16144,9 @@ auto bond1.40
 iface bond1.40 inet static
         address 10.10.40.12/24
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -16210,6 +16303,9 @@ fi
   iface bond1.40 inet static
           address 10.10.40.12/24
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -16565,6 +16661,9 @@ auto bond1.40
 iface bond1.40 inet static
         address 10.10.40.13/24
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -16721,6 +16820,9 @@ fi
   iface bond1.40 inet static
           address 10.10.40.13/24
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -17076,6 +17178,9 @@ auto bond1.40
 iface bond1.40 inet static
         address 10.10.40.14/24
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -17232,6 +17337,9 @@ fi
   iface bond1.40 inet static
           address 10.10.40.14/24
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -19346,6 +19454,9 @@ auto bond1.40
 iface bond1.40 inet static
         address 10.10.40.11/24
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -19502,6 +19613,9 @@ fi
   iface bond1.40 inet static
           address 10.10.40.11/24
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -19857,6 +19971,9 @@ auto bond1.40
 iface bond1.40 inet static
         address 10.10.40.12/24
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -20013,6 +20130,9 @@ fi
   iface bond1.40 inet static
           address 10.10.40.12/24
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -20368,6 +20488,9 @@ auto bond1.40
 iface bond1.40 inet static
         address 10.10.40.13/24
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -20524,6 +20647,9 @@ fi
   iface bond1.40 inet static
           address 10.10.40.13/24
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -20879,6 +21005,9 @@ auto bond1.40
 iface bond1.40 inet static
         address 10.10.40.14/24
         mtu 9000
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -21035,6 +21164,9 @@ fi
   iface bond1.40 inet static
           address 10.10.40.14/24
           mtu 9000
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Add all nodes to /etc/hosts** (script) — Add the block below on this server so names resolve even when DNS is down.
@@ -22680,6 +22812,9 @@ iface vmbr0 inet static
         bridge-fd 0
         bridge-vlan-aware yes
         bridge-vids 2-4094
+
+# Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+source /etc/network/interfaces.d/*
 STRATAPROX_EOF
 fi
 if pending /etc/network/interfaces; then
@@ -22805,6 +22940,9 @@ fi
           bridge-fd 0
           bridge-vlan-aware yes
           bridge-vids 2-4094
+
+  # Proxmox SDN keeps its networks in this folder. Leave the line at the end.
+  source /etc/network/interfaces.d/*
   \`\`\`
 
 - [ ] **7. Verify bonds** (check) — Every member should be up and LACP partners must be negotiated (same aggregator ID).

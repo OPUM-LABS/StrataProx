@@ -119,6 +119,13 @@ describe('network profiles (snapshots)', () => {
   });
 });
 
+describe('the line that loads the SDN', () => {
+  it.each(Object.entries(PROFILES))('ends the network file: %s', (_, config) => {
+    const file = renderInterfaces(config, planNetwork(config), allNodes(config)[0]!);
+    expect(file.trimEnd().split('\n').at(-1)).toBe('source /etc/network/interfaces.d/*');
+  });
+});
+
 describe('layout decisions', () => {
   const plan = (name: string) => planNetwork(PROFILES[name]!);
   const role = (name: string, r: string) => plan(name).assignments.find((a) => a.role === r);

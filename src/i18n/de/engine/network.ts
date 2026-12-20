@@ -42,6 +42,7 @@ export const network: Translation<typeof en> = {
     bond: (name, members, speed, mode) => `${name} = ${members} (2× ${speed}, ${mode})`,
   },
   renderer: {
+    source: '# Proxmox SDN legt seine Netze in diesem Ordner ab. Die Zeile am Ende stehen lassen.',
     generatedBy: (pveVersion) =>
       `# Erzeugt von StrataProx für Proxmox VE ${pveVersion}. Vor dem Anwenden mit \`ifreload -a\` prüfen.`,
     namesAsEntered:

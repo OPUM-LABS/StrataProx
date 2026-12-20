@@ -119,6 +119,8 @@ export const wizard = {
       empty: 'The file is empty.',
       notJson:
         'This is not JSON. Load the file the collector wrote, or paste everything it printed with --stdout.',
+      project:
+        'This is a saved project, not a file read from servers. Open it with “Import project (JSON)” in the “Projects” menu in the top bar.',
       notCollector: 'This JSON does not come from the StrataProx collector.',
       version:
         'This file comes from another version of the collector. Download the script above again and run it.',

@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
+import { serializeProject } from '../src/model/projectFile.ts';
 import { installedRamGb, parseCollected, readCollectorFile } from '../src/engine/collector.ts';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
 import {
@@ -242,6 +243,11 @@ describe('collector parser', () => {
     expect(parseCollected('  ')).toEqual({ ok: false, error: 'empty' });
     expect(parseCollected('eno1: <BROADCAST> mtu 1500')).toEqual({ ok: false, error: 'notJson' });
     expect(parseCollected('{"a":1}')).toEqual({ ok: false, error: 'notCollector' });
+    // An exported project has its own import.
+    expect(parseCollected(serializeProject(createDefaultProject()))).toEqual({
+      ok: false,
+      error: 'project',
+    });
     expect(parseCollected('{"strataprox":"collector","version":9}')).toEqual({
       ok: false,
       error: 'version',
