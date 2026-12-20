@@ -34,7 +34,7 @@ describe('gaps on a running cluster', () => {
   it('finds none on a cluster without any, and says so', () => {
     const { findings, passed } = check();
     expect(findings.filter((f) => f.live).map((f) => f.ruleId)).toEqual([]);
-    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(16);
+    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(17);
   });
 
   it.each([
@@ -125,6 +125,33 @@ describe('gaps on a running cluster', () => {
     });
     expect(known?.severity).toBe('info');
     expect(known?.detail).not.toContain('ZFS pools');
+  });
+
+  it('finds containers whose backups copy everything first', () => {
+    const on =
+      (disk: string, props = 'all 1') =>
+      (s: Raw) => {
+        config('rootfs: ceph_vms:vm-200-disk-0,size=8G', disk)(s);
+        job(props)(s);
+      };
+    const id = 'live.backup-copy';
+    const root = 'rootfs: local:200/vm-200-disk-0.raw,size=8G';
+    expect(hit(id, on(root))).toMatchObject({ severity: 'info' });
+    expect(hit(id, on(root))?.detail).toMatch(/^dns \(200: pve3\)\. /);
+    expect(hit(id, on(root, 'all 1\n\tmode suspend'))).toBeDefined();
+    expect(hit(id, on(root, 'all 1\n\tmode stop'))).toBeUndefined();
+    expect(hit(id, on(root, 'vmid 100'))).toBeUndefined();
+    expect(hit(id, on('rootfs: local-lvm:vm-200-disk-0,size=8G'))).toBeUndefined();
+    // A further disk counts only when backups include it.
+    const more = (backup: string) =>
+      `rootfs: ceph_vms:vm-200-disk-0,size=8G\nmp0: local:200/vm-200-disk-1.raw,mp=/data${backup}`;
+    expect(hit(id, on(more(',backup=1')))).toBeDefined();
+    expect(hit(id, on(more('')))).toBeUndefined();
+    const off = (s: Raw) => {
+      on(root)(s);
+      s.guests[2].status = 'stopped';
+    };
+    expect(hit(id, off)).toBeUndefined();
   });
 
   it('finds the backup server among the guests, or asks', () => {

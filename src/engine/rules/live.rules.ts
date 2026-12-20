@@ -18,7 +18,7 @@ const SHOWN = 10;
 /** A finding about the guests that `has` picks; undefined when no guest tells. */
 function guestRule(
   { live, t }: RuleContext,
-  id: 'live.guest-backup' | 'live.guest-disks' | 'live.snapshots' | 'live.agent' | 'live.autostart' | 'live.cpu-type' | 'live.folder-optional' | 'live.folder-pool' | 'live.old-copy', // prettier-ignore
+  id: 'live.guest-backup' | 'live.guest-disks' | 'live.snapshots' | 'live.agent' | 'live.autostart' | 'live.cpu-type' | 'live.folder-optional' | 'live.folder-pool' | 'live.old-copy' | 'live.backup-copy', // prettier-ignore
   severity: RuleHit['severity'] | ((hit: LiveGuest[]) => RuleHit['severity']),
   has: (guest: LiveGuest) => boolean | null | undefined,
   note: (guest: LiveGuest) => string = () => '',
@@ -77,6 +77,24 @@ export const liveRules: Rule[] = [
             'warning',
             (g) => g.check && g.check.backup !== false && g.check.noBackup.length > 0,
             (g) => g.check?.noBackup.join(' ') ?? '',
+          ),
+  },
+  {
+    id: 'live.backup-copy',
+    category: 'backup',
+    step: 'backup',
+    live: 'guests',
+    docs: DOCS.backupModes,
+    evaluate: (ctx) =>
+      ctx.d.usesVeeam
+        ? undefined
+        : guestRule(
+            ctx,
+            'live.backup-copy',
+            'info',
+            // A container that is off is read directly.
+            (g) => g.check?.copied && g.running && g.check.copied.length > 0,
+            (g) => g.node,
           ),
   },
   {

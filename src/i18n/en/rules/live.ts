@@ -17,6 +17,12 @@ export const live = {
     detail:
       'The disks in brackets are not in the backup: a VM’s disk has its backup option off, and a container’s extra mount point is left out unless it is turned on there. Turn it on, or accept it if the data is kept elsewhere.',
   },
+  'live.backup-copy': {
+    label: 'Backups do not copy whole containers first',
+    title: (n: number) => `Backups of ${guests(n)} copy everything first`,
+    detail:
+      'These containers are on a storage without container snapshots, such as a directory, a share or plain LVM. Each backup therefore first copies the whole container to /var/tmp on the server (if no other folder is set), which takes time and space and wears out its SSDs. Move the containers to ZFS, LVM-thin or Ceph, or put them into a backup job of their own with the mode “Stop”: it makes no copy, but they are off during their backup.',
+  },
   'live.folder-optional': {
     label: 'Containers do not start without their folders',
     title: (n: number) => `${guests(n)} would start without ${n === 1 ? 'its' : 'their'} folders`,

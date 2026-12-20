@@ -132,6 +132,11 @@ export const GuestCheckSchema = z.object({
     .optional(),
   /** Fixed IP addresses in its settings (v1.34). */
   addresses: z.array(text(64)).max(64).optional(),
+  /**
+   * Disks of a container in a backup job that its storage cannot take a snapshot of (v1.43), so
+   * a backup while it runs copies everything first; missing = not read, or a VM.
+   */
+  copied: z.array(text(16)).max(300).optional(),
 });
 export type GuestLiveCheck = z.infer<typeof GuestCheckSchema>;
 

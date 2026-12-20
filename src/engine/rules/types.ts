@@ -174,6 +174,7 @@ export const DOCS = {
   qmCpu: `${PVE}chapter-qm.html#qm_cpu`,
   passthroughRequirements: `${PVE}chapter-qm.html#_general_requirements`,
   passthroughClusters: `${PVE}chapter-qm.html#_use_in_clusters`,
+  backupModes: `${PVE}chapter-vzdump.html#_backup_modes`,
   backupJobs: `${PVE}chapter-vzdump.html#vzdump_jobs`,
   pbsOnPve: `${PBS}installation.html#install-proxmox-backup-server-on-proxmox-ve`,
   pbsSync: `${PBS}managing-remotes.html#sync-jobs`,

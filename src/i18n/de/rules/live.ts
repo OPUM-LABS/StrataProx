@@ -18,6 +18,12 @@ export const live: Translation<typeof en> = {
     detail:
       'Die Disks in Klammern sind nicht im Backup: Bei einer VM ist die Backup-Option der Disk aus, und zusätzliche Mount Points eines Containers fehlen, solange sie dort nicht eingeschaltet ist. Einschalten oder akzeptieren, falls die Daten anderswo liegen.',
   },
+  'live.backup-copy': {
+    label: 'Backups kopieren nicht zuerst ganze Container',
+    title: (n) => `Backup kopiert zuerst alles: ${guests(n)}`,
+    detail:
+      'Diese Container liegen auf einem Storage ohne Container-Snapshots, etwa einem Verzeichnis, einer Freigabe oder normalem LVM. Jedes Backup kopiert darum zuerst den ganzen Container nach /var/tmp auf dem Server (falls kein anderer Ordner eingestellt ist). Das braucht Zeit und Platz und nutzt die SSDs ab. Die Container auf ZFS, LVM-thin oder Ceph verschieben oder in einen eigenen Backup-Job mit dem Modus „Stop“ aufnehmen: Er macht keine Kopie, aber sie sind während ihres Backups aus.',
+  },
   'live.folder-optional': {
     label: 'Container starten nicht ohne ihre Ordner',
     title: (n) => `Start auch ohne die eingebundenen Ordner: ${guests(n)}`,

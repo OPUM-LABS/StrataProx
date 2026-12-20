@@ -40,6 +40,9 @@ const list = (v: string | undefined) => (v ?? '').split(/[,;\s]+/).filter(Boolea
 const isOff = (v: string | undefined) => v !== undefined && /^(0|no|off|false)$/i.test(v);
 const isOn = (v: string | undefined) => v !== undefined && /^(1|yes|on|true)$/i.test(v);
 
+/** Storages that cannot take snapshots of a container's disk (volume_has_feature in pve-storage). */
+const NO_SNAPSHOTS = new Set(['dir', 'nfs', 'cifs', 'cephfs', 'glusterfs', 'lvm', 'iscsi']);
+
 export function readChecks(root: Record<string, Json>): GuestChecks {
   const configs = new Map(
     splitFiles(str(root.guestConfigs)).flatMap(({ path, body }) => {
@@ -48,6 +51,9 @@ export function readChecks(root: Record<string, Json>): GuestChecks {
     }),
   );
   const jobs = oldJobs(root) > 0 ? null : backupJobs(root);
+  const types = new Map(
+    parseSections(str(obj(root.storage).storageCfg)).map((s) => [s.id, s.type]),
+  );
   const { haResources, ha: haStatus } = obj(root.cluster);
   const ha = haGuests(`${str(haResources)}\n${str(haStatus)}`);
   // Files of v1.29 have the configurations, but not yet these lines.
@@ -65,16 +71,31 @@ export function readChecks(root: Record<string, Json>): GuestChecks {
     const times = [...config.body.matchAll(/^snaptime:\s*(\d+)/gm)].map((m) => Number(m[1]));
     const agent = lines.get('agent') ?? '';
     const cpu = lines.get('cpu') ?? '';
+    const mine =
+      jobs?.filter(({ props }) => {
+        if (props.node && props.node !== node) return false;
+        if (list(props.exclude).includes(String(id))) return false;
+        if (props.pool) return props.pool === pool;
+        return props.all === '1' || list(props.vmid).includes(String(id));
+      }) ?? null;
+    // Without a mode a job takes snapshots; only a stopped container is read without a copy.
+    const whileRunning = mine?.some(({ props }) => props.mode !== 'stop');
     return {
       check: {
-        backup:
-          jobs &&
-          jobs.some(({ props }) => {
-            if (props.node && props.node !== node) return false;
-            if (list(props.exclude).includes(String(id))) return false;
-            if (props.pool) return props.pool === pool;
-            return props.all === '1' || list(props.vmid).includes(String(id));
-          }),
+        backup: mine && mine.length > 0,
+        ...(config.vm || !mine || types.size === 0
+          ? {}
+          : {
+              copied: [...lines]
+                .filter(
+                  ([k, v]) =>
+                    whileRunning &&
+                    (k === 'rootfs' || (/^mp\d+$/.test(k) && isOn(options(v).backup))) &&
+                    !v.startsWith('/') &&
+                    NO_SNAPSHOTS.has(types.get(v.split(':')[0]!) ?? ''),
+                )
+                .map(([k]) => k),
+            }),
         noBackup: [...lines]
           .filter(([k, v]) =>
             config.vm
