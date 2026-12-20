@@ -7,7 +7,7 @@ export const output: Translation<typeof en> = {
     intro:
       'Wenn der Aufbau fertig ist, dies auf einem Server als root ausführen. Es liest jeden Server erneut und pingt jede geplante Adresse mit ihrer MTU an; es ändert nichts. Die Datei, die es schreibt, hier laden: Du siehst, was dem Plan entspricht, und kannst die belegten Schritte abhaken.',
     scriptHint:
-      'Der Collector aus dem Schritt Server; neu herunterladen, wenn deiner älter ist als diese Version.',
+      'Dasselbe Collector-Skript wie beim Einlesen der Server; neu herunterladen, wenn deiner älter ist als diese Version.',
     state: { pass: 'bestanden', fail: 'nicht bestanden', unknown: 'nicht geprüft' },
     loaded: (host, node) => (host === node ? `${host} gelesen` : `${host} gelesen als ${node}`),
     unmatched: (host) => `${host} ist keiner der geplanten Server (nach Hostname oder Nummer).`,
@@ -63,6 +63,14 @@ export const output: Translation<typeof en> = {
     exportRail: 'ZIP, Projektdatei, Link',
     progress: (done, total) => `${done} von ${total} erledigt`,
     totalProgress: (done, total) => `${done} von ${total} Schritten erledigt`,
+    disks: {
+      title: 'Zuerst die Server einlesen, dann das Cluster-Skript herunterladen',
+      text: (hosts) =>
+        `Das Skript verwendet nur Disks, von denen es weiss, dass sie leer sind. Noch nicht gelesen: ${hosts}. Das Collector-Skript auf einem Server ausführen und seine Datei hier laden.`,
+      known: 'Die Disks aller Server sind bekannt',
+      again:
+        'Die Server erneut einlesen, wenn sich ihre Disks ändern, und das Skript dann neu herunterladen.',
+    },
     server: 'Server',
     next: (stage) => `Weiter: ${stage}`,
     doneLabel: (step) => `Erledigt: ${step}`,

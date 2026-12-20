@@ -1,6 +1,6 @@
 import { MESSAGES, type Locale } from '../i18n/index.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../model/derive.ts';
-import { configForNode, namedNics } from '../model/nicNames.ts';
+import { configForNode, namedNics, type NamedNic } from '../model/nicNames.ts';
 import {
   MAX_NICS_PER_GROUP,
   MAX_OSDS_PER_NODE,
@@ -40,11 +40,47 @@ export function nicSpeed(nic: InventoryNic): NicSpeed | null {
   return best;
 }
 
-/** Ports grouped by speed, slowest first, names in natural order. Unknown speed counts as 1G. */
-export function inventoryNicGroups(inv: Inventory): NicGroup[] {
+/**
+ * The speeds the plan has for ports that tell none (virtual cards, or no link), by name: the
+ * port of the same name, else the next one left. Null when the server has other ports than
+ * the plan, so nothing can be said about them.
+ */
+function speedsFromPlan(
+  inv: Inventory,
+  planned: readonly NamedNic[],
+): Map<string, NicSpeed> | null {
+  if (inv.nics.length !== planned.length) return null;
+  const left = [...planned];
+  const take = (fits: (p: NamedNic) => boolean): NamedNic | undefined => {
+    const i = left.findIndex(fits);
+    return i < 0 ? undefined : left.splice(i, 1)[0];
+  };
+  for (const nic of inv.nics) {
+    const speed = nicSpeed(nic);
+    if (speed === null) continue;
+    const slot =
+      take((p) => p.speed === speed && p.name === nic.name) ?? take((p) => p.speed === speed);
+    if (!slot) return null;
+  }
+  const speeds = new Map<string, NicSpeed>();
+  const unknown = inv.nics.filter((n) => nicSpeed(n) === null);
+  for (const nic of unknown) {
+    const slot = take((p) => p.name === nic.name);
+    if (slot) speeds.set(nic.name, slot.speed);
+  }
+  for (const nic of unknown) if (!speeds.has(nic.name)) speeds.set(nic.name, left.shift()!.speed);
+  return speeds;
+}
+
+/**
+ * Ports grouped by speed, slowest first, names in natural order. A port of unknown speed
+ * keeps the speed `planned` has for it, else it counts as 1G.
+ */
+export function inventoryNicGroups(inv: Inventory, planned: readonly NamedNic[] = []): NicGroup[] {
+  const assumed = speedsFromPlan(inv, planned);
   const by = new Map<NicSpeed, string[]>();
   for (const nic of inv.nics) {
-    const speed = nicSpeed(nic) ?? '1G';
+    const speed = nicSpeed(nic) ?? assumed?.get(nic.name) ?? '1G';
     by.set(speed, [...(by.get(speed) ?? []), nic.name]);
   }
   return NIC_SPEEDS.filter((s) => by.has(s)).flatMap((speed) => {
@@ -155,7 +191,9 @@ export function compareInventory(
   const lines: InventoryLine[] = [];
   const nodes = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
   // Ports
-  const groups = inventoryNicGroups(inv);
+  const ports = namedNics(config, node);
+  const groups = inventoryNicGroups(inv, ports);
+  const assumed = speedsFromPlan(inv, ports);
   const have = nicSummary(groups, locale);
   const { network } = configForNode(config, node);
   const own = config.network.nodePorts?.[String(node)] !== undefined;
@@ -188,8 +226,14 @@ export function compareInventory(
   }
   for (const nic of inv.nics) {
     if (!IFACE_NAME_RE.test(nic.name)) lines.push({ kind: 'note', text: t.badName(nic.name) });
-    if (nicSpeed(nic) === null) lines.push({ kind: 'note', text: t.unknownSpeed(nic.name) });
-    else if (nic.speedMbps !== null && nic.maxMbps !== null && nic.speedMbps < nic.maxMbps)
+    if (nicSpeed(nic) === null) {
+      const speed = assumed?.get(nic.name);
+      const label = MESSAGES[locale].common.num(NIC_SPEED_LABEL[speed ?? '1G']);
+      lines.push({
+        kind: 'note',
+        text: speed ? t.plannedSpeed(nic.name, label) : t.unknownSpeed(nic.name, label),
+      });
+    } else if (nic.speedMbps !== null && nic.maxMbps !== null && nic.speedMbps < nic.maxMbps)
       lines.push({
         kind: 'note',
         text: t.slowLink(
@@ -240,7 +284,7 @@ function mbpsLabel(m: number, locale: Locale): string {
  */
 export function applyInventory(config: ProjectConfig, node: number, inv: Inventory): ProjectConfig {
   const next = structuredClone(config);
-  const groups = inventoryNicGroups(inv);
+  const groups = inventoryNicGroups(inv, namedNics(config, node));
   const mine = next.network.nodePorts?.[String(node)];
   if (mine) {
     // A server with ports of its own (v1.35): only its own change.

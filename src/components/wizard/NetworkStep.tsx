@@ -114,7 +114,9 @@ export function NetworkStep() {
           >
             {n.addNicRow}
           </Button>
-          <InventoryButton />
+          <div data-section="read-servers" className="scroll-mt-64">
+            <InventoryButton />
+          </div>
           <span className="ml-auto font-mono text-xs text-slate-600 tabular-nums dark:text-slate-400">
             {n.nicsPerNode(d.totalNics)}
           </span>

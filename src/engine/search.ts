@@ -152,6 +152,15 @@ export function grouped(results: readonly SearchEntry[]): [SearchGroup, SearchEn
 const section = (id: string) => `[data-section="${id}"]`;
 const other = (locale: Locale): Locale => (locale === 'en' ? 'de' : 'en');
 
+/** What is on a stage of the deployment plan, with the scripts' file names. */
+const TAB_WORDS: Partial<Record<OutputTab, string>> = {
+  node: 'setup script skript strataprox-<server>.sh download',
+  cluster:
+    'cluster script skript strataprox-cluster.sh strataprox-storage.sh strataprox-pbs.sh download',
+  verify: 'check prüfen collector script skript strataprox-collect.sh',
+  export: 'zip download files dateien share link teilen',
+};
+
 type Titles = (locale: Locale) => string;
 
 /** Sections of the wizard that have a title of their own. */
@@ -163,10 +172,7 @@ function wizardSections(config: ProjectConfig): [WizardStep, string, Titles][] {
   const existing = config.meta.mode === 'existing';
   return [
     ...(existing
-      ? ([
-          ['servers', 'inventory', (l) => MESSAGES[l].wizard.inventory.stepTitle],
-          ['servers', 'install-done', g('install')],
-        ] as [WizardStep, string, Titles][])
+      ? ([['servers', 'install-done', g('install')]] as [WizardStep, string, Titles][])
       : []),
     ['cluster', 'ha', g('ha')],
     ['cluster', 'rooms', (l) => MESSAGES[l].wizard.cluster.sites.title],
@@ -282,6 +288,19 @@ export function searchEntries(
         bar.wizard,
         toHash({ view: 'wizard', step }),
       );
+  // The collector script and where its file is loaded: a step of its own when the servers exist.
+  const existing = config.meta.mode === 'existing';
+  const readStep: WizardStep = existing ? 'servers' : 'network';
+  const readTitle = existing ? 'stepTitle' : 'open';
+  page(
+    'read-servers',
+    'page',
+    [t.wizard.inventory[readTitle], alt.wizard.inventory[readTitle]],
+    `${bar.wizard} · ${label(readStep)}`,
+    toHash({ view: 'wizard', step: readStep }),
+    [section(existing ? 'inventory' : 'read-servers')],
+    'collector collect script skript strataprox-collect.sh import disks nic einlesen auslesen inventory',
+  );
   for (const [step, id, title] of wizardSections(config))
     page(
       `section-${id}`,
@@ -308,7 +327,7 @@ export function searchEntries(
       bar.deploymentPlan,
       toHash({ view: 'output', tab }),
       [],
-      tab === 'export' ? 'zip download files dateien share link teilen' : '',
+      TAB_WORDS[tab] ?? '',
     );
   page(
     'plan-topology',

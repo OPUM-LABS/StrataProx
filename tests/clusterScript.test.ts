@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { execFileSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
-import { plannedOsds, renderClusterScript } from '../src/engine/clusterScript.ts';
+import { disksToRead, plannedOsds, renderClusterScript } from '../src/engine/clusterScript.ts';
 import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
 import { renderClusterFw } from '../src/engine/firewall.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
@@ -378,6 +378,17 @@ describe('cluster script: joins, storage, backup and security', SCRIPT_TEST, () 
 });
 
 describe('planned OSD disks', () => {
+  it('names the servers to read first, only when the script creates disks', () => {
+    const zfs = sample('ceph-3-node');
+    zfs.storage.primary = 'zfs-replication';
+    zfs.storage.zfs.place = 'own';
+    const hosts = disksToRead(zfs, {});
+    expect(hosts).toHaveLength(zfs.cluster.nodeCount);
+    expect(disksToRead(zfs, { '1': {} as ServerFacts })).toEqual(hosts!.slice(1));
+    zfs.storage.zfs.place = 'system';
+    expect(disksToRead(zfs, {})).toBeNull();
+  });
+
   it('takes free disks of the planned type, as many as planned', () => {
     const config = sample('ceph-3-node');
     config.storage.ceph.osdsPerNode = 2;

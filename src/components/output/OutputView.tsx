@@ -1,5 +1,6 @@
 import { ArrowRight, CircleCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { disksToRead } from '../../engine/clusterScript.ts';
 import { planProgress, stepsProgress, type DoneStep } from '../../engine/deploymentPlan.ts';
 import { roleIp } from '../../engine/networkRenderer.ts';
 import { qdeviceGuide } from '../../engine/qdeviceGuide.ts';
@@ -8,6 +9,7 @@ import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { InventoryButton } from '../wizard/InventoryDialog.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FoldAll } from '../ui/FoldAll.tsx';
@@ -34,6 +36,7 @@ interface OutputViewProps {
 /** Deployment plan: one ordered path from overview to verification (PLAN.md v1.2 item 8). */
 export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
   const state = useProject((s) => s.checklistState);
   const reset = useProject((s) => s.resetChecklist);
   const plan = useDeploymentPlan();
@@ -50,6 +53,7 @@ export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) 
     (guide.applicability === 'required' || guide.applicability === 'recommended');
   const next = OUTPUT_TABS[OUTPUT_TABS.indexOf(tab) + 1];
 
+  const unread = disksToRead(config, servers);
   const install = (plan.perNode[nodeIndex - 1] ?? []).filter((s) => s.id === INSTALL);
   const pbsInCluster = config.backup.pbsPlacement === 'vm';
   const backupServer = plan.pbsScript && (
@@ -149,6 +153,22 @@ export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) 
           <AlreadyDone steps={plan.alreadyDone.filter((d) => d.reason === 'cluster')} />
           {/* A backup server inside the cluster needs the cluster first. */}
           {!pbsInCluster && backupServer}
+          {unread && (
+            // Stays once all are read: the dialog is in here, and a server can be read again.
+            <Banner
+              tone={unread.length > 0 ? 'warning' : 'success'}
+              title={unread.length > 0 ? t.output.view.disks.title : t.output.view.disks.known}
+            >
+              <div className="flex flex-col items-start gap-2">
+                <p>
+                  {unread.length > 0
+                    ? t.output.view.disks.text(unread.join(', '))
+                    : t.output.view.disks.again}
+                </p>
+                <InventoryButton />
+              </div>
+            </Banner>
+          )}
           <ScriptCard
             kind={isCluster ? 'cluster' : 'single'}
             script={plan.clusterScript}

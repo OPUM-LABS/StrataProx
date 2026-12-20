@@ -50,8 +50,10 @@ export const inventory = {
   namesSame: 'Port names match the plan',
   badName: (name: string) =>
     `“${name}” is not a name StrataProx can use in the network config (1–15 letters, digits, - or _).`,
-  unknownSpeed: (name: string) =>
-    `The speed of ${name} is unknown (no link and no supported modes); it counts as 1 GbE.`,
+  unknownSpeed: (name: string, speed: string) =>
+    `The speed of ${name} is unknown (no link and no supported modes); it counts as ${speed}.`,
+  plannedSpeed: (name: string, speed: string) =>
+    `${name} does not tell its speed (virtual card or no link); the planned ${speed} stays.`,
   slowLink: (name: string, now: string, max: string) =>
     `${name} runs at ${now} but supports ${max}: check the cable or switch port.`,
   ceph: (plan: string, server: string) =>

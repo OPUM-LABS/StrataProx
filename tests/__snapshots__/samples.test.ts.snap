@@ -2084,13 +2084,13 @@ if on pve1 zpool list -H -o name 2>/dev/null | grep -qx vm-zfs; then
   msg '= %s: pool %s exists' pve1 vm-zfs
   POOLS=$((POOLS + 1))
 else
-  msg '! %s was not read with the collector, so its disks are unknown. Read it in the Servers step and download this script again.' pve1
+  msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again.' pve1
 fi
 if on pve2 zpool list -H -o name 2>/dev/null | grep -qx vm-zfs; then
   msg '= %s: pool %s exists' pve2 vm-zfs
   POOLS=$((POOLS + 1))
 else
-  msg '! %s was not read with the collector, so its disks are unknown. Read it in the Servers step and download this script again.' pve2
+  msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again.' pve2
 fi
 if storage_exists vm-zfs; then
   msg '= Storage %s is set up' vm-zfs
@@ -5267,9 +5267,9 @@ osd() {
   fi
   run "$node" pveceph osd create "/dev/$dev"
 }
-msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the Servers step and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve1
-msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the Servers step and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve2
-msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the Servers step and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve3
+msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve1
+msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve2
+msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve3
 if have ceph && ceph osd pool ls 2>/dev/null | grep -qx vm-pool; then
   msg '= Pool %s exists' vm-pool
 else
@@ -8400,9 +8400,9 @@ osd() {
   fi
   run "$node" pveceph osd create "/dev/$dev"
 }
-msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the Servers step and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve1
-msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the Servers step and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve2
-msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the Servers step and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve3
+msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve1
+msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve2
+msg '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).' pve3
 if have ceph && ceph osd pool ls 2>/dev/null | grep -qx vm-pool; then
   msg '= Pool %s exists' vm-pool
 else
@@ -14562,19 +14562,19 @@ if on pve1 zpool list -H -o name 2>/dev/null | grep -qx vm-zfs; then
   msg '= %s: pool %s exists' pve1 vm-zfs
   POOLS=$((POOLS + 1))
 else
-  msg '! %s was not read with the collector, so its disks are unknown. Read it in the Servers step and download this script again.' pve1
+  msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again.' pve1
 fi
 if on pve2 zpool list -H -o name 2>/dev/null | grep -qx vm-zfs; then
   msg '= %s: pool %s exists' pve2 vm-zfs
   POOLS=$((POOLS + 1))
 else
-  msg '! %s was not read with the collector, so its disks are unknown. Read it in the Servers step and download this script again.' pve2
+  msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again.' pve2
 fi
 if on pve3 zpool list -H -o name 2>/dev/null | grep -qx vm-zfs; then
   msg '= %s: pool %s exists' pve3 vm-zfs
   POOLS=$((POOLS + 1))
 else
-  msg '! %s was not read with the collector, so its disks are unknown. Read it in the Servers step and download this script again.' pve3
+  msg '! %s was not read with the collector, so its disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again.' pve3
 fi
 if storage_exists vm-zfs; then
   msg '= Storage %s is set up' vm-zfs

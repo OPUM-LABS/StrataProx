@@ -78,7 +78,7 @@ export const clusterScript = {
     zfsFewDisks:
       '! %s: fewer free disks of the planned type than planned. Read the server again, or create the pool by hand.',
     zfsNoRead:
-      '! %s was not read with the collector, so its disks are unknown. Read it in the Servers step and download this script again.',
+      '! %s was not read with the collector, so its disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again.',
     zfsStorageLater: 'Storage %s follows once every server has the pool: run this script again.',
     storageExists: '= Storage %s is set up',
     pbsFirst:
@@ -122,7 +122,7 @@ export const clusterScript = {
     askOsd: 'Create an OSD on %s /dev/%s (%s)? Everything on the disk is lost.',
     osdSkipped: '  not created',
     noRead:
-      '! %s was not read with the collector, so its OSD disks are unknown. Read it in the Servers step and download this script again, or create them by hand (pveceph osd create /dev/<disk>).',
+      '! %s was not read with the collector, so its OSD disks are unknown. Read it in the app (“Read from servers…”, above this script) and download this script again, or create them by hand (pveceph osd create /dev/<disk>).',
     poolExists: '= Pool %s exists',
     fileSame: '= %s is as planned',
     fileDiffers:

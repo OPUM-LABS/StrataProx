@@ -6,3 +6,4 @@ coverage
 .vite
 /temp/
 /lab/output*
+/lab/strataprox-*

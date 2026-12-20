@@ -47,8 +47,10 @@ export const inventory: Translation<typeof en> = {
   namesSame: 'Port-Namen wie geplant',
   badName: (name) =>
     `„${name}“ kann StrataProx in der Netzwerkkonfiguration nicht verwenden (1–15 Buchstaben, Ziffern, - oder _).`,
-  unknownSpeed: (name) =>
-    `Die Geschwindigkeit von ${name} ist unbekannt (kein Link, keine unterstützten Modi); sie zählt als 1 GbE.`,
+  unknownSpeed: (name, speed) =>
+    `Die Geschwindigkeit von ${name} ist unbekannt (kein Link, keine unterstützten Modi); sie zählt als ${speed}.`,
+  plannedSpeed: (name, speed) =>
+    `${name} meldet keine Geschwindigkeit (virtuelle Karte oder kein Link); die geplanten ${speed} bleiben.`,
   slowLink: (name, now, max) =>
     `${name} läuft mit ${now}, unterstützt aber ${max}: Kabel oder Switch-Port prüfen.`,
   ceph: (plan, server) => `Ceph-Disks: ${plan} im Plan → ${server} frei am Server`,

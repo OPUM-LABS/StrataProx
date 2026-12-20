@@ -117,10 +117,14 @@ and with `--apply` once more. The test passes when
 2. the last run changes nothing, and
 3. “Check by reading again” in the app passes.
 
+Read the three servers with the app before you download the cluster script (“Read from servers…”, above
+the script in the deployment plan): it only uses disks it knows to be empty. Its first dry run ends with
+the servers that still have to join; the storage follows once they are in the cluster.
+
 Note every question, error or wrong text, with the output.
 
 **Not covered:** the backup server, real bonds and switches, firmware, SMART, IOMMU, and the matching of
-network cards by speed (virtual cards state none, so the order of their names counts).
+network cards by speed (virtual cards state none, so the app keeps the planned speed).
 
 ## 6. Remove everything
 

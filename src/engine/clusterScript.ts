@@ -99,6 +99,21 @@ export function plannedZfsDisks(
   );
 }
 
+/**
+ * The servers whose disks the script needs but does not know, as they were not read;
+ * null when it creates no OSDs and no ZFS pools.
+ */
+export function disksToRead(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+): string[] | null {
+  const { primary, zfs } = config.storage;
+  if (!hasCeph(config) && !(primary === 'zfs-replication' && zfs.place === 'own')) return null;
+  return allNodes(config)
+    .filter((n) => !servers[String(n.index)])
+    .map((n) => n.hostname);
+}
+
 /** The lines of a step that are commands, not comments. */
 const commandLines = (commands: string | undefined): string[] =>
   (commands ?? '').split('\n').filter((l) => l.trim() !== '' && !l.startsWith('#'));

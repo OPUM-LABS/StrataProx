@@ -36,6 +36,19 @@ describe('the search', () => {
     expect(search(en, 'pvecm').some((e) => e.group === 'step')).toBe(true);
   });
 
+  it('finds the scripts by name and by what they are for', () => {
+    for (const q of ['collector', 'strataprox-collect.sh', 'collect script', 'read servers'])
+      expect(first(en, q), q).toBe('read-servers');
+    expect(first(de, 'server einlesen')).toBe('read-servers');
+    const c = structuredClone(config);
+    c.meta.mode = 'existing';
+    const found = search(entries('en', c), 'collector')[0];
+    expect(found?.id).toBe('read-servers');
+    expect(found?.target).toMatchObject({ hash: '#/wizard/servers' });
+    expect(first(en, 'strataprox-cluster.sh')).toBe('tab-cluster');
+    expect(first(en, 'setup script')).toBe('tab-node');
+  });
+
   it('needs every word, ignores accents, and forgives one typing error', () => {
     expect(search(en, 'jumbo paperless')).toEqual([]);
     expect(fold('Größe Überwachung')).toBe('grosse uberwachung');
