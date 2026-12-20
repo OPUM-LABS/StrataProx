@@ -6,8 +6,9 @@ import {
   checkCommands,
   repairCommands,
   suggestedChoice,
+  TROUBLES_OF,
+  UPS_DEVICES,
   upsBlocks,
-  UPS_TROUBLES,
   upsServers,
   validUpsName,
   watchCommand,
@@ -55,6 +56,7 @@ export function UpsView({ onBack }: { onBack: () => void }) {
   const choice: UpsChoice = { ...suggested, ...own };
   const set = (patch: Partial<UpsChoice>) => setOwn((o) => ({ ...o, ...patch }));
   const usb = choice.connection === 'usb';
+  const device = choice.connection === 'device';
   // A power station has no network card.
   const effective: UpsChoice = usb ? choice : { ...choice, kind: 'ups' };
   const blocks = upsBlocks(effective, servers, locale);
@@ -87,6 +89,7 @@ export function UpsView({ onBack }: { onBack: () => void }) {
       before: t.setup.networkText,
       after: [t.setup.powerBack],
     },
+    device: { title: t.setup.device, before: t.setup.deviceText, after: [t.setup.deviceBack] },
   };
   const where = usb ? t.trouble.onServer(choice.at) : t.trouble.onEach;
 
@@ -122,13 +125,39 @@ export function UpsView({ onBack }: { onBack: () => void }) {
         <Segmented
           label={t.choose.connection}
           variant="cards"
+          columns={3}
           value={choice.connection}
-          onChange={(connection) => set({ connection })}
+          onChange={(connection) =>
+            // The name is the one of the device, or the suggestion again.
+            set({
+              connection,
+              name: connection === 'device' ? UPS_DEVICES[choice.device]?.name : suggested.name,
+            })
+          }
           options={[
             { value: 'usb', label: t.choose.usb, description: t.choose.usbText },
             { value: 'network', label: t.choose.network, description: t.choose.networkText },
+            { value: 'device', label: t.choose.device, description: t.choose.deviceText },
           ]}
         />
+        <p className={muted}>{t.choose.alternatives}</p>
+        {device && (
+          <>
+            <Segmented
+              label={t.choose.which}
+              value={choice.device}
+              onChange={(d) => set({ device: d, name: UPS_DEVICES[d]?.name ?? 'ups1' })}
+              options={(['synology', 'qnap', 'other'] as const).map((value) => ({
+                value,
+                label: t.choose.devices[value],
+              }))}
+            />
+            <p className={muted}>
+              <InlineCode text={t.choose.deviceHelp[choice.device]} />
+            </p>
+            {choice.device !== 'other' && <p className={muted}>{t.choose.deviceStorage}</p>}
+          </>
+        )}
         {usb && (
           <Segmented
             label={t.choose.kind}
@@ -197,7 +226,7 @@ export function UpsView({ onBack }: { onBack: () => void }) {
             )}
           </Field>
           {!usb && (
-            <Field label={t.choose.address}>
+            <Field label={device ? t.choose.deviceAddress : t.choose.address}>
               {(id, hint) => (
                 <ValidatedInput
                   id={id}
@@ -214,9 +243,11 @@ export function UpsView({ onBack }: { onBack: () => void }) {
       </FormSection>
 
       <FormSection id="ups-setup" title={t.setup.title} description={t.setup.safe}>
-        {!usb && !choice.address && <Warning text={t.choose.noAddress} />}
+        {!usb && !choice.address && (
+          <Warning text={device ? t.choose.noDevice : t.choose.noAddress} />
+        )}
         {noIp.length > 0 && <Warning text={t.choose.noIp(noIp.join(', '))} />}
-        {blocks.map((b, i) => (
+        {(usb || choice.address ? blocks : []).map((b, i) => (
           <section key={b.id} className="flex flex-col gap-1.5">
             <h3 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold">
               {blocks.length > 1 && `${i + 1}. `}
@@ -254,10 +285,10 @@ export function UpsView({ onBack }: { onBack: () => void }) {
           <p className="text-sm font-medium">
             {t.trouble.run} {where}
           </p>
-          <Commands text={checkCommands(choice.name)} />
+          <Commands text={checkCommands(choice)} />
         </div>
         <div className="divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-          {UPS_TROUBLES.filter((k) => usb || (k !== 'rights' && k !== 'old')).map((k) => {
+          {TROUBLES_OF[choice.connection].map((k) => {
             const item = t.trouble.items[k];
             return (
               <details key={k} data-trouble={k} className="py-3">
@@ -271,10 +302,14 @@ export function UpsView({ onBack }: { onBack: () => void }) {
                   <p className="text-sm">
                     <InlineCode text={item.text} />
                   </p>
-                  <p className="mt-2 text-sm font-medium">
-                    {t.trouble.run} {k === 'apcupsd' ? t.trouble.onAffected : where}
-                  </p>
-                  <Commands text={repairs[k]} />
+                  {repairs[k] && (
+                    <>
+                      <p className="mt-2 text-sm font-medium">
+                        {t.trouble.run} {k === 'apcupsd' ? t.trouble.onAffected : where}
+                      </p>
+                      <Commands text={repairs[k]} />
+                    </>
+                  )}
                 </div>
               </details>
             );
@@ -290,7 +325,7 @@ export function UpsView({ onBack }: { onBack: () => void }) {
             </li>
           ))}
         </ol>
-        <Commands text={watchCommand(choice.name)} />
+        <Commands text={watchCommand(choice)} />
         <p className="text-sm">
           <InlineCode text={t.test.low} />
         </p>

@@ -14,9 +14,18 @@ import { SHUTDOWN_MIN } from './power.ts';
  * are made on the server. No `!` before a letter: an interactive bash would replace it.
  */
 
-export type UpsConnection = 'usb' | 'network';
+/** `device`: plugged into a NAS or another computer that runs a NUT server (v1.48). */
+export type UpsConnection = 'usb' | 'network' | 'device';
 /** `station`: a power station such as the EcoFlow River 3 Plus. */
 export type UpsKind = 'ups' | 'station';
+
+/** Name of the UPS and login that a NAS gives NUT clients; `other` has none of its own. */
+export const UPS_DEVICES = {
+  synology: { name: 'ups', user: 'monuser', password: 'secret' },
+  qnap: { name: 'qnapups', user: 'admin', password: '123456' },
+  other: null,
+} as const;
+export type UpsDevice = keyof typeof UPS_DEVICES;
 
 export interface UpsServer {
   host: string;
@@ -38,8 +47,9 @@ export interface UpsChoice {
   at: string;
   /** Servers that get their power from the UPS. */
   on: string[];
-  /** Address of the UPS's network card; '' = not given. */
+  /** Address of the UPS's network card or of the device; '' = not given. */
   address: string;
+  device: UpsDevice;
 }
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$/;
@@ -92,6 +102,7 @@ export function suggestedChoice(
     at: at.host,
     on: servers.map((s) => s.host),
     address: '',
+    device: 'synology',
   };
 }
 
@@ -124,7 +135,7 @@ const upsmon = (monitor: string) => [
 ];
 
 export interface UpsBlock {
-  id: 'setup' | 'others' | 'network';
+  id: 'setup' | 'others' | 'network' | 'device';
   /** Where to run it. */
   on: string[];
   code: string;
@@ -148,6 +159,46 @@ export function upsBlocks(
   ];
   const fresh = [`grep -qs '^\\[' /etc/nut/ups.conf && { echo "${t.exists}"; exit 1; }`, BACKUP];
   const on = servers.filter((s) => choice.on.includes(s.host));
+
+  if (choice.connection === 'device') {
+    const all = on.length > 0 ? on : [...servers];
+    const hosts = all.map((s) => s.host);
+    const known = UPS_DEVICES[choice.device];
+    const ask = (question: string, name: string, value = '', hide = '') => [
+      `read -r${hide}p "${question}${value && ` [${value}]`}: " ${name} </dev/tty${hide && '; echo'}`,
+      ...(value ? [`${name}=\${${name}:-${value}}`] : []),
+    ];
+    return [
+      {
+        id: 'device',
+        on: hosts,
+        done: all.every((s) => s.works === true && !s.apcupsd),
+        code: only(hosts, t, [
+          `grep -qs '^\\[' /etc/nut/ups.conf && { echo "${t.exists}"; exit 1; }`,
+          ...ask(t.user, 'U', known?.user),
+          ...ask(t.password, 'P', known?.password, 's'),
+          `[ -n "$U" ] && [ -n "$P" ] || { echo "${t.noLogin}"; exit 1; }`,
+          BACKUP,
+          ...(all.some((s) => s.apcupsd)
+            ? [`systemctl is-active --quiet apcupsd && ${STOP_APCUPSD}`]
+            : []),
+          'apt-get install -y nut-client </dev/null || exit 1',
+          "echo 'MODE=netclient' > /etc/nut/nut.conf",
+          ...file(
+            '/etc/nut/upsmon.conf',
+            upsmon(`MONITOR ${name}@${choice.address || '<DEVICE-IP>'} 1 $U "$P" secondary`),
+          ),
+          'chown root:nut /etc/nut/upsmon.conf',
+          'chmod 640 /etc/nut/upsmon.conf',
+          'systemctl enable nut-monitor',
+          'systemctl restart nut-monitor',
+          'sleep 20',
+          `upsc ${name}@${choice.address || '<DEVICE-IP>'} ups.status`,
+          "journalctl -u nut-monitor --since '30 seconds ago' --no-pager -o cat | grep -E 'ERR|failed'",
+        ]),
+      },
+    ];
+  }
 
   if (choice.connection === 'network') {
     const all = on.length > 0 ? on : [...servers];
@@ -272,11 +323,39 @@ export function upsBlocks(
   ];
 }
 
-export const UPS_TROUBLES = ['twice', 'denied', 'rights', 'empty', 'apcupsd', 'old'] as const;
+export const UPS_TROUBLES = [
+  'twice',
+  'denied',
+  'rights',
+  'empty',
+  'silent',
+  'refused',
+  'apcupsd',
+  'old',
+] as const;
 export type UpsTrouble = (typeof UPS_TROUBLES)[number];
 
+/** What can go wrong with each kind of connection. */
+export const TROUBLES_OF: Record<UpsConnection, readonly UpsTrouble[]> = {
+  usb: ['twice', 'denied', 'rights', 'empty', 'apcupsd', 'old'],
+  network: ['twice', 'denied', 'empty', 'apcupsd'],
+  device: ['silent', 'refused', 'apcupsd'],
+};
+
+/** Where the UPS is asked. */
+const askedAt = (c: UpsChoice) =>
+  `${c.name}@${c.connection === 'device' ? c.address || '<DEVICE-IP>' : 'localhost'}`;
+
 /** Shows how NUT is set up, without its passwords. */
-export function checkCommands(name: string): string {
+export function checkCommands(choice: UpsChoice): string {
+  const { name } = choice;
+  if (choice.connection === 'device')
+    return [
+      'systemctl is-active nut-monitor',
+      `upsc ${askedAt(choice)} ups.status`,
+      `awk '$1 == "MONITOR" {print $1, $2, $3, $4, "***", $NF}' /etc/nut/upsmon.conf`,
+      'journalctl -u nut-monitor -n 20 --no-pager -o cat',
+    ].join('\n');
   return [
     `systemctl is-active nut-server nut-monitor nut-driver@${name}`,
     `upsc ${name}@localhost 2>/dev/null | grep -E '^(ups.status|battery.charge|battery.charge.low|battery.runtime):'`,
@@ -289,7 +368,7 @@ export function checkCommands(name: string): string {
   ].join('\n');
 }
 
-/** The repair of each problem. */
+/** The repair of each problem; '' = it is not repaired with a command. */
 export function repairCommands(
   choice: UpsChoice,
   servers: readonly UpsServer[],
@@ -346,11 +425,13 @@ export function repairCommands(
       `upsc -c ${name}@localhost 2>/dev/null`,
       'ss -tnl | grep 3493',
     ]),
+    silent: `timeout 3 bash -c '</dev/tcp/${choice.address || '<DEVICE-IP>'}/3493' && echo "${t.open}" || echo "${t.closed}"`,
+    refused: '',
     apcupsd: STOP_APCUPSD,
     old: 'nut-scanner -U',
   };
 }
 
 /** Prints the state every 5 seconds until Ctrl+C. */
-export const watchCommand = (name: string) =>
-  `while sleep 5; do date +%T; upsc ${name}@localhost 2>/dev/null | grep -E '^(ups.status|battery.charge|battery.charge.low|battery.runtime):'; done`;
+export const watchCommand = (choice: UpsChoice) =>
+  `while sleep 5; do date +%T; upsc ${askedAt(choice)} 2>/dev/null | grep -E '^(ups.status|battery.charge|battery.charge.low|battery.runtime):'; done`;

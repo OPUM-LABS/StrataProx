@@ -21,6 +21,23 @@ export const ups = {
     network: 'Network card in the UPS',
     networkText:
       'Every server asks the UPS itself (SNMP), so none depends on another. The UPS needs a network card, and the switch must be on the UPS too.',
+    device: 'NAS or another device',
+    deviceText:
+      'The UPS is plugged into a Synology, a QNAP or a small computer that tells the servers. None of them depends on another; the device and the switch must be on the UPS too.',
+    which: 'Which device?',
+    devices: { synology: 'Synology', qnap: 'QNAP', other: 'Other (e.g. Raspberry Pi)' },
+    deviceHelp: {
+      synology:
+        'On the Synology: Control Panel → Hardware & Power → UPS. Turn on UPS support and the network UPS server, and enter the addresses of the Proxmox VE servers as permitted devices. The time before safe mode also decides when the servers shut down.',
+      qnap: 'On the QNAP: Control Panel → External Device → UPS. Turn on the network UPS support and enter the addresses of the Proxmox VE servers. The time set there also decides when the servers shut down.',
+      other:
+        'The device needs a working NUT server: an address in `upsd.conf` that the servers reach, and a user with `upsmon secondary` in `upsd.users`.',
+    },
+    deviceStorage:
+      'If guests have disks on this NAS, it must run longer than the servers. Allow enough time there for them to shut down.',
+    alternatives:
+      'All three ways use Network UPS Tools (NUT). For APC, apcupsd is a simpler choice, and some makers have programs of their own, such as PowerPanel from CyberPower. Use only one of them per server; this page does not cover them.',
+    deviceAddress: 'IP address of the device',
     kind: 'What is it?',
     ups: 'UPS',
     upsText: 'APC, Eaton, CyberPower and others that NUT knows.',
@@ -35,13 +52,14 @@ export const ups = {
     nameError: 'Only letters, digits, - and _, starting with a letter or digit.',
     address: 'IP address of the UPS',
     addressError: 'Enter an IPv4 address, e.g. 10.10.10.40.',
-    noAddress: 'Enter the IP address of the UPS above first; it is still missing in the commands.',
+    noDevice: 'Enter the IP address of the device above. The commands then appear here.',
+    noAddress: 'Enter the IP address of the UPS above. The commands then appear here.',
     noIp: (hosts: string) =>
       `The address of ${hosts} is not known. Replace the text in angle brackets.`,
   },
   setup: {
     title: 'Set it up',
-    safe: 'Each block checks that it runs on the right server and saves the old settings in /root first. Passwords are made on the server and not shown.',
+    safe: 'Each block checks that it runs on the right server and saves the old settings in /root first. Passwords stay on the servers and are not shown.',
     runOn: 'Run as root on',
     runOnEach: 'Run as root on each of',
     done: 'Works already',
@@ -58,6 +76,11 @@ export const ups = {
     powerBack:
       'The UPS is not switched off at the end, as servers that are still shutting down would lose power. If mains power returns before its battery is empty, you may have to turn the servers on by hand.',
     network: 'Connect every server to the UPS',
+    device: 'Connect every server to the device',
+    deviceText:
+      'Installs the NUT client and asks for the login of the device. A Synology or QNAP has a fixed one, which is suggested in brackets: just press Enter. At the end it should say `OL`, with no error below it.',
+    deviceBack:
+      'If mains power returns before the battery is empty, you may have to turn the servers on by hand.',
     networkText:
       'In the settings of the UPS, allow SNMP v1 reads from the servers. The block asks for the SNMP community, which works like a password for reading. At the end it should say `OL`.',
   },
@@ -90,6 +113,16 @@ export const ups = {
         sign: '`upsc -c` lists fewer servers than expected, though the state is `OL`.',
         text: 'A server can take some seconds to log in. The line “Init SSL without certificate database” is harmless. This starts the services again; if the list stays empty, look for `ACCESS-DENIED` in the log. If only another server is missing, check the firewall (TCP port 3493).',
       },
+      silent: {
+        title: 'The device does not answer',
+        sign: '`upsc` says `Connection failure` or nothing at all.',
+        text: 'This tests whether the server reaches the NUT server of the device. If not, turn the network UPS server on there and check its firewall (TCP port 3493) and the address.',
+      },
+      refused: {
+        title: 'The device refuses the server',
+        sign: '`ERR ACCESS-DENIED` or `Access denied`.',
+        text: 'The address of this server is missing in the list of permitted devices, or the login is wrong. Correct the list on the device, or run the block above again and enter the right login.',
+      },
       apcupsd: {
         title: 'apcupsd waits for an old UPS',
         sign: '`apcaccess status` says `COMMLOST`.',
@@ -119,6 +152,11 @@ export const ups = {
     exists: 'NUT already knows a UPS here. Nothing was changed.',
     missing: (name: string) => `NUT does not know ${name} here yet. Nothing was changed.`,
     noUser: 'No matching login found in upsd.users. Nothing was changed.',
+    user: 'User on the device',
+    password: 'Password',
+    noLogin: 'User or password is missing. Nothing was changed.',
+    open: 'Port 3493 answers',
+    closed: 'Port 3493 does not answer',
     community: 'SNMP community of the UPS [public]:',
   },
 };

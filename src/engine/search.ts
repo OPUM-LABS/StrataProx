@@ -403,7 +403,7 @@ export function searchEntries(
     '',
     '#/ups',
     [],
-    'ups usv nut apcupsd snmp usb ecoflow powerstation power outage stromausfall einrichten setup',
+    'ups usv nut apcupsd snmp usb ecoflow nas synology qnap raspberry powerstation power outage stromausfall einrichten setup',
   );
   for (const k of UPS_TROUBLES)
     page(

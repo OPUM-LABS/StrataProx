@@ -866,6 +866,8 @@ Clusters imported before have to be imported once more.
 4. ✅ **EcoFlow**: the settings that read a River 3 Plus with NUT 2.8.1. The shutdown itself has not been tested.
 5. ✅ **Linked** from the findings on UPSs, the UPS section of the wizard and the search.
 
+**v1.48** adds a third way: the UPS on a Synology, a QNAP or another device with a NUT server. The fixed UPS name and login of the two NAS makers come from several user reports, not from a test; the block suggests them and they can be changed.
+
 _Not covered:_ with HA or Ceph the page points to the script of the deployment plan.
 
 ## Open ideas

@@ -47,6 +47,7 @@ const choice: UpsChoice = {
   at: 'pve1',
   on: ['pve1', 'pve2', 'pve3'],
   address: '',
+  device: 'synology',
 };
 
 const boxes: string[] = [];
@@ -62,7 +63,7 @@ function cluster() {
     writeFileSync(join(bin, name), `#!/bin/bash\n${body}\n`);
     chmodSync(join(bin, name), 0o755);
   };
-  for (const c of ['systemctl', 'udevadm', 'chown', 'chmod', 'ss'])
+  for (const c of ['systemctl', 'udevadm', 'chown', 'chmod', 'ss', 'journalctl'])
     tool(c, `echo "$BOX ${c} $*" >> "${root}/log"`);
   // Installing creates the folder, as the package does.
   tool('apt-get', `echo "$BOX apt-get $*" >> "${root}/log"; mkdir -p "${root}/$BOX/etc/nut"`);
@@ -84,11 +85,11 @@ function cluster() {
       mkdirSync(join(root, `pve${n}`, d), { recursive: true });
   const at = (box: string, path: string) => join(root, box, path);
   return {
-    run(box: string, code: string) {
+    run(box: string, code: string, typed = 's3cret') {
       const here = code
         .replaceAll('/etc/', `${root}/${box}/etc/`)
         .replaceAll('/root/', `${root}/${box}/root/`)
-        .replace('</dev/tty', "<<<'s3cret'");
+        .replaceAll('</dev/tty', `<<<'${typed}'`);
       const r = spawnSync('bash', ['-c', here], {
         encoding: 'utf8',
         env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, BOX: box },
@@ -152,7 +153,7 @@ describe('UPS on a USB cable', () => {
     const all = [
       ...upsBlocks(choice, servers, 'en').map((b) => b.code),
       ...Object.entries(repairCommands(choice, servers, 'en'))
-        .filter(([k]) => k !== 'apcupsd' && k !== 'old')
+        .filter(([k]) => !['apcupsd', 'old', 'silent', 'refused'].includes(k))
         .map(([, code]) => code),
     ];
     for (const code of all) {
@@ -220,6 +221,38 @@ describe('UPS on the network', () => {
   });
 });
 
+describe('UPS on a NAS or another device', () => {
+  const nas: UpsChoice = { ...choice, connection: 'device', name: 'ups', address: '10.10.10.50' };
+  const code = (c: UpsChoice) => upsBlocks(c, servers, 'en')[0]!.code;
+
+  it('connects every server with the login of the device', () => {
+    const c = cluster();
+    // Just Enter takes what the NAS uses.
+    const r = c.run('pve2', code(nas), '');
+    expect(r.err).not.toMatch(/No such file|not found/);
+    expect(c.read('pve2', 'etc/nut/upsmon.conf')).toContain(
+      'MONITOR ups@10.10.10.50 1 monuser "secret" secondary\n',
+    );
+    expect(c.read('pve2', 'etc/nut/nut.conf')).toBe('MODE=netclient\n');
+    c.run('pve3', code({ ...nas, device: 'other', name: 'ups1' }), 'own');
+    expect(c.read('pve3', 'etc/nut/upsmon.conf')).toContain(
+      'MONITOR ups1@10.10.10.50 1 own "own" secondary\n',
+    );
+    expect(code({ ...nas, device: 'qnap' })).toContain('[admin]');
+  });
+
+  it('stops without a login or where the UPS is set up in another way', () => {
+    const c = cluster();
+    expect(c.run('pve2', code({ ...nas, device: 'other' }), '').out).toContain('is missing');
+    c.write('pve1', 'etc/nut/ups.conf', '[ups1]\n');
+    expect(c.run('pve1', code(nas), '').out).toContain('NUT already knows a UPS here');
+    expect(c.has('pve1', 'etc/nut/upsmon.conf')).toBe(false);
+    expect(c.log()).toBe('');
+    expect(checkCommands(nas)).toContain('upsc ups@10.10.10.50');
+    expect(checkCommands(nas)).not.toContain('nut-server');
+  });
+});
+
 describe('UPS repairs', () => {
   it('gives a refused login a new password in both files', () => {
     const c = cluster();
@@ -252,7 +285,7 @@ describe('UPS repairs', () => {
   it('checks without showing a password', () => {
     const c = cluster();
     c.write('pve1', 'etc/nut/upsmon.conf', 'MONITOR ups1@localhost 1 upsadmin "se cret" master\n');
-    const { out } = c.run('pve1', checkCommands('ups1'));
+    const { out } = c.run('pve1', checkCommands(choice));
     expect(out).toContain('MONITOR ups1@localhost 1 upsadmin *** master');
     expect(out).not.toMatch(/se|cret/);
   });
@@ -267,13 +300,13 @@ describe('UPS repairs', () => {
 
   it('can be pasted into an interactive shell', () => {
     for (const locale of LOCALES)
-      for (const connection of ['usb', 'network'] as const) {
-        const c = { ...choice, connection };
+      for (const connection of ['usb', 'network', 'device'] as const) {
+        const c = { ...choice, connection, address: '10.10.10.50' };
         for (const code of [
           ...upsBlocks(c, servers, locale).map((b) => b.code),
           ...Object.values(repairCommands(c, servers, locale)),
-          checkCommands('ups1'),
-          watchCommand('ups1'),
+          checkCommands(c),
+          watchCommand(c),
         ]) {
           // bash replaces `!word` with an earlier command, also in a here-document.
           expect(code).not.toMatch(/!\S/);
