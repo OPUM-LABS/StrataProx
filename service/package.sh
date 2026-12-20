@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Packs the built app and the service for install.sh (npm run package:service).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+DIR=$(mktemp -d)
+trap 'rm -rf "$DIR"' EXIT
+OUT=$DIR/strataprox-service
+mkdir "$OUT"
+cp -r dist "$OUT/app"
+rm -f "$OUT/app/sw.js"
+cp dist-service/strataprox.mjs service/install.sh service/strataprox.service LICENSE "$OUT/"
+# No files and attributes of macOS in the archive.
+find "$OUT" -name .DS_Store -delete
+export COPYFILE_DISABLE=1
+extra=()
+tar --version | grep -q bsdtar && extra=(--no-xattrs)
+tar "${extra[@]+"${extra[@]}"}" -czf strataprox-service.tar.gz -C "$DIR" strataprox-service
+echo "strataprox-service.tar.gz"

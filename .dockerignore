@@ -1,0 +1,17 @@
+# Only what the build needs: no real data from tests, no history.
+*
+!package.json
+!package-lock.json
+!tsconfig*.json
+!vite.config.ts
+!vite.service.config.ts
+!eslint.config.js
+!index.html
+!LICENSE
+!public
+!src
+!service
+!vite
+!tests
+.DS_Store
+**/.DS_Store

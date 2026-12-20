@@ -1,0 +1,162 @@
+import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
+import type { Locale } from '../src/i18n/types.ts';
+import type { BuiltApp } from './app.ts';
+import type { Login, LoginError } from './login.ts';
+import { loginPage, PAGE_CSP, secondFactorPage, setupPage } from './pages.ts';
+
+/**
+ * Answers the requests (PLAN.md v2.0 item 2). Without a session there is only the login or,
+ * once, the setup; every other path gives the same answer, whether it exists or not.
+ */
+
+const COOKIE = '__Host-strataprox';
+const MAX_BODY = 10_000;
+
+export interface ServiceOptions {
+  login: Login;
+  app: BuiltApp;
+  log: (line: string) => void;
+}
+
+const HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'same-origin',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Cache-Control': 'no-store',
+};
+
+function localeOf(req: IncomingMessage, url: URL): Locale {
+  const asked = url.searchParams.get('lang');
+  if (asked === 'de' || asked === 'en') return asked;
+  return /^\s*de\b/i.test(req.headers['accept-language'] ?? '') ? 'de' : 'en';
+}
+
+function sessionOf(req: IncomingMessage): string | undefined {
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const at = part.indexOf('=');
+    if (part.slice(0, at).trim() === COOKIE) return part.slice(at + 1).trim();
+  }
+  return undefined;
+}
+
+/** The fields of a form, or null when it is too large. */
+async function formOf(req: IncomingMessage): Promise<URLSearchParams | null> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size > MAX_BODY) return null;
+    chunks.push(chunk);
+  }
+  return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
+}
+
+export function createListener({ login, app, log }: ServiceOptions): RequestListener {
+  const send = (
+    res: ServerResponse,
+    status: number,
+    body: string | Buffer = '',
+    headers: Record<string, string> = {},
+  ) => {
+    res.writeHead(status, { ...HEADERS, 'Content-Length': Buffer.byteLength(body), ...headers });
+    res.end(res.req.method === 'HEAD' ? undefined : body);
+  };
+  const page = (res: ServerResponse, status: number, html: string) =>
+    send(res, status, html, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Security-Policy': PAGE_CSP,
+    });
+  const go = (res: ServerResponse, to: string, headers: Record<string, string> = {}) =>
+    send(res, 303, '', { Location: to, ...headers });
+  const cookie = (value: string, more = '') => ({
+    'Set-Cookie': `${COOKIE}=${value}; Path=/; Secure; HttpOnly; SameSite=Strict${more}`,
+  });
+  const statusOf = (e: LoginError) =>
+    e.error === 'locked' || e.error === 'busy' ? 429 : e.error === 'login' ? 401 : 400;
+
+  async function answer(req: IncomingMessage, res: ServerResponse) {
+    const url = new URL(req.url ?? '/', 'https://service.invalid');
+    const path = url.pathname;
+    const address = req.socket.remoteAddress ?? '';
+    const locale = localeOf(req, url);
+    const read = req.method === 'GET' || req.method === 'HEAD';
+
+    if (!read && req.method !== 'POST') return send(res, 405, '', { Allow: 'GET, HEAD, POST' });
+    // A form or request of another site never counts, with or without a session.
+    if (!read && req.headers.origin !== `https://${req.headers.host}`) return send(res, 403);
+
+    const session = sessionOf(req);
+    if (login.valid(session)) {
+      if (path === '/api/session' && read) return send(res, 204);
+      if (path === '/api/logout' && !read) {
+        login.end(session);
+        log(`Signed out: ${address}`);
+        return send(res, 204, '', cookie('', '; Max-Age=0'));
+      }
+      if (path === '/login' || path.startsWith('/setup')) return go(res, '/');
+      const file = read ? app.files.get(path) : undefined;
+      if (!file) return send(res, 404);
+      const gzip = file.gzip && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
+      return send(res, 200, gzip ? file.gzip! : file.body, {
+        'Content-Type': file.type,
+        'Content-Security-Policy': app.csp,
+        Vary: 'Accept-Encoding',
+        ...(gzip ? { 'Content-Encoding': 'gzip' } : {}),
+        ...(file.hashed ? { 'Cache-Control': 'private, max-age=31536000, immutable' } : {}),
+      });
+    }
+
+    const start = login.exists ? '/login' : '/setup';
+    if (read) {
+      if (path === start)
+        return page(res, 200, login.exists ? loginPage(locale) : setupPage(locale));
+      // A page goes to the login; what a script asks for only hears that there is none.
+      return (req.headers.accept ?? '').includes('text/html') ? go(res, start) : send(res, 401);
+    }
+
+    if (path !== '/login' && path !== '/setup' && path !== '/setup/code') return send(res, 401);
+    const form = await formOf(req);
+    if (!form) return send(res, 413, '', { Connection: 'close' });
+    const field = (name: string) => form.get(name) ?? '';
+    const enter = (token: string, what: string) => {
+      log(`${what}: ${address}`);
+      return go(res, '/', cookie(token));
+    };
+    const refused = (e: LoginError) => log(`Refused (${e.error}): ${address}`);
+
+    if (path === '/login') {
+      const r = await login.signIn(address, field('password'), field('code'));
+      if ('session' in r) return enter(r.session, 'Signed in');
+      refused(r);
+      return page(res, statusOf(r), loginPage(locale, r));
+    }
+    if (login.exists) return go(res, '/login');
+    const host = (req.headers.host ?? '').replace(/:\d+$/, '');
+    if (path === '/setup') {
+      const r = await login.begin(address, field('setup'), field('password'), field('repeat'));
+      if ('pending' in r)
+        return page(res, 200, secondFactorPage(locale, r.pending, r.secret, host));
+      refused(r);
+      return page(res, statusOf(r), setupPage(locale, r));
+    }
+    const pending = field('pending');
+    const r = await login.finish(address, pending, field('code'));
+    if ('session' in r) return enter(r.session, 'Login set up');
+    refused(r);
+    const secret = login.pendingSecret(pending);
+    return page(
+      res,
+      statusOf(r),
+      secret ? secondFactorPage(locale, pending, secret, host, r) : setupPage(locale, r),
+    );
+  }
+
+  return (req, res) => {
+    answer(req, res).catch((e: unknown) => {
+      log(`Error: ${e instanceof Error ? e.message : String(e)}`);
+      if (res.headersSent) res.destroy();
+      else send(res, 500);
+    });
+  };
+}

@@ -871,9 +871,9 @@ Clusters imported before have to be imported once more.
 
 _Not covered:_ with HA or Ceph the page points to the script of the deployment plan.
 
-**v2.0 plan: self-hosted, read and deploy** (asked 2026-12-20, decisions (a)–(d) taken the same day, not started). Theme: the same app in a container inside one's own network, where it can reach the servers. It reads running clusters on its own, and in a staging network it carries out the deployment plan on new, empty servers. The GitHub page stays as it is: no backend, nothing leaves the browser, and every feature below is optional.
+**v2.0 plan: self-hosted, read and deploy** (asked 2026-12-20, decisions (a)–(d) taken the same day; item 1 done for ZFS replication, item 2 done). Theme: the same app in a container inside one's own network, where it can reach the servers. It reads running clusters on its own, and in a staging network it carries out the deployment plan on new, empty servers. The GitHub page stays as it is: no backend, nothing leaves the browser, and every feature below is optional.
 
-What is already there: answer files for the automated installer (v1.4), the setup script per server, the cluster & storage script and the script for the backup server (dry run, `--apply`), the read-only collector that reads a whole cluster from one server (`--cluster`), and the check of the servers against the plan (`verifyServers.ts`). New is only what runs them. What is missing is proof: none of the setup scripts has run on a real Proxmox VE.
+What is already there: answer files for the automated installer (v1.4), the setup script per server, the cluster & storage script and the script for the backup server (dry run, `--apply`), the read-only collector that reads a whole cluster from one server (`--cluster`), and the check of the servers against the plan (`verifyServers.ts`). New is only what runs them. The setup and cluster scripts have built a three-server cluster with ZFS replication on virtual servers (2026-12-20).
 
 _Rules for all stages:_
 
@@ -885,9 +885,13 @@ _Rules for all stages:_
 1. **Test the scripts on virtual servers (first, also without the rest).** Three VMs with Proxmox VE 9 on a network of their own, installed from generated answer files: setup script, cluster script, backup server and check, each as dry run, `--apply` and a second run; once with ZFS replication, once with Ceph. It takes over the QA item carried along since v1.5. A description of the test setup and a script that creates the VMs, so it can be repeated after changes.
    - _Lab written (2026-12-20):_ [`lab/`](lab/README.md) creates and removes the VMs on portless bridges inside one host, with a project for ZFS replication and one for Ceph. Tested against a pretend host only. The backup server is not part of it yet.
    - _Found so far (2026-12-20):_ the network file dropped the line that loads the SDN; the list of changed files was incomplete; management on another card than planned was not noticed, now the setup script asks before it moves. The setup script passed on the first server, also the second run.
+   - ✅ _ZFS replication (2026-12-20):_ three servers became the planned cluster without a fix by hand, the second run changed nothing, and the check passes, also with large packets between the servers. Found on the way: the fingerprint of the first server was not shown before a join, different subnets for one VLAN were not noticed, and the check misread the repository and ports called `nic0`.
+   - _Ceph_ moves behind item 5: it is tested through the app, not by copying outputs back and forth.
    - _What VMs cannot show:_ firmware, IOMMU, SMART, real bonds and switches, and the matching of network cards by speed (virtual cards state none, so the script goes by the order of their names).
    - _Done when:_ a plan becomes a cluster without a manual fix, the second run changes nothing, and the check passes.
-2. **Container with login.** The built app and a small service in TypeScript, so it uses the same engine as the page. Docker image and an install script for a Debian LXC. One local admin with password and second factor, HTTPS from the start, sessions that expire, no default password. The app asks its own address whether the service is there; without it nothing changes.
+2. **Container with login.** The built app and a small service in TypeScript, so it uses the same engine as the page. Docker image and an install script for a Debian LXC. One local admin with password and second factor, HTTPS from the start, sessions that expire, no default password. The service marks the page it hands out, so the app knows it is there; the page on GitHub makes no request and stays as it is.
+   - _Built (2026-12-20):_ [`service/`](service/README.md), one file for Node without further packages, a package with an installer for Debian 13 and a Docker image. The first login needs a code from the log; `reset-login` in the container replaces a lost password or phone. The offline copy of the app is off there, as it would open without a login.
+   - _Proven (2026-12-20):_ the installer in a Debian 13 container, and the login in a browser with the service's own certificate. The Docker image has not been built yet.
    - _Done when:_ the page on GitHub and the container come from the same build, and without a login the service gives out nothing but the login page.
 3. **Read over SSH.** The service makes a key; the app shows the one block to run on a server. It installs the collector, owned by root, and adds the key with a forced command and `restrict`, so it can start only that. “Read now” and a nightly run; the newest read is offered as an update of the project and replaces nothing without asking. The server's host key is confirmed once and pinned.
    - _Alternative:_ the server sends its file itself by a timer, for networks where the container must not reach the cluster.
@@ -895,6 +899,8 @@ _Rules for all stages:_
 4. **History.** One read per day is kept (how long can be set). Shown are trends, such as wear and read errors of each SSD, GB written per day and the space of each storage, and what changed since a chosen day: findings, guests, versions.
    - _Done when:_ a backup job moved to another mode shows as fewer writes on that SSD.
 5. **Deploy: set up installed servers.** A “Deploy” page for a plan: which servers, then stage by stage the existing scripts over SSH, with their output live. Today the scripts ask questions in the terminal; they get a way to take the answers from the app, and the questions before erasing stay. It stops at the first error, keeps a log without secrets, and can go on later. The check against the plan ends each stage and ticks the steps.
+   - _Same scripts:_ the service starts exactly the scripts one can download, so every bug found here is fixed for the manual way too.
+   - _Test order:_ first ZFS replication again, as it is known to work and a failure then points to the connection; then Ceph.
    - _Done when:_ the virtual servers of item 1 become the planned cluster from the app, and an aborted run (connection lost, service restarted) goes on cleanly.
 6. **Deploy: install by itself.** The service answers the automated installer over HTTPS: the installer sends serial numbers and MAC addresses, and gets the answer file of the server assigned to them. An unknown server is only listed and gets no answer. One ISO for all servers, with the address and the certificate's fingerprint built in. After the installation each server reports back (webhook), including its SSH host keys, so they are known before the first connection. Network boot later.
    - _Needs:_ Proxmox VE 8.3 for the webhook and a hashed root password, 9.2 for a token on the webhook, 9.3 for a tagged management VLAN in the installer.
@@ -912,7 +918,7 @@ _Decisions (2026-12-20):_
 - (c) Secrets: the service needs the deploy key and, during the installation, root passwords. They are encrypted with a passphrase entered when a deployment starts, and deleted at the handover.
 - (d) One program, but a container in staging and another at the live cluster; the mode is fixed when it is installed.
 
-_Order:_ 1, then 2 and 3 as the first version worth using, then 4 or 5 as needed, 6 and 7 last. Item 5 does not start before item 1 is done.
+_Order (changed 2026-12-20):_ 1 with ZFS replication (done), 2, 3 (tested on the cluster from item 1), 5 (ZFS replication again, then Ceph), then 4, 6 and 7 as needed.
 
 ## Open ideas
 

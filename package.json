@@ -8,6 +8,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:service": "npm run build && vite build -c vite.service.config.ts",
+    "package:service": "npm run build:service && bash service/package.sh",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

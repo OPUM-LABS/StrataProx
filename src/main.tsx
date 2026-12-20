@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { hasService } from './lib/service.ts';
 // Fonts bundled with the app (v1.11 item 3): no request leaves it. Latin holds every letter
 // English and German use (ä, ö, ü, ß included).
 import '@fontsource/ibm-plex-sans/latin-400.css';
@@ -14,8 +15,9 @@ import './styles/index.css';
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element #root not found');
 
-// Offline support (PLAN.md v1.6 item 7): only the built app has a service worker.
-if (import.meta.env.PROD && 'serviceWorker' in navigator)
+// Offline support (PLAN.md v1.6 item 7): only the built app has a service worker, and not
+// behind a login, as its copy would open without one.
+if (import.meta.env.PROD && !hasService && 'serviceWorker' in navigator)
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {
       // Without it the app still works, just not offline.

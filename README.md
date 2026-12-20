@@ -6,7 +6,8 @@ warnings, a network/VLAN matrix, `/etc/network/interfaces` templates, and an imp
 
 Everything runs in your browser. No backend, no accounts: projects are stored in `localStorage` and
 can be exported/imported as JSON. After the first visit it also opens without a network (on site, in
-the server room) and can be installed as an app.
+the server room) and can be installed as an app. An optional
+[self-hosted edition](service/README.md) hands out the same app behind a login in your own network.
 
 > [!WARNING]
 > **StrataProx is under heavy development.** It comes without any warranty; use it at your own risk.
@@ -79,6 +80,7 @@ npm test           # run unit tests (Vitest)
 npm run lint       # ESLint
 npm run build      # type-check and build to dist/
 npm run preview    # serve the production build locally
+npm run package:service  # pack the self-hosted edition (service/README.md)
 ```
 
 ## Deploy to GitHub Pages
@@ -102,6 +104,7 @@ src/
              checklistGenerator, markdownExporter (M4–M7)
   components/ wizard, output dashboard, UI kit    (M3+)
   i18n/      typed EN/DE catalogs (see src/i18n/README.md)
+service/     the self-hosted edition: login, HTTPS, installer (v2.0)
 ```
 
 ## Disclaimer

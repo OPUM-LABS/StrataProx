@@ -1,0 +1,18 @@
+services:
+  strataprox:
+    build: .
+    image: strataprox
+    restart: unless-stopped
+    ports:
+      - '8443:8443'
+    environment:
+      # Names and addresses the browser uses, for the service's own certificate.
+      STRATAPROX_NAMES: ''
+    volumes:
+      - data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+
+volumes:
+  data:

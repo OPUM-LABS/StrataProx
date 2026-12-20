@@ -1,0 +1,74 @@
+import { createServer } from 'node:https';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readApp } from './app.ts';
+import { hasLogin, Login, resetLogin, setupCode } from './login.ts';
+import { createListener } from './server.ts';
+import { certificate } from './tls.ts';
+
+/**
+ * The self-hosted edition: `serve` (default), `setup-code` and `reset-login`.
+ * STRATAPROX_DATA (folder for the login and the certificate), STRATAPROX_PORT,
+ * STRATAPROX_NAMES (more names for its own certificate, separated by commas).
+ */
+
+const here = dirname(fileURLToPath(import.meta.url));
+const dataDir = process.env.STRATAPROX_DATA || '/var/lib/strataprox';
+const port = Number(process.env.STRATAPROX_PORT || 8443);
+const names = (process.env.STRATAPROX_NAMES ?? '')
+  .split(',')
+  .map((n) => n.trim())
+  .filter(Boolean);
+const log = (line: string) => console.log(line);
+
+function serve() {
+  const login = new Login(dataDir);
+  const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'));
+  let cert = certificate(dataDir, names);
+  const server = createServer(
+    { cert: cert.cert, key: cert.key },
+    createListener({ login, app, log }),
+  );
+  server.on('error', (e) => {
+    console.error(e.message);
+    process.exit(1);
+  });
+  server.listen(port, () => {
+    log(`StrataProx answers on port ${port} (HTTPS).`);
+    log(`${cert.own ? 'Own certificate' : 'Certificate'}, SHA-256 ${cert.fingerprint}`);
+    if (!login.exists) log(`No login yet. Setup code: ${setupCode(dataDir)}`);
+  });
+  // A renewed certificate is taken over without a restart.
+  setInterval(() => {
+    try {
+      const next = certificate(dataDir, names);
+      if (next.fingerprint === cert.fingerprint) return;
+      server.setSecureContext({ cert: next.cert, key: next.key });
+      cert = next;
+      log(`New certificate, SHA-256 ${cert.fingerprint}`);
+    } catch (e) {
+      log(`Certificate not renewed: ${(e as Error).message}`);
+    }
+  }, 24 * 3600_000).unref();
+  for (const signal of ['SIGINT', 'SIGTERM'] as const)
+    process.on(signal, () => {
+      server.close(() => process.exit(0));
+      server.closeAllConnections();
+    });
+}
+
+switch (process.argv[2] ?? 'serve') {
+  case 'serve':
+    serve();
+    break;
+  case 'setup-code':
+    if (hasLogin(dataDir)) log('The login is set up already. Forget it with “reset-login”.');
+    else log(setupCode(dataDir));
+    break;
+  case 'reset-login':
+    log(`Login and sessions are gone. New setup code: ${resetLogin(dataDir)}`);
+    break;
+  default:
+    console.error('Use: strataprox [serve | setup-code | reset-login]');
+    process.exit(2);
+}

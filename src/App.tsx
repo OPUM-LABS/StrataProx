@@ -29,6 +29,7 @@ import { StorageStep } from './components/wizard/StorageStep.tsx';
 import { UpsView } from './components/ups/UpsView.tsx';
 import { useRoute, type WizardStep } from './lib/hashNav.ts';
 import { usePrintMode } from './lib/printing.ts';
+import { useSignedOut } from './lib/service.ts';
 import { STORAGE_PREFIX } from './lib/appInfo.ts';
 import type { Sample } from './model/samples.ts';
 import type { ProjectData } from './model/schema.ts';
@@ -51,6 +52,7 @@ export default function App() {
   const t = useT();
   const [route, navigate] = useRoute();
   const printing = usePrintMode();
+  const signedOut = useSignedOut();
   const restoreError = useProject((s) => s.restoreError);
   const dismissRestoreError = useProject((s) => s.dismissRestoreError);
   const [importOutcome, setImportOutcome] = useState<ImportOutcome | null>(null);
@@ -165,6 +167,14 @@ export default function App() {
           )}
 
           <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-4 outline-none">
+            {signedOut && (
+              <Banner tone="warning" title={t.service.signedOut.title}>
+                <p>{t.service.signedOut.text}</p>
+                <Button className="mt-2" onClick={() => window.location.reload()}>
+                  {t.service.signedOut.again}
+                </Button>
+              </Banner>
+            )}
             {!disclaimerSeen && (
               <Banner tone="warning" title={t.app.disclaimer.title}>
                 <p>{t.app.disclaimer.data}</p>

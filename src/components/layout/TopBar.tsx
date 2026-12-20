@@ -1,4 +1,13 @@
-import { Boxes, FileText, GitCompareArrows, ListChecks, Moon, Sun, Wand2 } from 'lucide-react';
+import {
+  Boxes,
+  FileText,
+  GitCompareArrows,
+  ListChecks,
+  LogOut,
+  Moon,
+  Sun,
+  Wand2,
+} from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import {
   LOCALES,
@@ -13,6 +22,7 @@ import {
 import { APP_NAME } from '../../lib/appInfo.ts';
 import { downloadText } from '../../lib/download.ts';
 import { zodParser } from '../../lib/parsers.ts';
+import { hasService, signOut } from '../../lib/service.ts';
 import { useTheme } from '../../lib/theme.ts';
 import { parseProjectFile, projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { MetaSchema } from '../../model/schema.ts';
@@ -176,6 +186,14 @@ export function TopBar({
       ...text('reset', (m) => m.app.topBar.reset, 'delete empty leeren'),
       run: () => handleReset(),
     },
+    ...(hasService
+      ? [
+          {
+            ...text('sign-out', (m) => m.service.signOut, 'logout leave login'),
+            run: () => void signOut(),
+          },
+        ]
+      : []),
   ];
 
   const handleReset = () => {
@@ -294,6 +312,15 @@ export function TopBar({
             title={theme === 'dark' ? t.app.topBar.lightTheme : t.app.topBar.darkTheme}
             aria-label={t.app.topBar.toggleTheme}
           />
+          {hasService && (
+            <Button
+              variant="ghost"
+              icon={<LogOut className="h-4 w-4" />}
+              onClick={() => void signOut()}
+              title={t.service.signOut}
+              aria-label={t.service.signOut}
+            />
+          )}
         </div>
       </div>
       {changeName && (

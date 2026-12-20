@@ -7,3 +7,6 @@ export const APP_TAGLINE = 'Proxmox VE Infrastructure Planner & Deployment Assis
 
 /** Storage key prefix for everything StrataProx keeps in localStorage. */
 export const STORAGE_PREFIX = 'strataprox';
+
+/** Mark (a `<meta>` name) the self-hosted service puts in the page it hands out (v2.0). */
+export const SERVICE_MARK = 'strataprox-service';

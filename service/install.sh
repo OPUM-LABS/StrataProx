@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Installs or updates the StrataProx service in a Debian 13 container or VM. Run as root from
+# the unpacked package: bash install.sh. Login and certificate in /var/lib/strataprox stay.
+set -euo pipefail
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+TARGET=/opt/strataprox
+DATA=/var/lib/strataprox
+
+[ "$(id -u)" = 0 ] || { echo "Run this as root." >&2; exit 1; }
+[ -f "$HERE/strataprox.mjs" ] && [ -f "$HERE/app/index.html" ] ||
+  { echo "Run this from the unpacked package." >&2; exit 1; }
+if [ -d /etc/pve ]; then
+  echo "This is a Proxmox VE server. Install StrataProx in a container or VM of its own." >&2
+  exit 1
+fi
+
+missing=()
+command -v node >/dev/null || missing+=(nodejs)
+command -v openssl >/dev/null || missing+=(openssl)
+if [ "${#missing[@]}" -gt 0 ]; then
+  apt-get update -q
+  apt-get install -y -q --no-install-recommends "${missing[@]}"
+fi
+node -e 'const [a, b] = process.versions.node.split(".").map(Number);
+process.exit(a > 20 || (a === 20 && b >= 19) ? 0 : 1)' ||
+  { echo "Node.js 20.19 or newer is needed (Debian 13 has it), found $(node -v)." >&2; exit 1; }
+
+id strataprox >/dev/null 2>&1 ||
+  useradd --system --user-group --home-dir "$DATA" --shell /usr/sbin/nologin strataprox
+install -d -o strataprox -g strataprox -m 0700 "$DATA"
+
+rm -rf "$TARGET.new"
+install -d -m 0755 "$TARGET.new"
+cp -r "$HERE/app" "$HERE/strataprox.mjs" "$HERE/LICENSE" "$TARGET.new/"
+chown -R root:root "$TARGET.new"
+chmod -R u=rwX,go=rX "$TARGET.new"
+rm -rf "$TARGET"
+mv "$TARGET.new" "$TARGET"
+
+cat > /usr/local/bin/strataprox <<'EOF'
+#!/bin/sh
+# setup-code or reset-login, as the user of the service
+exec runuser -u strataprox -- /usr/bin/node /opt/strataprox/strataprox.mjs "${@:-setup-code}"
+EOF
+chmod 0755 /usr/local/bin/strataprox
+install -m 0644 "$HERE/strataprox.service" /etc/systemd/system/strataprox.service
+systemctl daemon-reload
+systemctl enable -q strataprox
+systemctl restart strataprox
+
+for _ in $(seq 20); do
+  [ -f "$DATA/login.json" ] || [ -f "$DATA/setup-code" ] && break
+  sleep 0.5
+done
+if ! systemctl is-active -q strataprox; then
+  echo "The service does not run:" >&2
+  journalctl -u strataprox -n 20 --no-pager >&2
+  exit 1
+fi
+
+echo
+echo "StrataProx runs. Open one of these addresses:"
+for ip in $(hostname -I); do
+  case "$ip" in *:*) ;; *) echo "  https://$ip:8443" ;; esac
+done
+for name in tls self-signed; do
+  if [ -f "$DATA/$name.crt" ]; then
+    echo "The browser warns about a certificate of its own. Compare its SHA-256 fingerprint:"
+    echo "  $(openssl x509 -in "$DATA/$name.crt" -noout -fingerprint -sha256 | cut -d= -f2)"
+    break
+  fi
+done
+[ -f "$DATA/login.json" ] || echo "Setup code: $(cat "$DATA/setup-code")"
