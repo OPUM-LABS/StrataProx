@@ -44,6 +44,12 @@ describe('the script on a server', () => {
   it('reads only services with a problem', () => {
     expect(r.value.services).toEqual([
       { name: 'nut-driver@ecoflow', state: 'restarting', restarts: 158748 },
+      {
+        name: 'nut-driver@MD5_ec52a46e729d0f293c5e1560e949cd29',
+        state: 'restarting',
+        restarts: 61,
+        about: 'ecoflow',
+      },
       { name: 'mnt-nas.mount', state: 'failed', restarts: 0 },
     ]);
     expect(raw).not.toContain('ssh.service');

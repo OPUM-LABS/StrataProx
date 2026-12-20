@@ -80,6 +80,24 @@ export function runCollectorSandbox(
       mkdirSync(join(root, `sys/block/${name}/device`), { recursive: true });
     }
     put('sys/block/zd0/queue/rotational', '0\n');
+    put('sys/block/sda/dev', '8:0\n');
+    put('sys/block/sdc/dev', '8:32\n');
+    put('sys/block/zd0/dev', '230:0\n');
+    put('sys/fs/cgroup/cgroup.controllers', 'cpu io memory\n');
+    // sdc is a hard disk, 253:1 a logical volume: both do not count.
+    const cgroup = (path: string, gb: number) =>
+      put(
+        `sys/fs/cgroup/${path}/io.stat`,
+        `253:1 rbytes=5 wbytes=${gb}000000000 rios=1 wios=1 dbytes=0 dios=0\n8:0 rbytes=5 wbytes=${gb}000000000 rios=1 wios=1 dbytes=0 dios=0\n8:32 rbytes=5 wbytes=7000000000 rios=1 wios=1 dbytes=0 dios=0\n`,
+      );
+    cgroup('system.slice', 560);
+    cgroup('system.slice/pvescheduler.service', 450);
+    cgroup('system.slice/systemd-journald.service', 100);
+    cgroup('system.slice/cron.service', 1);
+    cgroup('qemu.slice', 90);
+    cgroup('qemu.slice/100.scope', 60);
+    cgroup('lxc', 50);
+    cgroup('lxc/200', 50);
 
     // ---------------------------------------------------------------- /etc and /proc
     put('proc/meminfo', 'MemTotal:       131621720 kB\nMemFree:        120000000 kB\n');
@@ -150,7 +168,7 @@ export function runCollectorSandbox(
       'sys/bus/usb/devices/1-1/1-1:1.0/0003:03F0:0001.0001/report_descriptor',
       '\x05\x01\x09\x06',
     );
-    usb('1-2', { idVendor: '3746', bDeviceClass: '00', manufacturer: 'EcoFlow', product: 'EF-UPS-RIVER 3 Plus', serial: 'S3cret' }); // prettier-ignore
+    usb('1-2', { idVendor: '3746', bDeviceClass: '00', manufacturer: 'EcoFlow', product: 'EF-UPS-RIVER 3  Plus FW:1.2 .I USB FW:3 ', serial: 'S3cret' }); // prettier-ignore
     // An unknown maker: only its description tells that it is a UPS.
     usb('1-3', { idVendor: 'abcd', bDeviceClass: '00', manufacturer: 'Acme', product: 'Box "1"' });
     const descriptor = join(
@@ -159,6 +177,10 @@ export function runCollectorSandbox(
     );
     mkdirSync(dirname(descriptor), { recursive: true });
     writeFileSync(descriptor, Buffer.from([0x05, 0x84, 0x09, 0x04, 0xa1, 0x01]));
+    put(
+      'etc/nut/ups.conf',
+      'maxretry = 3\n\n[ecoflow]\n  driver = usbhid-ups\n  community = S3cret\n',
+    );
     put(
       'etc/nut/upsmon.conf',
       '# MONITOR old@localhost 1 u S3cret master\nMONITOR apc@localhost 1 upsadmin S3cret master\nMONITOR "ups1@10.0.0.5:3493" 1 admin "S3 cret" slave\nMONITOR $(id)@x 1 a S3cret slave\nSHUTDOWNCMD "/sbin/shutdown -h"\n',
@@ -298,6 +320,11 @@ SubState=running
 
 NRestarts=158748
 Id=nut-driver@ecoflow.service
+ActiveState=activating
+SubState=auto-restart
+
+NRestarts=61
+Id=nut-driver@MD5_ec52a46e729d0f293c5e1560e949cd29.service
 ActiveState=activating
 SubState=auto-restart
 

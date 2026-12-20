@@ -851,12 +851,15 @@ Clusters imported before have to be imported once more.
 1. ✅ **Findings as lists**: a rule returns what it is about as `items` (name, guest ID, note), and its text only explains. The app shows one per line below the text, five at first, with a link to the page of each guest; the Markdown export writes a nested list. The fingerprints stay the same, so accepted findings stay accepted.
 2. ✅ **Running or off**: the dot in the guest list is green for a guest that runs and a grey square for one that is off, as in Proxmox VE. Differences from the project have a sign of their own.
 
+**v1.46: what writes to an SSD** (2026-12-20): the search done by hand on a real server, where nightly backups turned out to be the largest writer.
+
+1. ✅ **Script**: bytes each service, VM and container wrote to each SSD since the last restart, from `io.stat` of the cgroups. Names and numbers only; less than 100 MB is left out.
+2. ✅ **Reading** ([`ssdWriters.ts`](src/engine/ssdWriters.ts)): the largest eight with at least 1 %, the others together. What the kernel assigns to nobody is shown as such; with ZFS that is probably most of it (not yet seen on a server with VMs on ZFS).
+3. ✅ **Shown** below each SSD in the wear table, open for those that wear out fast, with advice on backups and the log. `live.ssd-wear` names the main ones.
+4. ✅ **Names**: a NUT driver service named by a checksum says which UPS it is for; the firmware is cut from the names of APC's UPSs.
+
 ## Open ideas
 
-- **What writes to a worn SSD** (asked 2026-12-20, next): for SSDs that wear out fast, name the largest writers, so nobody has to search by hand.
-  - _Script:_ bytes written per service, VM and container since the last restart, from `io.stat` of the cgroups (`system.slice/*`, `qemu.slice/*`, `lxc/*`), by device.
-  - _App:_ the largest three to five next to the SSD in the wear table and in `live.ssd-wear`, each with what to do: backups (see `live.backup-copy`), the log (see `live.services`), a guest.
-  - _Known limits:_ in the real case about 30 % of the writes belonged to no cgroup, so the rest must be shown as such; ZFS writes from kernel threads and is likely not attributed at all (to check).
 - **UPSs for homelabs in the plan** (asked 2026-12-20; waits for the power failure test on the real server): power stations such as the EcoFlow River 3 Plus.
   - Debian 13 has NUT 2.8.1; the EcoFlow is supported from 2.8.3 on. On 2.8.1 it answered with `subdriver = "CyberPower.*"`, `vendorid = 3746`, `productid = ffff` and a udev rule for the group `nut`.
   - A higher level for the shutdown (40 % instead of 20 %): users report that such devices switch off at the discharge limit set in their app. Their `battery.runtime` is not reliable on 2.8.1.

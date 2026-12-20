@@ -180,6 +180,26 @@ export const storage: Translation<typeof en> = {
         ok: 'Gut',
         unknown: 'Sagt nichts',
       },
+      writers: {
+        title: 'Was darauf schreibt',
+        since: (days) =>
+          `Anteil an allem, was seit dem Start des Servers vor ${days} ${days === '1' ? 'Tag' : 'Tagen'} geschrieben wurde, und GB pro Tag.`,
+        vm: (name) => `VM ${name}`,
+        container: (name) => `Container ${name}`,
+        service: (name) => `Dienst ${name}`,
+        backup: 'geplante Backups und Replikation',
+        log: 'Systemlog des Servers',
+        user: 'von Hand gestartete Programme',
+        other: 'alles andere',
+        rest: 'nicht zuzuordnen',
+        perDay: (gb) => `${gb} GB`,
+        backupTip:
+          'Backups lesen normalerweise nur. Sie schreiben hier, wenn ein Container auf einem Storage ohne Snapshots liegt und darum zuerst ganz kopiert wird, oder wenn die Backups selbst auf dieser SSD liegen.',
+        logTip:
+          'So siehst du, welcher Dienst so viel loggt: `journalctl --since "1 hour ago" -o short | awk \'{print $5}\' | sort | uniq -c | sort -rn | head`',
+        restTip:
+          '„Nicht zuzuordnen“ ist, was der Kernel selbst schreibt, zum Beispiel für ZFS und das Dateisystem; es gehört zu keinem Dienst oder Gast.',
+      },
       hint: 'Die verbleibenden Jahre ergeben sich aus der Menge, die seit dem letzten Start des Servers pro Tag geschrieben wird, wenn er mindestens eine Woche her ist; sonst aus dem Schnitt über die Lebenszeit der SSD. Bei 100 % hat eine SSD die Lebensdauer erreicht, die der Hersteller angibt; sie kann weiterlaufen, aber verlass dich nicht darauf. SSDs hinter einem RAID-Controller, manche an einem USB-Adapter und virtuelle Disks sagen nichts.',
     },
     ssd: {

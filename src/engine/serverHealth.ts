@@ -38,10 +38,12 @@ export function readServices(v: Json, uptime: number | null): ServerService[] | 
       const restarts = Math.max(0, Math.trunc(Number(props.get('NRestarts')) || 0));
       const active = props.get('ActiveState');
       const starting = active === 'activating' || props.get('SubState') === 'auto-restart';
+      const about = (props.get('About') ?? '').slice(0, 128);
+      const more = about ? { about } : {};
       if (!name) return [];
-      if (active === 'failed') return [{ name, state: 'failed', restarts }];
+      if (active === 'failed') return [{ name, state: 'failed', restarts, ...more }];
       return (starting && restarts >= STUCK) || (restarts >= OFTEN && restarts / days >= 1)
-        ? [{ name, state: 'restarting', restarts }]
+        ? [{ name, state: 'restarting', restarts, ...more }]
         : [];
     })
     .slice(0, 100);
@@ -62,7 +64,11 @@ export function readUps(v: Json): ServerUps | undefined {
     usb: (Array.isArray(root.usb) ? root.usb : [])
       .map(rec)
       .map((u) => {
-        const [maker, product] = [text(u.maker), text(u.product)];
+        const maker = text(u.maker);
+        // APC adds its firmware: "Back-UPS ES 700G FW:871.O4 .I USB FW:O4".
+        const product = text(u.product)
+          .replace(/\s+FW:.*$/, '')
+          .replace(/\s+/g, ' ');
         return product.toLowerCase().startsWith(maker.toLowerCase())
           ? product
           : `${maker} ${product}`.trim();

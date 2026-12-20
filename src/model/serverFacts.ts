@@ -39,6 +39,16 @@ export const DiskWearSchema = z.object({
 });
 export type DiskWear = z.infer<typeof DiskWearSchema>;
 
+/** Who wrote to an SSD since the server's last restart (v1.46). */
+export const SsdWriterSchema = z.object({
+  kind: z.enum(['vm', 'container', 'backup', 'log', 'service', 'user', 'other']),
+  /** ID of a guest or name of a service; '' for the others. */
+  name: z.string().max(128),
+  /** Bytes. */
+  written: z.number().min(0),
+});
+export type SsdWriter = z.infer<typeof SsdWriterSchema>;
+
 export const ServerDiskSchema = z.object({
   name: z.string().max(64),
   sizeBytes: z.number().min(0),
@@ -50,6 +60,8 @@ export const ServerDiskSchema = z.object({
   used: z.boolean(),
   /** SSDs only (v1.40); null = it tells nothing, missing = not read. */
   wear: DiskWearSchema.nullable().optional(),
+  /** The largest first; missing = not read. */
+  writers: z.array(SsdWriterSchema).max(16).optional(),
 });
 export type ServerDisk = z.infer<typeof ServerDiskSchema>;
 
@@ -228,6 +240,8 @@ export const ServerFactsSchema = z.object({
         state: z.enum(['failed', 'restarting']),
         /** Since the server's last restart. */
         restarts: z.number().int().min(0),
+        /** The UPS a driver with a cryptic name is for (v1.46). */
+        about: text(128).optional(),
       }),
     )
     .max(100)

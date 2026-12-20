@@ -167,7 +167,16 @@ services() {
   local o
   o=$(run systemctl show --no-pager -p Id -p ActiveState -p SubState -p NRestarts '*.service' '*.mount') || true
   [ -n "$o" ] || { echo null; return; }
-  s "$(printf '%s\\n' "$o" | perl -00 -ne 'print if /^ActiveState=failed$/m || /^NRestarts=[1-9]/m')"
+  s "$(printf '%s\\n' "$o" | perl -MDigest::MD5=md5_hex -00 -ne '
+    BEGIN { # NUT names some driver services by the checksum of the UPS name.
+      if (open my $f, "<", shift @ARGV) {
+        local $/ = "\\n";
+        while (<$f>) { $ups{md5_hex("$1\\n")} = $1 if /^\\s*\\[([^\\]]+)\\]/ }
+      }
+    }
+    next unless /^ActiveState=failed$/m || /^NRestarts=[1-9]/m;
+    print "About=$ups{$1}\\n" if /^Id=nut-driver\\@MD5_([0-9a-f]{32})/m && $ups{$1};
+    print' "$ROOT/etc/nut/ups.conf")"
 }
 
 # UPSs on USB, and whether NUT or apcupsd hears from one. Of NUT's files only the names of the
@@ -208,6 +217,28 @@ ups() {
   else printf null; fi
   # CyberPower's own program
   printf ',"other":%s}' "$([ "$(run systemctl is-active pwrstatd)" = active ] && echo true || echo false)"
+}
+
+# Bytes that each service, VM and container wrote to each SSD since the last restart, as the
+# kernel counts them. A group holds its children too; less than 100 MB is left out.
+writers() {
+  [ -r "$SYS/fs/cgroup/cgroup.controllers" ] || { echo null; return; }
+  perl -MJSON::PP -e 'my $sys = shift; my (%disk, %out);
+    for my $d (glob "$sys/block/*") {
+      open my $r, "<", "$d/queue/rotational" or next;
+      next unless -e "$d/device" && (<$r> // "") =~ /^0/;
+      open my $v, "<", "$d/dev" or next;
+      chomp(my $id = <$v> // ""); (my $n = $d) =~ s{.*/}{}; $disk{$id} = $n;
+    }
+    for my $p (glob("$sys/fs/cgroup/*/io.stat"), glob("$sys/fs/cgroup/*/*/io.stat")) {
+      open my $f, "<", $p or next;
+      (my $g = $p) =~ s{^\\Q$sys\\E/fs/cgroup/|/io\\.stat$}{}g;
+      while (<$f>) {
+        my ($id, $n) = /^(\\d+:\\d+) .*?\\bwbytes=(\\d+)/ or next;
+        $out{$disk{$id}}{$g} = $n + 0 if $disk{$id} && $n >= 1e8;
+      }
+    }
+    print JSON::PP->new->utf8->canonical->encode(\\%out)' "$SYS" 2>/dev/null || echo null
 }
 
 # Pings to --peers: does each planned address answer at its MTU, unfragmented?
@@ -328,7 +359,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '},'
   printf '"storage":{'
   printf '"disks":%s,' "$(json lsblk -J -b -o NAME,PATH,SIZE,ROTA,TRAN,TYPE,MODEL,SERIAL,VENDOR,WWN,FSTYPE,MOUNTPOINT,RM,HCTL)"
-  printf '"smart":%s,' "$(smart)"
+  printf '"smart":%s,"writers":%s,' "$(smart)" "$(writers)"
   printf '"zpoolList":%s,"zpoolStatus":%s,' "$(text zpool list -H -p -o name,size,alloc,health)" "$(text zpool status)"
   printf '"vgs":%s,"pvs":%s,' "$(json vgs --reportformat json --units b)" "$(json pvs --reportformat json --units b)"
   printf '"storageCfg":%s,"pveStorage":%s,' "$(file /etc/pve/storage.cfg)" "$(json pvesh get /storage --output-format json)"

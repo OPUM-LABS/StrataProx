@@ -94,16 +94,18 @@ export const live: Translation<typeof en> = {
     errors: (n) => `${n} Lesefehler`,
     errorsDetail:
       'Bei einem Lesefehler konnte die SSD gespeicherte Daten nicht zurückgeben. Die Zahl gilt für ihre ganze Lebenszeit und sinkt nie. Backups prüfen, die neuste Firmware des Herstellers installieren und die SSD ersetzen, wenn die Zahl steigt; dieser Befund kommt dann auch nach dem Akzeptieren wieder.',
+    writers: (list) => `am meisten schreibt: ${list}`,
     left: (years, gbPerDay) =>
       `noch etwa ${years} ${years === '1' ? 'Jahr' : 'Jahre'}${gbPerDay ? ` mit ${gbPerDay} GB pro Tag wie zurzeit` : ', wenn es so weitergeht'}`,
     detail:
-      'Rechtzeitig Ersatz bestellen und eine SSD nach der anderen ersetzen. SSDs in einem Mirror erhalten dieselben Schreibvorgänge und sind darum oft gleichzeitig am Ende. Nutzt sich eine schnell ab, nach der Ursache suchen: Logs, Datenbanken oder ZFS und Ceph auf Consumer-SSDs.',
+      'Rechtzeitig Ersatz bestellen und eine SSD nach der anderen ersetzen. SSDs in einem Mirror erhalten dieselben Schreibvorgänge und sind darum oft gleichzeitig am Ende. Nutzt sich eine schnell ab, nach der Ursache suchen: Backups, Logs, Datenbanken oder ZFS und Ceph auf Consumer-SSDs. Der Schritt Speicher zeigt sie für jede SSD.',
   },
   'live.services': {
     label: 'Kein Dienst schlägt dauernd fehl',
     title: (n) =>
       n === 1 ? '1 Dienst schlägt dauernd fehl' : `${n} Dienste schlagen dauernd fehl`,
     failed: 'fehlgeschlagen',
+    driver: (ups) => `Treiber der USV „${ups}“`,
     restarts: (n) => `${n === 1 ? 'einmal' : `${n}-mal`} neu gestartet`,
     detail:
       'Was ein solcher Dienst tun soll, geschieht nicht, oft ohne dass es jemand merkt. Startet einer immer wieder neu, füllt er auch das Log und nutzt die SSD ab. `systemctl status <Name>` und `journalctl -u <Name> -n 30` auf dem Server nennen den Grund. Was nicht gebraucht wird, mit `systemctl disable --now <Name>` abschalten; `systemctl reset-failed` löscht alte Fehler. Danach die Server neu einlesen.',

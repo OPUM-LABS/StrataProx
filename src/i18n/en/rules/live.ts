@@ -93,15 +93,17 @@ export const live = {
     errors: (n: number) => (n === 1 ? '1 read error' : `${n} read errors`),
     errorsDetail:
       'A read error means that the SSD could not give back data it had stored. The count covers its whole life and never goes down. Check the backups, install the newest firmware from its maker, and replace it if the count goes up; this finding then comes back even if it was accepted.',
+    writers: (list: string) => `mostly written by ${list}`,
     left: (years: string, gbPerDay: string) =>
       `about ${years} ${years === '1' ? 'year' : 'years'} left ${gbPerDay ? `at ${gbPerDay} GB per day as now` : 'if it goes on like this'}`,
     detail:
-      'Order a replacement in time and replace one SSD after the other. SSDs in a mirror get the same writes, so both often wear out at the same time. If one wears out quickly, look for what writes so much: logs, databases, or ZFS and Ceph on consumer SSDs.',
+      'Order a replacement in time and replace one SSD after the other. SSDs in a mirror get the same writes, so both often wear out at the same time. If one wears out quickly, look for what writes so much: backups, logs, databases, or ZFS and Ceph on consumer SSDs. The Storage step shows it for each SSD.',
   },
   'live.services': {
     label: 'No service keeps failing',
     title: (n: number) => (n === 1 ? '1 service keeps failing' : `${n} services keep failing`),
     failed: 'failed',
+    driver: (ups: string) => `driver of the UPS “${ups}”`,
     restarts: (n: number) => (n === 1 ? 'restarted once' : `restarted ${n} times`),
     detail:
       'What such a service should do does not happen, often without anyone noticing. One that restarts over and over also fills the log and wears out the SSD. `systemctl status <name>` and `journalctl -u <name> -n 30` on the server say why. Turn off what is not needed with `systemctl disable --now <name>`; `systemctl reset-failed` clears old failures. Read the servers again afterwards.',

@@ -9,6 +9,7 @@ import type {
 } from '../model/serverFacts.ts';
 import { plausible, readWear, sinceBoot } from './measuredWear.ts';
 import { readServices, readUps } from './serverHealth.ts';
+import { readWriters } from './ssdWriters.ts';
 import { COLLECTOR_VERSION } from './collectorScript.ts';
 
 /**
@@ -112,7 +113,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const dmi = obj(system.dmi);
   const host = str(system.hostname);
   const fqdn = str(system.fqdn) || host;
-  const disks = readDisks(storage.disks, storage.smart, num(system.uptime));
+  const disks = readDisks(storage.disks, storage.smart, storage.writers, num(system.uptime));
   const memKb = /^MemTotal:\s+(\d+)\s*kB/m.exec(str(system.meminfo))?.[1];
   const cpuFlags = str(system.cpuFlags);
   const operations = obj(root.operations);
@@ -298,7 +299,7 @@ function block(v: Json): BlockDevice {
 const inUse = (d: BlockDevice): boolean =>
   d.fstype !== '' || d.mountpoint !== '' || d.children.length > 0;
 
-function readDisks(v: Json, smart: Json, uptime: number | null): ServerDisk[] {
+function readDisks(v: Json, smart: Json, writers: Json, uptime: number | null): ServerDisk[] {
   // Missing in files from before v1.40, null without smartctl.
   const wear = Array.isArray(smart)
     ? new Map(
@@ -310,7 +311,8 @@ function readDisks(v: Json, smart: Json, uptime: number | null): ServerDisk[] {
   return arr(obj(v).blockdevices)
     .map(block)
     .filter((d) => d.type === 'disk' && !flag(d.raw.rm))
-    .map((d) => ({
+    .map((d) => ({ d, by: readWriters(obj(writers)[d.name], wear?.get(d.name)?.recent ?? null) }))
+    .map(({ d, by }) => ({
       name: d.name,
       sizeBytes: num(d.raw.size) ?? 0,
       rotational: flag(d.raw.rota),
@@ -322,6 +324,7 @@ function readDisks(v: Json, smart: Json, uptime: number | null): ServerDisk[] {
       ...(wear && !flag(d.raw.rota) && wear.has(d.name)
         ? { wear: plausible(wear.get(d.name)!, inUse(d)) }
         : {}),
+      ...(by ? { writers: by } : {}),
     }))
     .sort((a, b) => natural(a.name, b.name));
 }

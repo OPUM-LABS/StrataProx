@@ -3,6 +3,7 @@ import { RAM_TIGHT } from '../computeSizing.ts';
 import type { LiveGuest, ServerFacts } from '../../model/serverFacts.ts';
 import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { measuredSsds, writesPerDay } from '../measuredWear.ts';
+import { mainWriters, writerShares } from '../ssdWriters.ts';
 import { hearsUps, upsProblem } from '../serverHealth.ts';
 import { DOCS, type Rule, type RuleContext, type RuleHit } from './types.ts';
 
@@ -322,12 +323,26 @@ export const liveRules: Rule[] = [
       const num = (n: number) => MESSAGES[locale].common.num(String(Math.round(n * 10) / 10));
       const items = hit.map(({ host, disk, wear, state, years }) => {
         const now = wear && writesPerDay(wear).now;
+        // An SSD with errors or a problem of its own does not suffer from the writes.
+        const writers = ['worn', 'soon', 'watch'].includes(state)
+          ? mainWriters(
+              writerShares(
+                disk,
+                host,
+                live!.servers,
+                MESSAGES[locale].storage.step.ssdWear.writers,
+              ),
+            )
+          : [];
         const notes = [
           state === 'failing' ? r.failing : '',
           wear?.used != null ? r.used(num(wear.used)) : '',
           wear?.errors ? r.errors(wear.errors) : '',
           (state === 'soon' || state === 'watch') && years !== null
             ? r.left(num(years), now === null ? '' : num(now / 1e9))
+            : '',
+          writers.length > 0
+            ? r.writers(writers.map((w) => `${w.label} ${Math.round(w.percent)} %`).join(', '))
             : '',
         ];
         return { name: `${host} ${disk.name}`, note: notes.filter(Boolean).join(', ') };
@@ -370,8 +385,9 @@ export const liveRules: Rule[] = [
         .sort((a, b) => b.restarts - a.restarts);
       if (hit.length === 0) return null;
       const r = t.live['live.services'];
-      const items = hit.map(({ host, name, state, restarts }) => {
+      const items = hit.map(({ host, name, state, restarts, about }) => {
         const notes = [
+          about ? r.driver(about) : '',
           state === 'failed' ? r.failed : '',
           restarts > 0 ? r.restarts(restarts) : '',
         ];

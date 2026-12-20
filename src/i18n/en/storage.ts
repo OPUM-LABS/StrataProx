@@ -177,6 +177,26 @@ export const storage = {
         ok: 'Good',
         unknown: 'Does not tell',
       },
+      writers: {
+        title: 'What writes to it',
+        since: (days: string) =>
+          `Share of all writes since the server started ${days} ${days === '1' ? 'day' : 'days'} ago, and GB per day.`,
+        vm: (name: string) => `VM ${name}`,
+        container: (name: string) => `container ${name}`,
+        service: (name: string) => `service ${name}`,
+        backup: 'scheduled backups and replication',
+        log: 'system log of the server',
+        user: 'programs started by hand',
+        other: 'everything else',
+        rest: 'cannot be assigned',
+        perDay: (gb: string) => `${gb} GB`,
+        backupTip:
+          'Backups normally only read. They write here when a container is on a storage without snapshots, as it is then copied whole first, or when the backups themselves are kept on this SSD.',
+        logTip:
+          'See which service logs so much: `journalctl --since "1 hour ago" -o short | awk \'{print $5}\' | sort | uniq -c | sort -rn | head`',
+        restTip:
+          '“Cannot be assigned” is what the kernel writes itself, for example for ZFS and the file system; it belongs to no service or guest.',
+      },
       hint: 'The years left follow from what is written per day since the server last started, if that is at least a week ago; otherwise from the average over the life of the SSD. At 100 % an SSD has reached the life its maker rates it for; it may go on, but do not count on it. SSDs behind a RAID controller, some behind a USB adapter and virtual disks do not tell.',
     },
     ssd: {
