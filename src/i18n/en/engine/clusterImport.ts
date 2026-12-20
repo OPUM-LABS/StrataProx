@@ -145,6 +145,9 @@ export const clusterImport = {
     `Proxmox Backup Server at ${server}, ${encrypted ? 'encrypted' : 'without encryption'}`,
   pbsByName: (server: string) => `The backup server is set by name (${server}). Enter its IP.`,
   morePbs: (ids: string) => `Several backup storages (${ids}); the plan holds one backup server.`,
+  pbsGuest: (guest: string) => `The backup server runs in this cluster, as the guest ${guest}.`,
+  pbsMaybeGuest: (guest: string) =>
+    `Going by its name, the guest ${guest} is the backup server, so the plan has it as a VM in this cluster. Change it if it runs elsewhere.`,
   pbsPlacement: 'Where the backup server runs: on its own hardware, as a VM or at another site.',
   vzdumpOnly: (ids: string) =>
     `Backups go to ${ids} without a backup server. The plan knows only Proxmox Backup Server and Veeam, so it says “no backup”.`,

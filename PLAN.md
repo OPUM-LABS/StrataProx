@@ -833,6 +833,8 @@ Clusters imported before have to be imported once more.
 2. ✅ **Reading** ([`measuredWear.ts`](src/engine/measuredWear.ts)): NVMe percentage, ATA endurance statistic, else the life attributes Proxmox VE looks for. WD's attribute 230 counts differently and is left out. Years left from wear and hours, from 5 % on. Zeros of a disk in use are not trusted (seen behind a USB adapter).
 3. ✅ **Table** in the storage step, the worst first, and the check `live.ssd-wear`: warning from 80 %, with less than a year left, with read errors or a reported problem; recommendation with less than three years left.
 
+**v1.41: the backup server as a VM** (2026-12-20): the import looks for the backup server among the guests, by address, host name or a name with “pbs”, “bkp” or “backup”, and plans it as a VM in the cluster. A match by name alone is listed as unclear.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

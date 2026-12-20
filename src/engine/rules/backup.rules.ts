@@ -1,3 +1,4 @@
+import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
 import { SHUTDOWN_MIN } from '../power.ts';
 import { isPrivateDomain, wideSources } from '../hardening.ts';
@@ -58,15 +59,22 @@ export const backupRules: Rule[] = [
     step: 'backup',
     field: 'backup.pbsPlacement',
     docs: DOCS.pbsOnPve,
-    evaluate: ({ config, d, t }) =>
-      d.usesPbs && config.backup.pbsPlacement === 'vm'
-        ? {
-            severity: 'warning',
-            title: t.backup['backup.pbs-in-cluster'].title,
-            detail: t.backup['backup.pbs-in-cluster'].detail,
-            inputs: { placement: 'vm', offsite: config.backup.offsiteCopy },
-          }
-        : null,
+    evaluate: ({ config, d, live, t }) => {
+      if (!d.usesPbs || config.backup.pbsPlacement !== 'vm') return null;
+      const found = live && backupServerGuest(live.guests, backupServersOf(live.servers));
+      const r = t.live['live.backup-server'];
+      const name = found && `${found.guest.name} (${found.guest.id})`;
+      return {
+        severity: 'warning',
+        title: t.backup['backup.pbs-in-cluster'].title,
+        detail: [
+          ...(name ? [found.sure ? r.is(name) : r.mayBe(name)] : []),
+          t.backup['backup.pbs-in-cluster'].detail,
+          ...(found?.guest.check?.backup ? [r.itself] : []),
+        ].join(' '),
+        inputs: { placement: 'vm', offsite: config.backup.offsiteCopy },
+      };
+    },
   },
   {
     id: 'backup.no-offsite',

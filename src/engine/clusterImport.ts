@@ -61,6 +61,7 @@ import {
 } from './clusterSetup.ts';
 import { UNREAD_RULES } from './rules/unread.ts';
 import type { Section } from './pveConfig.ts';
+import { backupServerGuest } from './backupServer.ts';
 import { adoptGuest, liveGuests } from './guestCompare.ts';
 import { inventoryNicGroups, nicSummary } from './inventory.ts';
 import { applyServer, hardwareOf } from './serverImport.ts';
@@ -237,6 +238,7 @@ class Importer {
       });
     }
     if (setup.servers.some((s) => s.switches > 0)) known.add('spof.single-switch');
+    if (config.backup.pbsPlacement === 'vm') known.add('backup.pbs-in-cluster');
     config.meta.unread = UNREAD_RULES.filter((id) => !known.has(id));
   }
 
@@ -1158,10 +1160,15 @@ class Importer {
         });
       if (servers.length > 1)
         this.add('unclear', 'backup', t.morePbs(servers.map((s) => s.id).join(', ')), to);
-      this.add('missing', 'backup', t.pbsPlacement, {
-        step: 'backup',
-        field: 'backup.pbsPlacement',
-      });
+      const placeTo = { step: 'backup', field: 'backup.pbsPlacement' } as const;
+      const live = liveGuests(this.project.servers, config.cluster.nodeCount);
+      const found = backupServerGuest(live?.guests ?? [], new Set([server, ip].filter(Boolean)));
+      if (found) {
+        backup.pbsPlacement = 'vm';
+        const name = `${found.guest.name} (${found.guest.id})`;
+        if (found.sure) this.add('found', 'backup', t.pbsGuest(name), placeTo);
+        else this.add('unclear', 'backup', t.pbsMaybeGuest(name), placeTo);
+      } else this.add('missing', 'backup', t.pbsPlacement, placeTo);
     } else {
       backup.solution = 'none';
       const where = [...new Set(jobs.map((j) => j.props.storage).filter(Boolean))].join(', ');

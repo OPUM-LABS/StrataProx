@@ -1,6 +1,7 @@
 import { MESSAGES } from '../../i18n/messages.ts';
 import { RAM_TIGHT } from '../computeSizing.ts';
 import type { LiveGuest, ServerFacts } from '../../model/serverFacts.ts';
+import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { measuredSsds } from '../measuredWear.ts';
 import { DOCS, type Rule, type RuleContext, type RuleHit } from './types.ts';
 
@@ -152,17 +153,13 @@ export const liveRules: Rule[] = [
     live: 'guests',
     docs: DOCS.pbsOnPve,
     evaluate: ({ config, live, t }) => {
-      const servers = new Set(live?.servers.flatMap((s) => s.setup?.backupServers ?? []));
+      const servers = backupServersOf(live?.servers ?? []);
       // Once the plan says that it is a VM, `backup.pbs-in-cluster` tells the same.
       if (!live || servers.size === 0 || config.backup.pbsPlacement === 'vm') return undefined;
-      const names = new Set([...servers].map((s) => s.split('.')[0]!.toLowerCase()));
-      const on = live.guests.filter((g) => g.running);
-      const sure = on.find(
-        (g) => g.check?.addresses?.some((ip) => servers.has(ip)) || names.has(g.name.toLowerCase()),
-      );
-      // Of a VM with DHCP only the name gives a hint.
-      const guest = sure ?? on.find((g) => /(^|[^a-z])(pbs|bkp|backup)([^a-z]|$)/i.test(g.name));
-      if (!guest) return on.some((g) => g.check?.addresses) ? null : undefined;
+      const found = backupServerGuest(live.guests, servers);
+      if (!found)
+        return live.guests.some((g) => g.running && g.check?.addresses) ? null : undefined;
+      const { guest, sure } = found;
       const r = t.live['live.backup-server'];
       const name = `${guest.name} (${guest.id})`;
       return {
@@ -173,7 +170,7 @@ export const liveRules: Rule[] = [
           r.detail,
           ...(guest.check?.backup ? [r.itself] : []),
         ].join(' '),
-        inputs: { guest: guest.id, sure: Boolean(sure) },
+        inputs: { guest: guest.id, sure },
       };
     },
   },

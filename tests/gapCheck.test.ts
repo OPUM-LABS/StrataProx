@@ -134,6 +134,12 @@ describe('gaps on a running cluster', () => {
         s.guests[1].name = name;
         if (ip) config('ip=10.0.100.21/24', `ip=${ip}/24`)(s);
       };
+    // The import plans it as a VM; here the plan says something else.
+    const hit = (id: string, change: (s: Raw) => void) => {
+      const p = project(change);
+      p.config.backup.pbsPlacement = 'dedicated';
+      return check(p).findings.find((f) => f.ruleId === id);
+    };
     const sure = hit('live.backup-server', named('gpu', '192.168.10.60'));
     expect(sure?.severity).toBe('warning');
     expect(sure?.detail).toMatch(/^It is the guest gpu \(101\)\. .*backs itself up/);
@@ -143,8 +149,10 @@ describe('gaps on a running cluster', () => {
     expect(hit('live.backup-server', named('backups3d'))).toBeUndefined();
     // Once the plan says so, the other check tells it.
     const p = project(named('my-bkp'));
-    p.config.backup.pbsPlacement = 'vm';
+    expect(p.config.backup.pbsPlacement).toBe('vm');
     expect(check(p).findings.map((f) => f.ruleId)).not.toContain('live.backup-server');
+    const planned = check(p).findings.find((f) => f.ruleId === 'backup.pbs-in-cluster');
+    expect(planned?.detail).toMatch(/^The name of my-bkp \(101\) suggests it\. .*backs itself up/);
   });
 
   it('finds old copies, and warns when one starts by itself', () => {

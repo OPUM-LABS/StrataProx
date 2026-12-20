@@ -140,6 +140,9 @@ export const clusterImport: Translation<typeof en> = {
   pbsByName: (server) =>
     `Der Backup-Server ist mit Namen eingetragen (${server}). Die IP-Adresse eintragen.`,
   morePbs: (ids) => `Mehrere Backup-Storages (${ids}); der Plan kennt einen Backup-Server.`,
+  pbsGuest: (guest) => `Der Backup-Server läuft in diesem Cluster, als Gast ${guest}.`,
+  pbsMaybeGuest: (guest) =>
+    `Dem Namen nach ist der Gast ${guest} der Backup-Server, deshalb steht er im Plan als VM in diesem Cluster. Ändern, falls er anderswo läuft.`,
   pbsPlacement:
     'Wo der Backup-Server läuft: auf eigener Hardware, als VM oder an einem anderen Standort.',
   vzdumpOnly: (ids) =>

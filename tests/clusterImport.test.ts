@@ -23,6 +23,27 @@ const of = (lines: ImportLine[], state: ImportLine['state']) =>
   lines.filter((l) => l.state === state).map((l) => l.text);
 
 describe('import of a running cluster', () => {
+  it('plans the backup server as a VM when it is one of the guests', () => {
+    const named = (name: string, ip?: string) =>
+      run(
+        fakeCluster((s) => {
+          s.guests[1].name = name;
+          if (ip) s.guestConfigs = s.guestConfigs.replace('ip=10.0.100.21/24', `ip=${ip}/24`);
+        }),
+      );
+    const place = (r: ReturnType<typeof run>) => r.config.backup.pbsPlacement;
+    const sure = named('gpu', '192.168.10.60');
+    expect(place(sure)).toBe('vm');
+    expect(of(sure.lines, 'found').join()).toContain('as the guest gpu (101)');
+    expect(sure.config.meta.unread).not.toContain('backup.pbs-in-cluster');
+    const guess = named('my-bkp');
+    expect(place(guess)).toBe('vm');
+    expect(of(guess.lines, 'unclear').join()).toContain('the guest my-bkp (101) is the backup');
+    const none = run(fakeCluster());
+    expect(place(none)).toBe('dedicated');
+    expect(of(none.lines, 'missing').join()).toContain('Where the backup server runs');
+  });
+
   it('takes over servers, names, addresses and options', () => {
     const { config, project } = run(fakeCluster());
     expect(config.meta).toMatchObject({ name: 'prod', mode: 'existing', running: true });
