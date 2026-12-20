@@ -11,6 +11,14 @@ const sev = (c: Config, id: string): Severity | undefined =>
 type Case = [string, Config, string, Severity | undefined];
 
 const cases: Case[] = [
+  // --- version ---
+  [
+    'A new plan on PVE 8',
+    { ...cleanConfig(nodes(3)), meta: { ...cleanConfig(nodes(3)).meta, pveVersion: 8 } },
+    'cluster.pve-eol',
+    'warning',
+  ],
+  ['A new plan on PVE 9', cleanConfig(nodes(3)), 'cluster.pve-eol', undefined],
   // --- quorum ---
   [
     'HA on standalone',

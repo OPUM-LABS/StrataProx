@@ -4,6 +4,12 @@
  * Backticks mark inline code (rendered by InlineCode) and must be kept in translations.
  */
 export const cluster = {
+  'cluster.pve-eol': {
+    label: 'The plan uses a supported version',
+    title: 'Proxmox VE 8 is out of support',
+    detail:
+      'It gets no more updates since August 2026, security fixes included. Plan new servers with Proxmox VE 9.',
+  },
   'quorum.site-loss': {
     label: 'The cluster survives losing a room',
     titleBoth: 'Losing either room stops the cluster',

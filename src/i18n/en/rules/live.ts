@@ -129,6 +129,15 @@ export const live = {
     detail: (some: string) =>
       `There is a UPS on ${some}, but none is set up on these servers. If they get their power from the same one, they go off hard when the battery is empty: install NUT there too and let it ask the server with the UPS. Accept this if they have no UPS.`,
   },
+  'live.pve-eol': {
+    label: 'Proxmox VE is still supported',
+    title: (n: number) =>
+      n === 1
+        ? '1 server runs Proxmox VE 8, which is out of support'
+        : `${n} servers run Proxmox VE 8, which is out of support`,
+    detail:
+      'Proxmox VE 8 gets no more updates since August 2026, security fixes included. Upgrade to Proxmox VE 9: first to the latest 8.4, then follow the upgrade guide and run `pve8to9 --full` on every server.',
+  },
   'live.versions': {
     label: 'All servers have the same version',
     title: 'The servers have different versions',

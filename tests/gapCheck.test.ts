@@ -35,7 +35,20 @@ describe('gaps on a running cluster', () => {
   it('finds none on a cluster without any, and says so', () => {
     const { findings, passed } = check();
     expect(findings.filter((f) => f.live).map((f) => f.ruleId)).toEqual([]);
-    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(18);
+    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(19);
+  });
+
+  it('finds servers on Proxmox VE 8, which is out of support', () => {
+    const p = project();
+    const servers = Object.values(p.servers);
+    servers[0]!.pveVersion = '8.4.14';
+    const f = check(p).findings.find((x) => x.ruleId === 'live.pve-eol');
+    expect(f?.severity).toBe('critical');
+    expect(f?.title).toBe('1 server runs Proxmox VE 8, which is out of support');
+    expect(named(f)).toBe(`${servers[0]!.host} (8.4.14)`);
+    // The plan's own rule leaves an imported cluster to this one.
+    p.config.meta.pveVersion = 8;
+    expect(check(p).findings.some((x) => x.ruleId === 'cluster.pve-eol')).toBe(false);
   });
 
   it.each([

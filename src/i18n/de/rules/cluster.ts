@@ -2,6 +2,12 @@ import type { cluster as en } from '../../en/rules/cluster.ts';
 import type { Translation } from '../../types.ts';
 
 export const cluster: Translation<typeof en> = {
+  'cluster.pve-eol': {
+    label: 'Der Plan nutzt eine unterstützte Version',
+    title: 'Proxmox VE 8 wird nicht mehr unterstützt',
+    detail:
+      'Es bekommt seit August 2026 keine Updates mehr, auch keine Sicherheitskorrekturen. Neue Server mit Proxmox VE 9 planen.',
+  },
   'quorum.site-loss': {
     label: 'Der Cluster übersteht den Verlust eines Raums',
     titleBoth: 'Der Verlust jedes Raums stoppt den Cluster',

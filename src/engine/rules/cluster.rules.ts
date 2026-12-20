@@ -21,6 +21,22 @@ import { DOCS, type Rule } from './types.ts';
 
 export const clusterRules: Rule[] = [
   {
+    // An imported cluster on it gets live.pve-eol, with its servers.
+    id: 'cluster.pve-eol',
+    category: 'operations',
+    step: 'cluster',
+    docs: DOCS.pveSupport,
+    evaluate: ({ config, t }) =>
+      config.meta.pveVersion === 8 && !config.meta.running
+        ? {
+            severity: 'warning',
+            title: t.cluster['cluster.pve-eol'].title,
+            detail: t.cluster['cluster.pve-eol'].detail,
+            inputs: { version: 8 },
+          }
+        : null,
+  },
+  {
     id: 'quorum.site-loss',
     category: 'quorum',
     step: 'cluster',

@@ -130,6 +130,15 @@ export const live: Translation<typeof en> = {
     detail: (some) =>
       `Eine USV gibt es auf ${some}, aber auf diesen Servern ist keine eingerichtet. Hängen sie an derselben, gehen sie hart aus, sobald die Batterie leer ist: NUT auch dort installieren und den Server mit der USV abfragen lassen. Akzeptieren, falls sie keine USV haben.`,
   },
+  'live.pve-eol': {
+    label: 'Proxmox VE wird noch unterstützt',
+    title: (n) =>
+      n === 1
+        ? '1 Server läuft mit Proxmox VE 8, das nicht mehr unterstützt wird'
+        : `${n} Server laufen mit Proxmox VE 8, das nicht mehr unterstützt wird`,
+    detail:
+      'Proxmox VE 8 bekommt seit August 2026 keine Updates mehr, auch keine Sicherheitskorrekturen. Auf Proxmox VE 9 aktualisieren: zuerst auf das neueste 8.4, dann nach der Upgrade-Anleitung, mit `pve8to9 --full` auf jedem Server.',
+  },
   'live.versions': {
     label: 'Alle Server haben dieselbe Version',
     title: 'Die Server haben verschiedene Versionen',

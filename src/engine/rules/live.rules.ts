@@ -465,6 +465,27 @@ export const liveRules: Rule[] = [
     },
   },
   {
+    id: 'live.pve-eol',
+    category: 'operations',
+    step: 'servers',
+    live: 'servers',
+    docs: DOCS.pveSupport,
+    evaluate: ({ live, t }) => {
+      const read = live?.servers.filter((s) => s.pveVersion) ?? [];
+      if (read.length === 0) return undefined;
+      // Proxmox VE 8 gets no updates since August 2026.
+      const old = read.filter((s) => /^[1-8]\./.test(s.pveVersion));
+      if (old.length === 0) return null;
+      return {
+        severity: 'critical',
+        title: t.live['live.pve-eol'].title(old.length),
+        detail: t.live['live.pve-eol'].detail,
+        items: old.map((s) => ({ name: s.host, note: s.pveVersion })),
+        inputs: { servers: old.map((s) => s.host).join(',') },
+      };
+    },
+  },
+  {
     id: 'live.versions',
     category: 'operations',
     step: 'servers',
