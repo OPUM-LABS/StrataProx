@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { execFileSync } from 'node:child_process';
+import { X509Certificate } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { disksToRead, plannedOsds, renderClusterScript } from '../src/engine/clusterScript.ts';
 import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
@@ -278,6 +279,30 @@ describe('cluster script: joins, storage, backup and security', SCRIPT_TEST, () 
       'pve2: pvecm add 10.10.10.11 --link0 10.10.20.12 --link1 10.10.21.12',
     );
     expect(box.log()).toContain('pve1: pveceph mon create');
+  });
+
+  it('shows the fingerprint a joining server asks to confirm', () => {
+    const pem = execFileSync(
+      'openssl',
+      ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', '/dev/null', '-subj', '/CN=x'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+    const shown = new X509Certificate(pem).fingerprint256;
+    box = clusterSandbox(script(sample('ceph-3-node')));
+    box.put('etc/pve/local/pve-ssl.pem', pem);
+    const line = `pve1 has this fingerprint. Only answer “yes” if the joining server shows the same one: ${shown}`;
+    expect(box.run([]).out).toContain(line);
+    const { out } = box.run(['--apply'], YES);
+    expect(out.indexOf(line)).toBeGreaterThan(-1);
+    expect(out.indexOf(line)).toBeLessThan(out.indexOf('pvecm add'));
+    expect(box.run(['--apply'], YES).out).not.toContain(line);
+  });
+
+  it('names only the planned work in the final note', () => {
+    const note = (id: string) => /Still by hand[^\n]*/.exec(script(sample(id)))![0];
+    expect(note('ceph-3-node')).not.toMatch(/SAN|replication/);
+    expect(note('zfs-3-node')).toContain('replication jobs');
+    expect(note('zfs-3-node')).not.toContain('SAN');
   });
 
   it('stops with the join command of a server whose join was declined', () => {

@@ -50,7 +50,7 @@
               "id": "vnet100",
               "alias": "VMs",
               "tag": 100,
-              "subnet": "10.10.100.0/24",
+              "subnet": "172.30.95.0/24",
               "gateway": "",
               "snat": false
             }

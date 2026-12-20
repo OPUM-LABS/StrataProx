@@ -66,6 +66,8 @@ export const clusterScript: Translation<typeof en> = {
             : `${id}: ${name} (leer = später):`,
   },
   msg: {
+    fingerprint:
+      '%s hat diesen Fingerabdruck. Nur mit „yes“ antworten, wenn der beitretende Server denselben zeigt: %s',
     askJoin:
       '%s jetzt dem Cluster beitreten lassen? Es fragt nach dem root-Passwort von %s, dann von %s.',
     qdeviceExists: '= Ein QDevice ist eingerichtet.',
@@ -140,7 +142,7 @@ export const clusterScript: Translation<typeof en> = {
       '! Keine Admin-Namen im Plan (Schritt Backup, „Admin-Zugriff“): die Benutzer von Hand anlegen.',
     later: 'Noch von dir zu tun:',
     done: 'Fertig. Die passenden Schritte im StrataProx-Plan abhaken.',
-    manual:
-      'Weiterhin von Hand (siehe Plan): HA-Ressourcen und Replikationsjobs für deine VMs, gemeinsamer Blockspeicher (SAN), der zweite Faktor und das Einschalten der Firewall (Etappe Betreiben).',
+    manual: (replication, san) =>
+      `Weiterhin von Hand (siehe Plan): HA-Ressourcen${replication ? ' und Replikationsjobs' : ''} für deine VMs, ${san ? 'der gemeinsame Blockspeicher (SAN), ' : ''}der zweite Faktor und das Einschalten der Firewall (Etappe Betreiben).`,
   },
 };

@@ -1899,8 +1899,16 @@ join_command() {
     pve2) echo 'pvecm add 10.10.10.11 --link0 10.10.20.12 --link1 10.10.21.12' ;;
   esac
 }
+# What a joining server shows and asks to confirm.
+show_fingerprint() {
+  local f="\${STRATAPROX_ROOT:-}/etc/pve/local/pveproxy-ssl.pem" fpr
+  [ -e "$f" ] || f="\${STRATAPROX_ROOT:-}/etc/pve/local/pve-ssl.pem"
+  fpr="$(openssl x509 -noout -fingerprint -sha256 -in "$f" 2>/dev/null)" || return 0
+  msg '%s has this fingerprint. Only answer “yes” if the joining server shows the same one: %s' "$FIRST" "\${fpr#*=}"
+}
 LEFT=()
 for n in \${MISSING[@]+"\${MISSING[@]}"}; do
+  if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi
   if [ "$APPLY" -eq 1 ] && confirm 'Let %s join the cluster now? It asks for the root password of %s, then of %s.' "$n" "$n" "$FIRST"; then
     read -r -a JOIN <<<"$(join_command "$n")"
     if run "$n" "\${JOIN[@]}"; then
@@ -1917,6 +1925,7 @@ if [ "\${#LEFT[@]}" -gt 0 ]; then
   for n in "\${LEFT[@]}"; do
     msg '  on %s: %s' "$n" "$(join_command "$n")"
   done
+  show_fingerprint
   msg 'Then run this script again: it continues with the rest.'
   exit 0
 fi
@@ -2170,7 +2179,7 @@ elif [ "$APPLY" -eq 1 ]; then
 else
   msg 'Dry run: nothing is written. Run again with --apply to make the changes.'
 fi
-msg 'Still by hand (see the plan): HA resources and replication jobs for your VMs, shared block storage (SAN), the second factor, and switching the firewall on (Operate stage).'
+msg 'Still by hand (see the plan): HA resources and replication jobs for your VMs, the second factor, and switching the firewall on (Operate stage).'
 \`\`\`
 
 - [ ] **1. Create the cluster on pve1** (script) — Create it before any guests exist on the joining nodes — a node with guests cannot join.
@@ -5053,8 +5062,16 @@ join_command() {
     pve3) echo 'pvecm add 10.10.10.11 --link0 10.10.20.13 --link1 10.10.21.13' ;;
   esac
 }
+# What a joining server shows and asks to confirm.
+show_fingerprint() {
+  local f="\${STRATAPROX_ROOT:-}/etc/pve/local/pveproxy-ssl.pem" fpr
+  [ -e "$f" ] || f="\${STRATAPROX_ROOT:-}/etc/pve/local/pve-ssl.pem"
+  fpr="$(openssl x509 -noout -fingerprint -sha256 -in "$f" 2>/dev/null)" || return 0
+  msg '%s has this fingerprint. Only answer “yes” if the joining server shows the same one: %s' "$FIRST" "\${fpr#*=}"
+}
 LEFT=()
 for n in \${MISSING[@]+"\${MISSING[@]}"}; do
+  if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi
   if [ "$APPLY" -eq 1 ] && confirm 'Let %s join the cluster now? It asks for the root password of %s, then of %s.' "$n" "$n" "$FIRST"; then
     read -r -a JOIN <<<"$(join_command "$n")"
     if run "$n" "\${JOIN[@]}"; then
@@ -5071,6 +5088,7 @@ if [ "\${#LEFT[@]}" -gt 0 ]; then
   for n in "\${LEFT[@]}"; do
     msg '  on %s: %s' "$n" "$(join_command "$n")"
   done
+  show_fingerprint
   msg 'Then run this script again: it continues with the rest.'
   exit 0
 fi
@@ -5346,7 +5364,7 @@ elif [ "$APPLY" -eq 1 ]; then
 else
   msg 'Dry run: nothing is written. Run again with --apply to make the changes.'
 fi
-msg 'Still by hand (see the plan): HA resources and replication jobs for your VMs, shared block storage (SAN), the second factor, and switching the firewall on (Operate stage).'
+msg 'Still by hand (see the plan): HA resources for your VMs, the second factor, and switching the firewall on (Operate stage).'
 \`\`\`
 
 - [ ] **1. Create the cluster on pve1** (script) — Create it before any guests exist on the joining nodes — a node with guests cannot join.
@@ -8186,8 +8204,16 @@ join_command() {
     pve3) echo 'pvecm add 10.10.10.11 --link0 10.10.20.13 --link1 10.10.21.13' ;;
   esac
 }
+# What a joining server shows and asks to confirm.
+show_fingerprint() {
+  local f="\${STRATAPROX_ROOT:-}/etc/pve/local/pveproxy-ssl.pem" fpr
+  [ -e "$f" ] || f="\${STRATAPROX_ROOT:-}/etc/pve/local/pve-ssl.pem"
+  fpr="$(openssl x509 -noout -fingerprint -sha256 -in "$f" 2>/dev/null)" || return 0
+  msg '%s has this fingerprint. Only answer “yes” if the joining server shows the same one: %s' "$FIRST" "\${fpr#*=}"
+}
 LEFT=()
 for n in \${MISSING[@]+"\${MISSING[@]}"}; do
+  if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi
   if [ "$APPLY" -eq 1 ] && confirm 'Let %s join the cluster now? It asks for the root password of %s, then of %s.' "$n" "$n" "$FIRST"; then
     read -r -a JOIN <<<"$(join_command "$n")"
     if run "$n" "\${JOIN[@]}"; then
@@ -8204,6 +8230,7 @@ if [ "\${#LEFT[@]}" -gt 0 ]; then
   for n in "\${LEFT[@]}"; do
     msg '  on %s: %s' "$n" "$(join_command "$n")"
   done
+  show_fingerprint
   msg 'Then run this script again: it continues with the rest.'
   exit 0
 fi
@@ -8479,7 +8506,7 @@ elif [ "$APPLY" -eq 1 ]; then
 else
   msg 'Dry run: nothing is written. Run again with --apply to make the changes.'
 fi
-msg 'Still by hand (see the plan): HA resources and replication jobs for your VMs, shared block storage (SAN), the second factor, and switching the firewall on (Operate stage).'
+msg 'Still by hand (see the plan): HA resources for your VMs, the second factor, and switching the firewall on (Operate stage).'
 \`\`\`
 
 - [ ] **1. Create the cluster on pve1** (script) — Create it before any guests exist on the joining nodes — a node with guests cannot join.
@@ -11399,8 +11426,16 @@ join_command() {
     pve3) echo 'pvecm add 10.10.10.11 --link0 10.10.20.13 --link1 10.10.21.13' ;;
   esac
 }
+# What a joining server shows and asks to confirm.
+show_fingerprint() {
+  local f="\${STRATAPROX_ROOT:-}/etc/pve/local/pveproxy-ssl.pem" fpr
+  [ -e "$f" ] || f="\${STRATAPROX_ROOT:-}/etc/pve/local/pve-ssl.pem"
+  fpr="$(openssl x509 -noout -fingerprint -sha256 -in "$f" 2>/dev/null)" || return 0
+  msg '%s has this fingerprint. Only answer “yes” if the joining server shows the same one: %s' "$FIRST" "\${fpr#*=}"
+}
 LEFT=()
 for n in \${MISSING[@]+"\${MISSING[@]}"}; do
+  if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi
   if [ "$APPLY" -eq 1 ] && confirm 'Let %s join the cluster now? It asks for the root password of %s, then of %s.' "$n" "$n" "$FIRST"; then
     read -r -a JOIN <<<"$(join_command "$n")"
     if run "$n" "\${JOIN[@]}"; then
@@ -11417,6 +11452,7 @@ if [ "\${#LEFT[@]}" -gt 0 ]; then
   for n in "\${LEFT[@]}"; do
     msg '  on %s: %s' "$n" "$(join_command "$n")"
   done
+  show_fingerprint
   msg 'Then run this script again: it continues with the rest.'
   exit 0
 fi
@@ -11630,7 +11666,7 @@ elif [ "$APPLY" -eq 1 ]; then
 else
   msg 'Dry run: nothing is written. Run again with --apply to make the changes.'
 fi
-msg 'Still by hand (see the plan): HA resources and replication jobs for your VMs, shared block storage (SAN), the second factor, and switching the firewall on (Operate stage).'
+msg 'Still by hand (see the plan): HA resources for your VMs, the second factor, and switching the firewall on (Operate stage).'
 \`\`\`
 
 - [ ] **1. Create the cluster on pve1** (script) — Create it before any guests exist on the joining nodes — a node with guests cannot join.
@@ -14393,8 +14429,16 @@ join_command() {
     pve3) echo 'pvecm add 10.10.10.11 --link0 10.10.20.13 --link1 10.10.21.13' ;;
   esac
 }
+# What a joining server shows and asks to confirm.
+show_fingerprint() {
+  local f="\${STRATAPROX_ROOT:-}/etc/pve/local/pveproxy-ssl.pem" fpr
+  [ -e "$f" ] || f="\${STRATAPROX_ROOT:-}/etc/pve/local/pve-ssl.pem"
+  fpr="$(openssl x509 -noout -fingerprint -sha256 -in "$f" 2>/dev/null)" || return 0
+  msg '%s has this fingerprint. Only answer “yes” if the joining server shows the same one: %s' "$FIRST" "\${fpr#*=}"
+}
 LEFT=()
 for n in \${MISSING[@]+"\${MISSING[@]}"}; do
+  if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi
   if [ "$APPLY" -eq 1 ] && confirm 'Let %s join the cluster now? It asks for the root password of %s, then of %s.' "$n" "$n" "$FIRST"; then
     read -r -a JOIN <<<"$(join_command "$n")"
     if run "$n" "\${JOIN[@]}"; then
@@ -14411,6 +14455,7 @@ if [ "\${#LEFT[@]}" -gt 0 ]; then
   for n in "\${LEFT[@]}"; do
     msg '  on %s: %s' "$n" "$(join_command "$n")"
   done
+  show_fingerprint
   msg 'Then run this script again: it continues with the rest.'
   exit 0
 fi
@@ -14654,7 +14699,7 @@ elif [ "$APPLY" -eq 1 ]; then
 else
   msg 'Dry run: nothing is written. Run again with --apply to make the changes.'
 fi
-msg 'Still by hand (see the plan): HA resources and replication jobs for your VMs, shared block storage (SAN), the second factor, and switching the firewall on (Operate stage).'
+msg 'Still by hand (see the plan): HA resources and replication jobs for your VMs, the second factor, and switching the firewall on (Operate stage).'
 \`\`\`
 
 - [ ] **1. Create the cluster on pve1** (script) — Create it before any guests exist on the joining nodes — a node with guests cannot join.
@@ -18283,8 +18328,16 @@ join_command() {
     pve4) echo 'pvecm add 10.10.10.11 --link0 10.10.20.14 --link1 10.10.21.14' ;;
   esac
 }
+# What a joining server shows and asks to confirm.
+show_fingerprint() {
+  local f="\${STRATAPROX_ROOT:-}/etc/pve/local/pveproxy-ssl.pem" fpr
+  [ -e "$f" ] || f="\${STRATAPROX_ROOT:-}/etc/pve/local/pve-ssl.pem"
+  fpr="$(openssl x509 -noout -fingerprint -sha256 -in "$f" 2>/dev/null)" || return 0
+  msg '%s has this fingerprint. Only answer “yes” if the joining server shows the same one: %s' "$FIRST" "\${fpr#*=}"
+}
 LEFT=()
 for n in \${MISSING[@]+"\${MISSING[@]}"}; do
+  if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi
   if [ "$APPLY" -eq 1 ] && confirm 'Let %s join the cluster now? It asks for the root password of %s, then of %s.' "$n" "$n" "$FIRST"; then
     read -r -a JOIN <<<"$(join_command "$n")"
     if run "$n" "\${JOIN[@]}"; then
@@ -18301,6 +18354,7 @@ if [ "\${#LEFT[@]}" -gt 0 ]; then
   for n in "\${LEFT[@]}"; do
     msg '  on %s: %s' "$n" "$(join_command "$n")"
   done
+  show_fingerprint
   msg 'Then run this script again: it continues with the rest.'
   exit 0
 fi
@@ -18543,7 +18597,7 @@ elif [ "$APPLY" -eq 1 ]; then
 else
   msg 'Dry run: nothing is written. Run again with --apply to make the changes.'
 fi
-msg 'Still by hand (see the plan): HA resources and replication jobs for your VMs, shared block storage (SAN), the second factor, and switching the firewall on (Operate stage).'
+msg 'Still by hand (see the plan): HA resources for your VMs, the shared block storage (SAN), the second factor, and switching the firewall on (Operate stage).'
 \`\`\`
 
 - [ ] **1. Check the latency between the rooms** — Corosync needs LAN latency on every link between the rooms: keep the round trip well below 5 ms, ideally under 2 ms, with no loss. Test before you create the cluster, on every Corosync link.
@@ -22210,8 +22264,16 @@ join_command() {
     pve4) echo 'pvecm add 10.10.10.11 --link0 10.10.20.14 --link1 10.10.21.14' ;;
   esac
 }
+# What a joining server shows and asks to confirm.
+show_fingerprint() {
+  local f="\${STRATAPROX_ROOT:-}/etc/pve/local/pveproxy-ssl.pem" fpr
+  [ -e "$f" ] || f="\${STRATAPROX_ROOT:-}/etc/pve/local/pve-ssl.pem"
+  fpr="$(openssl x509 -noout -fingerprint -sha256 -in "$f" 2>/dev/null)" || return 0
+  msg '%s has this fingerprint. Only answer “yes” if the joining server shows the same one: %s' "$FIRST" "\${fpr#*=}"
+}
 LEFT=()
 for n in \${MISSING[@]+"\${MISSING[@]}"}; do
+  if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi
   if [ "$APPLY" -eq 1 ] && confirm 'Let %s join the cluster now? It asks for the root password of %s, then of %s.' "$n" "$n" "$FIRST"; then
     read -r -a JOIN <<<"$(join_command "$n")"
     if run "$n" "\${JOIN[@]}"; then
@@ -22228,6 +22290,7 @@ if [ "\${#LEFT[@]}" -gt 0 ]; then
   for n in "\${LEFT[@]}"; do
     msg '  on %s: %s' "$n" "$(join_command "$n")"
   done
+  show_fingerprint
   msg 'Then run this script again: it continues with the rest.'
   exit 0
 fi
@@ -22443,7 +22506,7 @@ elif [ "$APPLY" -eq 1 ]; then
 else
   msg 'Dry run: nothing is written. Run again with --apply to make the changes.'
 fi
-msg 'Still by hand (see the plan): HA resources and replication jobs for your VMs, shared block storage (SAN), the second factor, and switching the firewall on (Operate stage).'
+msg 'Still by hand (see the plan): HA resources for your VMs, the shared block storage (SAN), the second factor, and switching the firewall on (Operate stage).'
 \`\`\`
 
 - [ ] **1. Create the cluster on pve1** (script) — Create it before any guests exist on the joining nodes — a node with guests cannot join.

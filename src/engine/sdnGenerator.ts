@@ -50,6 +50,7 @@ export type SdnProblemText =
   | { code: 'gatewayOutside'; id: string; gateway: string; subnet: string }
   | { code: 'gatewayReserved'; id: string; gateway: string }
   | { code: 'infraOverlap'; id: string; subnet: string; role: TrafficRole; infraSubnet: string }
+  | { code: 'guestSubnet'; id: string; tag: number; subnet: string; planned: string }
   | { code: 'vnetOverlap'; id: string; other: string }
   | { code: 'noGateway'; id: string; zone: SdnZoneType }
   | { code: 'noCoreRoute'; zone: string; subnets: string };
@@ -169,6 +170,26 @@ export function sdnProblems(config: ProjectConfig, plan: NetworkPlan): SdnProble
       if (twin && vnets.indexOf(twin) > vnets.indexOf(v))
         crit({ code: 'vnetOverlap', id: v.id, other: twin.id }, v.id);
     }
+    // The guest VLAN of the IP plan and its VNet are one network. On a running cluster the
+    // plan's subnet can be a guess.
+    const vm = config.network.addressing.vlans.vm;
+    if (
+      zoneType === 'vlan' &&
+      !config.meta.running &&
+      v.subnet &&
+      v.tag === vm.id &&
+      networkCidr(v.subnet) !== networkCidr(vm.subnet)
+    )
+      warn(
+        {
+          code: 'guestSubnet',
+          id: v.id,
+          tag: v.tag,
+          subnet: networkCidr(v.subnet),
+          planned: networkCidr(vm.subnet),
+        },
+        v.id,
+      );
     if (routesOnNode(zoneType) && (!v.subnet || !v.gateway))
       warn({ code: 'noGateway', id: v.id, zone: zoneType }, v.id);
   }

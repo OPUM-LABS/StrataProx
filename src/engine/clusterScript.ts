@@ -389,8 +389,16 @@ export function renderClusterScript(
         ),
       '  esac',
       '}',
+      '# What a joining server shows and asks to confirm.',
+      'show_fingerprint() {',
+      '  local f="${STRATAPROX_ROOT:-}/etc/pve/local/pveproxy-ssl.pem" fpr',
+      '  [ -e "$f" ] || f="${STRATAPROX_ROOT:-}/etc/pve/local/pve-ssl.pem"',
+      '  fpr="$(openssl x509 -noout -fingerprint -sha256 -in "$f" 2>/dev/null)" || return 0',
+      `  ${msg(m.fingerprint, '"$FIRST"', '"${fpr#*=}"')}`,
+      '}',
       'LEFT=()',
       'for n in ${MISSING[@]+"${MISSING[@]}"}; do',
+      '  if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi',
       `  if [ "$APPLY" -eq 1 ] && confirm ${sq(m.askJoin)} "$n" "$n" "$FIRST"; then`,
       '    read -r -a JOIN <<<"$(join_command "$n")"',
       '    if run "$n" "${JOIN[@]}"; then',
@@ -407,6 +415,7 @@ export function renderClusterScript(
       '  for n in "${LEFT[@]}"; do',
       `    ${msg(m.joinCommand, '"$n"', '"$(join_command "$n")"')}`,
       '  done',
+      '  show_fingerprint',
       `  ${msg(m.runAgain)}`,
       '  exit 0',
       'fi',
@@ -870,7 +879,14 @@ export function renderClusterScript(
     'else',
     `  ${msg(base.msg.modeDry)}`,
     'fi',
-    msg(isCluster ? m.manual : m.manualSingle),
+    msg(
+      isCluster
+        ? m.manual(
+            config.storage.primary === 'zfs-replication',
+            config.storage.primary === 'shared-block',
+          )
+        : m.manualSingle,
+    ),
   );
 
   return { filename: file, code: out.join('\n') + '\n', covers };

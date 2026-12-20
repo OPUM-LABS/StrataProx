@@ -46,6 +46,8 @@ function sdnProblem(p: SdnProblemText): string {
       return `${p.id}: gateway ${p.gateway} is the network or broadcast address`;
     case 'infraOverlap':
       return `${p.id}: subnet ${p.subnet} overlaps the ${p.role} network ${p.infraSubnet}`;
+    case 'guestSubnet':
+      return `${p.id} has the subnet ${p.subnet}, but the IP plan has ${p.planned} for the same VLAN ${p.tag} — use one of them in both places`;
     case 'vnetOverlap':
       return `${p.id} and ${p.other} have overlapping subnets`;
     case 'noGateway':

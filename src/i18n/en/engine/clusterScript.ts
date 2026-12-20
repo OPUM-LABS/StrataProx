@@ -67,6 +67,8 @@ export const clusterScript = {
             : `${id}: ${name} (empty = later):`,
   },
   msg: {
+    fingerprint:
+      '%s has this fingerprint. Only answer “yes” if the joining server shows the same one: %s',
     askJoin: 'Let %s join the cluster now? It asks for the root password of %s, then of %s.',
     qdeviceExists: '= A QDevice is set up.',
     askQdevice:
@@ -138,7 +140,7 @@ export const clusterScript = {
     noAdmins: '! No admin names in the plan (Backup step, “Admin access”): add the users by hand.',
     later: 'Still to do by you:',
     done: 'Done. Tick the matching steps in the StrataProx plan.',
-    manual:
-      'Still by hand (see the plan): HA resources and replication jobs for your VMs, shared block storage (SAN), the second factor, and switching the firewall on (Operate stage).',
+    manual: (replication: boolean, san: boolean) =>
+      `Still by hand (see the plan): HA resources${replication ? ' and replication jobs' : ''} for your VMs, ${san ? 'the shared block storage (SAN), ' : ''}the second factor, and switching the firewall on (Operate stage).`,
   },
 };

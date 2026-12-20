@@ -40,6 +40,8 @@ export const network: Translation<typeof en> = {
         return `${p.id}: Gateway ${p.gateway} ist die Netz- oder Broadcast-Adresse`;
       case 'infraOverlap':
         return `${p.id}: Subnetz ${p.subnet} überschneidet sich mit dem ${role(p.role)}-Netz ${p.infraSubnet}`;
+      case 'guestSubnet':
+        return `${p.id} hat das Subnetz ${p.subnet}, der IP-Plan aber ${p.planned} für dasselbe VLAN ${p.tag} – verwende an beiden Stellen dasselbe`;
       case 'vnetOverlap':
         return `${p.id} und ${p.other} haben sich überschneidende Subnetze`;
       case 'noGateway':
