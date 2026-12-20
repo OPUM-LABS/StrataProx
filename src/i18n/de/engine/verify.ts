@@ -38,6 +38,12 @@ export const verify: Translation<typeof en> = {
   repositoryWrong: (planned, found) =>
     `Repository: der Plan pve-${planned}, der Server ${found ? `pve-${found}` : 'keines'}`,
   storageUnknown: 'Speicherstatus nicht gelesen',
+  poolMissing: (name) => `ZFS-Pool ${name} fehlt`,
+  poolHealthUnknown: (name) => `Zustand des ZFS-Pools ${name} nicht gelesen`,
+  pool: (name, health) => `ZFS-Pool ${name}: ${health}`,
+  storageMissing: (id) => `Speicher ${id} ist nicht eingerichtet`,
+  storageActive: (id) => `Speicher ${id} ist verfügbar`,
+  storageInactive: (id) => `Speicher ${id} ist nicht verfügbar`,
   pbsMissing: 'Kein Proxmox-Backup-Server-Speicher eingerichtet',
   pbsActive: (id) => `Backup-Speicher ${id} ist erreichbar`,
   pbsInactive: (id) => `Backup-Speicher ${id} ist nicht erreichbar`,

@@ -1,4 +1,4 @@
-import { hasCeph } from '../model/extraStorage.ts';
+import { hasCeph, mainStorageId, ZFS_POOL } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
@@ -10,7 +10,7 @@ import { allNodes, nodeCidr, nodeIp, roleIp, type NodeInfo } from './networkRend
 /**
  * Checks a read made after the setup against the plan (PLAN.md v1.5 item 3): addresses on
  * the planned interfaces, ports and bonds up at the planned speed, jumbo frames, pings
- * between the servers, time sync, repository, cluster, Ceph and backup storage. Each group
+ * between the servers, time sync, repository, cluster, Ceph, ZFS and backup storage. Each group
  * of checks proves one plan step; a step passes when all its checks pass.
  */
 
@@ -208,6 +208,37 @@ export function verifyServers(
     const repo = config.backup.repository;
     if (f.repository === repo) add(lines, key('repos.configure'), 'pass', t.repository(repo));
     else add(lines, key('repos.configure'), 'fail', t.repositoryWrong(repo, f.repository));
+
+    // The ZFS pool of the guests, and its storage in Proxmox VE.
+    const { primary, zfs, bootDisk } = config.storage;
+    if (primary === 'zfs-replication' && (zfs.place === 'own' || bootDisk === 'zfs-mirror')) {
+      const step = 'storage.zfs-pools';
+      const id = mainStorageId(config);
+      const pools = f.setup?.zpools;
+      // An imported cluster may call its storage and pool otherwise.
+      if (id === ZFS_POOL && pools) {
+        const pool = pools.find((p) => p.name === ZFS_POOL);
+        if (!pool) add(lines, step, 'fail', t.poolMissing(ZFS_POOL));
+        else if (!pool.health) add(lines, step, 'unknown', t.poolHealthUnknown(ZFS_POOL));
+        else
+          add(
+            lines,
+            step,
+            pool.health === 'ONLINE' ? 'pass' : 'fail',
+            t.pool(ZFS_POOL, pool.health),
+          );
+      }
+      const storage = live.storageStatus?.find((s) => s.id === id);
+      if (live.storageStatus === null) add(lines, step, 'unknown', t.storageUnknown);
+      else if (!storage) add(lines, step, 'fail', t.storageMissing(id));
+      else
+        add(
+          lines,
+          step,
+          storage.active ? 'pass' : 'fail',
+          storage.active ? t.storageActive(id) : t.storageInactive(id),
+        );
+    }
 
     // Backup storage reachable from this server.
     if (config.backup.solution === 'pbs' || config.backup.solution === 'pbs+veeam') {

@@ -38,6 +38,12 @@ export const verify = {
   repositoryWrong: (planned: string, found: string | null) =>
     `Repository: the plan pve-${planned}, the server ${found ? `pve-${found}` : 'none'}`,
   storageUnknown: 'Storage status not read',
+  poolMissing: (name: string) => `ZFS pool ${name} is missing`,
+  poolHealthUnknown: (name: string) => `State of the ZFS pool ${name} not read`,
+  pool: (name: string, health: string) => `ZFS pool ${name}: ${health}`,
+  storageMissing: (id: string) => `Storage ${id} is not set up`,
+  storageActive: (id: string) => `Storage ${id} is available`,
+  storageInactive: (id: string) => `Storage ${id} is not available`,
   pbsMissing: 'No Proxmox Backup Server storage is set up',
   pbsActive: (id: string) => `Backup storage ${id} is reachable`,
   pbsInactive: (id: string) => `Backup storage ${id} is not reachable`,

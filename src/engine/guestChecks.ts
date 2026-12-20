@@ -151,11 +151,12 @@ export function readSetupFacts(root: Record<string, Json>): ServerFacts['setup']
     backupJobs: jobs && jobs.length + oldJobs(root),
     zpools: str(storage.zpoolList)
       .split('\n')
-      .map((l) => l.split('\t')[0]!.trim())
+      .map((l) => l.trim().split(/\s+/))
       // The boot pool holds the system.
-      .filter((name) => name && name !== 'rpool')
-      .map((name) => ({
+      .filter(([name]) => name && name !== 'rpool')
+      .map(([name = '', , , health]) => ({
         name,
+        ...(health ? { health } : {}),
         known: storages.some(
           (s) => s.type === 'zfspool' && (s.props.pool ?? '').split('/')[0] === name,
         ),

@@ -5,6 +5,7 @@ import { planForNode, planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, nodeInfo } from '../src/engine/networkRenderer.ts';
 import { checkCommand, checkPeers, verifyServers } from '../src/engine/verifyServers.ts';
 import { hostCidr, hostIp } from '../src/lib/ipv4.ts';
+import { mainStorageId } from '../src/model/extraStorage.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import { ProjectDataSchema, type ProjectConfig } from '../src/model/schema.ts';
@@ -94,6 +95,10 @@ function asPlanned(config: ProjectConfig, node: number): ServerFacts {
     storages: [],
     guests: { count: 0, vcpu: 0, ramGb: 0, list: null },
     repository: config.backup.repository,
+    setup: {
+      ...{ corosyncLinks: null, backupJobs: null, sshPasswords: null },
+      zpools: [{ name: 'vm-zfs', known: true, health: 'ONLINE' }],
+    },
     live: {
       ifaces: [...ifaces.values()],
       quorate: nodes.length > 1 ? true : null,
@@ -101,7 +106,10 @@ function asPlanned(config: ProjectConfig, node: number): ServerFacts {
       corosyncDown: nodes.length > 1 ? 0 : null,
       cephHealth: config.storage.primary === 'ceph' ? 'HEALTH_OK' : null,
       timeSynced: true,
-      storageStatus: [{ id: 'backup', type: 'pbs', active: true }],
+      storageStatus: [
+        { id: 'backup', type: 'pbs', active: true },
+        { id: mainStorageId(config), type: 'zfspool', active: true },
+      ],
       pings: checkPeers(config, base)
         .map((p) => ({ target: p.split(':')[0]!, mtu: Number(p.split(':')[1] ?? 1500), ok: true }))
         .filter((p) => !own.includes(p.target)),
@@ -204,6 +212,46 @@ describe('checking the setup against the plan', SCRIPT_TEST, () => {
       state: 'unknown',
       text: '2 of 3 servers read',
     });
+  });
+
+  it('checks the ZFS pool and its storage on every server', () => {
+    const config = named('zfs-3-node');
+    const step = 'storage.zfs-pools';
+    config.storage.zfs.place = 'own';
+    const servers = allRead(config);
+    expect(check(config, servers).passing).toContain(step);
+
+    const pools = (...zpools: { name: string; known: boolean; health?: string }[]) => {
+      servers['2']!.setup!.zpools = zpools;
+      return check(config, servers);
+    };
+    expect(fails(pools())).toEqual(['ZFS pool vm-zfs is missing']);
+    const degraded = pools({ name: 'vm-zfs', known: true, health: 'DEGRADED' });
+    expect(fails(degraded)).toEqual(['ZFS pool vm-zfs: DEGRADED']);
+    expect(degraded.failing).toContain(step);
+    // Read before the state was kept: neither proven nor wrong.
+    const old = pools({ name: 'vm-zfs', known: true });
+    expect([...old.passing, ...old.failing]).not.toContain(step);
+
+    pools({ name: 'vm-zfs', known: true, health: 'ONLINE' });
+    servers['3']!.live.storageStatus![1]!.active = false;
+    expect(fails(check(config, servers))).toEqual(['Storage vm-zfs is not available']);
+    servers['3']!.live.storageStatus = [];
+    expect(fails(check(config, servers))).toContain('Storage vm-zfs is not set up');
+
+    // An imported cluster with another name for it.
+    config.storage.mainName = { primary: 'zfs-replication', id: 'tank' };
+    const imported = allRead(config);
+    for (const f of Object.values(imported)) f.setup!.zpools = [];
+    expect(fails(check(config, imported))).toEqual([]);
+    delete config.storage.mainName;
+
+    // The pool of the installer: only the storage counts.
+    config.storage.zfs.place = 'system';
+    config.storage.bootDisk = 'zfs-mirror';
+    const system = allRead(config);
+    for (const f of Object.values(system)) f.setup!.zpools = [];
+    expect(check(config, system).passing).toContain(step);
   });
 
   it('builds the command with every planned address and its MTU', () => {

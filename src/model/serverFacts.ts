@@ -225,7 +225,14 @@ export const ServerFactsSchema = z.object({
       sshPasswords: z.boolean().nullable(),
       /** ZFS pools of this server without `rpool` (v1.34); `known` = a storage of Proxmox VE. */
       zpools: z
-        .array(z.object({ name: text(64), known: z.boolean() }))
+        .array(
+          z.object({
+            name: text(64),
+            known: z.boolean(),
+            /** ONLINE, DEGRADED …; missing = not read. */
+            health: text(32).optional(),
+          }),
+        )
         .max(64)
         .optional(),
       /** Addresses of the backup servers among the storages (v1.34). */
