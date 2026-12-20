@@ -858,6 +858,16 @@ Clusters imported before have to be imported once more.
 3. ✅ **Shown** below each SSD in the wear table, open for those that wear out fast, with advice on backups and the log. `live.ssd-wear` names the main ones.
 4. ✅ **Names**: a NUT driver service named by a checksum says which UPS it is for; the firmware is cut from the names of APC's UPSs.
 
+**v1.47: set up and repair a UPS on running servers** (2026-12-20): the plan sets up the UPS of a new cluster; this page (`#/ups`) does it for servers that already run.
+
+1. ✅ **Commands** ([`upsGuide.ts`](src/engine/upsGuide.ts)): USB (one server tells the others, set up over SSH) or the UPS's network card (SNMP). Each block stops on the wrong server, saves the old settings first and can run twice; passwords are made on the server. The tests run every block against pretend servers.
+2. ✅ **Filled in** from the read servers: which one has the cable, the name in NUT, the addresses, where apcupsd runs. The choices are not stored.
+3. ✅ **Repairs** for six problems seen on a real cluster, and a short test of a power failure.
+4. ✅ **EcoFlow**: the settings that read a River 3 Plus with NUT 2.8.1. The shutdown itself has not been tested.
+5. ✅ **Linked** from the findings on UPSs, the UPS section of the wizard and the search.
+
+_Not covered:_ with HA or Ceph the page points to the script of the deployment plan.
+
 ## Open ideas
 
 - **UPSs for homelabs in the plan** (asked 2026-12-20; waits for the power failure test on the real server): power stations such as the EcoFlow River 3 Plus.

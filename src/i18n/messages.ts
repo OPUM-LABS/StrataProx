@@ -7,6 +7,7 @@ import { output as deOutput } from './de/output.ts';
 import { projects as deProjects } from './de/projects.ts';
 import { rules as deRules } from './de/rules/index.ts';
 import { storage as deStorage } from './de/storage.ts';
+import { ups as deUps } from './de/ups.ts';
 import { wizard as deWizard } from './de/wizard.ts';
 import { app } from './en/app.ts';
 import { common } from './en/common.ts';
@@ -17,11 +18,24 @@ import { output } from './en/output.ts';
 import { projects } from './en/projects.ts';
 import { rules } from './en/rules/index.ts';
 import { storage } from './en/storage.ts';
+import { ups } from './en/ups.ts';
 import { wizard } from './en/wizard.ts';
 import type { Locale, Translation } from './types.ts';
 
 /** English catalog: the source of all keys. */
-export const en = { common, app, health, wizard, storage, output, rules, engine, projects, guests };
+export const en = {
+  common,
+  app,
+  health,
+  wizard,
+  storage,
+  output,
+  rules,
+  engine,
+  projects,
+  guests,
+  ups,
+};
 export type Messages = typeof en;
 
 export const de: Translation<Messages> = {
@@ -35,6 +49,7 @@ export const de: Translation<Messages> = {
   engine: deEngine,
   projects: deProjects,
   guests: deGuests,
+  ups: deUps,
 };
 
 export const MESSAGES: Record<Locale, Messages> = { en, de: de as Messages };

@@ -1,0 +1,125 @@
+import type { Translation } from '../types.ts';
+import type { ups as en } from '../en/ups.ts';
+
+export const ups: Translation<typeof en> = {
+  title: 'USV einrichten und reparieren',
+  intro:
+    'Für Server, die schon laufen. Sie fahren dann bei einem Stromausfall rechtzeitig herunter, wenn die Batterie zur Neige geht. StrataProx zeigt die Befehle nur; ausführen musst du sie selbst.',
+  link: 'USV einrichten und reparieren',
+  back: 'Zurück',
+  manual: 'NUT-Handbuch',
+  scriptNote:
+    'Dieser Cluster nutzt HA oder Ceph. Dann muss der Cluster Bescheid wissen, bevor die Server stoppen, und das machen diese Befehle nicht. Wähle die USV im Wizard und nimm die Dateien und das Skript aus dem Bereitstellungsplan.',
+  choose: {
+    title: 'Deine USV',
+    read: 'Ausgefüllt nach den eingelesenen Servern. Prüfe, ob es stimmt.',
+    planned:
+      'Ausgefüllt nach deinem Plan. Die Hostnamen und Adressen müssen zu den echten Servern passen.',
+    connection: 'Wie hören die Server von der USV?',
+    usb: 'USB-Kabel',
+    usbText:
+      'Ein Server hat das Kabel und sagt es den anderen. Braucht nichts weiter. Ist dieser Server aus, wissen die anderen nichts von der USV.',
+    network: 'Netzwerkkarte in der USV',
+    networkText:
+      'Jeder Server fragt die USV selbst ab (SNMP), keiner hängt von einem anderen ab. Die USV braucht eine Netzwerkkarte, und der Switch muss ebenfalls an der USV hängen.',
+    kind: 'Was ist es?',
+    ups: 'USV',
+    upsText: 'APC, Eaton, CyberPower und andere, die NUT kennt.',
+    station: 'EcoFlow-Powerstation',
+    stationText: 'River 3 Plus und andere, die sich per USB als USV melden.',
+    stationNote:
+      'Debian 13 hat NUT 2.8.1, das diese Geräte noch nicht kennt. Mit den Einstellungen hier liest es Zustand und Ladung einer River 3 Plus; das Herunterfahren selbst ist nicht getestet. Die Server fahren bei 40 % statt 20 % herunter, weil ein solches Gerät beim Entladelimit aus seiner App ausgehen kann. Stell dieses Limit deutlich unter 40 % ein.',
+    at: 'Server mit dem USB-Kabel',
+    on: 'Server, die ihren Strom von dieser USV bekommen',
+    name: 'Name der USV in NUT',
+    nameHint:
+      'Buchstaben, Ziffern, - und _. Kennt NUT die USV schon, nimm den Namen, den sie dort hat.',
+    nameError: 'Nur Buchstaben, Ziffern, - und _, am Anfang ein Buchstabe oder eine Ziffer.',
+    address: 'IP-Adresse der USV',
+    addressError: 'Gib eine IPv4-Adresse ein, z. B. 10.10.10.40.',
+    noAddress: 'Gib oben zuerst die IP-Adresse der USV ein; in den Befehlen fehlt sie noch.',
+    noIp: (hosts) =>
+      `Die Adresse von ${hosts} ist nicht bekannt. Ersetze den Text in spitzen Klammern.`,
+  },
+  setup: {
+    title: 'Einrichten',
+    safe: 'Jeder Block prüft, ob er auf dem richtigen Server läuft, und sichert zuerst die alten Einstellungen in /root. Passwörter entstehen auf dem Server und werden nicht angezeigt.',
+    runOn: 'Als root ausführen auf',
+    runOnEach: 'Als root ausführen auf jedem von',
+    done: 'Funktioniert schon',
+    setup: (host) => `${host} mit der USV verbinden`,
+    setupText:
+      'Installiert NUT und richtet es ein. Kennt NUT dort schon eine USV, hört der Block auf und ändert nichts. Am Ende sollte `OL` stehen.',
+    others: 'Die anderen Server verbinden',
+    othersText: (hosts) =>
+      `Legt ein Login für ${hosts} an, installiert dort über SSH den NUT-Client und ersetzt seine Einstellungen. Du kannst den Block nochmals ausführen, zum Beispiel nach einem Fehlversuch.`,
+    othersResult: (n) => `Am Ende sollten ${n} Adressen stehen: der Server selbst und die anderen.`,
+    othersFirewall:
+      'Fehlt eine und ist die Firewall von Proxmox VE an, gib den TCP-Port 3493 zwischen den Servern frei.',
+    powerBack:
+      'Die USV wird am Ende nicht ausgeschaltet, weil Server, die noch herunterfahren, sonst den Strom verlieren. Kommt der Strom zurück, bevor ihre Batterie leer ist, musst du die Server eventuell von Hand einschalten.',
+    network: 'Jeden Server mit der USV verbinden',
+    networkText:
+      'Erlaube in den Einstellungen der USV den Servern das Lesen über SNMP v1. Der Block fragt nach der SNMP-Community, einer Art Passwort zum Lesen. Am Ende sollte `OL` stehen.',
+  },
+  trouble: {
+    title: 'Wenn etwas nicht funktioniert',
+    check:
+      'Das zeigt den Zustand von NUT. Es ändert nichts und blendet das Passwort aus. Vergleiche die Ausgabe mit den Problemen unten.',
+    run: 'Als root ausführen',
+    onServer: (host) => `auf ${host}`,
+    onAffected: 'auf dem betroffenen Server',
+    onEach: 'auf dem Server, der die USV abfragt',
+    items: {
+      twice: {
+        title: 'Der Treiber startet dauernd neu oder ist doppelt da',
+        sign: 'Neben dem Dienst mit dem Namen der USV steht ein `nut-driver@MD5_…`.',
+        text: 'Beide wollen dieselbe USV, aber nur einer kann sie haben. Der zweite entsteht, wenn sich die Einstellungen ändern, während der erste gesperrt ist (mask). Das entfernt ihn.',
+      },
+      denied: {
+        title: 'Die Anmeldung wird abgelehnt',
+        sign: 'Im Log steht `ERR ACCESS-DENIED`.',
+        text: 'Das Passwort in `upsmon.conf` passt nicht zu dem in `upsd.users`. Das setzt in beiden ein neues. Was sonst noch dasselbe Login nutzt, braucht auch das neue. Wird ein anderer Server abgelehnt, führe stattdessen „Die anderen Server verbinden“ nochmals aus.',
+      },
+      rights: {
+        title: 'Der Treiber findet die USV nicht',
+        sign: 'Im Log steht `insufficient permissions`, `No matching HID UPS found` oder `Driver not connected`.',
+        text: 'Oft darf NUT das USB-Gerät noch nicht öffnen, weil es schon vor der Installation eingesteckt war. Das setzt die Rechte neu. Hilft es nicht, zieh das Kabel aus und steck es wieder ein.',
+      },
+      empty: {
+        title: 'Die Liste der Server ist leer oder unvollständig',
+        sign: '`upsc -c` zeigt weniger Server als erwartet, obwohl der Zustand `OL` ist.',
+        text: 'Ein Server braucht einige Sekunden für die Anmeldung. Die Zeile „Init SSL without certificate database“ ist harmlos. Das startet die Dienste neu; bleibt die Liste leer, such im Log nach `ACCESS-DENIED`. Fehlt nur ein anderer Server, prüfe die Firewall (TCP-Port 3493).',
+      },
+      apcupsd: {
+        title: 'apcupsd wartet auf eine alte USV',
+        sign: '`apcaccess status` sagt `COMMLOST`.',
+        text: 'Der Server fährt mit der neuen USV nicht herunter. Das schaltet apcupsd aus; seine Einstellungen bleiben. Richte den Server danach wie oben ein.',
+      },
+      old: {
+        title: 'Die alte USV steckt noch per USB',
+        sign: 'Die angezeigten Werte sind die der alten USV.',
+        text: 'NUT nimmt die erste USV, die es findet. Zieh das Kabel der alten aus. Willst du beide behalten, listet das sie auf; trag die `serial` der richtigen in `ups.conf` ein.',
+      },
+    },
+  },
+  test: {
+    title: 'Testen',
+    steps: [
+      'Sorge dafür, dass die Batterie gut geladen ist.',
+      'Führe den Befehl unten aus. Er zeigt alle 5 Sekunden den Zustand, bis du Ctrl+C drückst.',
+      'Zieh den Stecker der USV aus der Steckdose, nicht die der Server. `ups.status` wechselt von `OL` (am Netz) zu `OB` (auf Batterie).',
+      'Steck ihn nach etwa einer Minute wieder ein. Es sollte wieder `OL` stehen, und kein Server sollte heruntergefahren sein.',
+    ],
+    low: 'Steht dort `LB` (Batterie fast leer), beginnen die Server herunterzufahren.',
+    limits:
+      'Das zeigt, dass ein Stromausfall bemerkt wird, nicht dass die Server herunterfahren. Um auch das zu testen, lass die Batterie einmal bis zu ihrer Grenze leer laufen, wenn alle Server aus sein dürfen, und schau, dass jeder ganz herunterfährt.',
+  },
+  shell: {
+    wrongServer: (hosts) => `Falscher Server: auf ${hosts} ausführen. Nichts wurde geändert.`,
+    exists: 'NUT kennt hier schon eine USV. Nichts wurde geändert.',
+    missing: (name) => `NUT kennt ${name} hier noch nicht. Nichts wurde geändert.`,
+    noUser: 'Kein passendes Login in upsd.users gefunden. Nichts wurde geändert.',
+    community: 'SNMP-Community der USV [public]:',
+  },
+};

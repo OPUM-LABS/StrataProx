@@ -180,6 +180,7 @@ export function evaluate(
       step: rule.step,
       field: hit.field ?? rule.field,
       docs: rule.docs,
+      ...(hit.guide ? { guide: hit.guide } : {}),
       ...(rule.live && live ? { live: rule.live, readAt: live.readAt } : {}),
       overridable,
       fingerprint: fp,

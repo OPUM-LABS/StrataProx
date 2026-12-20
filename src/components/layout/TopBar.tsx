@@ -28,7 +28,7 @@ import { ProjectMenu } from './ProjectMenu.tsx';
 
 export type ImportOutcome = { ok: true; name: string } | { ok: false; errors: string[] };
 export type View =
-  'wizard' | 'output' | 'docs' | 'guests' | 'compare' | 'import' | 'open' | 'change';
+  'wizard' | 'output' | 'docs' | 'guests' | 'compare' | 'import' | 'open' | 'change' | 'ups';
 
 interface TopBarProps {
   view: View;

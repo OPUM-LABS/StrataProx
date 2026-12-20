@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, ShieldAlert, Undo2 } from 'lucide-react';
+import { ArrowRight, BookOpen, ShieldAlert, Undo2, Wrench } from 'lucide-react';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -76,6 +76,16 @@ export function FindingCard({ finding: f, onAccept, onRevoke }: FindingCardProps
               <ArrowRight className="h-3 w-3" aria-hidden />
               {f.live === 'guests' ? t.health.card.goToGuests : t.health.card.goToSetting}
             </button>
+            {f.guide && (
+              <a
+                className={action}
+                href={toHash({ view: f.guide })}
+                onClick={() => window.scrollTo({ top: 0 })}
+              >
+                <Wrench className="h-3 w-3" aria-hidden />
+                {t.ups.link}
+              </a>
+            )}
             {f.docs && (
               <a className={action} href={f.docs} target="_blank" rel="noopener noreferrer">
                 <BookOpen className="h-3 w-3" aria-hidden />

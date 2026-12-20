@@ -26,6 +26,7 @@ import { ServersStep } from './components/wizard/ServersStep.tsx';
 import { stepsFor } from './components/wizard/steps.ts';
 import { StepLayout } from './components/wizard/StepLayout.tsx';
 import { StorageStep } from './components/wizard/StorageStep.tsx';
+import { UpsView } from './components/ups/UpsView.tsx';
 import { useRoute, type WizardStep } from './lib/hashNav.ts';
 import { usePrintMode } from './lib/printing.ts';
 import { STORAGE_PREFIX } from './lib/appInfo.ts';
@@ -103,7 +104,11 @@ export default function App() {
         : null;
   const StepComponent = step ? STEP_COMPONENTS[step] : null;
   // Pages without the step rail and the health sidebar.
-  const fullWidth = route.view === 'compare' || route.view === 'open' || route.view === 'import';
+  const fullWidth =
+    route.view === 'compare' ||
+    route.view === 'open' ||
+    route.view === 'import' ||
+    route.view === 'ups';
 
   return (
     <>
@@ -277,6 +282,8 @@ export default function App() {
                 onOpenGuests={() => navigate({ view: 'guests' })}
                 onBack={() => navigate({ view: 'wizard', step: firstStep })}
               />
+            ) : route.view === 'ups' ? (
+              <UpsView onBack={() => navigate({ view: 'wizard', step: 'backup' })} />
             ) : route.view === 'open' ? (
               <OpenShared
                 key={route.payload}

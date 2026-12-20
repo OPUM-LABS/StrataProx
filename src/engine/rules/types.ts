@@ -54,6 +54,8 @@ export interface RuleHit {
   inputs: Record<string, string | number | boolean>;
   /** Optional override of the rule's default field to jump to. */
   field?: string;
+  /** A page of the app that helps to repair it. */
+  guide?: 'ups';
 }
 
 export interface Rule {
@@ -107,6 +109,7 @@ export interface Finding {
   step: WizardStep;
   field?: string;
   docs?: string;
+  guide?: 'ups';
   live?: 'guests' | 'servers';
   /** When the servers were read, for `live` findings. */
   readAt?: string;

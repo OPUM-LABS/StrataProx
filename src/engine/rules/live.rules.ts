@@ -398,6 +398,7 @@ export const liveRules: Rule[] = [
         title: r.title(hit.length),
         detail: r.detail,
         items,
+        ...(hit.some((s) => /^(nut-|apcupsd)/.test(s.name)) ? { guide: 'ups' as const } : {}),
         // Without the counts: they go up all the time.
         inputs: {
           services: hit
@@ -430,6 +431,7 @@ export const liveRules: Rule[] = [
         title: r.title(hit.length),
         detail: hit.some((h) => h.kind !== 'battery') ? r.detail : r.batteryDetail,
         items: hit.map((h) => ({ name: h.host, note: r[h.kind](h.names.join(', ')) })),
+        guide: 'ups',
         inputs: { ups: hit.map((h) => `${h.host}:${h.kind}:${h.names.join('+')}`).join(',') },
       };
     },
@@ -457,6 +459,7 @@ export const liveRules: Rule[] = [
         title: r.title(others.length),
         detail: r.detail(list(some)),
         items: others.map((s) => ({ name: s.host })),
+        guide: 'ups',
         inputs: { others: list(others) },
       };
     },

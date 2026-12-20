@@ -1,4 +1,5 @@
 import { asksBootSsd, asksDataSsd } from './ssdWear.ts';
+import { UPS_TROUBLES } from './upsGuide.ts';
 import { guestGuide } from './guestGuide.ts';
 import type { DeploymentPlan, PlanStep } from './deploymentPlan.ts';
 import { SEARCH_FIELDS } from './searchFields.ts';
@@ -395,6 +396,25 @@ export function searchEntries(
     '#/guests',
     [section('guests-decide')],
   );
+  page(
+    'guide-ups',
+    'guide',
+    [t.ups.title, alt.ups.title],
+    '',
+    '#/ups',
+    [],
+    'ups usv nut apcupsd snmp usb ecoflow powerstation power outage stromausfall einrichten setup',
+  );
+  for (const k of UPS_TROUBLES)
+    page(
+      `guide-ups-${k}`,
+      'guide',
+      [t.ups.trouble.items[k].title, alt.ups.trouble.items[k].title],
+      t.ups.title,
+      '#/ups',
+      [`[data-trouble="${k}"]`, section('ups-trouble')],
+      `ups usv nut ${t.ups.trouble.items[k].sign.replaceAll('`', '')}`,
+    );
   return entries;
 }
 

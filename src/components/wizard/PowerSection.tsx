@@ -101,6 +101,13 @@ export function PowerSection() {
           </PanelRow>
         </SubPanel>
       )}
+      <a
+        href="#/ups"
+        onClick={() => window.scrollTo({ top: 0 })}
+        className="w-fit text-sm font-medium text-accent-700 hover:underline dark:text-accent-400"
+      >
+        {t.ups.link} →
+      </a>
     </FormSection>
   );
 }

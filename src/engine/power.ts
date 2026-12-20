@@ -62,7 +62,7 @@ export function powerPlan(config: ProjectConfig): PowerPlan | null {
 }
 
 /** HA moves guests and Ceph needs its servers: both must be told before all of them go. */
-const needsScript = (config: ProjectConfig): boolean =>
+export const needsPlanScript = (config: ProjectConfig): boolean =>
   config.cluster.deployment === 'cluster' && (config.cluster.haRequired || hasCeph(config));
 
 export interface PowerFile {
@@ -113,7 +113,7 @@ export function powerFiles(
     const where = room.name && t.room(room.name);
     const primary = room.hosts[0]!;
     const others = room.hosts.slice(1);
-    const command = needsScript(config) ? POWERDOWN_SCRIPT : '/sbin/shutdown -h now';
+    const command = needsPlanScript(config) ? POWERDOWN_SCRIPT : '/sbin/shutdown -h now';
     const monitor = (at: string, role: 'primary' | 'secondary') => [
       ...room.ups.map((u) => `MONITOR ${u}@${at} 1 upsmon-${role} <NUT-PASSWORD> ${role}`),
       'MINSUPPLIES 1',
@@ -154,7 +154,7 @@ export function powerFiles(
         `${tag || 'other'}-clients`,
       );
     }
-    if (needsScript(config) && (asksOther || r === 0))
+    if (needsPlanScript(config) && (asksOther || r === 0))
       add(
         POWERDOWN_SCRIPT,
         script(
@@ -227,7 +227,7 @@ export function powerReturnCommands(
   config: ProjectConfig,
   t: (typeof MESSAGES)['en']['engine']['checklist']['validate.power'],
 ): string[] {
-  if (!needsScript(config)) return [];
+  if (!needsPlanScript(config)) return [];
   const ceph = hasCeph(config);
   return [
     ...(ceph ? [`ceph -s   ${t.cephComment}`, 'ceph osd unset noout'] : []),
