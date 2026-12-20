@@ -161,6 +161,9 @@ export const storage = {
       used: 'Life used',
       written: (tb: string) => `${tb} TB written`,
       errors: (n: string) => `${n} read ${n === '1' ? 'error' : 'errors'}`,
+      now: (gb: string) => `${gb} GB per day now`,
+      average: (gb: string) => `${gb} GB per day on average`,
+      nowAndAverage: (gb: string, average: string) => `${gb} GB per day now, ${average} on average`,
       on: (years: string) => `on for ${years} ${years === '1' ? 'year' : 'years'}`,
       state: 'Verdict',
       left: (n: string) => `about ${n} ${n === '1' ? 'year' : 'years'} left`,
@@ -174,7 +177,7 @@ export const storage = {
         ok: 'Good',
         unknown: 'Does not tell',
       },
-      hint: 'The years left assume that it goes on as before. At 100 % an SSD has reached the life its maker rates it for; it may go on, but do not count on it. SSDs behind a RAID controller, some behind a USB adapter and virtual disks do not tell.',
+      hint: 'The years left follow from what is written per day since the server last started, if that is at least a week ago; otherwise from the average over the life of the SSD. At 100 % an SSD has reached the life its maker rates it for; it may go on, but do not count on it. SSDs behind a RAID controller, some behind a USB adapter and virtual disks do not tell.',
     },
     ssd: {
       title: 'Kind of SSDs',

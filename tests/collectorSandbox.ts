@@ -73,6 +73,9 @@ export function runCollectorSandbox(
     ];
     for (const [name, rotational, removable] of blocks) {
       put(`sys/block/${name}/queue/rotational`, `${rotational}\n`);
+      // As the kernel prints it; sdb has none.
+      if (name !== 'sdb')
+        put(`sys/block/${name}/stat`, '  10 0 80 5 20 3 2000000000 9 0 0 0 0 0 0 0 0 0\n');
       put(`sys/block/${name}/removable`, `${removable}\n`);
       mkdirSync(join(root, `sys/block/${name}/device`), { recursive: true });
     }
@@ -81,6 +84,7 @@ export function runCollectorSandbox(
     // ---------------------------------------------------------------- /etc and /proc
     put('proc/meminfo', 'MemTotal:       131621720 kB\nMemFree:        120000000 kB\n');
     put('proc/cpuinfo', 'processor\t: 0\nflags\t\t: fpu vme vmx sse\n');
+    put('proc/uptime', '864000.25 1000.00\n');
     put('etc/timezone', 'Europe/Zurich\n');
     put(
       'etc/network/interfaces',

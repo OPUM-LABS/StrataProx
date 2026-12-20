@@ -31,6 +31,11 @@ export const DiskWearSchema = z.object({
   healthy: z.boolean().nullable(),
   /** Times it could not read data back, since it was made. */
   errors: z.number().min(0).nullable().default(null),
+  /** Bytes written since the server's last restart, and how long ago that was. */
+  recent: z
+    .object({ written: z.number().min(0), hours: z.number().min(0) })
+    .nullable()
+    .default(null),
 });
 export type DiskWear = z.infer<typeof DiskWearSchema>;
 

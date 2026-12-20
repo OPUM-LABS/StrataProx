@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { hasSsds, measuredSsds, type WearState } from '../../engine/measuredWear.ts';
+import { hasSsds, measuredSsds, writesPerDay, type WearState } from '../../engine/measuredWear.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
+import type { DiskWear } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { FormSection } from '../ui/FormSection.tsx';
 
@@ -27,6 +28,12 @@ export function SsdWearSection() {
   if (!hasSsds(servers)) return null;
   const n = (value: number, digits = 0) =>
     value.toLocaleString(locale, { maximumFractionDigits: digits, useGrouping: false });
+  const gb = (bytes: number) => n(bytes / 1e9, bytes < 1e10 ? 1 : 0);
+  const rate = (wear: DiskWear) => {
+    const { now, average } = writesPerDay(wear);
+    if (now === null) return average === null ? '' : t.average(gb(average));
+    return average === null ? t.now(gb(now)) : t.nowAndAverage(gb(now), gb(average));
+  };
   const head = 'py-1.5 pr-3 font-medium';
   const small = 'block text-xs text-slate-600 dark:text-slate-400';
 
@@ -74,6 +81,7 @@ export function SsdWearSection() {
                         wear?.written == null ? '' : t.written(n(wear.written / 1e12, 1)),
                         wear?.hours == null ? '' : t.on(n(wear.hours / 8766, 1)),
                         wear?.errors ? t.errors(n(wear.errors)) : '',
+                        wear ? rate(wear) : '',
                       ]
                         .filter(Boolean)
                         .join(' · ')}

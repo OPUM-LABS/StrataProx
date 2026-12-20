@@ -2,7 +2,7 @@ import { MESSAGES } from '../../i18n/messages.ts';
 import { RAM_TIGHT } from '../computeSizing.ts';
 import type { LiveGuest, ServerFacts } from '../../model/serverFacts.ts';
 import { backupServerGuest, backupServersOf } from '../backupServer.ts';
-import { measuredSsds } from '../measuredWear.ts';
+import { measuredSsds, writesPerDay } from '../measuredWear.ts';
 import { DOCS, type Rule, type RuleContext, type RuleHit } from './types.ts';
 
 /**
@@ -300,11 +300,14 @@ export const liveRules: Rule[] = [
       const r = t.live['live.ssd-wear'];
       const num = (n: number) => MESSAGES[locale].common.num(String(Math.round(n * 10) / 10));
       const names = hit.slice(0, SHOWN).map(({ host, disk, wear, state, years }) => {
+        const now = wear && writesPerDay(wear).now;
         const notes = [
           state === 'failing' ? r.failing : '',
           wear?.used != null ? r.used(num(wear.used)) : '',
           wear?.errors ? r.errors(wear.errors) : '',
-          (state === 'soon' || state === 'watch') && years !== null ? r.left(num(years)) : '',
+          (state === 'soon' || state === 'watch') && years !== null
+            ? r.left(num(years), now === null ? '' : num(now / 1e9))
+            : '',
         ];
         return `${host} ${disk.name} (${notes.filter(Boolean).join(', ')})`;
       });

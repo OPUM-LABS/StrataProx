@@ -835,6 +835,8 @@ Clusters imported before have to be imported once more.
 
 **v1.41: the backup server as a VM** (2026-12-20): the import looks for the backup server among the guests, by address, host name or a name with “pbs”, “bkp” or “backup”, and plans it as a VM in the cluster. A match by name alone is listed as unclear.
 
+**v1.42: what is written now** (2026-12-20): the script also reads the bytes written to each SSD since the last restart and the uptime. From a week on, the years left follow from that rate instead of the lifetime average, which can be far off when the load has changed.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

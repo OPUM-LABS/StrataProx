@@ -5,7 +5,9 @@ import {
   measuredSsds,
   plausible,
   readWear,
+  sinceBoot,
   wearState,
+  writesPerDay,
   yearsLeft,
 } from '../src/engine/measuredWear.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
@@ -31,6 +33,7 @@ describe('wear an SSD reports', () => {
       written: 1.024e12,
       healthy: true,
       errors: null,
+      recent: null,
     });
     const entry = (offset: number, value: number, valid = true) => ({
       offset,
@@ -81,6 +84,26 @@ describe('wear an SSD reports', () => {
     expect(wearState(readWear({ ata_smart_attributes: { table: [sata] } }))).toBe('errors');
   });
 
+  it('goes by the writes since the last restart when they are known', () => {
+    // 47 % after 118.5 TB in 268 days, then 126 GB per day.
+    const at = (sectors: number, days: number) =>
+      readWear(
+        nvme(47, 6437, { data_units_written: 231466461 }),
+        sinceBoot(sectors, days * 86400),
+      )!;
+    const now = at(3538e9 / 512, 28);
+    expect(writesPerDay(now).now! / 1e9).toBeCloseTo(126.4, 0);
+    expect(writesPerDay(now).average! / 1e9).toBeCloseTo(441.9, 0);
+    expect(yearsLeft(now)).toBeCloseTo(2.9, 1);
+    expect(wearState(now)).toBe('watch');
+    // A restart yesterday says too little, and more writes than before shorten the time.
+    expect(wearState(at(1, 1))).toBe('soon');
+    expect(wearState(at((40 * 3538e9) / 512, 28))).toBe('soon');
+    expect(wearState(at(0, 28))).toBe('ok');
+    expect(sinceBoot(null, 5)).toBeNull();
+    expect(sinceBoot(5, null)).toBeNull();
+  });
+
   it('does not trust zeros of a disk in use', () => {
     const zeros = readWear(nvme(0, 1, { data_units_written: 0 }));
     expect(wearState(plausible(zeros, true))).toBe('unknown');
@@ -96,6 +119,7 @@ describe('wear an SSD reports', () => {
       written: null,
       healthy: true,
       errors: null,
+      recent: null,
     });
     expect(yearsLeft(at(50, 8766))).toBe(1);
     expect(yearsLeft(at(4, 8766))).toBeNull();
@@ -125,12 +149,14 @@ describe('the script', () => {
     expect(raw.storage.smart[0].data.serial_number).toBeUndefined();
     const read = parseCollected(text);
     const wear = (name: string) => read.ok && read.value.disks.find((d) => d.name === name)?.wear;
+    const recent = { written: 1.024e12, hours: 240.00006944444445 };
     expect(wear('nvme0n1')).toEqual({
       used: 40,
       hours: 17532,
       written: 5.12e14,
       healthy: true,
       errors: null,
+      recent,
     });
     expect(wear('sda')).toEqual({
       used: 3,
@@ -138,8 +164,12 @@ describe('the script', () => {
       written: 1.024e12,
       healthy: true,
       errors: null,
+      recent,
     });
     expect(wear('sdb')).toBeNull();
+    const one = (name: string) => raw.storage.smart.find((d: Raw) => d.name === name);
+    expect(one('sdb').sectorsSinceBoot).toBeNull();
+    expect(raw.system.uptime).toBe('864000.25');
   });
 });
 

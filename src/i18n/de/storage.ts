@@ -164,6 +164,9 @@ export const storage: Translation<typeof en> = {
       used: 'Verbraucht',
       written: (tb) => `${tb} TB geschrieben`,
       errors: (n) => `${n} Lesefehler`,
+      now: (gb) => `zurzeit ${gb} GB pro Tag`,
+      average: (gb) => `im Schnitt ${gb} GB pro Tag`,
+      nowAndAverage: (gb, average) => `zurzeit ${gb} GB pro Tag, im Schnitt ${average}`,
       on: (years) => `${years} ${years === '1' ? 'Jahr' : 'Jahre'} in Betrieb`,
       state: 'Urteil',
       left: (n) => `noch etwa ${n} ${n === '1' ? 'Jahr' : 'Jahre'}`,
@@ -177,7 +180,7 @@ export const storage: Translation<typeof en> = {
         ok: 'Gut',
         unknown: 'Sagt nichts',
       },
-      hint: 'Die verbleibenden Jahre gelten, wenn es so weitergeht wie bisher. Bei 100 % hat eine SSD die Lebensdauer erreicht, die der Hersteller angibt; sie kann weiterlaufen, aber verlass dich nicht darauf. SSDs hinter einem RAID-Controller, manche an einem USB-Adapter und virtuelle Disks sagen nichts.',
+      hint: 'Die verbleibenden Jahre ergeben sich aus der Menge, die seit dem letzten Start des Servers pro Tag geschrieben wird, wenn er mindestens eine Woche her ist; sonst aus dem Schnitt über die Lebenszeit der SSD. Bei 100 % hat eine SSD die Lebensdauer erreicht, die der Hersteller angibt; sie kann weiterlaufen, aber verlass dich nicht darauf. SSDs hinter einem RAID-Controller, manche an einem USB-Adapter und virtuelle Disks sagen nichts.',
     },
     ssd: {
       title: 'Art der SSDs',

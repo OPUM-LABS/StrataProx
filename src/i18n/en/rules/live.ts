@@ -88,8 +88,8 @@ export const live = {
     errors: (n: number) => (n === 1 ? '1 read error' : `${n} read errors`),
     errorsDetail:
       'A read error means that the SSD could not give back data it had stored. The count covers its whole life and never goes down. Check the backups, install the newest firmware from its maker, and replace it if the count goes up; this finding then comes back even if it was accepted.',
-    left: (years: string) =>
-      `about ${years} ${years === '1' ? 'year' : 'years'} left if it goes on like this`,
+    left: (years: string, gbPerDay: string) =>
+      `about ${years} ${years === '1' ? 'year' : 'years'} left ${gbPerDay ? `at ${gbPerDay} GB per day as now` : 'if it goes on like this'}`,
     detail:
       'Order a replacement in time and replace one SSD after the other. SSDs in a mirror get the same writes, so both often wear out at the same time. If one wears out quickly, look for what writes so much: logs, databases, or ZFS and Ceph on consumer SSDs.',
   },

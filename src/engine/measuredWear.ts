@@ -22,8 +22,14 @@ const UNITS: [RegExp, number][] = [
   [/^(Host|Total|Lifetime)_Writes_GiB$/, 2 ** 30],
 ];
 
+/** The kernel counts in sectors of 512 bytes, whatever the disk uses; `uptime` in seconds. */
+export function sinceBoot(sectors: Json, uptime: number | null): DiskWear['recent'] {
+  const n = num(sectors);
+  return n === null || n < 0 || !uptime ? null : { written: n * 512, hours: uptime / 3600 };
+}
+
 /** One entry of the collector's `smart` list; null when the disk tells nothing. */
-export function readWear(v: Json): DiskWear | null {
+export function readWear(v: Json, recent: DiskWear['recent'] = null): DiskWear | null {
   const o = obj(v);
   const nvme = obj(o.nvme_smart_health_information_log);
   const attrs = arr(obj(o.ata_smart_attributes).table).map(obj);
@@ -68,7 +74,7 @@ export function readWear(v: Json): DiskWear | null {
   const warning = num(nvme.critical_warning);
   const passed = obj(o.smart_status).passed;
   const positive = (n: number | null) => (n !== null && n >= 0 ? n : null);
-  const wear: DiskWear = {
+  const wear = {
     used: positive(used),
     hours: positive(num(obj(o.power_on_time).hours) ?? num(nvme.power_on_hours)),
     written: positive(written),
@@ -80,7 +86,7 @@ export function readWear(v: Json): DiskWear | null {
           : null,
     errors: positive(num(nvme.media_errors) ?? statistic(4, 8) ?? num(obj(uncorrected?.raw).value)),
   };
-  return Object.values(wear).some((x) => x !== null) ? wear : null;
+  return Object.values(wear).some((x) => x !== null) ? { ...wear, recent } : null;
 }
 
 /**
@@ -98,15 +104,34 @@ export const WORN = 80;
 const MIN_USED = 5;
 const HOURS_PER_YEAR = 8766;
 
-/** Years until 100 % if it goes on as before; null = cannot be told (yet). */
-export function yearsLeft({ used, hours }: DiskWear): number | null {
-  if (used === null || used < MIN_USED || !hours) return null;
-  return (Math.max(0, 100 - used) / used) * (hours / HOURS_PER_YEAR);
+/** A restart less than a week ago says too little about the usual load. */
+const MIN_RECENT_HOURS = 7 * 24;
+
+/** Bytes per day: `now` since the last restart, `average` over the SSD's whole life. */
+export function writesPerDay({ written, hours, recent }: DiskWear) {
+  return {
+    now: recent && recent.hours >= MIN_RECENT_HOURS ? (recent.written / recent.hours) * 24 : null,
+    average: written !== null && hours ? (written / hours) * 24 : null,
+  };
+}
+
+/**
+ * Years until 100 %: with the writes since the last restart where they are known, else if it
+ * goes on as over its whole life; null = cannot be told (yet).
+ */
+export function yearsLeft(wear: DiskWear): number | null {
+  const { used, hours, written } = wear;
+  if (used === null || used < MIN_USED) return null;
+  const left = Math.max(0, 100 - used) / used;
+  const { now } = writesPerDay(wear);
+  if (now !== null && written) return (left * written) / now / (HOURS_PER_YEAR / 24);
+  return hours ? (left * hours) / HOURS_PER_YEAR : null;
 }
 
 /**
  * failing = the SSD itself reports a problem; worn = replace it now; soon = less than a year
- * left; errors = it could not read data back before; watch = less than three; unknown = it does not tell its wear.
+ * left; errors = it could not read data back before; watch = less than three;
+ * unknown = it does not tell its wear.
  */
 export type WearState = 'failing' | 'worn' | 'soon' | 'errors' | 'watch' | 'ok' | 'unknown';
 const ORDER: WearState[] = ['failing', 'worn', 'soon', 'errors', 'watch', 'ok', 'unknown'];

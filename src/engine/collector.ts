@@ -7,7 +7,7 @@ import type {
   ServerLive,
   ServerNic,
 } from '../model/serverFacts.ts';
-import { plausible, readWear } from './measuredWear.ts';
+import { plausible, readWear, sinceBoot } from './measuredWear.ts';
 import { COLLECTOR_VERSION } from './collectorScript.ts';
 
 /**
@@ -111,7 +111,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const dmi = obj(system.dmi);
   const host = str(system.hostname);
   const fqdn = str(system.fqdn) || host;
-  const disks = readDisks(storage.disks, storage.smart);
+  const disks = readDisks(storage.disks, storage.smart, num(system.uptime));
   const memKb = /^MemTotal:\s+(\d+)\s*kB/m.exec(str(system.meminfo))?.[1];
   const cpuFlags = str(system.cpuFlags);
   return {
@@ -291,10 +291,14 @@ function block(v: Json): BlockDevice {
 const inUse = (d: BlockDevice): boolean =>
   d.fstype !== '' || d.mountpoint !== '' || d.children.length > 0;
 
-function readDisks(v: Json, smart: Json): ServerDisk[] {
+function readDisks(v: Json, smart: Json, uptime: number | null): ServerDisk[] {
   // Missing in files from before v1.40, null without smartctl.
   const wear = Array.isArray(smart)
-    ? new Map(smart.map(obj).map((s) => [str(s.name), readWear(s.data)]))
+    ? new Map(
+        smart
+          .map(obj)
+          .map((s) => [str(s.name), readWear(s.data, sinceBoot(s.sectorsSinceBoot, uptime))]),
+      )
     : null;
   return arr(obj(v).blockdevices)
     .map(block)

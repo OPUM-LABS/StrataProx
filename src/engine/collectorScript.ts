@@ -139,7 +139,7 @@ nics() {
 # What each SSD reports about its wear and health. Hard disks are left out, so none wakes up.
 smart() {
   have smartctl || { echo null; return; }
-  local d n first=1
+  local d n w first=1
   printf '['
   for d in "$SYS"/block/*; do
     n=\${d##*/}
@@ -147,7 +147,11 @@ smart() {
     [ "$(cat "$d/removable" 2>/dev/null)" != 1 ] || continue
     case "$n" in nvme*c*n*) continue ;; esac
     [ $first = 1 ] || printf ','; first=0
-    printf '{"name":%s,"data":%s}' "$(s "$n")" "$(json smartctl -j -i -H -A -l devstat "/dev/$n" |
+    # What was written since the last restart: the seventh number of the kernel's statistics.
+    w=$(awk '{ print $7; exit }' "$d/stat" 2>/dev/null)
+    case "$w" in ''|*[!0-9]*) w=null ;; esac
+    printf '{"name":%s,"sectorsSinceBoot":%s,"data":%s}' "$(s "$n")" "$w" \\
+      "$(json smartctl -j -i -H -A -l devstat "/dev/$n" |
       perl -MJSON::PP -0777 -e 'my $j = JSON::PP->new->utf8->canonical->allow_nonref;
         my $d = eval { $j->decode(<STDIN> // "") };
         my @keep = qw(smart_status power_on_time logical_block_size ata_smart_attributes
@@ -258,6 +262,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"pveversion":%s,"kernel":%s,' "$(text pveversion)" "$(text uname -r)"
   printf '"dmi":%s,"cpu":%s,' "$(dmi)" "$(json lscpu -J)"
   printf '"meminfo":%s,' "$(file /proc/meminfo)"
+  printf '"uptime":%s,' "$(s "$(cut -d' ' -f1 "$ROOT/proc/uptime" 2>/dev/null)")"
   printf '"uefi":%s,' "$(bool test -d "$SYS/firmware/efi")"
   printf '"secureBoot":%s,' "$(text mokutil --sb-state)"
   printf '"iommuGroups":%s,' "$(ls "$SYS/kernel/iommu_groups" 2>/dev/null | wc -l | tr -d ' ')"
