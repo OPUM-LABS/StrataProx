@@ -54,6 +54,7 @@ export const clusterScript = {
       `SSH with keys only: from your computer run ssh-copy-id root@${ip}, try the login, then run this script again.`,
   },
   ask: {
+    password: (id: string) => `${id}: password or token secret:`,
     witness: 'Address of the QDevice witness (empty = later):',
     export: (id: string, path: string) => `${id}: exported path on the NAS [${path}]:`,
     share: (id: string, name: string) => `${id}: name of the share [${name}]:`,
@@ -65,6 +66,14 @@ export const clusterScript = {
           : name === 'NAS-IP'
             ? `${id}: address of the NAS (empty = later):`
             : `${id}: ${name} (empty = later):`,
+  },
+  /** The app's own step for a joining server. */
+  join: {
+    done: '= %s is in the cluster %s.',
+    other: 'This server is in cluster %s, not %s. Stopped.',
+    wait: 'Waiting for the cluster …',
+    failed:
+      'The server joined, but the cluster has no quorum yet. Check the Corosync network, then run this step again.',
   },
   msg: {
     fingerprint:
@@ -106,6 +115,8 @@ export const clusterScript = {
     joinsMissing:
       'Not in the cluster yet: %s. Run this on each of them (it asks for the root password of %s):',
     joinCommand: '  on %s: %s',
+    joinsApp:
+      'Not in the cluster yet: %s. Let them join in the StrataProx app, then run this script again.',
     runAgain: 'Then run this script again: it continues with the rest.',
     allJoined: '= All %s servers are in the cluster.',
     cephNetDown:
@@ -118,6 +129,7 @@ export const clusterScript = {
     mgrExists: '= A manager runs',
     diskGone:
       '! %s: disk %s (serial %s) not found. Read the server again and download this script again.',
+    osdsEnough: '= %s: all %s planned OSDs exist, so no other disk is used',
     osdExists: '= %s: /dev/%s is an OSD',
     diskHasData:
       '! %s: /dev/%s is not empty (partitions or a file system). Skipped: this script never erases a disk.',

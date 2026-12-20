@@ -22,6 +22,8 @@ import { dirname, join } from 'node:path';
 export interface ClusterSandbox {
   /** `answers`: what is typed at the questions, e.g. 'y\ny\n' (none: nobody answers). */
   run: (args: string[], answers?: string) => { out: string; code: number };
+  /** The same for the app: the answers wait where the service puts them. */
+  inApp: (answers: string[]) => { out: string; code: number };
   log: () => string[];
   /** Let the other servers join the cluster. */
   join: (...hosts: string[]) => void;
@@ -158,21 +160,31 @@ case "$*" in
   "-n -o NAME /dev/"*) d=\${4#/dev/}; echo "$d"
     grep -qx "$H $d" "$S/osds" 2>/dev/null && echo "└─ceph--1234--osd--block"
     grep -qx "$H $d" "$S/data" && echo "├─\${d}p1"; true ;;
+  "-n -o NAME") grep "^$H " "$S/osds" 2>/dev/null | sed 's/.*/  ceph--1234-osd--block--5678/'; true ;;
   "-dn -o FSTYPE /dev/"*) echo "" ;;
 esac`,
   );
 
   const file = join(root, 'strataprox-cluster.sh');
   writeFileSync(file, script);
+  const run = (args: string[], answers = '', env: Record<string, string> = {}) => {
+    const r = spawnSync('bash', [file, ...args], {
+      encoding: 'utf8',
+      input: answers,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { PATH: `${bin}:/usr/bin:/bin`, STRATAPROX_ROOT: root, HOME: root, ...env },
+      timeout: 60_000,
+    });
+    return { out: `${r.stdout}${r.stderr}`, code: r.status ?? -1 };
+  };
   return {
-    run: (args, answers) => {
-      const r = spawnSync('bash', [file, ...args], {
-        encoding: 'utf8',
-        input: answers ?? '',
-        stdio: ['pipe', 'pipe', 'pipe'],
-        env: { PATH: `${bin}:/usr/bin:/bin`, STRATAPROX_ROOT: root, HOME: root },
-      });
-      return { out: `${r.stdout}${r.stderr}`, code: r.status ?? -1 };
+    run: (args, answers) => run(args, answers),
+    inApp: (answers) => {
+      const ask = join(root, 'ask');
+      rmSync(ask, { recursive: true, force: true });
+      mkdirSync(ask);
+      answers.forEach((a, i) => writeFileSync(join(ask, `answer-${i + 1}`), a));
+      return run(['--apply'], '', { STRATAPROX_ASK: ask });
     },
     log: () => readFileSync(join(state, 'log'), 'utf8').split('\n').filter(Boolean),
     join: (...hosts) => writeFileSync(join(state, 'members'), `pve1\n${hosts.join('\n')}\n`),

@@ -26,6 +26,8 @@ const STATUS: Record<ServiceError['code'], number> = {
   closed: 409,
   differs: 409,
   running: 409,
+  dryFirst: 409,
+  answered: 409,
   addresses: 400,
   names: 400,
 };
@@ -71,10 +73,14 @@ async function deployApi(
         textIn(given, 'step'),
         textIn(given, 'project'),
         given.locale === 'de' ? 'de' : 'en',
+        given.apply === true,
       );
       return json(202, {});
+    case 'answer':
+      await d.answer(server, Number(given.question), textIn(given, 'answer'));
+      return json(200, {});
     case 'stop':
-      d.stopRun(server);
+      await d.stopRun(server);
       return json(200, {});
     case 'end':
       return json(200, { left: await d.end(given.force === true) });

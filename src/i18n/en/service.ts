@@ -57,6 +57,9 @@ export const service = {
     exists: 'There is a deployment already. End it first.',
     short: 'The passphrase needs at least 12 characters.',
     passphrase: 'The passphrase is wrong.',
+    dryFirst:
+      'Do the dry run first. It has to be the latest run of this script, with the plan as it is now.',
+    answered: 'This question is answered already, or the script no longer asks it.',
     closed: 'The key is locked. Enter the passphrase first.',
     differs:
       'The plan now has other servers, addresses or another cluster name than at the start. End this deployment and start a new one.',
@@ -68,10 +71,11 @@ export const service = {
     title: 'Set up servers',
     eyebrow: 'Self-hosted',
     intro:
-      'The service runs the scripts of the deployment plan on your new servers over SSH and shows their output here. For now it only does the dry run: it shows what would change, and changes nothing.',
+      'The service runs the scripts of the deployment plan on your new servers over SSH and shows their output here. Nothing changes before you have seen the dry run and started the script.',
     back: 'Back to the deployment plan',
     offer: 'This container can run the scripts for you',
-    offerText: 'It connects to the new servers over SSH. So far it does the dry run.',
+    offerText:
+      'It connects to the new servers over SSH, shows the dry run and then runs the scripts.',
     offerOpen: 'Set up servers',
     unavailable: {
       title: 'This container only reads servers',
@@ -105,8 +109,38 @@ export const service = {
       text: 'Run this block in a root shell of every new server. It installs the key only if the server has no guests, is in no cluster and has no storage besides the installer’s. The last line shows a fingerprint.',
       script: 'Allow the deployment',
     },
+    order: {
+      title: 'The order',
+      cluster: [
+        'On every server: dry run of the setup script, then run it. After a restart, do both again until nothing is left to change.',
+        'On the first server: dry run of the cluster script, then run it. It creates the cluster and stops there.',
+        'Let the other servers join, one after the other.',
+        'On the first server: the cluster script once more, dry run first. It sets up storage, backup and security.',
+        'Compare the result with the plan. The page reads the servers by itself after every script.',
+      ],
+      single: [
+        'Dry run of the setup script, then run it. After a restart, do both again until nothing is left to change.',
+        'Dry run of the storage script, then run it.',
+        'Compare the result with the plan. The page reads the servers by itself after every script.',
+      ],
+      backup: 'The script for the backup server still runs by hand.',
+      check: 'Compare with the plan',
+    },
     servers: {
-      title: '2. Connect and dry run',
+      apply: {
+        setup: 'Run the setup script',
+        cluster: 'Run the cluster script',
+        storage: 'Run the storage script',
+      },
+      join: 'Join the cluster',
+      joined: 'In the cluster',
+      read: 'Read the server',
+      confirm: (script: string, host: string) =>
+        `${script} on ${host}? It changes the server. It asks here before it restarts the network, erases disks or reboots.`,
+      confirmJoin: (host: string, cluster: string) => `Let ${host} join the cluster ${cluster}?`,
+      confirmStop: (host: string) =>
+        `Stop the script on ${host}? What it was doing stays half done. Run it again later to go on.`,
+      title: '2. Connect and set up',
       text: 'Every step first checks on the server itself that it still has no guests and is in no other cluster.',
       notConnected: 'Not connected',
       connected: (fingerprint: string) => `Connected, ${fingerprint}`,
@@ -119,7 +153,20 @@ export const service = {
       storage: 'Dry run: storage script',
       stop: 'Stop',
     },
+    question: {
+      title: 'The script asks',
+      yes: 'Yes',
+      no: 'No',
+      send: 'Send',
+      later: 'Leave for later',
+      erase: (host: string) => `To erase the disks, type the name of the server: ${host}`,
+      eraseButton: 'Erase and go on',
+      locked: 'Unlock the key to answer.',
+    },
+    applied: { setup: 'Setup script', cluster: 'Cluster script' },
     steps: {
+      join: 'Join the cluster',
+      read: 'Read',
       check: 'Check',
       setup: 'Dry run of the setup script',
       cluster: 'Dry run of the cluster script',
@@ -128,6 +175,12 @@ export const service = {
     output: 'Output',
     noOutput: 'No output yet',
     results: {
+      restarting: 'The server restarts. It is read as soon as it answers',
+      waiting: 'No connection at the moment. The script goes on, and the service keeps trying',
+      reboot: 'Finished. The server restarts now',
+      outdated:
+        'The server has the block of an older version. Run the block of step 1 there again, then repeat this step.',
+      lost: 'The server restarted or lost power while the script ran. Do the dry run again to see what is left',
       running: 'Running …',
       ok: 'Finished',
       stopped: 'Stopped',

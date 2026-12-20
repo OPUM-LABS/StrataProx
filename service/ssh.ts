@@ -198,6 +198,7 @@ export function deployStep(
   script: string,
   onOutput: (chunk: Buffer) => void,
   signal: AbortSignal,
+  onLine: (line: string) => void = () => undefined,
 ): Promise<StepResult> {
   const call = startSsh(dataDir, target, identity, command);
   return new Promise((resolve) => {
@@ -207,11 +208,15 @@ export function deployStep(
       signal,
     });
     let err = '';
+    let line = '';
     ssh.stdin.on('error', () => undefined);
     ssh.stdin.end(script);
     ssh.stdout.on('data', onOutput);
     ssh.stderr.on('data', (c: Buffer) => {
       err = (err + c.toString('utf8')).slice(-20_000);
+      const lines = (line + c.toString('utf8')).split('\n');
+      line = lines.pop()!.slice(-20_000);
+      lines.forEach(onLine);
     });
     const done = (result: StepResult) => {
       call.done();

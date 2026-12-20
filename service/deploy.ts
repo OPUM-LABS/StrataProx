@@ -9,16 +9,23 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { renderClusterScript } from '../src/engine/clusterScript.ts';
+import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
+import { renderJoinScript } from '../src/engine/joinScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
+import { checkPeers } from '../src/engine/verifyServers.ts';
 import { renderSetupScript } from '../src/engine/setupScript.ts';
 import type { Locale } from '../src/i18n/types.ts';
 import {
   DEPLOY_STEPS,
+  hasDryRun,
+  mayApply,
   splitAddress,
   type Deployment,
+  type DeployQuestion,
   type DeployRun,
   type DeployStep,
   type RefusedCode,
@@ -28,17 +35,27 @@ import type { ProjectData } from '../src/model/schema.ts';
 import { writePrivate } from './login.ts';
 import { newSshKey, seal, unseal, type Sealed } from './seal.ts';
 import { ServiceError } from './servers.ts';
-import { Agent, deployStep, fingerprintOf, isHostKey, scanHostKey } from './ssh.ts';
+import {
+  Agent,
+  deployStep,
+  fingerprintOf,
+  isHostKey,
+  scanHostKey,
+  type StepResult,
+} from './ssh.ts';
 
 /**
  * A deployment (PLAN.md v2.0 item 5): the plan it carries out, its key and what was run. One
  * at a time. The scripts are made here from the project, the same ones the app offers for
- * download. So far every step only shows what it would do.
+ * download. What changes a server needs a dry run first, runs on the server on its own and
+ * asks its questions in the app.
  */
 
 const PASSPHRASE_MIN = 12;
 const MAX_LOG = 5 * 1024 * 1024;
 const KEEP_RUNS = 50;
+/** How long a read waits for a server that restarts. */
+const RESTART_MS = 15 * 60_000;
 const REFUSED: readonly string[] = ['pve', 'host', 'guests', 'cluster'];
 
 interface StoredServer {
@@ -47,9 +64,16 @@ interface StoredServer {
   address: string;
   hostKey: string | null;
 }
-interface Stored extends Omit<Deployment, 'open' | 'servers'> {
+interface StoredRun extends DeployRun {
+  /** Of the script, so that what applies is what the dry run showed. */
+  hash?: string;
+  /** Names the run on the server. */
+  token?: string;
+}
+interface Stored extends Omit<Deployment, 'open' | 'servers' | 'runs'> {
   version: 1;
   sealed: Sealed;
+  runs: StoredRun[];
   servers: StoredServer[];
 }
 interface Planned {
@@ -62,6 +86,34 @@ interface Options {
   user?: string;
   /** Only for the tests: where a planned address is reached. */
   reach?: (address: string) => string;
+  restartPause?: number;
+}
+
+/** The planned addresses a server should reach, as the collector takes them. */
+function peersIn(text: string): string {
+  const { config } = plannedIn(text).project;
+  return checkPeers(config, planNetwork(config)).join(',').slice(0, 4000);
+}
+
+const pause = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal.aborted) return resolve();
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => (clearTimeout(timer), resolve()), { once: true });
+  });
+
+/** ssh ended without the server having said how the step went. */
+const lostConnection = (r: StepResult) => r.code === null || r.failure?.kind === 'unreachable';
+
+function questionIn(text: string): DeployQuestion | null {
+  const m = /^(\d+) (confirm|text|secret|erase)(?::([A-Za-z0-9-]+))? ([A-Za-z0-9+/=]*)$/.exec(text);
+  if (!m) return null;
+  return {
+    id: Number(m[1]),
+    kind: m[2] as DeployQuestion['kind'],
+    host: m[3] ?? '',
+    text: Buffer.from(m[4]!, 'base64').toString('utf8'),
+  };
 }
 
 /** Checks the project and takes from it whom the deployment is for. */
@@ -89,6 +141,7 @@ export class Deployments {
   private readonly log: (line: string) => void;
   private readonly user: string;
   private readonly reach: (address: string) => string;
+  private readonly restartPause: number;
   private stored: Stored | null = null;
   private agent: Agent | null = null;
   /** While a passphrase is worked on, so a second request cannot start another agent. */
@@ -99,21 +152,23 @@ export class Deployments {
   constructor(
     dataDir: string,
     log: (line: string) => void,
-    { user = 'root', reach = (a) => a }: Options = {},
+    { user = 'root', reach = (a) => a, restartPause = 15_000 }: Options = {},
   ) {
     this.dir = join(dataDir, 'deploy');
     this.log = log;
     this.user = user;
     this.reach = reach;
+    this.restartPause = restartPause;
     mkdirSync(join(this.dir, 'logs'), { recursive: true, mode: 0o700 });
     try {
       this.stored = JSON.parse(readFileSync(this.file, 'utf8')) as Stored;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
     }
-    // Steps the service did not see the end of.
+    // Dry runs the service did not see the end of. Scripts that apply go on on the server.
     for (const r of this.stored?.runs ?? [])
-      if (!r.end) Object.assign(r, { end: new Date().toISOString(), result: 'stopped' });
+      if (!r.end && !r.apply)
+        Object.assign(r, { end: new Date().toISOString(), result: 'stopped' });
   }
 
   private get file() {
@@ -140,7 +195,8 @@ export class Deployments {
     if (!this.stored) return null;
     const { project, cluster, createdAt, publicKey, servers, runs } = this.stored;
     return {
-      ...{ project, cluster, createdAt, publicKey, runs },
+      ...{ project, cluster, createdAt, publicKey },
+      runs: runs.map((r): DeployRun => ({ ...r, hash: undefined, token: undefined }) as DeployRun),
       open: this.agent !== null,
       servers: servers.map(({ hostKey, ...s }) => ({
         ...s,
@@ -191,6 +247,7 @@ export class Deployments {
       if (!key) throw new ServiceError('passphrase');
       if (!this.agent) this.agent = await Agent.start(this.dir, key);
       this.log('Deployment opened');
+      this.resume();
     });
   }
 
@@ -224,65 +281,246 @@ export class Deployments {
     if (whom(planned) !== whom(this.current)) throw new ServiceError('differs');
     const { config, servers } = planned.project;
     const network = planNetwork(config);
+    if (step === 'read') return COLLECTOR_SCRIPT;
     if (step === 'cluster') return renderClusterScript(config, network, servers, locale).code;
     const node = allNodes(config).find((n) => n.index === index)!;
+    if (step === 'join')
+      return renderJoinScript(config, network, node, this.current.servers[0]!.hostKey!, locale);
     return renderSetupScript(config, network, node, locale).code;
   }
 
-  /** Starts a step; `state()` and `output()` tell how it goes. */
-  run(index: number, step: string, project: string, locale: Locale): Promise<void> {
+  /**
+   * Starts a step; `state()` and `output()` tell how it goes. With `apply` the step changes
+   * the server, which needs a dry run of exactly this script first.
+   */
+  run(index: number, step: string, project: string, locale: Locale, apply = false): Promise<void> {
     const known = DEPLOY_STEPS.find((s) => s === step);
     const server = this.server(index);
-    if (!known || (known === 'cluster' && index !== this.current.servers[0]!.index))
+    const stored = this.current;
+    const first = stored.servers[0]!;
+    if (!known || (known === 'cluster' && index !== first.index)) throw new ServiceError('input');
+    // The joining server's key goes to the first one, which can do one thing at a time.
+    if (known === 'join' && this.running.has(first.index)) throw new ServiceError('busy');
+    if (known === 'join' && (!apply || index === first.index || !stored.cluster || !first.hostKey))
       throw new ServiceError('input');
+    if (apply && known !== 'join' && !hasDryRun(known)) throw new ServiceError('input');
     if (!this.agent) throw new ServiceError('closed');
     if (!server.hostKey) throw new ServiceError('input');
     if (this.running.has(index)) throw new ServiceError('busy');
+    // The cluster changes in one place at a time.
+    const inCluster = (r: StoredRun) => r.apply && (r.step === 'cluster' || r.step === 'join');
+    if (
+      (known === 'cluster' || known === 'join') &&
+      stored.runs.some((r) => !r.end && inCluster(r))
+    )
+      throw new ServiceError('busy');
     const script = this.script(known, index, project, locale);
+    const hash = createHash('sha256').update(script).digest('hex');
+    if (apply && hasDryRun(known)) {
+      const last = stored.runs.find((r) => r.server === index && r.step === known);
+      if (!mayApply(stored.runs, index, known) || last!.hash !== hash)
+        throw new ServiceError('dryFirst');
+    }
 
-    const stored = this.current;
-    const run: DeployRun = {
+    const run: StoredRun = {
       n: (stored.runs[0]?.n ?? 0) + 1,
       server: index,
       step: known,
+      apply,
       at: new Date().toISOString(),
       end: null,
       result: null,
       refused: null,
       detail: '',
+      hash,
+      token: randomBytes(8).toString('hex'),
     };
+    if (known === 'read') run.restarting = stored.runs.find((r) => r.server === index)?.reboot;
     stored.runs.unshift(run);
     for (const old of stored.runs.splice(KEEP_RUNS)) rmSync(this.logFile(old.n), { force: true });
     writeFileSync(this.logFile(run.n), '', { mode: 0o600 });
     this.save();
-    let size = 0;
+    return this.track(server, run, (signal) =>
+      apply
+        ? this.apply(server, run, script, signal)
+        : this.show(server, run, script, signal, known === 'read' ? peersIn(project) : ''),
+    );
+  }
+
+  /** Notes how a run ends. An applying one that only this service leaves stays open. */
+  private async track(
+    server: StoredServer,
+    run: StoredRun,
+    work: (signal: AbortSignal) => Promise<StepResult | null>,
+  ): Promise<void> {
+    const stored = this.current;
     const stop = new AbortController();
-    this.running.set(index, stop);
-    const command = `${known === 'check' ? 'check' : 'dry-run'} ${server.hostname}`;
-    return this.step(server, command, script, stop.signal, (chunk) => {
-      size += chunk.length;
-      if (size <= MAX_LOG) appendFileSync(this.logFile(run.n), chunk);
-    })
-      .then((r) => {
-        run.end = new Date().toISOString();
-        if (stop.signal.aborted) run.result = 'stopped';
-        else if (r.refused) {
-          run.result = 'refused';
-          run.refused = REFUSED.includes(r.refused.code) ? (r.refused.code as RefusedCode) : 'pve';
-          run.detail = r.refused.detail.slice(0, 100);
-        } else if (r.failure) {
-          run.result = r.failure.kind;
-          run.detail = r.failure.detail;
-        } else run.result = 'ok';
-      })
-      .catch((e: unknown) => {
-        Object.assign(run, { end: new Date().toISOString(), result: 'failed', detail: String(e) });
-      })
-      .finally(() => {
-        this.running.delete(index);
-        if (this.stored === stored) this.save();
-        this.log(`Deployment: ${known} on ${server.hostname}: ${run.result}`);
-      });
+    this.running.set(run.server, stop);
+    const { signal } = stop;
+    try {
+      const r = await work(signal);
+      if (r?.refused) {
+        run.result = 'refused';
+        run.refused = REFUSED.includes(r.refused.code) ? (r.refused.code as RefusedCode) : 'pve';
+        run.detail = r.refused.detail.slice(0, 100);
+      } else if (r?.failure) {
+        const old = r.failure.detail === 'This key cannot do that.';
+        run.result = old ? 'outdated' : r.failure.kind;
+        run.detail = old ? '' : r.failure.detail;
+      } else if (r) {
+        run.result = 'ok';
+        if (run.step === 'check')
+          run.inCluster = !/ is in no cluster\.$/m.test(this.output(run.n, 0).toString('utf8'));
+      }
+    } catch (e) {
+      Object.assign(run, { result: 'failed', detail: String(e) });
+    }
+    if (signal.aborted && !run.apply) Object.assign(run, { result: 'stopped', detail: '' });
+    if (run.result) run.end = new Date().toISOString();
+    run.question = null;
+    run.waiting = false;
+    run.restarting = false;
+    this.running.delete(run.server);
+    if (this.stored === stored) this.save();
+    const how = `${run.step}${run.apply ? '' : ' (dry run)'}`;
+    this.log(`Deployment: ${how} on ${server.hostname}: ${run.result ?? 'goes on there'}`);
+  }
+
+  /** Adds output to the log of a run, up to its limit. */
+  private writer(run: StoredRun) {
+    let size = statSync(this.logFile(run.n)).size;
+    return {
+      add: (chunk: Buffer) => {
+        if (size < MAX_LOG) appendFileSync(this.logFile(run.n), chunk);
+        size += chunk.length;
+      },
+      size: () => size,
+    };
+  }
+
+  private async show(
+    server: StoredServer,
+    run: StoredRun,
+    script: string,
+    signal: AbortSignal,
+    peers: string,
+  ) {
+    const verb = run.step === 'check' || run.step === 'read' ? run.step : 'dry-run';
+    const command = `${verb} ${server.hostname}${peers && ` ${peers}`}`;
+    const attempt = () => this.step(server, command, script, signal, this.writer(run).add);
+    if (!run.restarting) return attempt();
+    const until = Date.now() + RESTART_MS;
+    for (;;) {
+      // It goes down a few seconds after its script has ended.
+      await pause(this.restartPause, signal);
+      const r = await attempt();
+      const starting =
+        lostConnection(r) || r.failure?.kind === 'denied' || r.refused?.code === 'pve';
+      if (!starting || signal.aborted || Date.now() > until) return r;
+    }
+  }
+
+  private async apply(
+    server: StoredServer,
+    run: StoredRun,
+    script: string,
+    signal: AbortSignal,
+  ): Promise<StepResult | null> {
+    if (run.step === 'join') {
+      const failed = await this.introduce(server, signal);
+      if (failed) return failed;
+    }
+    const command = `apply ${server.hostname} ${run.token}`;
+    const r = await this.step(server, command, script, signal, () => undefined);
+    // With the connection lost here nobody knows whether it has started; following it tells.
+    if (r.code !== 0 && !lostConnection(r)) return r;
+    return this.follow(server, run, signal);
+  }
+
+  /** Gives the first server the key a joining one signs in with. */
+  private async introduce(server: StoredServer, signal: AbortSignal): Promise<StepResult | null> {
+    let key = '';
+    const add = (c: Buffer) => (key += c.toString('utf8'));
+    const shown = await this.step(server, `show-key ${server.hostname}`, '', signal, add);
+    if (shown.code !== 0) return shown;
+    const first = this.current.servers[0]!;
+    const command = `take-key ${first.hostname} ${key.trim()}`;
+    const taken = await this.step(first, command, '', signal, () => undefined);
+    return taken.code === 0 ? null : taken;
+  }
+
+  /**
+   * Follows a script that applies until it ends, over as many connections as it takes. null
+   * when the service leaves: the script goes on, and `open()` follows it again.
+   */
+  private async follow(
+    server: StoredServer,
+    run: StoredRun,
+    signal: AbortSignal,
+  ): Promise<StepResult | null> {
+    const out = this.writer(run);
+    let denied = 0;
+    for (let wait = 2000; !signal.aborted; wait = Math.min(wait * 2, 30_000)) {
+      let exit: string | null = null;
+      const command = `follow ${server.hostname} ${run.token} ${out.size()}`;
+      const r = await this.step(
+        server,
+        command,
+        '',
+        signal,
+        (chunk) => {
+          run.waiting = false;
+          out.add(chunk);
+        },
+        (line) => {
+          run.waiting = false;
+          wait = 2000;
+          if (line === 'strataprox-reboot') run.reboot = true;
+          exit = /^strataprox-exit (\w+)$/.exec(line)?.[1] ?? exit;
+          const asked = /^strataprox-question(.*)$/.exec(line);
+          if (asked) run.question = questionIn(asked[1]!.trim());
+        },
+      );
+      if (signal.aborted) return null;
+      if (exit === '0') return { code: 0, failure: null, refused: null };
+      if (exit === 'stopped' || exit === 'lost') {
+        run.result = exit;
+        return null;
+      }
+      if (exit !== null)
+        return { code: Number(exit), failure: { kind: 'failed', detail: '' }, refused: null };
+      // While a server joins, the folder with its keys is away for a moment.
+      if (r.failure?.kind === 'denied') denied += 1;
+      else denied = 0;
+      if (!lostConnection(r) && (denied === 0 || denied > 8)) return r;
+      run.waiting = true;
+      await pause(wait, signal);
+    }
+    return null;
+  }
+
+  /** Follows what was still running when the service left. */
+  private resume() {
+    for (const run of this.current.runs) {
+      if (run.end || this.running.has(run.server)) continue;
+      const server = this.server(run.server);
+      void this.track(server, run, (signal) => this.follow(server, run, signal));
+    }
+  }
+
+  async answer(index: number, question: number, answer: string): Promise<void> {
+    const server = this.server(index);
+    const run = this.current.runs.find((r) => r.server === index && !r.end);
+    if (!this.agent) throw new ServiceError('closed');
+    if (run?.question?.id !== question) throw new ServiceError('answered');
+    // eslint-disable-next-line no-control-regex
+    if (answer.length > 1000 || /[\x00-\x1f\x7f]/.test(answer)) throw new ServiceError('input');
+    const command = `answer ${server.hostname} ${run.token} ${question}`;
+    const signal = AbortSignal.timeout(30_000);
+    const r = await this.step(server, command, answer, signal, () => undefined);
+    if (r.code === 5) throw new ServiceError('answered');
+    if (r.code !== 0) throw new ServiceError('noAnswer');
+    if (run.question?.id === question) run.question = null;
   }
 
   private step(
@@ -291,6 +529,7 @@ export class Deployments {
     script: string,
     signal: AbortSignal,
     onOutput: (chunk: Buffer) => void,
+    onLine?: (line: string) => void,
   ) {
     const { host, port } = splitAddress(this.reach(server.address))!;
     return deployStep(
@@ -301,11 +540,20 @@ export class Deployments {
       script,
       onOutput,
       signal,
+      onLine,
     );
   }
 
-  stopRun(index: number) {
-    this.running.get(index)?.abort();
+  /** A script that applies is stopped on the server; following it then tells the end. */
+  async stopRun(index: number): Promise<void> {
+    const run = this.current.runs.find((r) => r.server === index && !r.end);
+    if (!run?.apply) return this.running.get(index)?.abort();
+    if (!this.agent) throw new ServiceError('closed');
+    const server = this.server(index);
+    const signal = AbortSignal.timeout(30_000);
+    const command = `stop ${server.hostname} ${run.token}`;
+    const r = await this.step(server, command, '', signal, () => undefined);
+    if (r.code !== 0) throw new ServiceError('noAnswer');
   }
 
   /** The output of a run from byte `from` on. */
@@ -333,11 +581,19 @@ export class Deployments {
     const connected = stored.servers.filter((s) => s.hostKey);
     if (!force && connected.length > 0 && !this.agent) throw new ServiceError('closed');
     const left: string[] = [];
-    for (const s of this.agent ? connected : []) {
+    // The first server last: in a cluster all share its keys, and without the key no other
+    // one could be cleaned up any more.
+    const order = this.agent ? [...connected.slice(1), ...connected.slice(0, 1)] : [];
+    for (const s of order) {
+      if (s === order.at(-1) && left.length > 0 && !force) {
+        left.push(s.hostname);
+        break;
+      }
       const signal = AbortSignal.timeout(30_000);
-      const r = await this.step(s, `remove ${s.hostname}`, '', signal, () => undefined);
-      // Not accepted any more: somebody removed the key on the server.
-      if (r.code !== 0 && r.failure?.kind !== 'denied') left.push(s.hostname);
+      const command = `${s === order.at(-1) ? 'remove' : 'clean'} ${s.hostname}`;
+      const r = await this.step(s, command, '', signal, () => undefined);
+      // Not accepted any more, or its script is gone: it was removed already.
+      if (r.code !== 0 && r.code !== 127 && r.failure?.kind !== 'denied') left.push(s.hostname);
     }
     if (left.length > 0 && !force) return left;
     this.close();

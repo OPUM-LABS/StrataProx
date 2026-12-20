@@ -230,6 +230,24 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     expect(box.log()).toEqual([]);
   });
 
+  it('uses no spare disk once a server has its planned OSDs', () => {
+    const config = sample('ceph-3-node');
+    config.storage.ceph.osdsPerNode = 1;
+    box = clusterSandbox(script(config));
+    box.run(['--apply']);
+    box.join('pve2', 'pve3');
+    box.run(['--apply'], YES);
+    expect(box.log().filter((l) => l.includes('osd create'))).toHaveLength(3);
+    // Read again: the used disks are no longer free, only the spare ones are.
+    const spare = Object.fromEntries(
+      [1, 2, 3].map((n) => [String(n), read(`pve${n}`, [disk('nvme1n1', `S${n}1`)])]),
+    );
+    box.put('strataprox-cluster.sh', script(config, spare));
+    const again = box.run(['--apply'], YES);
+    expect(again.out).toContain('= pve2: all 1 planned OSDs exist');
+    expect(box.log().filter((l) => l.includes('osd create'))).toHaveLength(3);
+  });
+
   it('finds a disk by its serial number when its name changed', () => {
     const servers = threeRead();
     // Read as sdb, now the server calls the disk with serial S10 nvme0n1.
@@ -461,5 +479,49 @@ describe('plan with the cluster script', () => {
     expect(alone.filename).toBe('strataprox-storage.sh');
     expect(alone.code).not.toContain('pvecm create');
     expect(alone.covers).toContain('security.admins');
+  });
+});
+
+describe('cluster script in the app', SCRIPT_TEST, () => {
+  it('leaves joining to the app, and names serial numbers before it erases', () => {
+    const config = sample('zfs-3-node');
+    Object.assign(config.storage.zfs, { place: 'own', media: 'nvme', disksPerNode: 2 });
+    box = clusterSandbox(script(config));
+    const first = box.inApp([]);
+    expect(first.code).toBe(0);
+    expect(first.out).toContain('Not in the cluster yet: pve2 pve3. Let them join in the');
+    expect(box.log().some((l) => l.includes('pvecm add'))).toBe(false);
+    box.join('pve2', 'pve3');
+    const r = box.inApp(Array.from({ length: 30 }, () => 'y'));
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/Create the ZFS pool on pve2 from \/dev\/nvme0n1 \(S20\)/);
+    expect(box.log().filter((l) => l.includes('zpool create'))).toHaveLength(3);
+  });
+
+  it('asks for the password of the backup server itself and never shows it', () => {
+    box = clusterSandbox(script(sample('ceph-3-node')));
+    box.run(['--apply']);
+    box.join('pve2', 'pve3');
+    const yes = Array.from({ length: 7 }, () => 'y');
+    const r = box.inApp([...yes, '10.10.10.50', 'AA:BB', 's3cr*t', ...yes]);
+    expect(box.log()).toContainEqual(
+      expect.stringMatching(/pvesm add pbs pbs1 .*--password s3cr\*t /),
+    );
+    expect(r.out).toContain('--password *** ');
+    expect(r.out).not.toContain('s3cr*t');
+    expect(box.log()).toContain('pve3: pveceph install --repository enterprise');
+  });
+
+  it('does not count the keys of StrataProx as those of an administrator', () => {
+    const config = sample('ceph-3-node');
+    config.security.sshKeysOnly = true;
+    box = clusterSandbox(script(config));
+    box.run(['--apply']);
+    box.join('pve2', 'pve3');
+    box.put(
+      'root/.ssh/authorized_keys',
+      'ssh-rsa A root@pve2\nrestrict ssh-ed25519 B strataprox-deploy\nssh-rsa C strataprox-join\n',
+    );
+    expect(box.run([]).out).toContain('No key of an administrator is stored yet');
   });
 });

@@ -487,11 +487,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -538,7 +559,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -613,7 +634,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -800,7 +824,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -983,11 +1010,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -1034,7 +1082,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -1109,7 +1157,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -1296,7 +1347,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -1730,12 +1784,34 @@ for arg in "$@"; do
   esac
 done
 
-# confirm FORMAT [VALUE...]: ask yes/no, always (it guards creating an OSD).
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
+# confirm FORMAT [VALUE...]: ask yes/no, always. KIND=erase:NODE when disks of NODE are erased.
 confirm() {
-  local q reply
+  local q
   q="$(msg "$@")"
-  read -r -p "$q [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question "\${KIND:-confirm}" "$q [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # on NODE CMD...: read-only, also in a dry run; other servers over SSH.
@@ -1753,7 +1829,7 @@ run() {
     msg '> would run on %s: %s' "$node" "$*"
     return 0
   fi
-  msg '> %s: %s' "$node" "$*"
+  msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
   ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
@@ -1826,11 +1902,12 @@ put_on() {
   on "$node" bash -c 'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" >"$1"' _ "$f" "$new"
 }
 
-# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later.
+# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later. KIND=secret for a password.
 ask() {
   ANSWER=''
-  read -r -p "$1 " ANSWER || true
-  ANSWER="\${ANSWER:-\${2:-}}"
+  question "\${KIND:-text}" "$1" || true
+  ANSWER="\${REPLY:-\${2:-}}"
+  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -1907,6 +1984,11 @@ show_fingerprint() {
   msg '%s has this fingerprint. Only answer “yes” if the joining server shows the same one: %s' "$FIRST" "\${fpr#*=}"
 }
 LEFT=()
+# In the StrataProx app the servers join by a step of their own.
+if [ -n "\${STRATAPROX_ASK:-}" ] && [ "\${#MISSING[@]}" -gt 0 ]; then
+  msg 'Not in the cluster yet: %s. Let them join in the StrataProx app, then run this script again.' "\${MISSING[*]}"
+  exit 0
+fi
 for n in \${MISSING[@]+"\${MISSING[@]}"}; do
   if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi
   if [ "$APPLY" -eq 1 ] && confirm 'Let %s join the cluster now? It asks for the root password of %s, then of %s.' "$n" "$n" "$FIRST"; then
@@ -1937,7 +2019,8 @@ if pvecm status 2>/dev/null | grep -qi qdevice; then
   msg '= A QDevice is set up.'
 else
   WITNESS='10.10.10.5'
-  if [ "$APPLY" -eq 1 ] && { ! is_host "$WITNESS" || ! confirm 'Set up %s as QDevice now? This installs corosync-qnetd there and asks for its root password.' "$WITNESS"; }; then
+  # Its root password can only be typed in a terminal, not in the app.
+  if [ "$APPLY" -eq 1 ] && { [ -n "\${STRATAPROX_ASK:-}" ] || ! is_host "$WITNESS" || ! confirm 'Set up %s as QDevice now? This installs corosync-qnetd there and asks for its root password.' "$WITNESS"; }; then
     LATER+=('QDevice: install Debian on the witness, then run this script again.')
   else
     run "$FIRST" ssh -t -o StrictHostKeyChecking=accept-new "root@$WITNESS" 'apt-get update && apt-get install -y corosync-qnetd'
@@ -2085,7 +2168,7 @@ zfs_disks() {
     parts="$(on "$node" lsblk -n -o NAME "/dev/$dev" | tail -n +2)" || true
     fs="$(on "$node" lsblk -dn -o FSTYPE "/dev/$dev")" || true
     if [ -n "$parts" ] || [ -n "\${fs// /}" ]; then msg '! %s: /dev/%s is not empty (partitions or a file system). Skipped: this script never erases a disk.' "$node" "$dev"; return 1; fi
-    DISKS+=("$(by_id "$node" "$dev")") SHOW+=("/dev/$dev")
+    DISKS+=("$(by_id "$node" "$dev")") SHOW+=("/dev/$dev\${serial:+ ($serial)}")
   done
 }
 POOLS=0
@@ -2120,8 +2203,10 @@ elif [ "$APPLY" -eq 0 ]; then
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
   ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  PASSWORD=(--password)
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
-    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
+    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else
     LATER+=('Storage pbs1: run this script again once you have its details.')
   fi
@@ -2145,7 +2230,7 @@ fi
 # --- SSH with keys only
 section 'SSH with keys only'
 # Keys of people: every key that is not one of the servers’ own.
-KEYS="$(grep -cvE '^ *(#|$)|root@(pve1|pve2)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
+KEYS="$(grep -cvE '^ *(#|$)|root@(pve1|pve2)$|strataprox-(deploy|read|join)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
 TODO=()
 for n in "\${NODES[@]}"; do
   [ "$(on "$n" cat "\${STRATAPROX_ROOT:-}/etc/ssh/sshd_config.d/10-strataprox.conf" 2>/dev/null || true)" = 'PasswordAuthentication no
@@ -3029,11 +3114,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -3080,7 +3186,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -3138,8 +3244,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -3154,7 +3261,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -3366,7 +3476,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -3569,11 +3682,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -3620,7 +3754,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -3678,8 +3812,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -3694,7 +3829,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -3906,7 +4044,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -4109,11 +4250,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -4160,7 +4322,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -4218,8 +4380,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -4234,7 +4397,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -4446,7 +4612,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -4892,12 +5061,34 @@ for arg in "$@"; do
   esac
 done
 
-# confirm FORMAT [VALUE...]: ask yes/no, always (it guards creating an OSD).
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
+# confirm FORMAT [VALUE...]: ask yes/no, always. KIND=erase:NODE when disks of NODE are erased.
 confirm() {
-  local q reply
+  local q
   q="$(msg "$@")"
-  read -r -p "$q [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question "\${KIND:-confirm}" "$q [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # on NODE CMD...: read-only, also in a dry run; other servers over SSH.
@@ -4915,7 +5106,7 @@ run() {
     msg '> would run on %s: %s' "$node" "$*"
     return 0
   fi
-  msg '> %s: %s' "$node" "$*"
+  msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
   ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
@@ -4988,11 +5179,12 @@ put_on() {
   on "$node" bash -c 'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" >"$1"' _ "$f" "$new"
 }
 
-# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later.
+# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later. KIND=secret for a password.
 ask() {
   ANSWER=''
-  read -r -p "$1 " ANSWER || true
-  ANSWER="\${ANSWER:-\${2:-}}"
+  question "\${KIND:-text}" "$1" || true
+  ANSWER="\${REPLY:-\${2:-}}"
+  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -5070,6 +5262,11 @@ show_fingerprint() {
   msg '%s has this fingerprint. Only answer “yes” if the joining server shows the same one: %s' "$FIRST" "\${fpr#*=}"
 }
 LEFT=()
+# In the StrataProx app the servers join by a step of their own.
+if [ -n "\${STRATAPROX_ASK:-}" ] && [ "\${#MISSING[@]}" -gt 0 ]; then
+  msg 'Not in the cluster yet: %s. Let them join in the StrataProx app, then run this script again.' "\${MISSING[*]}"
+  exit 0
+fi
 for n in \${MISSING[@]+"\${MISSING[@]}"}; do
   if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi
   if [ "$APPLY" -eq 1 ] && confirm 'Let %s join the cluster now? It asks for the root password of %s, then of %s.' "$n" "$n" "$FIRST"; then
@@ -5237,7 +5434,11 @@ for n in "\${NODES[@]}"; do
   if on "$n" dpkg -s ceph-mon >/dev/null 2>&1; then
     msg '= %s: Ceph is installed' "$n"
   else
-    run "$n" pveceph install --repository enterprise
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then
+      run "$n" bash -c 'yes | pveceph install --repository enterprise'
+    else
+      run "$n" pveceph install --repository enterprise
+    fi
   fi
 done
 if [ -e "\${STRATAPROX_ROOT:-}/etc/pve/ceph.conf" ]; then
@@ -5261,9 +5462,10 @@ fi
 
 # --- Ceph OSDs and pool
 section 'Ceph OSDs and pool'
-# osd NODE SERIAL NAME SIZE: create an OSD on a disk that is still empty, after asking.
+# osd NODE PLANNED SERIAL NAME SIZE: create an OSD on a disk that is still empty, after asking,
+# unless the server has as many OSDs as planned.
 osd() {
-  local node="$1" serial="$2" name="$3" size="$4" dev parts fs
+  local node="$1" planned="$2" serial="$3" name="$4" size="$5" dev parts fs
   dev="$(on "$node" lsblk -dn -o NAME,SERIAL | awk -v s="$serial" -v n="$name" '(s != "" && $2 == s) || (s == "" && $1 == n) { print $1; exit }')" || true
   if [ -z "$dev" ]; then
     msg '! %s: disk %s (serial %s) not found. Read the server again and download this script again.' "$node" "$name" "$serial"
@@ -5275,11 +5477,15 @@ osd() {
     msg '= %s: /dev/%s is an OSD' "$node" "$dev"
     return 0
   fi
+  if [ "$(on "$node" lsblk -n -o NAME | grep -c 'osd--block' || true)" -ge "$planned" ]; then
+    msg '= %s: all %s planned OSDs exist, so no other disk is used' "$node" "$planned"
+    return 0
+  fi
   if [ -n "$parts" ] || [ -n "\${fs// /}" ]; then
     msg '! %s: /dev/%s is not empty (partitions or a file system). Skipped: this script never erases a disk.' "$node" "$dev"
     return 0
   fi
-  if [ "$APPLY" -eq 1 ] && ! confirm 'Create an OSD on %s /dev/%s (%s)? Everything on the disk is lost.' "$node" "$dev" "$size"; then
+  if [ "$APPLY" -eq 1 ] && ! KIND="erase:$node" confirm 'Create an OSD on %s /dev/%s (%s)? Everything on the disk is lost.' "$node" "$dev" "$size\${serial:+, $serial}"; then
     msg '  not created'
     return 0
   fi
@@ -5305,8 +5511,10 @@ elif [ "$APPLY" -eq 0 ]; then
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
   ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  PASSWORD=(--password)
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
-    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
+    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else
     LATER+=('Storage pbs1: run this script again once you have its details.')
   fi
@@ -5330,7 +5538,7 @@ fi
 # --- SSH with keys only
 section 'SSH with keys only'
 # Keys of people: every key that is not one of the servers’ own.
-KEYS="$(grep -cvE '^ *(#|$)|root@(pve1|pve2|pve3)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
+KEYS="$(grep -cvE '^ *(#|$)|root@(pve1|pve2|pve3)$|strataprox-(deploy|read|join)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
 TODO=()
 for n in "\${NODES[@]}"; do
   [ "$(on "$n" cat "\${STRATAPROX_ROOT:-}/etc/ssh/sshd_config.d/10-strataprox.conf" 2>/dev/null || true)" = 'PasswordAuthentication no
@@ -6207,11 +6415,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -6258,7 +6487,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -6339,7 +6568,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -6530,7 +6762,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -6732,11 +6967,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -6783,7 +7039,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -6864,7 +7120,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -7055,7 +7314,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -7257,11 +7519,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -7308,7 +7591,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -7389,7 +7672,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -7580,7 +7866,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -8034,12 +8323,34 @@ for arg in "$@"; do
   esac
 done
 
-# confirm FORMAT [VALUE...]: ask yes/no, always (it guards creating an OSD).
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
+# confirm FORMAT [VALUE...]: ask yes/no, always. KIND=erase:NODE when disks of NODE are erased.
 confirm() {
-  local q reply
+  local q
   q="$(msg "$@")"
-  read -r -p "$q [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question "\${KIND:-confirm}" "$q [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # on NODE CMD...: read-only, also in a dry run; other servers over SSH.
@@ -8057,7 +8368,7 @@ run() {
     msg '> would run on %s: %s' "$node" "$*"
     return 0
   fi
-  msg '> %s: %s' "$node" "$*"
+  msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
   ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
@@ -8130,11 +8441,12 @@ put_on() {
   on "$node" bash -c 'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" >"$1"' _ "$f" "$new"
 }
 
-# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later.
+# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later. KIND=secret for a password.
 ask() {
   ANSWER=''
-  read -r -p "$1 " ANSWER || true
-  ANSWER="\${ANSWER:-\${2:-}}"
+  question "\${KIND:-text}" "$1" || true
+  ANSWER="\${REPLY:-\${2:-}}"
+  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -8212,6 +8524,11 @@ show_fingerprint() {
   msg '%s has this fingerprint. Only answer “yes” if the joining server shows the same one: %s' "$FIRST" "\${fpr#*=}"
 }
 LEFT=()
+# In the StrataProx app the servers join by a step of their own.
+if [ -n "\${STRATAPROX_ASK:-}" ] && [ "\${#MISSING[@]}" -gt 0 ]; then
+  msg 'Not in the cluster yet: %s. Let them join in the StrataProx app, then run this script again.' "\${MISSING[*]}"
+  exit 0
+fi
 for n in \${MISSING[@]+"\${MISSING[@]}"}; do
   if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi
   if [ "$APPLY" -eq 1 ] && confirm 'Let %s join the cluster now? It asks for the root password of %s, then of %s.' "$n" "$n" "$FIRST"; then
@@ -8379,7 +8696,11 @@ for n in "\${NODES[@]}"; do
   if on "$n" dpkg -s ceph-mon >/dev/null 2>&1; then
     msg '= %s: Ceph is installed' "$n"
   else
-    run "$n" pveceph install --repository no-subscription
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then
+      run "$n" bash -c 'yes | pveceph install --repository no-subscription'
+    else
+      run "$n" pveceph install --repository no-subscription
+    fi
   fi
 done
 if [ -e "\${STRATAPROX_ROOT:-}/etc/pve/ceph.conf" ]; then
@@ -8403,9 +8724,10 @@ fi
 
 # --- Ceph OSDs and pool
 section 'Ceph OSDs and pool'
-# osd NODE SERIAL NAME SIZE: create an OSD on a disk that is still empty, after asking.
+# osd NODE PLANNED SERIAL NAME SIZE: create an OSD on a disk that is still empty, after asking,
+# unless the server has as many OSDs as planned.
 osd() {
-  local node="$1" serial="$2" name="$3" size="$4" dev parts fs
+  local node="$1" planned="$2" serial="$3" name="$4" size="$5" dev parts fs
   dev="$(on "$node" lsblk -dn -o NAME,SERIAL | awk -v s="$serial" -v n="$name" '(s != "" && $2 == s) || (s == "" && $1 == n) { print $1; exit }')" || true
   if [ -z "$dev" ]; then
     msg '! %s: disk %s (serial %s) not found. Read the server again and download this script again.' "$node" "$name" "$serial"
@@ -8417,11 +8739,15 @@ osd() {
     msg '= %s: /dev/%s is an OSD' "$node" "$dev"
     return 0
   fi
+  if [ "$(on "$node" lsblk -n -o NAME | grep -c 'osd--block' || true)" -ge "$planned" ]; then
+    msg '= %s: all %s planned OSDs exist, so no other disk is used' "$node" "$planned"
+    return 0
+  fi
   if [ -n "$parts" ] || [ -n "\${fs// /}" ]; then
     msg '! %s: /dev/%s is not empty (partitions or a file system). Skipped: this script never erases a disk.' "$node" "$dev"
     return 0
   fi
-  if [ "$APPLY" -eq 1 ] && ! confirm 'Create an OSD on %s /dev/%s (%s)? Everything on the disk is lost.' "$node" "$dev" "$size"; then
+  if [ "$APPLY" -eq 1 ] && ! KIND="erase:$node" confirm 'Create an OSD on %s /dev/%s (%s)? Everything on the disk is lost.' "$node" "$dev" "$size\${serial:+, $serial}"; then
     msg '  not created'
     return 0
   fi
@@ -8447,8 +8773,10 @@ elif [ "$APPLY" -eq 0 ]; then
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
   ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  PASSWORD=(--password)
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
-    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
+    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else
     LATER+=('Storage pbs1: run this script again once you have its details.')
   fi
@@ -8472,7 +8800,7 @@ fi
 # --- SSH with keys only
 section 'SSH with keys only'
 # Keys of people: every key that is not one of the servers’ own.
-KEYS="$(grep -cvE '^ *(#|$)|root@(pve1|pve2|pve3)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
+KEYS="$(grep -cvE '^ *(#|$)|root@(pve1|pve2|pve3)$|strataprox-(deploy|read|join)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
 TODO=()
 for n in "\${NODES[@]}"; do
   [ "$(on "$n" cat "\${STRATAPROX_ROOT:-}/etc/ssh/sshd_config.d/10-strataprox.conf" 2>/dev/null || true)" = 'PasswordAuthentication no
@@ -9393,11 +9721,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -9444,7 +9793,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -9502,8 +9851,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -9518,7 +9868,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -9730,7 +10083,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -9933,11 +10289,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -9984,7 +10361,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -10042,8 +10419,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -10058,7 +10436,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -10270,7 +10651,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -10473,11 +10857,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -10524,7 +10929,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -10582,8 +10987,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -10598,7 +11004,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -10810,7 +11219,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -11256,12 +11668,34 @@ for arg in "$@"; do
   esac
 done
 
-# confirm FORMAT [VALUE...]: ask yes/no, always (it guards creating an OSD).
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
+# confirm FORMAT [VALUE...]: ask yes/no, always. KIND=erase:NODE when disks of NODE are erased.
 confirm() {
-  local q reply
+  local q
   q="$(msg "$@")"
-  read -r -p "$q [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question "\${KIND:-confirm}" "$q [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # on NODE CMD...: read-only, also in a dry run; other servers over SSH.
@@ -11279,7 +11713,7 @@ run() {
     msg '> would run on %s: %s' "$node" "$*"
     return 0
   fi
-  msg '> %s: %s' "$node" "$*"
+  msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
   ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
@@ -11352,11 +11786,12 @@ put_on() {
   on "$node" bash -c 'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" >"$1"' _ "$f" "$new"
 }
 
-# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later.
+# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later. KIND=secret for a password.
 ask() {
   ANSWER=''
-  read -r -p "$1 " ANSWER || true
-  ANSWER="\${ANSWER:-\${2:-}}"
+  question "\${KIND:-text}" "$1" || true
+  ANSWER="\${REPLY:-\${2:-}}"
+  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -11434,6 +11869,11 @@ show_fingerprint() {
   msg '%s has this fingerprint. Only answer “yes” if the joining server shows the same one: %s' "$FIRST" "\${fpr#*=}"
 }
 LEFT=()
+# In the StrataProx app the servers join by a step of their own.
+if [ -n "\${STRATAPROX_ASK:-}" ] && [ "\${#MISSING[@]}" -gt 0 ]; then
+  msg 'Not in the cluster yet: %s. Let them join in the StrataProx app, then run this script again.' "\${MISSING[*]}"
+  exit 0
+fi
 for n in \${MISSING[@]+"\${MISSING[@]}"}; do
   if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi
   if [ "$APPLY" -eq 1 ] && confirm 'Let %s join the cluster now? It asks for the root password of %s, then of %s.' "$n" "$n" "$FIRST"; then
@@ -11607,8 +12047,10 @@ elif [ "$APPLY" -eq 0 ]; then
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
   ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  PASSWORD=(--password)
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
-    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
+    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else
     LATER+=('Storage pbs1: run this script again once you have its details.')
   fi
@@ -11632,7 +12074,7 @@ fi
 # --- SSH with keys only
 section 'SSH with keys only'
 # Keys of people: every key that is not one of the servers’ own.
-KEYS="$(grep -cvE '^ *(#|$)|root@(pve1|pve2|pve3)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
+KEYS="$(grep -cvE '^ *(#|$)|root@(pve1|pve2|pve3)$|strataprox-(deploy|read|join)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
 TODO=()
 for n in "\${NODES[@]}"; do
   [ "$(on "$n" cat "\${STRATAPROX_ROOT:-}/etc/ssh/sshd_config.d/10-strataprox.conf" 2>/dev/null || true)" = 'PasswordAuthentication no
@@ -12462,11 +12904,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -12513,7 +12976,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -12571,8 +13034,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -12587,7 +13051,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -12788,7 +13255,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -12980,11 +13450,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -13031,7 +13522,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -13089,8 +13580,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -13105,7 +13597,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -13306,7 +13801,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -13498,11 +13996,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -13549,7 +14068,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -13607,8 +14126,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -13623,7 +14143,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -13824,7 +14347,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -14259,12 +14785,34 @@ for arg in "$@"; do
   esac
 done
 
-# confirm FORMAT [VALUE...]: ask yes/no, always (it guards creating an OSD).
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
+# confirm FORMAT [VALUE...]: ask yes/no, always. KIND=erase:NODE when disks of NODE are erased.
 confirm() {
-  local q reply
+  local q
   q="$(msg "$@")"
-  read -r -p "$q [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question "\${KIND:-confirm}" "$q [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # on NODE CMD...: read-only, also in a dry run; other servers over SSH.
@@ -14282,7 +14830,7 @@ run() {
     msg '> would run on %s: %s' "$node" "$*"
     return 0
   fi
-  msg '> %s: %s' "$node" "$*"
+  msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
   ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
@@ -14355,11 +14903,12 @@ put_on() {
   on "$node" bash -c 'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" >"$1"' _ "$f" "$new"
 }
 
-# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later.
+# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later. KIND=secret for a password.
 ask() {
   ANSWER=''
-  read -r -p "$1 " ANSWER || true
-  ANSWER="\${ANSWER:-\${2:-}}"
+  question "\${KIND:-text}" "$1" || true
+  ANSWER="\${REPLY:-\${2:-}}"
+  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -14437,6 +14986,11 @@ show_fingerprint() {
   msg '%s has this fingerprint. Only answer “yes” if the joining server shows the same one: %s' "$FIRST" "\${fpr#*=}"
 }
 LEFT=()
+# In the StrataProx app the servers join by a step of their own.
+if [ -n "\${STRATAPROX_ASK:-}" ] && [ "\${#MISSING[@]}" -gt 0 ]; then
+  msg 'Not in the cluster yet: %s. Let them join in the StrataProx app, then run this script again.' "\${MISSING[*]}"
+  exit 0
+fi
 for n in \${MISSING[@]+"\${MISSING[@]}"}; do
   if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi
   if [ "$APPLY" -eq 1 ] && confirm 'Let %s join the cluster now? It asks for the root password of %s, then of %s.' "$n" "$n" "$FIRST"; then
@@ -14599,7 +15153,7 @@ zfs_disks() {
     parts="$(on "$node" lsblk -n -o NAME "/dev/$dev" | tail -n +2)" || true
     fs="$(on "$node" lsblk -dn -o FSTYPE "/dev/$dev")" || true
     if [ -n "$parts" ] || [ -n "\${fs// /}" ]; then msg '! %s: /dev/%s is not empty (partitions or a file system). Skipped: this script never erases a disk.' "$node" "$dev"; return 1; fi
-    DISKS+=("$(by_id "$node" "$dev")") SHOW+=("/dev/$dev")
+    DISKS+=("$(by_id "$node" "$dev")") SHOW+=("/dev/$dev\${serial:+ ($serial)}")
   done
 }
 POOLS=0
@@ -14640,8 +15194,10 @@ elif [ "$APPLY" -eq 0 ]; then
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
   ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  PASSWORD=(--password)
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
-    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
+    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else
     LATER+=('Storage pbs1: run this script again once you have its details.')
   fi
@@ -14665,7 +15221,7 @@ fi
 # --- SSH with keys only
 section 'SSH with keys only'
 # Keys of people: every key that is not one of the servers’ own.
-KEYS="$(grep -cvE '^ *(#|$)|root@(pve1|pve2|pve3)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
+KEYS="$(grep -cvE '^ *(#|$)|root@(pve1|pve2|pve3)$|strataprox-(deploy|read|join)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
 TODO=()
 for n in "\${NODES[@]}"; do
   [ "$(on "$n" cat "\${STRATAPROX_ROOT:-}/etc/ssh/sshd_config.d/10-strataprox.conf" 2>/dev/null || true)" = 'PasswordAuthentication no
@@ -15745,11 +16301,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -15796,7 +16373,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -15854,8 +16431,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -15870,7 +16448,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -16083,7 +16664,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -16287,11 +16871,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -16338,7 +16943,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -16396,8 +17001,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -16412,7 +17018,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -16625,7 +17234,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -16829,11 +17441,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -16880,7 +17513,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -16938,8 +17571,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -16954,7 +17588,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -17167,7 +17804,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -17371,11 +18011,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -17422,7 +18083,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -17480,8 +18141,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -17496,7 +18158,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -17709,7 +18374,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -18157,12 +18825,34 @@ for arg in "$@"; do
   esac
 done
 
-# confirm FORMAT [VALUE...]: ask yes/no, always (it guards creating an OSD).
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
+# confirm FORMAT [VALUE...]: ask yes/no, always. KIND=erase:NODE when disks of NODE are erased.
 confirm() {
-  local q reply
+  local q
   q="$(msg "$@")"
-  read -r -p "$q [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question "\${KIND:-confirm}" "$q [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # on NODE CMD...: read-only, also in a dry run; other servers over SSH.
@@ -18180,7 +18870,7 @@ run() {
     msg '> would run on %s: %s' "$node" "$*"
     return 0
   fi
-  msg '> %s: %s' "$node" "$*"
+  msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
   ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
@@ -18253,11 +18943,12 @@ put_on() {
   on "$node" bash -c 'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" >"$1"' _ "$f" "$new"
 }
 
-# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later.
+# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later. KIND=secret for a password.
 ask() {
   ANSWER=''
-  read -r -p "$1 " ANSWER || true
-  ANSWER="\${ANSWER:-\${2:-}}"
+  question "\${KIND:-text}" "$1" || true
+  ANSWER="\${REPLY:-\${2:-}}"
+  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -18336,6 +19027,11 @@ show_fingerprint() {
   msg '%s has this fingerprint. Only answer “yes” if the joining server shows the same one: %s' "$FIRST" "\${fpr#*=}"
 }
 LEFT=()
+# In the StrataProx app the servers join by a step of their own.
+if [ -n "\${STRATAPROX_ASK:-}" ] && [ "\${#MISSING[@]}" -gt 0 ]; then
+  msg 'Not in the cluster yet: %s. Let them join in the StrataProx app, then run this script again.' "\${MISSING[*]}"
+  exit 0
+fi
 for n in \${MISSING[@]+"\${MISSING[@]}"}; do
   if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi
   if [ "$APPLY" -eq 1 ] && confirm 'Let %s join the cluster now? It asks for the root password of %s, then of %s.' "$n" "$n" "$FIRST"; then
@@ -18366,8 +19062,9 @@ if pvecm status 2>/dev/null | grep -qi qdevice; then
   msg '= A QDevice is set up.'
 else
   WITNESS=''
-  if [ "$APPLY" -eq 1 ]; then ask 'Address of the QDevice witness (empty = later):'; WITNESS="$ANSWER"; else WITNESS='<QDEVICE-IP>'; fi
-  if [ "$APPLY" -eq 1 ] && { ! is_host "$WITNESS" || ! confirm 'Set up %s as QDevice now? This installs corosync-qnetd there and asks for its root password.' "$WITNESS"; }; then
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then WITNESS=''; elif [ "$APPLY" -eq 1 ]; then ask 'Address of the QDevice witness (empty = later):'; WITNESS="$ANSWER"; else WITNESS='<QDEVICE-IP>'; fi
+  # Its root password can only be typed in a terminal, not in the app.
+  if [ "$APPLY" -eq 1 ] && { [ -n "\${STRATAPROX_ASK:-}" ] || ! is_host "$WITNESS" || ! confirm 'Set up %s as QDevice now? This installs corosync-qnetd there and asks for its root password.' "$WITNESS"; }; then
     LATER+=('QDevice: install Debian on the witness, then run this script again.')
   else
     run "$FIRST" ssh -t -o StrictHostKeyChecking=accept-new "root@$WITNESS" 'apt-get update && apt-get install -y corosync-qnetd'
@@ -18511,8 +19208,10 @@ elif [ "$APPLY" -eq 0 ]; then
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
   ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  PASSWORD=(--password)
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
-    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
+    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else
     LATER+=('Storage pbs1: run this script again once you have its details.')
   fi
@@ -18563,7 +19262,7 @@ done
 # --- SSH with keys only
 section 'SSH with keys only'
 # Keys of people: every key that is not one of the servers’ own.
-KEYS="$(grep -cvE '^ *(#|$)|root@(pve1|pve2|pve3|pve4)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
+KEYS="$(grep -cvE '^ *(#|$)|root@(pve1|pve2|pve3|pve4)$|strataprox-(deploy|read|join)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
 TODO=()
 for n in "\${NODES[@]}"; do
   [ "$(on "$n" cat "\${STRATAPROX_ROOT:-}/etc/ssh/sshd_config.d/10-strataprox.conf" 2>/dev/null || true)" = 'PasswordAuthentication no
@@ -19681,11 +20380,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -19732,7 +20452,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -19790,8 +20510,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -19806,7 +20527,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -20019,7 +20743,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -20223,11 +20950,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -20274,7 +21022,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -20332,8 +21080,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -20348,7 +21097,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -20561,7 +21313,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -20765,11 +21520,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -20816,7 +21592,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -20874,8 +21650,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -20890,7 +21667,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -21103,7 +21883,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -21307,11 +22090,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -21358,7 +22162,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -21416,8 +22220,9 @@ elif [ "$APPLY" -eq 0 ] || [ "$YES" -eq 1 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'
 else
   KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
-  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi
+  question secret 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
+  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again, or pvesubscription set <KEY>.'; fi
 fi
 
@@ -21432,7 +22237,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -21645,7 +22453,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -22093,12 +22904,34 @@ for arg in "$@"; do
   esac
 done
 
-# confirm FORMAT [VALUE...]: ask yes/no, always (it guards creating an OSD).
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
+# confirm FORMAT [VALUE...]: ask yes/no, always. KIND=erase:NODE when disks of NODE are erased.
 confirm() {
-  local q reply
+  local q
   q="$(msg "$@")"
-  read -r -p "$q [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question "\${KIND:-confirm}" "$q [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # on NODE CMD...: read-only, also in a dry run; other servers over SSH.
@@ -22116,7 +22949,7 @@ run() {
     msg '> would run on %s: %s' "$node" "$*"
     return 0
   fi
-  msg '> %s: %s' "$node" "$*"
+  msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
   ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
@@ -22189,11 +23022,12 @@ put_on() {
   on "$node" bash -c 'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" >"$1"' _ "$f" "$new"
 }
 
-# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later.
+# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later. KIND=secret for a password.
 ask() {
   ANSWER=''
-  read -r -p "$1 " ANSWER || true
-  ANSWER="\${ANSWER:-\${2:-}}"
+  question "\${KIND:-text}" "$1" || true
+  ANSWER="\${REPLY:-\${2:-}}"
+  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -22272,6 +23106,11 @@ show_fingerprint() {
   msg '%s has this fingerprint. Only answer “yes” if the joining server shows the same one: %s' "$FIRST" "\${fpr#*=}"
 }
 LEFT=()
+# In the StrataProx app the servers join by a step of their own.
+if [ -n "\${STRATAPROX_ASK:-}" ] && [ "\${#MISSING[@]}" -gt 0 ]; then
+  msg 'Not in the cluster yet: %s. Let them join in the StrataProx app, then run this script again.' "\${MISSING[*]}"
+  exit 0
+fi
 for n in \${MISSING[@]+"\${MISSING[@]}"}; do
   if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi
   if [ "$APPLY" -eq 1 ] && confirm 'Let %s join the cluster now? It asks for the root password of %s, then of %s.' "$n" "$n" "$FIRST"; then
@@ -22302,8 +23141,9 @@ if pvecm status 2>/dev/null | grep -qi qdevice; then
   msg '= A QDevice is set up.'
 else
   WITNESS=''
-  if [ "$APPLY" -eq 1 ]; then ask 'Address of the QDevice witness (empty = later):'; WITNESS="$ANSWER"; else WITNESS='<QDEVICE-IP>'; fi
-  if [ "$APPLY" -eq 1 ] && { ! is_host "$WITNESS" || ! confirm 'Set up %s as QDevice now? This installs corosync-qnetd there and asks for its root password.' "$WITNESS"; }; then
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then WITNESS=''; elif [ "$APPLY" -eq 1 ]; then ask 'Address of the QDevice witness (empty = later):'; WITNESS="$ANSWER"; else WITNESS='<QDEVICE-IP>'; fi
+  # Its root password can only be typed in a terminal, not in the app.
+  if [ "$APPLY" -eq 1 ] && { [ -n "\${STRATAPROX_ASK:-}" ] || ! is_host "$WITNESS" || ! confirm 'Set up %s as QDevice now? This installs corosync-qnetd there and asks for its root password.' "$WITNESS"; }; then
     LATER+=('QDevice: install Debian on the witness, then run this script again.')
   else
     run "$FIRST" ssh -t -o StrictHostKeyChecking=accept-new "root@$WITNESS" 'apt-get update && apt-get install -y corosync-qnetd'
@@ -22447,8 +23287,10 @@ elif [ "$APPLY" -eq 0 ]; then
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
   ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  PASSWORD=(--password)
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
-    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
+    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else
     LATER+=('Storage pbs1: run this script again once you have its details.')
   fi
@@ -22472,7 +23314,7 @@ fi
 # --- SSH with keys only
 section 'SSH with keys only'
 # Keys of people: every key that is not one of the servers’ own.
-KEYS="$(grep -cvE '^ *(#|$)|root@(pve1|pve2|pve3|pve4)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
+KEYS="$(grep -cvE '^ *(#|$)|root@(pve1|pve2|pve3|pve4)$|strataprox-(deploy|read|join)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
 TODO=()
 for n in "\${NODES[@]}"; do
   [ "$(on "$n" cat "\${STRATAPROX_ROOT:-}/etc/ssh/sshd_config.d/10-strataprox.conf" 2>/dev/null || true)" = 'PasswordAuthentication no
@@ -23198,11 +24040,32 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
 confirm() {
   if [ "$YES" -eq 1 ]; then return 0; fi
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.
@@ -23249,7 +24112,7 @@ run() {
     msg '> would run: %s' "$*"
     return 0
   fi
-  msg '> %s' "$*"
+  msg '> %s' "$(shown "$@")"
   "$@"
 }
 
@@ -23324,7 +24187,10 @@ if [ "$UPDATES" -eq 0 ]; then
 elif [ "$APPLY" -eq 0 ]; then
   msg '> would run: %s' 'apt-get full-upgrade'
 elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES")"; then
-  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then
+    # Nobody sits at a terminal: changed settings files stay as they are.
+    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
 fi
@@ -23486,7 +24352,10 @@ if [ -n "$NEWEST" ] && [ "$NEWEST" != "$(uname -r)" ]; then REBOOT=1; fi
 if [ "$REBOOT" -eq 1 ]; then
   msg 'A reboot is needed.'
   if [ "$PINNED" -eq 1 ]; then msg 'Run this script again afterwards: it continues with the network.'; fi
-  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then run reboot; fi
+  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm 'Reboot now?'; then
+    # The service reboots once the script has ended, so its result is kept.
+    if [ -n "\${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi
+  fi
 fi
 \`\`\`
 
@@ -23820,12 +24689,34 @@ for arg in "$@"; do
   esac
 done
 
-# confirm FORMAT [VALUE...]: ask yes/no, always (it guards creating an OSD).
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
+
+# confirm FORMAT [VALUE...]: ask yes/no, always. KIND=erase:NODE when disks of NODE are erased.
 confirm() {
-  local q reply
+  local q
   q="$(msg "$@")"
-  read -r -p "$q [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question "\${KIND:-confirm}" "$q [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # on NODE CMD...: read-only, also in a dry run; other servers over SSH.
@@ -23843,7 +24734,7 @@ run() {
     msg '> would run on %s: %s' "$node" "$*"
     return 0
   fi
-  msg '> %s: %s' "$node" "$*"
+  msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
   ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
@@ -23916,11 +24807,12 @@ put_on() {
   on "$node" bash -c 'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" >"$1"' _ "$f" "$new"
 }
 
-# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later.
+# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later. KIND=secret for a password.
 ask() {
   ANSWER=''
-  read -r -p "$1 " ANSWER || true
-  ANSWER="\${ANSWER:-\${2:-}}"
+  question "\${KIND:-text}" "$1" || true
+  ANSWER="\${REPLY:-\${2:-}}"
+  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -24040,8 +24932,10 @@ elif [ "$APPLY" -eq 0 ]; then
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
   ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  PASSWORD=(--password)
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
-    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
+    run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else
     LATER+=('Storage pbs1: run this script again once you have its details.')
   fi
@@ -24065,7 +24959,7 @@ fi
 # --- SSH with keys only
 section 'SSH with keys only'
 # Keys of people: every key that is not one of the servers’ own.
-KEYS="$(grep -cvE '^ *(#|$)|root@(pve1)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
+KEYS="$(grep -cvE '^ *(#|$)|root@(pve1)$|strataprox-(deploy|read|join)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"
 TODO=()
 for n in "\${NODES[@]}"; do
   [ "$(on "$n" cat "\${STRATAPROX_ROOT:-}/etc/ssh/sshd_config.d/10-strataprox.conf" 2>/dev/null || true)" = 'PasswordAuthentication no

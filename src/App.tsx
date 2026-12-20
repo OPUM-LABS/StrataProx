@@ -297,7 +297,10 @@ export default function App() {
                 onBack={() => navigate({ view: 'wizard', step: firstStep })}
               />
             ) : route.view === 'deploy' ? (
-              <DeployView onBack={() => navigate({ view: 'output', tab: 'node' })} />
+              <DeployView
+                onBack={() => navigate({ view: 'output', tab: 'node' })}
+                onCheck={() => navigate({ view: 'output', tab: 'verify' })}
+              />
             ) : route.view === 'ups' ? (
               <UpsView onBack={() => navigate({ view: 'wizard', step: 'backup' })} />
             ) : route.view === 'open' ? (

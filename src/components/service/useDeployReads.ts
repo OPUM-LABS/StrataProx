@@ -1,0 +1,59 @@
+import { useEffect, useRef } from 'react';
+import { useLocale } from '../../i18n/index.ts';
+import { runOutput, runStep } from '../../lib/serviceApi.ts';
+import { toRead, type Deployment } from '../../lib/serviceTypes.ts';
+import { serializeProject } from '../../model/projectFile.ts';
+import { pickProjectData, projectStore } from '../../store/projectStore.ts';
+import { useServerReads } from '../output/useServerReads.ts';
+
+/**
+ * Reads a server by itself after every script that changed it, and puts each finished read
+ * into the plan; returns what that found. `active`: the project the deployment is for is open.
+ */
+export function useDeployReads(
+  state: Deployment,
+  act: (work: () => Promise<unknown>) => Promise<void>,
+  active: boolean,
+) {
+  const locale = useLocale();
+  const { messages, load } = useServerReads();
+  const loaded = useRef(new Set<number>());
+  /** Finished before this page was opened: loaded only when the plan has nothing newer. */
+  const before = useRef(state.runs[0]?.n ?? 0);
+  const started = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (!active) return;
+    const fresh = state.servers.flatMap((s) => {
+      const r = state.runs.find((x) => x.server === s.index && x.step === 'read' && x.end);
+      if (r?.result !== 'ok' || loaded.current.has(r.n)) return [];
+      loaded.current.add(r.n);
+      const known = projectStore.getState().servers[String(s.index)]?.collectedAt;
+      if (r.n <= before.current && known && Date.parse(known) >= Date.parse(r.at)) return [];
+      return [{ source: s.hostname, n: r.n }];
+    });
+    if (fresh.length > 0)
+      void act(async () => {
+        const text = async (n: number) => new TextDecoder().decode(await runOutput(n, 0));
+        load(
+          await Promise.all(fresh.map(async ({ source, n }) => ({ source, text: await text(n) }))),
+        );
+      });
+  }, [state, active, act, load]);
+
+  useEffect(() => {
+    if (!active || !state.open) return;
+    const due = toRead(state).filter((index) => {
+      // Once for each change, also when the service does not take it.
+      const key = `${index} ${state.runs[0]?.n}`;
+      if (started.current.has(key)) return false;
+      started.current.add(key);
+      return true;
+    });
+    if (due.length === 0) return;
+    const project = serializeProject(pickProjectData(projectStore.getState()));
+    void act(() => Promise.all(due.map((i) => runStep(i, 'read', project, locale, false))));
+  }, [state, active, act, locale]);
+
+  return messages;
+}

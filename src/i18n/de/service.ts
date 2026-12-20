@@ -59,6 +59,9 @@ export const service: Translation<typeof en> = {
     exists: 'Es gibt schon eine Bereitstellung. Diese zuerst beenden.',
     short: 'Die Passphrase braucht mindestens 12 Zeichen.',
     passphrase: 'Die Passphrase ist falsch.',
+    dryFirst:
+      'Zuerst den Probelauf machen. Er muss der letzte Lauf dieses Skripts sein, mit dem Plan, wie er jetzt ist.',
+    answered: 'Diese Frage ist schon beantwortet, oder das Skript stellt sie nicht mehr.',
     closed: 'Der Schlüssel ist gesperrt. Zuerst die Passphrase eingeben.',
     differs:
       'Der Plan hat jetzt andere Server, Adressen oder einen anderen Clusternamen als beim Start. Diese Bereitstellung beenden und eine neue starten.',
@@ -71,10 +74,11 @@ export const service: Translation<typeof en> = {
     title: 'Server einrichten',
     eyebrow: 'Selbst gehostet',
     intro:
-      'Der Dienst führt die Skripte des Bereitstellungsplans über SSH auf deinen neuen Servern aus und zeigt ihre Ausgabe hier. Vorerst macht er nur den Probelauf: Er zeigt, was sich ändern würde, und ändert nichts.',
+      'Der Dienst führt die Skripte des Bereitstellungsplans über SSH auf deinen neuen Servern aus und zeigt ihre Ausgabe hier. Nichts ändert sich, bevor du den Probelauf gesehen und das Skript gestartet hast.',
     back: 'Zurück zum Bereitstellungsplan',
     offer: 'Dieser Container kann die Skripte für dich ausführen',
-    offerText: 'Er verbindet sich über SSH mit den neuen Servern. Bisher macht er den Probelauf.',
+    offerText:
+      'Er verbindet sich über SSH mit den neuen Servern, zeigt den Probelauf und führt die Skripte dann aus.',
     offerOpen: 'Server einrichten',
     unavailable: {
       title: 'Dieser Container liest Server nur aus',
@@ -109,8 +113,38 @@ export const service: Translation<typeof en> = {
       text: 'Diesen Block in einer Root-Shell jedes neuen Servers ausführen. Er installiert den Schlüssel nur, wenn der Server keine Gäste hat, in keinem Cluster ist und ausser dem Speicher des Installers keinen hat. Die letzte Zeile zeigt einen Fingerabdruck.',
       script: 'Bereitstellung erlauben',
     },
+    order: {
+      title: 'Die Reihenfolge',
+      cluster: [
+        'Auf jedem Server: Probelauf des Setup-Skripts, dann ausführen. Nach einem Neustart beides wiederholen, bis nichts mehr zu ändern ist.',
+        'Auf dem ersten Server: Probelauf des Cluster-Skripts, dann ausführen. Es erstellt den Cluster und hält dort an.',
+        'Die anderen Server nacheinander beitreten lassen.',
+        'Auf dem ersten Server: nochmals das Cluster-Skript, zuerst als Probelauf. Es richtet Speicher, Backup und Sicherheit ein.',
+        'Das Ergebnis mit dem Plan vergleichen. Die Seite liest die Server nach jedem Skript selbst aus.',
+      ],
+      single: [
+        'Probelauf des Setup-Skripts, dann ausführen. Nach einem Neustart beides wiederholen, bis nichts mehr zu ändern ist.',
+        'Probelauf des Speicher-Skripts, dann ausführen.',
+        'Das Ergebnis mit dem Plan vergleichen. Die Seite liest die Server nach jedem Skript selbst aus.',
+      ],
+      backup: 'Das Skript für den Backup-Server läuft vorerst noch von Hand.',
+      check: 'Mit dem Plan vergleichen',
+    },
     servers: {
-      title: '2. Verbinden und Probelauf',
+      apply: {
+        setup: 'Setup-Skript ausführen',
+        cluster: 'Cluster-Skript ausführen',
+        storage: 'Speicher-Skript ausführen',
+      },
+      join: 'Dem Cluster beitreten',
+      joined: 'Im Cluster',
+      read: 'Server auslesen',
+      confirm: (script, host) =>
+        `${script} auf ${host}? Das ändert den Server. Bevor das Skript das Netzwerk neu lädt, Disks löscht oder neu startet, fragt es hier.`,
+      confirmJoin: (host, cluster) => `${host} dem Cluster ${cluster} beitreten lassen?`,
+      confirmStop: (host) =>
+        `Skript auf ${host} stoppen? Was es gerade tat, bleibt halb fertig. Später erneut ausführen, um weiterzumachen.`,
+      title: '2. Verbinden und einrichten',
       text: 'Jeder Schritt prüft zuerst auf dem Server selbst, dass dieser weiterhin keine Gäste hat und in keinem anderen Cluster ist.',
       notConnected: 'Nicht verbunden',
       connected: (fingerprint) => `Verbunden, ${fingerprint}`,
@@ -123,7 +157,20 @@ export const service: Translation<typeof en> = {
       storage: 'Probelauf: Speicher-Skript',
       stop: 'Stoppen',
     },
+    question: {
+      title: 'Das Skript fragt',
+      yes: 'Ja',
+      no: 'Nein',
+      send: 'Senden',
+      later: 'Für später lassen',
+      erase: (host) => `Um die Disks zu löschen, den Namen des Servers eingeben: ${host}`,
+      eraseButton: 'Löschen und weiter',
+      locked: 'Zum Antworten den Schlüssel entsperren.',
+    },
+    applied: { setup: 'Setup-Skript', cluster: 'Cluster-Skript' },
     steps: {
+      join: 'Beitritt zum Cluster',
+      read: 'Auslesen',
       check: 'Prüfung',
       setup: 'Probelauf des Setup-Skripts',
       cluster: 'Probelauf des Cluster-Skripts',
@@ -132,6 +179,13 @@ export const service: Translation<typeof en> = {
     output: 'Ausgabe',
     noOutput: 'Noch keine Ausgabe',
     results: {
+      restarting: 'Der Server startet neu. Er wird ausgelesen, sobald er antwortet',
+      waiting:
+        'Zurzeit keine Verbindung. Das Skript läuft weiter, und der Dienst versucht es weiter',
+      reboot: 'Fertig. Der Server startet jetzt neu',
+      outdated:
+        'Auf dem Server ist der Block einer älteren Version. Dort den Block aus Schritt 1 nochmals ausführen, dann diesen Schritt wiederholen.',
+      lost: 'Der Server ist neu gestartet oder war ohne Strom, während das Skript lief. Der Probelauf zeigt, was noch fehlt',
       running: 'Läuft …',
       ok: 'Fertig',
       stopped: 'Gestoppt',

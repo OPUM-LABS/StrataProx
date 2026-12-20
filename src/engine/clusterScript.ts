@@ -20,9 +20,9 @@ import type { ServerDisk, ServerFacts } from '../model/serverFacts.ts';
 import { osdLayout } from './cephCapacity.ts';
 import { CLUSTER_FW_PATH, renderClusterFw } from './firewall.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
-import { allNodes, roleIp, roleSubnet } from './networkRenderer.ts';
+import { allNodes, roleIp, roleSubnet, type NodeInfo } from './networkRenderer.ts';
 import { NOTIFY_CFG, NOTIFY_TARGET, renderNotifications } from './notifications.ts';
-import { sq, type SetupScript } from './setupScript.ts';
+import { QUESTIONS, sq, type SetupScript } from './setupScript.ts';
 
 /**
  * Cluster & storage script (PLAN.md v1.5 item 4), run once on the first server.
@@ -114,9 +114,31 @@ export function disksToRead(
     .map((n) => n.hostname);
 }
 
+const SECRET = /PASS|SECRET/i;
+
 /** The lines of a step that are commands, not comments. */
 const commandLines = (commands: string | undefined): string[] =>
   (commands ?? '').split('\n').filter((l) => l.trim() !== '' && !l.startsWith('#'));
+
+/** What a server runs to join the cluster of the first one; `options` for the join itself. */
+export function joinCommand(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  node: NodeInfo,
+  options = '',
+): string {
+  const first = allNodes(config)[0]!;
+  const to = roleIp(plan, 'management', first) ?? first.fqdn;
+  return `pvecm add ${to}${options}${corosyncLinks(plan, node)}`;
+}
+
+function corosyncLinks(plan: NetworkPlan, node: NodeInfo): string {
+  const l0 = roleIp(plan, 'corosync0', node);
+  const l1 = plan.assignments.some((a) => a.role === 'corosync1')
+    ? roleIp(plan, 'corosync1', node)
+    : null;
+  return `${l0 ? ` --link0 ${l0}` : ''}${l1 ? ` --link1 ${l1}` : ''}`;
+}
 
 export function renderClusterScript(
   config: ProjectConfig,
@@ -135,12 +157,6 @@ export function renderClusterScript(
   const covers: string[] = [];
   const msg = (format: string, ...args: string[]) => ['msg', sq(format), ...args].join(' ');
   const section = (title: string) => ['', `# --- ${title}`, `section ${sq(title)}`];
-  const corosync1 = plan.assignments.some((a) => a.role === 'corosync1');
-  const links = (n: (typeof nodes)[number]) => {
-    const l0 = roleIp(plan, 'corosync0', n);
-    const l1 = corosync1 ? roleIp(plan, 'corosync1', n) : null;
-    return `${l0 ? ` --link0 ${l0}` : ''}${l1 ? ` --link1 ${l1}` : ''}`;
-  };
 
   const out: string[] = [
     '#!/usr/bin/env bash',
@@ -190,12 +206,14 @@ export function renderClusterScript(
     '  esac',
     'done',
     '',
-    '# confirm FORMAT [VALUE...]: ask yes/no, always (it guards creating an OSD).',
+    ...QUESTIONS,
+    '',
+    '# confirm FORMAT [VALUE...]: ask yes/no, always. KIND=erase:NODE when disks of NODE are erased.',
     'confirm() {',
-    '  local q reply',
+    '  local q',
     '  q="$(msg "$@")"',
-    `  read -r -p "$q ${base.ask} " reply || return 1`,
-    `  [[ "$reply" =~ ^[${base.yes}] ]]`,
+    `  question "\${KIND:-confirm}" "$q ${base.ask}" || return 1`,
+    `  [[ "$REPLY" =~ ^[${base.yes}] ]]`,
     '}',
     '',
     '# on NODE CMD...: read-only, also in a dry run; other servers over SSH.',
@@ -213,7 +231,7 @@ export function renderClusterScript(
     `    ${msg(m.wouldRun, '"$node"', '"$*"')}`,
     '    return 0',
     '  fi',
-    `  ${msg(m.running, '"$node"', '"$*"')}`,
+    `  ${msg(m.running, '"$node"', '"$(shown "$@")"')}`,
     '  if [ "$node" = "$FIRST" ]; then "$@"; return; fi',
     '  ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf \'%q \' "$@")"',
     '}',
@@ -286,11 +304,12 @@ export function renderClusterScript(
     '  on "$node" bash -c \'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" >"$1"\' _ "$f" "$new"',
     '}',
     '',
-    '# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later.',
+    '# ask QUESTION [DEFAULT]: the answer in ANSWER; empty = later. KIND=secret for a password.',
     'ask() {',
     "  ANSWER=''",
-    '  read -r -p "$1 " ANSWER || true',
-    '  ANSWER="${ANSWER:-${2:-}}"',
+    '  question "${KIND:-text}" "$1" || true',
+    '  ANSWER="${REPLY:-${2:-}}"',
+    '  if [ "${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi',
     '}',
     '# An address or a name with a dot, as a server or a storage needs it.',
     'is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }',
@@ -335,7 +354,7 @@ export function renderClusterScript(
       `  [ "$NAME" = "$CLUSTER" ] || fail ${sq(m.clusterOther)} "$NAME" "$CLUSTER"`,
       `  ${msg(m.clusterExists, '"$CLUSTER"')}`,
       'else',
-      `  run "$FIRST" pvecm create "$CLUSTER"${links(first)}`,
+      `  run "$FIRST" pvecm create "$CLUSTER"${corosyncLinks(plan, first)}`,
       'fi',
     );
 
@@ -383,10 +402,7 @@ export function renderClusterScript(
       '  case "$1" in',
       ...nodes
         .slice(1)
-        .map(
-          (n) =>
-            `    ${n.hostname}) echo ${sq(`pvecm add ${roleIp(plan, 'management', first) ?? first.fqdn}${links(n)}`)} ;;`,
-        ),
+        .map((n) => `    ${n.hostname}) echo ${sq(joinCommand(config, plan, n))} ;;`),
       '  esac',
       '}',
       '# What a joining server shows and asks to confirm.',
@@ -397,6 +413,11 @@ export function renderClusterScript(
       `  ${msg(m.fingerprint, '"$FIRST"', '"${fpr#*=}"')}`,
       '}',
       'LEFT=()',
+      '# In the StrataProx app the servers join by a step of their own.',
+      'if [ -n "${STRATAPROX_ASK:-}" ] && [ "${#MISSING[@]}" -gt 0 ]; then',
+      `  ${msg(m.joinsApp, '"${MISSING[*]}"')}`,
+      '  exit 0',
+      'fi',
       'for n in ${MISSING[@]+"${MISSING[@]}"}; do',
       '  if [ "$APPLY" -eq 1 ]; then show_fingerprint; fi',
       `  if [ "$APPLY" -eq 1 ] && confirm ${sq(m.askJoin)} "$n" "$n" "$FIRST"; then`,
@@ -433,9 +454,10 @@ export function renderClusterScript(
         ...(known
           ? []
           : [
-              `  if [ "$APPLY" -eq 1 ]; then ask ${sq(t.ask.witness)}; WITNESS="$ANSWER"; else WITNESS='<QDEVICE-IP>'; fi`,
+              `  if [ -n "\${STRATAPROX_ASK:-}" ]; then WITNESS=''; elif [ "$APPLY" -eq 1 ]; then ask ${sq(t.ask.witness)}; WITNESS="$ANSWER"; else WITNESS='<QDEVICE-IP>'; fi`,
             ]),
-        `  if [ "$APPLY" -eq 1 ] && { ! is_host "$WITNESS" || ! confirm ${sq(m.askQdevice)} "$WITNESS"; }; then`,
+        '  # Its root password can only be typed in a terminal, not in the app.',
+        `  if [ "$APPLY" -eq 1 ] && { [ -n "\${STRATAPROX_ASK:-}" ] || ! is_host "$WITNESS" || ! confirm ${sq(m.askQdevice)} "$WITNESS"; }; then`,
         `    LATER+=(${sq(t.later.qdevice)})`,
         '  else',
         `    run "$FIRST" ssh -t -o StrictHostKeyChecking=accept-new "root@$WITNESS" 'apt-get update && apt-get install -y corosync-qnetd'`,
@@ -577,7 +599,11 @@ export function renderClusterScript(
       '  if on "$n" dpkg -s ceph-mon >/dev/null 2>&1; then',
       `    ${msg(m.cephInstalled, '"$n"')}`,
       '  else',
-      `    run "$n" pveceph install --repository ${repo}`,
+      '    if [ -n "${STRATAPROX_ASK:-}" ]; then',
+      `      run "$n" bash -c 'yes | pveceph install --repository ${repo}'`,
+      '    else',
+      `      run "$n" pveceph install --repository ${repo}`,
+      '    fi',
       '  fi',
       'done',
       'if [ -e "${STRATAPROX_ROOT:-}/etc/pve/ceph.conf" ]; then',
@@ -605,9 +631,10 @@ export function renderClusterScript(
     const unread = nodes.filter((n) => !servers[String(n.index)]).map((n) => n.hostname);
     out.push(
       ...section(t.sections.osds),
-      '# osd NODE SERIAL NAME SIZE: create an OSD on a disk that is still empty, after asking.',
+      '# osd NODE PLANNED SERIAL NAME SIZE: create an OSD on a disk that is still empty, after asking,',
+      '# unless the server has as many OSDs as planned.',
       'osd() {',
-      '  local node="$1" serial="$2" name="$3" size="$4" dev parts fs',
+      '  local node="$1" planned="$2" serial="$3" name="$4" size="$5" dev parts fs',
       `  dev="$(on "$node" lsblk -dn -o NAME,SERIAL | awk -v s="$serial" -v n="$name" '(s != "" && $2 == s) || (s == "" && $1 == n) { print $1; exit }')" || true`,
       '  if [ -z "$dev" ]; then',
       `    ${msg(m.diskGone, '"$node"', '"$name"', '"$serial"')}`,
@@ -619,11 +646,15 @@ export function renderClusterScript(
       `    ${msg(m.osdExists, '"$node"', '"$dev"')}`,
       '    return 0',
       '  fi',
+      `  if [ "$(on "$node" lsblk -n -o NAME | grep -c 'osd--block' || true)" -ge "$planned" ]; then`,
+      `    ${msg(m.osdsEnough, '"$node"', '"$planned"')}`,
+      '    return 0',
+      '  fi',
       '  if [ -n "$parts" ] || [ -n "${fs// /}" ]; then',
       `    ${msg(m.diskHasData, '"$node"', '"$dev"')}`,
       '    return 0',
       '  fi',
-      `  if [ "$APPLY" -eq 1 ] && ! confirm ${sq(m.askOsd)} "$node" "$dev" "$size"; then`,
+      `  if [ "$APPLY" -eq 1 ] && ! KIND="erase:$node" confirm ${sq(m.askOsd)} "$node" "$dev" "$size${'${serial:+, $serial}'}"; then`,
       `    ${msg(m.osdSkipped)}`,
       '    return 0',
       '  fi',
@@ -633,6 +664,7 @@ export function renderClusterScript(
         [
           'osd',
           o.hostname,
+          osdLayout(config, o.node).osdsPerNode,
           sq(o.disk.serial),
           sq(o.disk.name),
           sq(
@@ -671,7 +703,7 @@ export function renderClusterScript(
       '    parts="$(on "$node" lsblk -n -o NAME "/dev/$dev" | tail -n +2)" || true',
       '    fs="$(on "$node" lsblk -dn -o FSTYPE "/dev/$dev")" || true',
       `    if [ -n "$parts" ] || [ -n "\${fs// /}" ]; then ${msg(m.diskHasData, '"$node"', '"$dev"')}; return 1; fi`,
-      '    DISKS+=("$(by_id "$node" "$dev")") SHOW+=("/dev/$dev")',
+      '    DISKS+=("$(by_id "$node" "$dev")") SHOW+=("/dev/$dev${serial:+ ($serial)}")',
       '  done',
       '}',
       'POOLS=0',
@@ -698,7 +730,7 @@ export function renderClusterScript(
         `  ${msg(m.zpoolExists, n.hostname, ZFS_POOL)}`,
         '  POOLS=$((POOLS + 1))',
         `elif zfs_disks ${n.hostname} ${own.map((d) => sq(`${d.serial}:${d.name}`)).join(' ')}; then`,
-        `  if [ "$APPLY" -eq 0 ] || confirm ${sq(m.askZpool)} ${n.hostname} "\${SHOW[*]}"; then`,
+        `  if [ "$APPLY" -eq 0 ] || KIND=erase:${n.hostname} confirm ${sq(m.askZpool)} ${n.hostname} "\${SHOW[*]}"; then`,
         `    run ${n.hostname} ${create}`,
         '    POOLS=$((POOLS + 1))',
         '  else',
@@ -725,9 +757,11 @@ export function renderClusterScript(
     const id = /^pvesm add \S+ (\S+)/.exec(line)![1]!;
     const asks: string[] = [];
     const valid: string[] = [];
-    const take = (question: string, host: boolean, fallback = '') => {
+    const take = (question: string, host: boolean, fallback = '', secret = false) => {
       const v = `V${asks.length}`;
-      asks.push(`  ask ${sq(question)}${fallback ? ` ${sq(fallback)}` : ''}; ${v}="$ANSWER"`);
+      asks.push(
+        `  ${secret ? 'KIND=secret ' : ''}ask ${sq(question)}${fallback ? ` ${sq(fallback)}` : ''}; ${v}="$ANSWER"`,
+      );
       valid.push(host ? `is_host "$${v}"` : `[ -n "$${v}" ]`);
       return `"$${v}"`;
     };
@@ -738,8 +772,10 @@ export function renderClusterScript(
         d.startsWith('<') ? `--${o} ${d}` : `--${o} ${take(t.ask[o](id, d), false, d)}`,
       )
       .replace(/<([^>]+)>/g, (_, name: string) =>
-        take(t.ask.value(id, name), /IP|ADDRESS|SERVER/i.test(name)),
-      );
+        take(t.ask.value(id, name), /IP|ADDRESS|SERVER/i.test(name), '', SECRET.test(name)),
+      )
+      // Without a value Proxmox asks in the terminal; the app has to ask itself.
+      .replace(/--password(?= --|$)/, '"${PASSWORD[@]}"');
     return [
       `if storage_exists ${id}; then`,
       `  ${msg(m.storageExists, id)}`,
@@ -748,6 +784,12 @@ export function renderClusterScript(
       `  ${msg(m.wouldRun, '"$FIRST"', sq(line.replace(/\s{3}#.*$/, '')))}`,
       'else',
       ...asks,
+      ...(command.includes('"${PASSWORD[@]}"')
+        ? [
+            '  PASSWORD=(--password)',
+            `  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask ${sq(t.ask.password(id))}; PASSWORD+=("$ANSWER"); fi`,
+          ]
+        : []),
       `  if ${valid.join(' && ') || 'true'}; then`,
       `    run "$FIRST" ${command} || LATER+=(${sq(t.later.storage(id))})`,
       '  else',
@@ -846,7 +888,7 @@ export function renderClusterScript(
     out.push(
       ...section(t.sections.ssh),
       '# Keys of people: every key that is not one of the servers’ own.',
-      `KEYS="$(grep -cvE '^ *(#|$)|root@(${nodes.map((n) => n.hostname).join('|')})$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"`,
+      `KEYS="$(grep -cvE '^ *(#|$)|root@(${nodes.map((n) => n.hostname).join('|')})$|strataprox-(deploy|read|join)$' "\${STRATAPROX_ROOT:-}/root/.ssh/authorized_keys" 2>/dev/null || true)"`,
       'TODO=()',
       'for n in "${NODES[@]}"; do',
       `  [ "$(on "$n" cat "\${STRATAPROX_ROOT:-}${SSHD_FILE}" 2>/dev/null || true)" = ${sq(SSHD_CONF)} ] || TODO+=("$n")`,

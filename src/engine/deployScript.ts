@@ -4,7 +4,9 @@
  * the installer's. The key is bound to a script that checks this again before every step, so
  * the server itself refuses, whatever the service asks for.
  *
- * So far that script only shows what would change; it never passes `--apply` on.
+ * A script that applies runs apart from the connection: it survives a lost one and a restart
+ * of the service, which follows its output again later. Its questions wait in files under
+ * `run` (see QUESTIONS in setupScript.ts) until the app has answered them.
  *
  * For tests, STRATAPROX_ROOT moves every path.
  */
@@ -72,15 +74,96 @@ set -u
 export PATH=$PATH:/usr/local/sbin:/usr/sbin:/sbin
 ${head(target)}refuse() { echo "strataprox-refused $*" >&2; exit 4; }
 ${GUARD}${DROP_KEY}
+RUN=$ROOT$DIR/run
+boot() { cat /proc/sys/kernel/random/boot_id 2>/dev/null || true; }
+alive() {
+  [ -e "$RUN/pid" ] && [ ! -e "$RUN/exit" ] && [ "$(cat "$RUN/boot")" = "$(boot)" ] &&
+    kill -0 "$(cat "$RUN/pid")" 2>/dev/null
+}
+this_run() { [ "$(cat "$RUN/id" 2>/dev/null)" = "$1" ] || { echo "This run is not on the server." >&2; exit 5; }; }
+
+start() { # ID: runs the script from the input with --apply, apart from this connection
+  rm -rf "$RUN"
+  (umask 077; mkdir "$RUN"; head -c 2000000 > "$RUN/script"; : > "$RUN/log")
+  [ -s "$RUN/script" ] || { rm -rf "$RUN"; echo "No script arrived." >&2; exit 2; }
+  boot > "$RUN/boot"
+  STRATAPROX_ASK=$RUN DEBIAN_FRONTEND=noninteractive setsid bash -c '
+    umask 022
+    code=0
+    bash "$1/script" --apply > "$1/log" 2>&1 || code=$?
+    echo "$code" > "$1/exit.new"
+    mv "$1/exit.new" "$1/exit"
+    if [ "$code" = 0 ] && [ -e "$1/reboot" ]; then sleep 5; reboot; fi
+  ' _ "$RUN" < /dev/null > /dev/null 2>&1 9>&- &
+  echo $! > "$RUN/pid"
+  # Last, as it makes the run known.
+  echo "$1" > "$RUN/id"
+}
+
+follow() { # FROM: the output from this byte on, questions and the end on stderr
+  local from=$1 size last= asked= q beat=0
+  while :; do
+    alive || last=1
+    size=$(($(wc -c < "$RUN/log")))
+    if [ "$size" -gt "$from" ]; then
+      tail -c "+$((from + 1))" "$RUN/log" | head -c "$((size - from))"
+      from=$size
+    fi
+    q=$(cat "$RUN/question" 2>/dev/null)
+    if [ "$q" != "$asked" ]; then echo "strataprox-question $q" >&2; asked=$q; fi
+    [ -z "$last" ] || break
+    # Ends this loop when nobody listens any more.
+    beat=$((beat + 1))
+    if [ $((beat % 20)) -eq 0 ]; then echo strataprox-alive >&2; fi
+    sleep 0.5
+  done
+  if [ -e "$RUN/reboot" ]; then echo strataprox-reboot >&2; fi
+  echo "strataprox-exit $(cat "$RUN/exit" 2>/dev/null || echo lost)" >&2
+}
+
 main() {
-  local step host rest tmp
+  local step host rest tmp id
   read -r step host rest <<< "\${SSH_ORIGINAL_COMMAND:-}"
   case "$host" in ''|*[!A-Za-z0-9-]*) step= ;; esac
-  [ -z "$rest" ] || step=
-  case "$step" in check|dry-run|remove) ;; *) echo "This key cannot do that." >&2; exit 2 ;; esac
+  case "$step" in
+    read) case "$rest" in *[!0-9.:,]*) step= ;; esac ;;
+    check|dry-run|show-key|clean|remove) [ -z "$rest" ] || step= ;;
+    apply|stop) [[ "$rest" =~ ^[0-9a-f]{16}$ ]] || step= ;;
+    follow|answer) [[ "$rest" =~ ^[0-9a-f]{16}\\ [0-9]{1,12}$ ]] || step= ;;
+    take-key) [[ "$rest" =~ ^ssh-(rsa|ed25519)\\ [A-Za-z0-9+/=]+$ && \${#rest} -lt 3000 ]] || step= ;;
+    *) step= ;;
+  esac
+  [ -n "$step" ] || { echo "This key cannot do that." >&2; exit 2; }
+  id=\${rest%% *}
+  case "$step" in
+    follow)
+      this_run "$id"
+      follow "\${rest#* }"
+      exit 0 ;;
+    answer)
+      this_run "$id"
+      id=\${rest#* }
+      case "$(cat "$RUN/question" 2>/dev/null)" in "$id "*) ;; *) echo "This question is not open." >&2; exit 5 ;; esac
+      (umask 077; head -c 2000 > "$RUN/answer.new")
+      mv "$RUN/answer.new" "$RUN/answer-$id"
+      exit 0 ;;
+    stop)
+      this_run "$id"
+      if alive; then
+        kill -TERM -- "-$(cat "$RUN/pid")"
+        echo stopped > "$RUN/exit"
+      fi
+      exit 0 ;;
+  esac
   exec 9> "$ROOT$DIR/lock" || exit 1
   flock -n 9 || { echo "Another step is running on this server." >&2; exit 3; }
-  if [ "$step" = remove ]; then
+  if alive; then echo "A script is still running on this server." >&2; exit 3; fi
+  if [ "$step" = clean ] && [ -e "$ROOT/etc/pve/corosync.conf" ]; then
+    # In a cluster the servers share root's keys: the last server takes the key out for all.
+    rm -rf "\${ROOT:?}$DIR" "$ROOT/root/${DEPLOY_FILENAME}"
+    exit 0
+  fi
+  if [ "$step" = remove ] || [ "$step" = clean ]; then
     drop_key
     rm -rf "\${ROOT:?}$DIR" "$ROOT/root/${DEPLOY_FILENAME}"
     echo "The deploy key is removed."
@@ -93,10 +176,27 @@ main() {
     lsblk -d -e 7,11,230 -o NAME,SIZE,SERIAL,MODEL 2>/dev/null
     exit 0
   fi
+  if [ "$step" = show-key ]; then
+    [ -e "$ROOT/root/.ssh/id_rsa" ] || ssh-keygen -q -t rsa -b 4096 -N '' -f "$ROOT/root/.ssh/id_rsa" || exit 1
+    cut -d' ' -f1,2 "$ROOT/root/.ssh/id_rsa.pub"
+    exit 0
+  fi
+  if [ "$step" = take-key ]; then
+    grep -qF "$rest" "$KEYS" || printf '%s strataprox-join\\n' "$rest" >> "$KEYS"
+    exit 0
+  fi
+  if [ "$step" = apply ]; then
+    start "$rest"
+    exit 0
+  fi
   tmp=$(mktemp) || exit 1
   trap 'rm -f "$tmp"' EXIT
   head -c 2000000 > "$tmp"
   [ -s "$tmp" ] || { echo "No script arrived." >&2; exit 2; }
+  if [ "$step" = read ]; then
+    timeout 840 bash "$tmp" --stdout \${rest:+--peers "$rest"} < /dev/null 9>&-
+    exit
+  fi
   # Without --apply the script only shows what it would do.
   timeout 900 bash "$tmp" < /dev/null 2>&1 9>&-
 }

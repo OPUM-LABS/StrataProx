@@ -50,8 +50,15 @@ export const scanDeployServer = async (server: number) =>
   };
 export const connectDeployServer = (server: number, hostKey: string) =>
   ask('deploy/connect', { server, hostKey });
-export const runStep = (server: number, step: DeployStep, project: string, locale: string) =>
-  ask('deploy/run', { server, step, project, locale });
+export const runStep = (
+  server: number,
+  step: DeployStep,
+  project: string,
+  locale: string,
+  apply: boolean,
+) => ask('deploy/run', { server, step, project, locale, apply });
+export const answerQuestion = (server: number, question: number, answer: string) =>
+  ask('deploy/answer', { server, question, answer });
 export const stopStep = (server: number) => ask('deploy/stop', { server });
 /** Servers where the key could not be removed; with any, the deployment is kept unless forced. */
 export const endDeployment = async (force: boolean) =>

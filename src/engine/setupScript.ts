@@ -52,6 +52,35 @@ export function sq(s: string): string {
   return `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
+/**
+ * Bash for the questions of the scripts. In a terminal they are typed there. When the
+ * StrataProx service runs a script (PLAN.md v2.0 item 5), STRATAPROX_ASK is a folder: the
+ * question goes into a file there and the script waits until the app has answered it.
+ */
+export const QUESTIONS = [
+  '# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.',
+  'QUESTION=0',
+  'SECRETS=()',
+  'question() {',
+  "  REPLY=''",
+  '  if [ -z "${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi',
+  '  QUESTION=$((QUESTION + 1))',
+  '  local answer="$STRATAPROX_ASK/answer-$QUESTION"',
+  `  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"`,
+  '  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"',
+  '  until [ -e "$answer" ]; do sleep 0.5; done',
+  '  REPLY="$(cat "$answer")"',
+  '  rm -f "$answer" "$STRATAPROX_ASK/question"',
+  `  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi`,
+  '}',
+  '# shown CMD...: the command without the secrets in it.',
+  'shown() {',
+  '  local line="$*" s',
+  '  for s in ${SECRETS[@]+"${SECRETS[@]}"}; do line=${line//"$s"/***}; done',
+  `  printf '%s' "$line"`,
+  '}',
+];
+
 export function setupScriptName(node: NodeInfo): string {
   return `strataprox-${node.hostname}.sh`;
 }
@@ -121,11 +150,12 @@ export function renderSetupScript(
     '  esac',
     'done',
     '',
+    ...QUESTIONS,
+    '',
     'confirm() {',
     '  if [ "$YES" -eq 1 ]; then return 0; fi',
-    '  local reply',
-    `  read -r -p "$1 ${t.ask} " reply || return 1`,
-    `  [[ "$reply" =~ ^[${t.yes}] ]]`,
+    `  question confirm "$1 ${t.ask}" || return 1`,
+    `  [[ "$REPLY" =~ ^[${t.yes}] ]]`,
     '}',
     '',
     '# put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.',
@@ -172,7 +202,7 @@ export function renderSetupScript(
     `    ${msg(m.wouldRun, '"$*"')}`,
     '    return 0',
     '  fi',
-    `  ${msg(m.running, '"$*"')}`,
+    `  ${msg(m.running, '"$(shown "$@")"')}`,
     '  "$@"',
     '}',
     '',
@@ -266,8 +296,9 @@ export function renderSetupScript(
       `  ${msg(m.subscription)}`,
       'else',
       "  KEY=''",
-      `  read -r -p ${sq(`${t.askKey} `)} KEY || true`,
-      `  if [ -n "$KEY" ]; then run pvesubscription set "$KEY" || KEY=''; fi`,
+      `  question secret ${sq(t.askKey)} || true`,
+      '  KEY="$REPLY"',
+      `  if [ -n "$KEY" ]; then SECRETS+=("$KEY"); run pvesubscription set "$KEY" || KEY=''; fi`,
       `  if [ -z "$KEY" ]; then ${msg(m.subscription)}; fi`,
       'fi',
     );
@@ -287,7 +318,10 @@ export function renderSetupScript(
     'elif [ "$APPLY" -eq 0 ]; then',
     `  ${msg(m.wouldRun, sq('apt-get full-upgrade'))}`,
     `elif [ "$UPGRADE" -eq 1 ] || confirm "$(${msg(m.askUpgrade, '"$UPDATES"')})"; then`,
-    '  if [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi',
+    '  if [ -n "${STRATAPROX_ASK:-}" ]; then',
+    '    # Nobody sits at a terminal: changed settings files stay as they are.',
+    '    run apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade',
+    '  elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi',
     'else',
     `  ${msg(m.upgradeHint)}`,
     'fi',
@@ -475,7 +509,10 @@ export function renderSetupScript(
     'if [ "$REBOOT" -eq 1 ]; then',
     `  ${msg(m.reboot)}`,
     `  if [ "$PINNED" -eq 1 ]; then ${msg(m.runAgain)}; fi`,
-    `  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm ${sq(m.askReboot)}; then run reboot; fi`,
+    `  if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm ${sq(m.askReboot)}; then`,
+    '    # The service reboots once the script has ended, so its result is kept.',
+    '    if [ -n "${STRATAPROX_ASK:-}" ]; then : >"$STRATAPROX_ASK/reboot"; else run reboot; fi',
+    '  fi',
     'fi',
   );
 

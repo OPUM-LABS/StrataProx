@@ -1,11 +1,12 @@
 import { ArrowLeft, Play, Plug, Square } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEPLOY_FILENAME, deployScript } from '../../engine/deployScript.ts';
 import { allNodes, roleIp } from '../../engine/networkRenderer.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { canDeploy, hasService } from '../../lib/service.ts';
 import {
+  answerQuestion,
   closeDeployment,
   connectDeployServer,
   deployment,
@@ -19,7 +20,10 @@ import {
   stopStep,
 } from '../../lib/serviceApi.ts';
 import {
+  isMember,
   letsIn,
+  mayApply,
+  type DeployQuestion,
   type Deployment,
   type DeployRun,
   type DeployServer,
@@ -27,6 +31,8 @@ import {
 } from '../../lib/serviceTypes.ts';
 import { serializeProject } from '../../model/projectFile.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
+import { CheckLines } from '../output/CheckLines.tsx';
+import { useDeployReads } from './useDeployReads.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
@@ -42,8 +48,8 @@ type Act = (work: () => Promise<unknown>) => Promise<void>;
 
 const projectNow = () => serializeProject(pickProjectData(projectStore.getState()));
 
-/** Sets up new servers over SSH (PLAN.md v2.0 item 5); so far connecting and the dry runs. */
-export function DeployView({ onBack }: { onBack: () => void }) {
+/** Sets up new servers over SSH (PLAN.md v2.0 item 5); connecting, dry runs, then the scripts. */
+export function DeployView({ onBack, onCheck }: { onBack: () => void; onCheck: () => void }) {
   const t = useT().service.deploy;
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
@@ -56,7 +62,7 @@ export function DeployView({ onBack }: { onBack: () => void }) {
         <p className={`mt-1 ${muted}`}>{t.intro}</p>
       </header>
       {canDeploy ? (
-        <Deploying />
+        <Deploying onCheck={onCheck} />
       ) : (
         <Banner tone="info" title={t.unavailable.title}>
           {hasService ? t.unavailable.text : t.unavailable.page}
@@ -66,7 +72,7 @@ export function DeployView({ onBack }: { onBack: () => void }) {
   );
 }
 
-function Deploying() {
+function Deploying({ onCheck }: { onCheck: () => void }) {
   const t = useT().service;
   const [state, setState] = useState<Deployment | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +109,7 @@ function Deploying() {
     <>
       {error && <Banner tone="error" title={error} onDismiss={() => setError(null)} />}
       {state === null && <Start act={act} />}
-      {state && <Started state={state} act={act} busy={busy} />}
+      {state && <Started state={state} act={act} busy={busy} onCheck={onCheck} />}
     </>
   );
 }
@@ -193,10 +199,24 @@ function Start({ act }: { act: Act }) {
   );
 }
 
-function Started({ state, act, busy }: { state: Deployment; act: Act; busy: boolean }) {
+function Started({
+  state,
+  act,
+  busy,
+  onCheck,
+}: {
+  state: Deployment;
+  act: Act;
+  busy: boolean;
+  onCheck: () => void;
+}) {
   const t = useT().service.deploy;
   const { closed } = useT().service.failures;
   const name = useProject((s) => s.config.meta.name);
+  const pbs = useProject((s) => s.config.backup.solution.startsWith('pbs'));
+  const other = name !== state.project;
+  const messages = useDeployReads(state, act, !other);
+  const first = state.servers[0]!;
   const block = useMemo(
     () =>
       deployScript({
@@ -208,7 +228,7 @@ function Started({ state, act, busy }: { state: Deployment; act: Act; busy: bool
   );
   return (
     <>
-      {name !== state.project && <Banner tone="warning" title={t.other(state.project)} />}
+      {other && <Banner tone="warning" title={t.other(state.project)} />}
       {!state.open && <Locked act={act} />}
       <FormSection id="deploy-allow" title={t.allow.title} description={t.allow.text}>
         <CodeBlock title={t.allow.script} code={block} filename={DEPLOY_FILENAME} foldable />
@@ -225,18 +245,36 @@ function Started({ state, act, busy }: { state: Deployment; act: Act; busy: bool
           )
         }
       >
+        <details className="text-sm" open>
+          <summary className="cursor-pointer font-medium">{t.order.title}</summary>
+          <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5">
+            {(state.cluster ? t.order.cluster : t.order.single).map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ol>
+          {pbs && <p className="mt-2">{t.order.backup}</p>}
+        </details>
         {!state.open && <Banner tone="warning" title={closed} />}
         {state.servers.map((s, i) => (
           <ServerCard
             key={s.index}
             server={s}
             first={i === 0}
-            cluster={state.cluster !== ''}
+            cluster={state.cluster}
+            member={isMember(state.runs, s.index)}
+            created={
+              isMember(state.runs, first.index) !== false &&
+              !state.runs.some((r) => r.server === first.index && !r.end)
+            }
             open={state.open}
             runs={state.runs.filter((r) => r.server === s.index)}
             act={act}
           />
         ))}
+        <div aria-live="polite">{messages.length > 0 && <CheckLines lines={messages} />}</div>
+        <div>
+          <Button onClick={onCheck}>{t.order.check}</Button>
+        </div>
       </FormSection>
       <End act={act} open={state.open} disabled={busy} />
     </>
@@ -272,13 +310,20 @@ function ServerCard({
   server: s,
   first,
   cluster,
+  member,
+  created,
   open,
   runs,
   act,
 }: {
   server: DeployServer;
   first: boolean;
-  cluster: boolean;
+  /** Name of the planned cluster; '' for a single server. */
+  cluster: string;
+  /** It is in the cluster; null when not known. */
+  member: boolean | null;
+  /** The first server has the cluster the others join, and is not at work. */
+  created: boolean;
   open: boolean;
   /** Newest first. */
   runs: DeployRun[];
@@ -290,9 +335,13 @@ function ServerCard({
   const [found, setFound] = useState<{ hostKey: string; fingerprint: string } | null>(null);
   const [scanning, setScanning] = useState(false);
   const last = runs[0];
+  // Reads follow every change by themselves, so they do not take the place of its output.
+  const shown = runs.find((r) => r.step !== 'read');
+  const read = runs.find((r) => r.step === 'read');
   const running = last !== undefined && !last.end;
   const connected = letsIn(s, runs);
-  const start = (id: DeployStep) => runStep(s.index, id, projectNow(), locale);
+  const start = (id: DeployStep, apply = false) =>
+    runStep(s.index, id, projectNow(), locale, apply);
   // Connecting ends with the check, which shows whether the server takes the key.
   const scan = () => {
     setScanning(true);
@@ -311,6 +360,25 @@ function ServerCard({
       {label}
     </Button>
   );
+  /** The dry run, and next to it the real one once the dry run has worked. */
+  const script = (id: 'setup' | 'cluster', label: string, applyLabel: string) => (
+    <>
+      {step(id, label)}
+      {mayApply(runs, s.index, id) && (
+        <Button
+          variant={last?.step === id ? 'primary' : undefined}
+          disabled={!open || running}
+          onClick={() =>
+            window.confirm(t.servers.confirm(applyLabel, s.hostname)) &&
+            void act(() => start(id, true))
+          }
+        >
+          {applyLabel}
+        </Button>
+      )}
+    </>
+  );
+  const names = t.servers.apply;
   return (
     <article className="flex flex-col gap-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -364,23 +432,125 @@ function ServerCard({
           {connected && (
             <>
               {step('check', t.servers.check)}
-              {step('setup', t.servers.setup)}
-              {first && step('cluster', cluster ? t.servers.cluster : t.servers.storage)}
+              {script('setup', t.servers.setup, names.setup)}
+              {first &&
+                script(
+                  'cluster',
+                  cluster ? t.servers.cluster : t.servers.storage,
+                  cluster ? names.cluster : names.storage,
+                )}
+              {!first && cluster && (
+                <Button
+                  disabled={!open || running || member === true || !created}
+                  onClick={() =>
+                    window.confirm(t.servers.confirmJoin(s.hostname, cluster)) &&
+                    void act(() => start('join', true))
+                  }
+                >
+                  {member ? t.servers.joined : t.servers.join}
+                </Button>
+              )}
+              <Button disabled={!open || running} onClick={() => void act(() => start('read'))}>
+                {t.servers.read}
+              </Button>
             </>
           )}
           {running && (
             <Button
               variant="danger"
               icon={<Square className="h-4 w-4" aria-hidden />}
-              onClick={() => void act(() => stopStep(s.index))}
+              disabled={!open}
+              onClick={() => {
+                if (!last.apply || window.confirm(t.servers.confirmStop(s.hostname)))
+                  void act(() => stopStep(s.index));
+              }}
             >
               {t.servers.stop}
             </Button>
           )}
         </div>
       )}
-      {last && <Run key={last.n} run={last} />}
+      {running && last.question && (
+        <Question
+          key={`${last.n}-${last.question.id}`}
+          question={last.question}
+          open={open}
+          onAnswer={(id, text) => act(() => answerQuestion(s.index, id, text))}
+        />
+      )}
+      {read && (read.n > (shown?.n ?? 0) || !read.end) && <Run key={read.n} run={read} />}
+      {shown && <Run key={shown.n} run={shown} />}
     </article>
+  );
+}
+
+/** A question of the running script. Erasing disks takes the typed name of the server. */
+function Question({
+  question: q,
+  open,
+  onAnswer,
+}: {
+  question: DeployQuestion;
+  open: boolean;
+  onAnswer: (id: number, text: string) => Promise<void>;
+}) {
+  const t = useT().service.deploy.question;
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const id = useId();
+  const off = !open || sending;
+  const send = (answer: string) => {
+    setSending(true);
+    void onAnswer(q.id, answer).finally(() => setSending(false));
+  };
+  const typed = q.kind !== 'confirm';
+  return (
+    <form
+      role="group"
+      aria-label={t.title}
+      className="flex flex-col gap-3 rounded-md border-2 border-amber-500 p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!off) send(q.kind === 'erase' || q.kind === 'confirm' ? 'y' : text.trim());
+      }}
+    >
+      <p className="text-xs font-medium text-amber-800 dark:text-amber-300">{t.title}</p>
+      <label htmlFor={typed ? id : undefined} className="text-sm font-medium break-words">
+        {q.text.replace(/ \[[^\]]*\/N\]$/, '')}
+        {q.kind === 'erase' && <span className="mt-2 block font-normal">{t.erase(q.host)}</span>}
+      </label>
+      {typed && (
+        <input
+          id={id}
+          type={q.kind === 'secret' ? 'password' : 'text'}
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          className={`${inputClass} max-w-sm font-mono`}
+        />
+      )}
+      {!open && <p className="text-sm">{t.locked}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="submit"
+          variant={q.kind === 'erase' ? 'danger' : 'primary'}
+          disabled={
+            off ||
+            (q.kind === 'erase' && text.trim() !== q.host) ||
+            (q.kind === 'secret' && text.trim() === '')
+          }
+        >
+          {q.kind === 'erase' ? t.eraseButton : q.kind === 'confirm' ? t.yes : t.send}
+        </Button>
+        {q.kind !== 'text' && (
+          <Button disabled={off} onClick={() => send(q.kind === 'secret' ? '' : 'n')}>
+            {q.kind === 'secret' ? t.later : t.no}
+          </Button>
+        )}
+      </div>
+    </form>
   );
 }
 
@@ -420,6 +590,8 @@ function Run({ run }: { run: DeployRun }) {
     if (box.current && follow.current) box.current.scrollTop = box.current.scrollHeight;
   }, [text]);
 
+  const applied =
+    run.apply && (run.step === 'setup' || run.step === 'cluster') ? t.applied[run.step] : null;
   const good = run.result === 'ok' || run.result === null;
   const why = run.refused
     ? run.refused === 'pve'
@@ -429,13 +601,25 @@ function Run({ run }: { run: DeployRun }) {
   return (
     <div className="flex flex-col gap-2">
       <p role="status" className={good ? 'text-sm' : bad}>
-        <span className="font-medium">{t.results[run.result ?? 'running']}</span>
+        <span className="font-medium">
+          {
+            t.results[
+              run.waiting
+                ? 'waiting'
+                : run.restarting
+                  ? 'restarting'
+                  : run.reboot && run.result === 'ok'
+                    ? 'reboot'
+                    : (run.result ?? 'running')
+            ]
+          }
+        </span>
         {why && `: ${why}`}
         <span className="block text-xs text-slate-600 dark:text-slate-400">
-          {t.runAt(t.steps[run.step], new Date(run.at).toLocaleString(locale))}
+          {t.runAt(applied ?? t.steps[run.step], new Date(run.at).toLocaleString(locale))}
         </span>
       </p>
-      {(text !== '' || !ended) && (
+      {run.step !== 'read' && (text !== '' || !ended) && (
         <pre
           ref={box}
           translate="no"

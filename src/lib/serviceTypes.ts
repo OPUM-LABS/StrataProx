@@ -36,26 +36,51 @@ export type ServiceErrorCode =
   | 'closed'
   | 'differs'
   | 'running'
+  | 'dryFirst'
+  | 'answered'
   | 'addresses'
   | 'names';
 
 /** What the container was installed for: only to read, or also to set up new servers. */
 export type ServiceMode = 'read' | 'deploy';
 
-export const DEPLOY_STEPS = ['check', 'setup', 'cluster'] as const;
-/** Asks the server whether it is empty; dry run of the setup or the cluster script. */
+export const DEPLOY_STEPS = ['check', 'setup', 'cluster', 'join', 'read'] as const;
+/**
+ * Asks the server whether it is empty; the setup or the cluster script, first as a dry run;
+ * lets it join the cluster; reads it with the collector.
+ */
 export type DeployStep = (typeof DEPLOY_STEPS)[number];
 export type RefusedCode = 'pve' | 'host' | 'guests' | 'cluster';
+
+/** What a running script wants to know. */
+export interface DeployQuestion {
+  id: number;
+  kind: 'confirm' | 'erase' | 'text' | 'secret';
+  /** The server whose disks are erased. */
+  host: string;
+  text: string;
+}
 
 export interface DeployRun {
   n: number;
   /** 1-based number of the server. */
   server: number;
   step: DeployStep;
+  /** It changes the server; otherwise a dry run. Missing in runs from before part 2. */
+  apply?: boolean;
+  question?: DeployQuestion | null;
+  /** The connection is lost at the moment; the script goes on. */
+  waiting?: boolean;
+  /** What a check found: whether the server is in a cluster. */
+  inCluster?: boolean;
+  /** A read that waits until the server has restarted. */
+  restarting?: boolean;
+  /** The server restarts after it. */
+  reboot?: boolean;
   at: string;
   /** null while it runs. */
   end: string | null;
-  result: 'ok' | 'stopped' | 'refused' | ReadErrorKind | null;
+  result: 'ok' | 'stopped' | 'refused' | 'outdated' | 'lost' | ReadErrorKind | null;
   /** Why it was refused; `detail` is the number of guests, the cluster or the host name. */
   refused: RefusedCode | null;
   detail: string;
@@ -95,6 +120,46 @@ export function letsIn(server: DeployServer, runs: DeployRun[]): boolean {
     return true;
   }
   return false;
+}
+
+/** Is the server in the planned cluster, by the latest run that tells? null = not known. */
+export function isMember(runs: DeployRun[], server: number): boolean | null {
+  for (const r of runs) {
+    if (r.server !== server || r.result !== 'ok') continue;
+    if (r.step === 'join' || (r.step === 'cluster' && r.apply)) return true;
+    // Also tells when a server was set back to an earlier state.
+    if (r.step === 'check' && r.inCluster !== undefined) return r.inCluster;
+  }
+  return null;
+}
+
+/**
+ * Servers that a script changed after they were last read: the cluster script changes every
+ * member. A failed read counts as one, so it is not repeated for ever.
+ */
+export function toRead({ runs, servers }: Pick<Deployment, 'runs' | 'servers'>): number[] {
+  const changed = (r: DeployRun) =>
+    r.apply && r.end && r.result !== 'refused' && r.result !== 'outdated' && r.result !== 'denied';
+  return servers
+    .filter((s) => {
+      if (runs.some((r) => r.server === s.index && !r.end)) return false;
+      const member = s === servers[0] || isMember(runs, s.index) === true;
+      const last = runs.find(
+        (r) => changed(r) && (r.server === s.index || (r.step === 'cluster' && member)),
+      );
+      const read = runs.find((r) => r.server === s.index && r.step === 'read');
+      return last !== undefined && (read?.n ?? 0) < last.n && letsIn(s, runs);
+    })
+    .map((s) => s.index);
+}
+
+/** Steps that show what they would do before they may do it. */
+export const hasDryRun = (step: DeployStep) => step === 'setup' || step === 'cluster';
+
+/** May the step change the server now? Only right after a dry run of it that worked. */
+export function mayApply(runs: DeployRun[], server: number, step: DeployStep): boolean {
+  const last = runs.find((r) => r.server === server && r.step === step);
+  return last?.result === 'ok' && !last.apply;
 }
 
 /** `name`, `10.0.0.1` or either with `:port`. */

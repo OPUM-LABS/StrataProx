@@ -53,6 +53,7 @@ export const clusterScript: Translation<typeof en> = {
       `SSH nur mit Schlüsseln: auf dem eigenen Computer ssh-copy-id root@${ip} ausführen, die Anmeldung testen, dann dieses Skript erneut ausführen.`,
   },
   ask: {
+    password: (id) => `${id}: Passwort oder Token-Geheimnis:`,
     witness: 'Adresse des QDevice-Witness (leer = später):',
     export: (id, path) => `${id}: freigegebener Pfad auf dem NAS [${path}]:`,
     share: (id, name) => `${id}: Name der Freigabe [${name}]:`,
@@ -64,6 +65,14 @@ export const clusterScript: Translation<typeof en> = {
           : name === 'NAS-IP'
             ? `${id}: Adresse des NAS (leer = später):`
             : `${id}: ${name} (leer = später):`,
+  },
+  /** The app's own step for a joining server. */
+  join: {
+    done: '= %s ist im Cluster %s.',
+    other: 'Dieser Server ist im Cluster %s, nicht %s. Abgebrochen.',
+    wait: 'Warten auf den Cluster …',
+    failed:
+      'Der Server ist beigetreten, aber der Cluster hat noch kein Quorum. Corosync-Netz prüfen, dann diesen Schritt erneut starten.',
   },
   msg: {
     fingerprint:
@@ -107,6 +116,8 @@ export const clusterScript: Translation<typeof en> = {
     joinsMissing:
       'Noch nicht im Cluster: %s. Auf jedem davon ausführen (es fragt nach dem root-Passwort von %s):',
     joinCommand: '  auf %s: %s',
+    joinsApp:
+      'Noch nicht im Cluster: %s. Lass sie in der StrataProx-App beitreten und starte dieses Skript dann erneut.',
     runAgain: 'Dann dieses Skript erneut ausführen: Es macht mit dem Rest weiter.',
     allJoined: '= Alle %s Server sind im Cluster.',
     cephNetDown:
@@ -119,6 +130,7 @@ export const clusterScript: Translation<typeof en> = {
     mgrExists: '= Ein Manager läuft',
     diskGone:
       '! %s: Disk %s (Seriennummer %s) nicht gefunden. Den Server neu einlesen und dieses Skript neu herunterladen.',
+    osdsEnough: '= %s: alle %s geplanten OSDs sind da, darum bleibt jede andere Disk unberührt',
     osdExists: '= %s: /dev/%s ist ein OSD',
     diskHasData:
       '! %s: /dev/%s ist nicht leer (Partitionen oder Dateisystem). Übersprungen: Dieses Skript löscht nie eine Disk.',

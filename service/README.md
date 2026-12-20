@@ -79,17 +79,29 @@ has **Read over SSH**:
 Only in a container of its own in a staging network, never in the one that reads a live cluster.
 Install the service with `bash strataprox-service/install.sh --deploy` (with Docker
 `STRATAPROX_MODE: deploy`); `--read` takes that back, and updates without an option keep it. The
-deployment plan then offers “Set up servers”. So far it only does the dry run.
+deployment plan then offers “Set up servers”. The script of the backup server still runs by hand.
 
 1. “Start” makes a key for this deployment and stores it encrypted with your passphrase.
 2. Run the block in a root shell of every new server. It installs the key only if the server has no
    guests, is in no cluster and has no storage besides the installer's.
 3. Connect each server after comparing the fingerprint. The service then checks that the server
-   takes the key; if not, run the block there and connect again. Then start the dry runs.
-4. “End the deployment” removes the key from the servers and deletes it.
+   takes the key; if not, run the block there and connect again.
+4. Follow the order shown on the page: the setup script on every server, the cluster script on the
+   first one, the others join, then the cluster script again for the storage. After every script the
+   page reads the changed servers by itself, so the plan knows their disks and state. A
+   script can only be started right after its own dry run.
+5. “End the deployment” removes the key from the servers and deletes it.
 
 - The script bound to the key checks before every step that the server has no guests, is in no other
-  cluster and has its planned name. It runs what the service sends as root, without `--apply`.
+  cluster and has its planned name. It runs what the service sends as root.
+- A script that changes something runs on the server on its own: a lost connection or a restart of
+  the service does not stop it. Its questions wait for an answer on the page. After a restart of
+  the service, unlock the key and it follows the script again.
+- Before disks are erased, the page shows them with their serial numbers and wants the name of the
+  server typed in. A disk that holds data is never used.
+- Passwords asked for by a script are not written to the output.
+- Joining needs no password: the first server gets the key of the joining one, which trusts only
+  the host key confirmed on the page. A QDevice is still set up by hand.
 - So whoever controls the service while the key is unlocked controls the new servers. “Lock the key”
   or a restart of the service makes the passphrase necessary again.
 - The output of the last 50 runs is kept in the data folder until the deployment ends.

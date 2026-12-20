@@ -3,14 +3,21 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
+import { sq } from '../src/engine/setupScript.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Deployments } from '../service/deploy.ts';
 import { newSshKey, seal, unseal } from '../service/seal.ts';
 import { deployScript } from '../src/engine/deployScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
-import { allNodes } from '../src/engine/networkRenderer.ts';
+import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
 import { renderSetupScript } from '../src/engine/setupScript.ts';
-import { letsIn, type DeployRun, type DeployStep } from '../src/lib/serviceTypes.ts';
+import {
+  isMember,
+  letsIn,
+  toRead,
+  type DeployRun,
+  type DeployStep,
+} from '../src/lib/serviceTypes.ts';
 import { serializeProject } from '../src/model/projectFile.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { SSHD, SshServer } from './sshServer.ts';
@@ -39,6 +46,50 @@ describe('whether a server lets the key in', () => {
     expect(letsIn(server, runs(null, 'unreachable', 'stopped', 'ok', 'denied'))).toBe(true);
     expect(letsIn({ ...server, index: 2 }, runs('ok'))).toBe(false);
     expect(letsIn({ ...server, fingerprint: null }, runs('ok'))).toBe(false);
+  });
+});
+
+describe('whether a server is in the cluster', () => {
+  const run = (over: Partial<DeployRun>): DeployRun => ({
+    ...{ n: 1, server: 2, step: 'check', at: 'x', end: 'x', result: 'ok' },
+    ...{ refused: null, detail: '', ...over },
+  });
+  it('goes by the latest join or check, so a server set back can join again', () => {
+    const joined = run({ step: 'join', apply: true });
+    expect(isMember([], 2)).toBeNull();
+    expect(isMember([run({})], 2)).toBeNull();
+    expect(isMember([run({ step: 'read' }), joined], 2)).toBe(true);
+    expect(isMember([run({ step: 'join', apply: true, result: 'failed' })], 2)).toBeNull();
+    expect(isMember([run({ inCluster: false }), joined], 2)).toBe(false);
+    expect(isMember([joined], 3)).toBeNull();
+    expect(isMember([run({ step: 'cluster' })], 2)).toBeNull();
+    expect(isMember([run({ step: 'cluster', apply: true })], 2)).toBe(true);
+  });
+});
+
+describe('which servers to read after a change', () => {
+  const server = (index: number) => ({
+    ...{ index, hostname: `pve${index}`, address: 'x', fingerprint: 'SHA256:x' },
+  });
+  const servers = [1, 2, 3].map(server);
+  /** Newest first, as [server, step, result]; scripts apply, the rest does not. */
+  const runs = (...list: [number, DeployStep, DeployRun['result']][]) =>
+    list.map(([index, step, result], i): DeployRun => ({
+      ...{ n: list.length - i, server: index, step, result, end: result && 'x', at: 'x' },
+      ...{ apply: step !== 'read' && step !== 'check', refused: null, detail: '' },
+    }));
+  const due = (...list: Parameters<typeof runs>) => toRead({ servers, runs: runs(...list) });
+
+  it('names the changed ones, and all members after the cluster script', () => {
+    expect(due([1, 'check', 'ok'])).toEqual([]);
+    expect(due([2, 'setup', 'ok'], [2, 'check', 'ok'])).toEqual([2]);
+    expect(due([2, 'setup', 'failed'])).toEqual([2]);
+    expect(due([2, 'setup', 'refused'])).toEqual([]);
+    expect(due([2, 'setup', null])).toEqual([]);
+    expect(due([2, 'read', 'ok'], [2, 'setup', 'ok'])).toEqual([]);
+    expect(due([2, 'read', 'unreachable'], [2, 'setup', 'ok'])).toEqual([]);
+    expect(due([1, 'cluster', 'ok'], [3, 'check', 'ok'], [2, 'join', 'ok'])).toEqual([1, 2]);
+    expect(due([2, 'read', null], [1, 'cluster', 'ok'], [2, 'join', 'ok'])).toEqual([1]);
   });
 });
 
@@ -83,6 +134,7 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     new Deployments(data, (l) => log.push(l), {
       user: userInfo().username,
       reach: () => `127.0.0.1:${PORT}`,
+      restartPause: 300,
     });
   let d = make();
   const bin = join(dir, 'bin');
@@ -121,6 +173,9 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     ssh.stub(bin, 'zpool', 'echo rpool');
     ssh.stub(bin, 'vgs', 'echo "  pve"');
     ssh.stub(bin, 'ip', 'exit 0');
+    // macOS has no setsid.
+    ssh.stub(bin, 'setsid', `exec perl -e 'use POSIX; POSIX::setsid(); exec @ARGV' "$@"`);
+    ssh.stub(bin, 'reboot', `touch ${sq(join(dir, 'rebooted'))}`);
     await ssh.start({ STRATAPROX_ROOT: ssh.root, PATH: `${bin}:${process.env.PATH}` });
   });
   afterAll(async () => {
@@ -220,8 +275,9 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     undo();
     // Servers join in the course of a deployment.
     undo = pve('corosync.conf', `totem {\n  cluster_name: ${cluster}\n}\n`);
-    expect(await run('check')).toMatchObject({ result: 'ok' });
+    expect(await run('check')).toMatchObject({ result: 'ok', inCluster: true });
     undo();
+    expect(await run('check')).toMatchObject({ result: 'ok', inCluster: false });
   });
 
   it('lets the key do nothing else', () => {
@@ -237,7 +293,16 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
         ],
         { encoding: 'utf8', input: 'echo apply' },
       );
-    for (const c of ['id', `apply ${host}`, `dry-run ${host} --apply`, `check ${host};id`, '']) {
+    for (const c of [
+      'id',
+      `apply ${host}`,
+      `apply ${host} x;id`,
+      `follow ${host} 0`,
+      `take-key ${host} x`,
+      `dry-run ${host} --apply`,
+      `check ${host};id`,
+      '',
+    ]) {
       const r = attempt(c);
       expect(r.status, c).toBe(2);
       expect(r.stdout).toBe('');
@@ -266,6 +331,126 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     await running;
     expect(d.state()!.runs[0]).toMatchObject({ result: 'stopped' });
     ssh.stub(bin, 'timeout', 'shift; exec "$@"');
+  });
+
+  /** Waits for a question of the running script, which `bin` can shape. */
+  const asked = async () => {
+    for (let i = 0; i < 400; i++) {
+      const r = d.state()!.runs[0]!;
+      if (r.question) return r.question;
+      if (r.end) throw new Error(`ended: ${r.result} ${d.output(r.n, 0).toString('utf8')}`);
+      await new Promise((f) => setTimeout(f, 25));
+    }
+    throw new Error('no question');
+  };
+  const output = () => d.output(d.state()!.runs[0]!.n, 0).toString('utf8');
+  /** The setup script with stand-ins, up to its questions about updates and the reboot. */
+  const standIns = () => {
+    ssh.stub(bin, 'id', 'echo 0');
+    ssh.stub(bin, 'pveversion', `echo pve-manager/${project.config.meta.pveVersion}.1.1`);
+    ssh.stub(
+      bin,
+      'apt-get',
+      `echo "$*" >> ${sq(join(dir, 'apt'))}; case "$*" in "-s "*) echo "Inst a" ;; esac`,
+    );
+    for (const c of ['ifreload', 'update-initramfs', 'pvesubscription', 'install', 'mkdir', 'cp'])
+      ssh.stub(
+        bin,
+        c,
+        c === 'mkdir' ? 'case "$*" in *" /etc/"*) ;; *) exec /bin/mkdir "$@" ;; esac' : 'exit 0',
+      );
+    ssh.stub(bin, 'uname', 'echo old');
+    ssh.stub(bin, 'ls', 'case "$*" in "-v /lib/modules") echo new ;; *) exec /bin/ls "$@" ;; esac');
+  };
+
+  it('applies only after a dry run of the same script', async () => {
+    standIns();
+    expect(await run('check')).toMatchObject({ result: 'ok' });
+    const apply = () => d.run(1, 'setup', text, 'en', true);
+    const dryFirst = expect.objectContaining({ code: 'dryFirst' }) as Error;
+    if (d.state()!.runs.some((r) => r.step === 'setup')) {
+      const last = d.state()!.runs.find((r) => r.step === 'setup')!;
+      if (last.result !== 'ok') expect(apply).toThrow(dryFirst);
+    }
+    expect(await run('setup')).toMatchObject({ result: 'ok', apply: false });
+    const changed = structuredClone(project);
+    changed.config.backup.repository =
+      project.config.backup.repository === 'enterprise' ? 'no-subscription' : 'enterprise';
+    expect(() => d.run(1, 'setup', serializeProject(changed), 'en', true)).toThrow(dryFirst);
+    expect(() => d.run(1, 'check', text, 'en', true)).toThrow();
+  });
+
+  it('asks in the app, survives a restart of the service, and keeps secrets out', async () => {
+    const done = d.run(1, 'setup', text, 'en', true);
+    const questions: string[] = [];
+    let restarted = false;
+    for (;;) {
+      const q = await asked().catch(() => null);
+      if (!q) break;
+      questions.push(q.kind);
+      if (!restarted) {
+        restarted = true;
+        d.close();
+        await done;
+        expect(d.state()!.runs[0]).toMatchObject({ end: null, result: null });
+        d = make();
+        await d.open(PASS);
+        expect(await asked()).toEqual(q);
+        expect(() => d.run(1, 'check', text, 'en')).toThrow(
+          expect.objectContaining({ code: 'busy' }),
+        );
+        await expect(d.answer(1, q.id + 1, 'y')).rejects.toMatchObject({ code: 'answered' });
+        await expect(d.answer(1, q.id, 'y\nrm')).rejects.toMatchObject({ code: 'input' });
+      }
+      await d.answer(1, q.id, q.kind === 'secret' ? 'pve2c-s3cret' : 'y');
+      if (d.state()!.runs[0]!.end) break;
+    }
+    expect(questions).toContain('confirm');
+    const r = d.state()!.runs[0]!;
+    expect(r).toMatchObject({ apply: true, result: 'ok', reboot: true, question: null });
+    expect(JSON.stringify(r)).not.toMatch(/token|hash/);
+    expect(output()).toContain('Reboot now? [y/N] y');
+    expect(output()).not.toContain('pve2c-s3cret');
+    // Once each: nothing of the output is lost or shown twice over the two connections.
+    expect(output().match(/== Checks ==/g)).toHaveLength(1);
+    expect(readFileSync(join(dir, 'apt'), 'utf8')).toMatch(/-y .*force-confold full-upgrade/);
+    await expect.poll(() => existsSync(join(dir, 'rebooted')), { timeout: 10_000 }).toBe(true);
+    // A read waits until the server is back.
+    await ssh.stop();
+    const read = d.run(1, 'read', text, 'en');
+    await new Promise((f) => setTimeout(f, 1000));
+    expect(d.state()!.runs[0]).toMatchObject({ restarting: true, end: null });
+    await ssh.start({ STRATAPROX_ROOT: ssh.root, PATH: `${bin}:${process.env.PATH}` });
+    await read;
+    expect(d.state()!.runs[0]).toMatchObject({ step: 'read', restarting: false, result: 'ok' });
+    expect(JSON.parse(output())).toMatchObject({ strataprox: 'collector' });
+    // The next one needs its own dry run.
+    expect(() => d.run(1, 'setup', text, 'en', true)).toThrow(
+      expect.objectContaining({ code: 'dryFirst' }),
+    );
+  });
+
+  it('goes on when the connection is lost, and can be stopped', async () => {
+    await run('setup');
+    const done = d.run(1, 'setup', text, 'en', true);
+    const q = await asked();
+    await ssh.stop();
+    execFileSync('pkill', ['-f', `follow ${host}`]);
+    await expect.poll(() => d.state()!.runs[0]!.waiting, { timeout: 10_000 }).toBe(true);
+    await expect(d.stopRun(1)).rejects.toMatchObject({ code: 'noAnswer' });
+    await ssh.start({ STRATAPROX_ROOT: ssh.root, PATH: `${bin}:${process.env.PATH}` });
+    await expect.poll(() => d.state()!.runs[0]!.waiting, { timeout: 20_000 }).toBe(false);
+    expect(d.state()!.runs[0]!.question).toEqual(q);
+    await d.stopRun(1);
+    await done;
+    expect(d.state()!.runs[0]).toMatchObject({ result: 'stopped', apply: true });
+    expect(await run('check')).toMatchObject({ result: 'ok' });
+  });
+
+  it('reads the server with the collector', async () => {
+    const r = await run('read');
+    expect(r.result).toBe('ok');
+    expect(JSON.parse(r.output)).toMatchObject({ strataprox: 'collector' });
   });
 
   it('needs the passphrase again after a restart', async () => {
@@ -325,5 +510,94 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     expect(existsSync(join(data, 'deploy/deployment.json'))).toBe(false);
     expect(existsSync(join(data, 'deploy/agent'))).toBe(false);
     expect(log.join('\n')).not.toContain(PASS);
+  });
+});
+
+/** Two servers that become a cluster, each a real SSH server on this computer. */
+describe.skipIf(!SSHD)('joining over SSH', { timeout: 60_000 }, () => {
+  const dir = mkdtempSync('/tmp/spx-');
+  const project = createDefaultProject();
+  const network = planNetwork(project.config);
+  const nodes = allNodes(project.config).slice(0, 2);
+  const cluster = project.config.cluster.clusterName;
+  const text = serializeProject(project);
+  const servers = nodes.map((n, i) => {
+    const ssh = new SshServer(join(dir, n.hostname), PORT + 1 + i);
+    const bin = join(dir, `bin${i}`);
+    return { ssh, bin, host: n.hostname, address: roleIp(network, 'management', n)! };
+  });
+  const conf = (root: string) => join(root, 'etc/pve/corosync.conf');
+  const d = new Deployments(join(dir, 'data'), () => undefined, {
+    user: userInfo().username,
+    reach: (a) => `127.0.0.1:${servers.find((s) => s.address === a)!.ssh.port}`,
+  });
+
+  beforeAll(async () => {
+    await d.create(text, PASS);
+    const { publicKey, servers: all } = d.state()!;
+    const block = deployScript({ publicKey, cluster, hosts: all.map((s) => s.hostname) });
+    for (const { ssh, bin, host } of servers) {
+      mkdirSync(join(ssh.root, 'etc/pve/nodes', host), { recursive: true });
+      ssh.stub(bin, 'hostname', `echo ${host}`);
+      ssh.stub(bin, 'flock', 'exit 0');
+      ssh.stub(bin, 'timeout', 'shift; exec "$@"');
+      ssh.stub(bin, 'setsid', `exec perl -e 'use POSIX; POSIX::setsid(); exec @ARGV' "$@"`);
+      ssh.stub(bin, 'zpool', 'echo rpool');
+      ssh.stub(bin, 'vgs', 'echo "  pve"');
+      ssh.stub(
+        bin,
+        'pvecm',
+        `case "$1" in
+  add) echo "$*" > ${sq(join(dir, 'added'))}; printf 'totem {\n  cluster_name: ${cluster}\n}\n' > ${sq(conf(ssh.root))} ;;
+  status) [ -e ${sq(conf(ssh.root))} ] || exit 2; echo "Name:             ${cluster}"; echo "Quorate:          Yes" ;;
+esac`,
+      );
+      const env = { STRATAPROX_ROOT: ssh.root, PATH: `${bin}:${process.env.PATH}` };
+      const r = spawnSync('bash', { input: block, env: { ...process.env, ...env } });
+      expect(r.status).toBe(0);
+      writeFileSync(
+        join(ssh.root, KEYS),
+        ssh.file(KEYS).replaceAll(`command="/${DIR}`, `command="${ssh.root}/${DIR}`),
+      );
+      await ssh.start(env);
+    }
+    for (const n of nodes) d.connect(n.index, (await d.scan(n.index)).hostKey);
+  });
+  afterAll(async () => {
+    d.close();
+    for (const { ssh } of servers) await ssh.stop();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('lets a server join without a password, trusting only the confirmed host key', async () => {
+    const [one, two] = servers as [(typeof servers)[0], (typeof servers)[0]];
+    expect(() => d.run(1, 'join', text, 'en', true)).toThrow();
+    writeFileSync(conf(one.ssh.root), `totem {\n  cluster_name: ${cluster}\n}\n`);
+    for (let i = 0; i < 2; i++) {
+      await d.run(2, 'join', text, 'en', true);
+      const r = d.state()!.runs[0]!;
+      expect(`${r.result} ${r.detail} ${d.output(r.n, 0).toString('utf8')}`).toContain(
+        `ok  ${i ? 'Waiting' : '> pvecm add'}`,
+      );
+    }
+    expect(readFileSync(join(dir, 'added'), 'utf8')).toMatch(
+      new RegExp(`^add ${one.address} --use_ssh --link0 `),
+    );
+    const key = two.ssh.file('root/.ssh/id_rsa.pub').split(' ').slice(0, 2).join(' ');
+    expect(one.ssh.file(KEYS).split(key)).toHaveLength(2);
+    const hostKey = one.ssh.file('etc/ssh/ssh_host_ed25519_key.pub').split(' ').slice(0, 2);
+    expect(two.ssh.file('root/.ssh/known_hosts')).toBe(`${one.address} ${hostKey.join(' ')}\n`);
+  });
+
+  it('cleans up every server before the shared key goes', async () => {
+    const [one, two] = servers as [(typeof servers)[0], (typeof servers)[0]];
+    await one.ssh.stop();
+    expect(await d.end(false)).toEqual([one.host]);
+    expect(existsSync(join(two.ssh.root, DIR))).toBe(false);
+    expect(two.ssh.file(KEYS)).toContain('strataprox-deploy');
+    await one.ssh.start({ STRATAPROX_ROOT: one.ssh.root, PATH: `${one.bin}:${process.env.PATH}` });
+    // The second one answers that its script is gone.
+    expect(await d.end(false)).toEqual([]);
+    expect(existsSync(join(one.ssh.root, DIR))).toBe(false);
   });
 });
