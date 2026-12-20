@@ -910,7 +910,8 @@ _Rules for all stages:_
      - ✅ A spinning circle in the button while its action runs, until the read after it has finished.
      - ✅ Grey out the servers that are not next. _Done:_ each card says what comes next for it or what it waits for, the server whose turn it is has an orange frame and its next button is orange, the others are faded but still usable (to repeat a step). The service notes when a dry run found nothing to change, which tells when the setup is done.
      - ✅ The cluster script runs twice. _Done:_ its buttons on the first server read “Create the cluster”, then “Storage and services”, and the order on the page names these stages.
-     - More on usability in general to be talked about.
+     - ✅ The output of a script is long and hard to read. _Done:_ a summary by the marks of its lines (sections, already right, changes with their diff folded, commands, problems), with sections that have changes or problems open; the full output one click away, and shown first when a run went wrong.
+     - _Talked about (2026-12-20), in this order:_ (1) install the block with the root password, used once and never stored, and later by the installer's first-boot script; (2) one deployment plan with a switch “By hand” / “From the app” instead of the page “Set up servers” of its own; (3) the deployment plan easier to read: one block per place (“On lab1”, “On every server”), clicks in the GUI as a list instead of comments, explanations out of the code.
    - _Next, part 3:_ the script of the backup server, the QDevice (its root password can only be typed in a terminal), and the project kept in the container.
    - _Same scripts:_ the service starts exactly the scripts one can download, so every bug found here is fixed for the manual way too.
    - _Test order:_ first ZFS replication again, as it is known to work and a failure then points to the connection; then Ceph.

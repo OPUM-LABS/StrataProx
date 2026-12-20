@@ -192,6 +192,15 @@ export const service = {
     },
     runAt: (step: string, at: string) => `${step}, ${at}`,
     output: 'Output',
+    summary: {
+      show: 'Show the summary',
+      full: 'Show the full output',
+      problems: (n: number) => (n === 1 ? '1 problem' : `${n} problems`),
+      changes: (n: number) => (n === 1 ? '1 change' : `${n} changes`),
+      allRight: 'all right',
+      diff: 'Show the change',
+      marks: { ok: 'Right', change: 'Change', command: 'Runs', problem: 'Problem' },
+    },
     noOutput: 'No output yet',
     results: {
       restarting: 'The server restarts. It is read as soon as it answers',

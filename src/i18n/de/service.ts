@@ -196,6 +196,15 @@ export const service: Translation<typeof en> = {
     },
     runAt: (step, at) => `${step}, ${at}`,
     output: 'Ausgabe',
+    summary: {
+      show: 'Zusammenfassung zeigen',
+      full: 'Ganze Ausgabe zeigen',
+      problems: (n) => (n === 1 ? '1 Problem' : `${n} Probleme`),
+      changes: (n) => (n === 1 ? '1 Änderung' : `${n} Änderungen`),
+      allRight: 'alles richtig',
+      diff: 'Änderung zeigen',
+      marks: { ok: 'Richtig', change: 'Änderung', command: 'Führt aus', problem: 'Problem' },
+    },
     noOutput: 'Noch keine Ausgabe',
     results: {
       restarting: 'Der Server startet neu. Er wird ausgelesen, sobald er antwortet',

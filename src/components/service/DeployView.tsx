@@ -35,6 +35,7 @@ import { serializeProject } from '../../model/projectFile.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import type { CheckLine } from '../../engine/verifyServers.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
+import { ScriptSummary } from './ScriptSummary.tsx';
 import { useDeployReads } from './useDeployReads.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -621,8 +622,9 @@ function Run({ run }: { run: DeployRun }) {
   const t = useT().service.deploy;
   const locale = useLocale();
   const [text, setText] = useState('');
-  const box = useRef<HTMLPreElement>(null);
+  const box = useRef<HTMLElement | null>(null);
   const ended = run.end !== null;
+  const [full, setFull] = useState<boolean | null>(null);
   useEffect(() => {
     const decoder = new TextDecoder();
     let from = 0;
@@ -650,7 +652,7 @@ function Run({ run }: { run: DeployRun }) {
   const follow = useRef(true);
   useEffect(() => {
     if (box.current && follow.current) box.current.scrollTop = box.current.scrollHeight;
-  }, [text]);
+  }, [text, full]);
 
   const applied =
     run.apply && (run.step === 'setup' || run.step === 'cluster') ? t.applied[run.step] : null;
@@ -660,6 +662,12 @@ function Run({ run }: { run: DeployRun }) {
       ? t.refused.pve
       : t.refused[run.refused](run.detail)
     : run.detail;
+  // A run that went wrong opens with all of its output, as the reason may be in it.
+  const whole = full ?? !good;
+  const follows = (e: { currentTarget: HTMLElement }) => {
+    const el = e.currentTarget;
+    follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  };
   return (
     <div className="flex flex-col gap-2">
       <p role="status" className={good ? 'text-sm' : bad}>
@@ -682,19 +690,43 @@ function Run({ run }: { run: DeployRun }) {
         </span>
       </p>
       {run.step !== 'read' && (text !== '' || !ended) && (
-        <pre
-          ref={box}
-          translate="no"
-          tabIndex={0}
-          aria-label={t.output}
-          onScroll={(e) => {
-            const el = e.currentTarget;
-            follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-          }}
-          className="max-h-96 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-[11px] leading-relaxed text-slate-800 dark:bg-slate-950 dark:text-slate-200"
-        >
-          {text || t.noOutput}
-        </pre>
+        <>
+          {text !== '' && (
+            <div>
+              <Button variant="ghost" onClick={() => setFull(!whole)}>
+                {whole ? t.summary.show : t.summary.full}
+              </Button>
+            </div>
+          )}
+          {whole || text === '' ? (
+            <pre
+              ref={(el) => {
+                box.current = el;
+              }}
+              translate="no"
+              tabIndex={0}
+              aria-label={t.output}
+              onScroll={follows}
+              className="max-h-96 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-[11px] leading-relaxed text-slate-800 dark:bg-slate-950 dark:text-slate-200"
+            >
+              {text || t.noOutput}
+            </pre>
+          ) : (
+            <div
+              ref={(el) => {
+                box.current = el;
+              }}
+              translate="no"
+              tabIndex={0}
+              role="region"
+              aria-label={t.output}
+              onScroll={follows}
+              className="max-h-96 overflow-auto rounded-md border border-slate-200 px-3 py-2 dark:border-slate-800"
+            >
+              <ScriptSummary text={text} />
+            </div>
+          )}
+        </>
       )}
     </div>
   );
