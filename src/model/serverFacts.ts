@@ -41,8 +41,8 @@ export type DiskWear = z.infer<typeof DiskWearSchema>;
 
 /** Who wrote to an SSD since the server's last restart (v1.46). */
 export const SsdWriterSchema = z.object({
-  kind: z.enum(['vm', 'container', 'backup', 'log', 'service', 'user', 'other']),
-  /** ID of a guest or name of a service; '' for the others. */
+  kind: z.enum(['vm', 'vms', 'container', 'backup', 'log', 'service', 'user', 'other']),
+  /** ID of a guest or name of a service; '' for the others, also for `vms` (all together). */
   name: z.string().max(128),
   /** Bytes. */
   written: z.number().min(0),

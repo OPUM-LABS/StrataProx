@@ -9,7 +9,7 @@ import type {
 } from '../model/serverFacts.ts';
 import { plausible, readWear, sinceBoot } from './measuredWear.ts';
 import { readServices, readUps } from './serverHealth.ts';
-import { readWriters } from './ssdWriters.ts';
+import { readWriters, type VmWrites } from './ssdWriters.ts';
 import { COLLECTOR_VERSION } from './collectorScript.ts';
 
 /**
@@ -113,7 +113,13 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const dmi = obj(system.dmi);
   const host = str(system.hostname);
   const fqdn = str(system.fqdn) || host;
-  const disks = readDisks(storage.disks, storage.smart, storage.writers, num(system.uptime));
+  const disks = readDisks(
+    storage.disks,
+    storage.smart,
+    storage.writers,
+    num(system.uptime),
+    vmWrites(root.guests, host),
+  );
   const memKb = /^MemTotal:\s+(\d+)\s*kB/m.exec(str(system.meminfo))?.[1];
   const cpuFlags = str(system.cpuFlags);
   const operations = obj(root.operations);
@@ -299,7 +305,21 @@ function block(v: Json): BlockDevice {
 const inUse = (d: BlockDevice): boolean =>
   d.fstype !== '' || d.mountpoint !== '' || d.children.length > 0;
 
-function readDisks(v: Json, smart: Json, writers: Json, uptime: number | null): ServerDisk[] {
+/** What the running VMs of this server wrote; the list names the guests of the whole cluster. */
+const vmWrites = (guests: Json, host: string): VmWrites[] =>
+  arr(guests)
+    .map(obj)
+    .filter((g) => str(g.type) === 'qemu' && str(g.node) === host && str(g.status) === 'running')
+    .map((g) => ({ id: String(num(g.vmid) ?? ''), written: num(g.diskwrite) ?? 0 }))
+    .filter((g) => g.id && g.written > 0);
+
+function readDisks(
+  v: Json,
+  smart: Json,
+  writers: Json,
+  uptime: number | null,
+  vms: VmWrites[],
+): ServerDisk[] {
   // Missing in files from before v1.40, null without smartctl.
   const wear = Array.isArray(smart)
     ? new Map(
@@ -311,7 +331,10 @@ function readDisks(v: Json, smart: Json, writers: Json, uptime: number | null): 
   return arr(obj(v).blockdevices)
     .map(block)
     .filter((d) => d.type === 'disk' && !flag(d.raw.rm))
-    .map((d) => ({ d, by: readWriters(obj(writers)[d.name], wear?.get(d.name)?.recent ?? null) }))
+    .map((d) => ({
+      d,
+      by: readWriters(obj(writers)[d.name], wear?.get(d.name)?.recent ?? null, vms),
+    }))
     .map(({ d, by }) => ({
       name: d.name,
       sizeBytes: num(d.raw.size) ?? 0,

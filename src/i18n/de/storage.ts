@@ -185,6 +185,7 @@ export const storage: Translation<typeof en> = {
         since: (days) =>
           `Anteil an allem, was seit dem Start des Servers vor ${days} ${days === '1' ? 'Tag' : 'Tagen'} geschrieben wurde, und GB pro Tag.`,
         vm: (name) => `VM ${name}`,
+        vms: 'alle VMs zusammen',
         container: (name) => `Container ${name}`,
         service: (name) => `Dienst ${name}`,
         backup: 'geplante Backups und Replikation',

@@ -856,7 +856,8 @@ Clusters imported before have to be imported once more.
 1. ✅ **Script**: bytes each service, VM and container wrote to each SSD since the last restart, from `io.stat` of the cgroups. Names and numbers only; less than 100 MB is left out.
 2. ✅ **Reading** ([`ssdWriters.ts`](src/engine/ssdWriters.ts)): the largest eight with at least 1 %, the others together. What the kernel assigns to nobody is shown as such; with ZFS that is probably most of it (not yet seen on a server with VMs on ZFS).
 3. ✅ **Shown** below each SSD in the wear table, open for those that wear out fast, with advice on backups and the log. `live.ssd-wear` names the main ones.
-4. ✅ **Names**: a NUT driver service named by a checksum says which UPS it is for; the firmware is cut from the names of APC's UPSs.
+4. ✅ **VMs** (seen on real servers, same day): Proxmox VE often counts VMs only together. Their names come from what each running VM reports it wrote, if that adds up to the kernel's sum; otherwise “all VMs together”.
+5. ✅ **Names**: a NUT driver service named by a checksum says which UPS it is for; the firmware is cut from the names of APC's UPSs.
 
 **v1.47: set up and repair a UPS on running servers** (2026-12-20): the plan sets up the UPS of a new cluster; this page (`#/ups`) does it for servers that already run.
 

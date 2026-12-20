@@ -182,6 +182,7 @@ export const storage = {
         since: (days: string) =>
           `Share of all writes since the server started ${days} ${days === '1' ? 'day' : 'days'} ago, and GB per day.`,
         vm: (name: string) => `VM ${name}`,
+        vms: 'all VMs together',
         container: (name: string) => `container ${name}`,
         service: (name: string) => `service ${name}`,
         backup: 'scheduled backups and replication',

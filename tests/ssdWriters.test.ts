@@ -51,6 +51,23 @@ describe('what writes to an SSD', () => {
     expect(readWriters({ lxc: 1 }, null)).toBeUndefined();
   });
 
+  it('names VMs the kernel only counts together', () => {
+    const groups = { 'qemu.slice': 500 * GB, lxc: 100 * GB, 'lxc/200': 100 * GB };
+    const container = { kind: 'container', name: '200', written: 100 * GB };
+    const vm = (id: string, gb: number) => ({ id, written: gb * GB });
+    // They add up to what was written here.
+    expect(readWriters(groups, recent, [vm('100', 400), vm('101', 80)])).toEqual([
+      { kind: 'vm', name: '100', written: 400 * GB },
+      container,
+      { kind: 'vm', name: '101', written: 80 * GB },
+      { kind: 'other', name: '', written: 20 * GB },
+    ]);
+    // They do not: another SSD, a restarted VM, or an unknown number.
+    const together = [{ kind: 'vms', name: '', written: 500 * GB }, container];
+    for (const vms of [[vm('100', 900)], [vm('100', 30)], []])
+      expect(readWriters(groups, recent, vms)).toEqual(together);
+  });
+
   const project = (hours = 240, used = 47) => {
     const r = importCluster(
       fakeCluster((s, i) => {
