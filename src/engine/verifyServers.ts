@@ -122,7 +122,10 @@ export function verifyServers(
     }
 
     // Ports and bonds: up, in the right bond, at the planned speed.
-    const named = plan.links.every((l) => l.members.every((m) => m.name !== m.slot));
+    // `nicN` is the plan's placeholder, but also what Proxmox VE 9 calls pinned ports.
+    const named = plan.links.every((l) =>
+      l.members.every((m) => m.name !== m.slot || iface(m.name)?.kind === 'nic'),
+    );
     if (!named) add(lines, null, 'unknown', t.portsUnnamed);
     for (const l of named ? plan.links : []) {
       if (l.purposes.length === 1 && l.purposes[0] === 'unused') continue;
@@ -146,6 +149,9 @@ export function verifyServers(
           problems.push(t.portSpeed(m.name, gbe(speed / 1000), gbe(l.gbps)));
       }
       const names = l.members.map((m) => m.name).join(', ');
+      // Virtual cards tell no speed: up, but not proven to run as planned.
+      const told = l.members.every((m) => (nic(m.name)?.speedMbps ?? null) !== null);
+      const speed = told ? gbe(l.gbps) : null;
       if (problems.length > 0) {
         // A single port is named in its own problem already.
         const single = l.kind === 'nic' && l.members.length === 1;
@@ -160,7 +166,7 @@ export function verifyServers(
           lines,
           step,
           'pass',
-          l.kind === 'bond' ? t.bondUp(l.name, names, gbe(l.gbps)) : t.portUp(names, gbe(l.gbps)),
+          l.kind === 'bond' ? t.bondUp(l.name, names, speed) : t.portUp(names, speed),
         );
     }
 

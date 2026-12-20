@@ -438,10 +438,20 @@ function readGuests(v: Json, checks: GuestChecks): ServerFacts['guests'] {
   };
 }
 
-/** Enabled Proxmox VE repository in sources.list files (one-line and deb822). */
-function readRepository(sources: string): ServerFacts['repository'] {
+/**
+ * Enabled Proxmox VE repository in sources.list files (one-line and deb822). The collector
+ * joins the files with a `# /path` line before each; an entry never spans two files, and apt
+ * only reads *.list and *.sources, not backups next to them.
+ */
+export function readRepository(sources: string): ServerFacts['repository'] {
   const enabled = sources
-    .split(/\n\s*\n/)
+    .split(/^(?=# \/etc\/apt\/sources\.list)/m)
+    .filter(
+      (file) =>
+        !/^# \/etc\/apt\/\S+/.test(file) ||
+        /^# \S+\.(list|sources)\s*$/m.test(file.split('\n')[0]!),
+    )
+    .flatMap((file) => file.split(/\n\s*\n/))
     .filter((block) => !/^Enabled:\s*(no|false)\s*$/im.test(block))
     .flatMap((block) => block.split('\n'))
     .filter((l) => !/^\s*#/.test(l))

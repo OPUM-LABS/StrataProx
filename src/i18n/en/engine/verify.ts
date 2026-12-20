@@ -17,8 +17,10 @@ export const verify = {
   portDown: (port: string) => `${port} has no link`,
   portSpeed: (port: string, actual: string, planned: string) =>
     `${port} runs at ${actual}, the plan ${planned}`,
-  bondUp: (bond: string, ports: string, speed: string) => `${bond}: ${ports} up at ${speed}`,
-  portUp: (ports: string, speed: string) => `${ports} up at ${speed}`,
+  bondUp: (bond: string, ports: string, speed: string | null) =>
+    `${bond}: ${ports} up${speed ? ` at ${speed}` : ' (speed not reported)'}`,
+  portUp: (ports: string, speed: string | null) =>
+    `${ports} up${speed ? ` at ${speed}` : ' (speed not reported)'}`,
   mtu: (iface: string, mtu: number) => `${iface}: MTU ${mtu}`,
   mtuWrong: (iface: string, mtu: number, planned: number) =>
     `${iface}: MTU ${mtu}, the plan ${planned}`,

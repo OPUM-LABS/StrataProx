@@ -2,7 +2,12 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { serializeProject } from '../src/model/projectFile.ts';
-import { installedRamGb, parseCollected, readCollectorFile } from '../src/engine/collector.ts';
+import {
+  installedRamGb,
+  parseCollected,
+  readCollectorFile,
+  readRepository,
+} from '../src/engine/collector.ts';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
 import {
   applyServer,
@@ -458,5 +463,28 @@ describe('server count question', () => {
     expect(stepOfField('cluster', 'cluster.deployment', 'existing')).toBe('servers');
     expect(stepOfField('cluster', 'cluster.nodeCount', 'new')).toBe('cluster');
     expect(stepOfField('cluster', 'cluster.haRequired', 'existing')).toBe('cluster');
+  });
+});
+
+describe('the Proxmox VE repository', () => {
+  const source = (name: string, component: string, off = false) =>
+    `# /etc/apt/sources.list.d/${name}\nTypes: deb\nURIs: https://enterprise.proxmox.com/debian/pve\nSuites: trixie\nComponents: ${component}\n${off ? 'Enabled: no\n' : ''}`;
+
+  it('does not let a switched-off file switch off the one before it', () => {
+    expect(
+      readRepository(
+        source('proxmox.sources', 'pve-no-subscription') +
+          source('pve-enterprise.sources', 'pve-enterprise', true),
+      ),
+    ).toBe('no-subscription');
+  });
+
+  it('ignores backups that apt does not read', () => {
+    expect(
+      readRepository(
+        source('pve-enterprise.sources', 'pve-enterprise', true) +
+          source('pve-enterprise.sources.strataprox-20261220-120000.bak', 'pve-enterprise'),
+      ),
+    ).toBeNull();
   });
 });

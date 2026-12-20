@@ -139,6 +139,18 @@ describe('checking the setup against the plan', SCRIPT_TEST, () => {
     });
   }
 
+  it('checks ports that are really called nic0, nic1 … and tell no speed', () => {
+    const config = SAMPLES.find((x) => x.id === 'zfs-3-node')!.build(NOW).config;
+    const servers = allRead(config);
+    for (const f of Object.values(servers)) f.nics.forEach((n) => (n.speedMbps = null));
+    const texts = () => check(config, servers).servers[0]!.lines.map((l) => l.text);
+    expect(texts().some((x) => x.includes('no port names'))).toBe(false);
+    expect(texts().some((x) => x.endsWith('up (speed not reported)'))).toBe(true);
+    // Placeholders the server does not know stay unchecked.
+    servers['1']!.live.ifaces = servers['1']!.live.ifaces.filter((i) => i.kind !== 'nic');
+    expect(texts().some((x) => x.includes('no port names'))).toBe(true);
+  });
+
   it('finds a port at the wrong speed, a missing address and a jumbo ping that fails', () => {
     const config = named('ceph-3-node');
     const servers = allRead(config);

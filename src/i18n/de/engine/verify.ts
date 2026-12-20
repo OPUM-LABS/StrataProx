@@ -18,8 +18,10 @@ export const verify: Translation<typeof en> = {
   notInBond: (port, bond) => `${port} ist nicht in ${bond}`,
   portDown: (port) => `${port} hat keinen Link`,
   portSpeed: (port, actual, planned) => `${port} läuft mit ${actual}, der Plan ${planned}`,
-  bondUp: (bond, ports, speed) => `${bond}: ${ports} aktiv mit ${speed}`,
-  portUp: (ports, speed) => `${ports} aktiv mit ${speed}`,
+  bondUp: (bond, ports, speed) =>
+    `${bond}: ${ports} aktiv${speed ? ` mit ${speed}` : ' (Geschwindigkeit nicht gemeldet)'}`,
+  portUp: (ports, speed) =>
+    `${ports} aktiv${speed ? ` mit ${speed}` : ' (Geschwindigkeit nicht gemeldet)'}`,
   mtu: (iface, mtu) => `${iface}: MTU ${mtu}`,
   mtuWrong: (iface, mtu, planned) => `${iface}: MTU ${mtu}, der Plan ${planned}`,
   noPings:
