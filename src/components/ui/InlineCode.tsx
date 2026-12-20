@@ -1,4 +1,28 @@
-/** Renders text with `backtick` spans as inline code. */
+import { ChevronRight } from 'lucide-react';
+import { Fragment } from 'react';
+import { guiPaths } from '../../lib/commandBlocks.ts';
+
+/** Text with the paths through the GUI as the names to click, one after the other. */
+function GuiPaths({ text }: { text: string }) {
+  return guiPaths(text).map((part, i) =>
+    typeof part === 'string' ? (
+      <Fragment key={i}>{part}</Fragment>
+    ) : (
+      <span key={i} className="inline-flex flex-wrap items-center gap-0.5 align-baseline">
+        {part.map((name, j) => (
+          <Fragment key={j}>
+            {j > 0 && <ChevronRight className="h-3 w-3 shrink-0 opacity-60" aria-label="→" />}
+            <span className="rounded border border-slate-300 bg-white px-1 text-[0.92em] font-medium whitespace-nowrap dark:border-slate-700 dark:bg-slate-900">
+              {name}
+            </span>
+          </Fragment>
+        ))}
+      </span>
+    ),
+  );
+}
+
+/** Renders text with `backtick` spans as inline code, and paths through the GUI as such. */
 export function InlineCode({ text }: { text: string }) {
   const parts = text.split(/`([^`]+)`/);
   return (
@@ -13,7 +37,7 @@ export function InlineCode({ text }: { text: string }) {
             {p}
           </code>
         ) : (
-          p
+          <GuiPaths key={i} text={p} />
         ),
       )}
     </>

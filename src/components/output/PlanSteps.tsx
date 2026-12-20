@@ -8,6 +8,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { Commands } from '../ui/Commands.tsx';
+import { StepCommands } from '../ui/StepCommands.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { NetworkMatrix } from './NetworkMatrix.tsx';
@@ -111,7 +112,7 @@ function StepBody({ step }: { step: PlanStep }) {
             filename={step.listing?.download ?? `${step.id.replace('.', '-')}.sh`}
           />
         ) : (
-          <Commands text={step.commands} />
+          <StepCommands text={step.commands} />
         ))}
       {step.files.map((f) => (
         <CodeBlock key={f.name} foldable title={f.name} code={f.code} filename={f.download} />
