@@ -13,7 +13,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { renderClusterScript } from '../src/engine/clusterScript.ts';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
-import { deployInstaller } from '../src/engine/deployScript.ts';
+import { deployInstaller, deployScript } from '../src/engine/deployScript.ts';
 import { renderJoinScript } from '../src/engine/joinScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
@@ -43,6 +43,7 @@ import {
   fingerprintOf,
   isHostKey,
   scanHostKey,
+  runWithPassword,
   type StepResult,
 } from './ssh.ts';
 
@@ -152,6 +153,7 @@ export class Deployments {
   private working = false;
   /** By server: one step at a time on each. */
   private readonly running = new Map<number, AbortController>();
+  private readonly installing = new Set<number>();
 
   constructor(
     dataDir: string,
@@ -274,6 +276,36 @@ export class Deployments {
     server.hostKey = hostKey;
     this.save();
     this.log(`Deployment: ${server.hostname} connected`);
+  }
+
+  /**
+   * Runs the block on a server with its root password instead of by hand: once, after its host
+   * key is confirmed. The password is used for this one connection and kept nowhere.
+   */
+  async install(index: number, password: string): Promise<{ ok: boolean; output: string }> {
+    const { publicKey, cluster, servers } = this.current;
+    const server = this.server(index);
+    if (!server.hostKey || password === '' || password.length > 1024)
+      throw new ServiceError('input');
+    if (this.running.has(index) || this.installing.has(index)) throw new ServiceError('busy');
+    const block = deployScript({ publicKey, cluster, hosts: servers.map((s) => s.hostname) });
+    const { host, port } = splitAddress(this.reach(server.address))!;
+    const target = { id: server.hostname, host, port, hostKey: server.hostKey, user: this.user };
+    this.installing.add(index);
+    try {
+      const r = await runWithPassword(
+        this.dir,
+        target,
+        password,
+        block,
+        AbortSignal.timeout(300_000),
+      );
+      if (r.failure?.kind === 'denied') throw new ServiceError('password');
+      this.log(`Deployment: block ${r.code === 0 ? 'run' : 'failed'} on ${server.hostname}`);
+      return { ok: r.code === 0, output: r.output };
+    } finally {
+      this.installing.delete(index);
+    }
   }
 
   /** The plan as it is now may differ from the one at the start, but not for whom it is. */

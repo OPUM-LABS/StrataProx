@@ -83,7 +83,8 @@ deployment plan then offers “Set up servers”. The script of the backup serve
 
 1. “Start” makes a key for this deployment and stores it encrypted with your passphrase.
 2. Run the block in a root shell of every new server. It installs the key only if the server has no
-   guests, is in no cluster and has no storage besides the installer's.
+   guests, is in no cluster and has no storage besides the installer's. Or connect the server first
+   and let the service run it with the root password, used for this one connection and kept nowhere.
 3. Connect each server after comparing the fingerprint. The service then checks that the server
    takes the key; if not, run the block there and connect again.
 4. Follow the order shown on the page: the setup script on every server, the cluster script on the

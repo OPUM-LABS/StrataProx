@@ -233,3 +233,77 @@ export function deployStep(
     });
   });
 }
+
+/** Runs what it gets on stdin as a script, and removes it again. */
+const RUN_INPUT = `bash -c 'f=$(mktemp) && cat > "$f" && bash "$f"; r=$?; rm -f "$f"; exit $r'`;
+
+/**
+ * Runs `script` on a server that takes no key yet, signing in once with a password. The host
+ * key has to be the confirmed one. The password goes to ssh through SSH_ASKPASS from the
+ * environment of this one process: never on the command line, in a file or in a log.
+ */
+export function runWithPassword(
+  dataDir: string,
+  target: ReadTarget,
+  password: string,
+  script: string,
+  signal: AbortSignal,
+): Promise<{ code: number | null; failure: StepResult['failure']; output: string }> {
+  const known = join(dataDir, `known-${target.id}-${randomBytes(4).toString('hex')}`);
+  writeFileSync(known, `${target.id} ${target.hostKey}\n`, { mode: 0o600 });
+  const askpass = join(dataDir, 'askpass');
+  writeFileSync(askpass, `#!/bin/sh\nprintf '%s\\n' "$STRATAPROX_SSH_PASSWORD"\n`, { mode: 0o700 });
+  const options = [
+    'BatchMode=no',
+    'PubkeyAuthentication=no',
+    'IdentityAgent=none',
+    'PreferredAuthentications=password,keyboard-interactive',
+    'NumberOfPasswordPrompts=1',
+    'StrictHostKeyChecking=yes',
+    'HostKeyAlgorithms=ssh-ed25519',
+    `HostKeyAlias=${target.id}`,
+    `UserKnownHostsFile="${known}"`,
+    'GlobalKnownHostsFile=/dev/null',
+    'UpdateHostKeys=no',
+    'ConnectTimeout=10',
+    'LogLevel=ERROR',
+  ].flatMap((o) => ['-o', o]);
+  const args = [
+    ...['-F', '/dev/null', '-T', ...options],
+    ...['-p', String(target.port), '-l', target.user, '--', target.host, RUN_INPUT],
+  ];
+  return new Promise((resolve) => {
+    const ssh = spawn('ssh', args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      timeout: 5 * 60_000,
+      signal,
+      env: {
+        PATH: process.env.PATH ?? '/usr/bin:/bin',
+        HOME: process.env.HOME ?? '/',
+        SSH_ASKPASS: askpass,
+        SSH_ASKPASS_REQUIRE: 'force',
+        // Older clients only ask with a display.
+        DISPLAY: ':0',
+        STRATAPROX_SSH_PASSWORD: password,
+      },
+      // Without a terminal of its own, ssh takes the password from SSH_ASKPASS.
+      detached: true,
+    });
+    let output = '';
+    let err = '';
+    const add = (c: Buffer) => (output = (output + c.toString('utf8')).slice(-20_000));
+    ssh.stdin.on('error', () => undefined);
+    ssh.stdin.end(script);
+    ssh.stdout.on('data', add);
+    ssh.stderr.on('data', (c: Buffer) => {
+      add(c);
+      err = (err + c.toString('utf8')).slice(-20_000);
+    });
+    const done = (code: number | null, why: StepResult['failure']) => {
+      rmSync(known, { force: true });
+      resolve({ code, failure: why, output });
+    };
+    ssh.on('error', (e) => done(null, { kind: 'failed', detail: e.message }));
+    ssh.on('close', (code) => done(code, code === 0 ? null : failure(code, err)));
+  });
+}

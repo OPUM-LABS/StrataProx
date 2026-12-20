@@ -66,6 +66,7 @@ export const service = {
     running: 'This project describes a running cluster. Only new servers can be set up.',
     addresses: 'Not every server has a management address in the plan.',
     names: 'A server or cluster name has characters that Proxmox VE does not allow.',
+    password: 'The server does not take this password for root.',
   },
   deploy: {
     title: 'Set up servers',
@@ -106,7 +107,7 @@ export const service = {
       `This deployment was started for the project “${name}”, and another one is open.`,
     allow: {
       title: '1. Allow it on every server',
-      text: 'Run this block in a root shell of every new server. It installs the key only if the server has no guests, is in no cluster and has no storage besides the installer’s. The last line shows a fingerprint.',
+      text: 'Run this block in a root shell of every new server. It installs the key only if the server has no guests, is in no cluster and has no storage besides the installer’s. The last line shows a fingerprint. Or connect a server in step 2 and let the service run the block there with the root password.',
       script: 'Allow the deployment',
     },
     order: {
@@ -171,6 +172,20 @@ export const service = {
       services: 'Dry run: storage and services',
       storage: 'Dry run: storage script',
       stop: 'Stop',
+      fingerprint: {
+        text: 'The server shows this fingerprint. It proves that the service talks to your server and not to someone in between.',
+        where:
+          'Compare it with the last line of the block, if you ran it there. Otherwise on the server’s console:',
+        trust: 'In a staging network of your own you can also trust it without comparing.',
+        same: 'Trust this server and connect',
+      },
+      password: {
+        title: 'Or run the block from here',
+        text: 'The service signs in once with the root password and runs the block. The password is used for this one connection and kept nowhere.',
+        label: 'Root password',
+        button: 'Run the block',
+        failed: 'The block did not finish:',
+      },
     },
     question: {
       title: 'The script asks',
@@ -216,7 +231,7 @@ export const service = {
       hostKey:
         'The server has another host key than the one you confirmed. If it was installed again, run the block there and connect it again; otherwise someone may be in between.',
       denied:
-        'The server does not accept the key. Run the block of step 1 there, see that it ends with the fingerprint and not with “The deploy key was NOT installed”, then connect again.',
+        'The server does not take the key yet. Run the block above with the root password, or run the block of step 1 in a root shell of the server and connect again. If the block ends with “The deploy key was NOT installed”, its last lines say why.',
       unreachable: 'No connection',
       failed: 'Ended with an error',
       data: 'Ended with an error',

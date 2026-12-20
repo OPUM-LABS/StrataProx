@@ -39,7 +39,9 @@ export type ServiceErrorCode =
   | 'dryFirst'
   | 'answered'
   | 'addresses'
-  | 'names';
+  | 'names'
+  /** The server did not take the root password. */
+  | 'password';
 
 /** What the container was installed for: only to read, or also to set up new servers. */
 export type ServiceMode = 'read' | 'deploy';

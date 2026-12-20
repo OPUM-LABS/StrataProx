@@ -11,6 +11,7 @@ import {
   connectDeployServer,
   deployment,
   endDeployment,
+  installDeployBlock,
   openDeployment,
   runOutput,
   runStep,
@@ -459,8 +460,11 @@ function ServerCard({
       <div aria-live="polite" className="flex flex-col gap-2 empty:hidden">
         {found && (
           <>
-            <p className="text-sm">{reading.compare}</p>
+            <p className="text-sm">{t.servers.fingerprint.text}</p>
             <p className="font-mono text-sm break-all">{found.fingerprint}</p>
+            <p className="text-sm">{t.servers.fingerprint.where}</p>
+            <Commands text="ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub" />
+            <p className={muted}>{t.servers.fingerprint.trust}</p>
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="primary"
@@ -472,13 +476,24 @@ function ServerCard({
                   })
                 }
               >
-                {reading.same}
+                {t.servers.fingerprint.same}
               </Button>
               <Button onClick={() => setFound(null)}>{reading.cancel}</Button>
             </div>
           </>
         )}
       </div>
+      {s.fingerprint && !connected && !running && found === null && (
+        <PasswordInstall
+          open={open}
+          onRun={async (password) => {
+            const r = await installDeployBlock(s.index, password);
+            if (r.ok) await start('check');
+            return r;
+          }}
+          act={act}
+        />
+      )}
       {(connected || running) && (
         <div className="flex flex-wrap gap-2">
           {connected && (
@@ -544,6 +559,69 @@ function ServerCard({
       )}
       {shown && <Run key={shown.n} run={shown} />}
     </article>
+  );
+}
+
+/** Runs the block with the root password, for a server whose fingerprint is confirmed. */
+function PasswordInstall({
+  open,
+  onRun,
+  act,
+}: {
+  open: boolean;
+  onRun: (password: string) => Promise<{ ok: boolean; output: string }>;
+  act: Act;
+}) {
+  const t = useT().service.deploy.servers.password;
+  const [password, setPassword] = useState('');
+  const [working, setWorking] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const id = useId();
+  return (
+    <form
+      className="flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-slate-800"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setWorking(true);
+        void act(async () => {
+          const r = await onRun(password);
+          setFailed(r.ok ? null : r.output);
+        }).finally(() => {
+          // Kept nowhere: not in the page either once it was used.
+          setPassword('');
+          setWorking(false);
+        });
+      }}
+    >
+      <p className="text-sm font-medium">{t.title}</p>
+      <p className={muted}>{t.text}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-col gap-1">
+          <label htmlFor={id} className="text-sm">
+            {t.label}
+          </label>
+          <input
+            id={id}
+            type="password"
+            autoComplete="off"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={`${inputClass} max-w-xs`}
+          />
+        </div>
+        <Button type="submit" busy={working} disabled={!open || working || password === ''}>
+          {t.button}
+        </Button>
+      </div>
+      {failed !== null && (
+        <div role="alert" className="flex flex-col gap-1">
+          <p className={bad}>{t.failed}</p>
+          <pre className="max-h-60 overflow-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-[11px] dark:bg-slate-950">
+            {failed}
+          </pre>
+        </div>
+      )}
+    </form>
   );
 }
 

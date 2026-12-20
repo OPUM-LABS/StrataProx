@@ -50,6 +50,12 @@ export const scanDeployServer = async (server: number) =>
   };
 export const connectDeployServer = (server: number, hostKey: string) =>
   ask('deploy/connect', { server, hostKey });
+/** Runs the block on the server with its root password, which the service keeps nowhere. */
+export const installDeployBlock = async (server: number, password: string) =>
+  (await (await ask('deploy/install', { server, password })).json()) as {
+    ok: boolean;
+    output: string;
+  };
 export const runStep = (
   server: number,
   step: DeployStep,

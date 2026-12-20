@@ -68,6 +68,7 @@ export const service: Translation<typeof en> = {
     running:
       'Dieses Projekt beschreibt einen laufenden Cluster. Nur neue Server lassen sich einrichten.',
     addresses: 'Nicht jeder Server hat im Plan eine Management-Adresse.',
+    password: 'Der Server nimmt dieses Passwort für root nicht an.',
     names: 'Ein Server- oder Clustername hat Zeichen, die Proxmox VE nicht erlaubt.',
   },
   deploy: {
@@ -110,7 +111,7 @@ export const service: Translation<typeof en> = {
       `Diese Bereitstellung wurde für das Projekt „${name}“ gestartet, geöffnet ist ein anderes.`,
     allow: {
       title: '1. Auf jedem Server erlauben',
-      text: 'Diesen Block in einer Root-Shell jedes neuen Servers ausführen. Er installiert den Schlüssel nur, wenn der Server keine Gäste hat, in keinem Cluster ist und ausser dem Speicher des Installers keinen hat. Die letzte Zeile zeigt einen Fingerabdruck.',
+      text: 'Diesen Block in einer Root-Shell jedes neuen Servers ausführen. Er installiert den Schlüssel nur, wenn der Server keine Gäste hat, in keinem Cluster ist und ausser dem Speicher des Installers keinen hat. Die letzte Zeile zeigt einen Fingerabdruck. Oder verbinde einen Server in Schritt 2 und lass den Dienst den Block dort mit dem root-Passwort ausführen.',
       script: 'Bereitstellung erlauben',
     },
     order: {
@@ -175,6 +176,20 @@ export const service: Translation<typeof en> = {
       services: 'Probelauf: Speicher und Dienste',
       storage: 'Probelauf: Speicher-Skript',
       stop: 'Stoppen',
+      fingerprint: {
+        text: 'Der Server zeigt diesen Fingerabdruck. Er belegt, dass der Dienst mit deinem Server spricht und nicht mit jemandem dazwischen.',
+        where:
+          'Vergleiche ihn mit der letzten Zeile des Blocks, falls du ihn dort ausgeführt hast. Sonst auf der Konsole des Servers:',
+        trust: 'In einem eigenen Staging-Netz kannst du ihm auch ohne Vergleich vertrauen.',
+        same: 'Server vertrauen und verbinden',
+      },
+      password: {
+        title: 'Oder den Block von hier ausführen',
+        text: 'Der Dienst meldet sich einmal mit dem root-Passwort an und führt den Block aus. Das Passwort dient nur dieser einen Verbindung und wird nirgends gespeichert.',
+        label: 'root-Passwort',
+        button: 'Block ausführen',
+        failed: 'Der Block lief nicht durch:',
+      },
     },
     question: {
       title: 'Das Skript fragt',
@@ -221,7 +236,7 @@ export const service: Translation<typeof en> = {
       hostKey:
         'Der Server hat einen anderen Host-Schlüssel als den bestätigten. Wurde er neu installiert, dort den Block ausführen und neu verbinden; sonst sitzt vielleicht jemand dazwischen.',
       denied:
-        'Der Server nimmt den Schlüssel nicht an. Dort den Block aus Schritt 1 ausführen. Er muss mit dem Fingerabdruck enden und nicht mit „The deploy key was NOT installed“. Danach neu verbinden.',
+        'Der Server nimmt den Schlüssel noch nicht an. Führe den Block oben mit dem root-Passwort aus, oder führe den Block aus Schritt 1 in einer Root-Shell des Servers aus und verbinde neu. Endet der Block mit „The deploy key was NOT installed“, sagen seine letzten Zeilen warum.',
       unreachable: 'Keine Verbindung',
       failed: 'Mit einem Fehler beendet',
       data: 'Mit einem Fehler beendet',

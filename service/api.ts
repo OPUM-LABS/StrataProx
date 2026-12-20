@@ -30,6 +30,7 @@ const STATUS: Record<ServiceError['code'], number> = {
   answered: 409,
   addresses: 400,
   names: 400,
+  password: 403,
 };
 
 type Given = Record<string, unknown>;
@@ -67,6 +68,8 @@ async function deployApi(
     case 'connect':
       d.connect(server, textIn(given, 'hostKey'));
       return json(200, {});
+    case 'install':
+      return json(200, await d.install(server, textIn(given, 'password')));
     case 'run':
       void d.run(
         server,
