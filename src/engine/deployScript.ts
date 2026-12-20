@@ -8,6 +8,9 @@
  * of the service, which follows its output again later. Its questions wait in files under
  * `run` (see QUESTIONS in setupScript.ts) until the app has answered them.
  *
+ * A newer service brings newer scripts: `update` puts them on the server before a step, so the
+ * block is run only once. It changes nothing but these files.
+ *
  * For tests, STRATAPROX_ROOT moves every path.
  */
 
@@ -121,13 +124,33 @@ follow() { # FROM: the output from this byte on, questions and the end on stderr
   echo "strataprox-exit $(cat "$RUN/exit" 2>/dev/null || echo lost)" >&2
 }
 
+# Puts in the scripts of a newer service, sent as the file the block writes.
+update() {
+  local file=$ROOT/root/${DEPLOY_FILENAME} new next=$ROOT$DIR/deploy.sh.new
+  new=$(mktemp) || exit 1
+  trap 'rm -f "$new"' EXIT
+  head -c 500000 > "$new"
+  awk '/^STRATAPROX_BOUND$/ { exit } on { print } /<<.STRATAPROX_BOUND.$/ { on = 1 }' "$new" > "$next"
+  if [ "$(head -n 1 "$next")" != '#!/bin/bash' ] || ! bash -n "$next" 2>/dev/null; then
+    rm -f "$next"
+    echo "No script of StrataProx arrived." >&2
+    exit 2
+  fi
+  if cmp -s "$next" "$ROOT$DIR/deploy.sh"; then rm -f "$next"; else
+    chmod 0755 "$next"
+    mv "$next" "$ROOT$DIR/deploy.sh"
+  fi
+  cmp -s "$new" "$file" || { cat "$new" > "$file.new" && mv "$file.new" "$file"; } || exit 1
+  echo "Up to date."
+}
+
 main() {
   local step host rest tmp id
   read -r step host rest <<< "\${SSH_ORIGINAL_COMMAND:-}"
   case "$host" in ''|*[!A-Za-z0-9-]*) step= ;; esac
   case "$step" in
     read) case "$rest" in *[!0-9.:,]*) step= ;; esac ;;
-    check|dry-run|show-key|clean|remove) [ -z "$rest" ] || step= ;;
+    check|dry-run|show-key|clean|remove|update) [ -z "$rest" ] || step= ;;
     apply|stop) [[ "$rest" =~ ^[0-9a-f]{16}$ ]] || step= ;;
     follow|answer) [[ "$rest" =~ ^[0-9a-f]{16}\\ [0-9]{1,12}$ ]] || step= ;;
     take-key) [[ "$rest" =~ ^ssh-(rsa|ed25519)\\ [A-Za-z0-9+/=]+$ && \${#rest} -lt 3000 ]] || step= ;;
@@ -158,6 +181,10 @@ main() {
   exec 9> "$ROOT$DIR/lock" || exit 1
   flock -n 9 || { echo "Another step is running on this server." >&2; exit 3; }
   if alive; then echo "A script is still running on this server." >&2; exit 3; fi
+  if [ "$step" = update ]; then
+    update
+    exit 0
+  fi
   if [ "$step" = clean ] && [ -e "$ROOT/etc/pve/corosync.conf" ]; then
     # In a cluster the servers share root's keys: the last server takes the key out for all.
     rm -rf "$ROOT$DIR" "$ROOT/root/${DEPLOY_FILENAME}"
@@ -206,7 +233,8 @@ main
 /** Names as Proxmox VE allows them; checked as they end up in a script. */
 const SAFE = /^[A-Za-z0-9-]+$/;
 
-export function deployScript(target: DeployTarget): string {
+/** The file the block writes to /root and runs; `update` gets it too. */
+export function deployInstaller(target: DeployTarget): string {
   const { publicKey, cluster, hosts } = target;
   if (!/^ssh-ed25519 [A-Za-z0-9+/=]+$/.test(publicKey)) throw new Error('Not an ed25519 key');
   if (
@@ -215,8 +243,7 @@ export function deployScript(target: DeployTarget): string {
     !hosts.every((h) => SAFE.test(h))
   )
     throw new Error('Not a valid name');
-  return `cat > "\${STRATAPROX_ROOT:-}/root/${DEPLOY_FILENAME}" <<'STRATAPROX_DEPLOY'
-#!/bin/bash
+  return `#!/bin/bash
 # StrataProx: lets the StrataProx service set up this new server over SSH.
 # Only for an empty server: no guests, no cluster, no storage besides the installer's.
 #
@@ -274,7 +301,12 @@ fi
 echo
 echo "StrataProx can set up $(hostname -s) now. Compare this fingerprint in the app:"
 echo "  $(ssh-keygen -lf "$ROOT/etc/ssh/ssh_host_ed25519_key.pub" | cut -d' ' -f2)"
-STRATAPROX_DEPLOY
+`;
+}
+
+export function deployScript(target: DeployTarget): string {
+  return `cat > "\${STRATAPROX_ROOT:-}/root/${DEPLOY_FILENAME}" <<'STRATAPROX_DEPLOY'
+${deployInstaller(target)}STRATAPROX_DEPLOY
 bash "\${STRATAPROX_ROOT:-}/root/${DEPLOY_FILENAME}"
 `;
 }

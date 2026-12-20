@@ -13,6 +13,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { renderClusterScript } from '../src/engine/clusterScript.ts';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
+import { deployInstaller } from '../src/engine/deployScript.ts';
 import { renderJoinScript } from '../src/engine/joinScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
@@ -63,6 +64,8 @@ interface StoredServer {
   hostname: string;
   address: string;
   hostKey: string | null;
+  /** Hash of the scripts the server is known to have. */
+  script?: string;
 }
 interface StoredRun extends DeployRun {
   /** Of the script, so that what applies is what the dry run showed. */
@@ -340,11 +343,18 @@ export class Deployments {
     for (const old of stored.runs.splice(KEEP_RUNS)) rmSync(this.logFile(old.n), { force: true });
     writeFileSync(this.logFile(run.n), '', { mode: 0o600 });
     this.save();
-    return this.track(server, run, (signal) =>
-      apply
+    return this.track(server, run, async (signal) => {
+      // A server coming back from a restart cannot take them yet; reading needs none.
+      if (!run.restarting) {
+        const old =
+          (await this.refresh(server, signal)) ??
+          (known === 'join' ? await this.refresh(first, signal) : null);
+        if (old) return old;
+      }
+      return apply
         ? this.apply(server, run, script, signal)
-        : this.show(server, run, script, signal, known === 'read' ? peersIn(project) : ''),
-    );
+        : this.show(server, run, script, signal, known === 'read' ? peersIn(project) : '');
+    });
   }
 
   /** Notes how a run ends. An applying one that only this service leaves stays open. */
@@ -544,6 +554,20 @@ export class Deployments {
     );
   }
 
+  /** Gives a server the scripts of this version of the service, unless it has them. */
+  private async refresh(server: StoredServer, signal: AbortSignal): Promise<StepResult | null> {
+    const { publicKey, cluster, servers } = this.current;
+    const hosts = servers.map((s) => s.hostname);
+    const installer = deployInstaller({ publicKey, cluster, hosts });
+    const hash = createHash('sha256').update(installer).digest('hex');
+    if (server.script === hash) return null;
+    const r = await this.step(server, `update ${server.hostname}`, installer, signal, () => {});
+    if (r.code !== 0) return r;
+    server.script = hash;
+    this.save();
+    return null;
+  }
+
   /** A script that applies is stopped on the server; following it then tells the end. */
   async stopRun(index: number): Promise<void> {
     const run = this.current.runs.find((r) => r.server === index && !r.end);
@@ -591,6 +615,8 @@ export class Deployments {
       }
       const signal = AbortSignal.timeout(30_000);
       const command = `${s === order.at(-1) ? 'remove' : 'clean'} ${s.hostname}`;
+      // An older script may not remove everything; one without `update` is tried as it is.
+      await this.refresh(s, signal);
       const r = await this.step(s, command, '', signal, () => undefined);
       // Not accepted any more, or its script is gone: it was removed already.
       const detail = r.failure?.detail ?? '';

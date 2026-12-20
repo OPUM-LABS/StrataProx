@@ -94,6 +94,8 @@ deployment plan then offers “Set up servers”. The script of the backup serve
 
 - The script bound to the key checks before every step that the server has no guests, is in no other
   cluster and has its planned name. It runs what the service sends as root.
+- A newer service puts its version of that script on a server before the next step, so the block
+  runs only once per server. Servers set up before this came need the block once more.
 - A script that changes something runs on the server on its own: a lost connection or a restart of
   the service does not stop it. Its questions wait for an answer on the page. After a restart of
   the service, unlock the key and it follows the script again.

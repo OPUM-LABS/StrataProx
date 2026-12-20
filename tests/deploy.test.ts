@@ -7,7 +7,7 @@ import { sq } from '../src/engine/setupScript.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Deployments } from '../service/deploy.ts';
 import { newSshKey, seal, unseal } from '../service/seal.ts';
-import { deployScript } from '../src/engine/deployScript.ts';
+import { DEPLOY_FILENAME, deployScript } from '../src/engine/deployScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
 import { readerScript } from '../src/engine/readerScript.ts';
@@ -492,6 +492,57 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     writeFileSync(join(ssh.root, KEYS), keys);
     expect(await run('check')).toMatchObject({ result: 'ok' });
     expect(connected()).toBe(true);
+  });
+
+  it('puts the scripts of a newer service on the server itself, once', async () => {
+    const files = [`${DIR}/deploy.sh`, `root/${DEPLOY_FILENAME}`];
+    const current = files.map((f) => ssh.file(f));
+    const put = (change: (s: string) => string) =>
+      files.forEach((f, i) => writeFileSync(join(ssh.root, f), change(current[i]!)));
+    /** The service of a newer version, which has not seen the servers yet. */
+    const newer = async () => {
+      const file = join(data, 'deploy/deployment.json');
+      const stored = JSON.parse(readFileSync(file, 'utf8')) as { servers: { script?: string }[] };
+      for (const s of stored.servers) delete s.script;
+      writeFileSync(file, JSON.stringify(stored));
+      d.close();
+      d = make();
+      await d.open(PASS);
+    };
+    const older = (s: string) => s.replace('# Started by', '# Older.\n# Started by');
+
+    put(older);
+    await newer();
+    expect(await run('check')).toMatchObject({ result: 'ok' });
+    expect(files.map((f) => ssh.file(f))).toEqual(current);
+    // Only once: then the service knows the server has them.
+    put(older);
+    expect(await run('check')).toMatchObject({ result: 'ok' });
+    expect(ssh.file(files[0]!)).toContain('# Older.');
+
+    // A script from before `update`: the block has to run there once more.
+    put((s) => s.replace('|update)', ')'));
+    await newer();
+    expect(await run('check')).toMatchObject({ result: 'outdated' });
+    put((s) => s);
+    expect(await run('check')).toMatchObject({ result: 'ok' });
+  });
+
+  it('refuses anything else as newer scripts', () => {
+    const update = (input: string) =>
+      spawnSync('bash', [join(ssh.root, DIR, 'deploy.sh')], {
+        env: { ...env(), SSH_ORIGINAL_COMMAND: `update ${host}` },
+        encoding: 'utf8',
+        input,
+      });
+    const before = ssh.file(`${DIR}/deploy.sh`);
+    for (const input of ['', 'echo hello\n', "x <<'STRATAPROX_BOUND'\necho hi\nSTRATAPROX_BOUND\n"])
+      expect(update(input)).toMatchObject({
+        status: 2,
+        stderr: 'No script of StrataProx arrived.\n',
+      });
+    expect(ssh.file(`${DIR}/deploy.sh`)).toBe(before);
+    expect(existsSync(join(ssh.root, DIR, 'deploy.sh.new'))).toBe(false);
   });
 
   it('keeps the deployment when the key cannot be removed, then removes it', async () => {
