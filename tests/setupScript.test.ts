@@ -171,6 +171,11 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
     const first = exec(['--apply', '--yes', '--force']);
     expect(first.stderr).toBe('');
     expect(first.status).toBe(0);
+    // Every file that was written is named at the end.
+    const changed = /^Changed: (.*)$/m.exec(first.stdout)?.[1]?.split(' ') ?? [];
+    expect(changed).toEqual([...first.stdout.matchAll(/^\+ (\S+): written$/gm)].map((m) => m[1]));
+    expect(changed).toContain(`${root}/etc/hosts`);
+    expect(changed).toContain(`${root}/etc/apt/sources.list.d/pve-enterprise.sources`);
     const interfaces = readFileSync(join(root, 'etc/network/interfaces'), 'utf8');
     expect(interfaces).toBe(
       // The sandbox rewrites /etc paths, the file's own header comment included.
@@ -270,6 +275,54 @@ describe.runIf(hasBash)('setup script --apply (sandboxed)', () => {
     cards(root, Object.fromEntries(nics.map((n) => [n.name, n.gbps * 1000])));
     onCards(root, '\n' + 'y\n'.repeat(3), '--apply');
     expect(readFileSync(join(root, 'etc/network/interfaces'), 'utf8')).not.toBe(old);
+  });
+
+  it('asks before management moves to another card', () => {
+    const config = sample('ceph-3-node');
+    config.meta.pveVersion = 9;
+    const { root, log } = sandbox(config);
+    const plan = planNetwork(config);
+    const link = plan.assignments.find((a) => a.role === 'management')!.link;
+    const ports = plan.links.find((l) => l.name === link)!.members.map((m) => m.name);
+    const wrong = plan.nics.map((n) => n.name).find((n) => !ports.includes(n))!;
+    const file = join(root, 'etc/network/interfaces');
+    const old = readFileSync(file, 'utf8');
+    /** The bridge with the default route has a bond of these cards, and a guest's port. */
+    const over = (...names: string[]) => {
+      cards(root, Object.fromEntries(plan.nics.map((n) => [n.name, n.gbps * 1000])));
+      for (const d of ['vmbr0/lower_bond7', 'vmbr0/lower_tap100i0', 'tap100i0'])
+        mkdirSync(join(root, 'net', d), { recursive: true });
+      for (const n of names) mkdirSync(join(root, `net/bond7/lower_${n}`), { recursive: true });
+    };
+    writeFileSync(
+      join(root, 'bin/ip'),
+      '#!/bin/sh\necho "default via 192.0.2.1 dev vmbr0 proto kernel onlink"\n',
+      { mode: 0o755 },
+    );
+    const warning = `! Management runs on ${wrong} now, but the plan has it on ${ports.join(' ')}.`;
+
+    over(wrong);
+    expect(onCards(root, '').stdout).toContain(warning);
+    // Neither --yes nor a "no" is enough.
+    for (const r of [
+      onCards(root, '', '--apply', '--yes'),
+      onCards(root, '\n' + 'n\n'.repeat(5), '--apply'),
+    ]) {
+      expect(r.stdout).toContain(warning);
+      expect(r.stdout).toContain('! Network configuration not written. Connect');
+      expect(r.status).toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(old);
+    }
+    expect(existsSync(log) ? readFileSync(log, 'utf8') : '').not.toContain('ifreload');
+
+    // One of the planned cards is in use: nothing to ask.
+    over(ports[0]!, wrong);
+    expect(onCards(root, '').stdout).not.toContain('Management runs on');
+
+    over(wrong);
+    const r = onCards(root, '\n' + 'y\n'.repeat(5), '--apply');
+    expect(r.stderr).toBe('');
+    expect(readFileSync(file, 'utf8')).not.toBe(old);
   });
 
   it('never writes a network configuration for cards that do not exist', () => {

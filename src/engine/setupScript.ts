@@ -129,6 +129,7 @@ export function renderSetupScript(
     '}',
     '',
     '# put_file PATH < CONTENT: diff in a dry run; backup, then write with --apply.',
+    '# Never after a pipe: it would run in a subshell and PENDING would not be kept.',
     'put_file() {',
     '  local path="$1" tmp old',
     '  tmp="$(mktemp)"',
@@ -180,8 +181,8 @@ export function renderSetupScript(
     '  local f="$1"',
     '  if [ ! -f "$f" ] || ! grep -q "enterprise.proxmox.com" "$f"; then return 0; fi',
     '  case "$f" in',
-    `    *.sources) if ! grep -q '^Enabled: no' "$f"; then { cat "$f"; echo 'Enabled: no'; } | put_file "$f"; fi ;;`,
-    `    *.list) sed 's/^deb/# deb/' "$f" | put_file "$f" ;;`,
+    `    *.sources) if ! grep -q '^Enabled: no' "$f"; then put_file "$f" < <(cat "$f"; echo 'Enabled: no'); fi ;;`,
+    `    *.list) put_file "$f" < <(sed 's/^deb/# deb/' "$f") ;;`,
     '  esac',
     '}',
     '',
@@ -202,7 +203,7 @@ export function renderSetupScript(
     `    ${msg(m.unchanged, '/etc/hosts')}`,
     '    return 0',
     '  fi',
-    `  { cat /etc/hosts; printf '%s' "$HOSTS_ADD"; } | put_file /etc/hosts`,
+    `  put_file /etc/hosts < <(cat /etc/hosts; printf '%s' "$HOSTS_ADD")`,
     '}',
   ];
 
@@ -321,7 +322,10 @@ export function renderSetupScript(
 
   // ------------------------------------------------------------------ network cards
   // The network file names the cards; written before they exist, it would cut the server off.
-  const nics = planForNode(config, node.index, plan).nics;
+  const own = planForNode(config, node.index, plan);
+  const nics = own.nics;
+  const mgmtLink = own.assignments.find((a) => a.role === 'management')?.link;
+  const mgmtPorts = (own.links.find((l) => l.name === mgmtLink)?.members ?? []).map((m) => m.name);
   covers.push('network.pinning');
   out.push(
     ...section(t.sections.nics),
@@ -392,7 +396,31 @@ export function renderSetupScript(
   covers.push('network.deploy');
   out.push(
     ...section(t.sections.network),
-    'if [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then',
+    '# The cards behind an interface: the ports of a bridge, bond or VLAN.',
+    'cards_of() {',
+    '  local l',
+    '  if [ -e "$SYSNET/$1/device" ]; then echo "$1"; return 0; fi',
+    '  for l in "$SYSNET/$1"/lower_*; do if [ -e "$l" ]; then cards_of "${l##*/lower_}"; fi; done',
+    '}',
+    '# The plan may put management on another card than the one that reaches this server now.',
+    'MGMT_OK=1',
+    `MGMT=(${mgmtPorts.join(' ')})`,
+    `VIA="$(ip -4 route show default 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit } }' || true)"`,
+    'if [ "$FORCE" -eq 0 ] && [ "$NICS_OK" -eq 1 ] && [ "${#MGMT[@]}" -gt 0 ] && [ -n "$VIA" ]; then',
+    '  NOW="$(cards_of "$VIA" | sort -u | tr \'\\n\' \' \')"',
+    '  if [ -n "$NOW" ]; then',
+    '    MGMT_OK=0',
+    '    for w in "${MGMT[@]}"; do case " $NOW" in *" $w "*) MGMT_OK=1 ;; esac; done',
+    '  fi',
+    '  if [ "$MGMT_OK" -eq 0 ]; then',
+    `    ${msg(m.mgmtMoves, '"${NOW% }"', '"${MGMT[*]}"')}`,
+    '    # Not answered by --yes: a wrong cable cuts the server off.',
+    `    if [ "$APPLY" -eq 1 ] && [ "$YES" -eq 0 ] && confirm ${sq(m.askMgmt)}; then MGMT_OK=1; fi`,
+    '  fi',
+    'fi',
+    'if [ "$APPLY" -eq 1 ] && [ "$MGMT_OK" -eq 0 ]; then',
+    `  ${msg(m.mgmtSkipped)}`,
+    'elif [ "$APPLY" -eq 1 ] && [ "$NICS_OK" -eq 0 ] && { [ "$FORCE" -eq 0 ] || [ "$PINNED" -eq 1 ]; }; then',
     `  if [ "$PINNED" -eq 1 ]; then ${msg(m.networkAfterReboot)}; else ${msg(m.networkSkipped)}; fi`,
     'else',
     ...heredoc('/etc/network/interfaces', renderInterfaces(config, plan, node, locale)),

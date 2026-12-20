@@ -53,6 +53,11 @@ export const script = {
       '! Number, speed or names of the cards differ from the plan. Enter the real names in the Networking step (or read the server there), then download this script again.',
     networkAfterReboot:
       'The network configuration follows after the reboot, once the cards have their names.',
+    mgmtMoves:
+      '! Management runs on %s now, but the plan has it on %s. If that cable does not lead to the management network, nobody reaches this server any more.',
+    askMgmt: 'Are the cables connected as planned?',
+    mgmtSkipped:
+      '! Network configuration not written. Connect the cables as planned and run this script again, or change the ports in the Networking step and download it again.',
     networkSkipped:
       '! Network configuration not written: it would name cards that do not exist and cut this server off.',
     reboot: 'A reboot is needed.',

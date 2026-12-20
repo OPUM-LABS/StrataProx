@@ -51,8 +51,16 @@ files. (“Import existing cluster” is for servers that already run.) Both mat
 
 Start the VMs (`qm start 7901`, and so on) and install them in the console. The addresses are at the
 end of the script's output: `lab1` is `172.30.90.11`, the gateway `172.30.90.1`, the DNS server
-`9.9.9.9`. Choose ZFS (RAID1) on the two disks of **32 GB**, and the network card whose address ends
-in `:01`.
+`9.9.9.9`. Choose ZFS (RAID1) on the two disks of **32 GB**.
+
+**Check the network card in every installation:** it must be the one whose MAC address ends in `:01`.
+The installer may suggest another one, and then nobody reaches the server. To put it right later, type
+`ip a` in the VM's console to see which card belongs to `vmbr0`. If it is `nic2`, change it to `nic0`:
+
+```bash
+sed -i /ports/s/2/0/ /etc/network/interfaces
+ifreload -a
+```
 
 To test the answer files as well, build the ISOs **before** step 1, as the deployment plan describes.
 Name them `lab1-auto.iso`, `lab2-auto.iso` and `lab3-auto.iso` and upload them next to the installer:

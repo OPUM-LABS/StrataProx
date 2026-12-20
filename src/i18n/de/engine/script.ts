@@ -51,6 +51,11 @@ export const script: Translation<typeof en> = {
       '! Anzahl, Geschwindigkeit oder Namen der Karten weichen vom Plan ab. Die echten Namen im Schritt Netzwerk eintragen (oder den Server dort einlesen), dann dieses Skript neu herunterladen.',
     networkAfterReboot:
       'Die Netzwerkkonfiguration folgt nach dem Neustart, wenn die Karten ihre Namen haben.',
+    mgmtMoves:
+      '! Das Management läuft jetzt über %s, im Plan aber über %s. Führt dieses Kabel nicht ins Management-Netz, ist der Server nicht mehr erreichbar.',
+    askMgmt: 'Sind die Kabel wie geplant angeschlossen?',
+    mgmtSkipped:
+      '! Netzwerkkonfiguration nicht geschrieben. Die Kabel wie geplant anschliessen und dieses Skript erneut ausführen, oder die Ports im Schritt Netzwerk ändern und es neu herunterladen.',
     networkSkipped:
       '! Netzwerkkonfiguration nicht geschrieben: Sie würde Karten nennen, die es nicht gibt, und den Server vom Netz trennen.',
     reboot: 'Ein Neustart ist nötig.',
