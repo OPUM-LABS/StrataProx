@@ -508,6 +508,14 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     on: asksBootSsd,
   },
   {
+    field: 'storage.measuredWear',
+    step: 'storage',
+    label: (t) => t.storage.step.ssdWear.title,
+    words:
+      'ssd wear smart smartctl endurance tbw percentage used verschleiss lebensdauer gemessen disk health',
+    via: 'storage.bootSsd',
+  },
+  {
     field: 'storage.zfsAdvice',
     step: 'storage',
     label: (t) => t.storage.step.zfsCache.title,

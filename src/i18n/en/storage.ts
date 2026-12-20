@@ -151,6 +151,29 @@ export const storage = {
         hdd: 'Helps only when the server cannot take more RAM and the same data is read again and again. Its index takes RAM away from the faster cache. If it fails, nothing is lost.',
       },
     },
+    ssdWear: {
+      title: 'Measured SSD wear',
+      description:
+        'What the SSDs report about themselves, as of the last time you read the servers.',
+      notRead:
+        'Your servers were read before StrataProx could read the wear. Download the script again, run it and load the new file.',
+      disk: 'SSD',
+      used: 'Life used',
+      written: (tb: string) => `${tb} TB written`,
+      on: (years: string) => `on for ${years} ${years === '1' ? 'year' : 'years'}`,
+      state: 'Verdict',
+      left: (n: string) => `about ${n} ${n === '1' ? 'year' : 'years'} left`,
+      leftLong: 'more than 10 years left',
+      states: {
+        failing: 'Reports a problem',
+        worn: 'Replace',
+        soon: 'Plan a replacement',
+        watch: 'Keep an eye on it',
+        ok: 'Good',
+        unknown: 'Does not tell',
+      },
+      hint: 'The years left assume that it goes on as before. At 100 % an SSD has reached the life its maker rates it for; it may go on, but do not count on it. SSDs behind a RAID controller and virtual disks do not tell.',
+    },
     ssd: {
       title: 'Kind of SSDs',
       description:

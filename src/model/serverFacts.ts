@@ -19,6 +19,19 @@ export const ServerNicSchema = z.object({
 });
 export type ServerNic = z.infer<typeof ServerNicSchema>;
 
+/** What an SSD tells about its own wear (v1.40); null = it does not tell that part. */
+export const DiskWearSchema = z.object({
+  /** Used part of its rated life in percent; can go above 100. */
+  used: z.number().min(0).nullable(),
+  /** Hours it has been on. */
+  hours: z.number().min(0).nullable(),
+  /** Bytes written by the server. */
+  written: z.number().min(0).nullable(),
+  /** Its own health check; false = it reports a problem. */
+  healthy: z.boolean().nullable(),
+});
+export type DiskWear = z.infer<typeof DiskWearSchema>;
+
 export const ServerDiskSchema = z.object({
   name: z.string().max(64),
   sizeBytes: z.number().min(0),
@@ -28,6 +41,8 @@ export const ServerDiskSchema = z.object({
   serial: z.string().max(128),
   /** Has partitions, a file system, LVM, ZFS or a mount: not free for Ceph. */
   used: z.boolean(),
+  /** SSDs only (v1.40); null = it tells nothing, missing = not read. */
+  wear: DiskWearSchema.nullable().optional(),
 });
 export type ServerDisk = z.infer<typeof ServerDiskSchema>;
 

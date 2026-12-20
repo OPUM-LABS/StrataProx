@@ -1,6 +1,7 @@
 import { MESSAGES } from '../../i18n/messages.ts';
 import { RAM_TIGHT } from '../computeSizing.ts';
 import type { LiveGuest, ServerFacts } from '../../model/serverFacts.ts';
+import { measuredSsds } from '../measuredWear.ts';
 import { DOCS, type Rule, type RuleContext, type RuleHit } from './types.ts';
 
 /**
@@ -285,6 +286,37 @@ export const liveRules: Rule[] = [
             inputs: { servers: tight.length, tight: tight.join(',') },
           }
         : null;
+    },
+  },
+  {
+    id: 'live.ssd-wear',
+    category: 'operations',
+    step: 'storage',
+    field: 'storage.measuredWear',
+    live: 'servers',
+    docs: DOCS.diskHealth,
+    evaluate: ({ live, t, locale }) => {
+      const told = measuredSsds(live?.servers ?? [])?.filter((s) => s.state !== 'unknown') ?? [];
+      if (told.length === 0) return undefined;
+      const hit = told.filter((s) => s.state !== 'ok');
+      if (hit.length === 0) return null;
+      const r = t.live['live.ssd-wear'];
+      const num = (n: number) => MESSAGES[locale].common.num(String(Math.round(n * 10) / 10));
+      const names = hit.slice(0, SHOWN).map(({ host, disk, wear, state, years }) => {
+        const notes = [
+          state === 'failing' ? r.failing : '',
+          wear?.used != null ? r.used(num(wear.used)) : '',
+          (state === 'soon' || state === 'watch') && years !== null ? r.left(num(years)) : '',
+        ];
+        return `${host} ${disk.name} (${notes.filter(Boolean).join(', ')})`;
+      });
+      return {
+        severity: hit.some((s) => s.state !== 'watch') ? 'warning' : 'info',
+        title: r.title(hit.length),
+        detail: `${t.live.names(names.join(', '), hit.length - names.length)} ${r.detail}`,
+        // Without the percentages: an accepted finding comes back when it gets worse, not each time.
+        inputs: { ssds: hit.map((s) => `${s.host}/${s.disk.name}:${s.state}`).join(',') },
+      };
     },
   },
   {

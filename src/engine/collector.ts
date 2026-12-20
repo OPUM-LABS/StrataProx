@@ -7,6 +7,7 @@ import type {
   ServerLive,
   ServerNic,
 } from '../model/serverFacts.ts';
+import { readWear } from './measuredWear.ts';
 import { COLLECTOR_VERSION } from './collectorScript.ts';
 
 /**
@@ -110,7 +111,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const dmi = obj(system.dmi);
   const host = str(system.hostname);
   const fqdn = str(system.fqdn) || host;
-  const disks = readDisks(storage.disks);
+  const disks = readDisks(storage.disks, storage.smart);
   const memKb = /^MemTotal:\s+(\d+)\s*kB/m.exec(str(system.meminfo))?.[1];
   const cpuFlags = str(system.cpuFlags);
   return {
@@ -290,7 +291,11 @@ function block(v: Json): BlockDevice {
 const inUse = (d: BlockDevice): boolean =>
   d.fstype !== '' || d.mountpoint !== '' || d.children.length > 0;
 
-function readDisks(v: Json): ServerDisk[] {
+function readDisks(v: Json, smart: Json): ServerDisk[] {
+  // Missing in files from before v1.40, null without smartctl.
+  const wear = Array.isArray(smart)
+    ? new Map(smart.map(obj).map((s) => [str(s.name), readWear(s.data)]))
+    : null;
   return arr(obj(v).blockdevices)
     .map(block)
     .filter((d) => d.type === 'disk' && !flag(d.raw.rm))
@@ -302,6 +307,8 @@ function readDisks(v: Json): ServerDisk[] {
       model: str(d.raw.model),
       serial: str(d.raw.serial),
       used: inUse(d),
+      // null for a virtual disk or one behind a RAID controller: it tells nothing.
+      ...(wear && !flag(d.raw.rota) && wear.has(d.name) ? { wear: wear.get(d.name)! } : {}),
     }))
     .sort((a, b) => natural(a.name, b.name));
 }

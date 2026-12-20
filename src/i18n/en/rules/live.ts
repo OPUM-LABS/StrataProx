@@ -80,6 +80,16 @@ export const live = {
     detail: (list: string) =>
       `${list}. That is what its running guests may use; Proxmox VE and the ZFS cache need some too. When the RAM runs out, the server stops a guest. Give guests less, or move one to another server.`,
   },
+  'live.ssd-wear': {
+    label: 'The SSDs are not worn out',
+    title: (n: number) => `Worn out or with a problem: ${n === 1 ? '1 SSD' : `${n} SSDs`}`,
+    failing: 'reports a problem',
+    used: (percent: string) => `${percent} % of its life used`,
+    left: (years: string) =>
+      `about ${years} ${years === '1' ? 'year' : 'years'} left if it goes on like this`,
+    detail:
+      'Order a replacement in time and replace one SSD after the other. SSDs in a mirror get the same writes, so both often wear out at the same time. If one wears out quickly, look for what writes so much: logs, databases, or ZFS and Ceph on consumer SSDs.',
+  },
   'live.versions': {
     label: 'All servers have the same version',
     title: 'The servers have different versions',

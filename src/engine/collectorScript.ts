@@ -136,6 +136,27 @@ nics() {
   printf ']'
 }
 
+# What each SSD reports about its wear and health. Hard disks are left out, so none wakes up.
+smart() {
+  have smartctl || { echo null; return; }
+  local d n first=1
+  printf '['
+  for d in "$SYS"/block/*; do
+    n=\${d##*/}
+    [ -e "$d/device" ] && [ "$(cat "$d/queue/rotational" 2>/dev/null)" = 0 ] || continue
+    [ "$(cat "$d/removable" 2>/dev/null)" != 1 ] || continue
+    case "$n" in nvme*c*n*) continue ;; esac
+    [ $first = 1 ] || printf ','; first=0
+    printf '{"name":%s,"data":%s}' "$(s "$n")" "$(json smartctl -j -i -H -A -l devstat "/dev/$n" |
+      perl -MJSON::PP -0777 -e 'my $j = JSON::PP->new->utf8->canonical->allow_nonref;
+        my $d = eval { $j->decode(<STDIN> // "") };
+        my @keep = qw(smart_status power_on_time logical_block_size ata_smart_attributes
+          ata_device_statistics nvme_smart_health_information_log);
+        print ref $d eq "HASH" ? $j->encode({ map { exists $d->{$_} ? ($_ => $d->{$_}) : () } @keep }) : "null"')"
+  done
+  printf ']'
+}
+
 # Pings to --peers: does each planned address answer at its MTU, unfragmented?
 pings() {
   [ -n "$PEERS" ] || { echo null; return; }
@@ -253,6 +274,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '},'
   printf '"storage":{'
   printf '"disks":%s,' "$(json lsblk -J -b -o NAME,PATH,SIZE,ROTA,TRAN,TYPE,MODEL,SERIAL,VENDOR,WWN,FSTYPE,MOUNTPOINT,RM,HCTL)"
+  printf '"smart":%s,' "$(smart)"
   printf '"zpoolList":%s,"zpoolStatus":%s,' "$(text zpool list -H -p -o name,size,alloc,health)" "$(text zpool status)"
   printf '"vgs":%s,"pvs":%s,' "$(json vgs --reportformat json --units b)" "$(json pvs --reportformat json --units b)"
   printf '"storageCfg":%s,"pveStorage":%s,' "$(file /etc/pve/storage.cfg)" "$(json pvesh get /storage --output-format json)"

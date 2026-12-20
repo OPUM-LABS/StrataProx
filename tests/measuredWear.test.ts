@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import { importCluster } from '../src/engine/clusterImport.ts';
+import { parseCollected } from '../src/engine/collector.ts';
+import { measuredSsds, readWear, wearState, yearsLeft } from '../src/engine/measuredWear.ts';
+import { evaluate } from '../src/engine/rulesEngine.ts';
+import { ProjectDataSchema } from '../src/model/schema.ts';
+import { newProject } from '../src/store/newProject.ts';
+import { fakeCluster, type Raw } from './clusterFixture.ts';
+import { runCollectorSandbox } from './collectorSandbox.ts';
+
+const nvme = (used: number, hours: number, more: object = {}) => ({
+  smart_status: { passed: true },
+  power_on_time: { hours },
+  nvme_smart_health_information_log: { critical_warning: 0, percentage_used: used, ...more },
+});
+const ata = (name: string, id: number, value: number) => ({
+  ata_smart_attributes: { table: [{ id, name, value, raw: { value: 1 } }] },
+});
+
+describe('wear an SSD reports', () => {
+  it('reads NVMe, the ATA statistics and the life attributes', () => {
+    expect(readWear(nvme(12, 8766, { data_units_written: 2_000_000 }))).toEqual({
+      used: 12,
+      hours: 8766,
+      written: 1.024e12,
+      healthy: true,
+    });
+    const entry = (offset: number, value: number, valid = true) => ({
+      offset,
+      value,
+      flags: { valid },
+    });
+    const statistics = (valid: boolean) => ({
+      ...ata('Wear_Leveling_Count', 177, 90),
+      logical_block_size: 4096,
+      ata_device_statistics: {
+        pages: [
+          { number: 1, table: [entry(24, 1000)] },
+          { number: 7, table: [entry(8, 25, valid)] },
+        ],
+      },
+    });
+    expect(readWear(statistics(true))).toMatchObject({ used: 25, written: 4_096_000 });
+    expect(readWear(statistics(false))?.used).toBe(10);
+    expect(readWear(ata('Media_Wearout_Indicator', 233, 70))?.used).toBe(30);
+    expect(readWear(ata('Percent_Lifetime_Remain', 202, 200))?.used).toBe(0);
+  });
+
+  it('does not guess where the value means something else or nothing is told', () => {
+    // WD and SanDisk: 1 on a new SSD.
+    expect(readWear(ata('Media_Wearout_Indicator', 230, 1))).toBeNull();
+    expect(readWear(ata('Percent_Lifetime_Used', 202, 3))).toBeNull();
+    for (const v of [null, {}, { logical_block_size: 512 }]) expect(readWear(v)).toBeNull();
+  });
+
+  it('tells a failing SSD from a warm one', () => {
+    const state = (critical_warning: number) =>
+      wearState(
+        readWear({ ...nvme(1, 10, { critical_warning }), smart_status: { passed: false } }),
+      );
+    expect(state(2)).toBe('ok');
+    expect(state(1)).toBe('failing');
+    expect(wearState(readWear({ smart_status: { passed: false } }))).toBe('failing');
+  });
+
+  it('looks ahead only when there is enough to go by', () => {
+    const at = (used: number, hours: number | null) => ({
+      used,
+      hours,
+      written: null,
+      healthy: true,
+    });
+    expect(yearsLeft(at(50, 8766))).toBe(1);
+    expect(yearsLeft(at(4, 8766))).toBeNull();
+    expect(yearsLeft(at(50, null))).toBeNull();
+    expect(yearsLeft(at(130, 8766))).toBe(0);
+    expect([60, 30, 20, 80].map((u) => wearState(at(u, 8766)))).toEqual([
+      'soon',
+      'watch',
+      'ok',
+      'worn',
+    ]);
+  });
+});
+
+describe('the script', () => {
+  it('asks the SSDs only, and keeps going when one does not answer', () => {
+    const text = runCollectorSandbox();
+    const raw = JSON.parse(text) as Raw;
+    expect(raw.storage.smart.map((d: Raw) => d.name)).toEqual([
+      'nvme0n1',
+      'nvme1n1',
+      'nvme2n1',
+      'nvme3n1',
+      'sda',
+      'sdb',
+    ]);
+    expect(raw.storage.smart[0].data.serial_number).toBeUndefined();
+    const read = parseCollected(text);
+    const wear = (name: string) => read.ok && read.value.disks.find((d) => d.name === name)?.wear;
+    expect(wear('nvme0n1')).toEqual({ used: 40, hours: 17532, written: 5.12e14, healthy: true });
+    expect(wear('sda')).toEqual({ used: 3, hours: 8766, written: 1.024e12, healthy: true });
+    expect(wear('sdb')).toBeNull();
+  });
+});
+
+describe('the check', () => {
+  const project = (smart?: (i: number) => unknown) => {
+    const r = importCluster(
+      fakeCluster((s, i) => {
+        if (smart) s.storage.smart = smart(i);
+      }),
+      newProject(),
+    );
+    if (!r.ok) throw new Error(r.error);
+    return r.project;
+  };
+  const run = (p: ReturnType<typeof project>, locale: 'en' | 'de' = 'en') => {
+    const { findings, passed } = evaluate(p.config, {}, undefined, locale, p.servers);
+    return {
+      hit: findings.find((f) => f.ruleId === 'live.ssd-wear'),
+      passed: passed.some((r) => r.id === 'live.ssd-wear'),
+    };
+  };
+  const on = (name: string, data: unknown) => [{ name, data }];
+
+  it('says nothing about files without wear', () => {
+    const p = project();
+    expect(measuredSsds(Object.values(p.servers))).toBeUndefined();
+    expect(run(p)).toEqual({ hit: undefined, passed: false });
+    expect(run(project(() => on('sda', null)))).toEqual({ hit: undefined, passed: false });
+  });
+
+  it('passes good SSDs and names the bad ones, the worst first', () => {
+    expect(run(project(() => on('sda', nvme(3, 20000))))).toEqual({ hit: undefined, passed: true });
+    const p = project((i) =>
+      on('sda', [nvme(30, 8766), nvme(85, 40000), nvme(1, 1, { critical_warning: 4 })][i]),
+    );
+    const { hit } = run(p);
+    expect(hit?.severity).toBe('warning');
+    expect(hit?.detail).toMatch(
+      /^pve3 sda \(reports a problem, 1 % of its life used\), pve2 sda \(85 % of its life used\), pve1 sda \(30 % of its life used, about 2\.3 years left/,
+    );
+    expect(run(p, 'de').hit?.detail).toContain('noch etwa 2,3 Jahre');
+    expect(run(project(() => on('sda', nvme(30, 8766)))).hit?.severity).toBe('info');
+    // It is kept with the project.
+    const stored = ProjectDataSchema.parse(JSON.parse(JSON.stringify(p)));
+    expect(measuredSsds(Object.values(stored.servers))).toHaveLength(3);
+  });
+});

@@ -81,6 +81,16 @@ export const live: Translation<typeof en> = {
     detail: (list) =>
       `${list}. So viel dürfen die laufenden Gäste nutzen; auch Proxmox VE und der ZFS-Cache brauchen etwas. Geht der RAM aus, beendet der Server einen Gast. Gästen weniger geben oder einen auf einen anderen Server verschieben.`,
   },
+  'live.ssd-wear': {
+    label: 'Die SSDs sind nicht abgenutzt',
+    title: (n) => `Abgenutzt oder mit Problem: ${n === 1 ? '1 SSD' : `${n} SSDs`}`,
+    failing: 'meldet ein Problem',
+    used: (percent) => `${percent} % der Lebensdauer verbraucht`,
+    left: (years) =>
+      `noch etwa ${years} ${years === '1' ? 'Jahr' : 'Jahre'}, wenn es so weitergeht`,
+    detail:
+      'Rechtzeitig Ersatz bestellen und eine SSD nach der anderen ersetzen. SSDs in einem Mirror erhalten dieselben Schreibvorgänge und sind darum oft gleichzeitig am Ende. Nutzt sich eine schnell ab, nach der Ursache suchen: Logs, Datenbanken oder ZFS und Ceph auf Consumer-SSDs.',
+  },
   'live.versions': {
     label: 'Alle Server haben dieselbe Version',
     title: 'Die Server haben verschiedene Versionen',

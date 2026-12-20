@@ -46,6 +46,7 @@ import { CephCapacitySection } from './CephCapacitySection.tsx';
 import { StorageCapacitySection } from './StorageCapacitySection.tsx';
 import { ZfsCacheSection } from './ZfsCacheSection.tsx';
 import { SsdSection } from './SsdSection.tsx';
+import { SsdWearSection } from './SsdWearSection.tsx';
 import { ExtraStorageSection } from './ExtraStorageSection.tsx';
 import { hasCeph } from '../../model/extraStorage.ts';
 
@@ -322,6 +323,7 @@ export function StorageStep() {
       </FormSection>
 
       <SsdSection />
+      <SsdWearSection />
       <ZfsCacheSection />
 
       <FormSection

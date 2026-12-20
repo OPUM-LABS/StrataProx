@@ -65,6 +65,19 @@ export function runCollectorSandbox(
     for (let i = 0; i < 40; i++)
       mkdirSync(join(root, `sys/kernel/iommu_groups/${i}`), { recursive: true });
 
+    // Two SATA SSDs, four NVMe disks, a hard disk, a USB stick and a ZFS volume.
+    const blocks = [
+      ...['sda', 'sdb', 'nvme0n1', 'nvme1n1', 'nvme2n1', 'nvme3n1'].map((n) => [n, '0', '0']),
+      ['sdc', '1', '0'],
+      ['sdd', '0', '1'],
+    ];
+    for (const [name, rotational, removable] of blocks) {
+      put(`sys/block/${name}/queue/rotational`, `${rotational}\n`);
+      put(`sys/block/${name}/removable`, `${removable}\n`);
+      mkdirSync(join(root, `sys/block/${name}/device`), { recursive: true });
+    }
+    put('sys/block/zd0/queue/rotational', '0\n');
+
     // ---------------------------------------------------------------- /etc and /proc
     put('proc/meminfo', 'MemTotal:       131621720 kB\nMemFree:        120000000 kB\n');
     put('proc/cpuinfo', 'processor\t: 0\nflags\t\t: fpu vme vmx sse\n');
@@ -211,6 +224,15 @@ exit 0`,
       'corosync-cfgtool',
       `[ -n "\${STRATAPROX_FAKE_CLUSTER:-}" ] || exit 1
 printf 'Local node ID 1, transport knet\nLINK ID 0 udp\n\taddr\t= 10.10.10.11\n\tstatus:\n\t\tnodeid:          1:\tlocalhost\n\t\tnodeid:          2:\tconnected\n\t\tnodeid:          3:\tdisconnected\n'`,
+    );
+    // As smartctl 7.4 answers; its exit code is not 0 when a disk has something to tell.
+    stub(
+      'smartctl',
+      `case "\${@: -1}" in
+  /dev/nvme0n1) echo '{"serial_number":"NVME0","smart_status":{"passed":true},"power_on_time":{"hours":17532},"nvme_smart_health_information_log":{"critical_warning":0,"percentage_used":40,"data_units_written":1000000000,"power_on_hours":17532}}'; exit 64 ;;
+  /dev/sda) echo '{"smart_status":{"passed":true},"logical_block_size":512,"power_on_time":{"hours":8766},"ata_smart_attributes":{"table":[{"id":177,"name":"Wear_Leveling_Count","value":97,"raw":{"value":30}},{"id":241,"name":"Total_LBAs_Written","value":99,"raw":{"value":2000000000}}]}}' ;;
+  *) echo 'Smartctl open device failed'; exit 2 ;;
+esac`,
     );
     stub(
       'zpool',

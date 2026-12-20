@@ -154,6 +154,29 @@ export const storage: Translation<typeof en> = {
         hdd: 'Hilft nur, wenn der Server nicht mehr RAM aufnehmen kann und dieselben Daten immer wieder gelesen werden. Sein Verzeichnis nimmt dem schnelleren Cache RAM weg. Fällt es aus, geht nichts verloren.',
       },
     },
+    ssdWear: {
+      title: 'Gemessene SSD-Abnutzung',
+      description:
+        'Was die SSDs über sich selbst melden, Stand beim letzten Einlesen deiner Server.',
+      notRead:
+        'Deine Server wurden eingelesen, bevor StrataProx die Abnutzung lesen konnte. Lade das Skript neu herunter, führe es aus und lade die neue Datei.',
+      disk: 'SSD',
+      used: 'Verbraucht',
+      written: (tb) => `${tb} TB geschrieben`,
+      on: (years) => `${years} ${years === '1' ? 'Jahr' : 'Jahre'} in Betrieb`,
+      state: 'Urteil',
+      left: (n) => `noch etwa ${n} ${n === '1' ? 'Jahr' : 'Jahre'}`,
+      leftLong: 'noch mehr als 10 Jahre',
+      states: {
+        failing: 'Meldet ein Problem',
+        worn: 'Ersetzen',
+        soon: 'Ersatz einplanen',
+        watch: 'Im Auge behalten',
+        ok: 'Gut',
+        unknown: 'Sagt nichts',
+      },
+      hint: 'Die verbleibenden Jahre gelten, wenn es so weitergeht wie bisher. Bei 100 % hat eine SSD die Lebensdauer erreicht, die der Hersteller angibt; sie kann weiterlaufen, aber verlass dich nicht darauf. SSDs hinter einem RAID-Controller und virtuelle Disks sagen nichts.',
+    },
     ssd: {
       title: 'Art der SSDs',
       description:

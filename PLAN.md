@@ -821,13 +821,17 @@ Clusters imported before have to be imported once more.
 2. ✅ **Checks**: ZFS and Ceph on consumer SSDs (warnings, can be accepted), boot disks (recommendation). A single server is told about LVM-thin.
 3. ✅ **Steps**: TRIM for the whole pool (Debian's own run leaves out many SATA SSDs), `relatime`, no `sync=disabled`; the wear in the monthly disk check.
 
-Next: the measured wear read by the collector.
-
 **v1.39: ZFS cache advice** (2026-12-20): RAM, SLOG, special device and L2ARC, each with a verdict for this plan and the reason ([`zfsAdvice.ts`](src/engine/zfsAdvice.ts)). Advice only: no device is planned or put on the parts list.
 
 1. ✅ **RAM**: what the plan keeps for ZFS against the rule of thumb (2 GiB + 1 GiB per TiB). A new step sets the limit where none is set, as ZFS takes half of the RAM or more without one. An extra local ZFS storage now counts in the RAM too.
 2. ✅ **Extra devices**: not needed on SSDs; a SLOG can relieve consumer SSDs; on hard disks with commands, and with what each does not help.
 3. ✅ **Check**: VMs with ZFS on hard disks (recommendation).
+
+**v1.40: measured SSD wear** (2026-12-20): what the SSDs report about themselves, read by the collector with `smartctl` (part of Proxmox VE).
+
+1. ✅ **Script**: wear, hours, data written and health of each SSD, only the keys needed. Hard disks are left out so none wakes up. Files of older scripts still load; their disks have no `wear`.
+2. ✅ **Reading** ([`measuredWear.ts`](src/engine/measuredWear.ts)): NVMe percentage, ATA endurance statistic, else the life attributes Proxmox VE looks for. WD's attribute 230 counts differently and is left out. Years left from wear and hours, from 5 % on.
+3. ✅ **Table** in the storage step, the worst first, and the check `live.ssd-wear`: warning from 80 %, with less than a year left or a reported problem; recommendation with less than three years left.
 
 ## Open ideas
 

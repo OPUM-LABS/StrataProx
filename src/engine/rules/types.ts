@@ -161,6 +161,7 @@ export const DOCS = {
   sharedLvm: `${PVE}chapter-pvesm.html#storage_multipath_setup`,
   zfsSpace: `${PVE}chapter-sysadmin.html#sysadmin_zfs_raid_size_space_usage_redundancy`,
   storage: `${PVE}chapter-pvesm.html#_storage_types`,
+  diskHealth: `${PVE}chapter-sysadmin.html#disk_health_monitoring`,
   zfs: `${PVE}chapter-sysadmin.html#chapter_zfs`,
   installerZfs: `${PVE}chapter-pve-installation.html#advanced_zfs_options`,
   qmMemory: `${PVE}chapter-qm.html#qm_memory`,
