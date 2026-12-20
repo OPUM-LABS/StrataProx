@@ -1,5 +1,6 @@
 import { nodeCompute } from '../model/derive.ts';
-import { MESSAGES, type Locale } from '../i18n/index.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
 import { ipToInt, networkCidr, parseCidr } from '../lib/ipv4.ts';
 import {
   HostLabelSchema,

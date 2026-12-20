@@ -5,7 +5,7 @@ import type { DeploymentPlan, PlanStep } from './deploymentPlan.ts';
 import { SEARCH_FIELDS } from './searchFields.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { OUTPUT_TABS, toHash, type OutputTab, type WizardStep } from '../lib/hashNav.ts';
+import { OUTPUT_TABS, toHash, type OutputTab, type WizardStep } from '../lib/routes.ts';
 import type { Guest } from '../model/guests.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 

@@ -1,4 +1,4 @@
-import type { ServiceErrorCode, ServiceState } from './serviceTypes.ts';
+import type { Deployment, DeployStep, ServiceErrorCode, ServiceState } from './serviceTypes.ts';
 
 /** Requests to the self-hosted service, which is where the page comes from (v2.0 item 3). */
 
@@ -36,3 +36,25 @@ export const addServer = (address: string, hostKey: string) => ask('servers', { 
 export const removeServer = (id: string) => ask(`servers/${id}/remove`, {});
 export const startRead = (id: string, peers: string[]) => ask(`servers/${id}/read`, { peers });
 export const newestRead = async (id: string) => (await ask(`servers/${id}/read`)).text();
+
+export const deployment = async () =>
+  ((await (await ask('deploy')).json()) as { deployment: Deployment | null }).deployment;
+export const startDeployment = (project: string, passphrase: string) =>
+  ask('deploy', { project, passphrase });
+export const openDeployment = (passphrase: string) => ask('deploy/open', { passphrase });
+export const closeDeployment = () => ask('deploy/close', {});
+export const scanDeployServer = async (server: number) =>
+  (await (await ask('deploy/scan', { server })).json()) as {
+    hostKey: string;
+    fingerprint: string;
+  };
+export const connectDeployServer = (server: number, hostKey: string) =>
+  ask('deploy/connect', { server, hostKey });
+export const runStep = (server: number, step: DeployStep, project: string, locale: string) =>
+  ask('deploy/run', { server, step, project, locale });
+export const stopStep = (server: number) => ask('deploy/stop', { server });
+/** Servers where the key could not be removed; with any, the deployment is kept unless forced. */
+export const endDeployment = async (force: boolean) =>
+  ((await (await ask('deploy/end', { force })).json()) as { left: string[] }).left;
+export const runOutput = async (n: number, from: number) =>
+  (await ask(`deploy/log/${n}?from=${from}`)).arrayBuffer();

@@ -1,5 +1,6 @@
 import { hostName } from '../model/naming.ts';
-import { MESSAGES, type Locale } from '../i18n/index.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
 import { APP_AUTHOR, APP_NAME, APP_ORG, APP_ORG_URL } from '../lib/appInfo.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';

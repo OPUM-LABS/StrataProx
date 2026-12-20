@@ -1,4 +1,4 @@
-import type { Locale } from '../i18n/index.ts';
+import type { Locale } from '../i18n/types.ts';
 import { exportTopologySvg } from './topologySvg.ts';
 import { billOfMaterials, bomCsv } from './billOfMaterials.ts';
 import type { ZipEntry } from '../lib/zip.ts';

@@ -1,5 +1,6 @@
 import { hasCeph } from '../model/extraStorage.ts';
-import { MESSAGES, type Locale } from '../i18n/index.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { nodeStepKey } from './deploymentPlan.ts';

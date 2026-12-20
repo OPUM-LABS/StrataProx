@@ -1,4 +1,4 @@
-import type { WizardStep } from '../../lib/hashNav.ts';
+import type { WizardStep } from '../../lib/routes.ts';
 import type { Derived } from '../../model/derive.ts';
 import type { Locale } from '../../i18n/types.ts';
 import type { Messages } from '../../i18n/messages.ts';

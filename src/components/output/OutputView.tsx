@@ -8,6 +8,7 @@ import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
+import { canDeploy } from '../../lib/service.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { InventoryButton } from '../wizard/InventoryDialog.tsx';
 import { Banner } from '../ui/Banner.tsx';
@@ -31,10 +32,11 @@ interface OutputViewProps {
   tab: OutputTab;
   onTabChange: (tab: OutputTab) => void;
   onPlanChange: () => void;
+  onDeploy: () => void;
 }
 
 /** Deployment plan: one ordered path from overview to verification (PLAN.md v1.2 item 8). */
-export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) {
+export function OutputView({ tab, onTabChange, onPlanChange, onDeploy }: OutputViewProps) {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const state = useProject((s) => s.checklistState);
@@ -85,6 +87,15 @@ export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) 
           <p>{t.output.view.runningText}</p>
           <Button className="mt-2" onClick={onPlanChange}>
             {t.output.view.runningChange}
+          </Button>
+        </Banner>
+      )}
+
+      {canDeploy && !config.meta.running && (tab === 'node' || tab === 'cluster') && (
+        <Banner tone="info" title={t.service.deploy.offer}>
+          <p>{t.service.deploy.offerText}</p>
+          <Button className="mt-2" onClick={onDeploy}>
+            {t.service.deploy.offerOpen}
           </Button>
         </Banner>
       )}

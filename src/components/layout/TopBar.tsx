@@ -22,7 +22,7 @@ import {
 import { APP_NAME } from '../../lib/appInfo.ts';
 import { downloadText } from '../../lib/download.ts';
 import { zodParser } from '../../lib/parsers.ts';
-import { hasService, signOut } from '../../lib/service.ts';
+import { canDeploy, hasService, signOut } from '../../lib/service.ts';
 import { useTheme } from '../../lib/theme.ts';
 import { parseProjectFile, projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { MetaSchema } from '../../model/schema.ts';
@@ -38,7 +38,16 @@ import { ProjectMenu } from './ProjectMenu.tsx';
 
 export type ImportOutcome = { ok: true; name: string } | { ok: false; errors: string[] };
 export type View =
-  'wizard' | 'output' | 'docs' | 'guests' | 'compare' | 'import' | 'open' | 'change' | 'ups';
+  | 'wizard'
+  | 'output'
+  | 'docs'
+  | 'guests'
+  | 'compare'
+  | 'import'
+  | 'open'
+  | 'change'
+  | 'ups'
+  | 'deploy';
 
 interface TopBarProps {
   view: View;
@@ -49,6 +58,7 @@ interface TopBarProps {
   onCompare: () => void;
   onImportCluster: () => void;
   onPlanChange: () => void;
+  onDeploy: () => void;
 }
 
 const parseName = zodParser(MetaSchema.shape.name);
@@ -62,6 +72,7 @@ export function TopBar({
   onCompare,
   onImportCluster,
   onPlanChange,
+  onDeploy,
 }: TopBarProps) {
   const name = useProject((s) => s.config.meta.name);
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
@@ -186,6 +197,14 @@ export function TopBar({
       ...text('reset', (m) => m.app.topBar.reset, 'delete empty leeren'),
       run: () => handleReset(),
     },
+    ...(canDeploy
+      ? [
+          {
+            ...text('deploy', (m) => m.service.deploy.title, 'ssh setup server einrichten'),
+            run: onDeploy,
+          },
+        ]
+      : []),
     ...(hasService
       ? [
           {

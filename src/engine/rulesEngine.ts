@@ -2,7 +2,7 @@ import { derive, type Derived } from '../model/derive.ts';
 import { configForNode, nodesWithOwnPorts } from '../model/nicNames.ts';
 import { allNodes } from './networkRenderer.ts';
 import type { ProjectConfig, RiskAcceptance } from '../model/schema.ts';
-import type { WizardStep } from '../lib/hashNav.ts';
+import type { WizardStep } from '../lib/routes.ts';
 import { backupRules } from './rules/backup.rules.ts';
 import { clusterRules } from './rules/cluster.rules.ts';
 import { liveRules } from './rules/live.rules.ts';

@@ -3,7 +3,7 @@ import type { Interval } from '../../model/schema.ts';
 import type { LinkPurpose } from '../../engine/networkGenerator.ts';
 import type { QDeviceApplicability } from '../../engine/qdeviceGuide.ts';
 import type { PlanEmbed } from '../../engine/deploymentPlan.ts';
-import type { OutputTab } from '../../lib/hashNav.ts';
+import type { OutputTab } from '../../lib/routes.ts';
 
 /** English texts — namespace "output". Keys are referenced as t.output.<key>. */
 export const output = {

@@ -1,8 +1,8 @@
 # StrataProx in your own network
 
 The same app as on GitHub, handed out by a small service behind a login. It can also read your
-servers over SSH; setting servers up from the app comes later (PLAN.md, v2.0). Projects stay in the
-browser, as on GitHub.
+servers over SSH and, in a staging network, do the dry run of the setup on new servers (PLAN.md,
+v2.0). Projects stay in the browser, as on GitHub.
 
 Do not make it reachable from the internet.
 
@@ -74,13 +74,34 @@ has **Read over SSH**:
   the block ran.
 - To take it away: `bash /root/strataprox-reader.sh --remove` on the server.
 
+## Setting up new servers
+
+Only in a container of its own in a staging network, never in the one that reads a live cluster.
+Install the service with `bash strataprox-service/install.sh --deploy` (with Docker
+`STRATAPROX_MODE: deploy`); `--read` takes that back, and updates without an option keep it. The
+deployment plan then offers “Set up servers”. So far it only does the dry run.
+
+1. “Start” makes a key for this deployment and stores it encrypted with your passphrase.
+2. Run the block in a root shell of every new server. It installs the key only if the server has no
+   guests, is in no cluster and has no storage besides the installer's.
+3. Connect each server after comparing the fingerprint, then start the dry runs.
+4. “End the deployment” removes the key from the servers and deletes it.
+
+- The script bound to the key checks before every step that the server has no guests, is in no other
+  cluster and has its planned name. It runs what the service sends as root, without `--apply`.
+- So whoever controls the service while the key is unlocked controls the new servers. “Lock the key”
+  or a restart of the service makes the passphrase necessary again.
+- The output of the last 50 runs is kept in the data folder until the deployment ends.
+- By hand: `bash /root/strataprox-deploy.sh --remove` on the server.
+
 ## What protects it
 
 - Without a login there are only the login page and, before the first login, the setup with its code.
 - Password (scrypt) and a one-time code that works once. After five failed attempts an address has
   to wait, up to 15 minutes.
 - A login lasts 12 hours and ends with a restart of the service.
-- HTTPS only. The service runs as a user of its own and connects only to servers you read.
+- HTTPS only. The service runs as a user of its own and connects only to servers you
+  read or set up.
 
 Behind a reverse proxy, pass the `Host` header on unchanged. All visitors then have the address of
 the proxy, so failed attempts count for all of them together.

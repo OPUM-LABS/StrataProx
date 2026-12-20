@@ -26,6 +26,7 @@ import { ServersStep } from './components/wizard/ServersStep.tsx';
 import { stepsFor } from './components/wizard/steps.ts';
 import { StepLayout } from './components/wizard/StepLayout.tsx';
 import { StorageStep } from './components/wizard/StorageStep.tsx';
+import { DeployView } from './components/service/DeployView.tsx';
 import { UpsView } from './components/ups/UpsView.tsx';
 import { useRoute, type WizardStep } from './lib/hashNav.ts';
 import { usePrintMode } from './lib/printing.ts';
@@ -110,6 +111,7 @@ export default function App() {
     route.view === 'compare' ||
     route.view === 'open' ||
     route.view === 'import' ||
+    route.view === 'deploy' ||
     route.view === 'ups';
 
   return (
@@ -142,6 +144,7 @@ export default function App() {
           onCompare={() => navigate({ view: 'compare' })}
           onImportCluster={() => navigate({ view: 'import' })}
           onPlanChange={() => navigate({ view: 'change' })}
+          onDeploy={() => navigate({ view: 'deploy' })}
         />
 
         <div
@@ -266,6 +269,7 @@ export default function App() {
                 tab={route.tab}
                 onTabChange={(tab) => navigate({ view: 'output', tab })}
                 onPlanChange={() => navigate({ view: 'change' })}
+                onDeploy={() => navigate({ view: 'deploy' })}
               />
             ) : route.view === 'docs' ? (
               <DocsView />
@@ -292,6 +296,8 @@ export default function App() {
                 onOpenGuests={() => navigate({ view: 'guests' })}
                 onBack={() => navigate({ view: 'wizard', step: firstStep })}
               />
+            ) : route.view === 'deploy' ? (
+              <DeployView onBack={() => navigate({ view: 'output', tab: 'node' })} />
             ) : route.view === 'ups' ? (
               <UpsView onBack={() => navigate({ view: 'wizard', step: 'backup' })} />
             ) : route.view === 'open' ? (

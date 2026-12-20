@@ -2,6 +2,7 @@ import { createServer } from 'node:https';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readApp } from './app.ts';
+import { Deployments } from './deploy.ts';
 import { hasLogin, Login, resetLogin, setupCode } from './login.ts';
 import { createListener } from './server.ts';
 import { Servers } from './servers.ts';
@@ -10,7 +11,7 @@ import { certificate } from './tls.ts';
 /**
  * The self-hosted edition: `serve` (default), `setup-code` and `reset-login`.
  * STRATAPROX_DATA (folder for the login and the certificate), STRATAPROX_PORT,
- * STRATAPROX_NAMES (more names for its own certificate, separated by commas).
+ * STRATAPROX_MODE (`read`, or `deploy` to set up new servers too), STRATAPROX_NAMES (more names for its own certificate, separated by commas).
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -20,23 +21,25 @@ const names = (process.env.STRATAPROX_NAMES ?? '')
   .split(',')
   .map((n) => n.trim())
   .filter(Boolean);
+const mode = process.env.STRATAPROX_MODE === 'deploy' ? 'deploy' : 'read';
 const log = (line: string) => console.log(line);
 
 function serve() {
   const login = new Login(dataDir);
   const servers = new Servers(dataDir, log);
-  const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'));
+  const deployments = mode === 'deploy' ? new Deployments(dataDir, log) : null;
+  const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'), mode);
   let cert = certificate(dataDir, names);
   const server = createServer(
     { cert: cert.cert, key: cert.key },
-    createListener({ login, app, servers, log }),
+    createListener({ login, app, servers, deployments, log }),
   );
   server.on('error', (e) => {
     console.error(e.message);
     process.exit(1);
   });
   server.listen(port, () => {
-    log(`StrataProx answers on port ${port} (HTTPS).`);
+    log(`StrataProx answers on port ${port} (HTTPS), mode: ${mode}.`);
     log(`${cert.own ? 'Own certificate' : 'Certificate'}, SHA-256 ${cert.fingerprint}`);
     if (!login.exists) log(`No login yet. Setup code: ${setupCode(dataDir)}`);
   });
@@ -55,6 +58,7 @@ function serve() {
   for (const signal of ['SIGINT', 'SIGTERM'] as const)
     process.on(signal, () => {
       servers.stop();
+      deployments?.close();
       server.close(() => process.exit(0));
       server.closeAllConnections();
     });

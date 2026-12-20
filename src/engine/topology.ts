@@ -20,7 +20,7 @@ import { cephCapacity, formatTb, osdLayout } from './cephCapacity.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
-import type { WizardStep } from '../lib/hashNav.ts';
+import type { WizardStep } from '../lib/routes.ts';
 import { nodesWithOwnPorts } from '../model/nicNames.ts';
 import {
   planForNode,

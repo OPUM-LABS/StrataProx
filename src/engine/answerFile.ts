@@ -1,4 +1,5 @@
-import { MESSAGES, type Locale } from '../i18n/index.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { nodeCidr, nodeInfo } from './networkRenderer.ts';

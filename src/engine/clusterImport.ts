@@ -3,7 +3,7 @@ import { byServer } from './perServer.ts';
 import { nodeCompute } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import type { WizardStep } from '../lib/hashNav.ts';
+import type { WizardStep } from '../lib/routes.ts';
 import { containsIp, intToIp, ipToInt, networkCidr, parseCidr } from '../lib/ipv4.ts';
 import { CONTENT_BY_KIND, reservedIds } from '../model/extraStorage.ts';
 import {

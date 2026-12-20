@@ -2,6 +2,7 @@ import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http
 import type { Locale } from '../src/i18n/types.ts';
 import { api } from './api.ts';
 import type { BuiltApp } from './app.ts';
+import type { Deployments } from './deploy.ts';
 import type { Login, LoginError } from './login.ts';
 import { loginPage, PAGE_CSP, secondFactorPage, setupPage } from './pages.ts';
 import type { Servers } from './servers.ts';
@@ -13,11 +14,15 @@ import type { Servers } from './servers.ts';
 
 const COOKIE = '__Host-strataprox';
 const MAX_BODY = 20_000;
+/** After the login: a project with what was read from its servers. */
+const MAX_PROJECT = 20_000_000;
 
 export interface ServiceOptions {
   login: Login;
   app: BuiltApp;
   servers: Servers;
+  /** null when the container may only read. */
+  deployments: Deployments | null;
   log: (line: string) => void;
 }
 
@@ -44,18 +49,24 @@ function sessionOf(req: IncomingMessage): string | undefined {
 }
 
 /** What was sent, or null when it is too large. */
-async function bodyOf(req: IncomingMessage): Promise<string | null> {
+async function bodyOf(req: IncomingMessage, max = MAX_BODY): Promise<string | null> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req as AsyncIterable<Buffer>) {
     size += chunk.length;
-    if (size > MAX_BODY) return null;
+    if (size > max) return null;
     chunks.push(chunk);
   }
   return Buffer.concat(chunks).toString('utf8');
 }
 
-export function createListener({ login, app, servers, log }: ServiceOptions): RequestListener {
+export function createListener({
+  login,
+  app,
+  servers,
+  deployments,
+  log,
+}: ServiceOptions): RequestListener {
   const send = (
     res: ServerResponse,
     status: number,
@@ -98,9 +109,9 @@ export function createListener({ login, app, servers, log }: ServiceOptions): Re
         return send(res, 204, '', cookie('', '; Max-Age=0'));
       }
       if (path.startsWith('/api/')) {
-        const body = read ? null : await bodyOf(req);
+        const body = read ? null : await bodyOf(req, MAX_PROJECT);
         if (!read && body === null) return send(res, 413, '', { Connection: 'close' });
-        const r = await api(servers, path, body);
+        const r = await api({ servers, deployments }, path, url.searchParams, body);
         return r
           ? send(res, r.status, r.body, { 'Content-Type': 'application/json' })
           : send(res, 404);

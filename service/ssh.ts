@@ -1,5 +1,5 @@
-import { execFile, execFileSync, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReadErrorKind } from '../src/lib/serviceTypes.ts';
@@ -56,19 +56,23 @@ export interface ReadTarget {
   user: string;
 }
 
-/** Starts the one command the key allows. The host key has to be the confirmed one. */
-export function readServer(
-  dataDir: string,
-  target: ReadTarget,
-  peers: string[],
-  signal?: AbortSignal,
-): Promise<ReadResult> {
-  const known = join(dataDir, `known-${target.id}`);
+/** The key to use: a file, or with `agent` the public key of one the agent holds. */
+interface Identity {
+  file: string;
+  agent?: string;
+}
+
+/**
+ * Starts a command on a server, whose host key has to be the confirmed one. `done` removes
+ * what only this call needed.
+ */
+function startSsh(dataDir: string, target: ReadTarget, identity: Identity, command: string) {
+  const known = join(dataDir, `known-${target.id}-${randomBytes(4).toString('hex')}`);
   writeFileSync(known, `${target.id} ${target.hostKey}\n`, { mode: 0o600 });
   const options = [
     'BatchMode=yes',
     'IdentitiesOnly=yes',
-    'IdentityAgent=none',
+    `IdentityAgent=${identity.agent ? `"${identity.agent}"` : 'none'}`,
     'StrictHostKeyChecking=yes',
     'HostKeyAlgorithms=ssh-ed25519',
     `HostKeyAlias=${target.id}`,
@@ -80,16 +84,38 @@ export function readServer(
     'ServerAliveCountMax=4',
     'LogLevel=ERROR',
   ].flatMap((o) => ['-o', o]);
+  const args = [
+    ...['-F', '/dev/null', '-T', '-i', identity.file, ...options],
+    ...['-p', String(target.port), '-l', target.user, '--', target.host, command],
+  ];
+  return { args, done: () => rmSync(known, { force: true }) };
+}
+
+/** What went wrong, from the exit code and what ssh or the server printed as errors. */
+function failure(code: number | null, err: string): { kind: ReadErrorKind; detail: string } {
+  const lines = err.split('\n').filter((l) => l.trim() && !l.startsWith('strataprox-'));
+  const detail = (lines.at(-1) ?? '').trim().slice(0, 300);
+  if (/host key verification failed|host identification has changed/i.test(err))
+    return { kind: 'hostKey', detail: '' };
+  if (/permission denied \(/i.test(err)) return { kind: 'denied', detail: '' };
+  return { kind: code === 255 ? 'unreachable' : 'failed', detail };
+}
+
+/** Starts the one command the key for reading allows. */
+export function readServer(
+  dataDir: string,
+  target: ReadTarget,
+  peers: string[],
+  signal?: AbortSignal,
+): Promise<ReadResult> {
   const command = peers.length > 0 ? `read --peers ${peers.join(',')}` : 'read';
+  const call = startSsh(dataDir, target, { file: join(dataDir, 'read_key') }, command);
   return new Promise((resolve) => {
-    const ssh = spawn(
-      'ssh',
-      [
-        ...['-F', '/dev/null', '-T', '-i', join(dataDir, 'read_key'), ...options],
-        ...['-p', String(target.port), '-l', target.user, '--', target.host, command],
-      ],
-      { stdio: ['ignore', 'pipe', 'pipe'], timeout: READ_MS, signal },
-    );
+    const ssh = spawn('ssh', call.args, {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: READ_MS,
+      signal,
+    });
     const out: Buffer[] = [];
     let size = 0;
     let err = '';
@@ -102,19 +128,103 @@ export function readServer(
       err = (err + c.toString('utf8')).slice(-20_000);
     });
     const done = (result: ReadResult) => {
-      rmSync(known, { force: true });
+      call.done();
       resolve(result);
     };
     ssh.on('error', (e) => done({ kind: 'failed', detail: e.message }));
     ssh.on('close', (code) => {
       const collector = /^strataprox-collector ([0-9a-f]{64})$/m.exec(err)?.[1] ?? '';
       if (code === 0) return done({ text: Buffer.concat(out).toString('utf8'), collector });
-      const lines = err.split('\n').filter((l) => l.trim() && !l.startsWith('strataprox-'));
-      const detail = (lines.at(-1) ?? '').trim().slice(0, 300);
-      if (/host key verification failed|host identification has changed/i.test(err))
-        return done({ kind: 'hostKey', detail: '' });
-      if (/permission denied/i.test(err)) return done({ kind: 'denied', detail: '' });
-      done({ kind: code === 255 ? 'unreachable' : 'failed', detail });
+      done(failure(code, err));
+    });
+  });
+}
+
+/** An SSH agent of the service's own that holds one key, as long as the deployment is open. */
+export class Agent {
+  readonly socket: string;
+  private readonly process: ChildProcess;
+
+  private constructor(socket: string, process: ChildProcess) {
+    this.socket = socket;
+    this.process = process;
+  }
+
+  static async start(dataDir: string, privateKey: string): Promise<Agent> {
+    const socket = join(dataDir, 'agent');
+    rmSync(socket, { force: true });
+    const process = spawn('ssh-agent', ['-D', '-a', socket], { stdio: 'ignore' });
+    const agent = new Agent(socket, process);
+    let failed = false;
+    process.on('error', () => (failed = true));
+    process.on('exit', () => (failed = true));
+    for (let i = 0; i < 100 && !existsSync(socket) && !failed; i++)
+      await new Promise((r) => setTimeout(r, 20));
+    const added = await new Promise<number | null>((resolve) => {
+      const add = spawn('ssh-add', ['-q', '-'], {
+        stdio: ['pipe', 'ignore', 'ignore'],
+        env: { PATH: globalThis.process.env.PATH, SSH_AUTH_SOCK: socket },
+      });
+      add.on('error', () => resolve(null));
+      add.on('close', resolve);
+      add.stdin.on('error', () => undefined);
+      add.stdin.end(privateKey);
+    });
+    if (added !== 0) {
+      agent.stop();
+      throw new Error('The SSH agent did not take the key');
+    }
+    return agent;
+  }
+
+  stop() {
+    this.process.kill();
+    rmSync(this.socket, { force: true });
+  }
+}
+
+export interface StepResult {
+  code: number | null;
+  failure: { kind: ReadErrorKind; detail: string } | null;
+  refused: { code: string; detail: string } | null;
+}
+
+/** Runs a step with the deploy key; `script` goes to its input, its output to `onOutput`. */
+export function deployStep(
+  dataDir: string,
+  target: ReadTarget,
+  identity: Identity,
+  command: string,
+  script: string,
+  onOutput: (chunk: Buffer) => void,
+  signal: AbortSignal,
+): Promise<StepResult> {
+  const call = startSsh(dataDir, target, identity, command);
+  return new Promise((resolve) => {
+    const ssh = spawn('ssh', call.args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      timeout: READ_MS + 60_000,
+      signal,
+    });
+    let err = '';
+    ssh.stdin.on('error', () => undefined);
+    ssh.stdin.end(script);
+    ssh.stdout.on('data', onOutput);
+    ssh.stderr.on('data', (c: Buffer) => {
+      err = (err + c.toString('utf8')).slice(-20_000);
+    });
+    const done = (result: StepResult) => {
+      call.done();
+      resolve(result);
+    };
+    ssh.on('error', (e) =>
+      done({ code: null, failure: { kind: 'failed', detail: e.message }, refused: null }),
+    );
+    ssh.on('close', (code) => {
+      const m = /^strataprox-refused (\w+)(?: (.*))?$/m.exec(err);
+      if (m && code === 4)
+        return done({ code, failure: null, refused: { code: m[1]!, detail: m[2] ?? '' } });
+      done({ code, failure: code === 0 ? null : failure(code, err), refused: null });
     });
   });
 }

@@ -117,6 +117,7 @@ describe('the self-hosted service', TIMEOUT, () => {
         login: new Login(data, () => now),
         app: readApp(app),
         servers: new Servers(data, (l) => logs.push(l)),
+        deployments: null,
         log: (l) => logs.push(l),
       }),
     );
@@ -226,6 +227,9 @@ describe('the self-hosted service', TIMEOUT, () => {
     ]);
     expect(await call('/api/servers/0123456789abcdef/read', {})).toEqual([404, bad('notFound')]);
     expect(await call('/api/servers/..%2f..%2flogin/read')).toEqual([404, null]);
+    // Installed only to read.
+    expect(await call('/api/deploy')).toEqual([404, null]);
+    expect(await call('/api/deploy', {})).toEqual([404, null]);
   });
 
   it('refuses a form of another site, and a code that was used', async () => {

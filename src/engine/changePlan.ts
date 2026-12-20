@@ -18,7 +18,7 @@ import {
 } from '../model/extraStorage.ts';
 import type { Locale } from '../i18n/types.ts';
 import { MAX_NODES, type Change, type ProjectConfig, type Repair } from '../model/schema.ts';
-import type { WizardStep } from '../lib/hashNav.ts';
+import type { WizardStep } from '../lib/routes.ts';
 import { CEPH_MIN_SIZE, osdLayout } from './cephCapacity.ts';
 import { METRICS_ID, MONITOR_USER, sendsMetrics } from './monitoring.ts';
 import { POWERDOWN_SCRIPT } from './power.ts';

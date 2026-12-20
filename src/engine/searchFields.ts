@@ -3,7 +3,7 @@ import { asksBootSsd, asksDataSsd } from './ssdWear.ts';
 import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
 import type { Messages } from '../i18n/messages.ts';
 import type { ProjectConfig } from '../model/schema.ts';
-import type { WizardStep } from '../lib/hashNav.ts';
+import type { WizardStep } from '../lib/routes.ts';
 
 /**
  * Every setting the search finds (PLAN.md v1.37): its field in the wizard, its label and words

@@ -22,7 +22,64 @@ export interface ServiceState {
   servers: ServiceServer[];
 }
 
-export type ServiceErrorCode = 'address' | 'noAnswer' | 'known' | 'notFound' | 'busy' | 'input';
+export type ServiceErrorCode =
+  | 'address'
+  | 'noAnswer'
+  | 'known'
+  | 'notFound'
+  | 'busy'
+  | 'input'
+  /** Deployments (item 5). */
+  | 'exists'
+  | 'short'
+  | 'passphrase'
+  | 'closed'
+  | 'differs'
+  | 'running'
+  | 'addresses'
+  | 'names';
+
+/** What the container was installed for: only to read, or also to set up new servers. */
+export type ServiceMode = 'read' | 'deploy';
+
+export const DEPLOY_STEPS = ['check', 'setup', 'cluster'] as const;
+/** Asks the server whether it is empty; dry run of the setup or the cluster script. */
+export type DeployStep = (typeof DEPLOY_STEPS)[number];
+export type RefusedCode = 'pve' | 'host' | 'guests' | 'cluster';
+
+export interface DeployRun {
+  n: number;
+  /** 1-based number of the server. */
+  server: number;
+  step: DeployStep;
+  at: string;
+  /** null while it runs. */
+  end: string | null;
+  result: 'ok' | 'stopped' | 'refused' | ReadErrorKind | null;
+  /** Why it was refused; `detail` is the number of guests, the cluster or the host name. */
+  refused: RefusedCode | null;
+  detail: string;
+}
+
+export interface DeployServer {
+  index: number;
+  hostname: string;
+  address: string;
+  /** Of the confirmed host key; null until it is connected. */
+  fingerprint: string | null;
+}
+
+export interface Deployment {
+  project: string;
+  cluster: string;
+  createdAt: string;
+  publicKey: string;
+  /** The key is decrypted in memory; needed for every step. */
+  open: boolean;
+  servers: DeployServer[];
+  /** Newest first. */
+  runs: DeployRun[];
+}
 
 /** `name`, `10.0.0.1` or either with `:port`. */
 export function splitAddress(text: string): { host: string; port: number } | null {

@@ -1,5 +1,5 @@
 import type { PortRole, SdnZoneType } from '../../model/schema.ts';
-import type { WizardStep } from '../../lib/hashNav.ts';
+import type { WizardStep } from '../../lib/routes.ts';
 
 /** English texts — namespace "wizard". Keys are referenced as t.wizard.<key>. */
 export const wizard = {

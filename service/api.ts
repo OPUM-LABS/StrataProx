@@ -1,3 +1,4 @@
+import type { Deployments } from './deploy.ts';
 import { ServiceError, type Servers } from './servers.ts';
 
 /** What the app asks for after the login, as JSON. */
@@ -19,31 +20,98 @@ const STATUS: Record<ServiceError['code'], number> = {
   known: 409,
   busy: 409,
   notFound: 404,
+  exists: 409,
+  short: 400,
+  passphrase: 403,
+  closed: 409,
+  differs: 409,
+  running: 409,
+  addresses: 400,
+  names: 400,
 };
+
+type Given = Record<string, unknown>;
+const textIn = (given: Given, name: string) => {
+  const v = given[name];
+  return typeof v === 'string' ? v : '';
+};
+
+/** Requests under `/api/deploy`; `query` only for the output of a run. */
+async function deployApi(
+  d: Deployments,
+  path: string,
+  query: URLSearchParams,
+  given: Given | null,
+): Promise<ApiAnswer | null> {
+  const n = Number(/^log\/(\d{1,9})$/.exec(path)?.[1]);
+  if (!given) {
+    if (path === '') return json(200, { deployment: d.state() });
+    if (n) return { status: 200, body: d.output(n, Number(query.get('from') ?? 0)) };
+    return null;
+  }
+  const server = Number(given.server);
+  switch (path) {
+    case '':
+      await d.create(textIn(given, 'project'), textIn(given, 'passphrase'));
+      return json(200, {});
+    case 'open':
+      await d.open(textIn(given, 'passphrase'));
+      return json(200, {});
+    case 'close':
+      d.close();
+      return json(200, {});
+    case 'scan':
+      return json(200, await d.scan(server));
+    case 'connect':
+      d.connect(server, textIn(given, 'hostKey'));
+      return json(200, {});
+    case 'run':
+      void d.run(
+        server,
+        textIn(given, 'step'),
+        textIn(given, 'project'),
+        given.locale === 'de' ? 'de' : 'en',
+      );
+      return json(202, {});
+    case 'stop':
+      d.stopRun(server);
+      return json(200, {});
+    case 'end':
+      return json(200, { left: await d.end(given.force === true) });
+    default:
+      return null;
+  }
+}
 
 /** null = no such path. `body` is the text of a POST, null for a GET. */
 export async function api(
-  servers: Servers,
+  { servers, deployments }: { servers: Servers; deployments: Deployments | null },
   path: string,
+  query: URLSearchParams,
   body: string | null,
 ): Promise<ApiAnswer | null> {
   try {
+    const deploy = /^\/api\/deploy(?:\/(.*))?$/.exec(path);
+    // A container installed only to read has none of this.
+    if (deploy && !deployments) return null;
     const [, id, action] = /^\/api\/servers\/([0-9a-f]{16})\/(read|remove)$/.exec(path) ?? [];
     if (body === null) {
+      if (deploy) return await deployApi(deployments!, deploy[1] ?? '', query, null);
       if (path === '/api/servers') return json(200, servers.state());
       if (id && action === 'read') return { status: 200, body: servers.newest(id) };
       return null;
     }
-    const given = ((): Record<string, unknown> => {
+    const given = ((): Given => {
       try {
         const v: unknown = JSON.parse(body || '{}');
-        if (v && typeof v === 'object') return v as Record<string, unknown>;
+        if (v && typeof v === 'object') return v as Given;
       } catch {
         // Below.
       }
       throw new ServiceError('input');
     })();
-    const text = (name: string) => (typeof given[name] === 'string' ? given[name] : '');
+    if (deploy) return await deployApi(deployments!, deploy[1] ?? '', query, given);
+    const text = (name: string) => textIn(given, name);
     if (path === '/api/servers/scan') return json(200, await servers.scan(text('address')));
     if (path === '/api/servers')
       return json(200, { id: servers.add(text('address'), text('hostKey')) });

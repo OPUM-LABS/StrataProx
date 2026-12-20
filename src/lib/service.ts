@@ -9,6 +9,11 @@ export const hasService =
   typeof document !== 'undefined' &&
   document.querySelector(`meta[name="${SERVICE_MARK}"]`) !== null;
 
+/** Whether this container may also set up new servers (item 5). */
+export const canDeploy =
+  hasService &&
+  document.querySelector<HTMLMetaElement>(`meta[name="${SERVICE_MARK}"]`)?.content === 'deploy';
+
 const CHECK_MS = 5 * 60_000;
 
 /** True once the service no longer knows the session. */

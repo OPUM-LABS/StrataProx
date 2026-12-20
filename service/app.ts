@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { SERVICE_MARK } from '../src/lib/appInfo.ts';
+import type { ServiceMode } from '../src/lib/serviceTypes.ts';
 
 /** The built page, read once at the start: a request can only name one of these files. */
 
@@ -31,7 +32,7 @@ export interface BuiltApp {
   csp: string;
 }
 
-export function readApp(dir: string): BuiltApp {
+export function readApp(dir: string, mode: ServiceMode = 'read'): BuiltApp {
   const files = new Map<string, AppFile>();
   let csp = '';
   for (const e of readdirSync(dir, { recursive: true, withFileTypes: true })) {
@@ -45,7 +46,7 @@ export function readApp(dir: string): BuiltApp {
     if (name === 'index.html') {
       const html = body
         .toString('utf8')
-        .replace('<head>', `<head>\n    <meta name="${SERVICE_MARK}" content="1" />`);
+        .replace('<head>', `<head>\n    <meta name="${SERVICE_MARK}" content="${mode}" />`);
       const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
         (m) => `'sha256-${createHash('sha256').update(m[1]!).digest('base64')}'`,
       );

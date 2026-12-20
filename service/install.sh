@@ -1,12 +1,20 @@
 #!/usr/bin/env bash
 # Installs or updates the StrataProx service in a Debian 13 container or VM. Run as root from
-# the unpacked package: bash install.sh. Login and certificate in /var/lib/strataprox stay.
+# the unpacked package: bash install.sh, or bash install.sh --deploy if it may also set up new
+# servers (--read takes that back). Login and certificate in /var/lib/strataprox stay.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 TARGET=/opt/strataprox
 DATA=/var/lib/strataprox
 
+MODE=
+case "${1:-}" in
+  '') ;;
+  --deploy) MODE=deploy ;;
+  --read) MODE=read ;;
+  *) echo "Use: bash install.sh [--deploy | --read]" >&2; exit 2 ;;
+esac
 [ "$(id -u)" = 0 ] || { echo "Run this as root." >&2; exit 1; }
 [ -f "$HERE/strataprox.mjs" ] && [ -f "$HERE/app/index.html" ] ||
   { echo "Run this from the unpacked package." >&2; exit 1; }
@@ -46,6 +54,11 @@ exec runuser -u strataprox -- /usr/bin/node /opt/strataprox/strataprox.mjs "${@:
 EOF
 chmod 0755 /usr/local/bin/strataprox
 install -m 0644 "$HERE/strataprox.service" /etc/systemd/system/strataprox.service
+if [ -n "$MODE" ]; then
+  touch /etc/default/strataprox
+  sed -i '/^STRATAPROX_MODE=/d' /etc/default/strataprox
+  echo "STRATAPROX_MODE=$MODE" >> /etc/default/strataprox
+fi
 systemctl daemon-reload
 systemctl enable -q strataprox
 systemctl restart strataprox

@@ -1,4 +1,5 @@
-import { MESSAGES, type Locale } from '../i18n/index.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../model/derive.ts';
 import { configForNode, namedNics, type NamedNic } from '../model/nicNames.ts';
 import {

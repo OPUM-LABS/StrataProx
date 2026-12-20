@@ -32,7 +32,7 @@ export function ReadServers({
   onLoad: (items: CollectorText[]) => void;
   peers?: string[];
 }) {
-  const t = useT().service.reading;
+  const { reading: t, failures: errors } = useT().service;
   const [state, setState] = useState<ServiceState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
@@ -49,10 +49,10 @@ export function ReadServers({
         await run();
         setError(null);
       } catch (e) {
-        setError(t.errors[e instanceof ServiceFailure ? e.code : 'offline']);
+        setError(errors[e instanceof ServiceFailure ? e.code : 'offline']);
       }
     },
-    [t],
+    [errors],
   );
   const use = useCallback(async (s: ServiceServer) => {
     load.current([{ source: s.address, text: await newestRead(s.id) }]);
@@ -188,7 +188,7 @@ function ServerRow({
 
 /** The block for the server, then its host key to compare before anything connects to it. */
 function Connect({ publicKey, onDone }: { publicKey: string; onDone: () => void }) {
-  const t = useT().service.reading;
+  const { reading: t, failures: errors } = useT().service;
   const [address, setAddress] = useState('');
   const [found, setFound] = useState<{ hostKey: string; fingerprint: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -199,7 +199,7 @@ function Connect({ publicKey, onDone }: { publicKey: string; onDone: () => void 
     try {
       await work();
     } catch (e) {
-      setError(t.errors[e instanceof ServiceFailure ? e.code : 'offline']);
+      setError(errors[e instanceof ServiceFailure ? e.code : 'offline']);
     } finally {
       setBusy(false);
     }

@@ -8,6 +8,8 @@ services:
     environment:
       # Names and addresses the browser uses, for the service's own certificate.
       STRATAPROX_NAMES: ''
+      # deploy = may also set up new servers; only in a staging network.
+      STRATAPROX_MODE: read
     volumes:
       - data:/data
     read_only: true
