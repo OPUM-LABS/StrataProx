@@ -1,0 +1,294 @@
+{
+  "app": "strataprox",
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-20T00:00:00.000Z",
+  "project": {
+    "config": {
+      "meta": {
+        "name": "Test lab with Ceph",
+        "pveVersion": 9,
+        "mode": "new",
+        "createdAt": "2026-01-01T00:00:00.000Z",
+        "updatedAt": "2026-01-01T00:00:00.000Z"
+      },
+      "cluster": {
+        "deployment": "cluster",
+        "nodeCount": 3,
+        "haRequired": true,
+        "qdevice": "none",
+        "qdeviceAddress": "",
+        "qdeviceDualUplink": true,
+        "qdeviceUplink": null,
+        "clusterName": "lab",
+        "compute": {
+          "coresPerSocket": 0,
+          "socketsPerNode": 1,
+          "ramPerNodeGb": 0,
+          "plannedVcpu": 0,
+          "plannedRamGb": 0
+        }
+      },
+      "network": {
+        "nicGroups": [
+          {
+            "count": 3,
+            "speed": "10G"
+          }
+        ],
+        "switch": {
+          "vlan8021q": true,
+          "lacp8023ad": false,
+          "redundantSwitches": false,
+          "portsPerSwitch": 0
+        },
+        "stack": "sdn",
+        "sdn": {
+          "zoneType": "vlan",
+          "zoneId": "main",
+          "vnets": [
+            {
+              "id": "vnet100",
+              "alias": "VMs",
+              "tag": 100,
+              "subnet": "10.10.100.0/24",
+              "gateway": "",
+              "snat": false
+            }
+          ],
+          "evpnAsn": 65000,
+          "evpnVrfVni": 10000,
+          "corePeers": [],
+          "coreAsn": 65001
+        },
+        "oob": {
+          "placement": "separate",
+          "subnet": "10.10.99.0/24",
+          "vlan": 99
+        },
+        "jumboFramesStorage": true,
+        "naming": {
+          "pattern": "",
+          "start": 1,
+          "own": {},
+          "types": {
+            "pve": "pve",
+            "pbs": "pbs",
+            "veeam": "veeam",
+            "nas": "nas",
+            "san": "san",
+            "sw": "sw",
+            "qdevice": "qdev"
+          }
+        },
+        "addressing": {
+          "gateway": "172.30.90.1",
+          "dnsServer": "9.9.9.9",
+          "domain": "lab.internal",
+          "nodeNamePrefix": "lab",
+          "firstHostId": 11,
+          "vlans": {
+            "management": {
+              "id": null,
+              "subnet": "172.30.90.0/24"
+            },
+            "corosync0": {
+              "id": null,
+              "subnet": "172.30.91.0/24"
+            },
+            "corosync1": {
+              "id": 12,
+              "subnet": "172.30.94.0/24"
+            },
+            "storage": {
+              "id": null,
+              "subnet": "172.30.92.0/24"
+            },
+            "cephPublic": {
+              "id": null,
+              "subnet": "172.30.92.0/24"
+            },
+            "cephCluster": {
+              "id": 93,
+              "subnet": "172.30.93.0/24"
+            },
+            "migration": {
+              "id": 96,
+              "subnet": "172.30.96.0/24"
+            },
+            "backup": {
+              "id": 97,
+              "subnet": "172.30.97.0/24"
+            },
+            "vm": {
+              "id": 100,
+              "subnet": "172.30.95.0/24"
+            }
+          }
+        },
+        "portLayout": [
+          {
+            "ports": ["0.0"],
+            "roles": ["management", "frontend"]
+          },
+          {
+            "ports": ["0.1"],
+            "roles": ["corosync"]
+          },
+          {
+            "ports": ["0.2"],
+            "roles": ["storage", "cephCluster"]
+          }
+        ]
+      },
+      "storage": {
+        "primary": "ceph",
+        "sharedBlockProtocol": "iscsi",
+        "sanPortSpeed": "32G",
+        "sanMirror": {
+          "mode": "single",
+          "vendor": "other",
+          "witness": true
+        },
+        "multipathPaths": 2,
+        "sharedFileProtocol": "nfs",
+        "bootDisk": "zfs-mirror",
+        "dedicatedStorageNetwork": true,
+        "sharedDualUplink": true,
+        "sharedUplink": null,
+        "sharedAddresses": [],
+        "storageTopology": "switched",
+        "meshMode": "frr-openfabric",
+        "ceph": {
+          "osdsPerNode": 2,
+          "osdSizeTb": 0.1,
+          "media": "ssd",
+          "replicas": 3,
+          "plannedDataTb": 0
+        },
+        "zfs": {
+          "place": "own",
+          "disksPerNode": 2,
+          "diskSizeTb": 0.1,
+          "media": "ssd",
+          "layout": "mirror",
+          "systemDiskTb": 0
+        },
+        "local": {
+          "type": "lvm-thin",
+          "place": "system",
+          "sizeTb": 0
+        },
+        "sharedCapacityTb": 0,
+        "plannedDataTb": 0,
+        "extra": []
+      },
+      "backup": {
+        "solution": "none",
+        "pbsPlacement": "dedicated",
+        "pbsAddress": "",
+        "offsiteCopy": true,
+        "dualUplink": true,
+        "uplink": null,
+        "schedule": "21:00",
+        "retention": {
+          "last": 0,
+          "daily": 14,
+          "weekly": 4,
+          "monthly": 6,
+          "yearly": 1
+        },
+        "encrypt": true,
+        "dataTb": 0,
+        "changeRatePct": 2,
+        "pbsDiskTb": 0,
+        "repository": "no-subscription",
+        "subscription": "community",
+        "pbsSubscription": "none",
+        "features": {
+          "gpuPassthrough": false,
+          "nestedVirt": false,
+          "vlanAwareBridges": true
+        }
+      },
+      "install": {
+        "done": false,
+        "method": "auto",
+        "keyboard": "en-us",
+        "country": "us",
+        "timezone": "UTC",
+        "mailto": ""
+      },
+      "operations": {
+        "updateEvery": "month",
+        "restoreTestEvery": "quarter"
+      },
+      "security": {
+        "admins": ["alice"],
+        "realm": "pve",
+        "adminSources": [],
+        "sshKeysOnly": false,
+        "syslogServer": "",
+        "certificate": "self-signed",
+        "osdEncryption": false
+      },
+      "notifications": {
+        "channel": "smtp",
+        "mailto": "",
+        "updates": true
+      },
+      "rooms": {
+        "names": ["", "", "", ""],
+        "servers": [],
+        "switches": ["a", "a"],
+        "storage": "a",
+        "backup": "a",
+        "qdevice": "c",
+        "oob": "a",
+        "offsite": "external"
+      },
+      "report": {
+        "level": "overview",
+        "language": null,
+        "customer": "",
+        "company": "",
+        "intro": "",
+        "framework": null,
+        "chapters": {}
+      },
+      "migration": {
+        "source": "none",
+        "vms": 0,
+        "link": "10G",
+        "vsan": false,
+        "windows": true
+      },
+      "power": {
+        "ups": "none",
+        "connection": "network",
+        "serverWatts": 0,
+        "otherWatts": 0,
+        "runtimeMin": 15
+      },
+      "windows": {
+        "vms": 0,
+        "channel": "volume",
+        "edition": "standard",
+        "basis": "cores",
+        "maxPerServer": 0,
+        "vcpusPerVm": 4,
+        "activation": "ad",
+        "calType": "user",
+        "cals": 0,
+        "rdsCals": 0
+      },
+      "monitoring": {
+        "system": "none",
+        "server": ""
+      }
+    },
+    "riskAcceptances": {},
+    "checklistState": {},
+    "servers": {},
+    "guests": []
+  }
+}
