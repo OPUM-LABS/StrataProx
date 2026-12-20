@@ -77,6 +77,8 @@ export interface DeployRun {
   restarting?: boolean;
   /** The server restarts after it. */
   reboot?: boolean;
+  /** A dry run that found nothing left to change. */
+  nothing?: boolean;
   at: string;
   /** null while it runs. */
   end: string | null;
@@ -155,6 +157,69 @@ export function toRead({ runs, servers }: Pick<Deployment, 'runs' | 'servers'>):
 
 /** Steps that show what they would do before they may do it. */
 export const hasDryRun = (step: DeployStep) => step === 'setup' || step === 'cluster';
+
+/** Where a server is in the order of the page. */
+export type DeployStage = 'connect' | 'setup' | 'create' | 'join' | 'services' | 'done';
+
+export interface ServerProgress {
+  stage: DeployStage;
+  /** Its turn now. */
+  next: boolean;
+  /** What it waits for when it is not its turn: every server set up, the cluster, a join. */
+  waits: null | { for: 'setup' | 'create' | 'join' | 'members'; host: string };
+}
+
+/** Has the script nothing left to do? Its last run (after `after`) says so, or ran it all. */
+function scriptDone(runs: DeployRun[], server: number, step: DeployStep, after = 0): boolean {
+  const r = runs.find((x) => x.server === server && x.step === step && x.n > after);
+  if (!r?.end || r.result !== 'ok') return false;
+  return r.apply ? !r.reboot : r.nothing === true;
+}
+
+/**
+ * Each server's place in the order: connect, the setup script until nothing is left, then the
+ * first server creates the cluster, the others join one after the other, and the first one sets
+ * up storage and services. A single server goes from its setup straight to its storage.
+ */
+export function deployProgress({ runs, servers, cluster }: Deployment): ServerProgress[] {
+  const first = servers[0]!;
+  const ready = servers.map((s) => letsIn(s, runs) && scriptDone(runs, s.index, 'setup'));
+  const allReady = ready.every(Boolean);
+  const done = (stage: DeployStage, next: boolean, waits: ServerProgress['waits'] = null) => ({
+    stage,
+    next,
+    waits: next ? null : waits,
+  });
+  const created = runs.findLast(
+    (r) => r.server === first.index && r.step === 'cluster' && r.apply && r.result === 'ok',
+  );
+  const member = (i: number) =>
+    i === 0
+      ? cluster === '' || isMember(runs, first.index) === true
+      : isMember(runs, servers[i]!.index) === true;
+  const notJoined = servers.findIndex((_, i) => i > 0 && !member(i));
+  const joins = runs.filter((r) => r.step === 'join' && r.result === 'ok').map((r) => r.n);
+  const after = Math.max(created?.n ?? 0, ...joins);
+  return servers.map((s, i) => {
+    if (!letsIn(s, runs)) return done('connect', true);
+    if (!ready[i]) return done('setup', true);
+    if (i === 0) {
+      if (!member(0)) return done('create', allReady, { for: 'setup', host: '' });
+      if (scriptDone(runs, s.index, 'cluster', cluster ? after : 0)) return done('done', false);
+      return done('services', notJoined < 0, {
+        for: 'members',
+        host: servers[notJoined]?.hostname ?? '',
+      });
+    }
+    if (member(i)) return done('done', false);
+    if (!member(0)) return done('join', false, { for: 'create', host: first.hostname });
+    const busy = runs.some((r) => r.server === first.index && !r.end);
+    return done('join', notJoined === i && !busy, {
+      for: 'join',
+      host: servers[notJoined]?.hostname ?? first.hostname,
+    });
+  });
+}
 
 /** May the step change the server now? Only right after a dry run of it that worked. */
 export function mayApply(runs: DeployRun[], server: number, step: DeployStep): boolean {

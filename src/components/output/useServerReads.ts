@@ -38,6 +38,7 @@ export function useServerReads() {
         });
       }
     setMessages(out);
+    return out;
   };
   return { messages, load };
 }

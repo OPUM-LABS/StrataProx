@@ -20,17 +20,20 @@ import {
   stopStep,
 } from '../../lib/serviceApi.ts';
 import {
-  isMember,
+  deployProgress,
   letsIn,
   mayApply,
+  toRead,
   type DeployQuestion,
   type Deployment,
   type DeployRun,
   type DeployServer,
   type DeployStep,
+  type ServerProgress,
 } from '../../lib/serviceTypes.ts';
 import { serializeProject } from '../../model/projectFile.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
+import type { CheckLine } from '../../engine/verifyServers.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { useDeployReads } from './useDeployReads.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -215,8 +218,10 @@ function Started({
   const name = useProject((s) => s.config.meta.name);
   const pbs = useProject((s) => s.config.backup.solution.startsWith('pbs'));
   const other = name !== state.project;
-  const messages = useDeployReads(state, act, !other);
-  const first = state.servers[0]!;
+  const problems = useDeployReads(state, act, !other);
+  const progress = deployProgress(state);
+  const reading = toRead(state);
+  const anyNext = progress.some((p) => p.next);
   const block = useMemo(
     () =>
       deployScript({
@@ -252,6 +257,7 @@ function Started({
               <li key={text}>{text}</li>
             ))}
           </ol>
+          <p className="mt-2">{t.order.hint}</p>
           {pbs && <p className="mt-2">{t.order.backup}</p>}
         </details>
         {!state.open && <Banner tone="warning" title={closed} />}
@@ -261,19 +267,25 @@ function Started({
             server={s}
             first={i === 0}
             cluster={state.cluster}
-            member={isMember(state.runs, s.index)}
-            created={
-              isMember(state.runs, first.index) !== false &&
-              !state.runs.some((r) => r.server === first.index && !r.end)
-            }
+            progress={progress[i]!}
+            dim={anyNext && !progress[i]!.next}
+            reading={reading.includes(s.index)}
+            problems={problems[s.index] ?? []}
             open={state.open}
             runs={state.runs.filter((r) => r.server === s.index)}
             act={act}
           />
         ))}
-        <div aria-live="polite">{messages.length > 0 && <CheckLines lines={messages} />}</div>
+        {progress.every((p) => p.stage === 'done') && (
+          <p className="text-sm font-medium">{t.order.allDone}</p>
+        )}
         <div>
-          <Button onClick={onCheck}>{t.order.check}</Button>
+          <Button
+            variant={progress.every((p) => p.stage === 'done') ? 'primary' : undefined}
+            onClick={onCheck}
+          >
+            {t.order.check}
+          </Button>
         </div>
       </FormSection>
       <End act={act} open={state.open} disabled={busy} />
@@ -310,8 +322,10 @@ function ServerCard({
   server: s,
   first,
   cluster,
-  member,
-  created,
+  progress: p,
+  dim,
+  reading: toBeRead,
+  problems,
   open,
   runs,
   act,
@@ -320,10 +334,13 @@ function ServerCard({
   first: boolean;
   /** Name of the planned cluster; '' for a single server. */
   cluster: string;
-  /** It is in the cluster; null when not known. */
-  member: boolean | null;
-  /** The first server has the cluster the others join, and is not at work. */
-  created: boolean;
+  progress: ServerProgress;
+  /** Another server's turn: shown faded, still usable. */
+  dim: boolean;
+  /** A script changed it, and the read that follows has not started yet. */
+  reading: boolean;
+  /** What went wrong when its last read was put into the plan. */
+  problems: CheckLine[];
   open: boolean;
   /** Newest first. */
   runs: DeployRun[];
@@ -340,6 +357,27 @@ function ServerCard({
   const read = runs.find((r) => r.step === 'read');
   const running = last !== undefined && !last.end;
   const connected = letsIn(s, runs);
+  // The button that started it spins until the read after it has finished too.
+  const readRunning = running && last.step === 'read';
+  const afterScript =
+    shown?.apply && shown.end && (toBeRead || (readRunning && last.n > shown.n)) ? shown : null;
+  const active = afterScript ?? (running ? last : null);
+  const spins = (id: DeployStep, apply: boolean) =>
+    active?.step === id && (active.apply ?? false) === apply;
+  const order = t.order;
+  const nextStep: DeployStep | null =
+    p.stage === 'setup'
+      ? 'setup'
+      : p.stage === 'create' || p.stage === 'services'
+        ? 'cluster'
+        : p.stage === 'join'
+          ? 'join'
+          : null;
+  const status = p.waits
+    ? p.waits.for === 'setup' || p.waits.for === 'members'
+      ? order.waits[p.waits.for]
+      : order.waits[p.waits.for](p.waits.host)
+    : order.next[p.stage === 'services' && !cluster ? 'storage' : p.stage];
   const start = (id: DeployStep, apply = false) =>
     runStep(s.index, id, projectNow(), locale, apply);
   // Connecting ends with the check, which shows whether the server takes the key.
@@ -351,8 +389,10 @@ function ServerCard({
       else setFound(now);
     }).finally(() => setScanning(false));
   };
-  const step = (id: DeployStep, label: string): ReactNode => (
+  const step = (id: DeployStep, label: string, primary = false): ReactNode => (
     <Button
+      variant={primary ? 'primary' : undefined}
+      busy={spins(id, false)}
       disabled={!open || running}
       icon={<Play className="h-4 w-4" aria-hidden />}
       onClick={() => void act(() => start(id))}
@@ -363,10 +403,11 @@ function ServerCard({
   /** The dry run, and next to it the real one once the dry run has worked. */
   const script = (id: 'setup' | 'cluster', label: string, applyLabel: string) => (
     <>
-      {step(id, label)}
-      {mayApply(runs, s.index, id) && (
+      {step(id, label, p.next && !active && nextStep === id && !mayApply(runs, s.index, id))}
+      {(mayApply(runs, s.index, id) || spins(id, true)) && (
         <Button
           variant={last?.step === id ? 'primary' : undefined}
+          busy={spins(id, true)}
           disabled={!open || running}
           onClick={() =>
             window.confirm(t.servers.confirm(applyLabel, s.hostname)) &&
@@ -379,8 +420,11 @@ function ServerCard({
     </>
   );
   const names = t.servers.apply;
+  const services = p.stage === 'services' || p.stage === 'done';
   return (
-    <article className="flex flex-col gap-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
+    <article
+      className={`flex flex-col gap-3 rounded-lg border p-4 transition-opacity ${p.next ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !running && !afterScript ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h3 className="font-mono text-sm font-semibold">
@@ -393,9 +437,16 @@ function ServerCard({
                 ? t.servers.noAccess(s.fingerprint)
                 : t.servers.notConnected}
           </p>
+          <p
+            className={`mt-1 text-sm ${p.next ? 'font-medium text-accent-700 dark:text-accent-400' : muted}`}
+          >
+            {status}
+          </p>
         </div>
         {!connected && (
           <Button
+            variant={p.next ? 'primary' : undefined}
+            busy={scanning || (running && last.step === 'check')}
             disabled={!open || scanning || running || found !== null}
             icon={<Plug className="h-4 w-4" aria-hidden />}
             onClick={scan}
@@ -436,21 +487,27 @@ function ServerCard({
               {first &&
                 script(
                   'cluster',
-                  cluster ? t.servers.cluster : t.servers.storage,
-                  cluster ? names.cluster : names.storage,
+                  !cluster ? t.servers.storage : services ? t.servers.services : t.servers.create,
+                  !cluster ? names.storage : services ? names.services : names.create,
                 )}
               {!first && cluster && (
                 <Button
-                  disabled={!open || running || member === true || !created}
+                  variant={p.next ? 'primary' : undefined}
+                  busy={spins('join', true)}
+                  disabled={!open || running || p.stage !== 'join' || !p.next}
                   onClick={() =>
                     window.confirm(t.servers.confirmJoin(s.hostname, cluster)) &&
                     void act(() => start('join', true))
                   }
                 >
-                  {member ? t.servers.joined : t.servers.join}
+                  {p.stage === 'done' ? t.servers.joined : t.servers.join}
                 </Button>
               )}
-              <Button disabled={!open || running} onClick={() => void act(() => start('read'))}>
+              <Button
+                busy={spins('read', false)}
+                disabled={!open || running}
+                onClick={() => void act(() => start('read'))}
+              >
                 {t.servers.read}
               </Button>
             </>
@@ -479,6 +536,11 @@ function ServerCard({
         />
       )}
       {read && (read.n > (shown?.n ?? 0) || !read.end) && <Run key={read.n} run={read} />}
+      {problems.length > 0 && (
+        <div aria-live="polite">
+          <CheckLines lines={problems} />
+        </div>
+      )}
       {shown && <Run key={shown.n} run={shown} />}
     </article>
   );

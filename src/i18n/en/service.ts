@@ -112,12 +112,29 @@ export const service = {
     order: {
       title: 'The order',
       cluster: [
-        'On every server: dry run of the setup script, then run it. After a restart, do both again until nothing is left to change.',
-        'On the first server: dry run of the cluster script, then run it. It creates the cluster and stops there.',
-        'Let the other servers join, one after the other.',
-        'On the first server: the cluster script once more, dry run first. It sets up storage, backup and security.',
+        'Every server: the setup script, first as a dry run. After a restart, again until nothing is left to change.',
+        'The first server creates the cluster.',
+        'The other servers join, one after the other.',
+        'The first server sets up storage and services: storage, backup and security.',
         'Compare the result with the plan. The page reads the servers by itself after every script.',
       ],
+      hint: 'Each server shows what comes next. Servers whose turn it is not are dimmed.',
+      allDone: 'Every server is done. Compare the result with the plan.',
+      next: {
+        connect: 'Next: connect it',
+        setup: 'Next: the setup script, until nothing is left to change',
+        create: 'Next: create the cluster',
+        join: 'Next: join the cluster',
+        services: 'Next: storage and services',
+        storage: 'Next: the storage',
+        done: 'Done',
+      },
+      waits: {
+        setup: 'Waits until every server is set up',
+        create: (host: string) => `Waits until ${host} has created the cluster`,
+        join: (host: string) => `Waits until ${host} has joined`,
+        members: 'Waits until every server has joined',
+      },
       single: [
         'Dry run of the setup script, then run it. After a restart, do both again until nothing is left to change.',
         'Dry run of the storage script, then run it.',
@@ -129,7 +146,8 @@ export const service = {
     servers: {
       apply: {
         setup: 'Run the setup script',
-        cluster: 'Run the cluster script',
+        create: 'Create the cluster',
+        services: 'Set up storage and services',
         storage: 'Run the storage script',
       },
       join: 'Join the cluster',
@@ -149,7 +167,8 @@ export const service = {
       again: 'Connect again',
       check: 'Check the server',
       setup: 'Dry run: setup script',
-      cluster: 'Dry run: cluster script',
+      create: 'Dry run: create the cluster',
+      services: 'Dry run: storage and services',
       storage: 'Dry run: storage script',
       stop: 'Stop',
     },

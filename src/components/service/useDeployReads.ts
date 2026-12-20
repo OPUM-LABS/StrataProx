@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { CheckLine } from '../../engine/verifyServers.ts';
 import { useLocale } from '../../i18n/index.ts';
 import { runOutput, runStep } from '../../lib/serviceApi.ts';
 import { toRead, type Deployment } from '../../lib/serviceTypes.ts';
@@ -8,7 +9,7 @@ import { useServerReads } from '../output/useServerReads.ts';
 
 /**
  * Reads a server by itself after every script that changed it, and puts each finished read
- * into the plan; returns what that found. `active`: the project the deployment is for is open.
+ * into the plan; returns, per server, what went wrong there. `active`: the project the deployment is for is open.
  */
 export function useDeployReads(
   state: Deployment,
@@ -16,7 +17,8 @@ export function useDeployReads(
   active: boolean,
 ) {
   const locale = useLocale();
-  const { messages, load } = useServerReads();
+  const { load } = useServerReads();
+  const [problems, setProblems] = useState<Record<number, CheckLine[]>>({});
   const loaded = useRef(new Set<number>());
   /** Finished before this page was opened: loaded only when the plan has nothing newer. */
   const before = useRef(state.runs[0]?.n ?? 0);
@@ -30,14 +32,16 @@ export function useDeployReads(
       loaded.current.add(r.n);
       const known = projectStore.getState().servers[String(s.index)]?.collectedAt;
       if (r.n <= before.current && known && Date.parse(known) >= Date.parse(r.at)) return [];
-      return [{ source: s.hostname, n: r.n }];
+      return [{ index: s.index, source: s.hostname, n: r.n }];
     });
     if (fresh.length > 0)
       void act(async () => {
         const text = async (n: number) => new TextDecoder().decode(await runOutput(n, 0));
-        load(
-          await Promise.all(fresh.map(async ({ source, n }) => ({ source, text: await text(n) }))),
-        );
+        const read = await Promise.all(fresh.map(async (f) => ({ ...f, text: await text(f.n) })));
+        const found: Record<number, CheckLine[]> = {};
+        for (const { index, source, text } of read)
+          found[index] = load([{ source, text }]).filter((l) => l.state !== 'pass');
+        setProblems((old) => ({ ...old, ...found }));
       });
   }, [state, active, act, load]);
 
@@ -55,5 +59,5 @@ export function useDeployReads(
     void act(() => Promise.all(due.map((i) => runStep(i, 'read', project, locale, false))));
   }, [state, active, act, locale]);
 
-  return messages;
+  return problems;
 }

@@ -19,6 +19,7 @@ import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
 import { checkPeers } from '../src/engine/verifyServers.ts';
 import { renderSetupScript } from '../src/engine/setupScript.ts';
+import { MESSAGES } from '../src/i18n/messages.ts';
 import type { Locale } from '../src/i18n/types.ts';
 import {
   DEPLOY_STEPS,
@@ -351,9 +352,19 @@ export class Deployments {
           (known === 'join' ? await this.refresh(first, signal) : null);
         if (old) return old;
       }
-      return apply
-        ? this.apply(server, run, script, signal)
-        : this.show(server, run, script, signal, known === 'read' ? peersIn(project) : '');
+      if (apply) return this.apply(server, run, script, signal);
+      const r = await this.show(
+        server,
+        run,
+        script,
+        signal,
+        known === 'read' ? peersIn(project) : '',
+      );
+      if (hasDryRun(known) && r?.code === 0) {
+        const nothing = MESSAGES[locale].engine.script.msg.nothingChanged;
+        run.nothing = this.output(run.n, 0).toString('utf8').split('\n').includes(nothing);
+      }
+      return r;
     });
   }
 

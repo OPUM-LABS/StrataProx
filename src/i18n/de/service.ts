@@ -116,12 +116,29 @@ export const service: Translation<typeof en> = {
     order: {
       title: 'Die Reihenfolge',
       cluster: [
-        'Auf jedem Server: Probelauf des Setup-Skripts, dann ausführen. Nach einem Neustart beides wiederholen, bis nichts mehr zu ändern ist.',
-        'Auf dem ersten Server: Probelauf des Cluster-Skripts, dann ausführen. Es erstellt den Cluster und hält dort an.',
-        'Die anderen Server nacheinander beitreten lassen.',
-        'Auf dem ersten Server: nochmals das Cluster-Skript, zuerst als Probelauf. Es richtet Speicher, Backup und Sicherheit ein.',
+        'Jeder Server: das Setup-Skript, zuerst als Probelauf. Nach einem Neustart erneut, bis nichts mehr zu ändern ist.',
+        'Der erste Server erstellt den Cluster.',
+        'Die anderen Server treten nacheinander bei.',
+        'Der erste Server richtet Speicher und Dienste ein: Speicher, Backup und Sicherheit.',
         'Das Ergebnis mit dem Plan vergleichen. Die Seite liest die Server nach jedem Skript selbst aus.',
       ],
+      hint: 'Bei jedem Server steht, was als Nächstes kommt. Server, die nicht an der Reihe sind, sind abgeblendet.',
+      allDone: 'Jeder Server ist fertig. Vergleiche das Ergebnis mit dem Plan.',
+      next: {
+        connect: 'Als Nächstes: verbinden',
+        setup: 'Als Nächstes: das Setup-Skript, bis nichts mehr zu ändern ist',
+        create: 'Als Nächstes: den Cluster erstellen',
+        join: 'Als Nächstes: dem Cluster beitreten',
+        services: 'Als Nächstes: Speicher und Dienste',
+        storage: 'Als Nächstes: der Speicher',
+        done: 'Fertig',
+      },
+      waits: {
+        setup: 'Wartet, bis jeder Server eingerichtet ist',
+        create: (host) => `Wartet, bis ${host} den Cluster erstellt hat`,
+        join: (host) => `Wartet, bis ${host} beigetreten ist`,
+        members: 'Wartet, bis jeder Server beigetreten ist',
+      },
       single: [
         'Probelauf des Setup-Skripts, dann ausführen. Nach einem Neustart beides wiederholen, bis nichts mehr zu ändern ist.',
         'Probelauf des Speicher-Skripts, dann ausführen.',
@@ -133,7 +150,8 @@ export const service: Translation<typeof en> = {
     servers: {
       apply: {
         setup: 'Setup-Skript ausführen',
-        cluster: 'Cluster-Skript ausführen',
+        create: 'Cluster erstellen',
+        services: 'Speicher und Dienste einrichten',
         storage: 'Speicher-Skript ausführen',
       },
       join: 'Dem Cluster beitreten',
@@ -153,7 +171,8 @@ export const service: Translation<typeof en> = {
       again: 'Neu verbinden',
       check: 'Server prüfen',
       setup: 'Probelauf: Setup-Skript',
-      cluster: 'Probelauf: Cluster-Skript',
+      create: 'Probelauf: Cluster erstellen',
+      services: 'Probelauf: Speicher und Dienste',
       storage: 'Probelauf: Speicher-Skript',
       stop: 'Stoppen',
     },

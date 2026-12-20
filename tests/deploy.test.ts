@@ -13,6 +13,7 @@ import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
 import { readerScript } from '../src/engine/readerScript.ts';
 import { renderSetupScript } from '../src/engine/setupScript.ts';
 import {
+  deployProgress,
   isMember,
   letsIn,
   toRead,
@@ -91,6 +92,84 @@ describe('which servers to read after a change', () => {
     expect(due([2, 'read', 'unreachable'], [2, 'setup', 'ok'])).toEqual([]);
     expect(due([1, 'cluster', 'ok'], [3, 'check', 'ok'], [2, 'join', 'ok'])).toEqual([1, 2]);
     expect(due([2, 'read', null], [1, 'cluster', 'ok'], [2, 'join', 'ok'])).toEqual([1]);
+  });
+});
+
+describe('the order of the page', () => {
+  const servers = [1, 2, 3].map((index) => ({
+    ...{ index, hostname: `pve${index}`, address: 'x', fingerprint: 'SHA256:x' },
+  }));
+  /** Oldest first, as [server, step, apply, extra]; each ends well. */
+  const progress = (
+    cluster: string,
+    ...list: [number, DeployStep, boolean, Partial<DeployRun>?][]
+  ) =>
+    deployProgress({
+      ...{ project: 'p', cluster, createdAt: 'x', publicKey: 'k', open: true },
+      servers: cluster ? servers : servers.slice(0, 1),
+      runs: list
+        .map(([server, step, apply, extra], i): DeployRun => ({
+          ...{ n: i + 1, server, step, apply, at: 'x', end: 'x', result: 'ok' },
+          ...{ refused: null, detail: '', ...extra },
+        }))
+        .reverse(),
+    }).map(
+      (p) => `${p.stage}${p.next ? '!' : ''}${p.waits ? ` ${p.waits.for} ${p.waits.host}` : ''}`,
+    );
+  const connected = [1, 2, 3].map((i): [number, DeployStep, boolean] => [i, 'check', false]);
+  const set = (i: number): [number, DeployStep, boolean, Partial<DeployRun>][] => [
+    [i, 'setup', false, {}],
+    [i, 'setup', true, { reboot: true }],
+    [i, 'setup', false, { nothing: true }],
+  ];
+
+  it('sets up every server, then creates the cluster, joins one after the other, then the services', () => {
+    expect(progress('c')).toEqual(['connect!', 'connect!', 'connect!']);
+    // A restart means another round; a dry run that finds nothing ends it.
+    expect(progress('c', ...connected, ...set(1).slice(0, 2), ...set(2))).toEqual([
+      'setup!',
+      'join create pve1',
+      'setup!',
+    ]);
+    const ready = [...connected, ...set(1), ...set(2), ...set(3)];
+    expect(progress('c', ...ready)).toEqual(['create!', 'join create pve1', 'join create pve1']);
+    const created: [number, DeployStep, boolean][] = [
+      [1, 'cluster', false],
+      [1, 'cluster', true],
+    ];
+    expect(progress('c', ...ready, ...created)).toEqual([
+      'services members pve2',
+      'join!',
+      'join join pve2',
+    ]);
+    const joined: [number, DeployStep, boolean, Partial<DeployRun>?][] = [
+      ...ready,
+      ...created,
+      [2, 'join', true],
+      [3, 'join', true],
+    ];
+    expect(progress('c', ...joined)).toEqual(['services!', 'done', 'done']);
+    // The run that created the cluster does not count for the services.
+    expect(progress('c', ...joined, [1, 'cluster', false], [1, 'cluster', true])).toEqual([
+      'done',
+      'done',
+      'done',
+    ]);
+  });
+
+  it('takes a single server from its setup to its storage', () => {
+    expect(progress('', [1, 'check', false], [1, 'setup', true])).toEqual(['services!']);
+    expect(progress('', [1, 'check', false], [1, 'setup', true], [1, 'cluster', false])).toEqual([
+      'services!',
+    ]);
+    expect(
+      progress(
+        '',
+        [1, 'check', false],
+        [1, 'setup', true],
+        [1, 'cluster', false, { nothing: true }],
+      ),
+    ).toEqual(['done']);
   });
 });
 
@@ -258,6 +337,9 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     expect(offered.code).toContain('APPLY=0');
     expect(dry.output).toMatch(/== .+ ==/);
     expect(['ok', 'failed']).toContain(dry.result);
+    // The page goes by it to tell whether the setup is done.
+    if (dry.result === 'ok')
+      expect(dry.nothing).toBe(dry.output.split('\n').includes('Nothing needed to change.'));
     expect(ssh.file(KEYS)).toBe(before);
     // Output can be asked for from where the last answer ended.
     expect(d.output(dry.n, 5).toString('utf8')).toBe(
