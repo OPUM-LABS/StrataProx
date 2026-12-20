@@ -114,6 +114,7 @@ export const service: Translation<typeof en> = {
       text: 'Jeder Schritt prüft zuerst auf dem Server selbst, dass dieser weiterhin keine Gäste hat und in keinem anderen Cluster ist.',
       notConnected: 'Nicht verbunden',
       connected: (fingerprint) => `Verbunden, ${fingerprint}`,
+      noAccess: (fingerprint) => `Nicht verbunden, Fingerabdruck bestätigt: ${fingerprint}`,
       connect: 'Verbinden',
       again: 'Neu verbinden',
       check: 'Server prüfen',
@@ -137,7 +138,8 @@ export const service: Translation<typeof en> = {
       refused: 'Vom Server abgelehnt',
       hostKey:
         'Der Server hat einen anderen Host-Schlüssel als den bestätigten. Wurde er neu installiert, dort den Block ausführen und neu verbinden; sonst sitzt vielleicht jemand dazwischen.',
-      denied: 'Der Server nimmt den Schlüssel nicht an. Dort den Block aus Schritt 1 ausführen.',
+      denied:
+        'Der Server nimmt den Schlüssel nicht an. Dort den Block aus Schritt 1 ausführen. Er muss mit dem Fingerabdruck enden und nicht mit „The deploy key was NOT installed“. Danach neu verbinden.',
       unreachable: 'Keine Verbindung',
       failed: 'Mit einem Fehler beendet',
       data: 'Mit einem Fehler beendet',

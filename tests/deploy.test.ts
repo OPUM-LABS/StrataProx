@@ -10,7 +10,7 @@ import { deployScript } from '../src/engine/deployScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes } from '../src/engine/networkRenderer.ts';
 import { renderSetupScript } from '../src/engine/setupScript.ts';
-import type { DeployStep } from '../src/lib/serviceTypes.ts';
+import { letsIn, type DeployRun, type DeployStep } from '../src/lib/serviceTypes.ts';
 import { serializeProject } from '../src/model/projectFile.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { SSHD, SshServer } from './sshServer.ts';
@@ -20,6 +20,27 @@ const PORT = 40_000 + (process.pid % 20_000);
 const KEYS = 'root/.ssh/authorized_keys';
 const DIR = 'usr/local/lib/strataprox-deploy';
 const OTHER = 'ssh-ed25519 AAAAC3NzaOther someone@else';
+
+describe('whether a server lets the key in', () => {
+  const server = { index: 1, hostname: 'pve1', address: '192.0.2.1', fingerprint: 'SHA256:x' };
+  const runs = (...results: DeployRun['result'][]) =>
+    results.map((result, i): DeployRun => ({
+      ...{ n: results.length - i, server: 1, step: 'check', at: 'x', refused: null, detail: '' },
+      ...{ end: result && 'x', result },
+    }));
+
+  it('goes by the latest run that shows it', () => {
+    expect(letsIn(server, [])).toBe(false);
+    expect(letsIn(server, runs(null))).toBe(false);
+    expect(letsIn(server, runs('unreachable'))).toBe(false);
+    expect(letsIn(server, runs('denied', 'ok'))).toBe(false);
+    expect(letsIn(server, runs('hostKey', 'ok'))).toBe(false);
+    expect(letsIn(server, runs('refused', 'denied'))).toBe(true);
+    expect(letsIn(server, runs(null, 'unreachable', 'stopped', 'ok', 'denied'))).toBe(true);
+    expect(letsIn({ ...server, index: 2 }, runs('ok'))).toBe(false);
+    expect(letsIn({ ...server, fingerprint: null }, runs('ok'))).toBe(false);
+  });
+});
 
 describe('the deploy key', () => {
   it('opens only with its passphrase', async () => {
@@ -273,6 +294,18 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     writeFileSync(join(ssh.root, 'etc/ssh/ssh_host_ed25519_key'), old, { mode: 0o600 });
     await start();
     expect(await run('check')).toMatchObject({ result: 'ok' });
+  });
+
+  it('is connected again once the block has put the key back', async () => {
+    const connected = () => letsIn(d.state()!.servers[0]!, d.state()!.runs);
+    const keys = ssh.file(KEYS);
+    expect(connected()).toBe(true);
+    writeFileSync(join(ssh.root, KEYS), `${OTHER}\n`);
+    expect(await run('setup')).toMatchObject({ result: 'denied' });
+    expect(connected()).toBe(false);
+    writeFileSync(join(ssh.root, KEYS), keys);
+    expect(await run('check')).toMatchObject({ result: 'ok' });
+    expect(connected()).toBe(true);
   });
 
   it('keeps the deployment when the key cannot be removed, then removes it', async () => {

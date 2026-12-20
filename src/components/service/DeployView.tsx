@@ -18,7 +18,13 @@ import {
   startDeployment,
   stopStep,
 } from '../../lib/serviceApi.ts';
-import type { Deployment, DeployRun, DeployServer, DeployStep } from '../../lib/serviceTypes.ts';
+import {
+  letsIn,
+  type Deployment,
+  type DeployRun,
+  type DeployServer,
+  type DeployStep,
+} from '../../lib/serviceTypes.ts';
 import { serializeProject } from '../../model/projectFile.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -189,6 +195,7 @@ function Start({ act }: { act: Act }) {
 
 function Started({ state, act, busy }: { state: Deployment; act: Act; busy: boolean }) {
   const t = useT().service.deploy;
+  const { closed } = useT().service.failures;
   const name = useProject((s) => s.config.meta.name);
   const block = useMemo(
     () =>
@@ -218,6 +225,7 @@ function Started({ state, act, busy }: { state: Deployment; act: Act; busy: bool
           )
         }
       >
+        {!state.open && <Banner tone="warning" title={closed} />}
         {state.servers.map((s, i) => (
           <ServerCard
             key={s.index}
@@ -283,18 +291,22 @@ function ServerCard({
   const [scanning, setScanning] = useState(false);
   const last = runs[0];
   const running = last !== undefined && !last.end;
-  const canConnect = !s.fingerprint || last?.result === 'hostKey';
+  const connected = letsIn(s, runs);
+  const start = (id: DeployStep) => runStep(s.index, id, projectNow(), locale);
+  // Connecting ends with the check, which shows whether the server takes the key.
   const scan = () => {
     setScanning(true);
-    void act(async () => setFound(await scanDeployServer(s.index))).finally(() =>
-      setScanning(false),
-    );
+    void act(async () => {
+      const now = await scanDeployServer(s.index);
+      if (now.fingerprint === s.fingerprint) await start('check');
+      else setFound(now);
+    }).finally(() => setScanning(false));
   };
   const step = (id: DeployStep, label: string): ReactNode => (
     <Button
       disabled={!open || running}
       icon={<Play className="h-4 w-4" aria-hidden />}
-      onClick={() => void act(() => runStep(s.index, id, projectNow(), locale))}
+      onClick={() => void act(() => start(id))}
     >
       {label}
     </Button>
@@ -307,12 +319,16 @@ function ServerCard({
             {s.hostname} · {s.address}
           </h3>
           <p className="text-xs break-all text-slate-600 dark:text-slate-400">
-            {s.fingerprint ? t.servers.connected(s.fingerprint) : t.servers.notConnected}
+            {connected
+              ? t.servers.connected(s.fingerprint!)
+              : s.fingerprint
+                ? t.servers.noAccess(s.fingerprint)
+                : t.servers.notConnected}
           </p>
         </div>
-        {canConnect && (
+        {!connected && (
           <Button
-            disabled={scanning}
+            disabled={!open || scanning || running || found !== null}
             icon={<Plug className="h-4 w-4" aria-hidden />}
             onClick={scan}
           >
@@ -332,6 +348,7 @@ function ServerCard({
                   void act(async () => {
                     await connectDeployServer(s.index, found.hostKey);
                     setFound(null);
+                    await start('check');
                   })
                 }
               >
@@ -342,11 +359,15 @@ function ServerCard({
           </>
         )}
       </div>
-      {s.fingerprint && (
+      {(connected || running) && (
         <div className="flex flex-wrap gap-2">
-          {step('check', t.servers.check)}
-          {step('setup', t.servers.setup)}
-          {first && step('cluster', cluster ? t.servers.cluster : t.servers.storage)}
+          {connected && (
+            <>
+              {step('check', t.servers.check)}
+              {step('setup', t.servers.setup)}
+              {first && step('cluster', cluster ? t.servers.cluster : t.servers.storage)}
+            </>
+          )}
           {running && (
             <Button
               variant="danger"

@@ -84,7 +84,8 @@ deployment plan then offers “Set up servers”. So far it only does the dry ru
 1. “Start” makes a key for this deployment and stores it encrypted with your passphrase.
 2. Run the block in a root shell of every new server. It installs the key only if the server has no
    guests, is in no cluster and has no storage besides the installer's.
-3. Connect each server after comparing the fingerprint, then start the dry runs.
+3. Connect each server after comparing the fingerprint. The service then checks that the server
+   takes the key; if not, run the block there and connect again. Then start the dry runs.
 4. “End the deployment” removes the key from the servers and deletes it.
 
 - The script bound to the key checks before every step that the server has no guests, is in no other

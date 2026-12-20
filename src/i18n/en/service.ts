@@ -110,6 +110,7 @@ export const service = {
       text: 'Every step first checks on the server itself that it still has no guests and is in no other cluster.',
       notConnected: 'Not connected',
       connected: (fingerprint: string) => `Connected, ${fingerprint}`,
+      noAccess: (fingerprint: string) => `Not connected, fingerprint confirmed: ${fingerprint}`,
       connect: 'Connect',
       again: 'Connect again',
       check: 'Check the server',
@@ -133,7 +134,8 @@ export const service = {
       refused: 'Refused by the server',
       hostKey:
         'The server has another host key than the one you confirmed. If it was installed again, run the block there and connect it again; otherwise someone may be in between.',
-      denied: 'The server does not accept the key. Run the block of step 1 there.',
+      denied:
+        'The server does not accept the key. Run the block of step 1 there, see that it ends with the fingerprint and not with “The deploy key was NOT installed”, then connect again.',
       unreachable: 'No connection',
       failed: 'Ended with an error',
       data: 'Ended with an error',

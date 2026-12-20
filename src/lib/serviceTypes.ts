@@ -81,6 +81,22 @@ export interface Deployment {
   runs: DeployRun[];
 }
 
+/**
+ * Whether the server last let the deploy key in. A confirmed host key alone does not tell: the
+ * block may have refused there, or the server was set back since. `runs` is newest first.
+ */
+export function letsIn(server: DeployServer, runs: DeployRun[]): boolean {
+  if (!server.fingerprint) return false;
+  for (const r of runs) {
+    if (r.server !== server.index || !r.end) continue;
+    if (r.result === 'denied' || r.result === 'hostKey') return false;
+    // Nothing was learnt about the key.
+    if (r.result === 'unreachable' || r.result === 'stopped') continue;
+    return true;
+  }
+  return false;
+}
+
 /** `name`, `10.0.0.1` or either with `:port`. */
 export function splitAddress(text: string): { host: string; port: number } | null {
   const m = /^([A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?)(?::(\d{1,5}))?$/.exec(text.trim());
