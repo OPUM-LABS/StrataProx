@@ -1,3 +1,4 @@
+import { ssdClasses } from './ssdWear.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { backupRoom, derive, qdeviceRoom, storageRoom, switchRoom } from '../model/derive.ts';
 import { hasCeph } from '../model/extraStorage.ts';
@@ -34,6 +35,7 @@ export type SettingArea =
 /** Differences that are work on the hardware or a new installation: named, not planned. */
 export type UnplannedSetting =
   | 'bootDisk'
+  | 'ssdClass'
   | 'osdEncryption'
   | 'oob'
   | 'pbsPlacement'
@@ -98,6 +100,10 @@ export function diffSettings(
   // With new servers the choice may be meant for them alone; they are installed with it.
   if (before.storage.bootDisk !== after.storage.bootDisk && now.nodeCount <= was.nodeCount)
     unplanned.push('bootDisk');
+  // From not known to known is no work; from one class to the other means new disks.
+  const ssd = [ssdClasses(before), ssdClasses(after)] as const;
+  if ((['data', 'boot'] as const).some((k) => ssd[0][k] && ssd[1][k] && ssd[0][k] !== ssd[1][k]))
+    unplanned.push('ssdClass');
   if (!same(before.network.oob, after.network.oob)) unplanned.push('oob');
   if (was.usesPbs && now.usesPbs && b.pbsPlacement !== a.pbsPlacement)
     unplanned.push('pbsPlacement');

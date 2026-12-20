@@ -815,6 +815,14 @@ Clusters imported before have to be imported once more.
 1. ✅ `engine/searchFields.ts` lists every setting with its label and related words; a test compares it with the `field` marks in the wizard. Both languages always match, one typing error is forgiven when nothing matches as typed.
 2. ✅ A result opens its page, unfolds the section and highlights the field. A setting the plan does not use says so and opens the choice it depends on.
 
+**v1.38: consumer SSDs** (2026-12-20): homelabs run ZFS on SSDs without power-loss protection, which makes them slow and wears them out.
+
+1. ✅ **Kind of SSDs** (`storage.dataSsd`, `storage.bootSsd`: consumer or enterprise; missing = not known). Not known says nothing, neither a gap nor a passed check. Parts list, summary and change plan follow.
+2. ✅ **Checks**: ZFS and Ceph on consumer SSDs (warnings, can be accepted), boot disks (recommendation). A single server is told about LVM-thin.
+3. ✅ **Steps**: TRIM for the whole pool (Debian's own run leaves out many SATA SSDs), `relatime`, no `sync=disabled`; the wear in the monthly disk check.
+
+Next: advice on ARC, L2ARC, SLOG and special devices; the measured wear read by the collector.
+
 ## Open ideas
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.

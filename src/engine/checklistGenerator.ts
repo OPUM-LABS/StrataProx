@@ -33,6 +33,7 @@ import { describeZfs, zpoolCreate } from './storageCapacity.ts';
 import { SDN_ZONE_LABEL, renderSdnCommands } from './sdnGenerator.ts';
 import { failoverTests } from './failoverTests.ts';
 import { firewallPlan } from './firewall.ts';
+import { consumerPools, consumerZfsPools, hasConsumerSsd, ssdClasses } from './ssdWear.ts';
 import { ACME_PLUGIN, certificateLines, osdFlags, sshLines, syslogLines } from './hardening.ts';
 import { NOTIFY_TARGET, alertAddress } from './notifications.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
@@ -248,7 +249,7 @@ const STEPS: StepDef[] = [
       planStorages(x.c).some((p) => p.kind === 'local-zfs'),
     build: (x) => ({
       title: x.t['prep.hba'].title,
-      detail: x.t['prep.hba'].detail(x.ceph),
+      detail: x.t['prep.hba'].detail(x.ceph, ssdClasses(x.c).data === 'consumer'),
     }),
   },
   {
@@ -695,12 +696,34 @@ const STEPS: StepDef[] = [
     },
   },
   {
+    id: 'storage.ssd-care',
+    phase: 'storage',
+    when: (x) => consumerPools(x.c).length > 0,
+    build: (x) => {
+      const t = x.t['storage.ssd-care'];
+      const pools = consumerPools(x.c);
+      return {
+        title: t.title,
+        detail: t.detail,
+        commands: pools
+          .flatMap((p, i) => [
+            `zfs set org.debian:periodic-trim=enable ${p}${i ? '' : `   ${t.everyNode}`}`,
+            `zpool trim ${p}${i ? '' : `   ${t.trimNow}`}`,
+            `zfs get atime,relatime ${p}${i ? '' : `   ${t.relatime}`}`,
+          ])
+          .join('\n'),
+      };
+    },
+  },
+  {
     id: 'storage.zfs-replication',
     phase: 'storage',
     when: (x) => x.c.storage.primary === 'zfs-replication' && x.d.isCluster,
     build: (x) => ({
       title: x.t['storage.zfs-replication'].title,
-      detail: x.t['storage.zfs-replication'].detail,
+      detail: consumerZfsPools(x.c)?.length
+        ? `${x.t['storage.zfs-replication'].detail} ${x.t['storage.zfs-replication'].wear}`
+        : x.t['storage.zfs-replication'].detail,
       commands: `pvesr create-local-job 100-0 ${x.nodes[1]?.hostname ?? 'pve2'} --schedule "*/15"\npvesr status`,
     }),
   },
@@ -1747,10 +1770,17 @@ const STEPS: StepDef[] = [
         x.c.storage.bootDisk === 'zfs-mirror' || x.c.storage.primary === 'zfs-replication';
       return {
         title: x.t['operate.disk-health'].title,
-        detail: x.t['operate.disk-health'].detail(zfs, x.ceph),
+        detail: hasConsumerSsd(x.c)
+          ? `${x.t['operate.disk-health'].detail(zfs, x.ceph)} ${x.t['operate.disk-health'].wear}`
+          : x.t['operate.disk-health'].detail(zfs, x.ceph),
         commands: [
           'lsblk -d -o NAME,MODEL,SERIAL,SIZE',
           'for d in $(lsblk -dno PATH -e 7,11); do echo "$d"; smartctl -H "$d" | tail -n 2; done',
+          ...(hasConsumerSsd(x.c)
+            ? [
+                `for d in $(lsblk -dno PATH -e 7,11); do echo "$d"; smartctl -A "$d" | grep -iE 'percentage used|wear|life|total_lbas_written|data units written'; done`,
+              ]
+            : []),
           ...(zfs ? ['zpool status -x'] : []),
           ...(x.ceph ? ['ceph device ls'] : []),
         ].join('\n'),

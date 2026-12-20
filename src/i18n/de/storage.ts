@@ -114,6 +114,20 @@ export const storage: Translation<typeof en> = {
     multipathHint:
       'Unabhängige Pfade über getrennte NICs/HBAs und Switches, Fabrics oder Array-Controller.',
     fileProtocol: 'Dateiprotokoll',
+    ssd: {
+      title: 'Art der SSDs',
+      description:
+        'Enterprise-SSDs haben Power-Loss-Protection (PLP): Kondensatoren, mit denen sie bei einem Stromausfall fertig schreiben. Sie steht im Datenblatt. Consumer-SSDs fehlt sie, sie werden bei vielen kleinen Schreibvorgängen langsam und nutzen sich mit ZFS und Ceph schneller ab.',
+      data: 'SSDs für die VMs',
+      boot: 'Boot-Disks',
+      options: {
+        consumer: 'Consumer',
+        enterprise: 'Enterprise (mit PLP)',
+        unknown: 'Nicht bekannt',
+      },
+      consumerHint:
+        'Der Plan prüft dann jeden Monat die Abnutzung und hat bei ZFS einen Schritt für TRIM. Eine gebrauchte Enterprise-SSD kostet oft nicht mehr als eine neue Consumer-SSD; prüfe vor dem Kauf ihre Abnutzung.',
+    },
     bootLabel: 'Proxmox-VE-Boot-Disk',
     bootMirror: 'ZFS-RAID1-Mirror',
     bootMirrorDesc: 'Zwei Disks, im Installer auswählbar. Übersteht einen Disk-Ausfall.',

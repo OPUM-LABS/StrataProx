@@ -88,8 +88,8 @@ export const checklist = {
   },
   'prep.hba': {
     title: 'Put disk controllers in HBA / IT mode',
-    detail: (ceph: boolean) =>
-      `${ceph ? 'Ceph' : 'ZFS'} needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection${ceph ? ' for OSDs' : ''}.`,
+    detail: (ceph: boolean, consumer: boolean) =>
+      `${ceph ? 'Ceph' : 'ZFS'} needs direct access to the disks — no hardware RAID volumes. Prefer enterprise SSDs/NVMe with power-loss protection${ceph ? ' for OSDs' : ''}.${consumer ? ' The consumer SSDs planned here work, with less speed and a shorter life.' : ''}`,
   },
   'prep.switches': {
     title: 'Configure switch ports',
@@ -348,10 +348,19 @@ export const checklist = {
     detail: (cluster: boolean) =>
       `Node → Disks → ZFS → Create (mirror or RAIDZ as needed). The pool and storage name must be identical on all nodes${cluster ? ' for replication to work' : ''}; add the storage once at datacenter level.`,
   },
+  'storage.ssd-care': {
+    title: 'Go easy on the consumer SSDs',
+    detail:
+      'TRIM tells the SSD which space is free, so it has to move less data. Debian’s scheduled TRIM leaves out many SATA SSDs; the first command includes the whole pool. Keep at least 20 % of the pool free, put no swap on ZFS, and leave `sync` at its default: with `sync=disabled`, a crash loses the last seconds of data.',
+    everyNode: '# on every node',
+    trimNow: '# once now; slows the disks for a while',
+    relatime: '# relatime on (or atime off): reading does not cause a write each time',
+  },
   'storage.zfs-replication': {
     title: 'Create replication jobs',
     detail:
       'For each guest, replicate to every node HA may move it to. Choose the schedule from your acceptable data-loss window (minimum every minute).',
+    wear: 'Each run also writes on the target: on consumer SSDs, replicate no more often than needed.',
   },
   'storage.iscsi': {
     title: 'Connect the iSCSI targets',
@@ -942,6 +951,7 @@ export const checklist = {
     title: 'Check the disks',
     detail: (zfs: boolean, ceph: boolean) =>
       `SMART health of every disk${zfs ? ', ZFS pools without errors' : ''}${ceph ? ', and Ceph’s view of its devices' : ''}. Replace a disk that reports errors before it fails.`,
+    wear: 'On consumer SSDs also the wear: “Percentage Used” on NVMe counts up to 100, the wear values of SATA SSDs usually count down from 100. Plan a replacement from 80 % used.',
   },
   'operate.capacity': {
     title: 'Check the room for a failed server',

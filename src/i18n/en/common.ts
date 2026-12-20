@@ -145,6 +145,7 @@ export const common = {
       vm: 'VM inside this cluster',
       remote: 'Remote / offsite',
     } satisfies Record<ProjectConfig['backup']['pbsPlacement'], string>,
+    ssdClass: { consumer: 'consumer', enterprise: 'enterprise with PLP' },
     cephMedia: { nvme: 'NVMe', ssd: 'SATA/SAS SSD', hdd: 'HDD' },
     severity: { critical: 'Critical', warning: 'Warning', info: 'Recommendation' },
   },

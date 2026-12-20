@@ -1,3 +1,4 @@
+import { asksBootSsd, asksDataSsd } from './ssdWear.ts';
 import { guestGuide } from './guestGuide.ts';
 import type { DeploymentPlan, PlanStep } from './deploymentPlan.ts';
 import { SEARCH_FIELDS } from './searchFields.ts';
@@ -178,6 +179,13 @@ function wizardSections(config: ProjectConfig): [WizardStep, string, Titles][] {
     ['network', 'addressing', (l) => MESSAGES[l].wizard.ipPlan.title],
     ['storage', 'storage', g('storage')],
     ['storage', 'boot', g('boot')],
+    ...(asksDataSsd(config) || asksBootSsd(config)
+      ? ([['storage', 'ssd', (l) => MESSAGES[l].storage.step.ssd.title]] as [
+          WizardStep,
+          string,
+          Titles,
+        ][])
+      : []),
     ['storage', 'storage-network', (l) => MESSAGES[l].storage.step.networkTitle],
     ['backup', 'backup', g('backup')],
     ...(config.backup.solution.includes('pbs')

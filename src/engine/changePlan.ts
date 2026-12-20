@@ -1729,7 +1729,7 @@ export function buildChangePlan(
       to === 'ceph'
         ? ['storage.ceph-install', 'storage.ceph-init', 'storage.ceph-osd']
         : to === 'zfs-replication'
-          ? ['storage.zfs-pools']
+          ? ['storage.zfs-pools', 'storage.ssd-care']
           : to === 'local'
             ? ['storage.local']
             : [];

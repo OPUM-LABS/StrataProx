@@ -1,3 +1,5 @@
+import { ssdClasses } from './ssdWear.ts';
+import type { SsdClass } from '../model/schema.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { configForNode } from '../model/nicNames.ts';
@@ -90,8 +92,13 @@ export function billOfMaterials(
       t.perServer([...new Set(perServer)].length === 1 ? `${perServer[0]}` : perServer.join('/')),
     );
   const { bootDisk } = config.storage;
-  if (bootDisk === 'zfs-mirror') add('boot', 'servers', 2 * n, t.bootSsd, t.bootMirror);
-  else if (bootDisk === 'single') add('boot', 'servers', n, t.bootSsd, t.bootSingle);
+  const ssd = ssdClasses(config);
+  /** The class in the name, so nobody orders the wrong kind. */
+  const classed = (item: string, c: SsdClass | undefined) =>
+    c ? `${item}, ${t.ssdClass[c]}` : item;
+  const bootSsd = classed(t.bootSsd, ssd.boot);
+  if (bootDisk === 'zfs-mirror') add('boot', 'servers', 2 * n, bootSsd, t.bootMirror);
+  else if (bootDisk === 'single') add('boot', 'servers', n, bootSsd, t.bootSingle);
   else add('boot', 'servers', n, t.bootKit, t.bootKitReason);
 
   // ---- Disks: Ceph OSDs, grouped by kind and size
@@ -111,7 +118,10 @@ export function billOfMaterials(
         `osd-${key}`,
         'disks',
         total,
-        t.osd(t.media[g.media], MESSAGES[locale].common.num(String(g.sizeTb))),
+        classed(
+          t.osd(t.media[g.media], MESSAGES[locale].common.num(String(g.sizeTb))),
+          g.media === 'hdd' ? undefined : ssd.data,
+        ),
         even ? t.osdEven(g.perNode[0]!) : t.osdServers(g.perNode.length),
       );
     }
@@ -123,7 +133,10 @@ export function billOfMaterials(
       'zfs',
       'disks',
       zfs.disksPerNode * storageNodes(config).length,
-      t.zfsDisk(t.media[zfs.media], MESSAGES[locale].common.num(String(zfs.diskSizeTb))),
+      classed(
+        t.zfsDisk(t.media[zfs.media], MESSAGES[locale].common.num(String(zfs.diskSizeTb))),
+        zfs.media === 'hdd' ? undefined : ssd.data,
+      ),
       t.osdEven(zfs.disksPerNode),
     );
   }

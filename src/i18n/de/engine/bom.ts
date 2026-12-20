@@ -21,6 +21,10 @@ export const bom: Translation<typeof en> = {
   serversSingle: 'einzelner Server',
   nicPorts: (speed) => `${speed.replace(' ', '-')}-Netzwerkport`,
   perServer: (n) => `${n} pro Server`,
+  ssdClass: {
+    consumer: 'Consumer-Klasse',
+    enterprise: 'Enterprise-Klasse mit Power-Loss-Protection',
+  },
   bootSsd: 'Boot-SSD',
   bootMirror: '2 pro Server, ZFS-Mirror',
   bootSingle: '1 pro Server, ohne Redundanz',

@@ -1,3 +1,4 @@
+import { ssdClasses } from './ssdWear.ts';
 import { serverNames } from '../model/naming.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { powerPlan } from './power.ts';
@@ -37,6 +38,7 @@ export function summaryFacts(
   const d = plan.derived;
   const storageNet = storageNetwork(config, plan);
   const { cluster, network, storage, backup } = config;
+  const ssd = ssdClasses(config);
   const bonds = plan.links.filter((l) => l.kind === 'bond');
   const vlanIds = [
     ...new Set(plan.assignments.map((a) => a.vlan).filter((id): id is number => id !== null)),
@@ -162,6 +164,19 @@ export function summaryFacts(
               ? v.bootHwRaid
               : v.bootSingle,
         ],
+        ...(ssd.data || ssd.boot
+          ? ([
+              [
+                L.ssdClass,
+                [
+                  ssd.data && v.dataSsd(labels.ssdClass[ssd.data]),
+                  ssd.boot && v.bootSsd(labels.ssdClass[ssd.boot]),
+                ]
+                  .filter(Boolean)
+                  .join(', '),
+              ],
+            ] as [string, string][])
+          : []),
       ],
     },
     {

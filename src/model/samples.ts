@@ -159,8 +159,13 @@ export const SAMPLES: Sample[] = [
       c.storage.zfs = { ...c.storage.zfs, disksPerNode: 2, media: 'nvme' };
       c.storage.plannedDataTb = 1;
       c.storage.bootDisk = 'zfs-mirror';
+      c.storage.dataSsd = 'consumer';
+      c.storage.bootSsd = 'consumer';
       c.backup.offsiteCopy = true;
       c.backup.repository = 'no-subscription';
+    },
+    {
+      'storage.consumer-zfs': 'Few writes; wear checked monthly.',
     },
   ),
   sample(

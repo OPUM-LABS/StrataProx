@@ -129,6 +129,7 @@ export const common: Translation<typeof en> = {
       vm: 'VM in diesem Cluster',
       remote: 'Entfernt / extern',
     },
+    ssdClass: { consumer: 'Consumer', enterprise: 'Enterprise mit PLP' },
     cephMedia: { nvme: 'NVMe', ssd: 'SATA/SAS-SSD', hdd: 'HDD' },
     severity: { critical: 'Kritisch', warning: 'Warnung', info: 'Empfehlung' },
   },

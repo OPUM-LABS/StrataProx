@@ -19,6 +19,10 @@ export const bom = {
   nicPorts: (speed: string) => `${speed} network port`,
   /** `3`, or `3/2/4` when the servers differ. */
   perServer: (n: string) => `${n} per server`,
+  ssdClass: {
+    consumer: 'consumer class',
+    enterprise: 'enterprise class with power-loss protection',
+  },
   bootSsd: 'Boot SSD',
   bootMirror: '2 per server, ZFS mirror',
   bootSingle: '1 per server, no redundancy',

@@ -716,6 +716,8 @@ export const change: Translation<typeof en> = {
   unplanned: {
     osdEncryption:
       'Die Verschlüsselung der Ceph-Disks: Eine OSD wird beim Anlegen verschlüsselt. Neue OSDs folgen dem Ziel; bestehende einzeln ersetzen, mit „Eine ausgefallene Disk ersetzen“, und dazwischen auf HEALTH_OK warten.',
+    ssdClass:
+      'Die Art der SSDs: Die Disks einzeln ersetzen, mit „Eine ausgefallene Disk ersetzen“, und jedes Mal warten, bis die Daten wieder vollständig sind.',
     bootDisk:
       'Die Boot-Disks der Server: Ein anderer Aufbau bedeutet, den Server neu zu installieren. Einen Server nach dem anderen, mit „Einen ausgefallenen Server ersetzen“.',
     oob: 'Das Out-of-Band-Management (wie die BMCs angeschlossen sind): Das sind Verkabelung und Einstellungen an den BMCs. Einen Server nach dem anderen ändern und seine Fernkonsole testen, bevor der nächste folgt.',

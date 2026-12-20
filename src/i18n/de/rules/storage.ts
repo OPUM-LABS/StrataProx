@@ -196,6 +196,24 @@ export const storage: Translation<typeof en> = {
   },
 
   // --- Shared storage ------------------------------------------------------
+  'ceph.consumer-ssd': {
+    label: 'Ceph liegt auf Enterprise-SSDs',
+    title: 'Ceph auf Consumer-SSDs',
+    detail:
+      'Ceph bestätigt einen Schreibvorgang erst, wenn er sicher auf den Disks mehrerer Server ist. SSDs ohne Power-Loss-Protection werden dabei sehr langsam, manchmal langsamer als eine Festplatte, und nutzen sich schnell ab. Enterprise-SSDs mit Power-Loss-Protection verwenden, auch gebrauchte. Geht das nicht, passt ZFS mit Replikation besser zu Consumer-SSDs.',
+  },
+  'storage.consumer-zfs': {
+    label: 'ZFS für die VMs liegt auf Enterprise-SSDs',
+    title: 'VMs mit ZFS auf Consumer-SSDs',
+    detail: (cluster) =>
+      `ZFS schreibt synchrone Daten zweimal, zuerst in sein Log und dann in den Pool, und eine SSD ohne Power-Loss-Protection muss jeden dieser Schreibvorgänge sofort in den Flash bringen. Das kostet Tempo und nutzt sie ab. Für wenige ruhige Gäste geht das gut: TRIM einschalten, Platz frei lassen${cluster ? ', nicht öfter als nötig replizieren' : ''} und die Abnutzung beobachten. Für Datenbanken und andere Gäste, die viel schreiben, Enterprise-SSDs verwenden, auch gebrauchte.${cluster ? '' : ' Auf einem einzelnen Server nutzt LVM-thin die SSDs weniger ab, hat aber keine Prüfsummen gegen stille Fehler.'} Nicht sync=disabled setzen: Nach einem Absturz fehlen die letzten Sekunden an Daten.`,
+  },
+  'storage.consumer-boot': {
+    label: 'Boot-Disks sind Enterprise-SSDs',
+    title: 'Consumer-SSDs als Boot-Disks',
+    detail: (mirror) =>
+      `Proxmox VE schreibt ständig Logs, Statistiken und die Cluster-Konfiguration. Ohne Gäste darauf hält eine Consumer-SSD das jahrelang aus, ihre Abnutzung gehört aber kontrolliert.${mirror ? ' Beide Disks des Spiegels bekommen dieselben Schreibvorgänge: Zwei verschiedene Modelle sind nicht gleichzeitig am Ende.' : ''}`,
+  },
   'storage.zfs-hw-raid': {
     label: 'ZFS für die VMs liegt nicht auf Hardware-RAID',
     title: 'ZFS für die VMs auf Hardware-RAID',

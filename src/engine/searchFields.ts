@@ -1,3 +1,4 @@
+import { asksBootSsd, asksDataSsd } from './ssdWear.ts';
 import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
 import type { Messages } from '../i18n/messages.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -486,6 +487,24 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     step: 'storage',
     label: (t) => t.storage.step.bootLabel,
     words: 'system disk raid mirror installer',
+  },
+  {
+    field: 'storage.dataSsd',
+    step: 'storage',
+    label: (t) => t.storage.step.ssd.data,
+    words:
+      'ssd consumer enterprise plp power-loss wear endurance tbw dwpd qlc tlc verschleiss lebensdauer homelab',
+    via: 'storage.primary',
+    on: asksDataSsd,
+  },
+  {
+    field: 'storage.bootSsd',
+    step: 'storage',
+    label: (t) => t.storage.step.ssd.boot,
+    words:
+      'ssd consumer enterprise plp power-loss wear endurance tbw dwpd verschleiss lebensdauer homelab',
+    via: 'storage.bootDisk',
+    on: asksBootSsd,
   },
   {
     field: 'storage.dedicatedStorageNetwork',

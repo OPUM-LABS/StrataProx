@@ -1,3 +1,4 @@
+import { asksBootSsd, consumerCeph, consumerZfsPools } from '../ssdWear.ts';
 import {
   storageDualHomed,
   storageNetwork,
@@ -268,6 +269,66 @@ export const storageRules: Rule[] = [
             inputs: {},
           }
         : null,
+  },
+
+  {
+    id: 'ceph.consumer-ssd',
+    category: 'ceph',
+    step: 'storage',
+    field: 'storage.dataSsd',
+    docs: DOCS.cephRecommendations,
+    evaluate: ({ config, t }) => {
+      const consumer = consumerCeph(config);
+      if (!consumer) return consumer === undefined ? undefined : null;
+      const r = t.storage['ceph.consumer-ssd'];
+      return {
+        severity: 'warning',
+        title: r.title,
+        detail: r.detail,
+        inputs: { ssd: 'consumer' },
+      };
+    },
+  },
+  {
+    id: 'storage.consumer-zfs',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.dataSsd',
+    docs: DOCS.zfs,
+    evaluate: ({ config, d, t }) => {
+      const pools = consumerZfsPools(config);
+      if (!pools?.length) return pools ? null : undefined;
+      const r = t.storage['storage.consumer-zfs'];
+      return {
+        severity: 'warning',
+        title: r.title,
+        detail: r.detail(d.isCluster),
+        inputs: { pools: pools.join(',') },
+        ...(pools.includes('rpool') ? { field: 'storage.bootSsd' } : {}),
+      };
+    },
+  },
+  {
+    id: 'storage.consumer-boot',
+    category: 'storage',
+    step: 'storage',
+    field: 'storage.bootSsd',
+    docs: DOCS.installerZfs,
+    evaluate: ({ config, t }) => {
+      if (!asksBootSsd(config)) return null;
+      const { bootSsd } = config.storage;
+      if (!bootSsd) return undefined;
+      // With the guests on them, storage.consumer-zfs says it.
+      if (bootSsd !== 'consumer' || consumerZfsPools(config)?.includes('rpool')) return null;
+      const r = t.storage['storage.consumer-boot'];
+      const mirror = config.storage.bootDisk === 'zfs-mirror';
+      return {
+        severity: 'info',
+        title: r.title,
+        detail: r.detail(mirror),
+        inputs: { ssd: 'consumer', mirror },
+      };
+    },
   },
 
   // --- ZFS replication -----------------------------------------------------

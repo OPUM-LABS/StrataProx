@@ -195,6 +195,24 @@ export const storage = {
   },
 
   // --- Shared storage ------------------------------------------------------
+  'ceph.consumer-ssd': {
+    label: 'Ceph is on enterprise SSDs',
+    title: 'Ceph on consumer SSDs',
+    detail:
+      'Ceph confirms a write only when it is safely on the disks of several servers. SSDs without power-loss protection become very slow at this, sometimes slower than a hard disk, and wear out quickly. Use enterprise SSDs with power-loss protection, also used ones. If that is not possible, ZFS with replication suits consumer SSDs better.',
+  },
+  'storage.consumer-zfs': {
+    label: 'ZFS for the VMs is on enterprise SSDs',
+    title: 'VMs with ZFS on consumer SSDs',
+    detail: (cluster: boolean) =>
+      `ZFS writes synchronous data twice, first to its log and then to the pool, and an SSD without power-loss protection has to bring each of these writes to flash at once. That costs speed and wears it out. For a few quiet guests this is fine: turn on TRIM, keep free space${cluster ? ', replicate no more often than needed' : ''} and watch the wear. For databases and other guests that write a lot, use enterprise SSDs, also used ones.${cluster ? '' : ' On a single server, LVM-thin wears the SSDs less, but has no checksums against silent errors.'} Do not set sync=disabled: after a crash, the last seconds of data are lost.`,
+  },
+  'storage.consumer-boot': {
+    label: 'Boot disks are enterprise SSDs',
+    title: 'Consumer SSDs as boot disks',
+    detail: (mirror: boolean) =>
+      `Proxmox VE writes logs, statistics and the cluster configuration all the time. A consumer SSD takes that for years if no guests are on it, but look at its wear.${mirror ? ' Both disks of the mirror get the same writes: two different models do not reach their end together.' : ''}`,
+  },
   'storage.zfs-hw-raid': {
     label: 'ZFS for the VMs is not on hardware RAID',
     title: 'ZFS for the VMs on hardware RAID',

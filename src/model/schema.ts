@@ -512,6 +512,9 @@ export const CEPH_MEDIA = ['nvme', 'ssd', 'hdd'] as const;
 export const CephMediaSchema = z.enum(CEPH_MEDIA);
 export type CephMedia = z.infer<typeof CephMediaSchema>;
 
+export const SsdClassSchema = z.enum(['consumer', 'enterprise']);
+export type SsdClass = z.infer<typeof SsdClassSchema>;
+
 export const MAX_OSDS_PER_NODE = 24;
 
 /** OSD disks of one node. */
@@ -706,6 +709,12 @@ export const StorageSchema = z.object({
   sharedFileProtocol: z.enum(['nfs', 'smb']),
   /** `hw-raid`: a preconfigured hardware RAID 1 boot device (boot kit such as Dell BOSS). */
   bootDisk: z.enum(['single', 'zfs-mirror', 'hw-raid']),
+  /**
+   * Class of the SSDs for the guests and of the boot disks (v1.38). `enterprise` = with
+   * power-loss protection. Missing = not known.
+   */
+  dataSsd: SsdClassSchema.optional(),
+  bootSsd: SsdClassSchema.optional(),
   dedicatedStorageNetwork: z.boolean(),
   /**
    * Every NAS and Ethernet SAN (iSCSI, NVMe/TCP) has ports on both switches, so a switch

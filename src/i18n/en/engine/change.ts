@@ -719,6 +719,8 @@ export const change = {
   unplanned: {
     osdEncryption:
       'The encryption of the Ceph disks: an OSD is encrypted when it is created. New OSDs follow the target; existing ones are replaced one at a time, with “Replace a failed disk”, waiting for HEALTH_OK in between.',
+    ssdClass:
+      'The kind of SSDs: replace the disks one at a time, with “Replace a failed disk”, and wait each time until the data is complete again.',
     bootDisk:
       'The boot disks of the servers: another layout means installing the server again. Do it one server at a time with “Replace a failed server”.',
     oob: 'Out-of-band management (how the BMCs are connected): it is cabling and settings on the BMCs. Change one server at a time, and test its remote console before the next.',

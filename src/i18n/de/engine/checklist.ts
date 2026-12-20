@@ -84,8 +84,8 @@ export const checklist: Translation<typeof en> = {
   },
   'prep.hba': {
     title: 'Disk-Controller in den HBA-/IT-Modus versetzen',
-    detail: (ceph: boolean) =>
-      `${ceph ? 'Ceph' : 'ZFS'} braucht direkten Zugriff auf die Disks — keine Hardware-RAID-Volumes. Enterprise-SSDs/NVMe mit Power-Loss-Protection bevorzugen${ceph ? ' (für OSDs)' : ''}.`,
+    detail: (ceph: boolean, consumer: boolean) =>
+      `${ceph ? 'Ceph' : 'ZFS'} braucht direkten Zugriff auf die Disks — keine Hardware-RAID-Volumes. Enterprise-SSDs/NVMe mit Power-Loss-Protection bevorzugen${ceph ? ' (für OSDs)' : ''}.${consumer ? ' Die hier geplanten Consumer-SSDs gehen auch, mit weniger Tempo und kürzerer Lebensdauer.' : ''}`,
   },
   'prep.switches': {
     title: 'Switch-Ports konfigurieren',
@@ -344,10 +344,19 @@ export const checklist: Translation<typeof en> = {
     detail: (cluster: boolean) =>
       `Knoten → Disks → ZFS → Erstellen (Mirror oder RAIDZ nach Bedarf). Pool- und Speichername müssen auf allen Knoten identisch sein${cluster ? ', damit die Replikation funktioniert' : ''}; den Speicher einmal auf Rechenzentrumsebene hinzufügen.`,
   },
+  'storage.ssd-care': {
+    title: 'Die Consumer-SSDs schonen',
+    detail:
+      'TRIM sagt der SSD, welcher Platz frei ist, so muss sie weniger Daten umschichten. Das geplante TRIM von Debian lässt viele SATA-SSDs aus; der erste Befehl nimmt den ganzen Pool auf. Mindestens 20 % des Pools frei lassen, keinen Swap auf ZFS legen und `sync` auf dem Standard lassen: Mit `sync=disabled` fehlen nach einem Absturz die letzten Sekunden an Daten.',
+    everyNode: '# auf jedem Knoten',
+    trimNow: '# einmal jetzt; bremst die Disks eine Weile',
+    relatime: '# relatime on (oder atime off): Lesen löst nicht jedes Mal ein Schreiben aus',
+  },
   'storage.zfs-replication': {
     title: 'Replikationsjobs anlegen',
     detail:
       'Jeden Gast auf jeden Knoten replizieren, auf den HA ihn verschieben kann. Den Zeitplan nach dem akzeptablen Datenverlust-Fenster wählen (minimal jede Minute).',
+    wear: 'Jeder Lauf schreibt auch auf dem Ziel: Auf Consumer-SSDs nicht öfter als nötig replizieren.',
   },
   'storage.iscsi': {
     title: 'iSCSI-Targets verbinden',
@@ -939,6 +948,7 @@ export const checklist: Translation<typeof en> = {
     title: 'Disks prüfen',
     detail: (zfs, ceph) =>
       `SMART-Zustand jeder Disk${zfs ? ', ZFS-Pools ohne Fehler' : ''}${ceph ? ' und Cephs Sicht auf seine Geräte' : ''}. Eine Disk, die Fehler meldet, tauschen, bevor sie ausfällt.`,
+    wear: 'Bei Consumer-SSDs auch die Abnutzung: „Percentage Used“ bei NVMe zählt hoch bis 100, die Werte von SATA-SSDs zählen meist von 100 herunter. Ab 80 % Abnutzung den Ersatz planen.',
   },
   'operate.capacity': {
     title: 'Platz für einen ausgefallenen Server prüfen',

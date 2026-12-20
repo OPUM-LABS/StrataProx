@@ -111,6 +111,16 @@ export const storage = {
     multipathHint:
       'Independent paths via separate NICs/HBAs and switches, fabrics or array controllers.',
     fileProtocol: 'File protocol',
+    ssd: {
+      title: 'Kind of SSDs',
+      description:
+        'Enterprise SSDs have power-loss protection (PLP): capacitors that let them finish writing when the power fails. The data sheet names it. Consumer SSDs lack it, get slow under many small writes and wear out faster with ZFS and Ceph.',
+      data: 'SSDs for the VMs',
+      boot: 'Boot disks',
+      options: { consumer: 'Consumer', enterprise: 'Enterprise (with PLP)', unknown: 'Not known' },
+      consumerHint:
+        'The plan then checks the wear every month, and has a step for TRIM with ZFS. A used enterprise SSD often costs no more than a new consumer one; check its wear before you buy.',
+    },
     bootLabel: 'Proxmox VE boot disk',
     bootMirror: 'ZFS RAID1 mirror',
     bootMirrorDesc: 'Two disks, selectable in the installer. Survives a disk failure.',
