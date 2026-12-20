@@ -34,7 +34,7 @@ describe('gaps on a running cluster', () => {
   it('finds none on a cluster without any, and says so', () => {
     const { findings, passed } = check();
     expect(findings.filter((f) => f.live).map((f) => f.ruleId)).toEqual([]);
-    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(17);
+    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(18);
   });
 
   it.each([

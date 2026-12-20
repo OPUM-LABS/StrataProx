@@ -45,7 +45,8 @@ export const clusterImport: Translation<typeof en> = {
     `Auf den Servern laufen verschiedene Versionen (${v}). Alle auf dieselbe Version bringen.`,
   rooms: 'In welchen Räumen Server, Switches und Storage stehen. Der Plan geht von einem Raum aus.',
 
-  other: 'Admin-Konten, SSH-Einstellungen, Zertifikate, Benachrichtigungen und USV.',
+  other: (ups) =>
+    `Admin-Konten, SSH-Einstellungen, Zertifikate${ups ? ', Benachrichtigungen und USV' : ' und Benachrichtigungen'}.`,
 
   ports: (text) => `Ports pro Server: ${text}`,
   network: (role, subnet, iface, vlan) =>
@@ -179,6 +180,12 @@ export const clusterImport: Translation<typeof en> = {
     'Snapshots, Guest Agent und CPU-Typ der Gäste. Die Datei stammt von einem älteren Skript; mit dem aktuellen lassen sie sich prüfen.',
   sshKeys: 'SSH nimmt nur Schlüssel an',
   sshPasswords: 'SSH nimmt Passwörter an',
+  ups: (names) => `Alle Server fahren mit der USV herunter: ${names}`,
+  upsPartly: (names) =>
+    `Eine USV ist vorhanden: ${names}. Nicht jeder Server fährt mit ihr herunter, deshalb steht sie noch nicht im Plan. Die Prüfung sagt, was fehlt.`,
+  upsServer: (first, real) =>
+    `Die USV ist an ${real} angeschlossen. Der Plan nennt dafür immer den ersten Server (${first}); das ist bei den Schritten zur USV zu beachten.`,
+  upsRuntime: 'Wie lange die Batterie der USV hält und welche Netzteile an ihr hängen.',
   guestSystems: 'Wofür jeder Gast da ist, und die Adressen von VMs, die ihre per DHCP bekommen.',
   foldersLeft: (names) => `Nicht alle eingebundenen Ordner übernommen bei: ${names}`,
 };

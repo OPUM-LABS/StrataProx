@@ -839,7 +839,24 @@ Clusters imported before have to be imported once more.
 
 **v1.43: backups that copy whole containers** (2026-12-20): the check `live.backup-copy` names running containers in a backup job whose storage has no container snapshots. `vzdump` then falls back to the mode “suspend” and copies everything to `/var/tmp` first. Found on a real cluster, where it made up 43 % of the writes to the SSD.
 
+**v1.44: failing services and the UPS** (2026-12-20): the first facts about what runs on the servers, not only how they are set up. Both come from a real case: a UPS driver that had restarted 158,748 times in 28 days without anyone noticing, while the server was not protected.
+
+1. ✅ **Services** (`live.services`): services and mounts that failed, do not come up, or restart at least once a day. The script reads name, state and count, no log.
+2. ✅ **UPS** (`live.ups`): plugged in by USB but not watched, the monitoring is off, it waits for a UPS that does not answer, or the battery must be replaced. NUT and apcupsd; with CyberPower's own program nothing is said. Users and passwords of NUT are never read.
+3. ✅ **Other servers** (`live.ups-others`, recommendation): asks whether servers without a UPS set up hang on the same one, as no file tells which outlet a server uses.
+4. ✅ **Import**: plans the UPS only when every server shuts down with it, since the documents promise that. The plan always names the first server for a UPS on USB; the import says so when it is another one.
+
 ## Open ideas
+
+- **What writes to a worn SSD** (asked 2026-12-20, next): for SSDs that wear out fast, name the largest writers, so nobody has to search by hand.
+  - _Script:_ bytes written per service, VM and container since the last restart, from `io.stat` of the cgroups (`system.slice/*`, `qemu.slice/*`, `lxc/*`), by device.
+  - _App:_ the largest three to five next to the SSD in the wear table and in `live.ssd-wear`, each with what to do: backups (see `live.backup-copy`), the log (see `live.services`), a guest.
+  - _Known limits:_ in the real case about 30 % of the writes belonged to no cgroup, so the rest must be shown as such; ZFS writes from kernel threads and is likely not attributed at all (to check).
+- **UPSs for homelabs in the plan** (asked 2026-12-20; waits for the power failure test on the real server): power stations such as the EcoFlow River 3 Plus.
+  - Debian 13 has NUT 2.8.1; the EcoFlow is supported from 2.8.3 on. On 2.8.1 it answered with `subdriver = "CyberPower.*"`, `vendorid = 3746`, `productid = ffff` and a udev rule for the group `nut`.
+  - A higher level for the shutdown (40 % instead of 20 %): users report that such devices switch off at the discharge limit set in their app. Their `battery.runtime` is not reliable on 2.8.1.
+  - _To decide:_ a choice “UPS or power station” in the plan, or only a note at the step.
+  - Let the user choose which server a UPS on USB is plugged into (today always the first).
 
 - ✅ **Toolbar** (asked 2026-12-18): “Plan a change” as a third button in the Wizard / Deployment plan switch; import, export and samples merged into one project menu to make room. _Done (2026-12-18):_ the switch reads Wizard · Deployment plan · Change; samples, import, export and reset (in red) are a second group in the Projects menu, which no longer holds the change entry. The top bar keeps Projects, name, PVE version, the switch, language and theme.
 

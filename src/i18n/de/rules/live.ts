@@ -100,6 +100,33 @@ export const live: Translation<typeof en> = {
     detail:
       'Rechtzeitig Ersatz bestellen und eine SSD nach der anderen ersetzen. SSDs in einem Mirror erhalten dieselben Schreibvorgänge und sind darum oft gleichzeitig am Ende. Nutzt sich eine schnell ab, nach der Ursache suchen: Logs, Datenbanken oder ZFS und Ceph auf Consumer-SSDs.',
   },
+  'live.services': {
+    label: 'Kein Dienst schlägt dauernd fehl',
+    title: (n) =>
+      n === 1 ? '1 Dienst schlägt dauernd fehl' : `${n} Dienste schlagen dauernd fehl`,
+    failed: 'fehlgeschlagen',
+    restarts: (n) => `${n === 1 ? 'einmal' : `${n}-mal`} neu gestartet`,
+    detail:
+      'Was ein solcher Dienst tun soll, geschieht nicht, oft ohne dass es jemand merkt. Startet einer immer wieder neu, füllt er auch das Log und nutzt die SSD ab. `systemctl status <Name>` und `journalctl -u <Name> -n 30` auf dem Server nennen den Grund. Was nicht gebraucht wird, mit `systemctl disable --now <Name>` abschalten; `systemctl reset-failed` löscht alte Fehler. Danach die Server neu einlesen.',
+  },
+  'live.ups': {
+    label: 'Die Server hören auf ihre USV',
+    title: (n) => `USV-Problem auf ${n === 1 ? '1 Server' : `${n} Servern`}`,
+    unwatched: (host, ups) =>
+      `${host}: ${ups} ist per USB angeschlossen, aber weder NUT noch apcupsd überwacht sie.`,
+    off: (host, ups) =>
+      `${host}: NUT ist für ${ups} eingerichtet, aber der Dienst, der den Server herunterfährt, ist aus.`,
+    silent: (host, ups) => `${host}: wartet auf ${ups}, bekommt aber keine Antwort.`,
+    battery: (host, ups) => `${host}: ${ups} verlangt eine neue Batterie.`,
+    detail:
+      'Bei einem langen Stromausfall läuft ein solcher Server, bis die Batterie leer ist, und geht dann hart aus, mit allen Gästen. `upsc <Name>` zeigt, was NUT von einer USV weiss; „OL“ heisst, dass sie funktioniert und Netzstrom hat. Nach der Reparatur das Herunterfahren testen. Akzeptieren, falls eine VM oder ein anderes Programm die USV überwacht oder sie nicht mehr in Gebrauch ist.',
+  },
+  'live.ups-others': {
+    label: 'Alle Server kennen die USV',
+    title: (n) => (n === 1 ? '1 Server kennt keine USV' : `${n} Server kennen keine USV`),
+    detail: (some, others) =>
+      `Eine USV gibt es auf ${some}, aber auf ${others} ist keine eingerichtet. Hängen diese Server an derselben, gehen sie hart aus, sobald die Batterie leer ist: NUT auch dort installieren und den Server mit der USV abfragen lassen. Akzeptieren, falls sie keine USV haben.`,
+  },
   'live.versions': {
     label: 'Alle Server haben dieselbe Version',
     title: 'Die Server haben verschiedene Versionen',

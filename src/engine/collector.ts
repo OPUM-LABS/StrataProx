@@ -8,6 +8,7 @@ import type {
   ServerNic,
 } from '../model/serverFacts.ts';
 import { plausible, readWear, sinceBoot } from './measuredWear.ts';
+import { readServices, readUps } from './serverHealth.ts';
 import { COLLECTOR_VERSION } from './collectorScript.ts';
 
 /**
@@ -114,6 +115,9 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const disks = readDisks(storage.disks, storage.smart, num(system.uptime));
   const memKb = /^MemTotal:\s+(\d+)\s*kB/m.exec(str(system.meminfo))?.[1];
   const cpuFlags = str(system.cpuFlags);
+  const operations = obj(root.operations);
+  const services = readServices(operations.services, num(system.uptime));
+  const ups = readUps(operations.ups);
   return {
     collectedAt: str(root.collectedAt),
     host,
@@ -145,6 +149,9 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     repository: readRepository(str(obj(root.operations).sources)),
     live: readLive(root),
     setup: readSetupFacts(root),
+    // Missing in files from before v1.44.
+    ...(services ? { services } : {}),
+    ...(ups ? { ups } : {}),
   };
 }
 

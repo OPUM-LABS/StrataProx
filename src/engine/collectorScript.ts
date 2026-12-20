@@ -161,6 +161,55 @@ smart() {
   printf ']'
 }
 
+# Services and mounts that failed or were restarted by systemd: name, state and count only.
+services() {
+  have systemctl || { echo null; return; }
+  local o
+  o=$(run systemctl show --no-pager -p Id -p ActiveState -p SubState -p NRestarts '*.service' '*.mount') || true
+  [ -n "$o" ] || { echo null; return; }
+  s "$(printf '%s\\n' "$o" | perl -00 -ne 'print if /^ActiveState=failed$/m || /^NRestarts=[1-9]/m')"
+}
+
+# UPSs on USB, and whether NUT or apcupsd hears from one. Of NUT's files only the names of the
+# monitored UPSs are read, never its users and passwords.
+ups() {
+  local d f v maker product hit u first=1
+  printf '{"usb":['
+  for d in "$SYS"/bus/usb/devices/*; do
+    [ -r "$d/idVendor" ] && [ "$(cat "$d/bDeviceClass" 2>/dev/null)" != 09 ] || continue
+    v=$(cat "$d/idVendor" 2>/dev/null); hit=0
+    maker=$(cat "$d/manufacturer" 2>/dev/null); product=$(cat "$d/product" 2>/dev/null)
+    # Makers of UPSs: APC, CyberPower, Eaton, EcoFlow, Tripp Lite, Phoenixtec.
+    case "$v" in 051d|0764|0463|3746|09ae|06da) hit=1 ;; esac
+    printf '%s' "$product" | grep -qiE '(^|[^a-z])ups([^a-z]|$)|uninterruptible' && hit=1
+    # Or it says so itself: a USB power device of the kind "UPS".
+    for f in "$d"/*/*/report_descriptor; do
+      [ -r "$f" ] && od -An -v -tx1 "$f" 2>/dev/null | tr -s ' \\n' ' ' | grep -q '05 84 09 04' && hit=1
+    done
+    [ $hit = 1 ] || continue
+    [ $first = 1 ] || printf ','; first=0
+    printf '{"maker":%s,"product":%s}' "$(s "$maker")" "$(s "$product")"
+  done
+  printf '],"nut":'
+  if have upsc; then
+    printf '{"active":%s,"monitors":[' "$(text systemctl is-active nut-monitor)"
+    first=1
+    while read -r u; do
+      case "$u" in ''|*[!][A-Za-z0-9_.@:-]*) continue ;; esac
+      [ $first = 1 ] || printf ','; first=0
+      printf '{"ups":%s,"status":%s}' "$(s "$u")" "$(text upsc "$u" ups.status < /dev/null)"
+    done <<< "$(awk '$1 == "MONITOR" { gsub(/"/, "", $2); print $2 }' "$ROOT/etc/nut/upsmon.conf" 2>/dev/null)"
+    printf ']}'
+  else printf null; fi
+  printf ',"apcupsd":'
+  if have apcaccess; then
+    printf '{"active":%s,"status":%s}' "$(text systemctl is-active apcupsd)" \\
+      "$(s "$(run apcaccess status | sed -n 's/^STATUS *: *//p')")"
+  else printf null; fi
+  # CyberPower's own program
+  printf ',"other":%s}' "$([ "$(run systemctl is-active pwrstatd)" = active ] && echo true || echo false)"
+}
+
 # Pings to --peers: does each planned address answer at its MTU, unfragmented?
 pings() {
   [ -n "$PEERS" ] || { echo null; return; }
@@ -304,7 +353,8 @@ trap 'rm -f "$TMP"' EXIT
   printf '"sources":%s,' "$(files '/etc/apt/sources.list /etc/apt/sources.list.d/*')"
   printf '"ssh":%s,' "$(s "$(run sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) ')")"
   printf '"subscription":%s,' "$(text pvesubscription get)"
-  printf '"timeSync":%s' "$(text chronyc tracking)"
+  printf '"timeSync":%s,' "$(text chronyc tracking)"
+  printf '"services":%s,"ups":%s' "$(services)" "$(ups)"
   printf '},'
   printf '"checks":{'
   printf '"peers":%s,' "$(pings)"

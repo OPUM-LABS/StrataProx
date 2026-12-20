@@ -140,6 +140,29 @@ export function runCollectorSandbox(
       put('etc/pve/sdn/ipams.cfg', 'netbox: nb\n\ttoken api-token\n');
       put('etc/pve/sdn/dns.cfg', 'powerdns: dns\n\tkey api-token\n');
     }
+    // ---------------------------------------------------------------- USB and UPS
+    const usb = (at: string, files: Record<string, string>) => {
+      for (const [k, v] of Object.entries(files)) put(`sys/bus/usb/devices/${at}/${k}`, `${v}\n`);
+    };
+    usb('usb1', { idVendor: '1d6b', bDeviceClass: '09', product: 'UPS hub' });
+    usb('1-1', { idVendor: '03f0', bDeviceClass: '00', manufacturer: 'HP', product: 'Keyboard' });
+    put(
+      'sys/bus/usb/devices/1-1/1-1:1.0/0003:03F0:0001.0001/report_descriptor',
+      '\x05\x01\x09\x06',
+    );
+    usb('1-2', { idVendor: '3746', bDeviceClass: '00', manufacturer: 'EcoFlow', product: 'EF-UPS-RIVER 3 Plus', serial: 'S3cret' }); // prettier-ignore
+    // An unknown maker: only its description tells that it is a UPS.
+    usb('1-3', { idVendor: 'abcd', bDeviceClass: '00', manufacturer: 'Acme', product: 'Box "1"' });
+    const descriptor = join(
+      root,
+      'sys/bus/usb/devices/1-3/1-3:1.0/0003:ABCD:0001.0002/report_descriptor',
+    );
+    mkdirSync(dirname(descriptor), { recursive: true });
+    writeFileSync(descriptor, Buffer.from([0x05, 0x84, 0x09, 0x04, 0xa1, 0x01]));
+    put(
+      'etc/nut/upsmon.conf',
+      '# MONITOR old@localhost 1 u S3cret master\nMONITOR apc@localhost 1 upsadmin S3cret master\nMONITOR "ups1@10.0.0.5:3493" 1 admin "S3 cret" slave\nMONITOR $(id)@x 1 a S3cret slave\nSHUTDOWNCMD "/sbin/shutdown -h"\n',
+    );
     mkdirSync(join(root, 'root'), { recursive: true });
 
     // ---------------------------------------------------------------- stubs
@@ -260,6 +283,36 @@ esac`,
       echo '[{"vmid":100,"type":"qemu","name":"web","node":"pve1","status":"running","maxcpu":2,"maxmem":4294967296,"maxdisk":34359738368}]'
     else echo '[]'; fi ;;
   /nodes/*/storage) echo '[{"storage":"local","type":"dir","active":1},{"storage":"backup","type":"pbs","active":1}]' ;;
+esac`,
+    );
+    stub(
+      'systemctl',
+      `case "$*" in
+  "is-active nut-monitor") echo active ;;
+  is-active*) echo inactive; exit 3 ;;
+  show*) cat <<'U'
+NRestarts=0
+Id=ssh.service
+ActiveState=active
+SubState=running
+
+NRestarts=158748
+Id=nut-driver@ecoflow.service
+ActiveState=activating
+SubState=auto-restart
+
+Id=mnt-nas.mount
+ActiveState=failed
+SubState=failed
+U
+  ;;
+esac`,
+    );
+    stub(
+      'upsc',
+      `case "$1" in
+  ups1@10.0.0.5:3493) echo "Init SSL without certificate database" >&2; echo "OL CHRG" ;;
+  *) echo "Error: Unknown UPS" >&2; exit 1 ;;
 esac`,
     );
     stub('pvesubscription', 'echo "status: notfound"');

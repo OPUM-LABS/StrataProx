@@ -99,6 +99,33 @@ export const live = {
     detail:
       'Order a replacement in time and replace one SSD after the other. SSDs in a mirror get the same writes, so both often wear out at the same time. If one wears out quickly, look for what writes so much: logs, databases, or ZFS and Ceph on consumer SSDs.',
   },
+  'live.services': {
+    label: 'No service keeps failing',
+    title: (n: number) => (n === 1 ? '1 service keeps failing' : `${n} services keep failing`),
+    failed: 'failed',
+    restarts: (n: number) => (n === 1 ? 'restarted once' : `restarted ${n} times`),
+    detail:
+      'What such a service should do does not happen, often without anyone noticing. One that restarts over and over also fills the log and wears out the SSD. `systemctl status <name>` and `journalctl -u <name> -n 30` on the server say why. Turn off what is not needed with `systemctl disable --now <name>`; `systemctl reset-failed` clears old failures. Read the servers again afterwards.',
+  },
+  'live.ups': {
+    label: 'The servers hear from their UPS',
+    title: (n: number) => `UPS problem on ${n === 1 ? '1 server' : `${n} servers`}`,
+    unwatched: (host: string, ups: string) =>
+      `${host}: ${ups} is plugged in by USB, but neither NUT nor apcupsd watches it.`,
+    off: (host: string, ups: string) =>
+      `${host}: NUT is set up for ${ups}, but the service that shuts the server down is off.`,
+    silent: (host: string, ups: string) => `${host}: waits for ${ups}, which does not answer.`,
+    battery: (host: string, ups: string) => `${host}: ${ups} asks for a new battery.`,
+    detail:
+      'In a long power failure such a server runs until the battery is empty and then goes off hard, with all its guests. `upsc <name>` shows what NUT knows of a UPS; “OL” means that it works and has mains power. Test the shutdown after the repair. Accept this if a VM or another program looks after the UPS, or if it is no longer in use.',
+  },
+  'live.ups-others': {
+    label: 'All servers know of the UPS',
+    title: (n: number) =>
+      n === 1 ? '1 server knows nothing of a UPS' : `${n} servers know nothing of a UPS`,
+    detail: (some: string, others: string) =>
+      `There is a UPS on ${some}, but none is set up on ${others}. If they get their power from the same one, they go off hard when the battery is empty: install NUT there too and let it ask the server with the UPS. Accept this if they have no UPS.`,
+  },
   'live.versions': {
     label: 'All servers have the same version',
     title: 'The servers have different versions',

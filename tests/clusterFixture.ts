@@ -256,6 +256,7 @@ export function fakeServer(s: FakeServer, all = SERVERS): Raw {
       ssh: 'permitrootlogin yes\npasswordauthentication yes\nkbdinteractiveauthentication no',
       subscription: 'key: pve2s-xx\nlevel: s\nstatus: active',
       timeSync: null,
+      services: '',
     },
     checks: { peers: null, corosync: null, storageStatus: [], bonding: null },
   };

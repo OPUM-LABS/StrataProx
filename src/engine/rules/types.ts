@@ -170,6 +170,9 @@ export const DOCS = {
   snapshots: `${PVE}chapter-qm.html#qm_snapshots`,
   containerBackup: `${PVE}chapter-pct.html#_backup_of_container_mount_points`,
   bindMounts: `${PVE}chapter-pct.html#_bind_mount_points`,
+  /** systemctl: how to see why a unit failed, and how to clear it. */
+  services:
+    'https://manpages.debian.org/trixie/systemd/systemctl.1.en.html#Unit_Commands_(Introspection_and_Modification)',
   updates: `${PVE}chapter-sysadmin.html#system_software_updates`,
   qmCpu: `${PVE}chapter-qm.html#qm_cpu`,
   passthroughRequirements: `${PVE}chapter-qm.html#_general_requirements`,

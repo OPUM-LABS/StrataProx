@@ -62,6 +62,7 @@ import {
 import { UNREAD_RULES } from './rules/unread.ts';
 import type { Section } from './pveConfig.ts';
 import { backupServerGuest } from './backupServer.ts';
+import { hearsUps, upsProblem } from './serverHealth.ts';
 import { adoptGuest, liveGuests } from './guestCompare.ts';
 import { inventoryNicGroups, nicSummary } from './inventory.ts';
 import { applyServer, hardwareOf } from './serverImport.ts';
@@ -239,7 +240,40 @@ class Importer {
     }
     if (setup.servers.some((s) => s.switches > 0)) known.add('spof.single-switch');
     if (config.backup.pbsPlacement === 'vm') known.add('backup.pbs-in-cluster');
+    if (this.ups()) known.add('power.no-ups');
     config.meta.unread = UNREAD_RULES.filter((id) => !known.has(id));
+  }
+
+  /**
+   * Plans a UPS only when every server shuts down with it, as the documents promise that; true
+   * when it does.
+   */
+  private ups(): boolean {
+    const { config, setup, t } = this;
+    const to = { step: 'backup', field: 'power.ups' } as const;
+    const told = setup.servers.flatMap(({ facts: { host, ups } }) => (ups ? [{ host, ups }] : []));
+    const usb = told.filter((s) => s.ups.usb.length > 0);
+    const heard = told.filter((s) => hearsUps(s.ups) && !upsProblem(s.ups));
+    if (usb.length === 0 && heard.length === 0) return false;
+    const names = [
+      ...new Set(
+        usb.length > 0
+          ? usb.map((s) => `${s.ups.usb.join(', ')} (${s.host})`)
+          : heard.flatMap((s) => s.ups.monitors.map((m) => m.name)),
+      ),
+    ].join(', ');
+    if (heard.length < this.nodes.length) {
+      this.add('unclear', 'cluster', t.upsPartly(names), to);
+      return false;
+    }
+    config.power.ups = 'one';
+    config.power.connection = usb.length > 0 ? 'usb' : 'network';
+    this.add('found', 'cluster', t.ups(names), to);
+    const first = this.nodes[0]!.name;
+    if (usb.length > 0 && !usb.some((s) => s.host === first))
+      this.add('unclear', 'cluster', t.upsServer(first, usb.map((s) => s.host).join(', ')), to);
+    this.add('missing', 'cluster', t.upsRuntime, { step: 'backup', field: 'power.runtimeMin' });
+    return true;
   }
 
   // ------------------------------------------------------------------- cluster
@@ -855,7 +889,15 @@ class Importer {
     network.oob.placement = 'none';
     this.add('missing', 'network', t.oob, { step: 'network', field: 'network.oob.placement' });
     this.add('missing', 'cluster', t.rooms, { step: 'cluster', field: 'rooms.servers' });
-    this.add('missing', 'cluster', t.other);
+    this.add(
+      'missing',
+      'cluster',
+      t.other(
+        !this.setup.servers.some(
+          (s) => s.facts.ups && (s.facts.ups.usb.length > 0 || hearsUps(s.facts.ups)),
+        ),
+      ),
+    );
   }
 
   /** The network of the reference server an address is in, as the server's address there. */

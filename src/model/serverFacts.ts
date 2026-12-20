@@ -220,6 +220,31 @@ export const ServerFactsSchema = z.object({
       backupServers: z.array(text(253)).max(64).optional(),
     })
     .optional(),
+  /** Services that failed or that systemd keeps restarting (v1.44); missing = not read. */
+  services: z
+    .array(
+      z.object({
+        name: text(128),
+        state: z.enum(['failed', 'restarting']),
+        /** Since the server's last restart. */
+        restarts: z.number().int().min(0),
+      }),
+    )
+    .max(100)
+    .optional(),
+  /** What the server knows of its UPS (v1.44); missing = not read. */
+  ups: z
+    .object({
+      /** UPSs plugged in by USB. */
+      usb: z.array(text(260)).max(16),
+      /** UPSs that NUT or apcupsd asks for; `status` null = no answer. */
+      monitors: z.array(z.object({ name: text(128), status: text(64).nullable() })).max(16),
+      /** The program that shuts the server down is on. */
+      running: z.boolean(),
+      /** A program of a maker looks after it; what it knows is not read. */
+      other: z.boolean(),
+    })
+    .optional(),
   /** Added in v1.5 (empty for reads stored before). */
   live: ServerLiveSchema.default(() => structuredClone(EMPTY_LIVE)),
 });

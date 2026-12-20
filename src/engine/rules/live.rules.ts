@@ -3,6 +3,7 @@ import { RAM_TIGHT } from '../computeSizing.ts';
 import type { LiveGuest, ServerFacts } from '../../model/serverFacts.ts';
 import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { measuredSsds, writesPerDay } from '../measuredWear.ts';
+import { hearsUps, upsProblem } from '../serverHealth.ts';
 import { DOCS, type Rule, type RuleContext, type RuleHit } from './types.ts';
 
 /**
@@ -349,6 +350,98 @@ export const liveRules: Rule[] = [
             )
             .join(','),
         },
+      };
+    },
+  },
+  {
+    id: 'live.services',
+    category: 'operations',
+    step: 'servers',
+    live: 'servers',
+    docs: DOCS.services,
+    evaluate: ({ live, t }) => {
+      const told = live?.servers.filter((s) => s.services) ?? [];
+      if (told.length === 0) return undefined;
+      // What never comes up first, the most restarts on top.
+      const hit = told
+        .flatMap((s) => s.services!.map((service) => ({ host: s.host, ...service })))
+        .sort((a, b) => b.restarts - a.restarts);
+      if (hit.length === 0) return null;
+      const r = t.live['live.services'];
+      const names = hit.slice(0, SHOWN).map(({ host, name, state, restarts }) => {
+        const notes = [
+          state === 'failed' ? r.failed : '',
+          restarts > 0 ? r.restarts(restarts) : '',
+        ];
+        return `${host} ${name} (${notes.filter(Boolean).join(', ')})`;
+      });
+      return {
+        severity: 'warning',
+        title: r.title(hit.length),
+        detail: `${t.live.names(names.join(', '), hit.length - names.length)} ${r.detail}`,
+        // Without the counts: they go up all the time.
+        inputs: {
+          services: hit
+            .map((s) => `${s.host}/${s.name}`)
+            .sort()
+            .join(','),
+        },
+      };
+    },
+  },
+  {
+    id: 'live.ups',
+    category: 'operations',
+    step: 'backup',
+    field: 'power.ups',
+    live: 'servers',
+    docs: DOCS.shutdownPolicy,
+    evaluate: ({ live, t }) => {
+      const told =
+        live?.servers.flatMap((s) => (s.ups ? [{ host: s.host, ups: s.ups }] : [])) ?? [];
+      const r = t.live['live.ups'];
+      const hit = told.flatMap(({ host, ups }) => {
+        const problem = upsProblem(ups);
+        return problem ? [{ host, ...problem }] : [];
+      });
+      // Without any UPS in sight `power.no-ups` is the one to ask.
+      if (hit.length === 0) return told.some((s) => hearsUps(s.ups)) ? null : undefined;
+      return {
+        severity: 'warning',
+        title: r.title(hit.length),
+        detail: [
+          ...hit.map((h) => r[h.kind](h.host, h.names.join(', '))),
+          hit.some((h) => h.kind !== 'battery') ? r.detail : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+        inputs: { ups: hit.map((h) => `${h.host}:${h.kind}:${h.names.join('+')}`).join(',') },
+      };
+    },
+  },
+  {
+    id: 'live.ups-others',
+    category: 'operations',
+    step: 'backup',
+    field: 'power.ups',
+    live: 'servers',
+    docs: DOCS.shutdownPolicy,
+    evaluate: ({ live, t }) => {
+      const told =
+        live?.servers.flatMap((s) => (s.ups ? [{ host: s.host, ups: s.ups }] : [])) ?? [];
+      const knows = (s: (typeof told)[number]) =>
+        s.ups.usb.length > 0 || s.ups.monitors.length > 0 || s.ups.other;
+      const some = told.filter(knows);
+      if (told.length < 2 || some.length === 0) return undefined;
+      const others = told.filter((s) => !knows(s));
+      if (others.length === 0) return null;
+      const r = t.live['live.ups-others'];
+      const list = (servers: typeof told) => servers.map((s) => s.host).join(', ');
+      return {
+        severity: 'info',
+        title: r.title(others.length),
+        detail: r.detail(list(some), list(others)),
+        inputs: { others: list(others) },
       };
     },
   },

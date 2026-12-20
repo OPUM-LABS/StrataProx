@@ -46,7 +46,8 @@ export const clusterImport = {
   versions: (v: string) =>
     `The servers run different versions (${v}). Bring them all to the same one.`,
   rooms: 'Which rooms the servers, switches and storage stand in. The plan assumes one room.',
-  other: 'Admin accounts, SSH settings, certificates, notifications and UPS.',
+  other: (ups: boolean) =>
+    `Admin accounts, SSH settings, certificates${ups ? ', notifications and UPS' : ' and notifications'}.`,
 
   // Network
   ports: (text: string) => `Ports per server: ${text}`,
@@ -172,6 +173,13 @@ export const clusterImport = {
 
   sshKeys: 'SSH accepts keys only',
   sshPasswords: 'SSH accepts passwords',
+  ups: (names: string) => `All servers shut down with the UPS: ${names}`,
+  upsPartly: (names: string) =>
+    `There is a UPS: ${names}. Not every server shuts down with it, so it is not in the plan yet. The health check says what is missing.`,
+  upsServer: (first: string, real: string) =>
+    `The UPS is plugged into ${real}. The plan always names the first server (${first}) for it, so read the steps on the UPS with that in mind.`,
+  upsRuntime:
+    'How long the battery of the UPS lasts, and which power supplies are plugged into it.',
 
   // Guests
   guests: (vms: number, cts: number) => `${vms} VM${s(vms)} and ${cts} container${s(cts)}`,
