@@ -69,7 +69,7 @@ drop_key() {
 
 if [ "\${1:-}" = --remove ]; then
   drop_key
-  rm -rf "\${ROOT:?}$DIR"
+  rm -rf "$ROOT$DIR"
   rm -f "$ROOT/root/${READER_FILENAME}"
   echo "The key and the scripts are removed."
   exit 0

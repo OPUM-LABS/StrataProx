@@ -10,6 +10,7 @@ import { newSshKey, seal, unseal } from '../service/seal.ts';
 import { deployScript } from '../src/engine/deployScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
+import { readerScript } from '../src/engine/readerScript.ts';
 import { renderSetupScript } from '../src/engine/setupScript.ts';
 import {
   isMember,
@@ -495,7 +496,7 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
 
   it('keeps the deployment when the key cannot be removed, then removes it', async () => {
     await ssh.stop();
-    expect(await d.end(false)).toEqual([host]);
+    expect(await d.end(false)).toEqual([expect.stringMatching(new RegExp(`^${host} \\(.+\\)$`))]);
     expect(d.state()).not.toBeNull();
     await ssh.start({ STRATAPROX_ROOT: ssh.root, PATH: `${bin}:${process.env.PATH}` });
     // As in the script on a server, where the path in the key is the real one.
@@ -592,12 +593,89 @@ esac`,
   it('cleans up every server before the shared key goes', async () => {
     const [one, two] = servers as [(typeof servers)[0], (typeof servers)[0]];
     await one.ssh.stop();
-    expect(await d.end(false)).toEqual([one.host]);
+    expect(await d.end(false)).toEqual([expect.stringContaining(one.host)]);
     expect(existsSync(join(two.ssh.root, DIR))).toBe(false);
     expect(two.ssh.file(KEYS)).toContain('strataprox-deploy');
     await one.ssh.start({ STRATAPROX_ROOT: one.ssh.root, PATH: `${one.bin}:${process.env.PATH}` });
     // The second one answers that its script is gone.
     expect(await d.end(false)).toEqual([]);
     expect(existsSync(join(one.ssh.root, DIR))).toBe(false);
+  });
+});
+
+/**
+ * On a server STRATAPROX_ROOT is not set, which the tests above cannot show. Here the paths in
+ * the scripts themselves are moved instead.
+ */
+describe('removing the keys as on a real server', () => {
+  const publicKey = newSshKey().publicKey;
+  const deploy = deployScript({ publicKey, cluster: 'lab', hosts: ['pve1'] });
+  const setUp = (code: string) => {
+    const root = mkdtempSync('/tmp/spx-');
+    const bin = join(root, 'bin');
+    const stubs = new SshServer(join(root, 'unused'), 1);
+    stubs.stub(bin, 'id', 'echo 0');
+    stubs.stub(bin, 'hostname', 'echo pve1');
+    stubs.stub(bin, 'flock', 'exit 0');
+    stubs.stub(bin, 'zpool', 'echo rpool');
+    stubs.stub(bin, 'vgs', 'echo "  pve"');
+    for (const d of ['root/.ssh', 'etc/ssh', 'etc/pve/nodes/pve1'])
+      mkdirSync(join(root, d), { recursive: true });
+    writeFileSync(join(root, KEYS), `${OTHER}\n`);
+    const pub = readFileSync(join(root, 'unused/etc/ssh/ssh_host_ed25519_key.pub'));
+    writeFileSync(join(root, 'etc/ssh/ssh_host_ed25519_key.pub'), pub);
+    const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+    delete env.STRATAPROX_ROOT;
+    const moved = code
+      .replace(
+        /(^|[^A-Za-z0-9/.])\/(usr\/local\/lib|root|etc\/(?:ssh|pve|corosync))\//gm,
+        (_, before: string, path: string) => `${before}${root}/${path}/`,
+      )
+      .replace(
+        /(\$ROOT"?|:-\})\/(root|etc|var)\//g,
+        (_, v: string, path: string) => `${v}${root}/${path}/`,
+      );
+    const run = (args: string[], more = {}, input = '') =>
+      spawnSync('bash', args, { env: { ...env, ...more }, encoding: 'utf8', input });
+    const installed = run([], {}, moved);
+    expect(`${installed.status} ${installed.stderr}`).toBe('0 ');
+    expect(readFileSync(join(root, KEYS), 'utf8').split('\n')).toHaveLength(3);
+    const left = () => ({
+      keys: readFileSync(join(root, KEYS), 'utf8'),
+      files: ['usr/local/lib/strataprox', 'usr/local/lib/strataprox-deploy']
+        .concat(['root/strataprox-deploy.sh', 'root/strataprox-reader.sh'])
+        .filter((f) => existsSync(join(root, f))),
+    });
+    return { root, run, left, done: () => rmSync(root, { recursive: true, force: true }) };
+  };
+  const clean = { keys: `${OTHER}\n`, files: [] };
+
+  for (const [name, code, file] of [
+    ['deploy key', deploy, 'strataprox-deploy.sh'],
+    ['read key', readerScript(publicKey), 'strataprox-reader.sh'],
+  ] as const)
+    it(`${name}: --remove leaves nothing behind`, () => {
+      const s = setUp(code);
+      const r = s.run([join(s.root, 'root', file), '--remove']);
+      expect(`${r.status} ${r.stderr}`).toBe('0 ');
+      expect(s.left()).toEqual(clean);
+      s.done();
+    });
+
+  it('deploy key: so does the app, which leaves the shared key to the last server', () => {
+    for (const [step, joined] of [
+      ['remove', false],
+      ['clean', false],
+      ['clean', true],
+    ] as const) {
+      const s = setUp(deploy);
+      if (joined)
+        writeFileSync(join(s.root, 'etc/pve/corosync.conf'), 'totem {\n  cluster_name: lab\n}\n');
+      const r = s.run([join(s.root, DIR, 'deploy.sh')], { SSH_ORIGINAL_COMMAND: `${step} pve1` });
+      expect(`${r.status} ${r.stderr}`).toBe('0 ');
+      expect(s.left().files).toEqual([]);
+      expect(s.left().keys.includes('strataprox-deploy')).toBe(joined);
+      s.done();
+    }
   });
 });

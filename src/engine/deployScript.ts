@@ -160,12 +160,12 @@ main() {
   if alive; then echo "A script is still running on this server." >&2; exit 3; fi
   if [ "$step" = clean ] && [ -e "$ROOT/etc/pve/corosync.conf" ]; then
     # In a cluster the servers share root's keys: the last server takes the key out for all.
-    rm -rf "\${ROOT:?}$DIR" "$ROOT/root/${DEPLOY_FILENAME}"
+    rm -rf "$ROOT$DIR" "$ROOT/root/${DEPLOY_FILENAME}"
     exit 0
   fi
   if [ "$step" = remove ] || [ "$step" = clean ]; then
     drop_key
-    rm -rf "\${ROOT:?}$DIR" "$ROOT/root/${DEPLOY_FILENAME}"
+    rm -rf "$ROOT$DIR" "$ROOT/root/${DEPLOY_FILENAME}"
     echo "The deploy key is removed."
     exit 0
   fi
@@ -239,7 +239,7 @@ ${GUARD}${DROP_KEY}
 [ "$(id -u)" = 0 ] || [ -n "$ROOT" ] || { echo "Run this as root." >&2; exit 1; }
 if [ "\${1:-}" = --remove ]; then
   drop_key
-  rm -rf "\${ROOT:?}$DIR"
+  rm -rf "$ROOT$DIR"
   rm -f "$ROOT/root/${DEPLOY_FILENAME}"
   echo "The deploy key is removed."
   exit 0

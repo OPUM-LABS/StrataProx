@@ -593,7 +593,12 @@ export class Deployments {
       const command = `${s === order.at(-1) ? 'remove' : 'clean'} ${s.hostname}`;
       const r = await this.step(s, command, '', signal, () => undefined);
       // Not accepted any more, or its script is gone: it was removed already.
-      if (r.code !== 0 && r.code !== 127 && r.failure?.kind !== 'denied') left.push(s.hostname);
+      const detail = r.failure?.detail ?? '';
+      const gone =
+        r.failure?.kind === 'denied' || (r.code === 127 && /no such file|not found/i.test(detail));
+      if (r.code === 0 || gone) continue;
+      left.push(detail ? `${s.hostname} (${detail})` : s.hostname);
+      this.log(`Deployment: key not removed from ${s.hostname}: ${detail}`);
     }
     if (left.length > 0 && !force) return left;
     this.close();
