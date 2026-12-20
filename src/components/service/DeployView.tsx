@@ -1,10 +1,9 @@
-import { ArrowLeft, Play, Plug, Square } from 'lucide-react';
+import { Play, Plug, Square } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEPLOY_FILENAME, deployScript } from '../../engine/deployScript.ts';
 import { allNodes, roleIp } from '../../engine/networkRenderer.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { canDeploy, hasService } from '../../lib/service.ts';
 import {
   answerQuestion,
   closeDeployment,
@@ -53,28 +52,12 @@ type Act = (work: () => Promise<unknown>) => Promise<void>;
 
 const projectNow = () => serializeProject(pickProjectData(projectStore.getState()));
 
-/** Sets up new servers over SSH (PLAN.md v2.0 item 5); connecting, dry runs, then the scripts. */
-export function DeployView({ onBack, onCheck }: { onBack: () => void; onCheck: () => void }) {
-  const t = useT().service.deploy;
-  return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
-      <header>
-        <Button variant="ghost" icon={<ArrowLeft className="h-4 w-4" />} onClick={onBack}>
-          {t.back}
-        </Button>
-        <p className="mt-2 font-mono text-xs text-accent-700 dark:text-accent-400">{t.eyebrow}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className={`mt-1 ${muted}`}>{t.intro}</p>
-      </header>
-      {canDeploy ? (
-        <Deploying onCheck={onCheck} />
-      ) : (
-        <Banner tone="info" title={t.unavailable.title}>
-          {hasService ? t.unavailable.text : t.unavailable.page}
-        </Banner>
-      )}
-    </div>
-  );
+/**
+ * Sets up new servers over SSH (PLAN.md v2.0 item 5), in the deployment plan when it is set
+ * to “from the app”: connecting, dry runs, then the scripts.
+ */
+export function DeployView({ onCheck }: { onCheck: () => void }) {
+  return <Deploying onCheck={onCheck} />;
 }
 
 function Deploying({ onCheck }: { onCheck: () => void }) {

@@ -79,7 +79,8 @@ has **Read over SSH**:
 Only in a container of its own in a staging network, never in the one that reads a live cluster.
 Install the service with `bash strataprox-service/install.sh --deploy` (with Docker
 `STRATAPROX_MODE: deploy`); `--read` takes that back, and updates without an option keep it. The
-deployment plan then offers “Set up servers”. The script of the backup server still runs by hand.
+deployment plan then has a switch “By hand” / “From the app” above its servers; from the app, its
+stage “Set up the servers” does what follows. The script of the backup server still runs by hand.
 
 1. “Start” makes a key for this deployment and stores it encrypted with your passphrase.
 2. Run the block in a root shell of every new server. It installs the key only if the server has no

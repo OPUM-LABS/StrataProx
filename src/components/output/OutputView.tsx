@@ -9,6 +9,9 @@ import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
 import { canDeploy } from '../../lib/service.ts';
+import { setDeployMode, useDeployMode } from '../../lib/deployMode.ts';
+import { DeployView } from '../service/DeployView.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
 import { useProject } from '../../store/projectStore.ts';
 import { InventoryButton } from '../wizard/InventoryDialog.tsx';
 import { Banner } from '../ui/Banner.tsx';
@@ -32,11 +35,10 @@ interface OutputViewProps {
   tab: OutputTab;
   onTabChange: (tab: OutputTab) => void;
   onPlanChange: () => void;
-  onDeploy: () => void;
 }
 
 /** Deployment plan: one ordered path from overview to verification (PLAN.md v1.2 item 8). */
-export function OutputView({ tab, onTabChange, onPlanChange, onDeploy }: OutputViewProps) {
+export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const state = useProject((s) => s.checklistState);
@@ -46,7 +48,6 @@ export function OutputView({ tab, onTabChange, onPlanChange, onDeploy }: OutputV
   const [selected, setSelected] = useState(1);
   const t = useT();
   const isCluster = plan.nodes.length > 1;
-  const stage = stageText(t, tab, isCluster);
   const total = planProgress(plan, state);
   const nodeIndex = Math.min(selected, plan.nodes.length);
   const guide = useMemo(() => qdeviceGuide(config, network), [config, network]);
@@ -54,6 +55,10 @@ export function OutputView({ tab, onTabChange, onPlanChange, onDeploy }: OutputV
     !network.derived.hasQDevice &&
     (guide.applicability === 'required' || guide.applicability === 'recommended');
   const next = OUTPUT_TABS[OUTPUT_TABS.indexOf(tab) + 1];
+  const mode = useDeployMode();
+  const m = t.output.view.mode;
+  const fromApp = canDeploy && !config.meta.running && mode === 'app';
+  const stage = stageText(t, tab, isCluster, fromApp);
 
   const unread = disksToRead(config, servers);
   const install = (plan.perNode[nodeIndex - 1] ?? []).filter((s) => s.id === INSTALL);
@@ -92,12 +97,16 @@ export function OutputView({ tab, onTabChange, onPlanChange, onDeploy }: OutputV
       )}
 
       {canDeploy && !config.meta.running && (tab === 'node' || tab === 'cluster') && (
-        <Banner tone="info" title={t.service.deploy.offer}>
-          <p>{t.service.deploy.offerText}</p>
-          <Button className="mt-2" onClick={onDeploy}>
-            {t.service.deploy.offerOpen}
-          </Button>
-        </Banner>
+        <Segmented
+          label={t.output.view.mode.label}
+          variant="cards"
+          value={mode}
+          options={[
+            { value: 'hand', label: m.hand, description: m.handText },
+            { value: 'app', label: m.app, description: m.appText },
+          ]}
+          onChange={setDeployMode}
+        />
       )}
 
       {tab !== 'export' && <FoldAll />}
@@ -121,6 +130,7 @@ export function OutputView({ tab, onTabChange, onPlanChange, onDeploy }: OutputV
       )}
       {tab === 'node' && (
         <>
+          {fromApp && <DeployView onCheck={() => onTabChange('verify')} />}
           {plan.nodes.length > 1 && (
             <NodePicker
               nodes={plan.nodes.map((n, i) => ({
@@ -139,7 +149,7 @@ export function OutputView({ tab, onTabChange, onPlanChange, onDeploy }: OutputV
               .map((d) => ({ ...d, hosts: [plan.nodes[nodeIndex - 1]!.hostname] }))}
           />
           {install.length > 0 && <PlanSteps key={`install-${nodeIndex}`} steps={install} />}
-          {plan.scripts[nodeIndex - 1] && (
+          {!fromApp && plan.scripts[nodeIndex - 1] && (
             <ScriptCard
               key={`script-${nodeIndex}`}
               kind="server"
@@ -163,8 +173,16 @@ export function OutputView({ tab, onTabChange, onPlanChange, onDeploy }: OutputV
         <>
           <AlreadyDone steps={plan.alreadyDone.filter((d) => d.reason === 'cluster')} />
           {/* A backup server inside the cluster needs the cluster first. */}
+          {fromApp && (
+            <Banner tone="info" title={m.cluster}>
+              <p>{m.clusterText}</p>
+              <Button className="mt-2" onClick={() => onTabChange('node')}>
+                {m.toServers}
+              </Button>
+            </Banner>
+          )}
           {!pbsInCluster && backupServer}
-          {unread && (
+          {!fromApp && unread && (
             // Stays once all are read: the dialog is in here, and a server can be read again.
             <Banner
               tone={unread.length > 0 ? 'warning' : 'success'}
@@ -180,13 +198,15 @@ export function OutputView({ tab, onTabChange, onPlanChange, onDeploy }: OutputV
               </div>
             </Banner>
           )}
-          <ScriptCard
-            kind={isCluster ? 'cluster' : 'single'}
-            script={plan.clusterScript}
-            host={plan.nodes[0]!.hostname}
-            address={roleIp(network, 'management', plan.nodes[0]!)}
-            steps={plan.cluster}
-          />
+          {!fromApp && (
+            <ScriptCard
+              kind={isCluster ? 'cluster' : 'single'}
+              script={plan.clusterScript}
+              host={plan.nodes[0]!.hostname}
+              address={roleIp(network, 'management', plan.nodes[0]!)}
+              steps={plan.cluster}
+            />
+          )}
           {pbsInCluster && backupServer}
           <HandSteps steps={plan.cluster.filter((s) => s.id !== PBS_INSTALL)} />
           <CheckedSteps steps={plan.cluster} onCheck={() => onTabChange('verify')} />
@@ -208,7 +228,7 @@ export function OutputView({ tab, onTabChange, onPlanChange, onDeploy }: OutputV
             icon={<ArrowRight className="h-4 w-4" />}
             onClick={() => onTabChange(next)}
           >
-            {t.output.view.next(stageText(t, next, isCluster).title)}
+            {t.output.view.next(stageText(t, next, isCluster, fromApp).title)}
           </Button>
         </div>
       )}

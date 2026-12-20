@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HealthSidebar } from './components/layout/HealthSidebar.tsx';
 import { SamplesDialog } from './components/layout/SamplesDialog.tsx';
 import { StepRail } from './components/layout/StepRail.tsx';
@@ -31,7 +31,7 @@ import { ServersStep } from './components/wizard/ServersStep.tsx';
 import { stepsFor } from './components/wizard/steps.ts';
 import { StepLayout } from './components/wizard/StepLayout.tsx';
 import { StorageStep } from './components/wizard/StorageStep.tsx';
-import { DeployView } from './components/service/DeployView.tsx';
+import { setDeployMode } from './lib/deployMode.ts';
 import { UpsView } from './components/ups/UpsView.tsx';
 import { useRoute, type WizardStep } from './lib/hashNav.ts';
 import { usePrintMode } from './lib/printing.ts';
@@ -117,6 +117,12 @@ export default function App() {
     if (route.view === 'import') toImport(collected);
     else setDropped(collected);
   };
+  // The page of its own is now part of the deployment plan.
+  useEffect(() => {
+    if (route.view !== 'deploy') return;
+    setDeployMode('app');
+    navigate({ view: 'output', tab: 'node' });
+  }, [route.view, navigate]);
   const pickSample = (sample: Sample) => {
     if (!openNew(sample.build()).ok) return;
     setSamplesOpen(false);
@@ -176,7 +182,10 @@ export default function App() {
           onCompare={() => navigate({ view: 'compare' })}
           onImport={() => navigate({ view: 'import' })}
           onPlanChange={() => navigate({ view: 'change' })}
-          onDeploy={() => navigate({ view: 'deploy' })}
+          onDeploy={() => {
+            setDeployMode('app');
+            navigate({ view: 'output', tab: 'node' });
+          }}
         />
 
         <div
@@ -320,7 +329,6 @@ export default function App() {
                 tab={route.tab}
                 onTabChange={(tab) => navigate({ view: 'output', tab })}
                 onPlanChange={() => navigate({ view: 'change' })}
-                onDeploy={() => navigate({ view: 'deploy' })}
               />
             ) : route.view === 'docs' ? (
               <DocsView />
@@ -348,11 +356,6 @@ export default function App() {
                 onOpenWizard={() => navigate({ view: 'wizard', step: 'servers' })}
                 onOpenGuests={() => navigate({ view: 'guests' })}
                 onBack={() => navigate({ view: 'wizard', step: firstStep })}
-              />
-            ) : route.view === 'deploy' ? (
-              <DeployView
-                onBack={() => navigate({ view: 'output', tab: 'node' })}
-                onCheck={() => navigate({ view: 'output', tab: 'verify' })}
               />
             ) : route.view === 'ups' ? (
               <UpsView onBack={() => navigate({ view: 'wizard', step: 'backup' })} />

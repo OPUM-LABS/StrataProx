@@ -17,6 +17,23 @@ export const output: Translation<typeof en> = {
     allTicked: 'Jeder Schritt, den die Prüfung belegt, ist abgehakt.',
   },
   view: {
+    mode: {
+      label: 'Wie die Server eingerichtet werden',
+      hand: 'Von Hand',
+      handText: 'Du führst die Skripte selbst auf den Servern aus und hakst die Schritte ab.',
+      app: 'Aus der App',
+      appText:
+        'Der Dienst verbindet sich mit den Servern und führt die Skripte für dich aus. Jeden Probelauf siehst du zuerst.',
+      cluster: 'Der Cluster entsteht aus der App',
+      clusterText:
+        'Unter „Pro Server“ richtet der Dienst die Server ein, erstellt den Cluster, lässt die anderen Server beitreten und richtet den Speicher ein. Nur die Schritte unten bleiben von Hand.',
+      toServers: 'Zu den Servern',
+      stage: {
+        title: 'Server einrichten',
+        intro:
+          'Aus der App: jeden Server, danach den Cluster und seinen Speicher, einen nach dem anderen.',
+      },
+    },
     alreadyDone: {
       title: 'Weggelassen: auf den Servern bereits erledigt',
       installed: (hosts) => `Proxmox VE ist auf ${hosts} installiert.`,

@@ -24,6 +24,22 @@ export const output = {
     allTicked: 'Every step the check proves is ticked.',
   },
   view: {
+    mode: {
+      label: 'How the servers are set up',
+      hand: 'By hand',
+      handText: 'You run the scripts on the servers yourself and tick the steps.',
+      app: 'From the app',
+      appText:
+        'The service connects to the servers and runs the scripts for you. You see every dry run first.',
+      cluster: 'The cluster is formed from the app',
+      clusterText:
+        'Under “Per server”, the service sets up the servers, creates the cluster, lets the other servers join and sets up the storage. Only the steps below stay by hand.',
+      toServers: 'Go to the servers',
+      stage: {
+        title: 'Set up the servers',
+        intro: 'From the app: every server, then the cluster and its storage, one after the other.',
+      },
+    },
     alreadyDone: {
       title: 'Left out: already done on the servers',
       installed: (hosts: string) => `Proxmox VE is installed on ${hosts}.`,

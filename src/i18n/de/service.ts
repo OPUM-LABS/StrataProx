@@ -73,19 +73,6 @@ export const service: Translation<typeof en> = {
   },
   deploy: {
     title: 'Server einrichten',
-    eyebrow: 'Selbst gehostet',
-    intro:
-      'Der Dienst führt die Skripte des Bereitstellungsplans über SSH auf deinen neuen Servern aus und zeigt ihre Ausgabe hier. Nichts ändert sich, bevor du den Probelauf gesehen und das Skript gestartet hast.',
-    back: 'Zurück zum Bereitstellungsplan',
-    offer: 'Dieser Container kann die Skripte für dich ausführen',
-    offerText:
-      'Er verbindet sich über SSH mit den neuen Servern, zeigt den Probelauf und führt die Skripte dann aus.',
-    offerOpen: 'Server einrichten',
-    unavailable: {
-      title: 'Dieser Container liest Server nur aus',
-      text: 'Server einrichten ist für einen Container in einem Staging-Netz gedacht. Um es zu erlauben, den Dienst mit „bash install.sh --deploy“ noch einmal installieren.',
-      page: 'Das geht nur mit der selbst gehosteten Ausgabe, weil eine Webseite keine SSH-Verbindungen öffnen kann.',
-    },
     running:
       'Dieses Projekt beschreibt einen laufenden Cluster. Nur neue Server lassen sich einrichten.',
     start: {

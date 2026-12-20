@@ -70,19 +70,6 @@ export const service = {
   },
   deploy: {
     title: 'Set up servers',
-    eyebrow: 'Self-hosted',
-    intro:
-      'The service runs the scripts of the deployment plan on your new servers over SSH and shows their output here. Nothing changes before you have seen the dry run and started the script.',
-    back: 'Back to the deployment plan',
-    offer: 'This container can run the scripts for you',
-    offerText:
-      'It connects to the new servers over SSH, shows the dry run and then runs the scripts.',
-    offerOpen: 'Set up servers',
-    unavailable: {
-      title: 'This container only reads servers',
-      text: 'Setting up servers is for a container in a staging network. To allow it, install the service again with “bash install.sh --deploy”.',
-      page: 'This needs the self-hosted edition, as a web page cannot open SSH connections.',
-    },
     running: 'This project describes a running cluster. Only new servers can be set up.',
     start: {
       title: 'Start a deployment',

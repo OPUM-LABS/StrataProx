@@ -5,6 +5,8 @@ import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { useDeployMode } from '../../lib/deployMode.ts';
+import { canDeploy } from '../../lib/service.ts';
 import { STAGE_ICONS, stageText } from './planStages.ts';
 
 interface PlanRailProps {
@@ -19,6 +21,9 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
   const isCluster = plan.nodes.length > 1;
   const listRef = useScrollCurrentIntoView<HTMLOListElement>(current);
   const t = useT();
+  const running = useProject((s) => s.config.meta.running);
+  const mode = useDeployMode();
+  const fromApp = canDeploy && !running && mode === 'app';
 
   return (
     <nav aria-label={t.output.view.sections} className="print:hidden">
@@ -73,7 +78,7 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
                     {tab !== 'export' && <Icon className="h-3.5 w-3.5 opacity-70" aria-hidden />}
-                    {stageText(t, tab, isCluster).title}
+                    {stageText(t, tab, isCluster, fromApp).title}
                   </span>
                   <span className="hidden text-xs text-slate-600 lg:block dark:text-slate-400">
                     {sub}
