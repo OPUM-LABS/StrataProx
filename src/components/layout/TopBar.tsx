@@ -24,7 +24,7 @@ import { downloadText } from '../../lib/download.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { canDeploy, hasService, signOut } from '../../lib/service.ts';
 import { useTheme } from '../../lib/theme.ts';
-import { parseProjectFile, projectFileName, serializeProject } from '../../model/projectFile.ts';
+import { projectFileName, serializeProject } from '../../model/projectFile.ts';
 import { MetaSchema } from '../../model/schema.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
@@ -36,7 +36,6 @@ import type { SearchAction } from '../search/SearchDialog.tsx';
 import { useGuestActions } from '../guests/useGuestActions.ts';
 import { ProjectMenu } from './ProjectMenu.tsx';
 
-export type ImportOutcome = { ok: true; name: string } | { ok: false; errors: string[] };
 export type View =
   | 'wizard'
   | 'output'
@@ -52,11 +51,11 @@ export type View =
 interface TopBarProps {
   view: View;
   onViewChange: (view: 'wizard' | 'output' | 'docs' | 'guests') => void;
-  onImport: (outcome: ImportOutcome) => void;
   onOpenSamples: () => void;
   onLibraryResult: (result: LibraryResult) => void;
   onCompare: () => void;
-  onImportCluster: () => void;
+  /** The import page: a saved project or a running cluster. */
+  onImport: () => void;
   onPlanChange: () => void;
   onDeploy: () => void;
 }
@@ -66,11 +65,10 @@ const parseName = zodParser(MetaSchema.shape.name);
 export function TopBar({
   view,
   onViewChange,
-  onImport,
   onOpenSamples,
   onLibraryResult,
   onCompare,
-  onImportCluster,
+  onImport,
   onPlanChange,
   onDeploy,
 }: TopBarProps) {
@@ -78,7 +76,6 @@ export function TopBar({
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
   const changeName = useProject((s) => s.change?.name ?? null);
   const updateMeta = useProject((s) => s.updateMeta);
-  const fileInput = useRef<HTMLInputElement>(null);
   const header = useRef<HTMLElement>(null);
   // The header's height (it grows with the change strip and when it wraps), for what sticks
   // below it and for anchors scrolled into view. On phones it wraps to several rows and
@@ -109,22 +106,6 @@ export function TopBar({
     );
   };
 
-  const handleFile = async (file: File | undefined) => {
-    if (!file) return;
-    const result = parseProjectFile(await file.text());
-    if (!result.ok) {
-      onImport({ ok: false, errors: result.errors });
-      return;
-    }
-    // An import becomes a project of its own; the open one stays in the list.
-    const added = projectLibrary().add(result.project);
-    if (!added.ok) {
-      onLibraryResult(added);
-      return;
-    }
-    onImport({ ok: true, name: result.project.config.meta.name });
-  };
-
   const { create } = useGuestActions();
   const projects = useLibraryIndex().projects.length;
   const text = (id: string, title: (m: Messages) => string, words: string) => ({
@@ -133,10 +114,6 @@ export function TopBar({
     words: `${title(MESSAGES[locale === 'de' ? 'en' : 'de'])} ${words}`,
   });
   const actions: SearchAction[] = [
-    {
-      ...text('import-cluster', (m) => m.projects.importCluster.menu, 'read collector'),
-      run: onImportCluster,
-    },
     {
       ...text('create-vm', (m) => m.guests.list.createVm, 'new guest add'),
       run: () => create('linux'),
@@ -170,8 +147,12 @@ export function TopBar({
       run: onOpenSamples,
     },
     {
-      ...text('import', (m) => m.app.topBar.importTitle, 'open load file öffnen laden'),
-      run: () => fileInput.current?.click(),
+      ...text(
+        'import',
+        (m) => m.app.topBar.importTitle,
+        'open load file öffnen laden project projekt cluster collector read lesen',
+      ),
+      run: onImport,
     },
     {
       ...text('export', (m) => m.app.topBar.exportTitle, 'save download file speichern'),
@@ -259,22 +240,11 @@ export function TopBar({
         </div>
 
         <div className="flex min-w-72 flex-1 items-center gap-2">
-          <input
-            ref={fileInput}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            onChange={(e) => {
-              void handleFile(e.target.files?.[0]);
-              e.target.value = ''; // allow re-importing the same file
-            }}
-          />
           <ProjectMenu
             onResult={onLibraryResult}
             onCompare={onCompare}
             onSamples={onOpenSamples}
-            onImportCluster={onImportCluster}
-            onImport={() => fileInput.current?.click()}
+            onImport={onImport}
             onExport={handleExport}
             onReset={handleReset}
           />

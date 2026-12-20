@@ -1,7 +1,6 @@
 import { ArrowRight, Check, Info, ServerCog, X } from 'lucide-react';
 import { useId, useMemo, useRef, useState } from 'react';
 import { readCollectorFile, type CollectorParse } from '../../engine/collector.ts';
-import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from '../../engine/collectorScript.ts';
 import type { InventoryLine } from '../../engine/inventory.ts';
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { compareServer, identity, matchNode, serversNamed } from '../../engine/serverImport.ts';
@@ -10,8 +9,7 @@ import { useLocale, useT } from '../../i18n/index.ts';
 import type { ServerFacts } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
-import { CodeBlock } from '../ui/CodeBlock.tsx';
-import { CollectorInput } from './CollectorInput.tsx';
+import { CollectorSteps } from './CollectorSteps.tsx';
 
 const LINE_ICON: Record<InventoryLine['kind'], { icon: typeof Check; className: string }> = {
   change: { icon: ArrowRight, className: 'text-accent-600 dark:text-accent-400' },
@@ -168,15 +166,7 @@ export function CollectorPanel() {
         </section>
       )}
 
-      <CodeBlock
-        title={s.script}
-        description={s.scriptHint(COLLECTOR_FILENAME)}
-        code={COLLECTOR_SCRIPT}
-        filename={COLLECTOR_FILENAME}
-        foldable
-      />
-
-      <CollectorInput onLoad={add} />
+      <CollectorSteps onLoad={add} />
 
       {wanted > nodes.length && (
         <div className="flex flex-wrap items-center gap-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

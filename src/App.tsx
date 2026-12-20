@@ -4,7 +4,12 @@ import { SamplesDialog } from './components/layout/SamplesDialog.tsx';
 import { StepRail } from './components/layout/StepRail.tsx';
 import { AppFooter } from './components/layout/AppFooter.tsx';
 import { ChangeRail } from './components/layout/ChangeRail.tsx';
-import { TopBar, type ImportOutcome } from './components/layout/TopBar.tsx';
+import { TopBar } from './components/layout/TopBar.tsx';
+import { PageFileDrop } from './components/import/PageFileDrop.tsx';
+import type { CollectorText } from './components/wizard/CollectorInput.tsx';
+import { fileKind } from './engine/collector.ts';
+import { openProjectFile, type ImportOutcome } from './store/openProjectFile.ts';
+import { setImportSession, importSession } from './store/importSession.ts';
 import { ChangeView } from './components/change/ChangeView.tsx';
 import { ImportClusterView } from './components/import/ImportClusterView.tsx';
 import { CompareView } from './components/compare/CompareView.tsx';
@@ -84,6 +89,34 @@ export default function App() {
     dismissWelcome();
     return { ok: true };
   };
+  /** Collector files dropped where it is not clear what they are for. */
+  const [dropped, setDropped] = useState<CollectorText[]>([]);
+  const openProject = (text: string) => {
+    const r = openProjectFile(text);
+    if ('library' in r) setLibraryError(r.library.ok ? null : r.library.error);
+    else setImportOutcome(r);
+  };
+  /** New files for the import page: the same source once more is a newer read of it. */
+  const toImport = (files: CollectorText[]) => {
+    const { files: before } = importSession();
+    setImportSession({
+      files: [...before.filter((f) => !files.some((l) => l.source === f.source)), ...files],
+      projectId: null,
+    });
+  };
+  const dropFiles = (files: CollectorText[]) => {
+    const unknown = files.filter((f) => fileKind(f.text) === 'unknown');
+    if (unknown.length > 0)
+      setImportOutcome({
+        ok: false,
+        errors: unknown.map((f) => t.projects.importCluster.notOurs(f.source)),
+      });
+    files.filter((f) => fileKind(f.text) === 'project').forEach((f) => openProject(f.text));
+    const collected = files.filter((f) => fileKind(f.text) === 'collector');
+    if (collected.length === 0) return;
+    if (route.view === 'import') toImport(collected);
+    else setDropped(collected);
+  };
   const pickSample = (sample: Sample) => {
     if (!openNew(sample.build()).ok) return;
     setSamplesOpen(false);
@@ -138,11 +171,10 @@ export default function App() {
                   : { view: 'output', tab: 'overview' },
             )
           }
-          onImport={setImportOutcome}
           onOpenSamples={() => setSamplesOpen(true)}
           onLibraryResult={(r) => setLibraryError(r.ok ? null : r.error)}
           onCompare={() => navigate({ view: 'compare' })}
-          onImportCluster={() => navigate({ view: 'import' })}
+          onImport={() => navigate({ view: 'import' })}
           onPlanChange={() => navigate({ view: 'change' })}
           onDeploy={() => navigate({ view: 'deploy' })}
         />
@@ -235,6 +267,25 @@ export default function App() {
                 {t.projects.failedBody(libraryError)}
               </Banner>
             )}
+            {dropped.length > 0 && (
+              <Banner
+                tone="info"
+                title={t.projects.importCluster.dropped}
+                onDismiss={() => setDropped([])}
+              >
+                <p>{t.projects.importCluster.droppedText}</p>
+                <Button
+                  className="mt-2"
+                  onClick={() => {
+                    setImportSession({ files: dropped, projectId: null });
+                    setDropped([]);
+                    navigate({ view: 'import' });
+                  }}
+                >
+                  {t.projects.importCluster.droppedNew}
+                </Button>
+              </Banner>
+            )}
             {importOutcome?.ok === true && (
               <Banner
                 tone="success"
@@ -292,6 +343,8 @@ export default function App() {
             ) : route.view === 'import' ? (
               <ImportClusterView
                 onCreate={openNew}
+                onProjectFile={openProject}
+                onFiles={toImport}
                 onOpenWizard={() => navigate({ view: 'wizard', step: 'servers' })}
                 onOpenGuests={() => navigate({ view: 'guests' })}
                 onBack={() => navigate({ view: 'wizard', step: firstStep })}
@@ -326,6 +379,7 @@ export default function App() {
       </div>
       <SamplesDialog open={samplesOpen} onPick={pickSample} onClose={() => setSamplesOpen(false)} />
       {printing && <PrintDocument />}
+      <PageFileDrop onFiles={dropFiles} />
     </>
   );
 }

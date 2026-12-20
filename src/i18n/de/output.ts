@@ -6,8 +6,6 @@ export const output: Translation<typeof en> = {
     title: 'Den Aufbau gegen den Plan prüfen',
     intro:
       'Wenn der Aufbau fertig ist, dies auf einem Server als root ausführen. Es liest jeden Server erneut und pingt jede geplante Adresse mit ihrer MTU an; es ändert nichts. Die Datei, die es schreibt, hier laden: Du siehst, was dem Plan entspricht, und kannst die belegten Schritte abhaken.',
-    scriptHint:
-      'Dasselbe Collector-Skript wie beim Einlesen der Server; neu herunterladen, wenn deiner älter ist als diese Version.',
     state: { pass: 'bestanden', fail: 'nicht bestanden', unknown: 'nicht geprüft' },
     loaded: (host, node) => (host === node ? `${host} gelesen` : `${host} gelesen als ${node}`),
     unmatched: (host) => `${host} ist keiner der geplanten Server (nach Hostname oder Nummer).`,

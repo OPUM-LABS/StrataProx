@@ -235,7 +235,17 @@ export function deployStep(
 }
 
 /** Runs what it gets on stdin as a script, and removes it again. */
-const RUN_INPUT = `bash -c 'f=$(mktemp) && cat > "$f" && bash "$f"; r=$?; rm -f "$f"; exit $r'`;
+const runInput = (args: string) =>
+  `bash -c 'f=$(mktemp) && cat > "$f" && bash "$f"${args ? ` ${args}` : ''}; r=$?; rm -f "$f"; exit $r'`;
+
+export interface PasswordRun {
+  code: number | null;
+  failure: StepResult['failure'];
+  /** The end of what it printed, errors included. */
+  output: string;
+  /** All it printed to stdout. */
+  stdout: string;
+}
 
 /**
  * Runs `script` on a server that takes no key yet, signing in once with a password. The host
@@ -248,7 +258,9 @@ export function runWithPassword(
   password: string,
   script: string,
   signal: AbortSignal,
-): Promise<{ code: number | null; failure: StepResult['failure']; output: string }> {
+  /** Fixed options of the script, never anything a user typed. */
+  scriptArgs = '',
+): Promise<PasswordRun> {
   const known = join(dataDir, `known-${target.id}-${randomBytes(4).toString('hex')}`);
   writeFileSync(known, `${target.id} ${target.hostKey}\n`, { mode: 0o600 });
   const askpass = join(dataDir, 'askpass');
@@ -270,12 +282,12 @@ export function runWithPassword(
   ].flatMap((o) => ['-o', o]);
   const args = [
     ...['-F', '/dev/null', '-T', ...options],
-    ...['-p', String(target.port), '-l', target.user, '--', target.host, RUN_INPUT],
+    ...['-p', String(target.port), '-l', target.user, '--', target.host, runInput(scriptArgs)],
   ];
   return new Promise((resolve) => {
     const ssh = spawn('ssh', args, {
       stdio: ['pipe', 'pipe', 'pipe'],
-      timeout: 5 * 60_000,
+      timeout: READ_MS,
       signal,
       env: {
         PATH: process.env.PATH ?? '/usr/bin:/bin',
@@ -291,17 +303,24 @@ export function runWithPassword(
     });
     let output = '';
     let err = '';
+    const out: Buffer[] = [];
+    let size = 0;
     const add = (c: Buffer) => (output = (output + c.toString('utf8')).slice(-20_000));
     ssh.stdin.on('error', () => undefined);
     ssh.stdin.end(script);
-    ssh.stdout.on('data', add);
+    ssh.stdout.on('data', (c: Buffer) => {
+      add(c);
+      size += c.length;
+      if (size > MAX_OUTPUT) ssh.kill();
+      else out.push(c);
+    });
     ssh.stderr.on('data', (c: Buffer) => {
       add(c);
       err = (err + c.toString('utf8')).slice(-20_000);
     });
     const done = (code: number | null, why: StepResult['failure']) => {
       rmSync(known, { force: true });
-      resolve({ code, failure: why, output });
+      resolve({ code, failure: why, output, stdout: Buffer.concat(out).toString('utf8') });
     };
     ssh.on('error', (e) => done(null, { kind: 'failed', detail: e.message }));
     ssh.on('close', (code) => done(code, code === 0 ? null : failure(code, err)));

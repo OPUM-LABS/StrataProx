@@ -86,6 +86,22 @@ exec bash -c "$last"
     expect(env).not.toMatch(/^(HOME|PATH)=.*right one/m);
   });
 
+  it('gives the script its options, and all it printed on stdout apart from its errors', async () => {
+    const r = await runWithPassword(
+      data,
+      target,
+      'right one',
+      'echo "options: $*"\necho reading >&2\nprintf "%0.s{}" $(seq 1 30000)\n',
+      AbortSignal.timeout(20_000),
+      '--cluster --stdout',
+    );
+    expect(r.code).toBe(0);
+    expect(r.stdout.startsWith('options: --cluster --stdout\n')).toBe(true);
+    expect(r.stdout).not.toContain('reading');
+    // More than the end kept of the output for errors.
+    expect(r.stdout.length).toBeGreaterThan(60_000);
+  });
+
   it('tells a wrong password apart from a script that fails', async () => {
     expect(await run('wrong', 'true\n')).toMatchObject({ code: 255, failure: { kind: 'denied' } });
     const failed = await run('right one', 'echo "The deploy key was NOT installed." >&2\nexit 4\n');

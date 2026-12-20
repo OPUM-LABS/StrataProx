@@ -11,8 +11,6 @@ export const output = {
     title: 'Check the setup against the plan',
     intro:
       'When the setup is done, run this on one server as root. It reads every server again and pings each planned address at its MTU; it changes nothing. Load the file it writes here: you see what matches the plan, and the steps it proves can be ticked.',
-    scriptHint:
-      'The same collector script as for reading the servers; download it again if yours is older than this version.',
     state: { pass: 'passes', fail: 'fails', unknown: 'not checked' },
     loaded: (host: string, node: string) =>
       host === node ? `${host} read` : `${host} read as ${node}`,

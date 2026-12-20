@@ -24,4 +24,5 @@ const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
+export const importSession = (): ImportSession => session;
 export const useImportSession = (): ImportSession => useSyncExternalStore(subscribe, () => session);

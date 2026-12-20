@@ -18,9 +18,13 @@ export interface CollectorText {
 export function CollectorInput({
   onLoad,
   peers,
+  service = true,
+  dropText,
 }: {
   onLoad: (items: CollectorText[]) => void;
   peers?: string[];
+  service?: boolean;
+  dropText?: string;
 }) {
   const s = useT().wizard.inventory;
   const [paste, setPaste] = useState('');
@@ -37,15 +41,18 @@ export function CollectorInput({
 
   return (
     <>
-      {hasService && <ReadServers onLoad={onLoad} peers={peers} />}
+      {hasService && service && <ReadServers onLoad={onLoad} peers={peers} />}
       <div
+        // Dropped here, a file is for this place and not for the import of the whole page.
         onDragOver={(e) => {
           e.preventDefault();
+          e.stopPropagation();
           setDragging(true);
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={(e) => {
           e.preventDefault();
+          e.stopPropagation();
           setDragging(false);
           void addFiles(e.dataTransfer.files);
         }}
@@ -56,7 +63,7 @@ export function CollectorInput({
         }`}
       >
         <FileUp className="h-5 w-5 text-slate-500" aria-hidden />
-        <p>{s.drop}</p>
+        <p>{dropText ?? s.drop}</p>
         <label
           htmlFor={fileId}
           className="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium hover:bg-slate-100 focus-within:outline-2 focus-within:outline-accent-500 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"

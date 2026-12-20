@@ -50,6 +50,10 @@ export const scanDeployServer = async (server: number) =>
   };
 export const connectDeployServer = (server: number, hostKey: string) =>
   ask('deploy/connect', { server, hostKey });
+/** Reads a whole cluster once with the root password of one server, which the service keeps nowhere. */
+export const readClusterWithPassword = async (address: string, hostKey: string, password: string) =>
+  (await (await ask('servers/cluster', { address, hostKey, password })).json()) as
+    { text: string } | { output: string };
 /** Runs the block on the server with its root password, which the service keeps nowhere. */
 export const installDeployBlock = async (server: number, password: string) =>
   (await (await ask('deploy/install', { server, password })).json()) as {

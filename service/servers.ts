@@ -9,7 +9,14 @@ import {
   type ServiceState,
 } from '../src/lib/serviceTypes.ts';
 import { writePrivate } from './login.ts';
-import { fingerprintOf, isHostKey, readKey, readServer, scanHostKey } from './ssh.ts';
+import {
+  fingerprintOf,
+  isHostKey,
+  readKey,
+  readServer,
+  runWithPassword,
+  scanHostKey,
+} from './ssh.ts';
 
 /**
  * The servers that may be read (PLAN.md v2.0 item 3): `servers.json` with their confirmed
@@ -137,6 +144,45 @@ export class Servers {
   }
 
   /** Starts a read; `state()` tells when it is over. */
+  /**
+   * Reads a whole cluster once from one of its servers, signing in with the root password: the
+   * collector reads the others over the cluster's own SSH. Nothing stays on the servers, and the
+   * password is used for this one connection and kept nowhere. `hostKey` is the compared one.
+   */
+  async readCluster(
+    address: string,
+    hostKey: string,
+    password: string,
+  ): Promise<{ text: string } | { output: string }> {
+    const at = splitAddress(address);
+    if (!at) throw new ServiceError('address');
+    if (!isHostKey(hostKey) || password === '' || password.length > 1024)
+      throw new ServiceError('input');
+    const key = `cluster ${at.host}:${at.port}`;
+    if (this.running.has(key)) throw new ServiceError('busy');
+    const stop = new AbortController();
+    this.running.set(key, stop);
+    const name = at.port === 22 ? at.host : `${at.host}:${at.port}`;
+    try {
+      const target = { id: 'cluster', host: at.host, port: at.port, hostKey, user: this.user };
+      const r = await runWithPassword(
+        this.dataDir,
+        target,
+        password,
+        COLLECTOR_SCRIPT,
+        stop.signal,
+        '--cluster --stdout',
+      );
+      if (r.failure?.kind === 'denied') throw new ServiceError('password');
+      if (r.failure?.kind === 'hostKey' || r.failure?.kind === 'unreachable')
+        throw new ServiceError('noAnswer');
+      this.log(`Cluster read with password: ${name}${r.code === 0 ? '' : ' (failed)'}`);
+      return r.code === 0 && r.stdout.trim() ? { text: r.stdout } : { output: r.output };
+    } finally {
+      this.running.delete(key);
+    }
+  }
+
   read(id: string, peers: string[]): Promise<void> {
     const server = this.get(id);
     if (peers.length > 500 || peers.some((p) => !/^\d{1,3}(\.\d{1,3}){3}(:\d{1,5})?$/.test(p)))

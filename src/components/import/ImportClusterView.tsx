@@ -6,9 +6,12 @@ import {
   type ImportLine,
   type ImportArea,
 } from '../../engine/clusterImport.ts';
-import { collectorRoots, readCollectorFile } from '../../engine/collector.ts';
+import { collectorRoots, fileKind, readCollectorFile } from '../../engine/collector.ts';
 import { evaluate } from '../../engine/rulesEngine.ts';
-import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from '../../engine/collectorScript.ts';
+import { COLLECTOR_FILENAME } from '../../engine/collectorScript.ts';
+import { hasService } from '../../lib/service.ts';
+import { ReadCluster } from '../service/ReadCluster.tsx';
+import { CollectorSteps } from '../wizard/CollectorSteps.tsx';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
 import type { ProjectData } from '../../model/schema.ts';
@@ -20,8 +23,7 @@ import { SEVERITY_STYLE } from '../health/severity.ts';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
-import { CodeBlock } from '../ui/CodeBlock.tsx';
-import { CollectorInput } from '../wizard/CollectorInput.tsx';
+import { CollectorInput, type CollectorText } from '../wizard/CollectorInput.tsx';
 
 const ICON: Record<ImportLine['state'], { icon: typeof Check; className: string }> = {
   found: { icon: Check, className: 'text-emerald-600 dark:text-emerald-400' },
@@ -35,12 +37,18 @@ const ICON: Record<ImportLine['state'], { icon: typeof Check; className: string 
  */
 export function ImportClusterView({
   onCreate,
+  onProjectFile,
+  onFiles,
   onOpenWizard,
   onOpenGuests,
   onBack,
 }: {
   /** Adds the project and opens it; when that fails, the app says why. */
   onCreate: (project: ProjectData) => LibraryResult;
+  /** A saved project, opened as one of its own. */
+  onProjectFile: (text: string) => void;
+  /** Collector files, or what is neither, to show why. */
+  onFiles: (files: CollectorText[]) => void;
   onOpenWizard: () => void;
   onOpenGuests: () => void;
   onBack: () => void;
@@ -64,6 +72,12 @@ export function ImportClusterView({
   // The links lead into the open project, so only while that is the imported one.
   const created = session.projectId !== null && session.projectId === activeId;
   const errors = t.wizard.inventory.errors;
+
+  const load = (loaded: CollectorText[]) => {
+    loaded.filter((f) => fileKind(f.text) === 'project').forEach((f) => onProjectFile(f.text));
+    const rest = loaded.filter((f) => fileKind(f.text) !== 'project');
+    if (rest.length > 0) onFiles(rest);
+  };
 
   const create = () => {
     if (!result?.ok) return;
@@ -102,33 +116,23 @@ export function ImportClusterView({
       {!created && (
         <>
           <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">{c.step1}</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400">{c.step1Text}</p>
-            <CodeBlock
-              title={t.wizard.inventory.script}
-              description={c.scriptHint}
-              code={COLLECTOR_SCRIPT}
-              filename={COLLECTOR_FILENAME}
-              foldable
-            />
-            <CodeBlock title={c.run} code={`bash ${COLLECTOR_FILENAME} --cluster`} />
-            <p className="text-sm text-slate-600 dark:text-slate-400">{c.privacy}</p>
+            <h2 className="text-lg font-semibold">{c.file}</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400">{c.fileText}</p>
+            <CollectorInput service={false} dropText={c.drop} onLoad={load} />
           </section>
-
+          {hasService && (
+            <section className="flex flex-col gap-3">
+              <h2 className="text-lg font-semibold">{c.live}</h2>
+              <ReadCluster onLoad={load} />
+            </section>
+          )}
           <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">{c.step2}</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400">{c.step2Text}</p>
-            <CollectorInput
-              onLoad={(loaded) =>
-                // The same source once more is a newer read of it.
-                setImportSession({
-                  files: [
-                    ...files.filter((f) => !loaded.some((l) => l.source === f.source)),
-                    ...loaded,
-                  ],
-                  projectId: null,
-                })
-              }
+            <h2 className="text-lg font-semibold">{c.noFile}</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400">{c.noFileText}</p>
+            <CollectorSteps
+              command={`bash ${COLLECTOR_FILENAME} --cluster`}
+              onLoad={load}
+              input={false}
             />
           </section>
         </>

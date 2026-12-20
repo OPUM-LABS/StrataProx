@@ -7,7 +7,6 @@ import {
   LayoutTemplate,
   Plus,
   RotateCcw,
-  ServerCog,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -22,7 +21,6 @@ interface ProjectMenuProps {
   onResult: (result: LibraryResult) => void;
   onCompare: () => void;
   onSamples: () => void;
-  onImportCluster: () => void;
   /** Opens the file picker, which stays in the top bar so it outlives the menu. */
   onImport: () => void;
   onExport: () => void;
@@ -39,7 +37,6 @@ export function ProjectMenu({
   onResult,
   onCompare,
   onSamples,
-  onImportCluster,
   onImport,
   onExport,
   onReset,
@@ -168,9 +165,6 @@ export function ProjectMenu({
             >
               {p.create}
             </MenuAction>
-            <MenuAction icon={<ServerCog className="h-4 w-4" />} onClick={then(onImportCluster)}>
-              {p.importCluster.menu}
-            </MenuAction>
             <MenuAction
               icon={<Copy className="h-4 w-4" />}
               onClick={() => act(() => projectLibrary().duplicate(p.duplicateName(liveName)))}
@@ -193,7 +187,11 @@ export function ProjectMenu({
             <MenuAction icon={<LayoutTemplate className="h-4 w-4" />} onClick={then(onSamples)}>
               {bar.samplesTitle}
             </MenuAction>
-            <MenuAction icon={<Upload className="h-4 w-4" />} onClick={then(onImport)}>
+            <MenuAction
+              icon={<Upload className="h-4 w-4" />}
+              hint={bar.importWords}
+              onClick={then(onImport)}
+            >
               {bar.importTitle}
             </MenuAction>
             <MenuAction icon={<Download className="h-4 w-4" />} onClick={then(onExport)}>

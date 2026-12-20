@@ -11,7 +11,7 @@ export const inventory: Translation<typeof en> = {
   noVirtualization:
     'CPU-Virtualisierung (VT-x / AMD-V) ist aus: Vor dem Betrieb von VMs im BIOS einschalten.',
   guests: (n) =>
-    `Auf diesem Server ${n === 1 ? 'gibt es 1 Gast' : `gibt es ${n} Gäste`}. Er ist also in Betrieb. Diese Seite plant Neuinstallationen; ein laufender Cluster kommt über Projekte → Bestehenden Cluster importieren in die App.`,
+    `Auf diesem Server ${n === 1 ? 'gibt es 1 Gast' : `gibt es ${n} Gäste`}. Er ist also in Betrieb. Diese Seite plant Neuinstallationen; ein laufender Cluster kommt über Projekte → Importieren… in die App.`,
   inCluster: (name, nodes) =>
     `Der Server ist bereits im Cluster „${name}“ (${nodes} ${nodes === 1 ? 'Knoten' : 'Knoten'}). Die Cluster-Schritte des Plans gehen von einem neuen Cluster aus.`,
   cephConfigured:

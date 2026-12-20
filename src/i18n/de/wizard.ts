@@ -100,8 +100,16 @@ export const wizard: Translation<typeof en> = {
     collected: 'Bereits gelesen',
     forget: (host) => `Gelesene Daten von ${host} vergessen`,
     script: 'Collector-Skript',
-    scriptHint: (file) =>
-      `Auf einen Server kopieren (oder herunterladen) und als root ausführen. bash ${file} --cluster liest jeden Server des Clusters per SSH; solange es keinen Cluster gibt, die Server nennen: bash ${file} --hosts pve2,pve3. Ohne Option liest es nur diesen Server. Es liest nur und schreibt eine Datei nach /root; die Datei bleibt hier in deinem Browser, nichts wird hochgeladen.`,
+    steps: {
+      run: '1. Den Collector auf einem Server ausführen, als root',
+      cluster: '# Ein Server eines Clusters liest alle:',
+      hosts: '# Solange es keinen Cluster gibt, die anderen Server nennen:',
+      scriptHint:
+        'Kopiere es auf den Server oder lade es herunter. Ist deines älter als diese Version, nimm dieses: Es liest mehr.',
+      privacy:
+        'Es liest nur und ändert nichts. Es schreibt eine Datei nach /root und zeigt ihren Namen: Kopiere diese Datei auf deinen Computer. Sie enthält Namen, Adressen, MAC-Adressen und Seriennummern, aber keine Passwörter oder Schlüssel. Sie wird nur in deinem Browser gelesen; nichts wird hochgeladen.',
+      load: '2. Seine Datei laden',
+    },
     drop: 'Collector-Dateien hier ablegen (mehrere auf einmal)',
     choose: 'Dateien wählen',
     paste: 'Oder die Ausgabe von bash strataprox-collect.sh --stdout einfügen',
@@ -117,7 +125,7 @@ export const wizard: Translation<typeof en> = {
       notJson:
         'Das ist kein JSON. Die Datei des Collectors laden oder alles einfügen, was er mit --stdout ausgegeben hat.',
       project:
-        'Das ist ein gespeichertes Projekt und keine Datei, die von Servern gelesen wurde. Öffne es mit „Projekt importieren (JSON)“ im Menü „Projekte“ oben in der Leiste.',
+        'Das ist ein gespeichertes Projekt und keine Datei, die von Servern gelesen wurde. Öffne es mit „Importieren…“ im Menü „Projekte“ oben in der Leiste.',
       notCollector: 'Dieses JSON stammt nicht vom StrataProx-Collector.',
       version:
         'Diese Datei stammt von einer anderen Version des Collectors. Das Skript oben erneut herunterladen und ausführen.',

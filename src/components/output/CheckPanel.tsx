@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from '../../engine/collectorScript.ts';
+import { COLLECTOR_FILENAME } from '../../engine/collectorScript.ts';
 import { isDone } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -7,10 +7,8 @@ import { checkCommand, checkPeers, verifyServers } from '../../engine/verifyServ
 import { useLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
-import { CodeBlock } from '../ui/CodeBlock.tsx';
-import { Commands } from '../ui/Commands.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { CollectorInput } from '../wizard/CollectorInput.tsx';
+import { CollectorSteps } from '../wizard/CollectorSteps.tsx';
 import { CheckLines } from './CheckLines.tsx';
 import { useServerReads } from './useServerReads.ts';
 
@@ -51,15 +49,11 @@ export function CheckPanel() {
   const read = report.servers.filter((s) => s.collectedAt);
   return (
     <FormSection id="plan-check" title={c.title} description={c.intro}>
-      <Commands text={checkCommand(config, network, COLLECTOR_FILENAME)} />
-      <CodeBlock
-        title={t.wizard.inventory.script}
-        description={c.scriptHint}
-        code={COLLECTOR_SCRIPT}
-        filename={COLLECTOR_FILENAME}
-        foldable
+      <CollectorSteps
+        command={checkCommand(config, network, COLLECTOR_FILENAME)}
+        onLoad={load}
+        peers={checkPeers(config, network)}
       />
-      <CollectorInput onLoad={load} peers={checkPeers(config, network)} />
       <div aria-live="polite">{messages.length > 0 && <CheckLines lines={messages} />}</div>
 
       {read.length > 0 && (

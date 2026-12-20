@@ -122,6 +122,11 @@ export async function api(
     if (deploy) return await deployApi(deployments!, deploy[1] ?? '', query, given);
     const text = (name: string) => textIn(given, name);
     if (path === '/api/servers/scan') return json(200, await servers.scan(text('address')));
+    if (path === '/api/servers/cluster')
+      return json(
+        200,
+        await servers.readCluster(text('address'), text('hostKey'), text('password')),
+      );
     if (path === '/api/servers')
       return json(200, { id: servers.add(text('address'), text('hostKey')) });
     if (id && action === 'read') {

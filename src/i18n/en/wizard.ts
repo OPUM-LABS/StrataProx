@@ -102,8 +102,16 @@ export const wizard = {
     collected: 'Already collected',
     forget: (host: string) => `Forget the collected data of ${host}`,
     script: 'Collector script',
-    scriptHint: (file: string) =>
-      `Copy it to one server (or download it) and run it as root. bash ${file} --cluster reads every server of the cluster over SSH; before there is a cluster, name them: bash ${file} --hosts pve2,pve3. Without options it reads only this server. It only reads, and writes one file to /root; that file stays in your browser here, nothing is uploaded.`,
+    steps: {
+      run: '1. Run the collector on a server, as root',
+      cluster: '# One server of a cluster reads all of them:',
+      hosts: '# Before there is a cluster, name the other servers:',
+      scriptHint:
+        'Copy it to the server, or download it. If yours is older than this version, take this one: it reads more.',
+      privacy:
+        'It only reads and changes nothing. It writes one file to /root and prints its name: copy that file to this computer. It holds names, addresses, MAC addresses and serial numbers, but no passwords or keys. It is read in your browser only; nothing is uploaded.',
+      load: '2. Load its file',
+    },
     drop: 'Drop the collector files here (several at once)',
     choose: 'Choose files',
     paste: 'Or paste the output of bash strataprox-collect.sh --stdout',
@@ -120,7 +128,7 @@ export const wizard = {
       notJson:
         'This is not JSON. Load the file the collector wrote, or paste everything it printed with --stdout.',
       project:
-        'This is a saved project, not a file read from servers. Open it with “Import project (JSON)” in the “Projects” menu in the top bar.',
+        'This is a saved project, not a file read from servers. Open it with “Import…” in the “Projects” menu in the top bar.',
       notCollector: 'This JSON does not come from the StrataProx collector.',
       version:
         'This file comes from another version of the collector. Download the script above again and run it.',

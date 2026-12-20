@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { serializeProject } from '../src/model/projectFile.ts';
 import {
+  fileKind,
   installedRamGb,
   parseCollected,
   readCollectorFile,
@@ -486,5 +487,17 @@ describe('the Proxmox VE repository', () => {
           source('pve-enterprise.sources.strataprox-20261220-120000.bak', 'pve-enterprise'),
       ),
     ).toBeNull();
+  });
+});
+
+describe('what a file brought into the app is', () => {
+  it('tells projects, collector files and anything else apart', () => {
+    expect(fileKind('{"app":"strataprox","version":1}')).toBe('project');
+    expect(fileKind('{"strataprox":"collector","version":1}')).toBe('collector');
+    expect(fileKind('root@pve1:~# x\n{"strataprox":"collector-bundle","servers":[]}')).toBe(
+      'collector',
+    );
+    expect(fileKind('{"name":"something else"}')).toBe('unknown');
+    expect(fileKind('not json')).toBe('unknown');
   });
 });

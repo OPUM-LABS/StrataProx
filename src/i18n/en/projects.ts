@@ -20,22 +20,31 @@ export const projects = {
   imported: (name: string) => `“${name}” was added to your projects and opened.`,
   /** A running cluster as a new project (PLAN.md v1.29). */
   importCluster: {
-    menu: 'Import existing cluster…',
     welcome: 'Import my running cluster',
-    title: 'Import an existing cluster',
+    title: 'Import',
     intro:
-      'Turns a running Proxmox VE cluster, or a single server, into a new project: servers, networks, storage, backup and all guests. You see what was recognised before anything is created, and your open project stays as it is.',
+      'Opens a saved project, or turns a running Proxmox VE cluster or a single server into a new project: servers, networks, storage, backup and all guests. You see what was recognised before anything is created, and your open project stays as it is.',
+    file: 'Load a file',
+    drop: 'Drop the file here: a project file, or one or more files of the collector script',
+    fileText:
+      'A project file opens as a new project. A file of the collector script becomes a project of its cluster, after you have seen what it holds. The app tells them apart by itself.',
+    live: 'Read a running cluster from here',
+    liveText:
+      'The service signs in once with the root password of one server. The collector reads the other servers over the cluster’s own SSH. Nothing stays on the servers, and the password is used for this one connection and kept nowhere.',
+    address: 'Address of one server of the cluster',
+    showFingerprint: 'Show its fingerprint',
+    readCluster: 'Read the cluster',
+    readFailed: 'The collector did not finish:',
+    noFile: 'No file yet? Read the cluster with the collector script',
+    noFileText: 'Run it on one server of the cluster. It reads the others over SSH.',
+    notOurs: (name: string) =>
+      `${name} is no file of StrataProx: neither a project nor a file of the collector script.`,
+    dropHint: 'Drop to import: a project file or a file of the collector script',
+    dropped: 'This is a file of the collector script',
+    droppedText:
+      'Make a new project of its cluster, or load it where it is meant for: the hardware of new servers in the wizard, the check after the setup, or the guests.',
+    droppedNew: 'Make a new project of it',
     back: 'Back',
-    step1: '1. Run the script on one server',
-    step1Text:
-      'Copy the script to any server of the cluster and run it there as root. It reads the other servers over SSH.',
-    scriptHint:
-      'It only reads and changes nothing. If you have a file from an earlier version of the script, run this one again: it reads more.',
-    run: 'On the server, as root',
-    privacy:
-      'The script writes one file to /root and prints its name. Copy that file to this computer. It holds names, addresses, MAC addresses and serial numbers, but no passwords or keys. It is read in your browser only; nothing is uploaded.',
-    step2: '2. Load the file',
-    step2Text: 'One file for the whole cluster, or one per server.',
     loaded: (files: string) => `Loaded: ${files}`,
     clear: 'Remove',
     notRead: 'Not every server could be read',
@@ -47,7 +56,7 @@ export const projects = {
       tooMany: 'The cluster has more servers than a project can hold.',
       invalid: 'A value in the file does not fit the project. Please report this line:',
     },
-    step3: '3. Check and create the project',
+    step3: 'Check and create the project',
     todo: 'What was taken over',
     counts: (found: number, unclear: number, missing: number) =>
       `${found} recognised · ${unclear} unclear · ${missing} not known`,

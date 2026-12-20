@@ -60,6 +60,15 @@ function readJson(text: string): { ok: true; root: Record<string, Json> } | Coll
   }
 }
 
+/** What a file brought into the app is: a saved project, a collector's file, or neither. */
+export function fileKind(text: string): 'project' | 'collector' | 'unknown' {
+  const r = readJson(text);
+  if (!('root' in r)) return 'unknown';
+  if (r.root.app === 'strataprox') return 'project';
+  const kind = r.root.strataprox;
+  return kind === 'collector' || kind === 'collector-bundle' ? 'collector' : 'unknown';
+}
+
 /** Reads one server's collector output. */
 export function parseCollected(text: string): CollectorParse {
   const r = readJson(text);

@@ -22,22 +22,31 @@ export const projects: Translation<typeof en> = {
   failedBody: (reason) => `Es wurde nichts geändert. Grund: ${reason}`,
   imported: (name) => `„${name}“ wurde zu den Projekten hinzugefügt und geöffnet.`,
   importCluster: {
-    menu: 'Bestehenden Cluster importieren…',
     welcome: 'Meinen laufenden Cluster importieren',
-    title: 'Bestehenden Cluster importieren',
+    title: 'Importieren',
     intro:
-      'Macht aus einem laufenden Proxmox-VE-Cluster oder einem einzelnen Server ein neues Projekt: Server, Netze, Storage, Backup und alle Gäste. Du siehst, was erkannt wurde, bevor etwas angelegt wird, und dein offenes Projekt bleibt, wie es ist.',
+      'Öffnet ein gespeichertes Projekt oder macht aus einem laufenden Proxmox-VE-Cluster oder einem einzelnen Server ein neues Projekt: Server, Netze, Storage, Backup und alle Gäste. Du siehst, was erkannt wurde, bevor etwas angelegt wird, und dein offenes Projekt bleibt, wie es ist.',
+    file: 'Eine Datei laden',
+    drop: 'Die Datei hier ablegen: eine Projektdatei oder eine oder mehrere Dateien des Collector-Skripts',
+    fileText:
+      'Eine Projektdatei öffnet sich als neues Projekt. Eine Datei des Collector-Skripts wird zu einem Projekt ihres Clusters, nachdem du gesehen hast, was sie enthält. Die App erkennt selbst, welche es ist.',
+    live: 'Einen laufenden Cluster von hier lesen',
+    liveText:
+      'Der Dienst meldet sich einmal mit dem root-Passwort eines Servers an. Der Collector liest die anderen Server über das eigene SSH des Clusters. Auf den Servern bleibt nichts zurück, und das Passwort dient nur dieser einen Verbindung und wird nirgends gespeichert.',
+    address: 'Adresse eines Servers des Clusters',
+    showFingerprint: 'Seinen Fingerabdruck zeigen',
+    readCluster: 'Cluster lesen',
+    readFailed: 'Der Collector lief nicht durch:',
+    noFile: 'Noch keine Datei? Den Cluster mit dem Collector-Skript lesen',
+    noFileText: 'Führe es auf einem Server des Clusters aus. Es liest die anderen über SSH.',
+    notOurs: (name) =>
+      `${name} ist keine Datei von StrataProx: weder ein Projekt noch eine Datei des Collector-Skripts.`,
+    dropHint: 'Zum Importieren ablegen: eine Projektdatei oder eine Datei des Collector-Skripts',
+    dropped: 'Das ist eine Datei des Collector-Skripts',
+    droppedText:
+      'Mach ein neues Projekt aus ihrem Cluster, oder lade sie dort, wofür sie gedacht ist: die Hardware neuer Server im Wizard, die Prüfung nach dem Aufbau oder die Gäste.',
+    droppedNew: 'Neues Projekt daraus machen',
     back: 'Zurück',
-    step1: '1. Das Skript auf einem Server ausführen',
-    step1Text:
-      'Kopiere das Skript auf einen beliebigen Server des Clusters und führe es dort als root aus. Es liest die anderen Server über SSH.',
-    scriptHint:
-      'Es liest nur und ändert nichts. Falls du eine Datei von einer früheren Version des Skripts hast, führe dieses noch einmal aus: Es liest mehr.',
-    run: 'Auf dem Server, als root',
-    privacy:
-      'Das Skript schreibt eine Datei nach /root und zeigt ihren Namen. Kopiere diese Datei auf deinen Computer. Sie enthält Namen, Adressen, MAC-Adressen und Seriennummern, aber keine Passwörter oder Schlüssel. Sie wird nur in deinem Browser gelesen; nichts wird hochgeladen.',
-    step2: '2. Die Datei laden',
-    step2Text: 'Eine Datei für den ganzen Cluster oder eine pro Server.',
     loaded: (files) => `Geladen: ${files}`,
     clear: 'Entfernen',
     notRead: 'Nicht alle Server konnten gelesen werden',
@@ -49,7 +58,7 @@ export const projects: Translation<typeof en> = {
       tooMany: 'Der Cluster hat mehr Server, als ein Projekt aufnehmen kann.',
       invalid: 'Ein Wert in der Datei passt nicht ins Projekt. Bitte melde diese Zeile:',
     },
-    step3: '3. Prüfen und Projekt anlegen',
+    step3: 'Prüfen und Projekt anlegen',
     todo: 'Was übernommen wurde',
     counts: (found, unclear, missing) =>
       `${found} erkannt · ${unclear} unklar · ${missing} nicht bekannt`,
