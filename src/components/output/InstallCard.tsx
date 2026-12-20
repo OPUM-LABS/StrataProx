@@ -74,8 +74,8 @@ export function InstallCard() {
           value={i.method}
           onChange={(method) => update({ method })}
           options={[
-            { value: 'auto', label: s.method.auto.label },
             { value: 'manual', label: s.method.manual.label },
+            { value: 'auto', label: s.method.auto.label },
           ]}
         />
         <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">

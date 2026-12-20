@@ -9,6 +9,11 @@ import { EMPTY_LIVE, type ServerFacts } from '../src/model/serverFacts.ts';
 
 const NOW = new Date('2026-12-18T12:00:00Z');
 const sample = (id: string) => SAMPLES.find((s) => s.id === id)!.build(NOW).config;
+/** With a prepared ISO per server; new projects take the original one. */
+const prepared = (config: ProjectConfig): ProjectConfig => ({
+  ...config,
+  install: { ...config.install, method: 'auto' },
+});
 const answer = (config: ProjectConfig, node = 1) =>
   renderAnswerFile(config, node, planNetwork(config));
 
@@ -148,7 +153,7 @@ describe('plan for existing servers', () => {
   });
 
   it('plans the automated installation for new infrastructure too', () => {
-    const config = sample('ceph-3-node');
+    const config = prepared(sample('ceph-3-node'));
     const p = build(config);
     const s = p.prepare.find((x) => x.id === 'install.answers')!;
     expect(s.files.map((f) => f.name)).toEqual([
@@ -175,8 +180,16 @@ describe('plan for existing servers', () => {
     expect(prepare).not.toContain('install.answers');
   });
 
+  it('takes the original ISO for a new project, and leaves out the machine that builds ISOs', () => {
+    const p = build(sample('ceph-3-node'));
+    expect(sample('ceph-3-node').install.method).toBe('manual');
+    expect(p.prepare.map((s) => s.id)).not.toContain('install.machine');
+    expect(p.prepare.map((s) => s.id)).not.toContain('install.answers');
+    expect(p.prepare.map((s) => s.id)).toContain('install.media');
+  });
+
   it('writes answer files only for servers not installed yet', () => {
-    const p = build(sample('ceph-3-node'), { '1': server('pve1') });
+    const p = build(prepared(sample('ceph-3-node')), { '1': server('pve1') });
     const s = p.prepare.find((x) => x.id === 'install.answers')!;
     expect(s.files.map((f) => f.name)).toEqual(['answer-pve2.toml', 'answer-pve3.toml']);
     expect(s.commands).not.toContain('pve1');

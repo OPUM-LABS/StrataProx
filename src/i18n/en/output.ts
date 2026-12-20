@@ -141,12 +141,14 @@ export const output = {
     question: 'How do you install it?',
     method: {
       auto: {
-        label: 'Automated',
-        description: 'One prepared ISO per server. Needs a Debian machine to build them.',
+        label: 'Prepared ISO per server',
+        description:
+          'Each server installs itself without questions. Needs a Debian machine, or WSL on Windows, to build the ISOs.',
       },
       manual: {
-        label: 'By hand',
-        description: 'The normal ISO, and you type in the values. Works from any computer.',
+        label: 'Original ISO',
+        description:
+          'The ISO from Proxmox, and you type in the values of the table. Works from any computer.',
       },
     },
     tableCaption: 'Installer values per server',

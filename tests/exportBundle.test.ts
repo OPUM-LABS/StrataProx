@@ -83,6 +83,7 @@ describe('all files of the plan', () => {
     const p = project('ceph-3-node');
     p.config.meta.mode = 'existing';
     p.config.install.done = false;
+    p.config.install.method = 'auto';
     const paths = exportFiles(p, { now: NOW }).map((f) => f.path);
     expect(paths.filter((x) => x.includes('/1-prepare/') && x.endsWith('.toml'))).toHaveLength(3);
   });

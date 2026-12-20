@@ -144,13 +144,14 @@ export const output: Translation<typeof en> = {
     question: 'Wie installierst du?',
     method: {
       auto: {
-        label: 'Automatisch',
+        label: 'Vorbereitetes ISO pro Server',
         description:
-          'Ein vorbereitetes ISO pro Server. Braucht einen Debian-Rechner, um sie zu bauen.',
+          'Jeder Server installiert sich ohne Rückfragen. Braucht einen Debian-Rechner oder WSL unter Windows, um die ISOs zu bauen.',
       },
       manual: {
-        label: 'Von Hand',
-        description: 'Das normale ISO, und du tippst die Werte ein. Geht von jedem Computer aus.',
+        label: 'Original-ISO',
+        description:
+          'Das ISO von Proxmox, und du tippst die Werte aus der Tabelle ein. Geht von jedem Computer aus.',
       },
     },
     tableCaption: 'Installer-Werte pro Server',
