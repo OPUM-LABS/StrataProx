@@ -67,6 +67,10 @@ const media = (d: ServerDisk): 'nvme' | 'ssd' | 'hdd' =>
  * OSD disks per server: free disks of the planned type, as many as planned, in name order.
  * A server that was not read gets none (its OSDs stay manual).
  */
+/** As the disk's label gives it: TB from 1 TB on, GB below. */
+const diskSize = (bytes: number) =>
+  bytes >= 1e12 ? `${(bytes / 1e12).toFixed(2)} TB` : `${Math.round(bytes / 1e9)} GB`;
+
 export function plannedOsds(
   config: ProjectConfig,
   servers: Record<string, ServerFacts>,
@@ -233,7 +237,8 @@ export function renderClusterScript(
     '  fi',
     `  ${msg(m.running, '"$node"', '"$(shown "$@")"')}`,
     '  if [ "$node" = "$FIRST" ]; then "$@"; return; fi',
-    '  ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf \'%q \' "$@")"',
+    '  # A terminal only for a person at one; the service has none.',
+    '  ssh $([ -t 0 ] && echo -t) -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf \'%q \' "$@")"',
     '}',
     '',
     '# put FILE: write stdin to FILE in /etc/pve (shared by the cluster); never over a file',
@@ -611,12 +616,30 @@ export function renderClusterScript(
       'else',
       `  run "$FIRST" pveceph init --network ${pub}${cl && cl !== pub ? ` --cluster-network ${cl}` : ''}`,
       'fi',
+      '# Without a quorum every ceph command would wait for ever.',
+      `if have ceph && grep -q '^[[:space:]]*mon_host' "\${STRATAPROX_ROOT:-}/etc/pve/ceph.conf" 2>/dev/null &&`,
+      '  ! timeout 30 ceph quorum_status >/dev/null 2>&1; then',
+      `  fail ${sq(m.cephNoQuorum)}`,
+      'fi',
+      '# wait_mon NODE: a monitor can only be added once the one before is in the quorum.',
+      'wait_mon() {',
+      '  local i q',
+      '  [ "$APPLY" -eq 1 ] || return 0',
+      `  ${msg(m.monWait, '"$1"')}`,
+      '  for i in $(seq 90); do',
+      '    q=$(timeout 10 ceph quorum_status -f json 2>/dev/null || true)',
+      '    if grep -q "\\"quorum_names\\":\\[[^]]*\\"$1\\"" <<< "$q"; then return 0; fi',
+      '    sleep 2',
+      '  done',
+      `  fail ${sq(m.monNoQuorum)} "$1" "$1"`,
+      '}',
       `MONS=" $(have ceph && ceph mon dump -f json 2>/dev/null | grep -o '"name":"[^"]*"' | cut -d'"' -f4 | tr '\\n' ' ' || true)"`,
       `for n in ${monNodes.join(' ')}; do`,
       '  if [[ "$MONS" == *" $n "* ]]; then',
       `    ${msg(m.monExists, '"$n"')}`,
       '  else',
       '    run "$n" pveceph mon create',
+      '    wait_mon "$n"',
       '  fi',
       'done',
       `if have ceph && ceph mgr stat -f json 2>/dev/null | tr -d ' ' | grep -q '"available":true'; then`,
@@ -667,9 +690,7 @@ export function renderClusterScript(
           osdLayout(config, o.node).osdsPerNode,
           sq(o.disk.serial),
           sq(o.disk.name),
-          sq(
-            `${o.disk.model ? `${o.disk.model}, ` : ''}${(o.disk.sizeBytes / 1e12).toFixed(2)} TB`,
-          ),
+          sq(`${o.disk.model ? `${o.disk.model}, ` : ''}${diskSize(o.disk.sizeBytes)}`),
         ].join(' '),
       ),
       ...unread.map((h) => msg(m.noRead, h)),

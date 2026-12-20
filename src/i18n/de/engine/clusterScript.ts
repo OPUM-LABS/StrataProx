@@ -127,6 +127,11 @@ export const clusterScript: Translation<typeof en> = {
     cephInstalled: '= %s: Ceph ist installiert',
     cephInitDone: '= Ceph ist eingerichtet (/etc/pve/ceph.conf)',
     monExists: '= %s: Monitor läuft',
+    monWait: '  %s: warten, bis sein Monitor im Quorum ist …',
+    monNoQuorum:
+      '! %s: Sein Monitor ist nach 3 Minuten nicht im Quorum. Prüfen, ob sich die Server im Ceph-Netz erreichen, und dort journalctl -u ceph-mon@%s ansehen. Dann dieses Skript erneut ausführen.',
+    cephNoQuorum:
+      '! Ceph antwortet nicht innerhalb von 30 Sekunden: Die Monitore haben kein Quorum. ceph -s und die Logs der Monitore prüfen (journalctl -u ceph-mon@NAME), dann dieses Skript erneut ausführen.',
     mgrExists: '= Ein Manager läuft',
     diskGone:
       '! %s: Disk %s (Seriennummer %s) nicht gefunden. Den Server neu einlesen und dieses Skript neu herunterladen.',

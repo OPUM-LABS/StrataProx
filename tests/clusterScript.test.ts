@@ -279,6 +279,14 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     expect(box.log()).toEqual([]);
   });
 
+  it('names the size of a disk in TB, or in GB below 1 TB', () => {
+    const servers = threeRead();
+    servers['1']!.disks[1]!.sizeBytes = 42.9e9;
+    const code = script(sample('ceph-3-node'), servers);
+    expect(code).toContain('KCD6XLUL3T84, 3.84 TB');
+    expect(code).toContain('KCD6XLUL3T84, 43 GB');
+  });
+
   it('leaves OSDs of servers that were not read to be created by hand', () => {
     const servers = threeRead();
     delete servers['3'];
@@ -297,6 +305,20 @@ describe('cluster script: joins, storage, backup and security', SCRIPT_TEST, () 
       'pve2: pvecm add 10.10.10.11 --link0 10.10.20.12 --link1 10.10.21.12',
     );
     expect(box.log()).toContain('pve1: pveceph mon create');
+  });
+
+  it('adds a monitor only once the one before is in the quorum', () => {
+    box = clusterSandbox(script(sample('ceph-3-node')));
+    box.write('away', 'pve2\n');
+    const r = box.run(['--apply'], YES);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('pve2: its monitor is not in the quorum after 3 minutes');
+    expect(box.log()).toContain('pve2: pveceph mon create');
+    expect(box.log()).not.toContain('pve3: pveceph mon create');
+    // Once it has joined, the next run goes on with the third.
+    box.write('away', '');
+    expect(box.run(['--apply'], YES).out).toContain('= pve2: monitor runs');
+    expect(box.log()).toContain('pve3: pveceph mon create');
   });
 
   it('shows the fingerprint a joining server asks to confirm', () => {

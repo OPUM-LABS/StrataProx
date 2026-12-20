@@ -1831,7 +1831,8 @@ run() {
   fi
   msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
-  ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
+  # A terminal only for a person at one; the service has none.
+  ssh $([ -t 0 ] && echo -t) -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
 
 # put FILE: write stdin to FILE in /etc/pve (shared by the cluster); never over a file
@@ -5108,7 +5109,8 @@ run() {
   fi
   msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
-  ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
+  # A terminal only for a person at one; the service has none.
+  ssh $([ -t 0 ] && echo -t) -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
 
 # put FILE: write stdin to FILE in /etc/pve (shared by the cluster); never over a file
@@ -5446,12 +5448,30 @@ if [ -e "\${STRATAPROX_ROOT:-}/etc/pve/ceph.conf" ]; then
 else
   run "$FIRST" pveceph init --network 10.10.30.0/24
 fi
+# Without a quorum every ceph command would wait for ever.
+if have ceph && grep -q '^[[:space:]]*mon_host' "\${STRATAPROX_ROOT:-}/etc/pve/ceph.conf" 2>/dev/null &&
+  ! timeout 30 ceph quorum_status >/dev/null 2>&1; then
+  fail '! Ceph does not answer within 30 seconds: its monitors have no quorum. Check ceph -s and the logs of the monitors (journalctl -u ceph-mon@NAME), then run this script again.'
+fi
+# wait_mon NODE: a monitor can only be added once the one before is in the quorum.
+wait_mon() {
+  local i q
+  [ "$APPLY" -eq 1 ] || return 0
+  msg '  %s: waiting until its monitor is in the quorum …' "$1"
+  for i in $(seq 90); do
+    q=$(timeout 10 ceph quorum_status -f json 2>/dev/null || true)
+    if grep -q "\\"quorum_names\\":\\[[^]]*\\"$1\\"" <<< "$q"; then return 0; fi
+    sleep 2
+  done
+  fail '! %s: its monitor is not in the quorum after 3 minutes. Check that the servers reach each other on the Ceph network, and see journalctl -u ceph-mon@%s there. Then run this script again.' "$1" "$1"
+}
 MONS=" $(have ceph && ceph mon dump -f json 2>/dev/null | grep -o '"name":"[^"]*"' | cut -d'"' -f4 | tr '\\n' ' ' || true)"
 for n in pve1 pve2 pve3; do
   if [[ "$MONS" == *" $n "* ]]; then
     msg '= %s: monitor runs' "$n"
   else
     run "$n" pveceph mon create
+    wait_mon "$n"
   fi
 done
 if have ceph && ceph mgr stat -f json 2>/dev/null | tr -d ' ' | grep -q '"available":true'; then
@@ -8370,7 +8390,8 @@ run() {
   fi
   msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
-  ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
+  # A terminal only for a person at one; the service has none.
+  ssh $([ -t 0 ] && echo -t) -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
 
 # put FILE: write stdin to FILE in /etc/pve (shared by the cluster); never over a file
@@ -8708,12 +8729,30 @@ if [ -e "\${STRATAPROX_ROOT:-}/etc/pve/ceph.conf" ]; then
 else
   run "$FIRST" pveceph init --network 10.10.30.0/24
 fi
+# Without a quorum every ceph command would wait for ever.
+if have ceph && grep -q '^[[:space:]]*mon_host' "\${STRATAPROX_ROOT:-}/etc/pve/ceph.conf" 2>/dev/null &&
+  ! timeout 30 ceph quorum_status >/dev/null 2>&1; then
+  fail '! Ceph does not answer within 30 seconds: its monitors have no quorum. Check ceph -s and the logs of the monitors (journalctl -u ceph-mon@NAME), then run this script again.'
+fi
+# wait_mon NODE: a monitor can only be added once the one before is in the quorum.
+wait_mon() {
+  local i q
+  [ "$APPLY" -eq 1 ] || return 0
+  msg '  %s: waiting until its monitor is in the quorum …' "$1"
+  for i in $(seq 90); do
+    q=$(timeout 10 ceph quorum_status -f json 2>/dev/null || true)
+    if grep -q "\\"quorum_names\\":\\[[^]]*\\"$1\\"" <<< "$q"; then return 0; fi
+    sleep 2
+  done
+  fail '! %s: its monitor is not in the quorum after 3 minutes. Check that the servers reach each other on the Ceph network, and see journalctl -u ceph-mon@%s there. Then run this script again.' "$1" "$1"
+}
 MONS=" $(have ceph && ceph mon dump -f json 2>/dev/null | grep -o '"name":"[^"]*"' | cut -d'"' -f4 | tr '\\n' ' ' || true)"
 for n in pve1 pve2 pve3; do
   if [[ "$MONS" == *" $n "* ]]; then
     msg '= %s: monitor runs' "$n"
   else
     run "$n" pveceph mon create
+    wait_mon "$n"
   fi
 done
 if have ceph && ceph mgr stat -f json 2>/dev/null | tr -d ' ' | grep -q '"available":true'; then
@@ -11715,7 +11754,8 @@ run() {
   fi
   msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
-  ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
+  # A terminal only for a person at one; the service has none.
+  ssh $([ -t 0 ] && echo -t) -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
 
 # put FILE: write stdin to FILE in /etc/pve (shared by the cluster); never over a file
@@ -14832,7 +14872,8 @@ run() {
   fi
   msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
-  ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
+  # A terminal only for a person at one; the service has none.
+  ssh $([ -t 0 ] && echo -t) -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
 
 # put FILE: write stdin to FILE in /etc/pve (shared by the cluster); never over a file
@@ -18872,7 +18913,8 @@ run() {
   fi
   msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
-  ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
+  # A terminal only for a person at one; the service has none.
+  ssh $([ -t 0 ] && echo -t) -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
 
 # put FILE: write stdin to FILE in /etc/pve (shared by the cluster); never over a file
@@ -22951,7 +22993,8 @@ run() {
   fi
   msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
-  ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
+  # A terminal only for a person at one; the service has none.
+  ssh $([ -t 0 ] && echo -t) -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
 
 # put FILE: write stdin to FILE in /etc/pve (shared by the cluster); never over a file
@@ -24736,7 +24779,8 @@ run() {
   fi
   msg '> %s: %s' "$node" "$(shown "$@")"
   if [ "$node" = "$FIRST" ]; then "$@"; return; fi
-  ssh -t -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
+  # A terminal only for a person at one; the service has none.
+  ssh $([ -t 0 ] && echo -t) -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "root@$(addr "$node")" "$(printf '%q ' "$@")"
 }
 
 # put FILE: write stdin to FILE in /etc/pve (shared by the cluster); never over a file

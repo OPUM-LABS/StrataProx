@@ -111,6 +111,7 @@ esac`,
 STRATAPROX_FAKE_HOST=$host exec bash -c "\${@: -1}"`,
   );
   stub('sleep', '');
+  stub('timeout', 'shift; exec "$@"');
   stub(
     'dpkg',
     `case "$2" in corosync-*|rsyslog|frr-*) grep -qx "$H $2" "$S/packages" 2>/dev/null ;; *) [ -f "$S/ceph-$H" ] ;; esac`,
@@ -148,6 +149,7 @@ esac`,
     'ceph',
     `case "$1 $2" in
   "mon dump") printf '{"mons":['; sep=; while read -r m; do printf '%s{"name":"%s"}' "$sep" "$m"; sep=,; done < <(cat "$S/mons" 2>/dev/null); printf ']}' ;;
+  "quorum_status -f") printf '{"quorum_names":['; sep=; while read -r m; do grep -qx "$m" "$S/away" 2>/dev/null || { printf '%s"%s"' "$sep" "$m"; sep=,; }; done < <(cat "$S/mons" 2>/dev/null); printf ']}' ;;
   "mgr stat") [ -f "$S/mgr" ] && echo '{"available": true}' || echo '{"available": false}' ;;
   "osd pool") cat "$S/pools" 2>/dev/null; true ;;
 esac`,
