@@ -86,6 +86,9 @@ export const live: Translation<typeof en> = {
     title: (n) => `Abgenutzt oder mit Problem: ${n === 1 ? '1 SSD' : `${n} SSDs`}`,
     failing: 'meldet ein Problem',
     used: (percent) => `${percent} % der Lebensdauer verbraucht`,
+    errors: (n) => `${n} Lesefehler`,
+    errorsDetail:
+      'Bei einem Lesefehler konnte die SSD gespeicherte Daten nicht zurückgeben. Die Zahl gilt für ihre ganze Lebenszeit und sinkt nie. Backups prüfen, die neuste Firmware des Herstellers installieren und die SSD ersetzen, wenn die Zahl steigt; dieser Befund kommt dann auch nach dem Akzeptieren wieder.',
     left: (years) =>
       `noch etwa ${years} ${years === '1' ? 'Jahr' : 'Jahre'}, wenn es so weitergeht`,
     detail:

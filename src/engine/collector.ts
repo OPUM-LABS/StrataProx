@@ -7,7 +7,7 @@ import type {
   ServerLive,
   ServerNic,
 } from '../model/serverFacts.ts';
-import { readWear } from './measuredWear.ts';
+import { plausible, readWear } from './measuredWear.ts';
 import { COLLECTOR_VERSION } from './collectorScript.ts';
 
 /**
@@ -308,7 +308,9 @@ function readDisks(v: Json, smart: Json): ServerDisk[] {
       serial: str(d.raw.serial),
       used: inUse(d),
       // null for a virtual disk or one behind a RAID controller: it tells nothing.
-      ...(wear && !flag(d.raw.rota) && wear.has(d.name) ? { wear: wear.get(d.name)! } : {}),
+      ...(wear && !flag(d.raw.rota) && wear.has(d.name)
+        ? { wear: plausible(wear.get(d.name)!, inUse(d)) }
+        : {}),
     }))
     .sort((a, b) => natural(a.name, b.name));
 }

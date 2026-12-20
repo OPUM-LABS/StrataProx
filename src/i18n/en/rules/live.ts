@@ -85,6 +85,9 @@ export const live = {
     title: (n: number) => `Worn out or with a problem: ${n === 1 ? '1 SSD' : `${n} SSDs`}`,
     failing: 'reports a problem',
     used: (percent: string) => `${percent} % of its life used`,
+    errors: (n: number) => (n === 1 ? '1 read error' : `${n} read errors`),
+    errorsDetail:
+      'A read error means that the SSD could not give back data it had stored. The count covers its whole life and never goes down. Check the backups, install the newest firmware from its maker, and replace it if the count goes up; this finding then comes back even if it was accepted.',
     left: (years: string) =>
       `about ${years} ${years === '1' ? 'year' : 'years'} left if it goes on like this`,
     detail:

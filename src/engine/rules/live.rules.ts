@@ -306,6 +306,7 @@ export const liveRules: Rule[] = [
         const notes = [
           state === 'failing' ? r.failing : '',
           wear?.used != null ? r.used(num(wear.used)) : '',
+          wear?.errors ? r.errors(wear.errors) : '',
           (state === 'soon' || state === 'watch') && years !== null ? r.left(num(years)) : '',
         ];
         return `${host} ${disk.name} (${notes.filter(Boolean).join(', ')})`;
@@ -313,9 +314,23 @@ export const liveRules: Rule[] = [
       return {
         severity: hit.some((s) => s.state !== 'watch') ? 'warning' : 'info',
         title: r.title(hit.length),
-        detail: `${t.live.names(names.join(', '), hit.length - names.length)} ${r.detail}`,
+        detail: [
+          t.live.names(names.join(', '), hit.length - names.length),
+          hit.some((s) => s.wear?.errors) ? r.errorsDetail : '',
+          hit.some((s) => s.state !== 'errors') ? r.detail : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
         // Without the percentages: an accepted finding comes back when it gets worse, not each time.
-        inputs: { ssds: hit.map((s) => `${s.host}/${s.disk.name}:${s.state}`).join(',') },
+        // More read errors are worse.
+        inputs: {
+          ssds: hit
+            .map(
+              (s) =>
+                `${s.host}/${s.disk.name}:${s.state}${s.wear?.errors ? `:${s.wear.errors}` : ''}`,
+            )
+            .join(','),
+        },
       };
     },
   },

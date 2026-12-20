@@ -830,8 +830,8 @@ Clusters imported before have to be imported once more.
 **v1.40: measured SSD wear** (2026-12-20): what the SSDs report about themselves, read by the collector with `smartctl` (part of Proxmox VE).
 
 1. ✅ **Script**: wear, hours, data written and health of each SSD, only the keys needed. Hard disks are left out so none wakes up. Files of older scripts still load; their disks have no `wear`.
-2. ✅ **Reading** ([`measuredWear.ts`](src/engine/measuredWear.ts)): NVMe percentage, ATA endurance statistic, else the life attributes Proxmox VE looks for. WD's attribute 230 counts differently and is left out. Years left from wear and hours, from 5 % on.
-3. ✅ **Table** in the storage step, the worst first, and the check `live.ssd-wear`: warning from 80 %, with less than a year left or a reported problem; recommendation with less than three years left.
+2. ✅ **Reading** ([`measuredWear.ts`](src/engine/measuredWear.ts)): NVMe percentage, ATA endurance statistic, else the life attributes Proxmox VE looks for. WD's attribute 230 counts differently and is left out. Years left from wear and hours, from 5 % on. Zeros of a disk in use are not trusted (seen behind a USB adapter).
+3. ✅ **Table** in the storage step, the worst first, and the check `live.ssd-wear`: warning from 80 %, with less than a year left, with read errors or a reported problem; recommendation with less than three years left.
 
 ## Open ideas
 

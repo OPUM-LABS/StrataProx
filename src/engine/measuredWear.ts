@@ -62,6 +62,9 @@ export function readWear(v: Json): DiskWear | null {
         ? sectors * (num(o.logical_block_size) ?? 512)
         : (attr ?? null);
 
+  const uncorrected = attrs.find((a) =>
+    /^(Reported_Uncorrect|Uncorrectable_Error_Cnt)$/.test(str(a.name)),
+  );
   const warning = num(nvme.critical_warning);
   const passed = obj(o.smart_status).passed;
   const positive = (n: number | null) => (n !== null && n >= 0 ? n : null);
@@ -75,9 +78,19 @@ export function readWear(v: Json): DiskWear | null {
         : typeof passed === 'boolean'
           ? passed
           : null,
+    errors: positive(num(nvme.media_errors) ?? statistic(4, 8) ?? num(obj(uncorrected?.raw).value)),
   };
   return Object.values(wear).some((x) => x !== null) ? wear : null;
 }
+
+/**
+ * A disk in use that says nothing was ever written to it does not count, as some SSDs behind a
+ * USB adapter: its zeros are no good news.
+ */
+export const plausible = (wear: DiskWear | null, inUse: boolean): DiskWear | null =>
+  wear && inUse && wear.written === 0
+    ? { ...wear, used: wear.used || null, hours: null, written: null }
+    : wear;
 
 /** From here on a replacement is due. */
 export const WORN = 80;
@@ -93,18 +106,19 @@ export function yearsLeft({ used, hours }: DiskWear): number | null {
 
 /**
  * failing = the SSD itself reports a problem; worn = replace it now; soon = less than a year
- * left; watch = less than three; unknown = it does not tell its wear.
+ * left; errors = it could not read data back before; watch = less than three; unknown = it does not tell its wear.
  */
-export type WearState = 'failing' | 'worn' | 'soon' | 'watch' | 'ok' | 'unknown';
-const ORDER: WearState[] = ['failing', 'worn', 'soon', 'watch', 'ok', 'unknown'];
+export type WearState = 'failing' | 'worn' | 'soon' | 'errors' | 'watch' | 'ok' | 'unknown';
+const ORDER: WearState[] = ['failing', 'worn', 'soon', 'errors', 'watch', 'ok', 'unknown'];
 
 export function wearState(wear: DiskWear | null): WearState {
   if (!wear) return 'unknown';
   if (wear.healthy === false) return 'failing';
-  if (wear.used === null) return 'unknown';
-  if (wear.used >= WORN) return 'worn';
+  if (wear.used !== null && wear.used >= WORN) return 'worn';
   const years = yearsLeft(wear) ?? Infinity;
-  return years < 1 ? 'soon' : years < 3 ? 'watch' : 'ok';
+  if (years < 1) return 'soon';
+  if (wear.errors) return 'errors';
+  return wear.used === null ? 'unknown' : years < 3 ? 'watch' : 'ok';
 }
 
 export interface MeasuredSsd {

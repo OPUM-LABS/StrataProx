@@ -29,6 +29,8 @@ export const DiskWearSchema = z.object({
   written: z.number().min(0).nullable(),
   /** Its own health check; false = it reports a problem. */
   healthy: z.boolean().nullable(),
+  /** Times it could not read data back, since it was made. */
+  errors: z.number().min(0).nullable().default(null),
 });
 export type DiskWear = z.infer<typeof DiskWearSchema>;
 

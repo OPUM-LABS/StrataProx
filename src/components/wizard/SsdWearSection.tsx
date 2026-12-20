@@ -10,6 +10,7 @@ const TAG: Record<WearState, string> = {
   failing: BAD,
   worn: BAD,
   soon: BAD,
+  errors: BAD,
   watch: NEUTRAL,
   ok: 'bg-emerald-500/12 text-emerald-800 dark:text-emerald-300',
   unknown: NEUTRAL,
@@ -72,6 +73,7 @@ export function SsdWearSection() {
                       {[
                         wear?.written == null ? '' : t.written(n(wear.written / 1e12, 1)),
                         wear?.hours == null ? '' : t.on(n(wear.hours / 8766, 1)),
+                        wear?.errors ? t.errors(n(wear.errors)) : '',
                       ]
                         .filter(Boolean)
                         .join(' · ')}

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { importCluster } from '../src/engine/clusterImport.ts';
 import { parseCollected } from '../src/engine/collector.ts';
-import { measuredSsds, readWear, wearState, yearsLeft } from '../src/engine/measuredWear.ts';
+import {
+  measuredSsds,
+  plausible,
+  readWear,
+  wearState,
+  yearsLeft,
+} from '../src/engine/measuredWear.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { ProjectDataSchema } from '../src/model/schema.ts';
 import { newProject } from '../src/store/newProject.ts';
@@ -24,6 +30,7 @@ describe('wear an SSD reports', () => {
       hours: 8766,
       written: 1.024e12,
       healthy: true,
+      errors: null,
     });
     const entry = (offset: number, value: number, valid = true) => ({
       offset,
@@ -63,12 +70,32 @@ describe('wear an SSD reports', () => {
     expect(wearState(readWear({ smart_status: { passed: false } }))).toBe('failing');
   });
 
+  it('does not call an SSD with read errors good', () => {
+    const errors = readWear(nvme(26, 11614, { media_errors: 8 }));
+    expect(errors?.errors).toBe(8);
+    expect(wearState(errors)).toBe('errors');
+    expect(wearState(readWear(nvme(26, 11614, { media_errors: 0 })))).toBe('ok');
+    // Wearing out soon matters more.
+    expect(wearState(readWear(nvme(60, 8766, { media_errors: 8 })))).toBe('soon');
+    const sata = { id: 187, name: 'Reported_Uncorrect', value: 100, raw: { value: 2 } };
+    expect(wearState(readWear({ ata_smart_attributes: { table: [sata] } }))).toBe('errors');
+  });
+
+  it('does not trust zeros of a disk in use', () => {
+    const zeros = readWear(nvme(0, 1, { data_units_written: 0 }));
+    expect(wearState(plausible(zeros, true))).toBe('unknown');
+    expect(wearState(plausible(zeros, false))).toBe('ok');
+    const real = readWear(nvme(0, 1, { data_units_written: 5 }));
+    expect(plausible(real, true)).toEqual(real);
+  });
+
   it('looks ahead only when there is enough to go by', () => {
     const at = (used: number, hours: number | null) => ({
       used,
       hours,
       written: null,
       healthy: true,
+      errors: null,
     });
     expect(yearsLeft(at(50, 8766))).toBe(1);
     expect(yearsLeft(at(4, 8766))).toBeNull();
@@ -98,8 +125,20 @@ describe('the script', () => {
     expect(raw.storage.smart[0].data.serial_number).toBeUndefined();
     const read = parseCollected(text);
     const wear = (name: string) => read.ok && read.value.disks.find((d) => d.name === name)?.wear;
-    expect(wear('nvme0n1')).toEqual({ used: 40, hours: 17532, written: 5.12e14, healthy: true });
-    expect(wear('sda')).toEqual({ used: 3, hours: 8766, written: 1.024e12, healthy: true });
+    expect(wear('nvme0n1')).toEqual({
+      used: 40,
+      hours: 17532,
+      written: 5.12e14,
+      healthy: true,
+      errors: null,
+    });
+    expect(wear('sda')).toEqual({
+      used: 3,
+      hours: 8766,
+      written: 1.024e12,
+      healthy: true,
+      errors: null,
+    });
     expect(wear('sdb')).toBeNull();
   });
 });
@@ -143,6 +182,11 @@ describe('the check', () => {
     );
     expect(run(p, 'de').hit?.detail).toContain('noch etwa 2,3 Jahre');
     expect(run(project(() => on('sda', nvme(30, 8766)))).hit?.severity).toBe('info');
+    const errors = (n: number) =>
+      run(project(() => on('sda', nvme(2, 20000, { media_errors: n })))).hit;
+    expect(errors(8)?.severity).toBe('warning');
+    expect(errors(8)?.detail).toContain('pve1 sda (2 % of its life used, 8 read errors)');
+    expect(errors(8)?.detail).not.toContain('Order a replacement');
     // It is kept with the project.
     const stored = ProjectDataSchema.parse(JSON.parse(JSON.stringify(p)));
     expect(measuredSsds(Object.values(stored.servers))).toHaveLength(3);
