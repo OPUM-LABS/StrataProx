@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { readApp } from './app.ts';
 import { hasLogin, Login, resetLogin, setupCode } from './login.ts';
 import { createListener } from './server.ts';
+import { Servers } from './servers.ts';
 import { certificate } from './tls.ts';
 
 /**
@@ -23,11 +24,12 @@ const log = (line: string) => console.log(line);
 
 function serve() {
   const login = new Login(dataDir);
+  const servers = new Servers(dataDir, log);
   const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'));
   let cert = certificate(dataDir, names);
   const server = createServer(
     { cert: cert.cert, key: cert.key },
-    createListener({ login, app, log }),
+    createListener({ login, app, servers, log }),
   );
   server.on('error', (e) => {
     console.error(e.message);
@@ -52,6 +54,7 @@ function serve() {
   }, 24 * 3600_000).unref();
   for (const signal of ['SIGINT', 'SIGTERM'] as const)
     process.on(signal, () => {
+      servers.stop();
       server.close(() => process.exit(0));
       server.closeAllConnections();
     });

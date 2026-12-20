@@ -1,8 +1,10 @@
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import type { Locale } from '../src/i18n/types.ts';
+import { api } from './api.ts';
 import type { BuiltApp } from './app.ts';
 import type { Login, LoginError } from './login.ts';
 import { loginPage, PAGE_CSP, secondFactorPage, setupPage } from './pages.ts';
+import type { Servers } from './servers.ts';
 
 /**
  * Answers the requests (PLAN.md v2.0 item 2). Without a session there is only the login or,
@@ -10,11 +12,12 @@ import { loginPage, PAGE_CSP, secondFactorPage, setupPage } from './pages.ts';
  */
 
 const COOKIE = '__Host-strataprox';
-const MAX_BODY = 10_000;
+const MAX_BODY = 20_000;
 
 export interface ServiceOptions {
   login: Login;
   app: BuiltApp;
+  servers: Servers;
   log: (line: string) => void;
 }
 
@@ -40,8 +43,8 @@ function sessionOf(req: IncomingMessage): string | undefined {
   return undefined;
 }
 
-/** The fields of a form, or null when it is too large. */
-async function formOf(req: IncomingMessage): Promise<URLSearchParams | null> {
+/** What was sent, or null when it is too large. */
+async function bodyOf(req: IncomingMessage): Promise<string | null> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req as AsyncIterable<Buffer>) {
@@ -49,10 +52,10 @@ async function formOf(req: IncomingMessage): Promise<URLSearchParams | null> {
     if (size > MAX_BODY) return null;
     chunks.push(chunk);
   }
-  return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
+  return Buffer.concat(chunks).toString('utf8');
 }
 
-export function createListener({ login, app, log }: ServiceOptions): RequestListener {
+export function createListener({ login, app, servers, log }: ServiceOptions): RequestListener {
   const send = (
     res: ServerResponse,
     status: number,
@@ -94,6 +97,14 @@ export function createListener({ login, app, log }: ServiceOptions): RequestList
         log(`Signed out: ${address}`);
         return send(res, 204, '', cookie('', '; Max-Age=0'));
       }
+      if (path.startsWith('/api/')) {
+        const body = read ? null : await bodyOf(req);
+        if (!read && body === null) return send(res, 413, '', { Connection: 'close' });
+        const r = await api(servers, path, body);
+        return r
+          ? send(res, r.status, r.body, { 'Content-Type': 'application/json' })
+          : send(res, 404);
+      }
       if (path === '/login' || path.startsWith('/setup')) return go(res, '/');
       const file = read ? app.files.get(path) : undefined;
       if (!file) return send(res, 404);
@@ -116,8 +127,9 @@ export function createListener({ login, app, log }: ServiceOptions): RequestList
     }
 
     if (path !== '/login' && path !== '/setup' && path !== '/setup/code') return send(res, 401);
-    const form = await formOf(req);
-    if (!form) return send(res, 413, '', { Connection: 'close' });
+    const body = await bodyOf(req);
+    if (body === null) return send(res, 413, '', { Connection: 'close' });
+    const form = new URLSearchParams(body);
     const field = (name: string) => form.get(name) ?? '';
     const enter = (token: string, what: string) => {
       log(`${what}: ${address}`);

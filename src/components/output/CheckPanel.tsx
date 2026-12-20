@@ -3,7 +3,7 @@ import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from '../../engine/collectorScri
 import { isDone } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { checkCommand, verifyServers } from '../../engine/verifyServers.ts';
+import { checkCommand, checkPeers, verifyServers } from '../../engine/verifyServers.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
@@ -59,7 +59,7 @@ export function CheckPanel() {
         filename={COLLECTOR_FILENAME}
         foldable
       />
-      <CollectorInput onLoad={load} />
+      <CollectorInput onLoad={load} peers={checkPeers(config, network)} />
       <div aria-live="polite">{messages.length > 0 && <CheckLines lines={messages} />}</div>
 
       {read.length > 0 && (

@@ -871,7 +871,7 @@ Clusters imported before have to be imported once more.
 
 _Not covered:_ with HA or Ceph the page points to the script of the deployment plan.
 
-**v2.0 plan: self-hosted, read and deploy** (asked 2026-12-20, decisions (a)–(d) taken the same day; item 1 done for ZFS replication, item 2 done). Theme: the same app in a container inside one's own network, where it can reach the servers. It reads running clusters on its own, and in a staging network it carries out the deployment plan on new, empty servers. The GitHub page stays as it is: no backend, nothing leaves the browser, and every feature below is optional.
+**v2.0 plan: self-hosted, read and deploy** (asked 2026-12-20, decisions (a)–(d) taken the same day; item 1 done for ZFS replication, item 2 done, item 3 done without the nightly run). Theme: the same app in a container inside one's own network, where it can reach the servers. It reads running clusters on its own, and in a staging network it carries out the deployment plan on new, empty servers. The GitHub page stays as it is: no backend, nothing leaves the browser, and every feature below is optional.
 
 What is already there: answer files for the automated installer (v1.4), the setup script per server, the cluster & storage script and the script for the backup server (dry run, `--apply`), the read-only collector that reads a whole cluster from one server (`--cluster`), and the check of the servers against the plan (`verifyServers.ts`). New is only what runs them. The setup and cluster scripts have built a three-server cluster with ZFS replication on virtual servers (2026-12-20).
 
@@ -894,6 +894,8 @@ _Rules for all stages:_
    - _Proven (2026-12-20):_ the installer in a Debian 13 container, and the login in a browser with the service's own certificate. The Docker image has not been built yet.
    - _Done when:_ the page on GitHub and the container come from the same build, and without a login the service gives out nothing but the login page.
 3. **Read over SSH.** The service makes a key; the app shows the one block to run on a server. It installs the collector, owned by root, and adds the key with a forced command and `restrict`, so it can start only that. “Read now” and a nightly run; the newest read is offered as an update of the project and replaces nothing without asking. The server's host key is confirmed once and pinned.
+   - _Built (2026-12-20):_ “Read over SSH” next to every place that takes a collector file. One server of a cluster reads the others. The tests run against a real SSH server. Proven on the lab cluster the same day: three servers read through one, every check passes.
+   - _Later:_ the nightly run, together with the history (item 4).
    - _Alternative:_ the server sends its file itself by a timer, for networks where the container must not reach the cluster.
    - _Done when:_ tests show that the key can run nothing else, and a server that cannot be reached shows its error and the age of the last read.
 4. **History.** One read per day is kept (how long can be set). Shown are trends, such as wear and read errors of each SSD, GB written per day and the space of each storage, and what changed since a chosen day: findings, guests, versions.

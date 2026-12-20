@@ -1,0 +1,276 @@
+import { Download, Plug, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { READER_FILENAME, readerScript } from '../../engine/readerScript.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
+import {
+  addServer,
+  newestRead,
+  removeServer,
+  scanServer,
+  ServiceFailure,
+  serviceState,
+  startRead,
+} from '../../lib/serviceApi.ts';
+import type { ServiceServer, ServiceState } from '../../lib/serviceTypes.ts';
+import { Button } from '../ui/Button.tsx';
+import { CodeBlock } from '../ui/CodeBlock.tsx';
+import { Field, inputClass } from '../ui/Field.tsx';
+import { SubPanel } from '../ui/SubPanel.tsx';
+import type { CollectorText } from '../wizard/CollectorInput.tsx';
+
+const POLL_MS = 2000;
+const muted = 'text-xs text-slate-600 dark:text-slate-400';
+
+/**
+ * Servers the self-hosted service reads over SSH (PLAN.md v2.0 item 3): “Read now” takes the
+ * place of running the collector, copying its file and loading it.
+ */
+export function ReadServers({
+  onLoad,
+  peers = [],
+}: {
+  onLoad: (items: CollectorText[]) => void;
+  peers?: string[];
+}) {
+  const t = useT().service.reading;
+  const [state, setState] = useState<ServiceState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  /** Reads started here, to load as soon as they are done. */
+  const waiting = useRef(new Set<string>());
+  const load = useRef(onLoad);
+  useEffect(() => {
+    load.current = onLoad;
+  });
+
+  const attempt = useCallback(
+    async (run: () => Promise<void>) => {
+      try {
+        await run();
+        setError(null);
+      } catch (e) {
+        setError(t.errors[e instanceof ServiceFailure ? e.code : 'offline']);
+      }
+    },
+    [t],
+  );
+  const use = useCallback(async (s: ServiceServer) => {
+    load.current([{ source: s.address, text: await newestRead(s.id) }]);
+  }, []);
+  const refresh = useCallback(
+    () =>
+      attempt(async () => {
+        const next = await serviceState();
+        setState(next);
+        for (const s of next.servers) {
+          if (s.reading || !waiting.current.delete(s.id)) continue;
+          if (!s.error) await use(s);
+        }
+      }),
+    [attempt, use],
+  );
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  const busy = state?.servers.some((s) => s.reading) ?? false;
+  useEffect(() => {
+    if (!busy) return;
+    const timer = window.setInterval(() => void refresh(), POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [busy, refresh]);
+
+  const read = (s: ServiceServer) =>
+    attempt(async () => {
+      await startRead(s.id, peers);
+      waiting.current.add(s.id);
+      await refresh();
+    });
+
+  return (
+    <SubPanel
+      title={t.title}
+      meta={
+        <Button icon={<Plug className="h-4 w-4" />} onClick={() => setConnecting(!connecting)}>
+          {connecting ? t.cancel : t.connect}
+        </Button>
+      }
+    >
+      {state?.servers.length === 0 && !connecting && <p className="px-4 py-3 text-sm">{t.none}</p>}
+      {state?.servers.map((s) => (
+        <ServerRow
+          key={s.id}
+          server={s}
+          onRead={() => void read(s)}
+          onUse={() => void attempt(() => use(s))}
+          onRemove={() => {
+            if (window.confirm(t.removeConfirm(s.address)))
+              void attempt(async () => {
+                await removeServer(s.id);
+                await refresh();
+              });
+          }}
+        />
+      ))}
+      {connecting && state && (
+        <Connect
+          publicKey={state.key}
+          onDone={() => {
+            setConnecting(false);
+            void refresh();
+          }}
+        />
+      )}
+      {error && (
+        <p role="alert" className="px-4 py-3 text-sm text-red-700 dark:text-red-400">
+          {error}
+        </p>
+      )}
+    </SubPanel>
+  );
+}
+
+function ServerRow({
+  server: s,
+  onRead,
+  onUse,
+  onRemove,
+}: {
+  server: ServiceServer;
+  onRead: () => void;
+  onUse: () => void;
+  onRemove: () => void;
+}) {
+  const t = useT().service.reading;
+  const locale = useLocale();
+  const time = (at: string) => new Date(at).toLocaleString(locale);
+  return (
+    <div className="flex flex-col gap-2 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <p className="font-mono text-sm font-medium break-all">{s.address}</p>
+          <p className={muted}>
+            {s.last ? t.last(time(s.last.at), s.last.name, s.last.servers) : t.never}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="primary"
+            disabled={s.reading}
+            icon={<RefreshCw className={`h-4 w-4 ${s.reading ? 'animate-spin' : ''}`} />}
+            onClick={onRead}
+          >
+            <span aria-live="polite">{s.reading ? t.running : t.now}</span>
+          </Button>
+          {s.last && !s.reading && (
+            <Button icon={<Download className="h-4 w-4" />} onClick={onUse}>
+              {t.use}
+            </Button>
+          )}
+          <Button variant="danger" onClick={onRemove}>
+            {t.remove}
+          </Button>
+        </div>
+      </div>
+      {s.error && !s.reading && (
+        <p role="alert" className="text-sm break-words text-red-700 dark:text-red-400">
+          {t.failedAt(time(s.error.at))} {t.kinds[s.error.kind]}
+          {s.error.detail && <span className="block font-mono text-xs">{s.error.detail}</span>}
+        </p>
+      )}
+      {s.last && s.last.failed > 0 && (
+        <p className="text-sm text-amber-800 dark:text-amber-300">{t.someFailed(s.last.failed)}</p>
+      )}
+      {s.outdated && <p className="text-sm text-amber-800 dark:text-amber-300">{t.outdated}</p>}
+    </div>
+  );
+}
+
+/** The block for the server, then its host key to compare before anything connects to it. */
+function Connect({ publicKey, onDone }: { publicKey: string; onDone: () => void }) {
+  const t = useT().service.reading;
+  const [address, setAddress] = useState('');
+  const [found, setFound] = useState<{ hostKey: string; fingerprint: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+    } catch (e) {
+      setError(t.errors[e instanceof ServiceFailure ? e.code : 'offline']);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-3 px-4 py-3.5">
+      <h4 className="text-sm font-semibold">{t.step1}</h4>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{t.step1Text}</p>
+      <CodeBlock
+        title={t.script}
+        code={readerScript(publicKey)}
+        filename={READER_FILENAME}
+        foldable
+      />
+      <h4 className="text-sm font-semibold">{t.step2}</h4>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(async () => setFound(await scanServer(address)));
+        }}
+      >
+        <Field label={t.address} hint={t.addressHint}>
+          {(id, hint) => (
+            <div className="flex flex-wrap gap-2">
+              <input
+                id={id}
+                aria-describedby={hint}
+                value={address}
+                spellCheck={false}
+                autoCapitalize="off"
+                onChange={(e) => {
+                  setAddress(e.target.value);
+                  setFound(null);
+                }}
+                className={`${inputClass} max-w-xs font-mono`}
+              />
+              <Button type="submit" disabled={busy || address.trim() === ''}>
+                {busy && !found ? t.checking : t.check}
+              </Button>
+            </div>
+          )}
+        </Field>
+      </form>
+      <div aria-live="polite" className="flex flex-col gap-2 empty:hidden">
+        {found && (
+          <>
+            <p className="text-sm">{t.compare}</p>
+            <p className="font-mono text-sm break-all">{found.fingerprint}</p>
+            <div>
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await addServer(address, found.hostKey);
+                    onDone();
+                  })
+                }
+              >
+                {t.same}
+              </Button>
+            </div>
+          </>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

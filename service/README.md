@@ -1,8 +1,8 @@
 # StrataProx in your own network
 
-The same app as on GitHub, handed out by a small service behind a login. It is the base for
-reading servers and setting them up from the app (PLAN.md, v2.0); **so far it only has the
-login**. Projects stay in the browser, as on GitHub.
+The same app as on GitHub, handed out by a small service behind a login. It can also read your
+servers over SSH; setting servers up from the app comes later (PLAN.md, v2.0). Projects stay in the
+browser, as on GitHub.
 
 Do not make it reachable from the internet.
 
@@ -55,13 +55,32 @@ choose a password and scan the QR code with an authenticator app. The clock of t
   `docker compose exec strataprox node strataprox.mjs reset-login`. It ends all sessions and shows
   a new setup code.
 
+## Reading servers
+
+Wherever the app takes a collector file (“Import cluster”, “Read from servers…”, “Verify”), it also
+has **Read over SSH**:
+
+1. “Connect a server” shows a block for a root shell of the server. It installs the collector in
+   `/usr/local/lib/strataprox` and adds a key to root's `authorized_keys`. In a cluster, one server is
+   enough.
+2. Enter the address, and compare the fingerprint with the one the block printed.
+3. “Read now” starts the collector and loads the result.
+
+- The key can start only the collector, which changes nothing: no shell, no forwarding, no files.
+- The service connects only to a server with the confirmed host key.
+- The newest read of each server is kept in the data folder. It holds names, addresses and serial
+  numbers, but no passwords or keys.
+- Proxmox VE shares root's keys in a cluster, so the key shows up on every server. It works only where
+  the block ran.
+- To take it away: `bash /root/strataprox-reader.sh --remove` on the server.
+
 ## What protects it
 
 - Without a login there are only the login page and, before the first login, the setup with its code.
 - Password (scrypt) and a one-time code that works once. After five failed attempts an address has
   to wait, up to 15 minutes.
 - A login lasts 12 hours and ends with a restart of the service.
-- HTTPS only. The service runs as a user of its own and makes no connection by itself.
+- HTTPS only. The service runs as a user of its own and connects only to servers you read.
 
 Behind a reverse proxy, pass the `Host` header on unchanged. All visitors then have the address of
 the proxy, so failed attempts count for all of them together.

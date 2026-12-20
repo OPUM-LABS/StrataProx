@@ -1,6 +1,8 @@
 import { FileUp } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
+import { hasService } from '../../lib/service.ts';
+import { ReadServers } from '../service/ReadServers.tsx';
 import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 
@@ -9,8 +11,17 @@ export interface CollectorText {
   text: string;
 }
 
-/** Collector files by drop, file picker or paste; hands their text on as is. */
-export function CollectorInput({ onLoad }: { onLoad: (items: CollectorText[]) => void }) {
+/**
+ * Collector files by drop, file picker or paste, and with the self-hosted service straight
+ * from the servers; hands their text on as is. `peers`: addresses the servers should ping.
+ */
+export function CollectorInput({
+  onLoad,
+  peers,
+}: {
+  onLoad: (items: CollectorText[]) => void;
+  peers?: string[];
+}) {
   const s = useT().wizard.inventory;
   const [paste, setPaste] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -26,6 +37,7 @@ export function CollectorInput({ onLoad }: { onLoad: (items: CollectorText[]) =>
 
   return (
     <>
+      {hasService && <ReadServers onLoad={onLoad} peers={peers} />}
       <div
         onDragOver={(e) => {
           e.preventDefault();

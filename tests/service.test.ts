@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readApp } from '../service/app.ts';
 import { Login, resetLogin, setupCode } from '../service/login.ts';
 import { createListener } from '../service/server.ts';
+import { Servers } from '../service/servers.ts';
 import { certificate } from '../service/tls.ts';
 import { codeAt, matchCode, stepOf } from '../service/totp.ts';
 import { SERVICE_MARK } from '../src/lib/appInfo.ts';
@@ -60,8 +61,9 @@ describe('the self-hosted service', TIMEOUT, () => {
     path: string,
     {
       form,
+      json,
       headers = {},
-    }: { form?: Record<string, string>; headers?: Record<string, string> } = {},
+    }: { form?: Record<string, string>; json?: unknown; headers?: Record<string, string> } = {},
   ) =>
     new Promise<Answer>((resolve, reject) => {
       const req = request(`${origin}${path}`, {
@@ -86,7 +88,9 @@ describe('the self-hosted service', TIMEOUT, () => {
           }),
         );
       });
-      req.end(form ? new URLSearchParams(form).toString() : undefined);
+      req.end(
+        form ? new URLSearchParams(form).toString() : json ? JSON.stringify(json) : undefined,
+      );
     });
   /** The current code; every use needs the next time step. */
   const nextCode = () => {
@@ -112,6 +116,7 @@ describe('the self-hosted service', TIMEOUT, () => {
       createListener({
         login: new Login(data, () => now),
         app: readApp(app),
+        servers: new Servers(data, (l) => logs.push(l)),
         log: (l) => logs.push(l),
       }),
     );
@@ -163,12 +168,20 @@ describe('the self-hosted service', TIMEOUT, () => {
   });
 
   it('answers the same for every path without a session', async () => {
-    for (const path of ['/', '/index.html', '/assets/a.js', '/nothing', '/api/session']) {
+    for (const path of [
+      '/',
+      '/index.html',
+      '/assets/a.js',
+      '/nothing',
+      '/api/session',
+      '/api/servers',
+    ]) {
       const r = await ask('GET', path, { headers: { accept: '*/*' } });
       expect([path, r.status, r.body]).toEqual([path, 401, '']);
       expect((await ask('GET', path)).headers.location).toBe('/login');
     }
     expect((await ask('POST', '/api/logout')).status).toBe(401);
+    expect((await ask('POST', '/api/servers/scan')).status).toBe(401);
     expect((await ask('GET', '/', { headers: { cookie: '__Host-strataprox=x' } })).status).toBe(
       303,
     );
@@ -189,6 +202,30 @@ describe('the self-hosted service', TIMEOUT, () => {
 
     expect((await ask('POST', '/api/logout', { headers: { cookie } })).status).toBe(204);
     expect((await ask('GET', '/', { headers: { cookie } })).status).toBe(303);
+  });
+
+  it('answers requests for servers only with a login, and checks what it is sent', async () => {
+    const { cookie } = await signIn();
+    const call = async (path: string, body?: unknown) => {
+      const r = await ask(body === undefined ? 'GET' : 'POST', path, {
+        headers: { cookie },
+        ...(body === undefined ? {} : { json: body }),
+      });
+      return [r.status, r.body ? (JSON.parse(r.body) as unknown) : null];
+    };
+    expect(await call('/api/servers')).toEqual([
+      200,
+      { key: expect.stringMatching(/^ssh-ed25519 \S+$/) as string, servers: [] },
+    ]);
+    const bad = (error: string) => ({ error });
+    for (const address of ['', '-oProxyCommand=x', 'a b', 'root@a', 'a:99999', 'a;b'])
+      expect(await call('/api/servers/scan', { address })).toEqual([400, bad('address')]);
+    expect(await call('/api/servers', { address: 'a', hostKey: 'ssh-rsa x' })).toEqual([
+      400,
+      bad('input'),
+    ]);
+    expect(await call('/api/servers/0123456789abcdef/read', {})).toEqual([404, bad('notFound')]);
+    expect(await call('/api/servers/..%2f..%2flogin/read')).toEqual([404, null]);
   });
 
   it('refuses a form of another site, and a code that was used', async () => {

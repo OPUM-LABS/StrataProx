@@ -120,7 +120,14 @@ export function ImportClusterView({
             <p className="text-sm text-slate-600 dark:text-slate-400">{c.step2Text}</p>
             <CollectorInput
               onLoad={(loaded) =>
-                setImportSession({ files: [...files, ...loaded], projectId: null })
+                // The same source once more is a newer read of it.
+                setImportSession({
+                  files: [
+                    ...files.filter((f) => !loaded.some((l) => l.source === f.source)),
+                    ...loaded,
+                  ],
+                  projectId: null,
+                })
               }
             />
           </section>

@@ -1,0 +1,179 @@
+/// <reference types="node" />
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir, userInfo } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Servers } from '../service/servers.ts';
+import { readerScript } from '../src/engine/readerScript.ts';
+import { SSHD, SshServer } from './sshServer.ts';
+
+const PORT = 20_000 + (process.pid % 20_000);
+const KEYS = 'root/.ssh/authorized_keys';
+const DIR = 'usr/local/lib/strataprox';
+const OTHER = 'ssh-ed25519 AAAAC3NzaOther someone@else';
+
+/** The reader script and the service's side against a real SSH server on this computer. */
+describe.skipIf(!SSHD)('reading servers over SSH', { timeout: 60_000 }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'strataprox-ssh-'));
+  const ssh = new SshServer(join(dir, 'server'), PORT);
+  const data = join(dir, 'data');
+  const address = `127.0.0.1:${PORT}`;
+  const log: string[] = [];
+  const servers = new Servers(data, (l) => log.push(l), { user: userInfo().username });
+  const script = join(dir, 'block.sh');
+  const env = { ...process.env, STRATAPROX_ROOT: ssh.root };
+  const setUp = () => execFileSync('bash', [script], { env }).toString();
+  /** The test server cannot have the script at its real path, so the key points to the copy. */
+  const usePaths = () =>
+    writeFileSync(
+      join(ssh.root, KEYS),
+      ssh.file(KEYS).replaceAll(`command="/${DIR}`, `command="${ssh.root}/${DIR}`),
+    );
+  let id = '';
+  const entry = () => servers.state().servers[0]!;
+
+  beforeAll(async () => {
+    mkdirSync(join(ssh.root, 'root/.ssh'), { recursive: true });
+    // Without a line end, as some tools leave it.
+    writeFileSync(join(ssh.root, KEYS), OTHER);
+    writeFileSync(script, readerScript(servers.state().key));
+    const bin = join(dir, 'bin');
+    ssh.stub(bin, 'flock', 'exit 0');
+    ssh.stub(bin, 'hostname', 'echo lab1');
+    if (spawnSync('sha256sum', ['--version']).error) ssh.stub(bin, 'sha256sum', 'shasum -a 256');
+    await ssh.start({ STRATAPROX_ROOT: ssh.root, PATH: `${bin}:${process.env.PATH}` });
+  });
+  afterAll(async () => {
+    servers.stop();
+    await ssh.stop();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('adds one restricted key, keeps the others and can run twice', () => {
+    expect(setUp()).toContain(ssh.fingerprint);
+    const keys = ssh.file(KEYS);
+    expect(keys).toBe(
+      `${OTHER}\nrestrict,command="/${DIR}/read.sh" ${servers.state().key} strataprox-read\n`,
+    );
+    setUp();
+    expect(ssh.file(KEYS)).toBe(keys);
+  });
+
+  it('replaces the key of a service that was installed again', () => {
+    const before = ssh.file(KEYS);
+    writeFileSync(
+      join(ssh.root, KEYS),
+      before.replace(/ssh-ed25519 \S+ strata/, 'ssh-ed25519 AAAA strata'),
+    );
+    setUp();
+    expect(ssh.file(KEYS)).toBe(before);
+    usePaths();
+  });
+
+  it('shows the same fingerprint as the server and connects only once', async () => {
+    const found = await servers.scan(address);
+    expect(found.fingerprint).toBe(ssh.fingerprint);
+    id = servers.add(address, found.hostKey);
+    expect(() => servers.add(address, found.hostKey)).toThrow('known');
+  });
+
+  it('reads the server with the collector', async () => {
+    const done = servers.read(id, ['127.0.0.1', '127.0.0.1:9000']);
+    expect(entry().reading).toBe(true);
+    expect(() => servers.read(id, [])).toThrow('busy');
+    await done;
+    expect(entry()).toMatchObject({
+      reading: false,
+      error: null,
+      outdated: false,
+      last: { name: 'lab1', servers: 1, failed: 0 },
+    });
+    const file = JSON.parse(servers.newest(id).toString()) as { checks: { peers: unknown } };
+    expect(Array.isArray(file.checks.peers)).toBe(true);
+  });
+
+  it('gives the key nothing but the collector', () => {
+    const tryKey = (args: string[], command: string[]) =>
+      spawnSync(
+        'ssh',
+        [
+          ...['-F', '/dev/null', '-i', join(data, 'read_key'), '-p', String(PORT)],
+          ...['-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes', '-o', 'IdentityAgent=none'],
+          ...['-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null'],
+          ...['-o', 'ExitOnForwardFailure=yes', '-o', 'ConnectTimeout=5', ...args],
+          ...['-l', userInfo().username, '127.0.0.1', ...command],
+        ],
+        { encoding: 'utf8', timeout: 10_000 },
+      );
+    for (const command of [
+      ['id'],
+      [],
+      ['read; id'],
+      ['read --peers 1.1.1.1;id'],
+      ['read --peers $(id)'],
+      ['read --peers 1.1.1.1 --out /tmp/x'],
+      ['read\nid'],
+      ['bash -c id'],
+    ]) {
+      const r = tryKey([], command);
+      expect([command, r.status, r.stdout]).toEqual([command, 2, '']);
+      expect(r.stderr).toContain('This key can only read.');
+    }
+    const forward = tryKey(['-N', '-R', '0:127.0.0.1:1'], []);
+    expect(forward.status).toBe(255);
+    const copy = spawnSync('sftp', [
+      ...['-F', '/dev/null', '-i', join(data, 'read_key'), '-P', String(PORT), '-b', '/dev/null'],
+      ...['-o', 'IdentitiesOnly=yes', '-o', 'IdentityAgent=none'],
+      ...['-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null'],
+      `${userInfo().username}@127.0.0.1`,
+    ]);
+    expect(copy.status).not.toBe(0);
+  });
+
+  it('says when the collector on the server is another one', async () => {
+    const path = join(ssh.root, DIR, 'collect.sh');
+    const current = ssh.file(`${DIR}/collect.sh`);
+    writeFileSync(path, `${current}# old\n`);
+    await servers.read(id, []);
+    expect(entry().outdated).toBe(true);
+    writeFileSync(path, 'echo nothing useful');
+    await servers.read(id, []);
+    expect(entry().error?.kind).toBe('data');
+    writeFileSync(path, 'echo no such thing >&2; exit 1');
+    await servers.read(id, []);
+    expect(entry().error).toMatchObject({ kind: 'failed', detail: 'no such thing' });
+    writeFileSync(path, current);
+  });
+
+  it('refuses a changed host key and keeps the last good read', async () => {
+    const good = entry().last;
+    await ssh.stop();
+    await servers.read(id, []);
+    expect(entry().error?.kind).toBe('unreachable');
+    ssh.newHostKey();
+    await ssh.start({ STRATAPROX_ROOT: ssh.root, PATH: `${join(dir, 'bin')}:${process.env.PATH}` });
+    await servers.read(id, []);
+    expect(entry().error?.kind).toBe('hostKey');
+    expect(entry().last).toEqual(good);
+    expect(servers.newest(id).length).toBeGreaterThan(100);
+
+    // Removed and connected again, also after a restart of the service.
+    servers.remove(id);
+    expect(() => servers.newest(id)).toThrow('notFound');
+    id = servers.add(address, (await servers.scan(address)).hostKey);
+    expect(new Servers(data, () => {}).state().servers).toHaveLength(1);
+    await servers.read(id, []);
+    expect(entry().error).toBeNull();
+  });
+
+  it('is gone from the server after --remove', async () => {
+    const mark = ssh.file(KEYS).replaceAll(`command="${ssh.root}/${DIR}`, `command="/${DIR}`);
+    writeFileSync(join(ssh.root, KEYS), mark);
+    execFileSync('bash', [join(ssh.root, 'root/strataprox-reader.sh'), '--remove'], { env });
+    expect(ssh.file(KEYS)).toBe(`${OTHER}\n`);
+    expect(() => ssh.file(`${DIR}/collect.sh`)).toThrow();
+    await servers.read(id, []);
+    expect(entry().error?.kind).toBe('denied');
+  });
+});
