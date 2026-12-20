@@ -15,6 +15,7 @@ import type { ProjectData } from '../../model/schema.ts';
 import { setImportSession, useImportSession } from '../../store/importSession.ts';
 import { newProject } from '../../store/newProject.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
+import { FindingItems } from '../health/FindingItems.tsx';
 import { SEVERITY_STYLE } from '../health/severity.ts';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { Banner } from '../ui/Banner.tsx';
@@ -215,6 +216,7 @@ function Gaps({ project, created }: { project: ProjectData; created: boolean }) 
                   <p className="mt-0.5 text-slate-600 dark:text-slate-400">
                     <InlineCode text={f.detail} />
                   </p>
+                  <FindingItems items={f.items} />
                 </div>
               </li>
             );

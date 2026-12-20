@@ -9,6 +9,7 @@ import { UNREAD_RULES } from '../src/engine/rules/unread.ts';
 import { registry } from '../src/engine/rulesEngine.ts';
 import { newProject } from '../src/store/newProject.ts';
 import { fakeCluster, type Raw } from './clusterFixture.ts';
+import { named } from './findingItems.ts';
 import { runCollectorSandbox } from './collectorSandbox.ts';
 
 const project = (change?: (s: Raw, i: number) => void) => {
@@ -38,17 +39,17 @@ describe('gaps on a running cluster', () => {
   });
 
   it.each([
-    ['vmid 100,200', '1 guest', 'gpu (101).'],
-    ['all 1\n\texclude 100,101', '2 guests', 'web (100), gpu (101).'],
-    ['pool prod', '2 guests', 'gpu (101), dns (200).'],
-    ['all 1\n\tnode pve1', '2 guests', 'gpu (101), dns (200).'],
+    ['vmid 100,200', '1 guest', 'gpu (101)'],
+    ['all 1\n\texclude 100,101', '2 guests', 'web (100), gpu (101)'],
+    ['pool prod', '2 guests', 'gpu (101), dns (200)'],
+    ['all 1\n\tnode pve1', '2 guests', 'gpu (101), dns (200)'],
   ])('finds the guests a job with “%s” leaves out', (props, count, names) => {
     const f = hit('live.guest-backup', (s) => {
       job(props)(s);
       s.guests[0].pool = 'prod';
     });
     expect(f?.title).toBe(`${count} without a backup job`);
-    expect(f?.detail.startsWith(names)).toBe(true);
+    expect(named(f)).toBe(names);
     expect(f?.severity).toBe('warning');
   });
 
@@ -76,7 +77,7 @@ describe('gaps on a running cluster', () => {
         'size=8G\nmp0: ceph_vms:vm-200-disk-1,mp=/data,size=9G\nmp1: /srv,mp=/srv\nmp2: ceph_vms:vm-200-disk-2,mp=/db,backup=1',
       )(s);
     });
-    expect(f?.detail).toMatch(/^web \(100: scsi0\), dns \(200: mp0\)\. /);
+    expect(named(f)).toBe('web (100: scsi0), dns (200: mp0)');
   });
 
   const mounts = (lines: string) => (s: Raw) => {
@@ -93,7 +94,7 @@ describe('gaps on a running cluster', () => {
       severity: 'warning',
       title: '1 guest would start without its folders',
     });
-    expect(f?.detail).toMatch(/^dns \(200: \/tank\/media\)\. /);
+    expect(named(f)).toBe('dns (200: /tank/media)');
     // Off, it is most likely an old copy.
     const off = (s: Raw) => {
       entry(',optional')(s);
@@ -106,25 +107,38 @@ describe('gaps on a running cluster', () => {
     ).toBeUndefined();
   });
 
+  it('lists every folder, and writes the list into the Markdown file', () => {
+    const p = project(
+      mounts(
+        'lxc.mount.entry: /tank/a srv/a none rbind,optional 0 0\nlxc.mount.entry: /tank/b srv/b none rbind,optional 0 0',
+      ),
+    );
+    const f = check(p).findings.find((x) => x.ruleId === 'live.folder-optional');
+    expect(named(f)).toBe('dns (200: /tank/a, /tank/b)');
+    expect(f?.detail).toMatch(/^These folders/);
+    // Short as before v1.45, so accepted findings stay accepted.
+    expect(f?.fingerprint).toContain('guests=200/tank/a, …');
+    expect(exportMarkdown(p)).toContain('\n  - dns (200): /tank/a, /tank/b');
+  });
+
   it('finds a whole ZFS pool in a container, not a folder of it', () => {
     expect(hit('live.folder-pool', mounts('mp0: /tank/media,mp=/media'))).toBeUndefined();
-    expect(hit('live.folder-pool', mounts('mp0: /tank/,mp=/all'))?.detail).toMatch(
-      /^dns \(200: \/tank\)\. /,
-    );
+    expect(named(hit('live.folder-pool', mounts('mp0: /tank/,mp=/all')))).toBe('dns (200: /tank)');
   });
 
   it('names folders and pools that no backup job includes', () => {
     const f = hit('live.folder-backup', mounts('mp0: /tank/media,mp=/media'));
     expect(f?.severity).toBe('warning');
-    expect(f?.detail).toContain('containers: /tank/media. ZFS pools that are no storage');
-    expect(f?.detail).toContain('Proxmox VE: tank. ');
+    expect(named(f)).toBe(
+      'tank (ZFS pool that is no storage in Proxmox VE), /tank/media (folder mounted in a container)',
+    );
     // Known to Proxmox VE: only the folder is left.
     const known = hit('live.folder-backup', (s) => {
       mounts('mp0: /tank/media,mp=/media')(s);
       s.storage.storageCfg += '\n\nzfspool: fast\n\tpool tank/vm\n\tcontent images';
     });
     expect(known?.severity).toBe('info');
-    expect(known?.detail).not.toContain('ZFS pools');
+    expect(named(known)).toBe('/tank/media (folder mounted in a container)');
   });
 
   it('finds containers whose backups copy everything first', () => {
@@ -137,7 +151,7 @@ describe('gaps on a running cluster', () => {
     const id = 'live.backup-copy';
     const root = 'rootfs: local:200/vm-200-disk-0.raw,size=8G';
     expect(hit(id, on(root))).toMatchObject({ severity: 'info' });
-    expect(hit(id, on(root))?.detail).toMatch(/^dns \(200: pve3\)\. /);
+    expect(named(hit(id, on(root)))).toBe('dns (200: pve3)');
     expect(hit(id, on(root, 'all 1\n\tmode suspend'))).toBeDefined();
     expect(hit(id, on(root, 'all 1\n\tmode stop'))).toBeUndefined();
     expect(hit(id, on(root, 'vmid 100'))).toBeUndefined();
@@ -191,10 +205,10 @@ describe('gaps on a running cluster', () => {
       };
     const off = hit('live.old-copy', copy(0));
     expect(off).toMatchObject({ severity: 'info', title: '1 guest looks like an old copy' });
-    expect(off?.detail).toMatch(/^dns-old \(900: as 200\)\. /);
+    expect(named(off)).toBe('dns-old (900: as 200)');
     const starts = hit('live.old-copy', copy(1));
     expect(starts?.severity).toBe('warning');
-    expect(starts?.detail).toContain('(900: as 200, starts by itself)');
+    expect(named(starts)).toContain('(900: as 200, starts by itself)');
     expect(hit('live.old-copy', copy(1, 'running'))).toBeUndefined();
   });
 
@@ -226,9 +240,9 @@ describe('gaps on a running cluster', () => {
       config(/onboot: 1\n/g, '')(s);
     };
     expect(hit('live.agent', change)?.title).toBe('Guest agent off on 1 VM');
-    expect(hit('live.cpu-type', change)?.detail).toMatch(/^web \(100\)\./);
+    expect(named(hit('live.cpu-type', change))).toBe('web (100)');
     // HA starts web itself.
-    expect(hit('live.autostart', change)?.detail).toMatch(/^gpu \(101\), dns \(200\)\./);
+    expect(named(hit('live.autostart', change))).toBe('gpu (101), dns (200)');
   });
 
   it('lists them before advice on the design', () => {
@@ -241,7 +255,7 @@ describe('gaps on a running cluster', () => {
       s.guests[1].status = 'stopped';
     });
     expect(f?.severity).toBe('info');
-    expect(f?.detail).toMatch(/^gpu \(101: off\)/);
+    expect(named(f)).toMatch(/^gpu \(101: off\)/);
   });
 
   it('finds servers with everything on one port', () => {
@@ -261,7 +275,7 @@ describe('gaps on a running cluster', () => {
       });
     });
     expect(f?.title).toBe('All networks on one port (1 server)');
-    expect(f?.detail).toMatch(/^pve1: eno1\./);
+    expect(named(f)).toMatch(/^pve1 \(eno1\)/);
   });
 
   it('compares the running guests with the RAM of their own server', () => {
@@ -269,7 +283,7 @@ describe('gaps on a running cluster', () => {
       s.guests[0].maxmem = 240 * 2 ** 30;
       s.guests[0].status = status;
     };
-    expect(hit('live.ram', big('running'))?.detail).toMatch(/^pve1: 240 of 251 GB\./);
+    expect(named(hit('live.ram', big('running')))).toBe('pve1 (240 of 251 GB)');
     expect(hit('live.ram', big('stopped'))).toBeUndefined();
     expect(hit('compute.ram-fit', big('running'))).toBeUndefined();
   });
@@ -300,10 +314,12 @@ describe('gaps on a running cluster', () => {
       })?.severity,
     ).toBe('warning');
     expect(
-      hit('live.versions', (s, i) => {
-        if (i === 2) s.system.pveversion = 'pve-manager/9.0.5/abc (running kernel: 6.17)';
-      })?.detail,
-    ).toContain('pve3 9.0.5');
+      named(
+        hit('live.versions', (s, i) => {
+          if (i === 2) s.system.pveversion = 'pve-manager/9.0.5/abc (running kernel: 6.17)';
+        }),
+      ),
+    ).toBe('pve1 (9.1.2), pve2 (9.1.2), pve3 (9.0.5)');
     expect(
       hit('live.ceph-health', (s) => {
         s.storage.cephStatus.health.status = 'HEALTH_WARN';

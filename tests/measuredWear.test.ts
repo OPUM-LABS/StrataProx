@@ -14,6 +14,7 @@ import { evaluate } from '../src/engine/rulesEngine.ts';
 import { ProjectDataSchema } from '../src/model/schema.ts';
 import { newProject } from '../src/store/newProject.ts';
 import { fakeCluster, type Raw } from './clusterFixture.ts';
+import { named } from './findingItems.ts';
 import { runCollectorSandbox } from './collectorSandbox.ts';
 
 const nvme = (used: number, hours: number, more: object = {}) => ({
@@ -207,15 +208,15 @@ describe('the check', () => {
     );
     const { hit } = run(p);
     expect(hit?.severity).toBe('warning');
-    expect(hit?.detail).toMatch(
+    expect(named(hit)).toMatch(
       /^pve3 sda \(reports a problem, 1 % of its life used\), pve2 sda \(85 % of its life used\), pve1 sda \(30 % of its life used, about 2\.3 years left/,
     );
-    expect(run(p, 'de').hit?.detail).toContain('noch etwa 2,3 Jahre');
+    expect(named(run(p, 'de').hit)).toContain('noch etwa 2,3 Jahre');
     expect(run(project(() => on('sda', nvme(30, 8766)))).hit?.severity).toBe('info');
     const errors = (n: number) =>
       run(project(() => on('sda', nvme(2, 20000, { media_errors: n })))).hit;
     expect(errors(8)?.severity).toBe('warning');
-    expect(errors(8)?.detail).toContain('pve1 sda (2 % of its life used, 8 read errors)');
+    expect(named(errors(8))).toContain('pve1 sda (2 % of its life used, 8 read errors)');
     expect(errors(8)?.detail).not.toContain('Order a replacement');
     // It is kept with the project.
     const stored = ProjectDataSchema.parse(JSON.parse(JSON.stringify(p)));

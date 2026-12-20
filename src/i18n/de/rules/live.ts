@@ -4,7 +4,6 @@ import type { Translation } from '../../types.ts';
 const guests = (n: number) => (n === 1 ? '1 Gast' : `${n} Gäste`);
 
 export const live: Translation<typeof en> = {
-  names: (names, more) => `${names}${more > 0 ? ` und ${more} weitere` : ''}.`,
   off: 'aus',
   'live.guest-backup': {
     label: 'Jeder Gast ist in einem Backup-Job',
@@ -16,7 +15,7 @@ export const live: Translation<typeof en> = {
     label: 'Backups enthalten alle Disks',
     title: (n) => `Backups ohne alle Disks: ${guests(n)}`,
     detail:
-      'Die Disks in Klammern sind nicht im Backup: Bei einer VM ist die Backup-Option der Disk aus, und zusätzliche Mount Points eines Containers fehlen, solange sie dort nicht eingeschaltet ist. Einschalten oder akzeptieren, falls die Daten anderswo liegen.',
+      'Die hier genannten Disks sind nicht im Backup: Bei einer VM ist die Backup-Option der Disk aus, und zusätzliche Mount Points eines Containers fehlen, solange sie dort nicht eingeschaltet ist. Einschalten oder akzeptieren, falls die Daten anderswo liegen.',
   },
   'live.backup-copy': {
     label: 'Backups kopieren nicht zuerst ganze Container',
@@ -39,8 +38,8 @@ export const live: Translation<typeof en> = {
   'live.folder-backup': {
     label: 'Keine Daten ausserhalb der Backups von Proxmox VE',
     title: 'Daten ohne bekanntes Backup',
-    folders: 'In Container eingebundene Ordner:',
-    pools: 'ZFS-Pools, die kein Storage in Proxmox VE sind:',
+    folder: 'in einen Container eingebundener Ordner',
+    pool: 'ZFS-Pool, der kein Storage in Proxmox VE ist',
     detail:
       'Die Backup-Jobs lassen sie aus. Eine Kopie auf einem anderen Server schützt vor dessen Ausfall, aber eine gelöschte oder verschlüsselte Datei ist auch dort weg, sofern keine älteren Snapshots aufbewahrt werden. Separat sichern; geschieht das schon, akzeptieren.',
   },
@@ -77,15 +76,15 @@ export const live: Translation<typeof en> = {
   'live.single-port': {
     label: 'Die Server haben mehr als einen Netzwerkweg',
     title: (n) => `Alle Netze auf einem Port (${n === 1 ? '1 Server' : `${n} Server`})`,
-    detail: (ports) =>
-      `${ports}. Management, Cluster und Gäste teilen sich diesen Port. Fallen der Port, sein Kabel oder der Switch aus, ist der Server samt Gästen abgeschnitten; viel Verkehr stört auch Corosync. Einen zweiten Port bündeln oder wenigstens Corosync einen eigenen geben.`,
+    detail:
+      'Management, Cluster und Gäste teilen sich einen Port. Fallen der Port, sein Kabel oder der Switch aus, ist der Server samt Gästen abgeschnitten; viel Verkehr stört auch Corosync. Einen zweiten Port bündeln oder wenigstens Corosync einen eigenen geben.',
   },
   'live.ram': {
     label: 'Die laufenden Gäste passen in den RAM',
-    server: (host, used, has) => `${host}: ${used} von ${has} GB`,
+    used: (used, has) => `${used} von ${has} GB`,
     title: (n) => `Wenig RAM frei auf ${n === 1 ? '1 Server' : `${n} Servern`}`,
-    detail: (list) =>
-      `${list}. So viel dürfen die laufenden Gäste nutzen; auch Proxmox VE und der ZFS-Cache brauchen etwas. Geht der RAM aus, beendet der Server einen Gast. Gästen weniger geben oder einen auf einen anderen Server verschieben.`,
+    detail:
+      'Die Liste zeigt, wie viel RAM die laufenden Gäste nutzen dürfen. Auch Proxmox VE und der ZFS-Cache brauchen etwas. Geht der RAM aus, beendet der Server einen Gast. Gästen weniger geben oder einen auf einen anderen Server verschieben.',
   },
   'live.ssd-wear': {
     label: 'Die SSDs sind nicht abgenutzt',
@@ -112,26 +111,28 @@ export const live: Translation<typeof en> = {
   'live.ups': {
     label: 'Die Server hören auf ihre USV',
     title: (n) => `USV-Problem auf ${n === 1 ? '1 Server' : `${n} Servern`}`,
-    unwatched: (host, ups) =>
-      `${host}: ${ups} ist per USB angeschlossen, aber weder NUT noch apcupsd überwacht sie.`,
-    off: (host, ups) =>
-      `${host}: NUT ist für ${ups} eingerichtet, aber der Dienst, der den Server herunterfährt, ist aus.`,
-    silent: (host, ups) => `${host}: wartet auf ${ups}, bekommt aber keine Antwort.`,
-    battery: (host, ups) => `${host}: ${ups} verlangt eine neue Batterie.`,
+    unwatched: (ups) =>
+      `${ups} ist per USB angeschlossen, aber weder NUT noch apcupsd überwacht sie`,
+    off: (ups) =>
+      `NUT ist für ${ups} eingerichtet, aber der Dienst, der den Server herunterfährt, ist aus`,
+    silent: (ups) => `wartet auf ${ups}, bekommt aber keine Antwort`,
+    battery: (ups) => `${ups} verlangt eine neue Batterie`,
+    batteryDetail:
+      'Mit einer alten Batterie kann die USV ausgehen, bevor die Server heruntergefahren sind. Die Batterie ersetzen und danach das Herunterfahren testen.',
     detail:
       'Bei einem langen Stromausfall läuft ein solcher Server, bis die Batterie leer ist, und geht dann hart aus, mit allen Gästen. `upsc <Name>` zeigt, was NUT von einer USV weiss; „OL“ heisst, dass sie funktioniert und Netzstrom hat. Nach der Reparatur das Herunterfahren testen. Akzeptieren, falls eine VM oder ein anderes Programm die USV überwacht oder sie nicht mehr in Gebrauch ist.',
   },
   'live.ups-others': {
     label: 'Alle Server kennen die USV',
     title: (n) => (n === 1 ? '1 Server kennt keine USV' : `${n} Server kennen keine USV`),
-    detail: (some, others) =>
-      `Eine USV gibt es auf ${some}, aber auf ${others} ist keine eingerichtet. Hängen diese Server an derselben, gehen sie hart aus, sobald die Batterie leer ist: NUT auch dort installieren und den Server mit der USV abfragen lassen. Akzeptieren, falls sie keine USV haben.`,
+    detail: (some) =>
+      `Eine USV gibt es auf ${some}, aber auf diesen Servern ist keine eingerichtet. Hängen sie an derselben, gehen sie hart aus, sobald die Batterie leer ist: NUT auch dort installieren und den Server mit der USV abfragen lassen. Akzeptieren, falls sie keine USV haben.`,
   },
   'live.versions': {
     label: 'Alle Server haben dieselbe Version',
     title: 'Die Server haben verschiedene Versionen',
-    detail: (list) =>
-      `${list}. Während eines Updates ist das in Ordnung, aber nicht auf Dauer: Einen Gast auf eine ältere Version zu verschieben kann scheitern. Alle Server auf denselben Stand bringen.`,
+    detail:
+      'Während eines Updates ist das in Ordnung, aber nicht auf Dauer: Einen Gast auf eine ältere Version zu verschieben kann scheitern. Alle Server auf denselben Stand bringen.',
   },
   'live.ceph-health': {
     label: 'Ceph ist gesund',

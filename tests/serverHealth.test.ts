@@ -6,6 +6,7 @@ import { hearsUps, readServices, readUps, upsProblem } from '../src/engine/serve
 import { ServerFactsSchema } from '../src/model/serverFacts.ts';
 import { newProject } from '../src/store/newProject.ts';
 import { fakeCluster, type Raw } from './clusterFixture.ts';
+import { named } from './findingItems.ts';
 import { runCollectorSandbox } from './collectorSandbox.ts';
 
 const DAY = 86_400;
@@ -97,8 +98,8 @@ describe('services', () => {
       }).hit('live.services');
     const f = at(158748);
     expect(f).toMatchObject({ severity: 'warning', title: '2 services keep failing' });
-    expect(f?.detail).toMatch(
-      /^pve2 nut-driver@ups \(restarted 158748 times\), pve2 logrotate \(failed\)\. /,
+    expect(named(f)).toMatch(
+      /^pve2 nut-driver@ups \(restarted 158748 times\), pve2 logrotate \(failed\)$/,
     );
     expect(at(160000)?.fingerprint).toBe(f?.fingerprint);
   });
@@ -144,10 +145,8 @@ describe('UPS', () => {
       severity: 'warning',
       title: 'UPS problem on 1 server',
     });
-    expect(r.hit('live.ups')?.detail).toContain('pve2: waits for apc@localhost, which does not');
-    expect(r.hit('live.ups-others')?.detail).toContain(
-      'UPS on pve2, but none is set up on pve1, pve3',
-    );
+    expect(named(r.hit('live.ups'))).toBe('pve2 (waits for apc@localhost, which does not answer)');
+    expect(r.hit('live.ups-others')?.detail).toContain('UPS on pve2, but none is set up on these');
     expect(r.project.config.power.ups).toBe('none');
     expect(r.unknown).toContain('power.no-ups');
     expect(r.lines.some((l) => l.state === 'unclear' && l.text.startsWith('There is a UPS'))).toBe(
@@ -179,6 +178,6 @@ describe('UPS', () => {
 
   it('says it in German too', () => {
     const r = load((s, i) => (s.operations.ups = i === 0 ? ups({ nut: null }) : none), 'de');
-    expect(r.hit('live.ups')?.detail).toMatch(/^pve1: EcoFlow EF-UPS-RIVER 3 Plus ist per USB/);
+    expect(named(r.hit('live.ups'))).toMatch(/^pve1 \(EcoFlow EF-UPS-RIVER 3 Plus ist per USB/);
   });
 });

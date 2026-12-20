@@ -23,7 +23,14 @@ import type {
   UnknownCheck,
 } from './rules/types.ts';
 
-export type { Finding, PassedCheck, Rule, Severity, UnknownCheck } from './rules/types.ts';
+export type {
+  Finding,
+  FindingItem,
+  PassedCheck,
+  Rule,
+  Severity,
+  UnknownCheck,
+} from './rules/types.ts';
 
 /**
  * All rules, in display order within a severity. To add a rule, append it to the matching
@@ -169,6 +176,7 @@ export function evaluate(
       severity: hit.severity,
       title: hit.title,
       detail: hit.detail,
+      items: hit.items ?? [],
       step: rule.step,
       field: hit.field ?? rule.field,
       docs: rule.docs,

@@ -12,9 +12,18 @@ import { describeLink, planNetwork, roleLabel, vlanLabel } from './networkGenera
 import { addressRange } from './networkRenderer.ts';
 import { groupTitle, portGroups } from './perServer.ts';
 import { qdeviceGuide } from './qdeviceGuide.ts';
-import { evaluate } from './rulesEngine.ts';
+import { evaluate, type Finding } from './rulesEngine.ts';
 import { summaryFacts } from './summaryFacts.ts';
 import { checkCommand } from './verifyServers.ts';
+
+/** What a finding is about, as a nested list. */
+const itemLines = ({ items }: Finding) =>
+  items
+    .map(
+      ({ name, guest, note }) =>
+        `\n  - ${name}${guest === undefined ? '' : ` (${guest})`}${note ? `: ${note}` : ''}`,
+    )
+    .join('');
 
 /**
  * Markdown export of the deployment plan (PLAN.md v1.5 item 5), in the order of the plan:
@@ -142,7 +151,8 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
     h(4, title);
     p(
       ...list.map(
-        (f) => `- **${f.title}** — ${f.detail}${f.docs ? ` ([${t.docs}](${f.docs}))` : ''}`,
+        (f) =>
+          `- **${f.title}** — ${f.detail}${f.docs ? ` ([${t.docs}](${f.docs}))` : ''}${itemLines(f)}`,
       ),
     );
   }
@@ -156,7 +166,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
     p(
       ...accepted.map(
         (f) =>
-          `- **${f.title}** (${M.common.labels.severity[f.severity]}) — ${f.detail}\n  - ${t.reason}: _${f.acceptance?.reason ?? ''}_\n  - ${t.acceptedAt}: ${f.acceptance?.acceptedAt ?? ''}`,
+          `- **${f.title}** (${M.common.labels.severity[f.severity]}) — ${f.detail}${itemLines(f)}\n  - ${t.reason}: _${f.acceptance?.reason ?? ''}_\n  - ${t.acceptedAt}: ${f.acceptance?.acceptedAt ?? ''}`,
       ),
     );
   }

@@ -50,6 +50,8 @@ export const health: Translation<typeof en> = {
     },
   },
   card: {
+    showAll: (n) => `Alle ${n} anzeigen`,
+    showLess: 'Weniger anzeigen',
     acceptedOn: (date, severity) => `Akzeptiert am ${date} · vorher ${WAS[severity]}`,
     acceptanceVoided:
       'Die frühere Risikoakzeptanz gilt nicht mehr – die Eingaben hinter diesem Befund haben sich geändert.',

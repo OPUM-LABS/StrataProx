@@ -48,6 +48,8 @@ export const health = {
     },
   },
   card: {
+    showAll: (n: number) => `Show all ${n}`,
+    showLess: 'Show less',
     acceptedOn: (date: string, severity: Severity) => `Accepted ${date} · was ${severity}`,
     acceptanceVoided:
       'Your earlier risk acceptance no longer applies — the inputs behind this finding changed.',

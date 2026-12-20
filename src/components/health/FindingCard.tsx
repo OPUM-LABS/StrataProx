@@ -5,6 +5,7 @@ import { goToField } from '../../lib/focusField.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { InlineCode } from '../ui/InlineCode.tsx';
+import { FindingItems } from './FindingItems.tsx';
 import { SEVERITY_STYLE } from './severity.ts';
 
 interface FindingCardProps {
@@ -36,6 +37,7 @@ export function FindingCard({ finding: f, onAccept, onRevoke }: FindingCardProps
           <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
             <InlineCode text={f.detail} />
           </p>
+          <FindingItems items={f.items} links />
 
           {f.readAt && (
             <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">

@@ -1,9 +1,10 @@
-import { Check, CircleHelp, TriangleAlert } from 'lucide-react';
+import { CircleHelp, Play, Square, TriangleAlert } from 'lucide-react';
 import type { GuestCheck } from '../../engine/guestCompare.ts';
 import { useT } from '../../i18n/index.ts';
 
 const STATE = {
-  created: { icon: Check, className: 'text-emerald-700 dark:text-emerald-400' },
+  running: { icon: Play, className: 'text-emerald-700 dark:text-emerald-400' },
+  stopped: { icon: Square, className: 'text-slate-600 dark:text-slate-400' },
   different: { icon: TriangleAlert, className: 'text-amber-800 dark:text-amber-300' },
   missing: { icon: CircleHelp, className: 'text-slate-600 dark:text-slate-400' },
 } as const;
@@ -11,7 +12,8 @@ const STATE = {
 /** Where the guest really is, and what differs from the project. */
 export function GuestState({ check, complete }: { check: GuestCheck; complete: boolean }) {
   const t = useT().guests.check;
-  const { icon: Icon, className } = STATE[check.state];
+  const { icon: Icon, className } =
+    STATE[check.state !== 'created' ? check.state : check.live?.running ? 'running' : 'stopped'];
   return (
     <div className={`text-xs ${className}`}>
       <p className="flex items-center gap-1.5 font-medium">

@@ -31,12 +31,22 @@ export interface RuleContext {
   locale: Locale;
 }
 
+/** One of the guests, servers or disks a finding is about. */
+export interface FindingItem {
+  name: string;
+  /** ID of the guest, when it is one. */
+  guest?: number;
+  note?: string;
+}
+
 /** What a rule reports when it fires. */
 export interface RuleHit {
   severity: Severity;
   title: string;
   /** One or two sentences: what is wrong and why it matters, in Proxmox terms. */
   detail: string;
+  /** What it is about, one by one; the detail explains and names none of them. */
+  items?: FindingItem[];
   /**
    * The input values that caused this hit. They form the fingerprint of a risk acceptance:
    * if any of them changes, the acceptance no longer applies and the finding reappears.
@@ -93,6 +103,7 @@ export interface Finding {
   severity: Severity;
   title: string;
   detail: string;
+  items: FindingItem[];
   step: WizardStep;
   field?: string;
   docs?: string;

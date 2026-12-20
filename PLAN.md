@@ -846,6 +846,11 @@ Clusters imported before have to be imported once more.
 3. ✅ **Other servers** (`live.ups-others`, recommendation): asks whether servers without a UPS set up hang on the same one, as no file tells which outlet a server uses.
 4. ✅ **Import**: plans the UPS only when every server shuts down with it, since the documents promise that. The plan always names the first server for a UPS on USB; the import says so when it is another one.
 
+**v1.45: readable findings, running guests** (2026-12-20)
+
+1. ✅ **Findings as lists**: a rule returns what it is about as `items` (name, guest ID, note), and its text only explains. The app shows one per line below the text, five at first, with a link to the page of each guest; the Markdown export writes a nested list. The fingerprints stay the same, so accepted findings stay accepted.
+2. ✅ **Running or off**: the dot in the guest list is green for a guest that runs and a grey square for one that is off, as in Proxmox VE. Differences from the project have a sign of their own.
+
 ## Open ideas
 
 - **What writes to a worn SSD** (asked 2026-12-20, next): for SSDs that wear out fast, name the largest writers, so nobody has to search by hand.

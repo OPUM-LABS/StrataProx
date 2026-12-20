@@ -1,5 +1,5 @@
-import { Box, Info, Monitor, Plus, TriangleAlert } from 'lucide-react';
-import { checkGuest, type GuestCheck } from '../../engine/guestCompare.ts';
+import { Box, EqualNot, Info, Monitor, Plus, TriangleAlert } from 'lucide-react';
+import { checkGuest } from '../../engine/guestCompare.ts';
 import { guestNotices } from '../../engine/guestList.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -10,10 +10,11 @@ import { useProject } from '../../store/projectStore.ts';
 import { JumpRail } from '../ui/JumpRail.tsx';
 import { useGuestActions } from './useGuestActions.ts';
 
-const DOT: Record<GuestCheck['state'], string> = {
-  created: 'bg-emerald-500',
-  different: 'bg-amber-500',
-  missing: 'border border-slate-400 dark:border-slate-500',
+/** As in Proxmox VE: green runs. The shape tells it without the colour too. */
+const DOT = {
+  running: 'rounded-full bg-emerald-500',
+  stopped: 'rounded-[1px] bg-slate-400 dark:bg-slate-500',
+  missing: 'rounded-full border border-slate-400 dark:border-slate-500',
 };
 
 const entry =
@@ -52,9 +53,18 @@ export function GuestsRail() {
     [guests, config, plan, servers, locale],
   );
   const item = (g: Guest) => {
-    const found = live && checkGuest(g, live.guests);
+    const found = live && checkGuest(g, live.guests, locale);
     // A draft need not be on the servers.
-    const state = found && (found.live || !g.draft) ? found.state : null;
+    const state =
+      found && (found.live || !g.draft)
+        ? found.live
+          ? found.live.running
+            ? 'running'
+            : 'stopped'
+          : 'missing'
+        : null;
+    const label =
+      state && (state === 'missing' ? r.state.missing : r.state[state](found!.live!.node));
     const { warnings, notes } = notices.get(g.id)!;
     const reasons = [...warnings, ...notes];
     // Yellow only for what should be changed.
@@ -77,12 +87,22 @@ export function GuestsRail() {
               <Sign className="h-3.5 w-3.5" aria-hidden />
             </span>
           )}
-          {state && (
+          {found?.state === 'different' && (
             <span
               role="img"
-              aria-label={r.state[state]}
-              title={r.state[state]}
-              className={`h-2 w-2 shrink-0 rounded-full ${DOT[state]}`}
+              aria-label={r.state.different}
+              title={[r.state.different, ...found.differences].join('\n')}
+              className="shrink-0 text-amber-700 dark:text-amber-400"
+            >
+              <EqualNot className="h-3.5 w-3.5" aria-hidden />
+            </span>
+          )}
+          {state && label && (
+            <span
+              role="img"
+              aria-label={label}
+              title={label}
+              className={`h-2 w-2 shrink-0 ${DOT[state]}`}
             />
           )}
         </a>

@@ -14,7 +14,6 @@ import { DOCS, type Rule, type RuleContext, type RuleHit } from './types.ts';
 /** Snapshots older than this are most likely forgotten. */
 export const OLD_SNAPSHOT_DAYS = 30;
 export const OLD_CPU = /^(kvm|qemu)(32|64)$/;
-const SHOWN = 10;
 
 /** A finding about the guests that `has` picks; undefined when no guest tells. */
 function guestRule(
@@ -22,20 +21,19 @@ function guestRule(
   id: 'live.guest-backup' | 'live.guest-disks' | 'live.snapshots' | 'live.agent' | 'live.autostart' | 'live.cpu-type' | 'live.folder-optional' | 'live.folder-pool' | 'live.old-copy' | 'live.backup-copy', // prettier-ignore
   severity: RuleHit['severity'] | ((hit: LiveGuest[]) => RuleHit['severity']),
   has: (guest: LiveGuest) => boolean | null | undefined,
+  /** Short: part of the fingerprint, so a change brings an accepted finding back. */
   note: (guest: LiveGuest) => string = () => '',
+  shown: (guest: LiveGuest) => string = note,
 ): RuleHit | null | undefined {
   const told = live?.guests.filter((g) => typeof has(g) === 'boolean') ?? [];
   if (told.length === 0) return undefined;
   const hit = told.filter((g) => has(g)).sort((a, b) => a.id - b.id);
   if (hit.length === 0) return null;
-  const names = hit
-    .slice(0, SHOWN)
-    .map((g) => `${g.name} (${[g.id, note(g)].filter(Boolean).join(': ')})`)
-    .join(', ');
   return {
     severity: typeof severity === 'function' ? severity(hit) : severity,
     title: t.live[id].title(hit.length),
-    detail: `${t.live.names(names, hit.length - Math.min(hit.length, SHOWN))} ${t.live[id].detail}`,
+    detail: t.live[id].detail,
+    items: hit.map((g) => ({ name: g.name, guest: g.id, note: shown(g) })),
     inputs: { guests: hit.map((g) => `${g.id}${note(g)}`).join(',') },
   };
 }
@@ -110,7 +108,8 @@ export const liveRules: Rule[] = [
         'live.folder-optional',
         'warning',
         (g) => runningFolders(g)?.some((f) => f.optional),
-        (g) => paths((g.check?.folders ?? []).filter((f) => f.optional).map((f) => f.host)),
+        (g) => paths(optional(g)),
+        (g) => optional(g).join(', '),
       ),
   },
   {
@@ -123,12 +122,14 @@ export const liveRules: Rule[] = [
       const pools = zfsPools(ctx);
       if (!pools) return undefined;
       const whole = (host: string) => pools.some((p) => host === `/${p.name}`);
+      const mounted = (g: LiveGuest) => (g.check?.folders ?? []).map((f) => f.host).filter(whole);
       return guestRule(
         ctx,
         'live.folder-pool',
         'warning',
         (g) => runningFolders(g)?.some((f) => whole(f.host)),
-        (g) => paths((g.check?.folders ?? []).map((f) => f.host).filter(whole)),
+        (g) => paths(mounted(g)),
+        (g) => mounted(g).join(', '),
       );
     },
   },
@@ -147,19 +148,15 @@ export const liveRules: Rule[] = [
       const folders = [...new Set(told.flat().map((f) => f.host))].sort();
       const outside = [...new Set(pools?.map((p) => p.name))].sort();
       if (folders.length === 0 && outside.length === 0) return null;
-      const some = (list: string[]) =>
-        ctx.t.live.names(list.slice(0, SHOWN).join(', '), Math.max(0, list.length - SHOWN));
       return {
         // On a share of a NAS the backup is most likely the NAS's own matter.
         severity: outside.length > 0 ? 'warning' : 'info',
         title: t.title,
-        detail: [
-          folders.length > 0 ? `${t.folders} ${some(folders)}` : '',
-          outside.length > 0 ? `${t.pools} ${some(outside)}` : '',
-          t.detail,
-        ]
-          .filter(Boolean)
-          .join(' '),
+        detail: t.detail,
+        items: [
+          ...outside.map((name) => ({ name, note: t.pool })),
+          ...folders.map((name) => ({ name, note: t.folder })),
+        ],
         inputs: { folders: folders.join(','), pools: outside.join(',') },
       };
     },
@@ -263,14 +260,15 @@ export const liveRules: Rule[] = [
       if (!config.meta.running || !d.isCluster || !live || d.totalNics === 1) return undefined;
       const ports = live.servers.flatMap((s) => {
         const port = onlyPort(s);
-        return port ? [`${s.host}: ${port}`] : [];
+        return port ? [{ name: s.host, note: port }] : [];
       });
       return ports.length > 0
         ? {
             severity: 'warning',
             title: t.live['live.single-port'].title(ports.length),
-            detail: t.live['live.single-port'].detail(ports.sort().join(', ')),
-            inputs: { ports: ports.join(',') },
+            detail: t.live['live.single-port'].detail,
+            items: ports.sort((a, b) => a.name.localeCompare(b.name, 'en')),
+            inputs: { ports: ports.map((p) => `${p.name}: ${p.note}`).join(',') },
           }
         : null;
     },
@@ -291,15 +289,19 @@ export const liveRules: Rule[] = [
           .filter((g) => g.running && g.node === s.host)
           .reduce((sum, g) => sum + g.memoryGb, 0);
         return used > s.memGib! * RAM_TIGHT
-          ? [t.live['live.ram'].server(s.host, num(used), num(s.memGib!))]
+          ? [{ name: s.host, note: t.live['live.ram'].used(num(used), num(s.memGib!)) }]
           : [];
       });
       return tight.length > 0
         ? {
             severity: 'warning',
             title: t.live['live.ram'].title(tight.length),
-            detail: t.live['live.ram'].detail(tight.join(', ')),
-            inputs: { servers: tight.length, tight: tight.join(',') },
+            detail: t.live['live.ram'].detail,
+            items: tight,
+            inputs: {
+              servers: tight.length,
+              tight: tight.map((s) => `${s.name}: ${s.note}`).join(','),
+            },
           }
         : null;
     },
@@ -318,7 +320,7 @@ export const liveRules: Rule[] = [
       if (hit.length === 0) return null;
       const r = t.live['live.ssd-wear'];
       const num = (n: number) => MESSAGES[locale].common.num(String(Math.round(n * 10) / 10));
-      const names = hit.slice(0, SHOWN).map(({ host, disk, wear, state, years }) => {
+      const items = hit.map(({ host, disk, wear, state, years }) => {
         const now = wear && writesPerDay(wear).now;
         const notes = [
           state === 'failing' ? r.failing : '',
@@ -328,18 +330,18 @@ export const liveRules: Rule[] = [
             ? r.left(num(years), now === null ? '' : num(now / 1e9))
             : '',
         ];
-        return `${host} ${disk.name} (${notes.filter(Boolean).join(', ')})`;
+        return { name: `${host} ${disk.name}`, note: notes.filter(Boolean).join(', ') };
       });
       return {
         severity: hit.some((s) => s.state !== 'watch') ? 'warning' : 'info',
         title: r.title(hit.length),
         detail: [
-          t.live.names(names.join(', '), hit.length - names.length),
           hit.some((s) => s.wear?.errors) ? r.errorsDetail : '',
           hit.some((s) => s.state !== 'errors') ? r.detail : '',
         ]
           .filter(Boolean)
           .join(' '),
+        items,
         // Without the percentages: an accepted finding comes back when it gets worse, not each time.
         // More read errors are worse.
         inputs: {
@@ -368,17 +370,18 @@ export const liveRules: Rule[] = [
         .sort((a, b) => b.restarts - a.restarts);
       if (hit.length === 0) return null;
       const r = t.live['live.services'];
-      const names = hit.slice(0, SHOWN).map(({ host, name, state, restarts }) => {
+      const items = hit.map(({ host, name, state, restarts }) => {
         const notes = [
           state === 'failed' ? r.failed : '',
           restarts > 0 ? r.restarts(restarts) : '',
         ];
-        return `${host} ${name} (${notes.filter(Boolean).join(', ')})`;
+        return { name: `${host} ${name}`, note: notes.filter(Boolean).join(', ') };
       });
       return {
         severity: 'warning',
         title: r.title(hit.length),
-        detail: `${t.live.names(names.join(', '), hit.length - names.length)} ${r.detail}`,
+        detail: r.detail,
+        items,
         // Without the counts: they go up all the time.
         inputs: {
           services: hit
@@ -409,12 +412,8 @@ export const liveRules: Rule[] = [
       return {
         severity: 'warning',
         title: r.title(hit.length),
-        detail: [
-          ...hit.map((h) => r[h.kind](h.host, h.names.join(', '))),
-          hit.some((h) => h.kind !== 'battery') ? r.detail : '',
-        ]
-          .filter(Boolean)
-          .join(' '),
+        detail: hit.some((h) => h.kind !== 'battery') ? r.detail : r.batteryDetail,
+        items: hit.map((h) => ({ name: h.host, note: r[h.kind](h.names.join(', ')) })),
         inputs: { ups: hit.map((h) => `${h.host}:${h.kind}:${h.names.join('+')}`).join(',') },
       };
     },
@@ -440,7 +439,8 @@ export const liveRules: Rule[] = [
       return {
         severity: 'info',
         title: r.title(others.length),
-        detail: r.detail(list(some), list(others)),
+        detail: r.detail(list(some)),
+        items: others.map((s) => ({ name: s.host })),
         inputs: { others: list(others) },
       };
     },
@@ -459,7 +459,8 @@ export const liveRules: Rule[] = [
       return {
         severity: 'warning',
         title: t.live['live.versions'].title,
-        detail: t.live['live.versions'].detail(list),
+        detail: t.live['live.versions'].detail,
+        items: read.map((s) => ({ name: s.host, note: s.pveVersion })),
         inputs: { list },
       };
     },
@@ -527,7 +528,9 @@ export const liveRules: Rule[] = [
 /** The folders of the server in a container that runs; null = not told, or it is off. */
 const runningFolders = (g: LiveGuest) =>
   (g.running && g.type === 'container' && g.check?.folders) || null;
-/** The first path; the page of the guest has them all. */
+const optional = (g: LiveGuest) =>
+  (g.check?.folders ?? []).filter((f) => f.optional).map((f) => f.host);
+/** The first path, for the fingerprint. */
 const paths = (list: string[]) => `${list[0] ?? ''}${list.length > 1 ? ', …' : ''}`;
 
 /** ZFS pools of all servers without their boot pool; undefined = not told. */

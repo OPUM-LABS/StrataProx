@@ -15,8 +15,9 @@ export const guests: Translation<typeof en> = {
     container: 'CT',
     guide: 'Anleitung',
     state: {
-      created: 'Auf den Servern',
-      different: 'Auf den Servern, mit Abweichungen',
+      running: (node) => `Läuft auf ${node}`,
+      stopped: (node) => `Aus, auf ${node}`,
+      different: 'Weicht vom Projekt ab',
       missing: 'Auf den Servern nicht gefunden',
     },
   },

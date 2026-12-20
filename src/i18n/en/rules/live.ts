@@ -2,7 +2,6 @@
 const guests = (n: number) => (n === 1 ? '1 guest' : `${n} guests`);
 
 export const live = {
-  names: (names: string, more: number) => `${names}${more > 0 ? ` and ${more} more` : ''}.`,
   /** Note at a guest that does not run. */
   off: 'off',
   'live.guest-backup': {
@@ -15,7 +14,7 @@ export const live = {
     label: 'Backups include all disks',
     title: (n: number) => `Backups leave out disks of ${guests(n)}`,
     detail:
-      'The disks in brackets are not in the backup: a VM’s disk has its backup option off, and a container’s extra mount point is left out unless it is turned on there. Turn it on, or accept it if the data is kept elsewhere.',
+      'The disks listed here are not in the backup: a VM’s disk has its backup option off, and a container’s extra mount point is left out unless it is turned on there. Turn it on, or accept it if the data is kept elsewhere.',
   },
   'live.backup-copy': {
     label: 'Backups do not copy whole containers first',
@@ -38,8 +37,8 @@ export const live = {
   'live.folder-backup': {
     label: 'No data outside the backups of Proxmox VE',
     title: 'Data without a known backup',
-    folders: 'Folders mounted in containers:',
-    pools: 'ZFS pools that are no storage in Proxmox VE:',
+    folder: 'folder mounted in a container',
+    pool: 'ZFS pool that is no storage in Proxmox VE',
     detail:
       'The backup jobs leave these out. Copying them to another server protects against its failure, but a deleted or encrypted file is gone there too unless older snapshots are kept. Back them up separately; if that happens already, accept this.',
   },
@@ -76,15 +75,15 @@ export const live = {
   'live.single-port': {
     label: 'The servers have more than one network path',
     title: (n: number) => `All networks on one port (${n === 1 ? '1 server' : `${n} servers`})`,
-    detail: (ports: string) =>
-      `${ports}. Management, cluster and guests share this port. If the port, its cable or the switch fails, the server is cut off and its guests with it; heavy traffic also disturbs Corosync. Bond a second port, or at least give Corosync a port of its own.`,
+    detail:
+      'Management, cluster and guests share one port. If the port, its cable or the switch fails, the server is cut off and its guests with it; heavy traffic also disturbs Corosync. Bond a second port, or at least give Corosync a port of its own.',
   },
   'live.ram': {
     label: 'The running guests fit into the RAM',
-    server: (host: string, used: string, has: string) => `${host}: ${used} of ${has} GB`,
+    used: (used: string, has: string) => `${used} of ${has} GB`,
     title: (n: number) => `Little RAM left on ${n === 1 ? '1 server' : `${n} servers`}`,
-    detail: (list: string) =>
-      `${list}. That is what its running guests may use; Proxmox VE and the ZFS cache need some too. When the RAM runs out, the server stops a guest. Give guests less, or move one to another server.`,
+    detail:
+      'The list shows how much RAM the running guests may use. Proxmox VE and the ZFS cache need some too. When it runs out, the server stops a guest. Give guests less, or move one to another server.',
   },
   'live.ssd-wear': {
     label: 'The SSDs are not worn out',
@@ -110,12 +109,14 @@ export const live = {
   'live.ups': {
     label: 'The servers hear from their UPS',
     title: (n: number) => `UPS problem on ${n === 1 ? '1 server' : `${n} servers`}`,
-    unwatched: (host: string, ups: string) =>
-      `${host}: ${ups} is plugged in by USB, but neither NUT nor apcupsd watches it.`,
-    off: (host: string, ups: string) =>
-      `${host}: NUT is set up for ${ups}, but the service that shuts the server down is off.`,
-    silent: (host: string, ups: string) => `${host}: waits for ${ups}, which does not answer.`,
-    battery: (host: string, ups: string) => `${host}: ${ups} asks for a new battery.`,
+    unwatched: (ups: string) =>
+      `${ups} is plugged in by USB, but neither NUT nor apcupsd watches it`,
+    off: (ups: string) =>
+      `NUT is set up for ${ups}, but the service that shuts the server down is off`,
+    silent: (ups: string) => `waits for ${ups}, which does not answer`,
+    battery: (ups: string) => `${ups} asks for a new battery`,
+    batteryDetail:
+      'With an old battery the UPS may go off before the servers have shut down. Replace it, and test the shutdown afterwards.',
     detail:
       'In a long power failure such a server runs until the battery is empty and then goes off hard, with all its guests. `upsc <name>` shows what NUT knows of a UPS; “OL” means that it works and has mains power. Test the shutdown after the repair. Accept this if a VM or another program looks after the UPS, or if it is no longer in use.',
   },
@@ -123,14 +124,14 @@ export const live = {
     label: 'All servers know of the UPS',
     title: (n: number) =>
       n === 1 ? '1 server knows nothing of a UPS' : `${n} servers know nothing of a UPS`,
-    detail: (some: string, others: string) =>
-      `There is a UPS on ${some}, but none is set up on ${others}. If they get their power from the same one, they go off hard when the battery is empty: install NUT there too and let it ask the server with the UPS. Accept this if they have no UPS.`,
+    detail: (some: string) =>
+      `There is a UPS on ${some}, but none is set up on these servers. If they get their power from the same one, they go off hard when the battery is empty: install NUT there too and let it ask the server with the UPS. Accept this if they have no UPS.`,
   },
   'live.versions': {
     label: 'All servers have the same version',
     title: 'The servers have different versions',
-    detail: (list: string) =>
-      `${list}. This is fine during an update, but not for long: moving a guest to an older version can fail. Bring all servers to the same one.`,
+    detail:
+      'This is fine during an update, but not for long: moving a guest to an older version can fail. Bring all servers to the same one.',
   },
   'live.ceph-health': {
     label: 'Ceph is healthy',

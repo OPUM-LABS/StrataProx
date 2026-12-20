@@ -5,6 +5,7 @@ import { useT } from '../../i18n/index.ts';
 import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
+import { FindingItems } from './FindingItems.tsx';
 import { SEVERITY_STYLE } from './severity.ts';
 
 interface RiskDialogProps {
@@ -68,9 +69,12 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
             </div>
           </header>
 
-          <p className="rounded-md bg-slate-100 px-3 py-2 text-sm text-slate-700 dark:bg-slate-950 dark:text-slate-300">
-            <InlineCode text={finding.detail} />
-          </p>
+          <div className="rounded-md bg-slate-100 px-3 py-2 text-sm text-slate-700 dark:bg-slate-950 dark:text-slate-300">
+            <p>
+              <InlineCode text={finding.detail} />
+            </p>
+            <FindingItems key={finding.ruleId} items={finding.items} />
+          </div>
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="risk-reason" className="text-sm font-medium">

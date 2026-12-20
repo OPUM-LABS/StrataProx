@@ -13,8 +13,9 @@ export const guests = {
     container: 'CT',
     guide: 'Guide',
     state: {
-      created: 'On the servers',
-      different: 'On the servers, with differences',
+      running: (node: string) => `Runs on ${node}`,
+      stopped: (node: string) => `Off, on ${node}`,
+      different: 'Differs from the project',
       missing: 'Not found on the servers',
     },
   },
