@@ -522,7 +522,7 @@ export const checklist: Translation<typeof en> = {
     size: (disk, stored, data, rate) =>
       `Den Datastore für etwa ${disk} TB auslegen: Die aufbewahrten Backups belegen bis zu ${stored} TB für ${data} TB Daten bei ${rate} % Änderung pro Tag, und 20 % bleiben für die Garbage Collection frei (obere Schätzung: ein Backup pro Tag, ohne Kompression gerechnet).`,
     sizeUnknown:
-      'Die zu sichernden Daten im Wizard (Schritt 4) eintragen, um eine Schätzung der Datastore-Größe zu erhalten.',
+      'Die zu sichernden Daten in der Planung (Schritt 4) eintragen, um eine Schätzung der Datastore-Größe zu erhalten.',
   },
   'backup.pbs-connect': {
     title: 'PBS zum Cluster hinzufügen',
@@ -654,7 +654,7 @@ export const checklist: Translation<typeof en> = {
   'monitoring.agent': {
     title: 'Dem Monitoring-System Lesezugriff geben',
     detail: (server) =>
-      `Systeme wie Zabbix, Checkmk oder PRTG fragen die Proxmox-API ab. Sie erhalten einen eigenen Benutzer, der alles sieht, aber nichts ändern kann. Das Token wird einmal angezeigt: im Monitoring-System eintragen und im Passwort-Tresor ablegen. ${server ? `Die Firewall lässt ${server} an die API.` : 'Für das Monitoring-System ist keine Adresse eingetragen, deshalb sperrt die Firewall es aus: im Wizard eintragen oder zu den Admin-Quellen hinzufügen.'}`,
+      `Systeme wie Zabbix, Checkmk oder PRTG fragen die Proxmox-API ab. Sie erhalten einen eigenen Benutzer, der alles sieht, aber nichts ändern kann. Das Token wird einmal angezeigt: im Monitoring-System eintragen und im Passwort-Tresor ablegen. ${server ? `Die Firewall lässt ${server} an die API.` : 'Für das Monitoring-System ist keine Adresse eingetragen, deshalb sperrt die Firewall es aus: in der Planung eintragen oder zu den Admin-Quellen hinzufügen.'}`,
     roleComment: '# nur lesen',
     tokenComment: '# zeigt das Token einmal',
   },
@@ -731,7 +731,7 @@ export const checklist: Translation<typeof en> = {
   'security.admins': {
     title: 'Admin-Benutzer anlegen',
     detail: (count, local) =>
-      `${count > 0 ? 'Ein persönliches Konto pro Person' : 'Ein persönliches Konto pro Person (die Namen im Wizard eintragen, Schritt 4)'}, in einer Gruppe mit der Rolle Administrator, damit jede Änderung im Task-Log einen Namen hat${local ? '' : ' (die Konten kommen aus dem Verzeichnis, das auch die Passwörter hält)'}. root@pam bleibt für die Konsole und Notfälle: ein langes Passwort im Tresor, nicht für den Alltag.`,
+      `${count > 0 ? 'Ein persönliches Konto pro Person' : 'Ein persönliches Konto pro Person (die Namen in der Planung eintragen, Schritt 4)'}, in einer Gruppe mit der Rolle Administrator, damit jede Änderung im Task-Log einen Namen hat${local ? '' : ' (die Konten kommen aus dem Verzeichnis, das auch die Passwörter hält)'}. root@pam bleibt für die Konsole und Notfälle: ein langes Passwort im Tresor, nicht für den Alltag.`,
     realmComment: (realm) =>
       `# den Realm ${realm} zuerst einrichten: Rechenzentrum → Berechtigungen → Realms`,
     groupComment: 'Proxmox-VE-Administratoren',
@@ -748,7 +748,7 @@ export const checklist: Translation<typeof en> = {
   'security.firewall': {
     title: 'Firewall-Regeln schreiben, ausgeschaltet',
     detail: (sources, byDefault, cluster) =>
-      `Die Datei unten enthält ein IP-Set pro Netz und die Ports, die jedes braucht${cluster ? ' (API und SSH zwischen den Servern, Corosync, Migration, Ceph wo geplant)' : ''}. GUI und SSH bleiben erreichbar von ${sources}${byDefault ? ' (dem Management-Netz; andere Admin-Quellen im Wizard, Schritt 4)' : ''}. Sie wird mit enable: 0 geschrieben, es ändert sich also noch nichts; die Etappe „Betreiben“ schaltet sie ein.`,
+      `Die Datei unten enthält ein IP-Set pro Netz und die Ports, die jedes braucht${cluster ? ' (API und SSH zwischen den Servern, Corosync, Migration, Ceph wo geplant)' : ''}. GUI und SSH bleiben erreichbar von ${sources}${byDefault ? ' (dem Management-Netz; andere Admin-Quellen in der Planung, Schritt 4)' : ''}. Sie wird mit enable: 0 geschrieben, es ändert sich also noch nichts; die Etappe „Betreiben“ schaltet sie ein.`,
     statusComment: '# Status: disabled',
   },
   'security.ssh': {

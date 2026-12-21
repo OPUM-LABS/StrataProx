@@ -1,10 +1,11 @@
+import { Check } from 'lucide-react';
 import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts';
-import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { SectionList } from './SectionList.tsx';
 import { useSteps } from '../wizard/steps.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { useOpenItems } from '../wizard/useOpenItems.ts';
 import { useOutcomes } from '../wizard/useOutcomes.ts';
 
 interface StepRailProps {
@@ -14,7 +15,7 @@ interface StepRailProps {
 
 /** Vertical step list on large screens, horizontal scrollable stepper on small ones. */
 export function StepRail({ current, onSelect }: StepRailProps) {
-  const { byStep } = useEvaluation();
+  const open = useOpenItems();
   const listRef = useScrollCurrentIntoView<HTMLOListElement>(current);
   const t = useT();
   const { rail } = useOutcomes();
@@ -36,21 +37,17 @@ export function StepRail({ current, onSelect }: StepRailProps) {
         {steps.map((step, i) => {
           const active = step.id === current;
           const Icon = step.icon;
-          const issues = byStep[step.id];
+          const items = open.filter((x) => x.step === step.id);
           const badge =
-            issues.critical > 0
-              ? {
-                  n: issues.critical,
-                  cls: 'bg-red-500',
-                  label: t.app.criticalCount(issues.critical),
-                }
-              : issues.warning > 0
-                ? {
-                    n: issues.warning,
-                    cls: 'bg-amber-500',
-                    label: t.app.warningCount(issues.warning),
-                  }
-                : null;
+            items.length === 0
+              ? null
+              : {
+                  n: items.length,
+                  cls: items.some((x) => x.kind === 'finding' && x.severity === 'critical')
+                    ? 'bg-red-500'
+                    : 'bg-amber-500',
+                  label: t.app.openCount(items.length),
+                };
           return (
             <li key={step.id} className="shrink-0">
               <button
@@ -65,12 +62,14 @@ export function StepRail({ current, onSelect }: StepRailProps) {
               >
                 <span
                   className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-mono text-xs ${
-                    active
-                      ? 'border-accent-500 text-accent-700 dark:text-accent-400'
-                      : 'border-slate-300 dark:border-slate-700'
+                    !badge
+                      ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950'
+                      : active
+                        ? 'border-accent-500 text-accent-700 dark:text-accent-400'
+                        : 'border-slate-300 dark:border-slate-700'
                   }`}
                 >
-                  {i + 1}
+                  {badge ? i + 1 : <Check className="h-4 w-4" aria-label={t.app.stepClear} />}
                   {badge && (
                     <span
                       className={`absolute -top-1.5 -right-1.5 min-w-4 rounded-sm px-1 text-center font-mono text-[10px] leading-4 font-semibold text-white ${badge.cls}`}

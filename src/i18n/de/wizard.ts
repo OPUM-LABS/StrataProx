@@ -88,7 +88,7 @@ export const wizard: Translation<typeof en> = {
     newDescription: 'Zum Planen oder Offerieren von Hardware, die es noch nicht gibt.',
     existingLabel: 'Meine Server sind schon da',
     existingDescription:
-      'Zuerst jeden Server einlesen; der Wizard geht von dem aus, was installiert ist. Für Neuinstallationen; einen laufenden Cluster importierst du im Menü Projekte.',
+      'Zuerst jeden Server einlesen; die Planung geht von dem aus, was installiert ist. Für Neuinstallationen; einen laufenden Cluster importierst du im Menü Projekte.',
   },
   inventory: {
     stepTitle: 'Deine Server einlesen',
@@ -383,7 +383,8 @@ export const wizard: Translation<typeof en> = {
     intro: {
       servers:
         'Jeden Server einmal einlesen; die Antworten in den nächsten Schritten gehen von dem aus, was da ist.',
-      cluster: 'Ein paar Fragen. Alles andere hat einen sicheren Standard.',
+      cluster:
+        'Die wichtigsten Fragen sind offen; der Rest hat sichere Vorgaben und ist eingeklappt.',
       network: 'Ports und Switches angeben; die Aufteilung ergibt sich daraus.',
       storage: 'Wo VM-Disks liegen und wie die Server booten.',
       backup: 'Wie du Daten nach einem Fehler oder Ausfall zurückbekommst.',
@@ -442,6 +443,65 @@ export const wizard: Translation<typeof en> = {
       pbsDedup: 'Deduplizierte, prüfbare Backups',
       offsite: '3-2-1: eine Kopie außer Haus',
       noOffsite: 'Alle Kopien in einem Gebäude',
+    },
+    status: {
+      open: (n) =>
+        n === 1 ? '1 Punkt offen in diesem Schritt' : `${n} Punkte offen in diesem Schritt`,
+      clear: 'In diesem Schritt ist nichts offen.',
+      complete: 'Die Planung ist vollständig: Nichts ist offen.',
+      goOn: (step, n) => `Weiter: ${step} (${n} offen)`,
+      missing: {
+        inventory: {
+          title: 'Lies die Server ein',
+          text: 'Die anderen Schritte gehen von dem aus, was in ihnen steckt.',
+        },
+        hardware: {
+          title: 'Gib CPU und RAM der Server an',
+          text: 'Dann siehst du, wie viel darauf passt, auch nach einem Ausfall.',
+        },
+        mailto: {
+          title: 'Gib an, wer die Meldungen bekommt',
+          text: 'Ohne Adresse erfährt niemand von einem Ausfall.',
+        },
+      },
+      confirm: {
+        addresses: {
+          title: 'Prüfe die Adressen',
+          text: 'Es sind noch die Beispiele. Sie müssen zu deinem Netzwerk passen, bevor etwas installiert wird.',
+          right: 'Sie stimmen',
+        },
+      },
+    },
+    summary: {
+      none: 'keine',
+      notGiven: 'noch nicht angegeben',
+      oneRoom: 'alles in einem Raum',
+      twoRooms: (a, b) => `in zwei Räumen: ${a} und ${b}`,
+      compute: (sockets, cores, ram) =>
+        `${sockets === 1 ? '' : `${sockets}× `}${cores} Kerne · ${ram} GB RAM pro Server`,
+      noSub: 'ohne Subscription',
+      enterprise: (tier) => `Enterprise-Repository, ${tier}`,
+      vms: (n) => (n === 1 ? '1 VM' : `${n} VMs`),
+      twoSwitches: 'zwei, die als einer arbeiten',
+      oneSwitch: 'einer, oder zwei, die nicht zusammenarbeiten',
+      namesAuto: 'nic0, nic1 … vom Skript gesetzt',
+      namesGiven: (n) => (n === 1 ? '1 Name eingetragen' : `${n} Namen eingetragen`),
+      jumbo: 'Jumbo Frames für den Speicher',
+      vnets: (zone, n) => `${zone} · ${n === 1 ? '1 Netz' : `${n} Netze`}`,
+      addresses: (subnet, gateway) => `${subnet} · Gateway ${gateway}`,
+      usable: (tb) => `${tb} nutzbar`,
+      ownNetwork: 'eigenes Netz',
+      sharedNetwork: 'teilt das Netz der VMs',
+      jobs: (n) => (n === 1 ? '1 Job' : `${n} Jobs`),
+      keeps: (n) => `behält ${n} Backups`,
+      encrypted: 'verschlüsselt',
+      data: (tb) => `${tb} zu sichern`,
+      upkeep: (updates, restore) => `Updates ${updates} · Restore-Test ${restore}`,
+      noAddress: 'noch keine Adresse',
+      ups: (n) => (n === 1 ? '1 USV' : `${n} USVs`),
+      onlyRoot: 'nur root',
+      sshPassword: 'SSH mit Passwort',
+      certificate: (name) => `Zertifikat: ${name}`,
     },
     rail: {
       servers: (n) => (n === 1 ? '1 Server' : `${n} Server`),
@@ -846,7 +906,7 @@ export const wizard: Translation<typeof en> = {
     expand: 'Breite Ansicht',
     closeExpanded: 'Schließen',
     title: 'Live-Topologie',
-    collapsedHint: 'Aktualisiert sich bei jeder Änderung',
+    show: 'Diagramm öffnen',
     hint: {
       servers: 'Noch kein Diagramm: Zuerst kommen die Server.',
       cluster: 'Hervorgehoben: Knoten, Stimmen und der Quorum-Witness.',

@@ -524,7 +524,7 @@ export const checklist = {
     size: (disk: string, stored: string, data: string, rate: string) =>
       `Size the datastore for about ${disk} TB: the kept backups hold up to ${stored} TB for ${data} TB of data at ${rate} % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).`,
     sizeUnknown:
-      'Enter the data to back up in the wizard (step 4) to get an estimate of the datastore size.',
+      'Enter the data to back up in the design (step 4) to get an estimate of the datastore size.',
   },
   'backup.pbs-connect': {
     title: 'Add PBS to the cluster',
@@ -655,7 +655,7 @@ export const checklist = {
   'monitoring.agent': {
     title: 'Give the monitoring system read access',
     detail: (server: string) =>
-      `Systems like Zabbix, Checkmk or PRTG ask the Proxmox API. They get a user of their own that can see everything but change nothing. The token is shown once: enter it in the monitoring system and keep it in the vault. ${server ? `The firewall lets ${server} reach the API.` : 'No address is entered for the monitoring system, so the firewall blocks it: add it in the wizard or to the admin sources.'}`,
+      `Systems like Zabbix, Checkmk or PRTG ask the Proxmox API. They get a user of their own that can see everything but change nothing. The token is shown once: enter it in the monitoring system and keep it in the vault. ${server ? `The firewall lets ${server} reach the API.` : 'No address is entered for the monitoring system, so the firewall blocks it: add it in the design or to the admin sources.'}`,
     roleComment: '# read only',
     tokenComment: '# shows the token once',
   },
@@ -736,7 +736,7 @@ export const checklist = {
   'security.admins': {
     title: 'Create the admin users',
     detail: (count: number, local: boolean) =>
-      `${count > 0 ? 'One named account per person' : 'One named account per person (enter the names in the wizard, step 4)'}, in a group with the Administrator role, so every change in the task log has a name${local ? '' : ' (the accounts come from the directory, which keeps the passwords)'}. root@pam stays for the console and emergencies: a long password, kept in the vault, not used day to day.`,
+      `${count > 0 ? 'One named account per person' : 'One named account per person (enter the names in the design, step 4)'}, in a group with the Administrator role, so every change in the task log has a name${local ? '' : ' (the accounts come from the directory, which keeps the passwords)'}. root@pam stays for the console and emergencies: a long password, kept in the vault, not used day to day.`,
     realmComment: (realm: string) =>
       `# the realm ${realm} must exist first: Datacenter → Permissions → Realms`,
     groupComment: 'Proxmox VE administrators',
@@ -753,7 +753,7 @@ export const checklist = {
   'security.firewall': {
     title: 'Write the firewall rules, switched off',
     detail: (sources: string, byDefault: boolean, cluster: boolean) =>
-      `The file below holds an IP set per network and the ports each needs${cluster ? ' (API and SSH between the servers, Corosync, migration, Ceph where planned)' : ''}. The GUI and SSH stay reachable from ${sources}${byDefault ? ' (the management network; set other admin sources in the wizard, step 4)' : ''}. It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.`,
+      `The file below holds an IP set per network and the ports each needs${cluster ? ' (API and SSH between the servers, Corosync, migration, Ceph where planned)' : ''}. The GUI and SSH stay reachable from ${sources}${byDefault ? ' (the management network; set other admin sources in the design, step 4)' : ''}. It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.`,
     statusComment: '# Status: disabled',
   },
   'security.ssh': {

@@ -126,7 +126,7 @@ export const projects: Translation<typeof en> = {
     dropHint: 'Zum Importieren ablegen: eine Projektdatei oder eine Datei des Collector-Skripts',
     dropped: 'Das ist eine Datei des Collector-Skripts',
     droppedText:
-      'Mach ein neues Projekt aus ihrem Cluster, oder lade sie dort, wofür sie gedacht ist: die Hardware neuer Server im Wizard, die Prüfung nach dem Aufbau oder die Gäste.',
+      'Mach ein neues Projekt aus ihrem Cluster, oder lade sie dort, wofür sie gedacht ist: die Hardware neuer Server in der Planung, die Prüfung nach dem Aufbau oder die Gäste.',
     droppedNew: 'Neues Projekt daraus machen',
     back: 'Zurück',
     loaded: (files) => `Geladen: ${files}`,
@@ -165,11 +165,11 @@ export const projects: Translation<typeof en> = {
     },
     states: { found: 'Erkannt', unclear: 'Unklar', missing: 'Nicht bekannt' },
     show: 'Zeigen',
-    showLabel: (text) => `Im Wizard zeigen: ${text}`,
+    showLabel: (text) => `In der Planung zeigen: ${text}`,
     created: (name) => `Das Projekt „${name}“ ist angelegt und offen`,
     createdText:
       'Geh die offenen Punkte unten durch. „Zeigen“ führt zum Feld; mit der Zurück-Taste des Browsers kommst du wieder hierher. Beim Schliessen oder Neuladen der Seite geht die Liste verloren.',
-    toWizard: 'Wizard öffnen',
+    toWizard: 'Planung öffnen',
     toGuests: 'Gäste zeigen',
     again: 'Weiteren Cluster importieren',
   },
@@ -226,7 +226,7 @@ export const projects: Translation<typeof en> = {
   change: {
     banner: (name) => `Änderung „${name}“ ist offen`,
     bannerText:
-      'Der Wizard bearbeitet das Ziel: wie der Cluster danach aussehen soll, nicht den Cluster, wie er heute läuft.',
+      'Die Planung bearbeitet das Ziel: wie der Cluster danach aussehen soll, nicht den Cluster, wie er heute läuft.',
     tabOpen: 'eine Änderung ist offen',
     open: 'Änderungsplan öffnen',
     title: 'Einen laufenden Cluster ändern',
@@ -278,7 +278,7 @@ export const projects: Translation<typeof en> = {
     nameHint: 'Ein kurzer Name; der Stand vorher wird später darunter aufbewahrt.',
     start: 'Änderung beginnen',
     started: (date) => `Begonnen ${date}`,
-    editTarget: 'Das Ziel im Wizard bearbeiten',
+    editTarget: 'Das Ziel in der Planung bearbeiten',
     finish: 'Änderung abschließen',
     finishConfirm:
       'Die Änderung abschließen? Das Ziel bleibt dein Projekt; der Stand vorher bleibt als eigenes Projekt erhalten.',
@@ -290,7 +290,7 @@ export const projects: Translation<typeof en> = {
       `Die Änderung ist abgeschlossen. Der Stand vorher bleibt als „${name}“ erhalten.`,
     differs: 'Was das Ziel ändert',
     nothing:
-      'Das Ziel ist noch gleich wie der Cluster. Es im Wizard bearbeiten: Server, Ceph-Disks, die Proxmox-VE-Version, Benutzer, Backups, Benachrichtigungen.',
+      'Das Ziel ist noch gleich wie der Cluster. Es in der Planung bearbeiten: Server, Ceph-Disks, die Proxmox-VE-Version, Benutzer, Backups, Benachrichtigungen.',
     unplanned: 'Auch geändert, aber nicht von StrataProx geplant',
     riskier: 'Das Ziel ist weniger sicher als der Cluster heute',
     riskierText:

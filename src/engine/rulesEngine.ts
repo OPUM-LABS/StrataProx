@@ -7,6 +7,7 @@ import { backupRules } from './rules/backup.rules.ts';
 import { clusterRules } from './rules/cluster.rules.ts';
 import { liveRules } from './rules/live.rules.ts';
 import { ASSUMED, DEPENDS, unreadRules } from './rules/unread.ts';
+import { currentReads } from '../model/serverFacts.ts';
 import { liveCluster } from './liveCluster.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { networkRules } from './rules/network.rules.ts';
@@ -126,7 +127,8 @@ export function evaluate(
   servers: Record<string, ServerFacts> = {},
 ): Evaluation {
   const d = derive(config);
-  const live = liveCluster(servers, d.nodeCount);
+  // What was read before a server is installed anew says nothing about how it runs.
+  const live = liveCluster(currentReads(servers), d.nodeCount);
   const kinds = portKinds(config);
   const unread = new Set(unreadRules(config));
   const t = MESSAGES[locale].rules;

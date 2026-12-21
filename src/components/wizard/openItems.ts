@@ -1,0 +1,58 @@
+import type { Finding } from '../../engine/rules/types.ts';
+import { stepOfField } from '../../lib/focusField.ts';
+import type { WizardStep } from '../../lib/hashNav.ts';
+import { createDefaultConfig } from '../../model/defaults.ts';
+import type { ProjectConfig } from '../../model/schema.ts';
+
+/** What a step still needs: an open finding, an answer that is missing, or one to confirm. */
+export type OpenItem =
+  | { kind: 'finding'; step: WizardStep; severity: 'critical' | 'warning'; finding: Finding }
+  | { kind: 'missing'; step: WizardStep; id: MissingId; field: string }
+  /** Still what a new project starts with, though it hardly ever fits. */
+  | { kind: 'confirm'; step: WizardStep; id: 'addresses'; field: string };
+export type MissingId = 'inventory' | 'hardware' | 'mailto';
+
+const EXAMPLE = createDefaultConfig(new Date(0)).network.addressing;
+
+const RANK = { critical: 0, missing: 1, warning: 2, confirm: 3 };
+const rank = (i: OpenItem) => RANK[i.kind === 'finding' ? i.severity : i.kind];
+
+/** All that is open in the design, the most important first (pure; tested). */
+export function openItems(
+  config: ProjectConfig,
+  findings: readonly Finding[],
+  /** Servers read with the collector. */
+  read: number,
+): OpenItem[] {
+  const { meta, cluster, network, notifications } = config;
+  const out: OpenItem[] = [];
+  for (const f of findings)
+    if (f.status === 'open' && f.severity !== 'info' && !f.live)
+      out.push({
+        ...{ kind: 'finding', severity: f.severity, finding: f },
+        step: stepOfField(f.step, f.field, meta.mode),
+      });
+  const count = cluster.deployment === 'cluster' ? cluster.nodeCount : 1;
+  if (meta.mode === 'existing' && !meta.running && read < count)
+    out.push({ kind: 'missing', step: 'servers', id: 'inventory', field: 'inventory' });
+  const { coresPerSocket, ramPerNodeGb } = cluster.compute;
+  if (!coresPerSocket || !ramPerNodeGb)
+    out.push({
+      ...{ kind: 'missing', step: 'cluster', id: 'hardware' },
+      field: `cluster.compute.${coresPerSocket ? 'ramPerNodeGb' : 'coresPerSocket'}`,
+    });
+  if (notifications.channel === 'smtp' && !notifications.mailto)
+    out.push({ kind: 'missing', step: 'backup', id: 'mailto', field: 'notifications.mailto' });
+  const { gateway, vlans } = network.addressing;
+  if (
+    !meta.running &&
+    !meta.confirmed?.includes('addresses') &&
+    gateway === EXAMPLE.gateway &&
+    vlans.management.subnet === EXAMPLE.vlans.management.subnet
+  )
+    out.push({
+      ...{ kind: 'confirm', step: 'network', id: 'addresses' },
+      field: 'network.addressing.networks',
+    });
+  return out.sort((a, b) => rank(a) - rank(b));
+}

@@ -1,10 +1,15 @@
 import { ArrowLeft, ArrowRight, FileText } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { TopologyPanel } from '../topology/TopologyPanel.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FoldAll } from '../ui/FoldAll.tsx';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { SectionInfoContext } from '../ui/sectionInfo.ts';
+import { sectionInfos } from './sectionInfos.ts';
+import { StepStatus } from './StepStatus.tsx';
 import { useSteps } from './steps.ts';
 import { useFieldMarks } from './useFieldMarks.ts';
 
@@ -27,26 +32,32 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
   useFieldMarks(root);
+  const config = useProject((s) => s.config);
+  const plan = useNetworkPlan();
+  const infos = useMemo(() => sectionInfos(config, plan, t), [config, plan, t]);
 
   return (
     <div ref={root} className="flex flex-col gap-5">
-      <header>
-        <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
-          {t.common.stepOf(index + 1, steps.length)}
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-          {t.common.steps[meta.id].title}
-        </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          {t.wizard.guide.intro[meta.id]}
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
+            {t.common.stepOf(index + 1, steps.length)}
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+            {t.common.steps[meta.id].title}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            {t.wizard.guide.intro[meta.id]}
+          </p>
+        </div>
+        <FoldAll />
       </header>
 
+      <StepStatus step={step} onNavigate={onNavigate} onFinish={onFinish} />
       {step !== 'servers' && <TopologyPanel step={step} />}
 
-      <div className="flex flex-col gap-6">
-        <FoldAll />
-        {children}
+      <div className="flex flex-col gap-4">
+        <SectionInfoContext value={infos}>{children}</SectionInfoContext>
       </div>
 
       <footer className="flex items-center justify-between gap-3 pt-2">

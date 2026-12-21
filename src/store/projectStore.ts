@@ -100,6 +100,8 @@ export interface ProjectState extends ProjectData {
   revokeRisk: (ruleId: string) => void;
   /** Says that the plan is right about something no server told (v1.30): from now on it counts. */
   confirmCheck: (ruleId: string) => void;
+  /** Says that a part of the design is right as a new project starts with it. */
+  confirmDesign: (id: string) => void;
 
   setChecklistStep: (stepId: string, done: boolean) => void;
   /** Ticks steps shown to be done; one that was unticked by hand stays so. */
@@ -435,6 +437,12 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             setConfig((c) => ({
               ...c,
               meta: { ...c.meta, unread: unreadRules(c).filter((id) => id !== ruleId) },
+            })),
+
+          confirmDesign: (id) =>
+            setConfig((c) => ({
+              ...c,
+              meta: { ...c.meta, confirmed: [...new Set([...(c.meta.confirmed ?? []), id])] },
             })),
 
           setChecklistStep: (stepId, done) =>

@@ -3,14 +3,14 @@ import { useT } from '../../i18n/index.ts';
 import { isFolded, setFolded, useSections } from '../../lib/sections.ts';
 import { Button } from './Button.tsx';
 
-/** Folds or opens all sections of the page; nothing while there is only one. */
+/** Opens all sections of the page, or folds them once all are open; not for a single one. */
 export function FoldAll() {
   const t = useT();
   const state = useSections();
   const { sections } = state;
   if (sections.length < 2) return null;
-  const allFolded = sections.every((s) => isFolded(state, s.id, s.startsFolded));
-  const Icon = allFolded ? ChevronsUpDown : ChevronsDownUp;
+  const anyFolded = sections.some((s) => isFolded(state, s.id, s.startsFolded));
+  const Icon = anyFolded ? ChevronsUpDown : ChevronsDownUp;
   return (
     <Button
       className="self-end print:hidden"
@@ -18,11 +18,11 @@ export function FoldAll() {
       onClick={() =>
         setFolded(
           sections.map((s) => s.id),
-          !allFolded,
+          !anyFolded,
         )
       }
     >
-      {allFolded ? t.common.sections.expandAll : t.common.sections.collapseAll}
+      {anyFolded ? t.common.sections.expandAll : t.common.sections.collapseAll}
     </Button>
   );
 }

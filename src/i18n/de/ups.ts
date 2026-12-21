@@ -9,7 +9,7 @@ export const ups: Translation<typeof en> = {
   back: 'Zurück',
   manual: 'NUT-Handbuch',
   scriptNote:
-    'Dieser Cluster nutzt HA oder Ceph. Dann muss der Cluster Bescheid wissen, bevor die Server stoppen, und das machen diese Befehle nicht. Wähle die USV im Wizard und nimm die Dateien und das Skript aus dem Bereitstellungsplan.',
+    'Dieser Cluster nutzt HA oder Ceph. Dann muss der Cluster Bescheid wissen, bevor die Server stoppen, und das machen diese Befehle nicht. Wähle die USV in der Planung und nimm die Dateien und das Skript aus dem Bereitstellungsplan.',
   choose: {
     title: 'Deine USV',
     read: 'Ausgefüllt nach den eingelesenen Servern. Prüfe, ob es stimmt.',

@@ -288,7 +288,7 @@ export const output: Translation<typeof en> = {
     colDns: 'DNS',
     colBoot: 'Boot-Disks',
     tableNote:
-      'Namen und Adressen stammen aus Netzwerk, Boot-Disks aus Speicher. Im Wizard ändern.',
+      'Namen und Adressen stammen aus Netzwerk, Boot-Disks aus Speicher. In der Planung ändern.',
     regionNote:
       'Tastatur, Land und Zeitzone eines neuen Projekts schlägt die App anhand dieses Browsers vor. Die Tastatur ist aus Land und Sprache geschätzt: bitte prüfen.',
     fromBrowser: (values) => `Von diesem Browser übernehmen: ${values}`,

@@ -31,7 +31,7 @@ export const qdevice = {
     vm: 'A VM on a NAS or another hypervisor — never a VM on this cluster itself, it would go down with it.',
     power: 'Ideally on separate power and a different switch than at least one of the nodes.',
     missingIp:
-      'Enter the QDevice’s address in the wizard (Networking → IP plan) to fill it into the commands below.',
+      'Enter the QDevice’s address in the design (Networking → IP plan) to fill it into the commands below.',
   },
   witnessInstall: {
     title: 'Prepare the witness',

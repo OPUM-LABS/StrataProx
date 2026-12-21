@@ -1,6 +1,6 @@
 import { ServerMark } from './ServerMark.tsx';
 import { ChevronDown, Info, Lock } from 'lucide-react';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import {
   isFolded,
@@ -9,6 +9,7 @@ import {
   setFolded,
   useSections,
 } from '../../lib/sections.ts';
+import { SectionInfoContext } from './sectionInfo.ts';
 import { FindingDot } from './FindingDot.tsx';
 import { Term, type GlossaryTerm } from './Term.tsx';
 
@@ -54,7 +55,7 @@ export function FormSection({
   aside,
   level = 2,
   done = false,
-  startsFolded = done,
+  startsFolded: given,
   locked,
 }: FormSectionProps) {
   const t = useT();
@@ -62,6 +63,8 @@ export function FormSection({
   const bodyId = useId();
   const sections = useSections();
   const { marks } = sections;
+  const info = useContext(SectionInfoContext)[id];
+  const startsFolded = given ?? (done || info?.folded === true);
   const open = !locked && !isFolded(sections, id, startsFolded);
   const Heading = `h${level}` as const;
   useEffect(
@@ -101,15 +104,20 @@ export function FormSection({
               className={`min-w-0 break-words ${done ? 'font-medium text-slate-600 line-through dark:text-slate-400' : ''}`}
             >
               {title}
-              {locked && (
+              {(locked ?? (!open && info?.text)) && (
                 <span className="block text-xs font-normal text-slate-600 dark:text-slate-400">
-                  {locked}
+                  {locked ?? info!.text}
                 </span>
               )}
             </span>
             {!open && marks[id] && <FindingDot mark={marks[id]} />}
           </button>
         </Heading>
+        {!open && !locked && info?.isDefault && (
+          <span className="rounded-sm border border-slate-300 px-1.5 py-0.5 text-[11px] leading-4 text-slate-600 dark:border-slate-600 dark:text-slate-400">
+            {t.common.sections.isDefault}
+          </span>
+        )}
         {aside && (
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 pl-3 text-xs">
             {aside}

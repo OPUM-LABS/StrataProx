@@ -106,7 +106,9 @@ describe('generated backup steps', () => {
 
   it('puts the estimate into the install step', () => {
     expect(step(withBackup({ dataTb: 10 }), 'backup.pbs-install')!.detail).toContain('about 47 TB');
-    expect(step(withBackup({ dataTb: 0 }), 'backup.pbs-install')!.detail).toContain('wizard');
+    expect(step(withBackup({ dataTb: 0 }), 'backup.pbs-install')!.detail).toContain(
+      'in the design',
+    );
   });
 
   it('has no PBS steps for Veeam alone', () => {

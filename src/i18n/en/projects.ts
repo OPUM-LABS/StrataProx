@@ -126,7 +126,7 @@ export const projects = {
     dropHint: 'Drop to import: a project file or a file of the collector script',
     dropped: 'This is a file of the collector script',
     droppedText:
-      'Make a new project of its cluster, or load it where it is meant for: the hardware of new servers in the wizard, the check after the setup, or the guests.',
+      'Make a new project of its cluster, or load it where it is meant for: the hardware of new servers in the design, the check after the setup, or the guests.',
     droppedNew: 'Make a new project of it',
     back: 'Back',
     loaded: (files: string) => `Loaded: ${files}`,
@@ -165,11 +165,11 @@ export const projects = {
     },
     states: { found: 'Recognised', unclear: 'Unclear', missing: 'Not known' },
     show: 'Show',
-    showLabel: (text: string) => `Show in the wizard: ${text}`,
+    showLabel: (text: string) => `Show in the design: ${text}`,
     created: (name: string) => `The project “${name}” was created and is open`,
     createdText:
       'Go through the open points below. “Show” leads to the field; your browser’s Back button brings you back here. The list is gone when you close or reload the page.',
-    toWizard: 'Open the wizard',
+    toWizard: 'Open the design',
     toGuests: 'Show the guests',
     again: 'Import another cluster',
   },
@@ -226,7 +226,7 @@ export const projects = {
   change: {
     banner: (name: string) => `Change “${name}” is open`,
     bannerText:
-      'The wizard edits the target: how the cluster should look afterwards, not the cluster as it runs today.',
+      'The design edits the target: how the cluster should look afterwards, not the cluster as it runs today.',
     tabOpen: 'a change is open',
     open: 'Open the change plan',
     title: 'Change a running cluster',
@@ -278,7 +278,7 @@ export const projects = {
     nameHint: 'A short name; the state before is later kept under it.',
     start: 'Start the change',
     started: (date: string) => `Started ${date}`,
-    editTarget: 'Edit the target in the wizard',
+    editTarget: 'Edit the target in the design',
     finish: 'Finish the change',
     finishConfirm:
       'Finish the change? The target stays your project; the state before is kept as its own project.',
@@ -289,7 +289,7 @@ export const projects = {
     finished: (name: string) => `The change is finished. The state before is kept as “${name}”.`,
     differs: 'What the target changes',
     nothing:
-      'The target is still the same as the cluster. Edit it in the wizard: servers, Ceph disks, the Proxmox VE version, users, backups, notifications.',
+      'The target is still the same as the cluster. Edit it in the design: servers, Ceph disks, the Proxmox VE version, users, backups, notifications.',
     unplanned: 'Also changed, but not planned by StrataProx',
     riskier: 'The target is less safe than the cluster today',
     riskierText:

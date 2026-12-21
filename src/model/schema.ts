@@ -196,6 +196,8 @@ export const MetaSchema = z.object({
   running: z.boolean().optional(),
   /** Health checks on things no server told, until the user answers them (v1.30). */
   unread: z.array(z.string().max(64)).max(64).optional(),
+  /** Parts of the design that are right though they are what a new project starts with. */
+  confirmed: z.array(z.string().max(64)).max(64).optional(),
   createdAt: isoDate,
   updatedAt: isoDate,
 });

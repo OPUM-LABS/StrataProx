@@ -90,7 +90,7 @@ export const wizard = {
     newDescription: 'For planning or quoting hardware that does not exist yet.',
     existingLabel: 'My servers are already there',
     existingDescription:
-      'Read each server first; the wizard starts from what is installed. For fresh installs; import a running cluster from the Projects menu.',
+      'Read each server first; the design starts from what is installed. For fresh installs; import a running cluster from the Projects menu.',
   },
   inventory: {
     stepTitle: 'Read your servers',
@@ -384,7 +384,7 @@ export const wizard = {
   guide: {
     intro: {
       servers: 'Read each server once; the answers in the next steps start from what is there.',
-      cluster: 'A few questions. Everything else has a safe default.',
+      cluster: 'The main questions are open; the rest has a safe default and is folded.',
       network: 'Tell us the ports and switches; the layout follows.',
       storage: 'Where VM disks live and how the servers boot.',
       backup: 'How you get data back after a mistake or a failure.',
@@ -444,6 +444,67 @@ export const wizard = {
       pbsDedup: 'Deduplicated backups you can verify',
       offsite: '3-2-1: a copy outside the building',
       noOffsite: 'All copies in one building',
+    },
+    /** What a step still needs, above its questions. */
+    status: {
+      open: (n: number) =>
+        n === 1 ? '1 thing open in this step' : `${n} things open in this step`,
+      clear: 'Nothing is open in this step.',
+      complete: 'The design is complete: nothing is open.',
+      goOn: (step: string, n: number) => `Go on: ${step} (${n} open)`,
+      missing: {
+        inventory: {
+          title: 'Read the servers',
+          text: 'The other steps start from what is in them.',
+        },
+        hardware: {
+          title: 'Enter CPU and RAM of the servers',
+          text: 'Then you see how much fits, also after a failure.',
+        },
+        mailto: {
+          title: 'Enter who gets the notifications',
+          text: 'Without an address nobody hears about a failure.',
+        },
+      },
+      confirm: {
+        addresses: {
+          title: 'Check the addresses',
+          text: 'They are still the examples. They must fit your network before anything is installed.',
+          right: 'They are right',
+        },
+      },
+    },
+    /** A section in one line, while it is folded. */
+    summary: {
+      none: 'none',
+      notGiven: 'not given yet',
+      oneRoom: 'everything in one room',
+      twoRooms: (a: string, b: string) => `in two rooms: ${a} and ${b}`,
+      compute: (sockets: number, cores: number, ram: number) =>
+        `${sockets === 1 ? '' : `${sockets}× `}${cores} cores · ${ram} GB RAM per server`,
+      noSub: 'without subscription',
+      enterprise: (tier: string) => `enterprise repository, ${tier}`,
+      vms: (n: number) => (n === 1 ? '1 VM' : `${n} VMs`),
+      twoSwitches: 'two that act as one',
+      oneSwitch: 'one, or two that do not work together',
+      namesAuto: 'nic0, nic1 … set by the script',
+      namesGiven: (n: number) => (n === 1 ? '1 name entered' : `${n} names entered`),
+      jumbo: 'jumbo frames for storage',
+      vnets: (zone: string, n: number) => `${zone} · ${n === 1 ? '1 network' : `${n} networks`}`,
+      addresses: (subnet: string, gateway: string) => `${subnet} · gateway ${gateway}`,
+      usable: (tb: string) => `${tb} usable`,
+      ownNetwork: 'its own network',
+      sharedNetwork: 'shares the network of the VMs',
+      jobs: (n: number) => (n === 1 ? '1 job' : `${n} jobs`),
+      keeps: (n: number) => `keeps ${n} backups`,
+      encrypted: 'encrypted',
+      data: (tb: string) => `${tb} to back up`,
+      upkeep: (updates: string, restore: string) => `updates ${updates} · restore test ${restore}`,
+      noAddress: 'no address yet',
+      ups: (n: number) => (n === 1 ? '1 UPS' : `${n} UPSs`),
+      onlyRoot: 'only root',
+      sshPassword: 'SSH with password',
+      certificate: (name: string) => `certificate: ${name}`,
     },
     rail: {
       servers: (n: number) => (n === 1 ? '1 server' : `${n} servers`),
@@ -828,7 +889,7 @@ export const wizard = {
     expand: 'Full-width view',
     closeExpanded: 'Close',
     title: 'Live topology',
-    collapsedHint: 'Updates as you change options',
+    show: 'Open the diagram',
     hint: {
       servers: 'No diagram yet: the servers come first.',
       cluster: 'Highlighted: nodes, votes and the quorum witness.',

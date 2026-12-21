@@ -2,7 +2,9 @@ import type { app as en } from '../en/app.ts';
 import type { Translation } from '../types.ts';
 
 export const app: Translation<typeof en> = {
-  wizardSteps: 'Wizard-Schritte',
+  wizardSteps: 'Schritte der Planung',
+  openCount: (n) => (n === 1 ? '1 Punkt offen' : `${n} Punkte offen`),
+  stepClear: 'nichts offen',
   criticalCount: (n) => `${n} kritisch`,
   warningCount: (n) => `${n} ${n === 1 ? 'Warnung' : 'Warnungen'}`,
   skipToContent: 'Zum Inhalt springen',
@@ -31,7 +33,7 @@ export const app: Translation<typeof en> = {
   topBar: {
     projectName: 'Projektname',
     pveVersion: 'Proxmox-VE-Version',
-    wizard: 'Wizard',
+    wizard: 'Planung',
     deploymentPlan: 'Bereitstellungsplan',
     documentation: 'Dokumentation',
     change: 'Änderung',

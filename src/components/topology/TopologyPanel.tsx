@@ -1,47 +1,79 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronUp, Maximize2 } from 'lucide-react';
 import { useState } from 'react';
-import { useT } from '../../i18n/index.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { buildTopology } from '../../engine/topology.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { STORAGE_PREFIX } from '../../lib/appInfo.ts';
+import { useProject } from '../../store/projectStore.ts';
 import { TopologyDiagram } from './TopologyDiagram.tsx';
 import { TopologyExpand } from './TopologyExpand.tsx';
 
 const KEY = `${STORAGE_PREFIX}:topology-open`;
+const THUMB_WIDTH = 760;
 
-/** Collapsible live diagram on top of each wizard step. */
+/** The live diagram on top of each step: small, so the questions come first, or in full. */
 export function TopologyPanel({ step }: { step: WizardStep }) {
-  const [open, setOpen] = useState(() => localStorage.getItem(KEY) !== 'false');
-  const t = useT();
+  const [open, setOpen] = useState(() => localStorage.getItem(KEY) === 'true');
+  const t = useT().wizard.topology;
+  const locale = useLocale();
+  const config = useProject((s) => s.config);
+  const plan = useNetworkPlan();
   const toggle = () => {
     localStorage.setItem(KEY, String(!open));
     setOpen(!open);
   };
 
+  if (!open)
+    return (
+      <section
+        aria-label={t.title}
+        className="relative flex flex-wrap items-center gap-x-4 gap-y-2 rounded-sm border border-slate-200 p-3 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600 print:hidden"
+      >
+        <div aria-hidden className="pointer-events-none w-60 max-w-full shrink-0">
+          <TopologyDiagram focus={step} layoutWidth={THUMB_WIDTH} thumb />
+        </div>
+        <div className="flex min-w-0 flex-1 basis-56 flex-col items-start gap-1">
+          <h2 className="text-sm font-semibold">{t.title}</h2>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            {buildTopology(config, plan, locale, { width: THUMB_WIDTH }).caption}
+          </p>
+          {/* The whole panel can be clicked. */}
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={false}
+            className="mt-1 inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-accent-700 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-accent-500 dark:text-accent-400"
+          >
+            <Maximize2 className="h-3.5 w-3.5" aria-hidden />
+            {t.show}
+          </button>
+        </div>
+      </section>
+    );
   return (
-    <section className="border-t border-slate-200 dark:border-slate-800">
+    <section
+      aria-label={t.title}
+      className="rounded-sm border border-slate-200 dark:border-slate-800"
+    >
       <div className="flex items-center gap-1 pr-3">
         <button
           type="button"
           onClick={toggle}
-          aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2.5 text-left"
+          aria-expanded
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-4 py-2.5 text-left"
         >
-          <span className="text-sm font-semibold">{t.wizard.topology.title}</span>
+          <span className="text-sm font-semibold">{t.title}</span>
           <span className="hidden flex-1 truncate text-xs text-slate-600 sm:block dark:text-slate-400">
-            {open ? t.wizard.topology.hint[step] : t.wizard.topology.collapsedHint}
+            {t.hint[step]}
           </span>
-          <ChevronDown
-            className={`ml-auto h-4 w-4 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`}
-            aria-hidden
-          />
+          <ChevronUp className="ml-auto h-4 w-4 text-slate-400" aria-hidden />
         </button>
         <TopologyExpand />
       </div>
-      {open && (
-        <div className="border-t border-slate-200 px-3 pt-3 pb-3 dark:border-slate-800">
-          <TopologyDiagram focus={step} />
-        </div>
-      )}
+      <div className="border-t border-slate-200 px-3 pt-3 pb-3 dark:border-slate-800">
+        <TopologyDiagram focus={step} />
+      </div>
     </section>
   );
 }

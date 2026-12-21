@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { prepareIsoCommands, renderAnswerFile } from '../src/engine/answerFile.ts';
 import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { evaluate } from '../src/engine/rulesEngine.ts';
 import { verifyServers } from '../src/engine/verifyServers.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { SAMPLES } from '../src/model/samples.ts';
@@ -241,6 +242,18 @@ describe('plan for existing servers', () => {
     const report = verifyServers(config, planNetwork(config), old);
     expect([...report.passing, ...report.failing]).toEqual([]);
     expect(report.servers.every((s) => s.collectedAt === '')).toBe(true);
+    // Nor do the health checks speak of it.
+    const live = (servers: Record<string, ServerFacts>) =>
+      evaluate(config, {}, undefined, 'en', servers).findings.filter((f) => f.live).length;
+    const known = Object.fromEntries(
+      Object.entries(old).map(([n, f]) => [n, { ...f, pveVersion: '8.4.1', outdated: undefined }]),
+    );
+    expect(live(known)).toBeGreaterThan(0);
+    expect(
+      live(
+        Object.fromEntries(Object.entries(known).map(([n, f]) => [n, { ...f, outdated: true }])),
+      ),
+    ).toBe(0);
   });
 
   it('leaves out cluster formation when every server is in the planned cluster', () => {

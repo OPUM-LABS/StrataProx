@@ -74,10 +74,12 @@ interface Props {
    * layout follows the real width, so text keeps its size in the narrow wizard column.
    */
   layoutWidth?: number;
+  /** Only the drawing, small: a picture of the plan, not to be used. */
+  thumb?: boolean;
 }
 
 /** Live topology of the planned cluster, redrawn from the store on every change. */
-export function TopologyDiagram({ focus = null, layoutWidth }: Props) {
+export function TopologyDiagram({ focus = null, layoutWidth, thumb = false }: Props) {
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
@@ -155,7 +157,7 @@ export function TopologyDiagram({ focus = null, layoutWidth }: Props) {
       <svg
         ref={svgRef}
         viewBox={`0 0 ${topo.width} ${topo.height}`}
-        className={`h-auto w-full font-sans ${layoutWidth ? 'max-h-[60vh]' : ''}`}
+        className={`h-auto w-full font-sans ${thumb ? 'max-h-36' : layoutWidth ? 'max-h-[60vh]' : ''}`}
         role="img"
         aria-label={t.wizard.topology.diagramAria(topo.caption)}
         // One handler for the whole drawing: whatever carries a link highlights it.
@@ -224,84 +226,86 @@ export function TopologyDiagram({ focus = null, layoutWidth }: Props) {
           <Node key={n.id} node={n} portShade={portShade} rowShade={rowShade} />
         ))}
       </svg>
-      <figcaption
-        className="flex flex-col gap-1.5 text-[11px] text-slate-600 dark:text-slate-400"
-        style={zoom !== 1 ? { zoom } : undefined}
-      >
-        <span>{topo.caption}</span>
-        {topo.legend.length > 0 && (
-          <div
-            role="group"
-            aria-label={t.wizard.topology.filterLabel}
-            title={t.wizard.topology.filterHint}
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            {topo.legend.map((l) => {
-              const on = pinned === l.tone;
-              return (
-                <button
-                  key={l.tone}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setPinned(on ? null : l.tone)}
-                  onPointerEnter={() => setPreview(l.tone)}
-                  onPointerLeave={() => setPreview(null)}
-                  onFocus={() => setPreview(l.tone)}
-                  onBlur={() => setPreview(null)}
-                  className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 transition-colors ${
-                    on
-                      ? 'border-slate-500 bg-slate-200 font-semibold text-slate-900 dark:border-slate-400 dark:bg-slate-700 dark:text-white'
-                      : 'border-slate-200 hover:border-slate-300 hover:text-slate-800 dark:border-slate-700 dark:hover:border-slate-600 dark:hover:text-slate-200'
-                  }`}
-                >
-                  <svg width="16" height="6" aria-hidden>
-                    <line
-                      x1="0"
-                      y1="3"
-                      x2="16"
-                      y2="3"
-                      strokeWidth="2.5"
-                      className={STROKE[l.tone]}
-                    />
-                  </svg>
-                  {l.label}
-                </button>
-              );
-            })}
+      {!thumb && (
+        <figcaption
+          className="flex flex-col gap-1.5 text-[11px] text-slate-600 dark:text-slate-400"
+          style={zoom !== 1 ? { zoom } : undefined}
+        >
+          <span>{topo.caption}</span>
+          {topo.legend.length > 0 && (
+            <div
+              role="group"
+              aria-label={t.wizard.topology.filterLabel}
+              title={t.wizard.topology.filterHint}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {topo.legend.map((l) => {
+                const on = pinned === l.tone;
+                return (
+                  <button
+                    key={l.tone}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setPinned(on ? null : l.tone)}
+                    onPointerEnter={() => setPreview(l.tone)}
+                    onPointerLeave={() => setPreview(null)}
+                    onFocus={() => setPreview(l.tone)}
+                    onBlur={() => setPreview(null)}
+                    className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 transition-colors ${
+                      on
+                        ? 'border-slate-500 bg-slate-200 font-semibold text-slate-900 dark:border-slate-400 dark:bg-slate-700 dark:text-white'
+                        : 'border-slate-200 hover:border-slate-300 hover:text-slate-800 dark:border-slate-700 dark:hover:border-slate-600 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <svg width="16" height="6" aria-hidden>
+                      <line
+                        x1="0"
+                        y1="3"
+                        x2="16"
+                        y2="3"
+                        strokeWidth="2.5"
+                        className={STROKE[l.tone]}
+                      />
+                    </svg>
+                    {l.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {topo.failureOptions.length > 0 && (
+            <div
+              role="group"
+              aria-label={t.engine.topology.failure.simulate}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              <span className="mr-1 font-medium">{t.engine.topology.failure.simulate}:</span>
+              {topo.failureOptions.map((f) => {
+                const on = sameScenario(topo.failure?.scenario, f.scenario);
+                return (
+                  <button
+                    key={f.label}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setFailure(on ? null : f.scenario)}
+                    className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 transition-colors ${
+                      on
+                        ? 'border-red-500 bg-red-50 font-semibold text-red-800 dark:border-red-400 dark:bg-red-950/60 dark:text-red-200'
+                        : 'border-slate-200 hover:border-slate-300 hover:text-slate-800 dark:border-slate-700 dark:hover:border-slate-600 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <Unplug className="h-3 w-3" aria-hidden />
+                    {f.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <div role="status" aria-live="polite">
+            {topo.failure && <FailureReport failure={topo.failure} />}
           </div>
-        )}
-        {topo.failureOptions.length > 0 && (
-          <div
-            role="group"
-            aria-label={t.engine.topology.failure.simulate}
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            <span className="mr-1 font-medium">{t.engine.topology.failure.simulate}:</span>
-            {topo.failureOptions.map((f) => {
-              const on = sameScenario(topo.failure?.scenario, f.scenario);
-              return (
-                <button
-                  key={f.label}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setFailure(on ? null : f.scenario)}
-                  className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 transition-colors ${
-                    on
-                      ? 'border-red-500 bg-red-50 font-semibold text-red-800 dark:border-red-400 dark:bg-red-950/60 dark:text-red-200'
-                      : 'border-slate-200 hover:border-slate-300 hover:text-slate-800 dark:border-slate-700 dark:hover:border-slate-600 dark:hover:text-slate-200'
-                  }`}
-                >
-                  <Unplug className="h-3 w-3" aria-hidden />
-                  {f.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-        <div role="status" aria-live="polite">
-          {topo.failure && <FailureReport failure={topo.failure} />}
-        </div>
-      </figcaption>
+        </figcaption>
+      )}
     </figure>
   );
 }

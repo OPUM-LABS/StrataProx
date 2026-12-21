@@ -420,7 +420,7 @@ export const guests = {
       `${cores} ${cores === 1 ? 'core' : 'cores'} · ${memory} GB memory · ${disk} GB disk`,
     total: (count: number) => `${count} ${count === 1 ? 'guest' : 'guests'}`,
     planned: (vcpu: number, memory: string) =>
-      `Planned in the wizard: ${[vcpu ? `${vcpu} cores` : '', memory ? `${memory} GB memory` : ''].filter(Boolean).join(' · ')}.`,
+      `Planned in the design: ${[vcpu ? `${vcpu} cores` : '', memory ? `${memory} GB memory` : ''].filter(Boolean).join(' · ')}.`,
     copy: (name: string) => `Copy ${name}`,
     remove: (name: string) => `Remove ${name}`,
     removeConfirm: (name: string) =>

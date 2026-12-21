@@ -85,6 +85,7 @@ export const common: Translation<typeof en> = {
   },
   termAria: (term) => `Was ist ${term}?`,
   sections: {
+    isDefault: 'Vorgabe',
     list: (step) => `Abschnitte in ${step}`,
     collapseAll: 'Alle einklappen',
     expandAll: 'Alle ausklappen',

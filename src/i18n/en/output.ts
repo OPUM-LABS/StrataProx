@@ -278,7 +278,7 @@ export const output = {
     colDns: 'DNS',
     colBoot: 'Boot disks',
     tableNote:
-      'Names and addresses come from Networking, boot disks from Storage. Change them in the wizard.',
+      'Names and addresses come from Networking, boot disks from Storage. Change them in the design.',
     regionNote:
       'Keyboard, country and time zone of a new project are suggested from this browser. The keyboard is a guess from country and language: please check it.',
     fromBrowser: (values: string) => `Use this browser’s: ${values}`,

@@ -1,6 +1,8 @@
 /** English texts — namespace "app". Keys are referenced as t.app.<key>. */
 export const app = {
-  wizardSteps: 'Wizard steps',
+  wizardSteps: 'Steps of the design',
+  openCount: (n: number) => (n === 1 ? '1 thing open' : `${n} things open`),
+  stepClear: 'nothing open',
   criticalCount: (n: number) => `${n} critical`,
   warningCount: (n: number) => `${n} warning${n === 1 ? '' : 's'}`,
   skipToContent: 'Skip to content',
@@ -29,7 +31,7 @@ export const app = {
   topBar: {
     projectName: 'Project name',
     pveVersion: 'Proxmox VE version',
-    wizard: 'Wizard',
+    wizard: 'Design',
     deploymentPlan: 'Deployment plan',
     documentation: 'Documentation',
     change: 'Change',

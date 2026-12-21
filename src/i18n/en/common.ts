@@ -100,6 +100,7 @@ export const common = {
   termAria: (term: string) => `What is ${term}?`,
   /** The wizard's sections: the list in the step rail, folding, and a finding in one. */
   sections: {
+    isDefault: 'Default',
     list: (step: string) => `Sections of ${step}`,
     collapseAll: 'Collapse all',
     expandAll: 'Expand all',

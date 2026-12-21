@@ -2406,7 +2406,7 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **21. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs (API and SSH between the servers, Corosync, migration, Ceph where planned). The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the wizard, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
+- [ ] **21. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs (API and SSH between the servers, Corosync, migration, Ceph where planned). The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the design, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
 
   \`\`\`sh
   pve-firewall status   # Status: disabled
@@ -5618,7 +5618,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **19. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs (API and SSH between the servers, Corosync, migration, Ceph where planned). The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the wizard, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
+- [ ] **19. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs (API and SSH between the servers, Corosync, migration, Ceph where planned). The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the design, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
 
   \`\`\`sh
   pve-firewall status   # Status: disabled
@@ -8781,7 +8781,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   ha-manager status
   \`\`\`
 
-- [ ] **11. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. Enter the data to back up in the wizard (step 4) to get an estimate of the datastore size.
+- [ ] **11. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. Enter the data to back up in the design (step 4) to get an estimate of the datastore size.
 
 - [ ] **12. Add PBS to the cluster** (script) — The cluster backs up with an API token that may only write backups to this datastore, never with root.
 
@@ -8873,7 +8873,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **20. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs (API and SSH between the servers, Corosync, migration, Ceph where planned). The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the wizard, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
+- [ ] **20. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs (API and SSH between the servers, Corosync, migration, Ceph where planned). The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the design, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
 
   \`\`\`sh
   pve-firewall status   # Status: disabled
@@ -12024,7 +12024,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **17. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs (API and SSH between the servers, Corosync, migration, Ceph where planned). The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the wizard, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
+- [ ] **17. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs (API and SSH between the servers, Corosync, migration, Ceph where planned). The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the design, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
 
   \`\`\`sh
   pve-firewall status   # Status: disabled
@@ -15113,7 +15113,7 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **19. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs (API and SSH between the servers, Corosync, migration, Ceph where planned). The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the wizard, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
+- [ ] **19. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs (API and SSH between the servers, Corosync, migration, Ceph where planned). The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the design, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
 
   \`\`\`sh
   pve-firewall status   # Status: disabled
@@ -15513,7 +15513,7 @@ Any small, always-on Debian-based machine that is independent from the cluster:
 - A VM on a NAS or another hypervisor — never a VM on this cluster itself, it would go down with it.
 - Ideally on separate power and a different switch than at least one of the nodes.
 
-> ⚠ Enter the QDevice’s address in the wizard (Networking → IP plan) to fill it into the commands below.
+> ⚠ Enter the QDevice’s address in the design (Networking → IP plan) to fill it into the commands below.
 
 #### 3. Prepare the witness
 
@@ -19065,7 +19065,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **23. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs (API and SSH between the servers, Corosync, migration, Ceph where planned). The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the wizard, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
+- [ ] **23. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs (API and SSH between the servers, Corosync, migration, Ceph where planned). The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the design, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
 
   \`\`\`sh
   pve-firewall status   # Status: disabled
@@ -19477,7 +19477,7 @@ Any small, always-on Debian-based machine that is independent from the cluster:
 - A VM on a NAS or another hypervisor — never a VM on this cluster itself, it would go down with it.
 - Ideally on separate power and a different switch than at least one of the nodes.
 
-> ⚠ Enter the QDevice’s address in the wizard (Networking → IP plan) to fill it into the commands below.
+> ⚠ Enter the QDevice’s address in the design (Networking → IP plan) to fill it into the commands below.
 
 #### 3. Prepare the witness
 
@@ -22979,7 +22979,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **21. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs (API and SSH between the servers, Corosync, migration, Ceph where planned). The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the wizard, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
+- [ ] **21. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs (API and SSH between the servers, Corosync, migration, Ceph where planned). The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the design, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
 
   \`\`\`sh
   pve-firewall status   # Status: disabled
@@ -24447,7 +24447,7 @@ msg 'Still by hand (see the plan): the second factor, and switching the firewall
   awk '$1 == "c_max" {printf "%.1f GiB\\n", $3 / 2^30}' /proc/spl/kstat/zfs/arcstats
   \`\`\`
 
-- [ ] **3. Install Proxmox Backup Server (remote site)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. Enter the data to back up in the wizard (step 4) to get an estimate of the datastore size.
+- [ ] **3. Install Proxmox Backup Server (remote site)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. Enter the data to back up in the design (step 4) to get an estimate of the datastore size.
 
 - [ ] **4. Add PBS to the cluster** (script) — The cluster backs up with an API token that may only write backups to this datastore, never with root.
 
@@ -24504,7 +24504,7 @@ msg 'Still by hand (see the plan): the second factor, and switching the firewall
   pvesh get /access/tfa   # every admin and root@pam has an entry
   \`\`\`
 
-- [ ] **10. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs. The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the wizard, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
+- [ ] **10. Write the firewall rules, switched off** (script) — The file below holds an IP set per network and the ports each needs. The GUI and SSH stay reachable from 10.10.10.0/24 (the management network; set other admin sources in the design, step 4). It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.
 
   \`\`\`sh
   pve-firewall status   # Status: disabled
