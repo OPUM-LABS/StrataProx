@@ -36,6 +36,9 @@ import { Button } from '../ui/Button.tsx';
 import { FoldAll } from '../ui/FoldAll.tsx';
 import { CheckPanel } from './CheckPanel.tsx';
 import { ExportPanel } from './ExportPanel.tsx';
+import { HandoverCard } from './HandoverCard.tsx';
+import { Routines } from './Routines.tsx';
+import { dueNow, localDay, routinesOf } from '../../lib/routines.ts';
 import { InstallCard } from './InstallCard.tsx';
 import {
   AppSteps,
@@ -171,6 +174,8 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
     plan.cluster.some((s) => s.kind === 'script') &&
     plan.cluster.every((s) => s.kind !== 'script' || isDone(state, s.key));
 
+  const routinesDone = useProject((s) => s.routinesDone);
+  const due = dueNow(routinesOf(plan.operate, routinesDone, localDay()));
   const setStep = useProject((s) => s.setChecklistStep);
   /** By hand: servers to finish before the cluster script; not once that has begun. */
   const waiting =
@@ -254,6 +259,14 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           )}
           {!config.meta.running && link.state !== undefined && (
             <PlanGuide fromApp={fromApp} guide={deploying} failing={failing} onGo={go} />
+          )}
+          {config.meta.running && due.length > 0 && (
+            <Banner tone="warning" title={t.output.view.guide.due(due.length)}>
+              <p>{due.map((r) => r.step.title).join(' · ')}</p>
+              <Button className="mt-2" onClick={() => go('operate', 'plan-routines')}>
+                {t.output.view.routines.open}
+              </Button>
+            </Banner>
           )}
           <Summary
             progress={total}
@@ -444,10 +457,26 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
       {tab === 'operate' && (
         <>
           {hasService && <HistoryPanel />}
-          <PlanSteps steps={plan.operate} />
+          {plan.operate.some((s) => !s.every) && (
+            <section aria-labelledby="plan-once" className="flex flex-col gap-4">
+              <h2 id="plan-once" className="text-lg font-semibold">
+                {t.output.view.routines.once}
+              </h2>
+              <PlanSteps steps={plan.operate.filter((s) => !s.every)} level={3} />
+            </section>
+          )}
+          <Routines steps={plan.operate} />
         </>
       )}
-      {tab === 'export' && <ExportPanel />}
+      {tab === 'export' && (
+        <>
+          <HandoverCard
+            deployment={fromApp && link.state !== undefined ? link.state !== null : null}
+            onGo={go}
+          />
+          <ExportPanel />
+        </>
+      )}
 
       {next && (
         <div>

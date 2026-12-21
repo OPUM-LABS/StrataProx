@@ -87,7 +87,12 @@ export const output: Translation<typeof en> = {
       failingText: 'Das letzte Lesen zeigt, dass etwas Abgehaktes nicht mehr dem Plan entspricht.',
       checkText: 'Lies die Server; was dem Plan entspricht, wird abgehakt.',
       done: 'Alles ist erledigt',
-      doneText: 'Jeder Schritt des Plans ist abgehakt. Sichere die Dokumentation unter „Export“.',
+      doneText:
+        'Jeder Schritt des Plans ist abgehakt. Die Liste für die Übergabe steht unter „Export“.',
+      due: (n) => (n === 1 ? '1 Routine ist fällig' : `${n} Routinen sind fällig`),
+      dueText: 'Erledige sie und halte sie in der Stufe „Betreiben“ fest.',
+      routineText:
+        'Eine Routine: einmal erledigen, dann festhalten. StrataProx zeigt danach, wann sie wieder fällig ist.',
     },
     groups: {
       hardware: 'Hardware',
@@ -124,6 +129,24 @@ export const output: Translation<typeof en> = {
       ticked: 'Bestanden',
       again: 'Behebe die Ursache, dann teste nochmals und halte das neue Ergebnis fest.',
       clear: 'Ergebnis löschen',
+    },
+    routines: {
+      once: 'Einmalig',
+      title: 'Routinen',
+      text: 'Was immer wiederkehrt, das Fällige zuerst. StrataProx erinnert dich nur hier, trag die Termine darum auch im Kalender des Teams ein.',
+      last: (day) => `zuletzt am ${day}`,
+      never: 'noch kein Datum',
+      due: (day) => `wieder fällig am ${day}`,
+      today: 'heute fällig',
+      overdue: (day) => `war fällig am ${day}`,
+      doneToday: 'Heute erledigt',
+      isDone: 'Erledigt',
+      how: 'So geht es, oder anderer Tag',
+      otherDay: 'An einem anderen Tag erledigt',
+      save: 'Speichern',
+      clear: 'Datum löschen',
+      open: 'Zu den Routinen',
+      dueRail: (n) => (n === 1 ? '1 Routine fällig' : `${n} Routinen fällig`),
     },
     byApp: {
       done: {
@@ -166,17 +189,17 @@ export const output: Translation<typeof en> = {
       operate: {
         title: 'Betreiben',
         intro:
-          'Sicher im Betrieb halten: zuerst einmalige Schritte, dann Routinen mit ihrem Intervall. Eine Routine abhaken, sobald sie im Kalender des Teams steht.',
+          'Sicher im Betrieb halten: zuerst einmalige Schritte, dann Routinen mit ihrem Intervall. Halte bei jeder Routine fest, wann sie erledigt wurde.',
       },
       export: {
         title: 'Export',
-        intro: 'Alle Dateien des Plans als ZIP, die Projektdatei oder ein Link zum Projekt.',
+        intro: 'Was vor der Übergabe noch fehlt, und die Dateien des Plans.',
       },
     },
     standaloneIntro: 'Speicher und Backup, sobald auf dem Server Proxmox VE läuft.',
     standaloneTitle: 'Speicher & Backup',
     overviewRail: 'Diagramm, Kennzahlen',
-    exportRail: 'ZIP, Projektdatei, Link',
+    exportRail: 'Übergabe, ZIP, Link',
     progress: (done, total) => `${done} von ${total} erledigt`,
     totalProgress: (done, total) => `${done} von ${total} Schritten erledigt`,
     disks: {
@@ -339,7 +362,8 @@ export const output: Translation<typeof en> = {
     progress: 'Fortschritt der Bereitstellung',
     progressText: (done, total, percent) => `${done} / ${total} Schritte · ${percent} %`,
     progressLabel: 'Fortschritt der Checkliste',
-    confirmReset: 'Alle Schritte zurücksetzen und die Testergebnisse löschen?',
+    confirmReset:
+      'Alle Schritte zurücksetzen und die Testergebnisse und Daten der Routinen löschen?',
     reset: 'Fortschritt zurücksetzen',
   },
   qdevice: {
@@ -424,6 +448,63 @@ export const output: Translation<typeof en> = {
       'Die Übersicht erwähnt sie nicht. Löse oder akzeptiere sie, bevor du sie weitergibst.',
   },
   export: {
+    handover: {
+      title: 'Übergabe',
+      text: 'Was noch fehlt, bevor du die Installation übergibst. StrataProx liest es aus dem Projekt.',
+      ready: 'Nichts fehlt mehr: Die Installation kann übergeben werden.',
+      complete: 'bereit',
+      left: (n) => `${n} offen`,
+      isDone: 'erledigt',
+      isOpen: 'offen',
+      go: 'Dorthin',
+      tick: 'Ist abgelegt',
+      untick: 'Zurücknehmen',
+      openRecord: 'Protokoll öffnen',
+      items: {
+        steps: {
+          title: 'Schritte des Plans',
+          done: 'Alle sind abgehakt.',
+          open: (done, total) => `${done} von ${total} sind abgehakt.`,
+        },
+        tests: {
+          title: 'Tests',
+          done: 'Alle bestanden.',
+          open: (done, total) => `${done} von ${total} bestanden.`,
+        },
+        findings: {
+          title: 'Offene Warnungen',
+          done: 'Keine: Alle sind behoben oder akzeptiert.',
+          open: (n) =>
+            n === 1
+              ? '1 ist offen: beheben oder akzeptieren.'
+              : `${n} sind offen: beheben oder akzeptieren.`,
+        },
+        routines: {
+          title: 'Routinen',
+          done: 'Jede wurde einmal erledigt.',
+          open: (done, total) =>
+            `${done} von ${total} wurden einmal erledigt. Zeig dem neuen Team, wie es geht.`,
+        },
+        deployment: {
+          title: 'Zugang von StrataProx',
+          done: 'Keine Bereitstellung ist offen.',
+          open: () =>
+            'Die Bereitstellung ist noch offen. Beendest du sie, wird ihr Schlüssel von den Servern entfernt.',
+        },
+        record: {
+          title: 'Übergabeprotokoll',
+          done: 'Es ist ein Kapitel der Dokumentation, zum Ausfüllen und Unterschreiben.',
+          open: () =>
+            'Mit den Testergebnissen, den offenen Punkten und Zeilen zum Unterschreiben. Es wird ein Kapitel der Dokumentation.',
+        },
+        filed: {
+          title: 'Dokumentation abgelegt',
+          done: 'Abgelegt.',
+          open: () =>
+            'Sichere die Dokumente und die Projektdatei, und bewahre Passwörter und Schlüssel im Tresor auf.',
+        },
+      },
+    },
     files: 'Dateien und Dokumente',
     docsText:
       'Der Plan zum Lesen oder Weitergeben, von der kurzen Übersicht für Kunden bis zum vollständigen Plan: als Word, PDF oder Markdown oder kopiert für OneNote.',

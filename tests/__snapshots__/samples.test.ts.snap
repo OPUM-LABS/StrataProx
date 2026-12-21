@@ -2582,7 +2582,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
 
 ## 6. Operate
 
-_Keep it safe to run: one-time steps first, then routines with their interval. Tick a routine once it is in your team’s calendar._
+_Keep it safe to run: one-time steps first, then routines with their interval. Record each routine when it was done._
 
 - [ ] **1. Switch the firewall on** — Once, with a way back: keep a console on the first server open (IPMI/iDRAC or the screen) and an SSH session. Read the compiled rules, switch it on, then check from an admin machine that the GUI and SSH still work, and from any other machine that they do not.
 
@@ -5823,7 +5823,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
 
 ## 6. Operate
 
-_Keep it safe to run: one-time steps first, then routines with their interval. Tick a routine once it is in your team’s calendar._
+_Keep it safe to run: one-time steps first, then routines with their interval. Record each routine when it was done._
 
 - [ ] **1. Switch the firewall on** — Once, with a way back: keep a console on the first server open (IPMI/iDRAC or the screen) and an SSH session. Read the compiled rules, switch it on, then check from an admin machine that the GUI and SSH still work, and from any other machine that they do not.
 
@@ -9077,7 +9077,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
 
 ## 6. Operate
 
-_Keep it safe to run: one-time steps first, then routines with their interval. Tick a routine once it is in your team’s calendar._
+_Keep it safe to run: one-time steps first, then routines with their interval. Record each routine when it was done._
 
 - [ ] **1. Switch the firewall on** — Once, with a way back: keep a console on the first server open (IPMI/iDRAC or the screen) and an SSH session. Read the compiled rules, switch it on, then check from an admin machine that the GUI and SSH still work, and from any other machine that they do not.
 
@@ -12202,7 +12202,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
 
 ## 6. Operate
 
-_Keep it safe to run: one-time steps first, then routines with their interval. Tick a routine once it is in your team’s calendar._
+_Keep it safe to run: one-time steps first, then routines with their interval. Record each routine when it was done._
 
 - [ ] **1. Switch the firewall on** — Once, with a way back: keep a console on the first server open (IPMI/iDRAC or the screen) and an SSH session. Read the compiled rules, switch it on, then check from an admin machine that the GUI and SSH still work, and from any other machine that they do not.
 
@@ -15300,7 +15300,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
 
 ## 6. Operate
 
-_Keep it safe to run: one-time steps first, then routines with their interval. Tick a routine once it is in your team’s calendar._
+_Keep it safe to run: one-time steps first, then routines with their interval. Record each routine when it was done._
 
 - [ ] **1. Switch the firewall on** — Once, with a way back: keep a console on the first server open (IPMI/iDRAC or the screen) and an SSH session. Read the compiled rules, switch it on, then check from an admin machine that the GUI and SSH still work, and from any other machine that they do not.
 
@@ -19260,7 +19260,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
 
 ## 6. Operate
 
-_Keep it safe to run: one-time steps first, then routines with their interval. Tick a routine once it is in your team’s calendar._
+_Keep it safe to run: one-time steps first, then routines with their interval. Record each routine when it was done._
 
 - [ ] **1. Switch the firewall on** — Once, with a way back: keep a console on the first server open (IPMI/iDRAC or the screen) and an SSH session. Read the compiled rules, switch it on, then check from an admin machine that the GUI and SSH still work, and from any other machine that they do not.
 
@@ -23158,7 +23158,7 @@ bash strataprox-collect.sh --cluster --peers 10.10.10.11,10.10.20.11,10.10.21.11
 
 ## 6. Operate
 
-_Keep it safe to run: one-time steps first, then routines with their interval. Tick a routine once it is in your team’s calendar._
+_Keep it safe to run: one-time steps first, then routines with their interval. Record each routine when it was done._
 
 - [ ] **1. Switch the firewall on** — Once, with a way back: keep a console on the first server open (IPMI/iDRAC or the screen) and an SSH session. Read the compiled rules, switch it on, then check from an admin machine that the GUI and SSH still work, and from any other machine that they do not.
 
@@ -24637,7 +24637,7 @@ bash strataprox-collect.sh --peers 10.10.10.11,10.10.10.1
 
 ## 6. Operate
 
-_Keep it safe to run: one-time steps first, then routines with their interval. Tick a routine once it is in your team’s calendar._
+_Keep it safe to run: one-time steps first, then routines with their interval. Record each routine when it was done._
 
 - [ ] **1. Switch the firewall on** — Once, with a way back: keep a console on the first server open (IPMI/iDRAC or the screen) and an SSH session. Read the compiled rules, switch it on, then check from an admin machine that the GUI and SSH still work, and from any other machine that they do not.
 

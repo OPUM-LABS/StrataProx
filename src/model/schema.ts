@@ -1274,6 +1274,8 @@ export const ProjectDataSchema = z.preprocess(
     checklistState: z.record(z.string(), z.boolean()),
     /** Results of the tests in the Verify stage, by step; one that passed is ticked too. */
     testResults: z.record(z.string(), TestResultSchema).optional(),
+    /** The day each routine of the Operate stage was last done, by step. */
+    routinesDone: z.record(z.string(), z.iso.date()).optional(),
     /** Collector facts per server, keyed by node number (v1.4; defaults on load). */
     servers: z.record(NodeKeySchema, ServerFactsSchema).default(() => ({})),
     /** Virtual machines and containers (v1.27; defaults on load). */

@@ -91,7 +91,11 @@ export const output = {
       failingText: 'The last read shows that something ticked as done is not as planned any more.',
       checkText: 'Read the servers; what matches the plan is ticked.',
       done: 'Everything is done',
-      doneText: 'Every step of the plan is ticked. Save the documentation under “Export”.',
+      doneText: 'Every step of the plan is ticked. The list for the handover is under “Export”.',
+      due: (n: number) => (n === 1 ? '1 routine is due' : `${n} routines are due`),
+      dueText: 'Do it, then record it in the stage “Operate”.',
+      routineText:
+        'A routine: do it once, then record it. StrataProx then shows when it is due again.',
     },
     groups: {
       hardware: 'Hardware',
@@ -123,6 +127,24 @@ export const output = {
       ticked: 'Passed',
       again: 'Fix the cause, then test again and record the new result.',
       clear: 'Delete the result',
+    },
+    routines: {
+      once: 'Once',
+      title: 'Routines',
+      text: 'What comes round again, with what is due first. StrataProx reminds you only here, so put the dates into your team’s calendar too.',
+      last: (day: string) => `last done ${day}`,
+      never: 'no date yet',
+      due: (day: string) => `due again ${day}`,
+      today: 'due today',
+      overdue: (day: string) => `was due ${day}`,
+      doneToday: 'Done today',
+      isDone: 'Done',
+      how: 'How to do it, or another day',
+      otherDay: 'Done on another day',
+      save: 'Save',
+      clear: 'Delete the date',
+      open: 'To the routines',
+      dueRail: (n: number) => (n === 1 ? '1 routine due' : `${n} routines due`),
     },
     byApp: {
       done: {
@@ -158,18 +180,18 @@ export const output = {
       operate: {
         title: 'Operate',
         intro:
-          'Keep it safe to run: one-time steps first, then routines with their interval. Tick a routine once it is in your team’s calendar.',
+          'Keep it safe to run: one-time steps first, then routines with their interval. Record each routine when it was done.',
       },
       export: {
         title: 'Export',
-        intro: 'All files of the plan as a ZIP, the project file, or a link to the project.',
+        intro: 'What is left before the handover, and the files of the plan.',
       },
     } satisfies Record<OutputTab, { title: string; intro: string }>,
     /** Intro of the cluster stage for a single server. */
     standaloneIntro: 'Storage and backup, once the server runs Proxmox VE.',
     standaloneTitle: 'Storage & backup',
     overviewRail: 'Diagram, key numbers',
-    exportRail: 'ZIP, project file, link',
+    exportRail: 'Handover, ZIP, link',
     progress: (done: number, total: number) => `${done} of ${total} done`,
     totalProgress: (done: number, total: number) => `${done} of ${total} steps done`,
     disks: {
@@ -330,7 +352,7 @@ export const output = {
     progressText: (done: number, total: number, percent: number) =>
       `${done} / ${total} steps · ${percent}%`,
     progressLabel: 'Checklist progress',
-    confirmReset: 'Untick all steps and delete the test results?',
+    confirmReset: 'Untick all steps and delete the test results and the dates of the routines?',
     reset: 'Reset progress',
   },
   qdevice: {
@@ -410,6 +432,60 @@ export const output = {
     openText: 'The overview does not mention them. Solve or accept them before you hand it out.',
   },
   export: {
+    handover: {
+      title: 'Handover',
+      text: 'What is left before you hand the installation over. StrataProx reads it from the project.',
+      ready: 'Nothing is left: the installation can be handed over.',
+      complete: 'ready',
+      left: (n: number) => `${n} left`,
+      isDone: 'done',
+      isOpen: 'open',
+      go: 'Go there',
+      tick: 'It is filed',
+      untick: 'Take back',
+      openRecord: 'Open the record',
+      items: {
+        steps: {
+          title: 'Steps of the plan',
+          done: 'All are ticked.',
+          open: (done: number, total: number) => `${done} of ${total} are ticked.`,
+        },
+        tests: {
+          title: 'Tests',
+          done: 'All passed.',
+          open: (done: number, total: number) => `${done} of ${total} passed.`,
+        },
+        findings: {
+          title: 'Open warnings',
+          done: 'None: all are resolved or accepted.',
+          open: (n: number) =>
+            n === 1 ? '1 is open: resolve or accept it.' : `${n} are open: resolve or accept them.`,
+        },
+        routines: {
+          title: 'Routines',
+          done: 'Each was done once.',
+          open: (done: number, total: number) =>
+            `${done} of ${total} were done once. Show the new team how.`,
+        },
+        deployment: {
+          title: 'Access of StrataProx',
+          done: 'No deployment is open.',
+          open: () => 'The deployment is still open. Ending it removes its key from the servers.',
+        },
+        record: {
+          title: 'Handover record',
+          done: 'It is a chapter of the documentation, to fill in and sign.',
+          open: () =>
+            'With the test results, the open points and lines to sign. It becomes a chapter of the documentation.',
+        },
+        filed: {
+          title: 'Documentation filed',
+          done: 'Filed.',
+          open: () =>
+            'Save the documents and the project file, and keep passwords and keys in your vault.',
+        },
+      },
+    },
     files: 'Files and documents',
     docsText:
       'The plan to read or hand out, from a short overview for a customer to the complete plan: as Word, PDF or Markdown, or copied for OneNote.',

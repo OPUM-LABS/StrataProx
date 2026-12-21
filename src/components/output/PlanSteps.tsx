@@ -98,7 +98,7 @@ function PlanStepItem({
 }
 
 /** Commands, files and views of a step. */
-function StepBody({ step }: { step: PlanStep }) {
+export function StepBody({ step }: { step: PlanStep }) {
   const t = useT();
   const commandLines = step.commands?.split('\n').length ?? 0;
   return (

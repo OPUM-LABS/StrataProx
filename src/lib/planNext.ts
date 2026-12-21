@@ -17,6 +17,8 @@ export type PlanTask =
   | { kind: 'check' }
   /** Steps that were done and no longer pass the check. */
   | { kind: 'failing'; keys: string[] }
+  /** All is set up; routines are due. */
+  | { kind: 'due'; keys: string[] }
   | { kind: 'done' };
 
 export interface PlanNext {
@@ -35,6 +37,8 @@ export interface PlanNextInput {
   failing: string[];
   /** Keys of the tests that did not pass: the others come first. */
   failedTests?: string[];
+  /** Keys of the routines that are due. */
+  due?: string[];
 }
 
 export function planNext({
@@ -44,6 +48,7 @@ export function planNext({
   deployment,
   failing,
   failedTests = [],
+  due = [],
 }: PlanNextInput): PlanNext {
   const ticked = (s: PlanStep) => isDone(ticks, s.key);
   const isCheck = (s: PlanStep) => s.kind === 'check';
@@ -80,7 +85,7 @@ export function planNext({
       : ((['cluster', 'verify', 'operate', 'prepare'] as const).find((id) => !done(id)) ?? null);
 
   const task = ((): PlanTask => {
-    if (at === null) return { kind: 'done' };
+    if (at === null) return due.length > 0 ? { kind: 'due', keys: due } : { kind: 'done' };
     if (setUp && broken.length > 0) return { kind: 'failing', keys: broken };
     if (at === 'node' && fromApp) return { kind: 'deploy' };
     const left = steps[at].filter((s) => !ticked(s));

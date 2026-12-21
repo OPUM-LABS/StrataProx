@@ -114,6 +114,8 @@ export interface ProjectState extends ProjectData {
   resetChecklist: () => void;
   /** Keeps what came out of a test of the Verify stage; passed, its step is ticked. */
   recordTest: (stepId: string, result: TestResult['result'], note: string, at?: string) => void;
+  /** The day (YYYY-MM-DD) a routine was last done, which also ticks it; null forgets both. */
+  recordRoutine: (stepId: string, day: string | null) => void;
   /** Takes the result back: the test is still to do. */
   clearTest: (stepId: string) => void;
 
@@ -157,6 +159,7 @@ export function pickProjectData(state: ProjectData): ProjectData {
     riskAcceptances: state.riskAcceptances,
     checklistState: state.checklistState,
     ...(state.testResults ? { testResults: state.testResults } : {}),
+    ...(state.routinesDone ? { routinesDone: state.routinesDone } : {}),
     servers: state.servers,
     guests: state.guests,
     ...(state.change ? { change: state.change } : {}),
@@ -475,7 +478,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ),
               };
             }),
-          resetChecklist: () => set({ checklistState: {}, testResults: undefined }),
+          resetChecklist: () =>
+            set({ checklistState: {}, testResults: undefined, routinesDone: undefined }),
           recordTest: (stepId, result, note, at = now().toISOString()) =>
             set((s) => ({
               checklistState: { ...s.checklistState, [stepId]: result === 'passed' },
@@ -484,6 +488,16 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 [stepId]: { result, note: note.trim().slice(0, 1000), at },
               },
             })),
+          recordRoutine: (stepId, day) =>
+            set((s) => {
+              const routinesDone = { ...s.routinesDone };
+              if (day) routinesDone[stepId] = day;
+              else delete routinesDone[stepId];
+              return {
+                routinesDone,
+                checklistState: { ...s.checklistState, [stepId]: day !== null },
+              };
+            }),
           clearTest: (stepId) =>
             set((s) => {
               const testResults = { ...s.testResults };
@@ -562,6 +576,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               riskAcceptances: structuredClone(s.riskAcceptances),
               checklistState: withoutChangeTicks(s.checklistState),
               ...(s.testResults ? { testResults: structuredClone(s.testResults) } : {}),
+              ...(s.routinesDone ? { routinesDone: { ...s.routinesDone } } : {}),
               servers: structuredClone(s.servers),
               guests: structuredClone(s.guests),
             };
@@ -575,6 +590,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               change: undefined,
               follows: undefined,
               testResults: undefined,
+              routinesDone: undefined,
               ...project,
               restoreError: null,
             });
@@ -585,6 +601,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               change: undefined,
               follows: undefined,
               testResults: undefined,
+              routinesDone: undefined,
               ...newProject(now()),
               restoreError: null,
             });

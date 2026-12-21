@@ -3,6 +3,7 @@ import { useT } from '../../i18n/index.ts';
 import { chosenPath, type Guide as DeployGuide } from '../../lib/deployGuide.ts';
 import { isTest, prepareGroup } from '../../engine/deploymentPlan.ts';
 import type { OutputTab } from '../../lib/hashNav.ts';
+import { dueNow, localDay, routinesOf } from '../../lib/routines.ts';
 import { planNext, type GuidedStage, type PlanTask } from '../../lib/planNext.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { StepGuide } from '../ui/StepGuide.tsx';
@@ -50,7 +51,9 @@ function Guide({
   const results = useProject((s) => s.testResults);
   const unanswered = chosenPath(useProject((s) => s.config.install)) === null;
   const failedTests = Object.keys(results ?? {}).filter((k) => results![k]!.result === 'failed');
-  const next = planNext({ plan, ticks, fromApp, deployment, failing, failedTests });
+  const routinesDone = useProject((s) => s.routinesDone);
+  const due = dueNow(routinesOf(plan.operate, routinesDone, localDay())).map((r) => r.step.key);
+  const next = planNext({ plan, ticks, fromApp, deployment, failing, failedTests, due });
   const stage = (id: GuidedStage) => stageText(t, id, isCluster, fromApp).title;
   const s = t.output.view.script;
 
@@ -60,7 +63,15 @@ function Guide({
     const at = next.at ?? 'operate';
     switch (task.kind) {
       case 'done':
-        return { title: g.done, text: g.doneText };
+        return { title: g.done, text: g.doneText, go: () => onGo('export', 'plan-handover') };
+      case 'due': {
+        const first = plan.operate.find((x) => x.key === task.keys[0])!;
+        return {
+          title: g.now(task.keys.length === 1 ? first.title : g.due(task.keys.length)),
+          text: g.dueText,
+          go: () => onGo('operate', 'plan-routines'),
+        };
+      }
       case 'deploy':
         return {
           title: g.now(stage('node')),
@@ -101,6 +112,12 @@ function Guide({
             title: g.now(t.service.deploy.guide.path.label),
             text: g.answerIn(stage(at)),
             go: () => onGo(at, 'plan-install'),
+          };
+        if (task.step.every)
+          return {
+            title: g.now(task.step.title),
+            text: g.routineText,
+            go: () => onGo(at, 'plan-routines'),
           };
         if (isTest(task.step))
           return {

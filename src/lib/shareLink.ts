@@ -76,6 +76,7 @@ export async function encodeShare(
   delete data.follows;
   // Their notes may say more than the plan does.
   delete data.testResults;
+  delete data.routinesDone;
   const file = JSON.parse(serializeProject(data, now)) as {
     project: { config: Record<string, unknown>; guests?: unknown };
   };
