@@ -47,6 +47,7 @@ export const clusterScript = {
     smtpPassword: (target: string) =>
       `SMTP password: Datacenter → Notifications → ${target} → Edit (or leave it empty for a relay without login)`,
     qdevice: 'QDevice: install Debian on the witness, then run this script again.',
+    qdeviceApp: 'QDevice: prepare the witness on the page, then run this step again.',
     sdn: 'Apply the network changes: Datacenter → SDN → Apply.',
     fabric: 'The mesh: Datacenter → SDN → Apply, then run this script again for Ceph.',
     storage: (id: string) => `Storage ${id}: run this script again once you have its details.`,
@@ -84,6 +85,8 @@ export const clusterScript = {
     qdeviceExists: '= A QDevice is set up.',
     askQdevice:
       'Set up %s as QDevice now? This installs corosync-qnetd there and asks for its root password.',
+    askQdeviceApp: 'Set up %s as QDevice now? It then has a vote in the cluster.',
+    qdeviceNoKey: '! The witness %s does not take the key of this server yet.',
     sdnExists: '= SDN: %s exists',
     askSdn: 'Apply the network changes on all servers now?',
     fabricNodeExists: '= Mesh: %s is in it',

@@ -45,6 +45,8 @@ export const clusterScript: Translation<typeof en> = {
     smtpPassword: (target) =>
       `SMTP-Passwort: Rechenzentrum → Benachrichtigungen → ${target} → Bearbeiten (oder leer lassen bei einem Relay ohne Anmeldung)`,
     qdevice: 'QDevice: Debian auf dem Witness installieren, dann dieses Skript erneut ausführen.',
+    qdeviceApp:
+      'QDevice: den Witness auf der Seite vorbereiten, dann diesen Schritt erneut ausführen.',
     sdn: 'Netzwerkänderungen anwenden: Rechenzentrum → SDN → Anwenden.',
     fabric:
       'Das Mesh: Rechenzentrum → SDN → Anwenden, dann dieses Skript für Ceph erneut ausführen.',
@@ -85,6 +87,8 @@ export const clusterScript: Translation<typeof en> = {
     qdeviceExists: '= Ein QDevice ist eingerichtet.',
     askQdevice:
       '%s jetzt als QDevice einrichten? Dies installiert dort corosync-qnetd und fragt nach dem root-Passwort.',
+    askQdeviceApp: '%s jetzt als QDevice einrichten? Er hat dann eine Stimme im Cluster.',
+    qdeviceNoKey: '! Der Witness %s nimmt den Schlüssel dieses Servers noch nicht an.',
     sdnExists: '= SDN: %s besteht',
     askSdn: 'Die Netzwerkänderungen jetzt auf allen Servern anwenden?',
     fabricNodeExists: '= Mesh: %s ist darin',

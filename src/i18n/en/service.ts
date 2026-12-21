@@ -109,6 +109,8 @@ export const service = {
         'The first server sets up storage and services: storage, backup and security.',
         'Compare the result with the plan. The page reads the servers by itself after every script.',
       ],
+      witnessStep:
+        'The QDevice witness, before the storage: confirm it and let it take the first server’s key. The storage step then sets up the QDevice without a password.',
       backupStep:
         'The backup server, at any time before the storage: its script. The storage step then connects it to the cluster with the token the script made; you do not see or copy its secret.',
       hint: 'Each server shows what comes next. Servers whose turn it is not are dimmed.',
@@ -129,6 +131,7 @@ export const service = {
         join: (host: string) => `Waits until ${host} has joined`,
         members: 'Waits until every server has joined',
         backup: (host: string) => `Waits until the backup server ${host} is set up`,
+        qdevice: (host: string) => `Waits until the QDevice witness ${host} is prepared`,
       },
       single: [
         'Dry run of the setup script, then run it. After a restart, do both again until nothing is left to change.',
@@ -184,6 +187,20 @@ export const service = {
         button: 'Run the block',
         failed: 'The block did not finish:',
       },
+    },
+    witness: {
+      label: 'QDevice witness',
+      confirmed: (fingerprint: string) => `Fingerprint confirmed: ${fingerprint}`,
+      where: 'Compare it on the witness’s console:',
+      next: 'Next: let it take the first server’s key',
+      waits: 'Waits until the first server is connected: the witness takes its key',
+      ready: 'Prepared. The storage step sets up the QDevice',
+      text: 'The witness gets no key of this deployment. It gets corosync-qnetd and lets the first server in with its key, as “pvecm qdevice setup” needs it; nothing else changes there.',
+      showBlock: 'Show the block for the witness',
+      block: 'Prepare the witness',
+      done: 'I ran it on the witness',
+      rootLogin:
+        'On plain Debian, root may not sign in with a password over SSH (PermitRootLogin prohibit-password). Then run the block in a root shell there instead.',
     },
     question: {
       title: 'The script asks',

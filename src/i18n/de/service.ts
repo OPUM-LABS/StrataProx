@@ -113,6 +113,8 @@ export const service: Translation<typeof en> = {
         'Der erste Server richtet Speicher und Dienste ein: Speicher, Backup und Sicherheit.',
         'Das Ergebnis mit dem Plan vergleichen. Die Seite liest die Server nach jedem Skript selbst aus.',
       ],
+      witnessStep:
+        'Der QDevice-Witness, vor dem Speicher: ihn bestätigen und den Schlüssel des ersten Servers annehmen lassen. Der Speicher-Schritt richtet das QDevice dann ohne Passwort ein.',
       backupStep:
         'Der Backup-Server, jederzeit vor dem Speicher: sein Skript. Der Speicher-Schritt verbindet ihn dann mit dem Cluster, mit dem Token, den das Skript erstellt hat; sein Secret siehst und kopierst du nicht.',
       hint: 'Bei jedem Server steht, was als Nächstes kommt. Server, die nicht an der Reihe sind, sind abgeblendet.',
@@ -133,6 +135,7 @@ export const service: Translation<typeof en> = {
         join: (host) => `Wartet, bis ${host} beigetreten ist`,
         members: 'Wartet, bis jeder Server beigetreten ist',
         backup: (host) => `Wartet, bis der Backup-Server ${host} eingerichtet ist`,
+        qdevice: (host) => `Wartet, bis der QDevice-Witness ${host} vorbereitet ist`,
       },
       single: [
         'Probelauf des Setup-Skripts, dann ausführen. Nach einem Neustart beides wiederholen, bis nichts mehr zu ändern ist.',
@@ -188,6 +191,20 @@ export const service: Translation<typeof en> = {
         button: 'Block ausführen',
         failed: 'Der Block lief nicht durch:',
       },
+    },
+    witness: {
+      label: 'QDevice-Witness',
+      confirmed: (fingerprint) => `Fingerabdruck bestätigt: ${fingerprint}`,
+      where: 'Vergleiche ihn auf der Konsole des Witness:',
+      next: 'Als Nächstes: den Schlüssel des ersten Servers annehmen lassen',
+      waits: 'Wartet, bis der erste Server verbunden ist: Der Witness nimmt seinen Schlüssel an',
+      ready: 'Vorbereitet. Der Speicher-Schritt richtet das QDevice ein',
+      text: 'Der Witness bekommt keinen Schlüssel dieser Bereitstellung. Er bekommt corosync-qnetd und lässt den ersten Server mit dessen Schlüssel herein, wie „pvecm qdevice setup“ es braucht; sonst ändert sich dort nichts.',
+      showBlock: 'Block für den Witness zeigen',
+      block: 'Witness vorbereiten',
+      done: 'Ich habe ihn auf dem Witness ausgeführt',
+      rootLogin:
+        'Unter einfachem Debian darf root sich über SSH nicht mit Passwort anmelden (PermitRootLogin prohibit-password). Dann den Block stattdessen dort in einer Root-Shell ausführen.',
     },
     question: {
       title: 'Das Skript fragt',

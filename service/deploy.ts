@@ -17,7 +17,14 @@ import {
   renderClusterScript,
 } from '../src/engine/clusterScript.ts';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
-import { deployInstaller, deployScript, type DeployTarget } from '../src/engine/deployScript.ts';
+import {
+  deployInstaller,
+  deployableWitness,
+  deployScript,
+  SERVER_KEY,
+  witnessScript,
+  type DeployTarget,
+} from '../src/engine/deployScript.ts';
 import { deployableBackup, renderPbsScript } from '../src/engine/pbsScript.ts';
 import { renderJoinScript } from '../src/engine/joinScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
@@ -28,6 +35,7 @@ import { MESSAGES } from '../src/i18n/messages.ts';
 import type { Locale } from '../src/i18n/types.ts';
 import {
   BACKUP_SERVER,
+  QDEVICE_SERVER,
   DEPLOY_STEPS,
   hasDryRun,
   mayApply,
@@ -85,19 +93,25 @@ interface StoredRun extends DeployRun {
   /** Names the run on the server. */
   token?: string;
 }
-interface Stored extends Omit<Deployment, 'open' | 'servers' | 'backup' | 'runs'> {
+interface Stored extends Omit<Deployment, 'open' | 'servers' | 'backup' | 'witness' | 'runs'> {
   version: 1;
   sealed: Sealed;
   runs: StoredRun[];
   servers: StoredServer[];
   /** Missing in deployments from before the backup server came into them. */
   backup?: StoredServer | null;
+  /** The QDevice witness; missing in deployments from before. */
+  witness?: StoredWitness | null;
+}
+interface StoredWitness extends StoredServer {
+  prepared?: boolean;
 }
 interface Planned {
   project: ProjectData;
   cluster: string;
   servers: StoredServer[];
   backup: StoredServer | null;
+  witness: StoredWitness | null;
 }
 
 interface Options {
@@ -139,6 +153,13 @@ export function questionIn(text: string): DeployQuestion | null {
   };
 }
 
+/** The QDevice witness, when the plan has one with an address. */
+function witnessIn(config: ProjectData['config']): StoredWitness | null {
+  const witness = deployableWitness(config);
+  if (!witness || !splitAddress(witness.address)) return null;
+  return { index: QDEVICE_SERVER, ...witness, hostKey: null };
+}
+
 /** The backup server, when the app can set it up. */
 function backupIn(config: ProjectData['config']): StoredServer | null {
   const b = deployableBackup(config);
@@ -168,7 +189,7 @@ function plannedIn(text: string): Planned {
     ...(backup ? [backup.hostname] : []),
   ];
   if (names.some((n) => !/^[A-Za-z0-9-]+$/.test(n))) throw new ServiceError('names');
-  return { project: parsed.project, cluster, servers, backup };
+  return { project: parsed.project, cluster, servers, backup, witness: witnessIn(config) };
 }
 
 export class Deployments {
@@ -228,14 +249,19 @@ export class Deployments {
 
   private server(index: number): StoredServer {
     const { servers, backup } = this.current;
-    const s = index === BACKUP_SERVER ? backup : servers.find((x) => x.index === index);
+    const s =
+      index === BACKUP_SERVER
+        ? backup
+        : index === QDEVICE_SERVER
+          ? this.current.witness
+          : servers.find((x) => x.index === index);
     if (!s) throw new ServiceError('notFound');
     return s;
   }
 
   state(): Deployment | null {
     if (!this.stored) return null;
-    const { project, cluster, createdAt, publicKey, servers, backup, runs } = this.stored;
+    const { project, cluster, createdAt, publicKey, servers, backup, witness, runs } = this.stored;
     const shown = ({ hostKey, ...s }: StoredServer) => ({
       ...s,
       fingerprint: hostKey && fingerprintOf(hostKey),
@@ -246,6 +272,7 @@ export class Deployments {
       open: this.agent !== null,
       servers: servers.map(shown),
       backup: backup ? shown(backup) : null,
+      witness: witness ? { ...shown(witness), prepared: witness.prepared === true } : null,
     };
   }
 
@@ -280,6 +307,7 @@ export class Deployments {
       sealed,
       servers: planned.servers,
       backup: planned.backup,
+      witness: planned.witness,
       runs: [],
     };
     this.save();
@@ -347,6 +375,67 @@ export class Deployments {
     }
   }
 
+  /**
+   * The block that prepares the QDevice witness: it lets the first server in, so it needs that
+   * server's key, which only the first server can show.
+   */
+  async witnessBlock(): Promise<string> {
+    const { servers, cluster, witness } = this.current;
+    const first = servers[0]!;
+    if (!witness || !cluster) throw new ServiceError('notFound');
+    if (!this.agent) throw new ServiceError('closed');
+    if (!first.hostKey) throw new ServiceError('input');
+    if (this.running.has(first.index)) throw new ServiceError('busy');
+    let key = '';
+    const signal = AbortSignal.timeout(30_000);
+    const r = await this.step(first, `show-key ${first.hostname}`, '', signal, (c) => {
+      key += c.toString('utf8');
+    });
+    if (r.code !== 0 || !SERVER_KEY.test(key.trim())) throw new ServiceError('noAnswer');
+    return witnessScript(key.trim(), cluster);
+  }
+
+  /** Runs the witness's block with its root password, used once and kept nowhere. */
+  async prepareWitness(password: string): Promise<{ ok: boolean; output: string }> {
+    const witness = this.current.witness;
+    if (!witness?.hostKey || password === '' || password.length > 1024)
+      throw new ServiceError('input');
+    if (this.installing.has(QDEVICE_SERVER)) throw new ServiceError('busy');
+    this.installing.add(QDEVICE_SERVER);
+    try {
+      const block = await this.witnessBlock();
+      const { host, port } = splitAddress(this.reach(witness.address))!;
+      const target = {
+        id: witness.hostname,
+        host,
+        port,
+        hostKey: witness.hostKey,
+        user: this.user,
+      };
+      const r = await runWithPassword(
+        this.dir,
+        target,
+        password,
+        block,
+        AbortSignal.timeout(600_000),
+      );
+      if (r.failure?.kind === 'denied') throw new ServiceError('password');
+      if (r.code === 0) this.witnessReady();
+      this.log(`Deployment: QDevice witness ${r.code === 0 ? 'prepared' : 'not prepared'}`);
+      return { ok: r.code === 0, output: r.output };
+    } finally {
+      this.installing.delete(QDEVICE_SERVER);
+    }
+  }
+
+  /** The witness was prepared by hand; the cluster script tells if it was not. */
+  witnessReady() {
+    const witness = this.current.witness;
+    if (!witness?.hostKey) throw new ServiceError('input');
+    witness.prepared = true;
+    this.save();
+  }
+
   /** What the block and the bound script of a server are made for. */
   private target(server: StoredServer): DeployTarget {
     const { publicKey, cluster, servers } = this.current;
@@ -373,7 +462,12 @@ export class Deployments {
       return renderPbsScript(config, network, locale)!.code;
     }
     if (step === 'read') return COLLECTOR_SCRIPT;
-    if (step === 'cluster') return renderClusterScript(config, network, servers, locale).code;
+    if (step === 'cluster') {
+      // The QDevice from the app: the host key confirmed on the page, once it takes the key.
+      const w = this.current.witness;
+      const pinned = w?.prepared && w.hostKey && planned.witness?.address === w.address;
+      return renderClusterScript(config, network, servers, locale, pinned ? w.hostKey! : '').code;
+    }
     const node = allNodes(config).find((n) => n.index === index)!;
     if (step === 'join')
       return renderJoinScript(config, network, node, this.current.servers[0]!.hostKey!, locale);
@@ -390,7 +484,8 @@ export class Deployments {
     const stored = this.current;
     const first = stored.servers[0]!;
     if (!known || (known === 'cluster' && index !== first.index)) throw new ServiceError('input');
-    // The backup server only has its check and its script.
+    // The witness has no key of the deployment; the backup server only its check and script.
+    if (index === QDEVICE_SERVER) throw new ServiceError('input');
     const backup = index === BACKUP_SERVER;
     if (backup ? known !== 'check' && known !== 'backup' : known === 'backup')
       throw new ServiceError('input');

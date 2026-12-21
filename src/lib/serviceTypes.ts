@@ -56,6 +56,8 @@ export type RefusedCode = 'pve' | 'host' | 'guests' | 'cluster' | 'pbs' | 'datas
 
 /** The number of the backup server in a deployment; the planned servers count from 1. */
 export const BACKUP_SERVER = 0;
+/** The number of the QDevice witness, which has no key of the deployment. */
+export const QDEVICE_SERVER = -1;
 
 /** What a running script wants to know. */
 export interface DeployQuestion {
@@ -116,6 +118,11 @@ export interface Deployment {
   servers: DeployServer[];
   /** The Proxmox Backup Server, when the plan has one of its own with an address. */
   backup?: DeployServer | null;
+  /**
+   * The QDevice witness, when the plan has one with an address. `prepared`: it takes the first
+   * server's key, so the cluster script sets it up without a password.
+   */
+  witness?: (DeployServer & { prepared: boolean }) | null;
   /** Newest first. */
   runs: DeployRun[];
 }
@@ -179,7 +186,10 @@ export interface ServerProgress {
   /** Its turn now. */
   next: boolean;
   /** What it waits for when it is not its turn: every server set up, the cluster, a join. */
-  waits: null | { for: 'setup' | 'create' | 'join' | 'members' | 'backup'; host: string };
+  waits: null | {
+    for: 'setup' | 'create' | 'join' | 'members' | 'backup' | 'qdevice';
+    host: string;
+  };
 }
 
 /** Has the script nothing left to do? Its last run (after `after`) says so, or ran it all. */
@@ -194,7 +204,13 @@ function scriptDone(runs: DeployRun[], server: number, step: DeployStep, after =
  * first server creates the cluster, the others join one after the other, and the first one sets
  * up storage and services. A single server goes from its setup straight to its storage.
  */
-export function deployProgress({ runs, servers, cluster, backup }: Deployment): ServerProgress[] {
+export function deployProgress({
+  runs,
+  servers,
+  cluster,
+  backup,
+  witness,
+}: Deployment): ServerProgress[] {
   // The storage step connects the backup server, with the token its script made.
   const backupLeft = backup && !scriptDone(runs, BACKUP_SERVER, 'backup') ? backup.hostname : '';
   const first = servers[0]!;
@@ -223,6 +239,8 @@ export function deployProgress({ runs, servers, cluster, backup }: Deployment): 
       if (scriptDone(runs, s.index, 'cluster', cluster ? after : 0)) return done('done', false);
       if (notJoined < 0 && backupLeft)
         return done('services', false, { for: 'backup', host: backupLeft });
+      if (notJoined < 0 && witness && !witness.prepared)
+        return done('services', false, { for: 'qdevice', host: witness.address });
       return done('services', notJoined < 0, {
         for: 'members',
         host: servers[notJoined]?.hostname ?? '',

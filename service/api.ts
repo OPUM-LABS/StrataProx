@@ -70,6 +70,13 @@ async function deployApi(
       return json(200, {});
     case 'install':
       return json(200, await d.install(server, textIn(given, 'password')));
+    case 'witness/block':
+      return json(200, { block: await d.witnessBlock() });
+    case 'witness/prepare':
+      return json(200, await d.prepareWitness(textIn(given, 'password')));
+    case 'witness/ready':
+      d.witnessReady();
+      return json(200, {});
     case 'run':
       void d.run(
         server,

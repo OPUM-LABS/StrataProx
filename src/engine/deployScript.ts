@@ -13,6 +13,9 @@
  *
  * For tests, STRATAPROX_ROOT moves every path.
  */
+import { derive } from '../model/derive.ts';
+import { deviceName } from '../model/naming.ts';
+import type { ProjectConfig } from '../model/schema.ts';
 
 export const DEPLOY_FILENAME = 'strataprox-deploy.sh';
 const DIR = '/usr/local/lib/strataprox-deploy';
@@ -344,6 +347,49 @@ fi
 echo
 echo "StrataProx can set up $(hostname -s) now. Compare this fingerprint in the app:"
 echo "  $(ssh-keygen -lf "$ROOT/etc/ssh/ssh_host_ed25519_key.pub" | cut -d' ' -f2)"
+`;
+}
+
+/** The QDevice witness of a deployment from the app: when the plan has one with an address. */
+export function deployableWitness(
+  config: ProjectConfig,
+): { hostname: string; address: string } | null {
+  const address = config.cluster.qdeviceAddress;
+  if (!derive(config).hasQDevice || !address) return null;
+  return { hostname: deviceName(config, 'qdevice') ?? 'qdevice', address };
+}
+
+/** The key of the first server, which the QDevice witness lets in for `pvecm qdevice setup`. */
+export const SERVER_KEY = /^ssh-(rsa|ed25519) [A-Za-z0-9+/=]{60,1000}$/;
+
+/**
+ * Prepares the QDevice witness, by hand or with its root password from the app: installs
+ * corosync-qnetd and lets the first server in, as `pvecm qdevice setup` asks for it. It changes
+ * nothing else; the cluster script then sets up the QDevice without a password.
+ */
+export function witnessScript(firstKey: string, cluster: string): string {
+  if (!SERVER_KEY.test(firstKey)) throw new Error('Not a server key');
+  if (!SAFE.test(cluster)) throw new Error('Not a valid name');
+  return `#!/bin/bash
+# StrataProx: makes this server the QDevice witness of the cluster ${cluster}.
+# It installs corosync-qnetd and lets the cluster's first server in with its key.
+set -euo pipefail
+ROOT=\${STRATAPROX_ROOT:-}
+KEY='${firstKey}'
+KEYS=$ROOT/root/.ssh/authorized_keys
+[ "$(id -u)" = 0 ] || [ -n "$ROOT" ] || { echo "Run this as root." >&2; exit 1; }
+command -v apt-get >/dev/null 2>&1 || { echo "The witness needs Debian or a system based on it." >&2; exit 4; }
+if ! dpkg -s corosync-qnetd >/dev/null 2>&1; then
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y corosync-qnetd
+fi
+install -d -m 0700 "$ROOT/root/.ssh"
+if ! grep -qF "$KEY" "$KEYS" 2>/dev/null; then
+  # A last line without its end would swallow the key.
+  if [ -s "$KEYS" ] && [ -n "$(tail -c 1 "$KEYS")" ]; then echo >> "$KEYS"; fi
+  printf '%s strataprox-qdevice\n' "$KEY" >> "$KEYS"
+fi
+echo "$(hostname -s) is ready to be the QDevice of ${cluster}."
 `;
 }
 

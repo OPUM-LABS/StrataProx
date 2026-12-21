@@ -7,13 +7,14 @@ import { sq } from '../src/engine/setupScript.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Deployments, questionIn } from '../service/deploy.ts';
 import { newSshKey, seal, unseal } from '../service/seal.ts';
-import { DEPLOY_FILENAME, deployScript } from '../src/engine/deployScript.ts';
+import { DEPLOY_FILENAME, deployScript, witnessScript } from '../src/engine/deployScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
 import { readerScript } from '../src/engine/readerScript.ts';
 import { renderSetupScript } from '../src/engine/setupScript.ts';
 import {
   BACKUP_SERVER,
+  QDEVICE_SERVER,
   backupProgress,
   deployProgress,
   isMember,
@@ -1065,5 +1066,110 @@ esac >> "$S"`,
     expect(await d.end(false)).toEqual([]);
     expect(existsSync(join(ssh.root, DIR))).toBe(false);
     expect(log).toContain('Deployment ended, its key is deleted');
+  });
+});
+
+describe('the block for the QDevice witness', () => {
+  const key = `ssh-rsa ${'B'.repeat(80)}`;
+  it('installs corosync-qnetd and lets the first server in, once', () => {
+    const root = mkdtempSync('/tmp/spx-');
+    const bin = join(root, 'bin');
+    const stubs = new SshServer(join(root, 'unused'), 1);
+    stubs.stub(bin, 'hostname', 'echo witness');
+    stubs.stub(bin, 'dpkg', `[ -e ${sq(join(root, 'qnetd'))} ]`);
+    stubs.stub(
+      bin,
+      'apt-get',
+      `echo "$*" >> ${sq(join(root, 'apt'))}; touch ${sq(join(root, 'qnetd'))}`,
+    );
+    mkdirSync(join(root, 'root/.ssh'), { recursive: true });
+    writeFileSync(join(root, KEYS), OTHER);
+    const run = () =>
+      spawnSync('bash', [], {
+        input: witnessScript(key, 'lab'),
+        encoding: 'utf8',
+        env: { ...process.env, PATH: `${bin}:/usr/bin:/bin`, STRATAPROX_ROOT: root },
+      });
+    for (let i = 0; i < 2; i++) {
+      const r = run();
+      expect(`${r.status} ${r.stderr}`).toBe('0 ');
+      expect(r.stdout).toContain('witness is ready to be the QDevice of lab.');
+    }
+    expect(readFileSync(join(root, 'apt'), 'utf8')).toBe('update\ninstall -y corosync-qnetd\n');
+    expect(readFileSync(join(root, KEYS), 'utf8')).toBe(`${OTHER}\n${key} strataprox-qdevice\n`);
+    rmSync(root, { recursive: true, force: true });
+    expect(() => witnessScript('ssh-rsa x; rm -rf /', 'lab')).toThrow();
+    expect(() => witnessScript(key, "lab'; id")).toThrow();
+  });
+});
+
+/** The QDevice from the app: the first server and the witness are one SSH server here. */
+describe.skipIf(!SSHD)('preparing the QDevice witness over SSH', { timeout: 60_000 }, () => {
+  const dir = mkdtempSync('/tmp/spx-');
+  const ssh = new SshServer(join(dir, 'server'), PORT + 2);
+  const data = join(dir, 'data');
+  const project = createDefaultProject();
+  project.config.cluster.nodeCount = 2;
+  project.config.cluster.qdevice = 'available';
+  project.config.cluster.qdeviceAddress = '192.0.2.60';
+  const host = allNodes(project.config)[0]!.hostname;
+  const text = serializeProject(project);
+  const d = new Deployments(data, () => undefined, {
+    user: userInfo().username,
+    reach: () => `127.0.0.1:${PORT + 2}`,
+  });
+  const bin = join(dir, 'bin');
+  const env = () => ({
+    ...process.env,
+    STRATAPROX_ROOT: ssh.root,
+    PATH: `${bin}:${process.env.PATH}`,
+  });
+
+  beforeAll(async () => {
+    mkdirSync(join(ssh.root, 'root/.ssh'), { recursive: true });
+    mkdirSync(join(ssh.root, 'etc/pve/nodes', host), { recursive: true });
+    ssh.stub(bin, 'hostname', `echo ${host}`);
+    ssh.stub(bin, 'flock', 'exit 0');
+    ssh.stub(bin, 'zpool', 'echo rpool');
+    ssh.stub(bin, 'vgs', 'echo "  pve"');
+    await ssh.start({ STRATAPROX_ROOT: ssh.root, PATH: `${bin}:${process.env.PATH}` });
+  });
+  afterAll(async () => {
+    d.close();
+    await ssh.stop();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('gives the witness the first server key, and the cluster script its host key', async () => {
+    await d.create(text, PASS);
+    const state = d.state()!;
+    expect(state.witness).toMatchObject({ index: QDEVICE_SERVER, address: '192.0.2.60' });
+    const block = deployScript({
+      publicKey: state.publicKey,
+      cluster: state.cluster,
+      hosts: state.servers.map((s) => s.hostname),
+    });
+    expect(spawnSync('bash', [], { env: env(), input: block, encoding: 'utf8' }).status).toBe(0);
+    writeFileSync(
+      join(ssh.root, KEYS),
+      ssh.file(KEYS).replaceAll(`command="/${DIR}`, `command="${ssh.root}/${DIR}`),
+    );
+    const found = await d.scan(1);
+    d.connect(1, found.hostKey);
+    d.connect(QDEVICE_SERVER, (await d.scan(QDEVICE_SERVER)).hostKey);
+    expect(() => d.run(QDEVICE_SERVER, 'check', text, 'en')).toThrow();
+
+    const cluster = () =>
+      (d as unknown as { script: (...a: unknown[]) => string }).script('cluster', 1, text, 'en');
+    expect(cluster()).not.toContain(found.hostKey);
+    const witness = await d.witnessBlock();
+    const firstKey = readFileSync(join(ssh.root, 'root/.ssh/id_rsa.pub'), 'utf8')
+      .split(' ')
+      .slice(0, 2)
+      .join(' ');
+    expect(witness).toContain(`KEY='${firstKey}'`);
+    d.witnessReady();
+    expect(d.state()!.witness).toMatchObject({ prepared: true });
+    expect(cluster()).toContain(`WITNESS_KEY='${found.hostKey}'`);
   });
 });

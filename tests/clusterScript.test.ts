@@ -450,6 +450,32 @@ describe('cluster script: joins, storage, backup and security', SCRIPT_TEST, () 
     expect(box.log().some((l) => l.includes('qdevice'))).toBe(false);
   });
 
+  it('from the app, sets up the QDevice with the confirmed host key and no password', () => {
+    const config = sample('homelab-2-node');
+    config.cluster.qdeviceAddress = '10.10.10.5';
+    const key = `ssh-ed25519 ${'A'.repeat(68)}`;
+    const withKey = renderClusterScript(config, planNetwork(config), threeRead(), 'en', key).code;
+    expect(script(config)).not.toContain(key);
+    box = clusterSandbox(withKey);
+    box.down('10.10.10.5');
+    const r = box.run(['--apply'], YES);
+    expect(r.out).toContain('! The witness 10.10.10.5 does not take the key of this server yet.');
+    expect(r.out).toContain('QDevice: prepare the witness on the page');
+    expect(box.log().some((l) => l.includes('qdevice'))).toBe(false);
+    box.down();
+    box.run(['--apply'], YES);
+    expect(box.file('root/.ssh/known_hosts')).toBe(`10.10.10.5 ${key}\n`);
+    const log = box.log();
+    expect(log.some((l) => l.includes('apt-get install -y corosync-qnetd'))).toBe(true);
+    expect(log.filter((l) => l.includes('pvecm qdevice'))).toEqual([
+      'pve1: pvecm qdevice setup 10.10.10.5',
+    ]);
+    // Without a terminal: no ssh -t, nothing that asks for a password.
+    expect(withKey).not.toMatch(/ssh -t .*root@\$WITNESS/);
+    box.run(['--apply'], YES);
+    expect(box.log().filter((l) => l.includes('pvecm qdevice'))).toHaveLength(1);
+  });
+
   it('adds the NAS share with the answers given', () => {
     box = clusterSandbox(script(sample('nas-3-node')));
     const answers = YES.slice(0, 4) + '10.10.10.5\n' + 'y\n'.repeat(3);

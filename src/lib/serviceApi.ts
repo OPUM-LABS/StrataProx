@@ -60,6 +60,17 @@ export const installDeployBlock = async (server: number, password: string) =>
     ok: boolean;
     output: string;
   };
+/** The block that prepares the QDevice witness, with the first server's key in it. */
+export const witnessBlock = async () =>
+  ((await (await ask('deploy/witness/block', {})).json()) as { block: string }).block;
+/** Runs that block with the witness's root password, which the service keeps nowhere. */
+export const prepareWitness = async (password: string) =>
+  (await (await ask('deploy/witness/prepare', { password })).json()) as {
+    ok: boolean;
+    output: string;
+  };
+/** The block was run on the witness by hand. */
+export const witnessReady = () => ask('deploy/witness/ready', {});
 export const runStep = (
   server: number,
   step: DeployStep,

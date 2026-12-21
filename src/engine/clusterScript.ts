@@ -160,6 +160,11 @@ export function renderClusterScript(
   plan: NetworkPlan,
   servers: Record<string, ServerFacts> = {},
   locale: Locale = 'en',
+  /**
+   * From the app (PLAN.md v2.0 item 5): the host key of the QDevice witness, confirmed on the
+   * page, once the witness takes the first server's key. Then the QDevice needs no password.
+   */
+  witnessKey = '',
 ): SetupScript {
   const isCluster = config.cluster.deployment === 'cluster';
   const ceph = hasCeph(config);
@@ -472,16 +477,42 @@ export function renderClusterScript(
           : [
               `  if [ -n "\${STRATAPROX_ASK:-}" ]; then WITNESS=''; elif [ "$APPLY" -eq 1 ]; then ask ${sq(t.ask.witness)}; WITNESS="$ANSWER"; else WITNESS='<QDEVICE-IP>'; fi`,
             ]),
-        '  # Its root password can only be typed in a terminal, not in the app.',
-        `  if [ "$APPLY" -eq 1 ] && { [ -n "\${STRATAPROX_ASK:-}" ] || ! is_host "$WITNESS" || ! confirm ${sq(m.askQdevice)} "$WITNESS"; }; then`,
-        `    LATER+=(${sq(t.later.qdevice)})`,
-        '  else',
-        `    run "$FIRST" ssh -t -o StrictHostKeyChecking=accept-new "root@$WITNESS" 'apt-get update && apt-get install -y corosync-qnetd'`,
-        '    for n in "${NODES[@]}"; do',
-        '      on "$n" dpkg -s corosync-qdevice >/dev/null 2>&1 || run "$n" apt-get install -y corosync-qdevice',
-        '    done',
-        `    run "$FIRST" ${qdeviceSetupCommand(config, '"$WITNESS"')}`,
-        '  fi',
+        ...(witnessKey && known
+          ? [
+              "  # The app has given the witness this server's key; its host key is the one confirmed there.",
+              `  WITNESS_KEY=${sq(witnessKey)}`,
+              '  KNOWN="${STRATAPROX_ROOT:-}/root/.ssh/known_hosts"',
+              '  PINNED="$(mktemp)"',
+              '  echo "$WITNESS $WITNESS_KEY" >"$PINNED"',
+              '  if ! ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$PINNED" "root@$WITNESS" true </dev/null >/dev/null 2>&1; then',
+              `    ${msg(m.qdeviceNoKey, '"$WITNESS"')}`,
+              `    LATER+=(${sq(t.later.qdeviceApp)})`,
+              `  elif [ "$APPLY" -eq 1 ] && ! confirm ${sq(m.askQdeviceApp)} "$WITNESS"; then`,
+              `    LATER+=(${sq(t.later.qdeviceApp)})`,
+              '  else',
+              '    if ! grep -qF "$WITNESS $WITNESS_KEY" "$KNOWN" 2>/dev/null; then',
+              `      run "$FIRST" bash -c 'mkdir -p "\${2%/*}" && echo "$1" >>"$2"' _ "$WITNESS $WITNESS_KEY" "$KNOWN"`,
+              '    fi',
+              `    run "$FIRST" ssh -o BatchMode=yes "root@$WITNESS" 'dpkg -s corosync-qnetd >/dev/null 2>&1 || { apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y corosync-qnetd; }'`,
+              '    for n in "${NODES[@]}"; do',
+              '      on "$n" dpkg -s corosync-qdevice >/dev/null 2>&1 || run "$n" apt-get install -y corosync-qdevice',
+              '    done',
+              `    run "$FIRST" ${qdeviceSetupCommand(config, '"$WITNESS"')}`,
+              '  fi',
+              '  rm -f "$PINNED"',
+            ]
+          : [
+              '  # Its root password can only be typed in a terminal, not in the app.',
+              `  if [ "$APPLY" -eq 1 ] && { [ -n "\${STRATAPROX_ASK:-}" ] || ! is_host "$WITNESS" || ! confirm ${sq(m.askQdevice)} "$WITNESS"; }; then`,
+              `    LATER+=(${sq(t.later.qdevice)})`,
+              '  else',
+              `    run "$FIRST" ssh -t -o StrictHostKeyChecking=accept-new "root@$WITNESS" 'apt-get update && apt-get install -y corosync-qnetd'`,
+              '    for n in "${NODES[@]}"; do',
+              '      on "$n" dpkg -s corosync-qdevice >/dev/null 2>&1 || run "$n" apt-get install -y corosync-qdevice',
+              '    done',
+              `    run "$FIRST" ${qdeviceSetupCommand(config, '"$WITNESS"')}`,
+              '  fi',
+            ]),
         'fi',
       );
     }

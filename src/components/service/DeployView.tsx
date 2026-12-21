@@ -1,7 +1,7 @@
 import { Play, Plug, Square } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PBS_SECRET_TAG } from '../../engine/clusterScript.ts';
-import { DEPLOY_FILENAME, deployScript } from '../../engine/deployScript.ts';
+import { DEPLOY_FILENAME, deployableWitness, deployScript } from '../../engine/deployScript.ts';
 import { deployableBackup } from '../../engine/pbsScript.ts';
 import { allNodes, roleIp } from '../../engine/networkRenderer.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -14,18 +14,22 @@ import {
   endDeployment,
   installDeployBlock,
   openDeployment,
+  prepareWitness,
   runOutput,
   runStep,
   scanDeployServer,
   ServiceFailure,
   startDeployment,
   stopStep,
+  witnessBlock,
+  witnessReady,
 } from '../../lib/serviceApi.ts';
 import {
   backupProgress,
   deployProgress,
   letsIn,
   mayApply,
+  QDEVICE_SERVER,
   toRead,
   type DeployQuestion,
   type Deployment,
@@ -142,6 +146,7 @@ function Start({ act }: { act: Act }) {
   const [working, setWorking] = useState(false);
   const different = repeat !== '' && repeat !== passphrase;
   const backup = deployableBackup(config);
+  const witness = deployableWitness(config);
   if (config.meta.running) return <Banner tone="warning" title={t.running} />;
   return (
     <FormSection id="deploy-start" title={t.start.title} description={t.start.text}>
@@ -159,6 +164,14 @@ function Start({ act }: { act: Act }) {
               {backup.address}{' '}
               <span className="font-sans text-slate-600 dark:text-slate-400">
                 ({t.servers.backupServer})
+              </span>
+            </li>
+          )}
+          {witness && (
+            <li>
+              {witness.hostname} · {witness.address}{' '}
+              <span className="font-sans text-slate-600 dark:text-slate-400">
+                ({t.witness.label})
               </span>
             </li>
           )}
@@ -243,7 +256,9 @@ function Started({
   );
   const backupStage = backup && backupProgress(backup, state.runs);
   const allDone =
-    progress.every((p) => p.stage === 'done') && (!backupStage || backupStage.stage === 'done');
+    progress.every((p) => p.stage === 'done') &&
+    (!backupStage || backupStage.stage === 'done') &&
+    (!state.witness || state.witness.prepared);
   return (
     <>
       {other && <Banner tone="warning" title={t.other(state.project)} />}
@@ -282,6 +297,7 @@ function Started({
             ))}
           </ol>
           {backup && <p className="mt-2">{t.order.backupStep}</p>}
+          {state.witness && <p className="mt-2">{t.order.witnessStep}</p>}
           <p className="mt-2">{t.order.hint}</p>
           {pbs && !backup && <p className="mt-2">{t.order.backup}</p>}
         </details>
@@ -313,6 +329,16 @@ function Started({
             problems={[]}
             open={state.open}
             runs={state.runs.filter((r) => r.server === backup.index)}
+            act={act}
+          />
+        )}
+        {state.witness && (
+          <WitnessCard
+            witness={state.witness}
+            open={state.open}
+            firstConnected={letsIn(state.servers[0]!, state.runs)}
+            next={progress[0]?.waits?.for === 'qdevice'}
+            dim={anyNext && progress[0]?.waits?.for !== 'qdevice'}
             act={act}
           />
         )}
@@ -603,6 +629,132 @@ function ServerCard({
         </div>
       )}
       {shown && <Run key={shown.n} run={shown} />}
+    </article>
+  );
+}
+
+/**
+ * The QDevice witness: it gets no key of the deployment. Once its host key is confirmed, it is
+ * prepared with its root password or a block by hand, so that it lets the first server in; the
+ * cluster script then sets up the QDevice without a password.
+ */
+function WitnessCard({
+  witness: w,
+  open,
+  firstConnected,
+  next,
+  dim,
+  act,
+}: {
+  witness: DeployServer & { prepared: boolean };
+  open: boolean;
+  /** The block needs the first server's key, which only that server shows. */
+  firstConnected: boolean;
+  /** The storage step waits for it. */
+  next: boolean;
+  /** Another server's turn. */
+  dim: boolean;
+  act: Act;
+}) {
+  const t = useT().service.deploy;
+  const reading = useT().service.reading;
+  const [found, setFound] = useState<{ hostKey: string; fingerprint: string } | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [block, setBlock] = useState<string | null>(null);
+  const status = !w.fingerprint
+    ? t.order.next.connect
+    : w.prepared
+      ? t.witness.ready
+      : firstConnected
+        ? t.witness.next
+        : t.witness.waits;
+  const scan = () => {
+    setScanning(true);
+    void act(async () => {
+      const now = await scanDeployServer(QDEVICE_SERVER);
+      if (now.fingerprint !== w.fingerprint) setFound(now);
+    }).finally(() => setScanning(false));
+  };
+  return (
+    <article
+      className={`flex flex-col gap-3 rounded-lg border p-4 ${next ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !w.prepared ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <p className="text-xs font-medium">{t.witness.label}</p>
+          <h3 className="font-mono text-sm font-semibold">
+            {w.hostname} · {w.address}
+          </h3>
+          <p className="text-xs break-all text-slate-600 dark:text-slate-400">
+            {w.fingerprint ? t.witness.confirmed(w.fingerprint) : t.servers.notConnected}
+          </p>
+          <p
+            className={`mt-1 text-sm ${next ? 'font-medium text-accent-700 dark:text-accent-400' : muted}`}
+          >
+            {status}
+          </p>
+        </div>
+        <Button
+          variant={!w.fingerprint ? 'primary' : undefined}
+          busy={scanning}
+          disabled={!open || scanning || found !== null}
+          icon={<Plug className="h-4 w-4" aria-hidden />}
+          onClick={scan}
+        >
+          {scanning ? reading.checking : w.fingerprint ? t.servers.again : t.servers.connect}
+        </Button>
+      </div>
+      {found && (
+        <div aria-live="polite" className="flex flex-col gap-2">
+          <p className="text-sm">{t.servers.fingerprint.text}</p>
+          <p className="font-mono text-sm break-all">{found.fingerprint}</p>
+          <p className="text-sm">{t.witness.where}</p>
+          <Commands text="ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub" />
+          <p className={muted}>{t.servers.fingerprint.trust}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="primary"
+              onClick={() =>
+                void act(async () => {
+                  await connectDeployServer(QDEVICE_SERVER, found.hostKey);
+                  setFound(null);
+                })
+              }
+            >
+              {t.servers.fingerprint.same}
+            </Button>
+            <Button onClick={() => setFound(null)}>{reading.cancel}</Button>
+          </div>
+        </div>
+      )}
+      {w.fingerprint && !w.prepared && found === null && firstConnected && (
+        <>
+          <p className="text-sm">{t.witness.text}</p>
+          <div className="flex flex-col gap-2">
+            {block === null ? (
+              <div>
+                <Button
+                  disabled={!open}
+                  onClick={() => void act(async () => setBlock(await witnessBlock()))}
+                >
+                  {t.witness.showBlock}
+                </Button>
+              </div>
+            ) : (
+              <>
+                <CodeBlock title={t.witness.block} code={block} filename="strataprox-witness.sh" />
+                <div>
+                  <Button disabled={!open} onClick={() => void act(witnessReady)}>
+                    {t.witness.done}
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+          <PasswordInstall open={open} onRun={prepareWitness} act={act} />
+          <p className={muted}>{t.witness.rootLogin}</p>
+        </>
+      )}
     </article>
   );
 }

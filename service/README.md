@@ -97,7 +97,8 @@ in the IP plan, is set up there too; one that is a VM of the cluster still runs 
    cluster's token and hands its secret to the service, which gives it to the storage step of the
    cluster script. The secret is kept in memory only, until that step has used it, and is never
    shown or written to the output.
-6. “End the deployment” removes the key from the servers and deletes it.
+6. The QDevice witness, before the storage: confirm its fingerprint, then run its block there.
+7. “End the deployment” removes the key from the servers and deletes it.
 
 - The script bound to the key checks before every step that the server has no guests, is in no other
   cluster and has its planned name. It runs what the service sends as root. On the backup server it
@@ -111,7 +112,9 @@ in the IP plan, is set up there too; one that is a VM of the cluster still runs 
   server typed in. A disk that holds data is never used.
 - Passwords asked for by a script are not written to the output.
 - Joining needs no password: the first server gets the key of the joining one, which trusts only
-  the host key confirmed on the page. A QDevice is still set up by hand.
+  the host key confirmed on the page. The same holds for the QDevice: its witness gets no key of the
+  deployment, only corosync-qnetd and the first server's key, by a block run there by hand or with
+  its root password, used once. The cluster script then trusts only the witness's confirmed host key.
 - So whoever controls the service while the key is unlocked controls the new servers. “Lock the key”
   or a restart of the service makes the passphrase necessary again.
 - The output of the last 50 runs is kept in the data folder until the deployment ends.

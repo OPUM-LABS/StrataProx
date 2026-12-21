@@ -108,6 +108,7 @@ esac`,
   stub(
     'ssh',
     `t="\${@: -2:1}"; t=\${t#root@}; host=pve\${t: -1}
+grep -qx "$t" "$S/down" 2>/dev/null && exit 255
 STRATAPROX_FAKE_HOST=$host exec bash -c "\${@: -1}"`,
   );
   stub('sleep', '');
