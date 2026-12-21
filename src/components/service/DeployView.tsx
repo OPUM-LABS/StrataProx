@@ -1,5 +1,5 @@
 import { Play, Plug, Square } from 'lucide-react';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PBS_SECRET_TAG } from '../../engine/clusterScript.ts';
 import { DEPLOY_FILENAME, deployableWitness, deployScript } from '../../engine/deployScript.ts';
 import { deployableBackup } from '../../engine/pbsScript.ts';
@@ -10,7 +10,6 @@ import {
   answerQuestion,
   closeDeployment,
   connectDeployServer,
-  deployment,
   endDeployment,
   installDeployBlock,
   openDeployment,
@@ -59,7 +58,7 @@ import { AutoInstallSection } from './AutoInstallSection.tsx';
 import { DeployGuide, Track } from './DeployGuide.tsx';
 import { useInstallState } from './useInstallState.ts';
 import { ScriptSummary } from './ScriptSummary.tsx';
-import { useDeployReads } from './useDeployReads.ts';
+import type { DeploymentLink } from './useDeployment.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
@@ -71,7 +70,7 @@ const POLL_MS = 1000;
 const muted = 'text-sm text-slate-600 dark:text-slate-400';
 const bad = 'text-sm break-words text-red-700 dark:text-red-400';
 
-type Act = (work: () => Promise<unknown>) => Promise<void>;
+type Act = DeploymentLink['act'];
 
 const projectNow = () => serializeProject(pickProjectData(projectStore.getState()));
 const NO_MACHINES: InstallMachine[] = [];
@@ -84,50 +83,24 @@ const sent = async () => {
  * Sets up new servers over SSH (PLAN.md v2.0 item 5), in the deployment plan when it is set
  * to “from the app”: connecting, dry runs, then the scripts.
  */
-export function DeployView({ onCheck }: { onCheck: () => void }) {
-  // Each project has its own deployment: another project starts afresh.
-  const { activeId } = useLibraryIndex();
-  return <Deploying key={activeId} onCheck={onCheck} />;
-}
-
-function Deploying({ onCheck }: { onCheck: () => void }) {
-  const t = useT().service;
-  const [state, setState] = useState<Deployment | null | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
-  const failures = t.failures;
-
-  const refresh = useCallback(async () => setState(await deployment()), []);
-  const fail = useCallback(
-    (e: unknown) => setError(failures[e instanceof ServiceFailure ? e.code : 'offline']),
-    [failures],
-  );
-  const act = useCallback<Act>(
-    async (work) => {
-      try {
-        await work();
-        setError(null);
-        await refresh();
-      } catch (e) {
-        fail(e);
-      }
-    },
-    [fail, refresh],
-  );
-  useEffect(() => {
-    deployment().then(setState, fail);
-  }, [fail]);
-  const busy = state?.runs.some((r) => !r.end) ?? false;
-  useEffect(() => {
-    if (!busy) return;
-    const timer = window.setInterval(() => void refresh().catch(() => undefined), POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [busy, refresh]);
-
+export function DeployView({
+  link,
+  problems,
+  onCheck,
+}: {
+  link: DeploymentLink;
+  /** Per server, what went wrong when its last read was put into the plan. */
+  problems: Record<number, CheckLine[]>;
+  onCheck: () => void;
+}) {
+  const { state, act, busy, error } = link;
   return (
     <>
-      {error && <Banner tone="error" title={error} onDismiss={() => setError(null)} />}
+      {error && <Banner tone="error" title={error} onDismiss={link.dismiss} />}
       {state === null && <Start act={act} />}
-      {state && <Started state={state} act={act} busy={busy} onCheck={onCheck} />}
+      {state && (
+        <Started state={state} act={act} busy={busy} problems={problems} onCheck={onCheck} />
+      )}
     </>
   );
 }
@@ -280,17 +253,18 @@ function Started({
   state,
   act,
   busy,
+  problems,
   onCheck,
 }: {
   state: Deployment;
   act: Act;
   busy: boolean;
+  problems: Record<number, CheckLine[]>;
   onCheck: () => void;
 }) {
   const t = useT().service.deploy;
   const { closed } = useT().service.failures;
   const pbs = useProject((s) => s.config.backup.solution.startsWith('pbs'));
-  const problems = useDeployReads(state, act, true);
   const install = useInstallState();
   const { checked } = install;
   const machines = install.state?.machines ?? NO_MACHINES;
@@ -322,6 +296,22 @@ function Started({
     if (seen.current !== null && seen.current !== news) void act(async () => undefined);
     seen.current = news;
   }, [news, checked, act]);
+  // Installed anew since it was read: what the plan knows of that server is of before.
+  const facts = useProject((s) => s.servers);
+  const forgetSetup = useProject((s) => s.forgetSetup);
+  useEffect(() => {
+    for (const m of machines) {
+      if (!m.assigned || !m.reported) continue;
+      const { server } = m.assigned;
+      const since = Date.parse(m.reported.at);
+      const known = facts[String(server)]?.collectedAt;
+      // The server's own clock may be behind, so a read by StrataProx since then counts as well.
+      const readSince = state.runs.some(
+        (r) => r.server === server && r.step === 'read' && Date.parse(r.at) >= since,
+      );
+      if (known && Date.parse(known) < since && !readSince) forgetSetup(server);
+    }
+  }, [machines, facts, state.runs, forgetSetup]);
   const usable = (index: number) => path === 'have' || guide.installed.has(index);
   const progress = deployProgress(state).map((p, i) =>
     usable(state.servers[i]!.index) ? p : { ...p, next: false },

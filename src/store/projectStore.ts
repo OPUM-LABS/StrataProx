@@ -101,6 +101,10 @@ export interface ProjectState extends ProjectData {
   confirmCheck: (ruleId: string) => void;
 
   setChecklistStep: (stepId: string, done: boolean) => void;
+  /** Ticks steps shown to be done; one that was unticked by hand stays so. */
+  tickSteps: (stepIds: string[]) => void;
+  /** The server was installed anew: its facts and the ticks of its steps are of before. */
+  forgetSetup: (node: number) => void;
   resetChecklist: () => void;
 
   /** Starts a change: the project as it is becomes `change.before`, the project the target. */
@@ -421,6 +425,30 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
 
           setChecklistStep: (stepId, done) =>
             set((s) => ({ checklistState: { ...s.checklistState, [stepId]: done } })),
+          tickSteps: (stepIds) => {
+            const { checklistState } = get();
+            const fresh = stepIds.filter((id) => checklistState[id] === undefined);
+            if (fresh.length === 0) return;
+            set({
+              checklistState: {
+                ...checklistState,
+                ...Object.fromEntries(fresh.map((id) => [id, true])),
+              },
+            });
+          },
+          forgetSetup: (node) =>
+            set((s) => {
+              const servers = { ...s.servers };
+              delete servers[String(node)];
+              const of = (id: string) =>
+                id.endsWith(`@${node}`) || id === 'cluster.join' || id === 'cluster.verify';
+              return {
+                servers,
+                checklistState: Object.fromEntries(
+                  Object.entries(s.checklistState).filter(([id]) => !of(id)),
+                ),
+              };
+            }),
           resetChecklist: () => set({ checklistState: {} }),
 
           applyServer: (node, facts) => {

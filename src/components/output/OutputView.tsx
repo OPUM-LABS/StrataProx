@@ -1,8 +1,9 @@
 import { ArrowRight, CircleCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { disksToRead } from '../../engine/clusterScript.ts';
-import { planProgress, stepsProgress, type DoneStep } from '../../engine/deploymentPlan.ts';
+import { isDone, planProgress, stepsProgress, type DoneStep } from '../../engine/deploymentPlan.ts';
 import { roleIp } from '../../engine/networkRenderer.ts';
+import { deployProgress } from '../../lib/serviceTypes.ts';
 import { qdeviceGuide } from '../../engine/qdeviceGuide.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -11,6 +12,13 @@ import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
 import { canDeploy, hasService } from '../../lib/service.ts';
 import { setDeployMode, useDeployMode } from '../../lib/deployMode.ts';
 import { DeployView } from '../service/DeployView.tsx';
+import { useDeployment } from '../service/useDeployment.ts';
+import { useDeployReads } from '../service/useDeployReads.ts';
+import { deployableBackup } from '../../engine/pbsScript.ts';
+import { goToSection } from '../../lib/sections.ts';
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
+import { PlanGuide, type GoToPlan } from './PlanGuide.tsx';
+import { usePlanTicks } from './usePlanTicks.ts';
 import { HistoryPanel } from '../service/HistoryPanel.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { useProject } from '../../store/projectStore.ts';
@@ -21,7 +29,14 @@ import { FoldAll } from '../ui/FoldAll.tsx';
 import { CheckPanel } from './CheckPanel.tsx';
 import { ExportPanel } from './ExportPanel.tsx';
 import { InstallCard } from './InstallCard.tsx';
-import { CheckedSteps, HandSteps, PlanSteps, QDeviceSuggestion, ScriptCard } from './PlanSteps.tsx';
+import {
+  AppSteps,
+  CheckedSteps,
+  HandSteps,
+  PlanSteps,
+  QDeviceSuggestion,
+  ScriptCard,
+} from './PlanSteps.tsx';
 import { stageText } from './planStages.ts';
 import { Summary } from './Summary.tsx';
 
@@ -38,22 +53,25 @@ interface OutputViewProps {
   onPlanChange: () => void;
 }
 
-/** Goes to “Set up the servers” and to its ISO, once the deployment there has loaded. */
-function openIsoBuild(onTabChange: (tab: OutputTab) => void) {
-  onTabChange('node');
+/** Goes to the first of these sections that is on the page, once it is there. */
+function openSection(ids: string[]) {
   const until = Date.now() + 5000;
   const look = () => {
-    const at =
-      document.querySelector('[data-section="deploy-auto"]') ??
-      document.querySelector('[data-section="deploy-start"]');
-    if (at) at.scrollIntoView({ block: 'start' });
+    const id = ids.find((x) => document.querySelector(`[data-section="${CSS.escape(x)}"]`));
+    if (id) goToSection(id);
     else if (Date.now() < until) window.setTimeout(look, 100);
   };
   window.setTimeout(look, 0);
 }
 
 /** Deployment plan: one ordered path from overview to verification (PLAN.md v1.2 item 8). */
-export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) {
+export function OutputView(props: OutputViewProps) {
+  // Each project has its own deployment: another project starts afresh.
+  const { activeId } = useLibraryIndex();
+  return <Plan key={activeId} {...props} />;
+}
+
+function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const state = useProject((s) => s.checklistState);
@@ -75,19 +93,38 @@ export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) 
   const fromApp = canDeploy && !config.meta.running && mode === 'app';
   const stage = stageText(t, tab, isCluster, fromApp);
 
+  const link = useDeployment(fromApp);
+  const deployment = link.state ?? null;
+  const problems = useDeployReads(deployment, link.act);
+  const failing = usePlanTicks(deployment);
+  const go: GoToPlan = (to, section, node) => {
+    if (node) setSelected(node);
+    onTabChange(to);
+    if (section) openSection([section]);
+  };
+  /** The deployment runs the backup server's script too. */
+  const backupByApp = fromApp && (deployment ? !!deployment.backup : !!deployableBackup(config));
+  /** Its scripts are through; a step of theirs still open was left out. */
+  const ran = deployment !== null && deployProgress(deployment).every((p) => p.stage === 'done');
+  const formed =
+    plan.cluster.some((s) => s.kind === 'script') &&
+    plan.cluster.every((s) => s.kind !== 'script' || isDone(state, s.key));
+
   const unread = disksToRead(config, servers);
   const install = (plan.perNode[nodeIndex - 1] ?? []).filter((s) => s.id === INSTALL);
   const pbsInCluster = config.backup.pbsPlacement === 'vm';
   const backupServer = plan.pbsScript && (
     <>
       <PlanSteps steps={plan.cluster.filter((s) => s.id === PBS_INSTALL)} />
-      <ScriptCard
-        kind="pbs"
-        script={plan.pbsScript}
-        host="<PBS-IP>"
-        address={config.backup.pbsAddress}
-        steps={plan.cluster}
-      />
+      {!backupByApp && (
+        <ScriptCard
+          kind="pbs"
+          script={plan.pbsScript}
+          host="<PBS-IP>"
+          address={config.backup.pbsAddress}
+          steps={plan.cluster}
+        />
+      )}
     </>
   );
 
@@ -130,6 +167,9 @@ export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) 
 
       {tab === 'overview' && (
         <>
+          {!config.meta.running && link.state !== undefined && (
+            <PlanGuide fromApp={fromApp} deployment={deployment} failing={failing} onGo={go} />
+          )}
           <Summary
             progress={total}
             onResetProgress={() => window.confirm(t.output.checklist.confirmReset) && reset()}
@@ -142,7 +182,16 @@ export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) 
         <>
           <AlreadyDone steps={plan.alreadyDone.filter((d) => d.id === 'install.iso')} />
           {plan.prepare.some((s) => s.id === 'install.iso') && (
-            <InstallCard onBuild={fromApp ? () => openIsoBuild(onTabChange) : undefined} />
+            <InstallCard
+              onBuild={
+                fromApp
+                  ? () => {
+                      onTabChange('node');
+                      openSection(['deploy-auto', 'deploy-start']);
+                    }
+                  : undefined
+              }
+            />
           )}
           <PlanSteps steps={plan.prepare} />
         </>
@@ -151,7 +200,11 @@ export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) 
         <>
           {fromApp && (
             <>
-              <DeployView onCheck={() => onTabChange('verify')} />
+              <DeployView
+                link={link}
+                problems={problems}
+                onCheck={() => go('verify', 'plan-check')}
+              />
               <div className="mt-4">
                 <h2 className="text-lg font-semibold">{m.byHand}</h2>
                 <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{m.byHandText}</p>
@@ -186,6 +239,9 @@ export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) 
               address={roleIp(network, 'management', plan.nodes[nodeIndex - 1]!)}
             />
           )}
+          {fromApp && (
+            <AppSteps key={`app-${nodeIndex}`} steps={plan.perNode[nodeIndex - 1] ?? []} />
+          )}
           <HandSteps
             key={nodeIndex}
             steps={(plan.perNode[nodeIndex - 1] ?? []).filter((s) => s.id !== INSTALL)}
@@ -201,11 +257,16 @@ export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) 
           <AlreadyDone steps={plan.alreadyDone.filter((d) => d.reason === 'cluster')} />
           {/* A backup server inside the cluster needs the cluster first. */}
           {fromApp && (
-            <Banner tone="info" title={m.cluster}>
-              <p>{m.clusterText}</p>
-              <Button className="mt-2" onClick={() => onTabChange('node')}>
-                {m.toServers}
-              </Button>
+            <Banner
+              tone={formed ? 'success' : ran ? 'warning' : 'info'}
+              title={formed ? m.formed : ran ? m.leftOut : m.cluster}
+            >
+              <p>{formed ? m.formedText : ran ? m.leftOutText : m.clusterText}</p>
+              {!formed && (
+                <Button className="mt-2" onClick={() => onTabChange('node')}>
+                  {m.toServers}
+                </Button>
+              )}
             </Banner>
           )}
           {!pbsInCluster && backupServer}
@@ -235,13 +296,21 @@ export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) 
             />
           )}
           {pbsInCluster && backupServer}
+          {fromApp && (
+            <AppSteps
+              // Those of the backup server's script are with that script when it is run by hand.
+              steps={plan.cluster.filter(
+                (s) => backupByApp || s.script !== plan.pbsScript?.filename,
+              )}
+            />
+          )}
           <HandSteps steps={plan.cluster.filter((s) => s.id !== PBS_INSTALL)} />
           <CheckedSteps steps={plan.cluster} onCheck={() => onTabChange('verify')} />
         </>
       )}
       {tab === 'verify' && (
         <>
-          <CheckPanel />
+          <CheckPanel link={link} onServers={() => onTabChange('node')} />
           <PlanSteps steps={plan.verify} />
         </>
       )}

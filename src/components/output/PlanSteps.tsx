@@ -184,6 +184,26 @@ export function HandSteps({ steps }: { steps: PlanStep[] }) {
   );
 }
 
+/** From the app: what its scripts do, ticked by themselves. */
+export function AppSteps({ steps }: { steps: PlanStep[] }) {
+  const t = useT();
+  const state = useProject((s) => s.checklistState);
+  const own = steps.filter((s) => s.kind === 'script');
+  if (own.length === 0) return null;
+  const a = t.output.view.byApp;
+  return (
+    <FormSection
+      id="plan-by-app"
+      title={a.title}
+      description={a.text}
+      done={own.every((s) => isDone(state, s.key))}
+      lead={<TerminalSquare className="h-5 w-5 text-accent-700 dark:text-accent-400" aria-hidden />}
+    >
+      <CompactSteps steps={own} byHand={t.output.view.script.byHand} />
+    </FormSection>
+  );
+}
+
 /** The steps the check in the Verify stage proves. */
 export function CheckedSteps({ steps, onCheck }: { steps: PlanStep[]; onCheck: () => void }) {
   const t = useT();

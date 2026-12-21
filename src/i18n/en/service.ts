@@ -175,9 +175,10 @@ export const service = {
         storage: 'Storage and services',
         finish: 'Compare and finish',
       },
-      states: { done: 'done', now: 'now', later: 'later' },
+      states: { done: 'done', now: 'now', later: 'later', open: 'something left' },
       count: (done: number, total: number) => `${done} of ${total}`,
       now: (what: string) => `Now: ${what}`,
+      stepOf: (n: number, total: number, what: string) => `Step ${n} of ${total}: ${what}.`,
       go: 'Go there',
       how: 'How installing from the ISO works',
       actions: {

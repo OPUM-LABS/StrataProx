@@ -6,6 +6,7 @@ import { disksToRead, plannedOsds, renderClusterScript } from '../src/engine/clu
 import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
 import { renderClusterFw } from '../src/engine/firewall.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { stepsDoneIn } from '../src/engine/scriptSteps.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
 import { EMPTY_LIVE, type ServerDisk, type ServerFacts } from '../src/model/serverFacts.ts';
@@ -221,6 +222,31 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     const osds = box.log().filter((l) => l.includes('osd create'));
     expect(osds).toHaveLength(5);
     expect(osds).not.toContain('pve2: pveceph osd create /dev/nvme1n1');
+  });
+
+  it('shows which steps of the plan are done, and none that was left out', () => {
+    box = clusterSandbox(script(sample('ceph-3-node')));
+    const done = (out: string) => stepsDoneIn('cluster', out);
+    expect(done(box.run(['--apply']).out)).toEqual([
+      'cluster.create',
+      'cluster.migration-net',
+      'ha.policy',
+    ]);
+    box.join('pve2', 'pve3');
+    // Nobody answers: no network change, no OSD, no backup server.
+    const none = done(box.run(['--apply']).out);
+    expect(none).toEqual(expect.arrayContaining(['security.firewall', 'storage.ceph-install']));
+    for (const id of ['features.sdn', 'storage.ceph-osd', 'backup.pbs-connect', 'backup.job'])
+      expect(none).not.toContain(id);
+    // Now yes to all, but the passwords and the backup server are still to do.
+    const most = done(box.run(['--apply'], YES).out);
+    expect(most).toContain('storage.ceph-osd');
+    for (const id of ['alerts.target', 'backup.pbs-connect', 'backup.encryption'])
+      expect(most).not.toContain(id);
+    // With the backup server; its key is still to be printed.
+    const last = done(box.run(['--apply'], '10.10.10.50\nAA:BB\n').out);
+    expect(last).toEqual(expect.arrayContaining(['backup.pbs-connect', 'backup.job']));
+    expect(last).not.toContain('backup.encryption');
   });
 
   it('has no option to skip the OSD questions', () => {

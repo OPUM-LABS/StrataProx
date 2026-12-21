@@ -5,16 +5,33 @@ export const output: Translation<typeof en> = {
   check: {
     title: 'Den Aufbau gegen den Plan prüfen',
     intro:
-      'Wenn der Aufbau fertig ist, dies auf einem Server als root ausführen. Es liest jeden Server erneut und pingt jede geplante Adresse mit ihrer MTU an; es ändert nichts. Die Datei, die es schreibt, hier laden: Du siehst, was dem Plan entspricht, und kannst die belegten Schritte abhaken.',
+      'Wenn der Aufbau fertig ist, dies auf einem Server als root ausführen. Es liest jeden Server erneut und pingt jede geplante Adresse mit ihrer MTU an; es ändert nichts. Die Datei, die es schreibt, hier laden: Du siehst, was dem Plan entspricht, und die belegten Schritte werden abgehakt.',
+    introApp:
+      'StrataProx liest jeden Server erneut, pingt jede geplante Adresse mit ihrer MTU an und vergleicht mit dem Plan. Es ändert nichts und hakt die Schritte ab, die das belegt.',
+    fits: 'Alles entspricht dem Plan',
+    fitsSoFar: 'Was bisher gelesen wurde, entspricht dem Plan',
+    differs: (n) => (n === 1 ? '1 Punkt weicht vom Plan ab' : `${n} Punkte weichen vom Plan ab`),
+    unread: (hosts) => `Noch nicht gelesen: ${hosts}.`,
+    unknown: (n) =>
+      n === 1 ? '1 Prüfung war nicht möglich.' : `${n} Prüfungen waren nicht möglich.`,
+    readAgain: 'Server erneut lesen',
+    reading: 'Server werden gelesen …',
+    locked:
+      'Der Schlüssel der Bereitstellung ist gesperrt, StrataProx kann die Server so nicht lesen.',
+    unlock: 'Schlüssel entsperren',
+    notConnected: 'Noch ist kein Server verbunden.',
+    unreachable: (hosts) => `Liess sich gerade nicht lesen: ${hosts}.`,
+    all: (n) => (n === 1 ? 'Die eine Prüfung' : `Alle ${n} Prüfungen`),
+    byHand: 'Stattdessen von Hand lesen',
+    how: 'So liest du die Server',
     state: { pass: 'bestanden', fail: 'nicht bestanden', unknown: 'nicht geprüft' },
     loaded: (host, node) => (host === node ? `${host} gelesen` : `${host} gelesen als ${node}`),
     unmatched: (host) => `${host} ist keiner der geplanten Server (nach Hostname oder Nummer).`,
     cluster: 'Cluster',
     readAt: (when) => `gelesen ${when}`,
     notRead: 'noch nicht gelesen',
-    failing: (steps) => `Nicht wie geplant: ${steps}`,
+    failing: (steps) => `Abgehakt, aber nicht mehr wie geplant: ${steps}`,
     tick: (n) => (n === 1 ? '1 bestandenen Schritt abhaken' : `${n} bestandene Schritte abhaken`),
-    allTicked: 'Jeder Schritt, den die Prüfung belegt, ist abgehakt.',
   },
   view: {
     mode: {
@@ -26,7 +43,13 @@ export const output: Translation<typeof en> = {
         'StrataProx verbindet sich mit den Servern und führt die Skripte für dich aus. Jeden Probelauf siehst du zuerst.',
       cluster: 'Der Cluster entsteht aus der App',
       clusterText:
-        'Unter „Pro Server“ richtet StrataProx die Server ein, erstellt den Cluster, lässt die anderen Server beitreten und richtet den Speicher ein. Nur die Schritte unten bleiben von Hand.',
+        'Unter „Server einrichten“ richtet StrataProx die Server ein, erstellt den Cluster, lässt die anderen Server beitreten und richtet den Speicher ein. Nur die Schritte unten bleiben von Hand.',
+      leftOut: 'Der Cluster steht, etwas wurde ausgelassen',
+      leftOutText:
+        'StrataProx konnte nicht jeden Schritt erledigen, etwa ohne ein Passwort. Die offenen stehen unten: Erledige sie von Hand, oder führe das Skript unter „Server einrichten“ nochmals aus.',
+      formed: 'Der Cluster und sein Speicher sind eingerichtet',
+      formedText:
+        'Was StrataProx erledigt hat, ist unten abgehakt. Nur die Schritte von Hand sind noch übrig.',
       byHand: 'Checkliste pro Server',
       byHandText:
         'Nicht Teil der Schritte oben: was StrataProx dir nicht abnehmen kann, zum Abhaken von Hand, und was der Vergleich mit dem Plan abhakt.',
@@ -36,6 +59,26 @@ export const output: Translation<typeof en> = {
         intro:
           'Aus der App: jeden Server, danach den Cluster und seinen Speicher, einen nach dem anderen.',
       },
+    },
+    guide: {
+      title: 'Wo der Plan steht',
+      now: (what) => `Jetzt: ${what}`,
+      open: 'noch etwas offen',
+      stillOpen: 'Noch offen von vorher:',
+      inStage: (stage) => `In der Stufe „${stage}“. Hake es ab, wenn es erledigt ist.`,
+      leftOut:
+        'Das Skript hat das ausgelassen. Erledige es von Hand und hake es ab, oder führe das Skript unter „Server einrichten“ nochmals aus.',
+      deployStart:
+        'StrataProx installiert Proxmox VE, richtet die Server ein und bildet den Cluster. Es beginnt mit einer Passphrase.',
+      failing: (n) => (n === 1 ? '1 Schritt nochmals ansehen' : `${n} Schritte nochmals ansehen`),
+      failingText: 'Das letzte Lesen zeigt, dass etwas Abgehaktes nicht mehr dem Plan entspricht.',
+      checkText: 'Lies die Server; was dem Plan entspricht, wird abgehakt.',
+      done: 'Alles ist erledigt',
+      doneText: 'Jeder Schritt des Plans ist abgehakt. Sichere die Dokumentation unter „Export“.',
+    },
+    byApp: {
+      title: 'Von StrataProx erledigt',
+      text: 'Was seine Skripte tun, von selbst abgehakt. Bleibt danach ein Schritt offen, wurde er ausgelassen: Erledige ihn von Hand, oder führe das Skript nochmals aus.',
     },
     alreadyDone: {
       title: 'Weggelassen: auf den Servern bereits erledigt',

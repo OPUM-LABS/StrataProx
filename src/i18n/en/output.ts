@@ -10,7 +10,25 @@ export const output = {
   check: {
     title: 'Check the setup against the plan',
     intro:
-      'When the setup is done, run this on one server as root. It reads every server again and pings each planned address at its MTU; it changes nothing. Load the file it writes here: you see what matches the plan, and the steps it proves can be ticked.',
+      'When the setup is done, run this on one server as root. It reads every server again and pings each planned address at its MTU; it changes nothing. Load the file it writes here: you see what matches the plan, and the steps it proves are ticked.',
+    introApp:
+      'StrataProx reads every server again, pings each planned address at its MTU and compares it with the plan. It changes nothing, and ticks the steps it proves.',
+    fits: 'Everything matches the plan',
+    fitsSoFar: 'What was read so far matches the plan',
+    differs: (n: number) =>
+      n === 1 ? '1 thing differs from the plan' : `${n} things differ from the plan`,
+    unread: (hosts: string) => `Not read yet: ${hosts}.`,
+    unknown: (n: number) =>
+      n === 1 ? '1 check could not be made.' : `${n} checks could not be made.`,
+    readAgain: 'Read the servers again',
+    reading: 'Reading the servers …',
+    locked: 'The key of the deployment is locked, so StrataProx cannot read the servers.',
+    unlock: 'Unlock the key',
+    notConnected: 'No server is connected yet.',
+    unreachable: (hosts: string) => `Could not be read just now: ${hosts}.`,
+    all: (n: number) => (n === 1 ? 'The one check' : `All ${n} checks`),
+    byHand: 'Read by hand instead',
+    how: 'How to read the servers',
     state: { pass: 'passes', fail: 'fails', unknown: 'not checked' },
     loaded: (host: string, node: string) =>
       host === node ? `${host} read` : `${host} read as ${node}`,
@@ -19,9 +37,8 @@ export const output = {
     cluster: 'Cluster',
     readAt: (when: string) => `read ${when}`,
     notRead: 'not read yet',
-    failing: (steps: string) => `Not done as planned: ${steps}`,
+    failing: (steps: string) => `Ticked, but not as planned any more: ${steps}`,
     tick: (n: number) => (n === 1 ? 'Tick 1 step that passes' : `Tick ${n} steps that pass`),
-    allTicked: 'Every step the check proves is ticked.',
   },
   view: {
     mode: {
@@ -33,7 +50,12 @@ export const output = {
         'StrataProx connects to the servers and runs the scripts for you. You see every dry run first.',
       cluster: 'The cluster is formed from the app',
       clusterText:
-        'Under “Per server”, StrataProx sets up the servers, creates the cluster, lets the other servers join and sets up the storage. Only the steps below stay by hand.',
+        'Under “Set up the servers”, StrataProx sets up the servers, creates the cluster, lets the other servers join and sets up the storage. Only the steps below stay by hand.',
+      leftOut: 'The cluster is formed, with something left out',
+      leftOutText:
+        'StrataProx could not do every step, for example without a password. The open ones are below: do them by hand, or run the script again under “Set up the servers”.',
+      formed: 'The cluster and its storage are set up',
+      formedText: 'What StrataProx did is ticked below. Only the steps by hand are left.',
       byHand: 'Checklist per server',
       byHandText:
         'Not part of the steps above: what StrataProx cannot do for you, to tick by hand, and what the comparison with the plan ticks.',
@@ -42,6 +64,26 @@ export const output = {
         title: 'Set up the servers',
         intro: 'From the app: every server, then the cluster and its storage, one after the other.',
       },
+    },
+    guide: {
+      title: 'Where the plan stands',
+      now: (what: string) => `Now: ${what}`,
+      open: 'something left',
+      stillOpen: 'Still open from before:',
+      inStage: (stage: string) => `In the stage “${stage}”. Tick it once it is done.`,
+      leftOut:
+        'The script left this out. Do it by hand and tick it, or run the script again under “Set up the servers”.',
+      deployStart:
+        'StrataProx installs Proxmox VE, sets the servers up and builds the cluster. It starts with a passphrase.',
+      failing: (n: number) => (n === 1 ? 'look at 1 step again' : `look at ${n} steps again`),
+      failingText: 'The last read shows that something ticked as done is not as planned any more.',
+      checkText: 'Read the servers; what matches the plan is ticked.',
+      done: 'Everything is done',
+      doneText: 'Every step of the plan is ticked. Save the documentation under “Export”.',
+    },
+    byApp: {
+      title: 'Done by StrataProx',
+      text: 'What its scripts do, ticked by themselves. A step that stays open after they ran was left out: do it by hand, or run the script again.',
     },
     alreadyDone: {
       title: 'Left out: already done on the servers',

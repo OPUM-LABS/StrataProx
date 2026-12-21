@@ -1,0 +1,66 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { provenKeys, stepsDoneIn, tellsSteps } from '../../engine/scriptSteps.ts';
+import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
+import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
+import { verifyServers } from '../../engine/verifyServers.ts';
+import { useLocale } from '../../i18n/index.ts';
+import { runOutput } from '../../lib/serviceApi.ts';
+import type { Deployment } from '../../lib/serviceTypes.ts';
+import { useProject } from '../../store/projectStore.ts';
+
+/**
+ * Ticks the steps that the last read or a script from the app shows as done. A tick taken off by
+ * hand stays off. Returns the steps the last read shows as not done.
+ */
+export function usePlanTicks(deployment: Deployment | null): string[] {
+  const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const tick = useProject((s) => s.tickSteps);
+  const ticks = useProject((s) => s.checklistState);
+  const network = useNetworkPlan();
+  const plan = useDeploymentPlan();
+  const locale = useLocale();
+  const report = useMemo(
+    () => verifyServers(config, network, servers, locale),
+    [config, network, servers, locale],
+  );
+
+  /** The steps each finished run did, from its output; a new deployment counts from 1 again. */
+  const [read, setRead] = useState<{ of: string; steps: ReadonlyMap<number, string[]> }>({
+    of: '',
+    steps: new Map(),
+  });
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!deployment) return;
+    const of = deployment.createdAt;
+    for (const r of deployment.runs) {
+      const key = `${of} ${r.n}`;
+      if (!tellsSteps(r) || asked.current.has(key)) continue;
+      asked.current.add(key);
+      const { step } = r;
+      runOutput(r.n, 0).then(
+        (bytes) => {
+          const steps = stepsDoneIn(step, new TextDecoder().decode(bytes));
+          setRead((old) => ({
+            of,
+            steps: new Map(old.of === of ? old.steps : []).set(r.n, steps),
+          }));
+        },
+        // Asked again with the next change.
+        () => asked.current.delete(key),
+      );
+    }
+  }, [deployment]);
+
+  useEffect(() => {
+    // The plan of a running cluster is not carried out.
+    if (config.meta.running) return;
+    const keys = [...plan.perNode.flat(), ...plan.cluster].map((s) => s.key);
+    const finished = read.of === deployment?.createdAt ? read.steps : new Map<number, string[]>();
+    tick(provenKeys(keys, report.passing, deployment, finished));
+    // With the ticks: after a reset, what is proven is ticked again.
+  }, [config.meta.running, plan, report, deployment, read, ticks, tick]);
+
+  return report.failing;
+}

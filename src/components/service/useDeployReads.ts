@@ -9,29 +9,36 @@ import { useServerReads } from '../output/useServerReads.ts';
 
 /**
  * Reads a server by itself after every script that changed it, and puts each finished read
- * into the plan; returns, per server, what went wrong there. `active`: the project the deployment is for is open.
+ * into the plan; returns, per server, what went wrong there. `state` is null without a deployment.
  */
 export function useDeployReads(
-  state: Deployment,
+  state: Deployment | null,
   act: (work: () => Promise<unknown>) => Promise<void>,
-  active: boolean,
 ) {
   const locale = useLocale();
   const { load } = useServerReads();
   const [problems, setProblems] = useState<Record<number, CheckLine[]>>({});
   const loaded = useRef(new Set<number>());
   /** Finished before this page was opened: loaded only when the plan has nothing newer. */
-  const before = useRef(state.runs[0]?.n ?? 0);
+  const before = useRef<number | null>(null);
   const started = useRef(new Set<string>());
 
   useEffect(() => {
-    if (!active) return;
+    if (!state) {
+      // A new deployment counts its runs from 1 again.
+      before.current = null;
+      loaded.current.clear();
+      started.current.clear();
+      return;
+    }
+    before.current ??= state.runs[0]?.n ?? 0;
+    const old = before.current;
     const fresh = state.servers.flatMap((s) => {
       const r = state.runs.find((x) => x.server === s.index && x.step === 'read' && x.end);
       if (r?.result !== 'ok' || loaded.current.has(r.n)) return [];
       loaded.current.add(r.n);
       const known = projectStore.getState().servers[String(s.index)]?.collectedAt;
-      if (r.n <= before.current && known && Date.parse(known) >= Date.parse(r.at)) return [];
+      if (r.n <= old && known && Date.parse(known) >= Date.parse(r.at)) return [];
       return [{ index: s.index, source: s.hostname, n: r.n }];
     });
     if (fresh.length > 0)
@@ -41,12 +48,12 @@ export function useDeployReads(
         const found: Record<number, CheckLine[]> = {};
         for (const { index, source, text } of read)
           found[index] = load([{ source, text }]).filter((l) => l.state !== 'pass');
-        setProblems((old) => ({ ...old, ...found }));
+        setProblems((was) => ({ ...was, ...found }));
       });
-  }, [state, active, act, load]);
+  }, [state, act, load]);
 
   useEffect(() => {
-    if (!active || !state.open) return;
+    if (!state?.open) return;
     const due = toRead(state).filter((index) => {
       // Once for each change, also when the service does not take it.
       const key = `${index} ${state.runs[0]?.n}`;
@@ -57,7 +64,7 @@ export function useDeployReads(
     if (due.length === 0) return;
     const project = serializeProject(pickProjectData(projectStore.getState()));
     void act(() => Promise.all(due.map((i) => runStep(i, 'read', project, locale, false))));
-  }, [state, active, act, locale]);
+  }, [state, act, locale]);
 
   return problems;
 }

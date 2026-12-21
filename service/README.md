@@ -133,6 +133,12 @@ projects with an open deployment and lists those whose project is gone, to end t
 now, with a button that goes there. What cannot be done yet is locked and says why; each server
 offers only its current step, and earlier ones under “Check or repeat a step”.
 
+The steps of the whole plan tick themselves: a script's steps from its output, and what a read of
+the servers proves (network, repository, cluster, backup storage) from that read. A part the script
+left out, such as a password or a disk that holds data, stays open. A tick you take off stays off.
+The Overview names the next thing across all stages. Under “Verify”, “Read the servers again”
+compares them with the plan and lists only what differs.
+
 ### Installing Proxmox VE by itself
 
 For servers that have no Proxmox VE yet, “Install Proxmox VE by itself” comes before step 2:

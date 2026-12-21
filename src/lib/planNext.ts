@@ -1,0 +1,102 @@
+import { isDone, type DeploymentPlan, type PlanStep } from '../engine/deploymentPlan.ts';
+
+/**
+ * Where the whole plan stands: which stage is done, which one is next, and the one thing to do
+ * there. Steps the check proves belong to Verify, where it runs.
+ */
+export const GUIDED_STAGES = ['prepare', 'node', 'cluster', 'verify', 'operate'] as const;
+export type GuidedStage = (typeof GUIDED_STAGES)[number];
+/** `open`: passed, with something left in it. */
+export type StageState = 'done' | 'now' | 'later' | 'open';
+
+export type PlanTask =
+  | { kind: 'step'; step: PlanStep }
+  | { kind: 'script'; script: 'server' | 'cluster' | 'pbs'; node: number }
+  /** The guide of the deployment tells what. */
+  | { kind: 'deploy' }
+  | { kind: 'check' }
+  /** Steps that were done and no longer pass the check. */
+  | { kind: 'failing'; keys: string[] }
+  | { kind: 'done' };
+
+export interface PlanNext {
+  stages: { id: GuidedStage; state: StageState }[];
+  at: GuidedStage | null;
+  task: PlanTask;
+}
+
+export interface PlanNextInput {
+  plan: DeploymentPlan;
+  ticks: Record<string, boolean>;
+  fromApp: boolean;
+  /** Of the deployment from the app: null = none; whether every server is through. */
+  deployment: { allDone: boolean } | null;
+  /** Step keys the last read shows as not done. */
+  failing: string[];
+}
+
+export function planNext({ plan, ticks, fromApp, deployment, failing }: PlanNextInput): PlanNext {
+  const ticked = (s: PlanStep) => isDone(ticks, s.key);
+  const isCheck = (s: PlanStep) => s.kind === 'check';
+  const own = (steps: PlanStep[]) => steps.filter((s) => !isCheck(s));
+  const node = own(plan.perNode.flat());
+  const formed = plan.cluster
+    .filter((s) => s.id === 'cluster.create' || s.id === 'cluster.join')
+    .every(ticked);
+  // Ended, the deployment is gone; then the ticks tell that it was there.
+  const setUp = fromApp
+    ? deployment
+      ? deployment.allDone
+      : node.every(ticked) && formed
+    : node.every(ticked);
+  const steps: Record<GuidedStage, PlanStep[]> = {
+    prepare: plan.prepare,
+    node,
+    cluster: own(plan.cluster),
+    verify: [...plan.perNode.flat(), ...plan.cluster].filter(isCheck).concat(plan.verify),
+    operate: plan.operate,
+  };
+  const done = (id: GuidedStage) => (id === 'node' ? setUp : steps[id].every(ticked));
+
+  const broken = failing.filter((k) =>
+    [...steps.node, ...steps.cluster, ...steps.verify].some((s) => s.key === k && ticked(s)),
+  );
+  const begun = deployment !== null || node.some(ticked);
+  const at: GuidedStage | null = !setUp
+    ? begun || done('prepare')
+      ? 'node'
+      : 'prepare'
+    : broken.length > 0
+      ? 'verify'
+      : ((['cluster', 'verify', 'operate', 'prepare'] as const).find((id) => !done(id)) ?? null);
+
+  const task = ((): PlanTask => {
+    if (at === null) return { kind: 'done' };
+    if (setUp && broken.length > 0) return { kind: 'failing', keys: broken };
+    if (at === 'node' && fromApp) return { kind: 'deploy' };
+    const step = steps[at].find((s) => !ticked(s))!;
+    if (step.kind === 'check') return { kind: 'check' };
+    // From the app a script has run; what it left open is a step like the others.
+    if (step.kind === 'script' && !fromApp) {
+      if (at === 'node')
+        return {
+          kind: 'script',
+          script: 'server',
+          node: plan.perNode.findIndex((l) => l.includes(step)) + 1,
+        };
+      const pbs = step.script === plan.pbsScript?.filename;
+      return { kind: 'script', script: pbs ? 'pbs' : 'cluster', node: 1 };
+    }
+    return { kind: 'step', step };
+  })();
+
+  const here = at ? GUIDED_STAGES.indexOf(at) : GUIDED_STAGES.length;
+  return {
+    at,
+    task,
+    stages: GUIDED_STAGES.map((id, i) => ({
+      id,
+      state: id === at ? 'now' : done(id) ? 'done' : i < here ? 'open' : 'later',
+    })),
+  };
+}

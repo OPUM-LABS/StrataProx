@@ -180,9 +180,10 @@ export const service: Translation<typeof en> = {
         storage: 'Speicher und Dienste',
         finish: 'Vergleichen und abschliessen',
       },
-      states: { done: 'erledigt', now: 'jetzt', later: 'später' },
+      states: { done: 'erledigt', now: 'jetzt', later: 'später', open: 'noch etwas offen' },
       count: (done, total) => `${done} von ${total}`,
       now: (what) => `Jetzt: ${what}`,
+      stepOf: (n, total, what) => `Schritt ${n} von ${total}: ${what}.`,
       go: 'Dorthin',
       how: 'So funktioniert die Installation vom ISO',
       actions: {
