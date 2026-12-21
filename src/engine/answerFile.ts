@@ -139,3 +139,77 @@ export function prepareIsoCommands(
     ]),
   ].join('\n');
 }
+
+/** What the service fills into an answer it sends to the installer (v2.0 item 6). */
+export interface FetchedAnswer {
+  /** `$6$…`: the installer writes it to /etc/shadow as it is. */
+  passwordHash: string;
+  /** MAC address of the port that carries management, as the installer reported it. */
+  managementMac: string;
+  /** Picks the boot disks by a udev property; everything on them is erased. */
+  bootDisks: { property: 'ID_SERIAL' | 'ID_MODEL'; pattern: string };
+  /** The service's address and certificate, as the installer reached it. */
+  base: string;
+  fingerprint: string;
+  /** Sent back with the report, so only this server's report counts. */
+  reportToken: string;
+  /** Names the script that installs the deploy key at the first boot. */
+  firstBootToken: string;
+}
+
+/** A value for a udev filter: letters, digits and few signs, `*` as wildcard. */
+export const FILTER_PATTERN = /^[A-Za-z0-9_.:*-]{1,128}$/;
+
+/**
+ * The answer for one server, complete: nothing left to fill in. Only the service makes it,
+ * for a machine that was assigned to this server.
+ */
+export function fetchedAnswer(config: ProjectConfig, node: number, o: FetchedAnswer): string {
+  const info = nodeInfo(config, node);
+  const a = config.network.addressing;
+  const i = config.install;
+  const mgmt = a.vlans.management;
+  const cidr = mgmt ? nodeCidr(info, 'management', mgmt.subnet) : null;
+  if (!cidr) throw new Error('no management address');
+  if (!FILTER_PATTERN.test(o.bootDisks.pattern)) throw new Error('boot disk filter');
+  const mac = o.managementMac.toLowerCase().replace(/[^0-9a-f]/g, '');
+  if (mac.length !== 12) throw new Error('MAC address');
+  const lines = [
+    `# Proxmox VE automated installation for ${info.hostname}, sent by StrataProx.`,
+    '[global]',
+    `keyboard = ${q(i.keyboard)}`,
+    `country = ${q(i.country)}`,
+    `fqdn = ${q(info.fqdn)}`,
+    `mailto = ${q(i.mailto || `root@${a.domain}`)}`,
+    `timezone = ${q(i.timezone)}`,
+    `root-password-hashed = ${q(o.passwordHash)}`,
+    '',
+    '[network]',
+    'source = "from-answer"',
+    `cidr = ${q(cidr)}`,
+    `dns = ${q(a.dnsServer)}`,
+    `gateway = ${q(a.gateway)}`,
+    `filter.ID_NET_NAME_MAC = ${q(`*${mac}`)}`,
+  ];
+  if (mgmt?.id != null) lines.push('', '[network.vlan]', `vid = ${mgmt.id}`);
+  lines.push('', '[disk-setup]');
+  if (config.storage.bootDisk === 'zfs-mirror')
+    lines.push('filesystem = "zfs"', 'zfs.raid = "raid1"');
+  else lines.push('filesystem = "ext4"');
+  lines.push(
+    `filter.${o.bootDisks.property} = ${q(o.bootDisks.pattern)}`,
+    '',
+    '[post-installation-webhook]',
+    `url = ${q(`${o.base}/install/done`)}`,
+    `cert-fingerprint = ${q(o.fingerprint)}`,
+    `auth-token = ${q(o.reportToken)}`,
+    '',
+    '[first-boot]',
+    'source = "from-url"',
+    'ordering = "network-online"',
+    `url = ${q(`${o.base}/install/first-boot/${o.firstBootToken}`)}`,
+    `cert-fingerprint = ${q(o.fingerprint)}`,
+    '',
+  );
+  return lines.join('\n');
+}

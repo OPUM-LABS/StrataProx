@@ -1,4 +1,5 @@
-import type { Deployments } from './deploy.ts';
+import type { ProjectDeployment } from './deploy.ts';
+import type { Deployments } from './deployments.ts';
 import type { Projects } from './projects.ts';
 import { ServiceError, type Servers } from './servers.ts';
 
@@ -32,6 +33,12 @@ const STATUS: Record<ServiceError['code'], number> = {
   addresses: 400,
   names: 400,
   password: 403,
+  noPassword: 409,
+  taken: 409,
+  noTool: 409,
+  unknownIso: 422,
+  oldIso: 409,
+  overlap: 409,
 };
 
 type Given = Record<string, unknown>;
@@ -40,28 +47,33 @@ const textIn = (given: Given, name: string) => {
   return typeof v === 'string' ? v : '';
 };
 
-/** Requests under `/api/deploy`; `query` only for the output of a run. */
+/**
+ * Requests under `/api/deploy/<project id>`, one deployment per project; `query` only for the
+ * output of a run. `/api/deploy` alone lists them all.
+ */
 async function deployApi(
-  d: Deployments,
+  all: Deployments,
+  id: string,
   path: string,
   query: URLSearchParams,
   given: Given | null,
 ): Promise<ApiAnswer | null> {
   const n = Number(/^log\/(\d{1,9})$/.exec(path)?.[1]);
+  if (path === '' && !given) return json(200, { deployment: all.get(id)?.state() ?? null });
+  if (path === '' && given) {
+    await all.create(id, textIn(given, 'project'), textIn(given, 'passphrase'));
+    return json(200, {});
+  }
+  if (path === 'end' && given) return json(200, { left: await all.end(id, given.force === true) });
+  const d: ProjectDeployment = all.of(id);
   if (!given) {
-    if (path === '') return json(200, { deployment: d.state() });
+    if (path === 'auto') return json(200, d.auto.state());
+    if (path === 'iso') return json(200, await d.iso.state());
     if (n) return { status: 200, body: d.output(n, Number(query.get('from') ?? 0)) };
     return null;
   }
   const server = Number(given.server);
   switch (path) {
-    case '':
-      await d.create(
-        textIn(given, 'project'),
-        textIn(given, 'passphrase'),
-        textIn(given, 'projectId'),
-      );
-      return json(200, {});
     case 'open':
       await d.open(textIn(given, 'passphrase'));
       return json(200, {});
@@ -75,6 +87,35 @@ async function deployApi(
       return json(200, {});
     case 'install':
       return json(200, await d.install(server, textIn(given, 'password')));
+    case 'auto/password':
+      d.auto.setPassword(textIn(given, 'password'));
+      return json(200, {});
+    case 'auto/assign': {
+      const disks = (given.bootDisks ?? {}) as Given;
+      d.auto.assign(
+        textIn(given, 'machine'),
+        server,
+        textIn(given, 'managementMac'),
+        { property: textIn(disks, 'property'), pattern: textIn(disks, 'pattern') },
+        textIn(given, 'project'),
+      );
+      return json(200, {});
+    }
+    case 'auto/release':
+      d.auto.release(textIn(given, 'machine'));
+      return json(200, {});
+    case 'iso/download':
+      await d.iso.download(textIn(given, 'name'));
+      return json(200, {});
+    case 'iso/build':
+      d.iso.build(
+        textIn(given, 'url'),
+        given.vlan === null || given.vlan === undefined ? null : Number(given.vlan),
+      );
+      return json(200, {});
+    case 'iso/cancel':
+      d.iso.cancel();
+      return json(200, {});
     case 'witness/block':
       return json(200, { block: await d.witnessBlock() });
     case 'witness/prepare':
@@ -97,8 +138,6 @@ async function deployApi(
     case 'stop':
       await d.stopRun(server);
       return json(200, {});
-    case 'end':
-      return json(200, { left: await d.end(given.force === true) });
     default:
       return null;
   }
@@ -147,7 +186,7 @@ export async function api(
   body: string | null,
 ): Promise<ApiAnswer | null> {
   try {
-    const deploy = /^\/api\/deploy(?:\/(.*))?$/.exec(path);
+    const deploy = /^\/api\/deploy(?:\/([0-9a-f-]{36}|legacy)(?:\/(.*))?)?$/.exec(path);
     // A container installed only to read has none of this.
     if (deploy && !deployments) return null;
     const project = /^\/api\/projects(?:\/(.*))?$/.exec(path);
@@ -156,7 +195,8 @@ export async function api(
         path,
       ) ?? [];
     if (body === null) {
-      if (deploy) return await deployApi(deployments!, deploy[1] ?? '', query, null);
+      if (deploy && !deploy[1]) return json(200, { deployments: deployments!.list() });
+      if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, null);
       if (project) return projectApi(projects, project[1] ?? '', null);
       if (path === '/api/servers') return json(200, servers.state());
       if (id && action === 'read' && !day) return { status: 200, body: servers.newest(id) };
@@ -175,7 +215,8 @@ export async function api(
       }
       throw new ServiceError('input');
     })();
-    if (deploy) return await deployApi(deployments!, deploy[1] ?? '', query, given);
+    if (deploy && !deploy[1]) return null;
+    if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, given);
     if (project) return projectApi(projects, project[1] ?? '', given);
     const text = (name: string) => textIn(given, name);
     if (path === '/api/servers/scan') return json(200, await servers.scan(text('address')));

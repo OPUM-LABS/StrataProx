@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { sq } from '../src/engine/setupScript.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Projects } from '../service/projects.ts';
-import { Deployments, questionIn } from '../service/deploy.ts';
+import { ProjectDeployment, questionIn } from '../service/deploy.ts';
 import { newSshKey, seal, unseal } from '../service/seal.ts';
 import { DEPLOY_FILENAME, deployScript, witnessScript } from '../src/engine/deployScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
@@ -262,7 +262,7 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
   const cluster = project.config.cluster.clusterName;
   const text = serializeProject(project);
   const make = () =>
-    new Deployments(data, (l) => log.push(l), {
+    new ProjectDeployment(join(data, 'deploy'), (l) => log.push(l), {
       user: userInfo().username,
       reach: () => `127.0.0.1:${PORT}`,
       restartPause: 300,
@@ -328,6 +328,8 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     const state = d.state()!;
     expect(state).toMatchObject({ open: true, cluster });
     expect(JSON.stringify(state)).not.toContain('sealed');
+    // Installing by itself belongs to this deployment; nothing asked yet.
+    expect(d.auto.state()).toMatchObject({ password: false, machines: [] });
     writeFileSync(
       script,
       deployScript({
@@ -678,6 +680,29 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     expect(existsSync(join(ssh.root, DIR, 'deploy.sh.new'))).toBe(false);
   });
 
+  it('can be ended while a script on a server that is gone is still marked as running', async () => {
+    d.close();
+    const file = join(data, 'deploy/deployment.json');
+    const saved = readFileSync(file, 'utf8');
+    const stored = JSON.parse(saved) as { runs: Record<string, unknown>[] };
+    const last = stored.runs.at(-1)!;
+    stored.runs.push({ ...last, n: Number(last.n) + 1, apply: true, end: null, result: null });
+    writeFileSync(file, JSON.stringify(stored));
+    d = make();
+    await d.open(PASS);
+    await ssh.stop();
+    expect(d.state()!.runs.at(-1)).toMatchObject({ end: null });
+    // The server never answers; ending stops following and leaves only it to the forced end.
+    expect(await d.end(false)).toEqual([expect.stringMatching(new RegExp(`^${host} \\(.+\\)$`))]);
+    expect(d.state()!.runs.at(-1)).toMatchObject({ result: 'lost' });
+    // Back as it was, for the tests below.
+    d.close();
+    writeFileSync(file, saved);
+    d = make();
+    await d.open(PASS);
+    await ssh.start({ STRATAPROX_ROOT: ssh.root, PATH: `${bin}:${process.env.PATH}` });
+  });
+
   it('keeps the deployment when the key cannot be removed, then removes it', async () => {
     await ssh.stop();
     expect(await d.end(false)).toEqual([expect.stringMatching(new RegExp(`^${host} \\(.+\\)$`))]);
@@ -712,7 +737,7 @@ describe.skipIf(!SSHD)('joining over SSH', { timeout: 60_000 }, () => {
     return { ssh, bin, host: n.hostname, address: roleIp(network, 'management', n)! };
   });
   const conf = (root: string) => join(root, 'etc/pve/corosync.conf');
-  const d = new Deployments(join(dir, 'data'), () => undefined, {
+  const d = new ProjectDeployment(join(join(dir, 'deploy'), 'data'), () => undefined, {
     user: userInfo().username,
     reach: (a) => `127.0.0.1:${servers.find((s) => s.address === a)!.ssh.port}`,
   });
@@ -971,7 +996,7 @@ describe.skipIf(!SSHD)('setting up the backup server over SSH', { timeout: 60_00
   project.config.network.naming.pattern = 'lab-{type}-##';
   const host = deviceName(project.config, 'pbs')!;
   const text = serializeProject(project);
-  const d = new Deployments(data, (l) => log.push(l), {
+  const d = new ProjectDeployment(join(data, 'deploy'), (l) => log.push(l), {
     user: userInfo().username,
     reach: () => `127.0.0.1:${PORT + 1}`,
   });
@@ -1115,7 +1140,7 @@ describe.skipIf(!SSHD)('preparing the QDevice witness over SSH', { timeout: 60_0
   project.config.cluster.qdeviceAddress = '192.0.2.60';
   const host = allNodes(project.config)[0]!.hostname;
   const text = serializeProject(project);
-  const d = new Deployments(data, () => undefined, {
+  const d = new ProjectDeployment(join(data, 'deploy'), () => undefined, {
     user: userInfo().username,
     reach: () => `127.0.0.1:${PORT + 2}`,
   });
@@ -1185,7 +1210,9 @@ describe('a deployment of a project the service keeps', () => {
     projects.save(id, null, serializeProject(stored));
     const sent = structuredClone(stored);
     sent.config.cluster.clusterName = 'elsewhere';
-    const d = new Deployments(join(dir, 'data'), () => undefined, { projects });
+    const d = new ProjectDeployment(join(join(dir, 'deploy'), 'data'), () => undefined, {
+      projects,
+    });
     await d.create(serializeProject(sent), PASS, id);
     expect(d.state()).toMatchObject({ projectId: id, cluster: 'stored' });
     // Changed elsewhere: the next step follows the stored copy.

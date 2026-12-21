@@ -31,6 +31,29 @@ if [ "${#missing[@]}" -gt 0 ]; then
   apt-get update -q
   apt-get install -y -q --no-install-recommends "${missing[@]}"
 fi
+# Setting up servers: Proxmox's tool builds the installer ISO here (only for 64-bit Intel/AMD).
+# Its repository gets a low priority, so it never replaces a package of Debian.
+mode=$MODE
+[ -n "$mode" ] || mode=$(sed -n 's/^STRATAPROX_MODE=//p' /etc/default/strataprox 2>/dev/null | tail -n 1)
+if [ "$mode" = deploy ] && [ "$(dpkg --print-architecture)" = amd64 ] &&
+  grep -q '^VERSION_CODENAME=trixie' /etc/os-release &&
+  ! command -v proxmox-auto-install-assistant >/dev/null; then
+  KEYRING=/usr/share/keyrings/proxmox-archive-keyring-trixie.gpg
+  KEY_SHA256=136673be77aba35dcce385b28737689ad64fd785a797e57897589aed08db6e45
+  apt-get update -q
+  apt-get install -y -q --no-install-recommends ca-certificates curl
+  curl -fsSL -o "$KEYRING.new" https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg
+  echo "$KEY_SHA256  $KEYRING.new" | sha256sum -c --quiet ||
+    { rm -f "$KEYRING.new"; echo "Proxmox's key has another checksum than expected." >&2; exit 1; }
+  mv "$KEYRING.new" "$KEYRING"
+  echo "deb [arch=amd64 signed-by=$KEYRING] http://download.proxmox.com/debian/pve trixie pve-no-subscription" \
+    > /etc/apt/sources.list.d/proxmox-iso-tool.list
+  printf 'Package: *\nPin: origin download.proxmox.com\nPin-Priority: 100\n' \
+    > /etc/apt/preferences.d/proxmox-iso-tool
+  apt-get update -q
+  apt-get install -y -q --no-install-recommends proxmox-auto-install-assistant xorriso
+fi
+
 node -e 'const [a, b] = process.versions.node.split(".").map(Number);
 process.exit(a > 20 || (a === 20 && b >= 19) ? 0 : 1)' ||
   { echo "Node.js 20.19 or newer is needed (Debian 13 has it), found $(node -v)." >&2; exit 1; }

@@ -105,6 +105,12 @@ deployment plan then has a switch “By hand” / “From the app” above its s
 stage “Set up the servers” does what follows. A Proxmox Backup Server of its own, with its address
 in the IP plan, is set up there too; one that is a VM of the cluster still runs its script by hand.
 
+Each project has its own deployment, with its own key, passphrase and ISO; a project shows only its
+own, and a new or reset project starts with none. A project must be kept by the service (not only in
+one browser) to be deployed. Two open deployments never plan the same server: one whose names or
+addresses another deployment already uses is refused until that one ends. The Projects menu marks
+projects with an open deployment and lists those whose project is gone, to end them there.
+
 1. “Start” makes a key for this deployment and stores it encrypted with your passphrase.
 2. Run the block in a root shell of every new server. It installs the key only if the server has no
    guests, is in no cluster and has no storage besides the installer's. Or connect the server first
@@ -120,7 +126,40 @@ in the IP plan, is set up there too; one that is a VM of the cluster still runs 
    cluster script. The secret is kept in memory only, until that step has used it, and is never
    shown or written to the output.
 6. The QDevice witness, before the storage: confirm its fingerprint, then run its block there.
-7. “End the deployment” removes the key from the servers and deletes it.
+7. “End the deployment” removes the key from the servers and deletes it. It can always be ended,
+   also while a script is still marked as running on a server that is gone.
+
+### Installing Proxmox VE by itself
+
+For servers that have no Proxmox VE yet, “Install Proxmox VE by itself” comes before step 2:
+
+1. Set the root password of the installed servers. The service keeps only its hash (SHA-512 crypt).
+2. Build one ISO for all servers on the page: the service downloads a Proxmox VE ISO (9.2 or newer;
+   9.3 when the management network has a VLAN) from Proxmox, checks it against Proxmox's SHA-256
+   list and builds it with Proxmox's tool, with its address, its certificate's fingerprint and a
+   token in it. Then download it. Without internet in the container, upload the Proxmox VE ISO
+   instead. About 3.5 GB of disk while building; the built ISO goes when the deployment ends.
+   `install.sh --deploy` installs the tool from Proxmox's repository (with a low priority, so it
+   replaces no Debian package), the Docker image has it; it exists only for 64-bit Intel/AMD.
+   If the port the machines boot from carries the install network tagged, give its VLAN; the
+   installer then asks in it (needs a Proxmox VE ISO 9.3 or newer). The network settings of each
+   server are not in the ISO but in its answer.
+3. Boot a machine from it in a network with DHCP. It asks the service and is only listed, with its
+   serial number and ports; it gets no answer and installs nothing.
+4. Assign it to a planned server: its management port and a pattern for its boot disks (serial
+   number or model). Then restart it from the ISO within 2 hours. It gets its answer once and
+   installs with the final name and address.
+5. At the end it reports its SSH host key, which the service pins for that server, and at its first
+   boot it fetches the block of step 2 and runs it. Go on with step 3 for it.
+
+- Downloading the ISO and Proxmox's list are the only connections to the internet, and only when
+  you click.
+- `/install/answer`, `/install/done` and `/install/first-boot/…` are the only addresses that answer
+  without a login: the installer cannot sign in. Each needs its token, and at most 30 requests a
+  minute from one address are taken. The token of the ISO can be read by anyone who has the ISO:
+  it only lets a machine be listed and an assigned one get its answer, once.
+- Report and first-boot script are taken up to a day after the answer, each with a token of its
+  own server.
 
 - The script bound to the key checks before every step that the server has no guests, is in no other
   cluster and has its planned name. It runs what the service sends as root. On the backup server it
@@ -145,6 +184,7 @@ in the IP plan, is set up there too; one that is a VM of the cluster still runs 
 ## What protects it
 
 - Without a login there are only the login page and, before the first login, the setup with its code.
+  In a container that sets up servers, also the installer's addresses (see above).
 - Password (scrypt) and a one-time code that works once. After five failed attempts an address has
   to wait, up to 15 minutes.
 - A login lasts 12 hours and ends with a restart of the service.

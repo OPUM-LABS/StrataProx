@@ -2,10 +2,10 @@ import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http
 import type { Locale } from '../src/i18n/types.ts';
 import { api } from './api.ts';
 import type { BuiltApp } from './app.ts';
-import type { Deployments } from './deploy.ts';
+import type { Deployments } from './deployments.ts';
 import type { Login, LoginError } from './login.ts';
 import { loginPage, PAGE_CSP, secondFactorPage, setupPage } from './pages.ts';
-import type { Servers } from './servers.ts';
+import { ServiceError, type Servers } from './servers.ts';
 import type { Projects } from './projects.ts';
 
 /**
@@ -17,6 +17,9 @@ const COOKIE = '__Host-strataprox';
 const MAX_BODY = 20_000;
 /** After the login: a project with what was read from its servers. */
 const MAX_PROJECT = 20_000_000;
+/** The installer's system information and report. */
+const MAX_INSTALL_BODY = 1_000_000;
+const INSTALL_PER_MINUTE = 30;
 
 export interface ServiceOptions {
   login: Login;
@@ -89,6 +92,44 @@ export function createListener({
   const cookie = (value: string, more = '') => ({
     'Set-Cookie': `${COOKIE}=${value}; Path=/; Secure; HttpOnly; SameSite=Strict${more}`,
   });
+  /** Requests per address and minute to the installer's addresses, which need no login. */
+  const asked = new Map<string, { minute: number; count: number }>();
+  const tooMany = (address: string) => {
+    const minute = Math.floor(Date.now() / 60_000);
+    const seen = asked.get(address);
+    if (!seen || seen.minute !== minute) {
+      if (asked.size > 10_000) asked.clear();
+      asked.set(address, { minute, count: 1 });
+      return false;
+    }
+    return ++seen.count > INSTALL_PER_MINUTE;
+  };
+
+  /**
+   * The automated installer (v2.0 item 6) cannot sign in: it asks for its answer, reports at the
+   * end and fetches its first-boot script. Each one needs its token; see autoInstall.ts.
+   */
+  async function installer(req: IncomingMessage, res: ServerResponse, path: string) {
+    const address = req.socket.remoteAddress ?? '';
+    if (!deployments || tooMany(address)) return send(res, deployments ? 429 : 404);
+    const body = req.method === 'POST' ? await bodyOf(req, MAX_INSTALL_BODY) : '';
+    if (body === null) return send(res, 413, '', { Connection: 'close' });
+    const text = (t: string) => send(res, 200, t, { 'Content-Type': 'text/plain; charset=utf-8' });
+    if (path === '/install/answer' && req.method === 'POST') {
+      const r = deployments.answer(
+        String(req.headers.authorization ?? ''),
+        body,
+        `https://${req.headers.host ?? ''}`,
+      );
+      return 'text' in r ? text(r.text) : send(res, r.status);
+    }
+    if (path === '/install/done' && req.method === 'POST')
+      return send(res, deployments.report(body) ? 204 : 404);
+    const boot = /^\/install\/first-boot\/([A-Za-z0-9_-]{16,64})$/.exec(path);
+    const script = boot ? deployments.firstBoot(boot[1]!) : null;
+    return script ? text(script) : send(res, 404);
+  }
+
   const statusOf = (e: LoginError) =>
     e.error === 'locked' || e.error === 'busy' ? 429 : e.error === 'login' ? 401 : 400;
 
@@ -100,6 +141,7 @@ export function createListener({
     const read = req.method === 'GET' || req.method === 'HEAD';
 
     if (!read && req.method !== 'POST') return send(res, 405, '', { Allow: 'GET, HEAD, POST' });
+    if (path.startsWith('/install/')) return installer(req, res, path);
     // A form or request of another site never counts, with or without a session.
     if (!read && req.headers.origin !== `https://${req.headers.host}`) return send(res, 403);
 
@@ -110,6 +152,38 @@ export function createListener({
         login.end(session);
         log(`Signed out: ${address}`);
         return send(res, 204, '', cookie('', '; Max-Age=0'));
+      }
+      const iso = /^\/api\/deploy\/([0-9a-f-]{36}|legacy)\/iso\/(upload|file)$/.exec(path);
+      if (iso?.[2] === 'upload' && !read && deployments) {
+        // The Proxmox VE ISO itself, about 1.6 GB: streamed to disk, never held in memory.
+        try {
+          await deployments.of(iso[1]!).iso.upload(req, Number(req.headers['content-length'] ?? 0));
+          return send(res, 200, '{}', { 'Content-Type': 'application/json' });
+        } catch (e) {
+          const code = e instanceof ServiceError ? e.code : 'input';
+          return send(
+            res,
+            code === 'busy' ? 409 : code === 'notFound' ? 404 : code === 'unknownIso' ? 422 : 400,
+            JSON.stringify({ error: code }),
+            { 'Content-Type': 'application/json', Connection: 'close' },
+          );
+        }
+      }
+      if (iso?.[2] === 'file' && read && deployments) {
+        let built;
+        try {
+          built = deployments.of(iso[1]!).iso.file();
+        } catch {
+          return send(res, 404);
+        }
+        res.writeHead(200, {
+          ...HEADERS,
+          'Content-Type': 'application/octet-stream',
+          'Content-Length': String(built.size),
+          'Content-Disposition': `attachment; filename="${built.name}"`,
+        });
+        if (req.method === 'HEAD') return void res.end();
+        return void built.stream.pipe(res);
       }
       if (path.startsWith('/api/')) {
         const body = read ? null : await bodyOf(req, MAX_PROJECT);

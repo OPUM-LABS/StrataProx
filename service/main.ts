@@ -2,7 +2,7 @@ import { createServer } from 'node:https';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readApp } from './app.ts';
-import { Deployments } from './deploy.ts';
+import { Deployments } from './deployments.ts';
 import { hasLogin, Login, resetLogin, setupCode } from './login.ts';
 import { createListener } from './server.ts';
 import { Servers } from './servers.ts';
@@ -33,9 +33,12 @@ function serve() {
   });
   // The nightly read (v2.0 item 4): checked every minute.
   setInterval(() => void servers.tick(), 60_000).unref();
-  const deployments = mode === 'deploy' ? new Deployments(dataDir, log, { projects }) : null;
-  const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'), mode);
   let cert = certificate(dataDir, names);
+  const deployments =
+    mode === 'deploy'
+      ? new Deployments(dataDir, log, { projects, fingerprint: () => cert.fingerprint })
+      : null;
+  const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'), mode);
   const server = createServer(
     { cert: cert.cert, key: cert.key },
     createListener({ login, app, servers, projects, deployments, log }),

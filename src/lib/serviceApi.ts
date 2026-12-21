@@ -1,7 +1,11 @@
+import { projectLibrary } from '../store/projectLibrary.ts';
 import type { DaySummary } from '../engine/readHistory.ts';
 import type {
   Deployment,
+  DeploymentSummary,
   DeployStep,
+  InstallState,
+  IsoState,
   ReadSchedule,
   ServiceErrorCode,
   ServiceState,
@@ -17,10 +21,17 @@ export class ServiceFailure extends Error {
   }
 }
 
-async function ask(path: string, body?: unknown): Promise<Response> {
+/**
+ * A deployment belongs to its project (one per project): `deploy/…` goes to the one of the
+ * open project, unless `deployOf` names another.
+ */
+const deployPath = (path: string, id = projectLibrary().getIndex().activeId) =>
+  path === 'deploy' || path.startsWith('deploy/') ? `deploy/${id}${path.slice(6)}` : path;
+
+async function ask(path: string, body?: unknown, project?: string): Promise<Response> {
   let r: Response;
   try {
-    r = await fetch(`./api/${path}`, {
+    r = await fetch(`./api/${deployPath(path, project)}`, {
       cache: 'no-store',
       ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
     });
@@ -51,10 +62,23 @@ export const dayRead = async (id: string, day: string) =>
   (await ask(`servers/${id}/history/${day}`)).text();
 export const setReadSchedule = (schedule: ReadSchedule) => ask('servers/schedule', schedule);
 
+/** All open deployments, of every project. */
+export const deployments = async () =>
+  (
+    (await (await fetch('./api/deploy', { cache: 'no-store' })).json()) as {
+      deployments: DeploymentSummary[];
+    }
+  ).deployments;
+/** Ends the deployment of another project, e.g. one whose project is gone. */
+export const openDeploymentOf = (project: string, passphrase: string) =>
+  ask('deploy/open', { passphrase }, project);
+export const endDeploymentOf = async (project: string, force: boolean) =>
+  ((await (await ask('deploy/end', { force }, project)).json()) as { left: string[] }).left;
 export const deployment = async () =>
   ((await (await ask('deploy')).json()) as { deployment: Deployment | null }).deployment;
-export const startDeployment = (project: string, passphrase: string, projectId: string) =>
-  ask('deploy', { project, passphrase, projectId });
+/** Starts the deployment of the open project, from the copy the service keeps of it. */
+export const startDeployment = (project: string, passphrase: string) =>
+  ask('deploy', { project, passphrase });
 export const openDeployment = (passphrase: string) => ask('deploy/open', { passphrase });
 export const closeDeployment = () => ask('deploy/close', {});
 export const scanDeployServer = async (server: number) =>
@@ -85,6 +109,41 @@ export const prepareWitness = async (password: string) =>
   };
 /** The block was run on the witness by hand. */
 export const witnessReady = () => ask('deploy/witness/ready', {});
+/** Installing by itself (v2.0 item 6). */
+export const autoInstall = async () => (await (await ask('deploy/auto')).json()) as InstallState;
+export const setInstallPassword = (password: string) => ask('deploy/auto/password', { password });
+export const assignMachine = (
+  machine: string,
+  server: number,
+  managementMac: string,
+  bootDisks: { property: 'ID_SERIAL' | 'ID_MODEL'; pattern: string },
+  project: string,
+) => ask('deploy/auto/assign', { machine, server, managementMac, bootDisks, project });
+export const releaseMachine = (machine: string) => ask('deploy/auto/release', { machine });
+export const isoState = async () => (await (await ask('deploy/iso')).json()) as IsoState;
+export const downloadIso = (name: string) => ask('deploy/iso/download', { name });
+export const buildIso = (url: string, vlan: number | null) =>
+  ask('deploy/iso/build', { url, vlan });
+export const cancelIso = () => ask('deploy/iso/cancel', {});
+/** The Proxmox VE ISO itself, streamed as it is. */
+export async function uploadIso(file: File): Promise<void> {
+  let r: Response;
+  try {
+    r = await fetch(`./api/${deployPath('deploy/iso/upload')}`, {
+      method: 'POST',
+      body: file,
+      cache: 'no-store',
+    });
+  } catch {
+    throw new ServiceFailure('offline');
+  }
+  if (r.ok) return;
+  if (r.status === 401) throw new ServiceFailure('signedOut');
+  const answer = (await r.json().catch(() => ({}))) as { error?: ServiceErrorCode };
+  throw new ServiceFailure(answer.error ?? 'offline');
+}
+/** Where the browser downloads the built ISO. */
+export const isoFile = () => `./api/${deployPath('deploy/iso/file')}`;
 export const runStep = (
   server: number,
   step: DeployStep,

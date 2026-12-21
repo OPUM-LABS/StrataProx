@@ -51,7 +51,19 @@ export type ServiceErrorCode =
   | 'addresses'
   | 'names'
   /** The server did not take the root password. */
-  | 'password';
+  | 'password'
+  /** Installing by itself (item 6): no root password set yet. */
+  | 'noPassword'
+  /** Another machine is assigned to this server already. */
+  | 'taken'
+  /** Proxmox's ISO tool is not installed here (only for 64-bit Intel/AMD). */
+  | 'noTool'
+  /** An uploaded ISO that is on none of Proxmox's lists. */
+  | 'unknownIso'
+  /** A VLAN for the installer needs a Proxmox VE ISO 9.3 or newer. */
+  | 'oldIso'
+  /** Another project's deployment plans a server with the same name or address. */
+  | 'overlap';
 
 /** A project kept by the service (decision (a)): what the list shows of it. */
 export interface ProjectInfo {
@@ -139,6 +151,92 @@ export interface DeployServer {
   fingerprint: string | null;
   /** The backup server only: whether the plan names it, which its key then checks. */
   named?: boolean;
+}
+
+/** How long an assignment waits for its installer (v2.0 item 6). */
+export const ANSWER_MINUTES = 120;
+
+/** A machine that booted the installer ISO and asked the service (v2.0 item 6). */
+export interface InstallMachine {
+  id: string;
+  firstSeen: string;
+  lastSeen: string;
+  /** From the firmware; empty when it is a placeholder. */
+  serial: string;
+  vendor: string;
+  model: string;
+  nics: { mac: string; link: boolean }[];
+  /** The planned server it becomes, once someone assigned it. */
+  assigned: {
+    server: number;
+    managementMac: string;
+    bootDisks: { property: 'ID_SERIAL' | 'ID_MODEL'; pattern: string };
+    at: string;
+  } | null;
+  /** When the installer got its answer. */
+  answeredAt: string | null;
+  /** The installer's report at the end: the boot disks it used. */
+  reported: { at: string; fqdn: string; bootDisks: string[] } | null;
+  /** When the first boot fetched the script with the deploy key. */
+  firstBootAt: string | null;
+}
+
+/** Installing by itself: what the ISO needs and who asked (v2.0 item 6). */
+/** An open deployment, as the Projects menu lists it: one per project. */
+export interface DeploymentSummary {
+  /** The project it belongs to, or `legacy` for one started before projects had ids. */
+  projectId: string;
+  /** The project's name when it was started. */
+  project: string;
+  createdAt: string;
+  /** Whether its key is unlocked. */
+  open: boolean;
+  /** Scripts still marked as running. */
+  running: number;
+  hosts: string[];
+}
+
+/** Whether the installer of this Proxmox VE ISO knows --vlan-id (9.3); an unnamed upload may. */
+export function vlanReady(name: string): boolean {
+  const v = /^proxmox-ve_(\d+)\.(\d+)-\d+\.iso$/.exec(name);
+  return !v || Number(v[1]) > 9 || (Number(v[1]) === 9 && Number(v[2]) >= 3);
+}
+
+/** The installer ISO the service builds (v2.0 item 6). */
+export interface IsoState {
+  /** Whether proxmox-auto-install-assistant is installed in the container. */
+  tool: boolean;
+  /** Proxmox VE ISOs 9.2 or newer on Proxmox's server, newest first; null if not reached. */
+  offered: { name: string; sha256: string }[] | null;
+  /** The Proxmox VE ISO downloaded or uploaded, waiting to be built. */
+  source: { name: string; sha256: string; verified: boolean; size: number } | null;
+  /** A download, upload or build; done > total when it ended well. */
+  job: {
+    kind: 'download' | 'upload' | 'build';
+    done: number;
+    total: number;
+    error: string | null;
+  } | null;
+  /** The ISO built for this deployment. */
+  built: {
+    name: string;
+    size: number;
+    at: string;
+    url: string;
+    /** The tag of the network the installer asks in, when it is tagged. */
+    vlan: number | null;
+    from: string;
+  } | null;
+}
+
+export interface InstallState {
+  /** For prepare-iso --answer-auth-token; anyone with the ISO can read it. */
+  token: string;
+  /** SHA-256 of the service's certificate, for --cert-fingerprint. */
+  fingerprint: string;
+  /** Whether a root password is set for the installed servers. */
+  password: boolean;
+  machines: InstallMachine[];
 }
 
 export interface Deployment {

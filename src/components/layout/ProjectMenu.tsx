@@ -8,13 +8,17 @@ import {
   LayoutTemplate,
   Plus,
   RotateCcw,
+  Server,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
-import { hasService } from '../../lib/service.ts';
+import { deployments } from '../../lib/serviceApi.ts';
+import { canDeploy, hasService } from '../../lib/service.ts';
+import type { DeploymentSummary } from '../../lib/serviceTypes.ts';
+import { DeploymentsDialog } from './DeploymentsDialog.tsx';
 import { useProject } from '../../store/projectStore.ts';
 import { useProjectSync } from '../../store/serviceProjects.ts';
 import { ProjectVersionsDialog } from './ProjectVersionsDialog.tsx';
@@ -46,8 +50,23 @@ export function ProjectMenu({
   onReset,
 }: ProjectMenuProps) {
   const [versions, setVersions] = useState(false);
+  const [orphansOpen, setOrphansOpen] = useState(false);
+  // One deployment per project; those of gone projects are ended from here.
+  const [deploying, setDeploying] = useState<DeploymentSummary[]>([]);
+  const [looked, setLooked] = useState(0);
   const { local } = useProjectSync();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!canDeploy || (!open && !orphansOpen)) return;
+    let gone = false;
+    deployments().then(
+      (list) => !gone && setDeploying(list),
+      () => undefined,
+    );
+    return () => {
+      gone = true;
+    };
+  }, [open, orphansOpen, looked]);
   const index = useLibraryIndex();
   // The open project's name and date are live in the store.
   const liveName = useProject((s) => s.config.meta.name);
@@ -99,6 +118,7 @@ export function ProjectMenu({
   const projects = index.projects.map((e) =>
     e.id === index.activeId ? { ...e, name: liveName, updatedAt: liveUpdated } : e,
   );
+  const orphans = deploying.filter((d) => !index.projects.some((e) => e.id === d.projectId));
 
   return (
     <div className="relative">
@@ -143,6 +163,9 @@ export function ProjectMenu({
                       <span className="block text-xs font-normal text-slate-600 dark:text-slate-400">
                         {active ? `${p.current} · ` : ''}
                         {local.includes(e.id) ? `${p.sync.onlyHere} · ` : ''}
+                        {deploying.some((d) => d.projectId === e.id)
+                          ? `${p.deployments.open} · `
+                          : ''}
                         {p.changed(date.format(new Date(e.updatedAt)))}
                       </span>
                     </span>
@@ -153,10 +176,16 @@ export function ProjectMenu({
                       aria-label={p.remove(e.name)}
                       title={p.remove(e.name)}
                       onClick={() => {
-                        const ask =
+                        const ask = [
                           hasService && !local.includes(e.id)
                             ? p.sync.removeConfirm(e.name)
-                            : p.removeConfirm(e.name);
+                            : p.removeConfirm(e.name),
+                          deploying.some((d) => d.projectId === e.id)
+                            ? p.deployments.removeWarning
+                            : '',
+                        ]
+                          .filter(Boolean)
+                          .join('\n\n');
                         if (window.confirm(ask)) act(() => projectLibrary().remove(e.id));
                       }}
                       className="rounded-md p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-700 dark:text-slate-400 dark:hover:bg-red-950/50 dark:hover:text-red-300"
@@ -207,6 +236,14 @@ export function ProjectMenu({
             <MenuAction icon={<Download className="h-4 w-4" />} onClick={then(onExport)}>
               {bar.exportTitle}
             </MenuAction>
+            {orphans.length > 0 && (
+              <MenuAction
+                icon={<Server className="h-4 w-4" />}
+                onClick={then(() => setOrphansOpen(true))}
+              >
+                {p.deployments.menu(orphans.length)}
+              </MenuAction>
+            )}
             {hasService && (
               <MenuAction
                 icon={<History className="h-4 w-4" />}
@@ -225,6 +262,14 @@ export function ProjectMenu({
         </div>
       )}
       {hasService && <ProjectVersionsDialog open={versions} onClose={() => setVersions(false)} />}
+      {canDeploy && (
+        <DeploymentsDialog
+          open={orphansOpen}
+          onClose={() => setOrphansOpen(false)}
+          orphans={orphans}
+          onChanged={() => setLooked((n) => n + 1)}
+        />
+      )}
     </div>
   );
 }

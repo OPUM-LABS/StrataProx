@@ -6,6 +6,7 @@ import type { ServerFacts } from '../model/serverFacts.ts';
 import { useStore } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
+import { useFailure } from './failureStore.ts';
 import { newProject } from './newProject.ts';
 import { migrateProjectData } from '../model/migrations.ts';
 import { formatIssues } from '../model/projectFile.ts';
@@ -498,9 +499,20 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             set({ change: undefined, checklistState: withoutChangeTicks(s.checklistState) });
             return before;
           },
-          loadProject: (project) =>
-            set({ change: undefined, follows: undefined, ...project, restoreError: null }),
-          resetProject: () => set({ follows: undefined, ...newProject(now()), restoreError: null }),
+          loadProject: (project) => {
+            // A simulated failure names servers and links of the project it was made for.
+            useFailure.getState().setScenario(null);
+            set({ change: undefined, follows: undefined, ...project, restoreError: null });
+          },
+          resetProject: () => {
+            useFailure.getState().setScenario(null);
+            set({
+              change: undefined,
+              follows: undefined,
+              ...newProject(now()),
+              restoreError: null,
+            });
+          },
           setFollows: (server) => set({ follows: server ?? undefined }),
           dismissRestoreError: () => set({ restoreError: null }),
         };

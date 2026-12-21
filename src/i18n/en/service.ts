@@ -120,12 +120,23 @@ export const service = {
     addresses: 'Not every server has a management address in the plan.',
     names: 'A server or cluster name has characters that Proxmox VE does not allow.',
     password: 'The server does not take this password for root.',
+    noPassword: 'Set the root password for the installed servers first.',
+    taken: 'Another machine is assigned to this server already. Take it back first.',
+    noTool:
+      'Proxmox’s ISO tool is not installed in this container. It exists only for 64-bit Intel/AMD; install the service there with --deploy.',
+    oldIso: 'A VLAN for the installer needs a Proxmox VE ISO 9.3 or newer.',
+    overlap:
+      'Another project’s deployment plans a server with the same name or address. End that one first, or change the names and addresses here.',
+    unknownIso:
+      'This file is none of the Proxmox VE ISOs on Proxmox’s list. Download the ISO again from proxmox.com.',
   },
   deploy: {
     title: 'Set up servers',
     running: 'This project describes a running cluster. Only new servers can be set up.',
     start: {
       title: 'Start a deployment',
+      notKept:
+        'This project is only in this browser. Move it into the service first (Projects menu): a deployment belongs to a project the service keeps.',
       text: 'The service makes a key for this deployment only. With it the service acts as root on these servers, so it is stored encrypted and removed from the servers at the end.',
       servers: 'Servers in the plan',
       noAddress: 'no address',
@@ -143,9 +154,79 @@ export const service = {
       button: 'Unlock',
     },
     lock: 'Lock the key',
-    other: (name: string) =>
-      `This deployment was started for the project “${name}”, and another one is open.`,
-    openIts: 'Open its project',
+    auto: {
+      title: 'Install Proxmox VE by itself (optional)',
+      text: 'For servers without Proxmox VE yet: one ISO for all of them asks this service for its answer. A machine that boots it is only listed here until you assign it to a planned server; then restart it, and it installs with the final name and address. It reports its SSH host key at the end and lets the deploy key in at its first boot, so step 1 is not needed for it.',
+      needs:
+        'Needs a Proxmox VE ISO 9.2 or newer (9.3 when the management network has a VLAN) and a DHCP server in the network the installer starts in. From there, the service must be reachable at the address given below.',
+      password: 'Root password of the installed servers',
+      passwordHint:
+        'At least 8 characters. The service keeps only its hash. The handover sets new ones.',
+      repeat: 'Repeat it',
+      setPassword: 'Set the password',
+      changePassword: 'Change the password',
+      passwordSet: 'A root password is set.',
+      mismatch: 'The two passwords differ.',
+      iso: 'The installer ISO',
+      isoText:
+        'The service downloads a Proxmox VE ISO from Proxmox, checks it against Proxmox’s SHA-256 list and builds the one ISO for all servers from it. Write it to a USB stick or upload it to the hypervisor of your VMs. The token is in it: anyone who has the ISO can read it, so keep it to yourself. A new deployment needs a new ISO.',
+      source: 'Proxmox VE ISO',
+      download: 'Download from Proxmox',
+      offline:
+        'Proxmox’s list could not be fetched: this container may have no internet. Upload the ISO instead.',
+      upload: 'Or upload an ISO',
+      uploadHint:
+        'One you downloaded from proxmox.com yourself, 9.2 or newer. It is checked against Proxmox’s list when the container can fetch it.',
+      unverified: (sha: string) =>
+        `Not checked: Proxmox’s list could not be fetched. Compare its SHA-256 with the one on proxmox.com: ${sha}`,
+      verified: (name: string) => `${name}, checked against Proxmox’s list.`,
+      url: 'Address the installer reaches the service at',
+      urlHint:
+        'As the new servers see it from their network. Behind a reverse proxy, that of the proxy.',
+      vlan: 'VLAN of the installer (optional)',
+      untagged: 'untagged',
+      vlanHint:
+        'Only if the port the machines boot from carries the install network tagged. Empty: untagged. Needs a Proxmox VE ISO 9.3 or newer.',
+      vlanBad: 'A number from 1 to 4094, or empty.',
+      vlanOld: 'This ISO is older than 9.3: its installer knows no VLAN. Choose 9.3 or newer.',
+      builtVlan: (vlan: number) => `asks in VLAN ${vlan}`,
+      build: 'Build the ISO',
+      cancel: 'Cancel',
+      downloading: (done: string, total: string) => `Downloading ${done} of ${total} …`,
+      uploading: (done: string, total: string) => `Uploading ${done} of ${total} …`,
+      building: 'Building the ISO, about a minute …',
+      failed: (kind: string, error: string) => `The ${kind} failed: ${error}`,
+      kinds: { download: 'download', upload: 'upload', build: 'build' },
+      built: (name: string, size: string, at: string) => `${name}, ${size}, built ${at}.`,
+      fetch: 'Download the ISO',
+      noArch:
+        'This container cannot build the ISO: Proxmox’s tool exists only for 64-bit Intel/AMD. Run the service on such a machine to install by itself.',
+      machines: 'Machines that asked',
+      none: 'No machine has asked yet. Boot one from the ISO; it shows up here within a minute.',
+      unknownSerial: 'no serial number',
+      link: 'link',
+      noLink: 'no link',
+      server: 'Becomes',
+      choose: 'Choose a server …',
+      port: 'Management port',
+      disks: 'Boot disks',
+      disksHint:
+        'Everything on them is erased. A pattern of the serial number or the model, with * as wildcard, as in the vendor’s list or the BIOS: for example Samsung_SSD_* or *BOSS*. The installer reports which ones it took.',
+      bySerial: 'Serial number',
+      byModel: 'Model',
+      pattern: 'Pattern',
+      assign: 'Assign',
+      release: 'Take back',
+      forget: 'Forget',
+      waiting: (until: string) =>
+        `Assigned. Restart the machine from the ISO before ${until}; it then gets its answer.`,
+      expired: 'The assignment ran out before the machine asked. Take it back and assign it again.',
+      answered: (at: string) => `Answer sent ${at}, installing.`,
+      reported: (at: string, disks: string) =>
+        `Installed ${at}, host key known.${disks ? ` Boot disks: ${disks}.` : ''}`,
+      firstBoot: (at: string) =>
+        `First boot ${at}: it fetched the block for the deploy key. Check the server below to see that it lets it in.`,
+    },
     allow: {
       title: '1. Allow it on every server',
       text: 'Run this block in a root shell of every new server. It installs the key only if the server has no guests, is in no cluster and has no storage besides the installer’s. The last line shows a fingerprint. Or connect a server in step 2 and let the service run the block there with the root password.',
@@ -323,6 +404,10 @@ export const service = {
       text: 'Removes the key from all connected servers, then deletes it with the output of all runs here.',
       button: 'End and remove the key',
       confirm: 'End the deployment? Its key and the output of all runs are deleted.',
+      running: (hosts: string) =>
+        `A script is still marked as running on ${hosts}. If that server was reinstalled or is gone, it never answers again: ending the deployment stops waiting for it.`,
+      confirmRunning: (hosts: string) =>
+        `End the deployment? A script is still marked as running on ${hosts}; the service stops following it, and if it still runs there, it may break off when the key is removed. The key and the output of all runs are deleted.`,
       left: (hosts: string) =>
         `The key could not be removed from: ${hosts}. Nothing was deleted here.`,
       leftText: 'Remove it there yourself with this command, then end the deployment:',

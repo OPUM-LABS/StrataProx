@@ -68,6 +68,35 @@ export const projects = {
     discardConfirm: (name: string) =>
       `Delete "${name}" from this browser? The service never had it, so it is gone for good.`,
   },
+  /** One deployment per project (PLAN.md v2.0 item 5). */
+  deployments: {
+    open: 'deployment open',
+    removeWarning:
+      'Its deployment is still open. Its servers keep the deployment key until you end it: open the project and end it first, or end it later under Projects → “Deployments without a project”.',
+    menu: (n: number) =>
+      n === 1 ? 'A deployment without a project' : `${n} deployments without a project`,
+    title: 'Deployments without a project',
+    close: 'Close',
+    intro:
+      'Their project was deleted, or they were started before the service kept the projects. Nothing of them shows in a project; end them here. Ending removes the deployment key from their servers, which needs the passphrase; without it, the key stays there.',
+    none: 'There is none.',
+    started: (name: string, at: string) => `“${name}”, started ${at}`,
+    servers: (hosts: string) => `Servers: ${hosts}.`,
+    running: (n: number) =>
+      n === 1
+        ? 'A script is still marked as running; ending stops waiting for it.'
+        : `${n} scripts are still marked as running; ending stops waiting for them.`,
+    passphrase: 'Passphrase',
+    unlock: 'Unlock',
+    end: 'End and remove the key',
+    force: 'End without the servers that do not answer',
+    forget: 'End without removing the key',
+    confirm: (name: string) =>
+      `End the deployment of “${name}”? Its key and the output of all its runs are deleted.`,
+    ended: (name: string) => `The deployment of “${name}” is ended.`,
+    left: (hosts: string) =>
+      `The key could not be removed from: ${hosts}. The deployment is kept; end it without them if they are gone.`,
+  },
   failed: 'The project could not be switched',
   failedBody: (reason: string) => `Nothing was changed. Reason: ${reason}`,
   imported: (name: string) => `“${name}” was added to your projects and opened.`,

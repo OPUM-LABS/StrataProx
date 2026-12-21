@@ -1,6 +1,8 @@
 import type { StateStorage } from 'zustand/middleware';
 import { describe, expect, it } from 'vitest';
+import type { FailureScenario } from '../engine/failures.ts';
 import { createDefaultProject } from '../model/defaults.ts';
+import { useFailure } from './failureStore.ts';
 import {
   BACKUP_KEY,
   STORAGE_KEY,
@@ -161,5 +163,31 @@ describe('project store', () => {
     imported.checklistState = { a: true };
     store.getState().loadProject(imported);
     expect(pickProjectData(store.getState())).toEqual(imported);
+  });
+
+  it('resetProject leaves nothing of the old project, an open change included', () => {
+    const store = createProjectStore(memoryStorage(), clock);
+    store.getState().startChange('Add a server');
+    store.getState().setFollows('0123456789abcdef');
+    store.getState().setChecklistStep('change.a', true);
+    expect(store.getState().change).toBeDefined();
+    store.getState().resetProject();
+    const fresh = createDefaultProject(clock());
+    const left = pickProjectData(store.getState());
+    expect(left.change).toBeUndefined();
+    expect(left.follows).toBeUndefined();
+    expect(left.checklistState).toEqual({});
+    expect(left.servers).toEqual(fresh.servers);
+  });
+
+  it('a new or loaded project starts without a simulated failure', () => {
+    const store = createProjectStore(memoryStorage(), clock);
+    const scenario = { kind: 'node', node: 1 } as unknown as FailureScenario;
+    useFailure.getState().setScenario(scenario);
+    store.getState().resetProject();
+    expect(useFailure.getState().scenario).toBeNull();
+    useFailure.getState().setScenario(scenario);
+    store.getState().loadProject(createDefaultProject(clock()));
+    expect(useFailure.getState().scenario).toBeNull();
   });
 });

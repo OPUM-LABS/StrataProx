@@ -123,6 +123,15 @@ export const service: Translation<typeof en> = {
       'Dieses Projekt beschreibt einen laufenden Cluster. Nur neue Server lassen sich einrichten.',
     addresses: 'Nicht jeder Server hat im Plan eine Management-Adresse.',
     password: 'Der Server nimmt dieses Passwort für root nicht an.',
+    noPassword: 'Lege zuerst das Root-Passwort der installierten Server fest.',
+    taken: 'Diesem Server ist schon eine andere Maschine zugewiesen. Nimm diese zuerst zurück.',
+    noTool:
+      'Das ISO-Werkzeug von Proxmox ist in diesem Container nicht installiert. Es gibt es nur für 64-Bit-Intel/AMD; installiere den Dienst dort mit --deploy.',
+    oldIso: 'Ein VLAN für das Installationsprogramm braucht ein Proxmox-VE-ISO 9.3 oder neuer.',
+    overlap:
+      'Die Bereitstellung eines anderen Projekts plant einen Server mit demselben Namen oder derselben Adresse. Beende jene zuerst, oder ändere hier Namen und Adressen.',
+    unknownIso:
+      'Diese Datei ist keines der Proxmox-VE-ISOs auf der Liste von Proxmox. Lade das ISO nochmals von proxmox.com herunter.',
     names: 'Ein Server- oder Clustername hat Zeichen, die Proxmox VE nicht erlaubt.',
   },
   deploy: {
@@ -131,6 +140,8 @@ export const service: Translation<typeof en> = {
       'Dieses Projekt beschreibt einen laufenden Cluster. Nur neue Server lassen sich einrichten.',
     start: {
       title: 'Bereitstellung starten',
+      notKept:
+        'Dieses Projekt ist nur in diesem Browser. Übernimm es zuerst in den Dienst (Menü Projekte): Eine Bereitstellung gehört zu einem Projekt, das der Dienst behält.',
       text: 'Der Dienst erzeugt einen Schlüssel nur für diese Bereitstellung. Damit handelt er auf diesen Servern als root. Darum wird der Schlüssel verschlüsselt gespeichert und am Ende von den Servern entfernt.',
       servers: 'Server im Plan',
       noAddress: 'keine Adresse',
@@ -148,9 +159,81 @@ export const service: Translation<typeof en> = {
       button: 'Entsperren',
     },
     lock: 'Schlüssel sperren',
-    other: (name) =>
-      `Diese Bereitstellung wurde für das Projekt „${name}“ gestartet, geöffnet ist ein anderes.`,
-    openIts: 'Sein Projekt öffnen',
+    auto: {
+      title: 'Proxmox VE selbst installieren lassen (optional)',
+      text: 'Für Server ohne Proxmox VE: Ein ISO für alle fragt diesen Dienst nach seiner Antwort. Eine Maschine, die davon startet, wird hier nur aufgelistet, bis du sie einem geplanten Server zuweist; dann startest du sie neu, und sie installiert sich mit dem endgültigen Namen und der Adresse. Am Ende meldet sie ihren SSH-Hostschlüssel und lässt beim ersten Start den Bereitstellungsschlüssel herein, Schritt 1 braucht es für sie also nicht.',
+      needs:
+        'Braucht ein Proxmox-VE-ISO 9.2 oder neuer (9.3, wenn das Verwaltungsnetz ein VLAN hat) und einen DHCP-Server im Netz, in dem das Installationsprogramm startet. Von dort muss der Dienst unter der Adresse erreichbar sein, die unten steht.',
+      password: 'Root-Passwort der installierten Server',
+      passwordHint:
+        'Mindestens 8 Zeichen. Der Dienst behält nur seinen Hash. Bei der Übergabe werden neue gesetzt.',
+      repeat: 'Wiederholen',
+      setPassword: 'Passwort festlegen',
+      changePassword: 'Passwort ändern',
+      passwordSet: 'Ein Root-Passwort ist festgelegt.',
+      mismatch: 'Die beiden Passwörter sind verschieden.',
+      iso: 'Das Installations-ISO',
+      isoText:
+        'Der Dienst lädt ein Proxmox-VE-ISO von Proxmox herunter, prüft es mit der SHA-256-Liste von Proxmox und erstellt daraus das eine ISO für alle Server. Schreib es auf einen USB-Stick oder lade es auf den Hypervisor deiner VMs. Das Token steckt darin: Wer das ISO hat, kann es lesen, behalte es also für dich. Eine neue Bereitstellung braucht ein neues ISO.',
+      source: 'Proxmox-VE-ISO',
+      download: 'Von Proxmox herunterladen',
+      offline:
+        'Die Liste von Proxmox liess sich nicht holen: Dieser Container hat vielleicht kein Internet. Lade das ISO stattdessen hoch.',
+      upload: 'Oder ein ISO hochladen',
+      uploadHint:
+        'Eines, das du selbst von proxmox.com heruntergeladen hast, 9.2 oder neuer. Es wird mit der Liste von Proxmox geprüft, wenn der Container sie holen kann.',
+      unverified: (sha) =>
+        `Nicht geprüft: Die Liste von Proxmox liess sich nicht holen. Vergleiche seine SHA-256 mit der auf proxmox.com: ${sha}`,
+      verified: (name) => `${name}, mit der Liste von Proxmox geprüft.`,
+      url: 'Adresse, unter der das Installationsprogramm den Dienst erreicht',
+      urlHint:
+        'So, wie die neuen Server ihn aus ihrem Netz sehen. Hinter einem Reverse Proxy die des Proxys.',
+      vlan: 'VLAN des Installationsprogramms (optional)',
+      untagged: 'ohne Tag',
+      vlanHint:
+        'Nur wenn der Port, von dem die Maschinen starten, das Installationsnetz mit Tag führt. Leer: ohne Tag. Braucht ein Proxmox-VE-ISO 9.3 oder neuer.',
+      vlanBad: 'Eine Zahl von 1 bis 4094, oder leer.',
+      vlanOld:
+        'Dieses ISO ist älter als 9.3: Sein Installationsprogramm kennt kein VLAN. Wähle 9.3 oder neuer.',
+      builtVlan: (vlan) => `fragt im VLAN ${vlan}`,
+      build: 'ISO erstellen',
+      cancel: 'Abbrechen',
+      downloading: (done, total) => `Lädt herunter: ${done} von ${total} …`,
+      uploading: (done, total) => `Lädt hoch: ${done} von ${total} …`,
+      building: 'Erstellt das ISO, etwa eine Minute …',
+      failed: (kind, error) => `${kind} fehlgeschlagen: ${error}`,
+      kinds: { download: 'Herunterladen', upload: 'Hochladen', build: 'Erstellen' },
+      built: (name, size, at) => `${name}, ${size}, erstellt ${at}.`,
+      fetch: 'ISO herunterladen',
+      noArch:
+        'Dieser Container kann das ISO nicht erstellen: Das Werkzeug von Proxmox gibt es nur für 64-Bit-Intel/AMD. Betreib den Dienst auf so einer Maschine, um selbst zu installieren.',
+      machines: 'Maschinen, die gefragt haben',
+      none: 'Noch hat keine Maschine gefragt. Starte eine vom ISO; sie erscheint hier innert einer Minute.',
+      unknownSerial: 'keine Seriennummer',
+      link: 'verbunden',
+      noLink: 'nicht verbunden',
+      server: 'Wird zu',
+      choose: 'Server wählen …',
+      port: 'Verwaltungsport',
+      disks: 'Boot-Disks',
+      disksHint:
+        'Alles darauf wird gelöscht. Ein Muster der Seriennummer oder des Modells, mit * als Platzhalter, wie in der Liste des Herstellers oder im BIOS: zum Beispiel Samsung_SSD_* oder *BOSS*. Das Installationsprogramm meldet, welche es genommen hat.',
+      bySerial: 'Seriennummer',
+      byModel: 'Modell',
+      pattern: 'Muster',
+      assign: 'Zuweisen',
+      release: 'Zurücknehmen',
+      forget: 'Vergessen',
+      waiting: (until) =>
+        `Zugewiesen. Starte die Maschine vor ${until} neu vom ISO; dann bekommt sie ihre Antwort.`,
+      expired:
+        'Die Zuweisung ist abgelaufen, bevor die Maschine gefragt hat. Nimm sie zurück und weise sie neu zu.',
+      answered: (at) => `Antwort ${at} gesendet, installiert sich.`,
+      reported: (at, disks) =>
+        `${at} installiert, Hostschlüssel bekannt.${disks ? ` Boot-Disks: ${disks}.` : ''}`,
+      firstBoot: (at) =>
+        `Erster Start ${at}: Er hat den Block für den Bereitstellungsschlüssel geholt. Prüfe den Server unten, um zu sehen, dass er ihn hereinlässt.`,
+    },
     allow: {
       title: '1. Auf jedem Server erlauben',
       text: 'Diesen Block in einer Root-Shell jedes neuen Servers ausführen. Er installiert den Schlüssel nur, wenn der Server keine Gäste hat, in keinem Cluster ist und ausser dem Speicher des Installers keinen hat. Die letzte Zeile zeigt einen Fingerabdruck. Oder verbinde einen Server in Schritt 2 und lass den Dienst den Block dort mit dem root-Passwort ausführen.',
@@ -332,6 +415,10 @@ export const service: Translation<typeof en> = {
       text: 'Entfernt den Schlüssel von allen verbundenen Servern und löscht ihn danach hier, samt der Ausgabe aller Läufe.',
       button: 'Beenden und Schlüssel entfernen',
       confirm: 'Bereitstellung beenden? Ihr Schlüssel und die Ausgabe aller Läufe werden gelöscht.',
+      running: (hosts) =>
+        `Auf ${hosts} gilt noch ein Skript als laufend. Wurde der Server neu installiert oder gibt es ihn nicht mehr, antwortet er nie mehr: Das Beenden der Bereitstellung hört auf, auf ihn zu warten.`,
+      confirmRunning: (hosts) =>
+        `Bereitstellung beenden? Auf ${hosts} gilt noch ein Skript als laufend; der Dienst verfolgt es nicht mehr, und läuft es dort noch, kann es abbrechen, wenn der Schlüssel entfernt wird. Der Schlüssel und die Ausgabe aller Läufe werden gelöscht.`,
       left: (hosts) =>
         `Der Schlüssel liess sich nicht entfernen von: ${hosts}. Hier wurde nichts gelöscht.`,
       leftText: 'Dort selbst mit diesem Befehl entfernen, dann die Bereitstellung beenden:',

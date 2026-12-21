@@ -47,6 +47,8 @@ import {
   type RefusedCode,
 } from '../src/lib/serviceTypes.ts';
 import { parseProjectFile } from '../src/model/projectFile.ts';
+import { AutoInstall } from './autoInstall.ts';
+import { IsoBuilder } from './isoBuild.ts';
 import type { Projects } from './projects.ts';
 import type { ProjectData } from '../src/model/schema.ts';
 import { writePrivate } from './login.ts';
@@ -115,13 +117,18 @@ interface Planned {
   witness: StoredWitness | null;
 }
 
-interface Options {
+export interface Options {
   user?: string;
   /** Only for the tests: where a planned address is reached. */
   reach?: (address: string) => string;
   restartPause?: number;
   /** The projects the service keeps: a deployment's scripts are made from its stored copy. */
   projects?: Projects;
+  /** SHA-256 of the service's certificate, for installing by itself (item 6). */
+  fingerprint?: () => string;
+  now?: () => number;
+  /** Proxmox's ISO tool; tests give a stand-in. */
+  isoTool?: string;
 }
 
 /** The planned addresses a server should reach, as the collector takes them. */
@@ -170,7 +177,7 @@ function backupIn(config: ProjectData['config']): StoredServer | null {
 }
 
 /** Checks the project and takes from it whom the deployment is for. */
-function plannedIn(text: string): Planned {
+export function plannedIn(text: string): Planned {
   const parsed = parseProjectFile(text);
   if (!parsed.ok) throw new ServiceError('input');
   const { config } = parsed.project;
@@ -195,7 +202,8 @@ function plannedIn(text: string): Planned {
   return { project: parsed.project, cluster, servers, backup, witness: witnessIn(config) };
 }
 
-export class Deployments {
+/** One deployment: the servers of one project, its key and its runs, in a folder of its own. */
+export class ProjectDeployment {
   private readonly dir: string;
   private readonly log: (line: string) => void;
   private readonly user: string;
@@ -214,19 +222,54 @@ export class Deployments {
    * fingerprint. Only in memory, and the secret only until the cluster script has taken it.
    */
   private carried: { secret?: string; fingerprint?: string } = {};
+  /** Installing by itself (item 6). */
+  readonly auto: AutoInstall;
+  /** Its ISO, built here. */
+  readonly iso: IsoBuilder;
 
   constructor(
-    dataDir: string,
+    dir: string,
     log: (line: string) => void,
-    { user = 'root', reach = (a) => a, restartPause = 15_000, projects }: Options = {},
+    {
+      user = 'root',
+      reach = (a) => a,
+      restartPause = 15_000,
+      projects,
+      fingerprint = () => '',
+      now = Date.now,
+      isoTool,
+    }: Options = {},
   ) {
     this.projects = projects ?? null;
-    this.dir = join(dataDir, 'deploy');
+    this.dir = dir;
     this.log = log;
     this.user = user;
     this.reach = reach;
     this.restartPause = restartPause;
     mkdirSync(join(this.dir, 'logs'), { recursive: true, mode: 0o700 });
+    this.auto = new AutoInstall(
+      this.dir,
+      {
+        createdAt: () => this.stored?.createdAt ?? null,
+        servers: () =>
+          (this.stored?.servers ?? []).map(({ index, hostname }) => ({ index, hostname })),
+        project: (given) => this.projectText(this.stored?.projectId, given),
+        pin: (index, hostKey) => this.connect(index, hostKey),
+        block: (index) => deployScript(this.target(this.server(index))),
+      },
+      log,
+      { now, fingerprint },
+    );
+    this.iso = new IsoBuilder(
+      this.dir,
+      {
+        active: () => this.stored !== null,
+        token: () => this.auto.state().token,
+        fingerprint,
+      },
+      log,
+      isoTool ? { tool: isoTool } : {},
+    );
     try {
       this.stored = JSON.parse(readFileSync(this.file, 'utf8')) as Stored;
     } catch (e) {
@@ -864,7 +907,12 @@ export class Deployments {
    */
   async end(force: boolean): Promise<string[]> {
     const stored = this.current;
-    if (this.running.size > 0 || this.working) throw new ServiceError('busy');
+    if (this.working) throw new ServiceError('busy');
+    // Ending is always possible: a script still followed stops being followed. A server that
+    // was reinstalled or is gone would never answer, and the deployment could never end.
+    for (const r of this.running.values()) r.abort();
+    for (const r of stored.runs)
+      if (!r.end) Object.assign(r, { end: new Date().toISOString(), result: 'lost' });
     const connected = stored.servers.filter((s) => s.hostKey);
     const backup = stored.backup?.hostKey ? [stored.backup] : [];
     if (!force && connected.length + backup.length > 0 && !this.agent)
@@ -896,7 +944,6 @@ export class Deployments {
     this.carried = {};
     this.stored = null;
     rmSync(this.dir, { recursive: true, force: true });
-    mkdirSync(join(this.dir, 'logs'), { recursive: true, mode: 0o700 });
     this.log('Deployment ended, its key is deleted');
     return left;
   }

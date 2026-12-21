@@ -39,11 +39,12 @@ import {
   type ServerProgress,
 } from '../../lib/serviceTypes.ts';
 import { serializeProject } from '../../model/projectFile.ts';
-import { projectLibrary, useLibraryIndex } from '../../store/projectLibrary.ts';
+import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
-import { serviceProjects } from '../../store/serviceProjects.ts';
+import { serviceProjects, useProjectSync } from '../../store/serviceProjects.ts';
 import type { CheckLine } from '../../engine/verifyServers.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
+import { AutoInstallSection } from './AutoInstallSection.tsx';
 import { ScriptSummary } from './ScriptSummary.tsx';
 import { useDeployReads } from './useDeployReads.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -70,7 +71,9 @@ const sent = async () => {
  * to “from the app”: connecting, dry runs, then the scripts.
  */
 export function DeployView({ onCheck }: { onCheck: () => void }) {
-  return <Deploying onCheck={onCheck} />;
+  // Each project has its own deployment: another project starts afresh.
+  const { activeId } = useLibraryIndex();
+  return <Deploying key={activeId} onCheck={onCheck} />;
 }
 
 function Deploying({ onCheck }: { onCheck: () => void }) {
@@ -153,7 +156,11 @@ function Start({ act }: { act: Act }) {
   const different = repeat !== '' && repeat !== passphrase;
   const backup = deployableBackup(config);
   const witness = deployableWitness(config);
+  const { local } = useProjectSync();
+  const { activeId } = useLibraryIndex();
   if (config.meta.running) return <Banner tone="warning" title={t.running} />;
+  // A deployment belongs to a project the service keeps: its scripts are made from that copy.
+  if (local.includes(activeId)) return <Banner tone="warning" title={t.start.notKept} />;
   return (
     <FormSection id="deploy-start" title={t.start.title} description={t.start.text}>
       <div>
@@ -190,7 +197,7 @@ function Start({ act }: { act: Act }) {
           setWorking(true);
           void act(async () => {
             await sent();
-            await startDeployment(projectNow(), passphrase, projectLibrary().getIndex().activeId);
+            await startDeployment(projectNow(), passphrase);
           }).finally(() => setWorking(false));
         }}
       >
@@ -233,12 +240,8 @@ function Started({
 }) {
   const t = useT().service.deploy;
   const { closed } = useT().service.failures;
-  const name = useProject((s) => s.config.meta.name);
   const pbs = useProject((s) => s.config.backup.solution.startsWith('pbs'));
-  const { activeId, projects } = useLibraryIndex();
-  const other = state.projectId ? activeId !== state.projectId : name !== state.project;
-  const itsProject = projects.some((p) => p.id === state.projectId) ? state.projectId : undefined;
-  const problems = useDeployReads(state, act, !other);
+  const problems = useDeployReads(state, act, true);
   const progress = deployProgress(state);
   const reading = toRead(state);
   const anyNext = progress.some((p) => p.next);
@@ -270,16 +273,8 @@ function Started({
     (!state.witness || state.witness.prepared);
   return (
     <>
-      {other && (
-        <Banner tone="warning" title={t.other(state.project)}>
-          {itsProject && (
-            <Button className="mt-2" onClick={() => projectLibrary().switchTo(itsProject)}>
-              {t.openIts}
-            </Button>
-          )}
-        </Banner>
-      )}
       {!state.open && <Locked act={act} />}
+      <AutoInstallSection deployment={state} />
       <FormSection id="deploy-allow" title={t.allow.title} description={t.allow.text}>
         <CodeBlock title={t.allow.script} code={block} filename={DEPLOY_FILENAME} foldable />
         {backupBlock && (
@@ -366,7 +361,7 @@ function Started({
           </Button>
         </div>
       </FormSection>
-      <End act={act} open={state.open} disabled={busy} />
+      <End act={act} state={state} />
     </>
   );
 }
@@ -1029,12 +1024,22 @@ function Run({ run }: { run: DeployRun }) {
   );
 }
 
-function End({ act, open, disabled }: { act: Act; open: boolean; disabled: boolean }) {
+function End({ act, state }: { act: Act; state: Deployment }) {
   const t = useT().service.deploy.end;
+  const { open } = state;
   const [left, setLeft] = useState<string[]>([]);
-  const end = (force: boolean) => void act(async () => setLeft(await endDeployment(force)));
+  const hosts = new Map(
+    [...state.servers, ...(state.backup ? [state.backup] : [])].map((s) => [s.index, s.hostname]),
+  );
+  const running = [
+    ...new Set(state.runs.filter((r) => !r.end).map((r) => hosts.get(r.server) ?? '?')),
+  ];
+  const confirm = running.length ? t.confirmRunning(running.join(', ')) : t.confirm;
+  const end = (force: boolean) =>
+    window.confirm(confirm) && void act(async () => setLeft(await endDeployment(force)));
   return (
     <FormSection id="deploy-end" title={t.title} description={t.text}>
+      {running.length > 0 && <p className="text-sm">{t.running(running.join(', '))}</p>}
       {(left.length > 0 || !open) && (
         <div role="status">
           {open && <p className={bad}>{t.left(left.join(', '))}</p>}
@@ -1044,20 +1049,12 @@ function End({ act, open, disabled }: { act: Act; open: boolean; disabled: boole
       )}
       <div className="flex flex-wrap gap-2">
         {open && (
-          <Button
-            variant="danger"
-            disabled={disabled}
-            onClick={() => window.confirm(t.confirm) && end(false)}
-          >
+          <Button variant="danger" onClick={() => end(false)}>
             {t.button}
           </Button>
         )}
         {(left.length > 0 || !open) && (
-          <Button
-            variant="danger"
-            disabled={disabled}
-            onClick={() => window.confirm(t.confirm) && end(true)}
-          >
+          <Button variant="danger" onClick={() => end(true)}>
             {open ? t.force : t.forget}
           </Button>
         )}

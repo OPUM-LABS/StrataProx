@@ -70,6 +70,34 @@ export const projects: Translation<typeof en> = {
   },
   stored:
     'Nur in diesem Browser gespeichert. Ein Projekt exportieren, um es aufzubewahren oder weiterzugeben.',
+  deployments: {
+    open: 'Bereitstellung offen',
+    removeWarning:
+      'Seine Bereitstellung ist noch offen. Seine Server behalten den Bereitstellungsschlüssel, bis du sie beendest: Öffne das Projekt und beende sie zuerst, oder beende sie später unter Projekte → „Bereitstellungen ohne Projekt“.',
+    menu: (n) =>
+      n === 1 ? 'Eine Bereitstellung ohne Projekt' : `${n} Bereitstellungen ohne Projekt`,
+    title: 'Bereitstellungen ohne Projekt',
+    close: 'Schliessen',
+    intro:
+      'Ihr Projekt wurde gelöscht, oder sie wurden gestartet, bevor der Dienst die Projekte behielt. In keinem Projekt erscheint etwas davon; beende sie hier. Beim Beenden wird der Bereitstellungsschlüssel von ihren Servern entfernt, dafür braucht es die Passphrase; ohne sie bleibt der Schlüssel dort.',
+    none: 'Es gibt keine.',
+    started: (name, at) => `„${name}“, gestartet ${at}`,
+    servers: (hosts) => `Server: ${hosts}.`,
+    running: (n) =>
+      n === 1
+        ? 'Ein Skript gilt noch als laufend; das Beenden hört auf, darauf zu warten.'
+        : `${n} Skripte gelten noch als laufend; das Beenden hört auf, darauf zu warten.`,
+    passphrase: 'Passphrase',
+    unlock: 'Entsperren',
+    end: 'Beenden und Schlüssel entfernen',
+    force: 'Ohne die Server beenden, die nicht antworten',
+    forget: 'Beenden, ohne den Schlüssel zu entfernen',
+    confirm: (name) =>
+      `Die Bereitstellung von „${name}“ beenden? Ihr Schlüssel und die Ausgabe aller Läufe werden gelöscht.`,
+    ended: (name) => `Die Bereitstellung von „${name}“ ist beendet.`,
+    left: (hosts) =>
+      `Der Schlüssel liess sich nicht entfernen von: ${hosts}. Die Bereitstellung bleibt; beende sie ohne diese, wenn es sie nicht mehr gibt.`,
+  },
   failed: 'Das Projekt konnte nicht gewechselt werden',
   failedBody: (reason) => `Es wurde nichts geändert. Grund: ${reason}`,
   imported: (name) => `„${name}“ wurde zu den Projekten hinzugefügt und geöffnet.`,
