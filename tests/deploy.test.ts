@@ -601,7 +601,9 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
   });
 
   it('clears old data disks only on a server it installed, and asks which', async () => {
-    // Nothing the check needs is there: then it does not say that there are none.
+    // The disks of the system cannot be told: then it does not say that there are no others. The
+    // machine of the test may have the real tool.
+    ssh.stub(bin, 'findmnt', 'exit 1');
     expect((await run('check')).usedDisks).toBeUndefined();
     const box = diskSandbox(
       {
