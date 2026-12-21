@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { sq } from '../src/engine/setupScript.ts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Projects } from '../service/projects.ts';
 import { ProjectDeployment, questionIn } from '../service/deploy.ts';
 import { newSshKey, seal, unseal } from '../service/seal.ts';
@@ -27,6 +27,7 @@ import {
 import { serializeProject } from '../src/model/projectFile.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { deviceName } from '../src/model/naming.ts';
+import { diskSandbox } from './diskSandbox.ts';
 import { SSHD, SshServer } from './sshServer.ts';
 
 const PASS = 'a long enough passphrase';
@@ -364,6 +365,22 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     ssh.stub(bin, 'hostname', `echo ${host}`);
   });
 
+  it('lets the key in on a server StrataProx just installed, whatever its old disks hold', () => {
+    const target = { publicKey: d.state()!.publicKey, cluster, hosts: [host] };
+    ssh.stub(bin, 'vgs', 'printf "  pve\\n  ceph-1a2b\\n"');
+    const old = spawnSync('bash', [], { env: env(), input: deployScript(target) });
+    expect([old.status, String(old.stderr)]).toEqual([4, expect.stringContaining('ceph-1a2b')]);
+    const fresh = { ...target, fresh: true };
+    const undo = pve(`nodes/${host}/qemu-server/100.conf`);
+    expect(spawnSync('bash', [], { env: env(), input: deployScript(fresh) }).status).toBe(4);
+    undo();
+    expect(spawnSync('bash', [], { env: env(), input: deployScript(fresh) }).status).toBe(0);
+    // Back to before, for the next test.
+    ssh.stub(bin, 'vgs', 'echo "  pve"');
+    rmSync(join(ssh.root, DIR), { recursive: true });
+    writeFileSync(join(ssh.root, KEYS), OTHER);
+  });
+
   it('installs the key on an empty server, once', () => {
     for (let i = 0; i < 2; i++) {
       const r = block();
@@ -581,6 +598,55 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     await done;
     expect(d.state()!.runs[0]).toMatchObject({ result: 'stopped', apply: true });
     expect(await run('check')).toMatchObject({ result: 'ok' });
+  });
+
+  it('clears old data disks only on a server it installed, and asks which', async () => {
+    // Nothing the check needs is there: then it does not say that there are none.
+    expect((await run('check')).usedDisks).toBeUndefined();
+    const box = diskSandbox(
+      {
+        root: { fs: 'zfs', source: 'rpool/ROOT/pve-1' },
+        pools: ['sda3'],
+        disks: {
+          sda: { size: 32e9, serial: 'S0', parts: { sda3: { fs: 'zfs_member', label: 'rpool' } } },
+          sdb: { size: 40e9, serial: 'S1', fs: 'zfs_member', label: 'tank' },
+        },
+      },
+      join(dir, 'disks'),
+    );
+    const tools = 'lsblk blkid wipefs pvs lvs vgchange zpool findmnt dd readlink'.split(' ');
+    for (const t of tools) ssh.stub(bin, t, `exec ${sq(join(box.bin, t))} "$@"`);
+    expect(await run('check')).toMatchObject({ result: 'ok', usedDisks: ['sdb'] });
+
+    const clear = (apply = true) => d.run(1, 'disks', text, 'en', apply);
+    const no = expect.objectContaining({ code: 'input' }) as Error;
+    // Installed by someone else: what it holds may be in use for all StrataProx knows.
+    expect(() => clear()).toThrow(no);
+    const auto = vi.spyOn(d.auto, 'installed').mockReturnValue(true);
+    expect(() => clear(false)).toThrow(no);
+    const san = structuredClone(project);
+    san.config.storage.primary = 'shared-block';
+    expect(() => d.run(1, 'disks', serializeProject(san), 'en', true)).toThrow(no);
+
+    const done = clear();
+    const q = await asked();
+    expect(q).toMatchObject({ kind: 'disks', host, id: 1 });
+    expect(q.text).toContain('sdb\t40000000000\t\tS1\tzfs_member=tank');
+    await d.answer(1, q.id, 'sdb');
+    await done;
+    expect(d.state()!.runs[0]).toMatchObject({ step: 'disks', result: 'ok', usedDisks: [] });
+    expect(output()).toContain('> sdb is empty now (serial number S1).');
+    expect([box.fsOf('sdb'), box.fsOf('sda3')]).toEqual(['', 'zfs_member']);
+
+    // In the cluster its disks are its own.
+    const undo = pve('corosync.conf', `totem {\n  cluster_name: ${cluster}\n}\n`);
+    await run('check');
+    expect(() => clear()).toThrow(no);
+    undo();
+    await run('check');
+    auto.mockRestore();
+    for (const t of tools) rmSync(join(bin, t));
+    ssh.stub(bin, 'zpool', 'echo rpool');
   });
 
   it('reads the server with the collector', async () => {
@@ -898,6 +964,7 @@ describe('questions of a script', () => {
     expect(questionIn(`7 secret@pbs-secret ${b64('pbs1: secret:')}`)).toEqual({
       ...{ id: 7, kind: 'secret', host: '', tag: 'pbs-secret', text: 'pbs1: secret:' },
     });
+    expect(questionIn(`1 disks:pve1 ${b64('sdb')}`)).toMatchObject({ kind: 'disks', host: 'pve1' });
     expect(questionIn('7 secret@PBS x')).toBeNull();
   });
 });

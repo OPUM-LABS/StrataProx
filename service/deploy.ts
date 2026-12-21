@@ -38,6 +38,7 @@ import {
   QDEVICE_SERVER,
   DEPLOY_STEPS,
   hasDryRun,
+  isMember,
   mayApply,
   splitAddress,
   type Deployment,
@@ -57,6 +58,7 @@ import type { ProjectData } from '../src/model/schema.ts';
 import { writePrivate } from './login.ts';
 import { newSshKey, seal, unseal, type Sealed } from './seal.ts';
 import { ServiceError } from './servers.ts';
+import { canClearDisks, renderDiskScript, usedDisksIn } from '../src/engine/diskScript.ts';
 import {
   Agent,
   deployStep,
@@ -159,7 +161,7 @@ const lostConnection = (r: StepResult) => r.code === null || r.failure?.kind ===
 /** A question as the script writes it: `ID KIND[:HOST][@TAG] TEXT-IN-BASE64`. */
 export function questionIn(text: string): DeployQuestion | null {
   const m =
-    /^(\d+) (confirm|text|secret|erase)(?::([A-Za-z0-9-]+))?(?:@([a-z-]+))? ([A-Za-z0-9+/=]*)$/.exec(
+    /^(\d+) (confirm|text|secret|erase|disks)(?::([A-Za-z0-9-]+))?(?:@([a-z-]+))? ([A-Za-z0-9+/=]*)$/.exec(
       text,
     );
   if (!m) return null;
@@ -273,7 +275,8 @@ export class ProjectDeployment {
           const { host, port } = splitAddress(this.reach(address))!;
           return hostKey !== '' && (await scanHostKey(host, port)) === hostKey;
         },
-        block: (index) => deployScript(this.target(this.server(index))),
+        // Fetched while it is being installed.
+        block: (index) => deployScript({ ...this.target(this.server(index)), fresh: true }),
       },
       log,
       { now, fingerprint },
@@ -555,7 +558,12 @@ export class ProjectDeployment {
     const { publicKey, cluster, servers } = this.current;
     if (server.index === BACKUP_SERVER)
       return { kind: 'pbs', publicKey, cluster: '', hosts: server.named ? [server.hostname] : [] };
-    return { publicKey, cluster, hosts: servers.map((s) => s.hostname) };
+    return {
+      publicKey,
+      cluster,
+      hosts: servers.map((s) => s.hostname),
+      fresh: this.auto.installed(server.index),
+    };
   }
 
   /** The plan as it is now may differ from the one at the start, but not for whom it is. */
@@ -576,6 +584,10 @@ export class ProjectDeployment {
       return renderPbsScript(config, network, locale)!.code;
     }
     if (step === 'read') return COLLECTOR_SCRIPT;
+    if (step === 'disks') {
+      if (!canClearDisks(config)) throw new ServiceError('input');
+      return renderDiskScript(this.server(index).hostname, locale);
+    }
     if (step === 'cluster') {
       // The QDevice from the app: the host key confirmed on the page, once it takes the key.
       const w = this.current.witness;
@@ -608,7 +620,15 @@ export class ProjectDeployment {
     if (known === 'join' && this.running.has(first.index)) throw new ServiceError('busy');
     if (known === 'join' && (!apply || index === first.index || !stored.cluster || !first.hostKey))
       throw new ServiceError('input');
-    if (apply && known !== 'join' && !hasDryRun(known)) throw new ServiceError('input');
+    // It asks which disks before it does anything. Only on servers this deployment installed, and
+    // before they are in the cluster: then what the disks hold is of before.
+    if (
+      known === 'disks' &&
+      (!apply || !this.auto.installed(index) || isMember(stored.runs, index) === true)
+    )
+      throw new ServiceError('input');
+    if (apply && known !== 'join' && known !== 'disks' && !hasDryRun(known))
+      throw new ServiceError('input');
     if (!this.agent) throw new ServiceError('closed');
     if (!server.hostKey) throw new ServiceError('input');
     if (this.running.has(index)) throw new ServiceError('busy');
@@ -700,6 +720,8 @@ export class ProjectDeployment {
     } catch (e) {
       Object.assign(run, { result: 'failed', detail: String(e) });
     }
+    if (run.step === 'check' || run.step === 'disks')
+      run.usedDisks = usedDisksIn(this.output(run.n, 0).toString('utf8'));
     if (signal.aborted && !run.apply) Object.assign(run, { result: 'stopped', detail: '' });
     if (run.result) run.end = new Date().toISOString();
     run.question = null;

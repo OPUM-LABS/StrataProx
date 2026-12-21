@@ -13,6 +13,7 @@
  *
  * For tests, STRATAPROX_ROOT moves every path.
  */
+import { DATA_DISKS } from './diskScript.ts';
 import { derive } from '../model/derive.ts';
 import { deviceName } from '../model/naming.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -28,6 +29,11 @@ export interface DeployTarget {
   cluster: string;
   /** Host names of the planned servers; none for a backup server the plan gives no name. */
   hosts: string[];
+  /**
+   * StrataProx itself just installed it: what older disks hold is no sign of a server in use.
+   * The cluster script still takes only empty ones.
+   */
+  fresh?: boolean;
 }
 
 /** Shared by the block and the bound script; `refuse CODE [DETAIL]` comes from each. */
@@ -104,7 +110,7 @@ const bound = (target: DeployTarget) => `#!/bin/bash
 set -u
 export PATH=$PATH:/usr/local/sbin:/usr/sbin:/sbin
 ${head(target)}refuse() { echo "strataprox-refused $*" >&2; exit 4; }
-${guardOf(target)}${DROP_KEY}
+${guardOf(target)}${DROP_KEY}${target.kind === 'pbs' ? '' : DATA_DISKS}
 RUN=$ROOT$DIR/run
 boot() { cat /proc/sys/kernel/random/boot_id 2>/dev/null || true; }
 alive() {
@@ -244,6 +250,7 @@ main() {
     pveversion 2>/dev/null
     echo "$host has no guests and is in \${c:-no cluster}."
     lsblk -d -e 7,11,230 -o NAME,SIZE,SERIAL,MODEL 2>/dev/null
+    used_disks
     exit 0
   fi
   if [ "$step" = show-key ]; then
@@ -271,6 +278,14 @@ main() {
   timeout 900 bash "$tmp" < /dev/null 2>&1 9>&-
 }
 main
+`;
+
+/** Storage the installer did not make tells of a server in use. */
+const STORAGE_GUARD = `  OTHER=$({ zpool list -H -o name 2>/dev/null | grep -vx rpool
+    vgs --noheadings -o vg_name 2>/dev/null | tr -d ' ' | grep -vx pve
+    for o in "$ROOT"/var/lib/ceph/osd/*/; do if [ -d "$o" ]; then echo "Ceph \${o%/}"; fi; done
+  } | tr '\\n' ' ' || true)
+  [ -z "\${OTHER// /}" ] || refuse storage "\${OTHER% }"
 `;
 
 /** Names as Proxmox VE allows them; checked as they end up in a script. */
@@ -323,12 +338,7 @@ if [ "$KIND" = pbs ] || { [ -f "$ROOT$DIR/deploy.sh" ] && grep -qxF "$LINE" "$KE
   guard '' later
 else
   guard '' first
-  OTHER=$({ zpool list -H -o name 2>/dev/null | grep -vx rpool
-    vgs --noheadings -o vg_name 2>/dev/null | tr -d ' ' | grep -vx pve
-    for o in "$ROOT"/var/lib/ceph/osd/*/; do if [ -d "$o" ]; then echo "Ceph \${o%/}"; fi; done
-  } | tr '\\n' ' ' || true)
-  [ -z "\${OTHER// /}" ] || refuse storage "\${OTHER% }"
-fi
+${target.fresh ? '' : STORAGE_GUARD}fi
 
 install -d -m 0755 "$ROOT$DIR"
 cat > "$ROOT$DIR/deploy.sh.new" <<'STRATAPROX_BOUND'

@@ -95,10 +95,19 @@ export interface StoredProject {
 /** What the container was installed for: only to read, or also to set up new servers. */
 export type ServiceMode = 'read' | 'deploy';
 
-export const DEPLOY_STEPS = ['check', 'setup', 'cluster', 'join', 'read', 'backup'] as const;
+export const DEPLOY_STEPS = [
+  'check',
+  'setup',
+  'cluster',
+  'join',
+  'read',
+  'backup',
+  'disks',
+] as const;
 /**
  * Asks the server whether it is empty; the setup or the cluster script, first as a dry run;
- * lets it join the cluster; reads it with the collector; the backup server's script.
+ * lets it join the cluster; reads it with the collector; the backup server's script; clears
+ * the data disks chosen in its question.
  */
 export type DeployStep = (typeof DEPLOY_STEPS)[number];
 export type RefusedCode = 'pve' | 'host' | 'guests' | 'cluster' | 'pbs' | 'datastore';
@@ -111,7 +120,8 @@ export const QDEVICE_SERVER = -1;
 /** What a running script wants to know. */
 export interface DeployQuestion {
   id: number;
-  kind: 'confirm' | 'erase' | 'text' | 'secret';
+  /** `disks`: which of the listed ones to clear, see lib/usedDisks.ts. */
+  kind: 'confirm' | 'erase' | 'text' | 'secret' | 'disks';
   /** The server whose disks are erased. */
   host: string;
   /** A question the service may answer itself, such as the backup token's secret. */
@@ -131,6 +141,8 @@ export interface DeployRun {
   waiting?: boolean;
   /** What a check found: whether the server is in a cluster. */
   inCluster?: boolean;
+  /** Disks besides the system's that hold data, as a check or the clearing left them. */
+  usedDisks?: string[];
   /** A read that waits until the server has restarted. */
   restarting?: boolean;
   /** The server restarts after it. */
@@ -334,6 +346,16 @@ export function isMember(runs: DeployRun[], server: number): boolean | null {
     if (r.step === 'check' && r.inCluster !== undefined) return r.inCluster;
   }
   return null;
+}
+
+/**
+ * Disks from before that still hold data on a server; none once it is in the cluster or its
+ * storage was set up, as what they hold is then its own.
+ */
+export function oldDisks(runs: DeployRun[], server: number): string[] {
+  if (isMember(runs, server)) return [];
+  if (runs.some((r) => r.server === server && r.step === 'cluster' && r.apply)) return [];
+  return runs.find((r) => r.server === server && r.usedDisks)?.usedDisks ?? [];
 }
 
 /**

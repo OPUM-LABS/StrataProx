@@ -2,6 +2,8 @@ import { Play, Plug, Square } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PBS_SECRET_TAG } from '../../engine/clusterScript.ts';
 import { DEPLOY_FILENAME, deployableWitness, deployScript } from '../../engine/deployScript.ts';
+import { canClearDisks } from '../../engine/diskScript.ts';
+import { DiskQuestion } from './DiskQuestion.tsx';
 import { deployableBackup } from '../../engine/pbsScript.ts';
 import { allNodes, roleIp } from '../../engine/networkRenderer.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -28,6 +30,7 @@ import {
   backupProgress,
   deployProgress,
   letsIn,
+  oldDisks,
   type InstallMachine,
   mayApply,
   QDEVICE_SERVER,
@@ -280,7 +283,8 @@ function Started({
 }) {
   const t = useT().service.deploy;
   const { closed } = useT().service.failures;
-  const pbs = useProject((s) => s.config.backup.solution.startsWith('pbs'));
+  const config = useProject((s) => s.config);
+  const pbs = config.backup.solution.startsWith('pbs');
   const { checked } = install;
   const machines = install.state?.machines ?? NO_MACHINES;
   // What only the person knows, kept per deployment.
@@ -430,6 +434,10 @@ function Started({
             key={s.index}
             server={s}
             first={i === 0}
+            canClear={
+              canClearDisks(config) &&
+              machines.some((m) => m.assigned?.server === s.index && m.reported !== null)
+            }
             cluster={state.cluster}
             progress={progress[i]!}
             installed={usable(s.index)}
@@ -534,6 +542,7 @@ function ServerCard({
   server: s,
   first,
   backup = false,
+  canClear = false,
   cluster,
   progress: p,
   installed,
@@ -548,6 +557,8 @@ function ServerCard({
   first: boolean;
   /** The Proxmox Backup Server: only its check and its script. */
   backup?: boolean;
+  /** StrataProx installed it in this deployment, so it may clear its old data disks. */
+  canClear?: boolean;
   /** Name of the planned cluster; '' for a single server. */
   cluster: string;
   progress: ServerProgress;
@@ -644,6 +655,7 @@ function ServerCard({
       )}
     </>
   );
+  const old = backup ? [] : oldDisks(runs, s.index);
   const names = t.servers.apply;
   // While the others still join, a script that is just being read back was the one that created.
   const services = p.stage === 'done' || (p.stage === 'services' && p.next);
@@ -789,7 +801,31 @@ function ServerCard({
           </div>
         </details>
       )}
-      {running && last.question && (
+      {connected && old.length > 0 && !(running && last.step === 'disks') && (
+        <Banner tone="warning" title={t.disks.found(old.length)}>
+          <p>
+            {t.disks.text(old.join(', '))} {!canClear && t.disks.notHere}
+          </p>
+          {canClear && (
+            <Button
+              className="mt-2"
+              disabled={!open || running}
+              onClick={() => void act(() => start('disks', true))}
+            >
+              {t.disks.choose}
+            </Button>
+          )}
+        </Banner>
+      )}
+      {running && last.question?.kind === 'disks' && (
+        <DiskQuestion
+          key={`${last.n}-disks`}
+          question={last.question}
+          open={open}
+          onAnswer={(id, text) => act(() => answerQuestion(s.index, id, text))}
+        />
+      )}
+      {running && last.question && last.question.kind !== 'disks' && (
         <Question
           key={`${last.n}-${last.question.id}`}
           question={last.question}

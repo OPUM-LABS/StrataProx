@@ -5,6 +5,7 @@ import { firewall } from './firewall.ts';
 import { checklist } from './checklist.ts';
 import { clusterImport } from './clusterImport.ts';
 import { clusterScript } from './clusterScript.ts';
+import { diskScript } from './diskScript.ts';
 import { pbsScript } from './pbsScript.ts';
 import { install } from './install.ts';
 import { inventory } from './inventory.ts';
@@ -26,6 +27,7 @@ export const engine = {
   checklist,
   clusterImport,
   clusterScript,
+  diskScript,
   pbsScript,
   install,
   inventory,

@@ -603,6 +603,32 @@ export const service: Translation<typeof en> = {
       pbsSecret:
         'StrataProx hat das Secret des Backup-Tokens nicht mehr: Er behält es nur, bis es gebraucht ist, und nicht über einen Neustart. Wähle „Für später lassen“, lösche den Token pve@pbs!cluster in der Weboberfläche des Backup-Servers, führe sein Skript erneut aus, dann diesen Schritt.',
     },
+    disks: {
+      found: (n) =>
+        n === 1
+          ? '1 Daten-Disk enthält noch alte Daten'
+          : `${n} Daten-Disks enthalten noch alte Daten`,
+      text: (names) =>
+        `Von einer früheren Installation: ${names}. Das Cluster-Skript nimmt nur leere Disks und überspringt diese. Leere die, die der neue Cluster verwenden soll.`,
+      notHere:
+        'StrataProx leert sie nur auf Servern, die es in dieser Bereitstellung selbst installiert hat, und nicht in einem Plan mit SAN. Leere sie auf dem Server.',
+      choose: 'Disks zum Leeren wählen …',
+      title: (host) => `Welche Disks von ${host} sollen geleert werden?`,
+      intro:
+        'Alles auf den gewählten Disks geht verloren und lässt sich nicht zurückholen. Die Disks des laufenden Systems stehen nicht in dieser Liste. Es wird nicht jeder Sektor überschrieben: Um eine Disk wegzugeben, lösche sie sicher.',
+      serial: (serial) => `Seriennummer ${serial}`,
+      noSerial: 'keine Seriennummer',
+      holds: {
+        zfs: (pool) => (pool ? `ZFS-Pool „${pool}“` : 'ZFS-Pool'),
+        lvm: (group) => (group ? `LVM-Volume-Gruppe „${group}“` : 'LVM-Volume'),
+        ceph: 'Ceph-OSD',
+        fs: (type, label) => (label ? `Dateisystem ${type} „${label}“` : `Dateisystem ${type}`),
+        partitions: (n) => (n === 1 ? '1 Partition' : `${n} Partitionen`),
+        other: 'eine Partitionstabelle oder andere Daten',
+      },
+      erase: (n) => (n === 0 ? 'Disks leeren' : n === 1 ? '1 Disk leeren' : `${n} Disks leeren`),
+      none: 'Nichts leeren',
+    },
     applied: {
       setup: 'Setup-Skript',
       cluster: 'Cluster-Skript',
@@ -615,6 +641,7 @@ export const service: Translation<typeof en> = {
       setup: 'Probelauf des Setup-Skripts',
       cluster: 'Probelauf des Cluster-Skripts',
       backup: 'Probelauf des Skripts des Backup-Servers',
+      disks: 'Daten-Disks leeren',
     },
     runAt: (step, at) => `${step}, ${at}`,
     output: 'Ausgabe',

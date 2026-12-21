@@ -204,6 +204,11 @@ export class AutoInstall {
     this.log('Install: root password set');
   }
 
+  /** Whether this deployment installed the server, by the installer's own report. */
+  installed(server: number): boolean {
+    return this.stored.machines.some((m) => m.assigned?.server === server && m.reported !== null);
+  }
+
   /** Assigns a machine to a planned server; its next request gets the answer. */
   assign(
     id: string,

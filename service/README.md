@@ -206,6 +206,11 @@ For servers that have no Proxmox VE yet, “Install Proxmox VE by itself” come
 - A script that changes something runs on the server on its own: a lost connection or a restart of
   the service does not stop it. Its questions wait for an answer on the page. After a restart of
   the service, unlock the key and it follows the script again.
+- “Choose disks to clear” appears on a server StrataProx installed in this deployment whose other
+  disks still hold data. The script on the server lists them, clears only the chosen ones, and looks
+  at each again right before. It never offers the disks of the running system, nor disks over a
+  network, a SAN or USB, and it does nothing on a server in a cluster. It removes what marks the old
+  data, it does not overwrite every sector.
 - Before disks are erased, the page shows them with their serial numbers and wants the name of the
   server typed in. A disk that holds data is never used.
 - Passwords asked for by a script are not written to the output.

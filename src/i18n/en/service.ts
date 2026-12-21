@@ -594,6 +594,32 @@ export const service = {
       pbsSecret:
         'StrataProx no longer has the secret of the backup token: it keeps it only until it is used, and not over a restart. Choose “Leave for later”, delete the token pve@pbs!cluster in the web interface of the backup server, run its script again, then this step.',
     },
+    disks: {
+      found: (n: number) =>
+        n === 1 ? '1 data disk still holds old data' : `${n} data disks still hold old data`,
+      text: (names: string) =>
+        `From an earlier installation: ${names}. The cluster script takes only empty disks and skips these. Clear those that the new cluster is to use.`,
+      notHere:
+        'StrataProx clears them only on servers it installed itself in this deployment, and not in a plan with a SAN. Clear them on the server.',
+      choose: 'Choose disks to clear …',
+      title: (host: string) => `Which disks of ${host} should be cleared?`,
+      intro:
+        'Everything on the chosen disks is lost and cannot be brought back. The disks of the running system are not in this list. This does not overwrite every sector: to give a disk away, erase it securely.',
+      serial: (serial: string) => `serial number ${serial}`,
+      noSerial: 'no serial number',
+      holds: {
+        zfs: (pool: string) => (pool ? `ZFS pool “${pool}”` : 'ZFS pool'),
+        lvm: (group: string) => (group ? `LVM volume group “${group}”` : 'LVM volume'),
+        ceph: 'Ceph OSD',
+        fs: (type: string, label: string) =>
+          label ? `file system ${type} “${label}”` : `file system ${type}`,
+        partitions: (n: number) => (n === 1 ? '1 partition' : `${n} partitions`),
+        other: 'a partition table or other data',
+      },
+      erase: (n: number) =>
+        n === 0 ? 'Clear disks' : n === 1 ? 'Clear 1 disk' : `Clear ${n} disks`,
+      none: 'Clear nothing',
+    },
     applied: { setup: 'Setup script', cluster: 'Cluster script', backup: 'Backup server script' },
     steps: {
       join: 'Join the cluster',
@@ -602,6 +628,7 @@ export const service = {
       setup: 'Dry run of the setup script',
       cluster: 'Dry run of the cluster script',
       backup: 'Dry run of the backup server script',
+      disks: 'Clear data disks',
     },
     runAt: (step: string, at: string) => `${step}, ${at}`,
     output: 'Output',
