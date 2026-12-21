@@ -121,7 +121,11 @@ export function createListener({
         body,
         `https://${req.headers.host ?? ''}`,
       );
-      return 'text' in r ? text(r.text) : send(res, r.status);
+      // The installer prints the body after the status: it explains a 404 that is expected.
+      if ('text' in r) return text(r.text);
+      return r.message
+        ? send(res, r.status, r.message, { 'Content-Type': 'text/plain; charset=utf-8' })
+        : send(res, r.status);
     }
     if (path === '/install/done' && req.method === 'POST')
       return send(res, deployments.report(body) ? 204 : 404);

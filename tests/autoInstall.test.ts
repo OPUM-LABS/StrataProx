@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readApp } from '../service/app.ts';
-import { ANSWER_FOR, AutoInstall } from '../service/autoInstall.ts';
+import { ANSWER_FOR, AutoInstall, sizeOf, waitingText } from '../service/autoInstall.ts';
+import { bootDisksOk, diskNames, fetchedAnswer } from '../src/engine/answerFile.ts';
 import { sha512Crypt } from '../service/crypt.ts';
 import type { Deployments } from '../service/deployments.ts';
 import { Login } from '../service/login.ts';
@@ -84,7 +85,7 @@ describe('installing by itself', { timeout: 30_000 }, () => {
         baseboard: { serial: 'B1' },
         chassis: { serial: 'C1' },
       },
-      network_interfaces: macs.map((mac, i) => ({ link: i === 0, mac })),
+      network_interfaces: macs.map((mac, i) => ({ link: `ens${18 + i}`, mac })),
     });
   const MACS = ['52:54:00:12:34:56', '52:54:00:12:34:57'];
   const installer = (body = info(MACS), auth = `Bearer ${token()}`) =>
@@ -120,19 +121,24 @@ describe('installing by itself', { timeout: 30_000 }, () => {
   });
 
   it('answers nothing without the token, and lists a machine it does not know', async () => {
-    expect((await installer(info(MACS), 'Bearer strataprox:wrong')).status).toBe(401);
+    const wrong = await installer(info(MACS), 'Bearer strataprox:wrong');
+    expect([wrong.status, wrong.body]).toEqual([401, '']);
     expect((await installer(info(MACS), '')).status).toBe(401);
     expect(auto.state().machines).toEqual([]);
     expect((await installer('{"no":"interfaces"}')).status).toBe(400);
-    expect((await installer()).status).toBe(404);
+    // The installer prints the body: it says this 404 is the first step, not a failure.
+    const first = await installer();
+    expect(first.status).toBe(404);
+    expect(first.body).toContain('Nothing is wrong: this is the first step.');
+    expect(first.body).toContain('within 120 minutes');
     expect(auto.state().machines).toEqual([
       expect.objectContaining({
         serial: 'SN-4711',
         vendor: 'Dell Inc.',
         model: 'R660',
         nics: [
-          { mac: MACS[0], link: true },
-          { mac: MACS[1], link: false },
+          { mac: MACS[0], name: 'ens18' },
+          { mac: MACS[1], name: 'ens19' },
         ],
         assigned: null,
       }),
@@ -161,6 +167,11 @@ describe('installing by itself', { timeout: 30_000 }, () => {
     expect(() =>
       auto.assign(m!.id, first!.index, MACS[0]!, { property: 'DEVNAME', pattern: 'sda' }, text),
     ).toThrow('input');
+    // Device names: real ones, each once, no paths.
+    for (const pattern of ['sda sda', '/dev/sda', 'sda*', ''])
+      expect(() =>
+        auto.assign(m!.id, first!.index, MACS[0]!, { property: 'list', pattern }, text),
+      ).toThrow('input');
     auto.assign(m!.id, first!.index, MACS[0]!, disks, text);
     const [, other] = auto.state().machines;
     expect(() => auto.assign(other!.id, first!.index, '52:54:00:aa:bb:cc', disks, text)).toThrow(
@@ -181,7 +192,9 @@ describe('installing by itself', { timeout: 30_000 }, () => {
     expect(answer).toContain('cert-fingerprint = "AB:CD"');
     expect(answer).not.toContain('TODO');
     // Once.
-    expect((await installer()).status).toBe(404);
+    const again = await installer();
+    expect(again.status).toBe(404);
+    expect(again.body).toContain('got its answer already');
     expect(auto.state().machines[0]!.answeredAt).not.toBeNull();
   });
 
@@ -195,7 +208,19 @@ describe('installing by itself', { timeout: 30_000 }, () => {
         fqdn: first!.fqdn,
         'ssh-public-host-keys': { ed25519: `${key} root@${first!.hostname}`, rsa: 'ssh-rsa x' },
         disks: [
-          [0, { size: 1, 'is-bootdisk': true, 'udev-properties': { ID_SERIAL: 'Samsung_SSD_1' } }],
+          [
+            0,
+            {
+              size: 480103981056,
+              'is-bootdisk': true,
+              'udev-properties': {
+                DEVNAME: '/dev/sda',
+                ID_MODEL: 'Samsung_SSD_870',
+                ID_SERIAL: 'Samsung_SSD_1',
+              },
+            },
+          ],
+          [1, { size: 1, 'is-bootdisk': false, 'udev-properties': { DEVNAME: '/dev/sdb' } }],
         ].map(([, d]) => d),
         token,
       });
@@ -203,7 +228,9 @@ describe('installing by itself', { timeout: 30_000 }, () => {
     expect(pinned).toEqual([]);
     expect((await ask('POST', '/install/done', report(reportToken))).status).toBe(204);
     expect(pinned).toEqual([[first!.index, key]]);
-    expect(auto.state().machines[0]!.reported).toMatchObject({ bootDisks: ['Samsung_SSD_1'] });
+    expect(auto.state().machines[0]!.reported).toMatchObject({
+      bootDisks: ['sda (Samsung_SSD_870, 480 GB)'],
+    });
 
     expect((await ask('GET', '/install/first-boot/wrongwrongwrongwrong')).status).toBe(404);
     const script = await ask('GET', bootUrl);
@@ -245,5 +272,41 @@ describe('installing by itself', { timeout: 30_000 }, () => {
     expect((await ask('GET', '/install/answer')).status).toBe(404);
     expect((await ask('GET', '/install/../index.html')).status).not.toBe(200);
     expect(logs.join('\n')).not.toContain('a long root password');
+  });
+});
+
+describe('what the installer shows without an answer', () => {
+  it('says what to do next for a machine whose assignment ran out', () => {
+    const text = waitingText({ assigned: { server: 0 }, answeredAt: null }, 120);
+    expect(text).toContain('ran out (it is kept for 120 minutes)');
+    expect(text).toMatch(/^[\x20-\x7e\n]+$/);
+  });
+});
+
+describe('the boot disks in the answer', () => {
+  it('takes device names, a mirror only with two', () => {
+    expect(diskNames('sda, sdb  nvme0n1')).toEqual(['sda', 'sdb', 'nvme0n1']);
+    expect(diskNames('sda sda')).toBeNull();
+    expect(bootDisksOk({ property: 'list', pattern: 'sda' })).toBe(true);
+    expect(bootDisksOk({ property: 'list', pattern: 'sda' }, true)).toBe(false);
+    expect(bootDisksOk({ property: 'list', pattern: 'sda sdb' }, true)).toBe(true);
+    expect(bootDisksOk({ property: 'ID_MODEL', pattern: '**' })).toBe(false);
+    const answer = fetchedAnswer(createDefaultProject().config, 0, {
+      passwordHash: '$6$x$y',
+      managementMac: '52:54:00:12:34:56',
+      bootDisks: { property: 'list', pattern: 'sda sdb' },
+      base: 'https://192.0.2.5:8443',
+      fingerprint: 'AB:CD',
+      reportToken: 'r',
+      firstBootToken: 'f',
+    });
+    expect(answer).toContain('disk-list = ["sda", "sdb"]');
+    expect(answer).not.toMatch(/filter\.ID_(SERIAL|MODEL)/);
+    expect([sizeOf(480103981056), sizeOf(1920383410176), sizeOf(8e9), sizeOf('x')]).toEqual([
+      '480 GB',
+      '1.9 TB',
+      '8 GB',
+      '',
+    ]);
   });
 });

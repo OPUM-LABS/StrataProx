@@ -127,6 +127,12 @@ export const service = {
     oldIso: 'A VLAN for the installer needs a Proxmox VE ISO 9.3 or newer.',
     overlap:
       'Another project’s deployment plans a server with the same name or address. End that one first, or change the names and addresses here.',
+    noDhcp:
+      'dnsmasq is not installed. Run install.sh --deploy again; with Docker, DHCP is not available.',
+    dhcpTaken:
+      'Another DHCP server answers on this network already. StrataProx does not start a second one there; the installer can use the one that is there.',
+    dhcpRights:
+      'StrataProx may not use the DHCP port. Run install.sh --deploy again, which allows it.',
     unknownIso:
       'This file is none of the Proxmox VE ISOs on Proxmox’s list. Download the ISO again from proxmox.com.',
   },
@@ -156,7 +162,7 @@ export const service = {
     lock: 'Lock the key',
     auto: {
       title: 'Install Proxmox VE by itself (optional)',
-      text: 'For servers without Proxmox VE yet: one ISO for all of them asks StrataProx for its answer. A machine that boots it is only listed here until you assign it to a planned server; then restart it, and it installs with the final name and address. It reports its SSH host key at the end and lets the deploy key in at its first boot, so step 1 is not needed for it.',
+      text: 'For servers without Proxmox VE yet: one ISO for all of them asks StrataProx for its answer. A machine that boots it is only listed here until you assign it to a planned server; then restart it, and it installs with the final name and address. It reports its SSH host key at the end and lets the deploy key in at its first boot, so it needs no block by hand.',
       needs:
         'Needs a Proxmox VE ISO 9.2 or newer (9.3 when the management network has a VLAN) and a DHCP server in the network the installer starts in. From there, StrataProx must be reachable at the address given below.',
       password: 'Root password of the installed servers',
@@ -167,6 +173,44 @@ export const service = {
       changePassword: 'Change the password',
       passwordSet: 'A root password is set.',
       mismatch: 'The two passwords differ.',
+      dhcp: {
+        title: 'DHCP for the installer (optional)',
+        text: 'The installer needs an address before it can ask StrataProx. If the install network has no DHCP server, StrataProx can be one, on one network card only. It is off until you start it, and stops when the deployment ends.',
+        card: 'Network card in the install network',
+        choose: 'Choose the card …',
+        defaultRoute: 'default route',
+        lanWarning:
+          'This card carries the default route: it is most likely your LAN. A second DHCP server there gives other machines wrong addresses. Choose the card in the install network.',
+        from: 'First address',
+        to: 'Last address',
+        rangeHint: (n: number) =>
+          `At most ${n} addresses, outside the addresses planned for the servers.`,
+        gateway: 'Gateway (optional)',
+        gatewayHint: 'Only if the installer must leave this network to reach StrataProx.',
+        dns: 'DNS server (optional)',
+        none: 'none',
+        bad: {
+          card: 'Choose a card.',
+          range:
+            'Both addresses in the card’s network, the first not after the last, and not the card’s own.',
+          gateway: 'An address in the card’s network, or empty.',
+          dns: 'An IPv4 address, or empty.',
+        },
+        check:
+          'First StrataProx asks on that network whether another DHCP server answers; that takes 3 seconds.',
+        start: 'Start DHCP',
+        stop: 'Stop DHCP',
+        running: (card: string, from: string, to: string) =>
+          `DHCP runs on ${card}: ${from} to ${to}.`,
+        other: (card: string) =>
+          `Another deployment runs the DHCP server on ${card}. It answers this project’s machines too.`,
+        stopped: (why: string) => `DHCP stopped by itself: ${why}`,
+        leases: 'Addresses given',
+        noLeases: 'None yet. Boot a machine from the ISO.',
+        until: (at: string) => `until ${at}`,
+        missing:
+          'dnsmasq is not installed: run install.sh --deploy again. With Docker, DHCP is not available: a container on Docker’s network does not see the install network’s requests.',
+      },
       iso: 'The installer ISO',
       isoText:
         'StrataProx builds the one ISO for all servers from a Proxmox VE ISO it keeps. Write it to a USB stick or upload it to the hypervisor of your VMs. The token is in it: anyone who has the ISO can read it, so keep it to yourself. A new deployment needs a new ISO.',
@@ -216,22 +260,31 @@ export const service = {
       machines: 'Machines that asked',
       none: 'No machine has asked yet. Boot one from the ISO; it shows up here within a minute.',
       unknownSerial: 'no serial number',
-      link: 'link',
-      noLink: 'no link',
       server: 'Becomes',
       choose: 'Choose a server …',
+      choosePort: 'Choose a port …',
       port: 'Management port',
       disks: 'Boot disks',
-      disksHint:
-        'Everything on them is erased. A pattern of the serial number or the model, with * as wildcard, as in the vendor’s list or the BIOS: for example Samsung_SSD_* or *BOSS*. The installer reports which ones it took.',
+      disksHint: {
+        list: 'The names the installer gives the disks, separated by spaces: sda, sdb … for SATA and SAS, nvme0n1 … for NVMe, sda for most VMs. The easiest on a machine with only one kind of disk; with several kinds the order can change, so choose by model there.',
+        ID_MODEL:
+          'A pattern of the model, with * as wildcard, as the vendor’s list or the BIOS shows it: *BOSS* for a Dell boot module, QEMU_HARDDISK for a Proxmox VM. Every disk of that model is taken.',
+        ID_SERIAL:
+          'A pattern of the serial number, with * as wildcard, as the BIOS or the label shows it. Most VMs have none.',
+      },
+      disksMirror: 'The plan has a ZFS mirror: give two disks.',
+      disksErased:
+        'Everything on them is erased; the installer reports which ones it took and their size.',
+      byName: 'Device names',
       bySerial: 'Serial number',
       byModel: 'Model',
-      pattern: 'Pattern',
+      examples: 'For example:',
       assign: 'Assign',
       release: 'Take back',
       forget: 'Forget',
       waiting: (until: string) =>
         `Assigned. Restart the machine from the ISO before ${until}; it then gets its answer.`,
+      left: (minutes: number) => `${minutes} min left`,
       expired: 'The assignment ran out before the machine asked. Take it back and assign it again.',
       answered: (at: string) => `Answer sent ${at}, installing.`,
       reported: (at: string, disks: string) =>
@@ -240,8 +293,8 @@ export const service = {
         `First boot ${at}: it fetched the block for the deploy key. Check the server below to see that it lets it in.`,
     },
     allow: {
-      title: '1. Allow it on every server',
-      text: 'Run this block in a root shell of every new server. It installs the key only if the server has no guests, is in no cluster and has no storage besides the installer’s. The last line shows a fingerprint. Or connect a server in step 2 and let StrataProx run the block there with the root password.',
+      title: 'By hand instead: the block for a root shell',
+      text: 'Not needed when you connect with the root password, or for servers installed from StrataProx’s ISO. Only for a server StrataProx may not log in to with a password: run this block in a root shell there, then connect it. It installs the key only if the server has no guests, is in no cluster and has no storage besides the installer’s. The last line shows a fingerprint.',
       script: 'Allow the deployment',
       backupText:
         'On the backup server the block installs the key only if it is a Proxmox Backup Server with no datastore besides the planned store1.',
@@ -307,7 +360,7 @@ export const service = {
       confirmJoin: (host: string, cluster: string) => `Let ${host} join the cluster ${cluster}?`,
       confirmStop: (host: string) =>
         `Stop the script on ${host}? What it was doing stays half done. Run it again later to go on.`,
-      title: '2. Connect and set up',
+      title: 'Connect and set up',
       text: 'Every step first checks on the server itself that it still has no guests and is in no other cluster.',
       notConnected: 'Not connected',
       connected: (fingerprint: string) => `Connected, ${fingerprint}`,
@@ -387,7 +440,7 @@ export const service = {
       waiting: 'No connection at the moment. The script goes on, and StrataProx keeps trying',
       reboot: 'Finished. The server restarts now',
       outdated:
-        'The server has the block of an older version. Run the block of step 1 there again, then repeat this step.',
+        'The server has the block of an older version. Run the block by hand there again (below the servers), then repeat this step.',
       lost: 'The server restarted or lost power while the script ran. Do the dry run again to see what is left',
       running: 'Running …',
       ok: 'Finished',
@@ -396,7 +449,7 @@ export const service = {
       hostKey:
         'The server has another host key than the one you confirmed. If it was installed again, run the block there and connect it again; otherwise someone may be in between.',
       denied:
-        'The server does not take the key yet. Run the block above with the root password, or run the block of step 1 in a root shell of the server and connect again. If the block ends with “The deploy key was NOT installed”, its last lines say why.',
+        'The server does not take the key yet. Run the block above with the root password, or run the block by hand (below the servers) in a root shell of the server and connect again. If the block ends with “The deploy key was NOT installed”, its last lines say why.',
       unreachable: 'No connection',
       failed: 'Ended with an error',
       blocked: 'Waiting for something to be done first',

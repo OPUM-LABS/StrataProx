@@ -275,20 +275,6 @@ function Started({
     <>
       {!state.open && <Locked act={act} />}
       <AutoInstallSection deployment={state} />
-      <FormSection id="deploy-allow" title={t.allow.title} description={t.allow.text}>
-        <CodeBlock title={t.allow.script} code={block} filename={DEPLOY_FILENAME} foldable />
-        {backupBlock && (
-          <>
-            <p className="text-sm">{t.allow.backupText}</p>
-            <CodeBlock
-              title={t.allow.backupScript}
-              code={backupBlock}
-              filename={DEPLOY_FILENAME}
-              foldable
-            />
-          </>
-        )}
-      </FormSection>
       <FormSection
         id="deploy-servers"
         title={t.servers.title}
@@ -360,6 +346,25 @@ function Started({
             {t.order.check}
           </Button>
         </div>
+        {/* Connecting runs this block with the root password; by hand only without one. */}
+        <details id="deploy-allow" className="flex flex-col gap-3 text-sm">
+          <summary className="cursor-pointer font-medium">{t.allow.title}</summary>
+          <div className="mt-2 flex flex-col gap-3">
+            <p>{t.allow.text}</p>
+            <CodeBlock title={t.allow.script} code={block} filename={DEPLOY_FILENAME} foldable />
+            {backupBlock && (
+              <>
+                <p>{t.allow.backupText}</p>
+                <CodeBlock
+                  title={t.allow.backupScript}
+                  code={backupBlock}
+                  filename={DEPLOY_FILENAME}
+                  foldable
+                />
+              </>
+            )}
+          </div>
+        </details>
       </FormSection>
       <End act={act} state={state} />
     </>

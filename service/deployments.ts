@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DeploymentSummary } from '../src/lib/serviceTypes.ts';
+import { InstallDhcp } from './dhcp.ts';
 import { IsoStore } from './isoStore.ts';
 import { plannedIn, ProjectDeployment, type Options } from './deploy.ts';
 import { ServiceError } from './servers.ts';
@@ -28,7 +29,11 @@ export class Deployments {
     this.root = join(dataDir, 'deploy');
     this.log = log;
     // One store of Proxmox VE ISOs for all of them.
-    this.options = { ...options, isos: options.isos ?? new IsoStore(join(dataDir, 'isos'), log) };
+    this.options = {
+      ...options,
+      isos: options.isos ?? new IsoStore(join(dataDir, 'isos'), log),
+      dhcp: options.dhcp ?? new InstallDhcp(join(dataDir, 'dhcp'), log),
+    };
     mkdirSync(this.root, { recursive: true, mode: 0o700 });
     this.moveOld();
     for (const name of readdirSync(this.root))
@@ -144,7 +149,11 @@ export class Deployments {
   }
 
   /** The installer's request for its answer: the deployment whose token it carries. */
-  answer(authorization: string, body: string, base: string): { text: string } | { status: number } {
+  answer(
+    authorization: string,
+    body: string,
+    base: string,
+  ): { text: string } | { status: number; message?: string } {
     // Every other deployment refuses the token (401); the one it belongs to answers.
     let refused = false;
     for (const d of this.made.values()) {
@@ -170,5 +179,6 @@ export class Deployments {
 
   close() {
     for (const d of this.made.values()) d.close();
+    this.options.dhcp?.close();
   }
 }

@@ -130,6 +130,12 @@ export const service: Translation<typeof en> = {
     oldIso: 'Ein VLAN für das Installationsprogramm braucht ein Proxmox-VE-ISO 9.3 oder neuer.',
     overlap:
       'Die Bereitstellung eines anderen Projekts plant einen Server mit demselben Namen oder derselben Adresse. Beende jene zuerst, oder ändere hier Namen und Adressen.',
+    noDhcp:
+      'dnsmasq ist nicht installiert. Führ install.sh --deploy nochmals aus; mit Docker gibt es kein DHCP.',
+    dhcpTaken:
+      'In diesem Netz antwortet schon ein anderer DHCP-Server. StrataProx startet dort keinen zweiten; das Installationsprogramm kann den vorhandenen nutzen.',
+    dhcpRights:
+      'StrataProx darf den DHCP-Port nicht nutzen. Führ install.sh --deploy nochmals aus, das erlaubt es.',
     unknownIso:
       'Diese Datei ist keines der Proxmox-VE-ISOs auf der Liste von Proxmox. Lade das ISO nochmals von proxmox.com herunter.',
     names: 'Ein Server- oder Clustername hat Zeichen, die Proxmox VE nicht erlaubt.',
@@ -161,7 +167,7 @@ export const service: Translation<typeof en> = {
     lock: 'Schlüssel sperren',
     auto: {
       title: 'Proxmox VE selbst installieren lassen (optional)',
-      text: 'Für Server ohne Proxmox VE: Ein ISO für alle fragt StrataProx nach seiner Antwort. Eine Maschine, die davon startet, wird hier nur aufgelistet, bis du sie einem geplanten Server zuweist; dann startest du sie neu, und sie installiert sich mit dem endgültigen Namen und der Adresse. Am Ende meldet sie ihren SSH-Hostschlüssel und lässt beim ersten Start den Bereitstellungsschlüssel herein, Schritt 1 braucht es für sie also nicht.',
+      text: 'Für Server ohne Proxmox VE: Ein ISO für alle fragt StrataProx nach seiner Antwort. Eine Maschine, die davon startet, wird hier nur aufgelistet, bis du sie einem geplanten Server zuweist; dann startest du sie neu, und sie installiert sich mit dem endgültigen Namen und der Adresse. Am Ende meldet sie ihren SSH-Hostschlüssel und lässt beim ersten Start den Bereitstellungsschlüssel herein, den Block von Hand braucht es für sie also nicht.',
       needs:
         'Braucht ein Proxmox-VE-ISO 9.2 oder neuer (9.3, wenn das Verwaltungsnetz ein VLAN hat) und einen DHCP-Server im Netz, in dem das Installationsprogramm startet. Von dort muss StrataProx unter der Adresse erreichbar sein, die unten steht.',
       password: 'Root-Passwort der installierten Server',
@@ -172,6 +178,44 @@ export const service: Translation<typeof en> = {
       changePassword: 'Passwort ändern',
       passwordSet: 'Ein Root-Passwort ist festgelegt.',
       mismatch: 'Die beiden Passwörter sind verschieden.',
+      dhcp: {
+        title: 'DHCP für das Installationsprogramm (optional)',
+        text: 'Das Installationsprogramm braucht eine Adresse, bevor es StrataProx fragen kann. Hat das Installationsnetz keinen DHCP-Server, kann StrataProx einer sein, nur auf einer Netzwerkkarte. Er ist aus, bis du ihn startest, und stoppt, wenn die Bereitstellung endet.',
+        card: 'Netzwerkkarte im Installationsnetz',
+        choose: 'Karte wählen …',
+        defaultRoute: 'Standardroute',
+        lanWarning:
+          'Diese Karte führt die Standardroute: Das ist wohl dein LAN. Ein zweiter DHCP-Server dort gibt anderen Maschinen falsche Adressen. Wähle die Karte im Installationsnetz.',
+        from: 'Erste Adresse',
+        to: 'Letzte Adresse',
+        rangeHint: (n) =>
+          `Höchstens ${n} Adressen, ausserhalb der Adressen, die für die Server geplant sind.`,
+        gateway: 'Gateway (optional)',
+        gatewayHint:
+          'Nur wenn das Installationsprogramm dieses Netz verlassen muss, um StrataProx zu erreichen.',
+        dns: 'DNS-Server (optional)',
+        none: 'keiner',
+        bad: {
+          card: 'Wähle eine Karte.',
+          range:
+            'Beide Adressen im Netz der Karte, die erste nicht nach der letzten, und nicht die der Karte selbst.',
+          gateway: 'Eine Adresse im Netz der Karte, oder leer.',
+          dns: 'Eine IPv4-Adresse, oder leer.',
+        },
+        check:
+          'Zuerst fragt StrataProx in diesem Netz, ob ein anderer DHCP-Server antwortet; das dauert 3 Sekunden.',
+        start: 'DHCP starten',
+        stop: 'DHCP stoppen',
+        running: (card, from, to) => `DHCP läuft auf ${card}: ${from} bis ${to}.`,
+        other: (card) =>
+          `Eine andere Bereitstellung betreibt den DHCP-Server auf ${card}. Er antwortet auch den Maschinen dieses Projekts.`,
+        stopped: (why) => `DHCP hat von selbst gestoppt: ${why}`,
+        leases: 'Vergebene Adressen',
+        noLeases: 'Noch keine. Starte eine Maschine vom ISO.',
+        until: (at) => `bis ${at}`,
+        missing:
+          'dnsmasq ist nicht installiert: Führ install.sh --deploy nochmals aus. Mit Docker gibt es kein DHCP: Ein Container im Netz von Docker sieht die Anfragen des Installationsnetzes nicht.',
+      },
       iso: 'Das Installations-ISO',
       isoText:
         'StrataProx baut das eine ISO für alle Server aus einem ISO von Proxmox VE, das er behält. Schreib es auf einen USB-Stick oder lade es in den Hypervisor deiner VMs. Das Token steht darin: Wer das ISO hat, kann es lesen, also behalte es für dich. Eine neue Bereitstellung braucht ein neues ISO.',
@@ -221,22 +265,31 @@ export const service: Translation<typeof en> = {
       machines: 'Maschinen, die gefragt haben',
       none: 'Noch hat keine Maschine gefragt. Starte eine vom ISO; sie erscheint hier innert einer Minute.',
       unknownSerial: 'keine Seriennummer',
-      link: 'verbunden',
-      noLink: 'nicht verbunden',
       server: 'Wird zu',
       choose: 'Server wählen …',
+      choosePort: 'Port wählen …',
       port: 'Verwaltungsport',
       disks: 'Boot-Disks',
-      disksHint:
-        'Alles darauf wird gelöscht. Ein Muster der Seriennummer oder des Modells, mit * als Platzhalter, wie in der Liste des Herstellers oder im BIOS: zum Beispiel Samsung_SSD_* oder *BOSS*. Das Installationsprogramm meldet, welche es genommen hat.',
+      disksHint: {
+        list: 'Die Namen, die das Installationsprogramm den Disks gibt, mit Leerzeichen getrennt: sda, sdb … für SATA und SAS, nvme0n1 … für NVMe, sda für die meisten VMs. Am einfachsten bei einer Maschine mit nur einer Art Disks; bei mehreren Arten kann die Reihenfolge wechseln, wähl dort nach Modell.',
+        ID_MODEL:
+          'Ein Muster des Modells, mit * als Platzhalter, wie es die Liste des Herstellers oder das BIOS zeigt: *BOSS* für ein Boot-Modul von Dell, QEMU_HARDDISK für eine VM von Proxmox. Jede Disk dieses Modells wird genommen.',
+        ID_SERIAL:
+          'Ein Muster der Seriennummer, mit * als Platzhalter, wie sie das BIOS oder die Etikette zeigt. Die meisten VMs haben keine.',
+      },
+      disksMirror: 'Der Plan hat einen ZFS-Spiegel: Gib zwei Disks an.',
+      disksErased:
+        'Alles darauf wird gelöscht; das Installationsprogramm meldet, welche es genommen hat und wie gross sie sind.',
+      byName: 'Gerätenamen',
       bySerial: 'Seriennummer',
       byModel: 'Modell',
-      pattern: 'Muster',
+      examples: 'Zum Beispiel:',
       assign: 'Zuweisen',
       release: 'Zurücknehmen',
       forget: 'Vergessen',
       waiting: (until) =>
         `Zugewiesen. Starte die Maschine vor ${until} neu vom ISO; dann bekommt sie ihre Antwort.`,
+      left: (minutes) => `noch ${minutes} min`,
       expired:
         'Die Zuweisung ist abgelaufen, bevor die Maschine gefragt hat. Nimm sie zurück und weise sie neu zu.',
       answered: (at) => `Antwort ${at} gesendet, installiert sich.`,
@@ -246,8 +299,8 @@ export const service: Translation<typeof en> = {
         `Erster Start ${at}: Er hat den Block für den Bereitstellungsschlüssel geholt. Prüfe den Server unten, um zu sehen, dass er ihn hereinlässt.`,
     },
     allow: {
-      title: '1. Auf jedem Server erlauben',
-      text: 'Diesen Block in einer Root-Shell jedes neuen Servers ausführen. Er installiert den Schlüssel nur, wenn der Server keine Gäste hat, in keinem Cluster ist und ausser dem Speicher des Installers keinen hat. Die letzte Zeile zeigt einen Fingerabdruck. Oder verbinde einen Server in Schritt 2 und lass StrataProx den Block dort mit dem root-Passwort ausführen.',
+      title: 'Stattdessen von Hand: der Block für eine Root-Shell',
+      text: 'Nicht nötig, wenn du mit dem root-Passwort verbindest, oder für Server, die vom ISO von StrataProx installiert wurden. Nur für einen Server, auf dem sich StrataProx nicht mit Passwort anmelden darf: Führ diesen Block dort in einer Root-Shell aus und verbinde ihn dann. Er installiert den Schlüssel nur, wenn der Server keine Gäste hat, in keinem Cluster ist und ausser dem Speicher des Installers keinen hat. Die letzte Zeile zeigt einen Fingerabdruck.',
       script: 'Bereitstellung erlauben',
       backupText:
         'Auf dem Backup-Server installiert der Block den Schlüssel nur, wenn er ein Proxmox Backup Server ist und ausser dem geplanten store1 keinen Datastore hat.',
@@ -313,7 +366,7 @@ export const service: Translation<typeof en> = {
       confirmJoin: (host, cluster) => `${host} dem Cluster ${cluster} beitreten lassen?`,
       confirmStop: (host) =>
         `Skript auf ${host} stoppen? Was es gerade tat, bleibt halb fertig. Später erneut ausführen, um weiterzumachen.`,
-      title: '2. Verbinden und einrichten',
+      title: 'Verbinden und einrichten',
       text: 'Jeder Schritt prüft zuerst auf dem Server selbst, dass dieser weiterhin keine Gäste hat und in keinem anderen Cluster ist.',
       notConnected: 'Nicht verbunden',
       connected: (fingerprint) => `Verbunden, ${fingerprint}`,
@@ -398,7 +451,7 @@ export const service: Translation<typeof en> = {
         'Zurzeit keine Verbindung. Das Skript läuft weiter, und StrataProx versucht es weiter',
       reboot: 'Fertig. Der Server startet jetzt neu',
       outdated:
-        'Auf dem Server ist der Block einer älteren Version. Dort den Block aus Schritt 1 nochmals ausführen, dann diesen Schritt wiederholen.',
+        'Auf dem Server ist der Block einer älteren Version. Dort den Block von Hand (unter den Servern) nochmals ausführen, dann diesen Schritt wiederholen.',
       lost: 'Der Server ist neu gestartet oder war ohne Strom, während das Skript lief. Der Probelauf zeigt, was noch fehlt',
       running: 'Läuft …',
       ok: 'Fertig',
@@ -407,7 +460,7 @@ export const service: Translation<typeof en> = {
       hostKey:
         'Der Server hat einen anderen Host-Schlüssel als den bestätigten. Wurde er neu installiert, dort den Block ausführen und neu verbinden; sonst sitzt vielleicht jemand dazwischen.',
       denied:
-        'Der Server nimmt den Schlüssel noch nicht an. Führe den Block oben mit dem root-Passwort aus, oder führe den Block aus Schritt 1 in einer Root-Shell des Servers aus und verbinde neu. Endet der Block mit „The deploy key was NOT installed“, sagen seine letzten Zeilen warum.',
+        'Der Server nimmt den Schlüssel noch nicht an. Führe den Block oben mit dem root-Passwort aus, oder führe den Block von Hand (unter den Servern) in einer Root-Shell des Servers aus und verbinde neu. Endet der Block mit „The deploy key was NOT installed“, sagen seine letzten Zeilen warum.',
       unreachable: 'Keine Verbindung',
       failed: 'Mit einem Fehler beendet',
       blocked: 'Wartet, bis zuerst etwas anderes erledigt ist',

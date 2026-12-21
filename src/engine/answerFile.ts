@@ -146,8 +146,11 @@ export interface FetchedAnswer {
   passwordHash: string;
   /** MAC address of the port that carries management, as the installer reported it. */
   managementMac: string;
-  /** Picks the boot disks by a udev property; everything on them is erased. */
-  bootDisks: { property: 'ID_SERIAL' | 'ID_MODEL'; pattern: string };
+  /**
+   * Picks the boot disks by a udev property, or names them (`list`: device names such as
+   * `sda nvme0n1`); everything on them is erased.
+   */
+  bootDisks: BootDisks;
   /** The service's address and certificate, as the installer reached it. */
   base: string;
   fingerprint: string;
@@ -160,6 +163,35 @@ export interface FetchedAnswer {
 /** A value for a udev filter: letters, digits and few signs, `*` as wildcard. */
 export const FILTER_PATTERN = /^[A-Za-z0-9_.:*-]{1,128}$/;
 
+export interface BootDisks {
+  property: 'ID_SERIAL' | 'ID_MODEL' | 'list';
+  pattern: string;
+}
+
+/** Device names as the installer sees them (sda, nvme0n1, vda), up to 8, or null. */
+export function diskNames(text: string): string[] | null {
+  const names = text.split(/[\s,]+/).filter(Boolean);
+  const ok =
+    names.length > 0 && names.length <= 8 && names.every((n) => /^[a-z][a-z0-9]{1,31}$/.test(n));
+  return ok && new Set(names).size === names.length ? names : null;
+}
+
+/**
+ * Whether the choice of boot disks can go into an answer; a pattern of only `*` cannot, and a
+ * mirror needs two named disks.
+ */
+export function bootDisksOk(
+  b: { property: string; pattern: string },
+  mirror = false,
+): b is BootDisks {
+  if (b.property === 'list') return (diskNames(b.pattern)?.length ?? 0) >= (mirror ? 2 : 1);
+  return (
+    (b.property === 'ID_SERIAL' || b.property === 'ID_MODEL') &&
+    FILTER_PATTERN.test(b.pattern) &&
+    !/^\*+$/.test(b.pattern)
+  );
+}
+
 /**
  * The answer for one server, complete: nothing left to fill in. Only the service makes it,
  * for a machine that was assigned to this server.
@@ -171,7 +203,7 @@ export function fetchedAnswer(config: ProjectConfig, node: number, o: FetchedAns
   const mgmt = a.vlans.management;
   const cidr = mgmt ? nodeCidr(info, 'management', mgmt.subnet) : null;
   if (!cidr) throw new Error('no management address');
-  if (!FILTER_PATTERN.test(o.bootDisks.pattern)) throw new Error('boot disk filter');
+  if (!bootDisksOk(o.bootDisks)) throw new Error('boot disk filter');
   const mac = o.managementMac.toLowerCase().replace(/[^0-9a-f]/g, '');
   if (mac.length !== 12) throw new Error('MAC address');
   const lines = [
@@ -197,7 +229,9 @@ export function fetchedAnswer(config: ProjectConfig, node: number, o: FetchedAns
     lines.push('filesystem = "zfs"', 'zfs.raid = "raid1"');
   else lines.push('filesystem = "ext4"');
   lines.push(
-    `filter.${o.bootDisks.property} = ${q(o.bootDisks.pattern)}`,
+    o.bootDisks.property === 'list'
+      ? `disk-list = [${diskNames(o.bootDisks.pattern)!.map(q).join(', ')}]`
+      : `filter.${o.bootDisks.property} = ${q(o.bootDisks.pattern)}`,
     '',
     '[post-installation-webhook]',
     `url = ${q(`${o.base}/install/done`)}`,

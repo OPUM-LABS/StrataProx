@@ -14,13 +14,15 @@ import {
   type InstallState,
 } from '../../lib/serviceTypes.ts';
 import { serializeProject } from '../../model/projectFile.ts';
-import { pickProjectData, projectStore } from '../../store/projectStore.ts';
+import { bootDisksOk, type BootDisks } from '../../engine/answerFile.ts';
+import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { serviceProjects } from '../../store/serviceProjects.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { SubPanel } from '../ui/SubPanel.tsx';
+import { DhcpPanel } from './DhcpPanel.tsx';
 import { IsoPanel } from './IsoPanel.tsx';
 
 const POLL_MS = 5000;
@@ -37,6 +39,8 @@ export function AutoInstallSection({ deployment }: { deployment: Deployment }) {
   /** When the state was fetched, to tell an assignment that ran out. */
   const [checked, setChecked] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  /** StrataProx's address on the DHCP card: the one the installer reaches. */
+  const [installAddress, setInstallAddress] = useState<string | null>(null);
   const fail = useCallback(
     (e: unknown) => setError(failures[e instanceof ServiceFailure ? e.code : 'offline']),
     [failures],
@@ -76,7 +80,8 @@ export function AutoInstallSection({ deployment }: { deployment: Deployment }) {
       {state && (
         <>
           <Password set={state.password} act={act} />
-          <IsoPanel />
+          <DhcpPanel onAddress={setInstallAddress} />
+          <IsoPanel installAddress={installAddress} />
           <SubPanel title={t.machines}>
             {state.machines.length === 0 && <p className="px-4 py-3 text-sm">{t.none}</p>}
             {state.machines.map((m) => (
@@ -216,7 +221,7 @@ function Machine({
           </p>
           <p className={`${muted} font-mono break-all`}>{m.serial || t.unknownSerial}</p>
           <p className={`${muted} font-mono`}>
-            {m.nics.map((n) => `${n.mac} (${n.link ? t.link : t.noLink})`).join(' · ')}
+            {m.nics.map((n) => (n.name ? `${n.name} ${n.mac}` : n.mac)).join(' · ')}
           </p>
         </div>
         {!m.reported && (
@@ -230,10 +235,47 @@ function Machine({
           {status}
         </p>
       )}
+      {until && !m.answeredAt && until.getTime() > now && (
+        <Countdown left={until.getTime() - now} total={ANSWER_MINUTES * 60_000} />
+      )}
       {!a && <AssignForm machine={m} servers={servers} act={act} />}
     </div>
   );
 }
+
+/** How much of the assignment's time is left: the machine must ask before it runs out. */
+function Countdown({ left, total }: { left: number; total: number }) {
+  const t = useT().service.deploy.auto;
+  const minutes = Math.ceil(left / 60_000);
+  const share = Math.max(0, Math.min(1, left / total));
+  return (
+    <div className="flex max-w-md items-center gap-3">
+      <div
+        role="progressbar"
+        aria-label={t.left(minutes)}
+        aria-valuemin={0}
+        aria-valuemax={Math.round(total / 60_000)}
+        aria-valuenow={minutes}
+        className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
+      >
+        <div
+          className={`h-full rounded-full ${share < 0.15 ? 'bg-amber-500' : 'bg-orange-600 dark:bg-orange-500'}`}
+          style={{ width: `${share * 100}%` }}
+        />
+      </div>
+      <span className="shrink-0 text-xs text-slate-600 tabular-nums dark:text-slate-400">
+        {t.left(minutes)}
+      </span>
+    </div>
+  );
+}
+
+/** Patterns to take with a click: what a Dell BOSS, a lab VM or a plain server shows. */
+const EXAMPLES: Record<BootDisks['property'], string[]> = {
+  list: ['sda', 'sda sdb', 'nvme0n1', 'nvme0n1 nvme1n1'],
+  ID_MODEL: ['*BOSS*', 'QEMU_HARDDISK', 'Samsung_SSD_*'],
+  ID_SERIAL: ['S3Z*', '*_0001'],
+};
 
 function AssignForm({
   machine: m,
@@ -245,12 +287,15 @@ function AssignForm({
   act: (work: () => Promise<unknown>) => Promise<void>;
 }) {
   const t = useT().service.deploy.auto;
-  const linked = m.nics.filter((n) => n.link);
+  const mirror = useProject((s) => s.config.storage.bootDisk === 'zfs-mirror');
   const [server, setServer] = useState('');
-  const [mac, setMac] = useState(linked.length === 1 ? linked[0]!.mac : '');
-  const [property, setProperty] = useState<'ID_SERIAL' | 'ID_MODEL'>('ID_SERIAL');
+  // The installer does not say which card has a cable: only one card is a sure choice.
+  const [mac, setMac] = useState(m.nics.length === 1 ? m.nics[0]!.mac : '');
+  const [property, setProperty] = useState<BootDisks['property']>('list');
   const [pattern, setPattern] = useState('');
-  const ready = server !== '' && mac !== '' && /[^*]/.test(pattern);
+  const disks = { property, pattern: pattern.trim() };
+  const ready = server !== '' && mac !== '' && bootDisksOk(disks, mirror);
+  const examples = EXAMPLES[property];
   return (
     <form
       className="flex flex-wrap items-end gap-3"
@@ -263,7 +308,7 @@ function AssignForm({
             m.id,
             Number(server),
             mac,
-            { property, pattern },
+            disks,
             serializeProject(pickProjectData(projectStore.getState())),
           );
         });
@@ -294,36 +339,58 @@ function AssignForm({
             value={mac}
             onChange={(e) => setMac(e.target.value)}
           >
-            <option value="">{t.choose}</option>
+            <option value="">{t.choosePort}</option>
             {m.nics.map((n) => (
               <option key={n.mac} value={n.mac}>
-                {n.mac} ({n.link ? t.link : t.noLink})
+                {n.name ? `${n.name} · ${n.mac}` : n.mac}
               </option>
             ))}
           </select>
         )}
       </Field>
-      <Field label={t.disks} hint={t.disksHint} className="min-w-72 flex-1">
+      <Field
+        label={t.disks}
+        hint={`${t.disksHint[property]}${mirror ? ` ${t.disksMirror}` : ''} ${t.disksErased}`}
+        className="min-w-72 flex-1"
+      >
         {(id, hint) => (
-          <div className="flex gap-2">
-            <select
-              aria-label={`${t.disks}: ${t.bySerial} / ${t.byModel}`}
-              className={`${inputClass} w-36! shrink-0`}
-              value={property}
-              onChange={(e) => setProperty(e.target.value as 'ID_SERIAL' | 'ID_MODEL')}
-            >
-              <option value="ID_SERIAL">{t.bySerial}</option>
-              <option value="ID_MODEL">{t.byModel}</option>
-            </select>
-            <input
-              id={id}
-              aria-describedby={hint}
-              placeholder={t.pattern}
-              pattern="[A-Za-z0-9_.:*\-]{1,128}"
-              className={`${inputClass} min-w-0 flex-1 font-mono`}
-              value={pattern}
-              onChange={(e) => setPattern(e.target.value)}
-            />
+          <div className="flex flex-col gap-2">
+            <div className="flex gap-2">
+              <select
+                aria-label={`${t.disks}: ${t.byName} / ${t.byModel} / ${t.bySerial}`}
+                className={`${inputClass} w-40! shrink-0`}
+                value={property}
+                onChange={(e) => {
+                  setProperty(e.target.value as BootDisks['property']);
+                  setPattern('');
+                }}
+              >
+                <option value="list">{t.byName}</option>
+                <option value="ID_MODEL">{t.byModel}</option>
+                <option value="ID_SERIAL">{t.bySerial}</option>
+              </select>
+              <input
+                id={id}
+                aria-describedby={hint}
+                placeholder={examples[mirror && property === 'list' ? 1 : 0]}
+                className={`${inputClass} min-w-0 flex-1 font-mono`}
+                value={pattern}
+                onChange={(e) => setPattern(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-slate-600 dark:text-slate-400">{t.examples}</span>
+              {examples.map((x) => (
+                <button
+                  key={x}
+                  type="button"
+                  className="rounded border border-slate-300 px-1.5 py-0.5 font-mono hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
+                  onClick={() => setPattern(x)}
+                >
+                  {x}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </Field>

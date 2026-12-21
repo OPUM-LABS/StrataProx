@@ -1,5 +1,13 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { createReadStream, existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
+import {
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import type { Readable } from 'node:stream';
 import { vlanReady, type IsoState } from '../src/lib/serviceTypes.ts';
@@ -17,6 +25,8 @@ import { ServiceError } from './servers.ts';
 export { ISO_SERVER, offeredIsos } from './isoStore.ts';
 const TOOL = 'proxmox-auto-install-assistant';
 const OUTPUT = 'proxmox-ve-strataprox.iso';
+/** What the built ISO was made from, so the page still offers it after a restart. */
+const BUILT = 'built.json';
 
 export interface IsoInputs {
   /** The deployment's token and the certificate fingerprint, from AutoInstall. */
@@ -49,6 +59,12 @@ export class IsoBuilder {
     this.inputs = inputs;
     this.log = log;
     this.tool = tool;
+    try {
+      if (existsSync(join(this.dir, OUTPUT)))
+        this.built = JSON.parse(readFileSync(join(this.dir, BUILT), 'utf8')) as IsoState['built'];
+    } catch {
+      this.built = null;
+    }
   }
 
   /** Whether the tool is installed here (only for 64-bit Intel/AMD). */
@@ -120,6 +136,7 @@ export class IsoBuilder {
     mkdirSync(tmp, { recursive: true, mode: 0o700 });
     const out = join(this.dir, OUTPUT);
     rmSync(out, { force: true });
+    rmSync(join(this.dir, BUILT), { force: true });
     this.built = null;
     this.building = { running: true, from: name, error: null };
     const release = this.store.hold(name);
@@ -165,6 +182,7 @@ export class IsoBuilder {
         vlan,
         from: name,
       };
+      writeFileSync(join(this.dir, BUILT), JSON.stringify(this.built), { mode: 0o600 });
       this.log(`ISO built from ${name} for ${base}${vlan ? ` in VLAN ${vlan}` : ''}`);
     });
   }

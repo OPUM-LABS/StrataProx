@@ -3,6 +3,8 @@ import type { DaySummary } from '../engine/readHistory.ts';
 import type {
   Deployment,
   DeploymentSummary,
+  DhcpSettings,
+  DhcpState,
   DeployStep,
   InstallState,
   IsoState,
@@ -116,7 +118,7 @@ export const assignMachine = (
   machine: string,
   server: number,
   managementMac: string,
-  bootDisks: { property: 'ID_SERIAL' | 'ID_MODEL'; pattern: string },
+  bootDisks: { property: 'ID_SERIAL' | 'ID_MODEL' | 'list'; pattern: string },
   project: string,
 ) => ask('deploy/auto/assign', { machine, server, managementMac, bootDisks, project });
 export const releaseMachine = (machine: string) => ask('deploy/auto/release', { machine });
@@ -124,6 +126,9 @@ export const isoState = async () => (await (await ask('deploy/iso')).json()) as 
 export const downloadIso = (name: string) => ask('deploy/iso/download', { name });
 export const buildIso = (name: string, url: string, vlan: number | null) =>
   ask('deploy/iso/build', { name, url, vlan });
+export const dhcpState = async () => (await (await ask('deploy/dhcp')).json()) as DhcpState;
+export const startDhcp = (settings: DhcpSettings) => ask('deploy/dhcp/start', settings);
+export const stopDhcp = () => ask('deploy/dhcp/stop', {});
 /** Removes a Proxmox VE ISO from the service's store, for every project. */
 export const removeIso = (name: string) => ask('deploy/iso/remove', { name });
 export const cancelIso = () => ask('deploy/iso/cancel', {});

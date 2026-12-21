@@ -148,6 +148,8 @@ cp "$2" "$out"
       url: 'https://192.0.2.5:8443',
       from: 'proxmox-ve_9.3-1.iso',
     });
+    // Still offered after StrataProx restarts.
+    expect((await make().state()).built).toEqual(s.built);
     const file = iso.file();
     const chunks: Buffer[] = [];
     for await (const c of file.stream) chunks.push(c as Buffer);

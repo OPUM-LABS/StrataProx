@@ -54,6 +54,12 @@ if [ "$mode" = deploy ] && [ "$(dpkg --print-architecture)" = amd64 ] &&
   apt-get install -y -q --no-install-recommends proxmox-auto-install-assistant xorriso
 fi
 
+# Setting up servers: dnsmasq for the installer's optional DHCP server, started from the page.
+if [ "$mode" = deploy ] && ! command -v dnsmasq >/dev/null; then
+  apt-get update -q
+  apt-get install -y -q --no-install-recommends dnsmasq-base
+fi
+
 node -e 'const [a, b] = process.versions.node.split(".").map(Number);
 process.exit(a > 20 || (a === 20 && b >= 19) ? 0 : 1)' ||
   { echo "Node.js 20.19 or newer is needed (Debian 13 has it), found $(node -v)." >&2; exit 1; }
@@ -77,6 +83,20 @@ exec runuser -u strataprox -- /usr/bin/node /opt/strataprox/strataprox.mjs "${@:
 EOF
 chmod 0755 /usr/local/bin/strataprox
 install -m 0644 "$HERE/strataprox.service" /etc/systemd/system/strataprox.service
+# Deploy mode: the DHCP server needs its port (67) and to answer machines without an address yet.
+# These three rights are given only then; --read takes them away again.
+DROPIN=/etc/systemd/system/strataprox.service.d/dhcp.conf
+if [ "${MODE:-$mode}" = deploy ]; then
+  install -d -m 0755 "$(dirname "$DROPIN")"
+  cat > "$DROPIN" <<'EOF'
+# Made by install.sh --deploy: StrataProx may run dnsmasq for the installer's DHCP server.
+[Service]
+AmbientCapabilities=CAP_NET_BIND_SERVICE CAP_NET_RAW CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_NET_RAW CAP_NET_ADMIN
+EOF
+else
+  rm -f "$DROPIN"
+fi
 if [ -n "$MODE" ]; then
   touch /etc/default/strataprox
   sed -i '/^STRATAPROX_MODE=/d' /etc/default/strataprox

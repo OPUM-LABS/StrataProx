@@ -39,6 +39,9 @@ const STATUS: Record<ServiceError['code'], number> = {
   unknownIso: 422,
   oldIso: 409,
   overlap: 409,
+  noDhcp: 409,
+  dhcpTaken: 409,
+  dhcpRights: 403,
 };
 
 type Given = Record<string, unknown>;
@@ -69,6 +72,7 @@ async function deployApi(
   if (!given) {
     if (path === 'auto') return json(200, d.auto.state());
     if (path === 'iso') return json(200, await d.iso.state());
+    if (path === 'dhcp') return json(200, d.dhcpState());
     if (n) return { status: 200, body: d.output(n, Number(query.get('from') ?? 0)) };
     return null;
   }
@@ -116,6 +120,18 @@ async function deployApi(
       return json(200, {});
     case 'iso/cancel':
       d.iso.cancel();
+      return json(200, {});
+    case 'dhcp/start':
+      await d.dhcpStart({
+        card: textIn(given, 'card'),
+        from: textIn(given, 'from'),
+        to: textIn(given, 'to'),
+        gateway: textIn(given, 'gateway'),
+        dns: textIn(given, 'dns'),
+      });
+      return json(200, {});
+    case 'dhcp/stop':
+      d.dhcpStop();
       return json(200, {});
     case 'iso/remove':
       d.iso.remove(textIn(given, 'name'));

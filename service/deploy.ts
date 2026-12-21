@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import {
   PBS_FINGERPRINT_TAG,
   PBS_SECRET_TAG,
@@ -50,6 +50,8 @@ import { parseProjectFile } from '../src/model/projectFile.ts';
 import { AutoInstall } from './autoInstall.ts';
 import { IsoBuilder } from './isoBuild.ts';
 import { IsoStore } from './isoStore.ts';
+import type { InstallDhcp } from './dhcp.ts';
+import type { DhcpSettings, DhcpState } from '../src/lib/serviceTypes.ts';
 import type { Projects } from './projects.ts';
 import type { ProjectData } from '../src/model/schema.ts';
 import { writePrivate } from './login.ts';
@@ -132,6 +134,8 @@ export interface Options {
   isoTool?: string;
   /** The Proxmox VE ISOs kept for every project; by default next to the deployments. */
   isos?: IsoStore;
+  /** The installer's DHCP server, one for all deployments; none in the tests that need none. */
+  dhcp?: InstallDhcp;
 }
 
 /** The planned addresses a server should reach, as the collector takes them. */
@@ -229,6 +233,7 @@ export class ProjectDeployment {
   readonly auto: AutoInstall;
   /** Its ISO, built here. */
   readonly iso: IsoBuilder;
+  private readonly dhcp: InstallDhcp | null;
 
   constructor(
     dir: string,
@@ -242,10 +247,12 @@ export class ProjectDeployment {
       now = Date.now,
       isoTool,
       isos,
+      dhcp,
     }: Options = {},
   ) {
     this.projects = projects ?? null;
     this.dir = dir;
+    this.dhcp = dhcp ?? null;
     this.log = log;
     this.user = user;
     this.reach = reach;
@@ -391,6 +398,27 @@ export class ProjectDeployment {
       this.log('Deployment opened');
       this.resume();
     });
+  }
+
+  /** The deployment's name for the DHCP server: its folder, the project's id. */
+  private get owner() {
+    return basename(this.dir);
+  }
+
+  dhcpState(): DhcpState {
+    if (!this.stored) throw new ServiceError('notFound');
+    if (!this.dhcp) throw new ServiceError('noDhcp');
+    return this.dhcp.state(this.owner);
+  }
+
+  async dhcpStart(settings: DhcpSettings): Promise<void> {
+    if (!this.stored) throw new ServiceError('notFound');
+    if (!this.dhcp) throw new ServiceError('noDhcp');
+    await this.dhcp.start(this.owner, settings);
+  }
+
+  dhcpStop() {
+    this.dhcp?.stop(this.owner);
   }
 
   close() {
@@ -945,6 +973,7 @@ export class ProjectDeployment {
       this.log(`Deployment: key not removed from ${s.hostname}: ${detail}`);
     }
     if (left.length > 0 && !force) return left;
+    this.dhcpStop();
     this.close();
     this.carried = {};
     this.stored = null;

@@ -29,7 +29,7 @@ const fileButton =
  * no command needed. The Proxmox VE ISOs stay in the service for every project; choose one,
  * build, download the result.
  */
-export function IsoPanel() {
+export function IsoPanel({ installAddress }: { installAddress: string | null }) {
   const t = useT().service.deploy.auto;
   const failures = useT().service.failures;
   const dates = useDateLocale();
@@ -38,7 +38,12 @@ export function IsoPanel() {
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState('');
   const [offer, setOffer] = useState('');
-  const [url, setUrl] = useState(window.location.origin);
+  // As the browser reaches StrataProx, or its address on the DHCP card, until changed here.
+  const [edited, setEdited] = useState<string | null>(null);
+  const port = window.location.port ? `:${window.location.port}` : '';
+  const url =
+    edited ?? (installAddress ? `https://${installAddress}${port}` : window.location.origin);
+  const setUrl = setEdited;
   const [vlan, setVlan] = useState('');
   const [sending, setSending] = useState(false);
   const fail = useCallback(

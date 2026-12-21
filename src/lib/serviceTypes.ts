@@ -60,6 +60,10 @@ export type ServiceErrorCode =
   | 'noTool'
   /** An uploaded ISO that is on none of Proxmox's lists. */
   | 'unknownIso'
+  /** DHCP for the installer: dnsmasq is not installed, another server answers, no rights. */
+  | 'noDhcp'
+  | 'dhcpTaken'
+  | 'dhcpRights'
   /** A VLAN for the installer needs a Proxmox VE ISO 9.3 or newer. */
   | 'oldIso'
   /** Another project's deployment plans a server with the same name or address. */
@@ -165,12 +169,13 @@ export interface InstallMachine {
   serial: string;
   vendor: string;
   model: string;
-  nics: { mac: string; link: boolean }[];
+  /** `name` as the installer saw the card (ens18); the installer does not say which have a link. */
+  nics: { mac: string; name: string }[];
   /** The planned server it becomes, once someone assigned it. */
   assigned: {
     server: number;
     managementMac: string;
-    bootDisks: { property: 'ID_SERIAL' | 'ID_MODEL'; pattern: string };
+    bootDisks: { property: 'ID_SERIAL' | 'ID_MODEL' | 'list'; pattern: string };
     at: string;
   } | null;
   /** When the installer got its answer. */
@@ -200,6 +205,35 @@ export interface DeploymentSummary {
 export function vlanReady(name: string): boolean {
   const v = /^proxmox-ve_(\d+)\.(\d+)-\d+\.iso$/.exec(name);
   return !v || Number(v[1]) > 9 || (Number(v[1]) === 9 && Number(v[2]) >= 3);
+}
+
+/** A network card of the container, for the installer's DHCP server. */
+export interface DhcpCard {
+  name: string;
+  addresses: { address: string; prefix: number }[];
+  /** It carries the default route: most likely the LAN, not the install network. */
+  defaultRoute: boolean;
+}
+
+export interface DhcpSettings {
+  card: string;
+  from: string;
+  to: string;
+  /** Empty: none sent. */
+  gateway: string;
+  dns: string;
+}
+
+/** The optional DHCP server for the installer (v2.0 item 6), as one deployment sees it. */
+export interface DhcpState {
+  /** Whether dnsmasq is installed. */
+  available: boolean;
+  cards: DhcpCard[];
+  /** `mine`: started by this deployment; otherwise another one uses it. */
+  running: (DhcpSettings & { at: string; mine: boolean }) | null;
+  leases: { mac: string; ip: string; hostname: string | null; expires: string }[];
+  /** Why it stopped by itself, e.g. dnsmasq could not open its port. */
+  error: string | null;
 }
 
 /** A Proxmox VE ISO in the service's store. */

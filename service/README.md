@@ -146,7 +146,7 @@ For servers that have no Proxmox VE yet, “Install Proxmox VE by itself” come
    If the port the machines boot from carries the install network tagged, give its VLAN; the
    installer then asks in it (needs a Proxmox VE ISO 9.3 or newer). The network settings of each
    server are not in the ISO but in its answer.
-3. Boot a machine from it in a network with DHCP. It asks the service and is only listed, with its
+3. Boot a machine from it in a network with DHCP (or with StrataProx's own, see below). It asks the service and is only listed, with its
    serial number and ports; it gets no answer and installs nothing.
 4. Assign it to a planned server: its management port and a pattern for its boot disks (serial
    number or model). Then restart it from the ISO within 2 hours. It gets its answer once and
@@ -154,6 +154,18 @@ For servers that have no Proxmox VE yet, “Install Proxmox VE by itself” come
 5. At the end it reports its SSH host key, which the service pins for that server, and at its first
    boot it fetches the block of step 2 and runs it. Go on with step 3 for it.
 
+- **DHCP for the installer (optional, off by default):** if the install network has no DHCP
+  server, StrataProx can be one. On the page, choose the network card in the install network (a
+  card with the default route, most likely the LAN, is marked and warned about), a range of at
+  most 64 addresses and, if needed, a gateway and DNS server. Before it starts, StrataProx asks on
+  that network whether another DHCP server answers, and does not start if one does. It runs
+  dnsmasq on that card only (`--interface`, `--bind-interfaces`), so in a container with a card in
+  the LAN and one in the install network it never answers in the LAN. It stops when you stop it,
+  when the deployment ends or when StrataProx stops. The ISO's address then defaults to
+  StrataProx's address on that card. `install.sh --deploy` installs `dnsmasq-base` and gives the
+  service three rights for it (`CAP_NET_BIND_SERVICE`, `CAP_NET_RAW`, `CAP_NET_ADMIN`, in
+  `/etc/systemd/system/strataprox.service.d/dhcp.conf`); `--read` takes them away. With Docker
+  there is no DHCP: a container on Docker's network does not see the install network's requests.
 - **Where the Proxmox VE ISOs are kept:** `isos` in the data folder, with Docker the volume
   `isos` (`/isos`). To keep them on a disk of your own, mount a folder there: with Docker a bind
   mount in `compose.yaml` (`/srv/proxmox-isos:/isos`, writable by user 1000), in an LXC container a

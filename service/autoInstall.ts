@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fetchedAnswer, FILTER_PATTERN } from '../src/engine/answerFile.ts';
+import { bootDisksOk, fetchedAnswer } from '../src/engine/answerFile.ts';
 import { parseProjectFile } from '../src/model/projectFile.ts';
 import { ANSWER_MINUTES, type InstallMachine, type InstallState } from '../src/lib/serviceTypes.ts';
 import { sha512Crypt } from './crypt.ts';
@@ -22,6 +22,42 @@ import { isHostKey } from './ssh.ts';
 
 /** How long an assignment waits for its installer. */
 export const ANSWER_FOR = ANSWER_MINUTES * 60_000;
+
+/** A disk's size as the installer reports it (bytes), for people: 480 GB, 1.9 TB. */
+export function sizeOf(bytes: unknown): string {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) return '';
+  const [n, unit] = bytes >= 1e12 ? [bytes / 1e12, 'TB'] : [bytes / 1e9, 'GB'];
+  return `${n >= 10 ? Math.round(n) : Math.round(n * 10) / 10} ${unit}`;
+}
+
+/**
+ * What the installer shows when it gets no answer yet. Its own "ERROR: Aborting" follows, so
+ * this says that nothing is broken and what to do next. Plain ASCII: the console has no fonts.
+ */
+export function waitingText(
+  m: { assigned: unknown; answeredAt: string | null },
+  minutes: number,
+): string {
+  const lines = m.answeredAt
+    ? [
+        'This machine got its answer already.',
+        'To install it again: on the StrataProx page take it back, assign it again,',
+        'then restart it from the ISO.',
+      ]
+    : m.assigned
+      ? [
+          `The assignment of this machine ran out (it is kept for ${minutes} minutes).`,
+          'On the StrataProx page take it back and assign it again,',
+          'then restart it from the ISO.',
+        ]
+      : [
+          'Nothing is wrong: this is the first step.',
+          'This machine is now listed in StrataProx under "Machines that asked".',
+          'Assign it to a planned server there, then restart it from the ISO',
+          `(type "exit" here) within ${minutes} minutes. It then installs by itself.`,
+        ];
+  return `\n\n===== StrataProx =====\n${lines.join('\n')}\n======================\n\n`;
+}
 /** How long after its answer a server may fetch its first-boot script and report. */
 const AFTER_ANSWER = 24 * 3600_000;
 /** Machines nobody assigned are forgotten after a day. */
@@ -131,7 +167,8 @@ export class AutoInstall {
         serial: m.serial,
         vendor: m.vendor,
         model: m.model,
-        nics: m.nics,
+        // Machines listed before 2026-12-21 kept a link flag instead of the name.
+        nics: m.nics.map((n) => ({ mac: n.mac, name: typeof n.name === 'string' ? n.name : '' })),
         assigned: m.assigned,
         answeredAt: m.answeredAt,
         reported: m.reported,
@@ -163,16 +200,14 @@ export class AutoInstall {
     const planned = this.host.servers().find((x) => x.index === server);
     if (!planned) throw new ServiceError('input');
     if (!machine.nics.some((n) => n.mac === managementMac)) throw new ServiceError('input');
-    if (
-      (bootDisks.property !== 'ID_SERIAL' && bootDisks.property !== 'ID_MODEL') ||
-      !FILTER_PATTERN.test(bootDisks.pattern) ||
-      /^\*+$/.test(bootDisks.pattern)
-    )
-      throw new ServiceError('input');
+    if (!bootDisksOk(bootDisks)) throw new ServiceError('input');
     if (s.machines.some((m) => m !== machine && m.assigned?.server === server && !m.reported))
       throw new ServiceError('taken');
     const text = this.host.project(project);
-    if (!parseProjectFile(text).ok) throw new ServiceError('input');
+    const parsed = parseProjectFile(text);
+    if (!parsed.ok) throw new ServiceError('input');
+    if (!bootDisksOk(bootDisks, parsed.project.config.storage.bootDisk === 'zfs-mirror'))
+      throw new ServiceError('input');
     Object.assign(machine, {
       assigned: {
         server,
@@ -216,7 +251,11 @@ export class AutoInstall {
    * service at. The answer for an assigned machine; any other gets only a status, and is
    * listed when the token was right.
    */
-  answer(authorization: string, body: string, base: string): { text: string } | { status: number } {
+  answer(
+    authorization: string,
+    body: string,
+    base: string,
+  ): { text: string } | { status: number; message?: string } {
     let s: Stored;
     try {
       s = this.stored;
@@ -235,7 +274,8 @@ export class AutoInstall {
       .map(obj)
       .map((n) => ({
         mac: str(n.mac).toLowerCase(),
-        link: n.link === true || /^up$/i.test(str(n.link)),
+        // `link` is the card's name (ens18), not whether a cable is in.
+        name: str(n.link, 32),
       }))
       .filter((n) => MAC.test(n.mac))
       .slice(0, 32);
@@ -278,10 +318,10 @@ export class AutoInstall {
     const due = a && !machine.answeredAt && this.now() - Date.parse(a.at) < ANSWER_FOR;
     if (!a || !due || !machine.project || !s.passwordHash) {
       this.save();
-      return { status: 404 };
+      return { status: 404, message: waitingText(machine, ANSWER_MINUTES) };
     }
     const parsed = parseProjectFile(machine.project);
-    if (!parsed.ok) return { status: 404 };
+    if (!parsed.ok) return { status: 404, message: waitingText(machine, ANSWER_MINUTES) };
     const text = fetchedAnswer(parsed.project.config, a.server, {
       passwordHash: s.passwordHash,
       managementMac: a.managementMac,
@@ -336,7 +376,9 @@ export class AutoInstall {
       .filter((d) => d['is-bootdisk'] === true)
       .map((d) => {
         const udev = obj(d['udev-properties']);
-        return str(udev.ID_SERIAL ?? udev.DEVNAME ?? udev.ID_MODEL);
+        const name = str(udev.DEVNAME ?? udev.ID_SERIAL ?? udev.ID_MODEL).replace(/^\/dev\//, '');
+        const about = [str(udev.ID_MODEL), sizeOf(d.size)].filter(Boolean).join(', ');
+        return name && about ? `${name} (${about})` : name;
       })
       .filter(Boolean)
       .slice(0, 8);
