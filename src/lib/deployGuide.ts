@@ -6,6 +6,7 @@ import {
   letsIn,
   type Deployment,
   type DeployStage,
+  type ServerProgress,
   type InstallMachine,
 } from './serviceTypes.ts';
 
@@ -103,6 +104,60 @@ export function installPath(
   if (chosen) return chosen;
   if (install.password || install.machines.length > 0) return 'iso';
   return deployment.servers.some((s) => s.fingerprint) ? 'have' : null;
+}
+
+/** Installed by its own word; its first start, which lets StrataProx in, may still be to come. */
+export const canConnect = (
+  server: number,
+  path: InstallPath | null,
+  installed: Set<number>,
+  machines: InstallMachine[],
+): boolean =>
+  path === 'have' ||
+  installed.has(server) ||
+  machines.some((m) => m.assigned?.server === server && m.reported !== null);
+
+/**
+ * Servers whose reads are of before: they are to be installed by this deployment and were not
+ * yet, and nothing was read in it. With the ones that are installed already, the reads count.
+ */
+export function readsOfBefore(
+  { servers, runs }: Deployment,
+  path: InstallPath | null,
+  installed: Set<number>,
+  machines: InstallMachine[],
+): number[] {
+  if (path !== 'iso') return [];
+  return servers
+    .map((s) => s.index)
+    .filter(
+      (i) =>
+        !canConnect(i, path, installed, machines) &&
+        !runs.some((r) => r.server === i && r.step === 'read' && r.result === 'ok'),
+    );
+}
+
+/** The way of one server through the deployment, for its card and the list of all. */
+export function serverWay(
+  p: ServerProgress,
+  first: boolean,
+  cluster: boolean,
+  installed: boolean,
+): { id: 'installed' | DeployStage; state: GuideState }[] {
+  const order: DeployStage[] = [
+    'connect',
+    'setup',
+    ...(cluster ? ([first ? 'create' : 'join'] as DeployStage[]) : []),
+    ...(first ? (['services'] as const) : []),
+  ];
+  const at = !installed ? -1 : p.stage === 'done' ? order.length : order.indexOf(p.stage);
+  return [
+    { id: 'installed', state: installed ? 'done' : 'now' },
+    ...order.map((id, i) => ({
+      id,
+      state: (i < at ? 'done' : i === at ? 'now' : 'later') as GuideState,
+    })),
+  ];
 }
 
 /** An assignment nobody asked for in time: the machine gets no answer any more. */

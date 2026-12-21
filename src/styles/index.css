@@ -357,3 +357,13 @@
     animation: field-hold 2s linear;
   }
 }
+
+/* Something runs whose end is not known: a part of the bar goes along it. */
+@keyframes running-bar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}

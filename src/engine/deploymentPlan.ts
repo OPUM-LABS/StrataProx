@@ -7,7 +7,7 @@ import { powerFiles } from './power.ts';
 import { renderClusterScript } from './clusterScript.ts';
 import { renderPbsScript } from './pbsScript.ts';
 import { switchPortCsv, switchPortPlan } from './switchPortPlan.ts';
-import type { ServerFacts } from '../model/serverFacts.ts';
+import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -371,7 +371,8 @@ function isInstalled(
   n: number,
 ): boolean {
   return (
-    (config.meta.mode === 'existing' && config.install.done) || !!servers[String(n)]?.pveVersion
+    (config.meta.mode === 'existing' && config.install.done) ||
+    !!currentReads(servers)[String(n)]?.pveVersion
   );
 }
 
@@ -386,7 +387,8 @@ function leaveOutDone(
   servers: Record<string, ServerFacts>,
   dp: DeploymentPlan,
 ): DeploymentPlan {
-  const facts = (n: number) => servers[String(n)];
+  const current = currentReads(servers);
+  const facts = (n: number) => current[String(n)];
   const installed = (n: number) => isInstalled(config, servers, n);
   const reposDone = (n: number) => facts(n)?.repository === config.backup.repository;
   const inCluster =

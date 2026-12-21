@@ -125,14 +125,20 @@ export const output = {
       clear: 'Delete the result',
     },
     byApp: {
-      title: 'Done by StrataProx',
-      text: 'What its scripts do, ticked by themselves. A step that stays open after they ran was left out: do it by hand, or run the script again.',
+      done: {
+        title: 'Done by StrataProx',
+        text: 'What its scripts do, ticked by themselves. A step that stays open after they ran was left out: do it by hand, or run the script again.',
+      },
+      todo: {
+        title: 'What StrataProx will do',
+        text: 'Nothing to do here: its scripts do this under “Set up the servers”, and each step is ticked by itself.',
+      },
     },
     alreadyDone: {
-      title: 'Left out: already done on the servers',
-      installed: (hosts: string) => `Proxmox VE is installed on ${hosts}.`,
-      repos: (hosts: string) => `The planned repository is set up on ${hosts}.`,
-      cluster: (hosts: string) => `${hosts} already form the planned cluster.`,
+      title: 'Not listed here, because it is done',
+      installed: (hosts: string) => `Installing Proxmox VE: done on ${hosts}.`,
+      repos: (hosts: string) => `Setting up the package repository: done on ${hosts}.`,
+      cluster: (hosts: string) => `Creating the cluster and joining it: done on ${hosts}.`,
     },
     eyebrow: 'Deployment plan',
     runningTitle: (name: string) => `Do not run these steps on the running cluster “${name}”`,

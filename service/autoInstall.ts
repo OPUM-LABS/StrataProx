@@ -35,33 +35,41 @@ export function sizeOf(bytes: unknown): string {
  * this says that nothing is broken and what to do next. Plain ASCII: the console has no fonts.
  */
 export function waitingText(
-  m: { assigned: unknown; answeredAt: string | null },
+  m: { assigned: unknown; answeredAt: string | null; reported?: unknown },
   minutes: number,
 ): string {
-  const lines = m.answeredAt
+  const lines = m.reported
     ? [
-        'This machine got its answer already.',
-        'To install it again: on the StrataProx page take it back, assign it again,',
-        'then restart it from the ISO.',
+        'Proxmox VE is installed on this machine, but it started from the ISO again.',
+        'Remove the ISO or USB stick, then type "exit" here:',
+        'it then starts from its disk, and StrataProx goes on.',
       ]
-    : m.assigned
+    : m.answeredAt
       ? [
-          `The assignment of this machine ran out (it is kept for ${minutes} minutes).`,
-          'On the StrataProx page take it back and assign it again,',
+          'This machine got its answer already, but did not report that it was installed.',
+          'To install it again: on the StrataProx page take it back, assign it again,',
           'then restart it from the ISO.',
         ]
-      : [
-          'Nothing is wrong: this is the first step.',
-          'This machine is now listed in StrataProx under "Machines that asked".',
-          'Assign it to a planned server there, then restart it from the ISO',
-          `(type "exit" here) within ${minutes} minutes. It then installs by itself.`,
-        ];
+      : m.assigned
+        ? [
+            `The assignment of this machine ran out (it is kept for ${minutes} minutes).`,
+            'On the StrataProx page take it back and assign it again,',
+            'then restart it from the ISO.',
+          ]
+        : [
+            'Nothing is wrong: this is the first step.',
+            'This machine is now listed in StrataProx under "Machines that asked".',
+            'Assign it to a planned server there, then restart it from the ISO',
+            `(type "exit" here) within ${minutes} minutes. It then installs by itself.`,
+          ];
   return `\n\n===== StrataProx =====\n${lines.join('\n')}\n======================\n\n`;
 }
 /** How long after its answer a server may fetch its first-boot script and report. */
 const AFTER_ANSWER = 24 * 3600_000;
 /** Machines nobody assigned are forgotten after a day. */
 const FORGET_AFTER = 24 * 3600_000;
+/** How often an installed machine is looked for until it has started from its disk. */
+const LOOK_EVERY = 10_000;
 const MAX_MACHINES = 64;
 const PASSWORD_MIN = 8;
 /** Placeholders some firmware has instead of a serial number. */
@@ -93,6 +101,8 @@ export interface InstallHost {
   project: (given: string) => string;
   /** Pins the host key the installer reported. */
   pin: (index: number, hostKey: string) => void;
+  /** Whether the server answers over SSH with the key that was pinned. */
+  up: (index: number) => Promise<boolean>;
   /** The block that lets the deploy key in. */
   block: (index: number) => string;
 }
@@ -103,6 +113,12 @@ const str = (v: unknown, max = 128): string =>
 const obj = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 const MAC = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/;
+
+/** Its first start: only after it reported, as the installer fetches the script for it before. */
+const startedAt = (m: StoredMachine): string | null =>
+  m.firstBootAt && m.reported && Date.parse(m.firstBootAt) >= Date.parse(m.reported.at)
+    ? m.firstBootAt
+    : null;
 
 function same(a: string, b: string): boolean {
   const x = Buffer.from(a);
@@ -117,6 +133,8 @@ export class AutoInstall {
   private readonly now: () => number;
   private readonly fingerprint: () => string;
   private data: Stored | null = null;
+  /** When each installed machine was last looked for. */
+  private readonly looked = new Map<string, number>();
 
   constructor(
     dir: string,
@@ -156,6 +174,7 @@ export class AutoInstall {
   state(): InstallState {
     const s = this.stored;
     this.forget();
+    this.look();
     return {
       token: `strataprox:${s.secret}`,
       fingerprint: this.fingerprint(),
@@ -172,7 +191,7 @@ export class AutoInstall {
         assigned: m.assigned,
         answeredAt: m.answeredAt,
         reported: m.reported,
-        firstBootAt: m.firstBootAt,
+        firstBootAt: startedAt(m),
       })),
     };
   }
@@ -242,6 +261,30 @@ export class AutoInstall {
       });
     else s.machines = s.machines.filter((m) => m !== machine);
     this.save();
+  }
+
+  /**
+   * Looks whether installed machines have started from their disk; while the page is open, as
+   * it asks for the state every few seconds. The installer itself has no SSH.
+   */
+  private look() {
+    for (const m of this.stored.machines) {
+      const { assigned, reported } = m;
+      if (!assigned || !reported || startedAt(m)) continue;
+      if (this.now() - (this.looked.get(m.id) ?? 0) < LOOK_EVERY) continue;
+      this.looked.set(m.id, this.now());
+      void this.host.up(assigned.server).then(
+        (up) => {
+          // Taken back or ended meanwhile: this no longer counts.
+          if (!up || m.reported !== reported || !this.data?.machines.includes(m)) return;
+          if (startedAt(m)) return;
+          m.firstBootAt = this.stamp();
+          this.save();
+          this.log(`Install: ${this.name(assigned.server)} started from its disk`);
+        },
+        () => undefined,
+      );
+    }
   }
 
   private forget() {
@@ -396,12 +439,10 @@ export class AutoInstall {
     return true;
   }
 
-  /** The first boot fetches the block that lets the deploy key in. */
+  /** The block that lets the deploy key in; the installer fetches it, the first boot runs it. */
   firstBoot(token: string): string | null {
     const m = this.answered((x) => same(x.firstBootToken, token));
     if (!m) return null;
-    m.firstBootAt = this.stamp();
-    this.save();
     this.log(`Install: ${this.name(m.assigned!.server)} fetched its first-boot script`);
     return `#!/bin/bash\n# StrataProx: lets the deploy key in at the first boot.\nset -e\n${this.host.block(m.assigned!.server)}`;
   }

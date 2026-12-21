@@ -45,6 +45,7 @@ describe('installing by itself', { timeout: 30_000 }, () => {
   let now = Date.UTC(2027, 0, 4, 9);
   let deployment: string | null = '2027-01-04T08:00:00.000Z';
   const pinned: [number, string][] = [];
+  let up = false;
   const auto = new AutoInstall(
     data,
     {
@@ -53,6 +54,7 @@ describe('installing by itself', { timeout: 30_000 }, () => {
         allNodes(project.config).map((n) => ({ index: n.index, hostname: n.hostname })),
       project: (given) => given,
       pin: (index, key) => pinned.push([index, key]),
+      up: async () => up,
       block: (index) => `echo block for ${index}`,
     },
     (l) => logs.push(l),
@@ -234,8 +236,19 @@ describe('installing by itself', { timeout: 30_000 }, () => {
     });
 
     expect((await ask('GET', '/install/first-boot/wrongwrongwrongwrong')).status).toBe(404);
+    // Fetching the script is no start: the installer does that. It has started once it answers.
     const script = await ask('GET', bootUrl);
     expect(script.status).toBe(200);
+    expect((await installer()).body).toContain('Remove the ISO or USB stick, then type "exit"');
+    const started = async () => {
+      now += 11_000;
+      auto.state();
+      await new Promise((r) => setTimeout(r, 0));
+      return auto.state().machines[0]!.firstBootAt;
+    };
+    expect(await started()).toBeNull();
+    up = true;
+    expect(await started()).not.toBeNull();
     expect(script.body).toMatch(/^#!\/bin\/bash\n/);
     expect(script.body).toContain(`echo block for ${first!.index}`);
     // A day later the tokens are no good any more.

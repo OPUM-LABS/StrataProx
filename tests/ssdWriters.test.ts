@@ -9,12 +9,13 @@ import { newProject } from '../src/store/newProject.ts';
 import { fakeCluster } from './clusterFixture.ts';
 import { named } from './findingItems.ts';
 import { runCollectorSandbox } from './collectorSandbox.ts';
+import { SCRIPT_TEST } from './helpers.ts';
 
 const GB = 1e9;
 const recent = { written: 1000 * GB, hours: 240 };
 const t = MESSAGES.en.storage.step.ssdWear.writers;
 
-describe('what writes to an SSD', () => {
+describe('what writes to an SSD', SCRIPT_TEST, () => {
   it('reads services, VMs and containers on a server', () => {
     const r = parseCollected(runCollectorSandbox());
     if (!r.ok) throw new Error(r.error);

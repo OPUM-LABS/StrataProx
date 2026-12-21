@@ -106,6 +106,11 @@ export interface ProjectState extends ProjectData {
   tickSteps: (stepIds: string[]) => void;
   /** The server was installed anew: its facts and the ticks of its steps are of before. */
   forgetSetup: (node: number) => void;
+  /**
+   * Whether the reads of these servers are of before they are installed anew. Outdated, the ticks
+   * of `stepKeys` go too: they were of the old installation.
+   */
+  setOutdated: (nodes: number[], outdated: boolean, stepKeys?: string[]) => void;
   resetChecklist: () => void;
   /** Keeps what came out of a test of the Verify stage; passed, its step is ticked. */
   recordTest: (stepId: string, result: TestResult['result'], note: string, at?: string) => void;
@@ -452,6 +457,21 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 servers,
                 checklistState: Object.fromEntries(
                   Object.entries(s.checklistState).filter(([id]) => !of(id)),
+                ),
+              };
+            }),
+          setOutdated: (nodes, outdated, stepKeys = []) =>
+            set((s) => {
+              const servers = { ...s.servers };
+              for (const n of nodes) {
+                const facts = servers[String(n)];
+                if (facts) servers[String(n)] = { ...facts, outdated: outdated || undefined };
+              }
+              const gone = new Set(stepKeys);
+              return {
+                servers,
+                checklistState: Object.fromEntries(
+                  Object.entries(s.checklistState).filter(([id]) => !gone.has(id)),
                 ),
               };
             }),

@@ -164,8 +164,10 @@ For servers that have no Proxmox VE yet, “Install Proxmox VE by itself” come
    gets its answer once and installs with the final name and address. If the 2 hours run out before
    it asked, nothing is broken: take it back and assign it again. After it got its answer they no
    longer matter.
-5. At the end it reports its SSH host key, which the service pins for that server, and at its first
-   boot it fetches the block of step 2 and runs it. Go on with step 3 for it.
+5. At the end it reports its SSH host key, which the service pins for that server, and restarts. If
+   it starts from the ISO again, its console says so: remove the ISO and type `exit` there. At its
+   first start from the disk it runs the block of step 2; StrataProx notices that start by itself
+   while the page is open. Go on with step 3 for it.
 6. To install a server once more, click “Install again” on its machine and go on from step 4. When it
    reports its new host key, StrataProx forgets what was done on that server before.
 

@@ -126,14 +126,20 @@ export const output: Translation<typeof en> = {
       clear: 'Ergebnis löschen',
     },
     byApp: {
-      title: 'Von StrataProx erledigt',
-      text: 'Was seine Skripte tun, von selbst abgehakt. Bleibt danach ein Schritt offen, wurde er ausgelassen: Erledige ihn von Hand, oder führe das Skript nochmals aus.',
+      done: {
+        title: 'Von StrataProx erledigt',
+        text: 'Was seine Skripte tun, von selbst abgehakt. Bleibt danach ein Schritt offen, wurde er ausgelassen: Erledige ihn von Hand, oder führe das Skript nochmals aus.',
+      },
+      todo: {
+        title: 'Was StrataProx tun wird',
+        text: 'Hier ist nichts zu tun: Seine Skripte erledigen das unter „Server einrichten“, und jeder Schritt wird von selbst abgehakt.',
+      },
     },
     alreadyDone: {
-      title: 'Weggelassen: auf den Servern bereits erledigt',
-      installed: (hosts) => `Proxmox VE ist auf ${hosts} installiert.`,
-      repos: (hosts) => `Das geplante Repository ist auf ${hosts} eingerichtet.`,
-      cluster: (hosts) => `${hosts} bilden bereits den geplanten Cluster.`,
+      title: 'Hier nicht aufgeführt, weil erledigt',
+      installed: (hosts) => `Proxmox VE installieren: erledigt auf ${hosts}.`,
+      repos: (hosts) => `Paketquelle einrichten: erledigt auf ${hosts}.`,
+      cluster: (hosts) => `Cluster erstellen und beitreten: erledigt auf ${hosts}.`,
     },
     eyebrow: 'Bereitstellungsplan',
     runningTitle: (name) => `Diese Schritte nicht auf dem laufenden Cluster „${name}“ ausführen`,

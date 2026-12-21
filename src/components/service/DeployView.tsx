@@ -36,7 +36,6 @@ import {
   type Deployment,
   type DeployRun,
   type DeployServer,
-  type DeployStage,
   type DeployStep,
   type ServerProgress,
 } from '../../lib/serviceTypes.ts';
@@ -50,17 +49,20 @@ import {
   deployGuide,
   GUIDE_STEPS,
   INSTALL_PARTS,
+  canConnect,
   chosenPath,
   installChoice,
   installPath,
+  serverWay,
   type GuideState,
 } from '../../lib/deployGuide.ts';
 import { keepChoices, readChoices, type GuideChoices } from '../../lib/guideChoices.ts';
 import { AutoInstallSection } from './AutoInstallSection.tsx';
 import { DeployGuide } from './DeployGuide.tsx';
 import { Track } from '../ui/GuidePart.tsx';
-import { useInstallState } from './useInstallState.ts';
+import type { Install } from './useInstallState.ts';
 import { ScriptSummary } from './ScriptSummary.tsx';
+import { goToSection } from '../../lib/sections.ts';
 import type { DeploymentLink } from './useDeployment.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -88,10 +90,12 @@ const sent = async () => {
  */
 export function DeployView({
   link,
+  install,
   problems,
   onCheck,
 }: {
   link: DeploymentLink;
+  install: Install;
   /** Per server, what went wrong when its last read was put into the plan. */
   problems: Record<number, CheckLine[]>;
   onCheck: () => void;
@@ -102,7 +106,14 @@ export function DeployView({
       {error && <Banner tone="error" title={error} onDismiss={link.dismiss} />}
       {state === null && <Start act={act} />}
       {state && (
-        <Started state={state} act={act} busy={busy} problems={problems} onCheck={onCheck} />
+        <Started
+          state={state}
+          install={install}
+          act={act}
+          busy={busy}
+          problems={problems}
+          onCheck={onCheck}
+        />
       )}
     </>
   );
@@ -254,12 +265,14 @@ function Start({ act }: { act: Act }) {
 
 function Started({
   state,
+  install,
   act,
   busy,
   problems,
   onCheck,
 }: {
   state: Deployment;
+  install: Install;
   act: Act;
   busy: boolean;
   problems: Record<number, CheckLine[]>;
@@ -268,7 +281,6 @@ function Started({
   const t = useT().service.deploy;
   const { closed } = useT().service.failures;
   const pbs = useProject((s) => s.config.backup.solution.startsWith('pbs'));
-  const install = useInstallState();
   const { checked } = install;
   const machines = install.state?.machines ?? NO_MACHINES;
   // What only the person knows, kept per deployment.
@@ -322,7 +334,7 @@ function Started({
       if (known && Date.parse(known) < since && !readSince) forgetSetup(server);
     }
   }, [machines, facts, state.runs, forgetSetup]);
-  const usable = (index: number) => path === 'have' || guide.installed.has(index);
+  const usable = (index: number) => canConnect(index, path, guide.installed, machines);
   const progress = deployProgress(state).map((p, i) =>
     usable(state.servers[i]!.index) ? p : { ...p, next: false },
   );
@@ -364,7 +376,7 @@ function Started({
           : inInstall
             ? { section: 'deploy-auto', part }
             : { section: 'deploy-servers', part: `host ${host}` };
-  const noneReady = path !== 'have' && guide.installed.size === 0;
+  const noneReady = !state.servers.some((s) => usable(s.index));
   return (
     <>
       <DeployGuide steps={guide.steps} action={action} host={host} target={target} />
@@ -406,7 +418,13 @@ function Started({
           <p className="mt-2">{t.order.hint}</p>
         </details>
         {pbs && !backup && <p className="text-sm">{t.order.backup}</p>}
-        {!state.open && <Banner tone="warning" title={closed} />}
+        {!state.open && (
+          <Banner tone="warning" title={closed}>
+            <Button className="mt-1" onClick={() => goToSection('deploy-locked')}>
+              {t.locked.go}
+            </Button>
+          </Banner>
+        )}
         {state.servers.map((s, i) => (
           <ServerCard
             key={s.index}
@@ -635,22 +653,20 @@ function ServerCard({
       !cluster ? t.servers.storage : services ? t.servers.services : t.servers.create,
       !cluster ? names.storage : services ? names.services : names.create,
     );
-  const ORDER: DeployStage[] = backup
-    ? ['connect', 'backup']
-    : [
-        'connect',
-        'setup',
-        ...(cluster ? ([first ? 'create' : 'join'] as DeployStage[]) : []),
-        ...(first ? ['services' as const] : []),
-      ];
-  const at = !installed ? -1 : p.stage === 'done' ? ORDER.length : ORDER.indexOf(p.stage);
-  const track = [
-    ...(backup ? [] : [{ label: t.guide.track.installed, state: installed ? 'done' : 'now' }]),
-    ...ORDER.map((stage, i) => ({
-      label: t.guide.track[stage === 'services' && !cluster ? 'storage' : stage],
-      state: i < at ? 'done' : i === at ? 'now' : 'later',
-    })),
-  ] as { label: string; state: GuideState }[];
+  const way = backup
+    ? (['connect', 'backup'] as const).map((id) => ({
+        id,
+        state: (p.stage === id
+          ? 'now'
+          : id === 'connect' || p.stage === 'done'
+            ? 'done'
+            : 'later') as GuideState,
+      }))
+    : serverWay(p, first, cluster !== '', installed);
+  const track = way.map(({ id, state }) => ({
+    label: t.guide.track[id === 'services' && !cluster ? 'storage' : id],
+    state,
+  }));
   return (
     <article
       data-guide={`host ${s.hostname}`}

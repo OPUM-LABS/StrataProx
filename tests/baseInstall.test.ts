@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { prepareIsoCommands, renderAnswerFile } from '../src/engine/answerFile.ts';
 import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { verifyServers } from '../src/engine/verifyServers.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import { ProjectDataSchema, type ProjectConfig } from '../src/model/schema.ts';
@@ -226,6 +227,20 @@ describe('plan for existing servers', () => {
     expect(ids(p.perNode[1]!)).toContain('repos.configure');
     expect(ids(p.perNode[2]!)).toContain('install.nodes');
     expect(p.alreadyDone.find((d) => d.id === 'repos.configure')?.hosts).toEqual(['pve1']);
+  });
+
+  it('does not count what was read before a server is installed anew', () => {
+    const config = sample('ceph-3-node');
+    const cluster = { name: config.cluster.clusterName, nodes: ['pve1', 'pve2', 'pve3'] };
+    const old = Object.fromEntries(
+      [1, 2, 3].map((n) => [String(n), server(`pve${n}`, { cluster, outdated: true })]),
+    );
+    const p = build(config, old);
+    expect(p.alreadyDone).toEqual([]);
+    expect(ids(p.cluster)).toContain('cluster.create');
+    const report = verifyServers(config, planNetwork(config), old);
+    expect([...report.passing, ...report.failing]).toEqual([]);
+    expect(report.servers.every((s) => s.collectedAt === '')).toBe(true);
   });
 
   it('leaves out cluster formation when every server is in the planned cluster', () => {

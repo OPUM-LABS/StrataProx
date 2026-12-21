@@ -16,6 +16,7 @@ import { newProject } from '../src/store/newProject.ts';
 import { fakeCluster, type Raw } from './clusterFixture.ts';
 import { named } from './findingItems.ts';
 import { runCollectorSandbox } from './collectorSandbox.ts';
+import { SCRIPT_TEST } from './helpers.ts';
 
 const nvme = (used: number, hours: number, more: object = {}) => ({
   smart_status: { passed: true },
@@ -135,7 +136,7 @@ describe('wear an SSD reports', () => {
   });
 });
 
-describe('the script', () => {
+describe('the script', SCRIPT_TEST, () => {
   it('asks the SSDs only, and keeps going when one does not answer', () => {
     const text = runCollectorSandbox();
     const raw = JSON.parse(text) as Raw;

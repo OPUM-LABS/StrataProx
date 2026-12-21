@@ -1,5 +1,5 @@
 import { ArrowRight, CircleCheck } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { disksToRead } from '../../engine/clusterScript.ts';
 import {
   isDone,
@@ -9,8 +9,7 @@ import {
   type DoneStep,
 } from '../../engine/deploymentPlan.ts';
 import { roleIp } from '../../engine/networkRenderer.ts';
-import { chosenPath } from '../../lib/deployGuide.ts';
-import { deployProgress } from '../../lib/serviceTypes.ts';
+import { chosenPath, deployGuide, installPath, readsOfBefore } from '../../lib/deployGuide.ts';
 import { qdeviceGuide } from '../../engine/qdeviceGuide.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -19,6 +18,8 @@ import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
 import { canDeploy, hasService } from '../../lib/service.ts';
 import { setDeployMode, useDeployMode } from '../../lib/deployMode.ts';
 import { DeployView } from '../service/DeployView.tsx';
+import { useInstallState } from '../service/useInstallState.ts';
+import { DeployServers } from './DeployServers.tsx';
 import { useDeployment } from '../service/useDeployment.ts';
 import { useDeployReads } from '../service/useDeployReads.ts';
 import { deployableBackup } from '../../engine/pbsScript.ts';
@@ -123,6 +124,39 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const link = useDeployment(fromApp);
   const deployment = link.state ?? null;
   const problems = useDeployReads(deployment, link.act);
+  const install = useInstallState(deployment !== null);
+  const machines = install.state?.machines ?? [];
+  const answered = chosenPath(config.install);
+  const installs = { password: install.state?.password ?? false, machines };
+  const path = deployment && installPath(answered, deployment, installs);
+  // Only the page of the deployment knows its network and ISO; elsewhere they do not matter.
+  const deploying =
+    deployment &&
+    deployGuide({ deployment, path, ...installs, network: true, iso: true, now: install.checked });
+
+  // Reads of an installation that is being replaced say nothing about the new one.
+  const setOutdated = useProject((s) => s.setOutdated);
+  const known = install.checked > 0 && deployment && deploying;
+  const before = known ? readsOfBefore(deployment, path, deploying.installed, machines) : [];
+  const toMark = before.filter((n) => servers[String(n)] && !servers[String(n)]!.outdated).join();
+  const toCount =
+    known && path === 'have'
+      ? Object.keys(servers)
+          .filter((n) => servers[n]!.outdated)
+          .join()
+      : '';
+  useEffect(() => {
+    const nodes = (list: string) => list.split(',').map(Number);
+    if (toMark)
+      setOutdated(nodes(toMark), true, [
+        ...nodes(toMark).flatMap((n) => (plan.perNode[n - 1] ?? []).map((s) => s.key)),
+        ...plan.cluster.filter((s) => s.kind !== 'hand').map((s) => s.key),
+        'cluster.create',
+        'cluster.join',
+      ]);
+    if (toCount) setOutdated(nodes(toCount), false);
+  }, [toMark, toCount, plan, setOutdated]);
+
   const failing = usePlanTicks(deployment);
   const go: GoToPlan = (to, section, node) => {
     if (node) setSelected(node);
@@ -132,7 +166,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   /** The deployment runs the backup server's script too. */
   const backupByApp = fromApp && (deployment ? !!deployment.backup : !!deployableBackup(config));
   /** Its scripts are through; a step of theirs still open was left out. */
-  const ran = deployment !== null && deployProgress(deployment).every((p) => p.stage === 'done');
+  const ran = deploying?.allDone ?? false;
   const formed =
     plan.cluster.some((s) => s.kind === 'script') &&
     plan.cluster.every((s) => s.kind !== 'script' || isDone(state, s.key));
@@ -148,7 +182,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const hostsOf = (list: number[]) => list.map((i) => plan.nodes[i]!.hostname).join(', ');
 
   const unread = disksToRead(config, servers);
-  const install = (plan.perNode[nodeIndex - 1] ?? []).filter((s) => s.id === INSTALL);
+  const installStep = (plan.perNode[nodeIndex - 1] ?? []).filter((s) => s.id === INSTALL);
   const pbsInCluster = config.backup.pbsPlacement === 'vm';
   const backupServer = plan.pbsScript && (
     <>
@@ -219,7 +253,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
             />
           )}
           {!config.meta.running && link.state !== undefined && (
-            <PlanGuide fromApp={fromApp} deployment={deployment} failing={failing} onGo={go} />
+            <PlanGuide fromApp={fromApp} guide={deploying} failing={failing} onGo={go} />
           )}
           <Summary
             progress={total}
@@ -260,6 +294,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
             <>
               <DeployView
                 link={link}
+                install={install}
                 problems={problems}
                 onCheck={() => go('verify', 'plan-check')}
               />
@@ -287,7 +322,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
               .filter((d) => d.hosts.includes(plan.nodes[nodeIndex - 1]?.hostname ?? ''))
               .map((d) => ({ ...d, hosts: [plan.nodes[nodeIndex - 1]!.hostname] }))}
           />
-          {install.length > 0 && <PlanSteps key={`install-${nodeIndex}`} steps={install} />}
+          {installStep.length > 0 && <PlanSteps key={`install-${nodeIndex}`} steps={installStep} />}
           {!fromApp && plan.scripts[nodeIndex - 1] && (
             <ScriptCard
               key={`script-${nodeIndex}`}
@@ -313,7 +348,10 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
       )}
       {tab === 'cluster' && (
         <>
-          <AlreadyDone steps={plan.alreadyDone.filter((d) => d.reason === 'cluster')} />
+          {/* From the app, the list of the servers shows it. */}
+          {!deployment && (
+            <AlreadyDone steps={plan.alreadyDone.filter((d) => d.reason === 'cluster')} />
+          )}
           {/* A backup server inside the cluster needs the cluster first. */}
           {fromApp && (
             <Banner
@@ -327,6 +365,14 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
                 </Button>
               )}
             </Banner>
+          )}
+          {deployment && deploying && (
+            <DeployServers
+              deployment={deployment}
+              guide={deploying}
+              path={path}
+              machines={machines}
+            />
           )}
           {!pbsInCluster && backupServer}
           {!fromApp && unread && (

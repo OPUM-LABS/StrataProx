@@ -2,7 +2,7 @@ import { hasCeph, mainStorageId, ZFS_POOL } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
-import type { ServerFacts } from '../model/serverFacts.ts';
+import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { nodeStepKey } from './deploymentPlan.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, nodeCidr, nodeIp, roleIp, type NodeInfo } from './networkRenderer.ts';
@@ -63,9 +63,10 @@ export function checkCommand(config: ProjectConfig, base: NetworkPlan, file: str
 export function verifyServers(
   config: ProjectConfig,
   base: NetworkPlan,
-  servers: Record<string, ServerFacts>,
+  allReads: Record<string, ServerFacts>,
   locale: Locale = 'en',
 ): VerifyReport {
+  const servers = currentReads(allReads);
   const t = MESSAGES[locale].engine.verify;
   const roles = MESSAGES[locale].common.labels.trafficRole;
   const num = MESSAGES[locale].common.num;

@@ -37,7 +37,8 @@ export function useDeployReads(
       const r = state.runs.find((x) => x.server === s.index && x.step === 'read' && x.end);
       if (r?.result !== 'ok' || loaded.current.has(r.n)) return [];
       loaded.current.add(r.n);
-      const known = projectStore.getState().servers[String(s.index)]?.collectedAt;
+      const facts = projectStore.getState().servers[String(s.index)];
+      const known = facts?.outdated ? undefined : facts?.collectedAt;
       if (r.n <= old && known && Date.parse(known) >= Date.parse(r.at)) return [];
       return [{ index: s.index, source: s.hostname, n: r.n }];
     });

@@ -1,13 +1,11 @@
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useT } from '../../i18n/index.ts';
-import { chosenPath, deployGuide, installPath } from '../../lib/deployGuide.ts';
+import { chosenPath, type Guide as DeployGuide } from '../../lib/deployGuide.ts';
 import { isTest, prepareGroup } from '../../engine/deploymentPlan.ts';
 import type { OutputTab } from '../../lib/hashNav.ts';
 import { planNext, type GuidedStage, type PlanTask } from '../../lib/planNext.ts';
-import type { Deployment } from '../../lib/serviceTypes.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { StepGuide } from '../ui/StepGuide.tsx';
-import { useInstallState } from '../service/useInstallState.ts';
 import { stageText } from './planStages.ts';
 
 /** Opens a stage and goes to one of its sections; for a server, with that one chosen. */
@@ -21,32 +19,10 @@ interface PlanGuideProps {
 }
 
 /** Where the whole plan stands, on its first page: the one next thing across all stages. */
-export function PlanGuide({
-  deployment,
-  ...props
-}: PlanGuideProps & { deployment: Deployment | null }) {
-  return deployment ? (
-    <WithDeployment deployment={deployment} {...props} />
-  ) : (
-    <Guide deployment={null} {...props} />
-  );
-}
-
-/** The step of the deployment's own guide, for the stage that sets up the servers. */
-function WithDeployment({ deployment, ...props }: PlanGuideProps & { deployment: Deployment }) {
+export function PlanGuide({ guide, ...props }: PlanGuideProps & { guide: DeployGuide | null }) {
   const t = useT().service.deploy.guide;
-  const { state, checked } = useInstallState();
-  const answered = chosenPath(useProject((s) => s.config.install));
-  const install = { password: state?.password ?? false, machines: state?.machines ?? [] };
-  const guide = deployGuide({
-    deployment,
-    ...install,
-    path: installPath(answered, deployment, install),
-    // Only the page itself knows these two; they matter for the parts of the installation.
-    network: true,
-    iso: true,
-    now: checked,
-  });
+  if (!guide) return <Guide deployment={null} {...props} />;
+  // The step of the deployment's own guide, for the stage that sets up the servers.
   const step = guide.steps.findIndex((s) => s.state === 'now');
   const { id } = guide.steps[step]!;
   const what = id === 'install' ? t.steps.install : t.actions[guide.action].title(guide.host);

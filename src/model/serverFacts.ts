@@ -266,7 +266,16 @@ export const ServerFactsSchema = z.object({
       other: z.boolean(),
     })
     .optional(),
+  /**
+   * Read before the server is installed anew: its hardware still counts, not what was set up.
+   * A new read replaces it.
+   */
+  outdated: z.boolean().optional(),
   /** Added in v1.5 (empty for reads stored before). */
   live: ServerLiveSchema.default(() => structuredClone(EMPTY_LIVE)),
 });
 export type ServerFacts = z.infer<typeof ServerFactsSchema>;
+
+/** The reads that tell how the servers are set up now. */
+export const currentReads = (servers: Record<string, ServerFacts>): Record<string, ServerFacts> =>
+  Object.fromEntries(Object.entries(servers).filter(([, f]) => !f.outdated));

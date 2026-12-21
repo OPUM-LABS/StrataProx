@@ -190,7 +190,9 @@ export function AppSteps({ steps }: { steps: PlanStep[] }) {
   const state = useProject((s) => s.checklistState);
   const own = steps.filter((s) => s.kind === 'script');
   if (own.length === 0) return null;
-  const a = t.output.view.byApp;
+  const { done, todo } = t.output.view.byApp;
+  // Nothing of it ran yet: it says what will come.
+  const a = own.some((s) => isDone(state, s.key)) ? done : todo;
   return (
     <FormSection
       id="plan-by-app"

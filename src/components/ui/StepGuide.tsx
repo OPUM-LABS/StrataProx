@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowRight, Check } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, LoaderCircle } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { Button } from './Button.tsx';
@@ -31,6 +31,7 @@ export function StepGuide({
   now,
   go,
   away = false,
+  busy = false,
   children,
 }: {
   title: string;
@@ -40,6 +41,8 @@ export function StepGuide({
   go?: () => void;
   /** On another page than this one. */
   away?: boolean;
+  /** It goes on by itself: something is running. */
+  busy?: boolean;
   /** Under what to do now. */
   children?: ReactNode;
 }) {
@@ -84,7 +87,15 @@ export function StepGuide({
       </ol>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3">
         <div className="min-w-0 flex-1 basis-72" role="status">
-          <p className="text-sm font-semibold">{now.title}</p>
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            {busy && (
+              <LoaderCircle
+                aria-hidden
+                className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
+              />
+            )}
+            {now.title}
+          </p>
           <p className="mt-0.5 text-sm">{now.text}</p>
         </div>
         {go && (

@@ -162,6 +162,7 @@ export const service = {
       title: 'The key is locked',
       text: 'StrataProx was restarted or you locked the key. Enter the passphrase of this deployment.',
       button: 'Unlock',
+      go: 'Enter the passphrase',
     },
     lock: 'Lock the key',
     guide: {
@@ -228,7 +229,7 @@ export const service = {
         },
         firstBoot: {
           title: (host: string) => `wait for the first start of ${host}`,
-          text: 'Remove the ISO if the machine starts from it again. If nothing happens for ten minutes, connect the server below by hand.',
+          text: 'It is installed and must now start from its disk. If its console shows “Installation aborted”, remove the ISO and type exit there.',
         },
         connect: {
           title: (host: string) => `connect ${host}`,
@@ -291,10 +292,10 @@ export const service = {
         'It appears below and stops with a message. That is expected.',
         'Assign it below to a planned server.',
         'Restart it from the ISO. It installs by itself and restarts.',
-        'Remove the ISO, so it starts from its disk.',
+        'Remove the ISO, so it starts from its disk. If it stands at “Installation aborted”, type exit there.',
       ],
       locked: {
-        servers: 'Opens when the first server has Proxmox VE.',
+        servers: 'Opens as soon as one server has Proxmox VE; the others can follow later.',
         finish: 'Opens when every server is set up.',
       },
       notInstalled: 'Waits until Proxmox VE is installed (step 2)',
@@ -317,6 +318,10 @@ export const service = {
       track: ['Asked', 'Assigned', 'Got its answer', 'Installed', 'First start'],
       timer:
         'If the time runs out, nothing breaks: the machine only gets no answer, so assign it again. Once it has its answer, the time no longer matters.',
+      notAskedSince: (at: string) =>
+        `It last asked at ${at}, before it was assigned, so it has not started from the ISO again yet. If it shows a login screen, it started from its disk with an older installation: put the ISO first in the boot order and restart it.`,
+      askedInVain: (at: string) =>
+        `It asked again at ${at}, but StrataProx could not give it its answer. Take it back and assign it again.`,
       installAgain: 'Install again',
       againConfirm: (host: string) =>
         `Install ${host} again? The machine is listed as new; assign it and restart it from the ISO. Its boot disks are erased then.`,
@@ -452,11 +457,20 @@ export const service = {
         `Assigned. Restart the machine from the ISO before ${until}; it then gets its answer.`,
       left: (minutes: number) => `${minutes} min left`,
       expired: 'The assignment ran out before the machine asked. Take it back and assign it again.',
-      answered: (at: string) => `Answer sent ${at}, installing.`,
+      answered: (at: string) => `Answer sent ${at}.`,
+      installing: (minutes: number) =>
+        minutes < 1 ? 'Installing, just started …' : `Installing for ${minutes} min …`,
+      installingText:
+        'Usually done after 2 to 15 minutes, depending on the disks. This goes on by itself as soon as the machine reports.',
+      installingLong:
+        'This takes longer than usual. Look at the console of the machine: if it stopped with an error, take it back and assign it again.',
+      starting: (host: string) => `Waiting until ${host} starts from its disk …`,
+      startTitle: 'Does its console show “Installation aborted”?',
+      startText:
+        'Then it only started from the ISO again; Proxmox VE is installed. Remove the ISO or USB stick, type `exit` in that console and press Enter: it restarts from its disk.',
       reported: (at: string, disks: string) =>
         `Installed ${at}, host key known.${disks ? ` Boot disks: ${disks}.` : ''}`,
-      firstBoot: (at: string) =>
-        `First boot ${at}: it fetched the block for the deploy key. Check the server below to see that it lets it in.`,
+      firstBoot: (at: string) => `Started from its disk ${at}. Connect it below.`,
     },
     allow: {
       title: 'By hand instead: the block for a root shell',

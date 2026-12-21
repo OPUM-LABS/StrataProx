@@ -6,7 +6,7 @@ import { verifyServers } from '../../engine/verifyServers.ts';
 import { useLocale } from '../../i18n/index.ts';
 import { runOutput } from '../../lib/serviceApi.ts';
 import type { Deployment } from '../../lib/serviceTypes.ts';
-import { useProject } from '../../store/projectStore.ts';
+import { projectStore, useProject } from '../../store/projectStore.ts';
 
 /**
  * Ticks the steps that the last read or a script from the app shows as done. A tick taken off by
@@ -56,11 +56,13 @@ export function usePlanTicks(deployment: Deployment | null): string[] {
   useEffect(() => {
     // The plan of a running cluster is not carried out.
     if (config.meta.running) return;
+    // The reads were just marked as outdated or replaced: this comes again with the new ones.
+    if (projectStore.getState().servers !== servers) return;
     const keys = [...plan.perNode.flat(), ...plan.cluster].map((s) => s.key);
     const finished = read.of === deployment?.createdAt ? read.steps : new Map<number, string[]>();
     tick(provenKeys(keys, report.passing, deployment, finished));
     // With the ticks: after a reset, what is proven is ticked again.
-  }, [config.meta.running, plan, report, deployment, read, ticks, tick]);
+  }, [config.meta.running, servers, plan, report, deployment, read, ticks, tick]);
 
   return report.failing;
 }

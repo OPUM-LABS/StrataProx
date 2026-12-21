@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canConnect,
   chosenPath,
   deployGuide,
   installChoice,
   installPath,
+  readsOfBefore,
+  serverWay,
   type GuideInput,
 } from '../src/lib/deployGuide.ts';
 import { DEFAULT_INSTALL } from '../src/model/schema.ts';
@@ -170,5 +173,53 @@ describe('the guide through a deployment', () => {
     expect(guide({ deployment: d, machines: [machine(1, installed)] }).action).toBe('setup');
     const g = guide({ deployment: d, machines: [machine(1)] });
     expect([g.action, g.host, g.installed.size]).toEqual(['restart', 'node1', 0]);
+  });
+});
+
+describe('servers installed anew', () => {
+  const three = deployment([true, false, false]);
+  const before = (machines: InstallMachine[], d = three, path: 'iso' | 'have' = 'iso') =>
+    readsOfBefore(d, path, guide({ deployment: d, machines }).installed, machines);
+
+  it('takes reads as outdated only for those still to be installed', () => {
+    expect(before([])).toEqual([2, 3]);
+    expect(before([machine(1)])).toEqual([1, 2, 3]);
+    expect(before([machine(1, installed)])).toEqual([2, 3]);
+    expect(before([], three, 'have')).toEqual([]);
+    // Read in this deployment: that is how it is now.
+    const read = deployment([true, false, false], runs({ server: 2, step: 'read' }));
+    expect(before([], read)).toEqual([3]);
+  });
+
+  it('can be connected by hand once installed, also when the first start does not report', () => {
+    const waits = machine(1, { ...installed, firstBootAt: null });
+    expect(guide({ deployment: deployment([true, false]), machines: [waits] }).installed.size).toBe(
+      0,
+    );
+    expect(canConnect(1, 'iso', new Set(), [waits])).toBe(true);
+    expect(canConnect(2, 'iso', new Set(), [waits])).toBe(false);
+    expect(canConnect(1, 'iso', new Set(), [machine(1)])).toBe(false);
+  });
+
+  it('shows the way of each one', () => {
+    const way = (first: boolean, cluster: boolean, there: boolean, stage: 'setup' | 'done') =>
+      serverWay({ stage, next: true, waits: null }, first, cluster, there).map(
+        (w) => `${w.id} ${w.state}`,
+      );
+    expect(way(true, true, true, 'setup')).toEqual([
+      'installed done',
+      'connect done',
+      'setup now',
+      'create later',
+      'services later',
+    ]);
+    expect(way(false, true, false, 'setup')[0]).toBe('installed now');
+    expect(way(false, true, true, 'done').at(-1)).toBe('join done');
+    expect(way(true, false, true, 'done').map((x) => x.split(' ')[0])).toEqual([
+      'installed',
+      'connect',
+      'setup',
+      'services',
+    ]);
   });
 });

@@ -15,7 +15,8 @@ export interface Install {
   act: (work: () => Promise<unknown>) => Promise<void>;
 }
 
-export function useInstallState(): Install {
+/** `on`: there is a deployment; otherwise nothing is asked. */
+export function useInstallState(on: boolean): Install {
   const failures = useT().service.failures;
   const [state, setState] = useState<InstallState | null>(null);
   const [checked, setChecked] = useState(0);
@@ -30,11 +31,12 @@ export function useInstallState(): Install {
     setChecked(Date.now());
   }, []);
   useEffect(() => {
+    if (!on) return;
     const look = () => void refresh().catch(fail);
     look();
     const timer = window.setInterval(look, POLL_MS);
     return () => window.clearInterval(timer);
-  }, [refresh, fail]);
+  }, [on, refresh, fail]);
   const act = useCallback(
     async (work: () => Promise<unknown>) => {
       setError(null);
@@ -47,5 +49,11 @@ export function useInstallState(): Install {
     },
     [refresh, fail],
   );
-  return { state, checked, error, dismiss: () => setError(null), act };
+  return {
+    state: on ? state : null,
+    checked: on ? checked : 0,
+    error,
+    dismiss: () => setError(null),
+    act,
+  };
 }

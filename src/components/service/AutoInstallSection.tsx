@@ -1,3 +1,4 @@
+import { LoaderCircle } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { assignMachine, releaseMachine, setInstallPassword } from '../../lib/serviceApi.ts';
@@ -244,6 +245,7 @@ function Machine({
   const t = useT().service.deploy.auto;
   const dates = useDateLocale();
   const time = (at: string) => new Date(at).toLocaleString(dates);
+  const minutesSince = (at: string) => Math.max(0, Math.floor((now - Date.parse(at)) / 60_000));
   const a = m.assigned;
   const until = a && new Date(Date.parse(a.at) + ANSWER_MINUTES * 60_000);
   const status = m.reported
@@ -295,13 +297,54 @@ function Machine({
           {status}
         </p>
       )}
+      {m.answeredAt && !m.reported && (
+        <Running
+          label={t.installing(minutesSince(m.answeredAt))}
+          text={minutesSince(m.answeredAt) < 20 ? t.installingText : t.installingLong}
+        />
+      )}
+      {m.reported && !m.firstBootAt && (
+        <>
+          <Running label={t.starting(hostname(a?.server ?? 0))} />
+          <Banner tone="info" title={t.startTitle}>
+            <InlineCode text={t.startText} />
+          </Banner>
+        </>
+      )}
       {until && !m.answeredAt && until.getTime() > now && (
         <div className="flex flex-col gap-1">
           <Countdown left={until.getTime() - now} total={ANSWER_MINUTES * 60_000} />
           <p className={muted}>{t.timer}</p>
+          <p className="mt-1 text-sm">
+            {(Date.parse(m.lastSeen) > Date.parse(a!.at) ? t.askedInVain : t.notAskedSince)(
+              time(m.lastSeen),
+            )}
+          </p>
         </div>
       )}
       {!a && <AssignForm machine={m} servers={servers} act={act} />}
+    </div>
+  );
+}
+
+/** Something goes on whose end is not known: it moves, so it is clear that nothing hangs. */
+function Running({ label, text }: { label: string; text?: string }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="flex items-center gap-2 text-sm font-medium">
+        <LoaderCircle
+          aria-hidden
+          className="h-4 w-4 shrink-0 animate-spin text-accent-600 motion-reduce:animate-none dark:text-accent-400"
+        />
+        {label}
+      </p>
+      <div
+        aria-hidden
+        className="h-1.5 max-w-md overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
+      >
+        <div className="h-full w-1/3 animate-[running-bar_1.8s_ease-in-out_infinite] rounded-full bg-orange-600 motion-reduce:w-full motion-reduce:animate-none motion-reduce:opacity-50 dark:bg-orange-500" />
+      </div>
+      {text && <p className={muted}>{text}</p>}
     </div>
   );
 }

@@ -167,6 +167,7 @@ export const service: Translation<typeof en> = {
       title: 'Der Schlüssel ist gesperrt',
       text: 'StrataProx wurde neu gestartet oder du hast den Schlüssel gesperrt. Gib die Passphrase dieser Bereitstellung ein.',
       button: 'Entsperren',
+      go: 'Passphrase eingeben',
     },
     lock: 'Schlüssel sperren',
     guide: {
@@ -233,7 +234,7 @@ export const service: Translation<typeof en> = {
         },
         firstBoot: {
           title: (host) => `auf den ersten Start von ${host} warten`,
-          text: 'Entferne das ISO, falls die Maschine wieder davon startet. Passiert zehn Minuten lang nichts, verbinde den Server unten von Hand.',
+          text: 'Er ist installiert und muss jetzt von seiner Disk starten. Zeigt die Konsole „Installation aborted“, entferne das ISO und tippe dort exit.',
         },
         connect: {
           title: (host) => `${host} verbinden`,
@@ -296,10 +297,10 @@ export const service: Translation<typeof en> = {
         'Sie erscheint unten und hält mit einer Meldung an. Das ist normal.',
         'Weise sie unten einem geplanten Server zu.',
         'Starte sie neu vom ISO. Sie installiert sich selbst und startet neu.',
-        'Entferne das ISO, damit sie von ihrer Disk startet.',
+        'Entferne das ISO, damit sie von ihrer Disk startet. Steht sie bei „Installation aborted“, tippe dort exit.',
       ],
       locked: {
-        servers: 'Öffnet sich, sobald der erste Server Proxmox VE hat.',
+        servers: 'Öffnet sich, sobald ein Server Proxmox VE hat; die anderen können später folgen.',
         finish: 'Öffnet sich, sobald jeder Server eingerichtet ist.',
       },
       notInstalled: 'Wartet, bis Proxmox VE installiert ist (Schritt 2)',
@@ -323,6 +324,10 @@ export const service: Translation<typeof en> = {
       track: ['Gefragt', 'Zugewiesen', 'Antwort erhalten', 'Installiert', 'Erster Start'],
       timer:
         'Läuft die Zeit ab, geht nichts kaputt: Die Maschine bekommt nur keine Antwort, weise sie dann neu zu. Hat sie ihre Antwort, spielt die Zeit keine Rolle mehr.',
+      notAskedSince: (at) =>
+        `Sie hat zuletzt am ${at} gefragt, vor der Zuweisung, ist also noch nicht wieder vom ISO gestartet. Zeigt sie eine Anmeldung, ist sie von ihrer Disk mit einer älteren Installation gestartet: Stell das ISO in der Boot-Reihenfolge an die erste Stelle und starte sie neu.`,
+      askedInVain: (at) =>
+        `Sie hat am ${at} nochmals gefragt, aber StrataProx konnte ihr die Antwort nicht geben. Nimm sie zurück und weise sie neu zu.`,
       installAgain: 'Neu installieren',
       againConfirm: (host) =>
         `${host} neu installieren? Die Maschine ist dann wieder als neu aufgeführt; weise sie zu und starte sie vom ISO. Ihre Boot-Disks werden dabei gelöscht.`,
@@ -459,11 +464,22 @@ export const service: Translation<typeof en> = {
       left: (minutes) => `noch ${minutes} min`,
       expired:
         'Die Zuweisung ist abgelaufen, bevor die Maschine gefragt hat. Nimm sie zurück und weise sie neu zu.',
-      answered: (at) => `Antwort ${at} gesendet, installiert sich.`,
+      answered: (at) => `Antwort ${at} gesendet.`,
+      installing: (minutes) =>
+        minutes < 1
+          ? 'Installiert sich, eben begonnen …'
+          : `Installiert sich seit ${minutes} min …`,
+      installingText:
+        'Meist nach 2 bis 15 Minuten fertig, je nach Disks. Es geht von selbst weiter, sobald sich die Maschine meldet.',
+      installingLong:
+        'Das dauert länger als üblich. Sieh auf der Konsole der Maschine nach: Steht dort ein Fehler, nimm sie zurück und weise sie neu zu.',
+      starting: (host) => `Warten, bis ${host} von seiner Disk startet …`,
+      startTitle: 'Zeigt die Konsole „Installation aborted“?',
+      startText:
+        'Dann ist die Maschine nur nochmals vom ISO gestartet; Proxmox VE ist installiert. Entferne das ISO oder den USB-Stick, tippe auf dieser Konsole `exit` und drücke Enter: Sie startet neu von ihrer Disk.',
       reported: (at, disks) =>
         `${at} installiert, Hostschlüssel bekannt.${disks ? ` Boot-Disks: ${disks}.` : ''}`,
-      firstBoot: (at) =>
-        `Erster Start ${at}: Er hat den Block für den Bereitstellungsschlüssel geholt. Prüfe den Server unten, um zu sehen, dass er ihn hereinlässt.`,
+      firstBoot: (at) => `Von der Disk gestartet ${at}. Verbinde den Server unten.`,
     },
     allow: {
       title: 'Stattdessen von Hand: der Block für eine Root-Shell',
