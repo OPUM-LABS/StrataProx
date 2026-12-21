@@ -15,6 +15,33 @@ export const projects = {
   removeConfirm: (name: string) =>
     `Delete the project "${name}"? It is gone from this browser; export it first if you may need it.`,
   stored: 'Saved in this browser only. Export a project to keep or share it.',
+  /** Older versions and deleted projects, as the self-hosted service keeps them. */
+  versions: {
+    menu: 'Versions and deleted projects…',
+    title: (name: string) => `Versions of “${name}”`,
+    close: 'Close',
+    intro:
+      'The service keeps the last 20 versions of each project. Restoring one makes it the current version; the version it replaces stays in this list, so restoring can be undone.',
+    loading: 'Loading…',
+    none: 'No older versions yet: they come with the next changes.',
+    onlyHere: 'This project is only in this browser. Move it in to keep its versions.',
+    named: (name: string) => `named “${name}” then`,
+    openCopy: 'Open as a copy',
+    restore: 'Restore',
+    restoreConfirm: (at: string) =>
+      `Make the version of ${at} the current one? The current version stays in the list.`,
+    restored: (at: string) => `The version of ${at} is the current one now.`,
+    changedMeanwhile:
+      'The project was changed in another browser meanwhile. It now shows that version; nothing was restored.',
+    copyName: (name: string, at: string) => `${name} (${at})`,
+    copied: (name: string) => `“${name}” was added to your projects and opened.`,
+    deletedTitle: 'Deleted projects',
+    noneDeleted: 'None. The service keeps the last 50 deleted projects.',
+    deletedAt: (at: string) => `deleted ${at}`,
+    bringBack: 'Bring back',
+    broughtBack: (name: string) => `“${name}” is back and open.`,
+    unreachable: 'The service cannot be reached. Try again in a moment.',
+  },
   /** Projects kept by the self-hosted service (PLAN.md v2.0, decision (a)). */
   sync: {
     stored:

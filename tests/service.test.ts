@@ -253,6 +253,7 @@ describe('the self-hosted service', TIMEOUT, () => {
     expect(await call('/api/projects')).toEqual([
       200,
       {
+        service: expect.stringMatching(/^[0-9a-f]{16}$/) as string,
         version: expect.any(String) as string,
         projects: [expect.objectContaining({ id, revision: 1 })],
       },
@@ -275,7 +276,7 @@ describe('the self-hosted service', TIMEOUT, () => {
     expect(await call('/api/projects/..%2f..%2flogin')).toEqual([404, null]);
     expect(await call(`/api/projects/${id}/revisions`)).toEqual([
       200,
-      { revisions: [{ revision: 1, savedAt: expect.any(String) as string }] },
+      { revisions: [expect.objectContaining({ id, revision: 1, name: expect.any(String) })] },
     ]);
     expect(await call(`/api/projects/${id}/remove`, { base: 2 })).toEqual([200, { ok: true }]);
     expect(await call(`/api/projects/${id}`)).toEqual([404, { error: 'notFound' }]);

@@ -68,6 +68,10 @@ service cannot be reached wait there and are sent later.
 - The data folder holds each project in `projects/`, its last 20 versions in `projects/history/`
   and deleted projects in `projects/deleted/` (the last 50). Back up the data folder to back up the
   projects. A deployment makes its scripts from the project kept here.
+- “Versions and deleted projects…” in the project menu restores an older version (as a new one, so
+  it can be undone), opens one as a copy, or brings a deleted project back.
+- A browser that meets a service with other data (replaced, or another container at the same
+  address) deletes none of its copies: it lists them to move in.
 
 ## Reading servers
 

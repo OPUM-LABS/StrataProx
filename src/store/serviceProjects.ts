@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { currentLocale, MESSAGES } from '../i18n/index.ts';
 import { hasService } from '../lib/service.ts';
-import type { ProjectInfo, StoredProject } from '../lib/serviceTypes.ts';
+import type { DeletedProject, ProjectInfo, StoredProject } from '../lib/serviceTypes.ts';
 import { projectLibrary } from './projectLibrary.ts';
 import { projectStore } from './projectStore.ts';
 import {
@@ -11,6 +11,7 @@ import {
   SignedOut,
   SYNC_EVERY_MS,
   type ProjectApi,
+  type ProjectList,
   type ProjectSync,
   type SyncView,
 } from './projectSync.ts';
@@ -39,7 +40,7 @@ const conflictOf = (value: unknown) => ({
 
 export const serviceProjectApi: ProjectApi = {
   async list() {
-    return (await ask('')).value as { version: string; projects: ProjectInfo[] };
+    return (await ask('')).value as ProjectList;
   },
   async get(id) {
     const r = await ask(`/${id}`);
@@ -56,7 +57,31 @@ export const serviceProjectApi: ProjectApi = {
     if (r.status === 404) return { gone: true };
     return r.status === 409 ? conflictOf(r.value) : { ok: true };
   },
+
+  async restore(id, base, revision) {
+    const r = await ask(`/${id}/restore`, { base, revision });
+    if (r.status === 404) return { gone: true };
+    return r.status === 409 ? conflictOf(r.value) : (r.value as { revision: number });
+  },
+  async undelete(key) {
+    const r = await ask(`/deleted/${key}/restore`, {});
+    if (r.status !== 200) throw new Offline();
+    return r.value as { id: string };
+  },
 };
+
+/** The kept revisions of a project, newest first. */
+export const projectRevisions = async (id: string) =>
+  ((await ask(`/${id}/revisions`)).value as { revisions: ProjectInfo[] }).revisions;
+/** A kept revision, as a project file. */
+export const projectRevision = async (id: string, revision: number) => {
+  const r = await ask(`/${id}/revisions/${revision}`);
+  if (r.status !== 200) throw new Offline();
+  return r.value as StoredProject;
+};
+/** Deleted projects the service still keeps. */
+export const deletedProjects = async () =>
+  ((await ask('/deleted')).value as { deleted: DeletedProject[] }).deleted;
 
 let instance: ProjectSync | null = null;
 

@@ -51,6 +51,12 @@ export interface ProjectInfo {
   revision: number;
   savedAt: string;
 }
+/** A deleted project the service still keeps. */
+export interface DeletedProject extends ProjectInfo {
+  /** Its folder among the deleted ones. */
+  key: string;
+  deletedAt: string;
+}
 /** A project as the service keeps it: a project file. */
 export interface StoredProject {
   id: string;

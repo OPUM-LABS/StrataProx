@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import type { ProjectInfo, StoredProject } from '../src/lib/serviceTypes.ts';
+import type { DeletedProject, ProjectInfo, StoredProject } from '../src/lib/serviceTypes.ts';
 import { parseProjectFile } from '../src/model/projectFile.ts';
 import { writePrivate } from './login.ts';
 import { ServiceError } from './servers.ts';
@@ -30,6 +30,8 @@ export const KEPT_REVISIONS = 20;
 const KEPT_DELETED = 50;
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** A deleted project's folder: when, then its id. */
+const DELETED = /^[0-9TZ-]{20,30}-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 interface Saved {
   revision: number;
@@ -42,6 +44,8 @@ export class Projects {
   private readonly history: string;
   private readonly deleted: string;
   private index = new Map<string, ProjectInfo>();
+  /** Made once with the data: the page tells by it that it still talks to the same service. */
+  private readonly service: string;
   /** Changes with every save and every start, so a page takes the list only when it changed. */
   private readonly started = randomBytes(4).toString('hex');
   private changes = 0;
@@ -55,6 +59,9 @@ export class Projects {
     this.deleted = join(this.dir, 'deleted');
     for (const d of [this.dir, this.history, this.deleted])
       mkdirSync(d, { recursive: true, mode: 0o700 });
+    const idFile = join(this.dir, 'service-id');
+    if (!existsSync(idFile)) writePrivate(idFile, `${randomBytes(8).toString('hex')}\n`);
+    this.service = readFileSync(idFile, 'utf8').trim();
     for (const name of readdirSync(this.dir)) {
       const id = name.replace(/\.json$/, '');
       if (!ID.test(id) || name === id) continue;
@@ -77,9 +84,9 @@ export class Projects {
   }
 
   /** Every project, newest change first, and the version of this list. */
-  list(): { version: string; projects: ProjectInfo[] } {
+  list(): { service: string; version: string; projects: ProjectInfo[] } {
     const projects = [...this.index.values()].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
-    return { version: `${this.started}:${this.changes}`, projects };
+    return { service: this.service, version: `${this.started}:${this.changes}`, projects };
   }
 
   get(id: string): StoredProject {
@@ -124,6 +131,7 @@ export class Projects {
     const name = this.index.get(id)?.name ?? id;
     const into = join(this.deleted, `${stamp().replace(/[:.]/g, '-')}-${id}`);
     mkdirSync(into, { mode: 0o700 });
+    writePrivate(join(into, 'deleted.json'), JSON.stringify({ deletedAt: stamp() }));
     renameSync(this.file(id), join(into, 'project.json'));
     if (existsSync(join(this.history, id)))
       renameSync(join(this.history, id), join(into, 'history'));
@@ -154,16 +162,83 @@ export class Projects {
       rmSync(join(dir, n), { recursive: true, force: true });
   }
 
-  /** The kept revisions of a project, newest first. */
-  revisions(id: string): { revision: number; savedAt: string }[] {
+  /** The kept revisions of a project, newest first, without the current one. */
+  revisions(id: string): ProjectInfo[] {
     if (!ID.test(id)) throw new ServiceError('input');
     const dir = join(this.history, id);
     if (!existsSync(dir) || !statSync(dir).isDirectory()) return [];
     return readdirSync(dir)
       .filter((n) => /^\d{8}\.json$/.test(n))
-      .map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')) as Saved)
-      .map(({ revision, savedAt }) => ({ revision, savedAt }))
+      .map((n) => infoOf(id, JSON.parse(readFileSync(join(dir, n), 'utf8')) as Saved))
       .reverse();
+  }
+
+  /** A kept revision of a project. */
+  revision(id: string, revision: number): StoredProject {
+    if (!ID.test(id) || !Number.isInteger(revision) || revision < 1)
+      throw new ServiceError('input');
+    try {
+      const file = join(this.history, id, `${String(revision).padStart(8, '0')}.json`);
+      const saved = JSON.parse(readFileSync(file, 'utf8')) as Saved;
+      return { id, revision: saved.revision, text: saved.text };
+    } catch {
+      throw new ServiceError('notFound');
+    }
+  }
+
+  /**
+   * Makes a kept revision the current one, as a new revision: the current one is kept as well,
+   * so restoring can itself be undone. `base` as for a save.
+   */
+  restore(
+    id: string,
+    base: number,
+    revision: number,
+  ): { revision: number } | { conflict: StoredProject } {
+    const old = this.revision(id, revision);
+    const r = this.save(id, base, old.text);
+    if ('revision' in r)
+      this.log(`Project restored: ${this.index.get(id)?.name ?? id}, ${revision}`);
+    return r;
+  }
+
+  /** Deleted projects that are still kept, the newest first. */
+  deletedProjects(): DeletedProject[] {
+    const out: DeletedProject[] = [];
+    for (const key of readdirSync(this.deleted).sort().reverse()) {
+      const id = DELETED.exec(key)?.[1];
+      if (!id) continue;
+      try {
+        const saved = JSON.parse(
+          readFileSync(join(this.deleted, key, 'project.json'), 'utf8'),
+        ) as Saved;
+        const { deletedAt } = JSON.parse(
+          readFileSync(join(this.deleted, key, 'deleted.json'), 'utf8'),
+        ) as { deletedAt: string };
+        out.push({ ...infoOf(id, saved), key, deletedAt });
+      } catch {
+        // Half moved, or from before deleted.json: not offered.
+      }
+    }
+    return out;
+  }
+
+  /** Brings a deleted project back, with its revisions. */
+  undelete(key: string): { id: string } {
+    const id = DELETED.exec(key)?.[1];
+    if (!id) throw new ServiceError('input');
+    const from = join(this.deleted, key);
+    if (!existsSync(join(from, 'project.json'))) throw new ServiceError('notFound');
+    if (this.index.has(id)) throw new ServiceError('exists');
+    if (existsSync(join(from, 'history')))
+      renameSync(join(from, 'history'), join(this.history, id));
+    renameSync(join(from, 'project.json'), this.file(id));
+    rmSync(from, { recursive: true, force: true });
+    const saved = this.read(id)!;
+    this.index.set(id, infoOf(id, saved));
+    this.changes++;
+    this.log(`Project brought back: ${this.index.get(id)!.name}`);
+    return { id };
   }
 }
 

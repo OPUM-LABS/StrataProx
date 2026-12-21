@@ -3,6 +3,7 @@ import {
   Columns2,
   Copy,
   Download,
+  History,
   FolderOpen,
   LayoutTemplate,
   Plus,
@@ -16,6 +17,7 @@ import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store
 import { hasService } from '../../lib/service.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useProjectSync } from '../../store/serviceProjects.ts';
+import { ProjectVersionsDialog } from './ProjectVersionsDialog.tsx';
 import { Button } from '../ui/Button.tsx';
 
 interface ProjectMenuProps {
@@ -43,6 +45,7 @@ export function ProjectMenu({
   onExport,
   onReset,
 }: ProjectMenuProps) {
+  const [versions, setVersions] = useState(false);
   const { local } = useProjectSync();
   const [open, setOpen] = useState(false);
   const index = useLibraryIndex();
@@ -204,6 +207,14 @@ export function ProjectMenu({
             <MenuAction icon={<Download className="h-4 w-4" />} onClick={then(onExport)}>
               {bar.exportTitle}
             </MenuAction>
+            {hasService && (
+              <MenuAction
+                icon={<History className="h-4 w-4" />}
+                onClick={then(() => setVersions(true))}
+              >
+                {p.versions.menu}
+              </MenuAction>
+            )}
             <MenuAction icon={<RotateCcw className="h-4 w-4" />} danger onClick={then(onReset)}>
               {bar.reset}
             </MenuAction>
@@ -213,6 +224,7 @@ export function ProjectMenu({
           </p>
         </div>
       )}
+      {hasService && <ProjectVersionsDialog open={versions} onClose={() => setVersions(false)} />}
     </div>
   );
 }

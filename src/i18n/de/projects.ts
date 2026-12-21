@@ -16,6 +16,33 @@ export const projects: Translation<typeof en> = {
   remove: (name) => `${name} löschen`,
   removeConfirm: (name) =>
     `Das Projekt „${name}“ löschen? Es ist dann aus diesem Browser entfernt; vorher exportieren, falls es noch gebraucht wird.`,
+  versions: {
+    menu: 'Versionen und gelöschte Projekte …',
+    title: (name) => `Versionen von „${name}“`,
+    close: 'Schliessen',
+    intro:
+      'Der Dienst behält die letzten 20 Versionen jedes Projekts. Wiederherstellen macht eine davon zur aktuellen Version; die ersetzte bleibt in dieser Liste, so lässt sich das Wiederherstellen rückgängig machen.',
+    loading: 'Wird geladen …',
+    none: 'Noch keine älteren Versionen: Sie entstehen mit den nächsten Änderungen.',
+    onlyHere:
+      'Dieses Projekt ist nur in diesem Browser. Übernimm es in den Dienst, damit seine Versionen erhalten bleiben.',
+    named: (name) => `damals „${name}“ benannt`,
+    openCopy: 'Als Kopie öffnen',
+    restore: 'Wiederherstellen',
+    restoreConfirm: (at) =>
+      `Die Version vom ${at} zur aktuellen machen? Die aktuelle Version bleibt in der Liste.`,
+    restored: (at) => `Die Version vom ${at} ist jetzt die aktuelle.`,
+    changedMeanwhile:
+      'Das Projekt wurde inzwischen in einem anderen Browser geändert. Es zeigt jetzt diesen Stand; nichts wurde wiederhergestellt.',
+    copyName: (name, at) => `${name} (${at})`,
+    copied: (name) => `„${name}“ wurde zu deinen Projekten hinzugefügt und geöffnet.`,
+    deletedTitle: 'Gelöschte Projekte',
+    noneDeleted: 'Keine. Der Dienst behält die letzten 50 gelöschten Projekte.',
+    deletedAt: (at) => `gelöscht ${at}`,
+    bringBack: 'Zurückholen',
+    broughtBack: (name) => `„${name}“ ist zurück und geöffnet.`,
+    unreachable: 'Der Dienst ist nicht erreichbar. Versuche es gleich noch einmal.',
+  },
   sync: {
     stored:
       'Beim Dienst gespeichert: Jeder Browser, der sich anmeldet, sieht dieselben Projekte. Die letzten 20 Stände jedes Projekts bleiben erhalten.',

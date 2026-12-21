@@ -38,6 +38,8 @@ function apiOf(p: Projects) {
         throw e;
       }
     },
+    restore: async (id, base, revision) => (up(), p.restore(id, base, revision)),
+    undelete: async (key) => (up(), p.undelete(key)),
     remove: async (id, base) => {
       up();
       try {
@@ -75,7 +77,7 @@ function browser(api: ProjectApi) {
       .list()
       .map((p) => p.name)
       .sort();
-  return { store, lib, sync, names };
+  return { store, lib, sync, names, storage };
 }
 
 describe('projects kept by the service', () => {
@@ -204,5 +206,87 @@ describe('projects kept by the service', () => {
     expect(readdirSync(join(dir, 'projects/deleted'))).toHaveLength(1);
     // A new start reads them again.
     expect(new Projects(dir).list().projects.map((p) => p.name)).toEqual(['Other']);
+  });
+
+  it('restores an older version as a new one, and brings a deleted project back', async () => {
+    const { projects } = service();
+    const { api } = apiOf(projects);
+    const a = browser(api);
+    const b = browser(api);
+    a.store.getState().updateMeta({ name: 'Plan' });
+    await a.sync.pass();
+    a.sync.moveIn(a.sync.view().local[0]!);
+    await a.sync.pass();
+    const id = a.lib.getIndex().activeId;
+    a.store.getState().updateCluster({ nodeCount: 5 });
+    await a.sync.pass();
+    a.store.getState().updateCluster({ nodeCount: 7 });
+    await a.sync.pass();
+    expect(projects.revisions(id).map((r) => r.revision)).toEqual([2, 1]);
+    // Changed here and not sent yet: kept among the versions as well.
+    a.store.getState().updateMeta({ name: 'Plan, edited' });
+    expect(await a.sync.restore(id, 2)).toBe(true);
+    expect(a.store.getState().config.meta.name).toBe('Plan');
+    expect(a.store.getState().config.cluster.nodeCount).toBe(5);
+    expect(projects.get(id).revision).toBe(5);
+    expect(projects.revisions(id)[0]).toMatchObject({ revision: 4, name: 'Plan, edited' });
+    await b.sync.pass();
+    expect(b.names()).toEqual(['Plan']);
+
+    // Based on an older revision: refused, and the browser shows the newer one.
+    b.lib.switchTo(id);
+    b.store.getState().updateCluster({ nodeCount: 4 });
+    await b.sync.pass();
+    expect(await a.sync.restore(id, 1)).toBe(true);
+    expect(a.store.getState().config.cluster.nodeCount).not.toBe(4);
+    expect(projects.restore(id, 1, 2)).toMatchObject({ conflict: {} });
+
+    // Deleted elsewhere and brought back, with its versions.
+    await b.sync.pass();
+    expect(b.lib.create().ok).toBe(true);
+    b.lib.remove(id);
+    await b.sync.pass();
+    await a.sync.pass();
+    expect(a.lib.list().some((p) => p.id === id)).toBe(false);
+    const [gone] = projects.deletedProjects();
+    expect(gone).toMatchObject({ id, name: 'Plan' });
+    expect(await a.sync.undelete(gone!.key)).toBe(id);
+    expect(a.lib.list().some((p) => p.id === id)).toBe(true);
+    expect(projects.revisions(id).length).toBeGreaterThan(3);
+    expect(projects.deletedProjects()).toEqual([]);
+    expect(() => projects.undelete('../x')).toThrow();
+  });
+
+  it('asks again instead of deleting, when the service was replaced', async () => {
+    const first = service();
+    const link = { api: apiOf(first.projects).api };
+    const api: ProjectApi = {
+      list: () => link.api.list(),
+      get: (id) => link.api.get(id),
+      save: (id, base, text) => link.api.save(id, base, text),
+      remove: (id, base) => link.api.remove(id, base),
+      restore: (id, base, r) => link.api.restore(id, base, r),
+      undelete: (key) => link.api.undelete(key),
+    };
+    const a = browser(api);
+    a.store.getState().updateMeta({ name: 'Kept' });
+    await a.sync.pass();
+    a.sync.moveIn(a.sync.view().local[0]!);
+    await a.sync.pass();
+    expect(first.projects.list().projects).toHaveLength(1);
+    // The same address, but its data is gone.
+    link.api = apiOf(service().projects).api;
+    await a.sync.pass();
+    expect(a.names()).toEqual(['Kept']);
+    expect(a.sync.view().local).toHaveLength(1);
+    // After a reload, the page still lists it.
+    const again = createProjectSync({
+      library: a.lib,
+      storage: a.storage,
+      api,
+      variantName: (n) => n,
+    });
+    await again.pass();
+    expect(again.view().local).toHaveLength(1);
   });
 });

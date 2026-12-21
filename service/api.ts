@@ -107,12 +107,18 @@ async function deployApi(
 /** Requests under `/api/projects`. */
 function projectApi(p: Projects, path: string, given: Given | null): ApiAnswer | null {
   if (path === '') return given ? null : json(200, p.list());
-  const [, id, action] = /^([0-9a-f-]{36})(?:\/(remove|revisions))?$/.exec(path) ?? [];
-  if (!id) return null;
+  if (path === 'deleted') return given ? null : json(200, { deleted: p.deletedProjects() });
+  const back = /^deleted\/([0-9A-Za-z-]{1,80})\/restore$/.exec(path)?.[1];
+  if (back) return given ? json(200, p.undelete(back)) : null;
+  const [, id, action, n] =
+    /^([0-9a-f-]{36})(?:\/(remove|revisions|restore)(?:\/(\d{1,9}))?)?$/.exec(path) ?? [];
+  if (!id || (n && action !== 'revisions')) return null;
   if (!given) {
-    if (action === 'revisions') return json(200, { revisions: p.revisions(id) });
+    if (action === 'revisions')
+      return json(200, n ? p.revision(id, Number(n)) : { revisions: p.revisions(id) });
     return action ? null : json(200, p.get(id));
   }
+  if (action === 'revisions') return null;
   const base = given.base === null ? null : Number(given.base);
   if (base !== null && !Number.isInteger(base)) throw new ServiceError('input');
   const r =
@@ -120,8 +126,10 @@ function projectApi(p: Projects, path: string, given: Given | null): ApiAnswer |
       ? base === null
         ? null
         : p.remove(id, base)
-      : action
-        ? null
+      : action === 'restore'
+        ? base === null
+          ? null
+          : p.restore(id, base, Number(given.revision))
         : p.save(id, base, textIn(given, 'text'));
   if (!r) throw new ServiceError('input');
   return 'conflict' in r ? json(409, { error: 'conflict', project: r.conflict }) : json(200, r);

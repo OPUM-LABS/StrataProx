@@ -24,8 +24,15 @@ export const SYNC_EVERY_MS = 5_000;
 /** How long the page waits after a change before it sends it. */
 export const SEND_AFTER_MS = 1_000;
 
+export interface ProjectList {
+  /** Who keeps them: made once with the service's data. */
+  service: string;
+  version: string;
+  projects: ProjectInfo[];
+}
+
 export interface ProjectApi {
-  list(): Promise<{ version: string; projects: ProjectInfo[] }>;
+  list(): Promise<ProjectList>;
   get(id: string): Promise<StoredProject>;
   save(
     id: string,
@@ -36,6 +43,14 @@ export interface ProjectApi {
     id: string,
     base: number,
   ): Promise<{ ok: true } | { conflict: StoredProject } | { gone: true }>;
+  /** Makes a kept revision the current one, as a new revision. */
+  restore(
+    id: string,
+    base: number,
+    revision: number,
+  ): Promise<{ revision: number } | { conflict: StoredProject } | { gone: true }>;
+  /** Brings a deleted project back. */
+  undelete(key: string): Promise<{ id: string }>;
 }
 
 interface Known {
@@ -49,6 +64,11 @@ interface SyncState {
   local: string[];
   /** The list's version as last taken. */
   version: string;
+  /**
+   * The service this state is for. Another one (its data replaced, or another container at
+   * the same address) knows none of these projects: they are asked about again, not deleted.
+   */
+  service: string;
 }
 
 export type SyncStatus = 'starting' | 'synced' | 'offline' | 'signedOut';
@@ -167,9 +187,8 @@ export function createProjectSync({
   }
 
   /** The first pass of a browser: its projects are not sent before the page asks. */
-  async function begin(): Promise<SyncState> {
-    const { projects } = await api.list();
-    const s: SyncState = { known: {}, local: [], version: '' };
+  async function begin({ service, projects }: ProjectList): Promise<SyncState> {
+    const s: SyncState = { known: {}, local: [], version: '', service };
     const drop: string[] = [];
     for (const id of ids()) {
       const data = library.read(id);
@@ -249,7 +268,10 @@ export function createProjectSync({
     }
     running = lock(async () => {
       try {
-        const s = readState() ?? (await begin());
+        const list = await api.list();
+        const before = readState();
+        const s = before?.service === list.service ? before : await begin(list);
+        if (s.local.join() !== view.local.join()) show({ local: [...s.local] });
         await send(s);
         await fetchChanges(s);
         show({ status: 'synced' });
@@ -275,6 +297,36 @@ export function createProjectSync({
       return () => listeners.delete(listener);
     },
     view: () => view,
+
+    /**
+     * Makes an older revision of a project the current one. What changed here is sent first,
+     * so it is kept among the revisions too. False when the project changed elsewhere in
+     * between: it then shows that version, and nothing was restored.
+     */
+    async restore(id: string, revision: number): Promise<boolean> {
+      await pass();
+      let restored = false;
+      await lock(async () => {
+        const s = readState();
+        const k = s?.known[id];
+        if (!s || !k) return;
+        const r = await api.restore(id, k.revision, revision);
+        if ('conflict' in r) take(s, r.conflict);
+        else if ('revision' in r) {
+          restored = true;
+          take(s, await api.get(id));
+        }
+        writeState(s);
+      });
+      return restored;
+    },
+
+    /** Brings a deleted project back; it shows with the next pass. */
+    async undelete(key: string): Promise<string> {
+      const { id } = await api.undelete(key);
+      await pass();
+      return id;
+    },
 
     /** Sends projects that were only in this browser. */
     moveIn(id: string) {
