@@ -1,72 +1,74 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
-import {
-  assignMachine,
-  autoInstall,
-  releaseMachine,
-  ServiceFailure,
-  setInstallPassword,
-} from '../../lib/serviceApi.ts';
-import {
-  ANSWER_MINUTES,
-  type Deployment,
-  type InstallMachine,
-  type InstallState,
-} from '../../lib/serviceTypes.ts';
+import { assignMachine, releaseMachine, setInstallPassword } from '../../lib/serviceApi.ts';
+import { ANSWER_MINUTES, type Deployment, type InstallMachine } from '../../lib/serviceTypes.ts';
 import { serializeProject } from '../../model/projectFile.ts';
 import { bootDisksOk, type BootDisks } from '../../engine/answerFile.ts';
+import type { Guide, InstallPart, InstallPath } from '../../lib/deployGuide.ts';
+import { ranOut } from '../../lib/deployGuide.ts';
+import { diskExamples, isQemu } from '../../lib/diskExamples.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { serviceProjects } from '../../store/serviceProjects.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
 import { SubPanel } from '../ui/SubPanel.tsx';
+import { GuidePart, Track } from './DeployGuide.tsx';
+import type { Install } from './useInstallState.ts';
 import { DhcpPanel } from './DhcpPanel.tsx';
 import { IsoPanel } from './IsoPanel.tsx';
 
-const POLL_MS = 5000;
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 
 /**
- * Installing by itself (PLAN.md v2.0 item 6): the root password, the one ISO built here,
- * and the machines that asked, to assign to planned servers.
+ * Getting Proxmox VE onto the servers: from the one ISO built here (PLAN.md v2.0 item 6), part
+ * by part, or it is there already.
  */
-export function AutoInstallSection({ deployment }: { deployment: Deployment }) {
+export function AutoInstallSection({
+  deployment,
+  guide,
+  title,
+  path,
+  onPath,
+  install,
+  ownDhcp,
+  onOwnDhcp,
+  onDhcp,
+  onIso,
+}: {
+  deployment: Deployment;
+  guide: Guide;
+  title: string;
+  path: InstallPath | null;
+  onPath: (path: InstallPath) => void;
+  install: Install;
+  /** The install network has a DHCP server of its own. */
+  ownDhcp: boolean;
+  onOwnDhcp: (own: boolean) => void;
+  onDhcp: (running: boolean) => void;
+  onIso: (built: boolean) => void;
+}) {
   const t = useT().service.deploy.auto;
-  const failures = useT().service.failures;
-  const [state, setState] = useState<InstallState | null>(null);
-  /** When the state was fetched, to tell an assignment that ran out. */
-  const [checked, setChecked] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const g = useT().service.deploy.guide;
   /** StrataProx's address on the DHCP card: the one the installer reaches. */
   const [installAddress, setInstallAddress] = useState<string | null>(null);
-  const fail = useCallback(
-    (e: unknown) => setError(failures[e instanceof ServiceFailure ? e.code : 'offline']),
-    [failures],
-  );
-  const refresh = useCallback(
-    () =>
-      autoInstall().then((s) => {
-        setState(s);
-        setChecked(Date.now());
-        setError(null);
-      }, fail),
-    [fail],
-  );
-  useEffect(() => {
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [refresh]);
-  const act = async (work: () => Promise<unknown>) => {
-    try {
-      await work();
-      await refresh();
-    } catch (e) {
-      fail(e);
-    }
-  };
+  const { state, error, act } = install;
+  const { parts } = guide;
+  const done = guide.steps.find((s) => s.id === 'install')?.state === 'done';
+  // Machines that asked can always be looked after, whatever else is open.
+  const locked = (part: InstallPart) =>
+    part !== 'password' && parts[part] === 'later' && !state?.machines.length
+      ? g.partLocked[part]
+      : undefined;
+  const part = (id: InstallPart, n: number) => ({
+    id,
+    label: String.fromCharCode(96 + n),
+    title: g.parts[id],
+    state: parts[id],
+    locked: locked(id),
+  });
 
   // Servers another machine is becoming.
   const taken = new Set(
@@ -74,29 +76,68 @@ export function AutoInstallSection({ deployment }: { deployment: Deployment }) {
   );
 
   return (
-    <FormSection id="deploy-auto" title={t.title} description={t.text}>
-      <p className="text-sm">{t.needs}</p>
-      {error && <Banner tone="error" title={error} onDismiss={() => setError(null)} />}
-      {state && (
+    <FormSection id="deploy-auto" title={title} startsFolded={done}>
+      <Segmented<InstallPath | ''>
+        label={g.path.label}
+        variant="cards"
+        value={path ?? ''}
+        options={[
+          { value: 'iso', label: g.path.iso, description: g.path.isoText },
+          { value: 'have', label: g.path.have, description: g.path.haveText },
+        ]}
+        onChange={(v) => v && onPath(v)}
+      />
+      {error && <Banner tone="error" title={error} onDismiss={install.dismiss} />}
+      {path === 'iso' && state && (
         <>
-          <Password set={state.password} act={act} />
-          <DhcpPanel onAddress={setInstallAddress} />
-          <IsoPanel installAddress={installAddress} />
-          <SubPanel title={t.machines}>
-            {state.machines.length === 0 && <p className="px-4 py-3 text-sm">{t.none}</p>}
-            {state.machines.map((m) => (
-              <Machine
-                key={m.id}
-                machine={m}
-                servers={deployment.servers.filter(
-                  (s) => !taken.has(s.index) || m.assigned?.server === s.index,
-                )}
-                hostname={(i) => deployment.servers.find((s) => s.index === i)?.hostname ?? ''}
-                now={checked}
-                act={act}
+          <details className="text-sm">
+            <summary className="cursor-pointer font-medium">{g.how}</summary>
+            <p className="mt-2">{t.text}</p>
+            <p className="mt-2">{t.needs}</p>
+          </details>
+          <GuidePart {...part('password', 1)}>
+            <Password set={state.password} act={act} />
+          </GuidePart>
+          <GuidePart {...part('network', 2)}>
+            <label className="flex cursor-pointer items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={ownDhcp}
+                onChange={(e) => onOwnDhcp(e.target.checked)}
               />
-            ))}
-          </SubPanel>
+              {g.ownDhcp}
+            </label>
+            {/* Mounted also then: one that runs must be seen, and could be stopped. */}
+            <div hidden={ownDhcp}>
+              <DhcpPanel onAddress={setInstallAddress} onRunning={onDhcp} />
+            </div>
+          </GuidePart>
+          <GuidePart {...part('iso', 3)}>
+            <IsoPanel installAddress={installAddress} onBuilt={onIso} />
+          </GuidePart>
+          <GuidePart {...part('machines', 4)}>
+            <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
+              {g.machineSteps.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ol>
+            <SubPanel title={t.machines}>
+              {state.machines.length === 0 && <p className="px-4 py-3 text-sm">{t.none}</p>}
+              {state.machines.map((m) => (
+                <Machine
+                  key={m.id}
+                  machine={m}
+                  servers={deployment.servers.filter(
+                    (s) => !taken.has(s.index) || m.assigned?.server === s.index,
+                  )}
+                  hostname={(i) => deployment.servers.find((s) => s.index === i)?.hostname ?? ''}
+                  now={install.checked}
+                  act={act}
+                />
+              ))}
+            </SubPanel>
+          </GuidePart>
         </>
       )}
     </FormSection>
@@ -206,11 +247,17 @@ function Machine({
         .join(' ')
     : m.answeredAt
       ? t.answered(time(m.answeredAt))
-      : until && until.getTime() < now
+      : ranOut(m, now)
         ? t.expired
         : until
           ? t.waiting(until.toLocaleTimeString(dates, { timeStyle: 'short' }))
           : null;
+  const at = [true, !!a, !!m.answeredAt, !!m.reported, !!m.firstBootAt];
+  const turn = at.indexOf(false);
+  const track = t.track.map((label, i) => ({
+    label,
+    state: at[i] ? ('done' as const) : i === turn ? ('now' as const) : ('later' as const),
+  }));
   return (
     <div className="flex flex-col gap-3 px-4 py-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -224,19 +271,27 @@ function Machine({
             {m.nics.map((n) => (n.name ? `${n.name} ${n.mac}` : n.mac)).join(' · ')}
           </p>
         </div>
-        {!m.reported && (
-          <Button variant="ghost" onClick={() => void act(() => releaseMachine(m.id))}>
-            {a ? t.release : t.forget}
-          </Button>
-        )}
+        <Button
+          variant="ghost"
+          onClick={() => {
+            if (m.reported && !window.confirm(t.againConfirm(hostname(a?.server ?? 0)))) return;
+            void act(() => releaseMachine(m.id));
+          }}
+        >
+          {m.reported ? t.installAgain : a ? t.release : t.forget}
+        </Button>
       </div>
+      <Track steps={track} />
       {status && (
         <p className="text-sm" role="status">
           {status}
         </p>
       )}
       {until && !m.answeredAt && until.getTime() > now && (
-        <Countdown left={until.getTime() - now} total={ANSWER_MINUTES * 60_000} />
+        <div className="flex flex-col gap-1">
+          <Countdown left={until.getTime() - now} total={ANSWER_MINUTES * 60_000} />
+          <p className={muted}>{t.timer}</p>
+        </div>
       )}
       {!a && <AssignForm machine={m} servers={servers} act={act} />}
     </div>
@@ -270,13 +325,6 @@ function Countdown({ left, total }: { left: number; total: number }) {
   );
 }
 
-/** Patterns to take with a click: what a Dell BOSS, a lab VM or a plain server shows. */
-const EXAMPLES: Record<BootDisks['property'], string[]> = {
-  list: ['sda', 'sda sdb', 'nvme0n1', 'nvme0n1 nvme1n1'],
-  ID_MODEL: ['*BOSS*', 'QEMU_HARDDISK', 'Samsung_SSD_*'],
-  ID_SERIAL: ['S3Z*', '*_0001'],
-};
-
 function AssignForm({
   machine: m,
   servers,
@@ -295,7 +343,9 @@ function AssignForm({
   const [pattern, setPattern] = useState('');
   const disks = { property, pattern: pattern.trim() };
   const ready = server !== '' && mac !== '' && bootDisksOk(disks, mirror);
-  const examples = EXAMPLES[property];
+  const qemu = isQemu(m);
+  const examples = diskExamples(property, qemu, mirror);
+  const hintOf = qemu ? t.disksHintVm : t.disksHint;
   return (
     <form
       className="flex flex-wrap items-end gap-3"
@@ -350,7 +400,7 @@ function AssignForm({
       </Field>
       <Field
         label={t.disks}
-        hint={`${t.disksHint[property]}${mirror ? ` ${t.disksMirror}` : ''} ${t.disksErased}`}
+        hint={`${hintOf[property]}${mirror ? ` ${t.disksMirror}` : ''} ${t.disksErased}`}
         className="min-w-72 flex-1"
       >
         {(id, hint) => (
@@ -372,7 +422,7 @@ function AssignForm({
               <input
                 id={id}
                 aria-describedby={hint}
-                placeholder={examples[mirror && property === 'list' ? 1 : 0]}
+                placeholder={examples[0]}
                 className={`${inputClass} min-w-0 flex-1 font-mono`}
                 value={pattern}
                 onChange={(e) => setPattern(e.target.value)}

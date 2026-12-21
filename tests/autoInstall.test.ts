@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readApp } from '../service/app.ts';
 import { ANSWER_FOR, AutoInstall, sizeOf, waitingText } from '../service/autoInstall.ts';
+import { diskExamples, isQemu } from '../src/lib/diskExamples.ts';
 import { bootDisksOk, diskNames, fetchedAnswer } from '../src/engine/answerFile.ts';
 import { sha512Crypt } from '../service/crypt.ts';
 import type { Deployments } from '../service/deployments.ts';
@@ -261,6 +262,15 @@ describe('installing by itself', { timeout: 30_000 }, () => {
     expect((await installer(info(['52:54:00:aa:bb:cc'], ''))).status).toBe(404);
     auto.release(other.id);
     expect(auto.state().machines[1]!.assigned).toBeNull();
+    // An installed one taken back counts as new, to install it again.
+    expect(auto.state().machines[0]!.reported).not.toBeNull();
+    auto.release(auto.state().machines[0]!.id);
+    expect(auto.state().machines[0]).toMatchObject({
+      assigned: null,
+      answeredAt: null,
+      reported: null,
+      firstBootAt: null,
+    });
     deployment = '2027-01-05T08:00:00.000Z';
     expect(auto.state()).toMatchObject({ password: false, machines: [] });
     deployment = null;
@@ -308,5 +318,21 @@ describe('the boot disks in the answer', () => {
       '8 GB',
       '',
     ]);
+  });
+});
+
+describe('the examples for the boot disks', () => {
+  it('fit a VM or a server, and the plan', () => {
+    expect(isQemu({ vendor: '', model: 'Standard PC (Q35 + ICH9, 2009)' })).toBe(true);
+    expect(isQemu({ vendor: 'Dell Inc.', model: 'PowerEdge R650' })).toBe(false);
+    expect(diskExamples('list', true, true)).toEqual(['sda sdb', 'vda vdb']);
+    expect(diskExamples('list', false, false)).toEqual(['sda', 'nvme0n1']);
+    expect(diskExamples('ID_MODEL', true, true)).toEqual(['QEMU_HARDDISK']);
+    // Every example can be assigned as it is.
+    for (const property of ['list', 'ID_MODEL', 'ID_SERIAL'] as const)
+      for (const qemu of [true, false])
+        for (const mirror of [true, false])
+          for (const pattern of diskExamples(property, qemu, mirror))
+            expect(bootDisksOk({ property, pattern }, mirror)).toBe(true);
   });
 });

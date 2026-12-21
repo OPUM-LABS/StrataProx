@@ -57,9 +57,11 @@ export function DeploymentsDialog({ open, onClose, orphans, onChanged }: Props) 
     window.confirm(t.confirm(d.project)) &&
     run(d.projectId, async () => {
       const left = await endDeploymentOf(d.projectId, force);
-      return left.length
-        ? { tone: 'error', text: t.left(left.join(', ')) }
-        : { tone: 'success', text: t.ended(d.project) };
+      // Ended without them, the deployment is gone: the servers left only keep the key.
+      if (left.length === 0) return { tone: 'success', text: t.ended(d.project) };
+      return force
+        ? { tone: 'success', text: t.endedWithout(d.project, left.join(', ')) }
+        : { tone: 'error', text: t.left(left.join(', ')) };
     });
 
   return (

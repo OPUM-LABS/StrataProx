@@ -20,6 +20,7 @@ import {
   scanDeployServer,
   ServiceFailure,
   startDeployment,
+  deployments,
   stopStep,
   witnessBlock,
   witnessReady,
@@ -28,6 +29,7 @@ import {
   backupProgress,
   deployProgress,
   letsIn,
+  type InstallMachine,
   mayApply,
   QDEVICE_SERVER,
   toRead,
@@ -35,6 +37,7 @@ import {
   type Deployment,
   type DeployRun,
   type DeployServer,
+  type DeployStage,
   type DeployStep,
   type ServerProgress,
 } from '../../lib/serviceTypes.ts';
@@ -44,7 +47,17 @@ import { pickProjectData, projectStore, useProject } from '../../store/projectSt
 import { serviceProjects, useProjectSync } from '../../store/serviceProjects.ts';
 import type { CheckLine } from '../../engine/verifyServers.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
+import {
+  deployGuide,
+  GUIDE_STEPS,
+  INSTALL_PARTS,
+  installPath,
+  type GuideState,
+} from '../../lib/deployGuide.ts';
+import { keepChoices, readChoices, type GuideChoices } from '../../lib/guideChoices.ts';
 import { AutoInstallSection } from './AutoInstallSection.tsx';
+import { DeployGuide, Track } from './DeployGuide.tsx';
+import { useInstallState } from './useInstallState.ts';
 import { ScriptSummary } from './ScriptSummary.tsx';
 import { useDeployReads } from './useDeployReads.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -61,6 +74,7 @@ const bad = 'text-sm break-words text-red-700 dark:text-red-400';
 type Act = (work: () => Promise<unknown>) => Promise<void>;
 
 const projectNow = () => serializeProject(pickProjectData(projectStore.getState()));
+const NO_MACHINES: InstallMachine[] = [];
 /** Sends what changed here first, so the service makes the scripts from the newest copy. */
 const sent = async () => {
   await serviceProjects()?.pass();
@@ -147,6 +161,7 @@ function Secret({
 }
 
 function Start({ act }: { act: Act }) {
+  const said = useT().service.failures;
   const t = useT().service.deploy;
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
@@ -157,73 +172,107 @@ function Start({ act }: { act: Act }) {
   const backup = deployableBackup(config);
   const witness = deployableWitness(config);
   const { local } = useProjectSync();
-  const { activeId } = useLibraryIndex();
+  const { activeId, projects } = useLibraryIndex();
+  /** Which deployment already plans these servers, when starting was refused for that. */
+  const [clash, setClash] = useState<string | null>(null);
+  // Names the servers and where that deployment can be ended: the service only says "overlap".
+  const clashOf = async (): Promise<string | null> => {
+    const mine = new Set(allNodes(config).map((n) => n.hostname));
+    if (backup?.named) mine.add(backup.hostname);
+    const list = await deployments().catch(() => []);
+    for (const d of list) {
+      if (d.projectId === activeId) continue;
+      const both = d.hosts.filter((h) => mine.has(h));
+      if (both.length === 0) continue;
+      const orphan = !projects.some((p) => p.id === d.projectId);
+      return said.overlapIn(both.join(', '), d.project, orphan);
+    }
+    return null;
+  };
   if (config.meta.running) return <Banner tone="warning" title={t.running} />;
   // A deployment belongs to a project the service keeps: its scripts are made from that copy.
   if (local.includes(activeId)) return <Banner tone="warning" title={t.start.notKept} />;
   return (
-    <FormSection id="deploy-start" title={t.start.title} description={t.start.text}>
-      <div>
-        <p className="text-sm font-medium">{t.start.servers}</p>
-        <ul className="mt-1 font-mono text-sm">
-          {allNodes(config).map((n) => (
-            <li key={n.index}>
-              {n.hostname} · {roleIp(plan, 'management', n) ?? t.start.noAddress}
-            </li>
-          ))}
-          {backup && (
-            <li>
-              {backup.named ? `${backup.hostname} · ` : ''}
-              {backup.address}{' '}
-              <span className="font-sans text-slate-600 dark:text-slate-400">
-                ({t.servers.backupServer})
-              </span>
-            </li>
-          )}
-          {witness && (
-            <li>
-              {witness.hostname} · {witness.address}{' '}
-              <span className="font-sans text-slate-600 dark:text-slate-400">
-                ({t.witness.label})
-              </span>
-            </li>
-          )}
-        </ul>
-      </div>
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setWorking(true);
-          void act(async () => {
-            await sent();
-            await startDeployment(projectNow(), passphrase);
-          }).finally(() => setWorking(false));
-        }}
-      >
-        <Secret
-          label={t.start.passphrase}
-          hint={t.start.passphraseHint}
-          value={passphrase}
-          onChange={setPassphrase}
-        />
-        <Secret label={t.start.repeat} value={repeat} onChange={setRepeat} />
-        {different && (
-          <p role="alert" className={bad}>
-            {t.start.different}
-          </p>
+    <>
+      <DeployGuide
+        steps={GUIDE_STEPS.filter((id) => id !== 'cluster' || allNodes(config).length > 1).map(
+          (id) => ({ id, state: id === 'start' ? 'now' : 'later' }),
         )}
+        action="start"
+        target={{ section: 'deploy-start' }}
+      />
+      <FormSection id="deploy-start" title={`1. ${t.start.title}`} description={t.start.text}>
         <div>
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={working || passphrase === '' || repeat !== passphrase}
-          >
-            {working ? t.start.working : t.start.button}
-          </Button>
+          <p className="text-sm font-medium">{t.start.servers}</p>
+          <ul className="mt-1 font-mono text-sm">
+            {allNodes(config).map((n) => (
+              <li key={n.index}>
+                {n.hostname} · {roleIp(plan, 'management', n) ?? t.start.noAddress}
+              </li>
+            ))}
+            {backup && (
+              <li>
+                {backup.named ? `${backup.hostname} · ` : ''}
+                {backup.address}{' '}
+                <span className="font-sans text-slate-600 dark:text-slate-400">
+                  ({t.servers.backupServer})
+                </span>
+              </li>
+            )}
+            {witness && (
+              <li>
+                {witness.hostname} · {witness.address}{' '}
+                <span className="font-sans text-slate-600 dark:text-slate-400">
+                  ({t.witness.label})
+                </span>
+              </li>
+            )}
+          </ul>
         </div>
-      </form>
-    </FormSection>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setWorking(true);
+            setClash(null);
+            void act(async () => {
+              await sent();
+              try {
+                await startDeployment(projectNow(), passphrase);
+              } catch (e) {
+                const said =
+                  e instanceof ServiceFailure && e.code === 'overlap' && (await clashOf());
+                if (!said) throw e;
+                setClash(said);
+              }
+            }).finally(() => setWorking(false));
+          }}
+        >
+          {clash && <Banner tone="error" title={clash} onDismiss={() => setClash(null)} />}
+          <Secret
+            label={t.start.passphrase}
+            hint={t.start.passphraseHint}
+            value={passphrase}
+            onChange={setPassphrase}
+          />
+          <Secret label={t.start.repeat} value={repeat} onChange={setRepeat} />
+          {different && (
+            <p role="alert" className={bad}>
+              {t.start.different}
+            </p>
+          )}
+          <div>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={working || passphrase === '' || repeat !== passphrase}
+            >
+              {working ? t.start.working : t.start.button}
+            </Button>
+          </div>
+        </form>
+      </FormSection>
+    </>
   );
 }
 
@@ -242,7 +291,41 @@ function Started({
   const { closed } = useT().service.failures;
   const pbs = useProject((s) => s.config.backup.solution.startsWith('pbs'));
   const problems = useDeployReads(state, act, true);
-  const progress = deployProgress(state);
+  const install = useInstallState();
+  const { checked } = install;
+  const machines = install.state?.machines ?? NO_MACHINES;
+  // What only the person knows, kept per deployment.
+  const [choices, setChoices] = useState(() => readChoices(state.createdAt));
+  const choose = (part: Partial<GuideChoices>) => {
+    const next = { ...choices, ...part };
+    setChoices(next);
+    keepChoices(state.createdAt, next);
+  };
+  const [dhcp, setDhcp] = useState(false);
+  const [iso, setIso] = useState(false);
+  const password = install.state?.password ?? false;
+  const path = installPath(choices.path, state, { password, machines });
+  const guide = deployGuide({
+    deployment: state,
+    path,
+    password,
+    machines,
+    network: dhcp || choices.ownDhcp,
+    iso,
+    now: checked,
+  });
+  // The installer pins the host key by itself: then the server below is ready to connect.
+  const news = machines.map((m) => `${m.id} ${m.reported?.at} ${m.firstBootAt}`).join();
+  const seen = useRef<string | null>(null);
+  useEffect(() => {
+    if (checked === 0) return;
+    if (seen.current !== null && seen.current !== news) void act(async () => undefined);
+    seen.current = news;
+  }, [news, checked, act]);
+  const usable = (index: number) => path === 'have' || guide.installed.has(index);
+  const progress = deployProgress(state).map((p, i) =>
+    usable(state.servers[i]!.index) ? p : { ...p, next: false },
+  );
   const reading = toRead(state);
   const anyNext = progress.some((p) => p.next);
   const block = useMemo(
@@ -267,18 +350,42 @@ function Started({
     [state.publicKey, backup],
   );
   const backupStage = backup && backupProgress(backup, state.runs);
-  const allDone =
-    progress.every((p) => p.stage === 'done') &&
-    (!backupStage || backupStage.stage === 'done') &&
-    (!state.witness || state.witness.prepared);
+  const { allDone, action, host } = guide;
+  const last = guide.steps.length;
+  const inInstall = guide.steps.find((s) => s.state === 'now')?.id === 'install';
+  const part = (INSTALL_PARTS as readonly string[]).includes(action) ? action : 'machines';
+  const target =
+    action === 'unlock'
+      ? { section: 'deploy-locked' }
+      : action === 'finish'
+        ? { section: 'deploy-finish' }
+        : action === 'path'
+          ? { section: 'deploy-auto' }
+          : inInstall
+            ? { section: 'deploy-auto', part }
+            : { section: 'deploy-servers', part: `host ${host}` };
+  const noneReady = path !== 'have' && guide.installed.size === 0;
   return (
     <>
+      <DeployGuide steps={guide.steps} action={action} host={host} target={target} />
       {!state.open && <Locked act={act} />}
-      <AutoInstallSection deployment={state} />
+      <AutoInstallSection
+        deployment={state}
+        guide={guide}
+        title={`2. ${t.guide.steps.install}`}
+        path={path}
+        onPath={(p) => choose({ path: p })}
+        install={install}
+        ownDhcp={choices.ownDhcp}
+        onOwnDhcp={(ownDhcp) => choose({ ownDhcp })}
+        onDhcp={setDhcp}
+        onIso={setIso}
+      />
       <FormSection
         id="deploy-servers"
-        title={t.servers.title}
+        title={`3–${last - 1}. ${t.servers.title}`}
         description={t.servers.text}
+        locked={noneReady ? t.guide.locked.servers : undefined}
         aside={
           state.open && (
             <Button variant="ghost" disabled={busy} onClick={() => void act(closeDeployment)}>
@@ -287,7 +394,7 @@ function Started({
           )
         }
       >
-        <details className="text-sm" open>
+        <details className="text-sm">
           <summary className="cursor-pointer font-medium">{t.order.title}</summary>
           <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5">
             {(state.cluster ? t.order.cluster : t.order.single).map((text) => (
@@ -297,8 +404,8 @@ function Started({
           {backup && <p className="mt-2">{t.order.backupStep}</p>}
           {state.witness && <p className="mt-2">{t.order.witnessStep}</p>}
           <p className="mt-2">{t.order.hint}</p>
-          {pbs && !backup && <p className="mt-2">{t.order.backup}</p>}
         </details>
+        {pbs && !backup && <p className="text-sm">{t.order.backup}</p>}
         {!state.open && <Banner tone="warning" title={closed} />}
         {state.servers.map((s, i) => (
           <ServerCard
@@ -307,6 +414,7 @@ function Started({
             first={i === 0}
             cluster={state.cluster}
             progress={progress[i]!}
+            installed={usable(s.index)}
             dim={anyNext && !progress[i]!.next}
             reading={reading.includes(s.index)}
             problems={problems[s.index] ?? []}
@@ -320,6 +428,7 @@ function Started({
             server={backup}
             first={false}
             backup
+            installed
             cluster=""
             progress={backupStage}
             dim={anyNext && !backupStage.next}
@@ -340,12 +449,6 @@ function Started({
             act={act}
           />
         )}
-        {allDone && <p className="text-sm font-medium">{t.order.allDone}</p>}
-        <div>
-          <Button variant={allDone ? 'primary' : undefined} onClick={onCheck}>
-            {t.order.check}
-          </Button>
-        </div>
         {/* Connecting runs this block with the root password; by hand only without one. */}
         <details id="deploy-allow" className="flex flex-col gap-3 text-sm">
           <summary className="cursor-pointer font-medium">{t.allow.title}</summary>
@@ -366,7 +469,20 @@ function Started({
           </div>
         </details>
       </FormSection>
-      <End act={act} state={state} />
+      <FormSection
+        id="deploy-finish"
+        title={`${last}. ${t.guide.steps.finish}`}
+        locked={allDone ? undefined : t.guide.locked.finish}
+      >
+        <p className="text-sm">{t.order.allDone}</p>
+        <div>
+          <Button variant="primary" onClick={onCheck}>
+            {t.order.check}
+          </Button>
+        </div>
+        <p className="text-sm">{t.guide.thenEnd}</p>
+      </FormSection>
+      <End act={act} state={state} ready={allDone} />
     </>
   );
 }
@@ -402,6 +518,7 @@ function ServerCard({
   backup = false,
   cluster,
   progress: p,
+  installed,
   dim,
   reading: toBeRead,
   problems,
@@ -416,6 +533,8 @@ function ServerCard({
   /** Name of the planned cluster; '' for a single server. */
   cluster: string;
   progress: ServerProgress;
+  /** It has Proxmox VE; before that there is nothing to connect to. */
+  installed: boolean;
   /** Another server's turn: shown faded, still usable. */
   dim: boolean;
   /** A script changed it, and the read that follows has not started yet. */
@@ -437,7 +556,7 @@ function ServerCard({
   const shown = runs.find((r) => r.step !== 'read');
   const read = runs.find((r) => r.step === 'read');
   const running = last !== undefined && !last.end;
-  const connected = letsIn(s, runs);
+  const connected = installed && letsIn(s, runs);
   // The button that started it spins until the read after it has finished too.
   const readRunning = running && last.step === 'read';
   const afterScript =
@@ -456,11 +575,13 @@ function ServerCard({
           : p.stage === 'backup'
             ? 'backup'
             : null;
-  const status = p.waits
-    ? p.waits.for === 'setup' || p.waits.for === 'members'
-      ? order.waits[p.waits.for]
-      : order.waits[p.waits.for](p.waits.host)
-    : order.next[p.stage === 'services' && !cluster ? 'storage' : p.stage];
+  const status = !installed
+    ? t.guide.notInstalled
+    : p.waits
+      ? p.waits.for === 'setup' || p.waits.for === 'members'
+        ? order.waits[p.waits.for]
+        : order.waits[p.waits.for](p.waits.host)
+      : order.next[p.stage === 'services' && !cluster ? 'storage' : p.stage];
   const start = async (id: DeployStep, apply = false) => {
     await sent();
     return runStep(s.index, id, projectNow(), locale, apply);
@@ -488,7 +609,8 @@ function ServerCard({
   /** The dry run, and next to it the real one once the dry run has worked. */
   const script = (id: 'setup' | 'cluster' | 'backup', label: string, applyLabel: string) => (
     <>
-      {step(id, label, p.next && !active && nextStep === id && !mayApply(runs, s.index, id))}
+      {!spins(id, true) &&
+        step(id, label, p.next && !active && nextStep === id && !mayApply(runs, s.index, id))}
       {(mayApply(runs, s.index, id) || spins(id, true)) && (
         <Button
           variant={last?.step === id ? 'primary' : undefined}
@@ -505,10 +627,34 @@ function ServerCard({
     </>
   );
   const names = t.servers.apply;
-  const services = p.stage === 'services' || p.stage === 'done';
+  // While the others still join, a script that is just being read back was the one that created.
+  const services = p.stage === 'done' || (p.stage === 'services' && p.next);
+  const clusterScript = () =>
+    script(
+      'cluster',
+      !cluster ? t.servers.storage : services ? t.servers.services : t.servers.create,
+      !cluster ? names.storage : services ? names.services : names.create,
+    );
+  const ORDER: DeployStage[] = backup
+    ? ['connect', 'backup']
+    : [
+        'connect',
+        'setup',
+        ...(cluster ? ([first ? 'create' : 'join'] as DeployStage[]) : []),
+        ...(first ? ['services' as const] : []),
+      ];
+  const at = !installed ? -1 : p.stage === 'done' ? ORDER.length : ORDER.indexOf(p.stage);
+  const track = [
+    ...(backup ? [] : [{ label: t.guide.track.installed, state: installed ? 'done' : 'now' }]),
+    ...ORDER.map((stage, i) => ({
+      label: t.guide.track[stage === 'services' && !cluster ? 'storage' : stage],
+      state: i < at ? 'done' : i === at ? 'now' : 'later',
+    })),
+  ] as { label: string; state: GuideState }[];
   return (
     <article
-      className={`flex flex-col gap-3 rounded-lg border p-4 transition-opacity ${p.next ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !running && !afterScript ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
+      data-guide={`host ${s.hostname}`}
+      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 rounded-lg border p-4 transition-opacity ${p.next ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !running && !afterScript ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
@@ -529,7 +675,7 @@ function ServerCard({
             {status}
           </p>
         </div>
-        {!connected && (
+        {installed && !connected && (
           <Button
             variant={p.next ? 'primary' : undefined}
             busy={scanning || (running && last.step === 'check')}
@@ -537,10 +683,11 @@ function ServerCard({
             icon={<Plug className="h-4 w-4" aria-hidden />}
             onClick={scan}
           >
-            {scanning ? reading.checking : s.fingerprint ? t.servers.again : t.servers.connect}
+            {scanning ? reading.checking : last ? t.servers.again : t.servers.connect}
           </Button>
         )}
       </div>
+      <Track steps={track} />
       <div aria-live="polite" className="flex flex-col gap-2 empty:hidden">
         {found && (
           <>
@@ -567,7 +714,8 @@ function ServerCard({
           </>
         )}
       </div>
-      {s.fingerprint && !connected && !running && found === null && (
+      {/* Only once it did not let the key in: the ISO brings the block with it. */}
+      {installed && last && s.fingerprint && !connected && !running && found === null && (
         <PasswordInstall
           open={open}
           onRun={async (password) => {
@@ -580,43 +728,22 @@ function ServerCard({
       )}
       {(connected || running) && (
         <div className="flex flex-wrap gap-2">
-          {connected && backup && (
-            <>
-              {step('check', t.servers.check)}
-              {script('backup', t.servers.backup, names.backup)}
-            </>
-          )}
-          {connected && !backup && (
-            <>
-              {step('check', t.servers.check)}
-              {script('setup', t.servers.setup, names.setup)}
-              {first &&
-                script(
-                  'cluster',
-                  !cluster ? t.servers.storage : services ? t.servers.services : t.servers.create,
-                  !cluster ? names.storage : services ? names.services : names.create,
-                )}
-              {!first && cluster && (
-                <Button
-                  variant={p.next ? 'primary' : undefined}
-                  busy={spins('join', true)}
-                  disabled={!open || running || p.stage !== 'join' || !p.next}
-                  onClick={() =>
-                    window.confirm(t.servers.confirmJoin(s.hostname, cluster)) &&
-                    void act(() => start('join', true))
-                  }
-                >
-                  {p.stage === 'done' ? t.servers.joined : t.servers.join}
-                </Button>
-              )}
-              <Button
-                busy={spins('read', false)}
-                disabled={!open || running}
-                onClick={() => void act(() => start('read'))}
-              >
-                {t.servers.read}
-              </Button>
-            </>
+          {/* Only what its turn is; what was done before is under “again”. */}
+          {connected && nextStep === 'backup' && script('backup', t.servers.backup, names.backup)}
+          {connected && nextStep === 'setup' && script('setup', t.servers.setup, names.setup)}
+          {connected && first && nextStep === 'cluster' && (p.next || active) && clusterScript()}
+          {connected && nextStep === 'join' && (p.next || spins('join', true)) && (
+            <Button
+              variant="primary"
+              busy={spins('join', true)}
+              disabled={!open || running}
+              onClick={() =>
+                window.confirm(t.servers.confirmJoin(s.hostname, cluster)) &&
+                void act(() => start('join', true))
+              }
+            >
+              {t.servers.join}
+            </Button>
           )}
           {running && (
             <Button
@@ -632,6 +759,19 @@ function ServerCard({
             </Button>
           )}
         </div>
+      )}
+      {connected && (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium">{t.guide.again}</summary>
+          <p className={`mt-1 ${muted}`}>{t.guide.againText}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {step('check', t.servers.check)}
+            {!backup && step('read', t.servers.read)}
+            {backup && p.stage === 'done' && script('backup', t.servers.backup, names.backup)}
+            {!backup && nextStep !== 'setup' && script('setup', t.servers.setup, names.setup)}
+            {first && p.stage === 'done' && clusterScript()}
+          </div>
+        </details>
       )}
       {running && last.question && (
         <Question
@@ -696,7 +836,8 @@ function WitnessCard({
   };
   return (
     <article
-      className={`flex flex-col gap-3 rounded-lg border p-4 ${next ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !w.prepared ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
+      data-guide={`host ${w.hostname || w.address}`}
+      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 rounded-lg border p-4 ${next ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !w.prepared ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
@@ -1029,7 +1170,7 @@ function Run({ run }: { run: DeployRun }) {
   );
 }
 
-function End({ act, state }: { act: Act; state: Deployment }) {
+function End({ act, state, ready }: { act: Act; state: Deployment; ready: boolean }) {
   const t = useT().service.deploy.end;
   const { open } = state;
   const [left, setLeft] = useState<string[]>([]);
@@ -1043,7 +1184,7 @@ function End({ act, state }: { act: Act; state: Deployment }) {
   const end = (force: boolean) =>
     window.confirm(confirm) && void act(async () => setLeft(await endDeployment(force)));
   return (
-    <FormSection id="deploy-end" title={t.title} description={t.text}>
+    <FormSection id="deploy-end" title={t.title} description={t.text} startsFolded={!ready}>
       {running.length > 0 && <p className="text-sm">{t.running(running.join(', '))}</p>}
       {(left.length > 0 || !open) && (
         <div role="status">

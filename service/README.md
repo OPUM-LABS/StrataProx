@@ -129,6 +129,10 @@ projects with an open deployment and lists those whose project is gone, to end t
 7. “End the deployment” removes the key from the servers and deletes it. It can always be ended,
    also while a script is still marked as running on a server that is gone.
 
+“Step by step” at the top of the page shows which of these steps are done and the one thing to do
+now, with a button that goes there. What cannot be done yet is locked and says why; each server
+offers only its current step, and earlier ones under “Check or repeat a step”.
+
 ### Installing Proxmox VE by itself
 
 For servers that have no Proxmox VE yet, “Install Proxmox VE by itself” comes before step 2:
@@ -146,13 +150,18 @@ For servers that have no Proxmox VE yet, “Install Proxmox VE by itself” come
    If the port the machines boot from carries the install network tagged, give its VLAN; the
    installer then asks in it (needs a Proxmox VE ISO 9.3 or newer). The network settings of each
    server are not in the ISO but in its answer.
-3. Boot a machine from it in a network with DHCP (or with StrataProx's own, see below). It asks the service and is only listed, with its
-   serial number and ports; it gets no answer and installs nothing.
-4. Assign it to a planned server: its management port and a pattern for its boot disks (serial
-   number or model). Then restart it from the ISO within 2 hours. It gets its answer once and
-   installs with the final name and address.
+3. Boot a machine from it in a network with DHCP (or with StrataProx's own, see below). It asks the
+   service and is only listed, with its serial number and ports; it gets no answer and installs
+   nothing.
+4. Assign it to a planned server: its management port and its boot disks, by device name (`sda sdb`)
+   or by a pattern for their serial number or model. Then restart it from the ISO within 2 hours. It
+   gets its answer once and installs with the final name and address. If the 2 hours run out before
+   it asked, nothing is broken: take it back and assign it again. After it got its answer they no
+   longer matter.
 5. At the end it reports its SSH host key, which the service pins for that server, and at its first
    boot it fetches the block of step 2 and runs it. Go on with step 3 for it.
+6. To install a server once more, click “Install again” on its machine and go on from step 4. When it
+   reports its new host key, StrataProx forgets what was done on that server before.
 
 - **DHCP for the installer (optional, off by default):** if the install network has no DHCP
   server, StrataProx can be one. On the page, choose the network card in the install network (a

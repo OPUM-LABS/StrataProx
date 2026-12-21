@@ -175,6 +175,7 @@ describe('plan for existing servers', () => {
     const config = prepared(sample('ceph-3-node'));
     const p = buildDeploymentPlan(config, planNetwork(config), 'en', {}, true);
     expect(ids(p.prepare)).not.toContain('install.machine');
+    expect(p.perNode.flat().map((x) => x.id)).not.toContain('install.nodes');
     expect(ids(p.prepare)).not.toContain('install.answers');
     const iso = p.prepare.find((x) => x.id === 'install.iso')!;
     expect(iso.title).toBe('Build the installer ISO in the app');

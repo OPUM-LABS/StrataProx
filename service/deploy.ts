@@ -103,6 +103,8 @@ interface Stored extends Omit<Deployment, 'open' | 'servers' | 'backup' | 'witne
   version: 1;
   sealed: Sealed;
   runs: StoredRun[];
+  /** The highest number of a run that was forgotten. */
+  lastRun?: number;
   servers: StoredServer[];
   /** Missing in deployments from before the backup server came into them. */
   backup?: StoredServer | null;
@@ -437,9 +439,20 @@ export class ProjectDeployment {
   connect(index: number, hostKey: string) {
     const server = this.server(index);
     if (!isHostKey(hostKey)) throw new ServiceError('input');
+    // Another key: the server was installed anew, so nothing done on it before counts any more.
+    if (server.hostKey && server.hostKey !== hostKey) this.forgetRuns(index);
     server.hostKey = hostKey;
     this.save();
     this.log(`Deployment: ${server.hostname} connected`);
+  }
+
+  private forgetRuns(index: number) {
+    const stored = this.current;
+    this.running.get(index)?.abort();
+    // Numbers are never used twice: the page keeps the output it has by them.
+    stored.lastRun = Math.max(stored.lastRun ?? 0, stored.runs[0]?.n ?? 0);
+    for (const r of stored.runs) if (r.server === index) rmSync(this.logFile(r.n), { force: true });
+    stored.runs = stored.runs.filter((r) => r.server !== index);
   }
 
   /**
@@ -610,7 +623,7 @@ export class ProjectDeployment {
     }
 
     const run: StoredRun = {
-      n: (stored.runs[0]?.n ?? 0) + 1,
+      n: Math.max(stored.lastRun ?? 0, stored.runs[0]?.n ?? 0) + 1,
       server: index,
       step: known,
       apply,

@@ -27,6 +27,9 @@ export const output: Translation<typeof en> = {
       cluster: 'Der Cluster entsteht aus der App',
       clusterText:
         'Unter „Pro Server“ richtet StrataProx die Server ein, erstellt den Cluster, lässt die anderen Server beitreten und richtet den Speicher ein. Nur die Schritte unten bleiben von Hand.',
+      byHand: 'Checkliste pro Server',
+      byHandText:
+        'Nicht Teil der Schritte oben: was StrataProx dir nicht abnehmen kann, zum Abhaken von Hand, und was der Vergleich mit dem Plan abhakt.',
       toServers: 'Zu den Servern',
       stage: {
         title: 'Server einrichten',

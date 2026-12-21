@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import { deployGuide, installPath, type GuideInput } from '../src/lib/deployGuide.ts';
+import type { Deployment, DeployRun, InstallMachine } from '../src/lib/serviceTypes.ts';
+
+const NOW = Date.UTC(2027, 0, 4, 12);
+const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
+
+/** Runs in the order they happened; the service lists the newest first. */
+const runs = (...list: (Partial<DeployRun> & Pick<DeployRun, 'server' | 'step'>)[]): DeployRun[] =>
+  list
+    .map((r, i) => ({
+      n: i + 1,
+      at: ago(30),
+      end: ago(29),
+      result: 'ok' as const,
+      refused: null,
+      detail: '',
+      ...r,
+    }))
+    .reverse();
+
+const deployment = (fingerprints: boolean[], list: DeployRun[] = []): Deployment => ({
+  project: 'Test',
+  cluster: fingerprints.length > 1 ? 'test' : '',
+  createdAt: ago(300),
+  publicKey: '',
+  open: true,
+  servers: fingerprints.map((f, i) => ({
+    index: i + 1,
+    hostname: `node${i + 1}`,
+    address: `192.0.2.${i + 1}`,
+    fingerprint: f ? 'SHA256:x' : null,
+  })),
+  runs: list,
+});
+
+const machine = (server: number | null, more: Partial<InstallMachine> = {}): InstallMachine =>
+  ({
+    id: `m${server}`,
+    firstSeen: ago(60),
+    lastSeen: ago(60),
+    serial: '',
+    vendor: '',
+    model: '',
+    nics: [],
+    assigned: server && {
+      server,
+      managementMac: '',
+      bootDisks: { property: 'list', pattern: 'sda' },
+      at: ago(5),
+    },
+    answeredAt: null,
+    reported: null,
+    firstBootAt: null,
+    ...more,
+  }) as InstallMachine;
+const installed = {
+  answeredAt: ago(20),
+  reported: { at: ago(10), fqdn: '', bootDisks: [] },
+  firstBootAt: ago(8),
+};
+
+const guide = (i: Partial<GuideInput> & Pick<GuideInput, 'deployment'>) =>
+  deployGuide({
+    path: 'iso',
+    password: true,
+    machines: [],
+    network: true,
+    iso: true,
+    now: NOW,
+    ...i,
+  });
+const nowAt = (g: ReturnType<typeof guide>) => [
+  g.steps.find((s) => s.state === 'now')!.id,
+  g.action,
+  g.host,
+];
+
+describe('the guide through a deployment', () => {
+  const two = deployment([false, false]);
+
+  it('asks first how the servers get Proxmox VE, unless it shows already', () => {
+    expect(nowAt(guide({ deployment: two, path: null }))).toEqual(['install', 'path', '']);
+    const none = { password: false, machines: [] };
+    expect(installPath(null, two, none)).toBeNull();
+    expect(installPath(null, two, { ...none, password: true })).toBe('iso');
+    expect(installPath(null, deployment([true, false]), none)).toBe('have');
+    expect(installPath('iso', deployment([true, false]), none)).toBe('iso');
+  });
+
+  it('opens the parts of the installation one after the other', () => {
+    const at = (i: Partial<GuideInput>) => guide({ deployment: two, ...i });
+    const none = at({ password: false, network: false, iso: false });
+    expect(none.parts).toEqual({
+      password: 'now',
+      network: 'later',
+      iso: 'later',
+      machines: 'later',
+    });
+    expect(at({ network: false, iso: false }).action).toBe('network');
+    expect(at({ iso: false }).action).toBe('iso');
+    expect(at({}).action).toBe('machines');
+    // The DHCP server stopped with StrataProx: without it the next machine gets no address.
+    expect(at({ network: false }).action).toBe('network');
+  });
+
+  it('follows a machine from its question to its first start', () => {
+    const at = (m: InstallMachine) => nowAt(guide({ deployment: two, machines: [m] })).slice(1);
+    expect(at(machine(null))).toEqual(['assign', '']);
+    expect(at(machine(1))).toEqual(['restart', 'node1']);
+    const late = machine(1);
+    late.assigned!.at = ago(121);
+    expect(at(late)).toEqual(['expired', 'node1']);
+    // With its answer the time no longer matters.
+    expect(at({ ...late, answeredAt: ago(1) })).toEqual(['installing', 'node1']);
+    expect(at(machine(1, { ...installed, firstBootAt: null }))).toEqual(['firstBoot', 'node1']);
+    expect(at(machine(1, installed))).toEqual(['machines', '']);
+  });
+
+  it('goes from connecting to the storage, for a cluster', () => {
+    const both = [machine(1, installed), machine(2, installed)];
+    const at = (...list: Parameters<typeof runs>) =>
+      nowAt(guide({ deployment: deployment([true, true], runs(...list)), machines: both }));
+    const checks = [
+      { server: 1, step: 'check' as const },
+      { server: 2, step: 'check' as const },
+    ];
+    const setups = [
+      { server: 1, step: 'setup' as const, apply: true },
+      { server: 2, step: 'setup' as const, apply: true },
+    ];
+    const create = { server: 1, step: 'cluster' as const, apply: true };
+    const join = { server: 2, step: 'join' as const, apply: true };
+    expect(at()).toEqual(['connect', 'connect', 'node1']);
+    expect(at(checks[0]!)).toEqual(['connect', 'connect', 'node2']);
+    expect(at(...checks)).toEqual(['setup', 'setup', 'node1']);
+    expect(at(...checks, setups[0]!)).toEqual(['setup', 'setup', 'node2']);
+    expect(at(...checks, { ...setups[0]!, end: null, result: null })).toEqual([
+      'setup',
+      'running',
+      'node1',
+    ]);
+    expect(at(...checks, ...setups)).toEqual(['cluster', 'create', 'node1']);
+    expect(at(...checks, ...setups, create)).toEqual(['cluster', 'join', 'node2']);
+    expect(at(...checks, ...setups, create, join)).toEqual(['storage', 'services', 'node1']);
+    expect(at(...checks, ...setups, create, join, create)).toEqual(['finish', 'finish', '']);
+  });
+
+  it('has no cluster step for one server, and leaves the ISO out when it is installed', () => {
+    const g = guide({ deployment: deployment([false]), path: 'have', password: false });
+    expect(g.steps.map((s) => s.id)).not.toContain('cluster');
+    expect(nowAt(g)).toEqual(['connect', 'connect', 'node1']);
+    expect(nowAt(guide({ deployment: { ...two, open: false } }))[1]).toBe('unlock');
+  });
+
+  it('goes back when a server is installed again', () => {
+    const d = deployment([true], runs({ server: 1, step: 'check' }));
+    expect(guide({ deployment: d, machines: [machine(1, installed)] }).action).toBe('setup');
+    const g = guide({ deployment: d, machines: [machine(1)] });
+    expect([g.action, g.host, g.installed.size]).toEqual(['restart', 'node1', 0]);
+  });
+});

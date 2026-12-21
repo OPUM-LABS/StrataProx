@@ -1,0 +1,51 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useT } from '../../i18n/index.ts';
+import { autoInstall, ServiceFailure } from '../../lib/serviceApi.ts';
+import type { InstallState } from '../../lib/serviceTypes.ts';
+
+const POLL_MS = 5000;
+
+/** The installer's side of a deployment: its password and the machines that asked. */
+export interface Install {
+  state: InstallState | null;
+  /** When it was fetched, to tell an assignment that ran out. */
+  checked: number;
+  error: string | null;
+  dismiss: () => void;
+  act: (work: () => Promise<unknown>) => Promise<void>;
+}
+
+export function useInstallState(): Install {
+  const failures = useT().service.failures;
+  const [state, setState] = useState<InstallState | null>(null);
+  const [checked, setChecked] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const fail = useCallback(
+    (e: unknown) => setError(failures[e instanceof ServiceFailure ? e.code : 'offline']),
+    [failures],
+  );
+  const refresh = useCallback(async () => {
+    const s = await autoInstall();
+    setState(s);
+    setChecked(Date.now());
+  }, []);
+  useEffect(() => {
+    const look = () => void refresh().catch(fail);
+    look();
+    const timer = window.setInterval(look, POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [refresh, fail]);
+  const act = useCallback(
+    async (work: () => Promise<unknown>) => {
+      setError(null);
+      try {
+        await work();
+        await refresh();
+      } catch (e) {
+        fail(e);
+      }
+    },
+    [refresh, fail],
+  );
+  return { state, checked, error, dismiss: () => setError(null), act };
+}

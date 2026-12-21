@@ -231,7 +231,15 @@ export class AutoInstall {
     const s = this.stored;
     const machine = s.machines.find((m) => m.id === id);
     if (!machine) throw new ServiceError('notFound');
-    if (machine.assigned) Object.assign(machine, { assigned: null, project: undefined });
+    // Also an installed one, to install it again: nothing of the last time counts any more.
+    if (machine.assigned)
+      Object.assign(machine, {
+        assigned: null,
+        project: undefined,
+        answeredAt: null,
+        reported: null,
+        firstBootAt: null,
+      });
     else s.machines = s.machines.filter((m) => m !== machine);
     this.save();
   }

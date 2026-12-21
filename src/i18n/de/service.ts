@@ -130,6 +130,10 @@ export const service: Translation<typeof en> = {
     oldIso: 'Ein VLAN für das Installationsprogramm braucht ein Proxmox-VE-ISO 9.3 oder neuer.',
     overlap:
       'Die Bereitstellung eines anderen Projekts plant einen Server mit demselben Namen oder derselben Adresse. Beende jene zuerst, oder ändere hier Namen und Adressen.',
+    overlapIn: (servers, name, orphan) =>
+      orphan
+        ? `${servers} sind in der Bereitstellung „${name}“ geplant, die zu keinem Projekt mehr gehört. Beende sie unter Projekte → „Bereitstellungen ohne Projekt“; ohne ihre Passphrase wähl dort „Beenden, ohne den Schlüssel zu entfernen“. Oder ändere hier Namen und Adressen.`
+        : `${servers} sind in der Bereitstellung des Projekts „${name}“ geplant. Öffne dieses Projekt und beende dort seine Bereitstellung, oder ändere hier Namen und Adressen.`,
     noDhcp:
       'dnsmasq ist nicht installiert. Führ install.sh --deploy nochmals aus; mit Docker gibt es kein DHCP.',
     dhcpTaken:
@@ -165,7 +169,162 @@ export const service: Translation<typeof en> = {
       button: 'Entsperren',
     },
     lock: 'Schlüssel sperren',
+    guide: {
+      title: 'Schritt für Schritt',
+      steps: {
+        start: 'Starten',
+        install: 'Proxmox VE installieren',
+        connect: 'Verbinden',
+        setup: 'Server einrichten',
+        cluster: 'Cluster bilden',
+        storage: 'Speicher und Dienste',
+        finish: 'Vergleichen und abschliessen',
+      },
+      states: { done: 'erledigt', now: 'jetzt', later: 'später' },
+      count: (done, total) => `${done} von ${total}`,
+      now: (what) => `Jetzt: ${what}`,
+      go: 'Dorthin',
+      how: 'So funktioniert die Installation vom ISO',
+      actions: {
+        start: {
+          title: () => 'die Bereitstellung starten',
+          text: 'Wähle unten eine Passphrase. Sie schützt den Schlüssel, den StrataProx auf deinen Servern nutzt.',
+        },
+        unlock: {
+          title: () => 'den Schlüssel entsperren',
+          text: 'StrataProx wurde neu gestartet oder der Schlüssel gesperrt. Gib die Passphrase dieser Bereitstellung ein; was schon erledigt ist, bleibt.',
+        },
+        path: {
+          title: () => 'angeben, ob die Server Proxmox VE haben',
+          text: 'Neue Maschinen können es von einem ISO installieren, das StrataProx erstellt. Ist es schon installiert, geht es direkt mit dem Verbinden weiter.',
+        },
+        password: {
+          title: () => 'das Root-Passwort festlegen',
+          text: 'Jeder Server, der vom ISO installiert wird, bekommt es.',
+        },
+        network: {
+          title: () => 'dem Installationsprogramm eine Adresse geben',
+          text: 'Eine Maschine, die vom ISO startet, braucht einen DHCP-Server. Starte den von StrataProx, oder kreuze an, dass das Netz einen hat.',
+        },
+        iso: {
+          title: () => 'das Installations-ISO erstellen',
+          text: 'Ein ISO für alle Server dieser Bereitstellung.',
+        },
+        machines: {
+          title: () => 'die nächste Maschine vom ISO starten',
+          text: 'Sie erscheint innert einer Minute in der Liste. Dass sie dort mit einem Fehler anhält, ist normal: Sie wartet, bis du sie zuweist. Server, die schon installiert sind, können unten derweil weitermachen.',
+        },
+        assign: {
+          title: () => 'die Maschine zuweisen, die gefragt hat',
+          text: 'Wähle, welcher geplante Server sie wird, ihren Verwaltungsport und ihre Boot-Disks.',
+        },
+        expired: {
+          title: (host) => `${host} neu zuweisen`,
+          text: 'Die Zeit ist abgelaufen, bevor die Maschine gefragt hat. Nichts ist kaputt: Nimm sie zurück, weise sie neu zu und starte sie nochmals vom ISO.',
+        },
+        restart: {
+          title: (host) => `die Maschine für ${host} neu vom ISO starten`,
+          text: 'Sie bekommt jetzt ihre Antwort und installiert sich selbst.',
+        },
+        installing: {
+          title: (host) => `warten, ${host} installiert sich`,
+          text: 'Er meldet sich hier, wenn er fertig ist. Lass ihn dann von seiner Disk starten, nicht vom ISO.',
+        },
+        firstBoot: {
+          title: (host) => `auf den ersten Start von ${host} warten`,
+          text: 'Entferne das ISO, falls die Maschine wieder davon startet. Passiert zehn Minuten lang nichts, verbinde den Server unten von Hand.',
+        },
+        connect: {
+          title: (host) => `${host} verbinden`,
+          text: 'StrataProx prüft, ob der Server es hereinlässt und noch leer ist.',
+        },
+        setup: {
+          title: (host) => `${host} einrichten`,
+          text: 'Zuerst der Probelauf, der nichts ändert, dann das Skript selbst. Nach einem Neustart nochmals, bis nichts mehr zu ändern ist.',
+        },
+        create: {
+          title: (host) => `den Cluster auf ${host} erstellen`,
+          text: 'Zuerst der Probelauf, dann das Skript.',
+        },
+        join: {
+          title: (host) => `${host} dem Cluster beitreten lassen`,
+          text: 'Die Server treten nacheinander bei.',
+        },
+        backup: {
+          title: (host) => `den Backup-Server ${host} einrichten`,
+          text: 'Der Speicher-Schritt braucht ihn.',
+        },
+        witness: {
+          title: (host) => `den QDevice-Witness ${host} vorbereiten`,
+          text: 'Der Speicher-Schritt braucht ihn.',
+        },
+        services: {
+          title: (host) => `Speicher und Dienste auf ${host} einrichten`,
+          text: 'Zuerst der Probelauf, dann das Skript. Es fragt, bevor es Disks löscht.',
+        },
+        running: {
+          title: (host) => `warten, auf ${host} läuft ein Skript`,
+          text: 'Hat es eine Frage, stellt es sie im Kasten dieses Servers.',
+        },
+        finish: {
+          title: () => 'das Ergebnis mit dem Plan vergleichen',
+          text: 'Jeder Server ist fertig. Beende nach dem Vergleich die Bereitstellung: Das entfernt ihren Schlüssel von den Servern.',
+        },
+      },
+      path: {
+        label: 'Haben die Server schon Proxmox VE?',
+        iso: 'Nein, installieren',
+        isoText: 'StrataProx erstellt ein ISO; die Maschinen installieren sich davon selbst.',
+        have: 'Ja, es ist installiert',
+        haveText: 'Weiter mit dem Verbinden.',
+      },
+      parts: {
+        password: 'Root-Passwort',
+        network: 'Adresse für das Installationsprogramm (DHCP)',
+        iso: 'Das ISO erstellen',
+        machines: 'Die Maschinen starten und zuweisen',
+      },
+      partLocked: {
+        network: 'Nach dem Root-Passwort.',
+        iso: 'Nach der Adresse für das Installationsprogramm.',
+        machines: 'Sobald das ISO erstellt ist.',
+      },
+      ownDhcp: 'Das Installationsnetz hat schon einen DHCP-Server.',
+      machineSteps: [
+        'Schreib das ISO auf einen USB-Stick oder häng es an die VM, und starte die Maschine davon.',
+        'Sie erscheint unten und hält mit einer Meldung an. Das ist normal.',
+        'Weise sie unten einem geplanten Server zu.',
+        'Starte sie neu vom ISO. Sie installiert sich selbst und startet neu.',
+        'Entferne das ISO, damit sie von ihrer Disk startet.',
+      ],
+      locked: {
+        servers: 'Öffnet sich, sobald der erste Server Proxmox VE hat.',
+        finish: 'Öffnet sich, sobald jeder Server eingerichtet ist.',
+      },
+      notInstalled: 'Wartet, bis Proxmox VE installiert ist (Schritt 2)',
+      track: {
+        installed: 'Proxmox VE',
+        connect: 'Verbunden',
+        setup: 'Eingerichtet',
+        create: 'Cluster erstellt',
+        join: 'Im Cluster',
+        services: 'Speicher und Dienste',
+        storage: 'Speicher',
+        backup: 'Eingerichtet',
+        done: 'Fertig',
+      },
+      again: 'Einen Schritt prüfen oder wiederholen',
+      againText: 'Nur nötig, wenn am Server etwas geändert wurde oder etwas schiefging.',
+      thenEnd:
+        'Passt es, beende unten die Bereitstellung. Das entfernt den Schlüssel von den Servern.',
+    },
     auto: {
+      track: ['Gefragt', 'Zugewiesen', 'Antwort erhalten', 'Installiert', 'Erster Start'],
+      timer:
+        'Läuft die Zeit ab, geht nichts kaputt: Die Maschine bekommt nur keine Antwort, weise sie dann neu zu. Hat sie ihre Antwort, spielt die Zeit keine Rolle mehr.',
+      installAgain: 'Neu installieren',
+      againConfirm: (host) =>
+        `${host} neu installieren? Die Maschine ist dann wieder als neu aufgeführt; weise sie zu und starte sie vom ISO. Ihre Boot-Disks werden dabei gelöscht.`,
       title: 'Proxmox VE selbst installieren lassen (optional)',
       text: 'Für Server ohne Proxmox VE: Ein ISO für alle fragt StrataProx nach seiner Antwort. Eine Maschine, die davon startet, wird hier nur aufgelistet, bis du sie einem geplanten Server zuweist; dann startest du sie neu, und sie installiert sich mit dem endgültigen Namen und der Adresse. Am Ende meldet sie ihren SSH-Hostschlüssel und lässt beim ersten Start den Bereitstellungsschlüssel herein, den Block von Hand braucht es für sie also nicht.',
       needs:
@@ -271,11 +430,18 @@ export const service: Translation<typeof en> = {
       port: 'Verwaltungsport',
       disks: 'Boot-Disks',
       disksHint: {
-        list: 'Die Namen, die das Installationsprogramm den Disks gibt, mit Leerzeichen getrennt: sda, sdb … für SATA und SAS, nvme0n1 … für NVMe, sda für die meisten VMs. Am einfachsten bei einer Maschine mit nur einer Art Disks; bei mehreren Arten kann die Reihenfolge wechseln, wähl dort nach Modell.',
+        list: 'Die Namen, die das Installationsprogramm den Disks gibt, mit Leerzeichen getrennt: sda, sdb … für SATA und SAS, nvme0n1 … für NVMe. Am einfachsten bei einer Maschine mit nur einer Art Disks; bei mehreren Arten kann die Reihenfolge wechseln, wähl dort nach Modell.',
         ID_MODEL:
-          'Ein Muster des Modells, mit * als Platzhalter, wie es die Liste des Herstellers oder das BIOS zeigt: *BOSS* für ein Boot-Modul von Dell, QEMU_HARDDISK für eine VM von Proxmox. Jede Disk dieses Modells wird genommen.',
+          'Ein Muster des Modells, mit * als Platzhalter, wie es die Liste des Herstellers oder das BIOS zeigt: *BOSS* für ein Boot-Modul von Dell. Jede Disk dieses Modells wird genommen.',
         ID_SERIAL:
-          'Ein Muster der Seriennummer, mit * als Platzhalter, wie sie das BIOS oder die Etikette zeigt. Die meisten VMs haben keine.',
+          'Ein Muster der Seriennummer, mit * als Platzhalter, wie sie das BIOS oder die Etikette zeigt.',
+      },
+      disksHintVm: {
+        list: 'Das ist eine VM: Ihre Disks heissen sda, sdb … an SCSI oder SATA und vda, vdb … an VirtIO Block. Die Hardware-Seite der VM zeigt, was sie hat.',
+        ID_MODEL:
+          'Ein Muster des Modells, mit * als Platzhalter. Alle Disks dieser VM haben dasselbe Modell, also werden alle genommen, auch die für Daten oder Ceph. Gerätenamen sind hier sicherer.',
+        ID_SERIAL:
+          'Ein Muster der Seriennummer, mit * als Platzhalter. Bei Proxmox VE endet die einer SCSI-Disk mit ihrem Anschluss: *drive-scsi0 ist die Disk scsi0.',
       },
       disksMirror: 'Der Plan hat einen ZFS-Spiegel: Gib zwei Disks an.',
       disksErased:
@@ -283,7 +449,7 @@ export const service: Translation<typeof en> = {
       byName: 'Gerätenamen',
       bySerial: 'Seriennummer',
       byModel: 'Modell',
-      examples: 'Zum Beispiel:',
+      examples: 'Beispiele, nicht von dieser Maschine gelesen:',
       assign: 'Zuweisen',
       release: 'Zurücknehmen',
       forget: 'Vergessen',

@@ -1,5 +1,5 @@
 import { ServerMark } from './ServerMark.tsx';
-import { ChevronDown, Info } from 'lucide-react';
+import { ChevronDown, Info, Lock } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import {
@@ -33,6 +33,8 @@ interface FormSectionProps {
   done?: boolean;
   /** Folded until opened. */
   startsFolded?: boolean;
+  /** Its turn has not come: closed, with this reason, and it cannot be opened yet. */
+  locked?: string;
 }
 
 /**
@@ -53,13 +55,14 @@ export function FormSection({
   level = 2,
   done = false,
   startsFolded = done,
+  locked,
 }: FormSectionProps) {
   const t = useT();
   const root = useRef<HTMLElement>(null);
   const bodyId = useId();
   const sections = useSections();
   const { marks } = sections;
-  const open = !isFolded(sections, id, startsFolded);
+  const open = !locked && !isFolded(sections, id, startsFolded);
   const Heading = `h${level}` as const;
   useEffect(
     () => registerSection(id, title, root.current!, startsFolded),
@@ -82,17 +85,27 @@ export function FormSection({
             type="button"
             aria-expanded={open}
             aria-controls={bodyId}
-            onClick={toggle}
-            className="flex w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-accent-500"
+            aria-disabled={locked ? true : undefined}
+            onClick={locked ? undefined : toggle}
+            className="flex w-full cursor-pointer aria-disabled:cursor-not-allowed items-center gap-2 rounded-sm px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-accent-500"
           >
-            <ChevronDown
-              aria-hidden
-              className={`h-4 w-4 shrink-0 transition-transform ${open ? '' : '-rotate-90'}`}
-            />
+            {locked ? (
+              <Lock aria-hidden className="h-4 w-4 shrink-0 text-slate-600 dark:text-slate-400" />
+            ) : (
+              <ChevronDown
+                aria-hidden
+                className={`h-4 w-4 shrink-0 transition-transform ${open ? '' : '-rotate-90'}`}
+              />
+            )}
             <span
               className={`min-w-0 break-words ${done ? 'font-medium text-slate-600 line-through dark:text-slate-400' : ''}`}
             >
               {title}
+              {locked && (
+                <span className="block text-xs font-normal text-slate-600 dark:text-slate-400">
+                  {locked}
+                </span>
+              )}
             </span>
             {!open && marks[id] && <FindingDot mark={marks[id]} />}
           </button>

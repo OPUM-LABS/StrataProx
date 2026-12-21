@@ -127,6 +127,10 @@ export const service = {
     oldIso: 'A VLAN for the installer needs a Proxmox VE ISO 9.3 or newer.',
     overlap:
       'Another project’s deployment plans a server with the same name or address. End that one first, or change the names and addresses here.',
+    overlapIn: (servers: string, name: string, orphan: boolean) =>
+      orphan
+        ? `${servers} are planned in the deployment “${name}”, which belongs to no project any more. End it under Projects → “Deployments without a project”; without its passphrase, choose “End without removing the key” there. Or change the names and addresses here.`
+        : `${servers} are planned in the deployment of the project “${name}”. Open that project and end its deployment there, or change the names and addresses here.`,
     noDhcp:
       'dnsmasq is not installed. Run install.sh --deploy again; with Docker, DHCP is not available.',
     dhcpTaken:
@@ -160,7 +164,161 @@ export const service = {
       button: 'Unlock',
     },
     lock: 'Lock the key',
+    guide: {
+      title: 'Step by step',
+      steps: {
+        start: 'Start',
+        install: 'Install Proxmox VE',
+        connect: 'Connect',
+        setup: 'Set up servers',
+        cluster: 'Build the cluster',
+        storage: 'Storage and services',
+        finish: 'Compare and finish',
+      },
+      states: { done: 'done', now: 'now', later: 'later' },
+      count: (done: number, total: number) => `${done} of ${total}`,
+      now: (what: string) => `Now: ${what}`,
+      go: 'Go there',
+      how: 'How installing from the ISO works',
+      actions: {
+        start: {
+          title: () => 'start the deployment',
+          text: 'Choose a passphrase below. It protects the key StrataProx uses on your servers.',
+        },
+        unlock: {
+          title: () => 'unlock the key',
+          text: 'StrataProx was restarted or the key was locked. Enter the passphrase of this deployment; nothing done so far is lost.',
+        },
+        path: {
+          title: () => 'say whether the servers have Proxmox VE',
+          text: 'New machines can install it from an ISO that StrataProx builds. If it is installed already, you go straight on to connecting.',
+        },
+        password: {
+          title: () => 'set the root password',
+          text: 'Every server installed from the ISO gets it.',
+        },
+        network: {
+          title: () => 'give the installer an address',
+          text: 'A machine that boots the ISO needs a DHCP server. Start the one of StrataProx, or tick that the network has one.',
+        },
+        iso: {
+          title: () => 'build the installer ISO',
+          text: 'One ISO for all servers of this deployment.',
+        },
+        machines: {
+          title: () => 'boot the next machine from the ISO',
+          text: 'It shows up in the list within a minute. That it stops there with an error is expected: it waits for you to assign it. Servers that are installed already can go on below meanwhile.',
+        },
+        assign: {
+          title: () => 'assign the machine that asked',
+          text: 'Choose which planned server it becomes, its management port and its boot disks.',
+        },
+        expired: {
+          title: (host: string) => `assign ${host} again`,
+          text: 'The time ran out before the machine asked. Nothing is broken: take it back, assign it again and restart it from the ISO.',
+        },
+        restart: {
+          title: (host: string) => `restart the machine for ${host} from the ISO`,
+          text: 'It gets its answer now and installs by itself.',
+        },
+        installing: {
+          title: (host: string) => `wait, ${host} is installing`,
+          text: 'It reports here when it is done. Then let it start from its disk, not from the ISO.',
+        },
+        firstBoot: {
+          title: (host: string) => `wait for the first start of ${host}`,
+          text: 'Remove the ISO if the machine starts from it again. If nothing happens for ten minutes, connect the server below by hand.',
+        },
+        connect: {
+          title: (host: string) => `connect ${host}`,
+          text: 'StrataProx checks that the server lets it in and is still empty.',
+        },
+        setup: {
+          title: (host: string) => `set up ${host}`,
+          text: 'First the dry run, which changes nothing, then the script itself. After a restart once more, until nothing is left to change.',
+        },
+        create: {
+          title: (host: string) => `create the cluster on ${host}`,
+          text: 'First the dry run, then the script.',
+        },
+        join: {
+          title: (host: string) => `let ${host} join the cluster`,
+          text: 'The servers join one after the other.',
+        },
+        backup: {
+          title: (host: string) => `set up the backup server ${host}`,
+          text: 'The storage step needs it.',
+        },
+        witness: {
+          title: (host: string) => `prepare the QDevice witness ${host}`,
+          text: 'The storage step needs it.',
+        },
+        services: {
+          title: (host: string) => `set up storage and services on ${host}`,
+          text: 'First the dry run, then the script. It asks before it erases disks.',
+        },
+        running: {
+          title: (host: string) => `wait, a script runs on ${host}`,
+          text: 'If it has a question, it asks in the box of that server.',
+        },
+        finish: {
+          title: () => 'compare the result with the plan',
+          text: 'Every server is done. After comparing, end the deployment: that removes its key from the servers.',
+        },
+      },
+      path: {
+        label: 'Do the servers have Proxmox VE already?',
+        iso: 'No, install it',
+        isoText: 'StrataProx builds one ISO; the machines install from it by themselves.',
+        have: 'Yes, it is installed',
+        haveText: 'Go on with connecting them.',
+      },
+      parts: {
+        password: 'Root password',
+        network: 'Address for the installer (DHCP)',
+        iso: 'Build the ISO',
+        machines: 'Boot and assign the machines',
+      },
+      partLocked: {
+        network: 'After the root password.',
+        iso: 'After the address for the installer.',
+        machines: 'After the ISO is built.',
+      },
+      ownDhcp: 'The install network has a DHCP server already.',
+      machineSteps: [
+        'Write the ISO to a USB stick, or attach it to the VM, and boot the machine from it.',
+        'It appears below and stops with a message. That is expected.',
+        'Assign it below to a planned server.',
+        'Restart it from the ISO. It installs by itself and restarts.',
+        'Remove the ISO, so it starts from its disk.',
+      ],
+      locked: {
+        servers: 'Opens when the first server has Proxmox VE.',
+        finish: 'Opens when every server is set up.',
+      },
+      notInstalled: 'Waits until Proxmox VE is installed (step 2)',
+      track: {
+        installed: 'Proxmox VE',
+        connect: 'Connected',
+        setup: 'Set up',
+        create: 'Cluster created',
+        join: 'In the cluster',
+        services: 'Storage and services',
+        storage: 'Storage',
+        backup: 'Set up',
+        done: 'Done',
+      },
+      again: 'Check or repeat a step',
+      againText: 'Only needed when something was changed on the server or went wrong.',
+      thenEnd: 'If it fits, end the deployment below. That removes the key from the servers.',
+    },
     auto: {
+      track: ['Asked', 'Assigned', 'Got its answer', 'Installed', 'First start'],
+      timer:
+        'If the time runs out, nothing breaks: the machine only gets no answer, so assign it again. Once it has its answer, the time no longer matters.',
+      installAgain: 'Install again',
+      againConfirm: (host: string) =>
+        `Install ${host} again? The machine is listed as new; assign it and restart it from the ISO. Its boot disks are erased then.`,
       title: 'Install Proxmox VE by itself (optional)',
       text: 'For servers without Proxmox VE yet: one ISO for all of them asks StrataProx for its answer. A machine that boots it is only listed here until you assign it to a planned server; then restart it, and it installs with the final name and address. It reports its SSH host key at the end and lets the deploy key in at its first boot, so it needs no block by hand.',
       needs:
@@ -266,11 +424,18 @@ export const service = {
       port: 'Management port',
       disks: 'Boot disks',
       disksHint: {
-        list: 'The names the installer gives the disks, separated by spaces: sda, sdb … for SATA and SAS, nvme0n1 … for NVMe, sda for most VMs. The easiest on a machine with only one kind of disk; with several kinds the order can change, so choose by model there.',
+        list: 'The names the installer gives the disks, separated by spaces: sda, sdb … for SATA and SAS, nvme0n1 … for NVMe. The easiest on a machine with only one kind of disk; with several kinds the order can change, so choose by model there.',
         ID_MODEL:
-          'A pattern of the model, with * as wildcard, as the vendor’s list or the BIOS shows it: *BOSS* for a Dell boot module, QEMU_HARDDISK for a Proxmox VM. Every disk of that model is taken.',
+          'A pattern of the model, with * as wildcard, as the vendor’s list or the BIOS shows it: *BOSS* for a Dell boot module. Every disk of that model is taken.',
         ID_SERIAL:
-          'A pattern of the serial number, with * as wildcard, as the BIOS or the label shows it. Most VMs have none.',
+          'A pattern of the serial number, with * as wildcard, as the BIOS or the label shows it.',
+      },
+      disksHintVm: {
+        list: 'This is a VM: its disks are sda, sdb … on SCSI or SATA, and vda, vdb … on VirtIO Block. The VM’s hardware page shows which it has.',
+        ID_MODEL:
+          'A pattern of the model, with * as wildcard. Every disk of this VM has the same model, so all of them are taken, also those meant for data or Ceph. Device names are safer here.',
+        ID_SERIAL:
+          'A pattern of the serial number, with * as wildcard. On Proxmox VE a SCSI disk’s ends with its slot: *drive-scsi0 is the disk scsi0.',
       },
       disksMirror: 'The plan has a ZFS mirror: give two disks.',
       disksErased:
@@ -278,7 +443,7 @@ export const service = {
       byName: 'Device names',
       bySerial: 'Serial number',
       byModel: 'Model',
-      examples: 'For example:',
+      examples: 'Examples, not read from this machine:',
       assign: 'Assign',
       release: 'Take back',
       forget: 'Forget',

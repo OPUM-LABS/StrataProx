@@ -95,6 +95,8 @@ export const projects: Translation<typeof en> = {
     confirm: (name) =>
       `Die Bereitstellung von „${name}“ beenden? Ihr Schlüssel und die Ausgabe aller Läufe werden gelöscht.`,
     ended: (name) => `Die Bereitstellung von „${name}“ ist beendet.`,
+    endedWithout: (name, hosts) =>
+      `Die Bereitstellung von „${name}“ ist beendet. Ihr Schlüssel ist vielleicht noch auf: ${hosts}. Bei einem Server, den du neu installierst, spielt das keine Rolle; auf jedem anderen führ dort als root „bash /root/strataprox-deploy.sh --remove“ aus.`,
     left: (hosts) =>
       `Der Schlüssel liess sich nicht entfernen von: ${hosts}. Die Bereitstellung bleibt; beende sie ohne diese, wenn es sie nicht mehr gibt.`,
   },

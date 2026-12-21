@@ -136,7 +136,10 @@ export function buildDeploymentPlan(
 ): DeploymentPlan {
   const viaService = serviceIso && config.install.method === 'auto';
   const steps = generateChecklist(config, plan, locale).filter(
-    (s) => !viaService || (s.id !== 'install.machine' && s.id !== 'install.answers'),
+    (s) =>
+      (!viaService || (s.id !== 'install.machine' && s.id !== 'install.answers')) &&
+      // The guide of the deployment has it, and shows by itself when it is done.
+      (!serviceIso || s.id !== 'install.nodes'),
   );
   const nodes = allNodes(config);
   const ct = MESSAGES[locale].engine.checklist;

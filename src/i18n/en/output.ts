@@ -34,6 +34,9 @@ export const output = {
       cluster: 'The cluster is formed from the app',
       clusterText:
         'Under “Per server”, StrataProx sets up the servers, creates the cluster, lets the other servers join and sets up the storage. Only the steps below stay by hand.',
+      byHand: 'Checklist per server',
+      byHandText:
+        'Not part of the steps above: what StrataProx cannot do for you, to tick by hand, and what the comparison with the plan ticks.',
       toServers: 'Go to the servers',
       stage: {
         title: 'Set up the servers',

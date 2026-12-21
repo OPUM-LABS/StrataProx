@@ -1,0 +1,221 @@
+import {
+  ANSWER_MINUTES,
+  backupProgress,
+  deployProgress,
+  letsIn,
+  type Deployment,
+  type DeployStage,
+  type InstallMachine,
+} from './serviceTypes.ts';
+
+/**
+ * The guide through a deployment (v2.0): which step is done, which one is next and what to do
+ * there. All of it is read from what the servers and the service did, nothing is ticked by
+ * hand, so starting over with a server moves the guide back by itself.
+ */
+
+/** How the servers get Proxmox VE: from StrataProx's ISO, or they have it already. */
+export type InstallPath = 'iso' | 'have';
+
+export const GUIDE_STEPS = [
+  'start',
+  'install',
+  'connect',
+  'setup',
+  'cluster',
+  'storage',
+  'finish',
+] as const;
+export type GuideStepId = (typeof GUIDE_STEPS)[number];
+export type GuideState = 'done' | 'now' | 'later';
+
+/** The parts of installing from the ISO, one after the other. */
+export const INSTALL_PARTS = ['password', 'network', 'iso', 'machines'] as const;
+export type InstallPart = (typeof INSTALL_PARTS)[number];
+
+export interface GuideStep {
+  id: GuideStepId;
+  state: GuideState;
+  /** Servers done, of all; missing where it is not counted. */
+  count?: [done: number, total: number];
+}
+
+export type GuideAction =
+  | 'unlock'
+  | 'path'
+  | InstallPart
+  | 'assign'
+  | 'expired'
+  | 'restart'
+  | 'installing'
+  | 'firstBoot'
+  | 'connect'
+  | 'setup'
+  | 'create'
+  | 'join'
+  | 'backup'
+  | 'witness'
+  | 'services'
+  | 'running'
+  | 'finish';
+
+export interface GuideInput {
+  deployment: Deployment;
+  path: InstallPath | null;
+  /** Of the installer: a root password is set, and the machines that asked. */
+  password: boolean;
+  machines: InstallMachine[];
+  /** The installer gets an address: from a DHCP server here, or one that is there anyway. */
+  network: boolean;
+  /** The installer ISO is built. */
+  iso: boolean;
+  now: number;
+}
+
+export interface Guide {
+  steps: GuideStep[];
+  /** What to do now, and on which server. */
+  action: GuideAction;
+  host: string;
+  parts: Record<InstallPart, GuideState>;
+  /** Servers with Proxmox VE, by their index: their cards can be used. */
+  installed: Set<number>;
+  allDone: boolean;
+}
+
+/** The way chosen, or the one the deployment already went. */
+export function installPath(
+  chosen: InstallPath | null,
+  deployment: Deployment,
+  install: { password: boolean; machines: unknown[] },
+): InstallPath | null {
+  if (chosen) return chosen;
+  if (install.password || install.machines.length > 0) return 'iso';
+  return deployment.servers.some((s) => s.fingerprint) ? 'have' : null;
+}
+
+/** An assignment nobody asked for in time: the machine gets no answer any more. */
+export const ranOut = (m: InstallMachine, now: number) =>
+  !!m.assigned && !m.answeredAt && Date.parse(m.assigned.at) + ANSWER_MINUTES * 60_000 <= now;
+
+/** The first one not done is now, those after it come later. */
+function inOrder<T extends string>(ids: readonly T[], done: (id: T) => boolean) {
+  const now = ids.find((id) => !done(id));
+  return ids.map((id) => ({
+    id,
+    state: (done(id) ? 'done' : id === now ? 'now' : 'later') as GuideState,
+  }));
+}
+
+const STAGES: Partial<Record<GuideStepId, DeployStage[]>> = {
+  connect: ['connect'],
+  setup: ['setup'],
+  cluster: ['create', 'join'],
+  storage: ['services'],
+};
+
+export function deployGuide(i: GuideInput): Guide {
+  const { deployment: d, machines } = i;
+  const { servers, runs, backup, witness, cluster } = d;
+  const progress = deployProgress(d);
+  const backupDone = !backup || backupProgress(backup, runs).stage === 'done';
+  const witnessDone = !witness || witness.prepared;
+  const name = (index: number) => servers.find((s) => s.index === index)?.hostname ?? '';
+
+  const installed = new Set(
+    servers
+      .filter((s) => {
+        const m = machines.find((x) => x.assigned?.server === s.index);
+        // Assigned again: it is being installed anew, whatever it did before.
+        if (m) return m.firstBootAt !== null || (m.reported !== null && letsIn(s, runs));
+        return s.fingerprint !== null;
+      })
+      .map((s) => s.index),
+  );
+  const usable = (index: number) => i.path === 'have' || installed.has(index);
+  const connected = servers.filter((s) => usable(s.index) && letsIn(s, runs)).length;
+  const setUp = progress.filter(
+    (p, n) => usable(servers[n]!.index) && p.stage !== 'connect' && p.stage !== 'setup',
+  ).length;
+  const members = progress.filter(
+    (p, n) =>
+      usable(servers[n]!.index) && (p.stage === 'done' || (n === 0 && p.stage === 'services')),
+  ).length;
+  const total = servers.length;
+  const allInstalled = servers.every((s) => usable(s.index));
+  const storageDone = progress.every((p) => p.stage === 'done') && backupDone && witnessDone;
+
+  const done: Record<GuideStepId, boolean> = {
+    start: d.open,
+    install: i.path !== null && allInstalled,
+    connect: connected === total,
+    setup: setUp === total,
+    cluster: members === total,
+    storage: allInstalled && storageDone,
+    finish: false,
+  };
+  const count: Partial<Record<GuideStepId, [number, number]>> = {
+    ...(i.path === 'iso' ? { install: [installed.size, total] } : {}),
+    connect: [connected, total],
+    setup: [setUp, total],
+    cluster: [members, total],
+  };
+  const ids = GUIDE_STEPS.filter((id) => id !== 'cluster' || cluster !== '');
+  const steps = inOrder(ids, (id) => done[id]).map((s) => ({
+    ...s,
+    ...(count[s.id] ? { count: count[s.id] } : {}),
+  }));
+
+  // A machine can only ask from an ISO that was built, with an address it got.
+  const asked = machines.length > 0;
+  const left = total - machines.filter((m) => m.assigned).length;
+  const partDone: Record<InstallPart, boolean> = {
+    password: i.password,
+    // Each machine needs it twice, to ask and for its answer; not while the last one installs.
+    network:
+      i.network ||
+      allInstalled ||
+      (asked && machines.every((m) => m.answeredAt !== null) && left <= 0),
+    iso: i.iso || asked,
+    machines: allInstalled,
+  };
+  const partList = inOrder(INSTALL_PARTS, (p) => partDone[p]);
+  const parts = Object.fromEntries(partList.map((p) => [p.id, p.state])) as Guide['parts'];
+
+  const [action, host] = ((): [GuideAction, string] => {
+    const step = steps.find((s) => s.state === 'now')!.id;
+    const running = runs.find((r) => !r.end);
+    if (step === 'start') return ['unlock', ''];
+    if (step === 'install') {
+      if (i.path === null) return ['path', ''];
+      const part = partList.find((p) => p.state === 'now')!.id;
+      if (part !== 'machines') return [part, ''];
+      const open = machines.filter((m) => !m.assigned || !installed.has(m.assigned.server));
+      const of = (m: InstallMachine) => name(m.assigned!.server);
+      if (open.some((m) => !m.assigned)) return ['assign', ''];
+      const late = open.find((m) => ranOut(m, i.now));
+      if (late) return ['expired', of(late)];
+      const waits = open.find((m) => !m.answeredAt);
+      if (waits) return ['restart', of(waits)];
+      const installs = open.find((m) => !m.reported);
+      if (installs) return ['installing', of(installs)];
+      const boots = open.find((m) => !m.firstBootAt);
+      if (boots) return ['firstBoot', of(boots)];
+      return ['machines', ''];
+    }
+    if (step === 'finish') return ['finish', ''];
+    if (running)
+      return ['running', name(running.server) || (running.server === 0 ? backup!.hostname : '')];
+    // Servers go on side by side; the guide names one that is still at the step it shows.
+    const own = STAGES[step] ?? [];
+    const mine = progress.findIndex((p) => p.next && own.includes(p.stage));
+    const at = mine >= 0 ? mine : progress.findIndex((p) => p.next);
+    const p = progress[at];
+    if (p && p.stage !== 'done') return [p.stage, servers[at]!.hostname];
+    if (!backupDone) return ['backup', backup!.hostname || backup!.address];
+    if (!witnessDone) return ['witness', witness!.hostname || witness!.address];
+    return ['services', servers[0]!.hostname];
+  })();
+
+  return { steps, action, host, parts, installed, allDone: done.storage };
+}

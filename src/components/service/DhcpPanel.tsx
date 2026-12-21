@@ -16,7 +16,14 @@ const POLL_MS = 5000;
  * off until started here. `onAddress` gets the address of StrataProx on the chosen card, which
  * the installer reaches, or null.
  */
-export function DhcpPanel({ onAddress }: { onAddress: (address: string | null) => void }) {
+export function DhcpPanel({
+  onAddress,
+  onRunning,
+}: {
+  onAddress: (address: string | null) => void;
+  /** Whether a DHCP server of StrataProx runs, for the guide. */
+  onRunning: (running: boolean) => void;
+}) {
   const t = useT().service.deploy.auto.dhcp;
   const failures = useT().service.failures;
   const dates = useDateLocale();
@@ -46,6 +53,8 @@ export function DhcpPanel({ onAddress }: { onAddress: (address: string | null) =
   const card = state?.cards.find((c) => c.name === cardName);
   const address = card?.addresses[0]?.address ?? null;
   useEffect(() => onAddress(address), [address, onAddress]);
+  const runs = running !== null;
+  useEffect(() => onRunning(runs), [runs, onRunning]);
 
   if (!state) return error ? <Banner tone="error" title={error} /> : null;
   const act = async (work: () => Promise<unknown>) => {

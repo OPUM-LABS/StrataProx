@@ -149,7 +149,15 @@ export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) 
       )}
       {tab === 'node' && (
         <>
-          {fromApp && <DeployView onCheck={() => onTabChange('verify')} />}
+          {fromApp && (
+            <>
+              <DeployView onCheck={() => onTabChange('verify')} />
+              <div className="mt-4">
+                <h2 className="text-lg font-semibold">{m.byHand}</h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{m.byHandText}</p>
+              </div>
+            </>
+          )}
           {plan.nodes.length > 1 && (
             <NodePicker
               nodes={plan.nodes.map((n, i) => ({

@@ -94,6 +94,8 @@ export const projects = {
     confirm: (name: string) =>
       `End the deployment of “${name}”? Its key and the output of all its runs are deleted.`,
     ended: (name: string) => `The deployment of “${name}” is ended.`,
+    endedWithout: (name: string, hosts: string) =>
+      `The deployment of “${name}” is ended. Its key may still be on: ${hosts}. That does not matter for a server you reinstall; on any other, run “bash /root/strataprox-deploy.sh --remove” there as root.`,
     left: (hosts: string) =>
       `The key could not be removed from: ${hosts}. The deployment is kept; end it without them if they are gone.`,
   },

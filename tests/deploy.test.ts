@@ -1201,6 +1201,31 @@ describe.skipIf(!SSHD)('preparing the QDevice witness over SSH', { timeout: 60_0
 });
 
 describe('a deployment of a project the service keeps', () => {
+  it('forgets what was done on a server that was installed anew', async () => {
+    const dir = mkdtempSync('/tmp/spx-');
+    const d = new ProjectDeployment(join(dir, 'deploy'), () => undefined);
+    try {
+      await d.create(serializeProject(createDefaultProject()), 'a long enough passphrase');
+      const key = (end: string) =>
+        `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGVnTHZxbnB0c0RwZ3l3eE9qSmJ3cUJ6bVZ0dGx3e${end}`;
+      d.connect(1, key('Uo'));
+      const { stored } = d as unknown as {
+        stored: { lastRun?: number; runs: Partial<DeployRun>[] };
+      };
+      stored.runs = [2, 1].map((n) => ({ n, server: n, step: 'setup', end: 'x', result: 'ok' }));
+      // The same key again changes nothing.
+      d.connect(1, key('Uo'));
+      expect(stored.runs).toHaveLength(2);
+      d.connect(1, key('Vo'));
+      expect(stored.runs.map((r) => r.server)).toEqual([2]);
+      // No number is given twice.
+      expect(stored.lastRun).toBe(2);
+    } finally {
+      d.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('makes its scripts from the stored copy, not from what a page sends', async () => {
     const dir = mkdtempSync('/tmp/spx-');
     const projects = new Projects(dir);

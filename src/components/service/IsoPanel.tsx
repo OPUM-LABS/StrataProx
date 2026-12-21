@@ -29,7 +29,14 @@ const fileButton =
  * no command needed. The Proxmox VE ISOs stay in the service for every project; choose one,
  * build, download the result.
  */
-export function IsoPanel({ installAddress }: { installAddress: string | null }) {
+export function IsoPanel({
+  installAddress,
+  onBuilt,
+}: {
+  installAddress: string | null;
+  /** Whether the installer ISO is there, for the guide. */
+  onBuilt: (built: boolean) => void;
+}) {
   const t = useT().service.deploy.auto;
   const failures = useT().service.failures;
   const dates = useDateLocale();
@@ -54,6 +61,11 @@ export function IsoPanel({ installAddress }: { installAddress: string | null }) 
   const job = state?.job;
   const loading = !!job && !job.error && job.done <= job.total;
   const building = !!state?.building?.running;
+  const ready = !!state?.built && !building;
+  const known = state !== null;
+  useEffect(() => {
+    if (known) onBuilt(ready);
+  }, [known, ready, onBuilt]);
   const checking = !!state?.stored.some((s) => s.sha256 === null);
   const busy = loading || building || sending || checking;
   useEffect(() => {
