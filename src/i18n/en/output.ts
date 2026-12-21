@@ -46,6 +46,8 @@ export const output = {
       hand: 'By hand',
       handText: 'You run the scripts on the servers yourself and tick the steps.',
       app: 'From the app',
+      set: { hand: 'The servers are set up by hand.', app: 'The servers are set up from the app.' },
+      change: 'Change',
       appText:
         'StrataProx connects to the servers and runs the scripts for you. You see every dry run first.',
       cluster: 'The cluster is formed from the app',
@@ -62,7 +64,7 @@ export const output = {
       toServers: 'Go to the servers',
       stage: {
         title: 'Set up the servers',
-        intro: 'From the app: every server, then the cluster and its storage, one after the other.',
+        intro: 'Every server, then the cluster and its storage, one after the other.',
       },
     },
     guide: {

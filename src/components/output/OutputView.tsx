@@ -44,6 +44,9 @@ import { Summary } from './Summary.tsx';
 const PBS_INSTALL = 'backup.pbs-install';
 const INSTALL = 'install.nodes';
 
+/** How the servers are set up: one choice for the whole plan. */
+const MODE_FIELD = 'deploy.mode';
+
 /** Stages that set up new servers, so not for a cluster that was imported. */
 const RUNNING_TABS: OutputTab[] = ['overview', 'prepare', 'node', 'cluster', 'export'];
 
@@ -62,6 +65,15 @@ function openSection(ids: string[]) {
     else if (Date.now() < until) window.setTimeout(look, 100);
   };
   window.setTimeout(look, 0);
+}
+
+/** Moves the focus to the choice on the Overview, once it is there. */
+function focusMode() {
+  window.setTimeout(() => {
+    const el = document.querySelector<HTMLElement>(`[data-field="${MODE_FIELD}"] input:checked`);
+    el?.focus({ preventScroll: true });
+    el?.closest('fieldset')?.scrollIntoView({ block: 'center' });
+  }, 0);
 }
 
 /** Deployment plan: one ordered path from overview to verification (PLAN.md v1.2 item 8). */
@@ -91,6 +103,13 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const mode = useDeployMode();
   const m = t.output.view.mode;
   const fromApp = canDeploy && !config.meta.running && mode === 'app';
+  /** Stages that differ by it; Prepare only for its ISO. */
+  const modeMatters =
+    tab === 'node' ||
+    tab === 'cluster' ||
+    (tab === 'prepare' &&
+      config.install.method === 'auto' &&
+      plan.prepare.some((s) => s.id === 'install.iso'));
   const stage = stageText(t, tab, isCluster, fromApp);
 
   const link = useDeployment(fromApp);
@@ -148,25 +167,39 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
         </Banner>
       )}
 
-      {canDeploy &&
-        !config.meta.running &&
-        (tab === 'prepare' || tab === 'node' || tab === 'cluster') && (
-          <Segmented
-            label={t.output.view.mode.label}
-            variant="cards"
-            value={mode}
-            options={[
-              { value: 'hand', label: m.hand, description: m.handText },
-              { value: 'app', label: m.app, description: m.appText },
-            ]}
-            onChange={setDeployMode}
-          />
-        )}
+      {canDeploy && !config.meta.running && modeMatters && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span>{m.set[mode]}</span>
+          <button
+            type="button"
+            onClick={() => {
+              onTabChange('overview');
+              focusMode();
+            }}
+            className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+          >
+            {m.change}
+          </button>
+        </p>
+      )}
 
       {tab !== 'export' && <FoldAll />}
 
       {tab === 'overview' && (
         <>
+          {canDeploy && !config.meta.running && (
+            <Segmented
+              label={m.label}
+              field={MODE_FIELD}
+              variant="cards"
+              value={mode}
+              options={[
+                { value: 'hand', label: m.hand, description: m.handText },
+                { value: 'app', label: m.app, description: m.appText },
+              ]}
+              onChange={setDeployMode}
+            />
+          )}
           {!config.meta.running && link.state !== undefined && (
             <PlanGuide fromApp={fromApp} deployment={deployment} failing={failing} onGo={go} />
           )}

@@ -101,7 +101,7 @@ has **Read over SSH**:
 Only in a container of its own in a staging network, never in the one that reads a live cluster.
 Install the service with `bash strataprox-service/install.sh --deploy` (with Docker
 `STRATAPROX_MODE: deploy`); `--read` takes that back, and updates without an option keep it. The
-deployment plan then has a switch “By hand” / “From the app” above its servers; from the app, its
+deployment plan then has a switch “By hand” / “From the app” on its Overview; from the app, its
 stage “Set up the servers” does what follows. A Proxmox Backup Server of its own, with its address
 in the IP plan, is set up there too; one that is a VM of the cluster still runs its script by hand.
 

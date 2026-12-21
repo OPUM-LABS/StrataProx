@@ -39,6 +39,11 @@ export const output: Translation<typeof en> = {
       hand: 'Von Hand',
       handText: 'Du führst die Skripte selbst auf den Servern aus und hakst die Schritte ab.',
       app: 'Aus der App',
+      set: {
+        hand: 'Die Server werden von Hand eingerichtet.',
+        app: 'Die Server werden aus der App eingerichtet.',
+      },
+      change: 'Ändern',
       appText:
         'StrataProx verbindet sich mit den Servern und führt die Skripte für dich aus. Jeden Probelauf siehst du zuerst.',
       cluster: 'Der Cluster entsteht aus der App',
@@ -56,8 +61,7 @@ export const output: Translation<typeof en> = {
       toServers: 'Zu den Servern',
       stage: {
         title: 'Server einrichten',
-        intro:
-          'Aus der App: jeden Server, danach den Cluster und seinen Speicher, einen nach dem anderen.',
+        intro: 'Jeden Server, danach den Cluster und seinen Speicher, einen nach dem anderen.',
       },
     },
     guide: {
