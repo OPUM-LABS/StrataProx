@@ -137,7 +137,7 @@ export const service = {
       title: 'Start a deployment',
       notKept:
         'This project is only in this browser. Move it into the service first (Projects menu): a deployment belongs to a project the service keeps.',
-      text: 'The service makes a key for this deployment only. With it the service acts as root on these servers, so it is stored encrypted and removed from the servers at the end.',
+      text: 'The service makes a key for this deployment only. With it the service acts as root on these servers, so it is stored encrypted and removed from the servers at the end. Once it is started, the ISO that installs Proxmox VE by itself is built here too.',
       servers: 'Servers in the plan',
       noAddress: 'no address',
       passphrase: 'Passphrase',

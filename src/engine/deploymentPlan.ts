@@ -131,8 +131,13 @@ export function buildDeploymentPlan(
   plan: NetworkPlan,
   locale: Locale = 'en',
   servers: Record<string, ServerFacts> = {},
+  /** The self-hosted service builds the one ISO (PLAN.md v2.0 item 6): no build machine. */
+  serviceIso = false,
 ): DeploymentPlan {
-  const steps = generateChecklist(config, plan, locale);
+  const viaService = serviceIso && config.install.method === 'auto';
+  const steps = generateChecklist(config, plan, locale).filter(
+    (s) => !viaService || (s.id !== 'install.machine' && s.id !== 'install.answers'),
+  );
   const nodes = allNodes(config);
   const ct = MESSAGES[locale].engine.checklist;
   const per = ct.perServer;
@@ -150,6 +155,14 @@ export function buildDeploymentPlan(
         code: switchPortCsv(switchPortPlan(config, plan), sw.csvHeader, sw.ports),
         download: 'strataprox-switch-ports.csv',
       });
+    }
+    if (viaService && s.id === 'install.iso') {
+      step.title = ct['install.service'].title;
+      step.detail = ct['install.service'].detail;
+    }
+    if (viaService && s.id === 'install.media') {
+      step.title = ct['install.service'].mediaTitle;
+      step.detail = ct['install.service'].media;
     }
     if (s.id === 'install.answers') {
       const answers = nodes

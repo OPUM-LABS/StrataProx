@@ -151,6 +151,13 @@ export const output = {
           'The ISO from Proxmox, and you type in the values of the table. Works from any computer.',
       },
     },
+    /** Where the self-hosted service sets up the servers (PLAN.md v2.0 item 6). */
+    service: {
+      label: 'ISO from the service',
+      description:
+        'The service builds one ISO for all servers, with no other machine. Each server that starts from it installs itself once you assign it.',
+      open: 'Build it under “Set up the servers”',
+    },
     tableCaption: 'Installer values per server',
     colServer: 'Server',
     colAddress: 'Management address',

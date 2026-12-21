@@ -154,6 +154,12 @@ export const output: Translation<typeof en> = {
           'Das ISO von Proxmox, und du tippst die Werte aus der Tabelle ein. Geht von jedem Computer aus.',
       },
     },
+    service: {
+      label: 'ISO vom Dienst',
+      description:
+        'Der Dienst baut ein ISO für alle Server, ohne anderen Rechner. Jeder Server, der davon startet, installiert sich, sobald du ihn zuweist.',
+      open: 'Unter „Server einrichten“ bauen',
+    },
     tableCaption: 'Installer-Werte pro Server',
     colServer: 'Server',
     colAddress: 'Management-Adresse',

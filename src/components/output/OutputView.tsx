@@ -38,6 +38,20 @@ interface OutputViewProps {
   onPlanChange: () => void;
 }
 
+/** Goes to “Set up the servers” and to its ISO, once the deployment there has loaded. */
+function openIsoBuild(onTabChange: (tab: OutputTab) => void) {
+  onTabChange('node');
+  const until = Date.now() + 5000;
+  const look = () => {
+    const at =
+      document.querySelector('[data-section="deploy-auto"]') ??
+      document.querySelector('[data-section="deploy-start"]');
+    if (at) at.scrollIntoView({ block: 'start' });
+    else if (Date.now() < until) window.setTimeout(look, 100);
+  };
+  window.setTimeout(look, 0);
+}
+
 /** Deployment plan: one ordered path from overview to verification (PLAN.md v1.2 item 8). */
 export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const config = useProject((s) => s.config);
@@ -97,18 +111,20 @@ export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) 
         </Banner>
       )}
 
-      {canDeploy && !config.meta.running && (tab === 'node' || tab === 'cluster') && (
-        <Segmented
-          label={t.output.view.mode.label}
-          variant="cards"
-          value={mode}
-          options={[
-            { value: 'hand', label: m.hand, description: m.handText },
-            { value: 'app', label: m.app, description: m.appText },
-          ]}
-          onChange={setDeployMode}
-        />
-      )}
+      {canDeploy &&
+        !config.meta.running &&
+        (tab === 'prepare' || tab === 'node' || tab === 'cluster') && (
+          <Segmented
+            label={t.output.view.mode.label}
+            variant="cards"
+            value={mode}
+            options={[
+              { value: 'hand', label: m.hand, description: m.handText },
+              { value: 'app', label: m.app, description: m.appText },
+            ]}
+            onChange={setDeployMode}
+          />
+        )}
 
       {tab !== 'export' && <FoldAll />}
 
@@ -125,7 +141,9 @@ export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) 
       {tab === 'prepare' && (
         <>
           <AlreadyDone steps={plan.alreadyDone.filter((d) => d.id === 'install.iso')} />
-          {plan.prepare.some((s) => s.id === 'install.iso') && <InstallCard />}
+          {plan.prepare.some((s) => s.id === 'install.iso') && (
+            <InstallCard onBuild={fromApp ? () => openIsoBuild(onTabChange) : undefined} />
+          )}
           <PlanSteps steps={plan.prepare} />
         </>
       )}

@@ -171,6 +171,22 @@ describe('plan for existing servers', () => {
     );
   });
 
+  it('needs no build machine and no answer files where the service builds the ISO', () => {
+    const config = prepared(sample('ceph-3-node'));
+    const p = buildDeploymentPlan(config, planNetwork(config), 'en', {}, true);
+    expect(ids(p.prepare)).not.toContain('install.machine');
+    expect(ids(p.prepare)).not.toContain('install.answers');
+    const iso = p.prepare.find((x) => x.id === 'install.iso')!;
+    expect(iso.title).toBe('Build the installer ISO in the app');
+    const media = p.prepare.find((x) => x.id === 'install.media')!;
+    expect(media.title).toBe('Write the installation USB stick');
+    expect(media.detail).toContain('One stick for all');
+    // With the original ISO, the service changes nothing.
+    config.install.method = 'manual';
+    const manual = buildDeploymentPlan(config, planNetwork(config), 'en', {}, true);
+    expect(manual.prepare.find((x) => x.id === 'install.iso')!.title).toContain('Download');
+  });
+
   it('needs no Debian machine and no answer files for an installation by hand', () => {
     const config = sample('ceph-3-node');
     config.install.method = 'manual';

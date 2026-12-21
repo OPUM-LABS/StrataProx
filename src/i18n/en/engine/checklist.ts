@@ -156,6 +156,15 @@ export const checklist = {
     detail:
       'Get the ISO from proxmox.com/downloads and compare its SHA256 checksum with the one shown there: `Get-FileHash <file>` in Windows PowerShell, `shasum -a 256 <file>` on a Mac, `sha256sum <file>` on Linux.',
   },
+  /** The ISO the self-hosted service builds, in place of the three steps around it. */
+  'install.service': {
+    title: 'Build the installer ISO in the app',
+    mediaTitle: 'Write the installation USB stick',
+    detail:
+      'On the page “Set up the servers”, under “Install Proxmox VE by itself”: set the root password, let the service download and check the Proxmox VE ISO, and build it. It is one ISO for all servers; no other machine is needed.',
+    media:
+      'One stick for all servers, the ISO built by the service. A server that starts from it waits until you assign it on the page “Set up the servers”; only then it erases the chosen disks and installs. Remove the stick afterwards. It needs at least 4 GB, and everything on it is erased. Windows: balenaEtcher, or Rufus in DD mode (answer No to its GRUB question). Mac: balenaEtcher or `dd`. Linux: `dd`. Without a stick: attach the ISO as virtual media in the server’s BMC (iDRAC, iLO, XCC).',
+  },
   'install.machine': {
     title: 'Set up a machine that builds the ISOs',
     detail: (debian: number, space: number) =>

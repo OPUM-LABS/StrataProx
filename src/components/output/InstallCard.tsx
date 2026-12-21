@@ -25,7 +25,7 @@ const DOCS = {
 };
 
 /** How Proxmox VE gets installed and the installer's values; the steps below follow from it. */
-export function InstallCard() {
+export function InstallCard({ onBuild }: { onBuild?: () => void }) {
   const t = useT();
   const s = t.output.install;
   const locale = useLocale();
@@ -75,12 +75,17 @@ export function InstallCard() {
           onChange={(method) => update({ method })}
           options={[
             { value: 'manual', label: s.method.manual.label },
-            { value: 'auto', label: s.method.auto.label },
+            { value: 'auto', label: onBuild ? s.service.label : s.method.auto.label },
           ]}
         />
         <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-          {s.method[i.method].description}
+          {onBuild && i.method === 'auto' ? s.service.description : s.method[i.method].description}
         </p>
+        {onBuild && i.method === 'auto' && (
+          <Button className="mt-2" variant="primary" onClick={onBuild}>
+            {s.service.open}
+          </Button>
+        )}
       </div>
       {/* Focusable so the table can be scrolled with the keyboard on narrow screens. */}
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={s.tableCaption}>

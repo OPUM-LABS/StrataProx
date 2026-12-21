@@ -142,7 +142,7 @@ export const service: Translation<typeof en> = {
       title: 'Bereitstellung starten',
       notKept:
         'Dieses Projekt ist nur in diesem Browser. Übernimm es zuerst in den Dienst (Menü Projekte): Eine Bereitstellung gehört zu einem Projekt, das der Dienst behält.',
-      text: 'Der Dienst erzeugt einen Schlüssel nur für diese Bereitstellung. Damit handelt er auf diesen Servern als root. Darum wird der Schlüssel verschlüsselt gespeichert und am Ende von den Servern entfernt.',
+      text: 'Der Dienst erzeugt einen Schlüssel nur für diese Bereitstellung. Damit handelt er auf diesen Servern als root. Darum wird der Schlüssel verschlüsselt gespeichert und am Ende von den Servern entfernt. Sobald sie gestartet ist, wird hier auch das ISO gebaut, das Proxmox VE von selbst installiert.',
       servers: 'Server im Plan',
       noAddress: 'keine Adresse',
       passphrase: 'Passphrase',
