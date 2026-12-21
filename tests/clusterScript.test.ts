@@ -268,6 +268,42 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     const r = box.run(['--apply'], YES);
     expect(r.out).toContain('! The Ceph network does not answer from here: 10.10.30.13.');
     expect(box.log().some((l) => l.includes('pveceph'))).toBe(false);
+    // Not done: the app shows the run as waiting, not as finished.
+    expect(r.code).toBe(3);
+  });
+
+  it('creates the mesh as an SDN fabric before Ceph, once', () => {
+    box = clusterSandbox(script(sample('mesh-3-node')));
+    box.run(['--apply']);
+    box.join('pve2', 'pve3');
+    box.run(['--apply'], YES);
+    const log = box.log();
+    const sets = log.filter((l) => l.endsWith('pvesh set /cluster/sdn')).length;
+    const fabric = log.findIndex((l) => l.includes('/cluster/sdn/fabrics/fabric --id mesh'));
+    expect(fabric).toBeGreaterThan(-1);
+    expect(log[fabric]).toContain('--protocol openfabric --ip_prefix');
+    const nodes = log.filter((l) => l.includes('/cluster/sdn/fabrics/node/mesh'));
+    expect(nodes).toHaveLength(3);
+    expect(nodes[0]).toMatch(/--node_id pve1 --protocol openfabric --ip \S+ --interfaces name=\S+/);
+    const applied = log.findIndex((l) => l.endsWith('pvesh set /cluster/sdn'));
+    expect(applied).toBeGreaterThan(fabric);
+    expect(log.findIndex((l) => l.includes('pveceph install'))).toBeGreaterThan(applied);
+    // A second run finds the fabric and every server in it, and the mesh answering.
+    const r = box.run(['--apply'], YES);
+    expect(r.out).toContain('= Mesh: pve3 is in it');
+    expect(box.log().filter((l) => l.includes('/cluster/sdn/fabrics/'))).toHaveLength(4);
+    // The SDN section applies its own entries once more; the mesh is not applied again.
+    expect(box.log().filter((l) => l.endsWith('pvesh set /cluster/sdn'))).toHaveLength(sets);
+  });
+
+  it('waits for the mesh when it is not switched on', () => {
+    box = clusterSandbox(script(sample('mesh-3-node')));
+    box.run(['--apply']);
+    box.join('pve2', 'pve3');
+    box.down('10.10.30.13');
+    const r = box.run(['--apply'], YES);
+    expect(r.out).toContain('! The Ceph mesh does not answer from here: 10.10.30.13.');
+    expect(r.code).toBe(3);
   });
 
   it('stops when the server is in another cluster', () => {

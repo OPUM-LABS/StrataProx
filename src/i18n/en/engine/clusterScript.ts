@@ -35,6 +35,7 @@ export const clusterScript = {
     notifications: 'Notifications',
     qdevice: 'QDevice',
     sdn: 'Software-defined network',
+    fabric: 'Mesh between the servers',
     zfs: 'ZFS pools',
     shares: 'Network storage',
     backup: 'Backup',
@@ -47,6 +48,7 @@ export const clusterScript = {
       `SMTP password: Datacenter → Notifications → ${target} → Edit (or leave it empty for a relay without login)`,
     qdevice: 'QDevice: install Debian on the witness, then run this script again.',
     sdn: 'Apply the network changes: Datacenter → SDN → Apply.',
+    fabric: 'The mesh: Datacenter → SDN → Apply, then run this script again for Ceph.',
     storage: (id: string) => `Storage ${id}: run this script again once you have its details.`,
     paperKey:
       'Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text',
@@ -84,6 +86,8 @@ export const clusterScript = {
       'Set up %s as QDevice now? This installs corosync-qnetd there and asks for its root password.',
     sdnExists: '= SDN: %s exists',
     askSdn: 'Apply the network changes on all servers now?',
+    fabricNodeExists: '= Mesh: %s is in it',
+    askFabric: 'Switch on the mesh between the servers now? FRR then routes over the mesh ports.',
     zpoolExists: '= %s: pool %s exists',
     askZpool: 'Create the ZFS pool on %s from %s? Everything on these disks is lost.',
     zfsFewDisks:

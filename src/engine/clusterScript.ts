@@ -20,7 +20,14 @@ import type { ServerDisk, ServerFacts } from '../model/serverFacts.ts';
 import { osdLayout } from './cephCapacity.ts';
 import { CLUSTER_FW_PATH, renderClusterFw } from './firewall.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
-import { allNodes, roleIp, roleSubnet, type NodeInfo } from './networkRenderer.ts';
+import {
+  allNodes,
+  MESH_FABRIC,
+  roleIp,
+  roleSubnet,
+  sdnFabricCommands,
+  type NodeInfo,
+} from './networkRenderer.ts';
 import { NOTIFY_CFG, NOTIFY_TARGET, renderNotifications } from './notifications.ts';
 import { QUESTIONS, sq, type SetupScript } from './setupScript.ts';
 
@@ -476,6 +483,46 @@ export function renderClusterScript(
     }
   }
 
+  // -------------------------------------------------------------------- mesh (PVE 9 fabric)
+  const fabric = sdnFabricCommands(config, plan);
+  if (fabric) {
+    covers.push('network.mesh');
+    const peers = fabric.nodes.map((n) => n.ip).join(' ');
+    out.push(
+      ...section(t.sections.fabric),
+      '# The mesh between the servers: an SDN fabric that FRR routes.',
+      `mesh_up() { for ip in ${peers}; do ping -n -q -c 1 -W 2 "$ip" >/dev/null 2>&1 || return 1; done; }`,
+      'FABRIC_NEW=0',
+      `if json_has "$(pvesh get /cluster/sdn/fabrics/fabric --output-format json 2>/dev/null || true)" '"id":"${MESH_FABRIC}"'; then`,
+      `  ${msg(m.sdnExists, sq(MESH_FABRIC))}`,
+      'else',
+      '  FABRIC_NEW=1',
+      `  run "$FIRST" ${fabric.fabric}`,
+      'fi',
+      `FABRIC_NODES="$(pvesh get /cluster/sdn/fabrics/node/${MESH_FABRIC} --output-format json 2>/dev/null || true)"`,
+    );
+    for (const n of fabric.nodes)
+      out.push(
+        `if json_has "$FABRIC_NODES" '"node_id":"${n.host}"'; then`,
+        `  ${msg(m.fabricNodeExists, sq(n.host))}`,
+        'else',
+        '  FABRIC_NEW=1',
+        `  run "$FIRST" ${n.command}`,
+        'fi',
+      );
+    out.push(
+      'if [ "$FABRIC_NEW" -eq 1 ] || ! mesh_up; then',
+      `  if [ "$APPLY" -eq 0 ] || confirm ${sq(m.askFabric)}; then`,
+      '    run "$FIRST" pvesh set /cluster/sdn',
+      '    # The routes take a moment to come up.',
+      '    if [ "$APPLY" -eq 1 ]; then for _ in $(seq 30); do mesh_up && break; sleep 2; done; fi',
+      '  else',
+      `    LATER+=(${sq(t.later.fabric)})`,
+      '  fi',
+      'fi',
+    );
+  }
+
   // -------------------------------------------------------------------- sdn
   const sdn = renderSdnCommands(config, plan, locale);
   if (sdn) {
@@ -598,7 +645,8 @@ export function renderClusterScript(
       'done',
       'if [ "${#UNREACHABLE[@]}" -gt 0 ]; then',
       `  ${msg(plan.mesh ? m.cephNetDownMesh : m.cephNetDown, '"${UNREACHABLE[*]}"')}`,
-      '  exit 0',
+      '  # 3: it cannot go on before something else is done; the app shows it as waiting.',
+      '  exit 3',
       'fi',
       'for n in "${NODES[@]}"; do',
       '  if on "$n" dpkg -s ceph-mon >/dev/null 2>&1; then',

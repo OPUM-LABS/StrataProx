@@ -84,7 +84,8 @@ export interface DeployRun {
   at: string;
   /** null while it runs. */
   end: string | null;
-  result: 'ok' | 'stopped' | 'refused' | 'outdated' | 'lost' | ReadErrorKind | null;
+  /** `blocked`: the script stopped before something else is done, which its output says. */
+  result: 'ok' | 'stopped' | 'refused' | 'outdated' | 'lost' | 'blocked' | ReadErrorKind | null;
   /** Why it was refused; `detail` is the number of guests, the cluster or the host name. */
   refused: RefusedCode | null;
   detail: string;

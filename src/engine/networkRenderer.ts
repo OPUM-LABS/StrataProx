@@ -432,6 +432,37 @@ export function renderSdnFabricSteps(
   );
 }
 
+/** The name of the SDN fabric of a PVE 9 mesh (Proxmox allows at most 8 characters). */
+export const MESH_FABRIC = 'mesh';
+
+/**
+ * The PVE 9 SDN fabric of an FRR mesh as `pvesh` commands: the fabric, then every server
+ * with its router address and mesh ports. Null without such a mesh.
+ */
+export function sdnFabricCommands(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+): { fabric: string; nodes: { host: string; ip: string; command: string }[] } | null {
+  const mesh = plan.mesh;
+  if (!mesh || config.meta.pveVersion !== 9 || !mesh.mode.startsWith('frr')) return null;
+  const protocol = mesh.mode === 'frr-openfabric' ? 'openfabric' : 'ospf';
+  const area = protocol === 'ospf' ? ' --area 0' : '';
+  const nodes = allNodes(config);
+  if (nodes.some((n) => !nodeIp(n, mesh.role, mesh.subnet))) return null;
+  return {
+    fabric: `pvesh create /cluster/sdn/fabrics/fabric --id ${MESH_FABRIC} --protocol ${protocol} --ip_prefix ${networkCidr(mesh.subnet)}${area}`,
+    nodes: nodes.map((n) => {
+      const ip = nodeIp(n, mesh.role, mesh.subnet)!;
+      const ports = planForNode(config, n.index, plan).mesh!.ports;
+      return {
+        host: n.hostname,
+        ip,
+        command: `pvesh create /cluster/sdn/fabrics/node/${MESH_FABRIC} --node_id ${n.hostname} --protocol ${protocol} --ip ${ip}${ports.map((p) => ` --interfaces name=${p}`).join('')}`,
+      };
+    }),
+  };
+}
+
 // ---------------------------------------------------------------------------------------
 // Cluster-wide snippets
 // ---------------------------------------------------------------------------------------

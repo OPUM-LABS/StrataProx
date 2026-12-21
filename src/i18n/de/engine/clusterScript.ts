@@ -33,6 +33,7 @@ export const clusterScript: Translation<typeof en> = {
     notifications: 'Benachrichtigungen',
     qdevice: 'QDevice',
     sdn: 'Software-Defined Network',
+    fabric: 'Mesh zwischen den Servern',
     zfs: 'ZFS-Pools',
     shares: 'Netzwerkspeicher',
     backup: 'Backup',
@@ -45,6 +46,8 @@ export const clusterScript: Translation<typeof en> = {
       `SMTP-Passwort: Rechenzentrum → Benachrichtigungen → ${target} → Bearbeiten (oder leer lassen bei einem Relay ohne Anmeldung)`,
     qdevice: 'QDevice: Debian auf dem Witness installieren, dann dieses Skript erneut ausführen.',
     sdn: 'Netzwerkänderungen anwenden: Rechenzentrum → SDN → Anwenden.',
+    fabric:
+      'Das Mesh: Rechenzentrum → SDN → Anwenden, dann dieses Skript für Ceph erneut ausführen.',
     storage: (id) =>
       `Speicher ${id}: dieses Skript erneut ausführen, sobald die Angaben vorliegen.`,
     paperKey:
@@ -84,6 +87,9 @@ export const clusterScript: Translation<typeof en> = {
       '%s jetzt als QDevice einrichten? Dies installiert dort corosync-qnetd und fragt nach dem root-Passwort.',
     sdnExists: '= SDN: %s besteht',
     askSdn: 'Die Netzwerkänderungen jetzt auf allen Servern anwenden?',
+    fabricNodeExists: '= Mesh: %s ist darin',
+    askFabric:
+      'Das Mesh zwischen den Servern jetzt einschalten? FRR leitet dann über die Mesh-Ports.',
     zpoolExists: '= %s: Pool %s besteht',
     askZpool: 'Den ZFS-Pool auf %s aus %s anlegen? Alles auf diesen Disks geht verloren.',
     zfsFewDisks:

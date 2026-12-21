@@ -221,6 +221,7 @@ export const service = {
         'The server does not take the key yet. Run the block above with the root password, or run the block of step 1 in a root shell of the server and connect again. If the block ends with “The deploy key was NOT installed”, its last lines say why.',
       unreachable: 'No connection',
       failed: 'Ended with an error',
+      blocked: 'Waiting for something to be done first',
       data: 'Ended with an error',
     },
     refused: {

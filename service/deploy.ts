@@ -56,6 +56,8 @@ import {
 
 const PASSPHRASE_MIN = 12;
 const MAX_LOG = 5 * 1024 * 1024;
+/** The exit code of a script that has to wait for something else first. */
+const BLOCKED = 3;
 const KEEP_RUNS = 50;
 /** How long a read waits for a server that restarts. */
 const RESTART_MS = 15 * 60_000;
@@ -412,7 +414,8 @@ export class Deployments {
     const { signal } = stop;
     try {
       const r = await work(signal);
-      if (r?.refused) {
+      if (r?.code === BLOCKED) run.result = 'blocked';
+      else if (r?.refused) {
         run.result = 'refused';
         run.refused = REFUSED.includes(r.refused.code) ? (r.refused.code as RefusedCode) : 'pve';
         run.detail = r.refused.detail.slice(0, 100);
@@ -538,6 +541,10 @@ export class Deployments {
       if (exit === '0') return { code: 0, failure: null, refused: null };
       if (exit === 'stopped' || exit === 'lost') {
         run.result = exit;
+        return null;
+      }
+      if (exit === String(BLOCKED)) {
+        run.result = 'blocked';
         return null;
       }
       if (exit !== null)

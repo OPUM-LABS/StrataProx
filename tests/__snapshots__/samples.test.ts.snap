@@ -5214,7 +5214,8 @@ for ip in 10.10.30.12 10.10.30.13; do
 done
 if [ "\${#UNREACHABLE[@]}" -gt 0 ]; then
   msg '! The Ceph network does not answer from here: %s. Fix the network on those servers first, then run this script again.' "\${UNREACHABLE[*]}"
-  exit 0
+  # 3: it cannot go on before something else is done; the app shows it as waiting.
+  exit 3
 fi
 for n in "\${NODES[@]}"; do
   if on "$n" dpkg -s ceph-mon >/dev/null 2>&1; then
@@ -8233,6 +8234,46 @@ if [ "\${#LEFT[@]}" -gt 0 ]; then
 fi
 msg '= All %s servers are in the cluster.' "\${#NODES[@]}"
 
+# --- Mesh between the servers
+section 'Mesh between the servers'
+# The mesh between the servers: an SDN fabric that FRR routes.
+mesh_up() { for ip in 10.10.30.11 10.10.30.12 10.10.30.13; do ping -n -q -c 1 -W 2 "$ip" >/dev/null 2>&1 || return 1; done; }
+FABRIC_NEW=0
+if json_has "$(pvesh get /cluster/sdn/fabrics/fabric --output-format json 2>/dev/null || true)" '"id":"mesh"'; then
+  msg '= SDN: %s exists' 'mesh'
+else
+  FABRIC_NEW=1
+  run "$FIRST" pvesh create /cluster/sdn/fabrics/fabric --id mesh --protocol openfabric --ip_prefix 10.10.30.0/24
+fi
+FABRIC_NODES="$(pvesh get /cluster/sdn/fabrics/node/mesh --output-format json 2>/dev/null || true)"
+if json_has "$FABRIC_NODES" '"node_id":"pve1"'; then
+  msg '= Mesh: %s is in it' 'pve1'
+else
+  FABRIC_NEW=1
+  run "$FIRST" pvesh create /cluster/sdn/fabrics/node/mesh --node_id pve1 --protocol openfabric --ip 10.10.30.11 --interfaces name=nic2 --interfaces name=nic3
+fi
+if json_has "$FABRIC_NODES" '"node_id":"pve2"'; then
+  msg '= Mesh: %s is in it' 'pve2'
+else
+  FABRIC_NEW=1
+  run "$FIRST" pvesh create /cluster/sdn/fabrics/node/mesh --node_id pve2 --protocol openfabric --ip 10.10.30.12 --interfaces name=nic2 --interfaces name=nic3
+fi
+if json_has "$FABRIC_NODES" '"node_id":"pve3"'; then
+  msg '= Mesh: %s is in it' 'pve3'
+else
+  FABRIC_NEW=1
+  run "$FIRST" pvesh create /cluster/sdn/fabrics/node/mesh --node_id pve3 --protocol openfabric --ip 10.10.30.13 --interfaces name=nic2 --interfaces name=nic3
+fi
+if [ "$FABRIC_NEW" -eq 1 ] || ! mesh_up; then
+  if [ "$APPLY" -eq 0 ] || confirm 'Switch on the mesh between the servers now? FRR then routes over the mesh ports.'; then
+    run "$FIRST" pvesh set /cluster/sdn
+    # The routes take a moment to come up.
+    if [ "$APPLY" -eq 1 ]; then for _ in $(seq 30); do mesh_up && break; sleep 2; done; fi
+  else
+    LATER+=('The mesh: Datacenter → SDN → Apply, then run this script again for Ceph.')
+  fi
+fi
+
 # --- Software-defined network
 section 'Software-defined network'
 SDN_NEW=0
@@ -8370,7 +8411,8 @@ for ip in 10.10.30.12 10.10.30.13; do
 done
 if [ "\${#UNREACHABLE[@]}" -gt 0 ]; then
   msg '! The Ceph mesh does not answer from here: %s. Set up the mesh routing first (the fabric step of the plan), then run this script again.' "\${UNREACHABLE[*]}"
-  exit 0
+  # 3: it cannot go on before something else is done; the app shows it as waiting.
+  exit 3
 fi
 for n in "\${NODES[@]}"; do
   if on "$n" dpkg -s ceph-mon >/dev/null 2>&1; then
@@ -8565,7 +8607,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   migration: secure,network=10.10.30.0/24
   \`\`\`
 
-- [ ] **5. Create the mesh as an SDN Fabric** — Datacenter → SDN → Fabrics: add the fabric and all nodes with the settings listed in the plan, then Apply. Verify that every node reaches the others’ router IPs.
+- [ ] **5. Create the mesh as an SDN Fabric** (script) — Datacenter → SDN → Fabrics: add the fabric and all nodes with the settings listed in the plan, then Apply. Verify that every node reaches the others’ router IPs.
 
   \`\`\`sh
   ping -c 3 10.10.30.12

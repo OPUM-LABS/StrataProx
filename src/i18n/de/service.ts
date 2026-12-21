@@ -226,6 +226,7 @@ export const service: Translation<typeof en> = {
         'Der Server nimmt den Schlüssel noch nicht an. Führe den Block oben mit dem root-Passwort aus, oder führe den Block aus Schritt 1 in einer Root-Shell des Servers aus und verbinde neu. Endet der Block mit „The deploy key was NOT installed“, sagen seine letzten Zeilen warum.',
       unreachable: 'Keine Verbindung',
       failed: 'Mit einem Fehler beendet',
+      blocked: 'Wartet, bis zuerst etwas anderes erledigt ist',
       data: 'Mit einem Fehler beendet',
     },
     refused: {

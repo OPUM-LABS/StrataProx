@@ -149,6 +149,11 @@ describe('the order of the page', () => {
       [3, 'join', true],
     ];
     expect(progress('c', ...joined)).toEqual(['services!', 'done', 'done']);
+    // A script that has to wait, for the mesh say, has not set up the services.
+    const blocked: Partial<DeployRun> = { result: 'blocked' };
+    expect(
+      progress('c', ...joined, [1, 'cluster', false, blocked], [1, 'cluster', true, blocked]),
+    ).toEqual(['services!', 'done', 'done']);
     // The run that created the cluster does not count for the services.
     expect(progress('c', ...joined, [1, 'cluster', false], [1, 'cluster', true])).toEqual([
       'done',
