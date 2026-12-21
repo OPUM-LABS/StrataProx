@@ -74,6 +74,8 @@ export async function encodeShare(
   };
   // A server of this service means nothing elsewhere.
   delete data.follows;
+  // Their notes may say more than the plan does.
+  delete data.testResults;
   const file = JSON.parse(serializeProject(data, now)) as {
     project: { config: Record<string, unknown>; guests?: unknown };
   };

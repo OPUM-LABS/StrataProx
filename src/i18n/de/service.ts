@@ -196,7 +196,7 @@ export const service: Translation<typeof en> = {
           text: 'StrataProx wurde neu gestartet oder der Schlüssel gesperrt. Gib die Passphrase dieser Bereitstellung ein; was schon erledigt ist, bleibt.',
         },
         path: {
-          title: () => 'angeben, ob die Server Proxmox VE haben',
+          title: () => 'wählen, wie Proxmox VE auf die Server kommt',
           text: 'Neue Maschinen können es von einem ISO installieren, das StrataProx erstellt. Ist es schon installiert, geht es direkt mit dem Verbinden weiter.',
         },
         password: {
@@ -273,11 +273,11 @@ export const service: Translation<typeof en> = {
         },
       },
       path: {
-        label: 'Haben die Server schon Proxmox VE?',
-        iso: 'Nein, installieren',
-        isoText: 'StrataProx erstellt ein ISO; die Maschinen installieren sich davon selbst.',
-        have: 'Ja, es ist installiert',
-        haveText: 'Weiter mit dem Verbinden.',
+        label: 'Wie kommt Proxmox VE auf die Server?',
+        iso: 'StrataProx installiert es',
+        isoText: 'Es erstellt ein ISO; die Maschinen installieren sich davon selbst.',
+        have: 'Ich installiere es, oder es ist schon da',
+        haveText: 'Mit dem Original-ISO von Proxmox. StrataProx macht mit dem Verbinden weiter.',
       },
       parts: {
         password: 'Root-Passwort',

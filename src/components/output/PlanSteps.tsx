@@ -257,6 +257,7 @@ export function ScriptCard({
   host,
   address,
   steps,
+  locked,
 }: {
   script: SetupScript;
   kind: ScriptKind;
@@ -264,6 +265,8 @@ export function ScriptCard({
   address: string | null;
   /** All steps of the stage; those of this script are shown. */
   steps: PlanStep[];
+  /** Its turn has not come yet, with the reason. */
+  locked?: string;
 }) {
   const t = useT();
   const s = t.output.view.script;
@@ -292,6 +295,7 @@ export function ScriptCard({
     <FormSection
       id={kind === 'server' ? `plan-script-${host}` : `plan-${kind}-script`}
       title={title}
+      locked={locked}
       description={<InlineCode text={text} />}
       done={own.length > 0 && open.length === 0}
       lead={<TerminalSquare className="h-5 w-5 text-accent-700 dark:text-accent-400" aria-hidden />}

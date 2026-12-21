@@ -110,6 +110,8 @@ export interface ChecklistStep {
   listing?: { title: string; download: string };
   /** A routine of the Operate stage: how often it comes round. */
   every?: Interval;
+  /** `detail` of a failover test in its parts. */
+  test?: { action: string; expect: string; recover: string };
 }
 
 interface Ctx {

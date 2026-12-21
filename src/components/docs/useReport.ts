@@ -14,6 +14,7 @@ function reportOf(project: ProjectData, locale: Locale): ReportResult {
     project.config,
     project.riskAcceptances,
     project.checklistState,
+    project.testResults,
     project.servers,
     project.guests,
     locale,

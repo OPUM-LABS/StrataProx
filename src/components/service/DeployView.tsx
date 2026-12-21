@@ -50,12 +50,15 @@ import {
   deployGuide,
   GUIDE_STEPS,
   INSTALL_PARTS,
+  chosenPath,
+  installChoice,
   installPath,
   type GuideState,
 } from '../../lib/deployGuide.ts';
 import { keepChoices, readChoices, type GuideChoices } from '../../lib/guideChoices.ts';
 import { AutoInstallSection } from './AutoInstallSection.tsx';
-import { DeployGuide, Track } from './DeployGuide.tsx';
+import { DeployGuide } from './DeployGuide.tsx';
+import { Track } from '../ui/GuidePart.tsx';
 import { useInstallState } from './useInstallState.ts';
 import { ScriptSummary } from './ScriptSummary.tsx';
 import type { DeploymentLink } from './useDeployment.ts';
@@ -278,7 +281,14 @@ function Started({
   const [dhcp, setDhcp] = useState(false);
   const [iso, setIso] = useState(false);
   const password = install.state?.password ?? false;
-  const path = installPath(choices.path, state, { password, machines });
+  const installConfig = useProject((s) => s.config.install);
+  const updateInstall = useProject((s) => s.updateInstall);
+  const answered = chosenPath(installConfig);
+  const path = installPath(answered, state, { password, machines });
+  // Under way before it was asked: the plan takes the way it went.
+  useEffect(() => {
+    if (checked > 0 && !answered && path) updateInstall(installChoice(path));
+  }, [checked, answered, path, updateInstall]);
   const guide = deployGuide({
     deployment: state,
     path,
@@ -364,7 +374,7 @@ function Started({
         guide={guide}
         title={`2. ${t.guide.steps.install}`}
         path={path}
-        onPath={(p) => choose({ path: p })}
+        onPath={(p) => updateInstall(installChoice(p))}
         install={install}
         ownDhcp={choices.ownDhcp}
         onOwnDhcp={(ownDhcp) => choose({ ownDhcp })}

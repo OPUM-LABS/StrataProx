@@ -21,6 +21,7 @@ import {
   type ProjectData,
   type Repair,
   type RiskAcceptance,
+  type TestResult,
   type TrafficRole,
   type Vlan,
   type OsdLayout,
@@ -106,6 +107,10 @@ export interface ProjectState extends ProjectData {
   /** The server was installed anew: its facts and the ticks of its steps are of before. */
   forgetSetup: (node: number) => void;
   resetChecklist: () => void;
+  /** Keeps what came out of a test of the Verify stage; passed, its step is ticked. */
+  recordTest: (stepId: string, result: TestResult['result'], note: string, at?: string) => void;
+  /** Takes the result back: the test is still to do. */
+  clearTest: (stepId: string) => void;
 
   /** Starts a change: the project as it is becomes `change.before`, the project the target. */
   /** Starts a change; with `repair`, the replacement of what failed. */
@@ -146,6 +151,7 @@ export function pickProjectData(state: ProjectData): ProjectData {
     config: state.config,
     riskAcceptances: state.riskAcceptances,
     checklistState: state.checklistState,
+    ...(state.testResults ? { testResults: state.testResults } : {}),
     servers: state.servers,
     guests: state.guests,
     ...(state.change ? { change: state.change } : {}),
@@ -449,7 +455,21 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ),
               };
             }),
-          resetChecklist: () => set({ checklistState: {} }),
+          resetChecklist: () => set({ checklistState: {}, testResults: undefined }),
+          recordTest: (stepId, result, note, at = now().toISOString()) =>
+            set((s) => ({
+              checklistState: { ...s.checklistState, [stepId]: result === 'passed' },
+              testResults: {
+                ...s.testResults,
+                [stepId]: { result, note: note.trim().slice(0, 1000), at },
+              },
+            })),
+          clearTest: (stepId) =>
+            set((s) => {
+              const testResults = { ...s.testResults };
+              delete testResults[stepId];
+              return { testResults, checklistState: { ...s.checklistState, [stepId]: false } };
+            }),
 
           applyServer: (node, facts) => {
             setConfig((c) => applyServer(c, node, facts, get().servers));
@@ -521,6 +541,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               },
               riskAcceptances: structuredClone(s.riskAcceptances),
               checklistState: withoutChangeTicks(s.checklistState),
+              ...(s.testResults ? { testResults: structuredClone(s.testResults) } : {}),
               servers: structuredClone(s.servers),
               guests: structuredClone(s.guests),
             };
@@ -530,13 +551,20 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           loadProject: (project) => {
             // A simulated failure names servers and links of the project it was made for.
             useFailure.getState().setScenario(null);
-            set({ change: undefined, follows: undefined, ...project, restoreError: null });
+            set({
+              change: undefined,
+              follows: undefined,
+              testResults: undefined,
+              ...project,
+              restoreError: null,
+            });
           },
           resetProject: () => {
             useFailure.getState().setScenario(null);
             set({
               change: undefined,
               follows: undefined,
+              testResults: undefined,
               ...newProject(now()),
               restoreError: null,
             });

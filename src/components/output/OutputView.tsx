@@ -1,8 +1,15 @@
 import { ArrowRight, CircleCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { disksToRead } from '../../engine/clusterScript.ts';
-import { isDone, planProgress, stepsProgress, type DoneStep } from '../../engine/deploymentPlan.ts';
+import {
+  isDone,
+  isTest,
+  planProgress,
+  stepsProgress,
+  type DoneStep,
+} from '../../engine/deploymentPlan.ts';
 import { roleIp } from '../../engine/networkRenderer.ts';
+import { chosenPath } from '../../lib/deployGuide.ts';
 import { deployProgress } from '../../lib/serviceTypes.ts';
 import { qdeviceGuide } from '../../engine/qdeviceGuide.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
@@ -37,6 +44,10 @@ import {
   QDeviceSuggestion,
   ScriptCard,
 } from './PlanSteps.tsx';
+import { PrepareGroups } from './PrepareGroups.tsx';
+import { ServerProgress } from './ServerProgress.tsx';
+import { TestRuns } from './TestRuns.tsx';
+import { notReady, toBeReady } from '../../lib/handProgress.ts';
 import { stageText } from './planStages.ts';
 import { Summary } from './Summary.tsx';
 
@@ -90,7 +101,8 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const reset = useProject((s) => s.resetChecklist);
   const plan = useDeploymentPlan();
   const network = useNetworkPlan();
-  const [selected, setSelected] = useState(1);
+  // Starts at the first server with something left; after that it is chosen.
+  const [selected, setSelected] = useState(() => (notReady(plan, state)[0] ?? 0) + 1);
   const t = useT();
   const isCluster = plan.nodes.length > 1;
   const total = planProgress(plan, state);
@@ -103,13 +115,9 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const mode = useDeployMode();
   const m = t.output.view.mode;
   const fromApp = canDeploy && !config.meta.running && mode === 'app';
-  /** Stages that differ by it; Prepare only for its ISO. */
-  const modeMatters =
-    tab === 'node' ||
-    tab === 'cluster' ||
-    (tab === 'prepare' &&
-      config.install.method === 'auto' &&
-      plan.prepare.some((s) => s.id === 'install.iso'));
+  const toInstall = !plan.alreadyDone.some((d) => d.id === 'install.iso');
+  /** Stages that differ by it; Prepare only for the installation. */
+  const modeMatters = tab === 'node' || tab === 'cluster' || (tab === 'prepare' && toInstall);
   const stage = stageText(t, tab, isCluster, fromApp);
 
   const link = useDeployment(fromApp);
@@ -128,6 +136,16 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const formed =
     plan.cluster.some((s) => s.kind === 'script') &&
     plan.cluster.every((s) => s.kind !== 'script' || isDone(state, s.key));
+
+  const setStep = useProject((s) => s.setChecklistStep);
+  /** By hand: servers to finish before the cluster script; not once that has begun. */
+  const waiting =
+    fromApp ||
+    config.meta.running ||
+    plan.cluster.some((s) => s.script === plan.clusterScript.filename && isDone(state, s.key))
+      ? []
+      : notReady(plan, state);
+  const hostsOf = (list: number[]) => list.map((i) => plan.nodes[i]!.hostname).join(', ');
 
   const unread = disksToRead(config, servers);
   const install = (plan.perNode[nodeIndex - 1] ?? []).filter((s) => s.id === INSTALL);
@@ -214,19 +232,26 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
       {tab === 'prepare' && (
         <>
           <AlreadyDone steps={plan.alreadyDone.filter((d) => d.id === 'install.iso')} />
-          {plan.prepare.some((s) => s.id === 'install.iso') && (
-            <InstallCard
-              onBuild={
-                fromApp
-                  ? () => {
-                      onTabChange('node');
-                      openSection(['deploy-auto', 'deploy-start']);
-                    }
-                  : undefined
-              }
-            />
-          )}
-          <PlanSteps steps={plan.prepare} />
+          <PrepareGroups
+            steps={plan.prepare}
+            // Asked first: the steps of the installation follow from the answer.
+            unanswered={fromApp && chosenPath(config.install) === null}
+            install={
+              toInstall && (
+                <InstallCard
+                  level={3}
+                  onBuild={
+                    fromApp
+                      ? () => {
+                          onTabChange('node');
+                          openSection(['deploy-auto', 'deploy-start']);
+                        }
+                      : undefined
+                  }
+                />
+              )
+            }
+          />
         </>
       )}
       {tab === 'node' && (
@@ -244,7 +269,8 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
               </div>
             </>
           )}
-          {plan.nodes.length > 1 && (
+          {!fromApp && <ServerProgress plan={plan} selected={nodeIndex} onSelect={setSelected} />}
+          {fromApp && plan.nodes.length > 1 && (
             <NodePicker
               nodes={plan.nodes.map((n, i) => ({
                 index: n.index,
@@ -319,6 +345,26 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
               </div>
             </Banner>
           )}
+          {waiting.length > 0 && (
+            <Banner tone="info" title={m.waitingTitle(hostsOf(waiting))}>
+              <p>{m.waitingText}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button onClick={() => go('node', undefined, waiting[0]! + 1)}>
+                  {m.toServer(plan.nodes[waiting[0]!]!.hostname)}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() =>
+                    waiting.forEach((i) =>
+                      toBeReady(plan.perNode[i]!).forEach((s) => setStep(s.key, true)),
+                    )
+                  }
+                >
+                  {m.areReady}
+                </Button>
+              </div>
+            </Banner>
+          )}
           {!fromApp && (
             <ScriptCard
               kind={isCluster ? 'cluster' : 'single'}
@@ -326,6 +372,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
               host={plan.nodes[0]!.hostname}
               address={roleIp(network, 'management', plan.nodes[0]!)}
               steps={plan.cluster}
+              locked={waiting.length > 0 ? m.waiting(hostsOf(waiting)) : undefined}
             />
           )}
           {pbsInCluster && backupServer}
@@ -344,7 +391,8 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
       {tab === 'verify' && (
         <>
           <CheckPanel link={link} onServers={() => onTabChange('node')} />
-          <PlanSteps steps={plan.verify} />
+          <TestRuns steps={plan.verify.filter(isTest)} />
+          <PlanSteps steps={plan.verify.filter((s) => !isTest(s))} />
         </>
       )}
       {tab === 'operate' && (

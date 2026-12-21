@@ -33,9 +33,18 @@ export interface PlanNextInput {
   deployment: { allDone: boolean } | null;
   /** Step keys the last read shows as not done. */
   failing: string[];
+  /** Keys of the tests that did not pass: the others come first. */
+  failedTests?: string[];
 }
 
-export function planNext({ plan, ticks, fromApp, deployment, failing }: PlanNextInput): PlanNext {
+export function planNext({
+  plan,
+  ticks,
+  fromApp,
+  deployment,
+  failing,
+  failedTests = [],
+}: PlanNextInput): PlanNext {
   const ticked = (s: PlanStep) => isDone(ticks, s.key);
   const isCheck = (s: PlanStep) => s.kind === 'check';
   const own = (steps: PlanStep[]) => steps.filter((s) => !isCheck(s));
@@ -74,7 +83,8 @@ export function planNext({ plan, ticks, fromApp, deployment, failing }: PlanNext
     if (at === null) return { kind: 'done' };
     if (setUp && broken.length > 0) return { kind: 'failing', keys: broken };
     if (at === 'node' && fromApp) return { kind: 'deploy' };
-    const step = steps[at].find((s) => !ticked(s))!;
+    const left = steps[at].filter((s) => !ticked(s));
+    const step = left.find((s) => !failedTests.includes(s.key)) ?? left[0]!;
     if (step.kind === 'check') return { kind: 'check' };
     // From the app a script has run; what it left open is a step like the others.
     if (step.kind === 'script' && !fromApp) {

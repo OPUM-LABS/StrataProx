@@ -412,6 +412,7 @@ export const report: Translation<typeof en> = {
     checksTitle: 'Prüfungen',
     checksHead: ['Prüfung', 'Bestanden', 'Datum', 'Bemerkungen'],
     passed: 'ja',
+    failed: 'nein',
     openTitle: 'Offene Punkte',
     noOpen: 'Der Plan hat keine offenen Warnungen und keine akzeptierten Risiken.',
     openPoint: 'offen',

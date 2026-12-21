@@ -5,6 +5,7 @@ import { allNodes } from '../../engine/networkRenderer.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { browserRegion } from '../../lib/browserRegion.ts';
+import { chosenPath, installChoice, type InstallPath } from '../../lib/deployGuide.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { INSTALL_KEYBOARDS, InstallSchema } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -25,7 +26,14 @@ const DOCS = {
 };
 
 /** How Proxmox VE gets installed and the installer's values; the steps below follow from it. */
-export function InstallCard({ onBuild }: { onBuild?: () => void }) {
+export function InstallCard({
+  onBuild,
+  level = 2,
+}: {
+  /** From the app: goes to where StrataProx builds the ISO. */
+  onBuild?: () => void;
+  level?: 2 | 3;
+}) {
   const t = useT();
   const s = t.output.install;
   const locale = useLocale();
@@ -37,7 +45,9 @@ export function InstallCard({ onBuild }: { onBuild?: () => void }) {
     [config, plan, locale],
   );
   const region = useMemo(() => browserRegion(), []);
+  const g = t.service.deploy.guide.path;
   const i = config.install;
+  const path = chosenPath(i);
   const a = config.network.addressing;
   const boot = t.engine.inventory.bootDisks[config.storage.bootDisk];
   const differs =
@@ -50,9 +60,13 @@ export function InstallCard({ onBuild }: { onBuild?: () => void }) {
     <FormSection
       id="plan-install"
       title={s.title}
+      level={level}
       aside={
         <>
-          {(i.method === 'auto' ? (['tool', 'media'] as const) : (['media'] as const)).map((d) => (
+          {(i.method === 'auto' && !onBuild
+            ? (['tool', 'media'] as const)
+            : (['media'] as const)
+          ).map((d) => (
             <a
               key={d}
               href={DOCS[d]}
@@ -68,21 +82,38 @@ export function InstallCard({ onBuild }: { onBuild?: () => void }) {
       }
     >
       <div>
-        <Segmented
-          field="install.method"
-          label={s.question}
-          value={i.method}
-          onChange={(method) => update({ method })}
-          options={[
-            { value: 'manual', label: s.method.manual.label },
-            { value: 'auto', label: onBuild ? s.service.label : s.method.auto.label },
-          ]}
-        />
-        <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-          {onBuild && i.method === 'auto' ? s.service.description : s.method[i.method].description}
-        </p>
-        {onBuild && i.method === 'auto' && (
-          <Button className="mt-2" variant="primary" onClick={onBuild}>
+        {onBuild ? (
+          // The same question as in the deployment: answered in one place, it is in the other.
+          <Segmented<InstallPath | ''>
+            field="install.method"
+            label={g.label}
+            variant="cards"
+            value={path ?? ''}
+            onChange={(v) => v && update(installChoice(v))}
+            options={[
+              { value: 'iso', label: g.iso, description: g.isoText },
+              { value: 'have', label: g.have, description: g.haveText },
+            ]}
+          />
+        ) : (
+          <>
+            <Segmented
+              field="install.method"
+              label={s.question}
+              value={i.method}
+              onChange={(method) => update({ method, chosen: true })}
+              options={[
+                { value: 'manual', label: s.method.manual.label },
+                { value: 'auto', label: s.method.auto.label },
+              ]}
+            />
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+              {s.method[i.method].description}
+            </p>
+          </>
+        )}
+        {onBuild && path === 'iso' && (
+          <Button className="mt-3" variant="primary" onClick={onBuild}>
             {s.service.open}
           </Button>
         )}

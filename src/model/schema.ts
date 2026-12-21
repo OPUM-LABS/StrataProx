@@ -870,6 +870,8 @@ export const InstallSchema = z.object({
    * New projects take the original ISO; one saved before this field had the prepared one.
    */
   method: z.enum(['auto', 'manual']).default('auto'),
+  /** The method was chosen, not just the one a new project starts with. */
+  chosen: z.boolean().optional(),
   keyboard: z.enum(INSTALL_KEYBOARDS),
   country: z.string().regex(/^[a-z]{2}$/, { error: 'Two letters, e.g. ch' }),
   timezone: z
@@ -1256,12 +1258,22 @@ const upgradeProject = (data: unknown): unknown => {
   };
 };
 
+/** What came out of a test of the Verify stage. */
+export const TestResultSchema = z.object({
+  result: z.enum(['passed', 'failed']),
+  at: isoDate,
+  note: z.string().max(1000),
+});
+export type TestResult = z.infer<typeof TestResultSchema>;
+
 export const ProjectDataSchema = z.preprocess(
   upgradeProject,
   z.object({
     config: ProjectConfigSchema,
     riskAcceptances: z.record(z.string(), RiskAcceptanceSchema),
     checklistState: z.record(z.string(), z.boolean()),
+    /** Results of the tests in the Verify stage, by step; one that passed is ticked too. */
+    testResults: z.record(z.string(), TestResultSchema).optional(),
     /** Collector facts per server, keyed by node number (v1.4; defaults on load). */
     servers: z.record(NodeKeySchema, ServerFactsSchema).default(() => ({})),
     /** Virtual machines and containers (v1.27; defaults on load). */

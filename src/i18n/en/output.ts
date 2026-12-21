@@ -56,6 +56,12 @@ export const output = {
       leftOut: 'The cluster is formed, with something left out',
       leftOutText:
         'StrataProx could not do every step, for example without a password. The open ones are below: do them by hand, or run the script again under “Set up the servers”.',
+      waitingTitle: (hosts: string) => `First the servers: ${hosts}`,
+      waitingText:
+        'The cluster script needs every server with its setup script applied. Then it opens below.',
+      waiting: (hosts: string) => `Opens once these are ticked under “Per server”: ${hosts}.`,
+      toServer: (host: string) => `Go to ${host}`,
+      areReady: 'They are ready, tick them',
       formed: 'The cluster and its storage are set up',
       formedText: 'What StrataProx did is ticked below. Only the steps by hand are left.',
       byHand: 'Checklist per server',
@@ -73,6 +79,10 @@ export const output = {
       open: 'something left',
       stillOpen: 'Still open from before:',
       inStage: (stage: string) => `In the stage “${stage}”. Tick it once it is done.`,
+      answerIn: (stage: string) =>
+        `In the stage “${stage}”. The steps after it follow from the answer.`,
+      testText: 'One test after the other; record there what came out.',
+      testAgain: 'It did not pass last time. Fix the cause, then test again.',
       leftOut:
         'The script left this out. Do it by hand and tick it, or run the script again under “Set up the servers”.',
       deployStart:
@@ -82,6 +92,37 @@ export const output = {
       checkText: 'Read the servers; what matches the plan is ticked.',
       done: 'Everything is done',
       doneText: 'Every step of the plan is ticked. Save the documentation under “Export”.',
+    },
+    groups: {
+      hardware: 'Hardware',
+      network: 'Network',
+      install: 'Installation',
+      first: 'Answer the question above, then the steps follow here.',
+      inApp: 'StrataProx takes you through the installation under “Set up the servers”.',
+    },
+    servers: {
+      title: 'Your servers',
+      parts: { install: 'Proxmox VE', script: 'Setup script', hand: 'By hand', check: 'Checked' },
+      next: (host: string) => `Go on with ${host}`,
+    },
+    tests: {
+      title: 'Tests',
+      text: 'One after the other, each only once everything is back to normal. What you record is in the handover record too.',
+      count: (passed: number, total: number) => `${passed} of ${total} passed`,
+      failed: (n: number) => (n === 1 ? '1 did not pass' : `${n} did not pass`),
+      action: 'What to do',
+      expect: 'What to expect',
+      watch: 'What to watch',
+      recover: 'Afterwards',
+      note: 'Note',
+      noteHint: 'Optional, for example how long it took.',
+      pass: 'Passed',
+      fail: 'Not passed',
+      passedOn: (date: string) => `Passed on ${date}`,
+      failedOn: (date: string) => `Not passed on ${date}`,
+      ticked: 'Passed',
+      again: 'Fix the cause, then test again and record the new result.',
+      clear: 'Delete the result',
     },
     byApp: {
       title: 'Done by StrataProx',
@@ -200,9 +241,6 @@ export const output = {
     },
     /** Where the self-hosted service sets up the servers (PLAN.md v2.0 item 6). */
     service: {
-      label: 'ISO from StrataProx',
-      description:
-        'StrataProx builds one ISO for all servers, with no other machine. Each server that starts from it installs itself once you assign it.',
       open: 'Build it under “Set up the servers”',
     },
     tableCaption: 'Installer values per server',
@@ -286,7 +324,7 @@ export const output = {
     progressText: (done: number, total: number, percent: number) =>
       `${done} / ${total} steps · ${percent}%`,
     progressLabel: 'Checklist progress',
-    confirmReset: 'Untick all checklist steps?',
+    confirmReset: 'Untick all steps and delete the test results?',
     reset: 'Reset progress',
   },
   qdevice: {

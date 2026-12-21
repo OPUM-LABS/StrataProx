@@ -155,8 +155,6 @@ export const checklist: Translation<typeof en> = {
   'install.service': {
     title: 'Das Installations-ISO in der App bauen',
     mediaTitle: 'Den USB-Stick für die Installation schreiben',
-    detail:
-      'Auf der Seite „Server einrichten“, unter „Proxmox VE von selbst installieren“: das Root-Passwort festlegen, StrataProx das ISO von Proxmox VE laden und prüfen lassen und es bauen. Es ist ein ISO für alle Server; kein anderer Rechner nötig.',
     media:
       'Ein Stick für alle Server, mit dem ISO, das StrataProx gebaut hat. Ein Server, der davon startet, wartet, bis du ihn auf der Seite „Server einrichten“ zuweist; erst dann löscht er die gewählten Disks und installiert. Den Stick danach abziehen. Er braucht mindestens 4 GB, und alles darauf wird gelöscht. Windows: balenaEtcher, oder Rufus im DD-Modus (die Frage zu GRUB mit Nein beantworten). Mac: balenaEtcher oder `dd`. Linux: `dd`. Ohne Stick: das ISO im BMC des Servers (iDRAC, iLO, XCC) als virtuelles Medium einbinden.',
   },

@@ -191,7 +191,7 @@ export const service = {
           text: 'StrataProx was restarted or the key was locked. Enter the passphrase of this deployment; nothing done so far is lost.',
         },
         path: {
-          title: () => 'say whether the servers have Proxmox VE',
+          title: () => 'choose how the servers get Proxmox VE',
           text: 'New machines can install it from an ISO that StrataProx builds. If it is installed already, you go straight on to connecting.',
         },
         password: {
@@ -268,11 +268,11 @@ export const service = {
         },
       },
       path: {
-        label: 'Do the servers have Proxmox VE already?',
-        iso: 'No, install it',
-        isoText: 'StrataProx builds one ISO; the machines install from it by themselves.',
-        have: 'Yes, it is installed',
-        haveText: 'Go on with connecting them.',
+        label: 'How do the servers get Proxmox VE?',
+        iso: 'StrataProx installs it',
+        isoText: 'It builds one ISO; the machines install from it by themselves.',
+        have: 'I install it, or they have it',
+        haveText: 'With the original ISO of Proxmox. StrataProx goes on with connecting them.',
       },
       parts: {
         password: 'Root password',

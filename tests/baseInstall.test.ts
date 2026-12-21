@@ -177,11 +177,12 @@ describe('plan for existing servers', () => {
     expect(ids(p.prepare)).not.toContain('install.machine');
     expect(p.perNode.flat().map((x) => x.id)).not.toContain('install.nodes');
     expect(ids(p.prepare)).not.toContain('install.answers');
-    const iso = p.prepare.find((x) => x.id === 'install.iso')!;
-    expect(iso.title).toBe('Build the installer ISO in the app');
-    const media = p.prepare.find((x) => x.id === 'install.media')!;
-    expect(media.title).toBe('Write the installation USB stick');
-    expect(media.detail).toContain('One stick for all');
+    // The deployment has the ISO and the start from it as parts of its own.
+    expect(ids(p.prepare).filter((id) => id.startsWith('install.'))).toEqual([]);
+    // Installed, it is still named as left out.
+    const all = { '1': server('pve1'), '2': server('pve2'), '3': server('pve3') };
+    const there = buildDeploymentPlan(config, planNetwork(config), 'en', all, true);
+    expect(there.alreadyDone.some((d) => d.id === 'install.iso')).toBe(true);
     // With the original ISO, the service changes nothing.
     config.install.method = 'manual';
     const manual = buildDeploymentPlan(config, planNetwork(config), 'en', {}, true);

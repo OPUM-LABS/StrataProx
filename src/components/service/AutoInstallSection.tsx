@@ -15,7 +15,8 @@ import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { SubPanel } from '../ui/SubPanel.tsx';
-import { GuidePart, Track } from './DeployGuide.tsx';
+import { GuidePart, Track } from '../ui/GuidePart.tsx';
+import { InlineCode } from '../ui/InlineCode.tsx';
 import type { Install } from './useInstallState.ts';
 import { DhcpPanel } from './DhcpPanel.tsx';
 import { IsoPanel } from './IsoPanel.tsx';
@@ -52,6 +53,7 @@ export function AutoInstallSection({
 }) {
   const t = useT().service.deploy.auto;
   const g = useT().service.deploy.guide;
+  const stick = useT().engine.checklist['install.service'];
   /** StrataProx's address on the DHCP card: the one the installer reaches. */
   const [installAddress, setInstallAddress] = useState<string | null>(null);
   const { state, error, act } = install;
@@ -122,6 +124,12 @@ export function AutoInstallSection({
                 <li key={x}>{x}</li>
               ))}
             </ol>
+            <details className="text-sm">
+              <summary className="cursor-pointer font-medium">{stick.mediaTitle}</summary>
+              <p className="mt-2">
+                <InlineCode text={stick.media} />
+              </p>
+            </details>
             <SubPanel title={t.machines}>
               {state.machines.length === 0 && <p className="px-4 py-3 text-sm">{t.none}</p>}
               {state.machines.map((m) => (

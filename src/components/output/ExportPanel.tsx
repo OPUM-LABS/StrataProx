@@ -20,6 +20,7 @@ export function ExportPanel() {
   const config = useProject((s) => s.config);
   const riskAcceptances = useProject((s) => s.riskAcceptances);
   const checklistState = useProject((s) => s.checklistState);
+  const testResults = useProject((s) => s.testResults);
   const servers = useProject((s) => s.servers);
   const guests = useProject((s) => s.guests);
   const ui = useLocale();
@@ -29,8 +30,8 @@ export function ExportPanel() {
   const e = t.output.export;
 
   const project = useMemo(
-    () => ({ config, riskAcceptances, checklistState, servers, guests }),
-    [config, riskAcceptances, checklistState, servers, guests],
+    () => ({ config, riskAcceptances, checklistState, testResults, servers, guests }),
+    [config, riskAcceptances, checklistState, testResults, servers, guests],
   );
   const files = useMemo(() => exportFiles(project, { locale }), [project, locale]);
 

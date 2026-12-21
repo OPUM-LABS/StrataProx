@@ -52,6 +52,12 @@ export const output: Translation<typeof en> = {
       leftOut: 'Der Cluster steht, etwas wurde ausgelassen',
       leftOutText:
         'StrataProx konnte nicht jeden Schritt erledigen, etwa ohne ein Passwort. Die offenen stehen unten: Erledige sie von Hand, oder führe das Skript unter „Server einrichten“ nochmals aus.',
+      waitingTitle: (hosts) => `Zuerst die Server: ${hosts}`,
+      waitingText:
+        'Das Cluster-Skript braucht jeden Server mit angewendetem Einrichtungsskript. Dann öffnet es sich unten.',
+      waiting: (hosts) => `Öffnet sich, sobald unter „Pro Server“ abgehakt: ${hosts}.`,
+      toServer: (host) => `Zu ${host}`,
+      areReady: 'Sie sind bereit, abhaken',
       formed: 'Der Cluster und sein Speicher sind eingerichtet',
       formedText:
         'Was StrataProx erledigt hat, ist unten abgehakt. Nur die Schritte von Hand sind noch übrig.',
@@ -70,6 +76,9 @@ export const output: Translation<typeof en> = {
       open: 'noch etwas offen',
       stillOpen: 'Noch offen von vorher:',
       inStage: (stage) => `In der Stufe „${stage}“. Hake es ab, wenn es erledigt ist.`,
+      answerIn: (stage) => `In der Stufe „${stage}“. Die Schritte danach folgen aus der Antwort.`,
+      testText: 'Ein Test nach dem anderen; halte dort fest, was herauskam.',
+      testAgain: 'Er wurde letztes Mal nicht bestanden. Behebe die Ursache und teste nochmals.',
       leftOut:
         'Das Skript hat das ausgelassen. Erledige es von Hand und hake es ab, oder führe das Skript unter „Server einrichten“ nochmals aus.',
       deployStart:
@@ -79,6 +88,42 @@ export const output: Translation<typeof en> = {
       checkText: 'Lies die Server; was dem Plan entspricht, wird abgehakt.',
       done: 'Alles ist erledigt',
       doneText: 'Jeder Schritt des Plans ist abgehakt. Sichere die Dokumentation unter „Export“.',
+    },
+    groups: {
+      hardware: 'Hardware',
+      network: 'Netzwerk',
+      install: 'Installation',
+      first: 'Beantworte die Frage oben, dann folgen die Schritte hier.',
+      inApp: 'StrataProx führt dich unter „Server einrichten“ durch die Installation.',
+    },
+    servers: {
+      title: 'Deine Server',
+      parts: {
+        install: 'Proxmox VE',
+        script: 'Einrichtungsskript',
+        hand: 'Von Hand',
+        check: 'Geprüft',
+      },
+      next: (host) => `Weiter mit ${host}`,
+    },
+    tests: {
+      title: 'Tests',
+      text: 'Einer nach dem anderen, jeder erst, wenn alles wieder normal läuft. Was du festhältst, steht auch im Übergabeprotokoll.',
+      count: (passed, total) => `${passed} von ${total} bestanden`,
+      failed: (n) => (n === 1 ? '1 nicht bestanden' : `${n} nicht bestanden`),
+      action: 'Was du tust',
+      expect: 'Was zu erwarten ist',
+      watch: 'Was du beobachtest',
+      recover: 'Danach',
+      note: 'Notiz',
+      noteHint: 'Freiwillig, zum Beispiel wie lange es dauerte.',
+      pass: 'Bestanden',
+      fail: 'Nicht bestanden',
+      passedOn: (date) => `Bestanden am ${date}`,
+      failedOn: (date) => `Nicht bestanden am ${date}`,
+      ticked: 'Bestanden',
+      again: 'Behebe die Ursache, dann teste nochmals und halte das neue Ergebnis fest.',
+      clear: 'Ergebnis löschen',
     },
     byApp: {
       title: 'Von StrataProx erledigt',
@@ -205,9 +250,6 @@ export const output: Translation<typeof en> = {
       },
     },
     service: {
-      label: 'ISO von StrataProx',
-      description:
-        'StrataProx baut ein ISO für alle Server, ohne anderen Rechner. Jeder Server, der davon startet, installiert sich, sobald du ihn zuweist.',
       open: 'Unter „Server einrichten“ bauen',
     },
     tableCaption: 'Installer-Werte pro Server',
@@ -291,7 +333,7 @@ export const output: Translation<typeof en> = {
     progress: 'Fortschritt der Bereitstellung',
     progressText: (done, total, percent) => `${done} / ${total} Schritte · ${percent} %`,
     progressLabel: 'Fortschritt der Checkliste',
-    confirmReset: 'Alle Schritte der Checkliste zurücksetzen?',
+    confirmReset: 'Alle Schritte zurücksetzen und die Testergebnisse löschen?',
     reset: 'Fortschritt zurücksetzen',
   },
   qdevice: {

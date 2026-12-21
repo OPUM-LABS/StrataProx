@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { deployGuide, installPath, type GuideInput } from '../src/lib/deployGuide.ts';
+import {
+  chosenPath,
+  deployGuide,
+  installChoice,
+  installPath,
+  type GuideInput,
+} from '../src/lib/deployGuide.ts';
+import { DEFAULT_INSTALL } from '../src/model/schema.ts';
 import type { Deployment, DeployRun, InstallMachine } from '../src/lib/serviceTypes.ts';
 
 const NOW = Date.UTC(2027, 0, 4, 12);
@@ -86,6 +93,11 @@ describe('the guide through a deployment', () => {
     expect(installPath(null, two, { ...none, password: true })).toBe('iso');
     expect(installPath(null, deployment([true, false]), none)).toBe('have');
     expect(installPath('iso', deployment([true, false]), none)).toBe('iso');
+    // The answer is kept with the plan; what a new project starts with is none.
+    const start = { ...DEFAULT_INSTALL };
+    expect(chosenPath(start)).toBeNull();
+    for (const path of ['iso', 'have'] as const)
+      expect(chosenPath({ ...start, ...installChoice(path) })).toBe(path);
   });
 
   it('opens the parts of the installation one after the other', () => {

@@ -1,0 +1,151 @@
+import { useState } from 'react';
+import { isDone, type PlanStep } from '../../engine/deploymentPlan.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
+import type { TestResult } from '../../model/schema.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { Button } from '../ui/Button.tsx';
+import { Field, inputClass } from '../ui/Field.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
+import { GuidePart } from '../ui/GuidePart.tsx';
+import { InlineCode } from '../ui/InlineCode.tsx';
+import { StepCommands } from '../ui/StepCommands.tsx';
+
+/** The tests of the Verify stage, one at a time, each with what came out. */
+export function TestRuns({ steps }: { steps: PlanStep[] }) {
+  const t = useT().output.view.tests;
+  const dates = useDateLocale();
+  const ticks = useProject((s) => s.checklistState);
+  const results = useProject((s) => s.testResults) ?? {};
+  if (steps.length === 0) return null;
+  const passed = (s: PlanStep) => isDone(ticks, s.key);
+  const failed = (s: PlanStep) => !passed(s) && results[s.key]?.result === 'failed';
+  const open = steps.filter((s) => !passed(s));
+  // Those not tried yet first, then the ones to repeat.
+  const next = open.find((s) => !failed(s)) ?? open[0];
+  const bad = steps.filter(failed).length;
+  return (
+    <FormSection
+      id="plan-tests"
+      title={t.title}
+      description={t.text}
+      done={open.length === 0}
+      aside={
+        <span>
+          {t.count(steps.length - open.length, steps.length)}
+          {bad > 0 && ` · ${t.failed(bad)}`}
+        </span>
+      }
+    >
+      {steps.map((s, i) => {
+        const r = results[s.key];
+        const on = r && new Date(r.at).toLocaleDateString(dates);
+        return (
+          <GuidePart
+            key={s.key}
+            id={s.key}
+            label={String(i + 1)}
+            title={s.title}
+            state={passed(s) ? 'done' : s === next ? 'now' : failed(s) ? 'open' : 'later'}
+            startsOpen={s === next}
+            note={
+              passed(s)
+                ? r?.result === 'passed'
+                  ? t.passedOn(on!)
+                  : t.ticked
+                : failed(s)
+                  ? t.failedOn(on!)
+                  : undefined
+            }
+          >
+            <TestRun step={s} result={r} passed={passed(s)} />
+          </GuidePart>
+        );
+      })}
+    </FormSection>
+  );
+}
+
+function TestRun({
+  step,
+  result,
+  passed,
+}: {
+  step: PlanStep;
+  result: TestResult | undefined;
+  passed: boolean;
+}) {
+  const t = useT().output.view.tests;
+  const record = useProject((s) => s.recordTest);
+  const clear = useProject((s) => s.clearTest);
+  const [note, setNote] = useState(result?.note ?? '');
+  const part = (title: string, text: string) => (
+    <div>
+      <h4 className="text-sm font-semibold">{title}</h4>
+      <p className="text-sm">
+        <InlineCode text={text} />
+      </p>
+    </div>
+  );
+  return (
+    <>
+      {step.test ? (
+        <>
+          {part(t.action, step.test.action)}
+          {part(t.expect, step.test.expect)}
+        </>
+      ) : (
+        <p className="text-sm">
+          <InlineCode text={step.detail} />
+        </p>
+      )}
+      {step.commands && (
+        <div>
+          <h4 className="text-sm font-semibold">{t.watch}</h4>
+          <StepCommands text={step.commands} />
+        </div>
+      )}
+      {step.test && part(t.recover, step.test.recover)}
+      {!passed && result && <p className="text-sm font-medium">{t.again}</p>}
+      <Field label={t.note} hint={t.noteHint}>
+        {(id, hint) => (
+          <textarea
+            id={id}
+            aria-describedby={hint}
+            rows={2}
+            maxLength={1000}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            // A note added later belongs to the result that is there.
+            onBlur={() =>
+              result &&
+              note.trim() !== result.note &&
+              record(step.key, result.result, note, result.at)
+            }
+            className={inputClass}
+          />
+        )}
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        {!passed && (
+          <>
+            <Button variant="primary" onClick={() => record(step.key, 'passed', note)}>
+              {t.pass}
+            </Button>
+            <Button onClick={() => record(step.key, 'failed', note)}>{t.fail}</Button>
+          </>
+        )}
+        {(passed || result) && (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setNote('');
+              clear(step.key);
+            }}
+          >
+            {t.clear}
+          </Button>
+        )}
+      </div>
+    </>
+  );
+}

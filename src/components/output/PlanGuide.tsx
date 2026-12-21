@@ -1,7 +1,7 @@
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useT } from '../../i18n/index.ts';
-import { deployGuide, installPath } from '../../lib/deployGuide.ts';
-import { readChoices } from '../../lib/guideChoices.ts';
+import { chosenPath, deployGuide, installPath } from '../../lib/deployGuide.ts';
+import { isTest, prepareGroup } from '../../engine/deploymentPlan.ts';
 import type { OutputTab } from '../../lib/hashNav.ts';
 import { planNext, type GuidedStage, type PlanTask } from '../../lib/planNext.ts';
 import type { Deployment } from '../../lib/serviceTypes.ts';
@@ -36,11 +36,12 @@ export function PlanGuide({
 function WithDeployment({ deployment, ...props }: PlanGuideProps & { deployment: Deployment }) {
   const t = useT().service.deploy.guide;
   const { state, checked } = useInstallState();
+  const answered = chosenPath(useProject((s) => s.config.install));
   const install = { password: state?.password ?? false, machines: state?.machines ?? [] };
   const guide = deployGuide({
     deployment,
     ...install,
-    path: installPath(readChoices(deployment.createdAt).path, deployment, install),
+    path: installPath(answered, deployment, install),
     // Only the page itself knows these two; they matter for the parts of the installation.
     network: true,
     iso: true,
@@ -70,7 +71,10 @@ function Guide({
   const plan = useDeploymentPlan();
   const ticks = useProject((s) => s.checklistState);
   const isCluster = plan.nodes.length > 1;
-  const next = planNext({ plan, ticks, fromApp, deployment, failing });
+  const results = useProject((s) => s.testResults);
+  const unanswered = chosenPath(useProject((s) => s.config.install)) === null;
+  const failedTests = Object.keys(results ?? {}).filter((k) => results![k]!.result === 'failed');
+  const next = planNext({ plan, ticks, fromApp, deployment, failing, failedTests });
   const stage = (id: GuidedStage) => stageText(t, id, isCluster, fromApp).title;
   const s = t.output.view.script;
 
@@ -116,6 +120,18 @@ function Guide({
         };
       }
       case 'step':
+        if (fromApp && unanswered && prepareGroup(task.step) === 'install')
+          return {
+            title: g.now(t.service.deploy.guide.path.label),
+            text: g.answerIn(stage(at)),
+            go: () => onGo(at, 'plan-install'),
+          };
+        if (isTest(task.step))
+          return {
+            title: g.now(task.step.title),
+            text: failedTests.includes(task.step.key) ? g.testAgain : g.testText,
+            go: () => onGo(at, 'plan-tests'),
+          };
         return {
           title: g.now(task.step.title),
           text: task.step.kind === 'script' ? g.leftOut : g.inStage(stage(at)),

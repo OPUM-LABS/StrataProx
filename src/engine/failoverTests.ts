@@ -47,6 +47,7 @@ export function failoverTests(
       title,
       detail: `${action} ${t.expect} ${expect} ${recover}`,
       commands: watch.length ? watch.join('\n') : undefined,
+      test: { action, expect, recover },
     });
   };
   const rings =

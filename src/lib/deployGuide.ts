@@ -1,3 +1,4 @@
+import type { InstallConfig } from '../model/schema.ts';
 import {
   ANSWER_MINUTES,
   backupProgress,
@@ -82,6 +83,16 @@ export interface Guide {
   installed: Set<number>;
   allDone: boolean;
 }
+
+/** What was answered in the plan: once, for Prepare and for the deployment. */
+export const chosenPath = ({ method, chosen }: InstallConfig): InstallPath | null =>
+  chosen ? (method === 'auto' ? 'iso' : 'have') : null;
+
+/** The answer as the plan keeps it. */
+export const installChoice = (path: InstallPath): Pick<InstallConfig, 'method' | 'chosen'> => ({
+  method: path === 'iso' ? 'auto' : 'manual',
+  chosen: true,
+});
 
 /** The way chosen, or the one the deployment already went. */
 export function installPath(

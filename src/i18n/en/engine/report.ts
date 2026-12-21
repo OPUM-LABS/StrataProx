@@ -399,6 +399,7 @@ export const report = {
     checksTitle: 'Checks',
     checksHead: ['Check', 'Passed', 'Date', 'Remarks'],
     passed: 'yes',
+    failed: 'no',
     openTitle: 'Open points',
     noOpen: 'The plan has no open warnings and no accepted risks.',
     openPoint: 'open',

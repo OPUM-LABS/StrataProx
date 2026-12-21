@@ -100,6 +100,18 @@ export interface DeploymentPlan {
   operate: PlanStep[];
 }
 
+export const PREPARE_GROUPS = ['hardware', 'network', 'install'] as const;
+export type PrepareGroup = (typeof PREPARE_GROUPS)[number];
+const PREPARE_NETWORK = new Set(['prep.switches', 'prep.mesh-cabling', 'prep.dns-ntp']);
+
+/** Which part of the preparation a step belongs to. */
+export const prepareGroup = (s: PlanStep): PrepareGroup =>
+  PREPARE.has(s.id) ? 'install' : PREPARE_NETWORK.has(s.id) ? 'network' : 'hardware';
+
+/** Tests of the Verify stage: they have a result, not only a tick. */
+export const isTest = (s: PlanStep): boolean =>
+  s.phase === 'validate' && s.id !== 'validate.document';
+
 /** Before the first server is installed; left out once every server is. */
 const PREPARE = new Set(['install.iso', 'install.machine', 'install.answers', 'install.media']);
 const PER_NODE_PHASES = new Set(['repos', 'network']);
@@ -161,11 +173,6 @@ export function buildDeploymentPlan(
     }
     if (viaService && s.id === 'install.iso') {
       step.title = ct['install.service'].title;
-      step.detail = ct['install.service'].detail;
-    }
-    if (viaService && s.id === 'install.media') {
-      step.title = ct['install.service'].mediaTitle;
-      step.detail = ct['install.service'].media;
     }
     if (s.id === 'install.answers') {
       const answers = nodes
@@ -341,7 +348,7 @@ export function buildDeploymentPlan(
     return step;
   });
 
-  return leaveOutDone(config, servers, {
+  const done = leaveOutDone(config, servers, {
     nodes,
     alreadyDone: [],
     prepare,
@@ -353,6 +360,8 @@ export function buildDeploymentPlan(
     verify: byStage('verify').map((s) => plain(s)),
     operate: byStage('operate').map((s) => plain(s)),
   });
+  // Building the ISO and starting from it are parts of the deployment, which knows how far it is.
+  return viaService ? { ...done, prepare: done.prepare.filter((s) => !PREPARE.has(s.id)) } : done;
 }
 
 /** Proxmox VE is on server `n`: said so in the Servers step, or read from the server. */

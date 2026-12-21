@@ -1,27 +1,22 @@
 import { STORAGE_PREFIX } from './appInfo.ts';
-import type { InstallPath } from './deployGuide.ts';
 
 /**
- * What only the person knows about a deployment: whether its servers have Proxmox VE already,
- * and whether the install network has a DHCP server. Kept in this browser, per deployment.
+ * What only the person knows about a deployment: whether the install network has a DHCP server.
+ * Kept in this browser, per deployment.
  */
 export interface GuideChoices {
-  path: InstallPath | null;
   ownDhcp: boolean;
 }
 
 const KEY = `${STORAGE_PREFIX}:guide`;
-const NONE: GuideChoices = { path: null, ownDhcp: false };
+const NONE: GuideChoices = { ownDhcp: false };
 
 /** `of` names the deployment: a new one starts with nothing chosen. */
 export function readChoices(of: string): GuideChoices {
   try {
     const all = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
     const c = all[of] as Partial<GuideChoices> | undefined;
-    return {
-      path: c?.path === 'iso' || c?.path === 'have' ? c.path : null,
-      ownDhcp: c?.ownDhcp === true,
-    };
+    return { ownDhcp: c?.ownDhcp === true };
   } catch {
     return NONE;
   }

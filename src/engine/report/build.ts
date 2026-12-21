@@ -685,12 +685,18 @@ function handover(c: Context): Block[] {
     heading(2, t.checksTitle),
     table(
       t.checksHead,
-      checks.map((s) => [
-        s.title,
-        isDone(project.checklistState, s.key) ? t.passed : blank,
-        blank,
-        blank,
-      ]),
+      checks.map((s) => {
+        const r = project.testResults?.[s.key];
+        const passed = isDone(project.checklistState, s.key);
+        return [
+          s.title,
+          passed ? t.passed : r?.result === 'failed' ? t.failed : blank,
+          r
+            ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(r.at))
+            : blank,
+          r?.note || blank,
+        ];
+      }),
     ),
     heading(2, t.openTitle),
     points.length
