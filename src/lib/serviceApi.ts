@@ -39,8 +39,8 @@ export const newestRead = async (id: string) => (await ask(`servers/${id}/read`)
 
 export const deployment = async () =>
   ((await (await ask('deploy')).json()) as { deployment: Deployment | null }).deployment;
-export const startDeployment = (project: string, passphrase: string) =>
-  ask('deploy', { project, passphrase });
+export const startDeployment = (project: string, passphrase: string, projectId: string) =>
+  ask('deploy', { project, passphrase, projectId });
 export const openDeployment = (passphrase: string) => ask('deploy/open', { passphrase });
 export const closeDeployment = () => ask('deploy/close', {});
 export const scanDeployServer = async (server: number) =>

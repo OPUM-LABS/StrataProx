@@ -92,6 +92,7 @@ export const service = {
     lock: 'Lock the key',
     other: (name: string) =>
       `This deployment was started for the project “${name}”, and another one is open.`,
+    openIts: 'Open its project',
     allow: {
       title: '1. Allow it on every server',
       text: 'Run this block in a root shell of every new server. It installs the key only if the server has no guests, is in no cluster and has no storage besides the installer’s. The last line shows a fingerprint. Or connect a server in step 2 and let the service run the block there with the root password.',

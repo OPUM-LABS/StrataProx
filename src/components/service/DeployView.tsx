@@ -39,7 +39,9 @@ import {
   type ServerProgress,
 } from '../../lib/serviceTypes.ts';
 import { serializeProject } from '../../model/projectFile.ts';
+import { projectLibrary, useLibraryIndex } from '../../store/projectLibrary.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
+import { serviceProjects } from '../../store/serviceProjects.ts';
 import type { CheckLine } from '../../engine/verifyServers.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { ScriptSummary } from './ScriptSummary.tsx';
@@ -58,6 +60,10 @@ const bad = 'text-sm break-words text-red-700 dark:text-red-400';
 type Act = (work: () => Promise<unknown>) => Promise<void>;
 
 const projectNow = () => serializeProject(pickProjectData(projectStore.getState()));
+/** Sends what changed here first, so the service makes the scripts from the newest copy. */
+const sent = async () => {
+  await serviceProjects()?.pass();
+};
 
 /**
  * Sets up new servers over SSH (PLAN.md v2.0 item 5), in the deployment plan when it is set
@@ -182,9 +188,10 @@ function Start({ act }: { act: Act }) {
         onSubmit={(e) => {
           e.preventDefault();
           setWorking(true);
-          void act(() => startDeployment(projectNow(), passphrase)).finally(() =>
-            setWorking(false),
-          );
+          void act(async () => {
+            await sent();
+            await startDeployment(projectNow(), passphrase, projectLibrary().getIndex().activeId);
+          }).finally(() => setWorking(false));
         }}
       >
         <Secret
@@ -228,7 +235,9 @@ function Started({
   const { closed } = useT().service.failures;
   const name = useProject((s) => s.config.meta.name);
   const pbs = useProject((s) => s.config.backup.solution.startsWith('pbs'));
-  const other = name !== state.project;
+  const { activeId, projects } = useLibraryIndex();
+  const other = state.projectId ? activeId !== state.projectId : name !== state.project;
+  const itsProject = projects.some((p) => p.id === state.projectId) ? state.projectId : undefined;
   const problems = useDeployReads(state, act, !other);
   const progress = deployProgress(state);
   const reading = toRead(state);
@@ -261,7 +270,15 @@ function Started({
     (!state.witness || state.witness.prepared);
   return (
     <>
-      {other && <Banner tone="warning" title={t.other(state.project)} />}
+      {other && (
+        <Banner tone="warning" title={t.other(state.project)}>
+          {itsProject && (
+            <Button className="mt-2" onClick={() => projectLibrary().switchTo(itsProject)}>
+              {t.openIts}
+            </Button>
+          )}
+        </Banner>
+      )}
       {!state.open && <Locked act={act} />}
       <FormSection id="deploy-allow" title={t.allow.title} description={t.allow.text}>
         <CodeBlock title={t.allow.script} code={block} filename={DEPLOY_FILENAME} foldable />
@@ -444,8 +461,10 @@ function ServerCard({
       ? order.waits[p.waits.for]
       : order.waits[p.waits.for](p.waits.host)
     : order.next[p.stage === 'services' && !cluster ? 'storage' : p.stage];
-  const start = (id: DeployStep, apply = false) =>
-    runStep(s.index, id, projectNow(), locale, apply);
+  const start = async (id: DeployStep, apply = false) => {
+    await sent();
+    return runStep(s.index, id, projectNow(), locale, apply);
+  };
   // Connecting ends with the check, which shows whether the server takes the key.
   const scan = () => {
     setScanning(true);

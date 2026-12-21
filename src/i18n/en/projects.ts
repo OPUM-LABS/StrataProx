@@ -15,6 +15,31 @@ export const projects = {
   removeConfirm: (name: string) =>
     `Delete the project "${name}"? It is gone from this browser; export it first if you may need it.`,
   stored: 'Saved in this browser only. Export a project to keep or share it.',
+  /** Projects kept by the self-hosted service (PLAN.md v2.0, decision (a)). */
+  sync: {
+    stored:
+      'Kept by the service: every browser that signs in sees the same projects. The last 20 versions of each are kept.',
+    removeConfirm: (name: string) =>
+      `Delete the project "${name}"? It is gone for every browser; the service keeps a copy in its data folder.`,
+    variant: (name: string) => `${name} (from this browser)`,
+    offline:
+      'The service cannot be reached. Your changes are kept in this browser and sent when it is back.',
+    conflict: (name: string, variant: string) =>
+      `“${name}” was changed in another browser meanwhile. It now shows that version; your changes are kept as “${variant}”.`,
+    deleted: (name: string, variant: string) =>
+      `“${name}” was deleted in another browser meanwhile. Your changes are kept as “${variant}”.`,
+    noticeTitle: 'Changed elsewhere',
+    dismiss: 'Got it',
+    localTitle: (n: number) =>
+      n === 1 ? 'A project only in this browser' : `${n} projects only in this browser`,
+    localText:
+      'This browser had them before it knew the service. Move them in to keep them there, so other browsers see them too; or delete what you no longer need.',
+    onlyHere: 'only in this browser',
+    moveIn: 'Move in',
+    discard: 'Delete',
+    discardConfirm: (name: string) =>
+      `Delete "${name}" from this browser? The service never had it, so it is gone for good.`,
+  },
   failed: 'The project could not be switched',
   failedBody: (reason: string) => `Nothing was changed. Reason: ${reason}`,
   imported: (name: string) => `“${name}” was added to your projects and opened.`,

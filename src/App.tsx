@@ -22,6 +22,7 @@ import { GuestsRail } from './components/guests/GuestsRail.tsx';
 import { GuestsView } from './components/guests/GuestsView.tsx';
 import { PrintDocument } from './components/docs/PrintDocument.tsx';
 import { useDocumentLang, useT } from './i18n/index.ts';
+import { ProjectSyncBanner } from './components/service/ProjectSyncBanner.tsx';
 import { Banner } from './components/ui/Banner.tsx';
 import { Button } from './components/ui/Button.tsx';
 import { BackupStep } from './components/wizard/BackupStep.tsx';
@@ -211,6 +212,7 @@ export default function App() {
           )}
 
           <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-4 outline-none">
+            <ProjectSyncBanner />
             {signedOut && (
               <Banner tone="warning" title={t.service.signedOut.title}>
                 <p>{t.service.signedOut.text}</p>

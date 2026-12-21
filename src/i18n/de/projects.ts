@@ -16,6 +16,30 @@ export const projects: Translation<typeof en> = {
   remove: (name) => `${name} löschen`,
   removeConfirm: (name) =>
     `Das Projekt „${name}“ löschen? Es ist dann aus diesem Browser entfernt; vorher exportieren, falls es noch gebraucht wird.`,
+  sync: {
+    stored:
+      'Beim Dienst gespeichert: Jeder Browser, der sich anmeldet, sieht dieselben Projekte. Die letzten 20 Stände jedes Projekts bleiben erhalten.',
+    removeConfirm: (name) =>
+      `Das Projekt „${name}“ löschen? Es ist dann für jeden Browser weg; der Dienst behält eine Kopie in seinem Datenordner.`,
+    variant: (name) => `${name} (aus diesem Browser)`,
+    offline:
+      'Der Dienst ist nicht erreichbar. Deine Änderungen bleiben in diesem Browser und werden gesendet, sobald er wieder da ist.',
+    conflict: (name, variant) =>
+      `„${name}“ wurde inzwischen in einem anderen Browser geändert. Es zeigt jetzt diesen Stand; deine Änderungen sind als „${variant}“ erhalten.`,
+    deleted: (name, variant) =>
+      `„${name}“ wurde inzwischen in einem anderen Browser gelöscht. Deine Änderungen sind als „${variant}“ erhalten.`,
+    noticeTitle: 'Anderswo geändert',
+    dismiss: 'Verstanden',
+    localTitle: (n) =>
+      n === 1 ? 'Ein Projekt nur in diesem Browser' : `${n} Projekte nur in diesem Browser`,
+    localText:
+      'Dieser Browser hatte sie, bevor er den Dienst kannte. Übernimm sie in den Dienst, damit andere Browser sie auch sehen; oder lösche, was du nicht mehr brauchst.',
+    onlyHere: 'nur in diesem Browser',
+    moveIn: 'Übernehmen',
+    discard: 'Löschen',
+    discardConfirm: (name) =>
+      `„${name}“ aus diesem Browser löschen? Der Dienst hatte es nie, es ist also endgültig weg.`,
+  },
   stored:
     'Nur in diesem Browser gespeichert. Ein Projekt exportieren, um es aufzubewahren oder weiterzugeben.',
   failed: 'Das Projekt konnte nicht gewechselt werden',

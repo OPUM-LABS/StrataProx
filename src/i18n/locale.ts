@@ -45,6 +45,9 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
+/** The language now, outside of React. */
+export const currentLocale = (): Locale => current;
+
 export function useLocale(): Locale {
   return useSyncExternalStore(subscribe, () => current);
 }

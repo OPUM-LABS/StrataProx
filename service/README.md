@@ -55,6 +55,20 @@ choose a password and scan the QR code with an authenticator app. The clock of t
   `docker compose exec strataprox node strataprox.mjs reset-login`. It ends all sessions and shows
   a new setup code.
 
+## Projects
+
+The service keeps the projects: every browser that signs in sees the same ones, and a change in
+one shows in the others within a few seconds. The browser keeps a copy, so changes made while the
+service cannot be reached wait there and are sent later.
+
+- If a project was changed in another browser in the meantime, the page shows that version and
+  keeps its own changes as a project of its own, “… (from this browser)”. Nothing is lost.
+- Projects a browser had before it knew the service are not sent by themselves: the page lists
+  them, to move in or delete.
+- The data folder holds each project in `projects/`, its last 20 versions in `projects/history/`
+  and deleted projects in `projects/deleted/` (the last 50). Back up the data folder to back up the
+  projects. A deployment makes its scripts from the project kept here.
+
 ## Reading servers
 
 Wherever the app takes a collector file (“Import cluster”, “Read from servers…”, “Verify”), it also

@@ -13,7 +13,9 @@ import {
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
+import { hasService } from '../../lib/service.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { useProjectSync } from '../../store/serviceProjects.ts';
 import { Button } from '../ui/Button.tsx';
 
 interface ProjectMenuProps {
@@ -41,6 +43,7 @@ export function ProjectMenu({
   onExport,
   onReset,
 }: ProjectMenuProps) {
+  const { local } = useProjectSync();
   const [open, setOpen] = useState(false);
   const index = useLibraryIndex();
   // The open project's name and date are live in the store.
@@ -136,6 +139,7 @@ export function ProjectMenu({
                       <span className="block truncate">{e.name}</span>
                       <span className="block text-xs font-normal text-slate-600 dark:text-slate-400">
                         {active ? `${p.current} · ` : ''}
+                        {local.includes(e.id) ? `${p.sync.onlyHere} · ` : ''}
                         {p.changed(date.format(new Date(e.updatedAt)))}
                       </span>
                     </span>
@@ -146,8 +150,11 @@ export function ProjectMenu({
                       aria-label={p.remove(e.name)}
                       title={p.remove(e.name)}
                       onClick={() => {
-                        if (window.confirm(p.removeConfirm(e.name)))
-                          act(() => projectLibrary().remove(e.id));
+                        const ask =
+                          hasService && !local.includes(e.id)
+                            ? p.sync.removeConfirm(e.name)
+                            : p.removeConfirm(e.name);
+                        if (window.confirm(ask)) act(() => projectLibrary().remove(e.id));
                       }}
                       className="rounded-md p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-700 dark:text-slate-400 dark:hover:bg-red-950/50 dark:hover:text-red-300"
                     >
@@ -201,7 +208,9 @@ export function ProjectMenu({
               {bar.reset}
             </MenuAction>
           </div>
-          <p className="px-2 pb-1 text-xs text-slate-600 dark:text-slate-400">{p.stored}</p>
+          <p className="px-2 pb-1 text-xs text-slate-600 dark:text-slate-400">
+            {hasService ? p.sync.stored : p.stored}
+          </p>
         </div>
       )}
     </div>

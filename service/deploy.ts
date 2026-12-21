@@ -47,6 +47,7 @@ import {
   type RefusedCode,
 } from '../src/lib/serviceTypes.ts';
 import { parseProjectFile } from '../src/model/projectFile.ts';
+import type { Projects } from './projects.ts';
 import type { ProjectData } from '../src/model/schema.ts';
 import { writePrivate } from './login.ts';
 import { newSshKey, seal, unseal, type Sealed } from './seal.ts';
@@ -119,6 +120,8 @@ interface Options {
   /** Only for the tests: where a planned address is reached. */
   reach?: (address: string) => string;
   restartPause?: number;
+  /** The projects the service keeps: a deployment's scripts are made from its stored copy. */
+  projects?: Projects;
 }
 
 /** The planned addresses a server should reach, as the collector takes them. */
@@ -198,6 +201,7 @@ export class Deployments {
   private readonly user: string;
   private readonly reach: (address: string) => string;
   private readonly restartPause: number;
+  private readonly projects: Projects | null;
   private stored: Stored | null = null;
   private agent: Agent | null = null;
   /** While a passphrase is worked on, so a second request cannot start another agent. */
@@ -214,8 +218,9 @@ export class Deployments {
   constructor(
     dataDir: string,
     log: (line: string) => void,
-    { user = 'root', reach = (a) => a, restartPause = 15_000 }: Options = {},
+    { user = 'root', reach = (a) => a, restartPause = 15_000, projects }: Options = {},
   ) {
+    this.projects = projects ?? null;
     this.dir = join(dataDir, 'deploy');
     this.log = log;
     this.user = user;
@@ -261,13 +266,14 @@ export class Deployments {
 
   state(): Deployment | null {
     if (!this.stored) return null;
-    const { project, cluster, createdAt, publicKey, servers, backup, witness, runs } = this.stored;
+    const { project, projectId, cluster, createdAt, publicKey, servers, backup, witness, runs } =
+      this.stored;
     const shown = ({ hostKey, ...s }: StoredServer) => ({
       ...s,
       fingerprint: hostKey && fingerprintOf(hostKey),
     });
     return {
-      ...{ project, cluster, createdAt, publicKey },
+      ...{ project, projectId, cluster, createdAt, publicKey },
       runs: runs.map((r): DeployRun => ({ ...r, hash: undefined, token: undefined }) as DeployRun),
       open: this.agent !== null,
       servers: servers.map(shown),
@@ -286,11 +292,24 @@ export class Deployments {
     }
   }
 
-  create(project: string, passphrase: string): Promise<void> {
-    return this.alone(() => this.begin(project, passphrase));
+  /** `projectId`: the project the service keeps, whose stored copy the scripts then follow. */
+  create(project: string, passphrase: string, projectId = ''): Promise<void> {
+    return this.alone(() =>
+      this.begin(this.projectText(projectId, project), passphrase, projectId),
+    );
   }
 
-  private async begin(project: string, passphrase: string): Promise<void> {
+  /** The stored copy of the project when the service keeps it, else what the page sent. */
+  private projectText(id: string | undefined, given: string): string {
+    if (!id || !this.projects) return given;
+    try {
+      return this.projects.get(id).text;
+    } catch {
+      return given;
+    }
+  }
+
+  private async begin(project: string, passphrase: string, projectId: string): Promise<void> {
     if (this.stored) throw new ServiceError('exists');
     const planned = plannedIn(project);
     if (passphrase.length < PASSPHRASE_MIN) throw new ServiceError('short');
@@ -301,6 +320,7 @@ export class Deployments {
     this.stored = {
       version: 1,
       project: planned.project.config.meta.name,
+      ...(projectId && this.projects ? { projectId } : {}),
       cluster: planned.cluster,
       createdAt: new Date().toISOString(),
       publicKey: key.publicKey,
@@ -478,7 +498,8 @@ export class Deployments {
    * Starts a step; `state()` and `output()` tell how it goes. With `apply` the step changes
    * the server, which needs a dry run of exactly this script first.
    */
-  run(index: number, step: string, project: string, locale: Locale, apply = false): Promise<void> {
+  run(index: number, step: string, given: string, locale: Locale, apply = false): Promise<void> {
+    const project = this.projectText(this.stored?.projectId, given);
     const known = DEPLOY_STEPS.find((s) => s === step);
     const server = this.server(index);
     const stored = this.current;

@@ -5,6 +5,7 @@ import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { sq } from '../src/engine/setupScript.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Projects } from '../service/projects.ts';
 import { Deployments, questionIn } from '../service/deploy.ts';
 import { newSshKey, seal, unseal } from '../service/seal.ts';
 import { DEPLOY_FILENAME, deployScript, witnessScript } from '../src/engine/deployScript.ts';
@@ -1171,5 +1172,27 @@ describe.skipIf(!SSHD)('preparing the QDevice witness over SSH', { timeout: 60_0
     d.witnessReady();
     expect(d.state()!.witness).toMatchObject({ prepared: true });
     expect(cluster()).toContain(`WITNESS_KEY='${found.hostKey}'`);
+  });
+});
+
+describe('a deployment of a project the service keeps', () => {
+  it('makes its scripts from the stored copy, not from what a page sends', async () => {
+    const dir = mkdtempSync('/tmp/spx-');
+    const projects = new Projects(dir);
+    const stored = createDefaultProject();
+    stored.config.cluster.clusterName = 'stored';
+    const id = crypto.randomUUID();
+    projects.save(id, null, serializeProject(stored));
+    const sent = structuredClone(stored);
+    sent.config.cluster.clusterName = 'elsewhere';
+    const d = new Deployments(join(dir, 'data'), () => undefined, { projects });
+    await d.create(serializeProject(sent), PASS, id);
+    expect(d.state()).toMatchObject({ projectId: id, cluster: 'stored' });
+    // Changed elsewhere: the next step follows the stored copy.
+    expect(() => d.run(1, 'setup', serializeProject(stored), 'en')).not.toThrow(
+      expect.objectContaining({ code: 'differs' }),
+    );
+    d.close();
+    rmSync(dir, { recursive: true, force: true });
   });
 });

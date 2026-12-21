@@ -261,6 +261,46 @@ export function createProjectLibrary(
       }
     },
 
+    /**
+     * Takes a project as the self-hosted service has it (decision (a)): a new entry, or the
+     * newer copy of a known one. The open project is replaced in the app as well.
+     */
+    put(id: string, project: ProjectData): LibraryResult {
+      try {
+        const entry = entryOf(id, project);
+        if (id === index.activeId) {
+          store.getState().loadProject(project);
+          saveActive();
+          commit({ ...index, projects: withLive(index) });
+          return { ok: true };
+        }
+        storage.setItem(projectKey(id), serializeProject(project, now()));
+        const known = index.projects.some((p) => p.id === id);
+        commit({
+          ...index,
+          projects: known
+            ? index.projects.map((p) => (p.id === id ? entry : p))
+            : [...withLive(index), entry],
+        });
+        return { ok: true };
+      } catch (e) {
+        return fail(e);
+      }
+    },
+
+    /**
+     * Takes away a project the service deleted. Unlike `remove`, the last one may go: a new,
+     * empty project then takes its place.
+     */
+    drop(id: string): LibraryResult {
+      if (!index.projects.some((p) => p.id === id)) return { ok: true };
+      if (index.projects.length <= 1) {
+        const made = this.create();
+        if (!made.ok) return made;
+      }
+      return this.remove(id);
+    },
+
     /** A project's data for reading (comparison): the open one live, others from storage. */
     read(id: string): ProjectData | null {
       if (id === index.activeId) return pickProjectData(store.getState());

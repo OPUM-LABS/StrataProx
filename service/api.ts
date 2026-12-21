@@ -1,4 +1,5 @@
 import type { Deployments } from './deploy.ts';
+import type { Projects } from './projects.ts';
 import { ServiceError, type Servers } from './servers.ts';
 
 /** What the app asks for after the login, as JSON. */
@@ -55,7 +56,11 @@ async function deployApi(
   const server = Number(given.server);
   switch (path) {
     case '':
-      await d.create(textIn(given, 'project'), textIn(given, 'passphrase'));
+      await d.create(
+        textIn(given, 'project'),
+        textIn(given, 'passphrase'),
+        textIn(given, 'projectId'),
+      );
       return json(200, {});
     case 'open':
       await d.open(textIn(given, 'passphrase'));
@@ -99,9 +104,36 @@ async function deployApi(
   }
 }
 
+/** Requests under `/api/projects`. */
+function projectApi(p: Projects, path: string, given: Given | null): ApiAnswer | null {
+  if (path === '') return given ? null : json(200, p.list());
+  const [, id, action] = /^([0-9a-f-]{36})(?:\/(remove|revisions))?$/.exec(path) ?? [];
+  if (!id) return null;
+  if (!given) {
+    if (action === 'revisions') return json(200, { revisions: p.revisions(id) });
+    return action ? null : json(200, p.get(id));
+  }
+  const base = given.base === null ? null : Number(given.base);
+  if (base !== null && !Number.isInteger(base)) throw new ServiceError('input');
+  const r =
+    action === 'remove'
+      ? base === null
+        ? null
+        : p.remove(id, base)
+      : action
+        ? null
+        : p.save(id, base, textIn(given, 'text'));
+  if (!r) throw new ServiceError('input');
+  return 'conflict' in r ? json(409, { error: 'conflict', project: r.conflict }) : json(200, r);
+}
+
 /** null = no such path. `body` is the text of a POST, null for a GET. */
 export async function api(
-  { servers, deployments }: { servers: Servers; deployments: Deployments | null },
+  {
+    servers,
+    deployments,
+    projects,
+  }: { servers: Servers; deployments: Deployments | null; projects: Projects },
   path: string,
   query: URLSearchParams,
   body: string | null,
@@ -110,9 +142,11 @@ export async function api(
     const deploy = /^\/api\/deploy(?:\/(.*))?$/.exec(path);
     // A container installed only to read has none of this.
     if (deploy && !deployments) return null;
+    const project = /^\/api\/projects(?:\/(.*))?$/.exec(path);
     const [, id, action] = /^\/api\/servers\/([0-9a-f]{16})\/(read|remove)$/.exec(path) ?? [];
     if (body === null) {
       if (deploy) return await deployApi(deployments!, deploy[1] ?? '', query, null);
+      if (project) return projectApi(projects, project[1] ?? '', null);
       if (path === '/api/servers') return json(200, servers.state());
       if (id && action === 'read') return { status: 200, body: servers.newest(id) };
       return null;
@@ -127,6 +161,7 @@ export async function api(
       throw new ServiceError('input');
     })();
     if (deploy) return await deployApi(deployments!, deploy[1] ?? '', query, given);
+    if (project) return projectApi(projects, project[1] ?? '', given);
     const text = (name: string) => textIn(given, name);
     if (path === '/api/servers/scan') return json(200, await servers.scan(text('address')));
     if (path === '/api/servers/cluster')

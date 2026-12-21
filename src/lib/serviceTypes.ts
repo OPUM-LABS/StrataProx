@@ -43,6 +43,21 @@ export type ServiceErrorCode =
   /** The server did not take the root password. */
   | 'password';
 
+/** A project kept by the service (decision (a)): what the list shows of it. */
+export interface ProjectInfo {
+  id: string;
+  name: string;
+  /** Goes up with every save. */
+  revision: number;
+  savedAt: string;
+}
+/** A project as the service keeps it: a project file. */
+export interface StoredProject {
+  id: string;
+  revision: number;
+  text: string;
+}
+
 /** What the container was installed for: only to read, or also to set up new servers. */
 export type ServiceMode = 'read' | 'deploy';
 
@@ -109,7 +124,10 @@ export interface DeployServer {
 }
 
 export interface Deployment {
+  /** The project's name as it was started. */
   project: string;
+  /** The project the service keeps (decision (a)); missing in deployments from before. */
+  projectId?: string;
   cluster: string;
   createdAt: string;
   publicKey: string;

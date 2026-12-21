@@ -6,6 +6,7 @@ import { Deployments } from './deploy.ts';
 import { hasLogin, Login, resetLogin, setupCode } from './login.ts';
 import { createListener } from './server.ts';
 import { Servers } from './servers.ts';
+import { Projects } from './projects.ts';
 import { certificate } from './tls.ts';
 
 /**
@@ -27,12 +28,13 @@ const log = (line: string) => console.log(line);
 function serve() {
   const login = new Login(dataDir);
   const servers = new Servers(dataDir, log);
-  const deployments = mode === 'deploy' ? new Deployments(dataDir, log) : null;
+  const projects = new Projects(dataDir, log);
+  const deployments = mode === 'deploy' ? new Deployments(dataDir, log, { projects }) : null;
   const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'), mode);
   let cert = certificate(dataDir, names);
   const server = createServer(
     { cert: cert.cert, key: cert.key },
-    createListener({ login, app, servers, deployments, log }),
+    createListener({ login, app, servers, projects, deployments, log }),
   );
   server.on('error', (e) => {
     console.error(e.message);

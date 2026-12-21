@@ -9,9 +9,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readApp } from '../service/app.ts';
 import { Login, resetLogin, setupCode } from '../service/login.ts';
 import { createListener } from '../service/server.ts';
+import { Projects } from '../service/projects.ts';
 import { Servers } from '../service/servers.ts';
 import { certificate } from '../service/tls.ts';
 import { codeAt, matchCode, stepOf } from '../service/totp.ts';
+import { createDefaultProject } from '../src/model/defaults.ts';
+import { serializeProject } from '../src/model/projectFile.ts';
 import { SERVICE_MARK } from '../src/lib/appInfo.ts';
 
 const PASSWORD = 'correct horse battery';
@@ -117,6 +120,7 @@ describe('the self-hosted service', TIMEOUT, () => {
         login: new Login(data, () => now),
         app: readApp(app),
         servers: new Servers(data, (l) => logs.push(l)),
+        projects: new Projects(data, (l) => logs.push(l)),
         deployments: null,
         log: (l) => logs.push(l),
       }),
@@ -230,6 +234,51 @@ describe('the self-hosted service', TIMEOUT, () => {
     // Installed only to read.
     expect(await call('/api/deploy')).toEqual([404, null]);
     expect(await call('/api/deploy', {})).toEqual([404, null]);
+  });
+
+  it('keeps projects only with a login, and refuses a save based on an older revision', async () => {
+    expect((await ask('GET', '/api/projects', { headers: { accept: '*/*' } })).status).toBe(401);
+    expect((await ask('POST', '/api/projects/x', { json: {} })).status).toBe(401);
+    const { cookie } = await signIn();
+    const call = async (path: string, body?: unknown) => {
+      const r = await ask(body === undefined ? 'GET' : 'POST', path, {
+        headers: { cookie },
+        ...(body === undefined ? {} : { json: body }),
+      });
+      return [r.status, r.body ? (JSON.parse(r.body) as unknown) : null];
+    };
+    const id = '0d5f3c1e-7a2b-4c3d-9e8f-123456789abc';
+    const text = serializeProject(createDefaultProject());
+    expect(await call(`/api/projects/${id}`, { base: null, text })).toEqual([200, { revision: 1 }]);
+    expect(await call('/api/projects')).toEqual([
+      200,
+      {
+        version: expect.any(String) as string,
+        projects: [expect.objectContaining({ id, revision: 1 })],
+      },
+    ]);
+    const other = createDefaultProject();
+    other.config.meta.name = 'Other';
+    const changed = serializeProject(other);
+    expect(await call(`/api/projects/${id}`, { base: 1, text: changed })).toEqual([
+      200,
+      { revision: 2 },
+    ]);
+    expect(await call(`/api/projects/${id}`, { base: 1, text })).toEqual([
+      409,
+      { error: 'conflict', project: { id, revision: 2, text: changed } },
+    ]);
+    expect(await call(`/api/projects/${id}`, { base: 2, text: '{}' })).toEqual([
+      400,
+      { error: 'input' },
+    ]);
+    expect(await call('/api/projects/..%2f..%2flogin')).toEqual([404, null]);
+    expect(await call(`/api/projects/${id}/revisions`)).toEqual([
+      200,
+      { revisions: [{ revision: 1, savedAt: expect.any(String) as string }] },
+    ]);
+    expect(await call(`/api/projects/${id}/remove`, { base: 2 })).toEqual([200, { ok: true }]);
+    expect(await call(`/api/projects/${id}`)).toEqual([404, { error: 'notFound' }]);
   });
 
   it('refuses a form of another site, and a code that was used', async () => {

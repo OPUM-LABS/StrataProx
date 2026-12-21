@@ -6,6 +6,7 @@ import type { Deployments } from './deploy.ts';
 import type { Login, LoginError } from './login.ts';
 import { loginPage, PAGE_CSP, secondFactorPage, setupPage } from './pages.ts';
 import type { Servers } from './servers.ts';
+import type { Projects } from './projects.ts';
 
 /**
  * Answers the requests (PLAN.md v2.0 item 2). Without a session there is only the login or,
@@ -21,6 +22,7 @@ export interface ServiceOptions {
   login: Login;
   app: BuiltApp;
   servers: Servers;
+  projects: Projects;
   /** null when the container may only read. */
   deployments: Deployments | null;
   log: (line: string) => void;
@@ -64,6 +66,7 @@ export function createListener({
   login,
   app,
   servers,
+  projects,
   deployments,
   log,
 }: ServiceOptions): RequestListener {
@@ -111,7 +114,7 @@ export function createListener({
       if (path.startsWith('/api/')) {
         const body = read ? null : await bodyOf(req, MAX_PROJECT);
         if (!read && body === null) return send(res, 413, '', { Connection: 'close' });
-        const r = await api({ servers, deployments }, path, url.searchParams, body);
+        const r = await api({ servers, deployments, projects }, path, url.searchParams, body);
         return r
           ? send(res, r.status, r.body, { 'Content-Type': 'application/json' })
           : send(res, 404);

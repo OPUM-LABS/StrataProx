@@ -96,6 +96,7 @@ export const service: Translation<typeof en> = {
     lock: 'Schlüssel sperren',
     other: (name) =>
       `Diese Bereitstellung wurde für das Projekt „${name}“ gestartet, geöffnet ist ein anderes.`,
+    openIts: 'Sein Projekt öffnen',
     allow: {
       title: '1. Auf jedem Server erlauben',
       text: 'Diesen Block in einer Root-Shell jedes neuen Servers ausführen. Er installiert den Schlüssel nur, wenn der Server keine Gäste hat, in keinem Cluster ist und ausser dem Speicher des Installers keinen hat. Die letzte Zeile zeigt einen Fingerabdruck. Oder verbinde einen Server in Schritt 2 und lass den Dienst den Block dort mit dem root-Passwort ausführen.',

@@ -1,0 +1,200 @@
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { join } from 'node:path';
+import type { ProjectInfo, StoredProject } from '../src/lib/serviceTypes.ts';
+import { parseProjectFile } from '../src/model/projectFile.ts';
+import { writePrivate } from './login.ts';
+import { ServiceError } from './servers.ts';
+
+/**
+ * The projects of the self-hosted edition (PLAN.md v2.0, decision (a)): kept here, so every
+ * browser that signs in sees the same ones. The page keeps only a copy.
+ *
+ * Each project is a project file (the export format) with a revision that goes up with every
+ * save. A save names the revision it was based on; one based on an older revision is refused,
+ * so a browser never writes over what another one saved in between. The last revisions of
+ * every project are kept, and a deleted project is moved aside, not removed.
+ */
+
+/** Revisions kept per project, besides the current one. */
+export const KEPT_REVISIONS = 20;
+/** Deleted projects kept, the oldest go first. */
+const KEPT_DELETED = 50;
+
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+interface Saved {
+  revision: number;
+  savedAt: string;
+  text: string;
+}
+
+export class Projects {
+  private readonly dir: string;
+  private readonly history: string;
+  private readonly deleted: string;
+  private index = new Map<string, ProjectInfo>();
+  /** Changes with every save and every start, so a page takes the list only when it changed. */
+  private readonly started = randomBytes(4).toString('hex');
+  private changes = 0;
+
+  private readonly log: (line: string) => void;
+
+  constructor(dataDir: string, log: (line: string) => void = () => undefined) {
+    this.log = log;
+    this.dir = join(dataDir, 'projects');
+    this.history = join(this.dir, 'history');
+    this.deleted = join(this.dir, 'deleted');
+    for (const d of [this.dir, this.history, this.deleted])
+      mkdirSync(d, { recursive: true, mode: 0o700 });
+    for (const name of readdirSync(this.dir)) {
+      const id = name.replace(/\.json$/, '');
+      if (!ID.test(id) || name === id) continue;
+      const saved = this.read(id);
+      if (saved) this.index.set(id, infoOf(id, saved));
+    }
+  }
+
+  private file(id: string) {
+    return join(this.dir, `${id}.json`);
+  }
+
+  private read(id: string): Saved | null {
+    try {
+      const saved = JSON.parse(readFileSync(this.file(id), 'utf8')) as Saved;
+      return typeof saved.text === 'string' && Number.isInteger(saved.revision) ? saved : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Every project, newest change first, and the version of this list. */
+  list(): { version: string; projects: ProjectInfo[] } {
+    const projects = [...this.index.values()].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+    return { version: `${this.started}:${this.changes}`, projects };
+  }
+
+  get(id: string): StoredProject {
+    if (!ID.test(id)) throw new ServiceError('input');
+    const saved = this.read(id);
+    if (!saved) throw new ServiceError('notFound');
+    return { id, revision: saved.revision, text: saved.text };
+  }
+
+  /**
+   * Saves a project. `base` is the revision the page changed, null for a new project. The new
+   * revision, or 'conflict' with the current one when someone saved in between.
+   */
+  save(
+    id: string,
+    base: number | null,
+    text: string,
+  ): { revision: number } | { conflict: StoredProject } {
+    if (!ID.test(id)) throw new ServiceError('input');
+    const parsed = parseProjectFile(text);
+    if (!parsed.ok) throw new ServiceError('input');
+    const now = this.read(id);
+    if ((now?.revision ?? null) !== base) {
+      if (now) return { conflict: { id, revision: now.revision, text: now.text } };
+      // Deleted elsewhere, or never there: a save based on a revision cannot bring it back.
+      throw new ServiceError('notFound');
+    }
+    if (now && sameProject(now.text, text)) return { revision: now.revision };
+    if (now) this.keep(id, now);
+    const saved: Saved = { revision: (now?.revision ?? 0) + 1, savedAt: stamp(), text };
+    writePrivate(this.file(id), JSON.stringify(saved));
+    this.index.set(id, infoOf(id, saved));
+    this.changes++;
+    if (!now) this.log(`Project added: ${parsed.project.config.meta.name}`);
+    return { revision: saved.revision };
+  }
+
+  /** Moves a project aside, with its revisions. `base` as for a save. */
+  remove(id: string, base: number): { ok: true } | { conflict: StoredProject } {
+    const now = this.get(id);
+    if (now.revision !== base) return { conflict: now };
+    const name = this.index.get(id)?.name ?? id;
+    const into = join(this.deleted, `${stamp().replace(/[:.]/g, '-')}-${id}`);
+    mkdirSync(into, { mode: 0o700 });
+    renameSync(this.file(id), join(into, 'project.json'));
+    if (existsSync(join(this.history, id)))
+      renameSync(join(this.history, id), join(into, 'history'));
+    this.index.delete(id);
+    this.changes++;
+    this.log(`Project deleted: ${name}`);
+    this.prune(this.deleted, KEPT_DELETED);
+    return { ok: true };
+  }
+
+  /** The revision before a save, kept so a bad change can be undone. */
+  private keep(id: string, saved: Saved) {
+    const dir = join(this.history, id);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    writePrivate(
+      join(dir, `${String(saved.revision).padStart(8, '0')}.json`),
+      JSON.stringify(saved),
+    );
+    this.prune(dir, KEPT_REVISIONS);
+  }
+
+  /** Keeps the newest `count` entries of a folder; their names sort by age. */
+  private prune(dir: string, count: number) {
+    const names = readdirSync(dir)
+      .filter((n) => !n.endsWith('.new'))
+      .sort();
+    for (const n of names.slice(0, Math.max(0, names.length - count)))
+      rmSync(join(dir, n), { recursive: true, force: true });
+  }
+
+  /** The kept revisions of a project, newest first. */
+  revisions(id: string): { revision: number; savedAt: string }[] {
+    if (!ID.test(id)) throw new ServiceError('input');
+    const dir = join(this.history, id);
+    if (!existsSync(dir) || !statSync(dir).isDirectory()) return [];
+    return readdirSync(dir)
+      .filter((n) => /^\d{8}\.json$/.test(n))
+      .map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')) as Saved)
+      .map(({ revision, savedAt }) => ({ revision, savedAt }))
+      .reverse();
+  }
+}
+
+/** The same project, whenever it was exported. */
+function sameProject(a: string, b: string): boolean {
+  const project = (t: string) => JSON.stringify((JSON.parse(t) as { project?: unknown }).project);
+  try {
+    return project(a) === project(b);
+  } catch {
+    return false;
+  }
+}
+
+function infoOf(id: string, saved: Saved): ProjectInfo {
+  let name = id;
+  try {
+    const meta = (
+      JSON.parse(saved.text) as { project?: { config?: { meta?: { name?: unknown } } } }
+    ).project?.config?.meta;
+    if (typeof meta?.name === 'string') name = meta.name;
+  } catch {
+    // Checked when it was saved.
+  }
+  return { id, name, revision: saved.revision, savedAt: saved.savedAt };
+}
+
+/** A time that sorts as text and stays unique within one service. */
+let last = '';
+function stamp(): string {
+  let now = new Date().toISOString();
+  if (now <= last) now = new Date(Date.parse(last) + 1).toISOString();
+  last = now;
+  return now;
+}
