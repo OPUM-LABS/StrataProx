@@ -80,7 +80,8 @@ Only in a container of its own in a staging network, never in the one that reads
 Install the service with `bash strataprox-service/install.sh --deploy` (with Docker
 `STRATAPROX_MODE: deploy`); `--read` takes that back, and updates without an option keep it. The
 deployment plan then has a switch “By hand” / “From the app” above its servers; from the app, its
-stage “Set up the servers” does what follows. The script of the backup server still runs by hand.
+stage “Set up the servers” does what follows. A Proxmox Backup Server of its own, with its address
+in the IP plan, is set up there too; one that is a VM of the cluster still runs its script by hand.
 
 1. “Start” makes a key for this deployment and stores it encrypted with your passphrase.
 2. Run the block in a root shell of every new server. It installs the key only if the server has no
@@ -92,10 +93,15 @@ stage “Set up the servers” does what follows. The script of the backup serve
    first one, the others join, then the cluster script again for the storage. After every script the
    page reads the changed servers by itself, so the plan knows their disks and state. A
    script can only be started right after its own dry run.
-5. “End the deployment” removes the key from the servers and deletes it.
+5. The backup server, at any time before the storage: its script, first as a dry run. It makes the
+   cluster's token and hands its secret to the service, which gives it to the storage step of the
+   cluster script. The secret is kept in memory only, until that step has used it, and is never
+   shown or written to the output.
+6. “End the deployment” removes the key from the servers and deletes it.
 
 - The script bound to the key checks before every step that the server has no guests, is in no other
-  cluster and has its planned name. It runs what the service sends as root.
+  cluster and has its planned name. It runs what the service sends as root. On the backup server it
+  checks instead that it is a Proxmox Backup Server with no datastore besides the planned one.
 - A newer service puts its version of that script on a server before the next step, so the block
   runs only once per server. Servers set up before this came need the block once more.
 - A script that changes something runs on the server on its own: a lost connection or a restart of

@@ -50,6 +50,7 @@ case "$1 $2" in
   "datastore show") cat "$S/gc" 2>/dev/null; exit 0 ;;
   *" list") list "$1"; exit 0 ;;
 esac
+if [ "$1 $2" = "user generate-token" ]; then printf 'Result: {\n  "tokenid": "%s!%s",\n  "value": "abc-123"\n}\n' "$3" "$4"; fi
 echo "$*" >> "$S/log"
 case "$1 $2" in
   "user create") echo "user {\\"userid\\":\\"$3\\"}" ;;
@@ -62,11 +63,15 @@ esac >> "$S/db"`,
   );
   writeFileSync(join(root, 'pbs.sh'), render(config)!.code);
   return {
-    run: (args: string[], input = '') => {
+    run: (args: string[], input = '', ask = '') => {
       const r = spawnSync('bash', [join(root, 'pbs.sh'), ...args], {
         encoding: 'utf8',
         input,
-        env: { PATH: `${bin}:/usr/bin:/bin`, STRATAPROX_ROOT: root },
+        env: {
+          PATH: `${bin}:/usr/bin:/bin`,
+          STRATAPROX_ROOT: root,
+          ...(ask && { STRATAPROX_ASK: ask }),
+        },
       });
       return { code: r.status, out: `${r.stdout}${r.stderr}` };
     },
@@ -113,6 +118,23 @@ describe('backup server script', SCRIPT_TEST, () => {
     const again = s.run(['--apply']);
     expect(again.out).toContain('Nothing needed to change.');
     expect(s.log()).toEqual(log);
+  });
+
+  it('in the app, keeps the cluster token for the cluster script and shows no secret', () => {
+    const s = server(sample());
+    const ask = join(root, 'run');
+    mkdirSync(ask);
+    const r = s.run(['--apply'], '', ask);
+    expect(r.code).toBe(0);
+    expect(r.out).not.toContain('abc-123');
+    expect(r.out).toContain('The app hands its secret to the cluster script');
+    expect(readFileSync(join(ask, 'hand-over'), 'utf8')).toBe(
+      'secret abc-123\nfingerprint aa:bb\n',
+    );
+    // The offsite server's token is made where that server is set up.
+    expect(r.out).toContain('! The token sync@pbs!offsite is left out here');
+    expect(s.log()).toContain('user generate-token pve@pbs cluster');
+    expect(s.log()).not.toContain('user generate-token sync@pbs offsite');
   });
 
   it('does not put the datastore on the system disk unasked', () => {

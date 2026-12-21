@@ -31,6 +31,12 @@ export const pbsScript = {
     exists: '= %s exists',
     tokenExists:
       '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.',
+    tokenKept:
+      '= The token is made. The app hands its secret to the cluster script; it is not shown here.',
+    tokenUnread:
+      'The secret of the new token could not be read. Delete the token pve@pbs!cluster in the web interface and run this step again.',
+    tokenByHand:
+      '! The token %s is left out here, so that its secret is not shown in the app. Make it where the offsite server is set up: %s',
     reposDone: '= The free repository is set up.',
     reposWould: '> would add the free repository (pbs-no-subscription)',
     subscription:

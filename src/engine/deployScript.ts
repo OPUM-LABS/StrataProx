@@ -18,10 +18,12 @@ export const DEPLOY_FILENAME = 'strataprox-deploy.sh';
 const DIR = '/usr/local/lib/strataprox-deploy';
 
 export interface DeployTarget {
+  /** A Proxmox VE server of the plan, or its Proxmox Backup Server. Default `pve`. */
+  kind?: 'pve' | 'pbs';
   publicKey: string;
   /** Name of the planned cluster; '' for a single server. */
   cluster: string;
-  /** Host names of the planned servers. */
+  /** Host names of the planned servers; none for a backup server the plan gives no name. */
   hosts: string[];
 }
 
@@ -53,6 +55,28 @@ const GUARD = `guard() { # HOST first|later
 }
 `;
 
+/**
+ * The backup server's guard: a Proxmox Backup Server of the plan with no datastore besides the
+ * planned one, so that one in use is never touched.
+ */
+const PBS_GUARD = `guard() { # HOST first|later
+  local host other
+  command -v proxmox-backup-manager >/dev/null 2>&1 || refuse pbs
+  host=$(hostname -s)
+  # Without a name in the plan the confirmed host key alone tells it is the planned one.
+  if [ -n "$HOSTS" ]; then
+    case " $HOSTS " in *" $host "*) ;; *) refuse host "$host" ;; esac
+    [ -z "$1" ] || [ "$1" = "$host" ] || refuse host "$host"
+  fi
+  other=$(proxmox-backup-manager datastore list --output-format json 2>/dev/null |
+    tr -d ' \\n' | grep -o '"name":"[^"]*"' | cut -d'"' -f4 | grep -vx store1 | tr '\\n' ' ' || true)
+  [ -z "\${other// /}" ] || refuse datastore "\${other% }"
+  c=
+}
+`;
+
+const guardOf = (target: DeployTarget) => (target.kind === 'pbs' ? PBS_GUARD : GUARD);
+
 /** Takes the key out of root's keys; written in place, as Proxmox VE has a link there. */
 const DROP_KEY = `drop_key() {
   local rest code=0
@@ -63,7 +87,8 @@ const DROP_KEY = `drop_key() {
 }
 `;
 
-const head = ({ cluster, hosts }: DeployTarget) => `ROOT=\${STRATAPROX_ROOT:-}
+const head = ({ cluster, hosts, kind = 'pve' }: DeployTarget) => `ROOT=\${STRATAPROX_ROOT:-}
+KIND=${kind}
 DIR=${DIR}
 KEYS=$ROOT/root/.ssh/authorized_keys
 MARK="command=\\"$DIR/deploy.sh\\""
@@ -76,7 +101,7 @@ const bound = (target: DeployTarget) => `#!/bin/bash
 set -u
 export PATH=$PATH:/usr/local/sbin:/usr/sbin:/sbin
 ${head(target)}refuse() { echo "strataprox-refused $*" >&2; exit 4; }
-${GUARD}${DROP_KEY}
+${guardOf(target)}${DROP_KEY}
 RUN=$ROOT$DIR/run
 boot() { cat /proc/sys/kernel/random/boot_id 2>/dev/null || true; }
 alive() {
@@ -154,8 +179,11 @@ main() {
     apply|stop) [[ "$rest" =~ ^[0-9a-f]{16}$ ]] || step= ;;
     follow|answer) [[ "$rest" =~ ^[0-9a-f]{16}\\ [0-9]{1,12}$ ]] || step= ;;
     take-key) [[ "$rest" =~ ^ssh-(rsa|ed25519)\\ [A-Za-z0-9+/=]+$ && \${#rest} -lt 3000 ]] || step= ;;
+    hand-over) [[ "$rest" =~ ^[0-9a-f]{16}$ ]] || step= ;;
     *) step= ;;
   esac
+  # A backup server is only set up: it is not read, and it is in no cluster.
+  case "$KIND $step" in "pbs read"|"pbs show-key"|"pbs take-key") step= ;; esac
   [ -n "$step" ] || { echo "This key cannot do that." >&2; exit 2; }
   id=\${rest%% *}
   case "$step" in
@@ -169,6 +197,12 @@ main() {
       case "$(cat "$RUN/question" 2>/dev/null)" in "$id "*) ;; *) echo "This question is not open." >&2; exit 5 ;; esac
       (umask 077; head -c 2000 > "$RUN/answer.new")
       mv "$RUN/answer.new" "$RUN/answer-$id"
+      exit 0 ;;
+    hand-over)
+      # What the run keeps for the cluster (the backup token), handed over once.
+      this_run "$id"
+      cat "$RUN/hand-over" 2>/dev/null || true
+      rm -f "$RUN/hand-over"
       exit 0 ;;
     stop)
       this_run "$id"
@@ -197,6 +231,12 @@ main() {
     exit 0
   fi
   guard "$host" later
+  if [ "$step" = check ] && [ "$KIND" = pbs ]; then
+    proxmox-backup-manager versions 2>/dev/null | head -n 1
+    echo "$host has no datastore besides store1."
+    lsblk -d -e 7,11,230 -o NAME,SIZE,SERIAL,MODEL 2>/dev/null
+    exit 0
+  fi
   if [ "$step" = check ]; then
     pveversion 2>/dev/null
     echo "$host has no guests and is in \${c:-no cluster}."
@@ -236,16 +276,17 @@ const SAFE = /^[A-Za-z0-9-]+$/;
 /** The file the block writes to /root and runs; `update` gets it too. */
 export function deployInstaller(target: DeployTarget): string {
   const { publicKey, cluster, hosts } = target;
+  const pbs = target.kind === 'pbs';
   if (!/^ssh-ed25519 [A-Za-z0-9+/=]+$/.test(publicKey)) throw new Error('Not an ed25519 key');
   if (
     (cluster !== '' && !SAFE.test(cluster)) ||
-    hosts.length === 0 ||
+    (hosts.length === 0 && !pbs) ||
     !hosts.every((h) => SAFE.test(h))
   )
     throw new Error('Not a valid name');
   return `#!/bin/bash
 # StrataProx: lets the StrataProx service set up this new server over SSH.
-# Only for an empty server: no guests, no cluster, no storage besides the installer's.
+${pbs ? '# Only for the planned backup server, with no datastore besides the planned one.' : "# Only for an empty server: no guests, no cluster, no storage besides the installer's."}
 #
 #   bash ${DEPLOY_FILENAME}            installs the key
 #   bash ${DEPLOY_FILENAME} --remove   takes it away again
@@ -258,11 +299,13 @@ refuse() {
     guests) echo "This server or its cluster has $2 guests." ;;
     cluster) echo "This server is in the cluster $2 already." ;;
     storage) echo "This server has storage that the installer did not make: $2." ;;
+    pbs) echo "This is no Proxmox Backup Server." ;;
+    datastore) echo "This backup server has other datastores already: $2." ;;
   esac >&2
   echo "The deploy key was NOT installed. It is only for new, empty servers." >&2
   exit 4
 }
-${GUARD}${DROP_KEY}
+${guardOf(target)}${DROP_KEY}
 [ "$(id -u)" = 0 ] || [ -n "$ROOT" ] || { echo "Run this as root." >&2; exit 1; }
 if [ "\${1:-}" = --remove ]; then
   drop_key
@@ -273,7 +316,7 @@ if [ "\${1:-}" = --remove ]; then
 fi
 [ $# -eq 0 ] || { echo "Unknown option: $1" >&2; exit 2; }
 
-if [ -f "$ROOT$DIR/deploy.sh" ] && grep -qxF "$LINE" "$KEYS" 2>/dev/null; then
+if [ "$KIND" = pbs ] || { [ -f "$ROOT$DIR/deploy.sh" ] && grep -qxF "$LINE" "$KEYS" 2>/dev/null; }; then
   guard '' later
 else
   guard '' first

@@ -397,6 +397,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -409,7 +410,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -920,6 +921,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -932,7 +934,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -1436,10 +1438,31 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
 confirm() {
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # run CMD...: show it in a dry run, run it with --apply.
@@ -1569,9 +1592,16 @@ else
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
+elif [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> %s' 'proxmox-backup-manager user generate-token pve@pbs cluster'
+  SECRET="$(proxmox-backup-manager user generate-token pve@pbs cluster | tr -d ' \\n' | sed -n 's/.*"value":"\\([^"]*\\)".*/\\1/p')"
+  if [ -z "$SECRET" ]; then fail 'The secret of the new token could not be read. Delete the token pve@pbs!cluster in the web interface and run this step again.'; fi
+  (umask 077; printf 'secret %s\\n' "$SECRET" >>"$STRATAPROX_ASK/hand-over")
+  msg '= The token is made. The app hands its secret to the cluster script; it is not shown here.'
 else
   run proxmox-backup-manager user generate-token pve@pbs cluster
-  if [ "$APPLY" -eq 1 ]; then read -r -p 'Copy the value above now: it is shown only this once. Then press Enter. ' _ || true; fi
+  if [ "$APPLY" -eq 1 ]; then question text 'Copy the value above now: it is shown only this once. Then press Enter.' || true; fi
 fi
 if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' '"ugid":"pve@pbs!cluster"'; then
   msg '= %s exists' 'pve@pbs!cluster: DatastoreBackup'
@@ -1611,9 +1641,11 @@ else
 fi
 if pbs_has 'user list-tokens sync@pbs' 'offsite"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'sync@pbs!offsite'
+elif [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+  msg '! The token %s is left out here, so that its secret is not shown in the app. Make it where the offsite server is set up: %s' 'sync@pbs!offsite' 'proxmox-backup-manager user generate-token sync@pbs offsite'
 else
   run proxmox-backup-manager user generate-token sync@pbs offsite
-  if [ "$APPLY" -eq 1 ]; then read -r -p 'Copy the value above now: it is shown only this once. Then press Enter. ' _ || true; fi
+  if [ "$APPLY" -eq 1 ]; then question text 'Copy the value above now: it is shown only this once. Then press Enter.' || true; fi
 fi
 if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreReader"' '"ugid":"sync@pbs!offsite"'; then
   msg '= %s exists' 'sync@pbs!offsite: DatastoreReader'
@@ -1634,6 +1666,11 @@ fi
 if [ "$OFFSITE" -eq 0 ]; then
   msg 'The cluster script asks for the token secret and this fingerprint:'
   proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint || true
+  # The app hands the fingerprint to the cluster script, with the secret.
+  if [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+    PRINT="$(proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint | sed 's/^[^:]*: *//' || true)"
+    if [ -n "$PRINT" ]; then printf 'fingerprint %s\\n' "$PRINT" >>"$STRATAPROX_ASK/hand-over"; fi
+  fi
 fi
 \`\`\`
 
@@ -1694,6 +1731,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -1706,7 +1744,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -1817,7 +1855,7 @@ ask() {
   ANSWER=''
   question "\${KIND:-text}" "$1" || true
   ANSWER="\${REPLY:-\${2:-}}"
-  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
+  if [[ "\${KIND:-}" == secret* ]] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -2112,9 +2150,9 @@ elif [ "$APPLY" -eq 0 ]; then
   msg '> would run on %s: %s' "$FIRST" 'pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username '\\''pve@pbs!cluster'\\'' --password --fingerprint <PBS-FINGERPRINT>'
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
-  ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  KIND=text@pbs-fingerprint ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
   PASSWORD=(--password)
-  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret@pbs-secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
     run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else
@@ -2900,6 +2938,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -2912,7 +2951,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -3468,6 +3507,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -3480,7 +3520,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -4036,6 +4076,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -4048,7 +4089,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -4597,10 +4638,31 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
 confirm() {
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # run CMD...: show it in a dry run, run it with --apply.
@@ -4635,8 +4697,8 @@ if proxmox-backup-manager subscription get 2>/dev/null | grep -qiw active; then
 elif [ "$APPLY" -eq 0 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.'
 else
-  KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
+  question text 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
   if [ -n "$KEY" ]; then run proxmox-backup-manager subscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.'; fi
 fi
@@ -4721,9 +4783,16 @@ else
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
+elif [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> %s' 'proxmox-backup-manager user generate-token pve@pbs cluster'
+  SECRET="$(proxmox-backup-manager user generate-token pve@pbs cluster | tr -d ' \\n' | sed -n 's/.*"value":"\\([^"]*\\)".*/\\1/p')"
+  if [ -z "$SECRET" ]; then fail 'The secret of the new token could not be read. Delete the token pve@pbs!cluster in the web interface and run this step again.'; fi
+  (umask 077; printf 'secret %s\\n' "$SECRET" >>"$STRATAPROX_ASK/hand-over")
+  msg '= The token is made. The app hands its secret to the cluster script; it is not shown here.'
 else
   run proxmox-backup-manager user generate-token pve@pbs cluster
-  if [ "$APPLY" -eq 1 ]; then read -r -p 'Copy the value above now: it is shown only this once. Then press Enter. ' _ || true; fi
+  if [ "$APPLY" -eq 1 ]; then question text 'Copy the value above now: it is shown only this once. Then press Enter.' || true; fi
 fi
 if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' '"ugid":"pve@pbs!cluster"'; then
   msg '= %s exists' 'pve@pbs!cluster: DatastoreBackup'
@@ -4763,9 +4832,11 @@ else
 fi
 if pbs_has 'user list-tokens sync@pbs' 'offsite"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'sync@pbs!offsite'
+elif [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+  msg '! The token %s is left out here, so that its secret is not shown in the app. Make it where the offsite server is set up: %s' 'sync@pbs!offsite' 'proxmox-backup-manager user generate-token sync@pbs offsite'
 else
   run proxmox-backup-manager user generate-token sync@pbs offsite
-  if [ "$APPLY" -eq 1 ]; then read -r -p 'Copy the value above now: it is shown only this once. Then press Enter. ' _ || true; fi
+  if [ "$APPLY" -eq 1 ]; then question text 'Copy the value above now: it is shown only this once. Then press Enter.' || true; fi
 fi
 if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreReader"' '"ugid":"sync@pbs!offsite"'; then
   msg '= %s exists' 'sync@pbs!offsite: DatastoreReader'
@@ -4786,6 +4857,11 @@ fi
 if [ "$OFFSITE" -eq 0 ]; then
   msg 'The cluster script asks for the token secret and this fingerprint:'
   proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint || true
+  # The app hands the fingerprint to the cluster script, with the secret.
+  if [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+    PRINT="$(proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint | sed 's/^[^:]*: *//' || true)"
+    if [ -n "$PRINT" ]; then printf 'fingerprint %s\\n' "$PRINT" >>"$STRATAPROX_ASK/hand-over"; fi
+  fi
 fi
 \`\`\`
 
@@ -4847,6 +4923,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -4859,7 +4936,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -4970,7 +5047,7 @@ ask() {
   ANSWER=''
   question "\${KIND:-text}" "$1" || true
   ANSWER="\${REPLY:-\${2:-}}"
-  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
+  if [[ "\${KIND:-}" == secret* ]] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -5315,9 +5392,9 @@ elif [ "$APPLY" -eq 0 ]; then
   msg '> would run on %s: %s' "$FIRST" 'pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username '\\''pve@pbs!cluster'\\'' --password --fingerprint <PBS-FINGERPRINT>'
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
-  ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  KIND=text@pbs-fingerprint ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
   PASSWORD=(--password)
-  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret@pbs-secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
     run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else
@@ -6096,6 +6173,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -6108,7 +6186,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -6648,6 +6726,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -6660,7 +6739,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -7200,6 +7279,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -7212,7 +7292,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -7745,10 +7825,31 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
 confirm() {
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # run CMD...: show it in a dry run, run it with --apply.
@@ -7878,9 +7979,16 @@ else
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
+elif [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> %s' 'proxmox-backup-manager user generate-token pve@pbs cluster'
+  SECRET="$(proxmox-backup-manager user generate-token pve@pbs cluster | tr -d ' \\n' | sed -n 's/.*"value":"\\([^"]*\\)".*/\\1/p')"
+  if [ -z "$SECRET" ]; then fail 'The secret of the new token could not be read. Delete the token pve@pbs!cluster in the web interface and run this step again.'; fi
+  (umask 077; printf 'secret %s\\n' "$SECRET" >>"$STRATAPROX_ASK/hand-over")
+  msg '= The token is made. The app hands its secret to the cluster script; it is not shown here.'
 else
   run proxmox-backup-manager user generate-token pve@pbs cluster
-  if [ "$APPLY" -eq 1 ]; then read -r -p 'Copy the value above now: it is shown only this once. Then press Enter. ' _ || true; fi
+  if [ "$APPLY" -eq 1 ]; then question text 'Copy the value above now: it is shown only this once. Then press Enter.' || true; fi
 fi
 if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' '"ugid":"pve@pbs!cluster"'; then
   msg '= %s exists' 'pve@pbs!cluster: DatastoreBackup'
@@ -7920,9 +8028,11 @@ else
 fi
 if pbs_has 'user list-tokens sync@pbs' 'offsite"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'sync@pbs!offsite'
+elif [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+  msg '! The token %s is left out here, so that its secret is not shown in the app. Make it where the offsite server is set up: %s' 'sync@pbs!offsite' 'proxmox-backup-manager user generate-token sync@pbs offsite'
 else
   run proxmox-backup-manager user generate-token sync@pbs offsite
-  if [ "$APPLY" -eq 1 ]; then read -r -p 'Copy the value above now: it is shown only this once. Then press Enter. ' _ || true; fi
+  if [ "$APPLY" -eq 1 ]; then question text 'Copy the value above now: it is shown only this once. Then press Enter.' || true; fi
 fi
 if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreReader"' '"ugid":"sync@pbs!offsite"'; then
   msg '= %s exists' 'sync@pbs!offsite: DatastoreReader'
@@ -7943,6 +8053,11 @@ fi
 if [ "$OFFSITE" -eq 0 ]; then
   msg 'The cluster script asks for the token secret and this fingerprint:'
   proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint || true
+  # The app hands the fingerprint to the cluster script, with the secret.
+  if [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+    PRINT="$(proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint | sed 's/^[^:]*: *//' || true)"
+    if [ -n "$PRINT" ]; then printf 'fingerprint %s\\n' "$PRINT" >>"$STRATAPROX_ASK/hand-over"; fi
+  fi
 fi
 \`\`\`
 
@@ -8004,6 +8119,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -8016,7 +8132,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -8127,7 +8243,7 @@ ask() {
   ANSWER=''
   question "\${KIND:-text}" "$1" || true
   ANSWER="\${REPLY:-\${2:-}}"
-  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
+  if [[ "\${KIND:-}" == secret* ]] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -8512,9 +8628,9 @@ elif [ "$APPLY" -eq 0 ]; then
   msg '> would run on %s: %s' "$FIRST" 'pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username '\\''pve@pbs!cluster'\\'' --password --fingerprint <PBS-FINGERPRINT>'
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
-  ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  KIND=text@pbs-fingerprint ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
   PASSWORD=(--password)
-  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret@pbs-secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
     run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else
@@ -9337,6 +9453,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -9349,7 +9466,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -9905,6 +10022,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -9917,7 +10035,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -10473,6 +10591,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -10485,7 +10604,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -11034,10 +11153,31 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
 confirm() {
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # run CMD...: show it in a dry run, run it with --apply.
@@ -11072,8 +11212,8 @@ if proxmox-backup-manager subscription get 2>/dev/null | grep -qiw active; then
 elif [ "$APPLY" -eq 0 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.'
 else
-  KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
+  question text 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
   if [ -n "$KEY" ]; then run proxmox-backup-manager subscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.'; fi
 fi
@@ -11158,9 +11298,16 @@ else
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
+elif [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> %s' 'proxmox-backup-manager user generate-token pve@pbs cluster'
+  SECRET="$(proxmox-backup-manager user generate-token pve@pbs cluster | tr -d ' \\n' | sed -n 's/.*"value":"\\([^"]*\\)".*/\\1/p')"
+  if [ -z "$SECRET" ]; then fail 'The secret of the new token could not be read. Delete the token pve@pbs!cluster in the web interface and run this step again.'; fi
+  (umask 077; printf 'secret %s\\n' "$SECRET" >>"$STRATAPROX_ASK/hand-over")
+  msg '= The token is made. The app hands its secret to the cluster script; it is not shown here.'
 else
   run proxmox-backup-manager user generate-token pve@pbs cluster
-  if [ "$APPLY" -eq 1 ]; then read -r -p 'Copy the value above now: it is shown only this once. Then press Enter. ' _ || true; fi
+  if [ "$APPLY" -eq 1 ]; then question text 'Copy the value above now: it is shown only this once. Then press Enter.' || true; fi
 fi
 if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' '"ugid":"pve@pbs!cluster"'; then
   msg '= %s exists' 'pve@pbs!cluster: DatastoreBackup'
@@ -11200,9 +11347,11 @@ else
 fi
 if pbs_has 'user list-tokens sync@pbs' 'offsite"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'sync@pbs!offsite'
+elif [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+  msg '! The token %s is left out here, so that its secret is not shown in the app. Make it where the offsite server is set up: %s' 'sync@pbs!offsite' 'proxmox-backup-manager user generate-token sync@pbs offsite'
 else
   run proxmox-backup-manager user generate-token sync@pbs offsite
-  if [ "$APPLY" -eq 1 ]; then read -r -p 'Copy the value above now: it is shown only this once. Then press Enter. ' _ || true; fi
+  if [ "$APPLY" -eq 1 ]; then question text 'Copy the value above now: it is shown only this once. Then press Enter.' || true; fi
 fi
 if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreReader"' '"ugid":"sync@pbs!offsite"'; then
   msg '= %s exists' 'sync@pbs!offsite: DatastoreReader'
@@ -11223,6 +11372,11 @@ fi
 if [ "$OFFSITE" -eq 0 ]; then
   msg 'The cluster script asks for the token secret and this fingerprint:'
   proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint || true
+  # The app hands the fingerprint to the cluster script, with the secret.
+  if [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+    PRINT="$(proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint | sed 's/^[^:]*: *//' || true)"
+    if [ -n "$PRINT" ]; then printf 'fingerprint %s\\n' "$PRINT" >>"$STRATAPROX_ASK/hand-over"; fi
+  fi
 fi
 \`\`\`
 
@@ -11284,6 +11438,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -11296,7 +11451,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -11407,7 +11562,7 @@ ask() {
   ANSWER=''
   question "\${KIND:-text}" "$1" || true
   ANSWER="\${REPLY:-\${2:-}}"
-  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
+  if [[ "\${KIND:-}" == secret* ]] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -11662,9 +11817,9 @@ elif [ "$APPLY" -eq 0 ]; then
   msg '> would run on %s: %s' "$FIRST" 'pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username '\\''pve@pbs!cluster'\\'' --password --fingerprint <PBS-FINGERPRINT>'
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
-  ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  KIND=text@pbs-fingerprint ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
   PASSWORD=(--password)
-  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret@pbs-secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
     run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else
@@ -12396,6 +12551,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -12408,7 +12564,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -12942,6 +13098,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -12954,7 +13111,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -13488,6 +13645,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -13500,7 +13658,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -14027,10 +14185,31 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
 confirm() {
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # run CMD...: show it in a dry run, run it with --apply.
@@ -14065,8 +14244,8 @@ if proxmox-backup-manager subscription get 2>/dev/null | grep -qiw active; then
 elif [ "$APPLY" -eq 0 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.'
 else
-  KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
+  question text 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
   if [ -n "$KEY" ]; then run proxmox-backup-manager subscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.'; fi
 fi
@@ -14151,9 +14330,16 @@ else
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
+elif [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> %s' 'proxmox-backup-manager user generate-token pve@pbs cluster'
+  SECRET="$(proxmox-backup-manager user generate-token pve@pbs cluster | tr -d ' \\n' | sed -n 's/.*"value":"\\([^"]*\\)".*/\\1/p')"
+  if [ -z "$SECRET" ]; then fail 'The secret of the new token could not be read. Delete the token pve@pbs!cluster in the web interface and run this step again.'; fi
+  (umask 077; printf 'secret %s\\n' "$SECRET" >>"$STRATAPROX_ASK/hand-over")
+  msg '= The token is made. The app hands its secret to the cluster script; it is not shown here.'
 else
   run proxmox-backup-manager user generate-token pve@pbs cluster
-  if [ "$APPLY" -eq 1 ]; then read -r -p 'Copy the value above now: it is shown only this once. Then press Enter. ' _ || true; fi
+  if [ "$APPLY" -eq 1 ]; then question text 'Copy the value above now: it is shown only this once. Then press Enter.' || true; fi
 fi
 if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' '"ugid":"pve@pbs!cluster"'; then
   msg '= %s exists' 'pve@pbs!cluster: DatastoreBackup'
@@ -14193,9 +14379,11 @@ else
 fi
 if pbs_has 'user list-tokens sync@pbs' 'offsite"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'sync@pbs!offsite'
+elif [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+  msg '! The token %s is left out here, so that its secret is not shown in the app. Make it where the offsite server is set up: %s' 'sync@pbs!offsite' 'proxmox-backup-manager user generate-token sync@pbs offsite'
 else
   run proxmox-backup-manager user generate-token sync@pbs offsite
-  if [ "$APPLY" -eq 1 ]; then read -r -p 'Copy the value above now: it is shown only this once. Then press Enter. ' _ || true; fi
+  if [ "$APPLY" -eq 1 ]; then question text 'Copy the value above now: it is shown only this once. Then press Enter.' || true; fi
 fi
 if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreReader"' '"ugid":"sync@pbs!offsite"'; then
   msg '= %s exists' 'sync@pbs!offsite: DatastoreReader'
@@ -14216,6 +14404,11 @@ fi
 if [ "$OFFSITE" -eq 0 ]; then
   msg 'The cluster script asks for the token secret and this fingerprint:'
   proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint || true
+  # The app hands the fingerprint to the cluster script, with the secret.
+  if [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+    PRINT="$(proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint | sed 's/^[^:]*: *//' || true)"
+    if [ -n "$PRINT" ]; then printf 'fingerprint %s\\n' "$PRINT" >>"$STRATAPROX_ASK/hand-over"; fi
+  fi
 fi
 \`\`\`
 
@@ -14277,6 +14470,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -14289,7 +14483,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -14400,7 +14594,7 @@ ask() {
   ANSWER=''
   question "\${KIND:-text}" "$1" || true
   ANSWER="\${REPLY:-\${2:-}}"
-  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
+  if [[ "\${KIND:-}" == secret* ]] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -14685,9 +14879,9 @@ elif [ "$APPLY" -eq 0 ]; then
   msg '> would run on %s: %s' "$FIRST" 'pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username '\\''pve@pbs!cluster'\\'' --password --fingerprint <PBS-FINGERPRINT>'
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
-  ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  KIND=text@pbs-fingerprint ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
   PASSWORD=(--password)
-  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret@pbs-secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
     run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else
@@ -15635,6 +15829,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -15647,7 +15842,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -16205,6 +16400,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -16217,7 +16413,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -16775,6 +16971,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -16787,7 +16984,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -17345,6 +17542,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -17357,7 +17555,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -17908,10 +18106,31 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
 confirm() {
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # run CMD...: show it in a dry run, run it with --apply.
@@ -17946,8 +18165,8 @@ if proxmox-backup-manager subscription get 2>/dev/null | grep -qiw active; then
 elif [ "$APPLY" -eq 0 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.'
 else
-  KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
+  question text 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
   if [ -n "$KEY" ]; then run proxmox-backup-manager subscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.'; fi
 fi
@@ -18032,9 +18251,16 @@ else
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
+elif [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> %s' 'proxmox-backup-manager user generate-token pve@pbs cluster'
+  SECRET="$(proxmox-backup-manager user generate-token pve@pbs cluster | tr -d ' \\n' | sed -n 's/.*"value":"\\([^"]*\\)".*/\\1/p')"
+  if [ -z "$SECRET" ]; then fail 'The secret of the new token could not be read. Delete the token pve@pbs!cluster in the web interface and run this step again.'; fi
+  (umask 077; printf 'secret %s\\n' "$SECRET" >>"$STRATAPROX_ASK/hand-over")
+  msg '= The token is made. The app hands its secret to the cluster script; it is not shown here.'
 else
   run proxmox-backup-manager user generate-token pve@pbs cluster
-  if [ "$APPLY" -eq 1 ]; then read -r -p 'Copy the value above now: it is shown only this once. Then press Enter. ' _ || true; fi
+  if [ "$APPLY" -eq 1 ]; then question text 'Copy the value above now: it is shown only this once. Then press Enter.' || true; fi
 fi
 if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' '"ugid":"pve@pbs!cluster"'; then
   msg '= %s exists' 'pve@pbs!cluster: DatastoreBackup'
@@ -18074,9 +18300,11 @@ else
 fi
 if pbs_has 'user list-tokens sync@pbs' 'offsite"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'sync@pbs!offsite'
+elif [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+  msg '! The token %s is left out here, so that its secret is not shown in the app. Make it where the offsite server is set up: %s' 'sync@pbs!offsite' 'proxmox-backup-manager user generate-token sync@pbs offsite'
 else
   run proxmox-backup-manager user generate-token sync@pbs offsite
-  if [ "$APPLY" -eq 1 ]; then read -r -p 'Copy the value above now: it is shown only this once. Then press Enter. ' _ || true; fi
+  if [ "$APPLY" -eq 1 ]; then question text 'Copy the value above now: it is shown only this once. Then press Enter.' || true; fi
 fi
 if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreReader"' '"ugid":"sync@pbs!offsite"'; then
   msg '= %s exists' 'sync@pbs!offsite: DatastoreReader'
@@ -18097,6 +18325,11 @@ fi
 if [ "$OFFSITE" -eq 0 ]; then
   msg 'The cluster script asks for the token secret and this fingerprint:'
   proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint || true
+  # The app hands the fingerprint to the cluster script, with the secret.
+  if [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+    PRINT="$(proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint | sed 's/^[^:]*: *//' || true)"
+    if [ -n "$PRINT" ]; then printf 'fingerprint %s\\n' "$PRINT" >>"$STRATAPROX_ASK/hand-over"; fi
+  fi
 fi
 \`\`\`
 
@@ -18159,6 +18392,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -18171,7 +18405,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -18282,7 +18516,7 @@ ask() {
   ANSWER=''
   question "\${KIND:-text}" "$1" || true
   ANSWER="\${REPLY:-\${2:-}}"
-  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
+  if [[ "\${KIND:-}" == secret* ]] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -18541,9 +18775,9 @@ elif [ "$APPLY" -eq 0 ]; then
   msg '> would run on %s: %s' "$FIRST" 'pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username '\\''pve@pbs!cluster'\\'' --password --fingerprint <PBS-FINGERPRINT>'
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
-  ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  KIND=text@pbs-fingerprint ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
   PASSWORD=(--password)
-  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret@pbs-secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
     run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else
@@ -19556,6 +19790,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -19568,7 +19803,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -20126,6 +20361,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -20138,7 +20374,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -20696,6 +20932,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -20708,7 +20945,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -21266,6 +21503,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -21278,7 +21516,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -21829,10 +22067,31 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
 confirm() {
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # run CMD...: show it in a dry run, run it with --apply.
@@ -21867,8 +22126,8 @@ if proxmox-backup-manager subscription get 2>/dev/null | grep -qiw active; then
 elif [ "$APPLY" -eq 0 ]; then
   msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.'
 else
-  KEY=''
-  read -r -p 'Subscription key of this server (empty = later): ' KEY || true
+  question text 'Subscription key of this server (empty = later):' || true
+  KEY="$REPLY"
   if [ -n "$KEY" ]; then run proxmox-backup-manager subscription set "$KEY" || KEY=''; fi
   if [ -z "$KEY" ]; then msg 'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.'; fi
 fi
@@ -21953,9 +22212,16 @@ else
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
+elif [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> %s' 'proxmox-backup-manager user generate-token pve@pbs cluster'
+  SECRET="$(proxmox-backup-manager user generate-token pve@pbs cluster | tr -d ' \\n' | sed -n 's/.*"value":"\\([^"]*\\)".*/\\1/p')"
+  if [ -z "$SECRET" ]; then fail 'The secret of the new token could not be read. Delete the token pve@pbs!cluster in the web interface and run this step again.'; fi
+  (umask 077; printf 'secret %s\\n' "$SECRET" >>"$STRATAPROX_ASK/hand-over")
+  msg '= The token is made. The app hands its secret to the cluster script; it is not shown here.'
 else
   run proxmox-backup-manager user generate-token pve@pbs cluster
-  if [ "$APPLY" -eq 1 ]; then read -r -p 'Copy the value above now: it is shown only this once. Then press Enter. ' _ || true; fi
+  if [ "$APPLY" -eq 1 ]; then question text 'Copy the value above now: it is shown only this once. Then press Enter.' || true; fi
 fi
 if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' '"ugid":"pve@pbs!cluster"'; then
   msg '= %s exists' 'pve@pbs!cluster: DatastoreBackup'
@@ -21995,9 +22261,11 @@ else
 fi
 if pbs_has 'user list-tokens sync@pbs' 'offsite"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'sync@pbs!offsite'
+elif [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+  msg '! The token %s is left out here, so that its secret is not shown in the app. Make it where the offsite server is set up: %s' 'sync@pbs!offsite' 'proxmox-backup-manager user generate-token sync@pbs offsite'
 else
   run proxmox-backup-manager user generate-token sync@pbs offsite
-  if [ "$APPLY" -eq 1 ]; then read -r -p 'Copy the value above now: it is shown only this once. Then press Enter. ' _ || true; fi
+  if [ "$APPLY" -eq 1 ]; then question text 'Copy the value above now: it is shown only this once. Then press Enter.' || true; fi
 fi
 if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreReader"' '"ugid":"sync@pbs!offsite"'; then
   msg '= %s exists' 'sync@pbs!offsite: DatastoreReader'
@@ -22018,6 +22286,11 @@ fi
 if [ "$OFFSITE" -eq 0 ]; then
   msg 'The cluster script asks for the token secret and this fingerprint:'
   proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint || true
+  # The app hands the fingerprint to the cluster script, with the secret.
+  if [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+    PRINT="$(proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint | sed 's/^[^:]*: *//' || true)"
+    if [ -n "$PRINT" ]; then printf 'fingerprint %s\\n' "$PRINT" >>"$STRATAPROX_ASK/hand-over"; fi
+  fi
 fi
 \`\`\`
 
@@ -22080,6 +22353,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -22092,7 +22366,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -22203,7 +22477,7 @@ ask() {
   ANSWER=''
   question "\${KIND:-text}" "$1" || true
   ANSWER="\${REPLY:-\${2:-}}"
-  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
+  if [[ "\${KIND:-}" == secret* ]] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -22462,9 +22736,9 @@ elif [ "$APPLY" -eq 0 ]; then
   msg '> would run on %s: %s' "$FIRST" 'pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username '\\''pve@pbs!cluster'\\'' --password --fingerprint <PBS-FINGERPRINT>'
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
-  ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  KIND=text@pbs-fingerprint ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
   PASSWORD=(--password)
-  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret@pbs-secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
     run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else
@@ -23160,6 +23434,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -23172,7 +23447,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -23619,10 +23894,31 @@ for arg in "$@"; do
   esac
 done
 
+# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
+QUESTION=0
+SECRETS=()
+question() {
+  REPLY=''
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  QUESTION=$((QUESTION + 1))
+  local answer="$STRATAPROX_ASK/answer-$QUESTION"
+  printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
+  mv "$STRATAPROX_ASK/question.new" "$STRATAPROX_ASK/question"
+  until [ -e "$answer" ]; do sleep 0.5; done
+  REPLY="$(cat "$answer")"
+  rm -f "$answer" "$STRATAPROX_ASK/question"
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+}
+# shown CMD...: the command without the secrets in it.
+shown() {
+  local line="$*" s
+  for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
+  printf '%s' "$line"
+}
 confirm() {
-  local reply
-  read -r -p "$1 [y/N] " reply || return 1
-  [[ "$reply" =~ ^[yY] ]]
+  question confirm "$1 [y/N]" || return 1
+  [[ "$REPLY" =~ ^[yY] ]]
 }
 
 # run CMD...: show it in a dry run, run it with --apply.
@@ -23715,9 +24011,16 @@ else
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
+elif [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> %s' 'proxmox-backup-manager user generate-token pve@pbs cluster'
+  SECRET="$(proxmox-backup-manager user generate-token pve@pbs cluster | tr -d ' \\n' | sed -n 's/.*"value":"\\([^"]*\\)".*/\\1/p')"
+  if [ -z "$SECRET" ]; then fail 'The secret of the new token could not be read. Delete the token pve@pbs!cluster in the web interface and run this step again.'; fi
+  (umask 077; printf 'secret %s\\n' "$SECRET" >>"$STRATAPROX_ASK/hand-over")
+  msg '= The token is made. The app hands its secret to the cluster script; it is not shown here.'
 else
   run proxmox-backup-manager user generate-token pve@pbs cluster
-  if [ "$APPLY" -eq 1 ]; then read -r -p 'Copy the value above now: it is shown only this once. Then press Enter. ' _ || true; fi
+  if [ "$APPLY" -eq 1 ]; then question text 'Copy the value above now: it is shown only this once. Then press Enter.' || true; fi
 fi
 if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' '"ugid":"pve@pbs!cluster"'; then
   msg '= %s exists' 'pve@pbs!cluster: DatastoreBackup'
@@ -23755,6 +24058,11 @@ fi
 if [ "$OFFSITE" -eq 0 ]; then
   msg 'The cluster script asks for the token secret and this fingerprint:'
   proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint || true
+  # The app hands the fingerprint to the cluster script, with the secret.
+  if [ -n "\${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then
+    PRINT="$(proxmox-backup-manager cert info 2>/dev/null | grep -i fingerprint | sed 's/^[^:]*: *//' || true)"
+    if [ -n "$PRINT" ]; then printf 'fingerprint %s\\n' "$PRINT" >>"$STRATAPROX_ASK/hand-over"; fi
+  fi
 fi
 \`\`\`
 
@@ -23809,6 +24117,7 @@ for arg in "$@"; do
 done
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
+# KIND may carry @TAG: an answer the app may know itself, such as the backup token.
 QUESTION=0
 SECRETS=()
 question() {
@@ -23821,7 +24130,7 @@ question() {
   until [ -e "$answer" ]; do sleep 0.5; done
   REPLY="$(cat "$answer")"
   rm -f "$answer" "$STRATAPROX_ASK/question"
-  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
+  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi
 }
 # shown CMD...: the command without the secrets in it.
 shown() {
@@ -23932,7 +24241,7 @@ ask() {
   ANSWER=''
   question "\${KIND:-text}" "$1" || true
   ANSWER="\${REPLY:-\${2:-}}"
-  if [ "\${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
+  if [[ "\${KIND:-}" == secret* ]] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi
 }
 # An address or a name with a dot, as a server or a storage needs it.
 is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }
@@ -24051,9 +24360,9 @@ elif [ "$APPLY" -eq 0 ]; then
   msg '> would run on %s: %s' "$FIRST" 'pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username '\\''pve@pbs!cluster'\\'' --password --fingerprint <PBS-FINGERPRINT>'
 else
   ask 'Address of the backup server (empty = later):'; V0="$ANSWER"
-  ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
+  KIND=text@pbs-fingerprint ask 'Fingerprint of the backup server, as its script shows it:'; V1="$ANSWER"
   PASSWORD=(--password)
-  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
+  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret@pbs-secret ask 'pbs1: password or token secret:'; PASSWORD+=("$ANSWER"); fi
   if is_host "$V0" && [ -n "$V1" ]; then
     run "$FIRST" pvesm add pbs pbs1 --server "$V0" --datastore store1 --username 'pve@pbs!cluster' "\${PASSWORD[@]}" --fingerprint "$V1" || LATER+=('Storage pbs1: run this script again once you have its details.')
   else

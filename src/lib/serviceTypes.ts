@@ -46,13 +46,16 @@ export type ServiceErrorCode =
 /** What the container was installed for: only to read, or also to set up new servers. */
 export type ServiceMode = 'read' | 'deploy';
 
-export const DEPLOY_STEPS = ['check', 'setup', 'cluster', 'join', 'read'] as const;
+export const DEPLOY_STEPS = ['check', 'setup', 'cluster', 'join', 'read', 'backup'] as const;
 /**
  * Asks the server whether it is empty; the setup or the cluster script, first as a dry run;
- * lets it join the cluster; reads it with the collector.
+ * lets it join the cluster; reads it with the collector; the backup server's script.
  */
 export type DeployStep = (typeof DEPLOY_STEPS)[number];
-export type RefusedCode = 'pve' | 'host' | 'guests' | 'cluster';
+export type RefusedCode = 'pve' | 'host' | 'guests' | 'cluster' | 'pbs' | 'datastore';
+
+/** The number of the backup server in a deployment; the planned servers count from 1. */
+export const BACKUP_SERVER = 0;
 
 /** What a running script wants to know. */
 export interface DeployQuestion {
@@ -60,6 +63,8 @@ export interface DeployQuestion {
   kind: 'confirm' | 'erase' | 'text' | 'secret';
   /** The server whose disks are erased. */
   host: string;
+  /** A question the service may answer itself, such as the backup token's secret. */
+  tag?: string;
   text: string;
 }
 
@@ -97,6 +102,8 @@ export interface DeployServer {
   address: string;
   /** Of the confirmed host key; null until it is connected. */
   fingerprint: string | null;
+  /** The backup server only: whether the plan names it, which its key then checks. */
+  named?: boolean;
 }
 
 export interface Deployment {
@@ -107,6 +114,8 @@ export interface Deployment {
   /** The key is decrypted in memory; needed for every step. */
   open: boolean;
   servers: DeployServer[];
+  /** The Proxmox Backup Server, when the plan has one of its own with an address. */
+  backup?: DeployServer | null;
   /** Newest first. */
   runs: DeployRun[];
 }
@@ -159,17 +168,18 @@ export function toRead({ runs, servers }: Pick<Deployment, 'runs' | 'servers'>):
 }
 
 /** Steps that show what they would do before they may do it. */
-export const hasDryRun = (step: DeployStep) => step === 'setup' || step === 'cluster';
+export const hasDryRun = (step: DeployStep) =>
+  step === 'setup' || step === 'cluster' || step === 'backup';
 
 /** Where a server is in the order of the page. */
-export type DeployStage = 'connect' | 'setup' | 'create' | 'join' | 'services' | 'done';
+export type DeployStage = 'connect' | 'setup' | 'create' | 'join' | 'services' | 'backup' | 'done';
 
 export interface ServerProgress {
   stage: DeployStage;
   /** Its turn now. */
   next: boolean;
   /** What it waits for when it is not its turn: every server set up, the cluster, a join. */
-  waits: null | { for: 'setup' | 'create' | 'join' | 'members'; host: string };
+  waits: null | { for: 'setup' | 'create' | 'join' | 'members' | 'backup'; host: string };
 }
 
 /** Has the script nothing left to do? Its last run (after `after`) says so, or ran it all. */
@@ -184,7 +194,9 @@ function scriptDone(runs: DeployRun[], server: number, step: DeployStep, after =
  * first server creates the cluster, the others join one after the other, and the first one sets
  * up storage and services. A single server goes from its setup straight to its storage.
  */
-export function deployProgress({ runs, servers, cluster }: Deployment): ServerProgress[] {
+export function deployProgress({ runs, servers, cluster, backup }: Deployment): ServerProgress[] {
+  // The storage step connects the backup server, with the token its script made.
+  const backupLeft = backup && !scriptDone(runs, BACKUP_SERVER, 'backup') ? backup.hostname : '';
   const first = servers[0]!;
   const ready = servers.map((s) => letsIn(s, runs) && scriptDone(runs, s.index, 'setup'));
   const allReady = ready.every(Boolean);
@@ -209,6 +221,8 @@ export function deployProgress({ runs, servers, cluster }: Deployment): ServerPr
     if (i === 0) {
       if (!member(0)) return done('create', allReady, { for: 'setup', host: '' });
       if (scriptDone(runs, s.index, 'cluster', cluster ? after : 0)) return done('done', false);
+      if (notJoined < 0 && backupLeft)
+        return done('services', false, { for: 'backup', host: backupLeft });
       return done('services', notJoined < 0, {
         for: 'members',
         host: servers[notJoined]?.hostname ?? '',
@@ -222,6 +236,14 @@ export function deployProgress({ runs, servers, cluster }: Deployment): ServerPr
       host: servers[notJoined]?.hostname ?? first.hostname,
     });
   });
+}
+
+/** The backup server: connect, then its script until nothing is left. It waits for nobody. */
+export function backupProgress(server: DeployServer, runs: DeployRun[]): ServerProgress {
+  if (!letsIn(server, runs)) return { stage: 'connect', next: true, waits: null };
+  if (!scriptDone(runs, server.index, 'backup'))
+    return { stage: 'backup', next: true, waits: null };
+  return { stage: 'done', next: false, waits: null };
 }
 
 /** May the step change the server now? Only right after a dry run of it that worked. */

@@ -9,6 +9,10 @@ import {
 } from './hardening.ts';
 import { generateChecklist } from './checklistGenerator.ts';
 import { PBS_SCRIPT_FILENAME } from './pbsScript.ts';
+
+/** Questions of the cluster script that the app answers itself, from the backup server. */
+export const PBS_SECRET_TAG = 'pbs-secret';
+export const PBS_FINGERPRINT_TAG = 'pbs-fingerprint';
 import { qdeviceSetupCommand } from '../model/derive.ts';
 import { renderSdnCommands } from './sdnGenerator.ts';
 import { zpoolCreate } from './storageCapacity.ts';
@@ -321,7 +325,7 @@ export function renderClusterScript(
     "  ANSWER=''",
     '  question "${KIND:-text}" "$1" || true',
     '  ANSWER="${REPLY:-${2:-}}"',
-    '  if [ "${KIND:-}" = secret ] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi',
+    '  if [[ "${KIND:-}" == secret* ]] && [ -n "$ANSWER" ]; then SECRETS+=("$ANSWER"); fi',
     '}',
     '# An address or a name with a dot, as a server or a storage needs it.',
     'is_host() { [[ "$1" =~ ^[A-Za-z0-9:.-]+$ && "$1" == *[.:]* ]]; }',
@@ -826,10 +830,11 @@ export function renderClusterScript(
     const id = /^pvesm add \S+ (\S+)/.exec(line)![1]!;
     const asks: string[] = [];
     const valid: string[] = [];
-    const take = (question: string, host: boolean, fallback = '', secret = false) => {
+    const take = (question: string, host: boolean, fallback = '', secret = false, tag = '') => {
       const v = `V${asks.length}`;
+      const kind = secret ? 'secret' : tag ? 'text' : '';
       asks.push(
-        `  ${secret ? 'KIND=secret ' : ''}ask ${sq(question)}${fallback ? ` ${sq(fallback)}` : ''}; ${v}="$ANSWER"`,
+        `  ${kind ? `KIND=${kind}${tag && `@${tag}`} ` : ''}ask ${sq(question)}${fallback ? ` ${sq(fallback)}` : ''}; ${v}="$ANSWER"`,
       );
       valid.push(host ? `is_host "$${v}"` : `[ -n "$${v}" ]`);
       return `"$${v}"`;
@@ -841,7 +846,14 @@ export function renderClusterScript(
         d.startsWith('<') ? `--${o} ${d}` : `--${o} ${take(t.ask[o](id, d), false, d)}`,
       )
       .replace(/<([^>]+)>/g, (_, name: string) =>
-        take(t.ask.value(id, name), /IP|ADDRESS|SERVER/i.test(name), '', SECRET.test(name)),
+        take(
+          t.ask.value(id, name),
+          /IP|ADDRESS|SERVER/i.test(name),
+          '',
+          SECRET.test(name),
+          // The app knows it once it has set up the backup server.
+          name === 'PBS-FINGERPRINT' ? PBS_FINGERPRINT_TAG : '',
+        ),
       )
       // Without a value Proxmox asks in the terminal; the app has to ask itself.
       .replace(/--password(?= --|$)/, '"${PASSWORD[@]}"');
@@ -856,7 +868,7 @@ export function renderClusterScript(
       ...(command.includes('"${PASSWORD[@]}"')
         ? [
             '  PASSWORD=(--password)',
-            `  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret ask ${sq(t.ask.password(id))}; PASSWORD+=("$ANSWER"); fi`,
+            `  if [ -n "\${STRATAPROX_ASK:-}" ]; then KIND=secret${line.startsWith('pvesm add pbs ') ? `@${PBS_SECRET_TAG}` : ''} ask ${sq(t.ask.password(id))}; PASSWORD+=("$ANSWER"); fi`,
           ]
         : []),
       `  if ${valid.join(' && ') || 'true'}; then`,

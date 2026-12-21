@@ -5,7 +5,7 @@ import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { sq } from '../src/engine/setupScript.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Deployments } from '../service/deploy.ts';
+import { Deployments, questionIn } from '../service/deploy.ts';
 import { newSshKey, seal, unseal } from '../service/seal.ts';
 import { DEPLOY_FILENAME, deployScript } from '../src/engine/deployScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
@@ -13,6 +13,8 @@ import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
 import { readerScript } from '../src/engine/readerScript.ts';
 import { renderSetupScript } from '../src/engine/setupScript.ts';
 import {
+  BACKUP_SERVER,
+  backupProgress,
   deployProgress,
   isMember,
   letsIn,
@@ -22,6 +24,7 @@ import {
 } from '../src/lib/serviceTypes.ts';
 import { serializeProject } from '../src/model/projectFile.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
+import { deviceName } from '../src/model/naming.ts';
 import { SSHD, SshServer } from './sshServer.ts';
 
 const PASS = 'a long enough passphrase';
@@ -160,6 +163,47 @@ describe('the order of the page', () => {
       'done',
       'done',
     ]);
+  });
+
+  it('connects the backup server before the storage, and sets it up at any time', () => {
+    const backup = {
+      index: BACKUP_SERVER,
+      hostname: 'pbs1',
+      address: 'x',
+      fingerprint: 'SHA256:x',
+    };
+    const base = { project: 'p', cluster: '', createdAt: 'x', publicKey: 'k', open: true };
+    const runs = (list: [number, DeployStep, boolean, Partial<DeployRun>?][]) =>
+      list
+        .map(([server, step, apply, extra], i): DeployRun => ({
+          ...{ n: i + 1, server, step, apply, at: 'x', end: 'x', result: 'ok' },
+          ...{ refused: null, detail: '', ...extra },
+        }))
+        .reverse();
+    const ready = runs([
+      [1, 'check', false],
+      [1, 'setup', true],
+    ]);
+    const single = { ...base, servers: servers.slice(0, 1), backup, runs: ready };
+    expect(deployProgress(single)[0]).toMatchObject({
+      stage: 'services',
+      next: false,
+      waits: { for: 'backup', host: 'pbs1' },
+    });
+    expect(backupProgress(backup, ready)).toMatchObject({ stage: 'connect', next: true });
+    const done = runs([
+      [1, 'check', false],
+      [1, 'setup', true],
+      [BACKUP_SERVER, 'check', false],
+      [BACKUP_SERVER, 'backup', false],
+      [BACKUP_SERVER, 'backup', true],
+    ]);
+    expect(backupProgress(backup, done.slice(1))).toMatchObject({ stage: 'backup', next: true });
+    expect(backupProgress(backup, done)).toMatchObject({ stage: 'done', next: false });
+    expect(deployProgress({ ...single, runs: done })[0]).toMatchObject({
+      stage: 'services',
+      next: true,
+    });
   });
 
   it('takes a single server from its setup to its storage', () => {
@@ -815,5 +859,211 @@ describe('removing the keys as on a real server', () => {
       expect(s.left().keys.includes('strataprox-deploy')).toBe(joined);
       s.done();
     }
+  });
+});
+
+describe('questions of a script', () => {
+  const b64 = (t: string) => Buffer.from(t).toString('base64');
+  it('carry the server whose disks are erased, and a tag the service may answer itself', () => {
+    expect(questionIn(`4 erase:pve2 ${b64('Erase?')}`)).toEqual({
+      ...{ id: 4, kind: 'erase', host: 'pve2', text: 'Erase?' },
+    });
+    expect(questionIn(`7 secret@pbs-secret ${b64('pbs1: secret:')}`)).toEqual({
+      ...{ id: 7, kind: 'secret', host: '', tag: 'pbs-secret', text: 'pbs1: secret:' },
+    });
+    expect(questionIn('7 secret@PBS x')).toBeNull();
+  });
+});
+
+describe('the key on the backup server', () => {
+  const publicKey = newSshKey().publicKey;
+  const block = deployScript({ kind: 'pbs', publicKey, cluster: '', hosts: ['pbs1'] });
+  const setUp = (pbs = true) => {
+    const root = mkdtempSync('/tmp/spx-');
+    const bin = join(root, 'bin');
+    const stubs = new SshServer(join(root, 'unused'), 1);
+    stubs.stub(bin, 'hostname', 'echo pbs1');
+    stubs.stub(bin, 'flock', 'exit 0');
+    if (pbs)
+      stubs.stub(
+        bin,
+        'proxmox-backup-manager',
+        `case "$1" in
+  versions) echo 'proxmox-backup-server 4.1.0' ;;
+  datastore) printf '[%s]' "$(cat ${sq(join(root, 'stores'))} 2>/dev/null)" ;;
+esac`,
+      );
+    for (const d of ['root/.ssh', 'etc/ssh']) mkdirSync(join(root, d), { recursive: true });
+    const pub = readFileSync(join(root, 'unused/etc/ssh/ssh_host_ed25519_key.pub'));
+    writeFileSync(join(root, 'etc/ssh/ssh_host_ed25519_key.pub'), pub);
+    const env = { ...process.env, PATH: `${bin}:/usr/bin:/bin`, STRATAPROX_ROOT: root };
+    const run = (args: string[], more = {}, input = '') =>
+      spawnSync('bash', args, { env: { ...env, ...more }, encoding: 'utf8', input });
+    const bound = (command: string) =>
+      run([join(root, DIR, 'deploy.sh')], { SSH_ORIGINAL_COMMAND: command });
+    return { root, run, bound, done: () => rmSync(root, { recursive: true, force: true }) };
+  };
+
+  it('goes only onto a Proxmox Backup Server with no other datastore', () => {
+    let s = setUp(false);
+    let r = s.run([], {}, block);
+    expect(r.status).toBe(4);
+    expect(r.stderr).toContain('This is no Proxmox Backup Server.');
+    s.done();
+    s = setUp();
+    writeFileSync(join(s.root, 'stores'), '{"name": "old", "path": "/mnt/old"}');
+    r = s.run([], {}, block);
+    expect(r.status).toBe(4);
+    expect(r.stderr).toContain('other datastores already: old');
+    writeFileSync(join(s.root, 'stores'), '{"name": "store1"}');
+    r = s.run([], {}, block);
+    expect(`${r.status} ${r.stderr}`).toBe('0 ');
+    expect(readFileSync(join(s.root, KEYS), 'utf8')).toContain('strataprox-deploy');
+    s.done();
+  });
+
+  it('checks no name when the plan gives the backup server none', () => {
+    const s = setUp();
+    const unnamed = deployScript({ kind: 'pbs', publicKey, cluster: '', hosts: [] });
+    expect(`${s.run([], {}, unnamed).status}`).toBe('0');
+    expect(s.bound('check backup').stdout).toContain('has no datastore besides store1.');
+    s.done();
+  });
+
+  it('only checks and runs scripts there, and hands over what a run kept, once', () => {
+    const s = setUp();
+    expect(s.run([], {}, block).status).toBe(0);
+    expect(s.bound('read pbs1').stderr).toContain('This key cannot do that.');
+    expect(s.bound('show-key pbs1').stderr).toContain('This key cannot do that.');
+    const check = s.bound('check pbs1');
+    expect(check.status).toBe(0);
+    expect(check.stdout).toContain('pbs1 has no datastore besides store1.');
+    const run = join(s.root, DIR, 'run');
+    mkdirSync(run);
+    writeFileSync(join(run, 'id'), '0123456789abcdef\n');
+    writeFileSync(join(run, 'hand-over'), 'secret abc\nfingerprint aa:bb\n');
+    expect(s.bound('hand-over pbs1 fedcba9876543210').status).toBe(5);
+    expect(s.bound('hand-over pbs1 0123456789abcdef').stdout).toBe(
+      'secret abc\nfingerprint aa:bb\n',
+    );
+    expect(s.bound('hand-over pbs1 0123456789abcdef').stdout).toBe('');
+    // A datastore made since then by someone else stops every step.
+    writeFileSync(join(s.root, 'stores'), '{"name":"store1"},{"name":"other"}');
+    const refused = s.bound('check pbs1');
+    expect(refused.status).toBe(4);
+    expect(refused.stderr).toContain('strataprox-refused datastore other');
+    s.done();
+  });
+});
+
+/** The backup server's script from the app, against a real SSH server on this computer. */
+describe.skipIf(!SSHD)('setting up the backup server over SSH', { timeout: 60_000 }, () => {
+  const dir = mkdtempSync('/tmp/spx-');
+  const ssh = new SshServer(join(dir, 'server'), PORT + 1);
+  const data = join(dir, 'data');
+  const log: string[] = [];
+  const project = createDefaultProject();
+  project.config.backup.pbsAddress = '192.0.2.50';
+  project.config.backup.repository = 'no-subscription';
+  // The plan names it only with {type} in the name pattern.
+  project.config.network.naming.pattern = 'lab-{type}-##';
+  const host = deviceName(project.config, 'pbs')!;
+  const text = serializeProject(project);
+  const d = new Deployments(data, (l) => log.push(l), {
+    user: userInfo().username,
+    reach: () => `127.0.0.1:${PORT + 1}`,
+  });
+  const bin = join(dir, 'bin');
+  const db = join(dir, 'db');
+
+  beforeAll(async () => {
+    mkdirSync(join(ssh.root, 'root/.ssh'), { recursive: true });
+    mkdirSync(join(ssh.root, 'etc/apt/sources.list.d'), { recursive: true });
+    writeFileSync(join(ssh.root, 'etc/os-release'), 'VERSION_CODENAME=trixie\n');
+    ssh.stub(bin, 'hostname', `echo ${host}`);
+    ssh.stub(bin, 'flock', 'exit 0');
+    ssh.stub(bin, 'timeout', 'shift; exec "$@"');
+    ssh.stub(bin, 'setsid', `exec perl -e 'use POSIX; POSIX::setsid(); exec @ARGV' "$@"`);
+    ssh.stub(bin, 'id', 'echo 0');
+    ssh.stub(bin, 'mountpoint', 'exit 0');
+    ssh.stub(bin, 'apt-get', 'exit 0');
+    ssh.stub(
+      bin,
+      'proxmox-backup-manager',
+      `S=${sq(db)}
+list() { printf '['; grep "^$1 " "$S" 2>/dev/null | cut -d' ' -f2- | paste -sd, -; printf ']'; }
+case "$1 $2" in
+  "cert info") echo "Fingerprint (sha256): aa:bb:cc"; exit 0 ;;
+  "user list-tokens") list "token-$3"; exit 0 ;;
+  "datastore show") exit 0 ;;
+  *" list") list "$1"; exit 0 ;;
+  "user generate-token") printf 'Result: {\\n  "tokenid": "%s!%s",\\n  "value": "t0ken-s3cret"\\n}\\n' "$3" "$4"
+    echo "token-$3 {\\"tokenid\\":\\"$3!$4\\"}" >> "$S"; exit 0 ;;
+esac
+case "$1 $2" in
+  "user create") echo "user {\\"userid\\":\\"$3\\"}" ;;
+  "acl update") echo "acl {\\"path\\":\\"$3\\",\\"roleid\\":\\"$4\\",\\"ugid\\":\\"$6\\"}" ;;
+  *-job" create") echo "$1 {\\"id\\":\\"$3\\"}" ;;
+  *" create") echo "$1 {\\"name\\":\\"$3\\"}" ;;
+esac >> "$S"`,
+    );
+    await ssh.start({ STRATAPROX_ROOT: ssh.root, PATH: `${bin}:${process.env.PATH}` });
+  });
+  afterAll(async () => {
+    d.close();
+    await ssh.stop();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('connects it, runs its script, and keeps its token only in memory', async () => {
+    await d.create(text, PASS);
+    const state = d.state()!;
+    expect(state.backup).toMatchObject({ index: BACKUP_SERVER, hostname: host });
+    const found = await d.scan(BACKUP_SERVER);
+    d.connect(BACKUP_SERVER, found.hostKey);
+    const block = deployScript({
+      kind: 'pbs',
+      publicKey: state.publicKey,
+      cluster: '',
+      hosts: [host],
+    });
+    const env = { ...process.env, STRATAPROX_ROOT: ssh.root, PATH: `${bin}:${process.env.PATH}` };
+    expect(spawnSync('bash', [], { env, input: block, encoding: 'utf8' }).status).toBe(0);
+    writeFileSync(
+      join(ssh.root, KEYS),
+      ssh.file(KEYS).replaceAll(`command="/${DIR}`, `command="${ssh.root}/${DIR}`),
+    );
+    // Only its own steps.
+    expect(() => d.run(BACKUP_SERVER, 'setup', text, 'en')).toThrow();
+    expect(() => d.run(1, 'backup', text, 'en')).toThrow();
+
+    const step = async (id: DeployStep, apply = false) => {
+      await d.run(BACKUP_SERVER, id, text, 'en', apply);
+      for (let i = 0; i < 400 && !d.state()!.runs[0]!.end; i++)
+        await new Promise((f) => setTimeout(f, 25));
+      const r = d.state()!.runs[0]!;
+      return { ...r, output: d.output(r.n, 0).toString('utf8') };
+    };
+    expect(await step('check')).toMatchObject({ result: 'ok' });
+    const dry = await step('backup');
+    expect(dry).toMatchObject({ result: 'ok', apply: false });
+    expect(dry.output).toContain('would run: proxmox-backup-manager datastore create store1');
+    const applied = await step('backup', true);
+    expect(applied).toMatchObject({ result: 'ok', apply: true });
+    expect(applied.output).toContain('The app hands its secret to the cluster script');
+
+    const carried = (d as unknown as { carried: { secret?: string; fingerprint?: string } })
+      .carried;
+    expect(carried).toEqual({ secret: 't0ken-s3cret', fingerprint: 'aa:bb:cc' });
+    expect(applied.output).not.toContain('t0ken-s3cret');
+    expect(log.join('\n')).not.toContain('t0ken-s3cret');
+    expect(readFileSync(join(data, 'deploy/deployment.json'), 'utf8')).not.toContain('t0ken');
+    // Handed over once: nothing is left on the server.
+    expect(existsSync(join(ssh.root, DIR, 'run/hand-over'))).toBe(false);
+
+    // The backup server is cleaned up with the others when the deployment ends.
+    expect(await d.end(false)).toEqual([]);
+    expect(existsSync(join(ssh.root, DIR))).toBe(false);
+    expect(log).toContain('Deployment ended, its key is deleted');
   });
 });

@@ -11,9 +11,14 @@ import {
 } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import { renderClusterScript } from '../src/engine/clusterScript.ts';
+import {
+  PBS_FINGERPRINT_TAG,
+  PBS_SECRET_TAG,
+  renderClusterScript,
+} from '../src/engine/clusterScript.ts';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
-import { deployInstaller, deployScript } from '../src/engine/deployScript.ts';
+import { deployInstaller, deployScript, type DeployTarget } from '../src/engine/deployScript.ts';
+import { deployableBackup, renderPbsScript } from '../src/engine/pbsScript.ts';
 import { renderJoinScript } from '../src/engine/joinScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
@@ -22,6 +27,7 @@ import { renderSetupScript } from '../src/engine/setupScript.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
 import type { Locale } from '../src/i18n/types.ts';
 import {
+  BACKUP_SERVER,
   DEPLOY_STEPS,
   hasDryRun,
   mayApply,
@@ -61,7 +67,7 @@ const BLOCKED = 3;
 const KEEP_RUNS = 50;
 /** How long a read waits for a server that restarts. */
 const RESTART_MS = 15 * 60_000;
-const REFUSED: readonly string[] = ['pve', 'host', 'guests', 'cluster'];
+const REFUSED: readonly string[] = ['pve', 'host', 'guests', 'cluster', 'pbs', 'datastore'];
 
 interface StoredServer {
   index: number;
@@ -70,6 +76,8 @@ interface StoredServer {
   hostKey: string | null;
   /** Hash of the scripts the server is known to have. */
   script?: string;
+  /** The backup server only: whether the plan names it. */
+  named?: boolean;
 }
 interface StoredRun extends DeployRun {
   /** Of the script, so that what applies is what the dry run showed. */
@@ -77,16 +85,19 @@ interface StoredRun extends DeployRun {
   /** Names the run on the server. */
   token?: string;
 }
-interface Stored extends Omit<Deployment, 'open' | 'servers' | 'runs'> {
+interface Stored extends Omit<Deployment, 'open' | 'servers' | 'backup' | 'runs'> {
   version: 1;
   sealed: Sealed;
   runs: StoredRun[];
   servers: StoredServer[];
+  /** Missing in deployments from before the backup server came into them. */
+  backup?: StoredServer | null;
 }
 interface Planned {
   project: ProjectData;
   cluster: string;
   servers: StoredServer[];
+  backup: StoredServer | null;
 }
 
 interface Options {
@@ -112,15 +123,26 @@ const pause = (ms: number, signal: AbortSignal) =>
 /** ssh ended without the server having said how the step went. */
 const lostConnection = (r: StepResult) => r.code === null || r.failure?.kind === 'unreachable';
 
-function questionIn(text: string): DeployQuestion | null {
-  const m = /^(\d+) (confirm|text|secret|erase)(?::([A-Za-z0-9-]+))? ([A-Za-z0-9+/=]*)$/.exec(text);
+/** A question as the script writes it: `ID KIND[:HOST][@TAG] TEXT-IN-BASE64`. */
+export function questionIn(text: string): DeployQuestion | null {
+  const m =
+    /^(\d+) (confirm|text|secret|erase)(?::([A-Za-z0-9-]+))?(?:@([a-z-]+))? ([A-Za-z0-9+/=]*)$/.exec(
+      text,
+    );
   if (!m) return null;
   return {
     id: Number(m[1]),
     kind: m[2] as DeployQuestion['kind'],
     host: m[3] ?? '',
-    text: Buffer.from(m[4]!, 'base64').toString('utf8'),
+    ...(m[4] && { tag: m[4] }),
+    text: Buffer.from(m[5]!, 'base64').toString('utf8'),
   };
+}
+
+/** The backup server, when the app can set it up. */
+function backupIn(config: ProjectData['config']): StoredServer | null {
+  const b = deployableBackup(config);
+  return b && { index: BACKUP_SERVER, ...b, hostKey: null };
 }
 
 /** Checks the project and takes from it whom the deployment is for. */
@@ -138,9 +160,15 @@ function plannedIn(text: string): Planned {
   }));
   if (servers.some((s) => !splitAddress(s.address))) throw new ServiceError('addresses');
   const cluster = config.cluster.deployment === 'cluster' ? config.cluster.clusterName : '';
-  const names = [...servers.map((s) => s.hostname), ...(cluster ? [cluster] : [])];
+  const backup = backupIn(config);
+  if (backup && !splitAddress(backup.address)) throw new ServiceError('addresses');
+  const names = [
+    ...servers.map((s) => s.hostname),
+    ...(cluster ? [cluster] : []),
+    ...(backup ? [backup.hostname] : []),
+  ];
   if (names.some((n) => !/^[A-Za-z0-9-]+$/.test(n))) throw new ServiceError('names');
-  return { project: parsed.project, cluster, servers };
+  return { project: parsed.project, cluster, servers, backup };
 }
 
 export class Deployments {
@@ -156,6 +184,11 @@ export class Deployments {
   /** By server: one step at a time on each. */
   private readonly running = new Map<number, AbortController>();
   private readonly installing = new Set<number>();
+  /**
+   * What the backup server's script handed over for the cluster: its token's secret and its
+   * fingerprint. Only in memory, and the secret only until the cluster script has taken it.
+   */
+  private carried: { secret?: string; fingerprint?: string } = {};
 
   constructor(
     dataDir: string,
@@ -194,22 +227,25 @@ export class Deployments {
   }
 
   private server(index: number): StoredServer {
-    const s = this.current.servers.find((x) => x.index === index);
+    const { servers, backup } = this.current;
+    const s = index === BACKUP_SERVER ? backup : servers.find((x) => x.index === index);
     if (!s) throw new ServiceError('notFound');
     return s;
   }
 
   state(): Deployment | null {
     if (!this.stored) return null;
-    const { project, cluster, createdAt, publicKey, servers, runs } = this.stored;
+    const { project, cluster, createdAt, publicKey, servers, backup, runs } = this.stored;
+    const shown = ({ hostKey, ...s }: StoredServer) => ({
+      ...s,
+      fingerprint: hostKey && fingerprintOf(hostKey),
+    });
     return {
       ...{ project, cluster, createdAt, publicKey },
       runs: runs.map((r): DeployRun => ({ ...r, hash: undefined, token: undefined }) as DeployRun),
       open: this.agent !== null,
-      servers: servers.map(({ hostKey, ...s }) => ({
-        ...s,
-        fingerprint: hostKey && fingerprintOf(hostKey),
-      })),
+      servers: servers.map(shown),
+      backup: backup ? shown(backup) : null,
     };
   }
 
@@ -243,10 +279,12 @@ export class Deployments {
       publicKey: key.publicKey,
       sealed,
       servers: planned.servers,
+      backup: planned.backup,
       runs: [],
     };
     this.save();
-    this.log(`Deployment started: ${planned.servers.map((s) => s.hostname).join(', ')}`);
+    const all = [...planned.servers, ...(planned.backup ? [planned.backup] : [])];
+    this.log(`Deployment started: ${all.map((s) => s.hostname).join(', ')}`);
   }
 
   open(passphrase: string): Promise<void> {
@@ -285,12 +323,11 @@ export class Deployments {
    * key is confirmed. The password is used for this one connection and kept nowhere.
    */
   async install(index: number, password: string): Promise<{ ok: boolean; output: string }> {
-    const { publicKey, cluster, servers } = this.current;
     const server = this.server(index);
     if (!server.hostKey || password === '' || password.length > 1024)
       throw new ServiceError('input');
     if (this.running.has(index) || this.installing.has(index)) throw new ServiceError('busy');
-    const block = deployScript({ publicKey, cluster, hosts: servers.map((s) => s.hostname) });
+    const block = deployScript(this.target(server));
     const { host, port } = splitAddress(this.reach(server.address))!;
     const target = { id: server.hostname, host, port, hostKey: server.hostKey, user: this.user };
     this.installing.add(index);
@@ -310,6 +347,14 @@ export class Deployments {
     }
   }
 
+  /** What the block and the bound script of a server are made for. */
+  private target(server: StoredServer): DeployTarget {
+    const { publicKey, cluster, servers } = this.current;
+    if (server.index === BACKUP_SERVER)
+      return { kind: 'pbs', publicKey, cluster: '', hosts: server.named ? [server.hostname] : [] };
+    return { publicKey, cluster, hosts: servers.map((s) => s.hostname) };
+  }
+
   /** The plan as it is now may differ from the one at the start, but not for whom it is. */
   private script(step: DeployStep, index: number, project: string, locale: Locale): string {
     if (step === 'check') return '';
@@ -319,6 +364,14 @@ export class Deployments {
     if (whom(planned) !== whom(this.current)) throw new ServiceError('differs');
     const { config, servers } = planned.project;
     const network = planNetwork(config);
+    if (step === 'backup') {
+      const now = planned.backup;
+      const was = this.current.backup;
+      const same = (a: StoredServer, b: StoredServer) =>
+        a.hostname === b.hostname && a.address === b.address && !a.named === !b.named;
+      if (!now || !was || !same(now, was)) throw new ServiceError('differs');
+      return renderPbsScript(config, network, locale)!.code;
+    }
     if (step === 'read') return COLLECTOR_SCRIPT;
     if (step === 'cluster') return renderClusterScript(config, network, servers, locale).code;
     const node = allNodes(config).find((n) => n.index === index)!;
@@ -337,6 +390,10 @@ export class Deployments {
     const stored = this.current;
     const first = stored.servers[0]!;
     if (!known || (known === 'cluster' && index !== first.index)) throw new ServiceError('input');
+    // The backup server only has its check and its script.
+    const backup = index === BACKUP_SERVER;
+    if (backup ? known !== 'check' && known !== 'backup' : known === 'backup')
+      throw new ServiceError('input');
     // The joining server's key goes to the first one, which can do one thing at a time.
     if (known === 'join' && this.running.has(first.index)) throw new ServiceError('busy');
     if (known === 'join' && (!apply || index === first.index || !stored.cluster || !first.hostKey))
@@ -414,6 +471,8 @@ export class Deployments {
     const { signal } = stop;
     try {
       const r = await work(signal);
+      // The backup server's token, for the cluster script; never in a log.
+      if (r?.code === 0 && run.apply && run.step === 'backup') await this.takeOver(server, run);
       if (r?.code === BLOCKED) run.result = 'blocked';
       else if (r?.refused) {
         run.result = 'refused';
@@ -534,7 +593,12 @@ export class Deployments {
           if (line === 'strataprox-reboot') run.reboot = true;
           exit = /^strataprox-exit (\w+)$/.exec(line)?.[1] ?? exit;
           const asked = /^strataprox-question(.*)$/.exec(line);
-          if (asked) run.question = questionIn(asked[1]!.trim());
+          if (asked) {
+            const q = questionIn(asked[1]!.trim());
+            const known = q && this.knownAnswer(q);
+            if (q && known) void this.reply(server, run, q, known);
+            else run.question = q;
+          }
         },
       );
       if (signal.aborted) return null;
@@ -565,6 +629,41 @@ export class Deployments {
       if (run.end || this.running.has(run.server)) continue;
       const server = this.server(run.server);
       void this.track(server, run, (signal) => this.follow(server, run, signal));
+    }
+  }
+
+  /** Takes what the backup server's script kept for the cluster, once. */
+  private async takeOver(server: StoredServer, run: StoredRun): Promise<void> {
+    let text = '';
+    const command = `hand-over ${server.hostname} ${run.token}`;
+    const signal = AbortSignal.timeout(30_000);
+    const r = await this.step(server, command, '', signal, (c) => (text += c.toString('utf8')));
+    if (r.code !== 0) return;
+    for (const line of text.split('\n')) {
+      const [key, value] = [line.slice(0, line.indexOf(' ')), line.slice(line.indexOf(' ') + 1)];
+      if (!/^[\x21-\x7e]{1,500}$/.test(value)) continue;
+      if (key === 'secret') this.carried.secret = value;
+      if (key === 'fingerprint') this.carried.fingerprint = value;
+    }
+    if (this.carried.secret)
+      this.log(`Deployment: token of ${server.hostname} kept for the cluster`);
+  }
+
+  /** An answer the service has itself: what the backup server handed over. */
+  private knownAnswer(q: DeployQuestion): string | undefined {
+    if (q.tag === PBS_SECRET_TAG) return this.carried.secret;
+    if (q.tag === PBS_FINGERPRINT_TAG) return this.carried.fingerprint;
+    return undefined;
+  }
+
+  /** Answers a question itself; asks in the app if that fails. */
+  private async reply(server: StoredServer, run: StoredRun, q: DeployQuestion, answer: string) {
+    const command = `answer ${server.hostname} ${run.token} ${q.id}`;
+    const r = await this.step(server, command, answer, AbortSignal.timeout(30_000), () => {});
+    if (r.code !== 0) run.question = q;
+    else if (q.tag === PBS_SECRET_TAG) {
+      this.carried.secret = undefined;
+      this.log(`Deployment: token handed to the cluster script on ${server.hostname}`);
     }
   }
 
@@ -606,9 +705,7 @@ export class Deployments {
 
   /** Gives a server the scripts of this version of the service, unless it has them. */
   private async refresh(server: StoredServer, signal: AbortSignal): Promise<StepResult | null> {
-    const { publicKey, cluster, servers } = this.current;
-    const hosts = servers.map((s) => s.hostname);
-    const installer = deployInstaller({ publicKey, cluster, hosts });
+    const installer = deployInstaller(this.target(server));
     const hash = createHash('sha256').update(installer).digest('hex');
     if (server.script === hash) return null;
     const r = await this.step(server, `update ${server.hostname}`, installer, signal, () => {});
@@ -653,11 +750,13 @@ export class Deployments {
     const stored = this.current;
     if (this.running.size > 0 || this.working) throw new ServiceError('busy');
     const connected = stored.servers.filter((s) => s.hostKey);
-    if (!force && connected.length > 0 && !this.agent) throw new ServiceError('closed');
+    const backup = stored.backup?.hostKey ? [stored.backup] : [];
+    if (!force && connected.length + backup.length > 0 && !this.agent)
+      throw new ServiceError('closed');
     const left: string[] = [];
     // The first server last: in a cluster all share its keys, and without the key no other
-    // one could be cleaned up any more.
-    const order = this.agent ? [...connected.slice(1), ...connected.slice(0, 1)] : [];
+    // one could be cleaned up any more. The backup server shares nothing.
+    const order = this.agent ? [...backup, ...connected.slice(1), ...connected.slice(0, 1)] : [];
     for (const s of order) {
       if (s === order.at(-1) && left.length > 0 && !force) {
         left.push(s.hostname);
@@ -678,6 +777,7 @@ export class Deployments {
     }
     if (left.length > 0 && !force) return left;
     this.close();
+    this.carried = {};
     this.stored = null;
     rmSync(this.dir, { recursive: true, force: true });
     mkdirSync(join(this.dir, 'logs'), { recursive: true, mode: 0o700 });

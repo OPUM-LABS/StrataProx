@@ -96,6 +96,9 @@ export const service = {
       title: '1. Allow it on every server',
       text: 'Run this block in a root shell of every new server. It installs the key only if the server has no guests, is in no cluster and has no storage besides the installer’s. The last line shows a fingerprint. Or connect a server in step 2 and let the service run the block there with the root password.',
       script: 'Allow the deployment',
+      backupText:
+        'On the backup server the block installs the key only if it is a Proxmox Backup Server with no datastore besides the planned store1.',
+      backupScript: 'Allow it on the backup server',
     },
     order: {
       title: 'The order',
@@ -106,6 +109,8 @@ export const service = {
         'The first server sets up storage and services: storage, backup and security.',
         'Compare the result with the plan. The page reads the servers by itself after every script.',
       ],
+      backupStep:
+        'The backup server, at any time before the storage: its script. The storage step then connects it to the cluster with the token the script made; you do not see or copy its secret.',
       hint: 'Each server shows what comes next. Servers whose turn it is not are dimmed.',
       allDone: 'Every server is done. Compare the result with the plan.',
       next: {
@@ -115,6 +120,7 @@ export const service = {
         join: 'Next: join the cluster',
         services: 'Next: storage and services',
         storage: 'Next: the storage',
+        backup: 'Next: the backup server script, until nothing is left to change',
         done: 'Done',
       },
       waits: {
@@ -122,13 +128,15 @@ export const service = {
         create: (host: string) => `Waits until ${host} has created the cluster`,
         join: (host: string) => `Waits until ${host} has joined`,
         members: 'Waits until every server has joined',
+        backup: (host: string) => `Waits until the backup server ${host} is set up`,
       },
       single: [
         'Dry run of the setup script, then run it. After a restart, do both again until nothing is left to change.',
         'Dry run of the storage script, then run it.',
         'Compare the result with the plan. The page reads the servers by itself after every script.',
       ],
-      backup: 'The script for the backup server still runs by hand.',
+      backup:
+        'The backup server is not part of this deployment, so its script runs by hand: it is a VM of the cluster, the plan has no address for it, or this deployment was started before the app could set it up.',
       check: 'Compare with the plan',
     },
     servers: {
@@ -137,7 +145,10 @@ export const service = {
         create: 'Create the cluster',
         services: 'Set up storage and services',
         storage: 'Run the storage script',
+        backup: 'Run the backup server script',
       },
+      backupServer: 'Backup server',
+      backup: 'Dry run: backup server script',
       join: 'Join the cluster',
       joined: 'In the cluster',
       read: 'Read the server',
@@ -183,14 +194,17 @@ export const service = {
       erase: (host: string) => `To erase the disks, type the name of the server: ${host}`,
       eraseButton: 'Erase and go on',
       locked: 'Unlock the key to answer.',
+      pbsSecret:
+        'The service no longer has the secret of the backup token: it keeps it only until it is used, and not over a restart. Choose “Leave for later”, delete the token pve@pbs!cluster in the web interface of the backup server, run its script again, then this step.',
     },
-    applied: { setup: 'Setup script', cluster: 'Cluster script' },
+    applied: { setup: 'Setup script', cluster: 'Cluster script', backup: 'Backup server script' },
     steps: {
       join: 'Join the cluster',
       read: 'Read',
       check: 'Check',
       setup: 'Dry run of the setup script',
       cluster: 'Dry run of the cluster script',
+      backup: 'Dry run of the backup server script',
     },
     runAt: (step: string, at: string) => `${step}, ${at}`,
     output: 'Output',
@@ -230,6 +244,8 @@ export const service = {
         `It is called ${name}, not as planned. Check the address or the host name.`,
       guests: (n: string) => `It or its cluster has guests (${n}).`,
       cluster: (name: string) => `It is in another cluster than planned (${name}).`,
+      pbs: 'It is no Proxmox Backup Server.',
+      datastore: (names: string) => `It has other datastores already (${names}).`,
     },
     end: {
       title: 'End the deployment',

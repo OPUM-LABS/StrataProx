@@ -31,6 +31,12 @@ export const pbsScript: Translation<typeof en> = {
     exists: '= %s besteht',
     tokenExists:
       '= Token %s besteht. Ist sein Secret verloren: den Token in der Weboberfläche löschen und dieses Skript erneut ausführen.',
+    tokenKept:
+      '= Der Token ist erstellt. Die App gibt sein Secret dem Cluster-Skript; hier wird es nicht gezeigt.',
+    tokenUnread:
+      'Das Secret des neuen Tokens liess sich nicht lesen. Den Token pve@pbs!cluster in der Weboberfläche löschen und diesen Schritt erneut ausführen.',
+    tokenByHand:
+      '! Der Token %s fehlt hier, damit sein Secret nicht in der App erscheint. Ihn dort erstellen, wo der Offsite-Server eingerichtet wird: %s',
     reposDone: '= Die freie Paketquelle ist eingerichtet.',
     reposWould: '> würde die freie Paketquelle eintragen (pbs-no-subscription)',
     subscription:

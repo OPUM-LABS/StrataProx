@@ -100,6 +100,9 @@ export const service: Translation<typeof en> = {
       title: '1. Auf jedem Server erlauben',
       text: 'Diesen Block in einer Root-Shell jedes neuen Servers ausführen. Er installiert den Schlüssel nur, wenn der Server keine Gäste hat, in keinem Cluster ist und ausser dem Speicher des Installers keinen hat. Die letzte Zeile zeigt einen Fingerabdruck. Oder verbinde einen Server in Schritt 2 und lass den Dienst den Block dort mit dem root-Passwort ausführen.',
       script: 'Bereitstellung erlauben',
+      backupText:
+        'Auf dem Backup-Server installiert der Block den Schlüssel nur, wenn er ein Proxmox Backup Server ist und ausser dem geplanten store1 keinen Datastore hat.',
+      backupScript: 'Auf dem Backup-Server erlauben',
     },
     order: {
       title: 'Die Reihenfolge',
@@ -110,6 +113,8 @@ export const service: Translation<typeof en> = {
         'Der erste Server richtet Speicher und Dienste ein: Speicher, Backup und Sicherheit.',
         'Das Ergebnis mit dem Plan vergleichen. Die Seite liest die Server nach jedem Skript selbst aus.',
       ],
+      backupStep:
+        'Der Backup-Server, jederzeit vor dem Speicher: sein Skript. Der Speicher-Schritt verbindet ihn dann mit dem Cluster, mit dem Token, den das Skript erstellt hat; sein Secret siehst und kopierst du nicht.',
       hint: 'Bei jedem Server steht, was als Nächstes kommt. Server, die nicht an der Reihe sind, sind abgeblendet.',
       allDone: 'Jeder Server ist fertig. Vergleiche das Ergebnis mit dem Plan.',
       next: {
@@ -119,6 +124,7 @@ export const service: Translation<typeof en> = {
         join: 'Als Nächstes: dem Cluster beitreten',
         services: 'Als Nächstes: Speicher und Dienste',
         storage: 'Als Nächstes: der Speicher',
+        backup: 'Als Nächstes: das Skript des Backup-Servers, bis nichts mehr zu ändern ist',
         done: 'Fertig',
       },
       waits: {
@@ -126,13 +132,15 @@ export const service: Translation<typeof en> = {
         create: (host) => `Wartet, bis ${host} den Cluster erstellt hat`,
         join: (host) => `Wartet, bis ${host} beigetreten ist`,
         members: 'Wartet, bis jeder Server beigetreten ist',
+        backup: (host) => `Wartet, bis der Backup-Server ${host} eingerichtet ist`,
       },
       single: [
         'Probelauf des Setup-Skripts, dann ausführen. Nach einem Neustart beides wiederholen, bis nichts mehr zu ändern ist.',
         'Probelauf des Speicher-Skripts, dann ausführen.',
         'Das Ergebnis mit dem Plan vergleichen. Die Seite liest die Server nach jedem Skript selbst aus.',
       ],
-      backup: 'Das Skript für den Backup-Server läuft vorerst noch von Hand.',
+      backup:
+        'Der Backup-Server gehört nicht zu dieser Bereitstellung, sein Skript läuft also von Hand: Er ist eine VM des Clusters, der Plan hat keine Adresse für ihn, oder diese Bereitstellung begann, bevor die App ihn einrichten konnte.',
       check: 'Mit dem Plan vergleichen',
     },
     servers: {
@@ -141,7 +149,10 @@ export const service: Translation<typeof en> = {
         create: 'Cluster erstellen',
         services: 'Speicher und Dienste einrichten',
         storage: 'Speicher-Skript ausführen',
+        backup: 'Skript des Backup-Servers ausführen',
       },
+      backupServer: 'Backup-Server',
+      backup: 'Probelauf: Skript des Backup-Servers',
       join: 'Dem Cluster beitreten',
       joined: 'Im Cluster',
       read: 'Server auslesen',
@@ -187,14 +198,21 @@ export const service: Translation<typeof en> = {
       erase: (host) => `Um die Disks zu löschen, den Namen des Servers eingeben: ${host}`,
       eraseButton: 'Löschen und weiter',
       locked: 'Zum Antworten den Schlüssel entsperren.',
+      pbsSecret:
+        'Der Dienst hat das Secret des Backup-Tokens nicht mehr: Er behält es nur, bis es gebraucht ist, und nicht über einen Neustart. Wähle „Für später lassen“, lösche den Token pve@pbs!cluster in der Weboberfläche des Backup-Servers, führe sein Skript erneut aus, dann diesen Schritt.',
     },
-    applied: { setup: 'Setup-Skript', cluster: 'Cluster-Skript' },
+    applied: {
+      setup: 'Setup-Skript',
+      cluster: 'Cluster-Skript',
+      backup: 'Skript des Backup-Servers',
+    },
     steps: {
       join: 'Beitritt zum Cluster',
       read: 'Auslesen',
       check: 'Prüfung',
       setup: 'Probelauf des Setup-Skripts',
       cluster: 'Probelauf des Cluster-Skripts',
+      backup: 'Probelauf des Skripts des Backup-Servers',
     },
     runAt: (step, at) => `${step}, ${at}`,
     output: 'Ausgabe',
@@ -234,6 +252,8 @@ export const service: Translation<typeof en> = {
       host: (name) => `Er heisst ${name}, anders als geplant. Adresse oder Hostnamen prüfen.`,
       guests: (n) => `Er oder sein Cluster hat Gäste (${n}).`,
       cluster: (name) => `Er ist in einem anderen Cluster als geplant (${name}).`,
+      pbs: 'Er ist kein Proxmox Backup Server.',
+      datastore: (names) => `Er hat schon andere Datastores (${names}).`,
     },
     end: {
       title: 'Bereitstellung beenden',

@@ -59,6 +59,7 @@ export function sq(s: string): string {
  */
 export const QUESTIONS = [
   '# question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.',
+  '# KIND may carry @TAG: an answer the app may know itself, such as the backup token.',
   'QUESTION=0',
   'SECRETS=()',
   'question() {',
@@ -71,7 +72,7 @@ export const QUESTIONS = [
   '  until [ -e "$answer" ]; do sleep 0.5; done',
   '  REPLY="$(cat "$answer")"',
   '  rm -f "$answer" "$STRATAPROX_ASK/question"',
-  `  if [ "$1" = secret ]; then echo "$2 ***"; else echo "$2 $REPLY"; fi`,
+  `  if [[ "$1" == secret* ]]; then echo "$2 ***"; else echo "$2 $REPLY"; fi`,
   '}',
   '# shown CMD...: the command without the secrets in it.',
   'shown() {',

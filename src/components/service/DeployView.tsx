@@ -1,6 +1,8 @@
 import { Play, Plug, Square } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { PBS_SECRET_TAG } from '../../engine/clusterScript.ts';
 import { DEPLOY_FILENAME, deployScript } from '../../engine/deployScript.ts';
+import { deployableBackup } from '../../engine/pbsScript.ts';
 import { allNodes, roleIp } from '../../engine/networkRenderer.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -20,6 +22,7 @@ import {
   stopStep,
 } from '../../lib/serviceApi.ts';
 import {
+  backupProgress,
   deployProgress,
   letsIn,
   mayApply,
@@ -138,6 +141,7 @@ function Start({ act }: { act: Act }) {
   const [repeat, setRepeat] = useState('');
   const [working, setWorking] = useState(false);
   const different = repeat !== '' && repeat !== passphrase;
+  const backup = deployableBackup(config);
   if (config.meta.running) return <Banner tone="warning" title={t.running} />;
   return (
     <FormSection id="deploy-start" title={t.start.title} description={t.start.text}>
@@ -149,6 +153,15 @@ function Start({ act }: { act: Act }) {
               {n.hostname} · {roleIp(plan, 'management', n) ?? t.start.noAddress}
             </li>
           ))}
+          {backup && (
+            <li>
+              {backup.named ? `${backup.hostname} · ` : ''}
+              {backup.address}{' '}
+              <span className="font-sans text-slate-600 dark:text-slate-400">
+                ({t.servers.backupServer})
+              </span>
+            </li>
+          )}
         </ul>
       </div>
       <form
@@ -216,12 +229,38 @@ function Started({
       }),
     [state.publicKey, state.cluster, state.servers],
   );
+  const backup = state.backup ?? null;
+  const backupBlock = useMemo(
+    () =>
+      backup &&
+      deployScript({
+        kind: 'pbs',
+        publicKey: state.publicKey,
+        cluster: '',
+        hosts: backup.named ? [backup.hostname] : [],
+      }),
+    [state.publicKey, backup],
+  );
+  const backupStage = backup && backupProgress(backup, state.runs);
+  const allDone =
+    progress.every((p) => p.stage === 'done') && (!backupStage || backupStage.stage === 'done');
   return (
     <>
       {other && <Banner tone="warning" title={t.other(state.project)} />}
       {!state.open && <Locked act={act} />}
       <FormSection id="deploy-allow" title={t.allow.title} description={t.allow.text}>
         <CodeBlock title={t.allow.script} code={block} filename={DEPLOY_FILENAME} foldable />
+        {backupBlock && (
+          <>
+            <p className="text-sm">{t.allow.backupText}</p>
+            <CodeBlock
+              title={t.allow.backupScript}
+              code={backupBlock}
+              filename={DEPLOY_FILENAME}
+              foldable
+            />
+          </>
+        )}
       </FormSection>
       <FormSection
         id="deploy-servers"
@@ -242,8 +281,9 @@ function Started({
               <li key={text}>{text}</li>
             ))}
           </ol>
+          {backup && <p className="mt-2">{t.order.backupStep}</p>}
           <p className="mt-2">{t.order.hint}</p>
-          {pbs && <p className="mt-2">{t.order.backup}</p>}
+          {pbs && !backup && <p className="mt-2">{t.order.backup}</p>}
         </details>
         {!state.open && <Banner tone="warning" title={closed} />}
         {state.servers.map((s, i) => (
@@ -261,14 +301,24 @@ function Started({
             act={act}
           />
         ))}
-        {progress.every((p) => p.stage === 'done') && (
-          <p className="text-sm font-medium">{t.order.allDone}</p>
+        {backup && backupStage && (
+          <ServerCard
+            server={backup}
+            first={false}
+            backup
+            cluster=""
+            progress={backupStage}
+            dim={anyNext && !backupStage.next}
+            reading={false}
+            problems={[]}
+            open={state.open}
+            runs={state.runs.filter((r) => r.server === backup.index)}
+            act={act}
+          />
         )}
+        {allDone && <p className="text-sm font-medium">{t.order.allDone}</p>}
         <div>
-          <Button
-            variant={progress.every((p) => p.stage === 'done') ? 'primary' : undefined}
-            onClick={onCheck}
-          >
+          <Button variant={allDone ? 'primary' : undefined} onClick={onCheck}>
             {t.order.check}
           </Button>
         </div>
@@ -306,6 +356,7 @@ function Locked({ act }: { act: Act }) {
 function ServerCard({
   server: s,
   first,
+  backup = false,
   cluster,
   progress: p,
   dim,
@@ -317,6 +368,8 @@ function ServerCard({
 }: {
   server: DeployServer;
   first: boolean;
+  /** The Proxmox Backup Server: only its check and its script. */
+  backup?: boolean;
   /** Name of the planned cluster; '' for a single server. */
   cluster: string;
   progress: ServerProgress;
@@ -357,7 +410,9 @@ function ServerCard({
         ? 'cluster'
         : p.stage === 'join'
           ? 'join'
-          : null;
+          : p.stage === 'backup'
+            ? 'backup'
+            : null;
   const status = p.waits
     ? p.waits.for === 'setup' || p.waits.for === 'members'
       ? order.waits[p.waits.for]
@@ -386,7 +441,7 @@ function ServerCard({
     </Button>
   );
   /** The dry run, and next to it the real one once the dry run has worked. */
-  const script = (id: 'setup' | 'cluster', label: string, applyLabel: string) => (
+  const script = (id: 'setup' | 'cluster' | 'backup', label: string, applyLabel: string) => (
     <>
       {step(id, label, p.next && !active && nextStep === id && !mayApply(runs, s.index, id))}
       {(mayApply(runs, s.index, id) || spins(id, true)) && (
@@ -412,8 +467,9 @@ function ServerCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
+          {backup && <p className="text-xs font-medium">{t.servers.backupServer}</p>}
           <h3 className="font-mono text-sm font-semibold">
-            {s.hostname} · {s.address}
+            {backup && !s.named ? s.address : `${s.hostname} · ${s.address}`}
           </h3>
           <p className="text-xs break-all text-slate-600 dark:text-slate-400">
             {connected
@@ -479,7 +535,13 @@ function ServerCard({
       )}
       {(connected || running) && (
         <div className="flex flex-wrap gap-2">
-          {connected && (
+          {connected && backup && (
+            <>
+              {step('check', t.servers.check)}
+              {script('backup', t.servers.backup, names.backup)}
+            </>
+          )}
+          {connected && !backup && (
             <>
               {step('check', t.servers.check)}
               {script('setup', t.servers.setup, names.setup)}
@@ -642,6 +704,7 @@ function Question({
       <label htmlFor={typed ? id : undefined} className="text-sm font-medium break-words">
         {q.text.replace(/ \[[^\]]*\/N\]$/, '')}
         {q.kind === 'erase' && <span className="mt-2 block font-normal">{t.erase(q.host)}</span>}
+        {q.tag === PBS_SECRET_TAG && <span className="mt-2 block font-normal">{t.pbsSecret}</span>}
       </label>
       {typed && (
         <input
@@ -716,11 +779,13 @@ function Run({ run }: { run: DeployRun }) {
   }, [text, full]);
 
   const applied =
-    run.apply && (run.step === 'setup' || run.step === 'cluster') ? t.applied[run.step] : null;
+    run.apply && (run.step === 'setup' || run.step === 'cluster' || run.step === 'backup')
+      ? t.applied[run.step]
+      : null;
   const good = run.result === 'ok' || run.result === null;
   const why = run.refused
-    ? run.refused === 'pve'
-      ? t.refused.pve
+    ? run.refused === 'pve' || run.refused === 'pbs'
+      ? t.refused[run.refused]
       : t.refused[run.refused](run.detail)
     : run.detail;
   // A run that went wrong opens with all of its output, as the reason may be in it.

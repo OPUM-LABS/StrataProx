@@ -1,10 +1,14 @@
 import { derive } from '../model/derive.ts';
+import { deviceName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { generateChecklist } from './checklistGenerator.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
-import { sq, type SetupScript } from './setupScript.ts';
+import { QUESTIONS, sq, type SetupScript } from './setupScript.ts';
+
+/** The cluster's token: the one whose secret the app hands to the cluster script. */
+export const PBS_CLUSTER_TOKEN = 'pve@pbs!cluster';
 
 /**
  * Backup server script (PLAN.md v1.25), run on the Proxmox Backup Server once it is
@@ -15,9 +19,31 @@ import { sq, type SetupScript } from './setupScript.ts';
  * entry exists already. Without options it only shows them. It never formats a disk: if
  * nothing is mounted at the datastore's path it asks before using the system disk. Token
  * secrets are shown once by Proxmox Backup Server and not stored by the script.
+ *
+ * Run by the StrataProx app (STRATAPROX_ASK, PLAN.md v2.0 item 5) it asks in the app, and it
+ * shows no token secret: it keeps the cluster's one in the run's `hand-over` file, which the app
+ * takes once and hands to the cluster script. The read-only token for the offsite copy is left
+ * to be made by hand, where the offsite server is set up.
  */
 
 export const PBS_SCRIPT_FILENAME = 'strataprox-pbs.sh';
+
+/** The name the steps carry for a backup server the plan gives no name. */
+export const UNNAMED_BACKUP = 'backup';
+
+/**
+ * The backup server the app can set up: a Proxmox Backup Server of its own with an address,
+ * not a VM of the cluster, which the app does not make yet (PLAN.md v2.0 item 5). Its name is
+ * in the plan only with `{type}` in the name pattern; `named` tells.
+ */
+export function deployableBackup(
+  config: ProjectConfig,
+): { hostname: string; address: string; named: boolean } | null {
+  const { pbsPlacement, pbsAddress } = config.backup;
+  if (!derive(config).usesPbs || pbsPlacement === 'vm' || !pbsAddress) return null;
+  const name = deviceName(config, 'pbs');
+  return { hostname: name ?? UNNAMED_BACKUP, address: pbsAddress, named: name !== null };
+}
 
 const STORE_PATH = '/mnt/datastore/store1';
 const PBM = 'proxmox-backup-manager';
@@ -44,15 +70,30 @@ export function renderPbsScript(
   /** A step's command behind the check whether its result exists. */
   const guarded = (line: string): string[] => {
     const token = /^\S+ user generate-token (\S+) (\S+)/.exec(line);
-    if (token)
+    if (token) {
+      const id = `${token[1]}!${token[2]}`;
+      const app =
+        id === PBS_CLUSTER_TOKEN
+          ? [
+              '  CHANGES=$((CHANGES + 1))',
+              `  ${msg(base.msg.running, sq(line))}`,
+              `  SECRET="$(${line} | tr -d ' \\n' | sed -n 's/.*"value":"\\([^"]*\\)".*/\\1/p')"`,
+              `  if [ -z "$SECRET" ]; then fail ${sq(m.tokenUnread)}; fi`,
+              `  (umask 077; printf 'secret %s\\n' "$SECRET" >>"$STRATAPROX_ASK/hand-over")`,
+              `  ${msg(m.tokenKept)}`,
+            ]
+          : [`  ${msg(m.tokenByHand, sq(id), sq(line))}`];
       return [
         `if pbs_has 'user list-tokens ${token[1]}' '${token[2]}"'; then`,
-        `  ${msg(m.tokenExists, sq(`${token[1]}!${token[2]}`))}`,
+        `  ${msg(m.tokenExists, sq(id))}`,
+        'elif [ -n "${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then',
+        ...app,
         'else',
         `  run ${line}`,
-        `  if [ "$APPLY" -eq 1 ]; then read -r -p ${sq(`${t.copySecret} `)} _ || true; fi`,
+        `  if [ "$APPLY" -eq 1 ]; then question text ${sq(t.copySecret)} || true; fi`,
         'fi',
       ];
+    }
     const acl = /^\S+ acl update (\S+) (\S+) --auth-id '([^']+)'/.exec(line);
     const created = /^\S+ (\S+) create (\S+)/.exec(line);
     const gc = /--gc-schedule '([^']+)'/.exec(line);
@@ -117,10 +158,10 @@ export function renderPbsScript(
     '  esac',
     'done',
     '',
+    ...QUESTIONS,
     'confirm() {',
-    '  local reply',
-    `  read -r -p "$1 ${base.ask} " reply || return 1`,
-    `  [[ "$reply" =~ ^[${base.yes}] ]]`,
+    `  question confirm "$1 ${base.ask}" || return 1`,
+    `  [[ "$REPLY" =~ ^[${base.yes}] ]]`,
     '}',
     '',
     '# run CMD...: show it in a dry run, run it with --apply.',
@@ -177,8 +218,8 @@ export function renderPbsScript(
       'elif [ "$APPLY" -eq 0 ]; then',
       `  ${msg(m.subscription)}`,
       'else',
-      "  KEY=''",
-      `  read -r -p ${sq(`${base.askKey} `)} KEY || true`,
+      `  question text ${sq(base.askKey)} || true`,
+      '  KEY="$REPLY"',
       `  if [ -n "$KEY" ]; then run ${PBM} subscription set "$KEY" || KEY=''; fi`,
       `  if [ -z "$KEY" ]; then ${msg(m.subscription)}; fi`,
       'fi',
@@ -268,6 +309,11 @@ export function renderPbsScript(
     'if [ "$OFFSITE" -eq 0 ]; then',
     `  ${msg(m.fingerprint)}`,
     `  ${PBM} cert info 2>/dev/null | grep -i fingerprint || true`,
+    '  # The app hands the fingerprint to the cluster script, with the secret.',
+    '  if [ -n "${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then',
+    `    PRINT="$(${PBM} cert info 2>/dev/null | grep -i fingerprint | sed 's/^[^:]*: *//' || true)"`,
+    `    if [ -n "$PRINT" ]; then printf 'fingerprint %s\\n' "$PRINT" >>"$STRATAPROX_ASK/hand-over"; fi`,
+    '  fi',
     'fi',
   );
 
