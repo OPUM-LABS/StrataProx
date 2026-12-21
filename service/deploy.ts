@@ -49,6 +49,7 @@ import {
 import { parseProjectFile } from '../src/model/projectFile.ts';
 import { AutoInstall } from './autoInstall.ts';
 import { IsoBuilder } from './isoBuild.ts';
+import { IsoStore } from './isoStore.ts';
 import type { Projects } from './projects.ts';
 import type { ProjectData } from '../src/model/schema.ts';
 import { writePrivate } from './login.ts';
@@ -129,6 +130,8 @@ export interface Options {
   now?: () => number;
   /** Proxmox's ISO tool; tests give a stand-in. */
   isoTool?: string;
+  /** The Proxmox VE ISOs kept for every project; by default next to the deployments. */
+  isos?: IsoStore;
 }
 
 /** The planned addresses a server should reach, as the collector takes them. */
@@ -238,6 +241,7 @@ export class ProjectDeployment {
       fingerprint = () => '',
       now = Date.now,
       isoTool,
+      isos,
     }: Options = {},
   ) {
     this.projects = projects ?? null;
@@ -262,6 +266,7 @@ export class ProjectDeployment {
     );
     this.iso = new IsoBuilder(
       this.dir,
+      isos ?? new IsoStore(join(dir, '..', '..', 'isos'), log),
       {
         active: () => this.stored !== null,
         token: () => this.auto.state().token,

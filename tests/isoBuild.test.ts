@@ -1,11 +1,20 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterAll, describe, expect, it } from 'vitest';
 import { IsoBuilder, offeredIsos } from '../service/isoBuild.ts';
+import { IsoStore } from '../service/isoStore.ts';
 
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 const ISO = Buffer.from('a Proxmox VE ISO, standing in');
@@ -41,7 +50,7 @@ describe('the ISO built by the service', { timeout: 20_000 }, () => {
     tool,
     `#!/bin/sh
 [ "$1" = --version ] && exit 0
-printf '%s\\n' "$@" > '${args}'
+printf '%s\\n' "$@" "TMPDIR=$TMPDIR" > '${args}'
 out=; prev=
 for a in "$@"; do [ "$prev" = --output ] && out=$a; prev=$a; done
 [ -n "$FAIL_TOOL" ] && { echo "xorriso broke" >&2; exit 3; }
@@ -54,28 +63,33 @@ cp "$2" "$out"
   let sums: string | null = SUMS;
   let served = ISO;
   const logs: string[] = [];
-  const make = (t = tool) =>
+  const storeDir = join(dir, 'isos');
+  const newStore = () =>
+    new IsoStore(storeDir, (l) => logs.push(l), {
+      fetchText: async () => {
+        lists++;
+        if (sums === null) throw new Error('offline');
+        return sums;
+      },
+      fetchFile: async (url) => {
+        expect(url).toBe('https://enterprise.proxmox.com/iso/proxmox-ve_9.3-1.iso');
+        return { body: Readable.from([served]), size: served.length };
+      },
+    });
+  let store = newStore();
+  const make = (t = tool, of = join(dir, 'one')) =>
     new IsoBuilder(
-      dir,
+      of,
+      store,
       { active: () => active, token: () => 'strataprox:secret', fingerprint: () => 'AB:CD' },
       (l) => logs.push(l),
-      {
-        fetchText: async () => {
-          lists++;
-          if (sums === null) throw new Error('offline');
-          return sums;
-        },
-        fetchFile: async (url) => {
-          expect(url).toBe('https://enterprise.proxmox.com/iso/proxmox-ve_9.3-1.iso');
-          return { body: Readable.from([served]), size: served.length };
-        },
-        tool: t,
-      },
+      { tool: t },
     );
   const settle = async (iso: IsoBuilder) => {
     for (let i = 0; i < 200; i++) {
       const s = await iso.state();
-      if (!s.job || s.job.error || s.job.done > s.job.total) return s;
+      const loading = s.job && !s.job.error && s.job.done <= s.job.total;
+      if (!loading && !s.building?.running && !s.stored.some((x) => x.sha256 === null)) return s;
       await new Promise((r) => setTimeout(r, 20));
     }
     throw new Error('never ended');
@@ -83,30 +97,35 @@ cp "$2" "$out"
 
   it('says so when the tool is missing', async () => {
     const s = await make(join(dir, 'none')).state();
-    expect(s).toMatchObject({ tool: false, offered: null, source: null, built: null });
+    expect(s).toMatchObject({ tool: false, offered: null, stored: [], built: null });
     expect(lists).toBe(0);
   });
 
-  it('downloads, checks and builds, then offers the ISO', async () => {
+  it('downloads and checks into the store, builds from it and keeps it', async () => {
     const iso = make();
     expect((await iso.state()).offered?.[1]?.name).toBe('proxmox-ve_9.3-1.iso');
     await expect(iso.download('proxmox-ve_9.1-1.iso')).rejects.toThrow('input');
     await iso.download('proxmox-ve_9.3-1.iso');
     let s = await settle(iso);
-    expect(s.source).toEqual({
-      name: 'proxmox-ve_9.3-1.iso',
-      sha256: sha(ISO),
-      verified: true,
-      size: ISO.length,
-    });
-    expect(() => iso.build('http://192.0.2.5:8443')).toThrow('address');
-    expect(() => iso.build('https://192.0.2.5:8443/x')).toThrow('address');
-    iso.build('https://192.0.2.5:8443');
+    expect(s.stored).toEqual([
+      expect.objectContaining({
+        name: 'proxmox-ve_9.3-1.iso',
+        sha256: sha(ISO),
+        verified: true,
+        size: ISO.length,
+      }),
+    ]);
+    // Kept: not downloaded twice.
+    await expect(iso.download('proxmox-ve_9.3-1.iso')).rejects.toThrow('exists');
+    expect(() => iso.build('proxmox-ve_9.3-1.iso', 'http://192.0.2.5:8443')).toThrow('address');
+    expect(() => iso.build('proxmox-ve_9.3-1.iso', 'https://192.0.2.5:8443/x')).toThrow('address');
+    expect(() => iso.build('../etc/passwd', 'https://192.0.2.5:8443')).toThrow('notFound');
+    iso.build('proxmox-ve_9.3-1.iso', 'https://192.0.2.5:8443');
     s = await settle(iso);
-    expect(s.job?.error).toBeNull();
+    expect(s.building).toBeNull();
     expect(readFileSync(args, 'utf8').split('\n')).toEqual([
       'prepare-iso',
-      join(dir, 'iso', 'source.iso'),
+      join(storeDir, 'proxmox-ve_9.3-1.iso'),
       '--fetch-from',
       'http',
       '--url',
@@ -116,11 +135,12 @@ cp "$2" "$out"
       '--answer-auth-token',
       'strataprox:secret',
       '--output',
-      join(dir, 'iso', 'proxmox-ve-strataprox.iso'),
+      join(dir, 'one', 'iso', 'proxmox-ve-strataprox.iso'),
+      // Not /tmp: the container's root is read-only.
+      `TMPDIR=${join(dir, 'one', 'iso', 'tmp')}`,
       '',
     ]);
-    expect(s.source).toBeNull();
-    expect(existsSync(join(dir, 'iso', 'source.iso'))).toBe(false);
+    expect(s.stored.map((x) => x.name)).toEqual(['proxmox-ve_9.3-1.iso']);
     expect(s.built).toMatchObject({
       vlan: null,
       name: 'proxmox-ve_9.3-1-strataprox.iso',
@@ -136,6 +156,24 @@ cp "$2" "$out"
     expect(lists).toBe(1);
   });
 
+  it('serves every deployment, also after one ended, until removed', async () => {
+    const other = make(tool, join(dir, 'two'));
+    expect((await other.state()).stored.map((x) => x.name)).toEqual(['proxmox-ve_9.3-1.iso']);
+    active = false;
+    await expect(other.state()).rejects.toThrow('notFound');
+    active = true;
+    store = newStore();
+    const again = make(tool, join(dir, 'two'));
+    expect((await again.state()).stored).toHaveLength(1);
+    // Not while a build reads it.
+    const release = store.hold('proxmox-ve_9.3-1.iso');
+    expect(() => again.remove('proxmox-ve_9.3-1.iso')).toThrow('busy');
+    release();
+    again.remove('proxmox-ve_9.3-1.iso');
+    expect((await again.state()).stored).toEqual([]);
+    expect(() => again.remove('proxmox-ve_9.3-1.iso')).toThrow('notFound');
+  });
+
   it('refuses a download that differs from Proxmox’s list', async () => {
     const iso = make();
     served = OTHER;
@@ -143,35 +181,59 @@ cp "$2" "$out"
     const s = await settle(iso);
     served = ISO;
     expect(s.job?.error).toMatch(/checksum/);
-    expect(s.source).toBeNull();
-    expect(existsSync(join(dir, 'iso', 'download.part'))).toBe(false);
+    expect(s.stored).toEqual([]);
+    expect(existsSync(join(storeDir, '.download.part'))).toBe(false);
   });
 
   it('takes an upload that is on the list, or unchecked when the list cannot be fetched', async () => {
-    let iso = make();
+    const iso = make();
     await expect(iso.upload(Readable.from([OTHER]), OTHER.length)).rejects.toThrow('unknownIso');
     await iso.upload(Readable.from([ISO]), ISO.length);
-    expect((await iso.state()).source).toMatchObject({
-      name: 'proxmox-ve_9.3-1.iso',
-      verified: true,
-    });
+    expect((await iso.state()).stored).toEqual([
+      expect.objectContaining({ name: 'proxmox-ve_9.3-1.iso', verified: true }),
+    ]);
     sums = null;
-    iso = make();
-    await iso.upload(Readable.from([OTHER]), OTHER.length);
-    expect((await iso.state()).source).toMatchObject({ verified: false, sha256: sha(OTHER) });
+    store = newStore();
+    const offline = make();
+    await offline.upload(Readable.from([OTHER]), OTHER.length);
+    expect((await offline.state()).stored).toContainEqual(
+      expect.objectContaining({
+        name: `proxmox-ve-upload-${sha(OTHER).slice(0, 12)}.iso`,
+        verified: false,
+        sha256: sha(OTHER),
+      }),
+    );
     sums = SUMS;
-    iso.cancel();
-    expect((await iso.state()).source).toBeNull();
+    store = newStore();
+    offline.remove(`proxmox-ve-upload-${sha(OTHER).slice(0, 12)}.iso`);
+  });
+
+  it('checks and names an ISO copied in by hand, and one kept from before', async () => {
+    writeFileSync(join(storeDir, 'copied.iso'), OLD);
+    // Before the store, it lay in the deployment's folder.
+    mkdirSync(join(dir, 'three', 'iso'), { recursive: true });
+    writeFileSync(join(dir, 'three', 'iso', 'source.iso'), OTHER);
+    const iso = make(tool, join(dir, 'three'));
+    expect(existsSync(join(dir, 'three', 'iso', 'source.iso'))).toBe(false);
+    const s = await settle(iso);
+    expect(s.stored).toContainEqual(
+      expect.objectContaining({ name: 'proxmox-ve_9.2-1.iso', verified: true, sha256: sha(OLD) }),
+    );
+    expect(s.stored).toContainEqual(
+      expect.objectContaining({ verified: false, sha256: sha(OTHER) }),
+    );
+    for (const x of s.stored) if (x.name !== 'proxmox-ve_9.3-1.iso') iso.remove(x.name);
   });
 
   it('asks in a VLAN when one is given, with an ISO 9.3 or newer', async () => {
     const iso = make();
     await iso.upload(Readable.from([OLD]), OLD.length);
-    expect(() => iso.build('https://192.0.2.5:8443', 20)).toThrow('oldIso');
-    await iso.upload(Readable.from([ISO]), ISO.length);
-    expect(() => iso.build('https://192.0.2.5:8443', 0)).toThrow('input');
-    expect(() => iso.build('https://192.0.2.5:8443', 4095)).toThrow('input');
-    iso.build('https://192.0.2.5:8443', 20);
+    expect(() => iso.build('proxmox-ve_9.2-1.iso', 'https://192.0.2.5:8443', 20)).toThrow('oldIso');
+    expect(() => iso.build('proxmox-ve_9.3-1.iso', 'https://192.0.2.5:8443', 0)).toThrow('input');
+    expect(() => iso.build('proxmox-ve_9.3-1.iso', 'https://192.0.2.5:8443', 4095)).toThrow(
+      'input',
+    );
+    iso.build('proxmox-ve_9.3-1.iso', 'https://192.0.2.5:8443', 20);
     const s = await settle(iso);
     expect(s.built).toMatchObject({ vlan: 20, from: 'proxmox-ve_9.3-1.iso' });
     const given = readFileSync(args, 'utf8').split('\n');
@@ -183,13 +245,18 @@ cp "$2" "$out"
 
   it('shows what the tool said when the build fails', async () => {
     const iso = make();
-    await iso.upload(Readable.from([ISO]), ISO.length);
     process.env.FAIL_TOOL = '1';
     try {
-      iso.build('https://pve-setup.home.arpa');
+      iso.build('proxmox-ve_9.3-1.iso', 'https://pve-setup.home.arpa');
       const s = await settle(iso);
-      expect(s.job?.error).toBe('xorriso broke');
+      expect(s.building).toEqual({
+        running: false,
+        from: 'proxmox-ve_9.3-1.iso',
+        error: 'xorriso broke',
+      });
       expect(s.built).toBeNull();
+      // Nothing holds the ISO any more.
+      expect(() => store.hold('proxmox-ve_9.3-1.iso')()).not.toThrow();
     } finally {
       delete process.env.FAIL_TOOL;
     }
@@ -197,11 +264,13 @@ cp "$2" "$out"
 
   it('belongs to the deployment', async () => {
     const iso = make();
-    await iso.upload(Readable.from([ISO]), ISO.length);
+    iso.build('proxmox-ve_9.3-1.iso', 'https://192.0.2.5:8443');
+    await settle(iso);
     active = false;
     await expect(iso.state()).rejects.toThrow('notFound');
     expect(() => iso.file()).toThrow('notFound');
     active = true;
-    expect((await iso.state()).source).toBeNull();
+    expect((await iso.state()).built).toBeNull();
+    expect((await iso.state()).stored).toHaveLength(2);
   });
 });

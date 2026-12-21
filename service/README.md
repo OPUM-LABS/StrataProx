@@ -138,7 +138,9 @@ For servers that have no Proxmox VE yet, “Install Proxmox VE by itself” come
    9.3 when the management network has a VLAN) from Proxmox, checks it against Proxmox's SHA-256
    list and builds it with Proxmox's tool, with its address, its certificate's fingerprint and a
    token in it. Then download it. Without internet in the container, upload the Proxmox VE ISO
-   instead. About 3.5 GB of disk while building; the built ISO goes when the deployment ends.
+   instead. The Proxmox VE ISOs stay in the service for every project until you remove them on
+   the page; the built ISO goes when the deployment ends. About 1.6 GB per Proxmox VE ISO, and
+   as much again for each project's built one.
    `install.sh --deploy` installs the tool from Proxmox's repository (with a low priority, so it
    replaces no Debian package), the Docker image has it; it exists only for 64-bit Intel/AMD.
    If the port the machines boot from carries the install network tagged, give its VLAN; the
@@ -152,6 +154,12 @@ For servers that have no Proxmox VE yet, “Install Proxmox VE by itself” come
 5. At the end it reports its SSH host key, which the service pins for that server, and at its first
    boot it fetches the block of step 2 and runs it. Go on with step 3 for it.
 
+- **Where the Proxmox VE ISOs are kept:** `isos` in the data folder, with Docker the volume
+  `isos` (`/isos`). To keep them on a disk of your own, mount a folder there: with Docker a bind
+  mount in `compose.yaml` (`/srv/proxmox-isos:/isos`, writable by user 1000), in an LXC container a
+  mount point at `/var/lib/strataprox/isos` writable by the user `strataprox`, or another folder
+  set as `STRATAPROX_ISOS=` in `/etc/default/strataprox`. An ISO copied into it by hand shows up
+  and is checked against Proxmox's list once.
 - Downloading the ISO and Proxmox's list are the only connections to the internet, and only when
   you click.
 - `/install/answer`, `/install/done` and `/install/first-boot/…` are the only addresses that answer

@@ -30,10 +30,10 @@ export const output = {
       handText: 'You run the scripts on the servers yourself and tick the steps.',
       app: 'From the app',
       appText:
-        'The service connects to the servers and runs the scripts for you. You see every dry run first.',
+        'StrataProx connects to the servers and runs the scripts for you. You see every dry run first.',
       cluster: 'The cluster is formed from the app',
       clusterText:
-        'Under “Per server”, the service sets up the servers, creates the cluster, lets the other servers join and sets up the storage. Only the steps below stay by hand.',
+        'Under “Per server”, StrataProx sets up the servers, creates the cluster, lets the other servers join and sets up the storage. Only the steps below stay by hand.',
       toServers: 'Go to the servers',
       stage: {
         title: 'Set up the servers',
@@ -153,9 +153,9 @@ export const output = {
     },
     /** Where the self-hosted service sets up the servers (PLAN.md v2.0 item 6). */
     service: {
-      label: 'ISO from the service',
+      label: 'ISO from StrataProx',
       description:
-        'The service builds one ISO for all servers, with no other machine. Each server that starts from it installs itself once you assign it.',
+        'StrataProx builds one ISO for all servers, with no other machine. Each server that starts from it installs itself once you assign it.',
       open: 'Build it under “Set up the servers”',
     },
     tableCaption: 'Installer values per server',

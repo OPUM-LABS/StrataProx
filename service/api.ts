@@ -109,12 +109,16 @@ async function deployApi(
       return json(200, {});
     case 'iso/build':
       d.iso.build(
+        textIn(given, 'name'),
         textIn(given, 'url'),
         given.vlan === null || given.vlan === undefined ? null : Number(given.vlan),
       );
       return json(200, {});
     case 'iso/cancel':
       d.iso.cancel();
+      return json(200, {});
+    case 'iso/remove':
+      d.iso.remove(textIn(given, 'name'));
       return json(200, {});
     case 'witness/block':
       return json(200, { block: await d.witnessBlock() });

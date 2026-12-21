@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DeploymentSummary } from '../src/lib/serviceTypes.ts';
+import { IsoStore } from './isoStore.ts';
 import { plannedIn, ProjectDeployment, type Options } from './deploy.ts';
 import { ServiceError } from './servers.ts';
 
@@ -26,7 +27,8 @@ export class Deployments {
   constructor(dataDir: string, log: (line: string) => void, options: Options = {}) {
     this.root = join(dataDir, 'deploy');
     this.log = log;
-    this.options = options;
+    // One store of Proxmox VE ISOs for all of them.
+    this.options = { ...options, isos: options.isos ?? new IsoStore(join(dataDir, 'isos'), log) };
     mkdirSync(this.root, { recursive: true, mode: 0o700 });
     this.moveOld();
     for (const name of readdirSync(this.root))

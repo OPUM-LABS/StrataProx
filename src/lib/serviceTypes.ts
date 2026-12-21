@@ -202,21 +202,35 @@ export function vlanReady(name: string): boolean {
   return !v || Number(v[1]) > 9 || (Number(v[1]) === 9 && Number(v[2]) >= 3);
 }
 
+/** A Proxmox VE ISO in the service's store. */
+export interface StoredIso {
+  name: string;
+  size: number;
+  /** null until an ISO copied in by hand is checked. */
+  sha256: string | null;
+  /** Whether its SHA-256 is on Proxmox's list. */
+  verified: boolean;
+  at: string;
+}
+
 /** The installer ISO the service builds (v2.0 item 6). */
 export interface IsoState {
   /** Whether proxmox-auto-install-assistant is installed in the container. */
   tool: boolean;
   /** Proxmox VE ISOs 9.2 or newer on Proxmox's server, newest first; null if not reached. */
   offered: { name: string; sha256: string }[] | null;
-  /** The Proxmox VE ISO downloaded or uploaded, waiting to be built. */
-  source: { name: string; sha256: string; verified: boolean; size: number } | null;
-  /** A download, upload or build; done > total when it ended well. */
+  /** The Proxmox VE ISOs the service keeps, for every project. */
+  stored: StoredIso[];
+  /** A download or upload into the store; done > total when it ended well. */
   job: {
-    kind: 'download' | 'upload' | 'build';
+    kind: 'download' | 'upload';
+    name: string | null;
     done: number;
     total: number;
     error: string | null;
   } | null;
+  /** The build of this deployment's ISO, while it runs or when it failed. */
+  building: { running: boolean; from: string; error: string | null } | null;
   /** The ISO built for this deployment. */
   built: {
     name: string;

@@ -122,8 +122,10 @@ export const assignMachine = (
 export const releaseMachine = (machine: string) => ask('deploy/auto/release', { machine });
 export const isoState = async () => (await (await ask('deploy/iso')).json()) as IsoState;
 export const downloadIso = (name: string) => ask('deploy/iso/download', { name });
-export const buildIso = (url: string, vlan: number | null) =>
-  ask('deploy/iso/build', { url, vlan });
+export const buildIso = (name: string, url: string, vlan: number | null) =>
+  ask('deploy/iso/build', { name, url, vlan });
+/** Removes a Proxmox VE ISO from the service's store, for every project. */
+export const removeIso = (name: string) => ask('deploy/iso/remove', { name });
 export const cancelIso = () => ask('deploy/iso/cancel', {});
 /** The Proxmox VE ISO itself, streamed as it is. */
 export async function uploadIso(file: File): Promise<void> {

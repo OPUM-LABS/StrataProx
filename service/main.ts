@@ -2,6 +2,7 @@ import { createServer } from 'node:https';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readApp } from './app.ts';
+import { IsoStore } from './isoStore.ts';
 import { Deployments } from './deployments.ts';
 import { hasLogin, Login, resetLogin, setupCode } from './login.ts';
 import { createListener } from './server.ts';
@@ -12,7 +13,8 @@ import { certificate } from './tls.ts';
 /**
  * The self-hosted edition: `serve` (default), `setup-code` and `reset-login`.
  * STRATAPROX_DATA (folder for the login and the certificate), STRATAPROX_PORT,
- * STRATAPROX_MODE (`read`, or `deploy` to set up new servers too), STRATAPROX_NAMES (more names for its own certificate, separated by commas).
+ * STRATAPROX_MODE (`read`, or `deploy` to set up new servers too), STRATAPROX_NAMES (more names for its own certificate, separated by commas),
+ * STRATAPROX_ISOS (folder of the Proxmox VE ISOs, by default `isos` in the data folder).
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -36,7 +38,11 @@ function serve() {
   let cert = certificate(dataDir, names);
   const deployments =
     mode === 'deploy'
-      ? new Deployments(dataDir, log, { projects, fingerprint: () => cert.fingerprint })
+      ? new Deployments(dataDir, log, {
+          projects,
+          fingerprint: () => cert.fingerprint,
+          isos: new IsoStore(process.env.STRATAPROX_ISOS || join(dataDir, 'isos'), log),
+        })
       : null;
   const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'), mode);
   const server = createServer(

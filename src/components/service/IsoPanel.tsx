@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Download, Trash2, Upload } from 'lucide-react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import {
   buildIso,
@@ -6,6 +7,7 @@ import {
   downloadIso,
   isoFile,
   isoState,
+  removeIso,
   ServiceFailure,
   uploadIso,
 } from '../../lib/serviceApi.ts';
@@ -16,19 +18,26 @@ import { Field, inputClass } from '../ui/Field.tsx';
 import { SubPanel } from '../ui/SubPanel.tsx';
 
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
+const heading = 'text-sm font-medium';
 const gb = (bytes: number) => `${(bytes / 1e9).toFixed(1)} GB`;
+/** As Button's secondary look, for the label that opens the file chooser. */
+const fileButton =
+  'inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-100 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800';
 
 /**
  * The one installer ISO, built by the service (v2.0 item 6): no Proxmox or Debian machine and
- * no command needed. Download (or upload) a Proxmox VE ISO, build, download the result.
+ * no command needed. The Proxmox VE ISOs stay in the service for every project; choose one,
+ * build, download the result.
  */
 export function IsoPanel() {
   const t = useT().service.deploy.auto;
   const failures = useT().service.failures;
   const dates = useDateLocale();
+  const uploadHint = useId();
   const [state, setState] = useState<IsoState | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [name, setName] = useState('');
+  const [picked, setPicked] = useState('');
+  const [offer, setOffer] = useState('');
   const [url, setUrl] = useState(window.location.origin);
   const [vlan, setVlan] = useState('');
   const [sending, setSending] = useState(false);
@@ -38,12 +47,15 @@ export function IsoPanel() {
   );
   const refresh = useCallback(() => isoState().then(setState, fail), [fail]);
   const job = state?.job;
-  const working = !!job && !job.error && job.done <= job.total;
+  const loading = !!job && !job.error && job.done <= job.total;
+  const building = !!state?.building?.running;
+  const checking = !!state?.stored.some((s) => s.sha256 === null);
+  const busy = loading || building || sending || checking;
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), working || sending ? 1000 : 10_000);
+    const timer = window.setInterval(() => void refresh(), busy ? 1000 : 10_000);
     return () => window.clearInterval(timer);
-  }, [refresh, working, sending]);
+  }, [refresh, busy]);
   const act = async (work: () => Promise<unknown>) => {
     setError(null);
     try {
@@ -56,100 +68,126 @@ export function IsoPanel() {
 
   if (!state) return error ? <Banner tone="error" title={error} /> : null;
   if (!state.tool) return <Banner tone="warning" title={t.noArch} />;
-  const offered = state.offered ?? [];
+  const stored = state.stored;
+  // The newest by default; the one picked while it is there.
+  const source = stored.find((s) => s.name === picked) ?? stored[0] ?? null;
+  const missing = (state.offered ?? []).filter((o) => !stored.some((s) => s.name === o.name));
+  const toDownload = missing.find((o) => o.name === offer)?.name ?? missing[0]?.name ?? '';
   const vlanBad = vlan !== '' && !(/^\d{1,4}$/.test(vlan) && +vlan >= 1 && +vlan <= 4094);
-  const vlanOld = vlan !== '' && !!state.source && !vlanReady(state.source.name);
-  const chosen = name || offered[0]?.name || '';
-  const progress =
-    job && working
-      ? job.kind === 'build'
-        ? t.building
-        : (job.kind === 'download' ? t.downloading : t.uploading)(
-            gb(job.done),
-            job.total ? gb(job.total) : '…',
-          )
-      : null;
+  const vlanOld = vlan !== '' && !!source && !vlanReady(source.name);
+  const built = state.built;
 
   return (
     <SubPanel title={t.iso}>
-      <div className="flex flex-col gap-4 px-4 py-3">
+      <div className="flex flex-col gap-5 px-4 py-3">
         <p className="text-sm">{t.isoText}</p>
         {error && <Banner tone="error" title={error} onDismiss={() => setError(null)} />}
-        {job?.error && <Banner tone="error" title={t.failed(t.kinds[job.kind], job.error)} />}
-        {progress && (
-          <div className="flex flex-wrap items-center gap-3 text-sm" role="status">
-            <span>{progress}</span>
-            {job?.kind === 'download' && (
-              <Button variant="ghost" onClick={() => void act(cancelIso)}>
-                {t.cancel}
-              </Button>
-            )}
-            {job && job.kind !== 'build' && job.total > 0 && (
-              <progress className="w-full" value={job.done} max={job.total} />
-            )}
-          </div>
-        )}
 
-        {state.built && !working && (
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href={isoFile()}
-              download={state.built.name}
-              className="bg-accent-600 hover:bg-accent-700 rounded-md px-3 py-1.5 text-sm font-medium text-white"
-            >
-              {t.fetch}
-            </a>
-            <span className={muted}>
-              {t.built(
-                state.built.name,
-                gb(state.built.size),
-                new Date(state.built.at).toLocaleString(dates),
-              )}{' '}
-              <span className="font-mono">{state.built.url}</span>
-              {state.built.vlan !== null && <> · {t.builtVlan(state.built.vlan)}</>}
-            </span>
+        <section className="flex flex-col gap-2" aria-labelledby={`${uploadHint}-stored`}>
+          <div>
+            <h4 id={`${uploadHint}-stored`} className={heading}>
+              {t.stored}
+            </h4>
+            <p className={muted}>{t.storedHint}</p>
           </div>
-        )}
+          {stored.length === 0 ? (
+            <p className="text-sm">{t.noneStored}</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-slate-200 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+              {stored.map((s) => (
+                <li key={s.name} className="flex flex-wrap items-center gap-3 px-3 py-2">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                    <input
+                      type="radio"
+                      name={`${uploadHint}-source`}
+                      checked={source?.name === s.name}
+                      onChange={() => setPicked(s.name)}
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate font-mono text-sm">{s.name}</span>
+                      <span className={`block ${muted}`}>
+                        {gb(s.size)} · {new Date(s.at).toLocaleDateString(dates)} ·{' '}
+                        {s.sha256 === null ? t.checking : s.verified ? t.checked : t.unchecked}
+                      </span>
+                    </span>
+                  </label>
+                  <Button
+                    variant="danger"
+                    icon={<Trash2 className="h-4 w-4" aria-hidden />}
+                    disabled={building && state.building?.from === s.name}
+                    onClick={() =>
+                      window.confirm(t.removeConfirm(s.name)) && void act(() => removeIso(s.name))
+                    }
+                  >
+                    {t.remove}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
-        {!working && !sending && !state.source && (
-          <>
-            {state.offered === null ? (
-              <Banner tone="warning" title={t.offline} />
-            ) : (
-              <div className="flex flex-wrap items-end gap-3">
-                <Field label={t.source}>
-                  {(id) => (
-                    <select
-                      id={id}
-                      className={`${inputClass} w-64! font-mono`}
-                      value={chosen}
-                      onChange={(e) => setName(e.target.value)}
-                    >
-                      {offered.map((o) => (
-                        <option key={o.name} value={o.name}>
-                          {o.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </Field>
-                <Button
-                  variant="primary"
-                  disabled={!chosen}
-                  onClick={() => void act(() => downloadIso(chosen))}
-                >
-                  {t.download}
+        <section className="flex flex-col gap-3" aria-labelledby={`${uploadHint}-add`}>
+          <h4 id={`${uploadHint}-add`} className={heading}>
+            {t.add}
+          </h4>
+          {job?.error && <Banner tone="error" title={t.failed(t.kinds[job.kind], job.error)} />}
+          {loading || sending ? (
+            <div className="flex flex-wrap items-center gap-3 text-sm" role="status">
+              <span>
+                {job?.kind === 'download'
+                  ? t.downloading(job.name ?? '', gb(job.done), job.total ? gb(job.total) : '…')
+                  : t.uploading(gb(job?.done ?? 0), job?.total ? gb(job.total) : '…')}
+              </span>
+              {job?.kind === 'download' && (
+                <Button variant="ghost" onClick={() => void act(cancelIso)}>
+                  {t.cancel}
                 </Button>
-              </div>
-            )}
-            <Field label={t.upload} hint={t.uploadHint}>
-              {(id, hint) => (
+              )}
+              {job && job.total > 0 && (
+                <progress className="w-full" value={job.done} max={job.total} />
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-end gap-3">
+              {state.offered === null ? (
+                <Banner tone="warning" title={t.offline} />
+              ) : missing.length === 0 ? (
+                <p className="text-sm">{t.allStored}</p>
+              ) : (
+                <>
+                  <Field label={t.source}>
+                    {(id) => (
+                      <select
+                        id={id}
+                        className={`${inputClass} w-64! font-mono`}
+                        value={toDownload}
+                        onChange={(e) => setOffer(e.target.value)}
+                      >
+                        {missing.map((o) => (
+                          <option key={o.name} value={o.name}>
+                            {o.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </Field>
+                  <Button
+                    icon={<Download className="h-4 w-4" aria-hidden />}
+                    onClick={() => void act(() => downloadIso(toDownload))}
+                  >
+                    {t.download}
+                  </Button>
+                </>
+              )}
+              <label className={fileButton}>
+                <Upload className="h-4 w-4" aria-hidden />
+                {t.upload}
                 <input
-                  id={id}
                   type="file"
                   accept=".iso"
-                  aria-describedby={hint}
-                  className="text-sm"
+                  className="sr-only"
+                  aria-describedby={uploadHint}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     e.target.value = '';
@@ -158,67 +196,101 @@ export function IsoPanel() {
                     void act(() => uploadIso(file)).finally(() => setSending(false));
                   }}
                 />
+              </label>
+            </div>
+          )}
+          <p id={uploadHint} className={muted}>
+            {t.uploadHint}
+          </p>
+        </section>
+
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (source)
+              void act(() =>
+                buildIso(source.name, url.replace(/\/+$/, ''), vlan ? Number(vlan) : null),
+              );
+          }}
+        >
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label={t.url} hint={t.urlHint} className="min-w-72 flex-1">
+              {(id, hint) => (
+                <input
+                  id={id}
+                  aria-describedby={hint}
+                  className={`${inputClass} font-mono`}
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                />
               )}
             </Field>
-          </>
-        )}
-
-        {state.source && !working && (
-          <>
-            <p className="text-sm">
-              {state.source.verified
-                ? t.verified(state.source.name)
-                : t.unverified(state.source.sha256)}
-            </p>
-            <form
-              className="flex flex-wrap items-end gap-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void act(() => buildIso(url.replace(/\/+$/, ''), vlan ? Number(vlan) : null));
-              }}
+            <Field
+              label={t.vlan}
+              hint={vlanOld ? t.vlanOld : vlanBad ? t.vlanBad : t.vlanHint}
+              className="w-56"
             >
-              <Field label={t.url} hint={t.urlHint} className="min-w-72 flex-1">
-                {(id, hint) => (
-                  <input
-                    id={id}
-                    aria-describedby={hint}
-                    className={`${inputClass} font-mono`}
-                    value={url}
-                    onChange={(e) => setUrl(e.target.value)}
-                  />
-                )}
-              </Field>
-              <Field
-                label={t.vlan}
-                hint={vlanOld ? t.vlanOld : vlanBad ? t.vlanBad : t.vlanHint}
-                className="w-56"
-              >
-                {(id, hint) => (
-                  <input
-                    id={id}
-                    inputMode="numeric"
-                    aria-describedby={hint}
-                    aria-invalid={vlanBad || vlanOld}
-                    placeholder={t.untagged}
-                    className={`${inputClass} font-mono`}
-                    value={vlan}
-                    onChange={(e) => setVlan(e.target.value.trim())}
-                  />
-                )}
-              </Field>
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={!/^https:\/\/./.test(url) || vlanBad || vlanOld}
-              >
-                {t.build}
-              </Button>
-              <Button variant="ghost" onClick={() => void act(cancelIso)}>
-                {t.cancel}
-              </Button>
-            </form>
-          </>
-        )}
+              {(id, hint) => (
+                <input
+                  id={id}
+                  inputMode="numeric"
+                  aria-describedby={hint}
+                  aria-invalid={vlanBad || vlanOld}
+                  placeholder={t.untagged}
+                  className={`${inputClass} font-mono`}
+                  value={vlan}
+                  onChange={(e) => setVlan(e.target.value.trim())}
+                />
+              )}
+            </Field>
+            <Button
+              type="submit"
+              variant="primary"
+              busy={building}
+              disabled={building || !source || !/^https:\/\/./.test(url) || vlanBad || vlanOld}
+            >
+              {t.build}
+            </Button>
+          </div>
+          {!source && <p className={muted}>{t.chooseFirst}</p>}
+          {building && state.building && (
+            <p className="text-sm" role="status">
+              {t.building(state.building.from)}
+            </p>
+          )}
+          {state.building?.error && (
+            <Banner tone="error" title={t.failed(t.kinds.build, state.building.error)} />
+          )}
+        </form>
+
+        <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+          {built && !building ? (
+            <a
+              href={isoFile()}
+              download={built.name}
+              className="inline-flex items-center gap-1.5 rounded-md bg-accent-500 px-3 py-1.5 text-sm font-medium text-slate-950 hover:bg-accent-400"
+            >
+              <Download className="h-4 w-4" aria-hidden />
+              {t.fetch}
+            </a>
+          ) : (
+            <Button variant="primary" disabled icon={<Download className="h-4 w-4" aria-hidden />}>
+              {t.fetch}
+            </Button>
+          )}
+          <span className={muted}>
+            {built && !building ? (
+              <>
+                {t.built(built.name, gb(built.size), new Date(built.at).toLocaleString(dates))}{' '}
+                <span className="font-mono">{built.url}</span>
+                {built.vlan !== null && <> · {t.builtVlan(built.vlan)}</>}
+              </>
+            ) : (
+              t.notBuilt
+            )}
+          </span>
+        </div>
       </div>
     </SubPanel>
   );

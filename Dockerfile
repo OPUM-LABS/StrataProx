@@ -25,13 +25,13 @@ RUN apt-get update \
   fi \
   && apt-get purge -y curl && apt-get autoremove -y \
   && rm -rf /var/lib/apt/lists/* \
-  && install -d -o node -g node -m 0700 /data
+  && install -d -o node -g node -m 0700 /data /isos
 WORKDIR /opt/strataprox
 COPY --from=build /src/dist ./app
 COPY --from=build /src/dist-service/strataprox.mjs /src/LICENSE ./
-ENV STRATAPROX_DATA=/data NODE_ENV=production
+ENV STRATAPROX_DATA=/data STRATAPROX_ISOS=/isos NODE_ENV=production
 USER node
-VOLUME /data
+VOLUME /data /isos
 EXPOSE 8443
 ENTRYPOINT ["node", "/opt/strataprox/strataprox.mjs"]
 CMD ["serve"]

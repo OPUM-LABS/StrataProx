@@ -3,7 +3,7 @@ export const service = {
   signOut: 'Sign out',
   signedOut: {
     title: 'You are signed out',
-    text: 'The login has expired or the service was restarted. Your projects are still in this browser.',
+    text: 'The login has expired or StrataProx was restarted. Your projects are still in this browser.',
     again: 'Sign in again',
   },
   reading: {
@@ -16,7 +16,7 @@ export const service = {
     use: 'Use the last read',
     remove: 'Remove',
     removeConfirm: (address: string) =>
-      `Remove ${address} and its last read from the service? The key stays on the server until you run “bash /root/strataprox-reader.sh --remove” there.`,
+      `Remove ${address} and its last read from StrataProx? The key stays on the server until you run “bash /root/strataprox-reader.sh --remove” there.`,
     never: 'Not read yet',
     last: (at: string, name: string, servers: number) =>
       `${name}, ${servers} ${servers === 1 ? 'server' : 'servers'}, read ${at}`,
@@ -31,7 +31,7 @@ export const service = {
     script: 'Allow reading',
     step2: '2. Connect',
     address: 'Name or address',
-    addressHint: 'As the service reaches it; with :port if SSH does not use 22.',
+    addressHint: 'As StrataProx reaches it; with :port if SSH does not use 22.',
     check: 'Check',
     checking: 'Checking …',
     compare: 'The server shows this fingerprint. Is it the same as in its shell?',
@@ -48,13 +48,13 @@ export const service = {
   history: {
     title: 'History of the servers',
     intro:
-      'The service reads the servers every night and keeps one read a day. This project takes the facts of its servers from the newest one; the plan itself stays as you made it.',
+      'StrataProx reads the servers every night and keeps one read a day. This project takes the facts of its servers from the newest one; the plan itself stays as you made it.',
     follows: 'Servers of this project',
     none: 'None (not updated at night)',
     followsHint:
       'Connected under “Read over SSH” in the Verify stage. The facts are updated as a new version, so each night can be undone under “Versions and deleted projects…”.',
     noServers:
-      'No server is connected to the service yet. Connect one under “Read over SSH” in the Verify stage.',
+      'No server is connected to StrataProx yet. Connect one under “Read over SSH” in the Verify stage.',
     schedule: 'Nightly read',
     at: 'Time',
     atHint: 'In the time of the container.',
@@ -102,11 +102,11 @@ export const service = {
     address: 'This is not a name or an IPv4 address.',
     noAnswer: 'No SSH server answers there.',
     known: 'This server is connected already.',
-    notFound: 'The service does not know this server any more.',
+    notFound: 'StrataProx does not know this server any more.',
     busy: 'Something is running on this server already.',
-    input: 'The service does not accept this.',
+    input: 'StrataProx does not accept this.',
     signedOut: 'You are signed out. Reload the page to sign in again.',
-    offline: 'The service does not answer.',
+    offline: 'StrataProx does not answer.',
     exists: 'There is a deployment already. End it first.',
     short: 'The passphrase needs at least 12 characters.',
     passphrase: 'The passphrase is wrong.',
@@ -123,7 +123,7 @@ export const service = {
     noPassword: 'Set the root password for the installed servers first.',
     taken: 'Another machine is assigned to this server already. Take it back first.',
     noTool:
-      'Proxmox’s ISO tool is not installed in this container. It exists only for 64-bit Intel/AMD; install the service there with --deploy.',
+      'Proxmox’s ISO tool is not installed in this container. It exists only for 64-bit Intel/AMD; install StrataProx there with --deploy.',
     oldIso: 'A VLAN for the installer needs a Proxmox VE ISO 9.3 or newer.',
     overlap:
       'Another project’s deployment plans a server with the same name or address. End that one first, or change the names and addresses here.',
@@ -136,13 +136,13 @@ export const service = {
     start: {
       title: 'Start a deployment',
       notKept:
-        'This project is only in this browser. Move it into the service first (Projects menu): a deployment belongs to a project the service keeps.',
-      text: 'The service makes a key for this deployment only. With it the service acts as root on these servers, so it is stored encrypted and removed from the servers at the end. Once it is started, the ISO that installs Proxmox VE by itself is built here too.',
+        'This project is only in this browser. Move it into StrataProx first (Projects menu): a deployment belongs to a project StrataProx keeps.',
+      text: 'StrataProx makes a key for this deployment only. With it StrataProx acts as root on these servers, so it is stored encrypted and removed from the servers at the end. Once it is started, the ISO that installs Proxmox VE by itself is built here too.',
       servers: 'Servers in the plan',
       noAddress: 'no address',
       passphrase: 'Passphrase',
       passphraseHint:
-        'At least 12 characters. Needed again after a restart of the service. It is not stored and cannot be reset.',
+        'At least 12 characters. Needed again after a restart of StrataProx. It is not stored and cannot be reset.',
       repeat: 'Repeat the passphrase',
       different: 'The two passphrases are different.',
       button: 'Start',
@@ -150,18 +150,18 @@ export const service = {
     },
     locked: {
       title: 'The key is locked',
-      text: 'The service was restarted or you locked the key. Enter the passphrase of this deployment.',
+      text: 'StrataProx was restarted or you locked the key. Enter the passphrase of this deployment.',
       button: 'Unlock',
     },
     lock: 'Lock the key',
     auto: {
       title: 'Install Proxmox VE by itself (optional)',
-      text: 'For servers without Proxmox VE yet: one ISO for all of them asks this service for its answer. A machine that boots it is only listed here until you assign it to a planned server; then restart it, and it installs with the final name and address. It reports its SSH host key at the end and lets the deploy key in at its first boot, so step 1 is not needed for it.',
+      text: 'For servers without Proxmox VE yet: one ISO for all of them asks StrataProx for its answer. A machine that boots it is only listed here until you assign it to a planned server; then restart it, and it installs with the final name and address. It reports its SSH host key at the end and lets the deploy key in at its first boot, so step 1 is not needed for it.',
       needs:
-        'Needs a Proxmox VE ISO 9.2 or newer (9.3 when the management network has a VLAN) and a DHCP server in the network the installer starts in. From there, the service must be reachable at the address given below.',
+        'Needs a Proxmox VE ISO 9.2 or newer (9.3 when the management network has a VLAN) and a DHCP server in the network the installer starts in. From there, StrataProx must be reachable at the address given below.',
       password: 'Root password of the installed servers',
       passwordHint:
-        'At least 8 characters. The service keeps only its hash. The handover sets new ones.',
+        'At least 8 characters. StrataProx keeps only its hash. The handover sets new ones.',
       repeat: 'Repeat it',
       setPassword: 'Set the password',
       changePassword: 'Change the password',
@@ -169,18 +169,27 @@ export const service = {
       mismatch: 'The two passwords differ.',
       iso: 'The installer ISO',
       isoText:
-        'The service downloads a Proxmox VE ISO from Proxmox, checks it against Proxmox’s SHA-256 list and builds the one ISO for all servers from it. Write it to a USB stick or upload it to the hypervisor of your VMs. The token is in it: anyone who has the ISO can read it, so keep it to yourself. A new deployment needs a new ISO.',
-      source: 'Proxmox VE ISO',
-      download: 'Download from Proxmox',
+        'StrataProx builds the one ISO for all servers from a Proxmox VE ISO it keeps. Write it to a USB stick or upload it to the hypervisor of your VMs. The token is in it: anyone who has the ISO can read it, so keep it to yourself. A new deployment needs a new ISO.',
+      stored: 'Proxmox VE ISOs in StrataProx',
+      storedHint:
+        'Kept for every project, also when a deployment ends. Choose the one to build from.',
+      noneStored: 'None yet: download one from Proxmox or upload one.',
+      checked: 'checked against Proxmox’s list',
+      unchecked: 'not on Proxmox’s list, or not reached',
+      checking: 'being checked …',
+      remove: 'Remove',
+      removeConfirm: (name: string) =>
+        `Remove ${name} from StrataProx? It is gone for every project; ISOs built from it stay.`,
+      add: 'Add an ISO',
+      source: 'From Proxmox',
+      download: 'Download',
+      allStored: 'StrataProx has every ISO Proxmox offers.',
       offline:
         'Proxmox’s list could not be fetched: this container may have no internet. Upload the ISO instead.',
-      upload: 'Or upload an ISO',
+      upload: 'Upload an ISO …',
       uploadHint:
         'One you downloaded from proxmox.com yourself, 9.2 or newer. It is checked against Proxmox’s list when the container can fetch it.',
-      unverified: (sha: string) =>
-        `Not checked: Proxmox’s list could not be fetched. Compare its SHA-256 with the one on proxmox.com: ${sha}`,
-      verified: (name: string) => `${name}, checked against Proxmox’s list.`,
-      url: 'Address the installer reaches the service at',
+      url: 'Address of StrataProx for the installer',
       urlHint:
         'As the new servers see it from their network. Behind a reverse proxy, that of the proxy.',
       vlan: 'VLAN of the installer (optional)',
@@ -191,16 +200,19 @@ export const service = {
       vlanOld: 'This ISO is older than 9.3: its installer knows no VLAN. Choose 9.3 or newer.',
       builtVlan: (vlan: number) => `asks in VLAN ${vlan}`,
       build: 'Build the ISO',
+      chooseFirst: 'Choose a Proxmox VE ISO above first.',
       cancel: 'Cancel',
-      downloading: (done: string, total: string) => `Downloading ${done} of ${total} …`,
+      downloading: (name: string, done: string, total: string) =>
+        `Downloading ${name}: ${done} of ${total} …`,
       uploading: (done: string, total: string) => `Uploading ${done} of ${total} …`,
-      building: 'Building the ISO, about a minute …',
+      building: (from: string) => `Building the ISO from ${from}, about a minute …`,
       failed: (kind: string, error: string) => `The ${kind} failed: ${error}`,
       kinds: { download: 'download', upload: 'upload', build: 'build' },
       built: (name: string, size: string, at: string) => `${name}, ${size}, built ${at}.`,
+      notBuilt: 'Not built yet.',
       fetch: 'Download the ISO',
       noArch:
-        'This container cannot build the ISO: Proxmox’s tool exists only for 64-bit Intel/AMD. Run the service on such a machine to install by itself.',
+        'This container cannot build the ISO: Proxmox’s tool exists only for 64-bit Intel/AMD. Run StrataProx on such a machine to install by itself.',
       machines: 'Machines that asked',
       none: 'No machine has asked yet. Boot one from the ISO; it shows up here within a minute.',
       unknownSerial: 'no serial number',
@@ -229,7 +241,7 @@ export const service = {
     },
     allow: {
       title: '1. Allow it on every server',
-      text: 'Run this block in a root shell of every new server. It installs the key only if the server has no guests, is in no cluster and has no storage besides the installer’s. The last line shows a fingerprint. Or connect a server in step 2 and let the service run the block there with the root password.',
+      text: 'Run this block in a root shell of every new server. It installs the key only if the server has no guests, is in no cluster and has no storage besides the installer’s. The last line shows a fingerprint. Or connect a server in step 2 and let StrataProx run the block there with the root password.',
       script: 'Allow the deployment',
       backupText:
         'On the backup server the block installs the key only if it is a Proxmox Backup Server with no datastore besides the planned store1.',
@@ -309,7 +321,7 @@ export const service = {
       storage: 'Dry run: storage script',
       stop: 'Stop',
       fingerprint: {
-        text: 'The server shows this fingerprint. It proves that the service talks to your server and not to someone in between.',
+        text: 'The server shows this fingerprint. It proves that StrataProx talks to your server and not to someone in between.',
         where:
           'Compare it with the last line of the block, if you ran it there. Otherwise on the server’s console:',
         trust: 'In a staging network of your own you can also trust it without comparing.',
@@ -317,7 +329,7 @@ export const service = {
       },
       password: {
         title: 'Or run the block from here',
-        text: 'The service signs in once with the root password and runs the block. The password is used for this one connection and kept nowhere.',
+        text: 'StrataProx signs in once with the root password and runs the block. The password is used for this one connection and kept nowhere.',
         label: 'Root password',
         button: 'Run the block',
         failed: 'The block did not finish:',
@@ -347,7 +359,7 @@ export const service = {
       eraseButton: 'Erase and go on',
       locked: 'Unlock the key to answer.',
       pbsSecret:
-        'The service no longer has the secret of the backup token: it keeps it only until it is used, and not over a restart. Choose “Leave for later”, delete the token pve@pbs!cluster in the web interface of the backup server, run its script again, then this step.',
+        'StrataProx no longer has the secret of the backup token: it keeps it only until it is used, and not over a restart. Choose “Leave for later”, delete the token pve@pbs!cluster in the web interface of the backup server, run its script again, then this step.',
     },
     applied: { setup: 'Setup script', cluster: 'Cluster script', backup: 'Backup server script' },
     steps: {
@@ -372,7 +384,7 @@ export const service = {
     noOutput: 'No output yet',
     results: {
       restarting: 'The server restarts. It is read as soon as it answers',
-      waiting: 'No connection at the moment. The script goes on, and the service keeps trying',
+      waiting: 'No connection at the moment. The script goes on, and StrataProx keeps trying',
       reboot: 'Finished. The server restarts now',
       outdated:
         'The server has the block of an older version. Run the block of step 1 there again, then repeat this step.',
@@ -407,13 +419,13 @@ export const service = {
       running: (hosts: string) =>
         `A script is still marked as running on ${hosts}. If that server was reinstalled or is gone, it never answers again: ending the deployment stops waiting for it.`,
       confirmRunning: (hosts: string) =>
-        `End the deployment? A script is still marked as running on ${hosts}; the service stops following it, and if it still runs there, it may break off when the key is removed. The key and the output of all runs are deleted.`,
+        `End the deployment? A script is still marked as running on ${hosts}; StrataProx stops following it, and if it still runs there, it may break off when the key is removed. The key and the output of all runs are deleted.`,
       left: (hosts: string) =>
         `The key could not be removed from: ${hosts}. Nothing was deleted here.`,
       leftText: 'Remove it there yourself with this command, then end the deployment:',
       force: 'End it without these servers',
       lockedText:
-        'The key is locked, so the service cannot remove it from the servers. Unlock it above, or without the passphrase run this command on each of them:',
+        'The key is locked, so StrataProx cannot remove it from the servers. Unlock it above, or without the passphrase run this command on each of them:',
       forget: 'End without removing the key',
     },
   },
@@ -423,7 +435,7 @@ export const service = {
     code: 'Code from the authenticator app',
     setup: 'Set up the login',
     setupIntro:
-      'This service has no login yet. The setup code is in its log, so only someone with access to the container can set it up.',
+      'StrataProx has no login yet. The setup code is in its log, so only someone with access to the container can set it up.',
     setupCode: 'Setup code',
     newPassword: (min: number) => `New password (at least ${min} characters)`,
     repeat: 'Repeat the password',

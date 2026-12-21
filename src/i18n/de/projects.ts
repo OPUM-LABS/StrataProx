@@ -21,11 +21,11 @@ export const projects: Translation<typeof en> = {
     title: (name) => `Versionen von „${name}“`,
     close: 'Schliessen',
     intro:
-      'Der Dienst behält die letzten 20 Versionen jedes Projekts. Wiederherstellen macht eine davon zur aktuellen Version; die ersetzte bleibt in dieser Liste, so lässt sich das Wiederherstellen rückgängig machen.',
+      'StrataProx behält die letzten 20 Versionen jedes Projekts. Wiederherstellen macht eine davon zur aktuellen Version; die ersetzte bleibt in dieser Liste, so lässt sich das Wiederherstellen rückgängig machen.',
     loading: 'Wird geladen …',
     none: 'Noch keine älteren Versionen: Sie entstehen mit den nächsten Änderungen.',
     onlyHere:
-      'Dieses Projekt ist nur in diesem Browser. Übernimm es in den Dienst, damit seine Versionen erhalten bleiben.',
+      'Dieses Projekt ist nur in diesem Browser. Übernimm es in StrataProx, damit seine Versionen erhalten bleiben.',
     named: (name) => `damals „${name}“ benannt`,
     byRead: 'Server vom nächtlichen Auslesen aktualisiert',
     openCopy: 'Als Kopie öffnen',
@@ -38,20 +38,20 @@ export const projects: Translation<typeof en> = {
     copyName: (name, at) => `${name} (${at})`,
     copied: (name) => `„${name}“ wurde zu deinen Projekten hinzugefügt und geöffnet.`,
     deletedTitle: 'Gelöschte Projekte',
-    noneDeleted: 'Keine. Der Dienst behält die letzten 50 gelöschten Projekte.',
+    noneDeleted: 'Keine. StrataProx behält die letzten 50 gelöschten Projekte.',
     deletedAt: (at) => `gelöscht ${at}`,
     bringBack: 'Zurückholen',
     broughtBack: (name) => `„${name}“ ist zurück und geöffnet.`,
-    unreachable: 'Der Dienst ist nicht erreichbar. Versuche es gleich noch einmal.',
+    unreachable: 'StrataProx ist nicht erreichbar. Versuche es gleich noch einmal.',
   },
   sync: {
     stored:
-      'Beim Dienst gespeichert: Jeder Browser, der sich anmeldet, sieht dieselben Projekte. Die letzten 20 Stände jedes Projekts bleiben erhalten.',
+      'In StrataProx gespeichert: Jeder Browser, der sich anmeldet, sieht dieselben Projekte. Die letzten 20 Stände jedes Projekts bleiben erhalten.',
     removeConfirm: (name) =>
-      `Das Projekt „${name}“ löschen? Es ist dann für jeden Browser weg; der Dienst behält eine Kopie in seinem Datenordner.`,
+      `Das Projekt „${name}“ löschen? Es ist dann für jeden Browser weg; StrataProx behält eine Kopie in seinem Datenordner.`,
     variant: (name) => `${name} (aus diesem Browser)`,
     offline:
-      'Der Dienst ist nicht erreichbar. Deine Änderungen bleiben in diesem Browser und werden gesendet, sobald er wieder da ist.',
+      'StrataProx ist nicht erreichbar. Deine Änderungen bleiben in diesem Browser und werden gesendet, sobald er wieder da ist.',
     conflict: (name, variant) =>
       `„${name}“ wurde inzwischen in einem anderen Browser geändert. Es zeigt jetzt diesen Stand; deine Änderungen sind als „${variant}“ erhalten.`,
     deleted: (name, variant) =>
@@ -61,12 +61,12 @@ export const projects: Translation<typeof en> = {
     localTitle: (n) =>
       n === 1 ? 'Ein Projekt nur in diesem Browser' : `${n} Projekte nur in diesem Browser`,
     localText:
-      'Dieser Browser hatte sie, bevor er den Dienst kannte. Übernimm sie in den Dienst, damit andere Browser sie auch sehen; oder lösche, was du nicht mehr brauchst.',
+      'Dieser Browser hatte sie, bevor er StrataProx kannte. Übernimm sie in StrataProx, damit andere Browser sie auch sehen; oder lösche, was du nicht mehr brauchst.',
     onlyHere: 'nur in diesem Browser',
     moveIn: 'Übernehmen',
     discard: 'Löschen',
     discardConfirm: (name) =>
-      `„${name}“ aus diesem Browser löschen? Der Dienst hatte es nie, es ist also endgültig weg.`,
+      `„${name}“ aus diesem Browser löschen? StrataProx hatte es nie, es ist also endgültig weg.`,
   },
   stored:
     'Nur in diesem Browser gespeichert. Ein Projekt exportieren, um es aufzubewahren oder weiterzugeben.',
@@ -79,7 +79,7 @@ export const projects: Translation<typeof en> = {
     title: 'Bereitstellungen ohne Projekt',
     close: 'Schliessen',
     intro:
-      'Ihr Projekt wurde gelöscht, oder sie wurden gestartet, bevor der Dienst die Projekte behielt. In keinem Projekt erscheint etwas davon; beende sie hier. Beim Beenden wird der Bereitstellungsschlüssel von ihren Servern entfernt, dafür braucht es die Passphrase; ohne sie bleibt der Schlüssel dort.',
+      'Ihr Projekt wurde gelöscht, oder sie wurden gestartet, bevor StrataProx die Projekte behielt. In keinem Projekt erscheint etwas davon; beende sie hier. Beim Beenden wird der Bereitstellungsschlüssel von ihren Servern entfernt, dafür braucht es die Passphrase; ohne sie bleibt der Schlüssel dort.',
     none: 'Es gibt keine.',
     started: (name, at) => `„${name}“, gestartet ${at}`,
     servers: (hosts) => `Server: ${hosts}.`,
@@ -112,7 +112,7 @@ export const projects: Translation<typeof en> = {
       'Eine Projektdatei öffnet sich als neues Projekt. Eine Datei des Collector-Skripts wird zu einem Projekt ihres Clusters, nachdem du gesehen hast, was sie enthält. Die App erkennt selbst, welche es ist.',
     live: 'Einen laufenden Cluster von hier lesen',
     liveText:
-      'Der Dienst meldet sich einmal mit dem root-Passwort eines Servers an. Der Collector liest die anderen Server über das eigene SSH des Clusters. Auf den Servern bleibt nichts zurück, und das Passwort dient nur dieser einen Verbindung und wird nirgends gespeichert.',
+      'StrataProx meldet sich einmal mit dem root-Passwort eines Servers an. Der Collector liest die anderen Server über das eigene SSH des Clusters. Auf den Servern bleibt nichts zurück, und das Passwort dient nur dieser einen Verbindung und wird nirgends gespeichert.',
     address: 'Adresse eines Servers des Clusters',
     showFingerprint: 'Seinen Fingerabdruck zeigen',
     readCluster: 'Cluster lesen',

@@ -21,7 +21,7 @@ export const projects = {
     title: (name: string) => `Versions of “${name}”`,
     close: 'Close',
     intro:
-      'The service keeps the last 20 versions of each project. Restoring one makes it the current version; the version it replaces stays in this list, so restoring can be undone.',
+      'StrataProx keeps the last 20 versions of each project. Restoring one makes it the current version; the version it replaces stays in this list, so restoring can be undone.',
     loading: 'Loading…',
     none: 'No older versions yet: they come with the next changes.',
     onlyHere: 'This project is only in this browser. Move it in to keep its versions.',
@@ -37,21 +37,21 @@ export const projects = {
     copyName: (name: string, at: string) => `${name} (${at})`,
     copied: (name: string) => `“${name}” was added to your projects and opened.`,
     deletedTitle: 'Deleted projects',
-    noneDeleted: 'None. The service keeps the last 50 deleted projects.',
+    noneDeleted: 'None. StrataProx keeps the last 50 deleted projects.',
     deletedAt: (at: string) => `deleted ${at}`,
     bringBack: 'Bring back',
     broughtBack: (name: string) => `“${name}” is back and open.`,
-    unreachable: 'The service cannot be reached. Try again in a moment.',
+    unreachable: 'StrataProx cannot be reached. Try again in a moment.',
   },
   /** Projects kept by the self-hosted service (PLAN.md v2.0, decision (a)). */
   sync: {
     stored:
-      'Kept by the service: every browser that signs in sees the same projects. The last 20 versions of each are kept.',
+      'Kept by StrataProx: every browser that signs in sees the same projects. The last 20 versions of each are kept.',
     removeConfirm: (name: string) =>
-      `Delete the project "${name}"? It is gone for every browser; the service keeps a copy in its data folder.`,
+      `Delete the project "${name}"? It is gone for every browser; StrataProx keeps a copy in its data folder.`,
     variant: (name: string) => `${name} (from this browser)`,
     offline:
-      'The service cannot be reached. Your changes are kept in this browser and sent when it is back.',
+      'StrataProx cannot be reached. Your changes are kept in this browser and sent when it is back.',
     conflict: (name: string, variant: string) =>
       `“${name}” was changed in another browser meanwhile. It now shows that version; your changes are kept as “${variant}”.`,
     deleted: (name: string, variant: string) =>
@@ -61,12 +61,12 @@ export const projects = {
     localTitle: (n: number) =>
       n === 1 ? 'A project only in this browser' : `${n} projects only in this browser`,
     localText:
-      'This browser had them before it knew the service. Move them in to keep them there, so other browsers see them too; or delete what you no longer need.',
+      'This browser had them before it knew StrataProx. Move them in to keep them there, so other browsers see them too; or delete what you no longer need.',
     onlyHere: 'only in this browser',
     moveIn: 'Move in',
     discard: 'Delete',
     discardConfirm: (name: string) =>
-      `Delete "${name}" from this browser? The service never had it, so it is gone for good.`,
+      `Delete "${name}" from this browser? StrataProx never had it, so it is gone for good.`,
   },
   /** One deployment per project (PLAN.md v2.0 item 5). */
   deployments: {
@@ -78,7 +78,7 @@ export const projects = {
     title: 'Deployments without a project',
     close: 'Close',
     intro:
-      'Their project was deleted, or they were started before the service kept the projects. Nothing of them shows in a project; end them here. Ending removes the deployment key from their servers, which needs the passphrase; without it, the key stays there.',
+      'Their project was deleted, or they were started before StrataProx kept the projects. Nothing of them shows in a project; end them here. Ending removes the deployment key from their servers, which needs the passphrase; without it, the key stays there.',
     none: 'There is none.',
     started: (name: string, at: string) => `“${name}”, started ${at}`,
     servers: (hosts: string) => `Servers: ${hosts}.`,
@@ -112,7 +112,7 @@ export const projects = {
       'A project file opens as a new project. A file of the collector script becomes a project of its cluster, after you have seen what it holds. The app tells them apart by itself.',
     live: 'Read a running cluster from here',
     liveText:
-      'The service signs in once with the root password of one server. The collector reads the other servers over the cluster’s own SSH. Nothing stays on the servers, and the password is used for this one connection and kept nowhere.',
+      'StrataProx signs in once with the root password of one server. The collector reads the other servers over the cluster’s own SSH. Nothing stays on the servers, and the password is used for this one connection and kept nowhere.',
     address: 'Address of one server of the cluster',
     showFingerprint: 'Show its fingerprint',
     readCluster: 'Read the cluster',

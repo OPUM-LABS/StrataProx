@@ -23,10 +23,10 @@ export const output: Translation<typeof en> = {
       handText: 'Du führst die Skripte selbst auf den Servern aus und hakst die Schritte ab.',
       app: 'Aus der App',
       appText:
-        'Der Dienst verbindet sich mit den Servern und führt die Skripte für dich aus. Jeden Probelauf siehst du zuerst.',
+        'StrataProx verbindet sich mit den Servern und führt die Skripte für dich aus. Jeden Probelauf siehst du zuerst.',
       cluster: 'Der Cluster entsteht aus der App',
       clusterText:
-        'Unter „Pro Server“ richtet der Dienst die Server ein, erstellt den Cluster, lässt die anderen Server beitreten und richtet den Speicher ein. Nur die Schritte unten bleiben von Hand.',
+        'Unter „Pro Server“ richtet StrataProx die Server ein, erstellt den Cluster, lässt die anderen Server beitreten und richtet den Speicher ein. Nur die Schritte unten bleiben von Hand.',
       toServers: 'Zu den Servern',
       stage: {
         title: 'Server einrichten',
@@ -155,9 +155,9 @@ export const output: Translation<typeof en> = {
       },
     },
     service: {
-      label: 'ISO vom Dienst',
+      label: 'ISO von StrataProx',
       description:
-        'Der Dienst baut ein ISO für alle Server, ohne anderen Rechner. Jeder Server, der davon startet, installiert sich, sobald du ihn zuweist.',
+        'StrataProx baut ein ISO für alle Server, ohne anderen Rechner. Jeder Server, der davon startet, installiert sich, sobald du ihn zuweist.',
       open: 'Unter „Server einrichten“ bauen',
     },
     tableCaption: 'Installer-Werte pro Server',

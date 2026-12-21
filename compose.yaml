@@ -12,9 +12,13 @@ services:
       STRATAPROX_MODE: read
     volumes:
       - data:/data
+      # Proxmox VE ISOs, kept for every project (deploy mode). A folder of your own instead,
+      # writable by user 1000 of the container: - /srv/proxmox-isos:/isos
+      - isos:/isos
     read_only: true
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
 
 volumes:
   data:
+  isos:
