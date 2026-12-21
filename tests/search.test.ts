@@ -44,7 +44,7 @@ describe('the search', () => {
     c.meta.mode = 'existing';
     const found = search(entries('en', c), 'collector')[0];
     expect(found?.id).toBe('read-servers');
-    expect(found?.target).toMatchObject({ hash: '#/wizard/servers' });
+    expect(found?.target).toMatchObject({ hash: '#/design/servers' });
     expect(first(en, 'strataprox-cluster.sh')).toBe('tab-cluster');
     expect(first(en, 'setup script')).toBe('tab-node');
   });

@@ -445,13 +445,20 @@ describe('project mode', () => {
   });
 
   it('starts with the Servers step only for existing servers', () => {
-    expect(stepsFor('new').map((s) => s.id)).toEqual(['cluster', 'network', 'storage', 'backup']);
+    expect(stepsFor('new').map((s) => s.id)).toEqual([
+      'cluster',
+      'storage',
+      'network',
+      'backup',
+      'operations',
+    ]);
     expect(stepsFor('existing').map((s) => s.id)).toEqual([
       'servers',
       'cluster',
-      'network',
       'storage',
+      'network',
       'backup',
+      'operations',
     ]);
     expect(parseHash('#/wizard/servers')).toEqual({ view: 'wizard', step: 'servers' });
   });
@@ -459,7 +466,7 @@ describe('project mode', () => {
 
 describe('server count question', () => {
   it('opens the Servers step for existing servers, the Cluster step otherwise', async () => {
-    const { stepOfField } = await import('../src/lib/focusField.ts');
+    const { stepOfField } = await import('../src/lib/designSteps.ts');
     expect(stepOfField('cluster', 'cluster.nodeCount', 'existing')).toBe('servers');
     expect(stepOfField('cluster', 'cluster.deployment', 'existing')).toBe('servers');
     expect(stepOfField('cluster', 'cluster.nodeCount', 'new')).toBe('cluster');

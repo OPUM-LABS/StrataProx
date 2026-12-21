@@ -50,7 +50,7 @@ export const live: Translation<typeof en> = {
     is: (name) => `Es ist der Gast ${name}.`,
     mayBe: (name) => `Der Name von ${name} deutet darauf hin.`,
     detail:
-      'Gehen der Cluster oder sein Speicher verloren, können die Backups ebenfalls weg sein, und ohne den Backup-Server lässt sich nichts wiederherstellen. Auf separater Hardware betreiben oder die Backups auf einen zweiten an einem anderen Ort kopieren. Wo er läuft, lässt sich im Schritt Backup & Betrieb eintragen.',
+      'Gehen der Cluster oder sein Speicher verloren, können die Backups ebenfalls weg sein, und ohne den Backup-Server lässt sich nichts wiederherstellen. Auf separater Hardware betreiben oder die Backups auf einen zweiten an einem anderen Ort kopieren. Wo er läuft, lässt sich im Schritt Backup eintragen.',
     itself:
       'Ein Backup-Job schliesst ihn ein: Er sichert sich selbst, was bei seinem Verlust nichts nützt.',
   },

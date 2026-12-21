@@ -19,6 +19,8 @@ export function TopologyPanel({ step }: { step: WizardStep }) {
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
+  // Operations are about all of it.
+  const focus = step === 'operations' ? null : step;
   const toggle = () => {
     localStorage.setItem(KEY, String(!open));
     setOpen(!open);
@@ -31,7 +33,7 @@ export function TopologyPanel({ step }: { step: WizardStep }) {
         className="relative flex flex-wrap items-center gap-x-4 gap-y-2 rounded-sm border border-slate-200 p-3 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600 print:hidden"
       >
         <div aria-hidden className="pointer-events-none w-60 max-w-full shrink-0">
-          <TopologyDiagram focus={step} layoutWidth={THUMB_WIDTH} thumb />
+          <TopologyDiagram focus={focus} layoutWidth={THUMB_WIDTH} thumb />
         </div>
         <div className="flex min-w-0 flex-1 basis-56 flex-col items-start gap-1">
           <h2 className="text-sm font-semibold">{t.title}</h2>
@@ -72,7 +74,7 @@ export function TopologyPanel({ step }: { step: WizardStep }) {
         <TopologyExpand />
       </div>
       <div className="border-t border-slate-200 px-3 pt-3 pb-3 dark:border-slate-800">
-        <TopologyDiagram focus={step} />
+        <TopologyDiagram focus={focus} />
       </div>
     </section>
   );

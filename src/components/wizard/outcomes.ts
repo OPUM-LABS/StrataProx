@@ -229,5 +229,9 @@ export function railSummaries(
       backup.solution === 'none'
         ? r.noBackup
         : join([t.common.labels.backupSolution[backup.solution], backup.offsiteCopy && r.offsite]),
+    operations: join([
+      t.wizard.backup.channels[config.notifications.channel].label,
+      r.admins(config.security.admins.length),
+    ]),
   };
 }

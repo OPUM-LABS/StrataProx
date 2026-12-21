@@ -18,7 +18,8 @@ import { nodeCompute } from '../../model/derive.ts';
 import { OwnServers } from './OwnServers.tsx';
 import { LicensingSection } from './LicensingSection.tsx';
 import { WindowsSection } from './WindowsSection.tsx';
-import { RoomsSection } from './RoomsSection.tsx';
+import { MigrationSection } from './MigrationSection.tsx';
+import { Toggle } from '../ui/Toggle.tsx';
 
 /** The compute fields: 0 means "not specified" and shows as an empty field. */
 interface ComputeFieldProps {
@@ -41,7 +42,9 @@ export function ClusterStep() {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updateCluster);
   const updateCompute = useProject((s) => s.updateCompute);
+  const updateFeatures = useProject((s) => s.updateFeatures);
   const { cluster } = config;
+  const { features } = config.backup;
   const t = useT();
   const c = t.wizard.cluster;
   const g = t.wizard.guide;
@@ -71,8 +74,6 @@ export function ClusterStep() {
         />
         <Outcomes items={outcomes.ha} />
       </FormSection>
-
-      <RoomsSection />
 
       <FormSection
         id="compute"
@@ -138,6 +139,24 @@ export function ClusterStep() {
         </SubPanel>
       </FormSection>
 
+      <FormSection id="features" title={t.wizard.backup.featuresTitle}>
+        <Toggle
+          field="backup.features.gpuPassthrough"
+          label={t.wizard.backup.gpuLabel}
+          description={t.wizard.backup.gpuDescription}
+          checked={features.gpuPassthrough}
+          onChange={(gpuPassthrough) => updateFeatures({ gpuPassthrough })}
+        />
+        <Toggle
+          field="backup.features.nestedVirt"
+          label={t.wizard.backup.nestedLabel}
+          description={t.wizard.backup.nestedDescription}
+          checked={features.nestedVirt}
+          onChange={(nestedVirt) => updateFeatures({ nestedVirt })}
+        />
+      </FormSection>
+
+      <MigrationSection />
       <LicensingSection />
       <WindowsSection />
     </>

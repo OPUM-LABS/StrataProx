@@ -86,13 +86,23 @@ export interface Guide {
 }
 
 /** What was answered in the plan: once, for Prepare and for the deployment. */
-export const chosenPath = ({ method, chosen }: InstallConfig): InstallPath | null =>
-  chosen ? (method === 'auto' ? 'iso' : 'have') : null;
+export function chosenPath(
+  { done, method, chosen }: InstallConfig,
+  mode: 'new' | 'existing' = 'new',
+): InstallPath | null {
+  // Said with the servers that are there already.
+  if (mode === 'existing' && done) return 'have';
+  return chosen ? (method === 'auto' ? 'iso' : 'have') : null;
+}
 
 /** The answer as the plan keeps it. */
-export const installChoice = (path: InstallPath): Pick<InstallConfig, 'method' | 'chosen'> => ({
+export const installChoice = (
+  path: InstallPath,
+): Pick<InstallConfig, 'method' | 'chosen'> & { done?: false } => ({
   method: path === 'iso' ? 'auto' : 'manual',
   chosen: true,
+  // Installed anew by StrataProx: what is on the servers now does not count.
+  ...(path === 'iso' ? { done: false as const } : {}),
 });
 
 /** The way chosen, or the one the deployment already went. */

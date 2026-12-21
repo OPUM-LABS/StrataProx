@@ -5,6 +5,9 @@ describe('hash navigation', () => {
   it.each<[string, Route]>([
     ['', DEFAULT_ROUTE],
     ['#', DEFAULT_ROUTE],
+    ['#/design/storage', { view: 'wizard', step: 'storage' }],
+    ['#/design/operations', { view: 'wizard', step: 'operations' }],
+    // Links from before the page was called Design.
     ['#/wizard/storage', { view: 'wizard', step: 'storage' }],
     ['#/wizard/unknown', DEFAULT_ROUTE],
     ['#/output', { view: 'output', tab: 'overview' }],

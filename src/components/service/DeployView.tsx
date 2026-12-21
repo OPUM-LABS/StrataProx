@@ -299,7 +299,7 @@ function Started({
   const password = install.state?.password ?? false;
   const installConfig = useProject((s) => s.config.install);
   const updateInstall = useProject((s) => s.updateInstall);
-  const answered = chosenPath(installConfig);
+  const answered = chosenPath(installConfig, config.meta.mode);
   const path = installPath(answered, state, { password, machines });
   // Under way before it was asked: the plan takes the way it went.
   useEffect(() => {

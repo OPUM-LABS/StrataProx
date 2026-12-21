@@ -1,12 +1,19 @@
 import { RepairSchema, type Repair } from '../model/schema.ts';
 
 /**
- * Hash-based navigation (`#/wizard/network`, `#/output/prepare`).
+ * Hash-based navigation (`#/design/network`, `#/output/prepare`).
  * GitHub Pages serves only index.html, so path-based routing would 404 on reload;
  * the hash never reaches the server.
  */
 
-export const WIZARD_STEPS = ['servers', 'cluster', 'network', 'storage', 'backup'] as const;
+export const WIZARD_STEPS = [
+  'servers',
+  'cluster',
+  'storage',
+  'network',
+  'backup',
+  'operations',
+] as const;
 export type WizardStep = (typeof WIZARD_STEPS)[number];
 
 /** Deployment plan stages in order, then the export page. */
@@ -54,8 +61,9 @@ export const DEFAULT_ROUTE: Route = { view: 'wizard', step: 'cluster' };
 export function parseHash(hash: string): Route {
   const [view, sub] = hash.replace(/^#\/?/, '').split('/');
   if (view === 'open') return { view, payload: hash.replace(/^#\/?open\/?/, '') };
-  if (view === 'wizard' && isOneOf(WIZARD_STEPS, sub)) return { view, step: sub };
-  if (view === 'wizard') return DEFAULT_ROUTE;
+  // The page was called Wizard before; its old links still open it.
+  if ((view === 'design' || view === 'wizard') && isOneOf(WIZARD_STEPS, sub))
+    return { view: 'wizard', step: sub };
   if (view === 'change') {
     const m = /^(osd|boot-disk|server)-(\d+)$/.exec(sub ?? '');
     const r = m && RepairSchema.safeParse({ kind: m[1], node: Number(m[2]) });
@@ -96,7 +104,7 @@ export function toHash(route: Route): string {
   if (route.view === 'change')
     return route.repair ? `#/change/${route.repair.kind}-${route.repair.node}` : '#/change';
   if (route.view === 'open') return `#/open/${route.payload}`;
-  return route.view === 'wizard' ? `#/wizard/${route.step}` : `#/output/${route.tab}`;
+  return route.view === 'wizard' ? `#/design/${route.step}` : `#/output/${route.tab}`;
 }
 
 function isOneOf<T extends string>(list: readonly T[], value: string | undefined): value is T {

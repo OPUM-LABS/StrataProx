@@ -1,8 +1,14 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { openItems } from '../src/components/wizard/openItems.ts';
 import { isUntouched, sectionInfos } from '../src/components/wizard/sectionInfos.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
-import { evaluate } from '../src/engine/rulesEngine.ts';
+import { evaluate, registry } from '../src/engine/rulesEngine.ts';
+import { SEARCH_FIELDS } from '../src/engine/searchFields.ts';
+import { chosenPath, installChoice } from '../src/lib/deployGuide.ts';
+import { stepOfField } from '../src/lib/designSteps.ts';
+import { WIZARD_STEPS } from '../src/lib/routes.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
 import { createDefaultConfig, createDefaultProject } from '../src/model/defaults.ts';
 import { SAMPLES } from '../src/model/samples.ts';
@@ -27,7 +33,7 @@ describe('what is open in the design', () => {
   it('names what a new project misses, in the step where it is answered', () => {
     const list = items(createDefaultConfig());
     expect(list).toContain('cluster missing hardware');
-    expect(list).toContain('backup missing mailto');
+    expect(list).toContain('operations missing mailto');
     expect(list).toContain('network confirm addresses');
     expect(list.filter((x) => x.endsWith('warning')).length).toBeGreaterThan(0);
     // The most important first.
@@ -39,7 +45,7 @@ describe('what is open in the design', () => {
   it('goes by what is given: no mail without mail, servers only when they are there', () => {
     const c = createDefaultConfig();
     c.notifications.channel = 'gotify';
-    expect(items(c)).not.toContain('backup missing mailto');
+    expect(items(c)).not.toContain('operations missing mailto');
     c.meta.mode = 'existing';
     expect(items(c, 1)).toContain('servers missing inventory');
     expect(items(c, 3)).not.toContain('servers missing inventory');
@@ -104,10 +110,76 @@ describe('a section in one line', () => {
     expect(open.sort()).toEqual(
       [
         ...['servers', 'install-done', 'ha', 'compute', 'ports', 'switches'],
-        ...['storage', 'ceph-capacity', 'storage-capacity', 'backup'],
+        ...['storage', 'ceph-capacity', 'storage-capacity', 'backup', 'alerts', 'admins'],
       ].sort(),
     );
     expect(infos.rooms!.text).toBe('everything in one room');
     expect(infos.addressing!.text).toBe('10.10.10.0/24 · gateway 10.10.10.1');
+  });
+});
+
+describe('the order of the steps', () => {
+  /** The files of each step, with the sections they are made of. */
+  const FILES: Record<string, string[]> = {
+    cluster: [
+      'ServerCountQuestion',
+      'ModeQuestion',
+      'ClusterStep',
+      'MigrationSection',
+      'LicensingSection',
+      'WindowsSection',
+    ],
+    storage: [
+      'StorageStep',
+      'CephCapacitySection',
+      'StorageCapacitySection',
+      'ExtraStorageSection',
+      'SsdSection',
+    ],
+    network: [
+      'NetworkStep',
+      'StorageNetworkSection',
+      'PortLayoutSection',
+      'NicNamesSection',
+      'SdnSection',
+      'NamesSection',
+      'IpPlanSection',
+    ],
+    backup: ['BackupStep', 'BackupPlanSection', 'BackupJobs'],
+    operations: ['OperationsStep', 'RoomsSection', 'PowerSection', 'MonitoringSection'],
+  };
+
+  it('comes to storage before the network that depends on it', () => {
+    expect(WIZARD_STEPS).toEqual([
+      ...['servers', 'cluster', 'storage', 'network', 'backup', 'operations'],
+    ]);
+  });
+
+  it('sends the search, the findings and links to the step that shows the setting', () => {
+    const shown = new Map<string, string>();
+    for (const [step, files] of Object.entries(FILES))
+      for (const f of files)
+        for (const m of readFileSync(`src/components/wizard/${f}.tsx`, 'utf8').matchAll(
+          /(?:data-)?field="([\w.]+)"/g,
+        ))
+          shown.set(m[1]!, step);
+    expect(shown.size).toBeGreaterThan(80);
+    const wrong = SEARCH_FIELDS.filter((f) => shown.has(f.field) && shown.get(f.field) !== f.step);
+    expect(wrong.map((f) => `${f.field}: ${f.step}`)).toEqual([]);
+    const lost = registry.filter(
+      (r) => r.field && shown.has(r.field) && stepOfField(r.step, r.field) !== shown.get(r.field),
+    );
+    expect(lost.map((r) => `${r.id}: ${r.field}`)).toEqual([]);
+  });
+
+  it('asks about the installation once: said for the servers, it counts for the deployment', () => {
+    const install = createDefaultConfig().install;
+    expect(chosenPath(install, 'existing')).toBeNull();
+    expect(chosenPath({ ...install, done: true }, 'existing')).toBe('have');
+    // Planned as new: what was said for existing servers before is not meant.
+    expect(chosenPath({ ...install, done: true }, 'new')).toBeNull();
+    const anew = { ...install, done: true, ...installChoice('iso') };
+    expect(anew.done).toBe(false);
+    expect(chosenPath(anew, 'existing')).toBe('iso');
   });
 });

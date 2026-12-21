@@ -388,6 +388,7 @@ export const wizard: Translation<typeof en> = {
       network: 'Ports und Switches angeben; die Aufteilung ergibt sich daraus.',
       storage: 'Wo VM-Disks liegen und wie die Server booten.',
       backup: 'Wie du Daten nach einem Fehler oder Ausfall zurückbekommst.',
+      operations: 'Wer sich darum kümmert, wer von Ausfällen erfährt und wo alles steht.',
     },
     outcome: {
       roomUnknown: 'RAM und Kerne eintragen, um den Platz für Gäste zu sehen',
@@ -515,6 +516,7 @@ export const wizard: Translation<typeof en> = {
       bootSingle: 'einzelne Boot-Disk',
       noBackup: 'Kein Backup',
       offsite: 'externe Kopie',
+      admins: (n) => (n === 0 ? 'nur root' : n === 1 ? '1 Admin' : `${n} Admins`),
     },
     /** Section titles; the question of the same name stands under each. */
     titles: {
@@ -891,7 +893,7 @@ export const wizard: Translation<typeof en> = {
       server: 'Adresse des Systems',
       serverHint: 'IPv4. Betreibe es ausserhalb dieses Clusters, sonst fällt es mit ihm aus.',
     },
-    featuresTitle: 'Optionale Workloads & Funktionen',
+    featuresTitle: 'Besondere Workloads',
     gpuLabel: 'GPU- / PCIe-Passthrough',
     gpuDescription:
       'Erfordert VT-d/AMD-Vi, saubere IOMMU-Gruppen und vfio. Gäste mit Passthrough können nicht live migriert werden.',
@@ -913,6 +915,7 @@ export const wizard: Translation<typeof en> = {
       network: 'Hervorgehoben: Switches und alle Uplinks, eingefärbt nach ihrem Verkehr.',
       storage: 'Hervorgehoben: Speicherpfade, Mesh-Verkabelung, Ceph und gemeinsamer Speicher.',
       backup: 'Hervorgehoben: Backup-Ziele und die externe Kopie.',
+      operations: 'Die ganze Installation, mit ihren Räumen.',
     },
     filterLabel: 'Verkehr hervorheben',
     filterHint:

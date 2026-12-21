@@ -1,5 +1,6 @@
 import { scrollBehavior } from './scroll.ts';
 import { openSectionOf } from './sections.ts';
+import { stepOfField } from './designSteps.ts';
 import { toHash, type WizardStep } from './hashNav.ts';
 
 /**
@@ -7,24 +8,6 @@ import { toHash, type WizardStep } from './hashNav.ts';
  * Polls briefly because the step renders after the hash change (timers, not animation
  * frames, so it also works in background tabs).
  */
-/** Questions that open the Servers step for existing servers: the server count and the mode. */
-const SERVER_COUNT_FIELDS = new Set([
-  'cluster.deployment',
-  'cluster.nodeCount',
-  'cluster.qdevice',
-  'cluster.qdeviceDualUplink',
-  'meta.mode',
-]);
-
-/** The step that shows `field`: the server count moves to the Servers step for existing servers. */
-export function stepOfField(
-  step: WizardStep,
-  field: string | undefined,
-  mode: 'new' | 'existing',
-): WizardStep {
-  return mode === 'existing' && field && SERVER_COUNT_FIELDS.has(field) ? 'servers' : step;
-}
-
 export function goToField(
   step: WizardStep,
   field?: string,

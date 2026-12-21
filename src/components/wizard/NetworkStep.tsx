@@ -24,11 +24,11 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { IpPlanSection } from './IpPlanSection.tsx';
 import { OwnPorts } from './OwnPorts.tsx';
 import { NamesSection } from './NamesSection.tsx';
+import { StorageNetworkSection } from './StorageNetworkSection.tsx';
 import { NicNamesSection } from './NicNamesSection.tsx';
 import { PortLayoutSection } from './PortLayoutSection.tsx';
 import { SdnSection } from './SdnSection.tsx';
 import { useOutcomes } from './useOutcomes.ts';
-import { useInactive } from './useInactive.ts';
 
 const parseOobSubnet = zodParser(OobSchema.shape.subnet);
 
@@ -37,6 +37,7 @@ export function NetworkStep() {
   const updateNetwork = useProject((st) => st.updateNetwork);
   const updateSwitch = useProject((st) => st.updateSwitch);
   const addNicGroup = useProject((st) => st.addNicGroup);
+  const updateFeatures = useProject((st) => st.updateFeatures);
   const updateNicGroup = useProject((st) => st.updateNicGroup);
   const removeNicGroup = useProject((st) => st.removeNicGroup);
 
@@ -47,7 +48,6 @@ export function NetworkStep() {
   const n = t.wizard.network;
   const g = t.wizard.guide;
   const { outcomes } = useOutcomes();
-  const off = useInactive();
 
   return (
     <>
@@ -173,6 +173,8 @@ export function NetworkStep() {
         <Outcomes items={outcomes.switches} />
       </FormSection>
 
+      <StorageNetworkSection />
+
       <FormSection id="oob" title={n.oobTitle} description={n.oobDescription} terms={['bmc']}>
         <Segmented
           field="network.oob.placement"
@@ -224,7 +226,7 @@ export function NetworkStep() {
 
       <NicNamesSection />
 
-      <FormSection id="stack" title={n.stackTitle} terms={['sdn', 'jumbo']}>
+      <FormSection id="stack" title={n.stackTitle} terms={['sdn']}>
         <Segmented
           field="network.stack"
           label={n.stackLabel}
@@ -253,12 +255,11 @@ export function NetworkStep() {
           ]}
         />
         <Toggle
-          field="network.jumboFramesStorage"
-          label={n.jumboLabel}
-          description={n.jumboDescription}
-          checked={network.jumboFramesStorage}
-          onChange={(jumboFramesStorage) => updateNetwork({ jumboFramesStorage })}
-          inactive={off('network.jumboFramesStorage')}
+          field="backup.features.vlanAwareBridges"
+          label={t.wizard.backup.vlanAwareLabel}
+          description={t.wizard.backup.vlanAwareDescription}
+          checked={config.backup.features.vlanAwareBridges}
+          onChange={(vlanAwareBridges) => updateFeatures({ vlanAwareBridges })}
         />
       </FormSection>
 

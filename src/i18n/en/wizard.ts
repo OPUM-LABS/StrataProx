@@ -385,9 +385,10 @@ export const wizard = {
     intro: {
       servers: 'Read each server once; the answers in the next steps start from what is there.',
       cluster: 'The main questions are open; the rest has a safe default and is folded.',
-      network: 'Tell us the ports and switches; the layout follows.',
+      network: 'Tell us the ports and switches; the layout follows from them and from the storage.',
       storage: 'Where VM disks live and how the servers boot.',
       backup: 'How you get data back after a mistake or a failure.',
+      operations: 'Who looks after it, who hears about failures, and where everything stands.',
     },
     outcome: {
       roomUnknown: 'Enter RAM and cores to see the room for guests',
@@ -518,6 +519,7 @@ export const wizard = {
       bootSingle: 'single boot disk',
       noBackup: 'No backup',
       offsite: 'offsite copy',
+      admins: (n: number) => (n === 0 ? 'only root' : n === 1 ? '1 admin' : `${n} admins`),
     },
     /** Section titles; the question of the same name stands under each. */
     titles: {
@@ -874,7 +876,7 @@ export const wizard = {
       server: 'Address of the system',
       serverHint: 'IPv4. Run it outside this cluster, or it fails with it.',
     },
-    featuresTitle: 'Optional workloads & features',
+    featuresTitle: 'Special workloads',
     gpuLabel: 'GPU / PCIe passthrough',
     gpuDescription:
       'Needs VT-d/AMD-Vi, clean IOMMU groups and vfio. Guests with passthrough cannot live-migrate.',
@@ -896,6 +898,7 @@ export const wizard = {
       network: 'Highlighted: switches and every uplink, coloured by the traffic it carries.',
       storage: 'Highlighted: storage paths, mesh cabling, Ceph and shared storage.',
       backup: 'Highlighted: backup targets and the offsite copy.',
+      operations: 'The whole installation, with its rooms.',
     } satisfies Record<WizardStep, string>,
     filterLabel: 'Highlight traffic',
     filterHint: 'Hover or focus a kind of traffic to highlight it; click to keep it highlighted.',

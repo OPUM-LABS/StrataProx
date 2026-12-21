@@ -49,7 +49,11 @@ function Guide({
   const ticks = useProject((s) => s.checklistState);
   const isCluster = plan.nodes.length > 1;
   const results = useProject((s) => s.testResults);
-  const unanswered = chosenPath(useProject((s) => s.config.install)) === null;
+  const unanswered =
+    chosenPath(
+      useProject((s) => s.config.install),
+      useProject((s) => s.config.meta.mode),
+    ) === null;
   const failedTests = Object.keys(results ?? {}).filter((k) => results![k]!.result === 'failed');
   const routinesDone = useProject((s) => s.routinesDone);
   const due = dueNow(routinesOf(plan.operate, routinesDone, localDay())).map((r) => r.step.key);

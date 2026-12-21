@@ -26,6 +26,7 @@ import { ProjectSyncBanner } from './components/service/ProjectSyncBanner.tsx';
 import { Banner } from './components/ui/Banner.tsx';
 import { Button } from './components/ui/Button.tsx';
 import { BackupStep } from './components/wizard/BackupStep.tsx';
+import { OperationsStep } from './components/wizard/OperationsStep.tsx';
 import { ClusterStep } from './components/wizard/ClusterStep.tsx';
 import { NetworkStep } from './components/wizard/NetworkStep.tsx';
 import { ServersStep } from './components/wizard/ServersStep.tsx';
@@ -52,6 +53,7 @@ const STEP_COMPONENTS: Record<WizardStep, () => React.JSX.Element> = {
   network: NetworkStep,
   storage: StorageStep,
   backup: BackupStep,
+  operations: OperationsStep,
 };
 
 export default function App() {
@@ -360,7 +362,7 @@ export default function App() {
                 onBack={() => navigate({ view: 'wizard', step: firstStep })}
               />
             ) : route.view === 'ups' ? (
-              <UpsView onBack={() => navigate({ view: 'wizard', step: 'backup' })} />
+              <UpsView onBack={() => navigate({ view: 'wizard', step: 'operations' })} />
             ) : route.view === 'open' ? (
               <OpenShared
                 key={route.payload}

@@ -35,7 +35,8 @@ export const common: Translation<typeof en> = {
     cluster: { title: 'Cluster & Compute' },
     network: { title: 'Netzwerk' },
     storage: { title: 'Speicher' },
-    backup: { title: 'Backup & Betrieb' },
+    backup: { title: 'Backup' },
+    operations: { title: 'Betrieb' },
   },
   glossary: {
     qdevice:

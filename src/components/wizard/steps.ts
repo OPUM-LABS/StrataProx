@@ -1,4 +1,5 @@
 import {
+  Activity,
   DatabaseBackup,
   HardDrive,
   Network,
@@ -19,9 +20,10 @@ export interface StepMeta {
 export const STEP_META: readonly StepMeta[] = [
   { id: 'servers', icon: ServerCog },
   { id: 'cluster', icon: Server },
-  { id: 'network', icon: Network },
   { id: 'storage', icon: HardDrive },
+  { id: 'network', icon: Network },
   { id: 'backup', icon: DatabaseBackup },
+  { id: 'operations', icon: Activity },
 ];
 
 /** The steps of a project's mode: the Servers step only when the servers are there. */

@@ -46,7 +46,8 @@ export const common = {
     cluster: { title: 'Cluster & Compute' },
     network: { title: 'Networking' },
     storage: { title: 'Storage' },
-    backup: { title: 'Backup & Operations' },
+    backup: { title: 'Backup' },
+    operations: { title: 'Operations' },
   },
   /** One-sentence explanations behind dotted terms (ui/Term.tsx). */
   glossary: {

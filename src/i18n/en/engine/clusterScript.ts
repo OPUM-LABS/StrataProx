@@ -161,7 +161,8 @@ export const clusterScript = {
     groupExists: '= Group %s exists',
     aclExists: '= Group %s has the Administrator role on /',
     userExists: '= User %s exists',
-    noAdmins: '! No admin names in the plan (Backup step, “Admin access”): add the users by hand.',
+    noAdmins:
+      '! No admin names in the plan (Operations step, “Admin access”): add the users by hand.',
     later: 'Still to do by you:',
     done: 'Done. Tick the matching steps in the StrataProx plan.',
     manual: (replication: boolean, san: boolean) =>

@@ -5,7 +5,13 @@ import type { DeploymentPlan, PlanStep } from './deploymentPlan.ts';
 import { SEARCH_FIELDS } from './searchFields.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { OUTPUT_TABS, toHash, type OutputTab, type WizardStep } from '../lib/routes.ts';
+import {
+  OUTPUT_TABS,
+  toHash,
+  type OutputTab,
+  type WizardStep,
+  WIZARD_STEPS,
+} from '../lib/routes.ts';
 import type { Guest } from '../model/guests.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 
@@ -175,7 +181,7 @@ function wizardSections(config: ProjectConfig): [WizardStep, string, Titles][] {
       ? ([['servers', 'install-done', g('install')]] as [WizardStep, string, Titles][])
       : []),
     ['cluster', 'ha', g('ha')],
-    ['cluster', 'rooms', (l) => MESSAGES[l].wizard.cluster.sites.title],
+    ['operations', 'rooms', (l) => MESSAGES[l].wizard.cluster.sites.title],
     ['cluster', 'compute', g('compute')],
     ['cluster', 'licensing', g('licensing')],
     ['cluster', 'windows', g('windows')],
@@ -193,19 +199,19 @@ function wizardSections(config: ProjectConfig): [WizardStep, string, Titles][] {
           Titles,
         ][])
       : []),
-    ['storage', 'storage-network', (l) => MESSAGES[l].storage.step.networkTitle],
+    ['network', 'storage-network', (l) => MESSAGES[l].storage.step.networkTitle],
     ['backup', 'backup', g('backup')],
     ...(config.backup.solution.includes('pbs')
       ? ([['backup', 'datastore', g('datastore')]] as [WizardStep, string, Titles][])
       : []),
-    ['backup', 'operate', g('operate')],
-    ['backup', 'alerts', g('alerts')],
-    ['backup', 'admins', g('admins')],
-    ['backup', 'security', g('security')],
-    ['backup', 'monitoring', g('monitoring')],
-    ['backup', 'power', g('power')],
-    ['backup', 'migration', g('migration')],
-    ['backup', 'features', (l) => MESSAGES[l].wizard.backup.featuresTitle],
+    ['operations', 'operate', g('operate')],
+    ['operations', 'alerts', g('alerts')],
+    ['operations', 'admins', g('admins')],
+    ['operations', 'security', g('security')],
+    ['operations', 'monitoring', g('monitoring')],
+    ['operations', 'power', g('power')],
+    ['cluster', 'migration', g('migration')],
+    ['cluster', 'features', (l) => MESSAGES[l].wizard.backup.featuresTitle],
   ];
 }
 
@@ -279,7 +285,7 @@ export function searchEntries(
 
   // Pages, then their sections.
   const bar = t.app.topBar;
-  for (const step of ['servers', 'cluster', 'network', 'storage', 'backup'] as const)
+  for (const step of WIZARD_STEPS)
     if (step !== 'servers' || config.meta.mode === 'existing')
       page(
         `step-${step}`,

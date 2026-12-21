@@ -129,7 +129,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const problems = useDeployReads(deployment, link.act);
   const install = useInstallState(deployment !== null);
   const machines = install.state?.machines ?? [];
-  const answered = chosenPath(config.install);
+  const answered = chosenPath(config.install, config.meta.mode);
   const installs = { password: install.state?.password ?? false, machines };
   const path = deployment && installPath(answered, deployment, installs);
   // Only the page of the deployment knows its network and ISO; elsewhere they do not matter.
@@ -282,7 +282,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           <PrepareGroups
             steps={plan.prepare}
             // Asked first: the steps of the installation follow from the answer.
-            unanswered={fromApp && chosenPath(config.install) === null}
+            unanswered={fromApp && chosenPath(config.install, config.meta.mode) === null}
             install={
               toInstall && (
                 <InstallCard

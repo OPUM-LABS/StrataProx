@@ -22,6 +22,8 @@ const MAIN = new Set([
   'ceph-capacity',
   'storage-capacity',
   'backup',
+  'alerts',
+  'admins',
   // Shown only when there is something to say.
   'zfs-cache',
   'ssd-wear',
@@ -40,7 +42,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   switches: (c) => c.network.switch,
   oob: (c) => c.network.oob,
   'nic-names': ({ network: n }) => [n.nicGroups.map((g) => g.names ?? []), n.nodeNicNames ?? {}],
-  stack: ({ network: n }) => [n.stack, n.jumboFramesStorage],
+  stack: ({ network: n, backup: b }) => [n.stack, b.features.vlanAwareBridges],
   sdn: (c) => c.network.sdn,
   names: ({ network: n }) => [n.naming, n.addressing.nodeNamePrefix],
   addressing: ({ network: n, backup: b, cluster: x, storage: s }) => [
@@ -53,7 +55,8 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   'extra-storage': (c) => c.storage.extra,
   boot: (c) => c.storage.bootDisk,
   ssd: ({ storage: s }) => [s.dataSsd, s.bootSsd],
-  'storage-network': ({ storage: s }) => [
+  'storage-network': ({ storage: s, network: n }) => [
+    n.jumboFramesStorage,
     s.dedicatedStorageNetwork,
     s.storageTopology,
     s.meshMode,
@@ -69,7 +72,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   admins: ({ security: s }) => [s.admins, s.realm, s.adminSources],
   security: ({ security: s }) => [[s.sshKeysOnly, s.syslogServer, s.certificate, s.osdEncryption]],
   migration: (c) => c.migration,
-  features: (c) => c.backup.features,
+  features: ({ backup: { features: f } }) => [f.gpuPassthrough, f.nestedVirt],
 };
 
 /** The same whatever the order of the keys, and without those that are not set. */
@@ -141,10 +144,7 @@ export function sectionInfos(
       none: w.network.oobNone,
     }[network.oob.placement],
     'nic-names': names > 0 ? s.namesGiven(names) : s.namesAuto,
-    stack: join(
-      network.stack === 'sdn' ? w.network.sdnLabel : w.network.linuxLabel,
-      network.jumboFramesStorage && s.jumbo,
-    ),
+    stack: network.stack === 'sdn' ? w.network.sdnLabel : w.network.linuxLabel,
     sdn: s.vnets(network.sdn.zoneType.toUpperCase(), network.sdn.vnets.length),
     names:
       nodes.length > 1 ? `${nodes[0]!.hostname} … ${nodes.at(-1)!.hostname}` : nodes[0]!.hostname,
@@ -166,6 +166,7 @@ export function sectionInfos(
     'storage-network': join(
       storage.dedicatedStorageNetwork ? s.ownNetwork : s.sharedNetwork,
       d.isCluster && storage.storageTopology === 'full-mesh' && w.guide.outcome.fullMesh,
+      network.jumboFramesStorage && s.jumbo,
     ),
     backup: join(
       t.common.labels.backupSolution[backup.solution],

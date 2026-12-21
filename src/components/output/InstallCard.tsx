@@ -47,7 +47,7 @@ export function InstallCard({
   const region = useMemo(() => browserRegion(), []);
   const g = t.service.deploy.guide.path;
   const i = config.install;
-  const path = chosenPath(i);
+  const path = chosenPath(i, config.meta.mode);
   const a = config.network.addressing;
   const boot = t.engine.inventory.bootDisks[config.storage.bootDisk];
   const differs =

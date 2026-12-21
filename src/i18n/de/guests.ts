@@ -401,7 +401,7 @@ export const guests: Translation<typeof en> = {
         'Mit ZFS-Replikation startet HA den Gast mit der letzten Kopie. Richte einen Replikationsjob für ihn ein, sonst kann er auf keinem anderen Server starten.',
       windowsSize: 'Windows 11 verlangt mindestens 4 GB RAM und eine Disk mit 64 GB.',
       iommu:
-        'Passthrough ist in diesem Plan nicht eingeschaltet. Schalte es im Schritt Backup & Betrieb ein, dann bereitet das Server-Skript die Server vor.',
+        'Passthrough ist in diesem Plan nicht eingeschaltet. Schalte es im Schritt Cluster & Compute ein, dann bereitet das Server-Skript die Server vor.',
     },
   },
   list: {

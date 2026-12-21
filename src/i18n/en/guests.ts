@@ -399,7 +399,7 @@ export const guests = {
         'With ZFS replication, HA starts the guest with the last copy. Set up a replication job for it, or it cannot start on another server.',
       windowsSize: 'Windows 11 requires at least 4 GB of memory and a 64 GB disk.',
       iommu:
-        'Passthrough is not switched on in this plan. Switch it on in the Backup & Operations step, so the server script prepares the servers.',
+        'Passthrough is not switched on in this plan. Switch it on in the Cluster & Compute step, so the server script prepares the servers.',
     },
   },
   list: {

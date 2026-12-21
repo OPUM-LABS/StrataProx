@@ -8,6 +8,7 @@ import { clusterRules } from './rules/cluster.rules.ts';
 import { liveRules } from './rules/live.rules.ts';
 import { ASSUMED, DEPENDS, unreadRules } from './rules/unread.ts';
 import { currentReads } from '../model/serverFacts.ts';
+import { stepOfField } from '../lib/designSteps.ts';
 import { liveCluster } from './liveCluster.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { networkRules } from './rules/network.rules.ts';
@@ -154,7 +155,7 @@ export function evaluate(
       unknown.push({
         ruleId: rule.id,
         title: hit?.title ?? labelOf(texts[rule.id]) ?? rule.id,
-        step: rule.step,
+        step: stepOfField(rule.step, field),
         ...(field ? { field } : {}),
       });
       continue;
@@ -179,7 +180,7 @@ export function evaluate(
       title: hit.title,
       detail: hit.detail,
       items: hit.items ?? [],
-      step: rule.step,
+      step: stepOfField(rule.step, hit.field ?? rule.field),
       field: hit.field ?? rule.field,
       docs: rule.docs,
       ...(hit.guide ? { guide: hit.guide } : {}),
@@ -205,6 +206,7 @@ export function evaluate(
     network: { critical: 0, warning: 0 },
     storage: { critical: 0, warning: 0 },
     backup: { critical: 0, warning: 0 },
+    operations: { critical: 0, warning: 0 },
   };
   let penalty = 0;
   for (const f of findings) {

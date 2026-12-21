@@ -1,5 +1,5 @@
 import type { Finding } from '../../engine/rules/types.ts';
-import { stepOfField } from '../../lib/focusField.ts';
+import { stepOfField } from '../../lib/designSteps.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
@@ -42,7 +42,7 @@ export function openItems(
       field: `cluster.compute.${coresPerSocket ? 'ramPerNodeGb' : 'coresPerSocket'}`,
     });
   if (notifications.channel === 'smtp' && !notifications.mailto)
-    out.push({ kind: 'missing', step: 'backup', id: 'mailto', field: 'notifications.mailto' });
+    out.push({ kind: 'missing', step: 'operations', id: 'mailto', field: 'notifications.mailto' });
   const { gateway, vlans } = network.addressing;
   if (
     !meta.running &&

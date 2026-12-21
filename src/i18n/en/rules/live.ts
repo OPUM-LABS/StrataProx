@@ -49,7 +49,7 @@ export const live = {
     is: (name: string) => `It is the guest ${name}.`,
     mayBe: (name: string) => `The name of ${name} suggests it.`,
     detail:
-      'If the cluster or its storage is lost, the backups can go with it, and they cannot be restored before the backup server is back. Run it on separate hardware, or copy the backups to a second one elsewhere. In the Backup & Operations step you can enter where it runs.',
+      'If the cluster or its storage is lost, the backups can go with it, and they cannot be restored before the backup server is back. Run it on separate hardware, or copy the backups to a second one elsewhere. In the Backup step you can enter where it runs.',
     itself: 'A backup job includes it too: it backs itself up, which is no help if it is lost.',
   },
   'live.old-copy': {

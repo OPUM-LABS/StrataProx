@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { parseHash, toHash, type Route } from './routes.ts';
 
 export * from './routes.ts';
@@ -19,5 +19,12 @@ export function useRoute(): [Route, (route: Route) => void] {
       window.scrollTo({ top: 0 });
     }
   }, []);
+  // An old link shows its new address.
+  useEffect(() => {
+    if (!hash.startsWith('#/wizard')) return;
+    const next = toHash(parseHash(hash));
+    window.history.replaceState(null, '', next);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  }, [hash]);
   return [parseHash(hash), navigate];
 }
