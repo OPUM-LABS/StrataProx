@@ -72,6 +72,8 @@ export async function encodeShare(
           ),
     guests: guests ? project.guests : [],
   };
+  // A server of this service means nothing elsewhere.
+  delete data.follows;
   const file = JSON.parse(serializeProject(data, now)) as {
     project: { config: Record<string, unknown>; guests?: unknown };
   };

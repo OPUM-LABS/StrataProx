@@ -220,7 +220,24 @@ describe('the self-hosted service', TIMEOUT, () => {
     };
     expect(await call('/api/servers')).toEqual([
       200,
-      { key: expect.stringMatching(/^ssh-ed25519 \S+$/) as string, servers: [] },
+      {
+        key: expect.stringMatching(/^ssh-ed25519 \S+$/) as string,
+        schedule: { at: '02:30', keepDays: 90 },
+        servers: [],
+      },
+    ]);
+    expect(await call('/api/servers/schedule', { at: '4:00', keepDays: 30 })).toEqual([
+      400,
+      { error: 'input' },
+    ]);
+    expect(await call('/api/servers/schedule', { at: '04:00', keepDays: 30 })).toEqual([200, {}]);
+    expect(await call('/api/servers/0123456789abcdef/history')).toEqual([
+      404,
+      { error: 'notFound' },
+    ]);
+    expect(await call('/api/servers/0123456789abcdef/history/2027-01-01')).toEqual([
+      404,
+      { error: 'notFound' },
     ]);
     const bad = (error: string) => ({ error });
     for (const address of ['', '-oProxyCommand=x', 'a b', 'root@a', 'a:99999', 'a;b'])
@@ -230,6 +247,7 @@ describe('the self-hosted service', TIMEOUT, () => {
       bad('input'),
     ]);
     expect(await call('/api/servers/0123456789abcdef/read', {})).toEqual([404, bad('notFound')]);
+    expect(await call('/api/servers/0123456789abcdef/history/2027-01-01', {})).toEqual([404, null]);
     expect(await call('/api/servers/..%2f..%2flogin/read')).toEqual([404, null]);
     // Installed only to read.
     expect(await call('/api/deploy')).toEqual([404, null]);

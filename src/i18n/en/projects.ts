@@ -26,6 +26,7 @@ export const projects = {
     none: 'No older versions yet: they come with the next changes.',
     onlyHere: 'This project is only in this browser. Move it in to keep its versions.',
     named: (name: string) => `named “${name}” then`,
+    byRead: 'Servers updated by the nightly read',
     openCopy: 'Open as a copy',
     restore: 'Restore',
     restoreConfirm: (at: string) =>

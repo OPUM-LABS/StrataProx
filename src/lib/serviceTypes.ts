@@ -16,9 +16,19 @@ export interface ServiceServer {
   outdated: boolean;
 }
 
+/** When the service reads every server at night, and how many days it keeps (v2.0 item 4). */
+export interface ReadSchedule {
+  /** Local time of the container, HH:MM. */
+  at: string;
+  keepDays: number;
+}
+export const READ_TIME_DEFAULT = '02:30';
+export const READ_KEEP_DEFAULT = 90;
+
 export interface ServiceState {
   /** The public key that may read. */
   key: string;
+  schedule: ReadSchedule;
   servers: ServiceServer[];
 }
 
@@ -50,6 +60,8 @@ export interface ProjectInfo {
   /** Goes up with every save. */
   revision: number;
   savedAt: string;
+  /** Saved by the nightly read of its servers (v2.0 item 4). */
+  byRead?: boolean;
 }
 /** A deleted project the service still keeps. */
 export interface DeletedProject extends ProjectInfo {

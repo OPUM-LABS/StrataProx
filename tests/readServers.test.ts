@@ -93,6 +93,46 @@ describe.skipIf(!SSHD)('reading servers over SSH', { timeout: 60_000 }, () => {
     expect(Array.isArray(file.checks.peers)).toBe(true);
   });
 
+  it('reads every server at night and keeps one read a day', async () => {
+    let clock = new Date(2027, 5, 1, 2, 0).getTime();
+    const taken: string[] = [];
+    const night = new Servers(data, () => {}, {
+      user: userInfo().username,
+      now: () => clock,
+      onRead: (server) => taken.push(server),
+    });
+    expect(night.state().schedule).toEqual({ at: '02:30', keepDays: 90 });
+    expect(night.tick()).toBeNull();
+    clock += 31 * 60_000;
+    const run = night.tick();
+    expect(run).not.toBeNull();
+    expect(night.tick()).toBeNull();
+    await run;
+    expect(taken).toEqual([id]);
+    // The same night again does nothing; the next one reads again.
+    expect(night.tick()).toBeNull();
+    clock += 24 * 3600_000;
+    await night.tick();
+    expect(night.days(id).map((d) => d.day)).toEqual(['2027-06-01', '2027-06-02']);
+    expect(night.days(id)[1]!.at).toBe(new Date(clock).toISOString());
+    expect(JSON.parse(night.dayRead(id, '2027-06-01').toString())).toMatchObject({
+      strataprox: 'collector',
+    });
+    expect(() => night.dayRead(id, '2027-05-31')).toThrow('notFound');
+    expect(() => night.dayRead(id, '../x')).toThrow('input');
+
+    // Fewer days kept: the older ones go.
+    expect(() => night.schedule({ at: '25:00', keepDays: 30 })).toThrow('input');
+    expect(() => night.schedule({ at: '03:00', keepDays: 3 })).toThrow('input');
+    clock += 6 * 24 * 3600_000;
+    night.schedule({ at: '03:15', keepDays: 7 });
+    expect(night.days(id).map((d) => d.day)).toEqual(['2027-06-02']);
+    expect(() => night.dayRead(id, '2027-06-01')).toThrow('notFound');
+    // Kept, and the night already read stays read.
+    const again = new Servers(data, () => {}, { now: () => clock });
+    expect(again.state().schedule).toEqual({ at: '03:15', keepDays: 7 });
+  });
+
   it('gives the key nothing but the collector', () => {
     const tryKey = (args: string[], command: string[]) =>
       spawnSync(

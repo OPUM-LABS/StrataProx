@@ -27,6 +27,7 @@ export const projects: Translation<typeof en> = {
     onlyHere:
       'Dieses Projekt ist nur in diesem Browser. Übernimm es in den Dienst, damit seine Versionen erhalten bleiben.',
     named: (name) => `damals „${name}“ benannt`,
+    byRead: 'Server vom nächtlichen Auslesen aktualisiert',
     openCopy: 'Als Kopie öffnen',
     restore: 'Wiederherstellen',
     restoreConfirm: (at) =>

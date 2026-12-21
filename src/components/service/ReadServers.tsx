@@ -12,6 +12,7 @@ import {
   startRead,
 } from '../../lib/serviceApi.ts';
 import type { ServiceServer, ServiceState } from '../../lib/serviceTypes.ts';
+import { projectStore } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
@@ -56,6 +57,8 @@ export function ReadServers({
   );
   const use = useCallback(async (s: ServiceServer) => {
     load.current([{ source: s.address, text: await newestRead(s.id) }]);
+    // From now on the service puts its nightly reads into this project.
+    projectStore.getState().setFollows(s.id);
   }, []);
   const refresh = useCallback(
     () =>

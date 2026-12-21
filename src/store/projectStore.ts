@@ -117,6 +117,8 @@ export interface ProjectState extends ProjectData {
 
   /** Replaces the whole project (used by JSON import). Input must already be validated. */
   loadProject: (project: ProjectData) => void;
+  /** The read server whose reads this project follows (v2.0 item 4); null = none. */
+  setFollows: (server: string | null) => void;
   resetProject: () => void;
   dismissRestoreError: () => void;
 }
@@ -142,6 +144,7 @@ export function pickProjectData(state: ProjectData): ProjectData {
     servers: state.servers,
     guests: state.guests,
     ...(state.change ? { change: state.change } : {}),
+    ...(state.follows ? { follows: state.follows } : {}),
   };
 }
 
@@ -495,8 +498,10 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             set({ change: undefined, checklistState: withoutChangeTicks(s.checklistState) });
             return before;
           },
-          loadProject: (project) => set({ change: undefined, ...project, restoreError: null }),
-          resetProject: () => set({ ...newProject(now()), restoreError: null }),
+          loadProject: (project) =>
+            set({ change: undefined, follows: undefined, ...project, restoreError: null }),
+          resetProject: () => set({ follows: undefined, ...newProject(now()), restoreError: null }),
+          setFollows: (server) => set({ follows: server ?? undefined }),
           dismissRestoreError: () => set({ restoreError: null }),
         };
       },

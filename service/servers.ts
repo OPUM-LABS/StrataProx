@@ -1,14 +1,19 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { dayOf, summarize, type DaySummary } from '../src/engine/readHistory.ts';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
 import {
   splitAddress,
+  READ_KEEP_DEFAULT,
+  READ_TIME_DEFAULT,
+  type ReadSchedule,
   type ServiceErrorCode,
   type ServiceServer,
   type ServiceState,
 } from '../src/lib/serviceTypes.ts';
-import { writePrivate } from './login.ts';
+import { writeBinaryPrivate, writePrivate } from './login.ts';
 import {
   fingerprintOf,
   isHostKey,
@@ -21,12 +26,22 @@ import {
 /**
  * The servers that may be read (PLAN.md v2.0 item 3): `servers.json` with their confirmed
  * host keys, and the newest read of each in `reads/`. A failed read never replaces a good one.
+ *
+ * Every night each one is read again (item 4). One read per day is kept, compressed, in
+ * `reads/<id>/<day>.json.gz`, with a summary of every kept day in `reads/<id>/days.json`.
  */
 
 interface Stored extends Omit<ServiceServer, 'fingerprint' | 'reading' | 'outdated'> {
   hostKey: string;
   /** SHA-256 of the collector that made the newest read. */
   collector: string;
+  /** The addresses its latest read pinged, so the nightly read pings them too. */
+  peers?: string[];
+}
+
+interface Settings extends ReadSchedule {
+  /** The day of the last nightly run. */
+  lastNight: string;
 }
 
 const MAX_SERVERS = 100;
@@ -67,13 +82,22 @@ export class Servers {
   private readonly user: string;
   private readonly running = new Map<string, AbortController>();
   private list: Stored[];
+  private settings: Settings;
+  /** Called with every good read, so the projects that follow the server take it. */
+  private readonly onRead: (id: string, text: string) => void;
+  private nightly: Promise<void> | null = null;
 
   /** `user` is another one than root only in the tests. */
   constructor(
     dataDir: string,
     log: (line: string) => void,
-    { now = Date.now, user = 'root' }: { now?: () => number; user?: string } = {},
+    {
+      now = Date.now,
+      user = 'root',
+      onRead = () => undefined,
+    }: { now?: () => number; user?: string; onRead?: (id: string, text: string) => void } = {},
   ) {
+    this.onRead = onRead;
     this.dataDir = dataDir;
     this.log = log;
     this.now = now;
@@ -84,6 +108,110 @@ export class Servers {
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
       this.list = [];
+    }
+    let stored: Partial<Settings> = {};
+    try {
+      stored = JSON.parse(readFileSync(this.settingsFile, 'utf8')) as Partial<Settings>;
+    } catch {
+      // Not set yet.
+    }
+    const at = stored.at ?? READ_TIME_DEFAULT;
+    // A night whose time has passed before the service first ran is not made up.
+    const start = new Date(this.now());
+    if (!this.due(start, at)) start.setDate(start.getDate() - 1);
+    this.settings = { at, keepDays: READ_KEEP_DEFAULT, lastNight: dayOf(start), ...stored };
+  }
+
+  /** Whether the time of the nightly read has come on the day of `now`. */
+  private due(now: Date, at: string) {
+    const [h, m] = at.split(':').map(Number) as [number, number];
+    return now.getHours() * 60 + now.getMinutes() >= h * 60 + m;
+  }
+
+  private get settingsFile() {
+    return join(this.dataDir, 'reads.json');
+  }
+
+  /** When the servers are read every night, and how many days are kept. */
+  schedule(next: ReadSchedule) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(next.at)) throw new ServiceError('input');
+    if (!Number.isInteger(next.keepDays) || next.keepDays < 7 || next.keepDays > 730)
+      throw new ServiceError('input');
+    this.settings = { ...this.settings, at: next.at, keepDays: next.keepDays };
+    writePrivate(this.settingsFile, JSON.stringify(this.settings));
+    for (const s of this.list) this.prune(s.id);
+  }
+
+  /**
+   * Called every minute: once the time of the nightly read has come, reads every server, one
+   * after the other. A day missed while the service was off is not made up.
+   */
+  tick(): Promise<void> | null {
+    if (this.nightly) return null;
+    const now = new Date(this.now());
+    const today = dayOf(now);
+    if (this.settings.lastNight >= today || !this.due(now, this.settings.at)) return null;
+    this.settings.lastNight = today;
+    writePrivate(this.settingsFile, JSON.stringify(this.settings));
+    this.nightly = (async () => {
+      this.log(`Nightly read of ${this.list.length} servers`);
+      for (const s of [...this.list]) {
+        if (!this.list.includes(s) || this.running.has(s.id)) continue;
+        await this.read(s.id, s.peers ?? []).catch(() => undefined);
+      }
+    })().finally(() => {
+      this.nightly = null;
+    });
+    return this.nightly;
+  }
+
+  private dayDir = (id: string) => join(this.dataDir, 'reads', id);
+
+  /** Keeps a good read as the one of its day, and its summary. */
+  private keepDay(id: string, text: string, at: Date) {
+    const dir = this.dayDir(id);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const summary = summarize(text, at);
+    writeBinaryPrivate(join(dir, `${summary.day}.json.gz`), gzipSync(text));
+    const days = this.days(id).filter((d) => d.day !== summary.day);
+    days.push(summary);
+    days.sort((a, b) => a.day.localeCompare(b.day));
+    writePrivate(join(dir, 'days.json'), JSON.stringify(days));
+    this.prune(id);
+  }
+
+  /** Forgets the days past the kept ones. */
+  private prune(id: string) {
+    const dir = this.dayDir(id);
+    if (!existsSync(dir)) return;
+    const from = new Date(this.now());
+    from.setDate(from.getDate() - this.settings.keepDays + 1);
+    const first = dayOf(from);
+    for (const n of readdirSync(dir))
+      if (/^\d{4}-\d{2}-\d{2}\.json\.gz$/.test(n) && n < first) rmSync(join(dir, n));
+    const days = this.days(id);
+    const kept = days.filter((d) => d.day >= first);
+    if (kept.length !== days.length) writePrivate(join(dir, 'days.json'), JSON.stringify(kept));
+  }
+
+  /** The summary of every kept day, oldest first. */
+  days(id: string): DaySummary[] {
+    this.get(id);
+    try {
+      return JSON.parse(readFileSync(join(this.dayDir(id), 'days.json'), 'utf8')) as DaySummary[];
+    } catch {
+      return [];
+    }
+  }
+
+  /** The kept read of a day, as the collector printed it. */
+  dayRead(id: string, day: string): Buffer {
+    this.get(id);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new ServiceError('input');
+    try {
+      return gunzipSync(readFileSync(join(this.dayDir(id), `${day}.json.gz`)));
+    } catch {
+      throw new ServiceError('notFound');
     }
   }
 
@@ -102,10 +230,11 @@ export class Servers {
   state(): ServiceState {
     return {
       key: readKey(this.dataDir),
-      servers: this.list.map(({ hostKey, collector, ...s }) => ({
-        ...s,
+      schedule: { at: this.settings.at, keepDays: this.settings.keepDays },
+      servers: this.list.map(({ id, address, last, error, hostKey, collector }) => ({
+        ...{ id, address, last, error },
         fingerprint: fingerprintOf(hostKey),
-        reading: this.running.has(s.id),
+        reading: this.running.has(id),
         outdated: collector !== '' && collector !== CURRENT,
       })),
     };
@@ -140,6 +269,7 @@ export class Servers {
     this.list = this.list.filter((s) => s.id !== id);
     this.save();
     rmSync(this.path(id), { force: true });
+    rmSync(this.dayDir(id), { recursive: true, force: true });
     this.log(`Server removed: ${address}`);
   }
 
@@ -190,6 +320,7 @@ export class Servers {
     if (this.running.has(id)) throw new ServiceError('busy');
     const stop = new AbortController();
     this.running.set(id, stop);
+    server.peers = peers;
     const { host, port } = splitAddress(server.address)!;
     readKey(this.dataDir);
     return readServer(
@@ -205,6 +336,12 @@ export class Servers {
         const found = 'text' in r ? describe(r.text) : null;
         if ('text' in r && found) {
           writePrivate(this.path(id), r.text);
+          this.keepDay(id, r.text, new Date(this.now()));
+          try {
+            this.onRead(id, r.text);
+          } catch (e) {
+            this.log(`Read ${server.address}: not put into its projects: ${String(e)}`);
+          }
           server.last = { at, ...found };
           server.error = null;
           server.collector = r.collector;

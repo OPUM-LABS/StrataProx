@@ -1,4 +1,11 @@
-import type { Deployment, DeployStep, ServiceErrorCode, ServiceState } from './serviceTypes.ts';
+import type { DaySummary } from '../engine/readHistory.ts';
+import type {
+  Deployment,
+  DeployStep,
+  ReadSchedule,
+  ServiceErrorCode,
+  ServiceState,
+} from './serviceTypes.ts';
 
 /** Requests to the self-hosted service, which is where the page comes from (v2.0 item 3). */
 
@@ -36,6 +43,13 @@ export const addServer = (address: string, hostKey: string) => ask('servers', { 
 export const removeServer = (id: string) => ask(`servers/${id}/remove`, {});
 export const startRead = (id: string, peers: string[]) => ask(`servers/${id}/read`, { peers });
 export const newestRead = async (id: string) => (await ask(`servers/${id}/read`)).text();
+/** The summary of every kept day of a server, oldest first (v2.0 item 4). */
+export const readDays = async (id: string) =>
+  ((await (await ask(`servers/${id}/history`)).json()) as { days: DaySummary[] }).days;
+/** The kept read of a day, as the collector printed it. */
+export const dayRead = async (id: string, day: string) =>
+  (await ask(`servers/${id}/history/${day}`)).text();
+export const setReadSchedule = (schedule: ReadSchedule) => ask('servers/schedule', schedule);
 
 export const deployment = async () =>
   ((await (await ask('deploy')).json()) as { deployment: Deployment | null }).deployment;

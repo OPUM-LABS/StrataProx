@@ -151,12 +151,19 @@ export async function api(
     // A container installed only to read has none of this.
     if (deploy && !deployments) return null;
     const project = /^\/api\/projects(?:\/(.*))?$/.exec(path);
-    const [, id, action] = /^\/api\/servers\/([0-9a-f]{16})\/(read|remove)$/.exec(path) ?? [];
+    const [, id, action, day] =
+      /^\/api\/servers\/([0-9a-f]{16})\/(read|remove|history)(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(
+        path,
+      ) ?? [];
     if (body === null) {
       if (deploy) return await deployApi(deployments!, deploy[1] ?? '', query, null);
       if (project) return projectApi(projects, project[1] ?? '', null);
       if (path === '/api/servers') return json(200, servers.state());
-      if (id && action === 'read') return { status: 200, body: servers.newest(id) };
+      if (id && action === 'read' && !day) return { status: 200, body: servers.newest(id) };
+      if (id && action === 'history')
+        return day
+          ? { status: 200, body: servers.dayRead(id, day) }
+          : json(200, { days: servers.days(id) });
       return null;
     }
     const given = ((): Given => {
@@ -179,6 +186,11 @@ export async function api(
       );
     if (path === '/api/servers')
       return json(200, { id: servers.add(text('address'), text('hostKey')) });
+    if (path === '/api/servers/schedule') {
+      servers.schedule({ at: text('at'), keepDays: Number(given.keepDays) });
+      return json(200, {});
+    }
+    if (day) return null;
     if (id && action === 'read') {
       const peers = Array.isArray(given.peers) ? given.peers.map(String) : [];
       void servers.read(id, peers);

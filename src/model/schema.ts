@@ -1268,6 +1268,14 @@ export const ProjectDataSchema = z.preprocess(
     guests: GuestsSchema.default(() => []),
     /** An open change to the running cluster (v1.8; absent = none). */
     change: ChangeSchema.optional(),
+    /**
+     * The server of the self-hosted service whose reads this project follows (v2.0 item 4):
+     * every night its facts are updated from there. Absent = none.
+     */
+    follows: z
+      .string()
+      .regex(/^[0-9a-f]{16}$/)
+      .optional(),
   }),
 );
 export type ProjectData = z.infer<typeof ProjectDataSchema>;

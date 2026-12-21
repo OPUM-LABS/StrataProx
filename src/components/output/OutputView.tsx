@@ -8,9 +8,10 @@ import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
-import { canDeploy } from '../../lib/service.ts';
+import { canDeploy, hasService } from '../../lib/service.ts';
 import { setDeployMode, useDeployMode } from '../../lib/deployMode.ts';
 import { DeployView } from '../service/DeployView.tsx';
+import { HistoryPanel } from '../service/HistoryPanel.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { useProject } from '../../store/projectStore.ts';
 import { InventoryButton } from '../wizard/InventoryDialog.tsx';
@@ -218,7 +219,12 @@ export function OutputView({ tab, onTabChange, onPlanChange }: OutputViewProps) 
           <PlanSteps steps={plan.verify} />
         </>
       )}
-      {tab === 'operate' && <PlanSteps steps={plan.operate} />}
+      {tab === 'operate' && (
+        <>
+          {hasService && <HistoryPanel />}
+          <PlanSteps steps={plan.operate} />
+        </>
+      )}
       {tab === 'export' && <ExportPanel />}
 
       {next && (

@@ -10,7 +10,8 @@ import {
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import type { DeletedProject, ProjectInfo, StoredProject } from '../src/lib/serviceTypes.ts';
-import { parseProjectFile } from '../src/model/projectFile.ts';
+import { applyRead } from '../src/engine/readHistory.ts';
+import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
 import { writePrivate } from './login.ts';
 import { ServiceError } from './servers.ts';
 
@@ -37,6 +38,8 @@ interface Saved {
   revision: number;
   savedAt: string;
   text: string;
+  /** Saved by the nightly read, not by someone. */
+  byRead?: true;
 }
 
 export class Projects {
@@ -104,6 +107,7 @@ export class Projects {
     id: string,
     base: number | null,
     text: string,
+    byRead = false,
   ): { revision: number } | { conflict: StoredProject } {
     if (!ID.test(id)) throw new ServiceError('input');
     const parsed = parseProjectFile(text);
@@ -115,13 +119,42 @@ export class Projects {
       throw new ServiceError('notFound');
     }
     if (now && sameProject(now.text, text)) return { revision: now.revision };
-    if (now) this.keep(id, now);
-    const saved: Saved = { revision: (now?.revision ?? 0) + 1, savedAt: stamp(), text };
+    // One night's read replaces the one before, so the reads push no one's work out of the
+    // kept revisions.
+    if (now && !(byRead && now.byRead)) this.keep(id, now);
+    const saved: Saved = {
+      revision: (now?.revision ?? 0) + 1,
+      savedAt: stamp(),
+      text,
+      ...(byRead && { byRead: true as const }),
+    };
     writePrivate(this.file(id), JSON.stringify(saved));
     this.index.set(id, infoOf(id, saved));
     this.changes++;
     if (!now) this.log(`Project added: ${parsed.project.config.meta.name}`);
     return { revision: saved.revision };
+  }
+
+  /**
+   * A good read of a server: every project that follows it takes the facts of its servers, as
+   * a new revision, so it can be undone. The plan itself stays as it is.
+   */
+  takeRead(server: string, text: string): string[] {
+    const updated: string[] = [];
+    for (const id of this.index.keys()) {
+      const now = this.read(id);
+      if (!now || !now.text.includes(server)) continue;
+      const parsed = parseProjectFile(now.text);
+      if (!parsed.ok || parsed.project.follows !== server) continue;
+      const next = applyRead(parsed.project, text);
+      if (!next) continue;
+      const r = this.save(id, now.revision, serializeProject(next), true);
+      if ('revision' in r) {
+        updated.push(id);
+        this.log(`Project updated from the read: ${parsed.project.config.meta.name}`);
+      }
+    }
+    return updated;
   }
 
   /** Moves a project aside, with its revisions. `base` as for a save. */
@@ -262,7 +295,13 @@ function infoOf(id: string, saved: Saved): ProjectInfo {
   } catch {
     // Checked when it was saved.
   }
-  return { id, name, revision: saved.revision, savedAt: saved.savedAt };
+  return {
+    id,
+    name,
+    revision: saved.revision,
+    savedAt: saved.savedAt,
+    ...(saved.byRead && { byRead: true }),
+  };
 }
 
 /** A time that sorts as text and stays unique within one service. */

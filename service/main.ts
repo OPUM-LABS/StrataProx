@@ -27,8 +27,12 @@ const log = (line: string) => console.log(line);
 
 function serve() {
   const login = new Login(dataDir);
-  const servers = new Servers(dataDir, log);
   const projects = new Projects(dataDir, log);
+  const servers = new Servers(dataDir, log, {
+    onRead: (id, text) => void projects.takeRead(id, text),
+  });
+  // The nightly read (v2.0 item 4): checked every minute.
+  setInterval(() => void servers.tick(), 60_000).unref();
   const deployments = mode === 'deploy' ? new Deployments(dataDir, log, { projects }) : null;
   const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'), mode);
   let cert = certificate(dataDir, names);

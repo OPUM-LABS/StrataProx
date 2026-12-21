@@ -68,6 +68,10 @@ service cannot be reached wait there and are sent later.
 - The data folder holds each project in `projects/`, its last 20 versions in `projects/history/`
   and deleted projects in `projects/deleted/` (the last 50). Back up the data folder to back up the
   projects. A deployment makes its scripts from the project kept here.
+- Every connected server is read once a night (02:30 in the time of the container; set the time and
+  how many days are kept on the History panel in the Operate stage). One read a day is kept in
+  `reads/<server>/`. A project that follows a server takes the facts of its servers from each
+  night's read, as a new version that can be undone; the plan itself stays as it is.
 - “Versions and deleted projects…” in the project menu restores an older version (as a new one, so
   it can be undone), opens one as a copy, or brings a deleted project back.
 - A browser that meets a service with other data (replaced, or another container at the same
