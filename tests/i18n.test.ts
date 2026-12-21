@@ -1,4 +1,4 @@
-import { preferredLocale } from '../src/i18n/locale.ts';
+import { dateLocale, preferredLocale } from '../src/i18n/locale.ts';
 import { describe, expect, it } from 'vitest';
 import { generateChecklist } from '../src/engine/checklistGenerator.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
@@ -191,5 +191,27 @@ describe('language of a first visit', () => {
     expect(preferredLocale(['fr-CH', 'de-CH', 'en'])).toBe('de');
     expect(preferredLocale(['fr-FR'])).toBe('en');
     expect(preferredLocale([])).toBe('en');
+  });
+});
+
+describe('dates and times', () => {
+  const at = new Date('2026-12-21T15:36:00');
+  const write = (locale: 'en' | 'de', languages: string[]) =>
+    new Intl.DateTimeFormat(dateLocale(locale, languages), {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(at);
+
+  it('are written as the browser writes them, in the language of the app', () => {
+    expect(dateLocale('en', ['en-GB', 'de-CH'])).toBe('en-GB');
+    expect(dateLocale('en', ['de-CH', 'en-US'])).toBe('en-US');
+    expect(dateLocale('en', ['de-CH'])).toBe('en-CH');
+    expect(dateLocale('de', ['de-CH'])).toBe('de-CH');
+    expect(dateLocale('de', ['en-US'])).toBe('de-US');
+    expect(dateLocale('en', [])).toBe('en');
+    expect(dateLocale('en', ['fr'])).toBe('en');
+    // English in a Swiss browser: day first and 24 hours, no AM/PM.
+    expect(write('en', ['de-CH'])).not.toMatch(/PM/);
+    expect(write('en', ['en-US'])).toMatch(/PM/);
   });
 });

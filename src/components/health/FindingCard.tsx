@@ -1,6 +1,6 @@
 import { ArrowRight, BookOpen, ShieldAlert, Undo2, Wrench } from 'lucide-react';
 import type { Finding } from '../../engine/rulesEngine.ts';
-import { useLocale, useT } from '../../i18n/index.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -19,7 +19,7 @@ const action =
 
 export function FindingCard({ finding: f, onAccept, onRevoke }: FindingCardProps) {
   const t = useT();
-  const locale = useLocale();
+  const dates = useDateLocale();
   const mode = useProject((s) => s.config.meta.mode);
   const accepted = f.status === 'accepted';
   const label = accepted ? t.health.acceptedRisk : t.common.labels.severity[f.severity];
@@ -41,7 +41,7 @@ export function FindingCard({ finding: f, onAccept, onRevoke }: FindingCardProps
 
           {f.readAt && (
             <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
-              {t.health.card.readAt(new Date(f.readAt).toLocaleDateString(locale))}
+              {t.health.card.readAt(new Date(f.readAt).toLocaleDateString(dates))}
             </p>
           )}
 
@@ -50,7 +50,7 @@ export function FindingCard({ finding: f, onAccept, onRevoke }: FindingCardProps
               “{f.acceptance.reason}”
               <span className="mt-0.5 block text-[11px] text-slate-600 dark:text-slate-400 not-italic">
                 {t.health.card.acceptedOn(
-                  new Date(f.acceptance.acceptedAt).toLocaleDateString(locale),
+                  new Date(f.acceptance.acceptedAt).toLocaleDateString(dates),
                   f.severity,
                 )}
               </span>

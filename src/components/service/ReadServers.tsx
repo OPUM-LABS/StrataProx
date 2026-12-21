@@ -1,7 +1,7 @@
 import { Download, Plug, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { READER_FILENAME, readerScript } from '../../engine/readerScript.ts';
-import { useLocale, useT } from '../../i18n/index.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
 import {
   addServer,
   newestRead,
@@ -142,8 +142,8 @@ function ServerRow({
   onRemove: () => void;
 }) {
   const t = useT().service.reading;
-  const locale = useLocale();
-  const time = (at: string) => new Date(at).toLocaleString(locale);
+  const dates = useDateLocale();
+  const time = (at: string) => new Date(at).toLocaleString(dates);
   return (
     <div className="flex flex-col gap-2 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

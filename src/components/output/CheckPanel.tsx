@@ -4,7 +4,7 @@ import { isDone } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { checkCommand, checkPeers, verifyServers } from '../../engine/verifyServers.ts';
-import { useLocale, useT } from '../../i18n/index.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -20,6 +20,7 @@ export function CheckPanel() {
   const t = useT();
   const c = t.output.check;
   const locale = useLocale();
+  const dates = useDateLocale();
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const state = useProject((s) => s.checklistState);
@@ -70,7 +71,7 @@ export function CheckPanel() {
                 <span className="font-mono">{s.node.hostname}</span>
                 <span className="ml-2 text-xs font-normal text-slate-600 dark:text-slate-400">
                   {s.collectedAt
-                    ? c.readAt(new Date(s.collectedAt).toLocaleString(locale))
+                    ? c.readAt(new Date(s.collectedAt).toLocaleString(dates))
                     : c.notRead}
                 </span>
               </h3>

@@ -16,7 +16,7 @@ import { BomCard } from './BomCard.tsx';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { goToField } from '../../lib/focusField.ts';
-import { useLocale, useT } from '../../i18n/index.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { ScoreRing } from '../health/ScoreRing.tsx';
 import { SEVERITY_STYLE } from '../health/severity.ts';
@@ -41,6 +41,7 @@ interface SummaryProps {
 /** Architecture summary (PLAN.md §9). */
 export function Summary({ progress: given, onResetProgress }: SummaryProps = {}) {
   const locale = useLocale();
+  const dates = useDateLocale();
   const config = useProject((s) => s.config);
   const checklistState = useProject((s) => s.checklistState);
   const evaluation = useEvaluation();
@@ -161,7 +162,7 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
                 <p className="text-xs text-slate-600 dark:text-slate-400">
                   {f.acceptance &&
                     t.output.summary.acceptedAt(
-                      new Date(f.acceptance.acceptedAt).toLocaleString(locale),
+                      new Date(f.acceptance.acceptedAt).toLocaleString(dates),
                     )}
                 </p>
               </li>

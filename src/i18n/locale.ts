@@ -52,6 +52,35 @@ export function useLocale(): Locale {
   return useSyncExternalStore(subscribe, () => current);
 }
 
+/**
+ * How dates and times are written: in the app's language, as the browser writes them. A
+ * browser language of the same language wins (en-GB, de-CH); else the app's language with the
+ * browser's region (English in a Swiss browser: en-CH, so day first and 24 hours).
+ */
+export function dateLocale(locale: Locale, languages: readonly string[]): string {
+  const valid = (tag: string) => {
+    try {
+      return Intl.DateTimeFormat.supportedLocalesOf(tag).length > 0;
+    } catch {
+      return false;
+    }
+  };
+  const same = languages.find((l) => l.toLowerCase().split('-')[0] === locale && valid(l));
+  if (same) return same;
+  const region = languages
+    .map((l) => /^[a-z]{2,3}-([a-z]{2})\b/i.exec(l)?.[1])
+    .find((r) => r !== undefined);
+  return region && valid(`${locale}-${region.toUpperCase()}`)
+    ? `${locale}-${region.toUpperCase()}`
+    : locale;
+}
+
+/** For dates and times shown in the app: the language as `dateLocale` says. */
+export function useDateLocale(): string {
+  const locale = useLocale();
+  return dateLocale(locale, typeof navigator === 'undefined' ? [] : navigator.languages);
+}
+
 /** The messages of the active language: `const t = useT(); t.wizard.title`. */
 export function useT(): Messages {
   return MESSAGES[useLocale()];

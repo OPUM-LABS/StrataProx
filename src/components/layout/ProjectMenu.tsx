@@ -11,7 +11,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { useLocale, useT } from '../../i18n/index.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { hasService } from '../../lib/service.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -52,11 +52,11 @@ export function ProjectMenu({
   const t = useT();
   const p = t.projects;
   const bar = t.app.topBar;
-  const locale = useLocale();
+  const dates = useDateLocale();
   const panelId = useId();
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const date = new Intl.DateTimeFormat(dates, { dateStyle: 'medium', timeStyle: 'short' });
 
   const close = (focus = true) => {
     setOpen(false);

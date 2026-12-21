@@ -2,7 +2,7 @@ import { COLLECTOR_FILENAME } from '../../engine/collectorScript.ts';
 import { adoptGuest, unknownGuests } from '../../engine/guestCompare.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { checkCommand } from '../../engine/verifyServers.ts';
-import { useLocale, useT } from '../../i18n/index.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { useServerReads } from '../output/useServerReads.ts';
@@ -17,7 +17,7 @@ export function GuestServerCheck() {
   const t = useT();
   const c = t.guests.check;
   const l = t.guests.list;
-  const locale = useLocale();
+  const dates = useDateLocale();
   const config = useProject((s) => s.config);
   const guests = useProject((s) => s.guests);
   const saveGuest = useProject((s) => s.saveGuest);
@@ -33,7 +33,7 @@ export function GuestServerCheck() {
       {live && (
         <div className="flex flex-col gap-2">
           <p className="text-xs text-slate-600 dark:text-slate-400">
-            {c.readAt(new Date(live.readAt).toLocaleString(locale))}
+            {c.readAt(new Date(live.readAt).toLocaleString(dates))}
             {!live.complete && ` · ${c.partial}`}
           </p>
           {unknown.length === 0 ? (

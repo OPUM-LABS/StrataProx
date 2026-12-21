@@ -5,7 +5,7 @@ import { DEPLOY_FILENAME, deployableWitness, deployScript } from '../../engine/d
 import { deployableBackup } from '../../engine/pbsScript.ts';
 import { allNodes, roleIp } from '../../engine/networkRenderer.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
-import { useLocale, useT } from '../../i18n/index.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import {
   answerQuestion,
   closeDeployment,
@@ -915,7 +915,7 @@ function Question({
 /** The result of a run and its output, which grows while it runs. */
 function Run({ run }: { run: DeployRun }) {
   const t = useT().service.deploy;
-  const locale = useLocale();
+  const dates = useDateLocale();
   const [text, setText] = useState('');
   const box = useRef<HTMLElement | null>(null);
   const ended = run.end !== null;
@@ -983,7 +983,7 @@ function Run({ run }: { run: DeployRun }) {
         </span>
         {why && `: ${why}`}
         <span className="block text-xs text-slate-600 dark:text-slate-400">
-          {t.runAt(applied ?? t.steps[run.step], new Date(run.at).toLocaleString(locale))}
+          {t.runAt(applied ?? t.steps[run.step], new Date(run.at).toLocaleString(dates))}
         </span>
       </p>
       {run.step !== 'read' && (text !== '' || !ended) && (

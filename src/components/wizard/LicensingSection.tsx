@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react';
-import { useLocale, useT } from '../../i18n/index.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import {
   formatEuro,
   licensing,
@@ -29,6 +29,7 @@ export function LicensingSection() {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updateBackup);
   const locale = useLocale();
+  const dates = useDateLocale();
   const t = useT();
   const l = t.wizard.licensing;
   const lic = licensing(config);
@@ -131,7 +132,7 @@ export function LicensingSection() {
         <div className="flex flex-col gap-1.5 px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
           <p>
             {l.asOf(
-              new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+              new Intl.DateTimeFormat(dates, { dateStyle: 'medium', timeZone: 'UTC' }).format(
                 new Date(PRICES_AS_OF),
               ),
             )}{' '}
