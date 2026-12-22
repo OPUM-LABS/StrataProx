@@ -1,0 +1,160 @@
+import { ipToInt, parseCidr } from '../lib/ipv4.ts';
+import { hostName, numberedName, patternName } from './naming.ts';
+import type { ProjectConfig } from './schema.ts';
+
+/**
+ * The order of the servers. A plan counts them from 1, and what belongs to one of them hangs on
+ * its number: its name, addresses, ports, disks and room. To take any server out of a cluster,
+ * it is first moved to the end; the cluster described stays exactly the same. Pure.
+ */
+
+const countOf = (c: ProjectConfig) =>
+  c.cluster.deployment === 'cluster' ? c.cluster.nodeCount : 1;
+
+/** Host part of server `node`'s addresses: its own, else counted from the first one. */
+export const hostIdOf = (config: ProjectConfig, node: number): number =>
+  config.network.addressing.hostIds?.[String(node)] ??
+  config.network.addressing.firstHostId + node - 1;
+
+/** For every place from 1 on, the number the server there had; `node` goes last. */
+export const movedLast = (count: number, node: number): number[] => [
+  ...Array.from({ length: count }, (_, i) => i + 1).filter((n) => n !== node),
+  node,
+];
+/** The order that undoes another one. */
+export const inverse = (order: readonly number[]): number[] =>
+  order.map((_, i) => order.indexOf(i + 1) + 1);
+
+/** The order of a change's servers with the leaving one back in its place. */
+export const orderBefore = (count: number, moved: number | undefined): number[] =>
+  moved ? inverse(movedLast(count, moved)) : Array.from({ length: count }, (_, i) => i + 1);
+
+/** A record by server number, in the new order; numbers beyond the servers stay. */
+export function renumberRecord<T>(
+  record: Readonly<Record<string, T>>,
+  order: readonly number[],
+): Record<string, T> {
+  const out: Record<string, T> = {};
+  const keys = Object.keys(record).map((k) => {
+    const at = order.indexOf(Number(k));
+    return [at < 0 ? Number(k) : at + 1, k] as const;
+  });
+  for (const [to, from] of keys.sort((a, b) => a[0] - b[0])) out[String(to)] = record[from]!;
+  return out;
+}
+
+/** Ticks and results of one server end with `@` and its number. */
+export function renumberKeys<T>(
+  record: Readonly<Record<string, T>>,
+  order: readonly number[],
+): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(record).map(([key, value]) => {
+      const m = /^(.*)@(\d+)$/.exec(key);
+      const at = m ? order.indexOf(Number(m[2])) : -1;
+      return [at < 0 ? key : `${m![1]}@${at + 1}`, value];
+    }),
+  );
+}
+
+/** The same servers in another order: each keeps its name, addresses and everything else. */
+export function renumberServers(config: ProjectConfig, order: readonly number[]): ProjectConfig {
+  if (order.every((n, i) => n === i + 1)) return config;
+  const next = structuredClone(config);
+  const { network, storage, cluster, rooms } = next;
+  const turn = <T>(r: Record<string, T> | undefined) => r && renumberRecord(r, order);
+
+  if (rooms.servers.length > 0)
+    rooms.servers = [
+      ...order.map((n) => config.rooms.servers[n - 1] ?? 'a'),
+      ...config.rooms.servers.slice(order.length),
+    ];
+  if (cluster.compute.nodes) cluster.compute.nodes = turn(cluster.compute.nodes)!;
+  if (storage.ceph.nodes) storage.ceph.nodes = turn(storage.ceph.nodes)!;
+  for (const e of storage.extra)
+    if (e.nodes) e.nodes = e.nodes.map((n) => order.indexOf(n) + 1 || n).sort((a, b) => a - b);
+  if (network.nodePorts) network.nodePorts = turn(network.nodePorts)!;
+  if (network.nodeNicNames) network.nodeNicNames = turn(network.nodeNicNames)!;
+  const { addressing, naming } = network;
+  if (addressing.own) addressing.own = turn(addressing.own)!;
+
+  // What followed from the number is written down, where the new number would give another one.
+  const count = order.length;
+  const beyond = <T>(r: Record<string, T> | undefined) =>
+    Object.fromEntries(Object.entries(r ?? {}).filter(([k]) => Number(k) > count));
+  naming.own = beyond(config.network.naming.own);
+  const hostIds: Record<string, number> = beyond(config.network.addressing.hostIds);
+  order.forEach((old, i) => {
+    const key = String(i + 1);
+    const name = hostName(config, old);
+    if (patternName(next, i + 1) !== name) naming.own[key] = name;
+    const id = hostIdOf(config, old);
+    if (addressing.firstHostId + i !== id) hostIds[key] = id;
+  });
+  if (Object.keys(hostIds).length > 0) addressing.hostIds = hostIds;
+  else delete addressing.hostIds;
+  return next;
+}
+
+/** Forgets what belongs to servers the cluster no longer has. */
+export function withoutGoneServers(config: ProjectConfig): ProjectConfig {
+  const count = countOf(config);
+  const next = structuredClone(config);
+  const keep = <T>(r: Record<string, T>) =>
+    Object.fromEntries(Object.entries(r).filter(([k]) => Number(k) <= count));
+  const { network, storage, cluster, rooms } = next;
+  rooms.servers = rooms.servers.slice(0, count);
+  if (cluster.compute.nodes) cluster.compute.nodes = keep(cluster.compute.nodes);
+  if (storage.ceph.nodes) storage.ceph.nodes = keep(storage.ceph.nodes);
+  if (network.nodePorts) network.nodePorts = keep(network.nodePorts);
+  if (network.nodeNicNames) network.nodeNicNames = keep(network.nodeNicNames);
+  network.naming.own = keep(network.naming.own);
+  const { addressing } = network;
+  if (addressing.own) addressing.own = keep(addressing.own);
+  if (addressing.hostIds) {
+    addressing.hostIds = keep(addressing.hostIds);
+    if (Object.keys(addressing.hostIds).length === 0) delete addressing.hostIds;
+  }
+  return next;
+}
+
+/** Records by server number or `…@number` without the servers that are gone. */
+export const withoutGoneKeys = <T>(record: Readonly<Record<string, T>>, count: number) =>
+  Object.fromEntries(
+    Object.entries(record).filter(([k]) => {
+      const n = Number(/^(\d+)$|@(\d+)$/.exec(k)?.slice(1).find(Boolean) ?? 0);
+      return n <= count;
+    }),
+  );
+
+/**
+ * New servers behind number `from` with a name and addresses no other server has: after a
+ * server in the middle has left, the next number of the pattern may still be in use.
+ */
+export function withFreeServers(config: ProjectConfig, from: number): ProjectConfig {
+  const count = countOf(config);
+  let next = config;
+  for (let node = from + 1; node <= count; node++) {
+    const others = Array.from({ length: count }, (_, i) => i + 1).filter((n) => n < node);
+    const names = new Set(others.map((n) => hostName(next, n)));
+    const { own, vlans } = next.network.addressing;
+    const subnet = vlans.management?.subnet;
+    const ids = new Set(
+      others.map((n) => {
+        const ip = own?.[String(n)]?.management;
+        return ip && subnet ? ipToInt(ip) - parseCidr(subnet).network : hostIdOf(next, n);
+      }),
+    );
+    if (!names.has(hostName(next, node)) && !ids.has(hostIdOf(next, node))) continue;
+    const { firstHostId } = next.network.addressing;
+    let n = node;
+    while (names.has(numberedName(next, node, n)) || ids.has(firstHostId + n - 1)) n++;
+    next = structuredClone(next);
+    next.network.naming.own[String(node)] = numberedName(next, node, n);
+    next.network.addressing.hostIds = {
+      ...next.network.addressing.hostIds,
+      [String(node)]: firstHostId + n - 1,
+    };
+  }
+  return next;
+}

@@ -517,6 +517,11 @@ export const NetworkSchema = z.object({
      * subnet of its traffic is ignored. Added in v1.35, for imported clusters.
      */
     own: z.record(NodeKeySchema, z.partialRecord(TrafficRoleSchema, z.ipv4())).optional(),
+    /**
+     * Host parts that do not count up from `firstHostId`, by node number: after a server in the
+     * middle has left, the others keep theirs (model/serverOrder.ts).
+     */
+    hostIds: z.record(NodeKeySchema, z.number().int().min(1).max(254)).optional(),
     vlans: z.record(TrafficRoleSchema, VlanSchema),
   }),
 });
@@ -1091,6 +1096,7 @@ export const REPORT_CHAPTERS = [
   'qdevice',
   'setup',
   'operate',
+  'history',
   'handover',
   'files',
   'emFirst',
@@ -1210,10 +1216,42 @@ export const ChangeSchema = z.object({
   startedAt: isoDate,
   before: ProjectConfigSchema,
   repair: RepairSchema.optional(),
+  /**
+   * The number a leaving server had: it was moved to the end of the servers, here and in the
+   * target. Cancelling puts it back in its place.
+   */
+  moved: z.int().min(1).max(MAX_NODES).optional(),
   /** Minutes until the network safety net puts the old file back (v1.9; default 5). */
   safetyMinutes: z.int().min(1).max(60).optional(),
 });
 export type Change = z.infer<typeof ChangeSchema>;
+
+export const CHANGE_AREAS = [
+  'hardware',
+  'disks',
+  'network',
+  'storage',
+  'qdevice',
+  'rooms',
+  'settings',
+] as const;
+/** A finished change: what it was, kept for the history and the documents. */
+export const ChangeLogSchema = z.object({
+  name: z.string().max(80),
+  startedAt: isoDate,
+  finishedAt: isoDate,
+  added: z.array(z.string().max(64)).max(MAX_NODES),
+  removed: z.array(z.string().max(64)).max(MAX_NODES),
+  replaced: z.object({ kind: RepairSchema.shape.kind, host: z.string().max(64) }).optional(),
+  version: z.object({ from: z.number(), to: z.number() }).optional(),
+  areas: z.array(z.enum(CHANGE_AREAS)).max(CHANGE_AREAS.length),
+  /** Steps that were not ticked when it was finished. */
+  open: z.int().min(0),
+  /** What the user writes about it. */
+  note: z.string().max(2000).default(''),
+});
+export type ChangeLog = z.infer<typeof ChangeLogSchema>;
+export const MAX_HISTORY = 500;
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -1303,6 +1341,13 @@ export const ProjectDataSchema = z.preprocess(
     guests: GuestsSchema.default(() => []),
     /** An open change to the running cluster (v1.8; absent = none). */
     change: ChangeSchema.optional(),
+    /**
+     * A running cluster whose design was edited without a change: the design before the first
+     * edit. Absent = not edited, or the edits are how it runs already.
+     */
+    asRuns: ProjectConfigSchema.optional(),
+    /** Finished changes, the oldest first. */
+    history: z.array(ChangeLogSchema).max(MAX_HISTORY).optional(),
     /**
      * The server of the self-hosted service whose reads this project follows (v2.0 item 4):
      * every night its facts are updated from there. Absent = none.

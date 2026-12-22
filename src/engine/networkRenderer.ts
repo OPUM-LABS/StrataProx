@@ -1,3 +1,4 @@
+import { hostIdOf } from '../model/serverOrder.ts';
 import { hostName } from '../model/naming.ts';
 import { hasCeph } from '../model/extraStorage.ts';
 import { containsIp, hostIp, intToIp, ipToInt, networkCidr } from '../lib/ipv4.ts';
@@ -30,9 +31,9 @@ export interface NodeInfo {
 }
 
 export function nodeInfo(config: ProjectConfig, index: number): NodeInfo {
-  const { domain, firstHostId, own } = config.network.addressing;
+  const { domain, own } = config.network.addressing;
   const hostname = hostName(config, index);
-  const node = { index, hostname, fqdn: `${hostname}.${domain}`, hostId: firstHostId + index - 1 };
+  const node = { index, hostname, fqdn: `${hostname}.${domain}`, hostId: hostIdOf(config, index) };
   const mine = own?.[String(index)];
   return mine ? { ...node, own: mine } : node;
 }

@@ -4,6 +4,8 @@ import {
   isMetro,
   isNvme,
   isTwoSites,
+  nodeCompute,
+  NIC_SPEED_LABEL,
   qdeviceSetupCommand,
   siteName,
   siteOf,
@@ -17,7 +19,15 @@ import {
   storageNodes,
 } from '../model/extraStorage.ts';
 import type { Locale } from '../i18n/types.ts';
-import { MAX_NODES, type Change, type ProjectConfig, type Repair } from '../model/schema.ts';
+import {
+  MAX_NODES,
+  type Change,
+  type NicSpeed,
+  type ProjectConfig,
+  type Repair,
+} from '../model/schema.ts';
+import { configForNode } from '../model/nicNames.ts';
+import { movedLast, renumberServers } from '../model/serverOrder.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { CEPH_MIN_SIZE, osdLayout } from './cephCapacity.ts';
 import { METRICS_ID, MONITOR_USER, sendsMetrics } from './monitoring.ts';
@@ -31,6 +41,9 @@ import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
 import { generateChecklist } from './checklistGenerator.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
 import type { FailureScenario } from './failures.ts';
+import type { ServerFacts } from '../model/serverFacts.ts';
+import { changeNames, guestMoves, guestNames, usesHardware } from './changeNames.ts';
+import { firewallChanges } from './firewallChange.ts';
 import { diffNetwork, type ClassifiedChange, type UnplannedNetwork } from './networkChange.ts';
 import {
   diffStorage,
@@ -74,9 +87,19 @@ export type ChangeItem =
   | { kind: 'update'; stepId: string; title: string }
   /** A setting switched off, or one set on every server (settingsChange.ts). */
   | { kind: 'setting'; area: SettingArea }
+  /** Parts to build into a server that stays: it is switched off for them. */
+  | ({ kind: 'hardware'; host: string; index: number } & HardwareChange)
   /** A change to the network, with what it can interrupt (v1.9 item 2). */
   | ({ kind: 'network' } & ClassifiedChange)
   | ({ kind: 'storage' } & ClassifiedStorageChange);
+
+export interface HardwareChange {
+  /** From and to, in GB; missing = the same, or not known before. */
+  ram?: [number, number];
+  cores?: [number, number];
+  /** Ports the server does not have yet. */
+  cards: { speed: NicSpeed; count: number }[];
+}
 
 export type UnplannedArea =
   UnplannedNetwork | UnplannedStorage | UnplannedSetting | 'clusterName' | 'downgrade';
@@ -85,6 +108,13 @@ export interface ChangeDiff {
   items: ChangeItem[];
   unplanned: UnplannedArea[];
 }
+
+/** Why a change cannot work at all: no steps are given for it, only the way out. */
+export type ChangeBlocker =
+  /** Fewer servers with Ceph disks than copies: Ceph would never be healthy again. */
+  | { kind: 'ceph-copies'; hosts: string[]; stays: number; size: number }
+  /** One of two servers with Ceph is dead: the monitors have no majority, Ceph stands still. */
+  | { kind: 'ceph-monitors'; host: string };
 
 /** Phases whose changed steps are safe to apply on a running cluster, step by step. */
 const UPDATE_PHASES = new Set(['ha', 'backup', 'security', 'alerts', 'monitoring', 'power']);
@@ -108,6 +138,81 @@ function storageId(c: ProjectConfig, suffix: string | null): string {
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** The servers (1-based) with Ceph disks, as the main or an additional storage. */
+const cephNodes = (c: ProjectConfig): number[] => {
+  const p = planStorages(c).find((s) => s.kind === 'ceph');
+  return p ? storageNodes(c, p) : [];
+};
+
+/** What keeps a change from working, before any step of it is run. */
+export function changeBlockers(
+  before: ProjectConfig,
+  target: ProjectConfig,
+  repair?: Repair,
+): ChangeBlocker[] {
+  const had = cephNodes(before);
+  if (repair?.kind === 'server') {
+    const host = allNodes(before).find((n) => n.index === repair.node)?.hostname;
+    return host && had.length === 2 && had.includes(repair.node)
+      ? [{ kind: 'ceph-monitors', host }]
+      : [];
+  }
+  const left = allNodes(target).length;
+  const leaving = allNodes(before).filter((n) => n.index > left && had.includes(n.index));
+  if (leaving.length === 0) return [];
+  // New servers take their number after those that stay, so they only count when none leaves.
+  const stays = had.length - leaving.length;
+  const size = hasCeph(target)
+    ? Math.min(before.storage.ceph.replicas, target.storage.ceph.replicas)
+    : before.storage.ceph.replicas;
+  return stays < size
+    ? [{ kind: 'ceph-copies', hosts: leaving.map((n) => n.hostname), stays, size }]
+    : [];
+}
+
+/** What keeps server `node` from leaving; null = nothing. */
+export function removalBlocker(c: ProjectConfig, node: number): ChangeBlocker | null {
+  const before = renumberServers(c, movedLast(c.cluster.nodeCount, node));
+  const target = { ...before, cluster: { ...c.cluster, nodeCount: c.cluster.nodeCount - 1 } };
+  return changeBlockers(before, target)[0] ?? null;
+}
+
+/**
+ * The servers that can be chosen to leave. In a full mesh each is cabled by its number, so only
+ * the last one can go without the others' cables changing.
+ */
+export const removable = (c: ProjectConfig): number[] => {
+  const { nodeCount } = c.cluster;
+  return derive(c).isFullMesh ? [nodeCount] : Array.from({ length: nodeCount }, (_, i) => i + 1);
+};
+
+/** RAM, CPU and network ports a server gets; null = none. Unknown to known is no work. */
+function hardwareChange(
+  before: ProjectConfig,
+  after: ProjectConfig,
+  node: number,
+): HardwareChange | null {
+  const a = nodeCompute(before, node);
+  const b = nodeCompute(after, node);
+  const ports = (c: ProjectConfig) => {
+    const m = new Map<NicSpeed, number>();
+    for (const g of configForNode(c, node).network.nicGroups)
+      m.set(g.speed, (m.get(g.speed) ?? 0) + g.count);
+    return m;
+  };
+  const had = ports(before);
+  const cards = [...ports(after)]
+    .map(([speed, count]) => ({ speed, count: count - (had.get(speed) ?? 0) }))
+    .filter((c) => c.count > 0);
+  const differs = (x: number, y: number) => x > 0 && y > 0 && x !== y;
+  const out: HardwareChange = {
+    ...(differs(a.ramPerNodeGb, b.ramPerNodeGb) ? { ram: [a.ramPerNodeGb, b.ramPerNodeGb] } : {}),
+    ...(differs(a.cores, b.cores) ? { cores: [a.cores, b.cores] } : {}),
+    cards,
+  };
+  return out.ram || out.cores || cards.length ? out : null;
+}
+
 /** What a step does: its commands and files (texts aside). */
 /** What can be replaced in this project (v1.8 item 8), in the order of the choice. */
 export function repairKinds(c: ProjectConfig): Repair['kind'][] {
@@ -120,7 +225,7 @@ export function repairKinds(c: ProjectConfig): Repair['kind'][] {
 
 /** Common planned changes the Change page offers to start in one click. */
 export type QuickChange =
-  'add-server' | 'remove-server' | 'upgrade' | 'qdevice' | 'ceph-disks' | 'storage';
+  'add-server' | 'remove-server' | 'upgrade' | 'qdevice' | 'ceph-disks' | 'storage' | 'hardware';
 
 /** Where each quick change is edited: the wizard step and field it opens. */
 export const QUICK_CHANGE_FIELD: Record<QuickChange, { step: WizardStep; field?: string }> = {
@@ -131,6 +236,7 @@ export const QUICK_CHANGE_FIELD: Record<QuickChange, { step: WizardStep; field?:
   qdevice: { step: 'cluster', field: 'cluster.qdevice' },
   'ceph-disks': { step: 'storage', field: 'storage.ceph.osdsPerNode' },
   storage: { step: 'storage', field: 'storage.extra' },
+  hardware: { step: 'cluster', field: 'cluster.compute.ramPerNodeGb' },
 };
 
 /** The quick changes that make sense for this project, in the order they are offered. */
@@ -146,6 +252,7 @@ export function quickChanges(c: ProjectConfig): QuickChange[] {
       : []),
     ...(hasCeph(c) ? (['ceph-disks'] as const) : []),
     'storage',
+    'hardware',
   ];
 }
 
@@ -246,6 +353,11 @@ export function diffProjects(before: ProjectConfig, after: ProjectConfig): Chang
   for (const n of was.slice(now.length).reverse())
     items.push({ kind: 'remove-server', host: n.hostname, index: n.index });
 
+  for (const n of now.slice(0, Math.min(was.length, now.length))) {
+    const parts = hardwareChange(before, after, n.index);
+    if (parts) items.push({ kind: 'hardware', host: n.hostname, index: n.index, ...parts });
+  }
+
   if (before.storage.primary === 'ceph' && after.storage.primary === 'ceph') {
     for (const n of now.slice(0, Math.min(was.length, now.length))) {
       const a = osdLayout(before, n.index);
@@ -278,6 +390,12 @@ export function diffProjects(before: ProjectConfig, after: ProjectConfig): Chang
 }
 
 export interface ChangePlan extends ChangeDiff {
+  /** Why it cannot work: then there are no steps. */
+  blockers: ChangeBlocker[];
+  /** When the servers were read whose guests and disks the steps name; '' = none. */
+  namesFrom: string;
+  /** The design differs, but in nothing that is work on the servers. */
+  onlyDesign: boolean;
   before: PlanStep[];
   change: PlanStep[];
   after: PlanStep[];
@@ -304,13 +422,21 @@ const step = (
   files: [],
 });
 
-function healthCommands(c: ProjectConfig, t: (typeof MESSAGES)['en']['engine']['change']) {
+function healthCommands(
+  c: ProjectConfig,
+  t: (typeof MESSAGES)['en']['engine']['change'],
+  /** What the answers should be; not healthy when something has failed. */
+  expect: { quorum: string; ceph: string; ha: string } = t.before.health,
+) {
   return [
-    ...(isCluster(c) ? [`pvecm status   ${t.before.health.quorum}`] : []),
-    ...(c.storage.primary === 'ceph' ? [`ceph -s   ${t.before.health.ceph}`] : []),
-    ...(isCluster(c) && c.cluster.haRequired ? [`ha-manager status   ${t.before.health.ha}`] : []),
+    ...(isCluster(c) ? [`pvecm status   ${expect.quorum}`] : []),
+    ...(hasCeph(c) ? [`ceph -s   ${expect.ceph}`] : []),
+    ...(isCluster(c) && c.cluster.haRequired ? [`ha-manager status   ${expect.ha}`] : []),
   ];
 }
+
+/** What the design says apart from names, dates and the documents' settings. */
+const designOf = (c: ProjectConfig) => ({ ...c, meta: c.meta.pveVersion, report: null });
 
 /** The port plan reduced to one server's cables, or null when it has none on a switch. */
 function hostPorts(p: SwitchPortPlan, host: string): SwitchPortPlan | null {
@@ -344,14 +470,19 @@ export function buildChangePlan(
   target: ProjectConfig,
   change: Change,
   locale: Locale = 'en',
+  /** The servers as read, in the change's order: the steps then name what is there. */
+  reads: Record<string, ServerFacts> = {},
 ): ChangePlan {
+  const real = changeNames(reads);
   const t = MESSAGES[locale].engine.change;
   const before = change.before;
   const diff = diffProjects(before, target);
   const plan = planNetwork(target);
   const nodes = allNodes(target);
   const first = nodes[0]!;
-  const ceph = target.storage.primary === 'ceph';
+  // Ceph that comes with this change is set up on every server by steps of its own.
+  const ceph = hasCeph(target) && hasCeph(before);
+  const blockers = changeBlockers(before, target, change.repair);
   const repo = target.backup.repository === 'no-subscription' ? 'no-subscription' : 'enterprise';
   const sameVersion = atVersion(before, target.meta.pveVersion);
   const oldSteps = new Map(
@@ -364,16 +495,37 @@ export function buildChangePlan(
     buildDeploymentPlan(target, plan, locale).cluster.map((s) => [s.id, s]),
   );
 
+  // Something has failed: the cluster cannot be healthy, only healthy apart from that.
+  const failed = change.repair;
+  const failedHost = failed
+    ? (allNodes(before).find((n) => n.index === failed.node)?.hostname ?? '')
+    : '';
+  const expectFailed = (kind: Repair['kind']) => {
+    const { health, failed: f } = t.before;
+    const alone =
+      isCluster(before) && allNodes(before).length === 2 && before.cluster.qdevice !== 'available';
+    if (kind === 'boot-disk') return health;
+    if (kind === 'osd') return { ...health, ceph: f.cephDisk };
+    return {
+      quorum: alone ? f.noMajority : f.quorum(failedHost),
+      ceph: cephNodes(before).includes(failed!.node) ? f.cephServer(failedHost) : health.ceph,
+      ha: f.ha(failedHost),
+    };
+  };
   const beforeSteps = [
-    step('change.before.backup', 'validate', t.before.backup.title, t.before.backup.detail, [
-      `pvesh get /cluster/backup-info/not-backed-up   ${t.before.backup.notBackedUp}`,
-    ]),
+    step(
+      'change.before.backup',
+      'validate',
+      t.before.backup.title,
+      failed ? t.before.failed.backup(failed.kind === 'server') : t.before.backup.detail,
+      [`pvesh get /cluster/backup-info/not-backed-up   ${t.before.backup.notBackedUp}`],
+    ),
     step(
       'change.before.health',
       'validate',
-      t.before.health.title,
-      t.before.health.detail,
-      healthCommands(before, t),
+      failed ? t.before.failed.title : t.before.health.title,
+      failed ? t.before.failed.detail : t.before.health.detail,
+      failed ? healthCommands(before, t, expectFailed(failed.kind)) : healthCommands(before, t),
     ),
   ];
 
@@ -385,6 +537,7 @@ export function buildChangePlan(
   const cephHosts: NodeInfo[] = [];
   const disks: PlanStep[] = [];
   const updates: PlanStep[] = [];
+  const firewall: PlanStep[] = [];
   let qdevice: boolean | null = null;
   let sites: Extract<ChangeItem, { kind: 'sites' }> | null = null;
   const gone: NodeInfo[] = [];
@@ -413,7 +566,7 @@ export function buildChangePlan(
       case 'add-server': {
         const n = nodes.find((x) => x.index === item.index)!;
         joins.push(...addSteps(n, first));
-        if (ceph) cephHosts.push(n);
+        if (ceph && cephNodes(target).includes(n.index)) cephHosts.push(n);
         break;
       }
       case 'remove-server':
@@ -434,9 +587,12 @@ export function buildChangePlan(
             'storage',
             t.osd.title(item.host),
             detail,
-            more > 0 || !item.same
-              ? [`pveceph osd create /dev/<disk>${osdFlags(target)}   ${t.osd.create}`]
+            more > 0 && item.same
+              ? createOsds(item.index, more, t.osd.create)
               : [
+                  ...(item.same
+                    ? []
+                    : [`pveceph osd create /dev/<disk>${osdFlags(target)}   ${t.osd.create}`]),
                   `ceph osd ls-tree ${item.host}   ${r.osdList}`,
                   `ceph osd out <ID>   ${r.osdOut}`,
                   `ceph -s   ${r.waitHealthy}`,
@@ -448,6 +604,21 @@ export function buildChangePlan(
       }
       case 'update': {
         const s = targetSteps.get(item.stepId)!;
+        if (item.stepId === 'security.firewall') {
+          const code = firewallChanges(
+            oldSteps.get(item.stepId)?.files[0]?.code ?? '',
+            s.files[0]?.code ?? '',
+          );
+          if (!code) break;
+          const x = t.firewall;
+          const f = step('change.update.security.firewall', 'security', x.title, x.detail, [
+            `pve-firewall status   ${x.status}`,
+            `cat /etc/pve/firewall/cluster.fw   ${x.now}`,
+          ]);
+          f.files = [{ name: x.file, code, download: 'cluster.fw-changes.txt' }];
+          firewall.push(f);
+          break;
+        }
         const was = (oldSteps.get(item.stepId)?.commands ?? '').split('\n');
         const is = (s.commands ?? '').split('\n');
         const lines = [
@@ -476,13 +647,23 @@ export function buildChangePlan(
   const trunks = trunkSteps();
   const mtu = mtuSteps();
   const coro = corosyncSteps();
-  const repair = change.repair ? repairSteps(change.repair) : [];
   // A QDevice has to go before servers join or leave, and is set up again afterwards.
   const membership =
     create.length + joins.length + removes.length > 0 || change.repair?.kind === 'server';
   const hadQdevice = isCluster(before) && before.cluster.qdevice === 'available';
   const wantsQdevice = isCluster(target) && target.cluster.qdevice === 'available';
   const q = t.qdevice;
+  // The command refuses while a server is off: then the entry goes by hand.
+  const qdeviceByHand = [
+    'cp /etc/pve/corosync.conf /etc/pve/corosync.conf.new',
+    `nano /etc/pve/corosync.conf.new   ${q.byHandEdit}`,
+    'mv /etc/pve/corosync.conf.new /etc/pve/corosync.conf',
+    q.byHandEvery,
+    'systemctl disable --now corosync-qdevice',
+    'rm -rf /etc/corosync/qdevice',
+    `corosync-cfgtool -s   ${q.byHandStatus}`,
+  ];
+  const deadServer = change.repair?.kind === 'server';
   const qdeviceOff =
     hadQdevice && (membership || qdevice !== null)
       ? [
@@ -490,8 +671,10 @@ export function buildChangePlan(
             'change.qdevice.remove',
             'cluster',
             wantsQdevice ? q.removeForNowTitle : q.removeTitle,
-            wantsQdevice ? q.removeForNowDetail : q.removeDetail,
-            ['pvecm qdevice remove', `pvecm status   ${q.statusComment}`],
+            `${wantsQdevice ? q.removeForNowDetail : q.removeDetail}${deadServer ? ` ${q.byHand}` : ''}`,
+            deadServer
+              ? qdeviceByHand
+              : ['pvecm qdevice remove', `pvecm status   ${q.statusComment}`],
           ),
         ]
       : [];
@@ -515,30 +698,39 @@ export function buildChangePlan(
 
   const extra = extraSteps();
   const cephAdd = cephHosts.length ? [cephStep(cephHosts)] : [];
-  // A replacement comes first (after the QDevice is off when a server leaves and rejoins):
-  // the cluster is whole again before anything else changes.
-  const serverRepair = change.repair?.kind === 'server';
+  // A replacement comes first: the cluster is whole again before anything else changes. The
+  // QDevice goes only once the guests run elsewhere, as its vote may be the majority until then.
+  const repair = change.repair ? repairSteps(change.repair, qdeviceOff) : [];
+  // Fewer copies first where the servers that stay could not hold all of them.
+  const replicas = replicaSteps();
+  const copiesFirst =
+    gone.length > 0 &&
+    target.storage.ceph.replicas < before.storage.ceph.replicas &&
+    cephNodes(before).length - gone.length < before.storage.ceph.replicas;
+  // A new server must be let in by the firewall before it joins; an old one goes last.
+  const letIn = joins.length > 0;
   const changeSteps = [
-    ...(serverRepair ? qdeviceOff : []),
     ...repair,
     ...upgrade,
     ...trunks.add,
     ...mtu.switch,
     ...coro.haOff,
     ...(coro.first ? coro.conf : []),
-    ...networkSteps(),
+    ...serverSteps(),
     ...(coro.first ? [] : coro.conf),
     ...coro.haOn,
     ...mtu.check,
     ...vlanSteps(),
     ...trunks.remove,
-    ...(serverRepair ? [] : qdeviceOff),
+    ...(deadServer ? [] : qdeviceOff),
     ...create,
+    ...(letIn ? firewall : []),
     ...joins,
     ...cephAdd,
+    ...(copiesFirst ? replicas : []),
     ...removes,
     ...disks,
-    ...replicaSteps(),
+    ...(copiesFirst ? [] : replicas),
     ...sharedSteps(),
     ...mirrorSteps(),
     ...setupSteps(),
@@ -549,8 +741,66 @@ export function buildChangePlan(
     ...extra.remove,
     ...qdeviceOn,
     ...siteSteps(),
+    ...(letIn ? [] : firewall),
     ...updates,
   ];
+
+  /** New parts, then the new network that needs them: one server after the other. */
+  function serverSteps(): PlanStep[] {
+    const network = networkSteps();
+    const hardware = hardwareSteps(network);
+    return nodes.flatMap((n) => [
+      ...hardware.filter((s) => s.id === `change.hardware.${n.hostname}`),
+      ...network.filter((s) => s.id === `change.net.${n.hostname}`),
+    ]);
+  }
+
+  /** RAM, CPUs or network cards built into the servers that stay, each switched off for it. */
+  function hardwareSteps(network: PlanStep[]): PlanStep[] {
+    const x = t.hardware;
+    const cluster = isCluster(before);
+    const ha = cluster && before.cluster.haRequired;
+    return diff.items.flatMap((item) => {
+      if (item.kind !== 'hardware') return [];
+      const h = item.host;
+      const osds = cephNodes(before).includes(item.index);
+      const parts = [
+        ...(item.ram ? [x.ram(...item.ram)] : []),
+        ...(item.cores ? [x.cores(...item.cores)] : []),
+        ...item.cards.map((c) => x.ports(c.count, NIC_SPEED_LABEL[c.speed])),
+      ].join(', ');
+      // Its new network follows: the guests come back only after that.
+      const goesOn = network.some((s) => s.id === `change.net.${h}`);
+      return [
+        step(
+          `change.hardware.${h}`,
+          'prep',
+          x.title(h),
+          `${x.detail(h, parts, cluster)}${item.cards.length ? ` ${x.cardsDetail(h)}` : ''}`,
+          [
+            ...(ha
+              ? [
+                  `ha-manager crm-command node-maintenance enable ${h}   ${t.removeServer.maintenance}`,
+                ]
+              : []),
+            ...(cluster ? [awayMeanwhile(h)] : [x.stopGuests]),
+            ...(osds ? [`ceph osd set noout   ${x.noout}`] : []),
+            t.shared.onHost(h),
+            `qm list; pct list   ${x.nothingRuns}`,
+            `shutdown -h now   ${x.shutdown}`,
+            ...(item.ram ? [`free -g   ${x.ramCheck(item.ram[1])}`] : []),
+            ...(item.cores
+              ? [`lscpu | grep -E 'Socket|Core'   ${x.coresCheck(item.cores[1])}`]
+              : []),
+            ...(item.cards.length ? [`ip -br link   ${x.cardsCheck}`] : []),
+            ...(osds ? [`ceph osd unset noout   ${x.unsetNoout}`] : []),
+            ...healthCommands(before, t),
+            ...(ha && !goesOn ? [`ha-manager crm-command node-maintenance disable ${h}`] : []),
+          ],
+        ),
+      ];
+    });
+  }
 
   /** A setting switched off, or one set on every server. */
   function settingStep(area: SettingArea): PlanStep {
@@ -1265,26 +1515,44 @@ export function buildChangePlan(
    * a disk of a ZFS boot mirror (zpool replace and the boot partition), or a dead server:
    * removed without its help, then installed again under its name and joined.
    */
-  function repairSteps(r: Repair): PlanStep[] {
+  function repairSteps(r: Repair, qdeviceOut: PlanStep[]): PlanStep[] {
     const x = t.repair;
     const n = allNodes(before).find((m) => m.index === r.node);
     if (!n) return [];
     const h = n.hostname;
-    if (r.kind === 'osd')
+    const copies = before.storage.ceph.replicas;
+    const cephHosts = cephNodes(before);
+    if (r.kind === 'osd') {
+      // The only disk of its server, and no other server without a copy: nowhere to go.
+      const heals = cephHosts.length > copies || osdLayout(before, n.index).osdsPerNode > 1;
+      // Only when it is certain which one.
+      const down = real.osdsOf(h)?.filter((o) => !o.up) ?? [];
+      const id = down.length === 1 ? String(down[0]!.id) : '<ID>';
       return [
-        step(`change.repair.${h}.osd`, 'storage', x.osdTitle(h), x.osdDetail(h), [
-          `ceph osd tree down   ${x.osdFind}`,
-          `ceph osd out <ID>   ${x.osdOut}`,
-          `ceph -s   ${x.osdRecovered}`,
-          `ceph osd safe-to-destroy <ID>   ${t.removeServer.safeToDestroy}`,
-          x.onHost(h),
-          `pveceph osd destroy <ID> --cleanup   ${x.osdDestroy}`,
-          x.swap,
-          `ls -l /dev/disk/by-id/   ${x.newDisk}`,
-          `pveceph osd create /dev/<disk>${osdFlags(target)}   ${x.osdCreate}`,
-          `ceph -s   ${t.cephAdd.watch}`,
-        ]),
+        step(
+          `change.repair.${h}.osd`,
+          'storage',
+          x.osdTitle(h),
+          heals ? x.osdDetail(h) : x.osdDetailStuck(h),
+          [
+            `ceph osd tree down   ${x.osdFind}`,
+            `ceph osd out ${id}   ${x.osdOut}`,
+            ...(heals
+              ? [
+                  `ceph -s   ${x.osdRecovered}`,
+                  `ceph osd safe-to-destroy ${id}   ${t.removeServer.safeToDestroy}`,
+                ]
+              : [`ceph pg stat   ${x.allActive}`]),
+            x.onHost(h),
+            `pveceph osd destroy ${id} --cleanup   ${x.osdDestroy}`,
+            x.swap,
+            `ls -l /dev/disk/by-id/   ${x.newDisk}`,
+            ...createOsds(n.index, 1, x.osdCreate),
+            `ceph -s   ${t.cephAdd.watch}`,
+          ],
+        ),
       ];
+    }
     if (r.kind === 'boot-disk')
       return [
         step(`change.repair.${h}.boot`, 'install', x.bootTitle(h), x.bootDetail(h), [
@@ -1313,7 +1581,10 @@ export function buildChangePlan(
       ];
     const stays = allNodes(before).find((m) => m.index !== r.node)!;
     const ha = before.cluster.haRequired;
-    const cephBefore = before.storage.primary === 'ceph';
+    const cephBefore = cephHosts.includes(n.index);
+    /** One of two: without the other, the one left has no majority. */
+    const two = allNodes(before).length === 2;
+    const alone = two && !hadQdevice;
     const disks =
       before.storage.primary === 'local'
         ? 'local'
@@ -1323,30 +1594,43 @@ export function buildChangePlan(
     const out: PlanStep[] = [
       step(`change.repair.${h}.off`, 'cluster', x.offTitle(h), x.offDetail(h, ha), [
         x.offPower(h),
+        ...(alone ? [`pvecm expected 1   ${x.expected(h)}`] : []),
         `pvecm status   ${x.quorum}`,
         ...(ha ? [`ha-manager status   ${x.haRecovered}`] : []),
       ]),
       step(`change.repair.${h}.guests`, 'cluster', x.guestsTitle(h), x.guestsDetail(h, disks, ha), [
         `ls /etc/pve/nodes/${h}/qemu-server /etc/pve/nodes/${h}/lxc   ${x.guestsList}`,
-        `mv /etc/pve/nodes/${h}/qemu-server/<VMID>.conf /etc/pve/nodes/${stays.hostname}/qemu-server/   ${x.guestsMove}`,
-        `mv /etc/pve/nodes/${h}/lxc/<CTID>.conf /etc/pve/nodes/${stays.hostname}/lxc/`,
-        `qm start <VMID>; pct start <CTID>   ${x.guestsStart(stays.hostname)}`,
+        ...takeOver(h, stays.hostname, disks !== 'local', ha),
       ]),
     ];
+    // The copies are made again only where another server has none of them yet.
+    const heals = cephHosts.length > copies;
     if (cephBefore)
       out.push(
-        step(`change.repair.${h}.ceph`, 'storage', x.cephTitle(h), x.cephDetail, [
-          `ceph osd ls-tree ${h}   ${t.removeServer.osdList}`,
-          `ceph osd out <ID> …   ${x.osdOut}`,
-          `ceph -s   ${x.osdRecovered}`,
-          `ceph osd purge <ID> --yes-i-really-mean-it   ${x.purge}`,
-          ...(n.index <= 3
-            ? [`ceph mon remove ${h}   ${x.monRemove}`, `nano /etc/pve/ceph.conf   ${x.monConf(h)}`]
-            : []),
-          `ceph osd crush remove ${h}   ${t.removeServer.crushRemove}`,
-          `ceph -s   ${t.before.health.ceph}`,
-        ]),
+        step(
+          `change.repair.${h}.ceph`,
+          'storage',
+          x.cephTitle(h),
+          heals ? x.cephDetail : x.cephDetailStuck(h, cephHosts.length - 1, copies),
+          [
+            `ceph osd ls-tree ${h}   ${t.removeServer.osdList}`,
+            `ceph osd out ${osdIds([h])}   ${x.osdOut}`,
+            heals ? `ceph -s   ${x.osdRecovered}` : `ceph pg stat   ${x.allActive}`,
+            osdIds([h]).startsWith('<')
+              ? `ceph osd purge <ID> --yes-i-really-mean-it   ${x.purge}`
+              : `for i in ${osdIds([h])}; do ceph osd purge $i --yes-i-really-mean-it; done   ${x.purge}`,
+            ...(hasMonitor(n)
+              ? [
+                  `ceph mon remove ${h}   ${x.monRemove}`,
+                  `nano /etc/pve/ceph.conf   ${x.monConf(h)}`,
+                ]
+              : []),
+            `ceph osd crush remove ${h}   ${t.removeServer.crushRemove}`,
+            `ceph -s   ${heals ? t.before.health.ceph : x.stillWarn(h)}`,
+          ],
+        ),
       );
+    out.push(...qdeviceOut);
     const ip = roleIp(planNetwork(before), 'management', n);
     out.push(
       step(
@@ -1356,6 +1640,7 @@ export function buildChangePlan(
         x.leaveDetail(h, stays.hostname),
         [
           x.onHost(stays.hostname),
+          ...(two ? [`pvecm expected 1   ${x.expected(h)}`] : []),
           `pvecm delnode ${h}   ${x.delnode}`,
           `pvecm status   ${t.removeServer.quorum}`,
           `rm -r /etc/pve/nodes/${h}   ${x.leftovers}`,
@@ -1385,7 +1670,7 @@ export function buildChangePlan(
     const u = t.upgrade;
     const cluster = isCluster(before);
     const ha = cluster && before.cluster.haRequired;
-    const cephBefore = before.storage.primary === 'ceph';
+    const cephBefore = hasCeph(before);
     const enterprise = repo === 'enterprise';
     const sources = (
       name: string,
@@ -1511,7 +1796,6 @@ export function buildChangePlan(
     const ha = isCluster(before) && before.cluster.haRequired;
     const zfsRep = before.storage.primary === 'zfs-replication';
     const beforePlan = planNetwork(before);
-    const names = hosts.map((h) => h.hostname);
     const out: PlanStep[] = hosts.map((h) =>
       step(
         `change.remove.${h.hostname}.guests`,
@@ -1522,7 +1806,7 @@ export function buildChangePlan(
           ...(ha
             ? [`ha-manager crm-command node-maintenance enable ${h.hostname}   ${r.maintenance}`]
             : []),
-          r.migrate,
+          ...movesOff(h.hostname, ha),
           ...(zfsRep ? [`pvesr list   ${r.replication(h.hostname)}`] : []),
           r.onHost(h.hostname),
           `qm list; pct list   ${r.empty}`,
@@ -1530,20 +1814,22 @@ export function buildChangePlan(
       ),
     );
 
-    if (before.storage.primary === 'ceph') {
+    const osdHosts = hosts.filter((h) => cephNodes(before).includes(h.index));
+    if (osdHosts.length > 0) {
+      const names = osdHosts.map((h) => h.hostname);
       const raw = (c: ProjectConfig) =>
-        allNodes(c).reduce((sum, n) => {
-          const l = osdLayout(c, n.index);
+        cephNodes(c).reduce((sum, index) => {
+          const l = osdLayout(c, index);
           return sum + l.osdsPerNode * l.osdSizeTb;
         }, 0);
       const keptRaw =
         raw(before) -
-        hosts.reduce((sum, h) => {
+        osdHosts.reduce((sum, h) => {
           const l = osdLayout(before, h.index);
           return sum + l.osdsPerNode * l.osdSizeTb;
         }, 0);
       const factor = keptRaw > 0 ? raw(before) / keptRaw : Infinity;
-      const mons = hosts.filter((h) => h.index <= 3);
+      const mons = osdHosts.filter(hasMonitor);
       out.push(
         step(
           `change.remove.ceph.${names.join('-')}`,
@@ -1554,12 +1840,14 @@ export function buildChangePlan(
             `ceph osd df tree   ${r.fill(Number.isFinite(factor) ? factor.toFixed(2) : '∞')}`,
             ...names.map((n) => `ceph osd ls-tree ${n}   ${r.osdList}`),
             `ceph config set osd osd_mclock_profile high_client_ops   ${t.cephAdd.clientsFirst}`,
-            `ceph osd out <ID> …   ${r.osdOut}`,
+            `ceph osd out ${osdIds(names)}   ${r.osdOut}`,
             `ceph -s   ${r.waitHealthy}`,
-            `ceph osd safe-to-destroy <ID> …   ${r.safeToDestroy}`,
-            ...hosts.flatMap((h) => [
+            `ceph osd safe-to-destroy ${osdIds(names)}   ${r.safeToDestroy}`,
+            ...osdHosts.flatMap((h) => [
               t.cephAdd.onHost(h.hostname),
-              `pveceph stop --service osd.<ID> && pveceph osd destroy <ID> --cleanup   ${r.osdDestroy}`,
+              osdIds([h.hostname]).startsWith('<')
+                ? `pveceph stop --service osd.<ID> && pveceph osd destroy <ID> --cleanup   ${r.osdDestroy}`
+                : `for i in ${osdIds([h.hostname])}; do pveceph stop --service osd.$i && pveceph osd destroy $i --cleanup; done   ${t.names.osdDestroy}`,
               ...(mons.includes(h) ? [`pveceph mon destroy ${h.hostname}   ${r.monDestroy}`] : []),
             ]),
             t.cephAdd.anyServer,
@@ -1572,7 +1860,8 @@ export function buildChangePlan(
     }
 
     const stays = allNodes(target)[0]!.hostname;
-    for (const h of hosts) {
+    for (const [i, h] of hosts.entries()) {
+      const two = allNodes(before).length - i === 2;
       const ip = roleIp(beforePlan, 'management', h);
       out.push(
         step(
@@ -1582,6 +1871,7 @@ export function buildChangePlan(
           r.detail(h.hostname, stays),
           [
             r.shutdown(h.hostname, stays),
+            ...(two ? [`pvecm expected 1   ${t.repair.expected(h.hostname)}`] : []),
             `pvecm delnode ${h.hostname}`,
             `pvecm status   ${r.quorum}`,
           ],
@@ -2093,6 +2383,93 @@ export function buildChangePlan(
     return out;
   }
 
+  /** The Ceph disks of these servers by ID, or the placeholder for them. */
+  function osdIds(hosts: string[]): string {
+    const ids = hosts.map((h) => real.osdsOf(h));
+    return ids.every((x) => x !== null && x.length > 0)
+      ? ids.flatMap((x) => x!.map((o) => o.id)).join(' ')
+      : '<ID> …';
+  }
+
+  /** The disks to give to Ceph on a server: the free ones that fit, else the placeholder. */
+  function newDisks(index: number, count: number): { path: string; what: string }[] | null {
+    const free = real.freeDisks(index, count, osdLayout(target, index));
+    return free.length > 0 ? free : null;
+  }
+  function createOsds(index: number, count: number, otherwise: string): string[] {
+    const flags = osdFlags(target);
+    return (
+      newDisks(index, count)?.map(
+        (d) => `pveceph osd create ${d.path}${flags}   # ${t.names.disk(d.what)}`,
+      ) ?? [`pveceph osd create /dev/<disk>${flags}   ${otherwise}`]
+    );
+  }
+
+  /**
+   * The guests of a server that leaves it: one command each when they were read. HA moves its
+   * own by itself.
+   */
+  function movesOff(host: string, ha: boolean): string[] {
+    const guests = real.guestsOf(host)?.filter((g) => !ha || g.check?.ha !== true) ?? null;
+    const stays = nodes
+      .filter((n) => n.hostname !== host && allNodes(before).some((m) => m.hostname === n.hostname))
+      .map((n) => ({
+        host: n.hostname,
+        ramGb: nodeCompute(target, n.index).ramPerNodeGb,
+        usedGb: (real.guestsOf(n.hostname) ?? []).reduce((sum, g) => sum + g.memoryGb, 0),
+      }));
+    const primary = before.storage.primary;
+    const lines = guestMoves(guests, stays, {
+      localDisks: primary === 'local' || primary === 'zfs-replication',
+      locale,
+    });
+    if (!lines) return [t.removeServer.migrate];
+    const templates = real
+      .templatesOf(host)
+      .map((x) => `qm migrate ${x.id} ${stays[0]!.host}   # ${t.names.template(x.name)}`);
+    const out = [...lines, ...templates];
+    return out.length > 0 ? out : [`# ${t.names.noOthers(ha)}`];
+  }
+  /** The guests of a dead server, started on another one that reaches their disks. */
+  function takeOver(host: string, to: string, disksThere: boolean, ha: boolean): string[] {
+    const x = t.repair;
+    const guests = disksThere
+      ? real.guestsOf(host)?.filter((g) => !ha || g.check?.ha !== true)
+      : undefined;
+    const dir = (type: string) => (type === 'vm' ? 'qemu-server' : 'lxc');
+    if (!guests || guests.length > 40)
+      return [
+        `mv /etc/pve/nodes/${host}/qemu-server/<VMID>.conf /etc/pve/nodes/${to}/qemu-server/   ${x.guestsMove}`,
+        `mv /etc/pve/nodes/${host}/lxc/<CTID>.conf /etc/pve/nodes/${to}/lxc/`,
+        `qm start <VMID>; pct start <CTID>   ${x.guestsStart(to)}`,
+      ];
+    if (guests.length === 0) return [`# ${t.names.noOthers(ha)}`];
+    return [
+      ...guests.map(
+        (g) =>
+          `mv /etc/pve/nodes/${host}/${dir(g.type)}/${g.id}.conf /etc/pve/nodes/${to}/${dir(g.type)}/${g.name ? `   # ${g.name}` : ''}`,
+      ),
+      t.shared.onHost(to),
+      ...guests.map((g) =>
+        usesHardware(g)
+          ? `# ${t.names.lostHardware(`${g.name} (${g.id})`.trim())}`
+          : `${g.type === 'vm' ? 'qm' : 'pct'} start ${g.id}`,
+      ),
+    ];
+  }
+  /** The guests that go elsewhere for a while and come back: by name. */
+  function awayMeanwhile(host: string): string {
+    const names = guestNames(real.guestsOf(host)?.filter((g) => g.running) ?? null);
+    return names ? `# ${t.names.running(names)}` : t.removeServer.migrate;
+  }
+
+  /** As planned, the first three servers have one; a cluster that was read may differ. */
+  function hasMonitor(n: NodeInfo): boolean {
+    if (real.mons) return real.mons.includes(n.hostname);
+    // Moved to the end, its number no longer tells.
+    return n.index <= 3 || before.meta.running === true || change.moved !== undefined;
+  }
+
   function cephStep(
     hosts: NodeInfo[],
     monsBefore = Math.min(allNodes(before).length, 3),
@@ -2107,7 +2484,11 @@ export function buildChangePlan(
           c.onHost(h.hostname),
           `pveceph install --repository ${repo}`,
           ...(h.index <= 3 && monsBefore < h.index ? [`pveceph mon create   ${c.mon}`] : []),
-          `pveceph osd create /dev/<disk>${osdFlags(target)}   ${c.osd(layout.osdsPerNode, `${layout.osdSizeTb} TB`)}`,
+          ...createOsds(
+            h.index,
+            layout.osdsPerNode,
+            c.osd(layout.osdsPerNode, `${layout.osdSizeTb} TB`),
+          ),
         ];
       }),
       c.anyServer,
@@ -2150,5 +2531,19 @@ export function buildChangePlan(
     .map((l) => ({ id: l.id, count: l.count - (had.get(l.id) ?? 0), item: l.item }))
     .filter((l) => l.count > 0);
 
-  return { ...diff, before: beforeSteps, change: changeSteps, after: afterSteps, rules, order };
+  return {
+    ...diff,
+    blockers,
+    namesFrom: real.readAt,
+    onlyDesign:
+      diff.items.length === 0 &&
+      diff.unplanned.length === 0 &&
+      !same(designOf(before), designOf(target)),
+    // No steps that lead nowhere.
+    before: blockers.length ? [] : beforeSteps,
+    change: blockers.length ? [] : changeSteps,
+    after: blockers.length ? [] : afterSteps,
+    rules,
+    order,
+  };
 }

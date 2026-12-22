@@ -292,6 +292,19 @@ writers() {
     print JSON::PP->new->utf8->canonical->encode(\\%out)' "$SYS" 2>/dev/null || echo null
 }
 
+# How the last backup jobs on this server ended: times, the guest of a single one and the result,
+# without users and error texts.
+backups() {
+  have pvesh || { echo null; return; }
+  run pvesh get "/nodes/$HOST/tasks" --typefilter vzdump --limit 20 --output-format json |
+    perl -MJSON::PP -0777 -e 'my $d = eval { JSON::PP->new->utf8->decode(<STDIN> // "") };
+      print ref $d ne "ARRAY" ? "null" : JSON::PP->new->utf8->canonical->encode([ map {
+        my $s = $_->{status} // "";
+        { end => ($_->{endtime} // 0) + 0, guest => ($_->{id} // "") =~ /^(\\d+)$/ ? $1 + 0 : undef,
+          result => $s eq "OK" ? "ok" : $s =~ /^WARNINGS/ ? "warnings" : "failed" }
+      } grep { ($_->{type} // "") eq "vzdump" && $_->{endtime} } @$d ])'
+}
+
 # Pings to --peers: does each planned address answer at its MTU, unfragmented?
 pings() {
   [ -n "$PEERS" ] || { echo null; return; }
@@ -438,7 +451,8 @@ trap 'rm -f "$TMP"' EXIT
   printf '"ssh":%s,' "$(s "$(run sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) ')")"
   printf '"subscription":%s,' "$(text pvesubscription get)"
   printf '"timeSync":%s,' "$(text chronyc tracking)"
-  printf '"services":%s,"ups":%s' "$(services)" "$(ups)"
+  printf '"services":%s,"ups":%s,' "$(services)" "$(ups)"
+  printf '"backups":%s' "$(backups)"
   printf '},'
   printf '"checks":{'
   printf '"peers":%s,' "$(pings)"

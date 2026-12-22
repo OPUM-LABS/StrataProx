@@ -1,0 +1,383 @@
+import {
+  ArrowUpCircle,
+  Ban,
+  ChevronRight,
+  Cpu,
+  Database,
+  HardDrive,
+  Pencil,
+  Server,
+  ServerCrash,
+  ServerOff,
+  Vote,
+  type LucideIcon,
+} from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
+import { changeNames } from '../../engine/changeNames.ts';
+import { isBuilt } from '../../engine/changePicture.ts';
+import {
+  changeBlockers,
+  QUICK_CHANGE_FIELD,
+  quickChanges,
+  removable,
+  removalBlocker,
+  repairKinds,
+  type ChangeBlocker,
+  type QuickChange,
+} from '../../engine/changePlan.ts';
+import { allNodes, nodeInfo } from '../../engine/networkRenderer.ts';
+import { useT } from '../../i18n/index.ts';
+import { goToField } from '../../lib/focusField.ts';
+import { withFreeServers } from '../../model/serverOrder.ts';
+import { ChangeSchema, type Repair } from '../../model/schema.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { Banner } from '../ui/Banner.tsx';
+import { Button } from '../ui/Button.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
+import { Blocker } from './Blocker.tsx';
+import { ChangeHistory } from './ChangeHistory.tsx';
+import { useEditAnswers, usePendingEdits } from './usePendingEdits.ts';
+
+const parseName = ChangeSchema.shape.name;
+
+const REPAIR_ICON: Record<Repair['kind'], LucideIcon> = {
+  osd: HardDrive,
+  'boot-disk': HardDrive,
+  server: ServerCrash,
+};
+const QUICK_ICON: Record<QuickChange, LucideIcon> = {
+  'add-server': Server,
+  'remove-server': ServerOff,
+  upgrade: ArrowUpCircle,
+  qdevice: Vote,
+  'ceph-disks': HardDrive,
+  storage: Database,
+  hardware: Cpu,
+};
+
+/** No change is open: what has failed first, then the common changes, then any other. */
+export function StartChange({
+  initial,
+  onEditTarget,
+}: {
+  initial?: Repair | undefined;
+  onEditTarget: () => void;
+}) {
+  const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const ticks = useProject((s) => s.checklistState);
+  const pending = usePendingEdits();
+  const answers = useEditAnswers();
+  const c = useT().projects.change;
+  const built = isBuilt(config, servers, ticks);
+  // First what the edits are: a change starts from the cluster as it runs.
+  const locked = pending ? c.firstEdits : undefined;
+  return (
+    <>
+      {pending && (
+        <Banner tone="warning" title={c.edits}>
+          <p>{c.editsText}</p>
+          <span className="mt-2 flex flex-wrap gap-2">
+            <Button variant="primary" onClick={answers.plan}>
+              {c.editsPlan}
+            </Button>
+            <Button onClick={answers.accept}>{c.editsAccept}</Button>
+            <Button variant="ghost" onClick={answers.undo}>
+              {c.editsUndo}
+            </Button>
+          </span>
+        </Banner>
+      )}
+      {!built && !pending && (
+        <Banner tone="info" title={c.notBuilt}>
+          <p>{c.notBuiltText}</p>
+          <Button
+            className="mt-2"
+            variant="primary"
+            icon={<Pencil className="h-4 w-4" aria-hidden />}
+            onClick={onEditTarget}
+          >
+            {c.editDesign}
+          </Button>
+        </Banner>
+      )}
+      <Repairs initial={initial} locked={locked} folded={!built && !initial} />
+      <CommonChanges locked={locked} folded={!built} />
+      <OwnChange locked={locked} folded={!built} />
+      <ChangeHistory />
+    </>
+  );
+}
+
+/** One change to start, with what it does and why it may not be possible. */
+function Card({
+  id,
+  icon: Icon,
+  title,
+  text,
+  action,
+  onStart,
+  blocker = null,
+  children,
+}: {
+  id: string;
+  icon: LucideIcon;
+  title: string;
+  text: string;
+  action: string;
+  onStart: () => void;
+  blocker?: ChangeBlocker | null;
+  /** What to choose before it starts. */
+  children?: ReactNode;
+}) {
+  const c = useT().projects.change;
+  const heading = useId();
+  return (
+    <li
+      data-change-card={id}
+      aria-labelledby={heading}
+      className="flex min-w-0 flex-col gap-2 rounded-sm border border-slate-200 p-4 dark:border-slate-800"
+    >
+      <h3 id={heading} className="flex items-center gap-2 text-sm font-semibold">
+        <Icon aria-hidden className="h-4 w-4 shrink-0 text-accent-700 dark:text-accent-400" />
+        {title}
+      </h3>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{text}</p>
+      {children}
+      {blocker ? (
+        <details className="group/why mt-auto text-sm">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-sm py-1.5 font-medium text-amber-800 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-amber-300">
+            <Ban aria-hidden className="h-4 w-4 shrink-0" />
+            {c.notPossible}
+            <ChevronRight
+              aria-hidden
+              className="h-3.5 w-3.5 transition-transform group-open/why:rotate-90"
+            />
+          </summary>
+          <Blocker blocker={blocker} />
+        </details>
+      ) : (
+        <div className="mt-auto pt-1">
+          <Button aria-describedby={heading} onClick={onStart}>
+            {action}
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+const Cards = ({ children }: { children: ReactNode }) => (
+  <ul className="grid items-stretch gap-3 md:grid-cols-2">{children}</ul>
+);
+
+function ServerSelect({
+  value,
+  onChange,
+  only,
+}: {
+  value: number;
+  onChange: (node: number) => void;
+  /** The servers to choose from; missing = all. */
+  only?: number[];
+}) {
+  const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
+  const c = useT().projects.change;
+  const nodes = allNodes(config).filter((n) => !only || only.includes(n.index));
+  const real = changeNames(servers);
+  return (
+    <label className="flex flex-col gap-1 text-sm font-medium">
+      {c.serverLabel}
+      <select
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-fit max-w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950"
+      >
+        {nodes.map((n) => {
+          // Every server tells of the guests of the whole cluster.
+          const guests = real.guestsOf(n.hostname);
+          return (
+            <option key={n.index} value={n.index}>
+              {guests ? c.serverWithGuests(n.hostname, guests.length) : n.hostname}
+            </option>
+          );
+        })}
+      </select>
+    </label>
+  );
+}
+
+interface SectionProps {
+  locked: string | undefined;
+  folded: boolean;
+}
+
+function Repairs({ initial, locked, folded }: SectionProps & { initial?: Repair | undefined }) {
+  const config = useProject((s) => s.config);
+  const c = useT().projects.change;
+  return (
+    <FormSection
+      id="change-failed"
+      title={c.failedTitle}
+      question={c.failedText}
+      locked={locked}
+      startsFolded={folded}
+    >
+      <Cards>
+        {repairKinds(config).map((kind) => (
+          <RepairCard
+            key={kind}
+            kind={kind}
+            initial={initial?.kind === kind ? initial.node : undefined}
+          />
+        ))}
+      </Cards>
+    </FormSection>
+  );
+}
+
+function RepairCard({ kind, initial }: { kind: Repair['kind']; initial?: number | undefined }) {
+  const config = useProject((s) => s.config);
+  const start = useProject((s) => s.startChange);
+  const c = useT().projects.change;
+  const nodes = allNodes(config);
+  const [chosen, setNode] = useState(initial ?? 1);
+  const node = Math.min(chosen, nodes.length);
+  const host = nodes[node - 1]!.hostname;
+  const repair: Repair = { kind, node };
+  return (
+    <Card
+      id={kind}
+      icon={REPAIR_ICON[kind]}
+      title={c.kinds[kind]}
+      text={c.repairText[kind]}
+      action={c.repairName(kind, host)}
+      blocker={changeBlockers(config, config, repair)[0] ?? null}
+      onStart={() => begin(() => start(c.repairName(kind, host), { repair }))}
+    >
+      {nodes.length > 1 && <ServerSelect value={node} onChange={setNode} />}
+    </Card>
+  );
+}
+
+/** The page of the open change starts at its top. */
+function begin(start: () => void) {
+  start();
+  window.scrollTo({ top: 0 });
+}
+
+function CommonChanges({ locked, folded }: SectionProps) {
+  const config = useProject((s) => s.config);
+  const start = useProject((s) => s.startChange);
+  const remove = useProject((s) => s.startRemoval);
+  const updateCluster = useProject((s) => s.updateCluster);
+  const updateMeta = useProject((s) => s.updateMeta);
+  const c = useT().projects.change;
+  const n = config.cluster.nodeCount;
+  const can = removable(config);
+  const [chosen, setLeaving] = useState<number | null>(null);
+  const leaving = chosen !== null && can.includes(chosen) ? chosen : can.at(-1)!;
+  const grown = {
+    ...config,
+    cluster: { ...config.cluster, deployment: 'cluster' as const, nodeCount: n + 1 },
+  };
+  const hostOf = (q: QuickChange) =>
+    q === 'add-server'
+      ? nodeInfo(withFreeServers(grown, n), n + 1).hostname
+      : q === 'remove-server'
+        ? nodeInfo(config, leaving).hostname
+        : '';
+  const run = (q: QuickChange) =>
+    begin(() => {
+      const name = c.quickName[q](hostOf(q));
+      if (q === 'remove-server') return remove(name, leaving);
+      start(name);
+      // The edit is made; the plan shows at once.
+      if (q === 'add-server') return updateCluster({ nodeCount: n + 1 });
+      if (q === 'upgrade') return updateMeta({ pveVersion: 9 });
+      if (q === 'qdevice') updateCluster({ qdevice: 'available' });
+      const { step, field } = QUICK_CHANGE_FIELD[q];
+      // Servers that differ have their hardware in a list of its own.
+      goToField(step, field, config.meta.mode, ['cluster.compute.nodes']);
+    });
+  return (
+    <FormSection
+      id="change-quick"
+      title={c.quickTitle}
+      question={c.quickHint}
+      locked={locked}
+      startsFolded={folded}
+    >
+      <Cards>
+        {quickChanges(config).map((q) => (
+          <Card
+            key={q}
+            id={q}
+            icon={QUICK_ICON[q]}
+            title={c.quick[q]}
+            text={c.quickText[q]}
+            action={c.quickName[q](hostOf(q))}
+            blocker={q === 'remove-server' ? removalBlocker(config, leaving) : null}
+            onStart={() => run(q)}
+          >
+            {q === 'remove-server' && can.length > 1 && (
+              <ServerSelect value={leaving} only={can} onChange={setLeaving} />
+            )}
+          </Card>
+        ))}
+      </Cards>
+    </FormSection>
+  );
+}
+
+function OwnChange({ locked, folded }: SectionProps) {
+  const start = useProject((s) => s.startChange);
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const t = useT();
+  const c = t.projects.change;
+  const id = useId();
+  return (
+    <FormSection
+      id="change-own"
+      title={c.ownTitle}
+      question={c.ownText}
+      locked={locked}
+      startsFolded={folded}
+    >
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const r = parseName.safeParse(name);
+          if (r.success) begin(() => start(r.data));
+          else setError(t.common.validationError(r.error.issues[0]?.message ?? ''));
+        }}
+      >
+        <label htmlFor={id} className="text-sm font-medium">
+          {c.nameLabel}
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <input
+            id={id}
+            value={name}
+            maxLength={80}
+            placeholder={c.namePlaceholder}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={`${id}-hint`}
+            onChange={(e) => {
+              setName(e.target.value);
+              setError(null);
+            }}
+            className="min-w-64 flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+          />
+          <Button type="submit">{c.start}</Button>
+        </div>
+        <p id={`${id}-hint`} className="text-xs text-slate-600 dark:text-slate-400">
+          {error ?? c.nameHint}
+        </p>
+      </form>
+    </FormSection>
+  );
+}

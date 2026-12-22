@@ -131,6 +131,7 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
     addresses ||
     b.addressing.firstHostId !== a.addressing.firstHostId ||
     !same(b.addressing.own ?? {}, a.addressing.own ?? {}) ||
+    !same(b.addressing.hostIds ?? {}, a.addressing.hostIds ?? {}) ||
     b.addressing.domain !== a.addressing.domain
   )
     changes.push({ area: 'addresses' });

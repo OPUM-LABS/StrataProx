@@ -18,8 +18,14 @@ export type CommandPart =
 
 /** A comment that names where to run: “on pve2”, “once, on one node”, „auf jedem Server“. */
 const PLACE: Record<Locale, RegExp> = {
-  en: /^(?:once, )?on\s/i,
-  de: /^(?:einmal, )?auf\s/i,
+  en: /^(?:once, |then )?on\s/i,
+  de: /^(?:einmal, |dann )?auf\s/i,
+};
+
+/** Something to do first, then the place: “shut pve3 down, then on pve1:”. */
+const THEN: Record<Locale, RegExp> = {
+  en: /^(.+?)[,;] then (on [^:]+:)$/i,
+  de: /^(.+?)[,;] dann (auf [^:]+:)$/i,
 };
 
 /** A comment at the end of a line, after at least two spaces, outside quotes. */
@@ -90,8 +96,12 @@ export function commandBlocks(text: string, locale: Locale): CommandPart[] {
       const comment = trimmed.replace(/^#+\s*/, '');
       if (comment === '') continue;
       const at = placeOf(comment, locale);
+      const then = at ? null : THEN[locale].exec(comment);
       close();
-      if (at) {
+      if (then) {
+        parts.push({ kind: 'note', text: `${sentence(then[1]!)}.` });
+        header = capital(then[2]!);
+      } else if (at) {
         header = at.place;
         if (at.rest) parts.push({ kind: 'note', text: sentence(at.rest) });
       } else parts.push({ kind: 'note', text: sentence(comment) });

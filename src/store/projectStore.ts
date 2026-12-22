@@ -1,6 +1,7 @@
 import { withAnswer, type Answer, type QuestionId } from '../engine/confirm.ts';
 import { unreadRules } from '../engine/rules/unread.ts';
 import { withDeviceAddresses, type DeviceRef } from '../engine/addressPlan.ts';
+import { changeLog } from '../engine/changeLog.ts';
 import { withGuestLoad } from '../engine/guestLoad.ts';
 import { applyServer } from '../engine/serverImport.ts';
 import type { Guest } from '../model/guests.ts';
@@ -14,11 +15,13 @@ import { newProject } from './newProject.ts';
 import { migrateProjectData } from '../model/migrations.ts';
 import { formatIssues } from '../model/projectFile.ts';
 import {
+  MAX_HISTORY,
   MAX_NIC_GROUPS,
   MAX_VNETS,
   MAX_NODES,
   ProjectDataSchema,
   SCHEMA_VERSION,
+  type Change,
   type NicGroup,
   type ProjectConfig,
   type ProjectData,
@@ -31,6 +34,16 @@ import {
   type Vnet,
   type PortLink,
 } from '../model/schema.ts';
+import {
+  movedLast,
+  orderBefore,
+  renumberKeys,
+  renumberRecord,
+  renumberServers,
+  withFreeServers,
+  withoutGoneKeys,
+  withoutGoneServers,
+} from '../model/serverOrder.ts';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 
 export const STORAGE_KEY = `${STORAGE_PREFIX}:project`;
@@ -130,7 +143,17 @@ export interface ProjectState extends ProjectData {
 
   /** Starts a change: the project as it is becomes `change.before`, the project the target. */
   /** Starts a change; with `repair`, the replacement of what failed. */
-  startChange: (name: string, repair?: Repair) => void;
+  /** `fromEdits`: the change is what was edited in the design without one. */
+  startChange: (
+    name: string,
+    options?: { repair?: Repair | undefined; fromEdits?: boolean },
+  ) => void;
+  /** Starts the change that takes server `node` out of the cluster. */
+  startRemoval: (name: string, node: number) => void;
+  /** The edits of the design are how the cluster runs already: no change comes of them. */
+  acceptEdits: () => void;
+  /** Puts the design back as it was before them. */
+  undoEdits: () => void;
   /** Minutes until the network safety net puts the old file back (1–60). */
   setSafetyMinutes: (minutes: number) => void;
   /** Drops the change and puts the project back as it was before it. */
@@ -139,7 +162,9 @@ export interface ProjectState extends ProjectData {
    * Ends the change: the target stays the project. Returns the project as it was before
    * (to keep as a variant), or null when no change is open.
    */
-  finishChange: (beforeName: string) => ProjectData | null;
+  finishChange: (beforeName: string, open?: number) => ProjectData | null;
+  /** What the user writes about a finished change, by its place in the history. */
+  setHistoryNote: (index: number, note: string) => void;
 
   /** Replaces the whole project (used by JSON import). Input must already be validated. */
   loadProject: (project: ProjectData) => void;
@@ -172,6 +197,8 @@ export function pickProjectData(state: ProjectData): ProjectData {
     servers: state.servers,
     guests: state.guests,
     ...(state.change ? { change: state.change } : {}),
+    ...(state.asRuns ? { asRuns: state.asRuns } : {}),
+    ...(state.history ? { history: state.history } : {}),
     ...(state.follows ? { follows: state.follows } : {}),
   };
 }
@@ -181,16 +208,43 @@ function withoutChangeTicks(state: Record<string, boolean>): Record<string, bool
   return Object.fromEntries(Object.entries(state).filter(([k]) => !k.startsWith('change.')));
 }
 
+type OfServers = Pick<ProjectData, 'config' | 'servers' | 'checklistState'> &
+  Partial<Pick<ProjectData, 'testResults'>>;
+
+/** A project with its servers in another order: the design, their reads and their ticks. */
+function inOrder(p: OfServers, order: readonly number[]): OfServers {
+  return {
+    config: renumberServers(p.config, order),
+    servers: renumberRecord(p.servers, order),
+    checklistState: renumberKeys(p.checklistState, order),
+    ...(p.testResults ? { testResults: renumberKeys(p.testResults, order) } : {}),
+  };
+}
+
+/** The state before a change without its ticks, a server that was moved for it back in place. */
+function asBefore(p: OfServers, change: Change): OfServers {
+  const order = orderBefore(change.before.cluster.nodeCount, change.moved);
+  return inOrder({ ...p, checklistState: withoutChangeTicks(p.checklistState) }, order);
+}
+
 export function createProjectStore(storage?: StateStorage, now: () => Date = () => new Date()) {
   const backend = () => storage ?? localStorage;
   return createStore<ProjectState>()(
     persist(
       (set, get): ProjectState => {
-        /** Applies a config change and bumps `meta.updatedAt`. */
-        const setConfig = (fn: (c: Config) => Config) =>
+        /**
+         * Applies a config change and bumps `meta.updatedAt`. In a running cluster without an
+         * open change the first edit keeps the design before it, so that StrataProx can ask what
+         * the edits are. `known`: what the servers or the user say of the cluster as it runs, or
+         * nothing of it at all; it is no edit of that kind.
+         */
+        const setConfig = (fn: (c: Config) => Config, known = false) =>
           set((s) => {
             const next = withGuestLoad(fn(s.config), s.guests, s.servers);
-            return { config: { ...next, meta: { ...next.meta, updatedAt: now().toISOString() } } };
+            const config = { ...next, meta: { ...next.meta, updatedAt: now().toISOString() } };
+            if (known) return { config, ...(s.asRuns ? { asRuns: fn(s.asRuns) } : {}) };
+            const first = s.config.meta.running && !s.change && !s.asRuns;
+            return { config, ...(first ? { asRuns: s.config } : {}) };
           });
         /**
          * After new reads or another config: remembers the guests that are there, and updates
@@ -213,9 +267,14 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           ...newProject(now()),
           restoreError: null,
 
-          updateMeta: (patch) => setConfig((c) => ({ ...c, meta: { ...c.meta, ...patch } })),
+          updateMeta: (patch) =>
+            setConfig((c) => ({ ...c, meta: { ...c.meta, ...patch } }), !('pveVersion' in patch)),
           updateCluster: (patch) =>
-            setConfig((c) => ({ ...c, cluster: normalizeCluster(c.cluster, patch) })),
+            setConfig((c) => {
+              const count = (x: Config) => (x.cluster.deployment === 'cluster' ? x.cluster.nodeCount : 1); // prettier-ignore
+              const next = { ...c, cluster: normalizeCluster(c.cluster, patch) };
+              return count(next) > count(c) ? withFreeServers(next, count(c)) : next;
+            }),
           updateCompute: (patch) =>
             setConfig((c) => ({
               ...c,
@@ -229,7 +288,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             setConfig((c) => ({ ...c, security: { ...c.security, ...patch } })),
           updateNotifications: (patch) =>
             setConfig((c) => ({ ...c, notifications: { ...c.notifications, ...patch } })),
-          updateReport: (patch) => setConfig((c) => ({ ...c, report: { ...c.report, ...patch } })),
+          updateReport: (patch) =>
+            setConfig((c) => ({ ...c, report: { ...c.report, ...patch } }), true),
           updateMigration: (patch) =>
             setConfig((c) => ({ ...c, migration: { ...c.migration, ...patch } })),
           updateWindows: (patch) =>
@@ -456,19 +516,33 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               return { riskAcceptances: rest };
             }),
 
-          answerQuestion: (id, answer) => setConfig((c) => withAnswer(c, id, answer)),
+          answerQuestion: (id, answer) => {
+            setConfig((c) => withAnswer(c, id, answer), true);
+            // It is about the cluster as it runs, so it is no part of an open change.
+            set((s) =>
+              s.change
+                ? { change: { ...s.change, before: withAnswer(s.change.before, id, answer) } }
+                : {},
+            );
+          },
 
           confirmCheck: (ruleId) =>
-            setConfig((c) => ({
-              ...c,
-              meta: { ...c.meta, unread: unreadRules(c).filter((id) => id !== ruleId) },
-            })),
+            setConfig(
+              (c) => ({
+                ...c,
+                meta: { ...c.meta, unread: unreadRules(c).filter((id) => id !== ruleId) },
+              }),
+              true,
+            ),
 
           confirmDesign: (id) =>
-            setConfig((c) => ({
-              ...c,
-              meta: { ...c.meta, confirmed: [...new Set([...(c.meta.confirmed ?? []), id])] },
-            })),
+            setConfig(
+              (c) => ({
+                ...c,
+                meta: { ...c.meta, confirmed: [...new Set([...(c.meta.confirmed ?? []), id])] },
+              }),
+              true,
+            ),
 
           setChecklistStep: (stepId, done) =>
             set((s) => ({ checklistState: { ...s.checklistState, [stepId]: done } })),
@@ -544,7 +618,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             }),
 
           applyServer: (node, facts) => {
-            setConfig((c) => applyServer(c, node, facts, get().servers));
+            setConfig((c) => applyServer(c, node, facts, get().servers), true);
             setServers((all) => ({ ...all, [String(node)]: facts }));
           },
           storeServer: (node, facts) => setServers((all) => ({ ...all, [String(node)]: facts })),
@@ -573,7 +647,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             set((s) => ({ guests: s.guests.filter((g) => g.id !== id) }));
             setConfig((c) => c);
           },
-          startChange: (name, repair) =>
+          startChange: (name, { repair, fromEdits = false } = {}) =>
             set((s) =>
               s.change
                 ? {}
@@ -581,11 +655,44 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                     change: {
                       name: name.trim(),
                       startedAt: now().toISOString(),
-                      before: structuredClone(s.config),
+                      before: structuredClone((fromEdits && s.asRuns) || s.config),
                       ...(repair ? { repair } : {}),
                     },
+                    asRuns: undefined,
                   },
             ),
+          startRemoval: (name, node) => {
+            const { change, config } = get();
+            const { deployment, nodeCount } = config.cluster;
+            if (change || deployment !== 'cluster' || node < 1 || node > nodeCount) return;
+            set((s) => {
+              const turned = inOrder(s, movedLast(nodeCount, node));
+              return {
+                ...turned,
+                change: {
+                  name: name.trim(),
+                  startedAt: now().toISOString(),
+                  before: structuredClone(turned.config),
+                  ...(node < nodeCount ? { moved: node } : {}),
+                },
+                asRuns: undefined,
+              };
+            });
+            setConfig((c) => ({
+              ...c,
+              cluster: normalizeCluster(c.cluster, { nodeCount: nodeCount - 1 }),
+            }));
+            followGuests();
+          },
+          acceptEdits: () => set({ asRuns: undefined }),
+          undoEdits: () => {
+            set((s) =>
+              s.asRuns
+                ? { config: { ...s.asRuns, report: s.config.report }, asRuns: undefined }
+                : {},
+            );
+            followGuests();
+          },
           setSafetyMinutes: (minutes) =>
             set((s) =>
               s.change && Number.isInteger(minutes) && minutes >= 1 && minutes <= 60
@@ -593,39 +700,70 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 : {},
             ),
           cancelChange: () => {
-            set((s) =>
-              s.change
-                ? {
-                    // The documents' settings are not part of the change.
-                    config: { ...s.change.before, report: s.config.report },
-                    change: undefined,
-                    checklistState: withoutChangeTicks(s.checklistState),
-                  }
-                : {},
-            );
+            set((s) => {
+              if (!s.change) return {};
+              // The documents' settings are not part of the change.
+              const config = { ...s.change.before, report: s.config.report };
+              return {
+                ...asBefore({ ...pickProjectData(s), config }, s.change),
+                change: undefined,
+              };
+            });
             followGuests();
           },
-          finishChange: (beforeName) => {
+          setHistoryNote: (index, note) =>
+            set((s) => ({
+              history: s.history?.map((h, i) =>
+                i === index ? { ...h, note: note.slice(0, 2000) } : h,
+              ),
+            })),
+          finishChange: (beforeName, open = 0) => {
             const s = get();
             if (!s.change) return null;
             const at = now().toISOString();
+            const { config, ...rest } = asBefore(
+              structuredClone({ ...pickProjectData(s), config: s.change.before }),
+              s.change,
+            );
+            const kept = pickProjectData({
+              ...s,
+              change: undefined,
+              asRuns: undefined,
+              follows: undefined,
+            });
             const before: ProjectData = {
+              ...structuredClone(kept),
+              ...rest,
               config: {
-                ...structuredClone(s.change.before),
+                ...config,
                 meta: {
-                  ...s.change.before.meta,
-                  name: beforeName.trim().slice(0, 80) || s.change.before.meta.name,
+                  ...config.meta,
+                  name: beforeName.trim().slice(0, 80) || config.meta.name,
                   updatedAt: at,
                 },
               },
-              riskAcceptances: structuredClone(s.riskAcceptances),
-              checklistState: withoutChangeTicks(s.checklistState),
-              ...(s.testResults ? { testResults: structuredClone(s.testResults) } : {}),
-              ...(s.routinesDone ? { routinesDone: { ...s.routinesDone } } : {}),
-              servers: structuredClone(s.servers),
-              guests: structuredClone(s.guests),
             };
-            set({ change: undefined, checklistState: withoutChangeTicks(s.checklistState) });
+            // A server that left takes along what was noted for its number.
+            const was = s.change.before.cluster;
+            const { deployment, nodeCount } = s.config.cluster;
+            const count = deployment === 'cluster' ? nodeCount : 1;
+            const ticks = withoutChangeTicks(s.checklistState);
+            set({
+              history: [...(s.history ?? []), changeLog(s.config, s.change, at, open)].slice(
+                -MAX_HISTORY,
+              ),
+            });
+            set(
+              was.deployment === 'cluster' && was.nodeCount > count
+                ? {
+                    change: undefined,
+                    config: withoutGoneServers(s.config),
+                    servers: withoutGoneKeys(s.servers, count),
+                    checklistState: withoutGoneKeys(ticks, count),
+                  }
+                : { change: undefined, checklistState: ticks },
+            );
+            followGuests();
             return before;
           },
           loadProject: (project) => {
@@ -633,6 +771,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             useFailure.getState().setScenario(null);
             set({
               change: undefined,
+              asRuns: undefined,
+              history: undefined,
               follows: undefined,
               testResults: undefined,
               routinesDone: undefined,
@@ -645,6 +785,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             useFailure.getState().setScenario(null);
             set({
               change: undefined,
+              asRuns: undefined,
+              history: undefined,
               follows: undefined,
               testResults: undefined,
               routinesDone: undefined,

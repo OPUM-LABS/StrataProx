@@ -1,11 +1,16 @@
 import { useMemo } from 'react';
 import { useLocale } from '../i18n/index.ts';
 import { useProject } from '../store/projectStore.ts';
+import type { ProjectConfig } from '../model/schema.ts';
 import { evaluate, type Evaluation } from './rulesEngine.ts';
 
 /** Live rule-engine result for the current project, in the UI language (recomputed only when inputs change). */
-export function useEvaluation(): Evaluation {
-  const config = useProject((s) => s.config);
+export function useEvaluation(
+  /** Another state than the open project's, e.g. the cluster before an open change. */
+  other?: ProjectConfig,
+): Evaluation {
+  const open = useProject((s) => s.config);
+  const config = other ?? open;
   const acceptances = useProject((s) => s.riskAcceptances);
   const servers = useProject((s) => s.servers);
   const guests = useProject((s) => s.guests);

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildChangePlan,
+  changeBlockers,
   diffProjects,
+  removalBlocker,
   quickChanges,
   repairFor,
   repairKinds,
@@ -48,22 +50,25 @@ describe('change plan (v1.8 item 4)', () => {
     target.cluster.nodeCount = 4;
     expect(kinds(before, target)).toEqual(['add-server:pve4', 'update']);
     const p = plan(before, target);
+    // The firewall first: switched on, it would not let the new server join.
     expect(p.change.map((s) => s.id)).toEqual([
+      'change.update.security.firewall',
       'change.add.pve4.prepare',
       'change.add.pve4',
       'change.add.pve4.security',
       'change.ceph.pve4',
-      'change.update.security.firewall',
     ]);
-    const prepare = p.change[0]!;
+    const prepare = p.change[1]!;
     expect(prepare.listing?.download).toBe('strataprox-ports-pve4.txt');
     expect(prepare.commands).toMatch(/pve4/);
     expect(prepare.commands).not.toMatch(/pve[123]\b/);
-    expect(p.change[1]!.commands).toBe(
+    expect(p.change[2]!.commands).toBe(
       'pvecm add 10.10.10.11 --link0 10.10.20.14 --link1 10.10.21.14   # on the new server; asks for the root password of pve1',
     );
     const fw = p.change.find((s) => s.id === 'change.update.security.firewall')!;
-    expect(fw.files[0]!.code).toContain('10.10.10.14');
+    // Only what changes: the cluster's own file may hold more than StrataProx knows.
+    expect(fw.files[0]!.code).toMatch(/^\[IPSET nodes\]\n\+ 10\.10\.10\.14/);
+    expect(fw.files[0]!.code).not.toMatch(/enable:|policy_in|10\.10\.10\.11/);
     expect(p.after[0]!.commands).toContain('pvecm nodes');
   });
 
@@ -162,6 +167,7 @@ describe('change plan (v1.8 item 4)', () => {
     const before = sample('ceph-3-node');
     const target = structuredClone(before);
     target.cluster.nodeCount = 2;
+    target.storage.ceph.replicas = 2;
     const p = plan(before, target);
     expect(p.rules.added.map((f) => f.ruleId)).toContain('quorum.two-node-no-qdevice');
     expect(p.rules.added.some((f) => f.severity === 'critical')).toBe(true);
@@ -395,6 +401,7 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
 
   it('replaces a dead server: off, guests elsewhere, Ceph cleaned, out, then back in', () => {
     const p = repair(sample('ceph-3-node'), { kind: 'server', node: 2 });
+    expect(p.blockers).toEqual([]);
     expect(p.change.map((s) => s.id)).toEqual([
       'change.repair.pve2.off',
       'change.repair.pve2.guests',
@@ -405,8 +412,12 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
       'change.add.pve2.security',
       'change.ceph.pve2',
     ]);
+    // Three servers, three copies: Ceph cannot heal before the server is back, so no waiting.
     const ceph = lineOrder(p.change[2]!.commands!);
-    expect(ceph(/^ceph -s/)).toBeLessThan(ceph(/^ceph osd purge/));
+    expect(p.change[2]!.commands).not.toMatch(/wait for HEALTH_OK/);
+    expect(p.change[2]!.detail).toMatch(/do not wait for HEALTH_OK/);
+    expect(ceph(/^ceph pg stat/)).toBeLessThan(ceph(/^ceph osd purge/));
+    expect(ceph(/^ceph -s .*HEALTH_WARN is expected/)).toBeGreaterThan(ceph(/crush remove/));
     expect(ceph(/^ceph mon remove pve2/)).toBeGreaterThan(-1);
     const leave = p.change[3]!.commands!;
     expect(leave).toContain('pvecm delnode pve2');
@@ -424,8 +435,22 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
   it('joins a replaced server through one that stays, with the QDevice off meanwhile', () => {
     const p = repair(sample('homelab-2-node'), { kind: 'server', node: 1 });
     const ids = p.change.map((s) => s.id);
-    expect(ids[0]).toBe('change.qdevice.remove');
+    // Its vote is the majority until the guests run elsewhere.
+    expect(ids.slice(0, 4)).toEqual([
+      'change.repair.pve1.off',
+      'change.repair.pve1.guests',
+      'change.qdevice.remove',
+      'change.repair.pve1.leave',
+    ]);
     expect(ids.at(-1)).toBe('change.qdevice.setup');
+    // `pvecm qdevice remove` refuses while a server is off.
+    const off = p.change[2]!.commands!;
+    expect(off).not.toContain('pvecm qdevice remove');
+    expect(off).toContain('mv /etc/pve/corosync.conf.new /etc/pve/corosync.conf');
+    // One of two has no majority: Proxmox VE would refuse to delete the other.
+    const leave = lineOrder(p.change[3]!.commands!);
+    expect(leave(/^pvecm expected 1/)).toBeGreaterThan(-1);
+    expect(leave(/^pvecm expected 1/)).toBeLessThan(leave(/^pvecm delnode/));
     expect(ids).not.toContain('change.repair.pve1.ceph');
     expect(p.change.find((s) => s.id === 'change.add.pve1')!.commands).toMatch(
       /^pvecm add 10\.10\.10\.12 /,
@@ -443,7 +468,13 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
   it('offers the common planned changes that fit the project', () => {
     const ceph = sample('ceph-3-node');
     ceph.meta.pveVersion = 9;
-    expect(quickChanges(ceph)).toEqual(['add-server', 'remove-server', 'ceph-disks', 'storage']);
+    expect(quickChanges(ceph)).toEqual([
+      'add-server',
+      'remove-server',
+      'ceph-disks',
+      'storage',
+      'hardware',
+    ]);
     const two = sample('homelab-2-node');
     two.cluster.qdevice = 'none';
     two.meta.pveVersion = 8;
@@ -471,7 +502,7 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
 
   it('keeps what failed in the change, and in the link', () => {
     const store = createProjectStore(memory(), () => NOW);
-    store.getState().startChange('Replace pve2', { kind: 'server', node: 2 });
+    store.getState().startChange('Replace pve2', { repair: { kind: 'server', node: 2 } });
     expect(store.getState().change!.repair).toEqual({ kind: 'server', node: 2 });
     expect(ProjectDataSchema.safeParse(JSON.parse(JSON.stringify(store.getState()))).success).toBe(
       true,
@@ -489,3 +520,143 @@ function osd(c: ProjectConfig) {
   const { osdsPerNode, osdSizeTb, media } = c.storage.ceph;
   return { osdsPerNode, osdSizeTb, media };
 }
+
+describe('changes that cannot work, and parts to build in', () => {
+  const grown = (id: string, count: number) => {
+    const c = sample(id);
+    c.cluster.nodeCount = count;
+    return c;
+  };
+  const byId = (p: ReturnType<typeof plan>, id: string) => p.change.find((s) => s.id === id)!;
+
+  it('gives no steps when Ceph would have fewer servers than copies', () => {
+    const three = sample('ceph-3-node');
+    const p = plan(three, grown('ceph-3-node', 2));
+    expect(p.blockers).toEqual([{ kind: 'ceph-copies', hosts: ['pve3'], stays: 2, size: 3 }]);
+    expect([...p.before, ...p.change, ...p.after]).toEqual([]);
+    expect(removalBlocker(three, 1)).toEqual({ ...p.blockers[0], hosts: ['pve1'] });
+    expect(removalBlocker(three, 3)).toEqual(p.blockers[0]);
+    // Four servers leave three for the three copies.
+    expect(removalBlocker(grown('ceph-3-node', 4), 2)).toBeNull();
+    // Without Ceph nothing keeps a server from leaving.
+    expect(removalBlocker(sample('nas-3-node'), 1)).toBeNull();
+  });
+
+  it('lowers the copies before the server leaves, when the target has fewer', () => {
+    const target = grown('ceph-3-node', 2);
+    target.storage.ceph.replicas = 2;
+    const p = plan(sample('ceph-3-node'), target);
+    expect(p.blockers).toEqual([]);
+    const ids = p.change.map((s) => s.id);
+    expect(ids.indexOf('change.ceph.replicas')).toBeGreaterThan(-1);
+    expect(ids.indexOf('change.ceph.replicas')).toBeLessThan(
+      ids.indexOf('change.remove.pve3.guests'),
+    );
+  });
+
+  it('has no steps for a dead server of two with Ceph: its monitors have no majority', () => {
+    const two = grown('ceph-3-node', 2);
+    expect(changeBlockers(two, two, { kind: 'server', node: 2 })).toEqual([
+      { kind: 'ceph-monitors', host: 'pve2' },
+    ]);
+    expect(changeBlockers(two, two, { kind: 'osd', node: 2 })).toEqual([]);
+  });
+
+  it('waits for Ceph to heal where it can: four servers, three copies', () => {
+    const four = grown('ceph-3-node', 4);
+    const p = buildChangePlan(structuredClone(four), {
+      ...{ name: 'test', startedAt: NOW.toISOString(), before: four },
+      repair: { kind: 'server', node: 2 },
+    });
+    expect(byId(p, 'change.repair.pve2.ceph').commands).toMatch(/^ceph -s .*wait for HEALTH_OK/m);
+  });
+
+  it('does not ask for a healthy cluster when something has failed', () => {
+    const c = sample('ceph-3-node');
+    const health = (repair?: Repair) =>
+      buildChangePlan(structuredClone(c), {
+        ...{ name: 'test', startedAt: NOW.toISOString(), before: c },
+        ...(repair ? { repair } : {}),
+      }).before[1]!;
+    expect(health().commands).toMatch(/^ceph -s {3}# HEALTH_OK$/m);
+    const server = health({ kind: 'server', node: 2 });
+    expect(server.title).toBe('Check that nothing else is broken');
+    expect(server.commands).toMatch(/every server but pve2/);
+    expect(server.commands).toMatch(/HEALTH_WARN is expected/);
+    expect(health({ kind: 'osd', node: 2 }).commands).toMatch(/only the failed disk/);
+    // A mirrored boot disk leaves Ceph and the quorum alone.
+    expect(health({ kind: 'boot-disk', node: 2 }).commands).toMatch(/^ceph -s {3}# HEALTH_OK$/m);
+  });
+
+  it('says that one of two servers has no majority, before the other is deleted', () => {
+    const before = sample('homelab-2-node');
+    before.cluster.qdevice = 'none';
+    const target = structuredClone(before);
+    target.cluster.deployment = 'standalone';
+    target.cluster.nodeCount = 1;
+    const lines = byId(plan(before, target), 'change.remove.pve2').commands!.split('\n');
+    const at = (re: RegExp) => lines.findIndex((l) => re.test(l));
+    expect(at(/^pvecm expected 1/)).toBeGreaterThan(-1);
+    expect(at(/^pvecm expected 1/)).toBeLessThan(at(/^pvecm delnode/));
+    // Two of three still have it.
+    const three = grown('nas-3-node', 3);
+    const out = byId(plan(three, grown('nas-3-node', 2)), 'change.remove.pve3');
+    expect(out.commands).not.toContain('expected');
+  });
+
+  it('switches a server off for new network cards, right before its new network', () => {
+    const before = sample('ceph-3-node');
+    const target = structuredClone(before);
+    const last = target.network.nicGroups.at(-1)!;
+    last.speed = '100G';
+    const p = plan(before, target);
+    const ids = p.change.map((s) => s.id);
+    for (const h of ['pve1', 'pve2', 'pve3'])
+      expect(ids.indexOf(`change.net.${h}`)).toBe(ids.indexOf(`change.hardware.${h}`) + 1);
+    const step = byId(p, 'change.hardware.pve1');
+    expect(step.detail).toContain(`${last.count}× 100 GbE`);
+    const lines = step.commands!.split('\n');
+    const at = (re: RegExp) => lines.findIndex((l) => re.test(l));
+    expect(at(/node-maintenance enable pve1/)).toBe(0);
+    expect(at(/set noout/)).toBeLessThan(at(/^shutdown/));
+    expect(at(/unset noout/)).toBeGreaterThan(at(/^shutdown/));
+    // The guests come back only once the new network runs.
+    expect(at(/maintenance disable/)).toBe(-1);
+    expect(byId(p, 'change.net.pve1').commands).toMatch(/maintenance disable pve1/);
+  });
+
+  it('plans more RAM or CPU, and only from a size that was known', () => {
+    const before = sample('ceph-3-node');
+    Object.assign(before.cluster.compute, { ramPerNodeGb: 256, coresPerSocket: 16 });
+    const target = structuredClone(before);
+    target.cluster.compute.ramPerNodeGb = 512;
+    const p = plan(before, target);
+    expect(p.onlyDesign).toBe(false);
+    expect(p.change.map((s) => s.id)).toEqual([
+      'change.hardware.pve1',
+      'change.hardware.pve2',
+      'change.hardware.pve3',
+    ]);
+    expect(p.change[0]!.detail).toMatch(/^RAM: 256 → 512 GB/);
+    expect(p.change[0]!.commands).toMatch(/maintenance disable pve1$/);
+    const unknown = structuredClone(before);
+    unknown.cluster.compute.ramPerNodeGb = 0;
+    const known = plan(unknown, target);
+    expect(known.change).toEqual([]);
+    expect(known.onlyDesign).toBe(true);
+    // A new date or name is no change to the design.
+    const touched = structuredClone(before);
+    touched.meta.updatedAt = NOW.toISOString();
+    expect(plan(before, touched).onlyDesign).toBe(false);
+  });
+
+  it('creates the new disk and takes the old one out when Ceph disks change size', () => {
+    const before = sample('ceph-3-node');
+    const target = structuredClone(before);
+    target.storage.ceph.osdSizeTb = before.storage.ceph.osdSizeTb * 2;
+    const lines = byId(plan(before, target), 'change.osd.pve1').commands!.split('\n');
+    const at = (re: RegExp) => lines.findIndex((l) => re.test(l));
+    expect(at(/osd create/)).toBe(0);
+    expect(at(/osd destroy/)).toBeGreaterThan(at(/^ceph -s/));
+  });
+});

@@ -13,7 +13,7 @@ export const change: Translation<typeof en> = {
     backup: {
       title: 'Sicherstellen, dass jeder Gast ein frisches Backup hat',
       detail:
-        'Eine Änderung an einem laufenden Cluster kann schiefgehen. Prüfen, dass kein Gast ohne Backup-Job ist, den Backup-Job jetzt einmal ausführen (Rechenzentrum → Backup → Jetzt ausführen) und prüfen, dass er ohne Fehler endete.',
+        'Eine Änderung an einem laufenden Cluster kann schiefgehen. Prüfen, dass kein Gast ohne Backup-Job ist, den Backup-Job jetzt einmal ausführen (Rechenzentrum → Backup, Knopf „Jetzt ausführen“) und prüfen, dass er ohne Fehler endete.',
       notBackedUp: '# Gäste, die kein Backup-Job abdeckt: sollten keine sein',
     },
     health: {
@@ -23,6 +23,19 @@ export const change: Translation<typeof en> = {
       quorum: '# Quorate: Yes, und jeder Server aufgeführt',
       ceph: '# HEALTH_OK',
       ha: '# kein Dienst im Zustand „error“',
+    },
+    failed: {
+      backup: (server) =>
+        `Etwas ist bereits ausgefallen, deshalb würde ein zweiter Ausfall mehr kosten als sonst. Prüfen, dass kein Gast ohne Backup-Job ist und dass das letzte Backup jedes Gastes ohne Fehler endete.${server ? ' Die Gäste des ausgefallenen Servers lassen sich jetzt nicht sichern: Für sie zählt das letzte Backup.' : ''}`,
+      title: 'Prüfen, dass sonst nichts kaputt ist',
+      detail:
+        'Das ausgefallene Teil zeigt sich hier, der Cluster gilt also nicht als gesund. Alles andere muss es sein. Was sonst nicht stimmt, zuerst beheben.',
+      quorum: (host) => `# Quorate: Yes, und jeder Server ausser ${host} aufgeführt`,
+      noMajority: '# Quorate: No ist hier zu erwarten: einer von zwei Servern hat keine Mehrheit',
+      cephDisk: '# HEALTH_WARN ist zu erwarten: nur die ausgefallene Disk darf „down“ sein',
+      cephServer: (host) =>
+        `# HEALTH_WARN ist zu erwarten: nur die Disks und der Monitor von ${host} dürfen fehlen`,
+      ha: (host) => `# nur ${host} fehlt; kein Dienst im Zustand „error“`,
     },
   },
   after: {
@@ -35,12 +48,12 @@ export const change: Translation<typeof en> = {
     verify: {
       title: 'Den Cluster gegen den Plan prüfen',
       detail:
-        'Die Prüfung aus der Etappe Prüfen erneut ausführen und ihr Ergebnis dort laden: Sie vergleicht die Server Verbindung für Verbindung mit dem Ziel.',
+        'Die Server oben mit „StrataProx prüfen lassen“ erneut lesen: Das vergleicht sie Verbindung für Verbindung mit dem Ziel.',
     },
     finish: {
-      title: 'Die Änderung in StrataProx abschließen',
+      title: 'Die Änderung in StrataProx abschliessen',
       detail:
-        'Läuft der Cluster so, wie das Ziel sagt, die Änderung abschließen (Schaltfläche oben): Das Ziel bleibt dein Projekt, und das Projekt, wie es vorher war, bleibt als eigener Eintrag erhalten, zum Nachsehen oder Vergleichen.',
+        'Läuft der Cluster so, wie das Ziel sagt, die Änderung abschliessen (Schaltfläche oben): Das Ziel bleibt dein Projekt, und das Projekt, wie es vorher war, bleibt als eigener Eintrag erhalten, zum Nachsehen oder Vergleichen.',
     },
   },
   createCluster: {
@@ -211,6 +224,12 @@ export const change: Translation<typeof en> = {
     removeTitle: 'Das QDevice entfernen',
     removeDetail:
       'Das Ziel hat kein QDevice: Mit einer ungeraden Zahl Server behält der Cluster sein Quorum ohne. Danach corosync-qnetd auf dem Zeugen-Host stoppen oder für einen anderen Cluster behalten.',
+    byHand:
+      'pvecm qdevice remove verweigert, solange ein Server aus ist, deshalb wird der Eintrag von Hand aus corosync.conf entfernt. Hat der Cluster zwei Server, fehlt danach die Mehrheit: Darum kümmert sich der nächste Schritt.',
+    byHandEdit:
+      '# in quorum { }: den ganzen Block device { } löschen; config_version um eins erhöhen',
+    byHandEvery: '# auf jedem Server, der noch läuft:',
+    byHandStatus: '# jede Verbindung zu den Servern, die noch laufen, steht',
     setupAgainTitle: 'Das QDevice wieder einrichten',
     setupTitle: 'Das QDevice einrichten',
     setupDetail: (witness) =>
@@ -237,7 +256,7 @@ export const change: Translation<typeof en> = {
     waitHealthy: '# vor dem Weitermachen auf HEALTH_OK warten',
     safeToDestroy: '# muss jedes OSD als gefahrlos löschbar melden',
     osdDestroy: '# für jedes seiner OSDs, auf diesem Server',
-    monDestroy: '# er hatte einen Monitor',
+    monDestroy: '# falls er einen Monitor hat (ceph mon stat)',
     crushRemove: '# sein leerer Eintrag in der CRUSH-Map',
     title: (host) => `${host} aus dem Cluster nehmen`,
     detail: (host, stays) =>
@@ -260,6 +279,122 @@ export const change: Translation<typeof en> = {
     replace: (host) =>
       `Die Disks von ${host} ändern Größe oder Art. Eine nach der anderen ersetzen: das neue OSD anlegen, ein altes auf „out“ setzen, auf HEALTH_OK warten, es löschen.`,
     create: '# einmal pro neuer Disk',
+  },
+  names: {
+    vm: (name) => name,
+    container: (name) => `${name}, ein Container: startet auf dem neuen Server neu`,
+    off: (name) => `${name}, ausgeschaltet`,
+    template: (name) => `${name}, eine Vorlage`,
+    bound: (guest) =>
+      `# ${guest} nutzt Hardware dieses Servers: herunterfahren, die Hardware entfernen, dann migrieren`,
+    lostHardware: (guest) =>
+      `${guest} nutzte Hardware des toten Servers: sie aus seinen Einstellungen entfernen, dann starten`,
+    noOthers: (ha) =>
+      ha ? 'keine Gäste ausser denen unter HA, wie gelesen' : 'keine Gäste darauf, wie gelesen',
+    running: (guests) => `seine anderen laufenden Gäste migrieren, wie gelesen: ${guests}`,
+    disk: (what) => `${what}: mit ls -l /dev/disk/by-id/ vergleichen`,
+    osdDestroy: '# jedes seiner OSDs, auf diesem Server',
+  },
+  checks: {
+    veeam: 'Veeam macht die Backups: in Veeam prüfen, dass jeder Gast ein frisches hat.',
+    guestsUnknown: 'Die Gäste liessen sich nicht lesen.',
+    noGuests: 'Es gibt keine Gäste zu sichern.',
+    uncovered: (guests) => `Kein Backup-Job umfasst: ${guests}`,
+    coverageUnknown: 'Die Backup-Jobs sagen nicht klar, ob sie jeden Gast umfassen.',
+    covered: (n) => `Ein Backup-Job umfasst jeden Gast (${n}).`,
+    hours: (n) => (n <= 1 ? 'in der letzten Stunde' : `vor ${n} Stunden`),
+    days: (n) => `vor ${n} Tagen`,
+    backupsUnread: (host) =>
+      `${host}: Die letzten Backups wurden nicht gelesen. Der Schlüssel auf dem Server nutzt noch ein älteres Skript.`,
+    noBackupYet: (host) => `${host}: Kein beendetes Backup gefunden.`,
+    backupFailed: (host, age) => `${host}: Das letzte Backup ist fehlgeschlagen (${age}).`,
+    backupWarnings: (host, age) => `${host}: Das letzte Backup endete mit Warnungen (${age}).`,
+    backupOk: (host, age) => `${host}: Das letzte Backup endete gut (${age}).`,
+    backupOld: (host, age) => `${host}: Das letzte Backup endete gut, ist aber älter (${age}).`,
+    notRead: 'Die Server wurden noch nicht gelesen.',
+    serversUnread: (hosts) => `Nicht gelesen: ${hosts}`,
+    notQuorate: 'Der Cluster hat keine Mehrheit (nicht quorat).',
+    quorumUnknown: 'Das Quorum liess sich nicht lesen.',
+    quorate: 'Der Cluster hat eine Mehrheit (quorat).',
+    offline: (hosts) => `Offline: ${hosts}`,
+    online: (n) => (n === 1 ? 'Der Server ist online.' : `Alle ${n} Server sind online.`),
+    linksUnknown: 'Die Corosync-Verbindungen liessen sich nicht lesen.',
+    linksDown: 'Mindestens eine Corosync-Verbindung ist unterbrochen.',
+    linksOk: 'Jede Corosync-Verbindung steht.',
+    cephUnknown: 'Der Zustand von Ceph liess sich nicht lesen.',
+    cephOk: 'Ceph ist gesund (HEALTH_OK).',
+    cephExpected: (what) => `Ceph meldet den Ausfall. Steht da noch etwas anderes? ${what}`,
+    cephDuring: (what) =>
+      `Ceph ist im Moment nicht gesund. Das ist normal, solange es Daten verschiebt: ${what}`,
+    cephBad: (what) => `Ceph ist nicht gesund: ${what}`,
+    haBad: (what) => `HA hat Probleme: ${what}`,
+    haOk: 'Kein HA-Dienst ist in einem Fehlerzustand.',
+    storageOff: (host, ids) => `${host}: Speicher nicht aktiv: ${ids}`,
+  },
+  log: {
+    added: (hosts) => `Hinzugefügt: ${hosts}`,
+    removed: (hosts) => `Entfernt: ${hosts}`,
+    replaced: (kind, host) =>
+      kind === 'server'
+        ? `Ersetzt: ${host}`
+        : kind === 'osd'
+          ? `Ceph-Disk auf ${host} ersetzt`
+          : `Boot-Disk auf ${host} ersetzt`,
+    version: (from, to) => `Proxmox VE ${from} → ${to}`,
+    also: (areas) => `Geändert: ${areas}`,
+    areas: {
+      hardware: 'Hardware',
+      disks: 'Ceph-Disks',
+      network: 'Netzwerk',
+      storage: 'Speicher',
+      qdevice: 'QDevice',
+      rooms: 'Räume',
+      settings: 'Einstellungen',
+    },
+    open: (n) => (n === 1 ? '1 Schritt war nicht abgehakt' : `${n} Schritte waren nicht abgehakt`),
+  },
+  firewall: {
+    title: 'Die Firewall-Regeln anpassen',
+    detail:
+      'StrataProx hat die Firewall des Clusters nicht gelesen und nennt deshalb nur, was sich ändert: nie die ganze Datei durch eine aus einem Plan ersetzen. Gibt es die Datei nicht oder ist die Firewall aus, diesen Schritt überspringen. Bei eigenen Regeln dieselben Adressen überall dort ergänzen oder entfernen, wo die anderen Server stehen.',
+    status: '# „disabled“: diesen Schritt überspringen',
+    now: '# was jetzt da ist',
+    file: 'Was sich in /etc/pve/firewall/cluster.fw ändert',
+  },
+  hardware: {
+    title: (host) => `Die neuen Teile in ${host} einbauen`,
+    detail: (host, parts, cluster) =>
+      `${parts}. ${host} wird dafür ausgeschaltet${cluster ? ', deshalb ziehen seine Gäste zuerst um. Ein Server nach dem anderen: erst beginnen, wenn der vorherige zurück und gesund ist.' : ', und seine Gäste sind so lange aus.'}`,
+    ram: (from, to) => `RAM: ${from} → ${to} GB`,
+    cores: (from, to) => `CPU-Kerne: ${from} → ${to}`,
+    ports: (count, speed) => `Neue Netzwerk-Ports: ${count}× ${speed}`,
+    cardsDetail: (host) =>
+      `Ist ein Steckplatz frei, die alte Netzwerkkarte drin lassen, bis das neue Netzwerk läuft (nächster Schritt). Sonst startet ${host} ohne sein Netzwerk: seine Konsole offen haben (IPMI) und die Datei des nächsten Schritts von dort aus schreiben.`,
+    stopGuests: '# zuerst jeden Gast herunterfahren',
+    nothingRuns: '# nichts ist mehr „running“',
+    noout: '# Ceph wartet auf den Server, statt seine Daten zu kopieren',
+    unsetNoout: '# der Server ist zurück',
+    shutdown: '# die Teile einbauen und ihn wieder einschalten, dann:',
+    ramCheck: (gb) => `# total: knapp ${gb}`,
+    coresCheck: (cores) => `# ${cores} Kerne in allen Sockeln zusammen`,
+    cardsCheck: '# die neuen Ports: Ihre Namen müssen die der Planung sein (Schritt Netzwerk)',
+  },
+  blocked: {
+    title: 'Diese Änderung kann nicht funktionieren',
+    cephCopies: (hosts, stays, size) =>
+      `Ceph hält ${size} Kopien von allem, jede auf einem anderen Server. Ohne ${hosts} ${stays === 1 ? 'bleibt nur ein Server mit Ceph-Disks' : `bleiben nur ${stays} Server mit Ceph-Disks`}. Ceph würde nie wieder gesund, und nichts dürfte mehr ausfallen, ohne dass die Gäste stehen bleiben.`,
+    cephMonitors: (host) =>
+      `Von zwei Servern mit Ceph ist ${host} tot. Der verbliebene Ceph-Monitor hat keine Mehrheit, also steht Ceph still und beantwortet keinen Befehl. StrataProx hat dafür keine sicheren Schritte.`,
+    wayOut: 'Was du tun kannst',
+    addServer: 'Zuerst einen weiteren Server hinzufügen, als eigene Änderung.',
+    fewerCopies: (stays, size) =>
+      `Oder die Kopien in der Planung von ${size} auf ${stays} senken (Schritt Speicher). Nicht empfohlen: Der Speicher steht dann still, sobald ein Server aus ist.`,
+    repairHost: (host) =>
+      `Sind die Disks von ${host} in Ordnung, ihn reparieren, sodass er wieder startet: Dann muss nichts ersetzt werden.`,
+    restoreMonitor:
+      'Sonst den Monitor nach der Ceph-Dokumentation wiederherstellen, „Removing Monitors from an Unhealthy Cluster“.',
+    newCluster:
+      'Oder einen neuen Cluster aufsetzen und die Gäste aus den Backups wiederherstellen.',
   },
   repair: {
     onHost: (host) => `# auf ${host}:`,
@@ -297,6 +432,14 @@ export const change: Translation<typeof en> = {
       `# ${host} ausschalten (oder über IPMI) und vom Strom trennen; dann auf einem anderen Server:`,
     quorum: '# Quorate: Yes, ohne ihn',
     haRecovered: '# seine HA-Gäste anderswo gestartet',
+    expected: (host) =>
+      `# zwei Server: einer allein hat keine Mehrheit. Nur solange ${host} ausgeschaltet bleibt`,
+    osdDetailStuck: (host) =>
+      `Es ist die einzige Ceph-Disk von ${host}, und jeder andere Server hat schon eine Kopie: Ceph kann die fehlenden Kopien nirgends neu erstellen, also vor dem Tausch nicht auf HEALTH_OK warten. Die Gäste laufen mit den anderen Kopien weiter. Keinen anderen Server neu starten, bis Ceph wieder gesund ist.`,
+    allActive: '# jede PG „active“; „undersized“ und „degraded“ sind zu erwarten',
+    cephDetailStuck: (host, stays, copies) =>
+      `Für ${copies} Kopien sind nur noch ${stays} Server mit Ceph-Disks da: Ceph kann die fehlenden erst erstellen, wenn ${host} zurück ist, also hier nicht auf HEALTH_OK warten. Die Gäste laufen mit den anderen Kopien weiter. Keinen anderen Server neu starten, bis Ceph wieder gesund ist: Der nächste Ausfall würde den Speicher anhalten.`,
+    stillWarn: (host) => `# HEALTH_WARN ist zu erwarten, bis die Disks des neuen ${host} drin sind`,
     guestsTitle: (host) => `Die anderen Gäste von ${host} anderswo starten`,
     guestsDetail: (host, disks, ha) =>
       `${ha ? 'HA-Gäste laufen schon wieder. ' : ''}${disks === 'shared' ? `Die Disks der Gäste von ${host} liegen auf gemeinsamem Speicher: ihre Konfiguration auf einen bleibenden Server verschieben und sie dort starten.` : disks === 'local' ? `Die Disks der Gäste von ${host} lagen nur auf ${host}: die Gäste auf einem bleibenden Server aus den Backups wiederherstellen, statt ihre Konfiguration zu verschieben.` : 'Mit ZFS-Replikation sind die Disks eines Gasts auf einem anderen Server ein Replikat: seine Konfiguration auf den Server mit dem Replikat verschieben und ihn dort starten; was sich seit der letzten Replikation geändert hat, ist verloren. Gäste ohne Replikat kommen aus den Backups zurück.'} Keinen Gast verschieben, den HA schon gestartet hat.`,
@@ -307,7 +450,7 @@ export const change: Translation<typeof en> = {
     cephDetail:
       'Seine OSDs sind down; Ceph setzt sie von selbst auf „out“ und erstellt ihre Kopien auf den anderen Servern neu. Sie erst löschen (purge), wenn Ceph wieder HEALTH_OK meldet. Ein Monitor, der auf ihm lief, kommt aus der Monitor-Map und aus ceph.conf.',
     purge: '# für jedes seiner OSDs: aus Ceph, Schlüssel und CRUSH-Map',
-    monRemove: '# sein Monitor',
+    monRemove: '# sein Monitor, falls er einen hatte (ceph mon stat)',
     monConf: (host) => `# den Abschnitt [mon.${host}] und seine Adresse in mon_host entfernen`,
     leaveTitle: (host) => `${host} aus dem Cluster entfernen`,
     leaveDetail: (host, stays) =>

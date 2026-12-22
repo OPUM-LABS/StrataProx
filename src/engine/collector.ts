@@ -141,6 +141,9 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const mappings = readMappings(cluster);
   const templates = readTemplates(root);
   const isos = readIsos(storage);
+  const ceph = readCephCluster(storage);
+  const ha = readHaProblems(str(cluster.ha));
+  const backups = readBackups(operations.backups);
   return {
     collectedAt: str(root.collectedAt),
     host,
@@ -179,7 +182,65 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     ...(mappings ? { mappings } : {}),
     ...(templates ? { templates } : {}),
     ...(isos ? { isos } : {}),
+    ...(ceph ? { cephCluster: ceph } : {}),
+    ...(ha ? { haProblems: ha } : {}),
+    ...(backups ? { backups } : {}),
   };
+}
+
+/** `ceph osd tree` and `ceph -s`: which disk is on which server, the monitors, the problems. */
+function readCephCluster(storage: Record<string, Json>): ServerFacts['cephCluster'] {
+  const tree = arr(obj(storage.cephOsdTree).nodes).map(obj);
+  if (tree.length === 0) return undefined;
+  const status = obj(storage.cephStatus);
+  const osds = new Map(tree.filter((n) => str(n.type) === 'osd').map((n) => [num(n.id), n]));
+  return {
+    osds: tree
+      .filter((n) => str(n.type) === 'host')
+      .flatMap((h) =>
+        arr(h.children).flatMap((id) => {
+          const osd = osds.get(num(id));
+          return osd
+            ? [
+                {
+                  id: num(osd.id) ?? 0,
+                  // Ceph can name a host apart by device class: pve1~nvme.
+                  host: str(h.name).split('~')[0]!,
+                  up: str(osd.status) === 'up',
+                  in: (num(osd.reweight) ?? 1) > 0,
+                },
+              ]
+            : [];
+        }),
+      )
+      .sort((a, b) => a.id - b.id),
+    mons: Array.isArray(status.quorum_names) ? status.quorum_names.map(str) : null,
+    problems: Object.entries(obj(obj(status.health).checks))
+      .map(([code, c]) => str(obj(obj(c).summary).message) || code)
+      .slice(0, 64),
+  };
+}
+
+/** `ha-manager status`: lines such as `service vm:100 (pve1, error)`. */
+function readHaProblems(text: string): string[] | undefined {
+  if (!text) return undefined;
+  return [...text.matchAll(/^service (\S+) \(([^,()]*), (error|fence|recovery)\)/gm)].map(
+    (m) => `${m[1]} (${m[2]}, ${m[3]})`,
+  );
+}
+
+function readBackups(v: Json): ServerFacts['backups'] {
+  if (!Array.isArray(v)) return undefined;
+  return v
+    .map(obj)
+    .flatMap((b) => {
+      const result = str(b.result);
+      return result === 'ok' || result === 'warnings' || result === 'failed'
+        ? [{ end: num(b.end) ?? 0, guest: num(b.guest), result: result as 'ok' }]
+        : [];
+    })
+    .sort((a, b) => b.end - a.end)
+    .slice(0, 100);
 }
 
 function readLive(root: Record<string, Json>): ServerLive {

@@ -1,9 +1,8 @@
 import { useLocale, useT } from '../../i18n/index.ts';
 import { askedQuestions } from '../../engine/confirm.ts';
 import { chapterOn } from '../../engine/report/build.ts';
-import { useProject } from '../../store/projectStore.ts';
 import { JumpRail } from '../ui/JumpRail.tsx';
-import { useReport } from './useReport.ts';
+import { useDocumentConfig, useReport } from './useReport.ts';
 
 /**
  * The left column of the Documentation page: the page's own sections as on the other pages,
@@ -12,7 +11,7 @@ import { useReport } from './useReport.ts';
  */
 export function DocsRail() {
   const { report } = useReport();
-  const config = useProject((s) => s.config);
+  const config = useDocumentConfig();
   const settings = config.report;
   const running = config.meta.running === true;
   const ui = useLocale();

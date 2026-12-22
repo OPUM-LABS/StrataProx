@@ -1,63 +1,75 @@
-import { scrollToElement } from '../../lib/scroll.ts';
 import { useMemo } from 'react';
 import { buildChangePlan } from '../../engine/changePlan.ts';
-import { isDone } from '../../engine/deploymentPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
+import { changeNext, type ChangeStage } from '../../lib/changeNext.ts';
+import { scrollToElement } from '../../lib/scroll.ts';
+import { goToSection } from '../../lib/sections.ts';
+import type { Change } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { JumpRail } from '../ui/JumpRail.tsx';
+import { StepCircle } from '../ui/StepGuide.tsx';
 
 /**
- * The left column of the change page, in the place of the wizard's step rail: the stages of
- * the open change with their progress, each a jump to its section. Empty while no change is
- * open, so the page keeps the same columns as the wizard and the plan.
+ * The left column of the change page, in the place of the wizard's step rail: the ways to start
+ * a change, or the stages of the open one with their progress, each a jump to its section.
  */
 export function ChangeRail() {
-  const config = useProject((s) => s.config);
   const change = useProject((s) => s.change);
-  const state = useProject((s) => s.checklistState);
-  const locale = useLocale();
-  const t = useT();
-  const c = t.projects.change;
-  const plan = useMemo(
-    () => (change ? buildChangePlan(config, change, locale) : null),
-    [config, change, locale],
+  const history = useProject((s) => (s.history?.length ?? 0) > 0);
+  const c = useT().projects.change;
+  if (change) return <Stages change={change} />;
+  return (
+    <JumpRail
+      label={c.startLabel}
+      items={[
+        { id: 'change-failed', title: c.failedTitle },
+        { id: 'change-quick', title: c.quickTitle },
+        { id: 'change-own', title: c.ownTitle },
+        ...(history ? [{ id: 'change-history', title: c.history.title }] : []),
+      ]}
+    />
   );
-  if (!plan) return null;
+}
 
-  const stages = [
-    { id: 'before', steps: plan.before, title: c.stages.before.title },
-    { id: 'change', steps: plan.change, title: c.stages.change.title },
-    { id: 'after', steps: plan.after, title: c.stages.after.title },
-  ];
+function Stages({ change }: { change: Change }) {
+  const config = useProject((s) => s.config);
+  const ticks = useProject((s) => s.checklistState);
+  const locale = useLocale();
+  const c = useT().projects.change;
+  const plan = useMemo(() => buildChangePlan(config, change, locale), [config, change, locale]);
+  if (plan.blockers.length > 0) return null;
+  const go = (id: ChangeStage) => {
+    if (id === 'target') return goToSection('change-differs');
+    if (id === 'finish') return goToSection('change-finish');
+    const target = document.getElementById(`change-${id}`);
+    if (target) scrollToElement(target);
+  };
   return (
     <nav aria-label={c.stagesLabel} className="print:hidden">
       <ol className="flex gap-1 overflow-x-auto lg:flex-col">
-        {stages.map((s, i) => {
-          const done = s.steps.filter((p) => isDone(state, p.key)).length;
-          return (
-            <li key={s.id} className="shrink-0">
-              <a
-                href={`#change-${s.id}`}
-                onClick={(e) => {
-                  // The hash is the router's: scroll instead of navigating.
-                  e.preventDefault();
-                  const target = document.getElementById(`change-${s.id}`);
-                  if (target) scrollToElement(target);
-                }}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 dark:hover:bg-slate-900"
-              >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-300 font-mono text-xs dark:border-slate-700">
-                  {i + 1}
+        {changeNext(plan, ticks).stages.map((s, i) => (
+          <li key={s.id} className="shrink-0" aria-current={s.state === 'now' ? 'step' : undefined}>
+            <button
+              type="button"
+              onClick={() => go(s.id)}
+              className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 dark:hover:bg-slate-900"
+            >
+              <StepCircle state={s.state}>{i + 1}</StepCircle>
+              <span className="min-w-0">
+                <span
+                  className={`block text-sm whitespace-nowrap ${s.state === 'now' ? 'font-semibold text-slate-900 dark:text-slate-100' : 'font-medium'}`}
+                >
+                  {c.stages[s.id].title}
                 </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium whitespace-nowrap">{s.title}</span>
+                {s.steps.length > 0 && (
                   <span className="hidden text-xs text-slate-600 lg:block dark:text-slate-400">
-                    {c.progress(done, s.steps.length)}
+                    {c.progress(s.done, s.steps.length)}
                   </span>
-                </span>
-              </a>
-            </li>
-          );
-        })}
+                )}
+              </span>
+            </button>
+          </li>
+        ))}
       </ol>
     </nav>
   );

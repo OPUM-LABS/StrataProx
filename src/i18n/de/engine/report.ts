@@ -33,6 +33,7 @@ export const report: Translation<typeof en> = {
     qdevice: 'QDevice-Anleitung',
     setup: 'Einrichtung',
     operate: 'Betrieb',
+    history: 'Änderungen',
     handover: 'Übergabeprotokoll',
     files: 'Dateien und Skripte',
     emFirst: 'Zuerst: Überblick verschaffen',
@@ -49,6 +50,11 @@ export const report: Translation<typeof en> = {
   disclaimer: 'Dieser Plan ist ohne Gewähr.',
   yes: 'Ja',
   no: 'Nein',
+
+  history: {
+    intro: 'Was am Cluster geändert wurde, wie in StrataProx festgehalten.',
+    head: ['Abgeschlossen', 'Änderung', 'Was'],
+  },
 
   emergency: {
     first: {

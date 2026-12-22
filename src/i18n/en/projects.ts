@@ -232,16 +232,33 @@ export const projects = {
     title: 'Change a running cluster',
     intro:
       'Add or remove servers, change Ceph disks or upgrade Proxmox VE on a cluster that runs guests. The project as it is now is kept as the state before the change; you edit the project into the target, and StrataProx plans the way from one to the other, with checks before and after.',
-    quickTitle: 'Start a common change',
+    failedTitle: 'Something has failed',
+    failedText:
+      'The design stays as it is. StrataProx plans how the broken part goes and the new one comes in.',
+    quickTitle: 'Common changes',
     quickHint:
-      'Starts the change, makes the edit in the target and opens the setting, where you can adjust it.',
+      'StrataProx makes the edit in the design, and you can adjust it before the first step.',
     quick: {
-      'add-server': (host: string) => `Add a server (${host})`,
-      'remove-server': (host: string) => `Remove a server (${host})`,
-      upgrade: () => 'Upgrade to Proxmox VE 9',
-      qdevice: () => 'Set up a QDevice',
-      'ceph-disks': () => 'Change the Ceph disks',
-      storage: () => 'Add a storage',
+      'add-server': 'Add a server',
+      'remove-server': 'Remove a server',
+      upgrade: 'Upgrade to Proxmox VE 9',
+      qdevice: 'Set up a QDevice',
+      'ceph-disks': 'Change the Ceph disks',
+      storage: 'Add a storage',
+      hardware: 'More RAM, CPU or network ports',
+    },
+    quickText: {
+      'add-server':
+        'Its switch ports, the installation and the join, then its disks. The guests keep running.',
+      'remove-server':
+        'Its guests and its data move to the other servers first, then it leaves the cluster.',
+      upgrade:
+        'One server after the other, as in the official guide. The guests move out of the way.',
+      qdevice:
+        'A small extra vote outside the cluster, so that half of the servers can go on when the other half is gone.',
+      'ceph-disks': 'More, fewer or other disks, without stopping the guests.',
+      storage: 'A NAS, a SAN or local disks next to the storage the guests use now.',
+      hardware: 'One server after the other is switched off for it; its guests move away first.',
     },
     quickName: {
       'add-server': (host: string) => `Add ${host}`,
@@ -250,22 +267,37 @@ export const projects = {
       qdevice: () => 'Set up a QDevice',
       'ceph-disks': () => 'Change the Ceph disks',
       storage: () => 'Add a storage',
+      hardware: () => 'New hardware',
     },
-    ownTitle: 'Or describe your own change',
-    kindLabel: 'Kind of change',
+    ownTitle: 'Another change',
+    ownText: 'Give it a name, then edit the design into what the cluster should look like.',
+    startLabel: 'Ways to start a change',
+    edits: 'You have edited the design of a running cluster',
+    editsText:
+      'Is that how the cluster runs already, or is it a change that is still to be made? For a change, StrataProx plans the steps from today to there.',
+    editsPlan: 'Plan the change',
+    editsAccept: 'It runs like that already',
+    editsUndo: 'Undo the edits',
+    editsName: 'Edited design',
+    firstEdits: 'Say first what the edits in the design are.',
+    notBuilt: 'This cluster does not seem to be built yet',
+    notBuiltText:
+      'As long as no guests run on it, simply edit the design: the deployment plan follows by itself. A change is for a cluster in use. If yours is, open the sections below.',
+    editDesign: 'Edit the design',
     kinds: {
-      plan: 'Change the plan',
-      osd: 'Replace a failed OSD',
-      'boot-disk': 'Replace a failed boot disk',
-      server: 'Replace a failed server',
+      osd: 'A Ceph disk',
+      'boot-disk': 'A boot disk',
+      server: 'A whole server',
     },
-    serverLabel: 'On which server?',
+    serverLabel: 'Which server?',
+    serverWithGuests: (host: string, guests: number) =>
+      `${host} (${guests === 1 ? '1 guest' : `${guests} guests`})`,
     repairText: {
-      osd: 'The target stays as it is: the plan takes the failed OSD out once Ceph has recovered, and brings in the new disk.',
+      osd: 'The failed disk leaves Ceph as soon as that is safe, then the new one comes in.',
       'boot-disk':
-        'The target stays as it is: the plan swaps the failed disk of the ZFS boot mirror and makes the new one bootable.',
+        'One disk of a ZFS boot mirror is swapped, and the new one is made bootable. The server keeps running.',
       server:
-        'The target stays as it is: the plan removes the dead server without its help, and installs it again under its name.',
+        'The dead server is removed without its help, then installed again under its name. Its guests start elsewhere first.',
     },
     repairName: (kind: 'osd' | 'boot-disk' | 'server', host: string) =>
       kind === 'osd'
@@ -282,14 +314,21 @@ export const projects = {
     finish: 'Finish the change',
     finishConfirm:
       'Finish the change? The target stays your project; the state before is kept as its own project.',
+    finishOpen: (open: number) =>
+      `${open === 1 ? 'One step is' : `${open} steps are`} not ticked yet. Finish the change only if the cluster already runs as the target says: from then on StrataProx takes the target for the running cluster.`,
+    cancelStarted: (done: number) =>
+      `${done === 1 ? 'One step of the change is' : `${done} steps of the change are`} ticked, so the servers are probably no longer as before. Cancelling only puts the project back, not the servers. Undo the steps on the servers first, or finish the change instead. Cancel anyway?`,
+    notPossible: 'Not possible now: why, and what you can do',
     cancel: 'Cancel the change',
     cancelConfirm:
       'Cancel the change? The project goes back to how it was before; the change plan and its ticks are dropped.',
     beforeName: (project: string, change: string) => `${project} (before ${change})`,
     finished: (name: string) => `The change is finished. The state before is kept as “${name}”.`,
-    differs: 'What the target changes',
+    finishEarly: 'Finish without the open steps',
+    differs: 'Before and after',
     nothing:
-      'The target is still the same as the cluster. Edit it in the design: servers, Ceph disks, the Proxmox VE version, users, backups, notifications.',
+      'The design is still the same as the cluster. Change it to what the cluster should look like afterwards; the steps then appear here.',
+    onlyDesign: 'The design has changed, but nothing in it is work on the servers.',
     unplanned: 'Also changed, but not planned by StrataProx',
     riskier: 'The target is less safe than the cluster today',
     riskierText:
@@ -301,10 +340,69 @@ export const projects = {
     rulesNew: 'New',
     rulesResolved: 'No longer reported',
     stagesLabel: 'Stages of the change',
+    guide: {
+      title: 'The way to the target',
+      now: (step: string) => `Now: ${step}`,
+      inStage: (stage: string, n: number, total: number) =>
+        `“${stage}”, step ${n} of ${total}. Tick it once it is done; the next one then opens.`,
+      count: (done: number, total: number) => `${done} of ${total}`,
+      canCheck: 'StrataProx can look for itself: read the servers, and what is fine is ticked.',
+      target: 'Now: edit the design',
+      finish: 'Now: finish the change',
+      finishText: 'Every step is done.',
+      finishAfter: (open: number) =>
+        open === 1 ? 'After the last open step.' : `After the ${open} open steps.`,
+      finishAfterEdit: 'Edit the design first.',
+      finishDetail:
+        'The target becomes the cluster as it runs. The state before is kept as a project of its own, to look back at or compare.',
+    },
+    namesFrom: (at: string) =>
+      `The steps name the guests and disks as they were read on ${at}. If something has moved since, read the servers again.`,
+    check: {
+      title: 'Let StrataProx check',
+      text: {
+        before:
+          'Reads the servers and looks at the backups and the health of the cluster. It changes nothing.',
+        change:
+          'Read the servers again after a step: what they show as done is ticked. It changes nothing.',
+        after: 'Reads the servers and compares them with the target. It changes nothing.',
+      },
+      backups: 'Backups',
+      health: 'Health',
+      target: 'Against the target',
+      asTarget: 'Everything that was read is as the target says.',
+      readAt: (at: string) => `Read on ${at}`,
+      ticked: (n: number) => (n === 1 ? 'One step is ticked' : `${n} steps are ticked`),
+      tickedNone: 'Read, but no further step is proven done',
+      withPassword: 'Or read the whole cluster once with a root password',
+      byHand: 'Read by hand with the script',
+    },
+    history: {
+      title: 'Finished changes',
+      text: 'They also stand in the technical and the complete documentation.',
+      note: 'Note',
+      notePlaceholder: 'e.g. who did it, a ticket number, what to watch',
+    },
+    picture: {
+      before: 'Today',
+      after: 'Afterwards',
+      facts: 'What differs',
+      fate: {
+        failed: 'failed',
+        stays: 'stays',
+        new: 'new',
+        gone: 'leaves',
+        replaced: 'replaced',
+        changed: 'work on it',
+      },
+    },
     stages: {
+      target: { title: 'Target' },
+      finish: { title: 'Finish' },
       before: {
         title: 'Before',
         intro: 'Make sure you can go back, and start from a healthy cluster.',
+        introFailed: 'Make sure nothing else is broken, and that there are backups.',
       },
       change: { title: 'Change', intro: 'One step per difference, in this order.' },
       after: { title: 'After', intro: 'Healthy again, and as the target says.' },

@@ -208,8 +208,8 @@ export function createProjectLibrary(
      * Ends the open change (v1.8 item 4): the target stays the open project, and the project
      * as it was before is kept as its own entry under `beforeName`.
      */
-    finishChange(beforeName: string): LibraryResult {
-      const before = store.getState().finishChange(beforeName);
+    finishChange(beforeName: string, open = 0): LibraryResult {
+      const before = store.getState().finishChange(beforeName, open);
       if (!before) return { ok: false, error: 'No change is open' };
       return this.keep(before);
     },

@@ -1,0 +1,66 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import { CHANGE_AREAS, type Change, type ChangeLog, type ProjectConfig } from '../model/schema.ts';
+import { diffProjects, type ChangeItem } from './changePlan.ts';
+import { allNodes } from './networkRenderer.ts';
+
+type Area = (typeof CHANGE_AREAS)[number];
+
+const AREA: Partial<Record<ChangeItem['kind'], Area>> = {
+  hardware: 'hardware',
+  osd: 'disks',
+  network: 'network',
+  storage: 'storage',
+  qdevice: 'qdevice',
+  sites: 'rooms',
+  update: 'settings',
+  setting: 'settings',
+};
+
+/** What a change did, for the history: names and areas, in no language. Pure. */
+export function changeLog(
+  target: ProjectConfig,
+  change: Change,
+  finishedAt: string,
+  open: number,
+): ChangeLog {
+  const { before, repair } = change;
+  const { items } = diffProjects(before, target);
+  const hosts = (kind: 'add-server' | 'remove-server') =>
+    items.flatMap((i) => (i.kind === kind ? [i.host] : []));
+  const added = hosts('add-server');
+  const removed = hosts('remove-server');
+  const upgrade = items.find((i) => i.kind === 'upgrade');
+  const areas = new Set(
+    items
+      // The firewall follows every server that comes or goes.
+      .filter((i) => i.kind !== 'update' || i.stepId !== 'security.firewall')
+      .flatMap((i) => AREA[i.kind] ?? []),
+  );
+  const replaced = repair && allNodes(before).find((n) => n.index === repair.node)?.hostname;
+  return {
+    name: change.name,
+    startedAt: change.startedAt,
+    finishedAt,
+    added,
+    removed,
+    ...(repair && replaced ? { replaced: { kind: repair.kind, host: replaced } } : {}),
+    ...(upgrade?.kind === 'upgrade' ? { version: { from: upgrade.from, to: upgrade.to } } : {}),
+    areas: CHANGE_AREAS.filter((a) => areas.has(a)),
+    open,
+    note: '',
+  };
+}
+
+/** The same in words, without its name and note. */
+export function logLines(entry: ChangeLog, locale: Locale): string[] {
+  const t = MESSAGES[locale].engine.change.log;
+  return [
+    ...(entry.added.length ? [t.added(entry.added.join(', '))] : []),
+    ...(entry.removed.length ? [t.removed(entry.removed.join(', '))] : []),
+    ...(entry.replaced ? [t.replaced(entry.replaced.kind, entry.replaced.host)] : []),
+    ...(entry.version ? [t.version(entry.version.from, entry.version.to)] : []),
+    ...(entry.areas.length ? [t.also(entry.areas.map((a) => t.areas[a]).join(', '))] : []),
+    ...(entry.open ? [t.open(entry.open)] : []),
+  ];
+}

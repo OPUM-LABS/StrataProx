@@ -1,0 +1,54 @@
+import { logLines } from '../../engine/changeLog.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import type { ChangeLog } from '../../model/schema.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { Field, inputClass } from '../ui/Field.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
+
+const NONE: ChangeLog[] = [];
+
+/** The finished changes of this cluster, the newest first, each with room for a note. */
+export function ChangeHistory() {
+  const history = useProject((s) => s.history ?? NONE);
+  const setNote = useProject((s) => s.setHistoryNote);
+  const locale = useLocale();
+  const dates = useDateLocale();
+  const c = useT().projects.change.history;
+  if (history.length === 0) return null;
+  const date = new Intl.DateTimeFormat(dates, { dateStyle: 'medium' });
+  return (
+    <FormSection id="change-history" title={c.title} question={c.text}>
+      <ol className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
+        {history
+          .map((h, i) => ({ h, i }))
+          .reverse()
+          .map(({ h, i }) => (
+            <li key={`${h.startedAt} ${i}`} className="flex flex-col gap-2 py-3 first:pt-0">
+              <p className="flex flex-wrap items-baseline gap-x-3 text-sm">
+                <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
+                  {date.format(new Date(h.finishedAt))}
+                </span>
+                <span className="font-semibold">{h.name}</span>
+              </p>
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                {logLines(h, locale).join(' · ')}
+              </p>
+              <Field label={c.note}>
+                {(id) => (
+                  <textarea
+                    id={id}
+                    rows={2}
+                    maxLength={2000}
+                    value={h.note}
+                    placeholder={c.notePlaceholder}
+                    onChange={(e) => setNote(i, e.target.value)}
+                    className={inputClass}
+                  />
+                )}
+              </Field>
+            </li>
+          ))}
+      </ol>
+    </FormSection>
+  );
+}

@@ -66,6 +66,7 @@ import { exportTopologySvg } from '../topologySvg.ts';
 import { checkCommand } from '../verifyServers.ts';
 import { code, heading, list, note, readOn, someHa, table, text, type Context } from './context.ts';
 import * as emergency from './emergency.ts';
+import { logLines } from '../changeLog.ts';
 import { inventory } from './inventory.ts';
 import { overviewSvg } from './overviewPicture.ts';
 import { rich, type Block, type Chapter, type Report, type Rich } from './model.ts';
@@ -288,6 +289,25 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
     const { operate } = MESSAGES[c.locale].output.view.stages;
     const steps = stepBlocks(c, c.deployment().operate);
     return steps.length ? [text(operate.intro), ...steps] : [];
+  },
+  history: ({ project, locale }) => {
+    const { history = [] } = project;
+    if (history.length === 0) return [];
+    const t = MESSAGES[locale].engine.report.history;
+    const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+    return [
+      text(t.intro),
+      table(
+        t.head,
+        [...history]
+          .reverse()
+          .map((h) => [
+            date.format(new Date(h.finishedAt)),
+            [{ text: h.name, bold: true }],
+            [...logLines(h, locale), h.note.trim()].filter(Boolean).join('. '),
+          ]),
+      ),
+    ];
   },
   emFirst: emergency.first,
   emContacts: emergency.contacts,

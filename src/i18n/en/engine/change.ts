@@ -14,7 +14,7 @@ export const change = {
     backup: {
       title: 'Make sure every guest has a fresh backup',
       detail:
-        'A change to a running cluster can go wrong. Check that no guest is left without a backup job, and run the backup job once now (Datacenter → Backup → Run now), then check it finished without errors.',
+        'A change to a running cluster can go wrong. Check that no guest is left without a backup job, and run the backup job once now (Datacenter → Backup, button “Run now”), then check that it finished without errors.',
       notBackedUp: '# guests that no backup job covers: should be none',
     },
     health: {
@@ -24,6 +24,20 @@ export const change = {
       quorum: '# Quorate: Yes, and every server listed',
       ceph: '# HEALTH_OK',
       ha: '# no service in “error”',
+    },
+    /** Something is broken already, so the cluster cannot be healthy. */
+    failed: {
+      backup: (server: boolean): string =>
+        `Something has failed already, so a second failure would cost more than usual. Check that no guest is left without a backup job, and that the last backup of each finished without errors.${server ? ' The guests of the failed server cannot be backed up now: for them the last backup counts.' : ''}`,
+      title: 'Check that nothing else is broken',
+      detail:
+        'The part that failed shows up here, so the cluster does not count as healthy. Everything else must be. Fix anything else that is wrong first.',
+      quorum: (host: string): string => `# Quorate: Yes, and every server but ${host} listed`,
+      noMajority: '# Quorate: No is expected here: one of two servers has no majority',
+      cephDisk: '# HEALTH_WARN is expected: only the failed disk may be down',
+      cephServer: (host: string): string =>
+        `# HEALTH_WARN is expected: only the disks and the monitor of ${host} may be down`,
+      ha: (host: string): string => `# only ${host} is missing; no service in “error”`,
     },
   },
   after: {
@@ -36,7 +50,7 @@ export const change = {
     verify: {
       title: 'Check the cluster against the plan',
       detail:
-        'Run the check from the Verify stage again and load its read there: it compares the servers with the target, link by link.',
+        'Read the servers again with “Let StrataProx check” above: it compares them with the target, link by link.',
     },
     finish: {
       title: 'Finish the change in StrataProx',
@@ -211,6 +225,11 @@ export const change = {
     removeTitle: 'Remove the QDevice',
     removeDetail:
       'The target has no QDevice: with an odd number of servers the cluster keeps its quorum without it. Shut down the witness host’s corosync-qnetd afterwards, or keep it for another cluster.',
+    byHand:
+      'pvecm qdevice remove refuses while a server is off, so its entry is taken out of corosync.conf by hand. If the cluster has two servers, it has no majority afterwards: the next step deals with that.',
+    byHandEdit: '# in quorum { }: delete the whole device { } block; raise config_version by one',
+    byHandEvery: '# on every server that still runs:',
+    byHandStatus: '# every link connected to the servers that still run',
     setupAgainTitle: 'Set the QDevice up again',
     setupTitle: 'Set up the QDevice',
     setupDetail: (witness: string) =>
@@ -237,7 +256,7 @@ export const change = {
     waitHealthy: '# wait for HEALTH_OK before going on',
     safeToDestroy: '# must say every OSD is safe to destroy',
     osdDestroy: '# for each of its OSDs, on that server',
-    monDestroy: '# it ran a monitor',
+    monDestroy: '# if it runs a monitor (ceph mon stat)',
     crushRemove: '# its empty entry in the CRUSH map',
     title: (host: string) => `Take ${host} out of the cluster`,
     detail: (host: string, stays: string) =>
@@ -260,6 +279,126 @@ export const change = {
     replace: (host: string) =>
       `The disks of ${host} change size or type. Replace them one at a time: create the new OSD, take an old one out, wait for HEALTH_OK, destroy it.`,
     create: '# once per new disk',
+  },
+  /** Names from the servers as read (changeNames.ts). */
+  names: {
+    vm: (name: string): string => name,
+    container: (name: string): string => `${name}, a container: restarts on the new server`,
+    off: (name: string): string => `${name}, switched off`,
+    template: (name: string): string => `${name}, a template`,
+    bound: (guest: string): string =>
+      `# ${guest} uses hardware of this server: shut it down, take the hardware out, then migrate it`,
+    lostHardware: (guest: string): string =>
+      `${guest} used hardware of the dead server: take it out of its settings, then start it`,
+    noOthers: (ha: boolean): string =>
+      ha ? 'no guests besides those under HA, as read' : 'no guests on it, as read',
+    running: (guests: string): string => `migrate its other running guests, as read: ${guests}`,
+    disk: (what: string): string => `${what}: compare it with ls -l /dev/disk/by-id/`,
+    osdDestroy: '# each of its OSDs, on that server',
+  },
+  /** What a read of the servers says (changeChecks.ts). */
+  checks: {
+    veeam: 'Veeam makes the backups: check in Veeam that every guest has a fresh one.',
+    guestsUnknown: 'The guests could not be read.',
+    noGuests: 'There are no guests to back up.',
+    uncovered: (guests: string) => `No backup job covers: ${guests}`,
+    coverageUnknown: 'The backup jobs do not tell clearly whether they cover every guest.',
+    covered: (n: number) => `A backup job covers every guest (${n}).`,
+    hours: (n: number) => (n <= 1 ? 'within the last hour' : `${n} hours ago`),
+    days: (n: number) => `${n} days ago`,
+    backupsUnread: (host: string) =>
+      `${host}: the last backups were not read. The key on the server still uses an older script.`,
+    noBackupYet: (host: string) => `${host}: no finished backup was found.`,
+    backupFailed: (host: string, age: string) => `${host}: the last backup failed (${age}).`,
+    backupWarnings: (host: string, age: string) =>
+      `${host}: the last backup ended with warnings (${age}).`,
+    backupOk: (host: string, age: string) => `${host}: the last backup ended well (${age}).`,
+    backupOld: (host: string, age: string) =>
+      `${host}: the last backup ended well, but it is older (${age}).`,
+    notRead: 'The servers have not been read yet.',
+    serversUnread: (hosts: string) => `Not read: ${hosts}`,
+    notQuorate: 'The cluster has no majority (not quorate).',
+    quorumUnknown: 'The quorum could not be read.',
+    quorate: 'The cluster has a majority (quorate).',
+    offline: (hosts: string) => `Offline: ${hosts}`,
+    online: (n: number) => (n === 1 ? 'The server is online.' : `All ${n} servers are online.`),
+    linksUnknown: 'The Corosync links could not be read.',
+    linksDown: 'At least one Corosync link is down.',
+    linksOk: 'Every Corosync link is connected.',
+    cephUnknown: 'The state of Ceph could not be read.',
+    cephOk: 'Ceph is healthy (HEALTH_OK).',
+    cephExpected: (what: string) => `Ceph reports the failure. Is there anything else? ${what}`,
+    cephDuring: (what: string) =>
+      `Ceph is not healthy at the moment. That is normal while it moves data: ${what}`,
+    cephBad: (what: string) => `Ceph is not healthy: ${what}`,
+    haBad: (what: string) => `HA has problems: ${what}`,
+    haOk: 'No HA service is in an error state.',
+    storageOff: (host: string, ids: string) => `${host}: storage not active: ${ids}`,
+  },
+  /** One line for a finished change (changeLog.ts). */
+  log: {
+    added: (hosts: string) => `Added: ${hosts}`,
+    removed: (hosts: string) => `Removed: ${hosts}`,
+    replaced: (kind: 'osd' | 'boot-disk' | 'server', host: string): string =>
+      kind === 'server'
+        ? `Replaced: ${host}`
+        : kind === 'osd'
+          ? `Ceph disk replaced on ${host}`
+          : `Boot disk replaced on ${host}`,
+    version: (from: number, to: number) => `Proxmox VE ${from} → ${to}`,
+    also: (areas: string) => `Changed: ${areas}`,
+    areas: {
+      hardware: 'hardware',
+      disks: 'Ceph disks',
+      network: 'network',
+      storage: 'storage',
+      qdevice: 'QDevice',
+      rooms: 'rooms',
+      settings: 'settings',
+    },
+    open: (n: number) => (n === 1 ? '1 step was not ticked' : `${n} steps were not ticked`),
+  },
+  firewall: {
+    title: 'Adjust the firewall rules',
+    detail:
+      'StrataProx has not read the firewall of the cluster, so it only lists what changes: never replace the whole file with one from a plan. If there is no such file, or the firewall is off, skip this step. With rules of your own, add or remove the same addresses wherever the other servers stand.',
+    status: '# “disabled”: skip this step',
+    now: '# what is there now',
+    file: 'What changes in /etc/pve/firewall/cluster.fw',
+  },
+  hardware: {
+    title: (host: string) => `Build the new parts into ${host}`,
+    detail: (host: string, parts: string, cluster: boolean) =>
+      `${parts}. ${host} is switched off for it${cluster ? ', so its guests move away first. One server at a time: start only once the one before is back and healthy.' : ', and its guests are down meanwhile.'}`,
+    ram: (from: number, to: number) => `RAM: ${from} → ${to} GB`,
+    cores: (from: number, to: number) => `CPU cores: ${from} → ${to}`,
+    ports: (count: number, speed: string) => `New network ports: ${count}× ${speed}`,
+    cardsDetail: (host: string) =>
+      `Leave the old network card in until the new network runs (next step), if there is a free slot. Without one, ${host} starts without its network: have its console open (IPMI) and write the file of the next step from there.`,
+    stopGuests: '# shut down every guest first',
+    nothingRuns: '# nothing is “running” any more',
+    noout: '# Ceph waits for the server instead of copying its data',
+    unsetNoout: '# the server is back',
+    shutdown: '# build the parts in and switch it on again, then:',
+    ramCheck: (gb: number) => `# total: close to ${gb}`,
+    coresCheck: (cores: number) => `# ${cores} cores in all sockets together`,
+    cardsCheck: '# the new ports: their names must be those of the design (Networking step)',
+  },
+  blocked: {
+    title: 'This change cannot work',
+    cephCopies: (hosts: string, stays: number, size: number) =>
+      `Ceph keeps ${size} copies of everything, each on another server. Without ${hosts}, only ${stays === 1 ? 'one server with Ceph disks is' : `${stays} servers with Ceph disks are`} left. Ceph would never become healthy again, and nothing could fail any more without stopping the guests.`,
+    cephMonitors: (host: string) =>
+      `Of two servers with Ceph, ${host} is dead. The Ceph monitor that is left has no majority, so Ceph stands still and answers no command. StrataProx has no safe steps for that.`,
+    wayOut: 'What you can do',
+    addServer: 'Add another server first, as a change of its own.',
+    fewerCopies: (stays: number, size: number) =>
+      `Or lower the copies from ${size} to ${stays} in the design (Storage step). Not recommended: the storage then stops as soon as one server is down.`,
+    repairHost: (host: string) =>
+      `If the disks of ${host} are fine, repair it so that it starts again: then nothing has to be replaced.`,
+    restoreMonitor:
+      'Else restore the monitor as in the Ceph documentation, “Removing Monitors from an Unhealthy Cluster”.',
+    newCluster: 'Or set up a new cluster and restore the guests from the backups.',
   },
   repair: {
     onHost: (host: string) => `# on ${host}:`,
@@ -297,6 +436,15 @@ export const change = {
       `# switch ${host} off (or through IPMI) and unplug it; then on any other server:`,
     quorum: '# Quorate: Yes, without it',
     haRecovered: '# its HA guests started elsewhere',
+    expected: (host: string) =>
+      `# two servers: one alone has no majority. Only while ${host} stays switched off`,
+    osdDetailStuck: (host: string) =>
+      `It is the only Ceph disk of ${host}, and every other server holds a copy already: Ceph cannot make the missing copies elsewhere, so do not wait for HEALTH_OK before the swap. The guests keep running on the other copies. Restart no other server until Ceph is healthy again.`,
+    allActive: '# every PG “active”; “undersized” and “degraded” are expected',
+    cephDetailStuck: (host: string, stays: number, copies: number) =>
+      `Only ${stays} servers with Ceph disks are left for ${copies} copies: Ceph cannot make the missing ones until ${host} is back, so do not wait for HEALTH_OK here. The guests keep running on the other copies. Restart no other server until Ceph is healthy again: the next failure would stop the storage.`,
+    stillWarn: (host: string) =>
+      `# HEALTH_WARN is expected until the disks of the new ${host} are in`,
     guestsTitle: (host: string) => `Start the other guests of ${host} elsewhere`,
     guestsDetail: (host: string, disks: 'shared' | 'replica' | 'local', ha: boolean) =>
       `${ha ? `HA guests are back already. ` : ''}${disks === 'shared' ? `The disks of ${host}'s guests are on shared storage: move their configuration to a server that stays and start them there.` : disks === 'local' ? `The disks of ${host}'s guests were only on ${host}: restore the guests from backups on a server that stays, instead of moving their configuration.` : `With ZFS replication, a guest's disks on another server are a replica: move its configuration to the server that has the replica and start it; what changed since the last replication is lost. Guests without a replica come back from backups.`} Do not move a guest that HA already started.`,
@@ -307,7 +455,7 @@ export const change = {
     cephDetail:
       'Its OSDs are down; Ceph marks them out by itself and makes their copies again on the other servers. Purge them only once Ceph is back to HEALTH_OK. A monitor that ran on it is removed from the monitor map and from ceph.conf.',
     purge: '# for each of its OSDs: out of Ceph, keys and CRUSH map',
-    monRemove: '# its monitor',
+    monRemove: '# its monitor, if it ran one (ceph mon stat)',
     monConf: (host: string) => `# remove the [mon.${host}] section and its address in mon_host`,
     leaveTitle: (host: string) => `Remove ${host} from the cluster`,
     leaveDetail: (host: string, stays: string) =>

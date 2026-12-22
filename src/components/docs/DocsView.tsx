@@ -29,7 +29,7 @@ import { PanelRow } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { OpenQuestions } from './OpenQuestions.tsx';
 import { PreviewPane } from './PreviewPane.tsx';
-import { useReport } from './useReport.ts';
+import { useDocumentConfig, useReport } from './useReport.ts';
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const parseCustomer = zodParser(ReportSchema.shape.customer);
@@ -45,9 +45,11 @@ type Action = 'word' | 'copy' | 'diagram';
 export function DocsView() {
   const settings = useProject((s) => s.config.report);
   const name = useProject((s) => s.config.meta.name);
-  const running = useProject((s) => s.config.meta.running === true);
+  const config = useDocumentConfig();
+  const change = useProject((s) => s.change);
+  const running = config.meta.running === true;
   const update = useProject((s) => s.updateReport);
-  const { counts } = useEvaluation();
+  const { counts } = useEvaluation(config);
   const { report, available } = useReport();
   const ui = useLocale();
   const t = useT();
@@ -113,6 +115,12 @@ export function DocsView() {
           {running ? d.running.intro : d.intro}
         </p>
       </header>
+
+      {change && (
+        <Banner tone="info" title={d.changeOpen(change.name)}>
+          {d.changeOpenText}
+        </Banner>
+      )}
 
       {settings.level === 'overview' && counts.critical + counts.warning > 0 && (
         <Banner

@@ -1,0 +1,96 @@
+import type { Locale } from '../i18n/types.ts';
+import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
+import type { Change, ProjectConfig } from '../model/schema.ts';
+import { orderBefore } from '../model/serverOrder.ts';
+import type { ChangeItem } from './changePlan.ts';
+import { planNetwork } from './networkGenerator.ts';
+import { allNodes } from './networkRenderer.ts';
+import { summaryFacts } from './summaryFacts.ts';
+
+/** Before and after a change at a glance: its servers, and the facts that differ. Pure. */
+
+export type ServerFate = 'failed' | 'stays' | 'new' | 'gone' | 'replaced' | 'changed';
+
+export interface ChangePicture {
+  before: { host: string; fate: ServerFate }[];
+  after: { host: string; fate: ServerFate }[];
+  /** `null` = there is none on that side. */
+  facts: { group: string; label: string; from: string | null; to: string | null }[];
+}
+
+export function changePicture(
+  before: ProjectConfig,
+  target: ProjectConfig,
+  items: readonly ChangeItem[],
+  { repair, moved }: Pick<Change, 'repair' | 'moved'>,
+  locale: Locale,
+): ChangePicture {
+  const was = allNodes(before);
+  const is = allNodes(target);
+  const touched = new Set<number>();
+  for (const i of items) {
+    if (i.kind === 'hardware' || i.kind === 'osd') touched.add(i.index);
+    // Every server gets its new network or version, one after the other.
+    if (i.kind === 'upgrade' || (i.kind === 'network' && i.risk !== 'none'))
+      for (const n of is) touched.add(n.index);
+    if (i.kind === 'sites') for (const m of i.moves) touched.add(m.index);
+  }
+  const fate = (index: number): ServerFate =>
+    index > is.length
+      ? 'gone'
+      : index > was.length
+        ? 'new'
+        : repair?.node === index
+          ? repair.kind === 'server'
+            ? 'replaced'
+            : 'changed'
+          : touched.has(index)
+            ? 'changed'
+            : 'stays';
+
+  const facts = (c: ProjectConfig) =>
+    new Map(
+      summaryFacts(c, planNetwork(c), locale).flatMap((g) =>
+        g.facts.map(([label, value]) => [`${g.title}|${label}`, value] as const),
+      ),
+    );
+  const a = facts(before);
+  const b = facts(target);
+  return {
+    before: orderBefore(was.length, moved)
+      .map((i) => was[i - 1]!)
+      .map((n) => ({
+        host: n.hostname,
+        // What will be done to a server stands on the other side.
+        fate: repair?.node === n.index ? 'failed' : fate(n.index) === 'gone' ? 'gone' : 'stays',
+      })),
+    after: is.map((n) => ({ host: n.hostname, fate: fate(n.index) })),
+    facts: [...new Set([...a.keys(), ...b.keys()])]
+      .filter((k) => a.get(k) !== b.get(k))
+      .map((k) => {
+        const at = k.indexOf('|');
+        return {
+          group: k.slice(0, at),
+          label: k.slice(at + 1),
+          from: a.get(k) ?? null,
+          to: b.get(k) ?? null,
+        };
+      }),
+  };
+}
+
+/**
+ * Whether there is a cluster to change. A plan nobody has built yet is simply edited. Read
+ * servers tell it, or the ticks of the deployment plan.
+ */
+export function isBuilt(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+  ticks: Record<string, boolean>,
+): boolean {
+  if (config.meta.running) return true;
+  const reads = Object.values(currentReads(servers));
+  return config.cluster.deployment === 'cluster'
+    ? ticks['cluster.create'] === true || reads.some((f) => f.cluster !== null)
+    : config.install.done && reads.length > 0;
+}

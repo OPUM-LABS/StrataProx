@@ -16,13 +16,14 @@ import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
+import { useDocumentConfig } from './useReport.ts';
 
 /**
  * What the chosen chapters say although no server tells it: answered here, it stands in the
  * document; without an answer the document says that it is not confirmed.
  */
 export function OpenQuestions() {
-  const config = useProject((s) => s.config);
+  const config = useDocumentConfig();
   const answer = useProject((s) => s.answerQuestion);
   const t = useT();
   const d = t.output.docs.questions;

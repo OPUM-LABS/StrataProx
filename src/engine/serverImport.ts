@@ -160,6 +160,8 @@ function managementOf(facts: ServerFacts, node: number, config?: ProjectConfig) 
   const a = config?.network.addressing;
   if (a && a.own?.[String(node)]?.management === m.cidr.split('/')[0])
     return { subnet, firstHostId: a.firstHostId, gateway: m.gateway };
+  if (a?.hostIds?.[String(node)] === firstHostId + node - 1)
+    return { subnet, firstHostId: a.firstHostId, gateway: m.gateway };
   const ok = addressing.firstHostId.safeParse(firstHostId).success;
   return { subnet, firstHostId: ok ? firstHostId : null, gateway: m.gateway };
 }
@@ -344,7 +346,7 @@ export interface FieldMark {
 
 interface Tracked {
   field: string;
-  provided: (f: ServerFacts, node: number) => boolean;
+  provided: (f: ServerFacts, node: number, config: ProjectConfig) => boolean;
   /** The value as shown, per planned server (`node`). */
   show: (c: ProjectConfig, node: number) => string;
 }
@@ -376,7 +378,7 @@ const TRACKED: Tracked[] = [
   },
   {
     field: 'network.addressing.firstHostId',
-    provided: (f, node) => managementOf(f, node)?.firstHostId != null,
+    provided: (f, node, c) => managementOf(f, node, c)?.firstHostId != null,
     show: (c) => String(c.network.addressing.firstHostId),
   },
   {
@@ -452,7 +454,7 @@ export function serverMarks(
     const applied = applyServer(config, node, facts, servers);
     for (const t of TRACKED) {
       if (CEPH_FIELDS.has(t.field) && config.storage.primary !== 'ceph') continue;
-      if (!t.provided(facts, node)) continue;
+      if (!t.provided(facts, node, config)) continue;
       const now = t.show(config, node);
       const server = t.show(applied, node);
       const mark = (marks[t.field] ??= { state: 'from', hosts: [] });

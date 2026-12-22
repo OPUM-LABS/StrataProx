@@ -1,3 +1,4 @@
+import { useEditAnswers, usePendingEdits } from '../change/usePendingEdits.ts';
 import {
   Boxes,
   FileText,
@@ -76,6 +77,8 @@ export function TopBar({
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
   const changeName = useProject((s) => s.change?.name ?? null);
   const updateMeta = useProject((s) => s.updateMeta);
+  const pending = usePendingEdits();
+  const edits = useEditAnswers();
   const header = useRef<HTMLElement>(null);
   // The header's height (it grows with the change strip and when it wraps), for what sticks
   // below it and for anchors scrolled into view. On phones it wraps to several rows and
@@ -312,6 +315,31 @@ export function TopBar({
           )}
         </div>
       </div>
+      {pending && view !== 'change' && (
+        // An edit of a running cluster: asked at once, before more edits hide what it was.
+        <div className="border-t border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+          <p className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-1.5 text-sm sm:px-6">
+            <GitCompareArrows className="h-4 w-4 shrink-0" aria-hidden />
+            <strong className="font-semibold">{t.projects.change.edits}</strong>
+            {(
+              [
+                [t.projects.change.editsPlan, edits.plan],
+                [t.projects.change.editsAccept, edits.accept],
+                [t.projects.change.editsUndo, edits.undo],
+              ] as const
+            ).map(([label, run]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={run}
+                className="cursor-pointer font-medium underline underline-offset-2"
+              >
+                {label}
+              </button>
+            ))}
+          </p>
+        </div>
+      )}
       {changeName && (
         // Stays in view on every page while a change is open: what the wizard edits now.
         <div className="border-t border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">

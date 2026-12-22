@@ -69,6 +69,13 @@ export const patternName = (config: ProjectConfig, node: number): string =>
     config.network.naming.start + node - 1,
   );
 
+/** The name the pattern gives with the number of server `n`, in the room of server `node`. */
+export const numberedName = (config: ProjectConfig, node: number, n: number): string =>
+  numbered(
+    filled(config, 'pve', siteRoom(siteOf(config, node))),
+    config.network.naming.start + n - 1,
+  );
+
 /** The host name of server `node`: its own, else the pattern's. */
 export const hostName = (config: ProjectConfig, node: number): string =>
   config.network.naming.own[String(node)] ?? patternName(config, node);

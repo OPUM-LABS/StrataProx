@@ -232,16 +232,34 @@ export const projects: Translation<typeof en> = {
     title: 'Einen laufenden Cluster ändern',
     intro:
       'Server hinzufügen oder entfernen, Ceph-Disks ändern oder Proxmox VE aktualisieren, auf einem Cluster mit laufenden Gästen. Das Projekt, wie es jetzt ist, bleibt als Stand vor der Änderung erhalten; du bearbeitest das Projekt zum Ziel, und StrataProx plant den Weg vom einen zum anderen, mit Prüfungen davor und danach.',
-    quickTitle: 'Eine häufige Änderung beginnen',
+    failedTitle: 'Etwas ist ausgefallen',
+    failedText:
+      'Die Planung bleibt, wie sie ist. StrataProx plant, wie das kaputte Teil geht und das neue hineinkommt.',
+    quickTitle: 'Häufige Änderungen',
     quickHint:
-      'Beginnt die Änderung, nimmt die Anpassung im Ziel vor und öffnet die Einstellung, wo du sie anpassen kannst.',
+      'StrataProx passt die Planung an, und du kannst sie vor dem ersten Schritt noch ändern.',
     quick: {
-      'add-server': (host) => `Einen Server hinzufügen (${host})`,
-      'remove-server': (host) => `Einen Server entfernen (${host})`,
-      upgrade: () => 'Auf Proxmox VE 9 aktualisieren',
-      qdevice: () => 'Ein QDevice einrichten',
-      'ceph-disks': () => 'Die Ceph-Disks ändern',
-      storage: () => 'Einen Speicher hinzufügen',
+      'add-server': 'Einen Server hinzufügen',
+      'remove-server': 'Einen Server entfernen',
+      upgrade: 'Auf Proxmox VE 9 aktualisieren',
+      qdevice: 'Ein QDevice einrichten',
+      'ceph-disks': 'Die Ceph-Disks ändern',
+      storage: 'Einen Speicher hinzufügen',
+      hardware: 'Mehr RAM, CPU oder Netzwerk-Ports',
+    },
+    quickText: {
+      'add-server':
+        'Seine Switch-Ports, die Installation und der Beitritt, dann seine Disks. Die Gäste laufen weiter.',
+      'remove-server':
+        'Seine Gäste und seine Daten ziehen zuerst auf die anderen Server, dann verlässt er den Cluster.',
+      upgrade:
+        'Ein Server nach dem anderen, wie in der offiziellen Anleitung. Die Gäste weichen aus.',
+      qdevice:
+        'Eine kleine zusätzliche Stimme ausserhalb des Clusters, damit die eine Hälfte der Server weiterläuft, wenn die andere fehlt.',
+      'ceph-disks': 'Mehr, weniger oder andere Disks, ohne die Gäste anzuhalten.',
+      storage: 'Ein NAS, ein SAN oder lokale Disks neben dem Speicher, den die Gäste jetzt nutzen.',
+      hardware:
+        'Ein Server nach dem anderen wird dafür ausgeschaltet; seine Gäste ziehen zuerst um.',
     },
     quickName: {
       'add-server': (host) => `${host} hinzufügen`,
@@ -250,22 +268,37 @@ export const projects: Translation<typeof en> = {
       qdevice: () => 'QDevice einrichten',
       'ceph-disks': () => 'Ceph-Disks ändern',
       storage: () => 'Speicher hinzufügen',
+      hardware: () => 'Neue Hardware',
     },
-    ownTitle: 'Oder deine eigene Änderung beschreiben',
-    kindLabel: 'Art der Änderung',
+    ownTitle: 'Eine andere Änderung',
+    ownText:
+      'Gib ihr einen Namen und bearbeite dann die Planung so, wie der Cluster aussehen soll.',
+    startLabel: 'Wege, eine Änderung zu beginnen',
+    edits: 'Du hast die Planung eines laufenden Clusters bearbeitet',
+    editsText:
+      'Läuft der Cluster schon so, oder ist es eine Änderung, die noch zu machen ist? Für eine Änderung plant StrataProx die Schritte von heute dorthin.',
+    editsPlan: 'Die Änderung planen',
+    editsAccept: 'Er läuft schon so',
+    editsUndo: 'Bearbeitungen rückgängig machen',
+    editsName: 'Bearbeitete Planung',
+    firstEdits: 'Sag zuerst, was die Bearbeitungen in der Planung sind.',
+    notBuilt: 'Dieser Cluster scheint noch nicht gebaut zu sein',
+    notBuiltText:
+      'Solange keine Gäste darauf laufen, bearbeite einfach die Planung: Der Bereitstellungsplan folgt von selbst. Eine Änderung ist für einen Cluster in Betrieb. Ist deiner das, öffne die Abschnitte unten.',
+    editDesign: 'Die Planung bearbeiten',
     kinds: {
-      plan: 'Den Plan ändern',
-      osd: 'Ein ausgefallenes OSD ersetzen',
-      'boot-disk': 'Eine ausgefallene Boot-Disk ersetzen',
-      server: 'Einen ausgefallenen Server ersetzen',
+      osd: 'Eine Ceph-Disk',
+      'boot-disk': 'Eine Boot-Disk',
+      server: 'Ein ganzer Server',
     },
-    serverLabel: 'Auf welchem Server?',
+    serverLabel: 'Welcher Server?',
+    serverWithGuests: (host, guests) => `${host} (${guests === 1 ? '1 Gast' : `${guests} Gäste`})`,
     repairText: {
-      osd: 'Das Ziel bleibt, wie es ist: der Plan nimmt das ausgefallene OSD heraus, sobald Ceph sich erholt hat, und bringt die neue Disk ein.',
+      osd: 'Die ausgefallene Disk verlässt Ceph, sobald das sicher ist, dann kommt die neue hinein.',
       'boot-disk':
-        'Das Ziel bleibt, wie es ist: der Plan tauscht die ausgefallene Disk des ZFS-Boot-Spiegels und macht die neue bootfähig.',
+        'Eine Disk eines ZFS-Boot-Spiegels wird getauscht und die neue bootfähig gemacht. Der Server läuft weiter.',
       server:
-        'Das Ziel bleibt, wie es ist: der Plan entfernt den toten Server ohne seine Mithilfe und installiert ihn unter seinem Namen neu.',
+        'Der tote Server wird ohne seine Mithilfe entfernt, dann unter seinem Namen neu installiert. Seine Gäste starten zuerst anderswo.',
     },
     repairName: (kind, host) =>
       kind === 'osd'
@@ -279,18 +312,25 @@ export const projects: Translation<typeof en> = {
     start: 'Änderung beginnen',
     started: (date) => `Begonnen ${date}`,
     editTarget: 'Das Ziel in der Planung bearbeiten',
-    finish: 'Änderung abschließen',
+    finish: 'Änderung abschliessen',
     finishConfirm:
-      'Die Änderung abschließen? Das Ziel bleibt dein Projekt; der Stand vorher bleibt als eigenes Projekt erhalten.',
+      'Die Änderung abschliessen? Das Ziel bleibt dein Projekt; der Stand vorher bleibt als eigenes Projekt erhalten.',
+    finishOpen: (open) =>
+      `${open === 1 ? 'Ein Schritt ist' : `${open} Schritte sind`} noch nicht abgehakt. Die Änderung nur abschliessen, wenn der Cluster schon so läuft, wie das Ziel sagt: Ab dann hält StrataProx das Ziel für den laufenden Cluster.`,
+    cancelStarted: (done) =>
+      `${done === 1 ? 'Ein Schritt der Änderung ist' : `${done} Schritte der Änderung sind`} abgehakt, die Server sind also wohl nicht mehr wie vorher. Abbrechen setzt nur das Projekt zurück, nicht die Server. Die Schritte zuerst auf den Servern rückgängig machen, oder die Änderung stattdessen abschliessen. Trotzdem abbrechen?`,
+    notPossible: 'Jetzt nicht möglich: warum, und was du tun kannst',
     cancel: 'Änderung abbrechen',
     cancelConfirm:
       'Die Änderung abbrechen? Das Projekt geht zurück auf den Stand vorher; der Änderungsplan und seine Häkchen entfallen.',
     beforeName: (project, change) => `${project} (vor ${change})`,
     finished: (name) =>
       `Die Änderung ist abgeschlossen. Der Stand vorher bleibt als „${name}“ erhalten.`,
-    differs: 'Was das Ziel ändert',
+    finishEarly: 'Ohne die offenen Schritte abschliessen',
+    differs: 'Vorher und nachher',
     nothing:
-      'Das Ziel ist noch gleich wie der Cluster. Es in der Planung bearbeiten: Server, Ceph-Disks, die Proxmox-VE-Version, Benutzer, Backups, Benachrichtigungen.',
+      'Die Planung ist noch gleich wie der Cluster. Ändere sie so, wie der Cluster danach aussehen soll; die Schritte erscheinen dann hier.',
+    onlyDesign: 'Die Planung ist geändert, aber nichts davon macht Arbeit an den Servern.',
     unplanned: 'Auch geändert, aber nicht von StrataProx geplant',
     riskier: 'Das Ziel ist weniger sicher als der Cluster heute',
     riskierText:
@@ -302,10 +342,70 @@ export const projects: Translation<typeof en> = {
     rulesNew: 'Neu',
     rulesResolved: 'Nicht mehr gemeldet',
     stagesLabel: 'Etappen der Änderung',
+    guide: {
+      title: 'Der Weg zum Ziel',
+      now: (step) => `Jetzt: ${step}`,
+      inStage: (stage, n, total) =>
+        `„${stage}“, Schritt ${n} von ${total}. Hake ihn ab, sobald er erledigt ist; dann öffnet sich der nächste.`,
+      count: (done, total) => `${done} von ${total}`,
+      canCheck:
+        'StrataProx kann selbst nachsehen: die Server lesen, und was in Ordnung ist, wird abgehakt.',
+      target: 'Jetzt: die Planung bearbeiten',
+      finish: 'Jetzt: die Änderung abschliessen',
+      finishText: 'Alle Schritte sind erledigt.',
+      finishAfter: (open) =>
+        open === 1 ? 'Nach dem letzten offenen Schritt.' : `Nach den ${open} offenen Schritten.`,
+      finishAfterEdit: 'Zuerst die Planung bearbeiten.',
+      finishDetail:
+        'Das Ziel wird zum Cluster, wie er läuft. Der Stand vorher bleibt als eigenes Projekt erhalten, zum Nachsehen oder Vergleichen.',
+    },
+    namesFrom: (at) =>
+      `Die Schritte nennen die Gäste und Disks, wie sie am ${at} gelesen wurden. Ist seither etwas umgezogen, lies die Server erneut.`,
+    check: {
+      title: 'StrataProx prüfen lassen',
+      text: {
+        before:
+          'Liest die Server und sieht sich die Backups und die Gesundheit des Clusters an. Es ändert nichts.',
+        change:
+          'Lies die Server nach einem Schritt erneut: Was sie als erledigt zeigen, wird abgehakt. Es ändert nichts.',
+        after: 'Liest die Server und vergleicht sie mit dem Ziel. Es ändert nichts.',
+      },
+      backups: 'Backups',
+      health: 'Gesundheit',
+      target: 'Gegen das Ziel',
+      asTarget: 'Alles, was gelesen wurde, ist so, wie das Ziel sagt.',
+      readAt: (at) => `Gelesen am ${at}`,
+      ticked: (n) => (n === 1 ? 'Ein Schritt ist abgehakt' : `${n} Schritte sind abgehakt`),
+      tickedNone: 'Gelesen, aber kein weiterer Schritt ist nachweislich erledigt',
+      withPassword: 'Oder den ganzen Cluster einmal mit einem root-Passwort lesen',
+      byHand: 'Von Hand mit dem Skript lesen',
+    },
+    history: {
+      title: 'Abgeschlossene Änderungen',
+      text: 'Sie stehen auch in der technischen und der vollständigen Dokumentation.',
+      note: 'Notiz',
+      notePlaceholder: 'z. B. wer es gemacht hat, eine Ticketnummer, worauf zu achten ist',
+    },
+    picture: {
+      before: 'Heute',
+      after: 'Nachher',
+      facts: 'Was anders ist',
+      fate: {
+        failed: 'ausgefallen',
+        stays: 'bleibt',
+        new: 'neu',
+        gone: 'geht',
+        replaced: 'ersetzt',
+        changed: 'Arbeit daran',
+      },
+    },
     stages: {
+      target: { title: 'Ziel' },
+      finish: { title: 'Abschliessen' },
       before: {
         title: 'Vorher',
         intro: 'Sicherstellen, dass du zurück kannst, und von einem gesunden Cluster aus beginnen.',
+        introFailed: 'Sicherstellen, dass sonst nichts kaputt ist und dass es Backups gibt.',
       },
       change: { title: 'Ändern', intro: 'Ein Schritt pro Unterschied, in dieser Reihenfolge.' },
       after: { title: 'Nachher', intro: 'Wieder gesund, und so, wie das Ziel sagt.' },

@@ -83,7 +83,7 @@ export function IpPlanSection() {
             field="network.addressing.firstHostId"
             label={n.firstHost}
             hint={n.firstHostHint(
-              `.${a.firstHostId}${count > 1 && !a.own ? ` – .${lastHost}` : ''}`,
+              `.${a.firstHostId}${count > 1 && !a.own && !a.hostIds ? ` – .${lastHost}` : ''}`,
             )}
           >
             {(id, hint) => (

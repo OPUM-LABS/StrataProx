@@ -1,0 +1,228 @@
+import { CircleCheck, Pencil, Undo2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { FRESH_MS } from '../../engine/changeChecks.ts';
+import { changePicture } from '../../engine/changePicture.ts';
+import { buildChangePlan } from '../../engine/changePlan.ts';
+import { isDone } from '../../engine/deploymentPlan.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { changeNext, type ChangeStage } from '../../lib/changeNext.ts';
+import { goToSection } from '../../lib/sections.ts';
+import type { Change } from '../../model/schema.ts';
+import { projectLibrary, type LibraryResult } from '../../store/projectLibrary.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { PlanSteps } from '../output/PlanSteps.tsx';
+import { Banner } from '../ui/Banner.tsx';
+import { Button } from '../ui/Button.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
+import { StepCircle, StepGuide } from '../ui/StepGuide.tsx';
+import { BeforeAfter } from './BeforeAfter.tsx';
+import { Blocker } from './Blocker.tsx';
+import { ChangeDetails } from './ChangeDetails.tsx';
+import { ServerCheck } from './ServerCheck.tsx';
+
+/** The open change: where it stands, what it changes, and its steps in their order. */
+export function OpenChange({
+  change,
+  onEditTarget,
+  onFinished,
+}: {
+  change: Change;
+  onEditTarget: () => void;
+  onFinished: (beforeName: string, result: LibraryResult) => void;
+}) {
+  const config = useProject((s) => s.config);
+  const ticks = useProject((s) => s.checklistState);
+  const cancel = useProject((s) => s.cancelChange);
+  const locale = useLocale();
+  const dates = useDateLocale();
+  const t = useT();
+  const c = t.projects.change;
+  const servers = useProject((s) => s.servers);
+  const plan = useMemo(
+    () => buildChangePlan(config, change, locale, servers),
+    [config, change, locale, servers],
+  );
+  // A step of these two stages is what StrataProx can look at itself.
+  const [opened] = useState(() => Date.now());
+  const checked = Object.values(servers).some(
+    (f) => Date.parse(f.collectedAt) > opened - FRESH_MS && !f.outdated,
+  );
+  const picture = useMemo(
+    () => changePicture(change.before, config, plan.items, change, locale),
+    [change, config, plan, locale],
+  );
+  const date = new Intl.DateTimeFormat(dates, { dateStyle: 'medium', timeStyle: 'short' });
+  const next = changeNext(plan, ticks);
+  const blocked = plan.blockers.length > 0;
+  const begun = plan.change.filter((s) => isDone(ticks, s.key)).length;
+  /** New critical findings and warnings: the target is less safe than the cluster today. */
+  const riskier = plan.rules.added.filter((f) => f.severity !== 'info');
+  const intro = {
+    before: change.repair ? c.stages.before.introFailed : c.stages.before.intro,
+    change: c.stages.change.intro,
+    after: c.stages.after.intro,
+  };
+  const finish = () => {
+    if (!window.confirm(next.open > 0 ? c.finishOpen(next.open) : c.finishConfirm)) return;
+    const name = c.beforeName(change.before.meta.name, change.name);
+    onFinished(name, projectLibrary().finishChange(name, next.open));
+    window.scrollTo({ top: 0 });
+  };
+  const g = c.guide;
+  const now: Record<ChangeStage, { title: string; text: string; go: () => void }> = {
+    target: {
+      title: g.target,
+      text: plan.onlyDesign ? c.onlyDesign : c.nothing,
+      go: onEditTarget,
+    },
+    finish: { title: g.finish, text: g.finishText, go: () => goToSection('change-finish') },
+    ...(Object.fromEntries(
+      next.stages
+        .filter((s) => s.id === 'before' || s.id === 'change' || s.id === 'after')
+        .map((s) => [
+          s.id,
+          {
+            title: g.now(next.step?.title ?? ''),
+            text:
+              s.id !== 'change' && !checked
+                ? g.canCheck
+                : g.inStage(c.stages[s.id as 'before'].title, s.done + 1, s.steps.length),
+            go: () =>
+              s.id !== 'change' && !checked
+                ? goToSection('change-check')
+                : next.step && goToSection(`plan-${next.step.key}`),
+          },
+        ]),
+    ) as Record<'before' | 'change' | 'after', { title: string; text: string; go: () => void }>),
+  };
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-auto text-sm text-slate-600 dark:text-slate-400">
+          {c.started(date.format(new Date(change.startedAt)))}
+        </span>
+        <Button icon={<Pencil className="h-4 w-4" aria-hidden />} onClick={onEditTarget}>
+          {c.editTarget}
+        </Button>
+        {/* Done, but not ticked one by one. */}
+        {!blocked && next.at !== 'target' && next.at !== 'finish' && (
+          <Button variant="ghost" onClick={finish}>
+            {c.finishEarly}
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          icon={<Undo2 className="h-4 w-4" aria-hidden />}
+          onClick={() =>
+            window.confirm(begun > 0 ? c.cancelStarted(begun) : c.cancelConfirm) && cancel()
+          }
+        >
+          {c.cancel}
+        </Button>
+      </div>
+
+      {plan.blockers.map((b) => (
+        <Banner key={b.kind} tone="error" title={t.engine.change.blocked.title}>
+          <Blocker blocker={b} />
+        </Banner>
+      ))}
+
+      {!blocked && (
+        <>
+          <StepGuide
+            title={g.title}
+            steps={next.stages.map((s) => ({
+              id: s.id,
+              label: c.stages[s.id].title,
+              state: s.state,
+              ...(s.steps.length > 0 ? { note: g.count(s.done, s.steps.length) } : {}),
+            }))}
+            now={now[next.at]}
+            go={now[next.at].go}
+            away={next.at === 'target'}
+          />
+
+          {riskier.length > 0 && (
+            <Banner
+              tone={riskier.some((f) => f.severity === 'critical') ? 'error' : 'warning'}
+              title={c.riskier}
+            >
+              <p>{c.riskierText}</p>
+              <ul className="mt-1 list-disc pl-5">
+                {riskier.map((f) => (
+                  <li key={f.ruleId}>
+                    <span className="font-medium">{f.title}</span> — {f.detail}
+                  </li>
+                ))}
+              </ul>
+            </Banner>
+          )}
+
+          <FormSection id="change-differs" title={c.differs}>
+            <BeforeAfter picture={picture} />
+            <ChangeDetails plan={plan} change={change} />
+          </FormSection>
+
+          {next.at !== 'target' && next.at !== 'finish' && (
+            <ServerCheck change={change} at={next.at} />
+          )}
+
+          {plan.namesFrom && (
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              {c.namesFrom(date.format(new Date(plan.namesFrom)))}
+            </p>
+          )}
+
+          {next.stages.map((s, i) =>
+            s.id === 'target' || s.id === 'finish' ? null : (
+              <section
+                key={s.id}
+                id={`change-${s.id}`}
+                aria-labelledby={`change-${s.id}-title`}
+                className="flex scroll-mt-[calc(var(--header-h,4rem)+1rem)] flex-col gap-3"
+              >
+                <div className="flex items-start gap-3">
+                  <StepCircle state={s.state}>{i + 1}</StepCircle>
+                  <div>
+                    <h2
+                      id={`change-${s.id}-title`}
+                      className="text-lg font-semibold tracking-tight"
+                    >
+                      {c.stages[s.id].title}
+                    </h2>
+                    <p className="text-sm text-slate-600 dark:text-slate-400">{intro[s.id]}</p>
+                  </div>
+                </div>
+                <PlanSteps steps={s.steps} level={3} now={next.step?.key ?? null} />
+              </section>
+            ),
+          )}
+
+          <FormSection
+            id="change-finish"
+            title={c.finish}
+            locked={
+              next.at === 'finish'
+                ? undefined
+                : next.at === 'target'
+                  ? g.finishAfterEdit
+                  : g.finishAfter(next.open)
+            }
+          >
+            <p className="text-sm">{g.finishDetail}</p>
+            <div>
+              <Button
+                variant="primary"
+                icon={<CircleCheck className="h-4 w-4" aria-hidden />}
+                onClick={finish}
+              >
+                {c.finish}
+              </Button>
+            </div>
+          </FormSection>
+        </>
+      )}
+    </>
+  );
+}

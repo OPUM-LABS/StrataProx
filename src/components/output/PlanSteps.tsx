@@ -18,7 +18,19 @@ import { QDeviceGuideView } from './QDeviceGuideView.tsx';
 const MAX_INLINE_LINES = 12;
 
 /** Ordered, tickable steps of one plan stage, each in a frame with the files it needs. */
-export function PlanSteps({ steps, level = 2 }: { steps: PlanStep[]; level?: 2 | 3 }) {
+export function PlanSteps({
+  steps,
+  level = 2,
+  now,
+}: {
+  steps: PlanStep[];
+  level?: 2 | 3;
+  /**
+   * Steps that must keep their order: the key of the one whose turn it is, null = of none here.
+   * Those after it are folded, to read ahead, and cannot be ticked yet.
+   */
+  now?: string | null;
+}) {
   const state = useProject((s) => s.checklistState);
   const setStep = useProject((s) => s.setChecklistStep);
   const t = useT();
@@ -35,6 +47,7 @@ export function PlanSteps({ steps, level = 2 }: { steps: PlanStep[]; level?: 2 |
           step={step}
           level={level}
           done={isDone(state, step.key)}
+          turn={now === undefined ? undefined : step.key === now ? 'now' : 'later'}
           onToggle={(v) => setStep(step.key, v)}
         />
       ))}
@@ -47,6 +60,7 @@ function PlanStepItem({
   step,
   level,
   done,
+  turn,
   onToggle,
 }: {
   /** Position in the list; null for a step on its own. */
@@ -54,10 +68,13 @@ function PlanStepItem({
   step: PlanStep;
   level: 2 | 3;
   done: boolean;
+  /** Only where the steps keep their order. */
+  turn: 'now' | 'later' | undefined;
   onToggle: (done: boolean) => void;
 }) {
   const t = useT();
   const id = `plan-${step.key}`;
+  const later = turn === 'later' && !done;
   return (
     <li>
       <FormSection
@@ -65,11 +82,14 @@ function PlanStepItem({
         title={n === null ? step.title : `${n}. ${step.title}`}
         level={level}
         done={done}
+        startsFolded={done || later}
         description={<InlineCode text={step.detail} />}
         lead={
           <input
             type="checkbox"
             checked={done}
+            disabled={later}
+            title={later ? t.output.view.notYet : undefined}
             aria-label={t.output.view.doneLabel(step.title)}
             onChange={(e) => {
               const { checked } = e.target;
@@ -79,15 +99,23 @@ function PlanStepItem({
                 onToggle(checked);
               });
             }}
-            className="h-5 w-5 shrink-0 cursor-pointer accent-accent-500"
+            className="h-5 w-5 shrink-0 cursor-pointer accent-accent-500 disabled:cursor-not-allowed disabled:opacity-40"
           />
         }
         aside={
-          step.every && (
-            <span className="inline-flex items-center gap-1 rounded bg-slate-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-800 dark:text-slate-300">
-              <CalendarClock className="h-3 w-3" aria-hidden />
-              {t.output.view.every[step.every]}
+          turn && !done ? (
+            <span
+              className={`rounded px-1.5 py-0.5 text-xs font-medium ${turn === 'now' ? 'bg-accent-500 text-slate-950' : 'bg-slate-500/10 text-slate-800 dark:text-slate-300'}`}
+            >
+              {t.output.view.turn[turn]}
             </span>
+          ) : (
+            step.every && (
+              <span className="inline-flex items-center gap-1 rounded bg-slate-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-800 dark:text-slate-300">
+                <CalendarClock className="h-3 w-3" aria-hidden />
+                {t.output.view.every[step.every]}
+              </span>
+            )
           )
         }
       >

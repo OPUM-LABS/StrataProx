@@ -1,4 +1,5 @@
 import type { Locale } from '../i18n/types.ts';
+import { documentProject } from './report/documentProject.ts';
 import { buildReport } from './report/build.ts';
 import { reportMarkdown } from './report/markdown.ts';
 import { exportTopologySvg } from './topologySvg.ts';
@@ -50,9 +51,10 @@ export function exportFiles(
   add(COLLECTOR_FILENAME, COLLECTOR_SCRIPT, true);
   add('bill-of-materials.csv', bomCsv(billOfMaterials(config, plan, locale), locale));
   // Needed when something is broken, also without the app.
+  const documented = documentProject(project);
   const documentOf = (level: ReportLevel) =>
     buildReport(
-      { ...project, config: { ...config, report: { ...config.report, level } } },
+      { ...documented, config: { ...documented.config, report: { ...config.report, level } } },
       { locale, now },
     ).report;
   add('emergency.md', reportMarkdown(documentOf('emergency')));

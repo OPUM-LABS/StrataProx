@@ -1,0 +1,292 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import { NIC_SPEED_GBPS, nodeCompute } from '../model/derive.ts';
+import { hasCeph } from '../model/extraStorage.ts';
+import { configForNode } from '../model/nicNames.ts';
+import type { Change, ProjectConfig, Repair } from '../model/schema.ts';
+import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
+import { osdLayout } from './cephCapacity.ts';
+import type { ChangePlan } from './changePlan.ts';
+import type { PlanStep } from './deploymentPlan.ts';
+import { planNetwork } from './networkGenerator.ts';
+import { allNodes } from './networkRenderer.ts';
+import { verifyServers, type CheckLine } from './verifyServers.ts';
+
+/**
+ * What a read of the servers says about an open change: whether the cluster is healthy and backed
+ * up before it starts, and which steps are done. Only a new read counts. Pure.
+ */
+
+type Reads = Record<string, ServerFacts>;
+
+/** Health is of this moment: a read older than this proves nothing. */
+export const FRESH_MS = 60 * 60_000;
+/** A backup older than this is named, without calling it wrong: a job may run weekly. */
+const RECENT_BACKUP_MS = 2 * 86_400_000;
+
+/** The clocks of a server and of this computer may differ by so much. */
+const CLOCKS_MS = 5 * 60_000;
+const startOf = (change: Change) => Date.parse(change.startedAt) - CLOCKS_MS;
+
+/** The reads made after `since` (milliseconds). */
+export const readsSince = (reads: Reads, since: number): Reads =>
+  Object.fromEntries(
+    Object.entries(currentReads(reads)).filter(([, f]) => Date.parse(f.collectedAt) >= since),
+  );
+
+const newestFirst = (reads: Reads) =>
+  Object.values(reads).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt));
+
+/** Is every guest covered by a job, and did the last backups end well? */
+export function backupLines(
+  config: ProjectConfig,
+  reads: Reads,
+  now: number,
+  locale: Locale,
+): CheckLine[] {
+  const t = MESSAGES[locale].engine.change.checks;
+  if (config.backup.solution === 'veeam') return [{ state: 'unknown', text: t.veeam }];
+  const all = newestFirst(reads);
+  const list = all.find((f) => f.guests.list !== null)?.guests.list;
+  if (!list) return [{ state: 'unknown', text: t.guestsUnknown }];
+  if (list.length === 0) return [{ state: 'pass', text: t.noGuests }];
+  const lines: CheckLine[] = [];
+  const name = (g: (typeof list)[number]) => (g.name ? `${g.name} (${g.id})` : String(g.id));
+  const uncovered = list.filter((g) => g.check?.backup === false);
+  const untold = list.filter((g) => (g.check?.backup ?? null) === null);
+  if (uncovered.length > 0)
+    lines.push({ state: 'fail', text: t.uncovered(uncovered.map(name).join(', ')) });
+  else if (untold.length > 0) lines.push({ state: 'unknown', text: t.coverageUnknown });
+  else lines.push({ state: 'pass', text: t.covered(list.length) });
+
+  // A job runs on the server where the guest is.
+  for (const f of [...all].sort((a, b) => a.host.localeCompare(b.host))) {
+    if (!list.some((g) => g.node === f.host && g.check?.backup)) continue;
+    if (!f.backups) {
+      lines.push({ state: 'unknown', text: t.backupsUnread(f.host) });
+      continue;
+    }
+    const last = f.backups[0];
+    if (!last) {
+      lines.push({ state: 'unknown', text: t.noBackupYet(f.host) });
+      continue;
+    }
+    const hours = Math.max(0, Math.round((now - last.end * 1000) / 3_600_000));
+    const recent = now - last.end * 1000 <= RECENT_BACKUP_MS;
+    const age = hours < 48 ? t.hours(hours) : t.days(Math.floor(hours / 24));
+    if (last.result === 'failed') lines.push({ state: 'fail', text: t.backupFailed(f.host, age) });
+    else if (last.result === 'warnings')
+      lines.push({ state: 'unknown', text: t.backupWarnings(f.host, age) });
+    else
+      lines.push({
+        state: recent ? 'pass' : 'unknown',
+        text: recent ? t.backupOk(f.host, age) : t.backupOld(f.host, age),
+      });
+  }
+  return lines;
+}
+
+/**
+ * Quorum, links, Ceph, HA and storages. With something `failed`, only the rest must be well.
+ * `during` a change a server that has not joined yet is not missed, and Ceph may be moving data.
+ */
+export function healthLines(
+  config: ProjectConfig,
+  reads: Reads,
+  locale: Locale,
+  { failed, during }: { failed?: Repair | undefined; during?: Change } = {},
+): CheckLine[] {
+  const t = MESSAGES[locale].engine.change.checks;
+  const nodes = allNodes(config);
+  const dead = failed?.kind === 'server' ? failed.node : 0;
+  const all = newestFirst(reads);
+  const members = all[0]?.cluster?.nodes ?? [];
+  const known = during && new Set(allNodes(during.before).map((n) => n.hostname));
+  const gone = during?.repair?.kind === 'server' ? during.repair.node : 0;
+  const expected = nodes.filter((n) =>
+    known
+      ? n.index === gone
+        ? reads[String(n.index)] !== undefined
+        : known.has(n.hostname) || members.includes(n.hostname)
+      : n.index !== dead,
+  );
+  if (all.length === 0) return [{ state: 'unknown', text: t.notRead }];
+  const lines: CheckLine[] = [];
+  const unread = expected.filter((n) => !reads[String(n.index)]).map((n) => n.hostname);
+  if (unread.length > 0) lines.push({ state: 'unknown', text: t.serversUnread(unread.join(', ')) });
+
+  if (nodes.length > 1) {
+    const quorum = all.map((f) => f.live.quorate);
+    if (quorum.some((q) => q === false)) lines.push({ state: 'fail', text: t.notQuorate });
+    else if (quorum.includes(null)) lines.push({ state: 'unknown', text: t.quorumUnknown });
+    else lines.push({ state: 'pass', text: t.quorate });
+    const online = all.map((f) => f.live.online).find((o) => o !== null);
+    const off = online ? expected.filter((n) => !online.includes(n.hostname)) : [];
+    if (off.length > 0)
+      lines.push({ state: 'fail', text: t.offline(off.map((n) => n.hostname).join(', ')) });
+    else if (online) lines.push({ state: 'pass', text: t.online(expected.length) });
+    const down = all.map((f) => f.live.corosyncDown);
+    if (down.includes(null)) lines.push({ state: 'unknown', text: t.linksUnknown });
+    // Every link to a dead server is down.
+    else if (!dead && down.some((d) => d! > 0)) lines.push({ state: 'fail', text: t.linksDown });
+    else if (!dead) lines.push({ state: 'pass', text: t.linksOk });
+  }
+  if (hasCeph(config)) {
+    const health = all.map((f) => f.live.cephHealth).find(Boolean);
+    const problems = all.find((f) => f.cephCluster)?.cephCluster?.problems ?? [];
+    const what = problems.length > 0 ? `: ${problems.join('; ')}` : '';
+    if (!health) lines.push({ state: 'unknown', text: t.cephUnknown });
+    else if (health === 'HEALTH_OK') lines.push({ state: 'pass', text: t.cephOk });
+    else if (failed && failed.kind !== 'boot-disk' && health === 'HEALTH_WARN')
+      // Whether it is only the failed part is for a person to tell.
+      lines.push({ state: 'unknown', text: t.cephExpected(`${health}${what}`) });
+    else if (during && health === 'HEALTH_WARN')
+      lines.push({ state: 'unknown', text: t.cephDuring(`${health}${what}`) });
+    else lines.push({ state: 'fail', text: t.cephBad(`${health}${what}`) });
+  }
+  const ha = all.find((f) => f.haProblems)?.haProblems;
+  if (ha && ha.length > 0) lines.push({ state: 'fail', text: t.haBad(ha.join(', ')) });
+  else if (ha) lines.push({ state: 'pass', text: t.haOk });
+  for (const f of all) {
+    const inactive = (f.live.storageStatus ?? []).filter((s) => !s.active).map((s) => s.id);
+    if (inactive.length > 0)
+      lines.push({ state: 'fail', text: t.storageOff(f.host, inactive.join(', ')) });
+  }
+  return lines;
+}
+
+export const allPass = (lines: CheckLine[]) =>
+  lines.length > 0 && lines.every((l) => l.state === 'pass');
+
+/**
+ * Keys of the steps that a read made since the change began shows as done. What a read cannot
+ * tell, such as a leftover that was cleared, stays for the user to tick.
+ */
+export function provenSteps(
+  plan: ChangePlan,
+  change: Change,
+  target: ProjectConfig,
+  servers: Reads,
+  done: (s: PlanStep) => boolean,
+  now: number,
+  locale: Locale,
+): string[] {
+  const reads = readsSince(servers, startOf(change));
+  const all = newestFirst(reads);
+  if (all.length === 0) return [];
+  const { before } = change;
+  const fresh = readsSince(servers, Math.max(now - FRESH_MS, startOf(change)));
+  const verify = verifyServers(target, planNetwork(target), reads, locale);
+  const nodes = allNodes(target);
+  const newest = all[0]!;
+  const members = newest.cluster?.nodes ?? null;
+  const online = newest.live.online;
+  const ceph = all.find((f) => f.cephCluster)?.cephCluster;
+  const guests = all.find((f) => f.guests.list !== null)?.guests.list ?? null;
+  const templates = all.find((f) => f.templates)?.templates ?? [];
+  const indexOf = (host: string) => nodes.find((n) => n.hostname === host)?.index ?? 0;
+  const joined = (host: string) =>
+    members?.includes(host) === true && online?.includes(host) === true;
+  // A dead server that was installed again under its name is online, and was read since.
+  const back = (host: string) => joined(host) && reads[String(indexOf(host))] !== undefined;
+  const osdsUp = (host: string) => ceph?.osds.filter((o) => o.host === host && o.up && o.in).length;
+  const planned = (host: string) => osdLayout(target, indexOf(host)).osdsPerNode;
+
+  const hardware = (host: string): boolean => {
+    const item = plan.items.find((i) => i.kind === 'hardware' && i.host === host);
+    const f = reads[String(indexOf(host))];
+    if (!item || item.kind !== 'hardware' || !f) return false;
+    const { ramPerNodeGb, cores } = nodeCompute(target, item.index);
+    if (item.ram && !(f.memGib && Math.abs(f.memGib / ramPerNodeGb - 1) < 0.1)) return false;
+    if (item.cores && (f.cpu?.sockets ?? 0) * (f.cpu?.coresPerSocket ?? 0) !== cores) return false;
+    return item.cards.every(({ speed }) => {
+      const wanted = configForNode(target, item.index)
+        .network.nicGroups.filter((g) => g.speed === speed)
+        .reduce((sum, g) => sum + g.count, 0);
+      const mbps = NIC_SPEED_GBPS[speed] * 1000;
+      return f.nics.filter((n) => (n.maxMbps ?? n.speedMbps) === mbps).length >= wanted;
+    });
+  };
+  const network = (host: string): boolean => {
+    const keys = ['network.deploy', 'network.bonds', 'network.mtu'].map(
+      (k) => `${k}@${indexOf(host)}`,
+    );
+    return verify.passing.includes(keys[0]!) && !keys.some((k) => verify.failing.includes(k));
+  };
+
+  const proves = (s: PlanStep): boolean => {
+    const m = /^change\.(.+)$/.exec(s.id)?.[1] ?? '';
+    const part = (re: RegExp) => re.exec(m)?.[1];
+    let host = part(/^add\.(.+?)(?:\.prepare)?$/);
+    if (host && !host.endsWith('.security')) return back(host);
+    host = part(/^remove\.(.+)\.guests$/);
+    if (host) return ![...(guests ?? [{ node: host }]), ...templates].some((g) => g.node === host);
+    host = part(/^remove\.(.+)$/);
+    if (host && !host.startsWith('ceph.') && !host.endsWith('.cleanup'))
+      return members !== null && !members.includes(host);
+    if (m.startsWith('remove.ceph.') && ceph) {
+      const gone = plan.items.flatMap((i) => (i.kind === 'remove-server' ? [i.host] : []));
+      return gone.every(
+        (h) => osdsUp(h) === 0 && !ceph.osds.some((o) => o.host === h) && !ceph.mons?.includes(h),
+      );
+    }
+    host = part(/^hardware\.(.+)$/);
+    if (host) return hardware(host);
+    host = part(/^net\.(.+)$/);
+    if (host) return network(host);
+    host = part(/^osd\.(.+)$/);
+    if (host) {
+      const item = plan.items.find((i) => i.kind === 'osd' && i.host === host);
+      // Other disks in the same number look the same from here.
+      return item?.kind === 'osd' && item.same && osdsUp(host) === planned(host);
+    }
+    host = part(/^repair\.(.+)\.osd$/);
+    if (host) return osdsUp(host) === planned(host) && newest.live.cephHealth === 'HEALTH_OK';
+    host = part(/^upgrade\.(pve\S*|.+)$/);
+    const upgraded = host && indexOf(host) ? reads[String(indexOf(host))] : undefined;
+    if (upgraded) return Number(upgraded.pveVersion.split('.')[0]) === target.meta.pveVersion;
+    if (m.startsWith('ceph.') && m !== 'ceph.replicas' && ceph) {
+      const hosts = plan.items.flatMap((i) => (i.kind === 'add-server' ? [i.host] : []));
+      const own = hosts.length > 0 ? hosts : [m.slice('ceph.'.length)];
+      return own.every((h) => osdsUp(h) === planned(h)) && newest.live.cephHealth === 'HEALTH_OK';
+    }
+    if (m === 'mtu.check')
+      return nodes.every((n) => verify.passing.includes(`network.mtu@${n.index}`));
+    if (m.endsWith('.check')) {
+      const id = /pvesm status --storage (\S+)/.exec(s.commands ?? '')?.[1];
+      return (
+        id !== undefined &&
+        nodes.every((n) =>
+          reads[String(n.index)]?.live.storageStatus?.some((x) => x.id === id && x.active),
+        )
+      );
+    }
+    return false;
+  };
+
+  const out: string[] = [];
+  const begun = plan.change.some(done);
+  if (!begun) {
+    const good: Record<string, () => CheckLine[]> = {
+      'change.before.backup': () => backupLines(before, fresh, now, locale),
+      'change.before.health': () => healthLines(before, fresh, locale, { failed: change.repair }),
+    };
+    for (const s of plan.before) if (good[s.id] && allPass(good[s.id]!())) out.push(s.key);
+  }
+  for (const s of plan.change) if (proves(s)) out.push(s.key);
+  // Afterwards counts only once every step of the change is done.
+  if (plan.change.every((s) => done(s) || out.includes(s.key)))
+    for (const s of plan.after) {
+      if (s.id === 'change.after.health' && allPass(healthLines(target, fresh, locale)))
+        out.push(s.key);
+      if (
+        s.id === 'change.after.verify' &&
+        nodes.every((n) => fresh[String(n.index)]) &&
+        [...verify.cluster, ...verify.servers.flatMap((x) => x.lines)].every(
+          (l) => l.state !== 'fail',
+        )
+      )
+        out.push(s.key);
+    }
+  return out;
+}

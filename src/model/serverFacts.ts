@@ -316,6 +316,41 @@ export const ServerFactsSchema = z.object({
     )
     .max(100)
     .optional(),
+  /** Ceph as the whole cluster sees it; missing = not read, or no Ceph. */
+  cephCluster: z
+    .object({
+      osds: z
+        .array(
+          z.object({
+            id: z.number().int().min(0),
+            host: text(64),
+            up: z.boolean(),
+            /** Ceph keeps data on it. */
+            in: z.boolean(),
+          }),
+        )
+        .max(4096),
+      /** Servers whose monitor takes part; null = not told. */
+      mons: z.array(text(64)).max(64).nullable(),
+      /** What Ceph itself reports, in its own words. */
+      problems: z.array(text(300)).max(64),
+    })
+    .optional(),
+  /** HA services that are not well, e.g. `vm:100 (error)`; missing = not read. */
+  haProblems: z.array(text(200)).max(1000).optional(),
+  /** The last finished backup jobs of this server, the newest first; missing = not read. */
+  backups: z
+    .array(
+      z.object({
+        /** Seconds. */
+        end: z.number().min(0),
+        /** A job of one guest only. */
+        guest: z.number().int().min(0).nullable(),
+        result: z.enum(['ok', 'warnings', 'failed']),
+      }),
+    )
+    .max(100)
+    .optional(),
   /** Cards and USB devices a guest could get; missing = not read. */
   devices: z
     .object({ pci: z.array(PciDeviceSchema).max(512), usb: z.array(UsbDeviceSchema).max(256) })

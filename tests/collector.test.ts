@@ -207,6 +207,15 @@ describe('collector script', SCRIPT_TEST, () => {
     );
   });
 
+  it('reads how the last backups ended, without who ran them and why one failed', () => {
+    const text = runCollectorSandbox();
+    expect(facts(text).backups).toEqual([
+      { end: 1766353600, guest: null, result: 'ok' },
+      { end: 1766260100, guest: 100, result: 'failed' },
+    ]);
+    expect(text).not.toMatch(/secret detail|UPID|root@pam/);
+  });
+
   const summary = (text: string) =>
     readCollectorFile(text).map(({ host, parse }) =>
       parse.ok ? `${host}: ${parse.value.fqdn}` : `${host}: ${parse.error} (${parse.detail})`,

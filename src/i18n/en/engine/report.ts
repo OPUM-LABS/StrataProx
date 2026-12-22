@@ -36,6 +36,7 @@ export const report = {
     qdevice: 'QDevice guide',
     setup: 'Setup',
     operate: 'Operation',
+    history: 'Changes',
     handover: 'Handover record',
     files: 'Files and scripts',
     emFirst: 'First: get an overview',
@@ -52,6 +53,11 @@ export const report = {
   disclaimer: 'This plan comes without warranty.',
   yes: 'Yes',
   no: 'No',
+
+  history: {
+    intro: 'What was changed on the cluster, as noted in StrataProx.',
+    head: ['Finished', 'Change', 'What'],
+  },
 
   emergency: {
     first: {
