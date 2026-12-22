@@ -37,6 +37,7 @@ import { NetworkStep } from './components/wizard/NetworkStep.tsx';
 import { ServersStep } from './components/wizard/ServersStep.tsx';
 import { stepsFor } from './components/wizard/steps.ts';
 import { StepLayout } from './components/wizard/StepLayout.tsx';
+import { RoomsStep } from './components/wizard/RoomsStep.tsx';
 import { StorageStep } from './components/wizard/StorageStep.tsx';
 import { setDeployMode } from './lib/deployMode.ts';
 import { UpsView } from './components/ups/UpsView.tsx';
@@ -59,6 +60,7 @@ const STEP_COMPONENTS: Record<WizardStep, () => React.JSX.Element> = {
   network: NetworkStep,
   storage: StorageStep,
   backup: BackupStep,
+  rooms: RoomsStep,
   operations: OperationsStep,
 };
 
@@ -402,7 +404,7 @@ export default function App() {
                 onBack={() => navigate({ view: first ? 'start' : 'projects' })}
               />
             ) : route.view === 'ups' ? (
-              <UpsView onBack={() => navigate({ view: 'wizard', step: 'operations' })} />
+              <UpsView onBack={() => navigate({ view: 'wizard', step: 'rooms' })} />
             ) : route.view === 'open' ? (
               <OpenShared
                 key={route.payload}

@@ -1,3 +1,21 @@
+import {
+  cablesWithoutRow,
+  withDelivery,
+  withDeviceCable,
+  withExact,
+  withModel,
+  withOwnPart,
+  withoutOwnPart,
+  withPortCables,
+  withThere,
+} from '../model/order.ts';
+import type {
+  CableChoice,
+  OrderConfig,
+  OrderDelivery,
+  OwnPart,
+  RacksConfig,
+} from '../model/schema.ts';
 import { withAnswer, type Answer, type QuestionId } from '../engine/confirm.ts';
 import { withDeviceAddresses, type DeviceRef } from '../engine/addressPlan.ts';
 import { changeLog } from '../engine/changeLog.ts';
@@ -83,6 +101,8 @@ export interface ProjectState extends ProjectData {
   updateWindows: (patch: Partial<Config['windows']>) => void;
   updateMonitoring: (patch: Partial<Config['monitoring']>) => void;
   updateRooms: (patch: Partial<Config['rooms']>) => void;
+  /** Where things stand in the racks; `undefined` in it = as suggested. */
+  updateRacks: (patch: { [K in keyof RacksConfig]?: RacksConfig[K] | undefined }) => void;
   /** What the Documentation page was set to. */
   updateReport: (patch: Partial<Config['report']>) => void;
   updateNetwork: (
@@ -113,6 +133,17 @@ export interface ProjectState extends ProjectData {
   setNicName: (group: number, position: number, name: string) => void;
   /** Sets node `node`'s own name for a NIC; '' = use the default name. */
   setNodeNicName: (node: number, group: number, position: number, name: string) => void;
+  /** The model wanted for a line of the order list; '' = none. */
+  setOrderModel: (line: string, model: string) => void;
+  /** Already there or not needed; `usual` = what counts without saying so. */
+  setOrderThere: (line: string, there: boolean, usual: boolean) => void;
+  saveOwnPart: (part: Omit<OwnPart, 'id'>, id?: string) => void;
+  removeOwnPart: (id: string) => void;
+  setOrderExact: (line: string, yes: boolean) => void;
+  setOrderDelivery: (patch: OrderDelivery) => void;
+  setDeviceCable: (key: string, patch: NonNullable<OrderConfig['cables']>[string]) => void;
+  /** The cable of these ports, in every server. */
+  setPortCables: (refs: readonly string[], patch: CableChoice) => void;
   updateStorage: (patch: Partial<Omit<Config['storage'], 'ceph'>>) => void;
   updateCeph: (patch: Partial<Omit<Config['storage']['ceph'], 'nodes'>>) => void;
   /** Applies a collected server to the plan and keeps its facts as server `node`. */
@@ -340,6 +371,17 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           updatePower: (patch) => setConfig((c) => ({ ...c, power: { ...c.power, ...patch } })),
           updateMonitoring: (patch) =>
             setConfig((c) => ({ ...c, monitoring: { ...c.monitoring, ...patch } })),
+          // Nothing on the servers depends on it, so it is no edit of a cluster that runs.
+          updateRacks: (patch) =>
+            setConfig((c) => {
+              const racks = Object.fromEntries(
+                Object.entries({ ...(c.racks ?? { use: 'existing' }), ...patch }).filter(
+                  ([, v]) =>
+                    v !== undefined && !(typeof v === 'object' && Object.keys(v).length === 0),
+                ),
+              ) as RacksConfig;
+              return { ...c, racks };
+            }, true),
           updateRooms: (patch) => setConfig((c) => ({ ...c, rooms: { ...c.rooms, ...patch } })),
           updateNetwork: (patch) =>
             setConfig((c) => ({ ...c, network: { ...c.network, ...patch } })),
@@ -445,6 +487,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ...c.network,
                 nicGroups: c.network.nicGroups.filter((_, i) => i !== index),
               };
+              network.cables = cablesWithoutRow(c.network.cables, index);
+              if (!network.cables) delete network.cables;
               // Port references are `group.position`: drop the group, shift the later ones.
               if (c.network.portLayout) {
                 network.portLayout = c.network.portLayout
@@ -474,6 +518,16 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               if (!layout) Reflect.deleteProperty(network, 'portLayout');
               return { ...c, network };
             }),
+          // The order list says nothing about how the cluster runs, so it is no edit of it.
+          setOrderModel: (line, model) => setConfig((c) => withModel(c, line, model), true),
+          setOrderThere: (line, there, usual) =>
+            setConfig((c) => withThere(c, line, there, usual), true),
+          saveOwnPart: (part, id) => setConfig((c) => withOwnPart(c, part, id), true),
+          removeOwnPart: (id) => setConfig((c) => withoutOwnPart(c, id), true),
+          setOrderExact: (line, yes) => setConfig((c) => withExact(c, line, yes), true),
+          setOrderDelivery: (patch) => setConfig((c) => withDelivery(c, patch), true),
+          setDeviceCable: (key, patch) => setConfig((c) => withDeviceCable(c, key, patch), true),
+          setPortCables: (refs, patch) => setConfig((c) => withPortCables(c, refs, patch), true),
           updateStorage: (patch) =>
             setConfig((c) => {
               const storage = { ...c.storage, ...patch };

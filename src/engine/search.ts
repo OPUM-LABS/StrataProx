@@ -160,6 +160,8 @@ const other = (locale: Locale): Locale => (locale === 'en' ? 'de' : 'en');
 
 /** What is on a stage of the deployment plan, with the scripts' file names. */
 const TAB_WORDS: Partial<Record<OutputTab, string>> = {
+  order:
+    'excel word sales supplier delivery address lieferadresse lieferant angebot offerte bill of materials bom parts stückliste einkauf cable kabel model modell',
   node: 'setup script skript strataprox-<server>.sh download',
   cluster:
     'cluster script skript strataprox-cluster.sh strataprox-storage.sh strataprox-pbs.sh download',
@@ -184,7 +186,7 @@ function wizardSections(config: ProjectConfig): Section[] {
       ? ([['servers', 'install-done', g('install')]] as [WizardStep, string, Titles][])
       : []),
     ['cluster', 'ha', g('ha')],
-    ['operations', 'rooms', (l) => MESSAGES[l].wizard.cluster.sites.title],
+    ['rooms', 'rooms', (l) => MESSAGES[l].wizard.cluster.sites.title],
     ['cluster', 'compute', g('compute')],
     ['cluster', 'licensing', g('licensing')],
     ['cluster', 'windows', g('windows')],
@@ -206,12 +208,13 @@ function wizardSections(config: ProjectConfig): Section[] {
     ...(config.backup.solution.includes('pbs')
       ? ([['backup', 'datastore', g('datastore')]] as [WizardStep, string, Titles][])
       : []),
+    ['rooms', 'racks', g('racks'), 'rack cabinet serverschrank schrank höheneinheit units pdu'],
+    ['rooms', 'power', g('power')],
     ['operations', 'operate', g('operate')],
     ['operations', 'alerts', g('alerts')],
     ['operations', 'admins', g('admins')],
     ['operations', 'security', g('security')],
     ['operations', 'monitoring', g('monitoring')],
-    ['operations', 'power', g('power')],
     ['cluster', 'migration', g('migration')],
     ['cluster', 'features', (l) => MESSAGES[l].wizard.backup.featuresTitle],
   ];
@@ -352,8 +355,8 @@ export function searchEntries(
     'page',
     [t.engine.bom.title, alt.engine.bom.title],
     bar.deploymentPlan,
-    toHash({ view: 'output', tab: 'overview' }),
-    [section('plan-bom')],
+    toHash({ view: 'output', tab: 'order' }),
+    [],
     'parts list order stückliste bestellen einkauf',
   );
   page(

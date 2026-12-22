@@ -2,8 +2,8 @@ import { ModeQuestion } from './ModeQuestion.tsx';
 import { PurposeQuestion } from './PurposeQuestion.tsx';
 import { ServerCountQuestion } from './ServerCountQuestion.tsx';
 import { useT } from '../../i18n/index.ts';
-import { integerParser } from '../../lib/parsers.ts';
-import { MAX_SOCKETS, type ComputeConfig } from '../../model/schema.ts';
+import { integerParser, zodParser } from '../../lib/parsers.ts';
+import { MAX_SOCKETS, OrderModelSchema, type ComputeConfig } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -41,6 +41,7 @@ const LOAD_FIELDS: ComputeFieldProps[] = [
   { field: 'plannedRamGb', max: 10_000_000, label: 'guestRam', hint: 'guestRamHint' },
   { field: 'plannedVcpu', max: 1_000_000, label: 'vcpu', hint: 'vcpuHint' },
 ];
+const parseModel = zodParser(OrderModelSchema);
 const formatOptional = (n: number) => (n === 0 ? '' : String(n));
 
 export function ClusterStep() {
@@ -48,6 +49,7 @@ export function ClusterStep() {
   const update = useProject((s) => s.updateCluster);
   const updateCompute = useProject((s) => s.updateCompute);
   const updateFeatures = useProject((s) => s.updateFeatures);
+  const setModel = useProject((s) => s.setOrderModel);
   const { cluster } = config;
   const { features } = config.backup;
   const t = useT();
@@ -108,6 +110,24 @@ export function ClusterStep() {
             {HARDWARE_FIELDS.map((f) => (
               <ComputeField key={f.field} {...f} />
             ))}
+          </PanelRow>
+          <PanelRow cols={1}>
+            <Field
+              field="order.models.servers"
+              label={t.wizard.compute.model}
+              hint={t.wizard.compute.modelHint}
+            >
+              {(id, hint) => (
+                <ValidatedInput
+                  id={id}
+                  describedBy={hint}
+                  value={config.order?.models?.servers ?? ''}
+                  parse={parseModel}
+                  onCommit={(model) => setModel('servers', model)}
+                  placeholder={t.wizard.compute.modelExample}
+                />
+              )}
+            </Field>
           </PanelRow>
           <PanelRow cols={1}>
             <Outcomes items={outcomes.guestRoom} />

@@ -2,13 +2,26 @@ import { ssdClasses } from './ssdWear.ts';
 import type { SsdClass } from '../model/schema.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { configForNode } from '../model/nicNames.ts';
+import { namedNics } from '../model/nicNames.ts';
+import type { WizardStep } from '../lib/routes.ts';
+import {
+  MODULE,
+  cableRuns,
+  connector,
+  fibreChannel,
+  fibrePlug,
+  portCable,
+  serverPorts,
+  transceiver,
+  type Cable,
+} from './cables.ts';
 import { csvFile } from '../lib/csv.ts';
 import {
   NIC_SPEED_GBPS,
   NIC_SPEED_LABEL,
   derive,
   isMetro,
+  nodeCompute,
   METRO_NAMES,
   sanPortSpeed,
   switchesActAsOne,
@@ -18,6 +31,7 @@ import { osdLayout } from './cephCapacity.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { powerPlan } from './power.ts';
+import { powerStrips, rackPlan, type RackKind } from './rackPlan.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { switchPortPlan } from './switchPortPlan.ts';
 import { oobCables, oobPlan } from './oobPlan.ts';
@@ -35,8 +49,10 @@ import { hasCeph, onHba, planStorages, isLocal, storageNodes } from '../model/ex
  * reason it is needed. Pure; built from the plan, the port plan and the disk layout.
  */
 
-export type BomGroup = 'servers' | 'disks' | 'network' | 'other';
-export const BOM_GROUPS: readonly BomGroup[] = ['servers', 'disks', 'network', 'other'];
+export const BOM_GROUPS = [
+  ...(['servers', 'disks', 'network', 'cables', 'rack', 'other', 'licences', 'own'] as const),
+] as const;
+export type BomGroup = (typeof BOM_GROUPS)[number];
 
 export interface BomLine {
   /** Stable id of the line, e.g. `cable-25G` (for tests and keys). */
@@ -45,71 +61,185 @@ export interface BomLine {
   count: number;
   item: string;
   reason: string;
+  /** In each server, when all of them have the same. */
+  each?: number;
+  /** A part of the servers: how many are in each, in the order of the servers. */
+  perServer?: readonly number[];
+  /** The model the user wants. */
+  model?: string;
+  /** Not to be ordered: it is there, or it is not needed. */
+  there: boolean;
+  /** Something about it is not decided: the setting, or a cable on the page of the list. */
+  open?: { step: WizardStep; field: string } | 'cable';
 }
 
-const bySpeed = (a: NicSpeed, b: NicSpeed) => NIC_SPEED_GBPS[a] - NIC_SPEED_GBPS[b];
-/** Up to 2.5 GbE is cabled in copper (RJ45); faster ports take DAC or fibre. */
-const copper = (s: NicSpeed) => NIC_SPEED_GBPS[s] <= 2.5;
+/** As it stands in a table: the model first, then what it has to be. */
+export const lineText = (l: Pick<BomLine, 'item' | 'model'>): string =>
+  l.model ? `${l.model} (${l.item})` : l.item;
 
+/** What is to be ordered. */
+export const toOrder = (lines: readonly BomLine[]): BomLine[] => lines.filter((l) => !l.there);
+
+/** What is there already unless the user says otherwise: nobody buys a cluster that runs. */
+export const isThereAlready = ({ meta }: ProjectConfig, group: BomGroup): boolean =>
+  meta.running === true ? group !== 'own' : meta.mode === 'existing' && (group === 'servers' || group === 'disks'); // prettier-ignore
+
+const bySpeed = (a: NicSpeed, b: NicSpeed) => NIC_SPEED_GBPS[a] - NIC_SPEED_GBPS[b];
 export function billOfMaterials(
   config: ProjectConfig,
   plan: NetworkPlan,
   locale: Locale = 'en',
-  /** Subscriptions with their list price; off for a document without costs. */
-  prices = true,
+  {
+    prices = true,
+    forSales = false,
+  }: {
+    /** Subscriptions with their list price; off for a document without costs. */
+    prices?: boolean;
+    /** Worded for people without StrataProx: no names of the design, no reference to its pages. */
+    forSales?: boolean;
+  } = {},
 ): BomLine[] {
-  const t = MESSAGES[locale].engine.bom;
+  const base = MESSAGES[locale].engine.bom;
+  const t: typeof base = forSales ? { ...base, ...base.sales } : base;
   const d = derive(config);
   const nodes = allNodes(config);
   const n = nodes.length;
   const lines: BomLine[] = [];
-  const add = (id: string, group: BomGroup, count: number, item: string, reason: string) => {
-    if (count > 0) lines.push({ id, group, count, item, reason });
+  const { models, there } = config.order ?? {};
+  const add = (
+    id: string,
+    group: BomGroup,
+    count: number,
+    item: string,
+    reason: string,
+    more: Pick<BomLine, 'perServer' | 'open'> = {},
+  ) => {
+    if (count <= 0) return;
+    const model = models?.[id];
+    const per = more.perServer;
+    lines.push({
+      ...{ id, group, count, item, reason },
+      ...{ there: there?.[id] ?? isThereAlready(config, group), ...more },
+      ...(per?.length === n && per.every((c) => c === per[0]) ? { each: per[0]! } : {}),
+      ...(model ? { model } : {}),
+    });
   };
+  /** A part of the servers: `count` in each of them, or only in those of the list. */
+  const inServers = (count: number, indices?: readonly number[]) => ({
+    perServer: nodes.map((x) => (!indices || indices.includes(x.index) ? count : 0)),
+  });
   const speed = (s: NicSpeed) => NIC_SPEED_LABEL[s];
-  const cableItem = (s: NicSpeed) =>
-    copper(s) ? t.copperCable(speed(s)) : s === '10G' ? t.tenGigCable : t.fastCable(speed(s));
+  const num = (x: number) => MESSAGES[locale].common.num(String(x));
 
   // ---- Servers: the hosts, their network ports and boot devices
-  add('servers', 'servers', n, t.servers, n > 1 ? t.serversCluster(n) : t.serversSingle);
-  // One line per speed, RDMA-capable ports (RoCE v2) on a line of their own.
-  const ports = new Map<string, { s: NicSpeed; rdma: boolean; perServer: number[] }>();
+  const racks = rackPlan(config, locale);
+  const inRacks = racks ? [...racks.racks.flatMap((r) => r.devices), ...racks.homeless] : [];
+  const heights = new Set(inRacks.flatMap((x) => (x.kind === 'server' ? [x.units] : [])));
+  add(
+    'servers',
+    'servers',
+    n,
+    t.servers,
+    [
+      n > 1 ? t.serversCluster(n) : t.serversSingle,
+      ...(heights.size === 1 ? [t.serverHeight([...heights][0]!)] : []),
+    ].join('; '),
+  );
+  // CPUs and RAM, by what each server has.
+  const compute = nodes.map((node) => nodeCompute(config, node.index));
+  const tally = (values: readonly { key: number; count: number }[]) => {
+    const out = new Map<number, number[]>();
+    values.forEach(({ key, count }, i) => {
+      if (key > 0) out.set(key, out.get(key) ?? nodes.map(() => 0));
+      if (key > 0) out.get(key)![i] = count;
+    });
+    return [...out].sort(([a], [b]) => a - b);
+  };
+  const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
+  const spread = (list: readonly number[]) =>
+    forSales ? '' : t.perServer(new Set(list).size === 1 ? `${list[0]}` : list.join('/'));
+  const cpus = tally(compute.map((c) => ({ key: c.coresPerSocket, count: c.socketsPerNode })));
+  for (const [cores, list] of cpus)
+    add(`cpu-${cores}`, 'servers', sum(list), t.cpu(cores), spread(list), { perServer: list });
+  const noCores = compute.map((c) => (c.coresPerSocket ? 0 : c.socketsPerNode));
+  if (sum(noCores) > 0)
+    add('cpu-open', 'servers', sum(noCores), t.cpuOpen, t.notEntered, { perServer: noCores, open: { step: 'cluster', field: 'cluster.compute.coresPerSocket' } }); // prettier-ignore
+  const rams = tally(compute.map((c) => ({ key: c.ramPerNodeGb, count: 1 })));
+  for (const [gb, list] of rams)
+    add(`ram-${gb}`, 'servers', sum(list), t.ram(num(gb)), spread(list), { perServer: list });
+  const noRam = compute.map((c) => (c.ramPerNodeGb ? 0 : 1));
+  if (sum(noRam) > 0)
+    add('ram-open', 'servers', sum(noRam), t.ramOpen, t.notEntered, { perServer: noRam, open: { step: 'cluster', field: 'cluster.compute.ramPerNodeGb' } }); // prettier-ignore
+
+  // One line per speed and plug, RDMA-capable ports (RoCE v2) on a line of their own.
+  const ports = new Map<
+    string,
+    { s: NicSpeed; rdma: boolean; plug: string; perServer: number[] }
+  >();
   nodes.forEach((node, i) => {
-    for (const g of configForNode(config, node.index).network.nicGroups) {
-      const key = `${g.speed}${g.rdma ? '-rdma' : ''}`;
-      const p = ports.get(key) ?? { s: g.speed, rdma: !!g.rdma, perServer: nodes.map(() => 0) };
-      p.perServer[i]! += g.count;
+    for (const { speed: s, rdma, plug } of serverPorts(config, node.index)) {
+      // The usual plug needs no mention in the ID: RJ45 up to 2.5 GbE, a module above.
+      const usual = (plug === 'RJ45') === NIC_SPEED_GBPS[s] <= 2.5;
+      const key = `${s}${rdma ? '-rdma' : ''}${usual ? '' : plug === 'RJ45' ? '-rj45' : '-sfp'}`;
+      const p = ports.get(key) ?? { s, rdma, plug, perServer: nodes.map(() => 0) };
+      p.perServer[i]!++;
       ports.set(key, p);
     }
   });
-  for (const [key, { s, rdma, perServer }] of [...ports].sort(
+  for (const [key, { s, rdma, plug, perServer }] of [...ports].sort(
     ([, a], [, b]) => bySpeed(a.s, b.s) || Number(a.rdma) - Number(b.rdma),
   ))
     add(
       `nic-${key}`,
       'servers',
-      perServer.reduce((sum, c) => sum + c, 0),
-      rdma ? t.rdmaNicPorts(speed(s)) : t.nicPorts(speed(s)),
-      t.perServer([...new Set(perServer)].length === 1 ? `${perServer[0]}` : perServer.join('/')),
+      sum(perServer),
+      rdma ? t.rdmaNicPorts(speed(s), plug) : t.nicPorts(speed(s), plug),
+      spread(perServer),
+      { perServer: perServer },
     );
-  const { bootDisk } = config.storage;
+  const { bootDisk, zfs: bootZfs } = config.storage;
   const ssd = ssdClasses(config);
   /** The class in the name, so nobody orders the wrong kind. */
   const classed = (item: string, c: SsdClass | undefined) =>
     c ? `${item}, ${t.ssdClass[c]}` : item;
-  const bootSsd = classed(t.bootSsd, ssd.boot);
-  if (bootDisk === 'zfs-mirror') add('boot', 'servers', 2 * n, bootSsd, t.bootMirror);
-  else if (bootDisk === 'single') add('boot', 'servers', n, bootSsd, t.bootSingle);
-  else add('boot', 'servers', n, t.bootKit, t.bootKitReason);
+  // With the guests on the boot disks, their size is that of the storage.
+  const onBoot = config.storage.primary === 'zfs-replication' && bootZfs.place === 'system';
+  const bootGb = onBoot ? bootZfs.systemDiskTb * 1000 : config.storage.bootDiskGb;
+  const bootSize = bootGb === 0 ? t.sizeOpen : bootGb >= 1000 ? `${num(bootGb / 1000)} TB` : `${num(bootGb)} GB`; // prettier-ignore
+  const bootOpen: Pick<BomLine, 'open'> =
+    bootGb > 0
+      ? {}
+      : { open: { step: 'storage', field: onBoot ? 'storage.zfs.systemDiskTb' : 'storage.bootDiskGb' } }; // prettier-ignore
+  const bootSsd = classed(t.bootSsd(bootSize), ssd.boot);
+  if (bootDisk === 'zfs-mirror')
+    add('boot', 'servers', 2 * n, bootSsd, t.bootMirror, { ...inServers(2), ...bootOpen });
+  else if (bootDisk === 'single')
+    add('boot', 'servers', n, bootSsd, t.bootSingle, { ...inServers(1), ...bootOpen });
+  else
+    add('boot', 'servers', n, t.bootKit(bootSize), t.bootKitReason, {
+      ...inServers(1),
+      ...bootOpen,
+    });
+
+  if (racks) add('rails', 'servers', n, t.rails, t.railsReason, inServers(1));
 
   // ---- Disks: Ceph OSDs, grouped by kind and size
   if (hasCeph(config)) {
-    const groups = new Map<string, { media: CephMedia; sizeTb: number; perNode: number[] }>();
-    for (const node of nodes) {
+    const groups = new Map<
+      string,
+      { media: CephMedia; sizeTb: number; perNode: number[]; perServer: number[] }
+    >();
+    for (const [i, node] of nodes.entries()) {
       const layout = osdLayout(config, node.index);
       const key = `${layout.media}-${layout.osdSizeTb}`;
-      const g = groups.get(key) ?? { media: layout.media, sizeTb: layout.osdSizeTb, perNode: [] };
+      const g = groups.get(key) ?? {
+        media: layout.media,
+        sizeTb: layout.osdSizeTb,
+        perNode: [],
+        perServer: nodes.map(() => 0),
+      };
       g.perNode.push(layout.osdsPerNode);
+      g.perServer[i] = layout.osdsPerNode;
       groups.set(key, g);
     }
     for (const [key, g] of groups) {
@@ -124,6 +254,7 @@ export function billOfMaterials(
           g.media === 'hdd' ? undefined : ssd.data,
         ),
         even ? t.osdEven(g.perNode[0]!) : t.osdServers(g.perNode.length),
+        { perServer: g.perServer },
       );
     }
   }
@@ -139,45 +270,89 @@ export function billOfMaterials(
         zfs.media === 'hdd' ? undefined : ssd.data,
       ),
       t.osdEven(zfs.disksPerNode),
+      inServers(zfs.disksPerNode, storageNodes(config)),
     );
   }
 
-  // ---- Network: switches, cables from the port plan, peer link, mesh
+  // ---- Network: the switches with the ports they need, then every cable
   const portPlan = switchPortPlan(config, plan);
   const swCount = portPlan.switches.length;
+  const runs = cableRuns(config, plan);
   if (plan.links.some((l) => !l.purposes.includes('unused'))) {
-    const most = Math.max(...portPlan.switches.map((s) => s.rows.length));
+    const refs = nodes.map(
+      (node) => new Map(namedNics(config, node.index).map((x) => [x.name, x] as const)),
+    );
+    /** The most of each kind of port on one switch. */
+    const kinds = new Map<string, number>();
+    for (const sw of portPlan.switches) {
+      const here = new Map<string, number>();
+      for (const row of sw.rows) {
+        const nic = refs[row.node - 1]?.get(row.port);
+        const { kind } = portCable(config, nic ? `${nic.group}.${nic.position}` : '', row.speed, row.node); // prettier-ignore
+        const label = `${speed(row.speed)} ${connector(kind, row.speed)}`;
+        here.set(label, (here.get(label) ?? 0) + 1);
+      }
+      for (const [k, c] of here) kinds.set(k, Math.max(kinds.get(k) ?? 0, c));
+    }
     const oobMost = Math.max(...portPlan.switches.map((s) => s.oob));
+    const others = runs.filter((x) => x.use === 'device').reduce((a, x) => a + x.count, 0);
     add(
       'switches',
       'network',
       swCount,
       switchesActAsOne(config) ? t.switchesRedundant : t.switch,
-      t.switchPorts(most, swCount) + (oobMost ? `; ${t.oobPorts(oobMost)}` : ''),
+      [
+        t.switchPorts([...kinds].map(([k, c]) => `${c} × ${k}`).join(', '), swCount),
+        ...(others ? [t.switchOthers(others, swCount)] : []),
+        ...(oobMost ? [t.oobPorts(oobMost)] : []),
+        t.switchUplinks,
+      ].join('; '),
     );
-    const cables = new Map<NicSpeed, number>();
-    for (const sw of portPlan.switches)
-      for (const r of sw.rows) cables.set(r.speed, (cables.get(r.speed) ?? 0) + 1);
-    for (const [s, count] of [...cables].sort(([a], [b]) => bySpeed(a, b)))
-      add(`cable-${s}`, 'network', count, cableItem(s), copper(s) ? t.toSwitch : t.toSwitchFast);
-    if (switchesActAsOne(config)) add('peer-link', 'network', 2, t.peerLink, t.peerLinkReason);
   }
-  // Out-of-band management: a switch of its own and a patch cable per port.
   const oob = oobPlan(config, locale);
   if (oob.placement === 'separate')
     add('oob-switch', 'network', 1, t.oobSwitch, t.oobSwitchReason(oobCables(oob)));
-  add('oob-cable', 'network', oobCables(oob), t.copperCable(speed('1G')), t.oobCableReason);
-  if (plan.mesh) {
-    const s = plan.nics.find((x) => x.name === plan.mesh!.ports[0])?.speed;
-    if (s)
-      add(
-        'mesh',
-        'network',
-        plan.mesh.cabling.length,
-        copper(s) ? t.copperCable(speed(s)) : t.meshCable(speed(s)),
-        t.meshReason(n),
-      );
+
+  // Cables of one kind are one line, whatever they are for; so are the transceivers.
+  const cables = new Map<string, { item: string; open: boolean; uses: [number, string][] }>();
+  const modules = new Map<string, { count: number; reason: string }>();
+  const cable = (count: number, c: Cable, name: string, key: string, use: string) => {
+    const length = c.lengthM > 0 ? `${num(c.lengthM)} m` : t.lengthOpen;
+    const id = `cable-${key}-${c.lengthM}`;
+    const known = cables.get(id) ?? { item: `${name}, ${length}`, open: c.lengthM === 0, uses: [] };
+    const same = known.uses.find(([, u]) => u === use);
+    if (same) same[0] += count;
+    else known.uses.push([count, use]);
+    cables.set(id, known);
+  };
+  const optics = (name: string, count: number, reason: string) =>
+    modules.set(name, { count: (modules.get(name)?.count ?? 0) + count, reason });
+  for (const run of runs) {
+    const { kind } = run.cable;
+    const plug = fibrePlug(kind, run.speed);
+    const [name, key] =
+      kind === 'copper'
+        ? run.speed === '10G'
+          ? [t.copper('6A'), 'cat6a']
+          : [t.copper('6'), 'cat6']
+        : kind === 'dac'
+          ? [t.dac(MODULE[run.speed], speed(run.speed)), `dac-${run.speed}`]
+          : kind === 'aoc'
+            ? [t.aoc(MODULE[run.speed], speed(run.speed)), `aoc-${run.speed}`]
+            : kind === 'multimode'
+              ? [t.multimode(plug), `om4-${plug}`]
+              : [t.singlemode, 'os2'];
+    const use =
+      run.use === 'mesh'
+        ? t.meshReason(n)
+        : run.use === 'device'
+          ? t.device[run.device!](forSales ? '' : (run.storage ?? '')).replace(/ {2,}/g, ' ')
+          : t.use[run.use];
+    cable(run.count, run.cable, name!, key!, use);
+    const module = transceiver(kind, run.speed);
+    if (module) optics(module, 2 * run.count, t.transceiverReason);
   }
+  const fabrics = fibreChannel(config);
   // HBA ports and cables of every SAN on FC or SAS: the main one, then the extra ones.
   for (const p of planStorages(config).filter(onHba)) {
     const hba = sanPortSpeed({
@@ -195,7 +370,15 @@ export function billOfMaterials(
         n * p.paths,
         san === 'fc' ? t.fcPorts(hba.speed) : t.nvmeFcPorts(hba.speed),
         why(t.fcReason(p.paths, metro)),
+        inServers(p.paths),
       );
+    const fabric = fabrics.find((f) => f.id === p.id);
+    if (fabric) {
+      add(id('fc-switch'), 'network', fabric.switches, t.fcSwitch(hba.speed), why(t.fcSwitchReason(Math.ceil(fabric.cables / fabric.switches)))); // prettier-ignore
+      const multi = fabric.cable.kind === 'multimode';
+      cable(fabric.cables, fabric.cable, multi ? t.multimode('LC') : t.singlemode, multi ? 'om4-LC' : 'os2', why(t.fcCableReason)); // prettier-ignore
+      optics(t.fcModule(hba.speed, multi), fabric.cables, t.fcModuleReason);
+    }
     if (san === 'sas') {
       add(
         id('sas'),
@@ -203,18 +386,45 @@ export function billOfMaterials(
         n * p.paths,
         t.sasPorts(hba.speed),
         why(t.fcReason(p.paths, metro)),
+        inServers(p.paths),
       );
-      add(id('sas-cable'), 'network', n * p.paths, t.sasCable(hba.speed), why(t.sasCableReason));
+      add(id('sas-cable'), 'cables', n * p.paths, t.sasCable(hba.speed), why(t.sasCableReason));
     }
   }
 
+  for (const [id, { item, open, uses }] of cables)
+    add(
+      id,
+      'cables',
+      sum(uses.map(([c]) => c)),
+      item,
+      uses.map(([c, use]) => (uses.length > 1 ? `${c} × ${use}` : use)).join('; '),
+      open ? { open: 'cable' } : {},
+    );
+  for (const [name, { count, reason }] of modules)
+    add(`module-${name.replace(/[^A-Za-z0-9+]+/g, '-')}`, 'cables', count, t.transceiver(name), reason); // prettier-ignore
+
+  // ---- Rack and power
+  if (racks) {
+    if (config.racks?.use === 'new') {
+      for (const units of new Set(racks.racks.map((r) => r.units)))
+        add(`rack-${units}`, 'rack', racks.racks.filter((r) => r.units === units).length, t.rack(units), t.rackReason); // prettier-ignore
+    }
+    const kind = (k: RackKind) => inRacks.filter((x) => x.kind === k).length;
+    add('rails-backup', 'rack', kind('backup'), t.railsBackup, t.railsReason);
+    add('shelf', 'rack', inRacks.filter((x) => x.key === 'qdevice').length, t.shelf, t.shelfReason);
+    const strips = racks.racks.map(powerStrips);
+    const most = Math.max(...strips.map((x) => x.outlets));
+    add('pdu', 'rack', sum(strips.map((x) => x.count)), t.pdu(most), t.pduReason(strips.some((x) => x.count > 1), config.power.ups)); // prettier-ignore
+    add('power-cable', 'rack', sum(inRacks.filter((x) => !/^rack\./.test(x.key)).map((x) => x.feeds)), t.powerCable, t.powerCableReason); // prettier-ignore
+  }
   const power = powerPlan(config);
   if (power) {
     // The same size everywhere: the larger room decides.
     const va = Math.max(...power.rooms.map((r) => r.va ?? 0));
-    add('ups', 'other', power.count, t.ups(va), t.upsReason(config.power.runtimeMin));
+    add('ups', 'rack', power.count, t.ups(va), t.upsReason(config.power.runtimeMin), va ? {} : { open: { step: 'rooms', field: 'power.serverWatts' } }); // prettier-ignore
     if (config.power.connection === 'network')
-      add('ups-card', 'other', power.count, t.upsCard, t.upsCardReason);
+      add('ups-card', 'rack', power.count, t.upsCard, t.upsCardReason);
   }
 
   // ---- Other machines: witness, backup, shared storage
@@ -230,14 +440,17 @@ export function billOfMaterials(
   // A host with a second NIC on the other switch says so (backup.dualUplink).
   const nics = (host: 'pbs' | 'veeam', reason: string) =>
     dualHomed(config, host) ? `${reason}; ${t.dualNics}` : reason;
-  if (d.usesPbs && pbsPlacement !== 'vm')
+  if (d.usesPbs && pbsPlacement !== 'vm') {
+    const { pbsDiskTb } = config.backup;
     add(
       'pbs',
       'other',
       1,
-      t.pbs,
+      `${t.pbs}, ${pbsDiskTb ? t.datastore(num(pbsDiskTb)) : t.sizeOpen}`,
       pbsPlacement === 'remote' ? t.pbsRemote : nics('pbs', t.pbsDedicated),
+      pbsDiskTb ? {} : { open: { step: 'backup', field: 'backup.pbsDiskTb' } },
     );
+  }
   if (d.usesVeeam) add('veeam', 'other', 1, t.veeam, nics('veeam', t.veeamReason));
   if (d.hasBackup && offsiteCopy) add('offsite', 'other', 1, t.offsite, t.offsiteReason);
   // A NAS or Ethernet SAN cabled to both switches says so (storage.sharedDualUplink).
@@ -247,17 +460,30 @@ export function billOfMaterials(
   const cabled = (id: string, reason: string) =>
     switched.has(id) ? `${reason}; ${t.bothSwitches}` : reason;
   const mainId = planStorages(config)[0]!.id;
+  const { sharedCapacityTb } = config.storage;
+  const usable = sharedCapacityTb ? t.usable(num(sharedCapacityTb)) : t.sizeOpen;
+  const usableOpen: Pick<BomLine, 'open'> = sharedCapacityTb
+    ? {}
+    : { open: { step: 'storage', field: 'storage.sharedCapacityTb' } };
   if (config.storage.primary === 'shared-block') {
     const m = config.storage.sanMirror;
     const names = METRO_NAMES[m.vendor];
     if (isMetro(config.storage)) {
-      add('san', 'other', 2, t.san, t.sanMetroReason(names?.feature ?? t.metroOther));
+      add(
+        'san',
+        'other',
+        2,
+        `${t.san}, ${usable}`,
+        t.sanMetroReason(names?.feature ?? t.metroOther),
+        usableOpen,
+      );
       if (m.witness)
         add('metro-witness', 'other', 1, names?.witness ?? t.metroWitness, t.metroWitnessReason);
-    } else add('san', 'other', 1, t.san, cabled(mainId, t.sharedReason));
+    } else
+      add('san', 'other', 1, `${t.san}, ${usable}`, cabled(mainId, t.sharedReason), usableOpen);
   }
   if (config.storage.primary === 'shared-file')
-    add('nas', 'other', 1, t.nas, cabled(mainId, t.sharedReason));
+    add('nas', 'other', 1, `${t.nas}, ${usable}`, cabled(mainId, t.sharedReason), usableOpen);
   if (config.storage.primary === 'local' && config.storage.local.place === 'own')
     add(
       'local',
@@ -265,6 +491,7 @@ export function billOfMaterials(
       storageNodes(config).length,
       config.storage.local.type === 'dir' ? t.localDir : t.localLvm,
       t.localReason(MESSAGES[locale].storage.step.extra.contents.images),
+      inServers(1, storageNodes(config)),
     );
   // Extra storages (v1.13 item 4): another array or NAS, or disks for local storage.
   for (const p of planStorages(config).filter((x) => !x.main)) {
@@ -280,6 +507,7 @@ export function billOfMaterials(
         storageNodes(config, p).length,
         p.kind === 'local-zfs' ? t.localZfs : p.kind === 'local-dir' ? t.localDir : t.localLvm,
         t.forStorage(p.id, t.localReason(holds)),
+        inServers(1, storageNodes(config, p)),
       );
   }
 
@@ -290,7 +518,7 @@ export function billOfMaterials(
   if (lic.pve.choice !== 'none')
     add(
       'pve-subscription',
-      'other',
+      'licences',
       lic.sockets,
       t.subscription('Proxmox VE', TIER_NAME[lic.pve.choice]),
       priced(t.perSocket(lic.servers, lic.socketsPerServer), lic.pve.perYear),
@@ -298,7 +526,7 @@ export function billOfMaterials(
   if (lic.pbs && lic.pbs.choice !== 'none')
     add(
       'pbs-subscription',
-      'other',
+      'licences',
       1,
       t.subscription('Proxmox Backup Server', TIER_NAME[lic.pbs.choice]),
       priced(t.perBackupServer, lic.pbs.perYear),
@@ -310,29 +538,33 @@ export function billOfMaterials(
     const w = config.windows;
     const edition = w.edition === 'datacenter' ? 'Datacenter' : 'Standard';
     if (win.total === null)
-      add('windows-cores', 'other', 1, t.windowsOpen(edition), t.windowsOpenReason);
+      add('windows-cores', 'licences', 1, t.windowsOpen(edition), t.windowsOpenReason, { open: { step: 'cluster', field: 'cluster.compute.coresPerSocket' } }); // prettier-ignore
     else
       add(
         'windows-cores',
-        'other',
+        'licences',
         win.total,
         t.windowsCores(edition),
         win.byVm
           ? t.windowsByVm(w.vms, Math.max(8, w.vcpusPerVm))
           : t.windowsByCore(win.servers, win.cores!, win.sets),
       );
-    if (w.cals) add('windows-cals', 'other', w.cals, t.cal(w.calType, false), t.calReason);
-    if (w.rdsCals) add('windows-rds', 'other', w.rdsCals, t.cal(w.calType, true), t.rdsReason);
+    if (w.cals) add('windows-cals', 'licences', w.cals, t.cal(w.calType, false), t.calReason);
+    if (w.rdsCals) add('windows-rds', 'licences', w.rdsCals, t.cal(w.calType, true), t.rdsReason);
   }
+
+  for (const o of config.order?.own ?? []) add(o.id, 'own', o.count, o.item, o.reason);
 
   return lines;
 }
 
-/** The bill of materials as CSV: group, count, item, reason. */
-export function bomCsv(lines: BomLine[], locale: Locale = 'en'): string {
+/** What is to be ordered as CSV: group, count, count per server, item, model, reason. */
+export function bomCsv(lines: readonly BomLine[], locale: Locale = 'en'): string {
   const t = MESSAGES[locale].engine.bom;
   return csvFile(
     t.csvHeader,
-    lines.map((l) => [t.groups[l.group], l.count, l.item, l.reason]),
+    toOrder(lines).map((l) => [
+      ...[t.groups[l.group], l.count, l.each ?? '', l.item, l.model ?? '', l.reason],
+    ]),
   );
 }

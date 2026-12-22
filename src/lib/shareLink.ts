@@ -98,6 +98,13 @@ export async function encodeShare(
     delete operations.own;
     data.config = { ...data.config, operations };
   }
+  // Who gets the order, and where.
+  if (data.config.order?.delivery) {
+    const order = { ...data.config.order };
+    delete order.delivery;
+    data.config = { ...data.config, order };
+    if (Object.keys(order).length === 0) delete data.config.order;
+  }
   const file = JSON.parse(serializeProject(data, now)) as {
     project: { config: Record<string, unknown>; guests?: unknown };
   };

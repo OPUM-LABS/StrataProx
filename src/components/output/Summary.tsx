@@ -12,7 +12,7 @@ import { checklistProgress, generateChecklist } from '../../engine/checklistGene
 import { haReadiness } from '../../engine/haReadiness.ts';
 import { summaryFacts } from '../../engine/summaryFacts.ts';
 import { FormSection } from '../ui/FormSection.tsx';
-import { BomCard } from './BomCard.tsx';
+import { OrderCard } from './OrderCard.tsx';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { goToField } from '../../lib/focusField.ts';
@@ -110,7 +110,7 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
         ))}
       </div>
 
-      <BomCard />
+      <OrderCard />
 
       {/* Findings */}
       <FormSection id="plan-issues" title={t.output.summary.openIssues(open.length)}>

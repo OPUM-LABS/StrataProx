@@ -1,0 +1,274 @@
+import { APP_AUTHOR, APP_NAME, APP_ORG, APP_ORG_URL } from '../lib/appInfo.ts';
+import type { SheetCell, SheetRow } from '../lib/xlsx.ts';
+import { xlsx } from '../lib/xlsx.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import type { ProjectConfig } from '../model/schema.ts';
+import { BOM_GROUPS, toOrder, type BomLine } from './billOfMaterials.ts';
+import { reportDocx, type WordDocument } from './report/docx.ts';
+import { plain, type Block, type Rich } from './report/model.ts';
+
+/**
+ * The order as a document for people who have no StrataProx: servers as whole configurations,
+ * then everything else, with empty columns for article number and price. Takes the lines worded
+ * for them (`forSales`). Pure; the same content as Excel and as Word.
+ */
+
+export interface OrderRow {
+  /** `2.1`: the block and the line in it. */
+  pos: string;
+  count: number;
+  each?: number;
+  item: string;
+  model: string;
+  purpose: string;
+  /** May something else be delivered? */
+  swap: 'any' | 'equivalent' | 'exact';
+}
+
+export interface OrderDocument {
+  locale: Locale;
+  title: string;
+  project: string;
+  company: string;
+  /** Customer, contact, delivery: only what was given. */
+  facts: [string, string][];
+  /** What nobody can order before it is decided. */
+  open: string[];
+  blocks: { title: string; rows: OrderRow[] }[];
+}
+
+export function orderDocument(
+  config: ProjectConfig,
+  /** Worded for the sales department. */
+  lines: readonly BomLine[],
+  locale: Locale,
+  now: Date = new Date(),
+): OrderDocument {
+  const M = MESSAGES[locale];
+  const t = M.engine.bom.document;
+  const wanted = toOrder(lines);
+  const blocks: OrderDocument['blocks'] = [];
+  const add = (title: string, rows: { line: BomLine; count?: number; each?: number }[]) => {
+    if (rows.length === 0) return;
+    const no = blocks.length + 1;
+    blocks.push({
+      title,
+      rows: rows.map(({ line: l, count = l.count, each }, i) => ({
+        ...{ pos: `${no}.${i + 1}`, count, item: M.common.num(l.item) },
+        ...{ model: l.model ?? '', purpose: M.common.num(l.reason) },
+        ...(each !== undefined ? { each } : {}),
+        // A licence is what it is; of the rest, only what has a name can be exactly that.
+        swap:
+          l.group === 'licences' || config.order?.exact?.[l.id]
+            ? 'exact'
+            : l.model || l.group === 'own'
+              ? 'equivalent'
+              : 'any',
+      })),
+    });
+  };
+
+  const parts = wanted.filter((l) => l.perServer);
+  const server = wanted.find((l) => l.id === 'servers');
+  if (server && parts.length > 0) {
+    // Servers with the same parts are one configuration.
+    const types = new Map<string, number>();
+    const last = parts[0]!.perServer!.length;
+    for (let i = 0; i < last; i++) {
+      const key = parts.map((l) => l.perServer![i]).join('|');
+      types.set(key, (types.get(key) ?? 0) + 1);
+    }
+    [...types].forEach(([key, count], k) => {
+      const each = key.split('|').map(Number);
+      add(types.size > 1 ? t.serversOf(String.fromCharCode(65 + k), count) : t.servers(count), [
+        { line: server, count },
+        ...parts.flatMap((line, i) =>
+          each[i] ? [{ line, count: each[i] * count, each: each[i] }] : [],
+        ),
+      ]);
+    });
+  } else if (server)
+    add(
+      t.changeParts,
+      wanted.filter(inServer).map((line) => ({ line })),
+    );
+  else
+    add(
+      t.parts,
+      wanted.filter((l) => l.perServer || inServer(l)).map((line) => ({ line })),
+    );
+  const done = new Set(parts.map((l) => l.id));
+  for (const g of BOM_GROUPS.filter((x) => x !== 'servers' && x !== 'disks'))
+    add(
+      g === 'own' ? t.own : M.engine.bom.groups[g],
+      wanted.filter((l) => l.group === g && !done.has(l.id)).map((line) => ({ line })),
+    );
+
+  const { contact, address, date, note } = config.order?.delivery ?? {};
+  const day = (d: Date, timeZone?: string) =>
+    new Intl.DateTimeFormat(locale, { dateStyle: 'long', ...(timeZone ? { timeZone } : {}) }).format(d); // prettier-ignore
+  return {
+    ...{ locale, title: t.title, project: config.meta.name, blocks },
+    company: config.report.company.trim(),
+    facts: (
+      [
+        [t.customer, config.report.customer.trim()],
+        [t.company, config.report.company.trim()],
+        [t.date, day(now)],
+        [t.contact, contact],
+        [t.address, address],
+        [t.deliverBy, date && day(new Date(`${date}T00:00:00Z`), 'UTC')],
+        [t.note, note],
+      ] as [string, string | undefined][]
+    ).flatMap(([k, v]) => (v ? [[k, v]] : [])),
+    open: wanted.filter((l) => l.open).map((l) => M.common.num(l.item)),
+  };
+}
+
+const inServer = (l: BomLine) => l.group === 'servers' || l.group === 'disks';
+
+// ---------------------------------------------------------------------------
+
+/** Characters that fit, by which a row is made high enough; Excel does it only for some. */
+const linesOf = (text: string, width: number) =>
+  text.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / width)), 0);
+const LINE_PT = 15;
+
+/** One sheet, ready to print; the totals follow the prices that are filled in. */
+export function orderXlsx(doc: OrderDocument, now: Date = new Date()): Uint8Array {
+  const t = MESSAGES[doc.locale].engine.bom.document;
+  const c = t.columns;
+  const columns = [6, 8, 10, 40, 26, 44, 24, 18, 13, 14];
+  const [ITEM, MODEL, PURPOSE, SWAP] = [3, 4, 5, 6] as const;
+  const rows: SheetRow[] = [];
+  const merges: string[] = [];
+  /** A text over the whole table. */
+  const wide = (value: string, style: SheetCell['style'], height?: number) => {
+    rows.push({ cells: [{ value, ...(style ? { style } : {}) }], ...(height ? { height } : {}) });
+    merges.push(`A${rows.length}:J${rows.length}`);
+  };
+  const over = columns.reduce((a, b) => a + b, 0);
+  const paragraph = (text: string, style: SheetCell['style'] = 'text') =>
+    wide(text, style, linesOf(text, over) * LINE_PT + 3);
+
+  wide(`${doc.title}: ${doc.project}`, 'title', 26);
+  for (const [k, v] of doc.facts) {
+    rows.push({
+      cells: [{ value: k, style: 'label' }, {}, {}, { value: v, style: 'text' }],
+      height: linesOf(v, columns[ITEM]! + columns[MODEL]! + columns[PURPOSE]!) * LINE_PT + 3,
+    });
+    merges.push(`A${rows.length}:C${rows.length}`, `D${rows.length}:F${rows.length}`);
+  }
+  rows.push({ cells: [] });
+  paragraph(`${t.guide} ${t.check}`);
+  if (doc.open.length > 0) {
+    paragraph(t.open, 'warnHead');
+    for (const o of doc.open) paragraph(`•  ${o}`, 'warn');
+  }
+  rows.push({ cells: [] });
+
+  rows.push({
+    cells: [c.pos, c.count, c.each, c.item, c.model, c.purpose, c.swap, c.article, c.price, c.total].map((value) => ({ value, style: 'head' as const })), // prettier-ignore
+  });
+  const head = rows.length;
+  for (const b of doc.blocks) {
+    wide(b.title, 'group', 21);
+    for (const r of b.rows) {
+      const no = rows.length + 1;
+      rows.push({
+        cells: [
+          { value: r.pos, style: 'cell' },
+          { value: r.count, style: 'count' },
+          { ...(r.each !== undefined ? { value: r.each } : {}), style: 'count' },
+          { value: r.item, style: 'strong' },
+          { value: r.model, style: 'cell' },
+          { value: r.purpose, style: 'cell' },
+          { value: t.swap[r.swap], style: 'cell' },
+          { style: 'fill' },
+          { style: 'fillPrice' },
+          { formula: `IF(I${no}="","",B${no}*I${no})`, style: 'price' },
+        ],
+        height:
+          Math.max(
+            linesOf(r.item, columns[ITEM]! - 3),
+            linesOf(r.model, columns[MODEL]!),
+            linesOf(r.purpose, columns[PURPOSE]!),
+            linesOf(t.swap[r.swap], columns[SWAP]!),
+          ) *
+            LINE_PT +
+          4,
+      });
+    }
+  }
+  if (doc.blocks.length > 0)
+    rows.push({
+      cells: [
+        ...Array.from({ length: 8 }, () => ({ style: 'sum' as const })),
+        { value: t.sum, style: 'sum' },
+        { formula: `SUM(J${head + 1}:J${rows.length})`, style: 'sum' },
+      ],
+      height: 21,
+    });
+  rows.push({ cells: [] });
+  paragraph(`${t.disclaimer} ${madeBy(doc.locale)}`, 'small');
+  return xlsx(
+    {
+      ...{ name: doc.title, columns, rows, merges, repeat: head },
+      ...{ title: `${doc.title}: ${doc.project}`, author: doc.company, footer: t.page },
+    },
+    now,
+  );
+}
+
+const madeBy = (locale: Locale) => {
+  return `${MESSAGES[locale].engine.report.createdWith(APP_NAME)} ${APP_AUTHOR} ${APP_ORG}.`;
+};
+
+/** The same as a Word file, a table for each block. */
+export function orderWord(doc: OrderDocument): WordDocument {
+  const M = MESSAGES[doc.locale];
+  const t = M.engine.bom.document;
+  const c = t.columns;
+  const item = (r: OrderRow): Rich => [
+    { text: r.item, bold: true },
+    ...(r.model ? [{ text: `\n${t.model}: ${r.model}` }] : []),
+    ...[r.each !== undefined ? t.each(r.each) : '', r.purpose]
+      .filter(Boolean)
+      .map((text) => ({ text: `\n${text}` })),
+  ];
+  const lead: Block[] = [
+    { kind: 'text', text: plain(`${t.guide} ${t.check}`) },
+    ...(doc.open.length > 0
+      ? ([
+          { kind: 'note', text: [{ text: t.open, bold: true }] },
+          { kind: 'list', items: doc.open.map(plain) },
+        ] satisfies Block[])
+      : []),
+  ];
+  return {
+    ...{ locale: doc.locale, title: `${doc.title}: ${doc.project}`, subtitle: '' },
+    ...{ company: doc.company, facts: doc.facts, intro: [] },
+    lead,
+    chapters: doc.blocks.map((b) => ({
+      title: b.title,
+      blocks: [
+        {
+          kind: 'table',
+          head: [c.pos, c.count, c.item, c.swap, c.article, c.price],
+          rows: b.rows.map((r) => [
+            ...[plain(r.pos), plain(r.count), item(r), plain(t.swap[r.swap]), [], []],
+          ]),
+          widths: [8, 9, 44, 17, 17, 14],
+        },
+      ],
+    })),
+    footer: {
+      madeBy: M.engine.report.createdWith(APP_NAME),
+      ...{ author: APP_AUTHOR, org: APP_ORG, orgUrl: APP_ORG_URL, disclaimer: t.disclaimer },
+    },
+  };
+}
+
+export const orderDocx = (doc: OrderDocument, now: Date = new Date()): Uint8Array =>
+  reportDocx(orderWord(doc), { now });

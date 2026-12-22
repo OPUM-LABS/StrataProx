@@ -45,13 +45,15 @@ describe('out-of-band management', () => {
   it('adds a management switch and cables to the parts list', () => {
     const c = sample('ceph-3-node');
     const ids = (cfg: ProjectConfig) => billOfMaterials(cfg, planNetwork(cfg)).map((l) => l.id);
+    const remote = (cfg: ProjectConfig) =>
+      billOfMaterials(cfg, planNetwork(cfg)).some((l) => l.reason.includes('remote maintenance'));
     expect(ids(c)).toContain('oob-switch');
-    expect(ids(c)).toContain('oob-cable');
+    expect(remote(c)).toBe(true);
     c.network.oob.placement = 'shared';
     expect(ids(c)).not.toContain('oob-switch');
-    expect(ids(c)).toContain('oob-cable');
+    expect(remote(c)).toBe(true);
     c.network.oob.placement = 'none';
-    expect(ids(c)).not.toContain('oob-cable');
+    expect(remote(c)).toBe(false);
     expect(oobPlan(c).ports.every((x) => x.address === null)).toBe(true);
   });
 

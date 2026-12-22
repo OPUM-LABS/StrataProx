@@ -170,6 +170,10 @@ export const output: Translation<typeof en> = {
     sections: 'Etappen des Bereitstellungsplans',
     stages: {
       overview: { title: 'Übersicht', intro: 'Was du aufbaust, auf einen Blick.' },
+      order: {
+        title: 'Was zu bestellen ist',
+        intro: 'Alles, was diese Planung braucht, bereit zum Einkaufen.',
+      },
       prepare: { title: 'Vorbereiten', intro: 'Bevor der erste Server installiert wird.' },
       node: {
         title: 'Pro Server',
@@ -197,6 +201,7 @@ export const output: Translation<typeof en> = {
     standaloneIntro: 'Speicher und Backup, sobald auf dem Server Proxmox VE läuft.',
     standaloneTitle: 'Speicher & Backup',
     overviewRail: 'Diagramm, Kennzahlen',
+    orderRail: 'Teile, Kabel, Lizenzen',
     exportRail: 'Übergabe, ZIP, Link',
     progress: (done, total) => `${done} von ${total} erledigt`,
     totalProgress: (done, total) => `${done} von ${total} Schritten erledigt`,
@@ -381,6 +386,62 @@ export const output: Translation<typeof en> = {
     docs: 'Proxmox-Dokumentation',
     changeSettings: 'QDevice-Einstellungen ändern',
     on: 'auf',
+  },
+  order: {
+    count: (n) =>
+      n === 0
+        ? 'Nichts zu bestellen.'
+        : n === 1
+          ? '1 Zeile zu bestellen.'
+          : `${n} Zeilen zu bestellen.`,
+    running:
+      'Dieser Cluster läuft, darum gelten seine Teile als schon vorhanden. Was eine Änderung braucht, steht auf der Seite „Änderung“.',
+    show: 'Liste zeigen',
+    fileName: 'bestellung',
+    open: (n) => (n === 1 ? '1 Sache ist noch offen' : `${n} Dinge sind noch offen`),
+    openText: 'Das kann niemand bestellen, bevor es entschieden ist.',
+    decide: 'Entscheiden',
+    inEach: (total) => `in jedem Server; ${total} insgesamt`,
+    model: 'Modell (freiwillig)',
+    modelAria: (item) => `Modell für: ${item}`,
+    have: 'Schon vorhanden',
+    orderIt: 'Bestellen',
+    there: (n) => `Schon vorhanden oder nicht nötig (${n})`,
+    thereText: 'Das wird nicht bestellt.',
+    cablesText: 'Kabel gleicher Art und Länge sind eine Zeile, egal wofür.',
+    serverCables: 'Die Kabel der Server wählen',
+    deviceCables: 'Kabel der anderen Geräte',
+    deviceCablesText: 'Backup-Server, Speicher, Fernwartung, zwischen den Switches',
+    speedAria: (name) => `Geschwindigkeit: ${name}`,
+    ownText: 'Was die Planung nicht weiss.',
+    add: 'Zeile hinzufügen',
+    newItem: 'Neue Zeile',
+    reason: 'Wofür (freiwillig)',
+    reasonAria: (item) => `Wofür: ${item}`,
+    countAria: (item) => `Anzahl: ${item}`,
+    removeAria: (item) => `${item} entfernen`,
+    added: (item) => `Hinzugefügt: ${item}`,
+    exact: 'Genau dieses, nichts Gleichwertiges',
+    document: 'Bestelldokument',
+    documentText:
+      'Für den Einkauf oder einen Lieferanten; zum Lesen braucht es kein StrataProx: keine Servernamen oder IP-Adressen, dafür leere Spalten für Artikelnummer und Preis. Alle Felder sind freiwillig.',
+    sharedNote: 'Dieselben wie auf der Seite Dokumentation, wie auch die Sprache.',
+    contact: 'Kontakt',
+    contactHint: 'Für Fragen, mit Telefonnummer oder E-Mail.',
+    deliverBy: 'Lieferung bis',
+    address: 'Lieferadresse',
+    note: 'Hinweis',
+    excel: 'Excel herunterladen',
+    word: 'Word herunterladen',
+    changeNote: 'Kunde, Lieferadresse und Datum trägst du hier ein:',
+    suggestions: [
+      {
+        item: 'Garantie und Support',
+        reason: 'für alle Server; wie lange, und wie schnell Hilfe kommt',
+      },
+      { item: 'Ersatz-Disk', reason: 'von derselben Art, um eine ausgefallene sofort zu ersetzen' },
+      { item: 'Installation vor Ort', reason: 'Einbau und Verkabelung' },
+    ],
   },
   operation: {
     firewallOn: 'Die Firewall ist an, auf jedem Server.',

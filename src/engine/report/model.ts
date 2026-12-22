@@ -24,8 +24,18 @@ export type Block =
   | { kind: 'note'; text: Rich }
   /** `ordered` = steps, one after the other. */
   | { kind: 'list'; items: Rich[]; ordered?: true }
-  /** Without `head`, the first column names the row. `small` = many columns, `even` = to fill in. */
-  | { kind: 'table'; head?: string[]; rows: Rich[][]; small?: boolean; even?: true }
+  /**
+   * Without `head`, the first column names the row. `small` = many columns, `even` = to fill in,
+   * `widths` = proportions of the columns (Word).
+   */
+  | {
+      kind: 'table';
+      head?: string[];
+      rows: Rich[][];
+      small?: boolean;
+      even?: true;
+      widths?: number[];
+    }
   | { kind: 'code'; text: string; lang: string }
   | { kind: 'diagram'; alt: string }
   /** One step of the plan with its tick; `blocks` are its commands and files. */

@@ -360,7 +360,12 @@ export function fixesFor(project: ProjectData, finding: Finding, locale: Locale 
   const was = check(config);
   const had = new Map(was.findings.map((f) => [f.ruleId, f]));
   const parts = (c: Config) =>
-    new Map(billOfMaterials(c, planNetwork(c), locale, false).map((l) => [`${l.id}|${l.item}`, l]));
+    new Map(
+      billOfMaterials(c, planNetwork(c), locale, { prices: false }).map((l) => [
+        `${l.id}|${l.item}`,
+        l,
+      ]),
+    );
 
   const newOnes = (e: Evaluation) =>
     e.findings.filter(

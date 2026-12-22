@@ -31,15 +31,17 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
         {OUTPUT_TABS.map((tab, i) => {
           const active = tab === current;
           const Icon = STAGE_ICONS[tab];
-          const work = tab !== 'overview' && tab !== 'export';
+          const work = tab !== 'overview' && tab !== 'order' && tab !== 'export';
           const p = work ? stageProgress(plan, tab as WorkStage, state) : null;
           const complete = p !== null && p.total > 0 && p.done === p.total;
           const sub =
             tab === 'overview'
               ? t.output.view.overviewRail
-              : tab === 'export'
-                ? t.output.view.exportRail
-                : t.output.view.progress(p!.done, p!.total);
+              : tab === 'order'
+                ? t.output.view.orderRail
+                : tab === 'export'
+                  ? t.output.view.exportRail
+                  : t.output.view.progress(p!.done, p!.total);
           return (
             <li
               key={tab}

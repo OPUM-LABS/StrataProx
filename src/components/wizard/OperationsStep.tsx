@@ -11,8 +11,6 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { MonitoringSection } from './MonitoringSection.tsx';
-import { PowerSection } from './PowerSection.tsx';
-import { RoomsSection } from './RoomsSection.tsx';
 
 const splitList = (s: string) => s.split(/[\s,;]+/).filter(Boolean);
 const parseSources = zodParser(SecuritySchema.shape.adminSources, splitList);
@@ -21,7 +19,7 @@ const parseRealm = zodParser(SecuritySchema.shape.realm);
 const parseSyslog = zodParser(SecuritySchema.shape.syslogServer);
 const parseMailto = zodParser(NotificationsSchema.shape.mailto);
 
-/** Who looks after it and how, and where it all stands: the last step, as it needs the others. */
+/** Who looks after it and how: the last step, as it needs the others. */
 export function OperationsStep() {
   const config = useProject((s) => s.config);
   const { backup, operations, notifications, security } = config;
@@ -128,9 +126,6 @@ export function OperationsStep() {
           )}
         </Field>
       </FormSection>
-
-      <RoomsSection />
-      <PowerSection />
 
       <FormSection id="operate" title={g.titles.operate} question={g.questions.operate}>
         <Segmented

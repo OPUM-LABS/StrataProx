@@ -243,6 +243,7 @@ export function evaluate(
     network: { critical: 0, warning: 0 },
     storage: { critical: 0, warning: 0 },
     backup: { critical: 0, warning: 0 },
+    rooms: { critical: 0, warning: 0 },
     operations: { critical: 0, warning: 0 },
   };
   let penalty = 0;

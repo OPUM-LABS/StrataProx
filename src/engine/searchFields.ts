@@ -100,6 +100,12 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     ...cluster,
   },
   {
+    field: 'order.models.servers',
+    step: 'cluster',
+    label: (t) => t.wizard.compute.model,
+    words: 'server model vendor hersteller dell hpe lenovo supermicro order bestellen',
+  },
+  {
     field: 'cluster.compute.socketsPerNode',
     step: 'cluster',
     label: (t) => t.wizard.compute.sockets,
@@ -137,7 +143,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   },
   {
     field: 'rooms.servers',
-    step: 'operations',
+    step: 'rooms',
     label: (t) => t.wizard.cluster.sites.placeTitle,
     words: 'room site fire datacenter raum brandabschnitt standort rechenzentrum',
   },
@@ -497,6 +503,12 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words: 'second storage nas iso zweiter weiterer',
   },
   {
+    field: 'storage.bootDiskGb',
+    step: 'storage',
+    label: (t) => t.storage.step.bootSize,
+    words: 'boot disk size system disk gb kapazität grösse order bestellen',
+  },
+  {
     field: 'storage.bootDisk',
     step: 'storage',
     label: (t) => t.storage.step.bootLabel,
@@ -679,35 +691,42 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     on: (c) => c.monitoring.system !== 'none',
   },
   {
+    field: 'racks.use',
+    step: 'rooms',
+    label: (t) => t.wizard.guide.titles.racks,
+    words:
+      'rack cabinet serverschrank schrank höheneinheit he units u pdu steckdosenleiste rails schienen',
+  },
+  {
     field: 'power.ups',
-    step: 'operations',
+    step: 'rooms',
     label: (t) => t.wizard.backup.power.ups,
     words: 'ups usv power strom outage stromausfall nut',
   },
   {
     field: 'power.serverWatts',
-    step: 'operations',
+    step: 'rooms',
     label: (t) => t.wizard.backup.power.serverWatts,
     words: 'ups usv watt power strom',
     ...ups,
   },
   {
     field: 'power.otherWatts',
-    step: 'operations',
+    step: 'rooms',
     label: (t) => t.wizard.backup.power.otherWatts,
     words: 'ups usv watt power strom',
     ...ups,
   },
   {
     field: 'power.runtimeMin',
-    step: 'operations',
+    step: 'rooms',
     label: (t) => t.wizard.backup.power.runtime,
     words: 'ups usv battery batterie akku',
     ...ups,
   },
   {
     field: 'power.connection',
-    step: 'operations',
+    step: 'rooms',
     label: (t) => t.wizard.backup.power.connection,
     words: 'ups usv usb snmp nut',
     ...ups,
@@ -797,6 +816,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
 
 /** Fields the search leaves out on purpose, with the reason. */
 export const NOT_SEARCHED: Record<string, string> = {
+  'racks.rooms': 'only once racks are planned; the section is found',
   'install.done': 'only for existing servers; the section is found',
   'install.method': 'the section is found',
   'install.keyboard': 'the section is found',

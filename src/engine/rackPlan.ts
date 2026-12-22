@@ -1,0 +1,285 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import {
+  isHomelab,
+  isMetro,
+  isTwoSites,
+  oobRoom,
+  roomName,
+  storageRoom,
+  switchRoom,
+} from '../model/derive.ts';
+import { hasCeph, planStorages, storageNodes } from '../model/extraStorage.ts';
+import { withName } from '../model/naming.ts';
+import type { ProjectConfig, RackPlace, RacksConfig, ServerRoom } from '../model/schema.ts';
+import { fibreChannel } from './cables.ts';
+import { osdLayout } from './cephCapacity.ts';
+import { allNodes } from './networkRenderer.ts';
+import { powerPlan } from './power.ts';
+import { backupHosts, switchCount, switchLetter } from './switchFailure.ts';
+
+/**
+ * The racks: which devices of the design stand in which room, how high they are, and where each
+ * one goes. Heights and power supplies are suggestions until the user says otherwise; StrataProx
+ * arranges the devices until the user moves one. Pure.
+ */
+
+export const RACK_UNITS = 42;
+export const ROOMS: readonly ServerRoom[] = ['a', 'b'];
+
+export type RackKind = 'server' | 'storage' | 'backup' | 'switch' | 'ups' | 'other';
+
+export interface RackDevice {
+  /** `server-1`, `switch-0`, `san-<id>`, `ups-a1`, `rack.1` …; key of what the user says about it. */
+  key: string;
+  name: string;
+  kind: RackKind;
+  room: ServerRoom;
+  units: number;
+  /** Power supplies, each with a cable to a power strip. */
+  feeds: number;
+}
+
+export interface PlacedDevice extends RackDevice {
+  /** Its lowest unit, counted from the bottom. */
+  at: number;
+}
+
+export interface Rack {
+  /** `a0`: the room and the number in it. */
+  id: string;
+  room: ServerRoom;
+  index: number;
+  name: string;
+  units: number;
+  /** From top to bottom. */
+  devices: PlacedDevice[];
+}
+
+export interface RackPlan {
+  racks: Rack[];
+  /** What no rack of its room has room for. */
+  homeless: RackDevice[];
+}
+
+export const racksPlanned = (config: ProjectConfig): boolean =>
+  config.racks !== undefined && config.racks.use !== 'none';
+
+/** 3.5-inch disks and extension cards need the height; small disks fit at the front of one unit. */
+export function suggestedServerUnits(config: ProjectConfig, node: number): number {
+  const { storage, backup } = config;
+  let small = storage.bootDisk === 'single' ? 1 : 2;
+  let large = 0;
+  const add = (count: number, media: 'nvme' | 'ssd' | 'hdd') => {
+    if (media === 'hdd') large += count;
+    else small += count;
+  };
+  if (hasCeph(config)) {
+    const layout = osdLayout(config, node);
+    add(layout.osdsPerNode, layout.media);
+  }
+  if (
+    storage.primary === 'zfs-replication' &&
+    storage.zfs.place === 'own' &&
+    storageNodes(config).includes(node)
+  )
+    add(storage.zfs.disksPerNode, storage.zfs.media);
+  if (large > 12 || small > 24) return 4;
+  return large > 0 || small > 10 || backup.features.gpuPassthrough ? 2 : 1;
+}
+
+/** Everything of the design that stands in room A or B, with what the user added. */
+export function rackDevices(config: ProjectConfig, locale: Locale = 'en'): RackDevice[] {
+  const M = MESSAGES[locale];
+  const names = M.engine.network.oob;
+  const t = M.engine.racks;
+  const { racks, storage } = config;
+  const out: RackDevice[] = [];
+  // At home, devices have one power supply.
+  const two = isHomelab(config) ? 1 : 2;
+  const add = (
+    key: string,
+    name: string,
+    kind: RackKind,
+    room: ServerRoom,
+    units: number,
+    feeds: number,
+  ) =>
+    out.push({
+      ...{ key, name, kind, room },
+      units: racks?.units?.[key] ?? units,
+      feeds: kind === 'ups' ? 0 : (racks?.feeds?.[key] ?? feeds),
+    });
+
+  const count = switchCount(config);
+  for (let i = 0; i < count; i++)
+    add(`switch-${i}`, withName(config, names.switchName(switchLetter(i), count === 1), `switch-${i}`), 'switch', switchRoom(config, i), 1, two); // prettier-ignore
+  if (config.network.oob.placement === 'separate')
+    add('oob', t.oobSwitch, 'switch', oobRoom(config), 1, 1);
+  for (const f of fibreChannel(config))
+    for (let i = 0; i < f.switches; i++)
+      add(`fc-${f.id}-${i}`, t.fcSwitch(i + 1), 'switch', switchRoom(config, i), 1, two);
+
+  for (const n of allNodes(config))
+    add(`server-${n.index}`, n.hostname, 'server', config.rooms.servers[n.index - 1] ?? 'a', suggestedServerUnits(config, n.index), two); // prettier-ignore
+
+  for (const p of planStorages(config)) {
+    const room = p.main ? storageRoom(config) : (storage.extra[p.index!]?.room ?? 'a');
+    if (p.kind === 'shared-file')
+      add(`nas-${p.id}`, withName(config, names.nas(p.id), `nas-${p.id}`), 'storage', room, 2, two);
+    if (p.kind !== 'shared-block') continue;
+    if (p.main && isMetro(storage))
+      for (const [r, array] of [['a', 'A'], ['b', 'B']] as const) // prettier-ignore
+        add(`san-${p.id}${array}`, withName(config, names.san(p.id, array), `san-${p.id}${array}`), 'storage', r, 2, two); // prettier-ignore
+    else
+      add(`san-${p.id}`, withName(config, names.san(p.id, ''), `san-${p.id}`), 'storage', room, 2, two); // prettier-ignore
+  }
+
+  for (const h of backupHosts(config))
+    if (!(h === 'pbs' && config.backup.pbsPlacement !== 'dedicated'))
+      add(h, withName(config, names.backupHost[h], h), 'backup', config.rooms.backup, 2, two);
+  // A small machine on a shelf; in room C it needs no rack.
+  if (hasQdevice(config) && config.rooms.qdevice !== 'c')
+    add('qdevice', t.qdevice, 'other', config.rooms.qdevice, 1, 1);
+
+  const power = powerPlan(config);
+  power?.rooms.forEach((r, i) => {
+    const room = isTwoSites(config)
+      ? ROOMS[i]!
+      : (config.rooms.servers[(r.hosts[0]?.index ?? 1) - 1] ?? 'a');
+    r.ups.forEach((name, k) =>
+      add(name, t.ups(k + 1, r.ups.length === 1), 'ups', room, (r.va ?? 0) > 3000 ? 4 : 2, 0),
+    );
+  });
+  for (const o of racks?.own ?? [])
+    out.push({ key: o.id, name: o.name, kind: 'other', room: o.room, units: o.units, feeds: o.feeds }); // prettier-ignore
+  return out;
+}
+
+const hasQdevice = ({ cluster }: ProjectConfig) =>
+  cluster.deployment === 'cluster' && cluster.qdevice === 'available';
+
+/** The racks of a room as entered; one of the usual height where nothing was. */
+export const racksOf = (config: ProjectConfig, room: ServerRoom) =>
+  config.racks?.rooms?.[room] ?? [{ units: RACK_UNITS, name: '' }];
+
+const overlaps = (a: { at: number; units: number }, b: { at: number; units: number }) =>
+  a.at < b.at + b.units && b.at < a.at + a.units;
+
+/** Whether `units` from `at` on are free in the rack, without `key` itself. */
+export const isFree = (rack: Rack, at: number, units: number, key = ''): boolean =>
+  at >= 1 &&
+  at + units - 1 <= rack.units &&
+  rack.devices.every((d) => d.key === key || !overlaps(d, { at, units }));
+
+/** The next free place above or below; null when there is none. */
+export function nextFree(rack: Rack, device: PlacedDevice, up: boolean): number | null {
+  for (let at = device.at + (up ? 1 : -1); at >= 1 && at <= rack.units; at += up ? 1 : -1)
+    if (isFree(rack, at, device.units, device.key)) return at;
+  return null;
+}
+
+/** The lowest free place, or the highest one. */
+const findFree = (rack: Rack, units: number, fromTop: boolean): number | null => {
+  const last = rack.units - units + 1;
+  for (let i = 0; i < last; i++) {
+    const at = fromTop ? last - i : i + 1;
+    if (isFree(rack, at, units)) return at;
+  }
+  return null;
+};
+
+/** Heavy things below, switches on top where the cables come together. */
+const ORDER: readonly RackKind[] = ['ups', 'storage', 'server', 'backup', 'switch', 'other'];
+
+/** Null when the racks are not planned. */
+export function rackPlan(config: ProjectConfig, locale: Locale = 'en'): RackPlan | null {
+  if (!racksPlanned(config)) return null;
+  const t = MESSAGES[locale].engine.racks;
+  const devices = rackDevices(config, locale);
+  const racks: Rack[] = [];
+  const homeless: RackDevice[] = [];
+  const used = ROOMS.filter((r) => devices.some((d) => d.room === r));
+  for (const room of used) {
+    const here = racksOf(config, room).map((r, index): Rack => ({
+      ...{ id: `${room}${index}`, room, index, units: r.units, devices: [] },
+      name: r.name || t.rack(used.length > 1 ? room.toUpperCase() : '', index + 1),
+    }));
+    const own = devices.filter((d) => d.room === room);
+    // What the user placed comes first; where it no longer fits, it is arranged like the rest.
+    const rest = own.filter((d) => {
+      const place = config.racks?.place?.[d.key];
+      const rack = place && here[place.rack];
+      if (!rack || !isFree(rack, place.at, d.units)) return true;
+      rack.devices.push({ ...d, at: place.at });
+      return false;
+    });
+    for (const kind of ORDER)
+      for (const d of rest.filter((x) => x.kind === kind)) {
+        const top = kind === 'switch' || kind === 'other';
+        const spot = here.flatMap((rack) => {
+          const at = findFree(rack, d.units, top);
+          return at === null ? [] : [{ rack, at }];
+        })[0];
+        if (spot) spot.rack.devices.push({ ...d, at: spot.at });
+        else homeless.push(d);
+      }
+    for (const r of here) r.devices.sort((a, b) => b.at - a.at);
+    racks.push(...here);
+  }
+  return { racks, homeless };
+}
+
+/** Where everything is now: written down once the user moves something, so that nothing else goes. */
+export const placesOf = (plan: RackPlan): Record<string, RackPlace> =>
+  Object.fromEntries(
+    plan.racks.flatMap((r) => r.devices.map((d) => [d.key, { rack: r.index, at: d.at }])),
+  );
+
+/** `device` in another place, and all others where they are. */
+export function movedTo(
+  config: ProjectConfig,
+  plan: RackPlan,
+  key: string,
+  to: RackPlace,
+): RacksConfig {
+  return { ...config.racks!, place: { ...placesOf(plan), [key]: to } };
+}
+
+export const usedUnits = (rack: Rack): number => rack.devices.reduce((n, d) => n + d.units, 0);
+
+/** Two strips where devices have two power supplies, one plug on each; `outlets` of the fuller. */
+export function powerStrips(rack: Rack): { count: number; outlets: number } {
+  const both = rack.devices.filter((d) => d.feeds > 1).length;
+  const single = rack.devices.filter((d) => d.feeds === 1).length;
+  if (both + single === 0) return { count: 0, outlets: 0 };
+  return both > 0
+    ? { count: 2, outlets: both + Math.ceil(single / 2) }
+    : { count: 1, outlets: single };
+}
+
+/** What a room draws, by the watts entered; null when the servers' are not. */
+export function roomWatts(config: ProjectConfig, room: ServerRoom): number | null {
+  const { serverWatts, otherWatts } = config.power;
+  if (!serverWatts) return null;
+  const servers = allNodes(config).filter((n) => (config.rooms.servers[n.index - 1] ?? 'a') === room); // prettier-ignore
+  return servers.length * serverWatts + otherWatts;
+}
+
+/** The units of a rack from the top, free ones together: for a table. */
+export function rackRows(rack: Rack): { from: number; to: number; device: PlacedDevice | null }[] {
+  const rows: { from: number; to: number; device: PlacedDevice | null }[] = [];
+  let top = rack.units;
+  for (const d of rack.devices) {
+    const upper = d.at + d.units - 1;
+    if (upper < top) rows.push({ from: upper + 1, to: top, device: null });
+    rows.push({ from: d.at, to: upper, device: d });
+    top = d.at - 1;
+  }
+  if (top > 0) rows.push({ from: 1, to: top, device: null });
+  return rows;
+}
+
+/** The room as a heading; nothing to say with a single one. */
+export const rackRoom = (config: ProjectConfig, room: ServerRoom, locale: Locale): string =>
+  MESSAGES[locale].wizard.cluster.sites.roomOption(roomName(config, room));

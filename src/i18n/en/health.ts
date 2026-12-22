@@ -108,7 +108,6 @@ export const health = {
       lacp: 'Two switches need MLAG or stacking for it.',
       vlans: 'Every managed switch can do this.',
       freeVlans: 'The switches need these VLANs too.',
-      moreRam: 'The parts list has no RAM; order it with the servers.',
       mail: 'Enter the recipient afterwards in the Administration step.',
       sshKeys: 'Every admin needs a key first.',
       encrypt: 'Keep the key at a safe place: without it, no backup can be restored.',

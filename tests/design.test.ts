@@ -121,6 +121,7 @@ describe('a section in one line', () => {
       [
         ...['purpose', 'servers', 'install-done', 'ha', 'compute', 'ports', 'networks'],
         ...['storage', 'ceph-capacity', 'storage-capacity', 'backup', 'alerts', 'admins'],
+        ...['racks', 'power'],
       ].sort(),
     );
     expect(infos.rooms!.text).toBe('everything in one room');
@@ -161,12 +162,13 @@ describe('the order of the steps', () => {
       'OobSection',
     ],
     backup: ['BackupStep', 'BackupPlanSection', 'BackupJobs'],
-    operations: ['OperationsStep', 'RoomsSection', 'PowerSection', 'MonitoringSection'],
+    rooms: ['RoomsStep', 'RoomsSection', 'RacksSection', 'PowerSection'],
+    operations: ['OperationsStep', 'MonitoringSection'],
   };
 
   it('comes to storage before the network that depends on it', () => {
     expect(WIZARD_STEPS).toEqual([
-      ...['servers', 'cluster', 'storage', 'network', 'backup', 'operations'],
+      ...['servers', 'cluster', 'storage', 'network', 'backup', 'rooms', 'operations'],
     ]);
   });
 
@@ -327,7 +329,7 @@ describe('the summary after the last step', () => {
     const ids = lines(c).map((l) => l.id);
     expect(ids).toEqual([
       ...['purpose', 'servers', 'ha', 'compute', 'storage', 'ceph-capacity', 'ports', 'networks'],
-      ...['backup', 'alerts', 'admins'],
+      ...['backup', 'racks', 'power', 'alerts', 'admins'],
     ]);
     c.storage.bootDisk = 'single';
     c.storage.primary = 'local';
@@ -358,7 +360,7 @@ describe('one or two switches', () => {
     const parts = billOfMaterials(c, plan);
     return {
       mlag: step.detail.includes('MLAG'),
-      peer: parts.some((p) => p.id === 'peer-link'),
+      peer: parts.some((p) => p.reason.includes('between the two switches')),
       switches: parts.find((p) => p.id === 'switches')!.count,
       mode: plan.links.find((l) => l.kind === 'bond')?.bondMode,
     };

@@ -1,3 +1,4 @@
+import { OrderView } from './OrderView.tsx';
 import { ArrowRight, CircleCheck } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { disksToRead } from '../../engine/clusterScript.ts';
@@ -457,6 +458,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           <PlanSteps steps={plan.verify.filter((s) => !isTest(s))} />
         </>
       )}
+      {tab === 'order' && <OrderView />}
       {tab === 'export' && (
         <>
           <HandoverCard

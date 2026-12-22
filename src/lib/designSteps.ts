@@ -8,8 +8,9 @@ const SHOWN_IN: readonly [RegExp, WizardStep][] = [
   [/^storage\.(dedicatedStorageNetwork|storageTopology|meshMode)$/, 'network'],
   [/^backup\.features\.vlanAwareBridges$/, 'network'],
   [/^(backup\.features|migration)\./, 'cluster'],
-  [/^storage\.extra\.\d+\.room$/, 'operations'],
-  [/^(rooms|power|operations|notifications|monitoring|security)\./, 'operations'],
+  [/^storage\.extra\.\d+\.room$/, 'rooms'],
+  [/^(rooms|racks|power)\./, 'rooms'],
+  [/^(operations|notifications|monitoring|security)\./, 'operations'],
 ];
 
 /** Questions that open the Servers step for existing servers: the server count and the mode. */

@@ -52,6 +52,10 @@ the server room) and can be installed as an app. An optional
   emergency sheet on two pages tells what to do when something fails.
 - **Windows Server licences:** core licences for every server a VM can move to, OEM/ROK, CALs and the
   activation by Active Directory, KMS or MAK.
+- **What to order, for people without StrataProx:** every server as a whole configuration, disks, switches, each cable
+  with its length and transceivers, rack parts and licences, as Excel and Word with columns for article number and price.
+- **Racks:** each rack drawn with the devices of the design; drag them to their place. Counts height units, power strips
+  and cables, and says when something does not fit.
 - **Moving from VMware or Hyper-V, UPS, monitoring and handover:** steps for moving existing VMs group by group,
   the size of the UPS and a shutdown before its battery is empty, read access or figures for a
   monitoring system, and a handover record to fill in and sign.

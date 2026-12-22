@@ -217,6 +217,9 @@ export const storage: Translation<typeof en> = {
       consumerHint:
         'Der Plan prüft dann jeden Monat die Abnutzung und hat bei ZFS einen Schritt für TRIM. Eine gebrauchte Enterprise-SSD kostet oft nicht mehr als eine neue Consumer-SSD; prüfe vor dem Kauf ihre Abnutzung.',
     },
+    bootSize: 'Grösse einer Boot-Disk (GB)',
+    bootSizeHint: 'Proxmox VE selbst braucht wenig; 480 GB lassen Platz für Logs und ISO-Dateien.',
+    bootSizeSystem: 'Die VMs liegen auf den Boot-Disks: Ihre Grösse steht oben beim VM-Speicher.',
     bootLabel: 'Proxmox-VE-Boot-Disk',
     bootMirror: 'ZFS-RAID1-Mirror',
     bootMirrorDesc: 'Zwei Disks, im Installer auswählbar. Übersteht einen Disk-Ausfall.',

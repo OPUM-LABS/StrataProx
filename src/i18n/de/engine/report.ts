@@ -26,6 +26,7 @@ export const report: Translation<typeof en> = {
     network: 'Netzwerk',
     addresses: 'IP-Adressen',
     switchPorts: 'Switch-Ports',
+    racks: 'Racks',
     review: 'Prüfung des Konzepts',
     risks: 'Akzeptierte Risiken',
     parts: 'Was benötigt wird',

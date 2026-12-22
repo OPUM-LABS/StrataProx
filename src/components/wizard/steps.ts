@@ -1,5 +1,6 @@
 import {
   Activity,
+  Building2,
   DatabaseBackup,
   HardDrive,
   Network,
@@ -23,6 +24,7 @@ export const STEP_META: readonly StepMeta[] = [
   { id: 'storage', icon: HardDrive },
   { id: 'network', icon: Network },
   { id: 'backup', icon: DatabaseBackup },
+  { id: 'rooms', icon: Building2 },
   { id: 'operations', icon: Activity },
 ];
 

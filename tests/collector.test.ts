@@ -511,6 +511,7 @@ describe('project mode', () => {
       'storage',
       'network',
       'backup',
+      'rooms',
       'operations',
     ]);
     expect(stepsFor('existing').map((s) => s.id)).toEqual([
@@ -519,6 +520,7 @@ describe('project mode', () => {
       'storage',
       'network',
       'backup',
+      'rooms',
       'operations',
     ]);
     expect(parseHash('#/wizard/servers')).toEqual({ view: 'wizard', step: 'servers' });

@@ -20,7 +20,8 @@ describe('documentation links', () => {
   });
 
   it('every rule links to the docs', () => {
-    expect(registry.filter((r) => !r.docs).map((r) => r.id)).toEqual([]);
+    // Proxmox has nothing to say about racks.
+    expect(registry.filter((r) => !r.docs).map((r) => r.id)).toEqual(['rooms.rack-full']);
   });
 
   it('no Proxmox link in the sources lacks a section', () => {

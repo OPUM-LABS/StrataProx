@@ -5,6 +5,7 @@ import {
   PackageOpen,
   Server,
   ServerCog,
+  ShoppingCart,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Messages } from '../../i18n/index.ts';
@@ -12,6 +13,7 @@ import type { OutputTab } from '../../lib/hashNav.ts';
 
 export const STAGE_ICONS: Record<OutputTab, LucideIcon> = {
   overview: LayoutDashboard,
+  order: ShoppingCart,
   prepare: PackageOpen,
   node: Server,
   cluster: ServerCog,

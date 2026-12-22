@@ -94,6 +94,7 @@ export function createDefaultConfig(now: Date = new Date()): ProjectConfig {
       multipathPaths: 2,
       sharedFileProtocol: 'nfs',
       bootDisk: 'zfs-mirror',
+      bootDiskGb: 480,
       dedicatedStorageNetwork: false,
       sharedDualUplink: true,
       sharedUplink: null,

@@ -2,6 +2,7 @@ import { formatTb } from '../../engine/cephCapacity.ts';
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
 import { addressRange, allNodes } from '../../engine/networkRenderer.ts';
 import { networkRows } from '../../engine/networks.ts';
+import { rackPlan, usedUnits } from '../../engine/rackPlan.ts';
 import { mainSpace } from '../../engine/storageCapacity.ts';
 import type { Messages } from '../../i18n/index.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';
@@ -27,6 +28,8 @@ const MAIN = new Set([
   'backup',
   'alerts',
   'admins',
+  'racks',
+  'power',
   // Shown only when there is something to say.
   'zfs-cache',
   'ssd-wear',
@@ -63,7 +66,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   'ceph-capacity': ({ storage: s }) => [s.ceph, s.plannedDataTb],
   'storage-capacity': ({ storage: s }) => [s.zfs, s.local, s.sharedCapacityTb, s.plannedDataTb],
   'extra-storage': (c) => c.storage.extra,
-  boot: (c) => c.storage.bootDisk,
+  boot: ({ storage: s }) => [s.bootDisk, s.bootDiskGb],
   ssd: ({ storage: s }) => [s.dataSsd, s.bootSsd],
   backup: ({ backup: b }) => [b.solution, b.pbsPlacement, b.offsiteCopy, b.dualUplink],
   retention: ({ backup: b }) => [b.schedule, b.retention, b.jobs, b.encrypt],
@@ -71,6 +74,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   operate: ({ operations: o }) => [o.updateEvery, o.restoreTestEvery],
   alerts: (c) => c.notifications,
   monitoring: (c) => c.monitoring,
+  racks: (c) => c.racks,
   power: (c) => c.power,
   admins: ({ security: s }) => [s.admins, s.realm, s.adminSources],
   security: ({ security: s }) => [[s.sshKeysOnly, s.syslogServer, s.certificate, s.osdEncryption]],
@@ -111,7 +115,8 @@ const PLACE: [WizardStep, string[]][] = [
   ['storage', ['storage', 'ceph-capacity', 'storage-capacity', 'extra-storage', 'boot', 'ssd']],
   ['network', [...['ports', 'networks', 'vm-networks', 'names', 'oob']]],
   ['backup', ['backup', 'retention', 'datastore']],
-  ['operations', ['alerts', 'admins', 'rooms', 'power', 'operate', 'security', 'monitoring']],
+  ['rooms', ['rooms', 'racks', 'power']],
+  ['operations', ['alerts', 'admins', 'operate', 'security', 'monitoring']],
 ];
 
 /** The lines of the summary: the main answers, and whatever else is not the default. */
@@ -157,6 +162,20 @@ export const nicNamesGiven = (n: ProjectConfig['network']): number =>
 /** Whether the settings of a section are those a new project starts with. */
 export const isUntouched = (id: string, config: ProjectConfig): boolean =>
   id in SETTINGS && canonical(SETTINGS[id]!(config)) === DEFAULT_OF[id];
+
+/** How many racks, and how full they are. */
+export function racksText(config: ProjectConfig, t: Messages): string {
+  const w = t.wizard.racks;
+  if (!config.racks) return t.wizard.guide.summary.notGiven;
+  const plan = rackPlan(config);
+  if (!plan) return w.options.none.label;
+  const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+  return w.summary(
+    plan.racks.length,
+    sum(plan.racks.map(usedUnits)),
+    sum(plan.racks.map((r) => r.units)),
+  );
+}
 
 /** Each section of the design in one line (pure; tested). */
 export function sectionInfos(
@@ -226,11 +245,14 @@ export function sectionInfos(
     'ceph-capacity': usable,
     'storage-capacity': usable,
     'extra-storage': storage.extra.length > 0 ? storage.extra.map((x) => x.id).join(', ') : s.none,
-    boot: {
-      'zfs-mirror': w.guide.rail.bootMirror,
-      'hw-raid': w.guide.rail.bootHwRaid,
-      single: w.guide.rail.bootSingle,
-    }[storage.bootDisk],
+    boot: join(
+      {
+        'zfs-mirror': w.guide.rail.bootMirror,
+        'hw-raid': w.guide.rail.bootHwRaid,
+        single: w.guide.rail.bootSingle,
+      }[storage.bootDisk],
+      storage.bootDiskGb > 0 && `${num(String(storage.bootDiskGb))} GB`,
+    ),
     ssd:
       [storage.dataSsd, storage.bootSsd]
         .flatMap((x) => (x ? [t.common.labels.ssdClass[x]] : []))
@@ -255,6 +277,7 @@ export function sectionInfos(
       config.notifications.channel === 'smtp' && (config.notifications.mailto || s.noAddress),
     ),
     monitoring: b.monitoring.options[config.monitoring.system].label,
+    racks: racksText(config, t),
     power: config.power.ups === 'none' ? b.power.options.none.label : s.ups(config.power.ups === 'two' ? 2 : 1), // prettier-ignore
     admins: security.admins.length > 0 ? security.admins.join(', ') : s.onlyRoot,
     security: join(

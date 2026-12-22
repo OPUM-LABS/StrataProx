@@ -1,4 +1,5 @@
-import { TriangleAlert } from 'lucide-react';
+import { Cable, TriangleAlert } from 'lucide-react';
+import { portCable } from '../../engine/cables.ts';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as Press } from 'react';
 import type { NetworkPlan, PlanNic } from '../../engine/networkGenerator.ts';
 import { meshHasRoom, moveNetwork, movePort, pairMode, portCards, type PortCard } from '../../engine/portPlan.ts'; // prettier-ignore
@@ -17,6 +18,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { MenuButton, type MenuItem } from '../ui/MenuButton.tsx';
 import { SubPanel } from '../ui/SubPanel.tsx';
+import { CableField } from './CableField.tsx';
 
 /** The colours of the live topology. */
 const TRAFFIC_OF: Record<TrafficRole, Traffic> = {
@@ -328,7 +330,13 @@ function CardFacts({
   const t = useT();
   const s = t.wizard.portLayout;
   const { link, ports } = card;
-  if (!link) return <p className={muted}>{s.meshCables(plan.derived.nodeCount - 1)}</p>;
+  if (!link)
+    return (
+      <div className="flex flex-col items-start gap-1.5">
+        <p className={muted}>{s.meshCables(plan.derived.nodeCount - 1)}</p>
+        <CardCable card={card} name={s.meshTitle} />
+      </div>
+    );
   const lacp = config.network.switch.lacp8023ad;
   const speeds = [...new Set(ports.map((p) => t.common.num(NIC_SPEED_LABEL[p.speed])))];
   const both = link.bondMode === '802.3ad';
@@ -365,11 +373,50 @@ function CardFacts({
           ]}
         />
       )}
+      {!link.purposes.includes('unused') && <CardCable card={card} name={link.name} />}
       {speeds.length > 1 && (
         <p className="flex items-start gap-1 text-xs text-amber-800 dark:text-amber-300">
           <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
           {s.mixed(speeds.join(' + '))}
         </p>
+      )}
+    </div>
+  );
+}
+
+/** The cable of a card's ports in one line; a click opens kind and length. */
+function CardCable({ card: { ports }, name }: { card: PortCard; name: string }) {
+  const config = useProject((s) => s.config);
+  const set = useProject((s) => s.setPortCables);
+  const t = useT();
+  const s = t.wizard.cable;
+  const [open, setOpen] = useState(false);
+  const cable = portCable(config, ports[0]!.ref, ports[0]!.speed);
+  const text = `${s.short[cable.kind]}, ${cable.lengthM ? `${t.common.num(String(cable.lengthM))} m` : s.open}`;
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={`${s.title} ${name}: ${text}`}
+        onClick={() => setOpen(!open)}
+        className="inline-flex items-center gap-1 rounded-sm border border-dashed border-slate-300 px-2 py-0.5 text-xs text-slate-700 hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:text-slate-300"
+      >
+        <Cable className="h-3 w-3" aria-hidden />
+        {text}
+      </button>
+      {open && (
+        <CableField
+          name={name}
+          cable={cable}
+          speeds={ports.map((p) => p.speed)}
+          onChange={(patch) =>
+            set(
+              ports.map((p) => p.ref),
+              patch,
+            )
+          }
+        />
       )}
     </div>
   );

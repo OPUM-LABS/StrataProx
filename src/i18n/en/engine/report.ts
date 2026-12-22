@@ -29,6 +29,7 @@ export const report = {
     network: 'Network',
     addresses: 'IP addresses',
     switchPorts: 'Switch ports',
+    racks: 'Racks',
     review: 'Design review',
     risks: 'Accepted risks',
     parts: 'What is needed',

@@ -409,6 +409,16 @@ export const DEFAULT_SDN: SdnConfig = {
   coreAsn: 65001,
 };
 
+/** What a port is cabled with. Fibre takes a transceiver at each end; the others have theirs. */
+export const CABLE_KINDS = ['copper', 'dac', 'aoc', 'multimode', 'singlemode'] as const;
+export type CableKind = (typeof CABLE_KINDS)[number];
+export const CableSchema = z.object({
+  kind: z.enum(CABLE_KINDS).optional(),
+  /** Metres; 0 = not decided. Missing = as suggested (engine/cables.ts). */
+  lengthM: z.number().min(0).max(40_000).optional(),
+});
+export type CableChoice = z.infer<typeof CableSchema>;
+
 /** Traffic a manually assigned link can carry (see networkGenerator.ts `LinkPurpose`). */
 export const PORT_ROLES = [
   ...(['frontend', 'management', 'storage', 'cephCluster', 'corosync'] as const),
@@ -432,6 +442,46 @@ export const PortLinkSchema = z.object({
   mesh: z.boolean().optional(),
 });
 export type PortLink = z.infer<typeof PortLinkSchema>;
+
+/** Text of the order list: a model, an article, a reason. */
+const orderText = (max: number) => z.string().trim().max(max, { error: `At most ${max} characters` }); // prettier-ignore
+export const OrderModelSchema = orderText(160);
+export const OrderItemSchema = orderText(200).pipe(z.string().min(1, { error: 'Enter what to order' })); // prettier-ignore
+/** A line of the user's own on the order list, e.g. a warranty. */
+export const OwnPartSchema = z.object({
+  id: z.string().regex(/^own\.\d+$/),
+  count: z.number().int().min(1).max(100_000),
+  item: OrderItemSchema,
+  reason: orderText(300),
+});
+export type OwnPart = z.infer<typeof OwnPartSchema>;
+export const MAX_OWN_PARTS = 100;
+
+/** Who gets the order, where and by when; on the document for the sales department. */
+export const OrderDeliverySchema = z.object({
+  contact: orderText(200).optional(),
+  address: orderText(500).optional(),
+  date: z.iso.date().optional(),
+  note: orderText(1000).optional(),
+});
+export type OrderDelivery = z.infer<typeof OrderDeliverySchema>;
+
+/** What the order list knows beyond the design (engine/billOfMaterials.ts), by line. */
+export const OrderSchema = z.object({
+  /** The model the user wants, as text. */
+  models: z.record(z.string().max(80), OrderModelSchema).optional(),
+  /** Already there, or not needed (true); to be ordered after all (false). */
+  there: z.record(z.string().max(80), z.boolean()).optional(),
+  own: z.array(OwnPartSchema).max(MAX_OWN_PARTS).optional(),
+  /** Lines where no equivalent will do. */
+  exact: z.record(z.string().max(80), z.literal(true)).optional(),
+  delivery: OrderDeliverySchema.optional(),
+  /** Cables of the devices beside the servers, with the speed of their ports. */
+  cables: z
+    .record(z.string().max(80), CableSchema.extend({ speed: NicSpeedSchema.optional() }))
+    .optional(),
+});
+export type OrderConfig = z.infer<typeof OrderSchema>;
 
 /**
  * Out-of-band management: the BMCs of the servers and hosts, the management ports of the
@@ -505,6 +555,8 @@ export const NetworkSchema = z.object({
   sdn: SdnSchema.default(() => ({ ...structuredClone(DEFAULT_SDN), zoneId: 'guests' })),
   oob: OobSchema.default(() => ({ ...DEFAULT_OOB })),
   jumboFramesStorage: z.boolean(),
+  /** The cable of each port of a server, where it is not the suggested one. */
+  cables: z.record(PortRefSchema, CableSchema).optional(),
   /** Added in v1.23 (defaults on load). */
   naming: NamingSchema.default(() => structuredClone(DEFAULT_NAMING)),
   addressing: z.object({
@@ -738,6 +790,11 @@ export const StorageSchema = z.object({
   sharedFileProtocol: z.enum(['nfs', 'smb']),
   /** `hw-raid`: a preconfigured hardware RAID 1 boot device (boot kit such as Dell BOSS). */
   bootDisk: z.enum(['single', 'zfs-mirror', 'hw-raid']),
+  /**
+   * Size of one boot disk in GB, as printed on it; 0 = not decided. With the VMs on ZFS on these
+   * disks, `zfs.systemDiskTb` counts instead.
+   */
+  bootDiskGb: z.number().int().min(0).max(100_000).default(480),
   /**
    * Class of the SSDs for the guests and of the boot disks (v1.38). `enterprise` = with
    * power-loss protection. Missing = not known.
@@ -1086,6 +1143,42 @@ export const DEFAULT_WINDOWS: WindowsConfig = {
   rdsCals: 0,
 };
 
+/** Where a device stands: the rack of its room (from 0), and its lowest unit (from 1). */
+export const RackPlaceSchema = z.object({
+  rack: z.int().min(0).max(7),
+  at: z.int().min(1).max(60),
+});
+export type RackPlace = z.infer<typeof RackPlaceSchema>;
+export const RackNameSchema = z.string().trim().max(40, { error: 'At most 40 characters' });
+export const MAX_RACKS = 8;
+export const MAX_RACK_ITEMS = 60;
+const RackListSchema = z
+  .array(z.object({ units: z.int().min(4).max(60), name: RackNameSchema.default('') }))
+  .min(1)
+  .max(MAX_RACKS);
+/** Something in a rack that the design does not know, e.g. a patch panel. */
+export const RackItemSchema = z.object({
+  id: z.string().regex(/^rack\.\d+$/),
+  name: RackNameSchema.pipe(z.string().min(1, { error: 'Enter a name' })),
+  room: ServerRoomSchema,
+  units: z.int().min(1).max(20),
+  feeds: z.int().min(0).max(2),
+});
+export type RackItem = z.infer<typeof RackItemSchema>;
+/** The racks (engine/rackPlan.ts); a missing `racks` = not asked yet. */
+export const RacksSchema = z.object({
+  /** No rack, one that is there, or one to buy. */
+  use: z.enum(['none', 'existing', 'new']),
+  rooms: z.object({ a: RackListSchema.optional(), b: RackListSchema.optional() }).optional(),
+  /** Height and power supplies by device, where they are not as suggested. */
+  units: z.record(z.string().max(80), z.int().min(1).max(20)).optional(),
+  feeds: z.record(z.string().max(80), z.int().min(0).max(2)).optional(),
+  /** Missing = StrataProx arranges the devices. */
+  place: z.record(z.string().max(80), RackPlaceSchema).optional(),
+  own: z.array(RackItemSchema).max(MAX_RACK_ITEMS).optional(),
+});
+export type RacksConfig = z.infer<typeof RacksSchema>;
+
 /** Power supply and UPS (v1.20). */
 export const PowerSchema = z.object({
   /** UPSs per room: one behind one of the two power supplies, or one behind each. */
@@ -1138,6 +1231,7 @@ export const REPORT_CHAPTERS = [
   'network',
   'addresses',
   'switchPorts',
+  'racks',
   'review',
   'risks',
   'parts',
@@ -1215,6 +1309,9 @@ export const ProjectConfigSchema = z
     power: PowerSchema.default(() => ({ ...DEFAULT_POWER })),
     /** Added in v1.20 (defaults on load). */
     monitoring: MonitoringSchema.default(() => ({ ...DEFAULT_MONITORING })),
+    /** Models, own lines and what is already there; missing = nothing said. */
+    order: OrderSchema.optional(),
+    racks: RacksSchema.optional(),
   })
   .superRefine((c, ctx) => {
     // Structural consistency only. Risky-but-possible designs are the rule engine's job
@@ -1372,8 +1469,15 @@ function upgradeCores(config: unknown): unknown {
   };
 }
 
+/** Nobody asked for the size of the boot disks yet: of a cluster that runs, it is not known. */
+const upgradeBootDisk = (config: unknown): unknown => {
+  if (!isObject(config) || !isObject(config.meta) || !isObject(config.storage)) return config;
+  if (config.meta.running !== true || 'bootDiskGb' in config.storage) return config;
+  return { ...config, storage: { ...config.storage, bootDiskGb: 0 } };
+};
+
 const upgradeConfig = (config: unknown) =>
-  upgradeCores(upgradePbsSubscription(upgradeSites(config)));
+  upgradeBootDisk(upgradeCores(upgradePbsSubscription(upgradeSites(config))));
 
 const upgradeProject = (data: unknown): unknown => {
   if (!isObject(data)) return data;
@@ -1382,6 +1486,7 @@ const upgradeProject = (data: unknown): unknown => {
     ...data,
     config: upgradeConfig(data.config),
     ...(isObject(change) && { change: { ...change, before: upgradeConfig(change.before) } }),
+    ...(isObject(data.asRuns) && { asRuns: upgradeBootDisk(data.asRuns) }),
   };
 };
 

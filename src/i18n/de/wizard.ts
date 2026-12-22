@@ -152,6 +152,9 @@ export const wizard: Translation<typeof en> = {
   },
 
   compute: {
+    model: 'Servermodell',
+    modelHint: 'Für die Bestellliste. StrataProx prüft nicht, was hineinpasst.',
+    modelExample: 'z. B. Hersteller und Modell',
     description: 'Optional. Leer lassen, was du noch nicht kennst.',
     hardwareTitle: 'Hardware pro Server',
     loadTitle: 'Geplante Last (optional)',
@@ -429,7 +432,8 @@ export const wizard: Translation<typeof en> = {
         'Zuerst, was eingesteckt ist, dann die Netze darauf. Welcher Port was trägt, ergibt sich von selbst.',
       storage: 'Wo VM-Disks liegen und wie die Server booten.',
       backup: 'Wie du Daten nach einem Fehler oder Ausfall zurückbekommst.',
-      operations: 'Wer sich darum kümmert, wer von Ausfällen erfährt und wo alles steht.',
+      rooms: 'Wo alles steht, in welchem Rack, und was ohne Strom passiert.',
+      operations: 'Wer sich darum kümmert und wer von Ausfällen erfährt.',
     },
     outcome: {
       roomUnknown: 'RAM und Kerne eintragen, um den Platz für Gäste zu sehen',
@@ -581,6 +585,10 @@ export const wizard: Translation<typeof en> = {
       bootSingle: 'einzelne Boot-Disk',
       noBackup: 'Kein Backup',
       offsite: 'externe Kopie',
+      oneRoom: 'ein Raum',
+      twoRooms: 'zwei Räume',
+      racks: (n) => (n === 1 ? '1 Rack' : `${n} Racks`),
+      noUps: 'keine USV',
       admins: (n) => (n === 0 ? 'nur root' : n === 1 ? '1 Admin' : `${n} Admins`),
     },
     /** Section titles; the question of the same name stands under each. */
@@ -606,6 +614,7 @@ export const wizard: Translation<typeof en> = {
       admins: 'Admin-Zugriff',
       security: 'Sicherheit',
       monitoring: 'Monitoring',
+      racks: 'Racks',
       power: 'Strom & USV',
       migration: 'Umzug bestehender VMs',
     },
@@ -627,12 +636,92 @@ export const wizard: Translation<typeof en> = {
       admins: 'Wer verwaltet ihn, und von wo?',
       security: 'Wie wird der Zugriff abgesichert?',
       monitoring: 'Was zeichnet die Werte der Server auf und überwacht sie?',
+      racks: 'Stehen die Geräte in einem Rack?',
       power: 'Was passiert bei einem Stromausfall?',
       migration: 'Woher kommen die VMs?',
       compute: 'Wie viel passt auf die Server?',
       licensing: 'Welche Proxmox-Subskription, und was kostet sie?',
       windows: 'Laufen hier VMs mit Windows Server, und welche Lizenzen brauchen sie?',
     },
+  },
+  cable: {
+    title: 'Kabel von',
+    open: 'Länge offen',
+    kinds: {
+      copper: 'Kupfer (RJ45)',
+      dac: 'DAC (Kupfer, feste Stecker)',
+      aoc: 'AOC (Glasfaser, feste Stecker)',
+      multimode: 'Glasfaser Multimode + Transceiver',
+      singlemode: 'Glasfaser Singlemode + Transceiver',
+    },
+    short: {
+      copper: 'RJ45',
+      dac: 'DAC',
+      aoc: 'AOC',
+      multimode: 'Glasfaser Multimode',
+      singlemode: 'Glasfaser Singlemode',
+    },
+    kindAria: (name) => `Art des Kabels: ${name}`,
+    lengthAria: (name) => `Länge in Metern: ${name}`,
+    tooFar: (m) => `Bei dieser Geschwindigkeit reicht es meist ${m} m weit.`,
+  },
+  racks: {
+    options: {
+      none: {
+        label: 'Kein Rack',
+        description: 'Auf einem Regal oder Tisch, oder jemand anderes plant es.',
+      },
+      existing: {
+        label: 'In einem Rack, das da ist',
+        description: 'StrataProx schaut, ob der Platz reicht.',
+      },
+      new: {
+        label: 'In einem neuen Rack',
+        description: 'Das Rack kommt auch auf die Bestellliste.',
+      },
+    },
+    summary: (racks, used, units) =>
+      `${racks === 1 ? '1 Rack' : `${racks} Racks`} · ${used} von ${units} Höheneinheiten belegt`,
+    unitShort: 'HE',
+    picture: 'Was wo hinkommt',
+    how: 'Zieh ein Gerät an einen anderen Platz, oder klick es an, um Höhe und mehr zu ändern. Die Höhen sind Vorschläge, bis du die Modelle kennst.',
+    byApp: 'Von StrataProx angeordnet',
+    byYou: 'Von Hand angeordnet',
+    giveBack: 'StrataProx anordnen lassen',
+    usage: (used, units) => `${used} von ${units} Einheiten belegt`,
+    strips: (count, outlets) =>
+      `${count === 1 ? '1 Steckdosenleiste' : `${count} Steckdosenleisten`}, ${outlets} ${outlets === 1 ? 'Dose' : 'Dosen'} belegt${count === 1 ? '' : ' an jeder'}`,
+    watts: (watts) => `etwa ${watts} W in diesem Raum`,
+    name: 'Name des Racks',
+    height: 'Höhe des Racks (Einheiten)',
+    settings: (rack) => `Einstellungen von ${rack}`,
+    addRack: 'Rack hinzufügen',
+    addRackIn: (room) => `Rack hinzufügen: ${room}`,
+    removeRack: (rack) => `${rack} entfernen`,
+    deviceAria: (name, rack, from, to) =>
+      `${name}, ${rack}, ${from === to ? `Einheit ${from}` : `Einheiten ${from} bis ${to}`}`,
+    chooseDevice: 'Klick ein Gerät an, um es zu ändern.',
+    units: 'Höhe (Einheiten)',
+    allServers: 'Gleiche Höhe für alle Server',
+    feeds: 'Netzteile',
+    place: 'Platz',
+    inRack: 'Rack',
+    from: (at) => `ab Einheit ${at}`,
+    up: 'Nach oben',
+    down: 'Nach unten',
+    moved: (name, rack, at) => `${name} ist jetzt in ${rack}, ab Einheit ${at}`,
+    noRoom: 'Kein Platz für diese: Füge ein Rack hinzu oder wähle ein höheres.',
+    own: 'Weiteres im Rack',
+    ownText:
+      'Was die Planung nicht kennt, etwa Patchpanels oder Geräte, die schon da sind. Es wird nicht bestellt.',
+    addOwn: 'Gerät hinzufügen',
+    newOwn: 'Patchpanel',
+    ownName: 'Name',
+    room: 'Raum',
+    remove: (name) => `${name} entfernen`,
+    orderHint:
+      'Schienen, Stromkabel und Steckdosenleisten fehlen auf der Liste: Niemand hat gesagt, ob es ein Rack gibt.',
+    orderGo: 'Rack planen',
   },
   portLayout: {
     title: 'Welcher Port was trägt',
@@ -898,6 +987,8 @@ export const wizard: Translation<typeof en> = {
     },
     power: {
       ups: 'USV',
+      draw: 'Was alles braucht',
+      wattsPerRoom: 'Weitere Geräte zählen in jedem der beiden Räume.',
       options: {
         none: { label: 'Keine USV', description: 'Ein Stromausfall stoppt alles hart.' },
         one: { label: 'Eine', description: 'Ein Netzteil an der USV, eines am Stromnetz.' },
@@ -912,8 +1003,7 @@ export const wizard: Translation<typeof en> = {
       usb: 'USB an einem Server',
       connectionHint: 'Eine Netzwerkkarte hängt nicht davon ab, dass ein bestimmter Server läuft.',
       serverWatts: 'Watt pro Server',
-      serverWattsHint:
-        'Unter Last: wie gemessen oder aus dem Rechner des Herstellers. Leer: Die Grösse bleibt offen.',
+      serverWattsHint: 'Unter Last: wie gemessen oder aus dem Rechner des Herstellers.',
       measured: {
         high: (watts, host, day) =>
           `Höchster Wert bisher: ${watts} W auf ${host}, beobachtet seit ${day}.`,
@@ -976,7 +1066,8 @@ export const wizard: Translation<typeof en> = {
       network: 'Hervorgehoben: Switches und alle Uplinks, eingefärbt nach ihrem Verkehr.',
       storage: 'Hervorgehoben: Speicherpfade, Mesh-Verkabelung, Ceph und gemeinsamer Speicher.',
       backup: 'Hervorgehoben: Backup-Ziele und die externe Kopie.',
-      operations: 'Die ganze Installation, mit ihren Räumen.',
+      rooms: 'Die ganze Installation mit ihren Räumen.',
+      operations: 'Die ganze Installation.',
     },
     filterLabel: 'Verkehr hervorheben',
     filterHint:

@@ -36,7 +36,7 @@ import { diffSettings, type SettingArea, type UnplannedSetting } from './setting
 import { osdFlags, RSYSLOG_FILE, serverHardening, SSHD_FILE } from './hardening.ts';
 import { NOTIFY_TARGET } from './notifications.ts';
 import { CEPH_POOL } from './clusterScript.ts';
-import { billOfMaterials } from './billOfMaterials.ts';
+import { billOfMaterials, type BomLine } from './billOfMaterials.ts';
 import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
 import { generateChecklist } from './checklistGenerator.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
@@ -2551,12 +2551,9 @@ export function buildChangePlan(
     resolved: was.filter((f) => !isKeys.has(key(f))),
   };
 
-  const had = new Map(
-    billOfMaterials(before, planNetwork(before), locale).map((l) => [l.id, l.count]),
-  );
-  const order = billOfMaterials(target, plan, locale)
-    .map((l) => ({ id: l.id, count: l.count - (had.get(l.id) ?? 0), item: l.item }))
-    .filter((l) => l.count > 0);
+  const order = changeOrder(before, target, locale).map(({ id, count, item }) => ({
+    ...{ id, count, item },
+  }));
 
   return {
     ...diff,
@@ -2573,4 +2570,28 @@ export function buildChangePlan(
     rules,
     order,
   };
+}
+
+/** What the target needs more of than the cluster has. */
+export function changeOrder(
+  before: ProjectConfig,
+  target: ProjectConfig,
+  locale: Locale = 'en',
+  forSales = false,
+): BomLine[] {
+  const lines = (c: ProjectConfig) => billOfMaterials(c, planNetwork(c), locale, { forSales });
+  const had = new Map(lines(before).map((l) => [l.id, l.count]));
+  return lines(target).flatMap((l) => {
+    const count = l.count - (had.get(l.id) ?? 0);
+    if (count <= 0) return [];
+    // A reason that counts, or a number per server, is about all of them.
+    const { id, group, item, model, reason, open } = l;
+    return [
+      {
+        ...{ id, group, count, item, there: false, reason: count === l.count ? reason : '' },
+        ...(model ? { model } : {}),
+        ...(open ? { open } : {}),
+      },
+    ];
+  });
 }

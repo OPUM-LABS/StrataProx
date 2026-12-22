@@ -1,3 +1,4 @@
+import { rackPlan } from '../rackPlan.ts';
 import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
 import { SHUTDOWN_MIN } from '../power.ts';
@@ -398,9 +399,30 @@ export const backupRules: Rule[] = [
         : null,
   },
   {
+    id: 'rooms.rack-full',
+    category: 'operations',
+    step: 'rooms',
+    field: 'racks.rooms',
+    evaluate: ({ config, t, locale }) => {
+      const homeless = rackPlan(config, locale)?.homeless ?? [];
+      return homeless.length > 0
+        ? {
+            severity: 'warning',
+            title: t.backup['rooms.rack-full'].title,
+            detail: t.backup['rooms.rack-full'].detail,
+            items: homeless.map((d) => ({
+              name: d.name,
+              note: t.backup['rooms.rack-full'].units(d.units),
+            })),
+            inputs: { devices: homeless.map((d) => `${d.key}:${d.units}`).join(',') },
+          }
+        : null;
+    },
+  },
+  {
     id: 'power.no-ups',
     category: 'operations',
-    step: 'backup',
+    step: 'rooms',
     field: 'power.ups',
     docs: DOCS.shutdownPolicy,
     evaluate: ({ config, t }) =>
@@ -416,7 +438,7 @@ export const backupRules: Rule[] = [
   {
     id: 'power.short-runtime',
     category: 'operations',
-    step: 'backup',
+    step: 'rooms',
     field: 'power.runtimeMin',
     docs: DOCS.shutdownPolicy,
     evaluate: ({ config, t }) => {

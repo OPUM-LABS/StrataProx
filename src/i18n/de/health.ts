@@ -105,7 +105,6 @@ export const health: Translation<typeof en> = {
       lacp: 'Zwei Switches brauchen dafür MLAG oder Stacking.',
       vlans: 'Jeder verwaltbare Switch kann das.',
       freeVlans: 'Die Switches brauchen diese VLANs auch.',
-      moreRam: 'Die Stückliste nennt kein RAM; bestell es mit den Servern.',
       mail: 'Trag den Empfänger danach im Schritt Administration ein.',
       sshKeys: 'Vorher braucht jeder Admin einen Schlüssel.',
       encrypt: 'Bewahr den Schlüssel sicher auf: Ohne ihn lässt sich kein Backup wiederherstellen.',

@@ -1,0 +1,250 @@
+import { NIC_SPEED_GBPS, isMetro, isTwoSites, switchesActAsOne } from '../model/derive.ts';
+import { onEthernet, onHba, planStorages } from '../model/extraStorage.ts';
+import { configForNode, namedNics } from '../model/nicNames.ts';
+import type { CableChoice, CableKind, NicSpeed, ProjectConfig } from '../model/schema.ts';
+import type { NetworkPlan } from './networkGenerator.ts';
+import { allNodes } from './networkRenderer.ts';
+import { oobCables, oobPlan } from './oobPlan.ts';
+import { backupHosts, dualHomed, qdeviceDualHomed, storageDualHomed } from './switchFailure.ts';
+import { switchPortPlan } from './switchPortPlan.ts';
+
+/**
+ * The cables of the plan: which kinds fit a port, what is suggested, how far each reaches, and
+ * every cable there is, from the servers to the devices beside them. Pure.
+ */
+
+export interface Cable {
+  kind: CableKind;
+  /** 0 = not decided. */
+  lengthM: number;
+}
+
+/** 1 GbE is copper (RJ45) or an SFP port, which takes a module or a DAC; 2.5 GbE is copper. */
+export function cableKinds(speed: NicSpeed): readonly CableKind[] {
+  if (speed === '2.5G') return ['copper'];
+  if (speed === '1G') return ['copper', 'dac', 'multimode', 'singlemode'];
+  return speed === '10G'
+    ? ['copper', 'dac', 'aoc', 'multimode', 'singlemode']
+    : ['dac', 'aoc', 'multimode', 'singlemode'];
+}
+
+const LENGTH_M = 3;
+
+/**
+ * Within a rack a copper cable of three metres does. Between two rooms the length is open, and
+ * fast ports need fibre.
+ */
+export function suggestedCable(config: ProjectConfig, speed: NicSpeed): Cable {
+  const rooms = isTwoSites(config);
+  const slow = NIC_SPEED_GBPS[speed] <= 2.5;
+  return { kind: slow ? 'copper' : rooms ? 'multimode' : 'dac', lengthM: rooms ? 0 : LENGTH_M };
+}
+
+/** What was chosen, as far as it fits the port, else what is suggested. */
+export function cableOf(
+  config: ProjectConfig,
+  speed: NicSpeed,
+  choice: CableChoice | undefined,
+): Cable {
+  const base = suggestedCable(config, speed);
+  const kind = choice?.kind && cableKinds(speed).includes(choice.kind) ? choice.kind : base.kind;
+  return { kind, lengthM: choice?.lengthM ?? base.lengthM };
+}
+
+/** The cable of a server's port; a server with ports of its own has what is suggested. */
+export const portCable = (
+  config: ProjectConfig,
+  ref: string,
+  speed: NicSpeed,
+  node?: number,
+): Cable =>
+  cableOf(
+    config,
+    speed,
+    node !== undefined && config.network.nodePorts?.[String(node)]
+      ? undefined
+      : config.network.cables?.[ref],
+  );
+
+/** How far a cable usually reaches at this speed, in metres. */
+export function reach(kind: CableKind, speed: NicSpeed): number {
+  switch (kind) {
+    case 'copper':
+      return 100;
+    case 'dac':
+      return speed === '1G' || speed === '10G' ? 7 : 5;
+    case 'aoc':
+      return 100;
+    case 'multimode':
+      return { '1G': 550, '2.5G': 300, '10G': 300, '25G': 100, '40G': 150, '100G': 100 }[speed];
+    case 'singlemode':
+      return 10_000;
+  }
+}
+
+/** The kind of module a port of this speed takes. */
+export const MODULE: Record<NicSpeed, string> = {
+  ...{ '1G': 'SFP', '2.5G': 'SFP', '10G': 'SFP+', '25G': 'SFP28', '40G': 'QSFP+' },
+  '100G': 'QSFP28',
+};
+/** What the port of a server or a switch looks like for this cable. */
+export const connector = (kind: CableKind, speed: NicSpeed): string =>
+  kind === 'copper' ? 'RJ45' : MODULE[speed];
+
+const OPTICS: Partial<Record<NicSpeed, readonly [string, string]>> = {
+  ...{ '1G': ['1000BASE-SX', '1000BASE-LX'], '10G': ['10GBASE-SR', '10GBASE-LR'] },
+  ...{ '25G': ['25GBASE-SR', '25GBASE-LR'], '40G': ['40GBASE-SR4', '40GBASE-LR4'] },
+  '100G': ['100GBASE-SR4', '100GBASE-LR4'],
+};
+/** The transceiver at each end of a fibre cable; null for cables that have their own ends. */
+export function transceiver(kind: CableKind, speed: NicSpeed): string | null {
+  const both = OPTICS[speed];
+  if (!both || (kind !== 'multimode' && kind !== 'singlemode')) return null;
+  return `${MODULE[speed]} ${both[kind === 'multimode' ? 0 : 1]}`;
+}
+
+/** Four fibres each way in one plug, for 40 and 100 GbE over a short distance. */
+export const fibrePlug = (kind: CableKind, speed: NicSpeed): 'LC' | 'MPO' =>
+  kind === 'multimode' && (speed === '40G' || speed === '100G') ? 'MPO' : 'LC';
+
+/** What a cable is for; `device` names one of `deviceCables`. */
+export type CableUse = 'server' | 'mesh' | 'oob' | 'peer' | 'device';
+
+export interface CableRun {
+  use: CableUse;
+  /** Key of the choice in `order.cables`; missing for the ports of the servers. */
+  key?: string;
+  /** The device beside the servers. */
+  device?: 'pbs' | 'veeam' | 'qdevice' | 'nas' | 'san';
+  /** The storage of a NAS or SAN. */
+  storage?: string;
+  count: number;
+  speed: NicSpeed;
+  cable: Cable;
+}
+
+const fastest = (speeds: readonly NicSpeed[]): NicSpeed =>
+  speeds.reduce((a, b) => (NIC_SPEED_GBPS[b] > NIC_SPEED_GBPS[a] ? b : a), '1G');
+
+/** Of the ports that go to a switch: the cables between the servers say nothing about it. */
+const fastestToSwitch = (plan: NetworkPlan): NicSpeed =>
+  fastest(
+    plan.links
+      .filter((l) => !l.purposes.includes('unused'))
+      .flatMap((l) => l.members.map((m) => m.speed)),
+  );
+
+/** The Ethernet cables of the devices beside the servers, to the cluster's switches. */
+export function deviceCables(config: ProjectConfig, plan: NetworkPlan): CableRun[] {
+  const out: CableRun[] = [];
+  const add = (
+    device: NonNullable<CableRun['device']>,
+    key: string,
+    count: number,
+    speed: NicSpeed,
+    storage?: string,
+  ) => {
+    const choice = config.order?.cables?.[key];
+    const s = choice?.speed ?? speed;
+    out.push({
+      ...{ use: 'device', device, key, count, speed: s, cable: cableOf(config, s, choice) },
+      ...(storage ? { storage } : {}),
+    });
+  };
+  const top = fastestToSwitch(plan);
+  // Backups come from every server at once, so 10 GbE where the servers have it.
+  const host: NicSpeed = NIC_SPEED_GBPS[top] >= 10 ? '10G' : top;
+  for (const h of backupHosts(config))
+    if (!(h === 'pbs' && config.backup.pbsPlacement !== 'dedicated'))
+      add(h, h, dualHomed(config, h) ? 2 : 1, host);
+  if (plan.derived.hasQDevice) add('qdevice', 'qdevice', qdeviceDualHomed(config) ? 2 : 1, '1G');
+  const link = plan.assignments.find((a) => a.role === 'storage')?.link;
+  const storageSpeed = plan.links.find((l) => l.name === link)?.members[0]?.speed ?? top;
+  const both = storageDualHomed(config) ? 2 : 1;
+  for (const p of planStorages(config).filter(onEthernet)) {
+    if (p.kind === 'shared-file') add('nas', `nas-${p.id}`, both, storageSpeed, p.id);
+    if (p.kind === 'shared-block') {
+      const arrays = p.main && isMetro(config.storage) ? 2 : 1;
+      add('san', `san-${p.id}`, arrays * Math.max(p.paths, both), storageSpeed, p.id);
+    }
+  }
+  return out;
+}
+
+/** Every Ethernet cable of the plan, those of a kind for one purpose together. */
+export function cableRuns(config: ProjectConfig, plan: NetworkPlan): CableRun[] {
+  const out = new Map<string, CableRun>();
+  const add = (run: CableRun) => {
+    const id = [run.use, run.key, run.speed, run.cable.kind, run.cable.lengthM].join('|');
+    const known = out.get(id);
+    if (known) known.count += run.count;
+    else out.set(id, { ...run });
+  };
+  const refs = new Map(
+    allNodes(config).map((n) => [
+      n.index,
+      new Map(namedNics(config, n.index).map((x) => [x.name, `${x.group}.${x.position}`])),
+    ]),
+  );
+  for (const row of switchPortPlan(config, plan).switches.flatMap((s) => s.rows)) {
+    const ref = refs.get(row.node)?.get(row.port) ?? '';
+    add({
+      ...{ use: 'server', count: 1, speed: row.speed },
+      cable: portCable(config, ref, row.speed, row.node),
+    });
+  }
+  if (plan.mesh) {
+    const nic = plan.nics.find((x) => x.name === plan.mesh!.ports[0]);
+    if (nic)
+      add({
+        ...{ use: 'mesh', count: plan.mesh.cabling.length, speed: nic.speed },
+        cable: portCable(config, nic.ref, nic.speed),
+      });
+  }
+  const choice = (key: string) => config.order?.cables?.[key];
+  if (switchesActAsOne(config) && plan.links.some((l) => !l.purposes.includes('unused'))) {
+    const speed = choice('peer')?.speed ?? fastestToSwitch(plan);
+    add({ use: 'peer', key: 'peer', count: 2, speed, cable: cableOf(config, speed, choice('peer')) }); // prettier-ignore
+  }
+  // BMCs and management ports are RJ45.
+  const oob = oobCables(oobPlan(config));
+  if (oob > 0)
+    add({ use: 'oob', key: 'oob', count: oob, speed: '1G', cable: { ...cableOf(config, '1G', choice('oob')), kind: 'copper' } }); // prettier-ignore
+  for (const run of deviceCables(config, plan)) add(run);
+  return [...out.values()];
+}
+
+/** Fibre Channel: the cables from the servers and the arrays to the switches of each SAN. */
+export function fibreChannel(config: ProjectConfig): {
+  id: string;
+  main: boolean;
+  switches: number;
+  cables: number;
+  cable: Cable;
+}[] {
+  const n = allNodes(config).length;
+  return planStorages(config)
+    .filter((p) => onHba(p) && p.blockProtocol !== 'sas')
+    .map((p) => {
+      const arrays = p.main && isMetro(config.storage) ? 2 : 1;
+      const choice = config.order?.cables?.[`fc-${p.id}`];
+      const rooms = isTwoSites(config);
+      return {
+        ...{ id: p.id, main: p.main, switches: p.paths > 1 ? 2 : 1 },
+        cables: n * p.paths + arrays * p.paths,
+        cable: {
+          kind: choice?.kind === 'singlemode' ? 'singlemode' : 'multimode',
+          lengthM: choice?.lengthM ?? (rooms ? 0 : 5),
+        },
+      };
+    });
+}
+
+/** The plugs of a server's ports, one entry per port. */
+export const serverPorts = (config: ProjectConfig, node: number) =>
+  configForNode(config, node).network.nicGroups.flatMap((g, group) =>
+    Array.from({ length: g.count }, (_, position) => {
+      const { kind } = portCable(config, `${group}.${position}`, g.speed, node);
+      return { speed: g.speed, rdma: !!g.rdma, plug: connector(kind, g.speed) };
+    }),
+  );

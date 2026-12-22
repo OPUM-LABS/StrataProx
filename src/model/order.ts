@@ -1,0 +1,104 @@
+import type { CableChoice, OrderConfig, OrderDelivery, OwnPart, ProjectConfig } from './schema.ts';
+
+/**
+ * What the user says about the order list: models, what is already there, own lines, and the
+ * cables. Empty answers leave nothing behind. Pure.
+ */
+
+const filled = <T extends object>(record: T): T | undefined =>
+  Object.keys(record).length > 0 ? record : undefined;
+
+export function withOrder(c: ProjectConfig, patch: OrderConfig): ProjectConfig {
+  const order = Object.fromEntries(
+    Object.entries({ ...c.order, ...patch }).filter(
+      ([, v]) => v !== undefined && Object.keys(v).length > 0,
+    ),
+  ) as OrderConfig;
+  const next = { ...c, order };
+  if (Object.keys(order).length === 0) delete (next as Partial<ProjectConfig>).order;
+  return next;
+}
+
+export function withModel(c: ProjectConfig, line: string, model: string): ProjectConfig {
+  const models = { ...c.order?.models };
+  if (model.trim()) models[line] = model.trim();
+  else delete models[line];
+  // Without a model there is nothing it has to be exactly.
+  return withExact(withOrder(c, { models }), line, !!model.trim() && !!c.order?.exact?.[line]);
+}
+
+/** No equivalent will do for this line. */
+export function withExact(c: ProjectConfig, line: string, yes: boolean): ProjectConfig {
+  const exact = { ...c.order?.exact };
+  if (yes) exact[line] = true;
+  else delete exact[line];
+  return withOrder(c, { exact });
+}
+
+export const withDelivery = (c: ProjectConfig, patch: OrderDelivery): ProjectConfig =>
+  withOrder(c, {
+    delivery: Object.fromEntries(
+      Object.entries({ ...c.order?.delivery, ...patch }).filter(([, v]) => v),
+    ),
+  });
+
+/** `usual`: what counts without a word of the user. */
+export function withThere(
+  c: ProjectConfig,
+  line: string,
+  there: boolean,
+  usual: boolean,
+): ProjectConfig {
+  const all = { ...c.order?.there };
+  if (there === usual) delete all[line];
+  else all[line] = there;
+  return withOrder(c, { there: all });
+}
+
+export function withOwnPart(c: ProjectConfig, part: Omit<OwnPart, 'id'>, id?: string) {
+  const own = c.order?.own ?? [];
+  if (id) return withOrder(c, { own: own.map((p) => (p.id === id ? { ...part, id } : p)) });
+  const last = Math.max(0, ...own.map((p) => Number(p.id.slice(4))));
+  return withOrder(c, { own: [...own, { ...part, id: `own.${last + 1}` }] });
+}
+
+/** With all that was said about it: a later line may get the same ID. */
+export function withoutOwnPart(c: ProjectConfig, id: string): ProjectConfig {
+  const there = { ...c.order?.there };
+  delete there[id];
+  const own = (c.order?.own ?? []).filter((p) => p.id !== id);
+  return withExact(withOrder(c, { own, there }), id, false);
+}
+
+type DeviceCable = NonNullable<OrderConfig['cables']>[string];
+
+/** The cable of a device beside the servers. */
+export const withDeviceCable = (c: ProjectConfig, key: string, patch: DeviceCable): ProjectConfig =>
+  withOrder(c, { cables: { ...c.order?.cables, [key]: { ...c.order?.cables?.[key], ...patch } } });
+
+/** The same cable for these ports of every server. */
+export function withPortCables(
+  c: ProjectConfig,
+  refs: readonly string[],
+  patch: CableChoice,
+): ProjectConfig {
+  const cables = { ...c.network.cables };
+  for (const ref of refs) cables[ref] = { ...cables[ref], ...patch };
+  return { ...c, network: { ...c.network, cables } };
+}
+
+/** Ports are named by the row they are in: without row `index`, the later ones move up. */
+export function cablesWithoutRow(
+  cables: ProjectConfig['network']['cables'],
+  index: number,
+): ProjectConfig['network']['cables'] {
+  return filled(
+    Object.fromEntries(
+      Object.entries(cables ?? {}).flatMap(([ref, cable]) => {
+        const [group, position] = ref.split('.').map(Number) as [number, number];
+        if (group === index) return [];
+        return [[`${group > index ? group - 1 : group}.${position}`, cable]];
+      }),
+    ),
+  );
+}

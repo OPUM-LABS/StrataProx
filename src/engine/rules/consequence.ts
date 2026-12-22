@@ -54,7 +54,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['storage.local-zfs-boot', 'storage.sites-sas', 'storage.extra-id', 'storage.extra-ceph'],
     ...['storage.roce-rdma', 'storage.shared-lvm', 'ceph.hardware', 'windows.kms-count'],
     ...['security.acme-domain', 'migration.vsan', 'operations.gpu-iommu', 'backup.veeam'],
-    ...['operations.nested-virt', 'live.versions'],
+    ...['operations.nested-virt', 'live.versions', 'rooms.rack-full'],
   ],
   /** Everything works, but slowly. */
   slow: [

@@ -131,6 +131,12 @@ export const backup: Translation<typeof en> = {
     detail:
       'Der Import von Proxmox VE kann vSAN nicht lesen. Die Disks müssen zuerst auf einen anderen Datastore (NFS oder lokales VMFS), und das braucht Platz und Zeit. Akzeptiere das, sobald dieser Platz vorhanden ist.',
   },
+  'rooms.rack-full': {
+    title: 'Nicht alles passt in die Racks',
+    detail:
+      'Für diese Geräte ist in den Racks ihres Raums kein Platz frei, der hoch genug ist. Füge ein Rack hinzu, wähle ein höheres, oder rücke die anderen zusammen.',
+    units: (n) => `${n} ${n === 1 ? 'Höheneinheit' : 'Höheneinheiten'}`,
+  },
   'power.no-ups': {
     label: 'Eine USV ist geplant',
     title: 'Keine USV geplant',

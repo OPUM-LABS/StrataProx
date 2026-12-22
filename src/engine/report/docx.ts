@@ -1,5 +1,6 @@
+import { XML, escapeXml as escape } from '../../lib/xml.ts';
 import { createZip } from '../../lib/zip.ts';
-import { richText, type Block, type Report, type Rich } from './model.ts';
+import { richText, type Block, type Chapter, type Report, type Rich } from './model.ts';
 
 /**
  * A document as a Word file (Office Open XML, ECMA-376): WordprocessingML parts in a ZIP,
@@ -24,16 +25,6 @@ const MAX_PICTURE = { w: TEXT_WIDTH * EMU, h: 11900 * EMU };
 const NS =
   'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-
-/** Text for XML; characters XML 1.0 does not allow (typed or pasted in) are dropped. */
-const escape = (s: string) =>
-  s
-    .replace(/[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu, '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 
 const run = (text: string, props = '') =>
   text
@@ -47,8 +38,19 @@ const run = (text: string, props = '') =>
 const para = (runs: string, style?: string, props = '') =>
   `<w:p>${style || props ? `<w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${props}</w:pPr>` : ''}${runs}</w:p>`;
 
+/** What Word needs to know: a document of the Documentation page, or one that only looks like it. */
+export interface WordDocument extends Omit<
+  Report,
+  'level' | 'chapters' | 'diagram' | 'diagramFile'
+> {
+  level?: Report['level'];
+  /** Before the first chapter. */
+  lead?: Block[];
+  chapters: Omit<Chapter, 'id'>[];
+}
+
 export function reportDocx(
-  report: Report,
+  report: WordDocument,
   { picture, now = new Date() }: { picture?: DocxPicture; now?: Date } = {},
 ): Uint8Array {
   const links: string[] = [];
@@ -84,7 +86,9 @@ export function reportDocx(
 
   const table = (b: Extract<Block, { kind: 'table' }>): string => {
     const all = [...(b.head ? [b.head] : []), ...b.rows.map((r) => r.map(richText))];
-    const widths = columnWidths(b.even ? [all[0]!.map(() => '')] : all);
+    const widths = b.widths
+      ? share(b.widths)
+      : columnWidths(b.even ? [all[0]!.map(() => '')] : all);
     const style = b.small ? 'TableSmall' : 'TableText';
     const row = (cells: string[], head: boolean) =>
       `<w:tr><w:trPr><w:cantSplit/>${head ? '<w:tblHeader/>' : ''}</w:trPr>${cells
@@ -175,13 +179,14 @@ export function reportDocx(
   const f = report.footer;
   const body =
     para(run(report.title), 'Title') +
-    para(run(report.subtitle), 'Subtitle') +
+    (report.subtitle ? para(run(report.subtitle), 'Subtitle') : '') +
     report.facts.map(([k, v]) => para(run(`${k}: `) + run(v, '<w:b/>'), 'Facts')).join('') +
     report.intro
       .map((p, i) => para(run(p), undefined, i ? '' : '<w:spacing w:before="240"/>'))
       .join('') +
-    // The overview and the emergency sheet are short: they need no table of contents.
-    (report.level === 'overview' || report.level === 'emergency' ? '' : toc(contents)) +
+    (report.lead ?? []).map(block).join('') +
+    // The overview, the emergency sheet and an order are short: they need no table of contents.
+    (report.level === 'design' || report.level === 'full' ? toc(contents) : '') +
     chapters +
     para(run(`${f.madeBy} ${f.author} ${f.org}. ${f.disclaimer}`), 'Disclaimer') +
     `<w:sectPr><w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="${PAGE.w}" w:h="${PAGE.h}"/><w:pgMar w:top="${PAGE.margin}" w:right="${PAGE.margin}" w:bottom="${PAGE.margin}" w:left="${PAGE.margin}" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>`;
@@ -214,7 +219,7 @@ export function reportDocx(
       },
       {
         path: 'docProps/core.xml',
-        data: `${XML}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${escape(`${report.title}: ${report.subtitle}`)}</dc:title><dc:creator>${escape(report.company)}</dc:creator><dc:language>${report.locale}</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${stamp}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${stamp}</dcterms:modified></cp:coreProperties>`,
+        data: `${XML}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${escape(report.subtitle ? `${report.title}: ${report.subtitle}` : report.title)}</dc:title><dc:creator>${escape(report.company)}</dc:creator><dc:language>${report.locale}</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${stamp}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${stamp}</dcterms:modified></cp:coreProperties>`,
       },
       {
         path: 'word/document.xml',
@@ -245,6 +250,11 @@ function columnWidths(rows: string[][]): number[] {
   const need = Array.from({ length: count }, (_, c) =>
     Math.min(60, Math.max(6, ...rows.map((r) => (r[c] ?? '').length)) + 2),
   );
+  return share(need);
+}
+
+/** The width of the text, shared out in these proportions. */
+function share(need: number[]): number[] {
   const sum = need.reduce((a, b) => a + b, 0);
   const widths = need.map((n) => Math.floor((n / sum) * TEXT_WIDTH));
   widths[widths.length - 1]! += TEXT_WIDTH - widths.reduce((a, b) => a + b, 0);

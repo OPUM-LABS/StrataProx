@@ -17,7 +17,7 @@ const parseServer = decimalParser(0, 20_000, { unit: 'W', emptyAs: 0 });
 const parseOther = decimalParser(0, 100_000, { unit: 'W', emptyAs: 0 });
 const formatWatts = (n: number) => (n === 0 ? '' : String(n));
 
-/** UPS: how many, how big, and how the servers hear from it (v1.20). */
+/** What everything draws, and the UPS: how many, how big, and how the servers hear from it. */
 export function PowerSection() {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updatePower);
@@ -30,10 +30,40 @@ export function PowerSection() {
 
   return (
     <FormSection id="power" title={g.titles.power} question={g.questions.power}>
+      <SubPanel title={p.draw}>
+        <PanelRow cols={2} note={isTwoSites(config) ? p.wattsPerRoom : ''}>
+          <Field label={p.serverWatts} hint={p.serverWattsHint} field="power.serverWatts">
+            {(id, hint) => (
+              <ValidatedInput
+                id={id}
+                describedBy={hint}
+                value={power.serverWatts}
+                parse={parseServer}
+                format={formatWatts}
+                onCommit={(w) => update({ serverWatts: Math.round(w) })}
+                mono
+              />
+            )}
+          </Field>
+          <Field label={p.otherWatts} hint={p.otherWattsHint} field="power.otherWatts">
+            {(id, hint) => (
+              <ValidatedInput
+                id={id}
+                describedBy={hint}
+                value={power.otherWatts}
+                parse={parseOther}
+                format={formatWatts}
+                onCommit={(w) => update({ otherWatts: Math.round(w) })}
+                mono
+              />
+            )}
+          </Field>
+        </PanelRow>
+        <Measured />
+      </SubPanel>
       <Segmented
         field="power.ups"
         label={p.ups}
-        hideLabel
         variant="cards"
         columns={3}
         value={power.ups}
@@ -43,7 +73,7 @@ export function PowerSection() {
       {plan && (
         <SubPanel title={p.ups}>
           <PanelRow
-            cols={3}
+            cols={2}
             note={[
               va > 0 ? p.size(plan.count, t.common.num(String(va))) : p.sizeOpen,
               isTwoSites(config) ? p.perRoom : '',
@@ -51,32 +81,6 @@ export function PowerSection() {
               .filter(Boolean)
               .join(' ')}
           >
-            <Field label={p.serverWatts} hint={p.serverWattsHint} field="power.serverWatts">
-              {(id, hint) => (
-                <ValidatedInput
-                  id={id}
-                  describedBy={hint}
-                  value={power.serverWatts}
-                  parse={parseServer}
-                  format={formatWatts}
-                  onCommit={(w) => update({ serverWatts: Math.round(w) })}
-                  mono
-                />
-              )}
-            </Field>
-            <Field label={p.otherWatts} hint={p.otherWattsHint} field="power.otherWatts">
-              {(id, hint) => (
-                <ValidatedInput
-                  id={id}
-                  describedBy={hint}
-                  value={power.otherWatts}
-                  parse={parseOther}
-                  format={formatWatts}
-                  onCommit={(w) => update({ otherWatts: Math.round(w) })}
-                  mono
-                />
-              )}
-            </Field>
             <Field label={p.runtime} hint={p.runtimeHint} field="power.runtimeMin">
               {(id, hint) => (
                 <NumberStepper
@@ -90,7 +94,6 @@ export function PowerSection() {
               )}
             </Field>
           </PanelRow>
-          <Measured />
           <PanelRow cols={1} note={p.connectionHint}>
             <Segmented
               field="power.connection"

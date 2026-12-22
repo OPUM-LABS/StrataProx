@@ -1,5 +1,6 @@
 import { backupJobs } from './backupJobs.ts';
 import { bom } from './bom.ts';
+import { racks } from './racks.ts';
 import { change } from './change.ts';
 import { firewall } from './firewall.ts';
 import { checklist } from './checklist.ts';
@@ -24,6 +25,7 @@ import { topology } from './topology.ts';
 export const engine = {
   backupJobs,
   bom,
+  racks,
   change,
   firewall,
   checklist,

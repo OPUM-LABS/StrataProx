@@ -1,0 +1,55 @@
+import { FileSpreadsheet, FileType } from 'lucide-react';
+import type { ReactNode } from 'react';
+import type { BomLine } from '../../engine/billOfMaterials.ts';
+import { fileSlug } from '../../engine/markdownExport.ts';
+import { orderDocument, orderDocx, orderXlsx } from '../../engine/orderDocument.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
+import type { Locale } from '../../i18n/types.ts';
+import { downloadBytes } from '../../lib/download.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { Button } from '../ui/Button.tsx';
+
+const OFFICE = 'application/vnd.openxmlformats-officedocument';
+
+/** The order for the sales department, as Excel and as Word. */
+export function OrderDownloads({
+  lines,
+  disabled = false,
+  children,
+}: {
+  /** Worded for them, in the language of the documents. */
+  lines: (locale: Locale) => BomLine[];
+  disabled?: boolean;
+  children?: ReactNode;
+}) {
+  const config = useProject((s) => s.config);
+  const ui = useLocale();
+  const o = useT().output.order;
+  const locale = config.report.language ?? ui;
+  const document = () => orderDocument(config, lines(locale), locale);
+  const name = (ext: string) => `${fileSlug(config.meta.name)}-${o.fileName}.${ext}`;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        variant="primary"
+        icon={<FileSpreadsheet className="h-4 w-4" aria-hidden />}
+        disabled={disabled}
+        onClick={() =>
+          downloadBytes(name('xlsx'), orderXlsx(document()), `${OFFICE}.spreadsheetml.sheet`)
+        }
+      >
+        {o.excel}
+      </Button>
+      <Button
+        icon={<FileType className="h-4 w-4" aria-hidden />}
+        disabled={disabled}
+        onClick={() =>
+          downloadBytes(name('docx'), orderDocx(document()), `${OFFICE}.wordprocessingml.document`)
+        }
+      >
+        {o.word}
+      </Button>
+      {children}
+    </div>
+  );
+}

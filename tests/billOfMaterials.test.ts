@@ -3,6 +3,8 @@ import { billOfMaterials, bomCsv, type BomLine } from '../src/engine/billOfMater
 import { exportFiles } from '../src/engine/exportBundle.ts';
 import { exportMarkdown } from '../src/engine/markdownExport.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { cableRuns } from '../src/engine/cables.ts';
+import { oobCables, oobPlan } from '../src/engine/oobPlan.ts';
 import { switchPortPlan } from '../src/engine/switchPortPlan.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
@@ -23,17 +25,24 @@ describe('bill of materials', () => {
     expect(bom(c).find((l) => l.id === 'pbs')!.reason).toBe('dedicated host with its own disks');
   });
 
-  it('orders one switch cable per row of the port plan, for every sample', () => {
+  it('orders one cable for every port that is cabled, for every sample', () => {
     for (const s of SAMPLES) {
       const c = s.build().config;
       const plan = planNetwork(c);
       const lines = billOfMaterials(c, plan);
       const rows = switchPortPlan(c, plan).switches.flatMap((sw) => sw.rows);
+      const runs = cableRuns(c, plan);
+      const of = (use: string) =>
+        runs.filter((x) => x.use === use).reduce((n, x) => n + x.count, 0);
+      expect(of('server'), s.id).toBe(rows.length);
+      expect(of('mesh'), s.id).toBe(plan.mesh?.cabling.length ?? 0);
+      expect(of('oob'), s.id).toBe(oobCables(oobPlan(c)));
+      // The list has all of them, each kind and length once.
       const cables = lines.filter((l) => l.id.startsWith('cable-'));
       expect(
         cables.reduce((n, l) => n + l.count, 0),
         s.id,
-      ).toBe(rows.length);
+      ).toBe(runs.reduce((n, x) => n + x.count, 0));
       for (const l of lines) expect(l.count, `${s.id} ${l.id}`).toBeGreaterThan(0);
       expect(new Set(lines.map((l) => l.id)).size).toBe(lines.length);
     }
@@ -47,13 +56,17 @@ describe('bill of materials', () => {
     expect(count(lines, 'boot')).toBe(6);
     expect(count(lines, 'osd-nvme-3.84')).toBe(12);
     expect(count(lines, 'switches')).toBe(2);
-    expect(count(lines, 'peer-link')).toBe(2);
-    expect(count(lines, 'cable-25G')).toBe(12);
+    expect(count(lines, 'cpu-32')).toBe(3);
+    expect(count(lines, 'ram-384')).toBe(3);
+    // Twelve to the switches, two between them.
+    expect(count(lines, 'cable-dac-25G-3')).toBe(14);
     expect(count(lines, 'qdevice')).toBe(0);
   });
 
   it('lists the mesh cables, the witness and the other machines where the plan has them', () => {
-    expect(count(bom(sample('mesh-3-node')), 'mesh')).toBe(3);
+    const mesh = bom(sample('mesh-3-node')).find((l) => l.id === 'cable-dac-25G-3')!;
+    expect(mesh.reason).toContain('full mesh');
+    expect(mesh.count).toBe(3);
     const homelab = bom(sample('homelab-2-node'));
     expect(count(homelab, 'qdevice')).toBe(1);
     expect(count(homelab, 'osd-ssd-1.92')).toBe(0);
@@ -69,14 +82,14 @@ describe('bill of materials', () => {
     const lines = bom(c);
     expect(count(lines, 'boot')).toBe(3);
     expect(count(lines, 'switches')).toBe(1);
-    expect(count(lines, 'peer-link')).toBe(0);
+    expect(lines.some((l) => l.reason.includes('between the two switches'))).toBe(false);
   });
 
   it('exports as CSV, in the Markdown overview and in the ZIP', () => {
     const c = sample('ceph-3-node');
     const csv = bomCsv(billOfMaterials(c, planNetwork(c), 'de'), 'de').split('\r\n');
-    expect(csv[0]).toBe('Gruppe,Anzahl,Position,Grund');
-    expect(csv).toContain('Server,3,Proxmox-VE-Server,Cluster mit 3 Knoten');
+    expect(csv[0]).toBe('Gruppe,Anzahl,pro Server,Position,Modell,Grund');
+    expect(csv).toContain('Server,3,,Proxmox-VE-Server,,Cluster mit 3 Knoten');
     const project = SAMPLES.find((s) => s.id === 'ceph-3-node')!.build();
     expect(exportMarkdown(project)).toContain(
       '| 12× | NVMe SSD, 3.84 TB (Ceph OSD) | 4 per server |',

@@ -27,7 +27,7 @@ import {
 import { addressList, networkName } from '../addressPlan.ts';
 import { backupJobsOf, jobGuests, jobKeep } from '../backupJobs.ts';
 import { retentionSpan } from '../backupSize.ts';
-import { BOM_GROUPS, billOfMaterials } from '../billOfMaterials.ts';
+import { BOM_GROUPS, billOfMaterials, lineText } from '../billOfMaterials.ts';
 import { readGuests, serversRun } from '../guestLoad.ts';
 import { guestStatus } from '../guestStatus.ts';
 import { guestNetworks } from '../guestGuide.ts';
@@ -54,6 +54,7 @@ import {
 import { addressRange } from '../networkRenderer.ts';
 import { byServer, groupTitle, nicsByServer, portGroups } from '../perServer.ts';
 import { qdeviceGuide } from '../qdeviceGuide.ts';
+import { rackPlan, rackRoom, rackRows, usedUnits } from '../rackPlan.ts';
 import { evaluate } from '../rulesEngine.ts';
 import { windowsLicensing } from '../../model/windowsLicensing.ts';
 import { fromVmware, leastHours, migrates, SOURCE_NAME } from '../migration.ts';
@@ -288,6 +289,7 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
   review,
   risks,
   parts,
+  racks,
   costs,
   qdevice,
   setup,
@@ -931,17 +933,45 @@ function risks({ evaluation, locale, level }: Context): Block[] {
   ];
 }
 
+/** What stands where, from the top of each rack down. */
+function racks({ config, locale }: Context): Block[] {
+  const plan = rackPlan(config, locale);
+  if (!plan) return [];
+  const M = MESSAGES[locale];
+  const t = M.engine.racks;
+  const rooms = new Set(plan.racks.map((r) => r.room)).size;
+  return [
+    ...plan.racks.flatMap((r) => [
+      heading(2, rooms > 1 ? `${rackRoom(config, r.room, locale)}: ${r.name}` : r.name),
+      text(t.usage(usedUnits(r), r.units)),
+      table(
+        t.columns,
+        rackRows(r).map(({ from, to, device }) => [
+          from === to ? String(from) : `${to}–${from}`,
+          device?.name ?? t.free,
+          device ? String(device.feeds || '–') : '',
+        ]),
+      ),
+    ]),
+    ...(plan.homeless.length > 0
+      ? [note(t.homeless(plan.homeless.map((d) => d.name).join(', ')))]
+      : []),
+  ];
+}
+
 function parts({ config, plan, locale, level, running }: Context): Block[] {
   const M = MESSAGES[locale];
   const t = M.engine.bom;
   const reasons = level !== 'overview';
   const lines: { group: string; count: number; item: string; reason: string }[] = [];
-  for (const l of billOfMaterials(config, plan, locale, false)) {
-    const item = M.common.num(l.item);
+  for (const l of billOfMaterials(config, plan, locale, { prices: false })) {
+    const have = l.there && !running;
+    const item = M.common.num(have && !reasons ? t.isThere(lineText(l)) : lineText(l));
+    const reason = have ? t.isThere(l.reason) : l.reason;
     // Without the reasons, the same cable for two purposes is one line.
     const same = reasons ? undefined : lines.find((x) => x.group === l.group && x.item === item);
     if (same) same.count += l.count;
-    else lines.push({ group: l.group, count: l.count, item, reason: l.reason });
+    else lines.push({ group: l.group, count: l.count, item, reason });
   }
   const intro = running ? [text(M.engine.report.running.parts)] : [];
   const groups = BOM_GROUPS.flatMap((g) => {

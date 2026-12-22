@@ -1,7 +1,7 @@
 import { hostName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import { billOfMaterials } from './billOfMaterials.ts';
+import { billOfMaterials, lineText } from './billOfMaterials.ts';
 import { APP_AUTHOR, APP_NAME, APP_ORG, APP_ORG_URL } from '../lib/appInfo.ts';
 import { NIC_SPEED_LABEL, isHomelab } from '../model/derive.ts';
 import { MESH_MODE_LABEL } from '../model/labels.ts';
@@ -126,7 +126,11 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
   p(
     table(
       [bt.colCount, bt.colItem, bt.colReason],
-      billOfMaterials(config, plan, locale).map((l) => [`${l.count}×`, l.item, l.reason]),
+      billOfMaterials(config, plan, locale).map((l) => [
+        `${l.count}×`,
+        lineText(l),
+        l.there && !config.meta.running ? bt.isThere(l.reason) : l.reason,
+      ]),
     ),
   );
 

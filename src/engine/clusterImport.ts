@@ -516,6 +516,8 @@ class Importer {
     }
 
     const boot = this.ref.facts.bootDisk;
+    // Which disk it is, the files do not say for sure.
+    config.storage.bootDiskGb = 0;
     if (boot)
       this.add('found', 'storage', t.boot(MESSAGES[this.locale].engine.inventory.bootDisks[boot]), {
         step: 'storage',

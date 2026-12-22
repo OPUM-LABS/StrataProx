@@ -1,3 +1,5 @@
+import { rackPlan } from '../../engine/rackPlan.ts';
+import { isTwoSites } from '../../model/derive.ts';
 import { corosyncAlone } from '../../engine/portPlan.ts';
 import { overfullSwitches, switchPortPlan } from '../../engine/switchPortPlan.ts';
 import { oobPlan } from '../../engine/oobPlan.ts';
@@ -230,6 +232,13 @@ export function railSummaries(
       backup.solution === 'none'
         ? r.noBackup
         : join([t.common.labels.backupSolution[backup.solution], backup.offsiteCopy && r.offsite]),
+    rooms: join([
+      isTwoSites(config) ? r.twoRooms : r.oneRoom,
+      config.racks !== undefined &&
+        config.racks.use !== 'none' &&
+        r.racks(rackPlan(config)!.racks.length),
+      config.power.ups !== 'none' ? 'UPS' : r.noUps,
+    ]),
     operations: join([
       t.wizard.backup.channels[config.notifications.channel].label,
       r.admins(config.security.admins.length),

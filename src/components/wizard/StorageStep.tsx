@@ -31,7 +31,9 @@ const FAMILY_SWITCH: Record<SanProtocol, Record<'scsi' | 'nvme', SanProtocol>> =
   'nvme-roce': { scsi: 'iscsi', nvme: 'nvme-roce' },
   'nvme-fc': { scsi: 'fc', nvme: 'nvme-fc' },
 };
+import { integerParser } from '../../lib/parsers.ts';
 import { Field } from '../ui/Field.tsx';
+import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { OutcomeTags, Outcomes } from '../ui/Outcomes.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
@@ -48,6 +50,8 @@ import { SsdSection } from './SsdSection.tsx';
 import { SsdWearSection } from './SsdWearSection.tsx';
 import { ExtraStorageSection } from './ExtraStorageSection.tsx';
 import { hasCeph } from '../../model/extraStorage.ts';
+
+const parseBootGb = integerParser(0, 100_000, { emptyAs: 0 });
 
 export function StorageStep() {
   const config = useProject((s) => s.config);
@@ -67,6 +71,8 @@ export function StorageStep() {
   const nvme = isNvme(storage.sharedBlockProtocol);
   const mirror = storage.sanMirror;
   const metro = isMetro(storage);
+  /** The VMs are on the boot disks, whose size is then asked with their storage. */
+  const onSystem = storage.primary === 'zfs-replication' && storage.zfs.place === 'system';
   const hba = usesHba(storage.sharedBlockProtocol) ? storage.sharedBlockProtocol : null;
   /** A new protocol; on HBAs, a port speed it offers (the default when the old one does not fit). */
   const setProtocol = (sharedBlockProtocol: SanProtocol) =>
@@ -314,6 +320,24 @@ export function StorageStep() {
             },
           ]}
         />
+        {onSystem ? (
+          <p className="text-sm text-slate-600 dark:text-slate-400">{s.bootSizeSystem}</p>
+        ) : (
+          <Field field="storage.bootDiskGb" label={s.bootSize} hint={s.bootSizeHint}>
+            {(id, hint) => (
+              <ValidatedInput
+                id={id}
+                describedBy={hint}
+                value={storage.bootDiskGb}
+                parse={parseBootGb}
+                format={(gb) => (gb === 0 ? '' : String(gb))}
+                onCommit={(bootDiskGb) => update({ bootDiskGb })}
+                className="max-w-40"
+                mono
+              />
+            )}
+          </Field>
+        )}
         <Outcomes items={outcomes.boot} />
       </FormSection>
 

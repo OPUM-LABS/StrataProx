@@ -14,7 +14,7 @@ export interface HealthParts {
 }
 
 const AREAS: readonly WizardStep[] = [
-  ...(['servers', 'cluster', 'storage', 'network', 'backup', 'operations'] as const),
+  ...(['servers', 'cluster', 'storage', 'network', 'backup', 'rooms', 'operations'] as const),
 ];
 
 /** `findings` come in the order of their importance. */

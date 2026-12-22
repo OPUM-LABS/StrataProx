@@ -13,12 +13,21 @@ export const WIZARD_STEPS = [
   'storage',
   'network',
   'backup',
+  'rooms',
   'operations',
 ] as const;
 export type WizardStep = (typeof WIZARD_STEPS)[number];
 
-/** Deployment plan stages in order, then the export page. */
-export const OUTPUT_TABS = ['overview', 'prepare', 'node', 'cluster', 'verify', 'export'] as const;
+/** What to order, the deployment plan's stages in order, then the export page. */
+export const OUTPUT_TABS = [
+  'overview',
+  'order',
+  'prepare',
+  'node',
+  'cluster',
+  'verify',
+  'export',
+] as const;
 export type OutputTab = (typeof OUTPUT_TABS)[number];
 
 /** Tabs of the pre-1.2 deployment plan, so old links and bookmarks still land somewhere useful. */

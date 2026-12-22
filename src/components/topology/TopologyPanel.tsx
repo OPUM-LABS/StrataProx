@@ -19,8 +19,8 @@ export function TopologyPanel({ step }: { step: WizardStep }) {
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
-  // Operations are about all of it.
-  const focus = step === 'operations' ? null : step;
+  // Where things stand and who looks after them is about all of it.
+  const focus = step === 'rooms' || step === 'operations' ? null : step;
   const toggle = () => {
     localStorage.setItem(KEY, String(!open));
     setOpen(!open);
