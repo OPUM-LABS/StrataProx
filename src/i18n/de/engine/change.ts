@@ -714,6 +714,14 @@ export const change: Translation<typeof en> = {
     detail: (host) =>
       `Die Management-Adresse von ${host} ändert sich: die SSH-Sitzung endet beim Neuladen, also an der Konsole weitermachen oder mit der neuen Adresse verbinden. Jeder Server braucht die neue /etc/hosts.`,
   },
+  migrationNetwork: {
+    title: 'Dem Cluster sagen, über welches Netz Gäste umziehen',
+    newOne:
+      'Erst wenn jeder Server seine Adresse im neuen Netz hat. Bis dahin nennen Migration und ZFS-Replikation noch das alte und können fehlschlagen; verschieb solange keinen Gast.',
+    management:
+      'Bevor der erste Server seine Adresse im alten Netz verliert. Ohne diesen Eintrag nutzen Migration und ZFS-Replikation das Management-Netz.',
+    check: '# keine Zeile „migration:“ = das Management-Netz',
+  },
   corosync: {
     haOffTitle: 'HA pausieren, während sich Corosync ändert',
     haOffDetail:

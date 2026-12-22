@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  planNetwork,
-  portLayoutFromPlan,
-  portLayoutProblems,
-} from '../src/engine/networkGenerator.ts';
+import { planNetwork, portLayoutProblems } from '../src/engine/networkGenerator.ts';
+import { explicitLayout } from '../src/engine/portPlan.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import type { PortLink, ProjectConfig } from '../src/model/schema.ts';
@@ -21,13 +18,15 @@ describe('manual port layout', () => {
     '%s: taking over the automatic layout changes nothing',
     (_, config) => {
       const auto = planNetwork(config);
-      const manual = planNetwork(withLayout(config, portLayoutFromPlan(auto)));
-      expect(manual.links).toEqual(auto.links);
+      const manual = planNetwork(withLayout(config, explicitLayout(config, auto)));
+      // What a link is there for is said in more detail.
+      const links = (p: typeof auto) => p.links.map((l) => ({ ...l, purposes: [] }));
+      expect(links(manual)).toEqual(links(auto));
       expect(manual.bridges).toEqual(auto.bridges);
       expect(manual.assignments).toEqual(auto.assignments);
       expect(manual.mesh).toEqual(auto.mesh);
       expect(manual.notes.filter((n) => !auto.notes.includes(n))).toHaveLength(1);
-      expect(portLayoutProblems(withLayout(config, portLayoutFromPlan(auto)))).toEqual([]);
+      expect(portLayoutProblems(withLayout(config, explicitLayout(config, auto)))).toEqual([]);
     },
   );
 
@@ -89,7 +88,7 @@ describe('manual port layout', () => {
   it('checks the number of full-mesh ports', () => {
     const config0 = SAMPLES.map((s) => s.build().config).find((c) => planNetwork(c).mesh)!;
     const auto = planNetwork(config0);
-    const layout = portLayoutFromPlan(auto).map((l) =>
+    const layout = explicitLayout(config0, auto).map((l) =>
       l.mesh ? { ...l, ports: l.ports.slice(1) } : l,
     );
     const config = withLayout(config0, layout);

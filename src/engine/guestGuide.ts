@@ -13,7 +13,7 @@ import type { ProjectConfig } from '../model/schema.ts';
 import type { Mapping, ServerFacts } from '../model/serverFacts.ts';
 import { chosenCommands, devicesRead, mappingsOf } from './deviceChoice.ts';
 import { chosenImage, driversOf } from './guestImages.ts';
-import type { NetworkPlan } from './networkGenerator.ts';
+import { guestNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 
 /**
@@ -103,7 +103,7 @@ export function guestNetworks(config: ProjectConfig, plan: NetworkPlan): GuestNe
       gateway: v.gateway,
     }));
   const bridge = plan.links.find((l) => l.purposes.includes('frontend'))?.bridge ?? 'vmbr0';
-  const vm = config.network.addressing.vlans.vm;
+  const vm = guestNetwork(config);
   return [
     {
       id: bridge,

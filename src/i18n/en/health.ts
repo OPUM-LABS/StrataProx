@@ -88,6 +88,9 @@ export const health = {
       subscription: 'Take Proxmox subscriptions (Community)',
       adActivation: 'Activate through Active Directory',
       adminNetwork: 'Allow only the management network',
+      freeVlans: 'Give each network a VLAN of its own',
+      autoPorts: 'Let StrataProx arrange the ports',
+      shareNetworks: 'Use one network for both',
     } satisfies Record<Exclude<FixId, CountedFix>, string>,
     counted: {
       storagePorts: (from: number, to: number) =>
@@ -104,6 +107,7 @@ export const health = {
       storagePorts: 'The switches need free ports of this speed too.',
       lacp: 'Two switches need MLAG or stacking for it.',
       vlans: 'Every managed switch can do this.',
+      freeVlans: 'The switches need these VLANs too.',
       moreRam: 'The parts list has no RAM; order it with the servers.',
       mail: 'Enter the recipient afterwards in the Administration step.',
       sshKeys: 'Every admin needs a key first.',

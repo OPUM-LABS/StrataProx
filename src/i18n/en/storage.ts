@@ -219,21 +219,20 @@ export const storage = {
     bootHwRaidDesc:
       'Mirrored boot device from the vendor (e.g. Dell BOSS, HPE NS204i). Install ext4/xfs on it — no ZFS on hardware RAID — and monitor the controller.',
     recommended: 'Recommended',
-    networkTitle: 'Storage network',
-    dedicatedLabel: 'Dedicated storage network available',
-    dedicatedDesc:
-      'Separate NICs (and ideally switches) only for storage replication/Ceph/iSCSI/NFS traffic.',
+    networkTitle: 'Storage traffic',
+    dedicatedLabel: 'Storage traffic gets ports of its own',
+    dedicatedDesc: 'Replication, Ceph, iSCSI and NFS then do not slow down the VMs.',
     sharedDualLabel: (nas: boolean, san: boolean) =>
       `${nas && san ? 'NAS and SAN' : san ? 'SAN' : 'NAS'} connected to`,
     sharedDualDesc:
       'Both picked: every NAS and iSCSI or NVMe/TCP SAN has a port on each switch, so a switch failure does not cut it off.',
-    topologyLabel: 'Storage network topology',
-    switched: 'Switched',
-    switchedDesc: 'Every node connects to storage switches. Scales to any node count.',
-    fullMesh: 'Full mesh (direct-attached)',
+    topologyLabel: 'How do the servers reach each other for it?',
+    switched: 'Through the switches',
+    switchedDesc: 'Works with any number of servers.',
+    fullMesh: 'Directly by cable (full mesh)',
     fullMeshDesc: (ports: number) =>
-      `Nodes cabled directly to each other, no storage switch. Each node needs ${ports} mesh port${ports === 1 ? '' : 's'}. Typical for 3-node Ceph.`,
-    meshModeLabel: 'Mesh routing method',
+      `Each server is cabled to every other one, without a switch. It takes ${ports} port${ports === 1 ? '' : 's'} in each. Typical for Ceph with 3 servers.`,
+    meshModeLabel: 'How do the packets find their way?',
     meshModeDesc: {
       'frr-openfabric':
         'A routing protocol made for small fabrics (IS-IS family, FRR fabricd). Each server announces one address; the cables need none. If a cable breaks, traffic goes through the third server within seconds.',

@@ -11,6 +11,7 @@ import type {
   ProjectConfig,
   TrafficRole,
   SdnZoneType,
+  Vlan,
 } from '../model/schema.ts';
 import { dedicatedStorageInEffect, jumboInEffect } from '../model/inactive.ts';
 import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
@@ -123,6 +124,11 @@ export interface NetworkPlan {
   bridges: Bridge[];
   assignments: RoleAssignment[];
   mesh?: MeshPlan;
+  /**
+   * Traffic that had to go into the network of another one, though nobody chose that: both are
+   * on the same port with the same VLAN, or without one. `vlan` is that VLAN.
+   */
+  merged: { role: TrafficRole; into: TrafficRole; vlan: number | null }[];
   /** Things the user should know about this layout (fallbacks, limitations). */
   notes: string[];
   derived: Derived;
@@ -194,12 +200,13 @@ export function planNetwork(
   if (sans.has('nvme-roce')) notes.push(t.roceNics);
   if (sans.has('sas')) notes.push(t.sasStorage);
 
+  const sharing = sharedNetworks(config, d, storageRoles);
+
   // --- 1.–4. Links and their purposes: automatic, or as the user assigned them -----
   const bondMode: BondMode = network.switch.lacp8023ad ? '802.3ad' : 'active-backup';
-  const ctx: LayoutContext = { config, d, nics, storageRoles, bondMode, notes, t };
-  const { mesh, links, frontend, storageLink, cephClusterLink, mgmtLink } = network.portLayout
-    ? manualLayout(ctx, network.portLayout)
-    : autoLayout(ctx);
+  const ctx: LayoutContext = { config, d, nics, storageRoles, shared: sharing, bondMode, notes, t };
+  const { mesh, links, frontend, storageLink, cephClusterLink, mgmtLink, placed } =
+    network.portLayout ? manualLayout(ctx, network.portLayout) : autoLayout(ctx);
   if (network.portLayout) notes.push(t.manualLayout);
 
   for (const l of links) if (l.purposes.length === 0) l.purposes.push('unused');
@@ -225,26 +232,37 @@ export function planNetwork(
   const fe = frontend as Link | undefined;
   if (fe) roleLinks.set('management', mgmtLink as Link);
   for (const role of storageRoles) {
-    if (mesh && (role === mesh.role || role === 'migration' || role === 'cephPublic'))
+    const own = role === mesh?.role ? undefined : placed?.[role];
+    if (own) roleLinks.set(role, own);
+    else if (mesh && (role === mesh.role || role === 'migration' || role === 'cephPublic'))
       roleLinks.set(role, 'mesh');
     else if (storageLink) roleLinks.set(role, storageLink as Link);
     else if (fe) roleLinks.set(role, fe);
   }
   if (ceph && cephClusterLink) roleLinks.set('cephCluster', cephClusterLink as Link);
+  const follow = (role: TrafficRole) => {
+    const link = roleLinks.get(sharing.get(role)!);
+    if (link) roleLinks.set(role, link);
+  };
+  for (const role of storageRoles) if (sharing.has(role)) follow(role);
 
   if (d.isCluster && fe) {
     const candidates: Link[] = [];
     const add = (l: Link | undefined) => l && !candidates.includes(l) && candidates.push(l);
-    add(links.find((l) => l.purposes.includes('corosync')));
+    add(placed ? placed.corosync0 : links.find((l) => l.purposes.includes('corosync')));
     add(mgmtLink as Link);
     add(fe);
     add(storageLink as Link | undefined);
     links.forEach(add);
     roleLinks.set('corosync0', candidates[0]!);
+    if (sharing.has('corosync0')) follow('corosync0');
+    const other = candidates.find((l) => l !== roleLinks.get('corosync0'));
     // A running cluster with one link is shown as it is; the checks name the missing one.
     if (config.network.oneCorosyncLink) {
       // no corosync1
-    } else if (candidates.length >= 2) roleLinks.set('corosync1', candidates[1]!);
+    } else if (sharing.has('corosync1')) follow('corosync1');
+    else if (placed?.corosync1) roleLinks.set('corosync1', placed.corosync1);
+    else if (other) roleLinks.set('corosync1', other);
     else {
       roleLinks.set('corosync1', candidates[0]!);
       notes.push(t.corosyncSharedPath);
@@ -253,6 +271,7 @@ export function planNetwork(
 
   // --- 6. Interfaces, tagging and MTU ----------------------------------------------------
   const assignments: RoleAssignment[] = [];
+  const merged: NetworkPlan['merged'] = [];
   const linkRoles = new Map<Link, TrafficRole[]>();
   for (const role of ROLE_PRIORITY) {
     const l = roleLinks.get(role);
@@ -260,19 +279,36 @@ export function planNetwork(
   }
 
   for (const link of links) {
-    const roles = linkRoles.get(link) ?? [];
+    const here = linkRoles.get(link) ?? [];
+    // Networks before the traffic that uses them; the second Corosync link is left out when it
+    // comes to the same network as the first.
+    const turn = (r: TrafficRole) => (r === 'corosync1' ? 2 : sharing.has(r) ? 1 : 0);
+    const roles = [...here].sort((a, b) => turn(a) - turn(b));
     const base = link.bridge ?? link.name;
     const carriesVm = link.bridge !== undefined;
-    const dedicated = roles.length === 1 && !carriesVm;
+    const dedicated = roles.filter((r) => !sharing.has(r)).length === 1 && !carriesVm;
     const taken = new Map<string, TrafficRole>();
 
     // MTU: jumbo frames for links carrying storage-class traffic, unless untagged management shares them.
     const storageHere = roles.some(
-      (r) => STORAGE_CLASS.has(r) || (r === 'migration' && storage.primary === 'zfs-replication'),
+      (r) =>
+        sharing.get(r) !== 'management' &&
+        (STORAGE_CLASS.has(r) || (r === 'migration' && storage.primary === 'zfs-replication')),
     );
     let mgmtUntaggedHere = false;
 
     for (const role of roles) {
+      const target = sharing.get(role);
+      const network = target && assignments.find((a) => a.role === target);
+      if (network) {
+        const owner = network.sharesAddressWith ?? network.role;
+        if (role === 'corosync1' && owner === effectiveOwner(assignments, 'corosync0')) {
+          notes.push(t.corosyncLink1Omitted);
+          continue;
+        }
+        assignments.push({ ...network, role, sharesAddressWith: owner });
+        continue;
+      }
       const wantTag = vlans[role].id;
       let tag: number | null;
       if (role === 'management') tag = vlanCapable ? wantTag : null;
@@ -283,6 +319,7 @@ export function planNetwork(
       const key = tag === null ? 'untagged' : String(tag);
       const owner = taken.get(key);
       if (owner) {
+        merged.push({ role, into: owner, vlan: tag });
         if (role === 'corosync1' && owner === effectiveOwner(assignments, 'corosync0')) {
           const i = notes.indexOf(t.corosyncSharedPath);
           if (i >= 0) notes.splice(i, 1);
@@ -324,7 +361,11 @@ export function planNetwork(
         link.mtu = 9000;
         if (link.bridge) bridges.find((b) => b.name === link.bridge)!.mtu = 9000;
         for (const a of assignments) {
-          if (a.link === link.name && (STORAGE_CLASS.has(a.role) || a.role === 'migration'))
+          if (
+            a.link === link.name &&
+            (STORAGE_CLASS.has(a.role) || a.role === 'migration') &&
+            sharing.get(a.role) !== 'management'
+          )
             a.mtu = 9000;
         }
       }
@@ -372,12 +413,13 @@ export function planNetwork(
         });
   } else if (fe) {
     const br = bridges[0]!;
+    const guests = guestNetwork(config);
     assignments.push({
       role: 'vm',
       link: fe.name,
       iface: 'vmbr0',
-      vlan: br.vlanAware ? vlans.vm.id : null,
-      subnet: vlans.vm.subnet,
+      vlan: br.vlanAware ? guests.id : null,
+      subnet: guests.subnet,
       hostAddressed: false,
       // Guest NICs default to MTU 1500 even on a jumbo bridge (set mtu=1 on a VM NIC to inherit).
       mtu: 1500,
@@ -406,21 +448,7 @@ export function planNetwork(
   }
 
   assignments.sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
-  return { nics, links, bridges, assignments, mesh, notes, derived: d };
-}
-
-/**
- * The plan's links as a manual port layout: the starting point when the user switches to
- * manual assignment. Bond modes are left to follow the switch setting.
- */
-export function portLayoutFromPlan(plan: NetworkPlan): PortLink[] {
-  const ref = (name: string) => plan.nics.find((n) => n.name === name)!.ref;
-  const links: PortLink[] = plan.links.map((l) => ({
-    ports: l.members.map((m) => m.ref),
-    roles: l.purposes.filter((p): p is PortRole => p !== 'unused'),
-  }));
-  if (plan.mesh) links.push({ ports: plan.mesh.ports.map(ref), roles: [], mesh: true });
-  return links;
+  return { nics, links, bridges, assignments, mesh, merged, notes, derived: d };
 }
 
 /** Why a manual port layout does not add up (see the `network.port-layout` rule). */
@@ -473,6 +501,8 @@ interface LayoutContext {
   d: Derived;
   nics: PlanNic[];
   storageRoles: TrafficRole[];
+  /** Traffic that uses the network of another one. */
+  shared: ReadonlyMap<TrafficRole, TrafficRole>;
   bondMode: BondMode;
   notes: string[];
   t: NoteTexts;
@@ -486,14 +516,65 @@ interface Layout {
   cephClusterLink?: Link;
   /** Link holding the management address (the frontend link when there is no other). */
   mgmtLink?: Link;
+  /** The link the user chose for a network; only in a layout of the user's own. */
+  placed?: Partial<Record<TrafficRole, Link>>;
+}
+
+/** A Corosync link with a network of its own. */
+const corosyncNeedsPort = ({ config, shared }: LayoutContext) =>
+  !shared.has('corosync0') || (!shared.has('corosync1') && !config.network.oneCorosyncLink);
+
+/** The network the guests are in without SDN: that of the plan, or the servers' own. */
+export function guestNetwork(config: ProjectConfig): Vlan {
+  const { uses, vlans } = config.network.addressing;
+  return uses?.vm === 'management' ? vlans.management : vlans.vm;
+}
+
+/**
+ * Whose network each kind of traffic uses instead of one of its own, as far as that works in this
+ * plan: one that is not there, or that has none itself, does not count.
+ */
+export function sharedNetworks(
+  config: ProjectConfig,
+  d: Derived,
+  storageRoles: readonly TrafficRole[],
+): Map<TrafficRole, TrafficRole> {
+  const { uses = {} } = config.network.addressing;
+  const out = new Map<TrafficRole, TrafficRole>();
+  const mesh = d.isFullMesh ? meshRoleOf(config) : null;
+  for (const [role, owner] of Object.entries(uses) as [TrafficRole, TrafficRole][]) {
+    if (role === 'management' || role === 'vm' || role === owner || role === mesh) continue;
+    if (uses[owner] || (owner !== 'management' && !storageRoles.includes(owner))) continue;
+    // Corosync does not run over the cables between the servers.
+    if (owner === mesh && !storageRoles.includes(role)) continue;
+    if (role === 'cephCluster' && owner !== 'cephPublic') continue;
+    out.set(role, owner);
+  }
+  return out;
 }
 
 /** Role that the mesh addresses come from. */
 const meshRoleOf = (config: ProjectConfig): TrafficRole =>
   config.storage.primary === 'ceph' ? 'cephPublic' : 'migration';
 
+/** The network a role of a port stands for. */
+export const NETWORK_OF: Record<PortRole, TrafficRole> = {
+  ...({ frontend: 'vm', management: 'management', storage: 'storage' } as const),
+  ...({ cephPublic: 'cephPublic', cephCluster: 'cephCluster', migration: 'migration' } as const),
+  ...({ corosync: 'corosync0', corosync1: 'corosync1' } as const),
+};
+
+/** What a link is there for: a network placed by itself only counts when nothing else does. */
+function purposesOf(roles: readonly PortRole[]): LinkPurpose[] {
+  const main = roles.filter((r) => r !== 'cephPublic' && r !== 'migration' && r !== 'corosync1');
+  if (main.length > 0) return [...new Set(main)];
+  if (roles.some((r) => r === 'cephPublic' || r === 'migration')) return ['storage'];
+  return roles.length > 0 ? ['corosync'] : [];
+}
+
 /** Automatic allocation (PLAN.md §7.2), steps 1–4 of the strategy described above. */
-function autoLayout({ config, d, nics, storageRoles, bondMode, notes, t }: LayoutContext): Layout {
+function autoLayout(ctx: LayoutContext): Layout {
+  const { config, d, nics, storageRoles, shared, bondMode, notes, t } = ctx;
   const { storage } = config;
   let pool = [...nics];
 
@@ -512,7 +593,7 @@ function autoLayout({ config, d, nics, storageRoles, bondMode, notes, t }: Layou
 
   // --- 2. Dedicated Corosync NIC ----------------------------------------------------
   let corosyncNic: PlanNic | undefined;
-  if (d.isCluster && pool.length >= 3) {
+  if (d.isCluster && pool.length >= 3 && corosyncNeedsPort(ctx)) {
     const slowest = pool[0]!;
     const fastest = pool.at(-1)!;
     if (slowest.gbps < fastest.gbps || pool.length % 2 === 1) {
@@ -564,8 +645,11 @@ function autoLayout({ config, d, nics, storageRoles, bondMode, notes, t }: Layou
     l.members.length >= (frontend?.members.length ?? 1) || dedicatedStorageInEffect(config);
 
   const needsStorageLink =
-    storageRoles.some((r) => r !== 'migration') ||
-    (storage.primary === 'zfs-replication' && d.isCluster);
+    // In the network of the migration it still is storage traffic.
+    storageRoles.some((r) => r !== 'migration' && shared.get(r) !== 'management') ||
+    (storage.primary === 'zfs-replication' &&
+      d.isCluster &&
+      shared.get('migration') !== 'management');
   let storageLink: Omit<Link, 'name'> | undefined;
   if (frontend && !mesh && needsStorageLink) {
     storageLink = spare().find((l) =>
@@ -577,7 +661,7 @@ function autoLayout({ config, d, nics, storageRoles, bondMode, notes, t }: Layou
   }
 
   let cephClusterLink: Omit<Link, 'name'> | undefined;
-  if (hasCeph(config) && !mesh && storageLink) {
+  if (hasCeph(config) && !mesh && storageLink && !shared.has('cephCluster')) {
     cephClusterLink = spare().find(
       (l) => l.gbps >= 10 && l.members.length >= storageLink!.members.length,
     );
@@ -620,10 +704,8 @@ function autoLayout({ config, d, nics, storageRoles, bondMode, notes, t }: Layou
  * ports in no link stay unused; roles the project has no traffic for are dropped.
  * portLayoutProblems() reports what does not add up.
  */
-function manualLayout(
-  { config, d, nics, storageRoles, bondMode }: LayoutContext,
-  layout: PortLink[],
-): Layout {
+function manualLayout(ctx: LayoutContext, layout: PortLink[]): Layout {
+  const { config, d, nics, storageRoles, shared, bondMode } = ctx;
   const byRef = new Map(nics.map((n) => [n.ref, n]));
   const taken = new Set<string>();
   const portsOf = (link: PortLink) =>
@@ -635,12 +717,17 @@ function manualLayout(
     });
   const relevant = (role: PortRole) =>
     role === 'storage'
-      ? storageRoles.length > 0
+      ? storageRoles.some((r) => !shared.has(r))
       : role === 'cephCluster'
-        ? hasCeph(config)
+        ? hasCeph(config) && !shared.has('cephCluster')
         : role === 'corosync'
-          ? d.isCluster
-          : true;
+          ? d.isCluster && corosyncNeedsPort(ctx)
+          : role === 'corosync1'
+            ? d.isCluster && !shared.has(role) && !config.network.oneCorosyncLink
+            : role === 'cephPublic' || role === 'migration'
+              ? storageRoles.includes(role) && !shared.has(role)
+              : true;
+  const placed: Partial<Record<TrafficRole, Link>> = {};
 
   let mesh: MeshPlan | undefined;
   const meshPorts: PlanNic[] = [];
@@ -654,15 +741,18 @@ function manualLayout(
       continue;
     }
     const bond = members.length > 1;
-    links.push({
+    const roles = def.mesh ? [] : def.roles.filter(relevant);
+    const link: Link = {
       name: bond ? `bond${bondIndex++}` : members[0]!.name,
       kind: bond ? 'bond' : 'nic',
       members,
       gbps: Math.min(...members.map((m) => m.gbps)),
       bondMode: bond ? (def.bondMode ?? bondMode) : undefined,
-      purposes: def.mesh ? [] : [...new Set(def.roles.filter(relevant))],
+      purposes: purposesOf(roles),
       mtu: 1500,
-    });
+    };
+    links.push(link);
+    for (const r of roles) placed[NETWORK_OF[r]] ??= link;
   }
   if (meshPorts.length === d.nodeCount - 1 && d.isFullMesh) {
     mesh = buildMesh(config, meshPorts, meshRoleOf(config));
@@ -702,8 +792,10 @@ function manualLayout(
       .sort((a, b) => b.gbps - a.gbps)[0];
     frontend?.purposes.unshift('frontend');
   }
-  const storageLink = mesh ? undefined : withPurpose('storage');
+  // A network of the storage that nobody placed goes along with the others.
+  const storageLink = mesh ? undefined : (placed.storage ?? placed.cephPublic ?? placed.migration);
   return {
+    placed,
     mesh,
     links,
     frontend,

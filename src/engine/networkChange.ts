@@ -1,5 +1,6 @@
+import { samePorts } from './portPlan.ts';
 import { hostName } from '../model/naming.ts';
-import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
+import type { PortLink, ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { changedWhereActive } from '../model/inactive.ts';
 
@@ -79,6 +80,11 @@ export function riskOf(change: NetworkChange): NetworkRisk {
   }
 }
 
+/** Another assignment of the ports that comes to the same plan is no work on the servers. */
+const layoutChanged = (c: ProjectConfig, layout: PortLink[] | undefined) =>
+  !same(c.network.portLayout ?? null, layout ?? null) &&
+  !samePorts(c, c.network.portLayout, layout);
+
 const vlanAware = (c: ProjectConfig) => planNetwork(c).bridges.some((b) => b.vlanAware);
 
 export function diffNetwork(before: ProjectConfig, after: ProjectConfig): NetworkDiff {
@@ -107,8 +113,9 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
   let addresses = false;
   let corosync = false;
   for (const role of roles) {
-    const was = b.addressing.vlans[role];
-    const now = a.addressing.vlans[role];
+    // One without a network of its own has that of another.
+    const was = b.addressing.vlans[b.addressing.uses?.[role] ?? role];
+    const now = a.addressing.vlans[a.addressing.uses?.[role] ?? role];
     if (same(was, now)) continue;
     // With SDN the VNets are the VM networks, so this one is not used.
     if (role === 'vm' && (b.stack === 'sdn' || a.stack === 'sdn')) continue;
@@ -135,7 +142,7 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
     b.addressing.domain !== a.addressing.domain
   )
     changes.push({ area: 'addresses' });
-  if (corosync) changes.push({ area: 'corosync' });
+  if (corosync || !b.oneCorosyncLink !== !a.oneCorosyncLink) changes.push({ area: 'corosync' });
   if (
     b.addressing.gateway !== a.addressing.gateway ||
     b.addressing.dnsServer !== a.addressing.dnsServer
@@ -145,7 +152,7 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
   if (
     !same(b.nicGroups, a.nicGroups) ||
     !same(b.nodeNicNames ?? {}, a.nodeNicNames ?? {}) ||
-    !same(b.portLayout ?? null, a.portLayout ?? null) ||
+    layoutChanged(before, a.portLayout) ||
     !same(b.nodePorts ?? {}, a.nodePorts ?? {}) ||
     b.switch.lacp8023ad !== a.switch.lacp8023ad ||
     b.switch.redundantSwitches !== a.switch.redundantSwitches

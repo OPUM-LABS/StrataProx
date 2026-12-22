@@ -1,0 +1,229 @@
+import type { PortLink, PortRole, ProjectConfig, TrafficRole } from '../model/schema.ts';
+import {
+  NETWORK_OF,
+  planNetwork,
+  type Link,
+  type NetworkPlan,
+  type PlanNic,
+} from './networkGenerator.ts';
+import { networkRows } from './networks.ts';
+
+/**
+ * The picture of a server's ports with the networks on them, and what moving a network or a port
+ * makes of the assignment (`network.portLayout`). As long as the result is what StrataProx would
+ * choose itself, there is no assignment of the user's own. Pure.
+ */
+
+export interface PortCard {
+  /** Its first port, which names the card for the moves. */
+  ref: string;
+  /** Ports that work together, or the one there is. */
+  ports: PlanNic[];
+  /** Null for the cables between the servers. */
+  link: Link | null;
+  /** Networks on it; one of a full mesh can be bound to its cables. */
+  networks: {
+    role: TrafficRole;
+    movable: boolean;
+    /** As long as it has no place of its own, it is in the network of this one. */
+    inside?: TrafficRole;
+  }[];
+  /** Traffic without a network of its own, and whose it uses. */
+  along: { role: TrafficRole; with: TrafficRole }[];
+}
+
+const ROLE_OF = Object.fromEntries(
+  Object.entries(NETWORK_OF).map(([port, network]) => [network, port]),
+) as Partial<Record<TrafficRole, PortRole>>;
+
+/** The ports of a server, the first one first, with everything on them. */
+export function portCards(
+  config: ProjectConfig,
+  plan: NetworkPlan = planNetwork(config),
+): PortCard[] {
+  const order = new Map(plan.nics.map((n, i) => [n.ref, i]));
+  const at = (nics: readonly PlanNic[]) => Math.min(...nics.map((n) => order.get(n.ref) ?? 0));
+  const cards: PortCard[] = plan.links.map((link) => ({
+    ...{ ref: link.members[0]!.ref, ports: link.members, link, networks: [], along: [] },
+  }));
+  cards.sort((a, b) => at(a.ports) - at(b.ports));
+  if (plan.mesh) {
+    const ports = plan.nics.filter((n) => plan.mesh!.ports.includes(n.name));
+    cards.push({ ...{ ref: ports[0]!.ref, ports, link: null, networks: [], along: [] } });
+  }
+  const cardOf = (link: string | null | undefined) =>
+    cards.find((c) =>
+      link === 'mesh' ? c.link === null : c.link !== null && c.link.name === link,
+    );
+  const linkOf = (role: TrafficRole): string | undefined =>
+    plan.assignments.find((a) => a.role === role)?.link ??
+    plan.merged.flatMap((m) => (m.role === role ? (linkOf(m.into) ?? []) : []))[0];
+  const bridge = plan.bridges[0]?.port;
+  for (const row of networkRows(config, plan)) {
+    const { role } = row;
+    if (role === 'vm') {
+      // The bridge of the guests, also when they are in the network of the servers.
+      cardOf(bridge)?.networks.push({ role, movable: true });
+      continue;
+    }
+    if (row.kind === 'none' || row.kind === 'vnets') continue;
+    if (row.kind === 'shared' && row.because === 'chosen') {
+      cardOf(linkOf(role) ?? linkOf(row.with))?.along.push({ role, with: row.with });
+      continue;
+    }
+    const link = linkOf(role) ?? (row.kind === 'shared' ? linkOf(row.with) : row.link);
+    // Only the migration can leave the cables between the servers.
+    const movable = link !== 'mesh' || (role === 'migration' && role !== plan.mesh?.role);
+    const inside = row.kind === 'shared' ? { inside: row.with } : {};
+    cardOf(link)?.networks.push({ role, movable, ...inside });
+  }
+  return cards;
+}
+
+/** The assignment as it is now, with every network named, so that nothing moves by itself. */
+export function explicitLayout(
+  config: ProjectConfig,
+  plan: NetworkPlan = planNetwork(config),
+): PortLink[] {
+  const given = config.network.portLayout ?? [];
+  const own = new Set(plan.assignments.filter((a) => !a.sharesAddressWith).map((a) => a.role));
+  const merged = new Set(plan.merged.map((m) => m.role));
+  const cards = portCards(config, plan);
+  // In the order of the plan, which numbers the bonds.
+  const links = plan.links.map((l) => cards.find((c) => c.link === l)!);
+  return [...links, ...cards.filter((c) => c.link === null)].map((c): PortLink => {
+    const ports = c.ports.map((p) => p.ref);
+    if (c.link === null) return { ports, roles: [], mesh: true };
+    const mode = given.find((g) => !g.mesh && g.ports.some((p) => ports.includes(p)))?.bondMode;
+    return {
+      ports,
+      roles: c.networks.flatMap(({ role }) =>
+        // Ceph's inner network without a port of its own is none yet.
+        role === 'vm' || own.has(role) || merged.has(role) ? (ROLE_OF[role] ?? []) : [],
+      ),
+      ...(mode ? { bondMode: mode } : {}),
+    };
+  });
+}
+
+const withLayout = (c: ProjectConfig, layout: PortLink[] | undefined): ProjectConfig => {
+  const network = { ...c.network };
+  if (layout) network.portLayout = layout;
+  else delete network.portLayout;
+  return { ...c, network };
+};
+
+/** What two assignments come to on the servers: links, addresses and cables. */
+const outcome = (p: NetworkPlan) =>
+  JSON.stringify([
+    p.links.map((l) => [l.name, l.members.map((m) => m.ref), l.bondMode, l.bridge, l.mtu]).sort(),
+    p.assignments.map((a) => [a.role, a.iface, a.vlan, a.subnet, a.sharesAddressWith, a.vnet]),
+    p.mesh?.ports,
+  ]);
+
+/** Whether two assignments of the ports make the same plan. */
+export const samePorts = (
+  c: ProjectConfig,
+  a: PortLink[] | undefined,
+  b: PortLink[] | undefined,
+): boolean => outcome(planNetwork(withLayout(c, a))) === outcome(planNetwork(withLayout(c, b)));
+
+/** Nothing of the user's own when it is what StrataProx chooses anyway. */
+const settled = (c: ProjectConfig, layout: PortLink[]): PortLink[] | undefined =>
+  samePorts(c, layout, undefined) ? undefined : layout;
+
+/** Puts a network on the ports with `to` in them, or on the cables between the servers. */
+export function moveNetwork(
+  c: ProjectConfig,
+  role: TrafficRole,
+  to: string,
+): PortLink[] | undefined {
+  const port = ROLE_OF[role];
+  const layout = explicitLayout(c);
+  if (!port) return c.network.portLayout;
+  return settled(
+    c,
+    layout.map((l) => {
+      const roles = l.roles.filter((r) => r !== port);
+      return { ...l, roles: l.ports.includes(to) && !l.mesh ? [...roles, port] : roles };
+    }),
+  );
+}
+
+/**
+ * Puts port `ref` to the ports with `to` in them; null = on its own. A network whose last port
+ * leaves goes along.
+ */
+export function movePort(c: ProjectConfig, ref: string, to: string | null): PortLink[] | undefined {
+  const layout = explicitLayout(c);
+  const from = layout.find((l) => l.ports.includes(ref));
+  const target = to === null ? undefined : layout.find((l) => l.ports.includes(to));
+  if (!from || from === target || (to === null && from.ports.length === 1))
+    return c.network.portLayout;
+  const last = from.ports.length === 1;
+  const next = layout.flatMap((l): PortLink[] => {
+    if (l === from) return last ? [] : [{ ...l, ports: l.ports.filter((p) => p !== ref) }];
+    if (l === target)
+      return [
+        {
+          ...l,
+          ports: [...l.ports, ref],
+          roles: last && !l.mesh ? [...l.roles, ...from.roles] : l.roles,
+        },
+      ];
+    return [l];
+  });
+  return settled(c, target ? next : [...next, { ports: [ref], roles: [] }]);
+}
+
+/** How a pair works: both ports at once, or one as a spare. */
+export function pairMode(
+  c: ProjectConfig,
+  ref: string,
+  bondMode: NonNullable<PortLink['bondMode']>,
+): PortLink[] | undefined {
+  return settled(
+    c,
+    explicitLayout(c).map((l) => (l.ports.includes(ref) ? { ...l, bondMode } : l)),
+  );
+}
+
+const HEAVY: ReadonlySet<TrafficRole> = new Set([
+  ...(['vm', 'storage', 'cephPublic', 'cephCluster', 'migration'] as const),
+]);
+
+/** What can fill the ports of every Corosync link; empty when one of them is quiet. */
+function besideCorosync(plan: NetworkPlan): TrafficRole[] {
+  const rings = plan.assignments.flatMap((a) =>
+    a.role === 'corosync0' || a.role === 'corosync1' ? [a.link] : [],
+  );
+  const beside = [...new Set(rings)].map((link) => [
+    ...plan.assignments.flatMap((a) => (a.link === link && HEAVY.has(a.role) ? [a.role] : [])),
+    // The bridge of the guests, whose networks can be named elsewhere.
+    ...(plan.bridges.some((b) => b.port === link) ? (['vm'] as const) : []),
+  ]);
+  return beside.some((b) => b.length === 0) ? [] : [...new Set(beside.flat())];
+}
+
+/** The same for ports arranged by hand, when StrataProx would keep Corosync apart from it. */
+export function movedToCorosync(c: ProjectConfig, plan: NetworkPlan): TrafficRole[] {
+  if (!c.network.portLayout || !plan.derived.isCluster) return [];
+  const beside = besideCorosync(plan);
+  return besideCorosync(planNetwork(withLayout(c, undefined))).length === 0 ? beside : [];
+}
+
+/** Whether a port carries Corosync and nothing else. */
+export const corosyncAlone = (plan: NetworkPlan, link: string): boolean => {
+  const here = plan.assignments.filter((a) => a.link === link);
+  return (
+    here.length > 0 &&
+    here.every((a) => a.role === 'corosync0' || a.role === 'corosync1') &&
+    !plan.bridges.some((b) => b.port === link)
+  );
+};
+
+/** Whether a port can still go to the cables between the servers: each needs one per neighbour. */
+export const meshHasRoom = (c: ProjectConfig, plan: NetworkPlan): boolean =>
+  plan.derived.isFullMesh &&
+  (c.network.portLayout?.find((l) => l.mesh)?.ports.length ?? plan.mesh?.ports.length ?? 0) <
+    plan.derived.nodeCount - 1;

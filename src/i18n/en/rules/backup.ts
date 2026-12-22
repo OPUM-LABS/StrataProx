@@ -121,7 +121,7 @@ export const backup = {
     label: 'Let’s Encrypt can check the domain',
     title: (domain: string) => `No Let’s Encrypt certificate for ${domain}`,
     detail:
-      'Let’s Encrypt only issues certificates for public domains it can check. Use a domain you own for the server names (Networking, IP plan), or a certificate of your own CA.',
+      'Let’s Encrypt only issues certificates for public domains it can check. Use a domain you own for the server names (Networking, Names & addresses), or a certificate of your own CA.',
   },
   'migration.vsan': {
     label: 'The importer can read the VMware disks',

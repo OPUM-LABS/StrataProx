@@ -25,7 +25,7 @@ import {
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field } from '../ui/Field.tsx';
-import { FormSection } from '../ui/FormSection.tsx';
+import { Fold } from '../ui/Fold.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { Callout } from './Callout.tsx';
@@ -55,7 +55,8 @@ function parsePeers(text: string, error: string): ParseResult<string[]> {
   return r.success ? { ok: true, value: [...new Set(r.data)] } : { ok: false, error };
 }
 
-export function SdnSection() {
+/** The networks of the VMs with Proxmox SDN: the VNets, and the zone they are in. */
+export function SdnNetworks() {
   const config = useProject((s) => s.config);
   const updateSdn = useProject((s) => s.updateSdn);
   const addVnet = useProject((s) => s.addVnet);
@@ -67,123 +68,9 @@ export function SdnSection() {
   const s = t.wizard.sdn;
 
   return (
-    <FormSection id="sdn" field="network.sdn" title={s.title} description={s.description}>
-      <Segmented
-        label={s.zoneType}
-        variant="cards"
-        columns={4}
-        value={sdn.zoneType}
-        onChange={(zoneType) => updateSdn({ zoneType })}
-        options={SDN_ZONE_TYPES.map((z) => ({
-          value: z,
-          label: SDN_ZONE_LABEL[z],
-          description: s.zoneDescription[z],
-          badge: z === 'vlan' ? s.recommended : undefined,
-        }))}
-      />
-
-      <div className="grid gap-5 sm:grid-cols-3">
-        <Field label={s.zoneId} hint={s.zoneIdHint}>
-          {(id, hint) => (
-            <ValidatedInput
-              id={id}
-              describedBy={hint}
-              value={sdn.zoneId}
-              parse={parseId}
-              onCommit={(zoneId) => updateSdn({ zoneId })}
-              mono
-            />
-          )}
-        </Field>
-        {sdn.zoneType === 'evpn' && (
-          <>
-            <Field label={s.asn} hint={s.asnHint}>
-              {(id, hint) => (
-                <ValidatedInput
-                  id={id}
-                  describedBy={hint}
-                  value={sdn.evpnAsn}
-                  parse={parseAsn}
-                  onCommit={(evpnAsn) => updateSdn({ evpnAsn })}
-                  mono
-                />
-              )}
-            </Field>
-            <Field label={s.vrfVni} hint={s.vrfVniHint}>
-              {(id, hint) => (
-                <ValidatedInput
-                  id={id}
-                  describedBy={hint}
-                  value={sdn.evpnVrfVni}
-                  parse={parseVni}
-                  onCommit={(evpnVrfVni) => updateSdn({ evpnVrfVni })}
-                  mono
-                />
-              )}
-            </Field>
-          </>
-        )}
-      </div>
-      {sdn.zoneType === 'evpn' && (
-        <div className="grid gap-5 sm:grid-cols-3">
-          <div className="sm:col-span-2">
-            <Field field="network.sdn.corePeers" label={s.corePeers} hint={s.corePeersHint}>
-              {(id, hint) => (
-                <ValidatedInput
-                  id={id}
-                  describedBy={hint}
-                  value={sdn.corePeers}
-                  parse={(text) => parsePeers(text, s.corePeersError)}
-                  format={(peers) => peers.join(', ')}
-                  onCommit={(corePeers) => updateSdn({ corePeers })}
-                  placeholder="10.10.10.2, 10.10.10.3"
-                  mono
-                />
-              )}
-            </Field>
-          </div>
-          {sdn.corePeers.length > 0 && (
-            <Field label={s.coreAsn} hint={s.coreAsnHint}>
-              {(id, hint) => (
-                <ValidatedInput
-                  id={id}
-                  describedBy={hint}
-                  value={sdn.coreAsn}
-                  parse={parseAsn}
-                  onCommit={(coreAsn) => updateSdn({ coreAsn })}
-                  mono
-                />
-              )}
-            </Field>
-          )}
-        </div>
-      )}
-
-      {sdnPlan && (
-        <p className="text-xs text-slate-600 dark:text-slate-400">
-          {sdnPlan.type === 'vlan' && (
-            <>
-              {s.vlanBefore}
-              <code translate="no">{sdnPlan.bridge}</code>
-              {s.vlanAfter}
-            </>
-          )}
-          {usesVni(sdnPlan.type) && (
-            <>
-              {s.tunnelsBefore}
-              <code translate="no">{sdnPlan.peers.join(', ')}</code>
-              {s.tunnelsMtu}
-              <strong>{sdnPlan.mtu}</strong>
-              {s.tunnelsEnd}
-              {sdnPlan.type === 'evpn' && s.exitNodes(sdnPlan.exitNodes.join(', '))}
-            </>
-          )}
-          {sdnPlan.type === 'simple' && s.simpleNote}
-        </p>
-      )}
-
+    <div data-field="network.sdn" className="flex flex-col gap-4">
       <div className="flex flex-col gap-3">
-        <h3 className="text-sm font-medium text-slate-700 dark:text-slate-200">{s.vnets}</h3>
+        <h3 className="text-sm font-semibold">{s.vnets}</h3>
         {sdn.vnets.length === 0 && (
           <p className="text-sm text-slate-600 dark:text-slate-400">{s.noVnets}</p>
         )}
@@ -217,7 +104,126 @@ export function SdnSection() {
             .join('; ')}
         </Callout>
       )}
-    </FormSection>
+      <Fold
+        title={s.zoneTitle}
+        text={`${SDN_ZONE_LABEL[sdn.zoneType]} · ${sdn.zoneId}`}
+        startsOpen={sdn.zoneType !== 'vlan'}
+      >
+        <Segmented
+          label={s.zoneType}
+          variant="cards"
+          columns={4}
+          value={sdn.zoneType}
+          onChange={(zoneType) => updateSdn({ zoneType })}
+          options={SDN_ZONE_TYPES.map((z) => ({
+            value: z,
+            label: SDN_ZONE_LABEL[z],
+            description: s.zoneDescription[z],
+            badge: z === 'vlan' ? s.recommended : undefined,
+          }))}
+        />
+
+        <div className="grid gap-5 sm:grid-cols-3">
+          <Field label={s.zoneId} hint={s.zoneIdHint}>
+            {(id, hint) => (
+              <ValidatedInput
+                id={id}
+                describedBy={hint}
+                value={sdn.zoneId}
+                parse={parseId}
+                onCommit={(zoneId) => updateSdn({ zoneId })}
+                mono
+              />
+            )}
+          </Field>
+          {sdn.zoneType === 'evpn' && (
+            <>
+              <Field label={s.asn} hint={s.asnHint}>
+                {(id, hint) => (
+                  <ValidatedInput
+                    id={id}
+                    describedBy={hint}
+                    value={sdn.evpnAsn}
+                    parse={parseAsn}
+                    onCommit={(evpnAsn) => updateSdn({ evpnAsn })}
+                    mono
+                  />
+                )}
+              </Field>
+              <Field label={s.vrfVni} hint={s.vrfVniHint}>
+                {(id, hint) => (
+                  <ValidatedInput
+                    id={id}
+                    describedBy={hint}
+                    value={sdn.evpnVrfVni}
+                    parse={parseVni}
+                    onCommit={(evpnVrfVni) => updateSdn({ evpnVrfVni })}
+                    mono
+                  />
+                )}
+              </Field>
+            </>
+          )}
+        </div>
+        {sdn.zoneType === 'evpn' && (
+          <div className="grid gap-5 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <Field field="network.sdn.corePeers" label={s.corePeers} hint={s.corePeersHint}>
+                {(id, hint) => (
+                  <ValidatedInput
+                    id={id}
+                    describedBy={hint}
+                    value={sdn.corePeers}
+                    parse={(text) => parsePeers(text, s.corePeersError)}
+                    format={(peers) => peers.join(', ')}
+                    onCommit={(corePeers) => updateSdn({ corePeers })}
+                    placeholder="10.10.10.2, 10.10.10.3"
+                    mono
+                  />
+                )}
+              </Field>
+            </div>
+            {sdn.corePeers.length > 0 && (
+              <Field label={s.coreAsn} hint={s.coreAsnHint}>
+                {(id, hint) => (
+                  <ValidatedInput
+                    id={id}
+                    describedBy={hint}
+                    value={sdn.coreAsn}
+                    parse={parseAsn}
+                    onCommit={(coreAsn) => updateSdn({ coreAsn })}
+                    mono
+                  />
+                )}
+              </Field>
+            )}
+          </div>
+        )}
+
+        {sdnPlan && (
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            {sdnPlan.type === 'vlan' && (
+              <>
+                {s.vlanBefore}
+                <code translate="no">{sdnPlan.bridge}</code>
+                {s.vlanAfter}
+              </>
+            )}
+            {usesVni(sdnPlan.type) && (
+              <>
+                {s.tunnelsBefore}
+                <code translate="no">{sdnPlan.peers.join(', ')}</code>
+                {s.tunnelsMtu}
+                <strong>{sdnPlan.mtu}</strong>
+                {s.tunnelsEnd}
+                {sdnPlan.type === 'evpn' && s.exitNodes(sdnPlan.exitNodes.join(', '))}
+              </>
+            )}
+            {sdnPlan.type === 'simple' && s.simpleNote}
+          </p>
+        )}
+      </Fold>
+    </div>
   );
 }
 

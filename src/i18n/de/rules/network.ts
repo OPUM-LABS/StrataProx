@@ -41,7 +41,7 @@ export const network: Translation<typeof en> = {
       case 'infraOverlap':
         return `${p.id}: Subnetz ${p.subnet} überschneidet sich mit dem ${role(p.role)}-Netz ${p.infraSubnet}`;
       case 'guestSubnet':
-        return `${p.id} hat das Subnetz ${p.subnet}, der IP-Plan aber ${p.planned} für dasselbe VLAN ${p.tag} – verwende an beiden Stellen dasselbe`;
+        return `${p.id} hat das Subnetz ${p.subnet}, die Netze der Server aber ${p.planned} für dasselbe VLAN ${p.tag} – verwende an beiden Stellen dasselbe`;
       case 'vnetOverlap':
         return `${p.id} und ${p.other} haben sich überschneidende Subnetze`;
       case 'noGateway':
@@ -53,16 +53,24 @@ export const network: Translation<typeof en> = {
   subnetProblem,
   'network.subnets': {
     label: 'Subnetze und Gateway passen zusammen',
-    title: 'IP-Plan: Subnetze passen nicht zusammen',
+    title: 'Subnetze passen nicht zusammen',
     detail: (problems) =>
-      `${problems[0]!.toUpperCase()}${problems.slice(1)}. Ändere das unter Netzwerk → IP-Plan.`,
+      `${problems[0]!.toUpperCase()}${problems.slice(1)}. Ändere das unter Netzwerk → Netze.`,
+  },
+  'network.collision': {
+    label: 'Netze auf einem Port sind auseinanderzuhalten',
+    title: 'Zwei Netze sind nicht auseinanderzuhalten',
+    untagged: (a, b) => `${a} und ${b} sind beide ungetaggt auf einem Port`,
+    vlan: (a, b, vlan) => `${a} und ${b} sind beide im VLAN ${vlan}`,
+    detail: (pairs) =>
+      `${pairs}. Für den Switch ist das ein einziges Netz, darum würden die Adressen von einem der beiden weggelassen. Gib ihm ein eigenes VLAN oder lass es das andere Netz nutzen.`,
   },
   'network.address-conflict': {
     label: 'Keine IP-Adresse ist doppelt vergeben',
     title: 'IP-Adresse doppelt vergeben',
     conflict: (address, device, other) => `${address}: ${device} und ${other}`,
     detail: (conflicts) =>
-      `${conflicts}. Zwei Geräte mit derselben Adresse stören sich gegenseitig. Ändere sie unter Netzwerk → IP-Plan.`,
+      `${conflicts}. Zwei Geräte mit derselben Adresse stören sich gegenseitig. Ändere sie unter Netzwerk → Namen & Adressen.`,
   },
   'network.address-outside': {
     label: 'Geräte liegen in ihrem Netz',
@@ -84,6 +92,8 @@ export const network: Translation<typeof en> = {
       'Corosync muss sich die Links mit Ceph teilen. Ceph-Recovery oder -Backfill kann sie auslasten, Corosync-Tokens verzögern und HA-Knoten zum Self-Fencing (Neustart) bringen. Eine eigene NIC für Corosync ergänzen (1 GbE genügt).',
     detail:
       'Corosync braucht eine niedrige, stabile Latenz (< 5 ms). Mit ≤ 2 NICs teilt es sich die Links mit Speicher- und Migrationsverkehr, was zu Token-Timeouts führen kann. Empfohlen ist eine eigene NIC – auch 1 GbE – für Corosync link0.',
+    detailMoved: (others) =>
+      `Corosync teilt sich seine Ports mit: ${others}. Sind sie ausgelastet, kommen seine Nachrichten zu spät, und mit HA kann ein Server sich dann selbst neu starten. Von StrataProx verteilt, hätte es einen ruhigen Port.`,
   },
   'corosync.single-link': {
     label: 'Corosync hat einen redundanten Link',
@@ -105,7 +115,7 @@ export const network: Translation<typeof en> = {
         .map((x) => ({ vm: 'VMs', ceph: 'Ceph', storage: 'Speicher', corosync: 'Corosync' })[x])
         .join(', '),
     detail: (fences) =>
-      `Es gibt zwei Switches, aber diese Links sind ein einzelner Port an einem davon. Fällt dieser Switch aus, steht dieser Verkehr auf jedem Server still${fences ? ', und ohne Corosync startet HA alle Server gleichzeitig neu' : ''}. Jedem dieser Links einen zweiten Port gleicher Geschwindigkeit geben oder den Verkehr auf einen Link mit zwei Ports legen (Ports selbst zuweisen).`,
+      `Es gibt zwei Switches, aber diese Links sind ein einzelner Port an einem davon. Fällt dieser Switch aus, steht dieser Verkehr auf jedem Server still${fences ? ', und ohne Corosync startet HA alle Server gleichzeitig neu' : ''}. Jedem dieser Links einen zweiten Port gleicher Geschwindigkeit geben oder das Netz auf zwei Ports verschieben, die zusammen arbeiten.`,
   },
   'network.oob-none': {
     label: 'Out-of-Band-Management ist geplant',
@@ -129,7 +139,7 @@ export const network: Translation<typeof en> = {
     label: 'Dediziertes Speichernetz hat Ports',
     title: 'Keine Ports frei für das dedizierte Speichernetz',
     detail: (link) =>
-      `Ein dediziertes Speichernetz ist gewählt, aber der Speicher teilt sich ${link} mit den VMs: Kein freier Port ist schnell genug. Zwei Ports mit mindestens 10 GbE ergänzen oder die Ports selbst zuweisen.`,
+      `Ein dediziertes Speichernetz ist gewählt, aber der Speicher teilt sich ${link} mit den VMs: Kein freier Port ist schnell genug. Zwei Ports mit mindestens 10 GbE ergänzen oder eines von beiden auf andere Ports verschieben.`,
   },
   'network.slow-links': {
     label: 'Links schnell genug für Migration und Speicher',
@@ -193,7 +203,7 @@ export const network: Translation<typeof en> = {
     label: 'VXLAN-/EVPN-Tunnel laufen über schnelle Ports',
     title: (zone, gbps) => `${zone}-Tunnel laufen über ${common.num(String(gbps))} GbE`,
     detail: (link, gbps, vmLink, vmGbps) =>
-      `Die Tunnel nutzen das Management-Netz. Der gesamte VM-Verkehr zwischen den Servern teilt sich damit ${link} (${common.num(String(gbps))} GbE), während ${vmLink} (${common.num(String(vmGbps))} GbE) nichts davon trägt. Unter „Netzwerkports“ die Zuweisung auf „Manuell“ stellen und „Mgmt“ auf ${vmLink} verschieben oder eine VLAN-Zone verwenden.`,
+      `Die Tunnel nutzen das Management-Netz. Der gesamte VM-Verkehr zwischen den Servern teilt sich damit ${link} (${common.num(String(gbps))} GbE), während ${vmLink} (${common.num(String(vmGbps))} GbE) nichts davon trägt. Das Management-Netz auf ${vmLink} verschieben oder eine VLAN-Zone verwenden.`,
   },
   'network.vlan-aware-without-8021q': {
     label: 'VLAN-aware Bridges haben VLAN-Unterstützung',
@@ -214,8 +224,8 @@ export const network: Translation<typeof en> = {
       `${issues.map((i) => `${i.where}: ${common.validationError(i.message)}`).join('; ')}. Die erzeugte /etc/network/interfaces wäre ungültig.`,
   },
   'network.port-layout': {
-    label: 'Manuelle Port-Zuweisung ist stimmig',
-    title: 'Manuelle Port-Zuweisung prüfen',
+    label: 'Die von Hand verteilten Ports gehen auf',
+    title: 'Die von Hand verteilten Ports gehen nicht auf',
     detail: (problems) =>
       problems
         .map((p) => {

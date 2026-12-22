@@ -6,6 +6,7 @@ import { withFreeServers } from '../model/serverOrder.ts';
 import { backupSize } from './backupSize.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
 import { diffProjects } from './changePlan.ts';
+import { networkCollisions, sharedWith, withFreeVlan, withoutNetwork } from './networks.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { evaluate, type Evaluation, type Finding } from './rulesEngine.ts';
 
@@ -33,6 +34,7 @@ export const FIX_IDS = [
   ...(['storageBoth', 'pbs', 'pbsOwn', 'offsite', 'offsiteOutside', 'backupBoth'] as const),
   ...(['retention', 'datastore', 'encrypt', 'mail', 'sshKeys', 'ups', 'battery'] as const),
   ...(['subscription', 'adActivation', 'adminNetwork'] as const),
+  ...(['freeVlans', 'shareNetworks', 'autoPorts'] as const),
 ] as const;
 export type FixId = (typeof FIX_IDS)[number];
 
@@ -144,6 +146,22 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
   secondSwitch: (c) => withSwitch(c, { redundantSwitches: true }),
   oobSwitch: (c) => withNetwork(c, { oob: { ...c.network.oob, placement: 'separate' } }),
   vlans: (c) => withSwitch(c, { vlan8021q: true }),
+  freeVlans: (c) => networkCollisions(c).reduce((next, p) => withFreeVlan(next, p.role), c),
+  autoPorts: (c) => {
+    if (!c.network.portLayout) return null;
+    const network = { ...c.network };
+    delete network.portLayout;
+    return { ...c, network };
+  },
+  shareNetworks: (c) => {
+    let next = c;
+    for (const { role } of networkCollisions(c)) {
+      // Solved along with another one.
+      const p = networkCollisions(next).find((x) => x.role === role);
+      if (p) next = withoutNetwork(next, role, sharedWith(next, p));
+    }
+    return next;
+  },
   lacp: (c) => withSwitch(c, { lacp8023ad: true }),
   sdn: (c) => withNetwork(c, { stack: 'sdn' }),
   threeCopies: (c) => withStorage(c, { ceph: { ...c.storage.ceph, replicas: 3 } }),
@@ -237,12 +255,15 @@ const FIXES: Record<string, readonly FixId[]> = {
   'compute.ha-headroom': ['moreRam'],
   'windows.kms-count': ['adActivation'],
   'spof.single-nic': ['corosyncPorts'],
-  'corosync.no-dedicated-link': ['corosyncPorts'],
+  'corosync.no-dedicated-link': ['autoPorts', 'corosyncPorts'],
+  'network.port-layout': ['autoPorts'],
+  'spof.single-uplink': ['autoPorts'],
   'corosync.single-link': ['corosyncPorts'],
   'spof.single-switch': ['secondSwitch'],
   'network.oob-none': ['oobSwitch'],
   'network.oob-shared': ['oobSwitch'],
   'network.no-vlan': ['vlans'],
+  'network.collision': ['freeVlans', 'shareNetworks'],
   'network.dedicated-storage-ports': ['storagePorts'],
   'network.slow-links': ['fasterPorts', 'storagePorts'],
   'network.lacp-unsupported': ['lacp'],

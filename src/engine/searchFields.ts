@@ -194,7 +194,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'network.nicGroups',
     step: 'network',
-    label: (t) => t.wizard.guide.titles.ports,
+    label: (t) => t.wizard.network.portsTitle,
     words: 'nic ethernet 10gbe 25gbe netzwerkkarte network card rdma speed',
   },
   {
@@ -207,13 +207,13 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     field: 'network.nicNames',
     step: 'network',
     label: (t) => t.wizard.nicNames.title,
-    words: 'nic interface eno1 enp schnittstelle',
+    words: 'nic interface names namen eno1 enp schnittstelle',
   },
   {
     field: 'network.switch.vlan8021q',
     step: 'network',
     label: (t) => t.wizard.network.vlanLabel,
-    words: 'vlan 802.1q tagging trunk',
+    words: 'vlan 802.1q tagging trunk support unterstützung',
   },
   {
     field: 'network.switch.lacp8023ad',
@@ -236,27 +236,27 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'network.oob.placement',
     step: 'network',
-    label: (t) => t.wizard.network.oobLabel,
+    label: (t) => t.wizard.network.oobTitle,
     words: 'oob out-of-band bmc ipmi idrac ilo fernwartung',
   },
   {
     field: 'network.oob.subnet',
     step: 'network',
-    label: (t) => t.wizard.network.oobSubnet,
+    label: (t) => `${t.wizard.network.oobTitle}: ${t.wizard.network.oobSubnet}`,
     words: 'oob bmc ipmi idrac ilo',
     ...oob,
   },
   {
     field: 'network.oob.vlan',
     step: 'network',
-    label: (t) => t.wizard.network.oobVlan,
+    label: (t) => `${t.wizard.network.oobTitle}: ${t.wizard.network.oobVlan}`,
     words: 'oob bmc ipmi idrac ilo',
     ...oob,
   },
   {
     field: 'network.stack',
     step: 'network',
-    label: (t) => t.wizard.network.stackLabel,
+    label: (t) => t.wizard.guide.titles.vmNetworks,
     words: 'sdn linux bridge open vswitch ovs software-defined',
   },
   {
@@ -303,8 +303,9 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'network.addressing.networks',
     step: 'network',
-    label: (t) => `${t.wizard.ipPlan.title}: ${t.wizard.ipPlan.networks}`,
-    words: 'vlan subnet subnetz corosync management migration ceph public ip address adresse',
+    label: (t) => t.wizard.ipPlan.networks,
+    words:
+      'ip plan ip-plan vlan subnet subnetz corosync management migration ceph public ip address adresse',
   },
   {
     field: 'network.addressing.gateway',
@@ -327,9 +328,9 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'network.addressing.devices',
     step: 'network',
-    label: (t) => `${t.wizard.ipPlan.title}: ${t.wizard.ipPlan.devices}`,
-    words: 'ipam qdevice pbs nas san switch address adresse',
-    via: 'network.addressing.networks',
+    label: (t) => t.wizard.ipPlan.devices,
+    words: 'ip plan ip-plan ipam qdevice pbs nas san switch address adresse',
+    via: 'network.addressing.firstHostId',
   },
 
   // Storage
@@ -545,7 +546,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'storage.storageTopology',
     step: 'network',
-    label: (t) => t.storage.step.topologyLabel,
+    label: (t) => t.storage.step.fullMesh,
     words: 'full mesh switchless direkt',
     via: 'storage.dedicatedStorageNetwork',
   },

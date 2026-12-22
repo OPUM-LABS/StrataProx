@@ -3,12 +3,14 @@ import { duplicateNames, hostName } from '../../model/naming.ts';
 import { nicNameProblems } from '../../model/nicNames.ts';
 import { planNetwork, portLayoutProblems, usesVni } from '../networkGenerator.ts';
 import { deviceConflicts, outsideDevices, subnetProblems } from '../addressPlan.ts';
+import { networkCollisions } from '../networks.ts';
 import { SDN_ZONE_LABEL, sdnProblems } from '../sdnGenerator.ts';
 import { singleSwitchLinks, storageNetwork, switchCount } from '../switchFailure.ts';
 import { overfullSwitches, switchPortPlan } from '../switchPortPlan.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { TrafficRole } from '../../model/schema.ts';
-import { DOCS, type Rule } from './types.ts';
+import { movedToCorosync } from '../portPlan.ts';
+import { DOCS, type Rule, type RuleHit } from './types.ts';
 import { dedicatedStorageInEffect, jumboInEffect } from '../../model/inactive.ts';
 
 /** Number of separate networks a design wants when VLANs are unavailable. */
@@ -52,9 +54,23 @@ export const networkRules: Rule[] = [
     step: 'network',
     field: 'network.nicGroups',
     docs: DOCS.clusterNetwork,
-    evaluate: ({ config, d, t }) => {
-      if (!d.isCluster || d.totalNics >= 3) return null;
+    evaluate: ({ config, d, t, locale }): RuleHit | null => {
+      if (!d.isCluster) return null;
       const severe = config.cluster.haRequired && d.isHyperConverged;
+      if (d.totalNics >= 3) {
+        const beside = movedToCorosync(config, planNetwork(config));
+        if (beside.length === 0) return null;
+        const label = MESSAGES[locale].common.labels.trafficRole;
+        return {
+          severity: severe ? 'critical' : 'warning',
+          title: t.network['corosync.no-dedicated-link'].title,
+          detail: t.network['corosync.no-dedicated-link'].detailMoved(
+            beside.map((r) => label[r]).join(', '),
+          ),
+          field: 'network.portLayout',
+          inputs: { beside: beside.join(','), ha: config.cluster.haRequired },
+        };
+      }
       return {
         severity: severe ? 'critical' : 'warning',
         title: t.network['corosync.no-dedicated-link'].title,
@@ -186,8 +202,11 @@ export const networkRules: Rule[] = [
     docs: DOCS.networkChoice,
     evaluate: ({ config, d, t }) => {
       if (!dedicatedStorageInEffect(config)) return null;
-      const link = storageNetwork(config, planNetwork(config)).shared;
+      const { shared: link, roles } = storageNetwork(config, planNetwork(config));
       if (!link) return null;
+      // Put into the management network on purpose: no port is missing for that.
+      const { uses } = config.network.addressing;
+      if (roles.every((r) => uses?.[r] === 'management')) return null;
       return {
         severity: 'warning',
         title: t.network['network.dedicated-storage-ports'].title,
@@ -486,6 +505,35 @@ export const networkRules: Rule[] = [
         title: r.title,
         detail: r.detail(problems.map((p) => t.network.subnetProblem(p, name)).join('; ')),
         inputs: { problems: problems.map((p) => Object.values(p).join(' ')).join('|') },
+      };
+    },
+  },
+  {
+    id: 'network.collision',
+    ports: true,
+    category: 'network',
+    step: 'network',
+    field: 'network.addressing.networks',
+    docs: DOCS.vlan,
+    evaluate: ({ config, t, locale }) => {
+      const pairs = networkCollisions(config);
+      if (!pairs.length) return null;
+      const name = MESSAGES[locale].common.labels.trafficRole;
+      const r = t.network['network.collision'];
+      return {
+        // The guests have no address in the plan; a network of the servers would be missing.
+        severity: pairs.some((p) => p.role !== 'vm') ? 'critical' : 'warning',
+        title: r.title,
+        detail: r.detail(
+          pairs
+            .map((p) =>
+              p.vlan === null
+                ? r.untagged(name[p.role], name[p.with])
+                : r.vlan(name[p.role], name[p.with], p.vlan),
+            )
+            .join('; '),
+        ),
+        inputs: { pairs: pairs.map((p) => `${p.role}+${p.with}:${p.vlan}`).join('|') },
       };
     },
   },

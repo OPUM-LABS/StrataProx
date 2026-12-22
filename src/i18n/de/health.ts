@@ -86,6 +86,9 @@ export const health: Translation<typeof en> = {
       subscription: 'Proxmox-Abos nehmen (Community)',
       adActivation: 'Über Active Directory aktivieren',
       adminNetwork: 'Nur das Management-Netz zulassen',
+      freeVlans: 'Jedem Netz ein eigenes VLAN geben',
+      autoPorts: 'StrataProx die Ports verteilen lassen',
+      shareNetworks: 'Ein Netz für beide nutzen',
     },
     counted: {
       storagePorts: (from, to) =>
@@ -101,6 +104,7 @@ export const health: Translation<typeof en> = {
       storagePorts: 'Auch die Switches brauchen freie Ports mit dieser Geschwindigkeit.',
       lacp: 'Zwei Switches brauchen dafür MLAG oder Stacking.',
       vlans: 'Jeder verwaltbare Switch kann das.',
+      freeVlans: 'Die Switches brauchen diese VLANs auch.',
       moreRam: 'Die Stückliste nennt kein RAM; bestell es mit den Servern.',
       mail: 'Trag den Empfänger danach im Schritt Administration ein.',
       sshKeys: 'Vorher braucht jeder Admin einen Schlüssel.',

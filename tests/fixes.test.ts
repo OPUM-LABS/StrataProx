@@ -1,3 +1,4 @@
+import { movePort, portCards } from '../src/engine/portPlan.ts';
 import { describe, expect, it } from 'vitest';
 import { diffProjects } from '../src/engine/changePlan.ts';
 import { importCluster } from '../src/engine/clusterImport.ts';
@@ -22,6 +23,10 @@ const solutions = (p: ProjectData, ruleId: string) => {
 };
 
 /** A design with each problem, and the solutions it gets. */
+/** The second port of the VMs' pair. */
+const bondPort = (c: ProjectConfig) =>
+  portCards(c).find((x) => x.networks.some((n) => n.role === 'vm'))!.ports[1]!.ref;
+
 const CASES: Record<string, [(c: ProjectConfig) => void, FixId[]]> = {
   'cluster.pve-eol': [(c) => void (c.meta.pveVersion = 8), ['pve9']],
   'quorum.site-loss': [
@@ -75,6 +80,14 @@ const CASES: Record<string, [(c: ProjectConfig) => void, FixId[]]> = {
   ],
   'spof.single-nic': [oneNic, ['corosyncPorts']],
   'corosync.no-dedicated-link': [oneNic, ['corosyncPorts']],
+  'network.port-layout': [
+    (c) => void (c.network.portLayout = [{ ports: ['0.0'], roles: ['management'] }]),
+    ['autoPorts'],
+  ],
+  'spof.single-uplink': [
+    (c) => void (c.network.portLayout = movePort(c, bondPort(c), null) ?? []),
+    ['autoPorts'],
+  ],
   'corosync.single-link': [oneNic, ['corosyncPorts']],
   'spof.single-switch': [
     (c) => void (c.network.switch.redundantSwitches = false),
@@ -82,6 +95,15 @@ const CASES: Record<string, [(c: ProjectConfig) => void, FixId[]]> = {
   ],
   'network.oob-none': [(c) => void (c.network.oob.placement = 'none'), ['oobSwitch']],
   'network.oob-shared': [(c) => void (c.network.oob.placement = 'shared'), ['oobSwitch']],
+  'network.collision': [
+    (c) => {
+      oneNic(c);
+      c.network.nicGroups = [{ speed: '10G', count: 2 }];
+      c.network.addressing.vlans.migration.id = null;
+      c.network.addressing.vlans.corosync0.id = null;
+    },
+    ['freeVlans', 'shareNetworks'],
+  ],
   'network.no-vlan': [
     (c) => {
       oneNic(c);

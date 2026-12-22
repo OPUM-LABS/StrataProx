@@ -41,7 +41,13 @@ const BY: Record<Consequence, readonly string[]> = {
   ],
   /** It cannot be built or does not work like this. */
   blocked: [
-    ...['network.subnets', 'network.address-outside', 'network.host-names', 'network.nic-names'],
+    ...[
+      'network.subnets',
+      'network.collision',
+      'network.address-outside',
+      'network.host-names',
+      'network.nic-names',
+    ],
     ...['network.port-layout', 'network.switch-ports', 'network.dedicated-storage-ports'],
     ...['network.vlan-aware-without-8021q', 'network.jumbo-frames', 'network.sdn'],
     ...['sdn.config', 'sdn.overlap', 'sdn.vlan-switch', 'mesh.port-count', 'mesh.node-count'],

@@ -6,6 +6,7 @@ import { completeTasks } from '../lib/nightly.ts';
 import { newestEntries } from '../lib/routines.ts';
 import { without, withLog } from '../lib/taskLog.ts';
 import { withGuestLoad } from '../engine/guestLoad.ts';
+import { withFreeVlan, withOwnNetwork, withoutNetwork } from '../engine/networks.ts';
 import { keepPower } from '../engine/measuredPower.ts';
 import { applyServer } from '../engine/serverImport.ts';
 import type { Guest } from '../model/guests.ts';
@@ -90,6 +91,12 @@ export interface ProjectState extends ProjectData {
   updateSwitch: (patch: Partial<Config['network']['switch']>) => void;
   updateAddressing: (patch: Partial<Omit<Config['network']['addressing'], 'vlans'>>) => void;
   updateVlan: (role: TrafficRole, patch: Partial<Vlan>) => void;
+  /** Its traffic uses the network of `owner`; null = no second Corosync link. */
+  removeNetwork: (role: TrafficRole, owner: TrafficRole | null) => void;
+  /** Gives traffic a network of its own again. */
+  ownNetwork: (role: TrafficRole) => void;
+  /** Gives a network a VLAN no other one has. */
+  separateNetwork: (role: TrafficRole) => void;
   /** Addresses of devices outside the servers (the IP plan). */
   setDeviceAddresses: (entries: readonly { ref: DeviceRef; address: string }[]) => void;
   addNicGroup: (group?: NicGroup) => void;
@@ -353,6 +360,9 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               const vlans = { ...a.vlans, [role]: { ...a.vlans[role], ...patch } };
               return { ...c, network: { ...c.network, addressing: { ...a, vlans } } };
             }),
+          removeNetwork: (role, owner) => setConfig((c) => withoutNetwork(c, role, owner)),
+          ownNetwork: (role) => setConfig((c) => withOwnNetwork(c, role)),
+          separateNetwork: (role) => setConfig((c) => withFreeVlan(c, role)),
           addNicGroup: (group = DEFAULT_NIC_GROUP) =>
             setConfig((c) =>
               c.network.nicGroups.length >= MAX_NIC_GROUPS

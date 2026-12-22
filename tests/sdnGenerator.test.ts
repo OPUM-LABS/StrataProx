@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { generateChecklist } from '../src/engine/checklistGenerator.ts';
 import { exportMarkdown } from '../src/engine/markdownExport.ts';
-import { planNetwork, portLayoutFromPlan, vlanLabel } from '../src/engine/networkGenerator.ts';
+import { planNetwork, vlanLabel } from '../src/engine/networkGenerator.ts';
 import { switchPortPlan } from '../src/engine/switchPortPlan.ts';
+import { explicitLayout } from '../src/engine/portPlan.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import {
   describeSdn,
@@ -260,7 +261,7 @@ describe('SDN problems and rules', () => {
       expect(hit()?.detail).toContain('bond0 (10 GbE)');
     }
     // What the warning advises: management on the VM link.
-    const layout = portLayoutFromPlan(planNetwork(c));
+    const layout = explicitLayout(c);
     for (const l of layout) l.roles = l.roles.filter((r) => r !== 'management');
     layout.find((l) => l.roles.includes('frontend'))!.roles.push('management');
     c.network.portLayout = layout;

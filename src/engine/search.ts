@@ -169,8 +169,11 @@ const TAB_WORDS: Partial<Record<OutputTab, string>> = {
 
 type Titles = (locale: Locale) => string;
 
+/** Step, ID and title, and other words for it, such as what it was called before. */
+type Section = [WizardStep, string, Titles, string?];
+
 /** Sections of the wizard that have a title of their own. */
-function wizardSections(config: ProjectConfig): [WizardStep, string, Titles][] {
+function wizardSections(config: ProjectConfig): Section[] {
   const g =
     (key: keyof (typeof MESSAGES)['en']['wizard']['guide']['titles']): Titles =>
     (l) =>
@@ -185,11 +188,11 @@ function wizardSections(config: ProjectConfig): [WizardStep, string, Titles][] {
     ['cluster', 'compute', g('compute')],
     ['cluster', 'licensing', g('licensing')],
     ['cluster', 'windows', g('windows')],
-    ['network', 'switches', g('switches')],
-    ['network', 'oob', (l) => MESSAGES[l].wizard.network.oobTitle],
-    ['network', 'stack', (l) => MESSAGES[l].wizard.network.stackTitle],
-    ['network', 'names', (l) => MESSAGES[l].wizard.names.title],
-    ['network', 'addressing', (l) => MESSAGES[l].wizard.ipPlan.title],
+    ['network', 'ports', g('ports')],
+    ['network', 'networks', g('networks'), 'ip plan ip-plan subnet subnetz layout'],
+    ['network', 'vm-networks', g('vmNetworks'), 'network stack netzwerk-stack sdn vnet zone'],
+    ['network', 'names', (l) => MESSAGES[l].wizard.names.title, 'ip plan ip-plan hostname'],
+    ['network', 'oob', (l) => MESSAGES[l].wizard.network.oobTitle, 'out-of-band oob bmc ipmi'],
     ['storage', 'storage', g('storage')],
     ['storage', 'boot', g('boot')],
     ...(asksDataSsd(config) || asksBootSsd(config)
@@ -199,7 +202,6 @@ function wizardSections(config: ProjectConfig): [WizardStep, string, Titles][] {
           Titles,
         ][])
       : []),
-    ['network', 'storage-network', (l) => MESSAGES[l].storage.step.networkTitle],
     ['backup', 'backup', g('backup')],
     ...(config.backup.solution.includes('pbs')
       ? ([['backup', 'datastore', g('datastore')]] as [WizardStep, string, Titles][])
@@ -307,7 +309,7 @@ export function searchEntries(
     [section(existing ? 'inventory' : 'read-servers')],
     'collector collect script skript strataprox-collect.sh import disks nic einlesen auslesen inventory',
   );
-  for (const [step, id, title] of wizardSections(config))
+  for (const [step, id, title, words] of wizardSections(config))
     page(
       `section-${id}`,
       'page',
@@ -315,6 +317,7 @@ export function searchEntries(
       `${bar.wizard} · ${label(step)}`,
       toHash({ view: 'wizard', step }),
       [section(id)],
+      words,
     );
   page(
     'guests',

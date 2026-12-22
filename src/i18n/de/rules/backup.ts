@@ -123,7 +123,7 @@ export const backup: Translation<typeof en> = {
     label: 'Let’s Encrypt kann die Domain prüfen',
     title: (domain) => `Kein Let’s-Encrypt-Zertifikat für ${domain}`,
     detail:
-      'Let’s Encrypt stellt nur Zertifikate für öffentliche Domains aus, die es prüfen kann. Für die Servernamen eine eigene Domain verwenden (Netzwerk, IP-Plan) oder ein Zertifikat der eigenen CA.',
+      'Let’s Encrypt stellt nur Zertifikate für öffentliche Domains aus, die es prüfen kann. Für die Servernamen eine eigene Domain verwenden (Netzwerk, Namen & Adressen) oder ein Zertifikat der eigenen CA.',
   },
   'migration.vsan': {
     label: 'Der Import kann die VMware-Disks lesen',

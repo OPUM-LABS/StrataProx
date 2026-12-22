@@ -109,14 +109,17 @@ export function singleSwitchLinks(
 export function storageNetwork(
   config: ProjectConfig,
   plan: NetworkPlan,
-): { links: string[]; shared: string | null } {
-  const roles: TrafficRole[] = ['storage', 'cephPublic', 'cephCluster'];
-  if (config.storage.primary === 'zfs-replication') roles.push('migration');
-  const links = [
-    ...new Set(plan.assignments.filter((a) => roles.includes(a.role)).map((a) => a.link)),
-  ];
+): { links: string[]; shared: string | null; roles: TrafficRole[] } {
+  const kinds: TrafficRole[] = ['storage', 'cephPublic', 'cephCluster'];
+  if (config.storage.primary === 'zfs-replication') kinds.push('migration');
+  const here = plan.assignments.filter((a) => kinds.includes(a.role));
+  const links = [...new Set(here.map((a) => a.link))];
   const frontend = plan.links.find((l) => l.purposes.includes('frontend'))?.name;
-  return { links, shared: links.find((l) => l === frontend) ?? null };
+  return {
+    links,
+    shared: links.find((l) => l === frontend) ?? null,
+    roles: here.map((a) => a.role),
+  };
 }
 
 /** The first switch standing in a room, if any (v1.14 rooms). */

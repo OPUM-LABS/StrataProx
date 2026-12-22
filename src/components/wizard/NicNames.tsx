@@ -15,7 +15,6 @@ import { planForNode, type NetworkPlan } from '../../engine/networkGenerator.ts'
 import { allNodes } from '../../engine/networkRenderer.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Commands } from '../ui/Commands.tsx';
-import { FormSection } from '../ui/FormSection.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 
 /** What a NIC carries in the plan, e.g. “bond1 · Ceph public, Migration”. */
@@ -35,7 +34,8 @@ function usage(plan: NetworkPlan, nicName: string, t: Messages): string {
   return link.kind === 'bond' ? `${link.name} · ${what}` : what;
 }
 
-export function NicNamesSection() {
+/** What the network ports are called on the servers, for all of them or one. */
+export function NicNames() {
   const config = useProject((s) => s.config);
   const setNicName = useProject((s) => s.setNicName);
   const setNodeNicName = useProject((s) => s.setNodeNicName);
@@ -73,12 +73,10 @@ export function NicNamesSection() {
     }`;
 
   return (
-    <FormSection
-      id="nic-names"
-      field="network.nicNames"
-      title={s.title}
-      description={pve9 ? s.descriptionPve9 : s.descriptionPve8}
-    >
+    <div data-field="network.nicNames" className="flex flex-col gap-4">
+      <p className="text-sm text-slate-600 dark:text-slate-400">
+        {pve9 ? s.descriptionPve9 : s.descriptionPve8}
+      </p>
       {nodes.length > 1 && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-slate-600 dark:text-slate-400">{s.namesFor}</span>
@@ -189,6 +187,6 @@ export function NicNamesSection() {
           <Commands text={s.identifyCommands} />
         </div>
       </details>
-    </FormSection>
+    </div>
   );
 }

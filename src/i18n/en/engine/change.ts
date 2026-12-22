@@ -714,6 +714,14 @@ export const change = {
     detail: (host: string) =>
       `The management address of ${host} changes: the SSH session ends at the reload, so continue on the console or connect to the new address. Every server needs the new /etc/hosts.`,
   },
+  migrationNetwork: {
+    title: 'Tell the cluster which network guests move over',
+    newOne:
+      'Only once every server has its address in the new network. Until then migration and ZFS replication still name the old one and can fail, so move no guest meanwhile.',
+    management:
+      'Before the first server loses its address in the old network. Without this entry, migration and ZFS replication use the management network.',
+    check: '# no line “migration:” = the management network',
+  },
   corosync: {
     haOffTitle: 'Pause HA while Corosync changes',
     haOffDetail:

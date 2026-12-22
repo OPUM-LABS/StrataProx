@@ -2,8 +2,8 @@ import { deviceName } from '../model/naming.ts';
 import { csvFile } from '../lib/csv.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL } from '../model/derive.ts';
 import { namedNics } from '../model/nicNames.ts';
-import type { NicSpeed, ProjectConfig } from '../model/schema.ts';
-import { planForNode, type Link, type NetworkPlan } from './networkGenerator.ts';
+import type { NicSpeed, ProjectConfig, TrafficRole } from '../model/schema.ts';
+import { guestNetwork, planForNode, type Link, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 import { oobOnSwitch, oobPlan } from './oobPlan.ts';
 import { switchCabling, switchCount, switchLetter, uplinksOf } from './switchFailure.ts';
@@ -69,7 +69,8 @@ function linkVlans(
   const here = plan.assignments.filter((a) => a.link === link.name);
   // VNets without a VLAN (tunnels, routing) are not on the wire as a network of their own.
   const plain = here.find((a) => a.vlan === null && !a.vnet);
-  const untagged = plain ? (vlans[plain.sharesAddressWith ?? plain.role].id ?? 'native') : null;
+  const network = (role: TrafficRole) => (role === 'vm' ? guestNetwork(config) : vlans[role]);
+  const untagged = plain ? (network(plain.sharesAddressWith ?? plain.role).id ?? 'native') : null;
   const tagged = new Set(here.flatMap((a) => (a.vlan === null ? [] : [a.vlan])));
   if (typeof untagged === 'number') tagged.delete(untagged);
   return { untagged, tagged: [...tagged].sort((a, b) => a - b) };

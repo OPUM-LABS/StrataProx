@@ -410,7 +410,11 @@ export const DEFAULT_SDN: SdnConfig = {
 };
 
 /** Traffic a manually assigned link can carry (see networkGenerator.ts `LinkPurpose`). */
-export const PORT_ROLES = ['frontend', 'management', 'storage', 'cephCluster', 'corosync'] as const;
+export const PORT_ROLES = [
+  ...(['frontend', 'management', 'storage', 'cephCluster', 'corosync'] as const),
+  // One network each. Where one is not named, it goes with `storage`, or the plan places it.
+  ...(['cephPublic', 'migration', 'corosync1'] as const),
+] as const;
 export const PortRoleSchema = z.enum(PORT_ROLES);
 export type PortRole = z.infer<typeof PortRoleSchema>;
 
@@ -525,6 +529,11 @@ export const NetworkSchema = z.object({
      */
     hostIds: z.record(NodeKeySchema, z.number().int().min(1).max(254)).optional(),
     vlans: z.record(TrafficRoleSchema, VlanSchema),
+    /**
+     * Traffic without a network of its own, and whose network it uses (engine/networks.ts). What
+     * `vlans` says of it waits until it gets its own again.
+     */
+    uses: z.partialRecord(TrafficRoleSchema, TrafficRoleSchema).optional(),
   }),
 });
 

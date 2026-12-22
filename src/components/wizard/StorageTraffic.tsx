@@ -1,6 +1,5 @@
 import { useT } from '../../i18n/index.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
@@ -8,7 +7,7 @@ import { Callout } from './Callout.tsx';
 import { useInactive } from './useInactive.ts';
 
 /** How the servers reach their storage: links of its own, larger packets, or a full mesh. */
-export function StorageNetworkSection() {
+export function StorageTraffic() {
   const storage = useProject((s) => s.config.storage);
   const jumbo = useProject((s) => s.config.network.jumboFramesStorage);
   const isCluster = useProject((s) => s.config.cluster.deployment === 'cluster');
@@ -23,11 +22,7 @@ export function StorageNetworkSection() {
   const off = useInactive();
   const labels = t.common.labels;
   return (
-    <FormSection
-      id="storage-network"
-      title={s.networkTitle}
-      terms={isCluster ? ['fullMesh', 'jumbo'] : ['jumbo']}
-    >
+    <>
       <Toggle
         field="storage.dedicatedStorageNetwork"
         label={s.dedicatedLabel}
@@ -128,6 +123,6 @@ export function StorageNetworkSection() {
           </PanelRow>
         </SubPanel>
       )}
-    </FormSection>
+    </>
   );
 }

@@ -1,6 +1,7 @@
 import { formatTb } from '../../engine/cephCapacity.ts';
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
-import { allNodes } from '../../engine/networkRenderer.ts';
+import { addressRange, allNodes } from '../../engine/networkRenderer.ts';
+import { networkRows } from '../../engine/networks.ts';
 import { mainSpace } from '../../engine/storageCapacity.ts';
 import type { Messages } from '../../i18n/index.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';
@@ -19,7 +20,7 @@ const MAIN = new Set([
   'ha',
   'compute',
   'ports',
-  'switches',
+  'networks',
   'storage',
   'ceph-capacity',
   'storage-capacity',
@@ -41,30 +42,29 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   compute: (c) => c.cluster.compute,
   licensing: ({ backup: b }) => [b.repository, b.subscription, b.pbsSubscription],
   windows: (c) => c.windows,
-  ports: ({ network: n }) => [n.nicGroups, n.portLayout, n.nodePorts],
-  switches: (c) => c.network.switch,
-  oob: (c) => c.network.oob,
-  'nic-names': ({ network: n }) => [n.nicGroups.map((g) => g.names ?? []), n.nodeNicNames ?? {}],
-  stack: ({ network: n, backup: b }) => [n.stack, b.features.vlanAwareBridges],
-  sdn: (c) => c.network.sdn,
-  names: ({ network: n }) => [n.naming, n.addressing.nodeNamePrefix],
-  addressing: ({ network: n, backup: b, cluster: x, storage: s }) => [
-    { ...n.addressing, nodeNamePrefix: '' },
+  ports: ({ network: n }) => [
+    n.nicGroups.map(({ speed, count, rdma }) => [speed, count, rdma ?? false]),
+    [n.nodePorts, n.switch],
+  ],
+  networks: ({ network: n, storage: s }) => [
+    [n.addressing.vlans, n.addressing.uses, n.addressing.gateway, n.addressing.dnsServer],
+    [n.oneCorosyncLink, n.portLayout, n.jumboFramesStorage],
+    [s.dedicatedStorageNetwork, s.storageTopology, s.meshMode, s.sharedDualUplink],
+  ],
+  'vm-networks': ({ network: n, backup: b }) => [n.stack, n.sdn, b.features.vlanAwareBridges],
+  names: ({ network: n, backup: b, cluster: x, storage: s }) => [
+    [n.naming, n.addressing.nodeNamePrefix, n.addressing.domain],
+    [n.addressing.firstHostId, n.addressing.own, n.addressing.hostIds],
+    [n.nicGroups.map((g) => g.names ?? []), n.nodeNicNames ?? {}],
     [b.pbsAddress, x.qdeviceAddress, s.sharedAddresses],
   ],
+  oob: (c) => c.network.oob,
   storage: ({ storage: s }) => [s.primary, s.sharedBlockProtocol, s.sharedFileProtocol],
   'ceph-capacity': ({ storage: s }) => [s.ceph, s.plannedDataTb],
   'storage-capacity': ({ storage: s }) => [s.zfs, s.local, s.sharedCapacityTb, s.plannedDataTb],
   'extra-storage': (c) => c.storage.extra,
   boot: (c) => c.storage.bootDisk,
   ssd: ({ storage: s }) => [s.dataSsd, s.bootSsd],
-  'storage-network': ({ storage: s, network: n }) => [
-    n.jumboFramesStorage,
-    s.dedicatedStorageNetwork,
-    s.storageTopology,
-    s.meshMode,
-    s.sharedDualUplink,
-  ],
   backup: ({ backup: b }) => [b.solution, b.pbsPlacement, b.offsiteCopy, b.dualUplink],
   retention: ({ backup: b }) => [b.schedule, b.retention, b.jobs, b.encrypt],
   datastore: ({ backup: b }) => [b.dataTb, b.changeRatePct, b.pbsDiskTb],
@@ -97,7 +97,6 @@ const SHOWN: Record<string, (c: ProjectConfig) => boolean> = {
   rooms: () => true,
   'ceph-capacity': (c) => c.storage.primary === 'ceph',
   'storage-capacity': (c) => c.storage.primary !== 'ceph',
-  sdn: (c) => c.network.stack === 'sdn',
   retention: (c) => c.backup.solution.includes('pbs'),
   datastore: (c) => c.backup.solution.includes('pbs'),
 };
@@ -110,13 +109,7 @@ const PLACE: [WizardStep, string[]][] = [
     ['purpose', 'servers', 'ha', 'compute', 'features', 'migration', 'licensing', 'windows'],
   ],
   ['storage', ['storage', 'ceph-capacity', 'storage-capacity', 'extra-storage', 'boot', 'ssd']],
-  [
-    'network',
-    [
-      ...['ports', 'switches', 'storage-network', 'oob', 'nic-names', 'stack', 'sdn', 'names'],
-      'addressing',
-    ],
-  ],
+  ['network', [...['ports', 'networks', 'vm-networks', 'names', 'oob']]],
   ['backup', ['backup', 'retention', 'datastore']],
   ['operations', ['alerts', 'admins', 'rooms', 'power', 'operate', 'security', 'monitoring']],
 ];
@@ -147,17 +140,19 @@ function sectionTitle(id: string, t: Messages): string {
     'storage-capacity': t.wizard.guide.overview.capacity,
     'extra-storage': t.storage.step.extra.title,
     ssd: t.storage.step.ssd.title,
-    'storage-network': t.storage.step.networkTitle,
-    oob: t.wizard.network.oobTitle,
-    'nic-names': t.wizard.nicNames.title,
-    stack: t.wizard.network.stackTitle,
-    sdn: t.wizard.sdn.title,
+    'vm-networks': t.wizard.guide.titles.vmNetworks,
     names: t.wizard.names.title,
-    addressing: t.wizard.ipPlan.title,
+    oob: t.wizard.network.oobTitle,
     rooms: t.wizard.cluster.sites.title,
   };
   return other[id] ?? titles[id] ?? id;
 }
+
+/** How many ports got a name of their own. */
+export const nicNamesGiven = (n: ProjectConfig['network']): number =>
+  [...n.nicGroups, ...Object.values(n.nodeNicNames ?? {}).flat()]
+    .flatMap((g) => (Array.isArray(g) ? g : 'names' in g ? (g.names ?? []) : []))
+    .filter(Boolean).length;
 
 /** Whether the settings of a section are those a new project starts with. */
 export const isUntouched = (id: string, config: ProjectConfig): boolean =>
@@ -184,7 +179,6 @@ export function sectionInfos(
     ...nodes.map((_, i) => config.rooms.servers[i] ?? 'a'),
     ...config.rooms.switches,
   ].includes('b');
-  const names = network.nicGroups.flatMap((g) => g.names ?? []).filter(Boolean).length;
   const { last, daily, weekly, monthly, yearly } = backup.retention;
   const { features } = backup;
   const every = t.output.view.every;
@@ -204,8 +198,8 @@ export function sectionInfos(
         : s.notGiven,
     licensing: backup.repository === 'enterprise' ? s.enterprise(backup.subscription) : s.noSub,
     windows: config.windows.vms > 0 ? s.vms(config.windows.vms) : s.none,
-    ports: network.nicGroups.map((g) => `${g.count}× ${num(NIC_SPEED_LABEL[g.speed])}`).join(' + '),
-    switches: join(
+    ports: join(
+      network.nicGroups.map((g) => `${g.count}× ${num(NIC_SPEED_LABEL[g.speed])}`).join(' + '),
       s.switches(network.switch.redundantSwitches ? 2 : 1),
       switchesActAsOne(config) && s.asOne,
       network.switch.vlan8021q && 'VLAN',
@@ -216,12 +210,18 @@ export function sectionInfos(
       shared: w.network.oobShared,
       none: w.network.oobNone,
     }[network.oob.placement],
-    'nic-names': names > 0 ? s.namesGiven(names) : s.namesAuto,
-    stack: network.stack === 'sdn' ? w.network.sdnLabel : w.network.linuxLabel,
-    sdn: s.vnets(network.sdn.zoneType.toUpperCase(), network.sdn.vnets.length),
-    names:
+    networks: join(
+      s.networks(networkRows(config, plan).filter((r) => r.kind === 'own').length),
+      s.addresses(network.addressing.vlans.management.subnet, network.addressing.gateway),
+    ),
+    'vm-networks':
+      network.stack === 'sdn'
+        ? s.vnets(`SDN · ${network.sdn.zoneType.toUpperCase()}`, network.sdn.vnets.length)
+        : 'Linux bridge',
+    names: s.hosts(
       nodes.length > 1 ? `${nodes[0]!.hostname} … ${nodes.at(-1)!.hostname}` : nodes[0]!.hostname,
-    addressing: s.addresses(network.addressing.vlans.management.subnet, network.addressing.gateway),
+      addressRange(config, plan, 'management') ?? '',
+    ),
     storage: t.common.labels.primaryStorage[storage.primary],
     'ceph-capacity': usable,
     'storage-capacity': usable,
@@ -236,11 +236,6 @@ export function sectionInfos(
         .flatMap((x) => (x ? [t.common.labels.ssdClass[x]] : []))
         .filter((x, i, all) => all.indexOf(x) === i)
         .join(', ') || s.notGiven,
-    'storage-network': join(
-      storage.dedicatedStorageNetwork ? s.ownNetwork : s.sharedNetwork,
-      d.isCluster && storage.storageTopology === 'full-mesh' && w.guide.outcome.fullMesh,
-      network.jumboFramesStorage && s.jumbo,
-    ),
     backup: join(
       t.common.labels.backupSolution[backup.solution],
       backup.solution !== 'none' && backup.offsiteCopy && w.guide.rail.offsite,

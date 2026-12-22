@@ -17,13 +17,28 @@ interface MenuButtonProps {
   /** Shown in the menu when there is nothing to pick. */
   empty: string;
   icon?: ReactNode;
+  /** Another look than the dashed one. */
+  className?: string;
+  /** As wide as the place it is in. */
+  wide?: boolean;
 }
+
+const DASHED =
+  'inline-flex items-center gap-1 rounded-sm border border-dashed border-slate-300 px-2 py-0.5 text-xs whitespace-nowrap text-slate-700 hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:text-slate-300';
 
 /**
  * A small button that opens a menu of choices under it (Escape or a click outside closes it,
  * arrow keys move between the choices). For short lists such as the ports to add to a link.
  */
-export function MenuButton({ label, ariaLabel, items, empty, icon }: MenuButtonProps) {
+export function MenuButton({
+  label,
+  ariaLabel,
+  items,
+  empty,
+  icon,
+  className = DASHED,
+  wide = false,
+}: MenuButtonProps) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -47,7 +62,7 @@ export function MenuButton({ label, ariaLabel, items, empty, icon }: MenuButtonP
   };
 
   return (
-    <div ref={box} className="relative inline-block">
+    <div ref={box} className={`relative ${wide ? 'block' : 'inline-block'}`}>
       <button
         ref={button}
         type="button"
@@ -56,7 +71,7 @@ export function MenuButton({ label, ariaLabel, items, empty, icon }: MenuButtonP
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-1 rounded-sm border border-dashed border-slate-300 px-2 py-0.5 text-xs whitespace-nowrap text-slate-700 hover:border-accent-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:text-slate-300"
+        className={className}
       >
         {icon}
         {label}

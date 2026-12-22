@@ -1,3 +1,4 @@
+import { corosyncAlone } from '../../engine/portPlan.ts';
 import { overfullSwitches, switchPortPlan } from '../../engine/switchPortPlan.ts';
 import { oobPlan } from '../../engine/oobPlan.ts';
 import { cephCapacity, formatTb } from '../../engine/cephCapacity.ts';
@@ -50,7 +51,7 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
   const ports: Outcome[] = [];
   if (d.isCluster) {
     ports.push(
-      plan.links.some((l) => l.purposes.includes('corosync'))
+      plan.links.some((l) => corosyncAlone(plan, l.name))
         ? { tone: 'good', text: o.corosyncOwn }
         : { tone: 'warn', text: o.corosyncShared },
     );

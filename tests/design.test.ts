@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { openItems } from '../src/components/wizard/openItems.ts';
 import { isUntouched, sectionInfos, summaryOf } from '../src/components/wizard/sectionInfos.ts';
@@ -14,6 +14,7 @@ import { mismatches, setUpOtherwise } from '../src/lib/designDrift.ts';
 import type { Deployment, DeployRun } from '../src/lib/serviceTypes.ts';
 import { serializeProject } from '../src/model/projectFile.ts';
 import { evaluate, registry } from '../src/engine/rulesEngine.ts';
+import { search, searchEntries } from '../src/engine/search.ts';
 import { SEARCH_FIELDS } from '../src/engine/searchFields.ts';
 import { chosenPath, installChoice } from '../src/lib/deployGuide.ts';
 import { stepOfField } from '../src/lib/designSteps.ts';
@@ -105,7 +106,7 @@ describe('a section in one line', () => {
     expect(isUntouched('rooms', saved)).toBe(false);
     expect(isUntouched('retention', saved)).toBe(true);
     saved.network.addressing.nodeNamePrefix = 'node';
-    expect([isUntouched('names', saved), isUntouched('addressing', saved)]).toEqual([false, true]);
+    expect([isUntouched('names', saved), isUntouched('networks', saved)]).toEqual([false, true]);
     // What was read from a running cluster is no default, whatever it is.
     saved.meta.running = true;
     const read = sectionInfos(saved, planNetwork(saved), MESSAGES.en);
@@ -118,12 +119,12 @@ describe('a section in one line', () => {
     const open = Object.keys(infos).filter((id) => !infos[id]!.folded);
     expect(open.sort()).toEqual(
       [
-        ...['purpose', 'servers', 'install-done', 'ha', 'compute', 'ports', 'switches'],
+        ...['purpose', 'servers', 'install-done', 'ha', 'compute', 'ports', 'networks'],
         ...['storage', 'ceph-capacity', 'storage-capacity', 'backup', 'alerts', 'admins'],
       ].sort(),
     );
     expect(infos.rooms!.text).toBe('everything in one room');
-    expect(infos.addressing!.text).toBe('10.10.10.0/24 · gateway 10.10.10.1');
+    expect(infos.networks!.text).toBe('5 networks · 10.10.10.0/24 · gateway 10.10.10.1');
   });
 });
 
@@ -148,12 +149,16 @@ describe('the order of the steps', () => {
     ],
     network: [
       'NetworkStep',
-      'StorageNetworkSection',
-      'PortLayoutSection',
-      'NicNamesSection',
-      'SdnSection',
+      'PortsSection',
+      'NetworksSection',
+      'StorageTraffic',
+      'PortPicture',
+      'VmNetworksSection',
+      'SdnNetworks',
       'NamesSection',
-      'IpPlanSection',
+      'DeviceAddresses',
+      'NicNames',
+      'OobSection',
     ],
     backup: ['BackupStep', 'BackupPlanSection', 'BackupJobs'],
     operations: ['OperationsStep', 'RoomsSection', 'PowerSection', 'MonitoringSection'],
@@ -163,6 +168,45 @@ describe('the order of the steps', () => {
     expect(WIZARD_STEPS).toEqual([
       ...['servers', 'cluster', 'storage', 'network', 'backup', 'operations'],
     ]);
+  });
+
+  it('knows every section by the name it has on its page', () => {
+    const ids = new Set(
+      readdirSync('src/components/wizard')
+        .filter((f) => f.endsWith('.tsx'))
+        .flatMap((f) => [
+          ...readFileSync(`src/components/wizard/${f}`, 'utf8').matchAll(
+            /<FormSection\s+(?:\/\/[^\n]*\s+)*id="([\w-]+)"|data-section="([\w-]+)"/g,
+          ),
+        ])
+        .map((m) => m[1] ?? m[2]!),
+    );
+    const c = createDefaultConfig();
+    const network = ['ports', 'networks', 'vm-networks', 'names', 'oob'];
+    for (const id of network) expect(ids, id).toContain(id);
+    const infos = Object.keys(sectionInfos(c, planNetwork(c), MESSAGES.en));
+    expect(infos).toEqual(expect.arrayContaining(network));
+    expect(infos.filter((id) => !ids.has(id))).toEqual([]);
+    // What the search names as a section is one, too.
+    for (const e of searchEntries(c, [], buildDeploymentPlan(c, planNetwork(c)), 'en'))
+      if (
+        e.id.startsWith('section-') &&
+        e.target.kind === 'page' &&
+        e.target.hash.startsWith('#/design')
+      )
+        expect(ids, e.id).toContain(e.id.slice('section-'.length));
+  });
+
+  it('finds the sections of the network by what they were called before', () => {
+    const c = createDefaultConfig();
+    const list = searchEntries(c, [], buildDeploymentPlan(c, planNetwork(c)), 'en');
+    const found = (q: string) =>
+      search(list, q)
+        .slice(0, 8)
+        .map((e) => e.id);
+    expect(found('network stack')).toContain('section-vm-networks');
+    expect(found('ip plan')).toEqual(expect.arrayContaining(['section-networks', 'section-names']));
+    expect(found('out-of-band')).toContain('section-oob');
   });
 
   it('sends the search, the findings and links to the step that shows the setting', () => {
@@ -282,7 +326,7 @@ describe('the summary after the last step', () => {
     const c = createDefaultConfig();
     const ids = lines(c).map((l) => l.id);
     expect(ids).toEqual([
-      ...['purpose', 'servers', 'ha', 'compute', 'storage', 'ceph-capacity', 'ports', 'switches'],
+      ...['purpose', 'servers', 'ha', 'compute', 'storage', 'ceph-capacity', 'ports', 'networks'],
       ...['backup', 'alerts', 'admins'],
     ]);
     c.storage.bootDisk = 'single';

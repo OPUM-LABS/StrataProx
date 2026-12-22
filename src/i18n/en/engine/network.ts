@@ -9,8 +9,7 @@
 export const network = {
   /** Plan notes (NetworkPlan.notes) and per-role notes. */
   notes: {
-    manualLayout:
-      'Ports are assigned manually (Network → network ports, Manual); automatic placement is off.',
+    manualLayout: 'The ports are arranged by hand, not by StrataProx.',
     fibreChannel:
       'Fibre Channel storage runs over the FC fabric (HBAs), not over these Ethernet NICs.',
     roceNics:

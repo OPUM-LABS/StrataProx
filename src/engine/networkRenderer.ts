@@ -1,3 +1,4 @@
+import { corosyncAlone } from './portPlan.ts';
 import { hostIdOf } from '../model/serverOrder.ts';
 import { hostName } from '../model/naming.ts';
 import { hasCeph } from '../model/extraStorage.ts';
@@ -165,7 +166,7 @@ export function renderInterfaces(
             ? t.nicNotUsed(nic.name, nic.speed)
             : comment(
                 nic.name,
-                link.purposes.includes('corosync') ? t.speedDedicated(nic.speed) : nic.speed,
+                corosyncAlone(plan, link.name) ? t.speedDedicated(nic.speed) : nic.speed,
               ),
           !unused && `auto ${nic.name}`,
           `iface ${nic.name} inet ${method(nic.name)}`,

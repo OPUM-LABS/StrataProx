@@ -47,7 +47,7 @@ function sdnProblem(p: SdnProblemText): string {
     case 'infraOverlap':
       return `${p.id}: subnet ${p.subnet} overlaps the ${p.role} network ${p.infraSubnet}`;
     case 'guestSubnet':
-      return `${p.id} has the subnet ${p.subnet}, but the IP plan has ${p.planned} for the same VLAN ${p.tag} — use one of them in both places`;
+      return `${p.id} has the subnet ${p.subnet}, but the networks of the servers have ${p.planned} for the same VLAN ${p.tag} — use one of them in both places`;
     case 'vnetOverlap':
       return `${p.id} and ${p.other} have overlapping subnets`;
     case 'noGateway':
@@ -72,10 +72,18 @@ export const network = {
   subnetProblem,
   'network.subnets': {
     label: 'Subnets and gateway fit together',
-    title: 'IP plan: subnets do not fit together',
+    title: 'Subnets do not fit together',
     /** `problems`: sentences from subnetProblem(), joined with "; ". */
     detail: (problems: string) =>
-      `${problems[0]!.toUpperCase()}${problems.slice(1)}. Change this under Networking → IP plan.`,
+      `${problems[0]!.toUpperCase()}${problems.slice(1)}. Change this under Networking → Networks.`,
+  },
+  'network.collision': {
+    label: 'Networks on one port can be told apart',
+    title: 'Two networks cannot be told apart',
+    untagged: (a: string, b: string) => `${a} and ${b} are both untagged on one port`,
+    vlan: (a: string, b: string, vlan: number) => `${a} and ${b} are both in VLAN ${vlan}`,
+    detail: (pairs: string) =>
+      `${pairs}. For the switch that is a single network, so the addresses of one of them would be left out. Give it a VLAN of its own, or let it use the other network.`,
   },
   'network.address-conflict': {
     label: 'No IP address is used twice',
@@ -83,7 +91,7 @@ export const network = {
     conflict: (address: string, device: string, other: string) =>
       `${address}: ${device} and ${other}`,
     detail: (conflicts: string) =>
-      `${conflicts}. Two devices with the same address disturb each other. Change it under Networking → IP plan.`,
+      `${conflicts}. Two devices with the same address disturb each other. Change it under Networking → Names & addresses.`,
   },
   'network.address-outside': {
     label: 'Devices are in their network',
@@ -106,6 +114,8 @@ export const network = {
       'Corosync must share links with Ceph. Ceph recovery or backfill can saturate them, delay Corosync tokens and make HA nodes self-fence (reboot). Add a NIC (1 GbE is enough) dedicated to Corosync.',
     detail:
       'Corosync needs low, stable latency (< 5 ms). With ≤ 2 NICs it shares links with storage and migration traffic, which can cause token timeouts. A separate NIC — even 1 GbE — for Corosync link0 is recommended.',
+    detailMoved: (others: string) =>
+      `Corosync shares its ports with: ${others}. When they are busy, its messages are late, and with HA a server can then restart itself. Arranged by StrataProx, it would have a quiet port.`,
   },
   'corosync.single-link': {
     label: 'Corosync has a redundant link',
@@ -127,7 +137,7 @@ export const network = {
         .map((x) => ({ vm: 'VMs', ceph: 'Ceph', storage: 'storage', corosync: 'Corosync' })[x])
         .join(', '),
     detail: (fences: boolean) =>
-      `There are two switches, but these links are a single port to one of them. If that switch fails, this traffic stops on every server${fences ? ', and without Corosync HA restarts all servers at once' : ''}. Give each of these links a second port of the same speed, or move the traffic to a link with two ports (assign the ports yourself).`,
+      `There are two switches, but these links are a single port to one of them. If that switch fails, this traffic stops on every server${fences ? ', and without Corosync HA restarts all servers at once' : ''}. Give each of these links a second port of the same speed, or move the network to two ports that work together.`,
   },
   'network.oob-none': {
     label: 'Out-of-band management is planned',
@@ -151,7 +161,7 @@ export const network = {
     label: 'Dedicated storage network has ports',
     title: 'No ports left for the dedicated storage network',
     detail: (link: string) =>
-      `A dedicated storage network is chosen, but the storage shares ${link} with the VMs: there is no free port that is fast enough. Add two ports of 10 GbE or more, or assign the ports yourself.`,
+      `A dedicated storage network is chosen, but the storage shares ${link} with the VMs: there is no free port that is fast enough. Add two ports of 10 GbE or more, or move one of the two to other ports.`,
   },
   'network.slow-links': {
     label: 'Links fast enough for migration and storage',
@@ -217,7 +227,7 @@ export const network = {
     label: 'VXLAN/EVPN tunnels run on fast ports',
     title: (zone: string, gbps: number) => `${zone} tunnels run over ${gbps} GbE`,
     detail: (link: string, gbps: number, vmLink: string, vmGbps: number) =>
-      `The tunnels use the management network, so all VM traffic between servers shares ${link} (${gbps} GbE) with it, while ${vmLink} (${vmGbps} GbE) carries none of it. Under “Network ports” set the assignment to “Manual” and move “Mgmt” to ${vmLink}, or use a VLAN zone.`,
+      `The tunnels use the management network, so all VM traffic between servers shares ${link} (${gbps} GbE) with it, while ${vmLink} (${vmGbps} GbE) carries none of it. Move the management network to ${vmLink}, or use a VLAN zone.`,
   },
   'network.vlan-aware-without-8021q': {
     label: 'VLAN-aware bridges have VLAN support',
@@ -238,8 +248,8 @@ export const network = {
       `${issues.map((i) => `${i.where}: ${i.message}`).join('; ')}. The generated /etc/network/interfaces would be invalid.`,
   },
   'network.port-layout': {
-    label: 'Manual port assignment is consistent',
-    title: 'Manual port assignment needs attention',
+    label: 'The ports arranged by hand add up',
+    title: 'The ports arranged by hand do not add up',
     detail: (problems: PortLayoutProblem[]) =>
       problems
         .map((p) => {

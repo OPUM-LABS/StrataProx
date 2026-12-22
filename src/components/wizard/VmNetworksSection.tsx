@@ -1,0 +1,73 @@
+import { guestVnet, untouchedVnets } from '../../engine/sdnGenerator.ts';
+import { useT } from '../../i18n/index.ts';
+import { derive } from '../../model/derive.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { Fold } from '../ui/Fold.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
+import { Toggle } from '../ui/Toggle.tsx';
+import { SdnNetworks } from './SdnNetworks.tsx';
+
+/** “VM networks”: set up once for the cluster with SDN, or on each server. */
+export function VmNetworksSection() {
+  const config = useProject((s) => s.config);
+  const updateNetwork = useProject((s) => s.updateNetwork);
+  const updateFeatures = useProject((s) => s.updateFeatures);
+  const t = useT();
+  const n = t.wizard.network;
+  const g = t.wizard.guide;
+  const { network } = config;
+  const cluster = derive(config).nodeCount > 1;
+  const aware = config.backup.features.vlanAwareBridges;
+
+  return (
+    <FormSection
+      id="vm-networks"
+      title={g.titles.vmNetworks}
+      question={g.questions.vmNetworks}
+      terms={['sdn']}
+    >
+      <Segmented
+        field="network.stack"
+        label={n.stackLabel}
+        variant="cards"
+        value={network.stack}
+        onChange={(stack) =>
+          updateNetwork(
+            stack === 'sdn' && untouchedVnets(network.sdn.vnets)
+              ? { stack, sdn: { ...network.sdn, vnets: [guestVnet(network.addressing.vlans)] } }
+              : { stack },
+          )
+        }
+        options={[
+          {
+            value: 'sdn',
+            label: n.sdnLabel,
+            description: n.sdnDescription,
+            badge: cluster ? n.recommendedCluster : undefined,
+          },
+          {
+            value: 'linux',
+            label: n.linuxLabel,
+            description: n.linuxDescription,
+            badge: cluster ? undefined : n.recommendedSingle,
+          },
+        ]}
+      />
+      {network.stack === 'sdn' ? (
+        <SdnNetworks />
+      ) : (
+        <p className="text-sm text-slate-600 dark:text-slate-400">{n.linuxNote}</p>
+      )}
+      <Fold title={t.wizard.backup.vlanAwareLabel} text={aware ? n.bridgeAware : n.bridgePlain}>
+        <Toggle
+          field="backup.features.vlanAwareBridges"
+          label={t.wizard.backup.vlanAwareLabel}
+          description={t.wizard.backup.vlanAwareDescription}
+          checked={aware}
+          onChange={(vlanAwareBridges) => updateFeatures({ vlanAwareBridges })}
+        />
+      </Fold>
+    </FormSection>
+  );
+}

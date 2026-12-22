@@ -226,22 +226,20 @@ export const storage: Translation<typeof en> = {
     bootHwRaidDesc:
       'Gespiegeltes Boot-Laufwerk des Herstellers (z. B. Dell BOSS, HPE NS204i). Darauf ext4/xfs installieren – kein ZFS auf Hardware-RAID – und den Controller überwachen.',
     recommended: 'Empfohlen',
-    networkTitle: 'Speichernetzwerk',
-    dedicatedLabel: 'Eigenes Speichernetzwerk vorhanden',
-    dedicatedDesc:
-      'Separate NICs (idealerweise auch Switches) nur für Replikations-, Ceph-, iSCSI- oder NFS-Verkehr.',
+    networkTitle: 'Speicherverkehr',
+    dedicatedLabel: 'Speicherverkehr bekommt eigene Ports',
+    dedicatedDesc: 'Replikation, Ceph, iSCSI und NFS bremsen dann die VMs nicht aus.',
     sharedDualLabel: (nas, san) =>
       `${nas && san ? 'NAS und SAN' : san ? 'SAN' : 'NAS'} angeschlossen an`,
     sharedDualDesc:
       'Beide gewählt: jedes NAS und jedes iSCSI- oder NVMe/TCP-SAN hat einen Port an jedem Switch und bleibt bei einem Switch-Ausfall erreichbar.',
-    topologyLabel: 'Topologie des Speichernetzwerks',
-    switched: 'Über Switches',
-    switchedDesc:
-      'Jeder Knoten ist an Speicher-Switches angeschlossen. Skaliert auf beliebig viele Knoten.',
-    fullMesh: 'Full Mesh (direkt verkabelt)',
+    topologyLabel: 'Wie erreichen sich die Server dafür?',
+    switched: 'Über die Switches',
+    switchedDesc: 'Geht mit beliebig vielen Servern.',
+    fullMesh: 'Direkt per Kabel (Full Mesh)',
     fullMeshDesc: (ports) =>
-      `Knoten direkt miteinander verkabelt, ohne Speicher-Switch. Jeder Knoten benötigt ${ports} Mesh-${ports === 1 ? 'Port' : 'Ports'}. Typisch für Ceph mit 3 Knoten.`,
-    meshModeLabel: 'Routing-Methode im Mesh',
+      `Jeder Server ist mit jedem anderen verkabelt, ohne Switch. Das braucht ${ports} ${ports === 1 ? 'Port' : 'Ports'} in jedem. Typisch für Ceph mit 3 Servern.`,
+    meshModeLabel: 'Wie finden die Pakete ihren Weg?',
     meshModeDesc: {
       'frr-openfabric':
         'Ein Routing-Protokoll für kleine Fabrics (IS-IS-Familie, FRR fabricd). Jeder Server meldet eine Adresse, die Kabel brauchen keine. Bricht ein Kabel, läuft der Verkehr innerhalb von Sekunden über den dritten Server.',

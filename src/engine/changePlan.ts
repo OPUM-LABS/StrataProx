@@ -57,12 +57,13 @@ import {
   type SwitchPortRow,
 } from './switchPortPlan.ts';
 import { planSdn, renderSdnCommands, subnetId, vnetCreate } from './sdnGenerator.ts';
-import { planForNode, planNetwork, type NetworkPlan } from './networkGenerator.ts';
+import { guestNetwork, planForNode, planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import {
   allNodes,
   renderHosts,
   renderInterfaces,
   roleIp,
+  roleSubnet,
   type NodeInfo,
 } from './networkRenderer.ts';
 
@@ -716,7 +717,9 @@ export function buildChangePlan(
     ...mtu.switch,
     ...coro.haOff,
     ...(coro.first ? coro.conf : []),
+    ...migrationSteps('before'),
     ...serverSteps(),
+    ...migrationSteps('after'),
     ...(coro.first ? [] : coro.conf),
     ...coro.haOn,
     ...mtu.check,
@@ -744,6 +747,30 @@ export function buildChangePlan(
     ...(letIn ? [] : firewall),
     ...updates,
   ];
+
+  /**
+   * The cluster names the network for migration and replication: without an address in it, no
+   * guest can move. A new one is named once every server has it, one that goes is no longer
+   * named before the first server loses it.
+   */
+  function migrationSteps(when: 'before' | 'after'): PlanStep[] {
+    if (!isCluster(before) || !isCluster(target)) return [];
+    const named = (p: NetworkPlan) => {
+      const subnet = roleSubnet(p, 'migration');
+      return subnet === roleSubnet(p, 'management') ? null : subnet;
+    };
+    const now = named(plan);
+    if (named(planNetwork(before)) === now || when !== (now ? 'after' : 'before')) return [];
+    const x = t.migrationNetwork;
+    return [
+      step('change.migration-network', 'cluster', x.title, now ? x.newOne : x.management, [
+        now
+          ? `pvesh set /cluster/options --migration secure,network=${now}`
+          : 'pvesh set /cluster/options --delete migration',
+        `cat /etc/pve/datacenter.cfg   ${x.check}`,
+      ]),
+    ];
+  }
 
   /** New parts, then the new network that needs them: one server after the other. */
   function serverSteps(): PlanStep[] {
@@ -1340,9 +1367,9 @@ export function buildChangePlan(
 
     // Without SDN: the guest VLAN of the plan gets another tag, or goes.
     const guest = net.find((c) => c.area === 'vlan' && c.role === 'vm' && c.op !== 'add');
-    const oldTag = before.network.addressing.vlans.vm?.id;
+    const oldTag = guestNetwork(before).id;
     if (target.network.stack === 'linux' && guest && oldTag) {
-      const newTag = target.network.addressing.vlans.vm?.id;
+      const newTag = guestNetwork(target).id;
       out.push(
         step(
           'change.vlans.guests',
