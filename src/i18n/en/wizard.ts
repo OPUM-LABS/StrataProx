@@ -33,7 +33,8 @@ export const wizard = {
       'With an even number of nodes a split leaves both halves without a majority. A small external host running corosync-qnetd (VM elsewhere, Raspberry Pi, PBS host) adds the tie-breaking vote.',
     qdeviceHintOdd: (votes: number) =>
       `Optional with an odd count: the QDevice then holds ${votes} votes (Proxmox's last-man-standing mode). It helps a stretched cluster whose rooms are uneven, e.g. 2 + 1 servers, survive losing either room; otherwise it adds little and becomes a point of failure for quorum.`,
-    qdeviceGuide: 'QDevice & 2-node HA guide →',
+    qdeviceGuide: 'When a QDevice helps, and what two servers need for HA',
+    qdeviceGuideText: 'To read; the commands are in the deployment plan',
     qdeviceDualLabel: 'QDevice connected to',
     qdeviceDualDescription:
       'Both picked: a second NIC on the other switch, so a switch failure does not cost the tie-break vote.',
@@ -81,8 +82,11 @@ export const wizard = {
     yes: 'Yes, on every server',
     no: 'Not yet',
     later:
-      'The values, files and steps for the installation are in the deployment plan. Come back here afterwards to read the servers.',
-    open: 'Open the installation',
+      'Then plan them as if they were new: enter CPU, RAM, disks and ports by hand in the next steps. The installation comes afterwards, in the deployment plan, with the names and addresses of the finished design.',
+    readInstead:
+      'If you would rather read the hardware than type it in: install Proxmox VE on each server first, then answer “Yes” here.',
+    waits: 'Once Proxmox VE is installed on the servers',
+    rail: 'Proxmox VE not installed yet',
   },
   purpose: {
     question: 'What is it for?',

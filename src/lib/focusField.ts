@@ -25,7 +25,12 @@ export function goToField(
  * Opens a page and highlights the first of the elements it has. The later ones are only taken
  * once the page had time to render.
  */
-export function goToElement(hash: string, selectors: readonly string[]): void {
+export function goToElement(
+  hash: string,
+  selectors: readonly string[],
+  /** Also opens the first fold in it, for something that is only to be read. */
+  unfold = false,
+): void {
   if (window.location.hash !== hash) window.location.hash = hash;
   if (selectors.length === 0) {
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
@@ -54,6 +59,8 @@ export function goToElement(hash: string, selectors: readonly string[]): void {
     for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) {
       d.open = true;
     }
+    const inner = unfold && el.querySelector('details');
+    if (inner) inner.open = true;
     // What is taller than the window starts at its top, like a section.
     const tall = el.hasAttribute('data-section') || el.offsetHeight > window.innerHeight * 0.7;
     el.scrollIntoView({ behavior: scrollBehavior(), block: tall ? 'start' : 'center' });

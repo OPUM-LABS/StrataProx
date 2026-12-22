@@ -3,6 +3,8 @@ import { zodParser } from '../../lib/parsers.ts';
 import { ClusterSchema, MAX_NODES } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
+import { QDeviceGuideView } from '../output/QDeviceGuideView.tsx';
+import { Fold } from '../ui/Fold.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
@@ -103,13 +105,9 @@ export function ServerCountQuestion() {
             </PanelRow>
           )}
           <PanelRow cols={1}>
-            <a
-              href="#/output/qdevice"
-              onClick={() => window.scrollTo({ top: 0 })}
-              className="w-fit text-sm font-medium text-accent-700 hover:underline dark:text-accent-400"
-            >
-              {c.qdeviceGuide}
-            </a>
+            <Fold title={c.qdeviceGuide} text={c.qdeviceGuideText}>
+              <QDeviceGuideView explain />
+            </Fold>
           </PanelRow>
         </SubPanel>
       )}

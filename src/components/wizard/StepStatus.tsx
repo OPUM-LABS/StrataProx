@@ -1,10 +1,9 @@
 import { ArrowDown, ArrowRight, Check } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
-import { goToField } from '../../lib/focusField.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
-import type { OpenItem } from './openItems.ts';
+import { goToOpenItem, openItemText } from './openItemText.ts';
 import { useSteps } from './steps.ts';
 import { useOpenItems } from './useOpenItems.ts';
 
@@ -29,7 +28,7 @@ export function StepStatus({
   const name = (id: WizardStep) => t.common.steps[id].title;
 
   if (first) {
-    const { title, text } = describe(first, s);
+    const { title, text } = openItemText(first, t);
     return (
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3 print:hidden">
         <div className="min-w-0 flex-1 basis-72" role="status">
@@ -43,11 +42,7 @@ export function StepStatus({
           )}
           <Button
             icon={<ArrowDown className="h-4 w-4" aria-hidden />}
-            onClick={() =>
-              first.kind === 'finding'
-                ? goToField(first.finding.step, first.finding.field, mode)
-                : goToField(first.step, first.field, mode)
-            }
+            onClick={() => goToOpenItem(first, mode)}
           >
             {t.service.deploy.guide.go}
           </Button>
@@ -75,12 +70,4 @@ export function StepStatus({
       </Button>
     </div>
   );
-}
-
-function describe(
-  item: OpenItem,
-  s: ReturnType<typeof useT>['wizard']['guide']['status'],
-): { title: string; text?: string } {
-  if (item.kind === 'finding') return { title: item.finding.title };
-  return item.kind === 'missing' ? s.missing[item.id] : s.confirm[item.id];
 }

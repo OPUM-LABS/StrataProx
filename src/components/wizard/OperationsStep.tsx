@@ -11,8 +11,7 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { PanelRow } from '../ui/SubPanel.tsx';
-import { goToElement } from '../../lib/focusField.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { lookAtStep } from '../../lib/lookAhead.ts';
 import { MonitoringSection } from './MonitoringSection.tsx';
 
 const splitList = (s: string) => s.split(/[\s,;]+/).filter(Boolean);
@@ -118,7 +117,11 @@ export function OperationsStep() {
           </Field>
         )}
         {notifications.channel === 'webhook' && (
-          <Hint text={b.webhookNote} {...(running ? {} : { step: 'alerts.target' })} />
+          <Hint
+            field="notifications.channel"
+            text={b.webhookNote}
+            {...(running ? {} : { step: 'alerts.target' })}
+          />
         )}
         {notifications.channel !== 'none' && (
           <Toggle
@@ -162,6 +165,7 @@ export function OperationsStep() {
           </Field>
         </div>
         <Hint
+          field="security.admins"
           text={
             security.realm !== 'pve'
               ? b.passwordsDirectory
@@ -277,7 +281,7 @@ export function OperationsStep() {
 }
 
 /** What is not entered here, and the step of the deployment plan where it is. */
-function Hint({ text, step }: { text: string; step?: string }) {
+function Hint({ text, step, field }: { text: string; step?: string; field: string }) {
   const t = useT();
   return (
     <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -285,9 +289,7 @@ function Hint({ text, step }: { text: string; step?: string }) {
       {step && (
         <button
           type="button"
-          onClick={() =>
-            goToElement(toHash({ view: 'output', tab: 'cluster' }), [`[data-plan-step="${step}"]`])
-          }
+          onClick={() => lookAtStep('cluster', step, { step: 'operations', field })}
           className="font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
         >
           {t.wizard.backup.showStep}

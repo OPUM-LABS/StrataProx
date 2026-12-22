@@ -163,6 +163,20 @@ export const output: Translation<typeof en> = {
       cluster: (hosts) => `Cluster erstellen und beitreten: erledigt auf ${hosts}.`,
     },
     eyebrow: 'Bereitstellungsplan',
+    unfinished: {
+      title: (n) =>
+        n === 1
+          ? 'Die Planung ist nicht fertig: 1 Punkt ist offen'
+          : `Die Planung ist nicht fertig: ${n} Punkte sind offen`,
+      text: 'Schliess sie ab, bevor du etwas installierst. Was du jetzt einrichtest, müsste später auf den Servern geändert werden, und manches lässt sich nicht mehr ändern.',
+      more: (n) => `und ${n} weitere`,
+      go: 'Weiter mit der Planung',
+    },
+    lookAhead: {
+      title: 'Du schaust voraus',
+      text: 'Das ist vorerst nur zum Lesen. An der Reihe ist es, sobald die Planung fertig ist.',
+      back: (step) => `Zurück zu ${step}`,
+    },
     runningTitle: (name) => `Diese Schritte nicht auf dem laufenden Cluster „${name}“ ausführen`,
     runningText:
       'Dieses Projekt wurde von Servern in Betrieb importiert. Die Schritte und Skripte hier richten neue Server ein: Auf deinen würden sie das Netzwerk überschreiben oder den Cluster neu bilden. Nutze sie zum Nachlesen oder für einen zweiten, gleich gebauten Cluster. Um den laufenden zu ändern, plane eine Änderung.',

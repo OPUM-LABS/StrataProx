@@ -1,3 +1,4 @@
+import { DesignUnfinished, LookAheadBar } from './DesignFirst.tsx';
 import { OrderView } from './OrderView.tsx';
 import { ArrowRight, CircleCheck } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -64,6 +65,9 @@ const MODE_FIELD = 'deploy.mode';
 
 /** Stages that set up new servers, so not for a cluster that was imported. */
 const RUNNING_TABS: OutputTab[] = ['overview', 'prepare', 'node', 'cluster', 'export'];
+
+/** Stages where something is done to servers. */
+const WORK_TABS: OutputTab[] = ['prepare', 'node', 'cluster'];
 
 interface OutputViewProps {
   tab: OutputTab;
@@ -226,6 +230,12 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           </Button>
         </Banner>
       )}
+
+      {/* Once something is set up, its own notices say what a change means. */}
+      {!config.meta.running &&
+        (tab === 'overview' || (WORK_TABS.includes(tab) && !deployment && total.done === 0)) && (
+          <DesignUnfinished />
+        )}
 
       {canDeploy && !config.meta.running && modeMatters && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -480,6 +490,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           </Button>
         </div>
       )}
+      <LookAheadBar />
     </div>
   );
 }

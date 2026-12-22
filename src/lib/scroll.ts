@@ -28,3 +28,29 @@ export function goToGuide(part: string): void {
     if (el) scrollToElement(el);
   }, 50);
 }
+
+/**
+ * Runs a change that draws another page with the same part in it: the part stays where it was in
+ * the window, and what is chosen in it keeps the focus.
+ */
+export function keepPlace(selector: string, change: () => void): void {
+  const old = document.querySelector(selector);
+  const top = old?.getBoundingClientRect().top ?? 0;
+  change();
+  if (!old) return;
+  let tries = 0;
+  const settle = () => {
+    const now = document.querySelector(selector);
+    if (!now || (now === old && old.isConnected && tries < 8)) {
+      if (tries++ < 40) window.setTimeout(settle, 25);
+      return;
+    }
+    const place = () =>
+      window.scrollBy({ top: now.getBoundingClientRect().top - top, behavior: 'instant' });
+    place();
+    now.querySelector<HTMLElement>('input:checked')?.focus({ preventScroll: true });
+    // What is above it may still get its height, such as the diagram.
+    window.setTimeout(place, 60);
+  };
+  window.setTimeout(settle, 0);
+}

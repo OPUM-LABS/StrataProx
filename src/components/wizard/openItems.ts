@@ -24,7 +24,7 @@ export function openItems(
   /** Servers read with the collector. */
   read: number,
 ): OpenItem[] {
-  const { meta, cluster, network, notifications } = config;
+  const { meta, cluster, network, notifications, install } = config;
   const out: OpenItem[] = [];
   for (const f of findings)
     if (f.status === 'open' && f.severity !== 'info' && !f.live)
@@ -33,7 +33,8 @@ export function openItems(
         step: stepOfField(f.step, f.field, meta.mode),
       });
   const count = cluster.deployment === 'cluster' ? cluster.nodeCount : 1;
-  if (meta.mode === 'existing' && !meta.running && read < count)
+  // Without Proxmox VE there is nothing to read them with yet.
+  if (meta.mode === 'existing' && install.done && !meta.running && read < count)
     out.push({ kind: 'missing', step: 'servers', id: 'inventory', field: 'inventory' });
   const { coresPerSocket, ramPerNodeGb } = cluster.compute;
   if (!coresPerSocket || !ramPerNodeGb)

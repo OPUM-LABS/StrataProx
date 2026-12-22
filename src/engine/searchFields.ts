@@ -840,6 +840,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
 /** Fields the search leaves out on purpose, with the reason. */
 export const NOT_SEARCHED: Record<string, string> = {
   'racks.rooms': 'only once racks are planned; the section is found',
+  inventory: 'only for existing servers; the section is found',
   'install.done': 'only for existing servers; the section is found',
   'install.method': 'the section is found',
   'install.keyboard': 'the section is found',

@@ -32,7 +32,8 @@ export const wizard: Translation<typeof en> = {
       'Bei einer geraden Knotenanzahl bleiben nach einer Teilung beide Hälften ohne Mehrheit. Ein kleiner externer Host mit corosync-qnetd (VM an anderer Stelle, Raspberry Pi, PBS-Host) liefert die entscheidende Stimme.',
     qdeviceHintOdd: (votes) =>
       `Optional bei ungerader Anzahl: Das QDevice hält dann ${votes} Stimmen (Proxmox' Last-Man-Standing-Modus). Es hilft einem gestreckten Cluster mit ungleichen Räumen, z. B. 2 + 1 Server, den Verlust jedes Raums zu überstehen; sonst bringt es wenig und wird zu einem Ausfallpunkt für das Quorum.`,
-    qdeviceGuide: 'Anleitung QDevice & 2-Knoten-HA →',
+    qdeviceGuide: 'Wann ein QDevice hilft, und was zwei Server für HA brauchen',
+    qdeviceGuideText: 'Zum Lesen; die Befehle stehen im Bereitstellungsplan',
     qdeviceDualLabel: 'QDevice angeschlossen an',
     qdeviceDualDescription:
       'Beide gewählt: eine zweite NIC am anderen Switch, so bleibt die Tie-Break-Stimme bei einem Switch-Ausfall erhalten.',
@@ -79,8 +80,11 @@ export const wizard: Translation<typeof en> = {
     yes: 'Ja, auf jedem Server',
     no: 'Noch nicht',
     later:
-      'Die Werte, Dateien und Schritte für die Installation stehen im Bereitstellungsplan. Danach hier die Server einlesen.',
-    open: 'Installation öffnen',
+      'Dann plane sie wie neue: Gib CPU, RAM, Disks und Ports in den nächsten Schritten von Hand ein. Die Installation kommt danach, im Bereitstellungsplan, mit den Namen und Adressen der fertigen Planung.',
+    readInstead:
+      'Willst du die Hardware lieber einlesen als eintippen: Installiere zuerst Proxmox VE auf jedem Server, dann antworte hier mit „Ja“.',
+    waits: 'Sobald Proxmox VE auf den Servern installiert ist',
+    rail: 'Proxmox VE noch nicht installiert',
   },
   purpose: {
     question: 'Wofür ist es?',

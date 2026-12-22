@@ -26,8 +26,13 @@ export function StepRail({ current, onSelect }: StepRailProps) {
   const read = useProject(
     (s) => Object.keys(s.servers).filter((k) => Number(k) <= nodeCount).length,
   );
+  const installed = useProject((s) => s.config.install.done);
   const summary = (id: WizardStep) =>
-    id === 'servers' ? t.wizard.inventory.railRead(read, nodeCount) : rail[id];
+    id !== 'servers'
+      ? rail[id]
+      : installed || read > 0
+        ? t.wizard.inventory.railRead(read, nodeCount)
+        : t.wizard.install.rail;
   return (
     <nav aria-label={t.app.wizardSteps} className="print:hidden">
       <ol

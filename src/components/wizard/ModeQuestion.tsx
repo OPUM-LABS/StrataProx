@@ -1,6 +1,8 @@
 import { Factory, ServerCog } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
+import { keepPlace } from '../../lib/scroll.ts';
+import { setFolded } from '../../lib/sections.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
@@ -26,11 +28,15 @@ export function ModeQuestion() {
         columns={2}
         value={mode}
         onChange={(next) => {
-          updateMeta({ mode: next });
-          // The Servers step comes first for existing servers.
-          window.location.hash = toHash({
-            view: 'wizard',
-            step: next === 'existing' ? 'servers' : 'cluster',
+          // On the other page too: there it may start folded.
+          setFolded(['mode'], false);
+          keepPlace('[data-section="mode"]', () => {
+            updateMeta({ mode: next });
+            // The Servers step comes first for existing servers.
+            window.location.hash = toHash({
+              view: 'wizard',
+              step: next === 'existing' ? 'servers' : 'cluster',
+            });
           });
         }}
         options={[

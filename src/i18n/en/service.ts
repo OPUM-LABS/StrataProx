@@ -215,6 +215,8 @@ export const service = {
         'At least 12 characters. Needed again after a restart of StrataProx. It is not stored and cannot be reset.',
       repeat: 'Repeat the passphrase',
       different: 'The two passphrases are different.',
+      unfinished: 'The design is not finished',
+      anyway: 'Start anyway: the design is as I want it',
       button: 'Start',
       working: 'Starting …',
     },

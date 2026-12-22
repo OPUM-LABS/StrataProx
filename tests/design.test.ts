@@ -60,12 +60,37 @@ describe('what is open in the design', () => {
     c.notifications.gotifyUrl = 'https://gotify.example.com';
     expect(items(c)).not.toContain('operations missing gotify');
     c.meta.mode = 'existing';
+    // Nothing to read them with before Proxmox VE is there.
+    expect(items(c, 1)).not.toContain('servers missing inventory');
+    c.install.done = true;
     expect(items(c, 1)).toContain('servers missing inventory');
     expect(items(c, 3)).not.toContain('servers missing inventory');
     // A running cluster was read: its addresses are its own.
     c.meta.running = true;
     expect(items(c)).not.toContain('network confirm addresses');
     expect(items(c)).not.toContain('servers missing inventory');
+  });
+
+  it('leads to a field that is there, whatever is open', () => {
+    const source = readdirSync('src/components/wizard')
+      .filter((f) => f.endsWith('.tsx'))
+      .map((f) => readFileSync(`src/components/wizard/${f}`, 'utf8'))
+      .join('\n');
+    const marked = new Set([...source.matchAll(/field[=:] ?["']([\w.]+)["']/g)].map((m) => m[1]!));
+    const c = createDefaultConfig();
+    c.meta.mode = 'existing';
+    c.install.done = true;
+    const fields = new Set<string>();
+    for (const channel of ['smtp', 'gotify'] as const) {
+      c.notifications.channel = channel;
+      for (const i of openItems(c, [], 0)) if (i.kind !== 'finding') fields.add(i.field);
+    }
+    expect([...fields].sort()).toEqual(
+      expect.arrayContaining(['inventory', 'notifications.gotifyUrl', 'notifications.mailto']),
+    );
+    // Those of the hardware are put together from their key.
+    const there = (f: string) => marked.has(f) || marked.has(f.replace('cluster.compute.', ''));
+    expect([...fields].filter((f) => !there(f))).toEqual([]);
   });
 
   it('takes the word for addresses that are right as they are', () => {
@@ -129,6 +154,28 @@ describe('a section in one line', () => {
     );
     expect(infos.rooms!.text).toBe('everything in one room');
     expect(infos.networks!.text).toBe('5 networks · 10.10.10.0/24 · gateway 10.10.10.1');
+  });
+});
+
+describe('from the design into the deployment', () => {
+  const files = readdirSync('src/components/wizard').filter((f) => /\.tsx?$/.test(f));
+  const read = (f: string) => readFileSync(`src/components/wizard/${f}`, 'utf8');
+
+  it('leads nothing, except where a deployment is open already', () => {
+    // A link here would take someone to the installation with half a design.
+    const leads = files.filter((f) =>
+      /view: 'output'|view: 'deploy'|#\/(output|deploy)/.test(read(f)),
+    );
+    expect(leads).toEqual(['DeploymentDrift.tsx']);
+  });
+
+  it('shows only steps that the plan has, when something is looked up', () => {
+    const steps = [...read('OperationsStep.tsx').matchAll(/step: '([\w.]+\.[\w.]+)'/g)].map((m) => m[1]!); // prettier-ignore
+    expect(steps.sort()).toEqual(['alerts.target', 'security.admins']);
+    const c = createDefaultConfig();
+    c.notifications.channel = 'webhook';
+    const { cluster } = buildDeploymentPlan(c, planNetwork(c));
+    for (const id of steps) expect(cluster.map((s) => s.key)).toContain(id);
   });
 });
 

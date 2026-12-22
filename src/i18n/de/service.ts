@@ -219,6 +219,8 @@ export const service: Translation<typeof en> = {
         'Mindestens 12 Zeichen. Nach einem Neustart von StrataProx wird sie wieder gebraucht. Sie wird nicht gespeichert und lässt sich nicht zurücksetzen.',
       repeat: 'Passphrase wiederholen',
       different: 'Die beiden Passphrasen sind verschieden.',
+      unfinished: 'Die Planung ist nicht fertig',
+      anyway: 'Trotzdem starten: Die Planung ist so, wie ich sie will',
       button: 'Starten',
       working: 'Wird gestartet …',
     },

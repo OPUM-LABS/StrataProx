@@ -67,6 +67,8 @@ import type { Install } from './useInstallState.ts';
 import { ScriptSummary } from './ScriptSummary.tsx';
 import { goToSection } from '../../lib/sections.ts';
 import type { DeploymentLink } from './useDeployment.ts';
+import { OpenDesignList } from '../output/DesignFirst.tsx';
+import { useOpenItems } from '../wizard/useOpenItems.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
@@ -158,6 +160,8 @@ function Start({ act }: { act: Act }) {
   const [passphrase, setPassphrase] = useState('');
   const [repeat, setRepeat] = useState('');
   const [working, setWorking] = useState(false);
+  const unfinished = useOpenItems().length > 0;
+  const [sure, setSure] = useState(false);
   const different = repeat !== '' && repeat !== passphrase;
   const backup = deployableBackup(config);
   const witness = deployableWitness(config);
@@ -251,11 +255,27 @@ function Start({ act }: { act: Act }) {
               {t.start.different}
             </p>
           )}
+          {unfinished && (
+            <Banner tone="warning" title={t.start.unfinished}>
+              <OpenDesignList />
+              <label className="mt-2 flex items-center gap-2 font-medium">
+                <input
+                  type="checkbox"
+                  checked={sure}
+                  onChange={(e) => setSure(e.target.checked)}
+                  className="h-4 w-4 accent-accent-500"
+                />
+                {t.start.anyway}
+              </label>
+            </Banner>
+          )}
           <div>
             <Button
               type="submit"
               variant="primary"
-              disabled={working || passphrase === '' || repeat !== passphrase}
+              disabled={
+                working || passphrase === '' || repeat !== passphrase || (unfinished && !sure)
+              }
             >
               {working ? t.start.working : t.start.button}
             </Button>

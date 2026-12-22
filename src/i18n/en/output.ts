@@ -162,6 +162,20 @@ export const output = {
       cluster: (hosts: string) => `Creating the cluster and joining it: done on ${hosts}.`,
     },
     eyebrow: 'Deployment plan',
+    unfinished: {
+      title: (n: number) =>
+        n === 1
+          ? 'The design is not finished: 1 thing is open'
+          : `The design is not finished: ${n} things are open`,
+      text: 'Finish it before you install anything. What you set up now would have to be changed on the servers later, and some of it cannot be changed.',
+      more: (n: number) => `and ${n} more`,
+      go: 'Go on with the design',
+    },
+    lookAhead: {
+      title: 'You are looking ahead',
+      text: 'This is only to read for now. It is its turn once the design is finished.',
+      back: (step: string) => `Back to ${step}`,
+    },
     runningTitle: (name: string) => `Do not run these steps on the running cluster “${name}”`,
     runningText:
       'This project was imported from servers in use. The steps and scripts here set up new servers: on yours they would overwrite the network or form a cluster again. Use them to read, or for a second cluster built the same way. To change the running one, plan a change.',

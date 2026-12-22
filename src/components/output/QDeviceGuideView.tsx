@@ -27,8 +27,11 @@ const TONE: Record<QDeviceApplicability, { cls: string }> = {
   },
 };
 
-/** QDevice / 2-node HA guide tab. */
-export function QDeviceGuideView() {
+/** What explains the choice; the rest is how to set it up. */
+const EXPLAINS = new Set(['how', 'witness', 'ha']);
+
+/** QDevice / 2-node HA guide. `explain`: in the design, only what helps to decide, without commands. */
+export function QDeviceGuideView({ explain = false }: { explain?: boolean }) {
   const locale = useLocale();
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
@@ -38,13 +41,13 @@ export function QDeviceGuideView() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className={`rounded-xl border p-5 ${tone.cls}`}>
+      <div className={`rounded-xl border p-4 sm:p-5 ${tone.cls}`}>
         <div className="flex flex-wrap items-start gap-4">
           <Vote
             className="mt-0.5 h-6 w-6 shrink-0 text-accent-700 dark:text-accent-400"
             aria-hidden
           />
-          <div className="min-w-60 flex-1">
+          <div className="min-w-0 flex-1 basis-52">
             <p className="text-sm font-semibold">{t.output.qdevice.tone[guide.applicability]}</p>
             <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{guide.verdict}</p>
             {guide.applicability !== 'not-applicable' && (
@@ -63,7 +66,7 @@ export function QDeviceGuideView() {
             >
               <BookOpen className="h-3.5 w-3.5" aria-hidden /> {t.output.qdevice.docs}
             </a>
-            {config.cluster.deployment === 'cluster' && (
+            {!explain && config.cluster.deployment === 'cluster' && (
               <button
                 type="button"
                 onClick={() => goToField('cluster', 'cluster.qdevice')}
@@ -76,52 +79,55 @@ export function QDeviceGuideView() {
         </div>
       </div>
 
-      {guide.sections.map((s, i) => (
-        <section
-          key={s.id}
-          className="border-t border-slate-200 py-4 break-inside-avoid-page dark:border-slate-800"
-        >
-          <h2 className="flex items-center gap-3 text-sm font-semibold">
-            <span className="font-mono text-xs text-accent-700 dark:text-accent-400">
-              {String(i + 1).padStart(2, '0')}
-            </span>
-            {s.title}
-          </h2>
-          <div className="mt-2 flex flex-col gap-2 text-sm text-slate-700 dark:text-slate-300">
-            {s.paragraphs.map((p) => (
-              <p key={p}>
-                <InlineCode text={p} />
-              </p>
-            ))}
-            {s.bullets && (
-              <ul className="list-disc space-y-1 pl-5">
-                {s.bullets.map((b) => (
-                  <li key={b}>
-                    <InlineCode text={b} />
-                  </li>
-                ))}
-              </ul>
-            )}
-            {s.warning && (
-              <p className="flex items-start gap-2 text-xs text-amber-700 dark:text-amber-300">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                {s.warning}
-              </p>
-            )}
-            {s.commands?.map((c, j) => (
-              <div key={j}>
-                <p className="mt-1 text-[11px] font-medium tracking-wide text-slate-600 dark:text-slate-400 uppercase">
-                  {t.output.qdevice.on}{' '}
-                  <span translate="no" className="normal-case">
-                    {c.on}
-                  </span>
+      {guide.sections
+        .filter((s) => !explain || EXPLAINS.has(s.id))
+        .map((s, i) => (
+          <section
+            key={s.id}
+            className="border-t border-slate-200 py-4 break-inside-avoid-page dark:border-slate-800"
+          >
+            <h2 className="flex items-center gap-3 text-sm font-semibold">
+              <span className="font-mono text-xs text-accent-700 dark:text-accent-400">
+                {String(i + 1).padStart(2, '0')}
+              </span>
+              {s.title}
+            </h2>
+            <div className="mt-2 flex flex-col gap-2 text-sm text-slate-700 dark:text-slate-300">
+              {s.paragraphs.map((p) => (
+                <p key={p}>
+                  <InlineCode text={p} />
                 </p>
-                <Commands text={c.code} />
-              </div>
-            ))}
-          </div>
-        </section>
-      ))}
+              ))}
+              {s.bullets && (
+                <ul className="list-disc space-y-1 pl-5">
+                  {s.bullets.map((b) => (
+                    <li key={b}>
+                      <InlineCode text={b} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {s.warning && (
+                <p className="flex items-start gap-2 text-xs text-amber-700 dark:text-amber-300">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                  {s.warning}
+                </p>
+              )}
+              {!explain &&
+                s.commands?.map((c, j) => (
+                  <div key={j}>
+                    <p className="mt-1 text-[11px] font-medium tracking-wide text-slate-600 dark:text-slate-400 uppercase">
+                      {t.output.qdevice.on}{' '}
+                      <span translate="no" className="normal-case">
+                        {c.on}
+                      </span>
+                    </p>
+                    <Commands text={c.code} />
+                  </div>
+                ))}
+            </div>
+          </section>
+        ))}
     </div>
   );
 }
