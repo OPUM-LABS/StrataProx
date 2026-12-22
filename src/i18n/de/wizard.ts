@@ -261,12 +261,11 @@ export const wizard: Translation<typeof en> = {
     virtualGuide: 'Virtuelle Umgebungen',
   },
   names: {
-    devicesNone: 'keine',
     title: 'Namen & Adressen',
     question: 'Wie heissen Server und Geräte, und welche Adressen bekommen sie?',
     patternLabel: 'Namensmuster',
     legend:
-      '# ist die Nummer, ein # pro Stelle: ### ergibt 001. {type} ist die Geräteart, {room} der Name des Raums. Server werden über alle Räume durchnummeriert.',
+      '# ist die Nummer, ein # pro Stelle: ### ergibt 001. {room} ist der Name des Raums. Server werden über alle Räume durchnummeriert.',
     start: 'Nummer des ersten Servers',
     startHint: 'Zum Beispiel 5, wenn 1 bis 4 anderswo schon vergeben sind.',
     examples: 'Beispiele:',
@@ -275,15 +274,27 @@ export const wizard: Translation<typeof en> = {
     ownNote: 'Leer = der Name aus dem Muster.',
     server: (n) => `Server ${n}`,
     ownAria: (n) => `Eigener Name von Server ${n}`,
-    devicesOff:
-      'Mit {type} im Muster bekommen auch Switches, Speicher, Backup-Server und QDevice Namen, z. B. abc-{type}-###.',
-    devices: 'Namen anderer Geräte',
-    typesNote:
-      'Das Kürzel ersetzt {type}. Die Namen stehen im Switch-Port-Plan, im Diagramm und in den Dokumenten.',
+    devices: 'Namen der anderen Geräte',
+    devicesHow:
+      'Tipp für jedes einen Namen ein. Leer = der graue aus dem Muster, oder keiner. Auch im Diagramm und in den Racks geht es: Klick dort ein Gerät an.',
+    noName: 'kein Name',
+    nameOf: (device) => `Name von ${device}`,
+    name: 'Name',
+    count: 'Alle nach einem Muster benennen',
+    noPattern: 'keine Namen',
+    ownPattern: 'Anderes Muster und Kürzel',
+    devicePatternLabel: 'Muster für Geräte',
+    devicePatternHint:
+      '{type} ist das Kürzel der Geräteart aus der Liste darunter, # die Nummer, {room} der Raum.',
+    typesNote: 'Das Kürzel steht für {type}.',
     colType: 'Gerät',
     colShort: 'Kürzel',
     colNames: 'Namen',
     shortAria: (device) => `Kürzel für ${device}`,
+    card: {
+      setting: 'Zur Einstellung',
+      close: 'Schliessen',
+    },
     types: {
       pve: 'Server',
       pbs: 'Proxmox Backup Server',
@@ -292,6 +303,11 @@ export const wizard: Translation<typeof en> = {
       san: 'SAN',
       sw: 'Switches',
       qdevice: 'QDevice',
+      oob: 'Management-Switch',
+      fc: 'Fibre-Channel-Switches',
+      ups: 'USV',
+      offsite: 'Externe Kopie',
+      witness: 'Witness des gespiegelten SAN',
     },
   },
   ownServers: {

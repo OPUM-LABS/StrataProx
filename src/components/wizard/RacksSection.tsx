@@ -57,6 +57,7 @@ export function RacksSection() {
     });
   };
   const rooms = [...new Set(plan?.racks.map((r) => r.room))];
+  const widest = Math.max(1, ...rooms.map((r) => plan!.racks.filter((x) => x.room === r).length));
   const own = config.racks?.place !== undefined;
   const setRooms = (room: ServerRoom, list: { units: number; name: string }[]) =>
     update({ rooms: { ...config.racks?.rooms, [room]: list } });
@@ -121,7 +122,11 @@ export function RacksSection() {
             )}
             {/* What was clicked is changed beside the racks, where there is room for it. */}
             <div className="flex flex-wrap items-start gap-6">
-              <div className="flex min-w-0 max-w-full flex-col gap-8">
+              <div
+                className="flex max-w-full min-w-0 flex-col gap-8"
+                // As wide as the racks of a room beside each other, as far as there is room.
+                style={{ width: `${widest * 18 + (widest - 1) * 1.5}rem` }}
+              >
                 {rooms.map((room) => {
                   const racks = plan.racks.filter((r) => r.room === room);
                   const watts = roomWatts(config, room);
@@ -219,7 +224,7 @@ export function RacksSection() {
               </div>
               <div
                 ref={panel}
-                className="min-w-0 flex-1 basis-64 lg:sticky lg:top-[calc(var(--header-h,4rem)+4rem)]"
+                className={`min-w-0 flex-1 basis-64 ${chosen ? 'lg:sticky lg:bottom-4 lg:z-10 lg:top-[calc(var(--header-h,4rem)+4rem)]' : ''}`}
               >
                 <RackDevicePanel plan={plan} chosen={chosen} onMoved={setMoved} />
               </div>

@@ -4,6 +4,7 @@ export const racks = {
   oobSwitch: 'Management switch',
   fcSwitch: (n: number) => `Fibre Channel switch ${n}`,
   qdevice: 'QDevice (on a shelf)',
+  witness: 'Witness of the mirrored SAN',
   ups: (n: number, single: boolean) => (single ? 'UPS' : `UPS ${n}`),
   free: 'free',
   usage: (used: number, units: number) =>

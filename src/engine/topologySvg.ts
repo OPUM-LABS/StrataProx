@@ -231,7 +231,7 @@ function box(b: TopoBox): string {
         'font-weight': 600,
         fill: TEXT,
       },
-      b.title,
+      fit(b.title, b.w - 12, small ? 5.3 : 5.8),
     ),
     b.sub
       ? text(

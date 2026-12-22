@@ -411,11 +411,11 @@ export function buildTopology(
   /** A mesh has the colour of what runs over it, as every other link. */
   const meshTone: Tone = plan.mesh?.role === 'cephPublic' ? 'ceph' : 'storage';
 
-  /** A box's second line, led by the device's name when the pattern gives it one. */
+  /** The two lines of a box: with a name, the device is called that, and what it is stands below. */
   const mainId = planStorages(config).find((p) => p.main)?.id ?? '';
-  const named = (key: string, sub: string) => {
+  const named = (key: string, title: string, sub: string) => {
     const name = deviceName(config, key);
-    return name ? `${name} · ${sub}` : sub;
+    return name ? { title: name, sub: `${title} · ${sub}` } : { title, sub };
   };
 
   // ---- Side boxes: the witness, the backup target(s) and the offsite copy
@@ -427,10 +427,9 @@ export function buildTopology(
         y: 0,
         w: 0,
         h: 0,
-        title: d.hasQDevice ? t.qdevice.title : t.qdevice.missingTitle,
-        sub: d.hasQDevice
-          ? named('qdevice', cluster.qdeviceAddress || 'corosync-qnetd')
-          : t.qdevice.missingSub,
+        ...(d.hasQDevice
+          ? named('qdevice', t.qdevice.title, cluster.qdeviceAddress || 'corosync-qnetd')
+          : { title: t.qdevice.missingTitle, sub: t.qdevice.missingSub }),
         // What is missing is dashed and gets the sign of its finding; red is for failures only.
         tone: d.hasQDevice ? 'witness' : 'muted',
         traffic: ['witness'],
@@ -439,7 +438,12 @@ export function buildTopology(
       }
     : null;
   const backups: TopoBox[] = [];
-  const side = (id: string, title: string, sub: string, tone: Tone, dashed = false): TopoBox => ({
+  const side = (
+    id: string,
+    { title, sub }: { title: string; sub: string },
+    tone: Tone,
+    dashed = false,
+  ): TopoBox => ({
     id,
     x: 0,
     y: 0,
@@ -458,9 +462,9 @@ export function buildTopology(
     backups.push(
       side(
         'pbs',
-        vm ? t.pbs.vmTitle : t.pbs.title,
         named(
           'pbs',
+          vm ? t.pbs.vmTitle : t.pbs.title,
           vm ? t.pbs.vmSub : placement === 'remote' ? t.pbs.remoteSub : t.pbs.dedicatedSub,
         ),
         'backup',
@@ -469,12 +473,14 @@ export function buildTopology(
     );
   }
   if (d.usesVeeam)
-    backups.push(side('veeam', t.veeam.title, named('veeam', t.veeam.sub), 'backup'));
-  if (!d.hasBackup)
-    backups.push(side('no-backup', t.noBackup.title, t.noBackup.sub, 'muted', true));
+    backups.push(side('veeam', named('veeam', t.veeam.title, t.veeam.sub), 'backup'));
+  if (!d.hasBackup) backups.push(side('no-backup', t.noBackup, 'muted', true));
   const offsite: TopoBox | null =
     d.hasBackup && backup.offsiteCopy
-      ? { ...side('offsite', t.offsite, '', 'backup', true), sub: undefined }
+      ? {
+          ...side('offsite', { title: deviceName(config, 'offsite') ?? t.offsite, sub: '' }, 'backup', true), // prettier-ignore
+          sub: undefined,
+        }
       : null;
   /** Backup boxes that are reached over the network (not a VM, not "no backup"). */
   const linked = (b: TopoBox) =>
@@ -832,8 +838,11 @@ export function buildTopology(
     y: switchY,
     w: swWs[i]!,
     h: SWITCH_H,
-    title: swCount === 2 ? t.switchTitleRedundant('AB'[i]!) : t.switchTitle,
-    sub: named(`switch-${i}`, switchesActAsOne(config) ? t.switchSubRedundant(caps) : caps),
+    ...named(
+      `switch-${i}`,
+      swCount === 2 ? t.switchTitleRedundant('AB'[i]!) : t.switchTitle,
+      switchesActAsOne(config) ? t.switchSubRedundant(caps) : caps,
+    ),
     tone: 'muted',
     steps: ['network'],
   }));
@@ -1338,9 +1347,9 @@ export function buildTopology(
         y: by,
         w: bw,
         h: 40,
-        title: t.sanMetroTitle(side.toUpperCase()),
-        sub: named(
+        ...named(
           `san-${mainId}${side.toUpperCase()}`,
+          t.sanMetroTitle(side.toUpperCase()),
           t.sanSub(sanLabel(storage), storage.multipathPaths),
         ),
         tone: 'storage',
@@ -1395,8 +1404,7 @@ export function buildTopology(
         y: y + 8,
         w: ww,
         h: 34,
-        title: names?.witness ?? t.sanWitness,
-        sub: t.sanWitnessSub,
+        ...named('witness', names?.witness ?? t.sanWitness, t.sanWitnessSub),
         tone: 'witness',
         dashed: true,
         steps: ['storage'],
@@ -1421,9 +1429,9 @@ export function buildTopology(
       y: by,
       w,
       h: 40,
-      title: block ? 'SAN' : 'NAS',
-      sub: named(
+      ...named(
         `${block ? 'san' : 'nas'}-${mainId}`,
+        block ? 'SAN' : 'NAS',
         block
           ? t.sanSub(sanLabel(storage), storage.multipathPaths)
           : t.nasSub(storage.sharedFileProtocol.toUpperCase()),
@@ -1502,9 +1510,9 @@ export function buildTopology(
               ...roomSpan(extraRoom(config, p.index!)),
               y: at,
               h: 40,
-              title: t.extraTitle(ex.kinds[p.kind as 'shared-file' | 'shared-block'], p.id),
-              sub: named(
+              ...named(
                 `${p.kind === 'shared-file' ? 'nas' : 'san'}-${p.id}`,
+                t.extraTitle(ex.kinds[p.kind as 'shared-file' | 'shared-block'], p.id),
                 `${
                   p.kind === 'shared-block'
                     ? t.sanSub(

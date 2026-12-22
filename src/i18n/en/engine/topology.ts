@@ -114,6 +114,7 @@ export const topology = {
         ? 'All open warnings are marked.'
         : `${shown} of ${total} open warnings are marked; the others are about no single part.`,
     open: (part: string) => `${part}: open the setting`,
+    openOrName: (part: string) => `${part}: name and setting`,
   },
   failure: {
     simulate: 'Simulate a failure',

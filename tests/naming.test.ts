@@ -12,8 +12,20 @@ import {
   matchNode,
   serversNamed,
 } from '../src/engine/serverImport.ts';
-import { deviceName, deviceNames, roomSlug, withPattern } from '../src/model/naming.ts';
-import { createDefaultConfig } from '../src/model/defaults.ts';
+import { deviceList } from '../src/engine/deviceList.ts';
+import { rackDevices } from '../src/engine/rackPlan.ts';
+import { buildTopology } from '../src/engine/topology.ts';
+import { nameKeyOf } from '../src/engine/topologySigns.ts';
+import {
+  deviceName,
+  deviceNames,
+  nameableDevices,
+  roomSlug,
+  withDeviceName,
+  withPattern,
+} from '../src/model/naming.ts';
+import { createProjectStore } from '../src/store/projectStore.ts';
+import { createDefaultConfig, createDefaultProject } from '../src/model/defaults.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import { NamePatternSchema, ProjectConfigSchema, type ProjectConfig } from '../src/model/schema.ts';
 import { EMPTY_LIVE, type ServerFacts } from '../src/model/serverFacts.ts';
@@ -137,6 +149,116 @@ describe('device names', () => {
     expect(hit()).toBeUndefined();
     c.network.naming.own = { '3': 'pve1' };
     expect(hit()).toBe('critical');
+  });
+});
+
+describe('a name for every device', () => {
+  const NOW = new Date('2026-12-19T12:00:00Z');
+  const full = () => {
+    const c = SAMPLES.find((s) => s.id === 'san-4-node')!.build(NOW).config;
+    c.power.ups = 'two';
+    c.storage.sharedBlockProtocol = 'fc';
+    return c;
+  };
+
+  it('knows all of them, by the names the racks and the diagram use', () => {
+    const c = full();
+    const keys = nameableDevices(c).map((d) => d.key);
+    expect(keys).toEqual(expect.arrayContaining(['switch-0', 'switch-1', 'oob', 'pbs', 'veeam', 'qdevice', 'offsite', 'ups1', 'ups2'])); // prettier-ignore
+    for (const s of SAMPLES)
+      for (const ups of ['none', 'two'] as const) {
+        const x = s.build(NOW).config;
+        x.power.ups = ups;
+        x.racks = { use: 'existing' };
+        const known = new Set(nameableDevices(x).map((d) => d.key));
+        const missing = rackDevices(x).filter((d) => d.kind !== 'server' && !known.has(d.key));
+        expect(
+          missing.map((d) => d.key),
+          s.id,
+        ).toEqual([]);
+        // Each has a label of its own, in both languages.
+        for (const l of ['en', 'de'] as const) {
+          const labels = deviceList(x, l).map((d) => d.label);
+          expect(new Set(labels).size, `${s.id}: ${labels.join(', ')}`).toBe(labels.length);
+          for (const d of deviceList(x, l)) expect(d.label).not.toBe(d.key);
+        }
+        // Every box of the diagram that stands for a device can be named there.
+        const topo = buildTopology(x, planNetwork(x), 'en', { width: 1200 });
+        const boxes = topo.boxes.map((b) => nameKeyOf(b.id, x)).filter((k) => k !== null);
+        expect(boxes.every((k) => known.has(k))).toBe(true);
+        expect(boxes).toContain('switch-0');
+        for (const n of topo.nodes.filter((n) => n.id.startsWith('node')))
+          expect(nameKeyOf(n.id, x)).toMatch(/^server-\d+$/);
+      }
+  });
+
+  it('takes one typed in, without any pattern', () => {
+    let c = withDeviceName(full(), 'switch-0', 'Core SW 1');
+    c = withDeviceName(c, 'ups1', 'USV links');
+    expect(deviceNames(c).map((d) => d.name)).toEqual(['Core SW 1', 'USV links']);
+    expect(ProjectConfigSchema.safeParse(c).success).toBe(true);
+    c.racks = { use: 'existing' };
+    const racks = rackDevices(c).map((d) => d.name);
+    expect(racks).toEqual(expect.arrayContaining(['Switch A · Core SW 1', 'UPS 1 · USV links']));
+    const topo = buildTopology(c, planNetwork(c), 'en', { width: 1200 });
+    const box = topo.boxes.find((b) => b.id === 'switch0')!;
+    expect(box.title).toBe('Core SW 1');
+    expect(box.sub).toMatch(/^Switch A · /);
+    // Taken back, nothing is left.
+    c = withDeviceName(withDeviceName(c, 'switch-0', ''), 'ups1', '');
+    expect(c.network.naming.devices).toBeUndefined();
+  });
+
+  it('names a server the same way', () => {
+    let c = withDeviceName(config('pve#'), 'server-2', 'web');
+    expect(names(c)).toEqual(['pve1', 'web', 'pve3']);
+    c = withDeviceName(c, 'server-2', 'pve2');
+    expect(c.network.naming.own).toEqual({});
+  });
+
+  it('refuses what is no host name where commands use it', () => {
+    const ok = (key: string, name: string) =>
+      ProjectConfigSchema.safeParse(withDeviceName(full(), key, name)).success;
+    expect(ok('pbs', 'backup-1')).toBe(true);
+    expect(ok('pbs', 'Backup 1; reboot')).toBe(false);
+    expect(ok('qdevice', 'Mini PC')).toBe(false);
+    expect(ok('switch-0', 'Mini PC')).toBe(true);
+    expect(ok('switch-0', '$(reboot)')).toBe(false);
+  });
+
+  it('has a pattern for the devices alone', () => {
+    const c = config('pve#');
+    c.network.naming.devicePattern = '{type}#';
+    expect(names(c)).toEqual(['pve1', 'pve2', 'pve3']);
+    expect(deviceName(c, 'switch-1')).toBe('sw2');
+    const own = withDeviceName(c, 'switch-1', 'spare');
+    expect([deviceName(own, 'switch-0'), deviceName(own, 'switch-1')]).toEqual(['sw1', 'spare']);
+  });
+
+  it('keeps the names of the devices when the servers get another pattern', () => {
+    const c = config('abc-{type}-##');
+    expect(deviceName(c, 'switch-0')).toBe('abc-sw-01');
+    Object.assign(c.network, withPattern(c.network, 'pve#'));
+    expect(names(c)[0]).toBe('pve1');
+    expect(deviceName(c, 'switch-0')).toBe('abc-sw-01');
+    c.network.naming.devicePattern = '';
+    expect(deviceNames(c)).toEqual([]);
+  });
+
+  it('reports the same name whatever its capitals', () => {
+    const c = withDeviceName(withDeviceName(full(), 'switch-0', 'Core'), 'switch-1', 'core');
+    expect(evaluate(c, {}).findings.some((f) => f.ruleId === 'network.host-names')).toBe(true);
+  });
+
+  it('is no edit of a cluster that runs, unless it is a server', () => {
+    const store = createProjectStore({ getItem: () => null, setItem: () => {}, removeItem: () => {} }, () => NOW); // prettier-ignore
+    const c = full();
+    c.meta.running = true;
+    store.getState().loadProject({ ...createDefaultProject(NOW), config: c });
+    store.getState().setDeviceName('switch-0', 'Core');
+    expect(store.getState().asRuns).toBeUndefined();
+    store.getState().setDeviceName('server-1', 'other');
+    expect(store.getState().asRuns).toBeDefined();
   });
 });
 

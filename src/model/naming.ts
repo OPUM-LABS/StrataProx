@@ -1,6 +1,7 @@
 import {
   extraRoom,
   isMetro,
+  isTwoSites,
   qdeviceRoom,
   roomName,
   siteOf,
@@ -9,15 +10,15 @@ import {
   switchRoom,
   type Room,
 } from './derive.ts';
-import { planStorages } from './extraStorage.ts';
+import { onHba, planStorages } from './extraStorage.ts';
 import type { DeviceType, ProjectConfig } from './schema.ts';
 
 /**
  * Names from one pattern (v1.23): `abc-pve-###` → abc-pve-001, abc-pve-002, …
  * `#` is the number, one per digit (more digits are used when needed); `{type}` the kind of
  * device and `{room}` its room. Servers are numbered across all rooms, so a number is never
- * used twice. Devices are named only with `{type}` in the pattern: without it they would get
- * the servers' names. The switch, SAN or NAS keeps its label (Switch A) beside the name.
+ * used twice. The other devices have a pattern for themselves, or none, and each server and
+ * device can have a name of its own. The switch, SAN or NAS keeps its label (Switch A) beside it.
  */
 
 /** The pattern in use; before v1.23 a prefix and the plain number. */
@@ -32,7 +33,14 @@ export function withPattern(
   const prefix = /^([a-z][a-z0-9-]{0,30})#$/.exec(pattern)?.[1];
   return {
     addressing: prefix ? { ...network.addressing, nodeNamePrefix: prefix } : network.addressing,
-    naming: { ...network.naming, pattern: prefix ? '' : pattern },
+    naming: {
+      ...network.naming,
+      pattern: prefix ? '' : pattern,
+      // The devices went by the old one: they keep it.
+      ...(network.naming.devicePattern === undefined && network.naming.pattern.includes('{type}')
+        ? { devicePattern: network.naming.pattern }
+        : {}),
+    },
   };
 }
 
@@ -55,7 +63,9 @@ const slugOf = (config: ProjectConfig, room: Room) =>
 
 /** The pattern with type and room filled in; the hashes stay. */
 const filled = (config: ProjectConfig, type: DeviceType, room: Room) =>
-  namePattern(config)
+  filledIn(config, namePattern(config), type, room);
+const filledIn = (config: ProjectConfig, pattern: string, type: DeviceType, room: Room) =>
+  pattern
     .replace('{type}', config.network.naming.types[type])
     .replace('{room}', slugOf(config, room));
 
@@ -106,44 +116,109 @@ export const shortName = (name: string, max: number): string =>
   name.length > max ? `…${name.slice(1 - max)}` : name;
 
 export interface DeviceName {
-  /** `pbs`, `veeam`, `qdevice`, `switch-0`, `nas-<id>`, `san-<id>` (+ A or B for a pair). */
+  /**
+   * `switch-0`, `oob`, `fc-<id>-0`, `nas-<id>`, `san-<id>` (+ A or B for a pair), `witness`, `pbs`,
+   * `veeam`, `offsite`, `qdevice`, `ups1` or `ups-a1`; the racks use the same.
+   */
   key: string;
   type: DeviceType;
   name: string;
 }
 
-/** Names of the devices beside the servers; none without `{type}` in the pattern. */
-export function deviceNames(config: ProjectConfig): DeviceName[] {
-  if (!namePattern(config).includes('{type}')) return [];
-  const { backup, cluster, network } = config;
-  const out: DeviceName[] = [];
-  const counts = new Map<DeviceType, number>();
-  const add = (key: string, type: DeviceType, room: Room) => {
-    const n = (counts.get(type) ?? 0) + 1;
-    counts.set(type, n);
-    out.push({ key, type, name: numbered(filled(config, type, room), n) });
-  };
+/** Machines with an operating system: their name is a host name, used in commands. */
+export const HOST_DEVICES: ReadonlySet<string> = new Set(['pbs', 'veeam', 'qdevice']);
+
+/** The pattern for the devices beside the servers; '' = they have no names by themselves. */
+export function devicePattern({ network }: ProjectConfig): string {
+  const { naming } = network;
+  return naming.devicePattern ?? (naming.pattern.includes('{type}') ? naming.pattern : '');
+}
+
+/** Every device beside the servers, with its room: all of them can have a name. */
+export function nameableDevices(
+  config: ProjectConfig,
+): { key: string; type: DeviceType; room: Room }[] {
+  const { backup, cluster, network, power, storage } = config;
+  const out: { key: string; type: DeviceType; room: Room }[] = [];
+  const add = (key: string, type: DeviceType, room: Room) => out.push({ key, type, room });
   for (let i = 0; i < (network.switch.redundantSwitches ? 2 : 1); i++)
     add(`switch-${i}`, 'sw', switchRoom(config, i));
+  if (network.oob.placement === 'separate') add('oob', 'oob', config.rooms.oob);
   for (const p of planStorages(config)) {
     const room = p.index === undefined ? storageRoom(config) : extraRoom(config, p.index);
     if (p.kind === 'shared-file') add(`nas-${p.id}`, 'nas', room);
     if (p.kind !== 'shared-block') continue;
-    if (p.main && isMetro(config.storage)) {
+    if (p.main && isMetro(storage)) {
       add(`san-${p.id}A`, 'san', 'a');
       add(`san-${p.id}B`, 'san', 'b');
+      if (storage.sanMirror.witness) add('witness', 'witness', 'c');
     } else add(`san-${p.id}`, 'san', room);
+    if (onHba(p) && p.blockProtocol !== 'sas')
+      for (let i = 0; i < (p.paths > 1 ? 2 : 1); i++)
+        add(`fc-${p.id}-${i}`, 'fc', switchRoom(config, i));
   }
   if (backup.solution.includes('pbs'))
     add('pbs', 'pbs', backup.pbsPlacement === 'remote' ? 'offsite' : config.rooms.backup);
   if (backup.solution.includes('veeam')) add('veeam', 'veeam', config.rooms.backup);
+  if (backup.solution !== 'none' && backup.offsiteCopy) add('offsite', 'offsite', 'offsite');
   if (cluster.deployment === 'cluster' && cluster.qdevice === 'available')
     add('qdevice', 'qdevice', qdeviceRoom(config));
+  if (power.ups !== 'none') {
+    const two = isTwoSites(config);
+    for (const room of two ? (['a', 'b'] as const) : [siteRoom(siteOf(config, 1))])
+      for (let i = 1; i <= (power.ups === 'two' ? 2 : 1); i++)
+        add(two ? `ups-${room}${i}` : `ups${i}`, 'ups', room);
+  }
   return out;
+}
+
+/** The names a pattern gives, by key; each kind of device is counted by itself. */
+export function namesByPattern(config: ProjectConfig, pattern: string): Map<string, string> {
+  const counts = new Map<DeviceType, number>();
+  return new Map(
+    nameableDevices(config).map(({ key, type, room }) => {
+      const n = (counts.get(type) ?? 0) + 1;
+      counts.set(type, n);
+      return [key, numbered(filledIn(config, pattern, type, room), n)];
+    }),
+  );
+}
+
+export const patternDeviceName = (config: ProjectConfig, key: string): string | null => {
+  const pattern = devicePattern(config);
+  return pattern ? (namesByPattern(config, pattern).get(key) ?? null) : null;
+};
+
+/** The devices that have a name: their own, else the pattern's. */
+export function deviceNames(config: ProjectConfig): DeviceName[] {
+  const pattern = devicePattern(config);
+  const given = pattern ? namesByPattern(config, pattern) : new Map<string, string>();
+  return nameableDevices(config).flatMap(({ key, type }) => {
+    const name = config.network.naming.devices?.[key] ?? given.get(key);
+    return name ? [{ key, type, name }] : [];
+  });
 }
 
 export const deviceName = (config: ProjectConfig, key: string): string | null =>
   deviceNames(config).find((d) => d.key === key)?.name ?? null;
+
+/** Server (`server-1`) or device with another name; '' = as the pattern says. */
+export function withDeviceName(config: ProjectConfig, key: string, name: string): ProjectConfig {
+  const naming = { ...config.network.naming };
+  const node = /^server-(\d+)$/.exec(key)?.[1];
+  if (node) {
+    naming.own = { ...naming.own };
+    if (!name || name === patternName(config, Number(node))) delete naming.own[node];
+    else naming.own[node] = name;
+  } else {
+    const devices = { ...naming.devices };
+    if (!name || name === patternDeviceName(config, key)) delete devices[key];
+    else devices[key] = name;
+    if (Object.keys(devices).length > 0) naming.devices = devices;
+    else delete naming.devices;
+  }
+  return { ...config, network: { ...config.network, naming } };
+}
 
 /** A device's label with its name: `Switch A · abc-sw-001`. */
 export function withName(config: ProjectConfig, label: string, key: string): string {
@@ -157,5 +232,7 @@ export function duplicateNames(config: ProjectConfig): string[] {
     ...Array.from({ length: nodeCountOf(config) }, (_, i) => hostName(config, i + 1)),
     ...deviceNames(config).map((d) => d.name),
   ];
-  return [...new Set(all.filter((n, i) => all.indexOf(n) !== i))];
+  // DNS knows no capitals.
+  const plain = all.map((n) => n.toLowerCase());
+  return [...new Set(all.filter((_, i) => plain.indexOf(plain[i]!) !== i))];
 }

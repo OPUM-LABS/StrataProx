@@ -2,6 +2,7 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { planStorages } from '../model/extraStorage.ts';
+import { nameableDevices } from '../model/naming.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { serversRun } from './guestLoad.ts';
@@ -53,6 +54,22 @@ export function targetOf(id: string, config: ProjectConfig): Target | null {
     default:
       return null;
   }
+}
+
+/** The server or device a box stands for, as its name is kept (model/naming.ts); null = none. */
+export function nameKeyOf(id: string, config: ProjectConfig): string | null {
+  const known = new Set(nameableDevices(config).map((d) => d.key));
+  const of = (key: string) => (known.has(key) ? key : null);
+  const node = /^node-?(\d+)$/.exec(id)?.[1];
+  if (node) return `server-${node}`;
+  const sw = /^switch(\d)$/.exec(id)?.[1];
+  if (sw) return of(`switch-${sw}`);
+  const storages = planStorages(config);
+  const extra = /^extra-(\d+)$/.exec(id)?.[1];
+  const p = extra ? storages.find((x) => x.index === Number(extra)) : storages.find((x) => x.main);
+  if (extra || id === 'shared-storage') return p ? (of(`nas-${p.id}`) ?? of(`san-${p.id}`)) : null;
+  if (id === 'san-a' || id === 'san-b') return p ? of(`san-${p.id}${id.slice(-1).toUpperCase()}`) : null; // prettier-ignore
+  return of(id === 'san-witness' ? 'witness' : id);
 }
 
 // ------------------------------------------------------------------- signs

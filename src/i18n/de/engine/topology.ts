@@ -113,6 +113,7 @@ export const topology: Translation<typeof en> = {
         ? 'Alle offenen Warnungen sind markiert.'
         : `${shown} von ${total} offenen Warnungen sind markiert; die anderen betreffen keinen einzelnen Teil.`,
     open: (part) => `${part}: Einstellung öffnen`,
+    openOrName: (part) => `${part}: Name und Einstellung`,
   },
   failure: {
     simulate: 'Ausfall simulieren',

@@ -263,12 +263,11 @@ export const wizard = {
     virtualGuide: 'Virtual environments',
   },
   names: {
-    devicesNone: 'none',
     title: 'Names & addresses',
     question: 'What are the servers and devices called, and which addresses do they get?',
     patternLabel: 'Name pattern',
     legend:
-      '# is the number, one # per digit: ### gives 001. {type} is the kind of device, {room} the name of its room. Servers are numbered across all rooms.',
+      '# is the number, one # per digit: ### gives 001. {room} is the name of the room. Servers are numbered across all rooms.',
     start: 'First server number',
     startHint: 'For example 5 when 1 to 4 are already in use elsewhere.',
     examples: 'Examples:',
@@ -277,15 +276,27 @@ export const wizard = {
     ownNote: 'Empty = the name from the pattern.',
     server: (n: number) => `Server ${n}`,
     ownAria: (n: number) => `Own name of server ${n}`,
-    devicesOff:
-      'Put {type} into the pattern to name switches, storage, backup server and QDevice too, e.g. abc-{type}-###.',
-    devices: 'Names of other devices',
-    typesNote:
-      'The short name replaces {type}. The names appear in the switch port plan, the diagram and the documents.',
+    devices: 'Names of the other devices',
+    devicesHow:
+      'Type a name for any of them. Empty = the grey one from the pattern, or none. The diagram and the racks take names, too: click a device there.',
+    noName: 'no name',
+    nameOf: (device: string) => `Name of ${device}`,
+    name: 'Name',
+    count: 'Name them all by a pattern',
+    noPattern: 'no names',
+    ownPattern: 'Another pattern and short names',
+    devicePatternLabel: 'Pattern for devices',
+    devicePatternHint:
+      '{type} is the short name of the kind from the list below, # the number, {room} the room.',
+    typesNote: 'The short name stands for {type}.',
     colType: 'Device',
     colShort: 'Short name',
     colNames: 'Names',
     shortAria: (device: string) => `Short name for ${device}`,
+    card: {
+      setting: 'Go to the setting',
+      close: 'Close',
+    },
     types: {
       pve: 'Servers',
       pbs: 'Proxmox Backup Server',
@@ -294,6 +305,11 @@ export const wizard = {
       san: 'SAN',
       sw: 'Switches',
       qdevice: 'QDevice',
+      oob: 'Management switch',
+      fc: 'Fibre Channel switches',
+      ups: 'UPS',
+      offsite: 'Offsite copy',
+      witness: 'Witness of the mirrored SAN',
     },
   },
   ownServers: {

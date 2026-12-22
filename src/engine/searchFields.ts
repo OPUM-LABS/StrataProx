@@ -294,6 +294,13 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words: 'hostname server name naming convention namenskonvention',
   },
   {
+    field: 'network.naming.devices',
+    step: 'network',
+    label: (t) => t.wizard.names.devices,
+    words:
+      'device name gerätename switch nas san ups usv backup label rename umbenennen kürzel type',
+  },
+  {
     field: 'network.naming.start',
     step: 'network',
     label: (t) => t.wizard.names.start,

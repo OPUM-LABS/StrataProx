@@ -80,6 +80,11 @@ export const HostLabelSchema = z.string().regex(/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-
   error: 'Lowercase letters, digits and dashes; no dash at the start or end',
 });
 
+/** The name of a device that is no host: as it stands on its label. */
+export const DeviceLabelSchema = z.string().regex(/^[\p{L}\p{N}][\p{L}\p{N} ._()/&+-]{0,31}$/u, {
+  error: 'Up to 32 letters, digits, spaces and . _ ( ) / & + -',
+});
+
 /** What a name pattern tells apart with `{type}`, with the short name each gets. */
 export const DEFAULT_TYPE_NAMES = {
   pve: 'pve',
@@ -89,6 +94,11 @@ export const DEFAULT_TYPE_NAMES = {
   san: 'san',
   sw: 'sw',
   qdevice: 'qdev',
+  oob: 'oob',
+  fc: 'fc',
+  ups: 'ups',
+  offsite: 'offsite',
+  witness: 'witness',
 };
 export type DeviceType = keyof typeof DEFAULT_TYPE_NAMES;
 
@@ -125,7 +135,16 @@ export const NamingSchema = z.object({
     san: TypeNameSchema,
     sw: TypeNameSchema,
     qdevice: TypeNameSchema,
+    oob: TypeNameSchema.default(DEFAULT_TYPE_NAMES.oob),
+    fc: TypeNameSchema.default(DEFAULT_TYPE_NAMES.fc),
+    ups: TypeNameSchema.default(DEFAULT_TYPE_NAMES.ups),
+    offsite: TypeNameSchema.default(DEFAULT_TYPE_NAMES.offsite),
+    witness: TypeNameSchema.default(DEFAULT_TYPE_NAMES.witness),
   }),
+  /** For the devices beside the servers; '' = none. Missing = the servers', if it has `{type}`. */
+  devicePattern: z.union([z.literal(''), NamePatternSchema]).optional(),
+  /** Devices with a name of their own, by key (model/naming.ts). */
+  devices: z.record(z.string().max(80), DeviceLabelSchema).optional(),
 });
 export type Naming = z.infer<typeof NamingSchema>;
 export const DEFAULT_NAMING: Naming = {
@@ -1314,6 +1333,16 @@ export const ProjectConfigSchema = z
     racks: RacksSchema.optional(),
   })
   .superRefine((c, ctx) => {
+    // These have an operating system: their name goes into commands.
+    for (const key of ['pbs', 'veeam', 'qdevice']) {
+      const name = c.network.naming.devices?.[key];
+      if (name !== undefined && !HostLabelSchema.safeParse(name).success)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['network', 'naming', 'devices', key],
+          message: 'Lowercase letters, digits and dashes; no dash at the start or end',
+        });
+    }
     // Structural consistency only. Risky-but-possible designs are the rule engine's job
     // (and may be accepted by the user), so they are never rejected here.
     if (c.cluster.deployment === 'standalone' && c.cluster.nodeCount !== 1) {

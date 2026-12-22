@@ -1,5 +1,9 @@
+import { deviceLabel } from '../../engine/deviceList.ts';
+import { deviceName } from '../../model/naming.ts';
+import { PartCard, type ChosenPart } from './PartCard.tsx';
+import { CARD_WIDTH } from './cardWidth.ts';
 import { CircleAlert, CircleCheck, Info, TriangleAlert, Unplug, Wrench } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { sameScenario, type FailureSim } from '../../engine/failures.ts';
 import { useFailure } from '../../store/failureStore.ts';
 import type { Severity } from '../../engine/switchFailure.ts';
@@ -39,6 +43,7 @@ import {
   findingSigns,
   liveState,
   signSpots,
+  nameKeyOf,
   targetOf,
   type LiveState,
   type SignKind,
@@ -202,8 +207,26 @@ export function TopologyDiagram({ focus = null, layoutWidth, thumb = false, onLe
         goToField(target.step, target.field, config.meta.mode);
       };
 
+  /** What a box is, also when it has a name: `Switch A`. */
+  const boxLabel = (b: TopoBox) => {
+    const key = nameKeyOf(b.id, config);
+    return key && deviceName(config, key) ? deviceLabel(config, key, locale) : b.title;
+  };
+  /** What was clicked and can have a name. */
+  const [card, setCard] = useState<ChosenPart | null>(null);
+  const closeCard = useCallback(() => setCard(null), []);
+  const choose = (key: string, label: string, target: Target | null, el: Element) => {
+    const frame = figure.current!.getBoundingClientRect();
+    const at = el.getBoundingClientRect();
+    setCard({
+      ...{ key, label, top: at.bottom - frame.top + 6 },
+      left: Math.max(0, Math.min(at.left - frame.left, frame.width - CARD_WIDTH)),
+      ...(target && open ? { go: () => open(target) } : {}),
+    });
+  };
+
   return (
-    <figure ref={figure} className="flex flex-col gap-2">
+    <figure ref={figure} className="relative flex flex-col gap-2">
       <svg
         ref={svgRef}
         viewBox={`0 0 ${topo.width} ${topo.height}`}
@@ -273,12 +296,12 @@ export function TopologyDiagram({ focus = null, layoutWidth, thumb = false, onLe
           <RoomLabel key={r.id} room={r} dim={highlighting} />
         ))}
         {topo.boxes.map((b) => (
-          <Part key={b.id} id={b.h > 0 ? b.id : ''} label={b.title} open={open}>
+          <Part key={b.id} id={b.h > 0 ? b.id : ''} label={boxLabel(b)} open={open} choose={choose}>
             <Box box={b} className={shade(b)} />
           </Part>
         ))}
         {topo.nodes.map((n) => (
-          <Part key={n.id} id={n.id} label={n.title} open={open}>
+          <Part key={n.id} id={n.id} label={n.title} open={open} choose={choose}>
             <Node node={n} portShade={portShade} rowShade={rowShade} />
           </Part>
         ))}
@@ -286,6 +309,7 @@ export function TopologyDiagram({ focus = null, layoutWidth, thumb = false, onLe
           <Sign key={s.key} spot={s} open={open} />
         ))}
       </svg>
+      {card && <PartCard key={card.key} part={card} onClose={closeCard} />}
       {!thumb && (
         <figcaption
           className="flex flex-col gap-1.5 text-[11px] text-slate-600 dark:text-slate-400"
@@ -366,25 +390,32 @@ function Part({
   id,
   label,
   open,
+  choose,
   children,
 }: {
   id: string;
   label: string;
   open: Open;
+  /** Opens the card with the name, for what can have one. */
+  choose?: (key: string, label: string, target: Target | null, el: Element) => void;
   children: ReactNode;
 }) {
   const config = useProject((s) => s.config);
   const t = useT().engine.topology.signs;
   const target = targetOf(id, config);
-  if (!open || !target) return children;
+  const key = choose ? nameKeyOf(id, config) : null;
+  // The servers of a cluster that runs have their names: another one is a change to them.
+  const nameable = key !== null && !(config.meta.running && key.startsWith('server-'));
+  if (!open || (!target && !nameable)) return children;
   return (
     <a
-      href={toHash({ view: 'wizard', step: target.step })}
-      aria-label={t.open(label)}
+      href={target ? toHash({ view: 'wizard', step: target.step }) : '#'}
+      aria-label={nameable ? t.openOrName(label) : t.open(label)}
       className="group cursor-pointer outline-none"
       onClick={(e) => {
         e.preventDefault();
-        open(target);
+        if (nameable) choose!(key, label, target, e.currentTarget);
+        else if (target) open(target);
       }}
     >
       {children}
@@ -550,7 +581,7 @@ function Box({ box: b, className }: { box: TopoBox; className: string }) {
         textAnchor="middle"
         className={`${TEXT} ${small ? 'text-[10px]' : 'text-[11px]'} font-semibold`}
       >
-        {b.title}
+        {fit(b.title, b.w - 12, small ? 5.3 : 5.8)}
       </text>
       {b.sub && (
         <text

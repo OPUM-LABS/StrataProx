@@ -157,6 +157,7 @@ describe('the order of the steps', () => {
       'VmNetworksSection',
       'SdnNetworks',
       'NamesSection',
+      'DeviceNames',
       'DeviceAddresses',
       'NicNames',
       'OobSection',

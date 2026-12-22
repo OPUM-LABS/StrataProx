@@ -106,76 +106,82 @@ export function RackPicture({
   return (
     <div
       ref={root}
-      className={`flex flex-wrap items-end gap-6 ${held ? 'cursor-grabbing select-none' : ''}`}
+      className={`grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-x-6 gap-y-2 ${held ? 'cursor-grabbing select-none' : ''}`}
     >
       {racks.map((rack) => (
-        <figure key={rack.id} className="flex w-72 max-w-full flex-col gap-2">
-          <figcaption className="text-sm font-medium">{rack.name}</figcaption>
-          <div className="flex rounded-sm border-2 border-slate-400 bg-slate-50 p-1 dark:border-slate-600 dark:bg-slate-950">
-            <ol
-              aria-hidden
-              className="w-6 shrink-0 pr-1 text-right font-mono text-[9px] text-slate-500 dark:text-slate-400"
-            >
-              {Array.from({ length: rack.units }, (_, i) => (
-                <li key={i} style={{ height: UNIT, lineHeight: `${UNIT}px` }}>
-                  {rack.units - i}
-                </li>
-              ))}
-            </ol>
-            <div
-              data-rack={rack.id}
-              className="relative min-w-0 flex-1"
-              style={{
-                height: rack.units * UNIT,
-                backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 ${UNIT - 1}px, rgb(128 128 128 / 0.22) ${UNIT - 1}px ${UNIT}px)`,
-              }}
-            >
-              {rack.devices.map((d) => {
-                const Icon = ICON[d.kind];
-                return (
-                  <button
-                    key={d.key}
-                    type="button"
-                    data-device={d.key}
-                    aria-pressed={chosen === d.key}
-                    aria-label={s.deviceAria(d.name, rack.name, d.at, d.at + d.units - 1)}
-                    onPointerDown={grab(d)}
-                    onClick={() => onChoose(d.key)}
-                    onKeyDown={(e) => {
-                      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-                      e.preventDefault();
-                      const at = nextFree(rack, d, e.key === 'ArrowUp');
-                      if (at !== null) move(d, { rack: rack.index, at });
+        <figure
+          key={rack.id}
+          // All stand on the same floor, whatever their height and the text under them.
+          className="row-span-2 grid grid-rows-subgrid"
+        >
+          <div className="flex flex-col gap-2 self-end">
+            <figcaption className="text-sm font-medium">{rack.name}</figcaption>
+            <div className="flex rounded-sm border-2 border-slate-400 bg-slate-50 p-1 dark:border-slate-600 dark:bg-slate-950">
+              <ol
+                aria-hidden
+                className="w-6 shrink-0 pr-1 text-right font-mono text-[9px] text-slate-500 dark:text-slate-400"
+              >
+                {Array.from({ length: rack.units }, (_, i) => (
+                  <li key={i} style={{ height: UNIT, lineHeight: `${UNIT}px` }}>
+                    {rack.units - i}
+                  </li>
+                ))}
+              </ol>
+              <div
+                data-rack={rack.id}
+                className="relative min-w-0 flex-1"
+                style={{
+                  height: rack.units * UNIT,
+                  backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 ${UNIT - 1}px, rgb(128 128 128 / 0.22) ${UNIT - 1}px ${UNIT}px)`,
+                }}
+              >
+                {rack.devices.map((d) => {
+                  const Icon = ICON[d.kind];
+                  return (
+                    <button
+                      key={d.key}
+                      type="button"
+                      data-device={d.key}
+                      aria-pressed={chosen === d.key}
+                      aria-label={s.deviceAria(d.name, rack.name, d.at, d.at + d.units - 1)}
+                      onPointerDown={grab(d)}
+                      onClick={() => onChoose(d.key)}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                        e.preventDefault();
+                        const at = nextFree(rack, d, e.key === 'ArrowUp');
+                        if (at !== null) move(d, { rack: rack.index, at });
+                      }}
+                      style={{ height: d.units * UNIT - 1, bottom: (d.at - 1) * UNIT + 1 }}
+                      className={`absolute inset-x-0 flex cursor-grab items-center gap-1.5 overflow-hidden rounded-xs border px-1.5 text-left text-xs focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-500 ${
+                        chosen === d.key
+                          ? 'border-accent-500 bg-accent-500/20'
+                          : 'border-slate-400 bg-slate-200 hover:border-accent-500 dark:border-slate-600 dark:bg-slate-800'
+                      } ${held?.device.key === d.key ? 'opacity-40' : ''}`}
+                    >
+                      <Icon className="h-3 w-3 shrink-0" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate">{d.name}</span>
+                      <span className="shrink-0 font-mono text-[10px] text-slate-600 dark:text-slate-400">
+                        {d.units} {s.unitShort}
+                      </span>
+                    </button>
+                  );
+                })}
+                {held?.rack === rack.index && (
+                  <div
+                    aria-hidden
+                    className={`pointer-events-none absolute inset-x-0 z-10 rounded-xs border-2 ${
+                      held.fits
+                        ? 'border-accent-500 bg-accent-500/25'
+                        : 'border-red-500 bg-red-500/20'
+                    }`}
+                    style={{
+                      height: held.device.units * UNIT,
+                      bottom: (held.at - 1) * UNIT,
                     }}
-                    style={{ height: d.units * UNIT - 1, bottom: (d.at - 1) * UNIT + 1 }}
-                    className={`absolute inset-x-0 flex cursor-grab items-center gap-1.5 overflow-hidden rounded-xs border px-1.5 text-left text-xs focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-500 ${
-                      chosen === d.key
-                        ? 'border-accent-500 bg-accent-500/20'
-                        : 'border-slate-400 bg-slate-200 hover:border-accent-500 dark:border-slate-600 dark:bg-slate-800'
-                    } ${held?.device.key === d.key ? 'opacity-40' : ''}`}
-                  >
-                    <Icon className="h-3 w-3 shrink-0" aria-hidden />
-                    <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                    <span className="shrink-0 font-mono text-[10px] text-slate-600 dark:text-slate-400">
-                      {d.units} {s.unitShort}
-                    </span>
-                  </button>
-                );
-              })}
-              {held?.rack === rack.index && (
-                <div
-                  aria-hidden
-                  className={`pointer-events-none absolute inset-x-0 z-10 rounded-xs border-2 ${
-                    held.fits
-                      ? 'border-accent-500 bg-accent-500/25'
-                      : 'border-red-500 bg-red-500/20'
-                  }`}
-                  style={{
-                    height: held.device.units * UNIT,
-                    bottom: (held.at - 1) * UNIT,
-                  }}
-                />
-              )}
+                  />
+                )}
+              </div>
             </div>
           </div>
           {caption(rack)}

@@ -1,3 +1,4 @@
+import { withDeviceName } from '../model/naming.ts';
 import {
   cablesWithoutRow,
   withDelivery,
@@ -139,6 +140,8 @@ export interface ProjectState extends ProjectData {
   setOrderThere: (line: string, there: boolean, usual: boolean) => void;
   saveOwnPart: (part: Omit<OwnPart, 'id'>, id?: string) => void;
   removeOwnPart: (id: string) => void;
+  /** A server (`server-1`) or another device; '' = as the pattern says. */
+  setDeviceName: (key: string, name: string) => void;
   setOrderExact: (line: string, yes: boolean) => void;
   setOrderDelivery: (patch: OrderDelivery) => void;
   setDeviceCable: (key: string, patch: NonNullable<OrderConfig['cables']>[string]) => void;
@@ -524,6 +527,9 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             setConfig((c) => withThere(c, line, there, usual), true),
           saveOwnPart: (part, id) => setConfig((c) => withOwnPart(c, part, id), true),
           removeOwnPart: (id) => setConfig((c) => withoutOwnPart(c, id), true),
+          // What a switch is called changes nothing on the servers; a server's own name does.
+          setDeviceName: (key, name) =>
+            setConfig((c) => withDeviceName(c, key, name), !key.startsWith('server-')),
           setOrderExact: (line, yes) => setConfig((c) => withExact(c, line, yes), true),
           setOrderDelivery: (patch) => setConfig((c) => withDelivery(c, patch), true),
           setDeviceCable: (key, patch) => setConfig((c) => withDeviceCable(c, key, patch), true),

@@ -1,25 +1,11 @@
-import { useMemo } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { allNodes, ownAddresses, roleIp } from '../../engine/networkRenderer.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import { without } from '../../lib/records.ts';
 import { derive } from '../../model/derive.ts';
-import {
-  deviceNames,
-  hostName,
-  namePattern,
-  patternName,
-  withPattern,
-} from '../../model/naming.ts';
-import {
-  HostLabelSchema,
-  MAX_NODES,
-  NamePatternSchema,
-  NamingSchema,
-  NetworkSchema,
-  type DeviceType,
-} from '../../model/schema.ts';
+import { namePattern, patternName, withPattern } from '../../model/naming.ts';
+import { MAX_NODES, NamePatternSchema, NetworkSchema } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
 import { Fold } from '../ui/Fold.tsx';
@@ -27,20 +13,17 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
 import { PanelRow, SubPanel } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { DeviceNameInput } from './DeviceNameInput.tsx';
+import { DeviceNames } from './DeviceNames.tsx';
 import { DeviceAddresses } from './DeviceAddresses.tsx';
 import { NicNames } from './NicNames.tsx';
 import { OwnServers } from './OwnServers.tsx';
 import { nicNamesGiven } from './sectionInfos.ts';
 
 const parsePattern = (text: string) => zodParser(NamePatternSchema)(text.trim().toLowerCase());
-const parseOwn = (text: string) =>
-  text.trim() === ''
-    ? ({ ok: true, value: '' } as const)
-    : zodParser(HostLabelSchema)(text.trim().toLowerCase());
-const parseType = zodParser(NamingSchema.shape.types.shape.pve);
 const parseDomain = zodParser(NetworkSchema.shape.addressing.shape.domain);
 
-const EXAMPLES = ['pve#', 'abc-pve-###', 'pve-hpc-##', 'abc-{type}-###', '{room}-{type}##'];
+const EXAMPLES = ['pve#', 'pve##', 'abc-pve-###', '{room}-pve##'];
 /**
  * “Names & addresses”: one pattern for servers and devices, counted up (PLAN.md v1.23), and the
  * address each of them has in the networks.
@@ -58,8 +41,6 @@ export function NamesSection() {
   const { summary } = t.wizard.guide;
   const pattern = namePattern(config);
   const count = derive(config).nodeCount;
-  const devices = useMemo(() => deviceNames(config), [config]);
-  const types = [...new Set<DeviceType>(['pve', ...devices.map((d) => d.type)])];
   const nodes = Array.from({ length: count }, (_, i) => i + 1);
   const hasOwn = nodes.some((n) => naming.own[String(n)] !== undefined);
   const servers = allNodes(config);
@@ -82,12 +63,9 @@ export function NamesSection() {
   const setPattern = (p: string) => updateNetwork(withPattern(network, p));
   const setNaming = (patch: Partial<typeof naming>) =>
     updateNetwork({ naming: { ...naming, ...patch } });
-  const setOwn = (node: number, name: string) => {
-    const own = { ...naming.own };
-    if (name === '' || name === patternName(config, node)) delete own[String(node)];
-    else own[String(node)] = name;
-    setNaming({ own });
-  };
+  /** The first server's name with this pattern: easier to read than the pattern. */
+  const nameBy = (p: string) =>
+    patternName({ ...config, network: { ...network, ...withPattern(network, p) } }, 1);
 
   return (
     <FormSection id="names" title={s.title} question={s.question}>
@@ -133,7 +111,7 @@ export function NamesSection() {
                     : 'border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-900'
                 }`}
               >
-                {e}
+                {nameBy(e)}
               </button>
             ))}
           </div>
@@ -171,7 +149,7 @@ export function NamesSection() {
           </Field>
         </PanelRow>
         <PanelRow cols={1} note={s.ownNote}>
-          <details open={hasOwn || undefined}>
+          <details open={hasOwn || count <= 4 || undefined}>
             <summary className="cursor-pointer text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent-500">
               {s.own}
             </summary>
@@ -181,15 +159,9 @@ export function NamesSection() {
                   <span className="w-16 shrink-0 pt-1.5 text-sm text-slate-600 dark:text-slate-400">
                     {s.server(n)}
                   </span>
-                  <ValidatedInput
-                    value={naming.own[String(n)] ?? ''}
-                    parse={parseOwn}
-                    onCommit={(name) => setOwn(n, name)}
-                    placeholder={patternName(config, n)}
-                    ariaLabel={s.ownAria(n)}
-                    className="min-w-0 flex-1"
-                    mono
-                  />
+                  <div className="min-w-0 flex-1">
+                    <DeviceNameInput deviceKey={`server-${n}`} label={s.server(n)} />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -197,6 +169,7 @@ export function NamesSection() {
         </PanelRow>
       </SubPanel>
 
+      <DeviceNames />
       <OwnServers
         title={t.wizard.ownServers.addresses}
         note={t.wizard.ownServers.addressesNote}
@@ -206,54 +179,6 @@ export function NamesSection() {
       />
       <DeviceAddresses />
 
-      <Fold
-        title={s.devices}
-        text={devices.length === 0 ? s.devicesNone : devices.map((d) => d.name).join(', ')}
-      >
-        {devices.length === 0 ? (
-          <p className="text-sm text-slate-600 dark:text-slate-400">{s.devicesOff}</p>
-        ) : (
-          <>
-            <table className="w-full table-fixed text-sm">
-              <thead>
-                <tr className="text-left text-xs text-slate-600 dark:text-slate-400">
-                  <th className="pb-2 font-medium">{s.colType}</th>
-                  <th className="w-28 pb-2 font-medium sm:w-36">{s.colShort}</th>
-                  <th className="pb-2 pl-4 font-medium">{s.colNames}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {types.map((type) => (
-                  <tr key={type} className="align-top">
-                    <td className="py-2.5 pr-3">{s.types[type]}</td>
-                    <td className="py-1">
-                      <ValidatedInput
-                        value={naming.types[type]}
-                        parse={parseType}
-                        onCommit={(name) => setNaming({ types: { ...naming.types, [type]: name } })}
-                        ariaLabel={s.shortAria(s.types[type])}
-                        mono
-                      />
-                    </td>
-                    <td
-                      translate="no"
-                      className="py-2.5 pl-4 font-mono text-xs break-words text-slate-600 dark:text-slate-400"
-                    >
-                      {type === 'pve'
-                        ? `${hostName(config, 1)}${count > 1 ? ' …' : ''}`
-                        : devices
-                            .filter((d) => d.type === type)
-                            .map((d) => d.name)
-                            .join(', ')}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="text-xs text-slate-600 dark:text-slate-400">{s.typesNote}</p>
-          </>
-        )}
-      </Fold>
       <Fold
         title={t.wizard.nicNames.title}
         text={given > 0 ? summary.namesGiven(given) : summary.namesAuto}

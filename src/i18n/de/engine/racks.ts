@@ -6,6 +6,7 @@ export const racks: Translation<typeof en> = {
   oobSwitch: 'Management-Switch',
   fcSwitch: (n) => `Fibre-Channel-Switch ${n}`,
   qdevice: 'QDevice (auf einem Tablar)',
+  witness: 'Witness des gespiegelten SAN',
   ups: (n, single) => (single ? 'USV' : `USV ${n}`),
   free: 'frei',
   usage: (used, units) => `${used} von ${units} Höheneinheiten belegt, von unten gezählt.`,

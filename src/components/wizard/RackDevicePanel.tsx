@@ -5,6 +5,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
+import { DeviceNameInput } from './DeviceNameInput.tsx';
 import { useMoveDevice } from './useMoveDevice.ts';
 
 /** What can be said about the device that was clicked: height, power supplies and place. */
@@ -19,7 +20,8 @@ export function RackDevicePanel({
 }) {
   const racks = useProject((s) => s.config.racks);
   const update = useProject((s) => s.updateRacks);
-  const s = useT().wizard.racks;
+  const { racks: s, names } = useT().wizard;
+  const running = useProject((st) => st.config.meta.running === true);
   const move = useMoveDevice(onMoved);
   const rack = plan.racks.find((r) => r.devices.some((d) => d.key === chosen));
   const placed = rack?.devices.find((d) => d.key === chosen);
@@ -58,8 +60,15 @@ export function RackDevicePanel({
       return [];
     });
   return (
-    <div className="flex flex-col gap-3 rounded-sm border border-slate-200 p-3 dark:border-slate-800">
+    <div className="flex flex-col gap-3 rounded-sm border border-slate-300 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
       <h4 className="text-sm font-semibold">{device.name}</h4>
+      {!own && !(running && device.kind === 'server') && (
+        <Field label={names.name} className="max-w-72">
+          {(id) => (
+            <DeviceNameInput key={device.key} id={id} deviceKey={device.key} label={device.name} />
+          )}
+        </Field>
+      )}
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <Field label={s.units}>
           {(id) => (

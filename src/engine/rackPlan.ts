@@ -115,10 +115,17 @@ export function rackDevices(config: ProjectConfig, locale: Locale = 'en'): RackD
   for (let i = 0; i < count; i++)
     add(`switch-${i}`, withName(config, names.switchName(switchLetter(i), count === 1), `switch-${i}`), 'switch', switchRoom(config, i), 1, two); // prettier-ignore
   if (config.network.oob.placement === 'separate')
-    add('oob', t.oobSwitch, 'switch', oobRoom(config), 1, 1);
+    add('oob', withName(config, t.oobSwitch, 'oob'), 'switch', oobRoom(config), 1, 1);
   for (const f of fibreChannel(config))
     for (let i = 0; i < f.switches; i++)
-      add(`fc-${f.id}-${i}`, t.fcSwitch(i + 1), 'switch', switchRoom(config, i), 1, two);
+      add(
+        `fc-${f.id}-${i}`,
+        withName(config, t.fcSwitch(i + 1), `fc-${f.id}-${i}`),
+        'switch',
+        switchRoom(config, i),
+        1,
+        two,
+      );
 
   for (const n of allNodes(config))
     add(`server-${n.index}`, n.hostname, 'server', config.rooms.servers[n.index - 1] ?? 'a', suggestedServerUnits(config, n.index), two); // prettier-ignore
@@ -140,7 +147,7 @@ export function rackDevices(config: ProjectConfig, locale: Locale = 'en'): RackD
       add(h, withName(config, names.backupHost[h], h), 'backup', config.rooms.backup, 2, two);
   // A small machine on a shelf; in room C it needs no rack.
   if (hasQdevice(config) && config.rooms.qdevice !== 'c')
-    add('qdevice', t.qdevice, 'other', config.rooms.qdevice, 1, 1);
+    add('qdevice', withName(config, t.qdevice, 'qdevice'), 'other', config.rooms.qdevice, 1, 1);
 
   const power = powerPlan(config);
   power?.rooms.forEach((r, i) => {
@@ -148,7 +155,14 @@ export function rackDevices(config: ProjectConfig, locale: Locale = 'en'): RackD
       ? ROOMS[i]!
       : (config.rooms.servers[(r.hosts[0]?.index ?? 1) - 1] ?? 'a');
     r.ups.forEach((name, k) =>
-      add(name, t.ups(k + 1, r.ups.length === 1), 'ups', room, (r.va ?? 0) > 3000 ? 4 : 2, 0),
+      add(
+        name,
+        withName(config, t.ups(k + 1, r.ups.length === 1), name),
+        'ups',
+        room,
+        (r.va ?? 0) > 3000 ? 4 : 2,
+        0,
+      ),
     );
   });
   for (const o of racks?.own ?? [])
