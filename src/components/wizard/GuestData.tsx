@@ -1,0 +1,21 @@
+import { formatTb } from '../../engine/cephCapacity.ts';
+import { useT } from '../../i18n/index.ts';
+import { useGuestLoad } from '../guests/useGuestLoad.ts';
+import { Button } from '../ui/Button.tsx';
+
+/**
+ * Takes the size of the guests' disks over as the planned data. Once, not for good: disks are
+ * rarely full, and measured data of a running cluster is the better number.
+ */
+export function GuestData({ value, onTake }: { value: number; onTake: (tb: number) => void }) {
+  const t = useT();
+  const { dataTb } = useGuestLoad();
+  if (dataTb === 0 || dataTb === value) return null;
+  return (
+    <div>
+      <Button onClick={() => onTake(dataTb)}>
+        {t.storage.ceph.fromGuests(t.common.num(formatTb(dataTb)))}
+      </Button>
+    </div>
+  );
+}

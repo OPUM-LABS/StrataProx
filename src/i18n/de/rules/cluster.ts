@@ -102,6 +102,23 @@ export const cluster: Translation<typeof en> = {
     detailTight:
       'Nach einem Ausfall passen die Gäste noch, aber fast ohne Reserve für Spitzen oder Wachstum. Etwa 10 % Reserve einplanen.',
   },
+  'compute.guest-fit': {
+    label: 'Jeder Gast passt auf einen Server',
+    title: (n) =>
+      n === 1
+        ? 'Ein Gast ist grösser als jeder Server'
+        : `${n} Gäste sind grösser als jeder Server`,
+    titleHa: (n) =>
+      n === 1
+        ? 'Ein HA-Gast passt nur auf einen einzigen Server'
+        : `${n} HA-Gäste passen nur auf einen einzigen Server`,
+    detail: (largest) =>
+      `Ein Gast läuft auf einem Server, nie auf mehreren zugleich. Der grösste Server hat ${largest} RAM für Gäste. Den Gast verkleinern oder mehr RAM pro Server einplanen.`,
+    detailHa:
+      'Fällt dieser Server aus, kann HA den Gast nirgends sonst starten. Den Gast verkleinern oder einen zweiten Server dieser Grösse einplanen.',
+    memory: (gb) => `${gb} RAM`,
+    cores: (cores, threads) => `${cores} Kerne, ein Server hat ${threads} Threads`,
+  },
   'compute.vcpu-ratio': {
     label: 'vCPUs pro physischem Kern sind moderat',
     title: (ratio) => `${ratio} vCPUs pro physischem Kern`,

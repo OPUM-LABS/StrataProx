@@ -8,7 +8,10 @@ import {
   VCPU_HIGH,
   VCPU_NOTE,
 } from '../computeSizing.ts';
+import { MESSAGES } from '../../i18n/messages.ts';
+import { guestLoad } from '../guestLoad.ts';
 import {
+  allCompute,
   isTwoSites,
   qdeviceRoom,
   roomSite,
@@ -232,9 +235,10 @@ export const clusterRules: Rule[] = [
     step: 'cluster',
     field: 'cluster.compute.plannedRamGb',
     docs: DOCS.qmMemory,
-    evaluate: ({ config, live, t }) => {
-      // The plan has one size for all servers; `live.ram` looks at each one.
-      if (config.meta.running && live?.guests.length) return undefined;
+    evaluate: ({ config, live, guests, t }) => {
+      // `live.ram` looks at each running server; the sum counts once guests are to be added.
+      const added = config.cluster.compute.loadFrom === 'guests' && guestLoad(guests, live).planned;
+      if (config.meta.running && live?.guests.length && !added) return undefined;
       const s = computeSizing(config);
       if (s.ramUse === null || s.ramUse <= RAM_TIGHT) return null;
       const r = t.cluster['compute.ram-fit'];
@@ -278,6 +282,47 @@ export const clusterRules: Rule[] = [
           nodes: s.nodes,
           reserved: s.reservedGb,
         },
+      };
+    },
+  },
+  {
+    id: 'compute.guest-fit',
+    category: 'operations',
+    step: 'cluster',
+    field: 'cluster.compute.ramPerNodeGb',
+    docs: DOCS.qmMemory,
+    evaluate: ({ config, live, guests, t, locale }) => {
+      const hosts = computeSizing(config).hosts;
+      const compute = allCompute(config);
+      if (compute.some((c) => c.ramPerNodeGb === 0)) return undefined;
+      const r = t.cluster['compute.guest-fit'];
+      // One that runs has shown that it fits.
+      const runs = new Set(live?.guests.filter((g) => g.running).map((g) => g.id));
+      const cores = compute.map((c) => c.cores);
+      const threads = Math.max(...cores) * 2;
+      const real = guests.filter((g) => !g.draft && !runs.has(g.id));
+      const num = (gb: number) => MESSAGES[locale].common.num(formatGb(gb));
+      const largest = Math.max(...hosts.map((h) => h.guestGb));
+      const tooBig = real.flatMap((g) => {
+        // Proxmox VE starts no VM with more vCPUs than the server has threads.
+        const cpu = g.kind !== 'container' && cores.every((c) => c > 0) && g.cores > threads;
+        if (g.memoryGb <= largest && !cpu) return [];
+        const note = cpu ? r.cores(g.cores, threads) : r.memory(num(g.memoryGb));
+        return [{ name: g.name, guest: g.id, note }];
+      });
+      // HA needs a second server that is large enough.
+      const alone = real
+        .filter((g) => g.ha && hosts.length > 1 && !tooBig.some((x) => x.guest === g.id))
+        .filter((g) => hosts.filter((h) => h.guestGb >= g.memoryGb).length < 2)
+        .map((g) => ({ name: g.name, guest: g.id, note: r.memory(num(g.memoryGb)) }));
+      const items = tooBig.length > 0 ? tooBig : alone;
+      if (items.length === 0) return guests.length > 0 ? null : undefined;
+      return {
+        severity: tooBig.length > 0 ? 'critical' : 'warning',
+        title: tooBig.length > 0 ? r.title(items.length) : r.titleHa(items.length),
+        detail: tooBig.length > 0 ? r.detail(num(largest)) : r.detailHa,
+        items,
+        inputs: { guests: items.map((i) => `${i.guest}: ${i.note}`).join(','), largest },
       };
     },
   },

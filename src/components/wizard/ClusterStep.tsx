@@ -20,11 +20,15 @@ import { OwnServers } from './OwnServers.tsx';
 import { LicensingSection } from './LicensingSection.tsx';
 import { WindowsSection } from './WindowsSection.tsx';
 import { MigrationSection } from './MigrationSection.tsx';
+import { formatGb } from '../../engine/computeSizing.ts';
+import { useRoute } from '../../lib/hashNav.ts';
+import { useGuestLoad } from '../guests/useGuestLoad.ts';
+import { Button } from '../ui/Button.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 
 /** The compute fields: 0 means "not specified" and shows as an empty field. */
 interface ComputeFieldProps {
-  field: Exclude<keyof ComputeConfig, 'socketsPerNode' | 'nodes'>;
+  field: Exclude<keyof ComputeConfig, 'socketsPerNode' | 'nodes' | 'loadFrom'>;
   max: number;
   label: 'cores' | 'ram' | 'vcpu' | 'guestRam';
   hint?: 'coresHint' | 'vcpuHint' | 'guestRamHint';
@@ -128,11 +132,27 @@ export function ClusterStep() {
           onReset={(node) => updateCompute({ nodes: without(cluster.compute.nodes, node) })}
         />
         <SubPanel title={t.wizard.compute.loadTitle}>
-          <PanelRow note={t.wizard.compute.loadNote}>
-            {LOAD_FIELDS.map((f) => (
-              <ComputeField key={f.field} {...f} />
-            ))}
+          <PanelRow cols={1}>
+            <Segmented
+              field="cluster.compute.loadFrom"
+              label={t.wizard.compute.loadFrom}
+              value={cluster.compute.loadFrom ?? 'own'}
+              onChange={(loadFrom) => updateCompute({ loadFrom })}
+              options={[
+                { value: 'guests', label: t.wizard.compute.fromGuests },
+                { value: 'own', label: t.wizard.compute.fromOwn },
+              ]}
+            />
           </PanelRow>
+          {cluster.compute.loadFrom === 'guests' ? (
+            <GuestSum />
+          ) : (
+            <PanelRow note={t.wizard.compute.loadNote}>
+              {LOAD_FIELDS.map((f) => (
+                <ComputeField key={f.field} {...f} />
+              ))}
+            </PanelRow>
+          )}
           {outcomes.load.length > 0 && (
             <PanelRow cols={1}>
               <Outcomes items={outcomes.load} />
@@ -162,6 +182,30 @@ export function ClusterStep() {
       <LicensingSection />
       <WindowsSection />
     </>
+  );
+}
+
+/** The load as the sum of the VMs and containers; it is changed on their page. */
+function GuestSum() {
+  const t = useT();
+  const c = t.wizard.compute;
+  const { load } = useGuestLoad();
+  const [, navigate] = useRoute();
+  return (
+    <div
+      data-field="cluster.compute.plannedRamGb"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3.5"
+    >
+      <div className="min-w-0 text-sm">
+        <p className="font-medium" data-field="cluster.compute.plannedVcpu">
+          {load.count === 0
+            ? c.noGuests
+            : c.guestSum(load.count, load.cores, t.common.num(formatGb(load.memoryGb)))}
+        </p>
+        <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{c.guestSumNote}</p>
+      </div>
+      <Button onClick={() => navigate({ view: 'guests' })}>{t.guests.title}</Button>
+    </div>
   );
 }
 

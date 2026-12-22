@@ -158,6 +158,14 @@ export const wizard = {
     description: 'Optional. Leave empty what you do not know yet.',
     hardwareTitle: 'Hardware per server',
     loadTitle: 'Planned load (optional)',
+    loadFrom: 'Where does the load come from?',
+    fromGuests: 'Sum of the guests',
+    fromOwn: 'Own number',
+    noGuests: 'No guests yet',
+    guestSum: (count: number, cores: number, ram: string) =>
+      `${count} ${count === 1 ? 'guest' : 'guests'}: ${cores} vCPUs, ${ram} RAM`,
+    guestSumNote:
+      'Follows the VMs and containers of this project: running and planned ones, without drafts and without those that are switched off. For a reserve, choose “Own number”.',
     loadNote: 'If known: checks that all guests can run, with HA also when a server fails.',
     cores: 'Cores per CPU',
     coresHint: 'Physical cores as in the data sheet, not threads (Hyper-Threading/SMT).',

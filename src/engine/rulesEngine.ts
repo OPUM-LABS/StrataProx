@@ -8,6 +8,7 @@ import { clusterRules } from './rules/cluster.rules.ts';
 import { homelabSeverity } from './rules/homelab.ts';
 import { liveRules } from './rules/live.rules.ts';
 import { ASSUMED, DEPENDS, unreadRules } from './rules/unread.ts';
+import type { Guest } from '../model/guests.ts';
 import { currentReads } from '../model/serverFacts.ts';
 import { stepOfField } from '../lib/designSteps.ts';
 import { liveCluster } from './liveCluster.ts';
@@ -127,6 +128,7 @@ export function evaluate(
   locale: Locale = 'en',
   /** The servers as read, for the gaps on them. */
   servers: Record<string, ServerFacts> = {},
+  guests: readonly Guest[] = [],
 ): Evaluation {
   const d = derive(config);
   // What was read before a server is installed anew says nothing about how it runs.
@@ -146,7 +148,7 @@ export function evaluate(
   const unknown: UnknownCheck[] = [];
 
   for (const rule of rules) {
-    const ctx = { config, d, live, t, locale };
+    const ctx = { config, d, live, guests, t, locale };
     const found = rule.ports && kinds.length > 0 ? worstOf(rule, ctx, kinds) : rule.evaluate(ctx);
     const hit =
       found && isHomelab(config)

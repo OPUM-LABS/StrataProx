@@ -265,6 +265,9 @@ export const guests = {
     kind: 'Kind of guest',
     intro:
       'Run the commands on one of the servers to create the guest. Then read the servers under “All guests”, and the app shows here what to run after a change.',
+    notYet: 'The servers are not set up yet. Plan the guest now and create it once they run.',
+    toPlan: 'To the deployment plan',
+    showAnyway: 'Show anyway',
     autosave: 'all changes saved',
     discard: 'Discard changes',
     discardHint: 'Back to how the guest was when you opened it',
@@ -402,6 +405,35 @@ export const guests = {
         'Passthrough is not switched on in this plan. Switch it on in the Cluster & Compute step, so the server script prepares the servers.',
     },
   },
+  usage: {
+    title: 'Do the guests fit?',
+    planning:
+      'The servers are still planned, so this counts every guest of the list. Drafts do not count.',
+    running: (date: string) =>
+      `Guests that run on the servers, as of ${date}, and those you plan to add.`,
+    unread:
+      'The guests on the servers have not been read yet, so this counts every guest of the list.',
+    ram: 'RAM',
+    cpu: 'CPU',
+    disk: 'Main storage',
+    of: (used: string, total: string) => `${used} of ${total}`,
+    oneDown: 'with one server down',
+    diskNote: 'size of the disks, the most they can fill',
+    vcpus: (n: number) => `${n} ${n === 1 ? 'vCPU' : 'vCPUs'}`,
+    good: 'Fits',
+    tight: 'Tight',
+    full: 'Does not fit',
+    overloaded: 'Overloaded',
+    perCore: (n: number) => `at ${n} per core`,
+    notCounted: 'The design does not count with these guests yet.',
+    noHardware: 'Enter CPU and RAM of the servers to see whether the guests fit.',
+    toHardware: 'Enter hardware',
+    off: (count: number, cores: number, ram: string) =>
+      `${count} ${count === 1 ? 'guest is' : 'guests are'} switched off and not counted: ${cores} vCPUs and ${ram} RAM more if you start ${count === 1 ? 'it' : 'them'}.`,
+    own: (cores: number, ram: string) =>
+      `The design counts with your own number: ${cores} vCPUs and ${ram} RAM.`,
+    useGuests: 'Use the guests',
+  },
   list: {
     title: 'Guests of this project',
     createVm: 'Create VM',
@@ -419,8 +451,6 @@ export const guests = {
     size: (cores: number, memory: string, disk: string) =>
       `${cores} ${cores === 1 ? 'core' : 'cores'} · ${memory} GB memory · ${disk} GB disk`,
     total: (count: number) => `${count} ${count === 1 ? 'guest' : 'guests'}`,
-    planned: (vcpu: number, memory: string) =>
-      `Planned in the design: ${[vcpu ? `${vcpu} cores` : '', memory ? `${memory} GB memory` : ''].filter(Boolean).join(' · ')}.`,
     copy: (name: string) => `Copy ${name}`,
     remove: (name: string) => `Remove ${name}`,
     removeConfirm: (name: string) =>

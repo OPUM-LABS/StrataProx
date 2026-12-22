@@ -10,6 +10,7 @@ import {
 import { changeKind, guestSystem, savedNotices } from '../../engine/guestList.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
+import { useRoute } from '../../lib/hashNav.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import {
   GUEST_KINDS,
@@ -38,6 +39,7 @@ import { MoreDisks } from './MoreDisks.tsx';
 import { MoreNets } from './MoreNets.tsx';
 import { PlanSelect } from './PlanSelect.tsx';
 import { SharedFolders } from './SharedFolders.tsx';
+import { useGuestLoad } from './useGuestLoad.ts';
 import { useGuestActions } from './useGuestActions.ts';
 
 const parseName = zodParser(GuestNameSchema);
@@ -319,6 +321,10 @@ function GuestCommandsSection({
 }) {
   const t = useT().guests;
   const b = t.builder;
+  const { run } = useGuestLoad();
+  const [, navigate] = useRoute();
+  // Someone can have set the servers up without reading them here.
+  const [anyway, setAnyway] = useState(false);
   const create = (foldable: boolean) => (
     <>
       {result.warnings.map((w) => (
@@ -334,7 +340,25 @@ function GuestCommandsSection({
   );
   if (!exists)
     return (
-      <FormSection id="guest-commands" title={b.commands} description={b.intro}>
+      <FormSection
+        id="guest-commands"
+        title={b.commands}
+        description={b.intro}
+        locked={run || anyway ? undefined : b.notYet}
+        aside={
+          !run &&
+          !anyway && (
+            <span className="flex flex-wrap gap-1">
+              <Button onClick={() => navigate({ view: 'output', tab: 'overview' })}>
+                {b.toPlan}
+              </Button>
+              <Button variant="ghost" onClick={() => setAnyway(true)}>
+                {b.showAnyway}
+              </Button>
+            </span>
+          )
+        }
+      >
         {create(false)}
         <div>
           <h3 className="text-sm font-semibold">{b.afterTitle}</h3>

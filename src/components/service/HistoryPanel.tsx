@@ -452,7 +452,7 @@ function Changes({
         const project = pickProjectData(projectStore.getState());
         const titles = (text: string) => {
           const p = applyRead(project, text) ?? project;
-          const e = evaluate(p.config, p.riskAcceptances, undefined, locale, p.servers);
+          const e = evaluate(p.config, p.riskAcceptances, undefined, locale, p.servers, p.guests);
           return new Set(e.findings.filter((f) => f.status === 'open').map((f) => f.title));
         };
         const a = titles(before);

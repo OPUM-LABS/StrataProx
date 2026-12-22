@@ -1,5 +1,6 @@
 import { unreadRules } from '../engine/rules/unread.ts';
 import { withDeviceAddresses, type DeviceRef } from '../engine/addressPlan.ts';
+import { withGuestLoad } from '../engine/guestLoad.ts';
 import { applyServer } from '../engine/serverImport.ts';
 import type { Guest } from '../model/guests.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
@@ -184,8 +185,14 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
         /** Applies a config change and bumps `meta.updatedAt`. */
         const setConfig = (fn: (c: Config) => Config) =>
           set((s) => {
-            const next = fn(s.config);
+            const next = withGuestLoad(fn(s.config), s.guests, s.servers);
             return { config: { ...next, meta: { ...next.meta, updatedAt: now().toISOString() } } };
+          });
+        /** After new reads or another config: the load of the guests, when the design follows it. */
+        const followGuests = () =>
+          set((s) => {
+            const config = withGuestLoad(s.config, s.guests, s.servers);
+            return config === s.config ? {} : { config };
           });
 
         return {
@@ -518,15 +525,20 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           applyServer: (node, facts) => {
             setConfig((c) => applyServer(c, node, facts, get().servers));
             set((s) => ({ servers: { ...s.servers, [String(node)]: facts } }));
+            followGuests();
           },
-          storeServer: (node, facts) =>
-            set((s) => ({ servers: { ...s.servers, [String(node)]: facts } })),
-          forgetServer: (node) =>
+          storeServer: (node, facts) => {
+            set((s) => ({ servers: { ...s.servers, [String(node)]: facts } }));
+            followGuests();
+          },
+          forgetServer: (node) => {
             set((s) => {
               const servers = { ...s.servers };
               delete servers[String(node)];
               return { servers };
-            }),
+            });
+            followGuests();
+          },
           saveGuest: (guest, replaces) => {
             set((s) => ({
               guests: [
@@ -534,7 +546,13 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 guest,
               ].sort((a, b) => a.id - b.id),
             }));
-            setConfig((c) => c);
+            // Nobody gave a load yet: from the first guest on it is the sum of the guests.
+            setConfig((c) => {
+              const { compute } = c.cluster;
+              return compute.loadFrom || compute.plannedVcpu || compute.plannedRamGb
+                ? c
+                : { ...c, cluster: { ...c.cluster, compute: { ...compute, loadFrom: 'guests' } } };
+            });
           },
           removeGuest: (id) => {
             set((s) => ({ guests: s.guests.filter((g) => g.id !== id) }));
@@ -559,7 +577,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ? { change: { ...s.change, safetyMinutes: minutes } }
                 : {},
             ),
-          cancelChange: () =>
+          cancelChange: () => {
             set((s) =>
               s.change
                 ? {
@@ -569,7 +587,9 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                     checklistState: withoutChangeTicks(s.checklistState),
                   }
                 : {},
-            ),
+            );
+            followGuests();
+          },
           finishChange: (beforeName) => {
             const s = get();
             if (!s.change) return null;
@@ -604,6 +624,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               ...project,
               restoreError: null,
             });
+            followGuests();
           },
           resetProject: () => {
             useFailure.getState().setScenario(null);

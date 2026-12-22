@@ -155,6 +155,14 @@ export const wizard: Translation<typeof en> = {
     description: 'Optional. Leer lassen, was du noch nicht kennst.',
     hardwareTitle: 'Hardware pro Server',
     loadTitle: 'Geplante Last (optional)',
+    loadFrom: 'Woher kommt die Last?',
+    fromGuests: 'Summe der Gäste',
+    fromOwn: 'Eigene Zahl',
+    noGuests: 'Noch keine Gäste',
+    guestSum: (count, cores, ram) =>
+      `${count} ${count === 1 ? 'Gast' : 'Gäste'}: ${cores} vCPUs, ${ram} RAM`,
+    guestSumNote:
+      'Folgt den VMs und Containern dieses Projekts: laufende und geplante, ohne Entwürfe und ohne ausgeschaltete. Für eine Reserve wähle „Eigene Zahl“.',
     loadNote:
       'Falls bekannt: prüft, ob alle Gäste laufen können, mit HA auch bei einem Serverausfall.',
     cores: 'Kerne pro CPU',

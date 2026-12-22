@@ -336,6 +336,7 @@ export const storage: Translation<typeof en> = {
     plannedLabel: 'Zu speichernde Daten (TB, optional)',
     plannedHint:
       'Summe aller Gast-Disks inklusive erwartetem Wachstum. Leer lassen, um die Prüfung zu überspringen.',
+    fromGuests: (size) => `Disks der Gäste übernehmen: ${size}`,
     plannedPlaceholder: 'z. B. 8',
     raw: 'Brutto',
     rawUniform: (osds, size) => `${osds} OSDs × ${size}`,

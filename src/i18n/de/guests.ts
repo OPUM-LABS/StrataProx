@@ -267,6 +267,10 @@ export const guests: Translation<typeof en> = {
     kind: 'Art des Gasts',
     intro:
       'Führe die Befehle auf einem der Server aus, um den Gast anzulegen. Lies danach unter „Alle Gäste“ die Server ein, dann zeigt die App hier, was nach einer Änderung auszuführen ist.',
+    notYet:
+      'Die Server sind noch nicht eingerichtet. Plane den Gast jetzt und lege ihn an, sobald sie laufen.',
+    toPlan: 'Zum Bereitstellungsplan',
+    showAnyway: 'Trotzdem zeigen',
     autosave: 'alle Änderungen gespeichert',
     discard: 'Änderungen verwerfen',
     discardHint: 'Zurück zum Stand, als du den Gast geöffnet hast',
@@ -404,6 +408,35 @@ export const guests: Translation<typeof en> = {
         'Passthrough ist in diesem Plan nicht eingeschaltet. Schalte es im Schritt Cluster & Compute ein, dann bereitet das Server-Skript die Server vor.',
     },
   },
+  usage: {
+    title: 'Passen die Gäste?',
+    planning:
+      'Die Server sind noch geplant, darum zählt hier jeder Gast der Liste. Entwürfe zählen nicht.',
+    running: (date) =>
+      `Gäste, die auf den Servern laufen, Stand ${date}, und solche, die du noch planst.`,
+    unread:
+      'Die Gäste auf den Servern sind noch nicht eingelesen, darum zählt hier jeder Gast der Liste.',
+    ram: 'RAM',
+    cpu: 'CPU',
+    disk: 'Hauptspeicher der VMs',
+    of: (used, total) => `${used} von ${total}`,
+    oneDown: 'mit einem ausgefallenen Server',
+    diskNote: 'Grösse der Disks, so viel können sie höchstens füllen',
+    vcpus: (n) => `${n} ${n === 1 ? 'vCPU' : 'vCPUs'}`,
+    good: 'Passt',
+    tight: 'Knapp',
+    full: 'Passt nicht',
+    overloaded: 'Überlastet',
+    perCore: (n) => `bei ${n} pro Kern`,
+    notCounted: 'Die Planung rechnet noch nicht mit diesen Gästen.',
+    noHardware: 'Gib CPU und RAM der Server ein, um zu sehen, ob die Gäste passen.',
+    toHardware: 'Hardware eingeben',
+    off: (count, cores, ram) =>
+      `${count} ${count === 1 ? 'Gast ist' : 'Gäste sind'} ausgeschaltet und nicht mitgezählt: ${cores} vCPUs und ${ram} RAM mehr, wenn du ${count === 1 ? 'ihn' : 'sie'} startest.`,
+    own: (cores, ram) =>
+      `Die Planung rechnet mit deiner eigenen Zahl: ${cores} vCPUs und ${ram} RAM.`,
+    useGuests: 'Gäste übernehmen',
+  },
   list: {
     title: 'Gäste dieses Projekts',
     createVm: 'VM anlegen',
@@ -421,8 +454,6 @@ export const guests: Translation<typeof en> = {
     size: (cores, memory, disk) =>
       `${cores} ${cores === 1 ? 'Kern' : 'Kerne'} · ${memory} GB RAM · ${disk} GB Disk`,
     total: (count) => `${count} ${count === 1 ? 'Gast' : 'Gäste'}`,
-    planned: (vcpu, memory) =>
-      `Im Assistenten geplant: ${[vcpu ? `${vcpu} Kerne` : '', memory ? `${memory} GB RAM` : ''].filter(Boolean).join(' · ')}.`,
     copy: (name) => `${name} kopieren`,
     remove: (name) => `${name} entfernen`,
     removeConfirm: (name) =>

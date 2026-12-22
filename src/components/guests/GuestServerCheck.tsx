@@ -7,6 +7,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { useServerReads } from '../output/useServerReads.ts';
 import { useGuestActions } from './useGuestActions.ts';
+import { useGuestLoad } from './useGuestLoad.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { CollectorSteps } from '../wizard/CollectorSteps.tsx';
@@ -14,6 +15,7 @@ import { CollectorSteps } from '../wizard/CollectorSteps.tsx';
 /** Reads the servers again and offers the guests the project does not know (PLAN.md v1.27). */
 export function GuestServerCheck() {
   const { live } = useGuestActions();
+  const { run } = useGuestLoad();
   const t = useT();
   const c = t.guests.check;
   const l = t.guests.list;
@@ -26,7 +28,7 @@ export function GuestServerCheck() {
   const unknown = live ? unknownGuests(guests, live.guests) : [];
   const num = (x: number) => t.common.num(String(x));
   return (
-    <FormSection id="guests-check" title={c.title} description={c.intro}>
+    <FormSection id="guests-check" title={c.title} description={c.intro} startsFolded={!run}>
       {/* The full check of the plan: a shorter read would replace what it knows. */}
       <CollectorSteps command={checkCommand(config, network, COLLECTOR_FILENAME)} onLoad={load} />
       <div aria-live="polite">{messages.length > 0 && <CheckLines lines={messages} />}</div>

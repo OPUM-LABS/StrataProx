@@ -2,6 +2,7 @@ import type { WizardStep } from '../../lib/routes.ts';
 import type { Derived } from '../../model/derive.ts';
 import type { Locale } from '../../i18n/types.ts';
 import type { Messages } from '../../i18n/messages.ts';
+import type { Guest } from '../../model/guests.ts';
 import type { LiveCluster } from '../liveCluster.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 
@@ -26,6 +27,8 @@ export interface RuleContext {
   d: Derived;
   /** The servers as last read; null = not read. */
   live: LiveCluster | null;
+  /** The project's VMs and containers. */
+  guests: readonly Guest[];
   /** Texts for the findings, in the language being evaluated. */
   t: RuleTexts;
   locale: Locale;

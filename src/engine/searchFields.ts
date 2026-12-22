@@ -118,6 +118,12 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words: 'memory arbeitsspeicher hardware',
   },
   {
+    field: 'cluster.compute.loadFrom',
+    step: 'cluster',
+    label: (t) => t.wizard.compute.loadFrom,
+    words: 'load last gäste guests vm sum summe',
+  },
+  {
     field: 'cluster.compute.plannedVcpu',
     step: 'cluster',
     label: (t) => t.wizard.compute.vcpu,

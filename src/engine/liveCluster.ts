@@ -6,6 +6,8 @@ export interface LiveCluster {
   readAt: string;
   servers: ServerFacts[];
   guests: LiveGuest[];
+  /** Every planned server is covered by the reads. */
+  complete: boolean;
   /** Of the newest read that has it. */
   setup: ServerFacts['setup'];
   /** Guests that HA starts. */
@@ -36,6 +38,7 @@ function build(servers: Servers, nodeCount: number): LiveCluster | null {
     readAt: list?.readAt ?? read[0]!.collectedAt,
     servers: read,
     guests,
+    complete: list?.complete ?? false,
     setup: read.find((s) => s.setup)?.setup,
     ha: new Set(guests.filter((g) => g.check?.ha).map((g) => g.id)),
   };

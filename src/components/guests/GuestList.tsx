@@ -30,7 +30,6 @@ export function GuestList() {
   const plan = useNetworkPlan();
   const num = (x: number) => t.common.num(String(x));
   const total = guestTotals(guests);
-  const { plannedVcpu, plannedRamGb } = config.cluster.compute;
   const real = guests.filter((g) => !g.draft);
   const drafts = guests.filter((g) => g.draft);
   const rows = (list: typeof guests) => (
@@ -130,11 +129,6 @@ export function GuestList() {
             <p className="font-medium">
               {l.total(total.count)}: {l.size(total.cores, num(total.memoryGb), num(total.diskGb))}
             </p>
-            {(plannedVcpu > 0 || plannedRamGb > 0) && (
-              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                {l.planned(plannedVcpu, plannedRamGb ? num(plannedRamGb) : '')}
-              </p>
-            )}
           </div>
         </>
       )}

@@ -26,6 +26,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { GuestEditor } from './GuestEditor.tsx';
 import { GuestList } from './GuestList.tsx';
+import { GuestUsage } from './GuestUsage.tsx';
 import { GuestServerCheck } from './GuestServerCheck.tsx';
 
 /**
@@ -63,6 +64,7 @@ export function GuestsView() {
             <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t.title}</h1>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t.intro}</p>
           </header>
+          {guests.length > 0 && <GuestUsage />}
           <GuestList />
           <GuestServerCheck />
         </>

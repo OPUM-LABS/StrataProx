@@ -1,4 +1,5 @@
 import { jobGuests, jobsToKeep, readJob, readRetention } from './backupJobs.ts';
+import { withGuestLoad } from './guestLoad.ts';
 import { byServer } from './perServer.ts';
 import { nodeCompute } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -1347,11 +1348,9 @@ class Importer {
     const vms = list.filter((g) => g.type === 'vm').length;
     this.add('found', 'guests', t.guests(vms, list.length - vms));
     const c = config.cluster.compute;
-    // Guests that are off use neither; without any running one, all of them count.
-    const on = list.filter((g) => g.running);
-    const load = on.length > 0 ? on : list;
-    c.plannedVcpu = load.reduce((s, g) => s + g.cores, 0);
-    c.plannedRamGb = Math.round(load.reduce((s, g) => s + g.memoryGb, 0));
+    // Follows every later read of the servers, and the guests planned from now on.
+    c.loadFrom = 'guests';
+    Object.assign(c, withGuestLoad(config, project.guests, project.servers).cluster.compute);
     if (list.length > 0)
       this.add('found', 'guests', t.load(c.plannedVcpu, c.plannedRamGb), {
         step: 'cluster',

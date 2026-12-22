@@ -1,0 +1,151 @@
+import {
+  computeSizing,
+  formatGb,
+  RAM_TIGHT,
+  VCPU_HIGH,
+  VCPU_NOTE,
+} from '../../engine/computeSizing.ts';
+import { formatTb } from '../../engine/cephCapacity.ts';
+import { mainSpace } from '../../engine/storageCapacity.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
+import { goToField } from '../../lib/focusField.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { Button } from '../ui/Button.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
+import { useGuestLoad } from './useGuestLoad.ts';
+
+type Tone = 'good' | 'tight' | 'full';
+const FILL: Record<Tone, string> = {
+  good: 'bg-emerald-600 dark:bg-emerald-500',
+  tight: 'bg-amber-500',
+  full: 'bg-red-600 dark:bg-red-500',
+};
+const TEXT: Record<Tone, string> = {
+  good: 'text-emerald-800 dark:text-emerald-300',
+  tight: 'text-amber-800 dark:text-amber-300',
+  full: 'text-red-700 dark:text-red-400',
+};
+const toneOf = (share: number, tight: number, full = 1): Tone =>
+  share > full ? 'full' : share > tight ? 'tight' : 'good';
+
+/** How much of the servers the guests take, also with one server down. */
+export function GuestUsage() {
+  const t = useT();
+  const u = t.guests.usage;
+  const dates = useDateLocale();
+  const config = useProject((s) => s.config);
+  const updateCompute = useProject((s) => s.updateCompute);
+  const { load, dataTb, run, readAt } = useGuestLoad();
+  const num = t.common.num;
+  const { compute } = config.cluster;
+  // The guests themselves, whatever number the design counts with.
+  const s = computeSizing({
+    ...config,
+    cluster: {
+      ...config.cluster,
+      compute: { ...compute, plannedVcpu: load.cores, plannedRamGb: load.memoryGb },
+    },
+  });
+  const { vcpus } = s.guestRoom;
+  const space = mainSpace(config);
+  const follows = compute.loadFrom === 'guests';
+  const own = compute.plannedRamGb > 0 || compute.plannedVcpu > 0;
+  const differs =
+    compute.plannedVcpu !== load.cores || compute.plannedRamGb !== Math.round(load.memoryGb);
+  const bars = [
+    s.guestRoom.ramGb !== null && {
+      name: u.ram,
+      used: num(formatGb(load.memoryGb)),
+      of: num(formatGb(s.guestRoom.ramGb)),
+      share: s.guestRoom.ramGb > 0 ? load.memoryGb / s.guestRoom.ramGb : Infinity,
+      tight: RAM_TIGHT,
+      note: s.ha ? u.oneDown : '',
+    },
+    // Cores can be shared: more than the usual share gets slow, but still runs.
+    vcpus !== null && {
+      name: u.cpu,
+      used: u.vcpus(load.cores),
+      of: u.vcpus(vcpus),
+      share: load.cores / vcpus,
+      tight: 1,
+      full: VCPU_HIGH / VCPU_NOTE,
+      note: [u.perCore(VCPU_NOTE), s.ha && u.oneDown].filter(Boolean).join(' · '),
+    },
+    space && {
+      name: u.disk,
+      used: num(formatTb(dataTb)),
+      of: num(formatTb(space.usableTb)),
+      share: dataTb / space.usableTb,
+      tight: space.recommendedTb / space.usableTb,
+      note: u.diskNote,
+    },
+  ].filter((b) => b !== null && b !== false);
+  return (
+    <FormSection
+      id="guests-usage"
+      title={u.title}
+      description={
+        run ? (readAt ? u.running(new Date(readAt).toLocaleString(dates)) : u.unread) : u.planning
+      }
+    >
+      {bars.length > 0 && (
+        <ul className="flex flex-col gap-3.5">
+          {bars.map((b) => {
+            const tone = toneOf(b.share, b.tight, b.full);
+            const percent = Number.isFinite(b.share) ? Math.round(b.share * 100) : 999;
+            return (
+              <li key={b.name}>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
+                  <span className="font-medium">{b.name}</span>
+                  <span className={`font-medium ${TEXT[tone]}`}>
+                    {tone === 'full'
+                      ? b.full
+                        ? u.overloaded
+                        : u.full
+                      : tone === 'tight'
+                        ? u.tight
+                        : u.good}{' '}
+                    · {percent > 999 ? '> 999' : percent} %
+                  </span>
+                </div>
+                <div
+                  className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"
+                  aria-hidden
+                >
+                  <div
+                    className={`h-full rounded-full ${FILL[tone]}`}
+                    style={{ width: `${Math.min(100, percent)}%` }}
+                  />
+                </div>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                  {[u.of(b.used, b.of), b.note].filter(Boolean).join(' · ')}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {(s.guestRoom.ramGb === null || vcpus === null) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-slate-600 dark:text-slate-400">{u.noHardware}</p>
+          <Button onClick={() => goToField('cluster', 'cluster.compute.ramPerNodeGb')}>
+            {u.toHardware}
+          </Button>
+        </div>
+      )}
+      {load.off.count > 0 && (
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          {u.off(load.off.count, load.off.cores, num(formatGb(load.off.memoryGb)))}
+        </p>
+      )}
+      {!follows && differs && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            {own ? u.own(compute.plannedVcpu, num(formatGb(compute.plannedRamGb))) : u.notCounted}
+          </p>
+          <Button onClick={() => updateCompute({ loadFrom: 'guests' })}>{u.useGuests}</Button>
+        </div>
+      )}
+    </FormSection>
+  );
+}

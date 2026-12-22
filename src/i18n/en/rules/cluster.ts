@@ -105,6 +105,21 @@ export const cluster = {
     detailTight:
       'After a failure the guests still fit, but with almost no room for peaks or growth. Plan about 10 % headroom.',
   },
+  'compute.guest-fit': {
+    label: 'Every guest fits on a server',
+    title: (n: number) =>
+      n === 1 ? 'One guest is larger than any server' : `${n} guests are larger than any server`,
+    titleHa: (n: number) =>
+      n === 1
+        ? 'One HA guest fits on a single server only'
+        : `${n} HA guests fit on a single server only`,
+    detail: (largest: string) =>
+      `A guest runs on one server, never on several at once. The largest server has ${largest} of RAM for guests. Make the guest smaller or plan more RAM per server.`,
+    detailHa:
+      'If that server fails, HA cannot start the guest anywhere else. Make the guest smaller or plan a second server of this size.',
+    memory: (gb: string) => `${gb} RAM`,
+    cores: (cores: number, threads: number) => `${cores} cores, a server has ${threads} threads`,
+  },
   'compute.vcpu-ratio': {
     label: 'vCPUs per physical core are moderate',
     title: (ratio: string) => `${ratio} vCPUs per physical core`,

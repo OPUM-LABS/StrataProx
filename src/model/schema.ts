@@ -214,6 +214,11 @@ export const ComputeSchema = z.object({
   socketsPerNode: z.number().int().min(1).max(MAX_SOCKETS).default(1),
   /** RAM per server in GB. */
   ramPerNodeGb: z.number().int().min(0).max(65_536),
+  /**
+   * `guests` = the two sums below follow the project's VMs and containers (engine/guestLoad.ts);
+   * `own` = a number of the user's own. Not set = nobody chose yet, so they are typed in.
+   */
+  loadFrom: z.enum(['guests', 'own']).optional(),
   /** vCPUs of all guests together. */
   plannedVcpu: z.number().int().min(0).max(1_000_000),
   /** RAM of all guests together, in GB. */

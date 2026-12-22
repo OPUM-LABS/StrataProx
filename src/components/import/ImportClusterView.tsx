@@ -199,7 +199,7 @@ function Gaps({ project, created }: { project: ProjectData; created: boolean }) 
   const locale = useLocale();
   const c = t.projects.importCluster;
   const { findings, score } = useMemo(
-    () => evaluate(project.config, {}, undefined, locale, project.servers),
+    () => evaluate(project.config, {}, undefined, locale, project.servers, project.guests),
     [project, locale],
   );
   return (

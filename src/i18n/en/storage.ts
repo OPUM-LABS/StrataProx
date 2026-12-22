@@ -328,6 +328,7 @@ export const storage = {
     plannedLabel: 'Data to store (TB, optional)',
     plannedHint:
       'Total of all guest disks including expected growth. Leave empty to skip the check.',
+    fromGuests: (size: string) => `Take over the disks of the guests: ${size}`,
     plannedPlaceholder: 'e.g. 8',
     raw: 'Raw',
     rawUniform: (osds: number, size: string) => `${osds} OSDs × ${size}`,

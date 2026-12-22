@@ -1,3 +1,4 @@
+import { GuestData } from './GuestData.tsx';
 import { useMemo } from 'react';
 import { formatTb, pct } from '../../engine/cephCapacity.ts';
 import {
@@ -116,6 +117,10 @@ export function StorageCapacitySection() {
           )}
         </Field>
       </div>
+      <GuestData
+        value={storage.plannedDataTb}
+        onTake={(plannedDataTb) => update({ plannedDataTb })}
+      />
       {cap && <Space cap={cap} />}
     </FormSection>
   );

@@ -1,3 +1,4 @@
+import { GuestData } from './GuestData.tsx';
 import { CapacityCard } from './CapacityCard.tsx';
 import { InventoryButton } from './InventoryDialog.tsx';
 import { ChevronRight } from 'lucide-react';
@@ -113,6 +114,7 @@ export function CephCapacitySection() {
           />
         )}
       </Field>
+      <GuestData value={ceph.plannedDataTb} onTake={(plannedDataTb) => update({ plannedDataTb })} />
 
       <div>
         <InventoryButton />

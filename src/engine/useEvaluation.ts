@@ -8,9 +8,10 @@ export function useEvaluation(): Evaluation {
   const config = useProject((s) => s.config);
   const acceptances = useProject((s) => s.riskAcceptances);
   const servers = useProject((s) => s.servers);
+  const guests = useProject((s) => s.guests);
   const locale = useLocale();
   return useMemo(
-    () => evaluate(config, acceptances, undefined, locale, servers),
-    [config, acceptances, locale, servers],
+    () => evaluate(config, acceptances, undefined, locale, servers, guests),
+    [config, acceptances, locale, servers, guests],
   );
 }
