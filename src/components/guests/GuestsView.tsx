@@ -7,6 +7,7 @@ import { GuestEditor } from './GuestEditor.tsx';
 import { GuestGuide } from './GuestGuide.tsx';
 import { GuestList } from './GuestList.tsx';
 import { GuestServerCheck } from './GuestServerCheck.tsx';
+import { ServerDevices } from './ServerDevices.tsx';
 import { GuestUsage } from './GuestUsage.tsx';
 
 /**
@@ -38,6 +39,7 @@ export function GuestsView() {
           {guests.length > 0 && <GuestUsage />}
           <GuestList />
           <GuestServerCheck />
+          <ServerDevices />
         </>
       )}
     </div>

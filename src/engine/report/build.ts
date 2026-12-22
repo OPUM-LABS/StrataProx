@@ -656,7 +656,11 @@ function guests({ project, config, plan, locale, level }: Context): Block[] {
             [t.name, t.device, t.folders],
             extras.map((g) => [
               g.name,
-              g.device === 'none' ? '–' : M.guests.builder.device[g.device],
+              g.device === 'none'
+                ? '–'
+                : [M.guests.builder.device[g.device], g.deviceId?.replace('mapping:', '')]
+                    .filter(Boolean)
+                    .join(': '),
               g.folders
                 .map((f) => (g.kind === 'windows' ? f.host : `${f.host} → ${f.guest}`))
                 .join(', ') || '–',

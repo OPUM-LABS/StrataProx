@@ -46,7 +46,7 @@ describe('guests of the project', () => {
     expect(nextGuestId([100, 101, 103], 'windows')).toBe(102);
     expect(nextGuestId([100], 'container')).toBe(200);
     const upTo8999 = Array.from({ length: 8900 }, (_, i) => 100 + i);
-    expect(nextGuestId(upTo8999, 'linux')).toBe(9001);
+    expect(nextGuestId(upTo8999, 'linux')).toBe(9003);
     const web = [guest({ name: 'web' }), guest({ name: 'web-2' })];
     expect(freeGuestName('web', web)).toBe('web-3');
     expect(freeGuestName('web-2', web)).toBe('web-3');

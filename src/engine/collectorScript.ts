@@ -84,7 +84,7 @@ guest_configs() {
   local f out=""
   for f in "$ROOT"/etc/pve/nodes/*/qemu-server/*.conf "$ROOT"/etc/pve/nodes/*/lxc/*.conf; do
     [ -r "$f" ] || continue
-    out+="# \${f#"$ROOT"}"$'\\n'"$(sed '/^\\[/,$d' "$f" | grep -E '^(net|ipconfig|ide|sata|scsi|virtio|mp|hostpci|usb)[0-9]+:|^(rootfs|onboot|ostype|agent|cpu|lxc\\.mount\\.entry):')"$'\\n'
+    out+="# \${f#"$ROOT"}"$'\\n'"$(sed '/^\\[/,$d' "$f" | grep -E '^(net|ipconfig|ide|sata|scsi|virtio|mp|hostpci|usb|dev|virtiofs)[0-9]+:|^(rootfs|boot|onboot|ostype|agent|cpu|lxc\\.mount\\.entry):')"$'\\n'
     out+="$(sed -n '/^\\[/,$p' "$f" | grep -E '^snaptime: [0-9]+$')"$'\\n'
   done
   if [ -n "$out" ]; then s "$out"; else echo null; fi
@@ -134,6 +134,41 @@ nics() {
       "$(s "$perm")" "$(s "$drv")" "$(s "$fw")" "$(s "$pci")"
   done
   printf ']'
+}
+
+# Cards and USB devices that a guest could get, without their serial numbers. Left out: bridges
+# and the like, virtual functions, and USB hubs.
+devices() {
+  perl -MJSON::PP -e 'my $sys = shift;
+    my $read = sub { open my $f, "<", $_[0] or return ""; my $v = <$f> // ""; $v =~ s/\\s+\\z//; utf8::decode($v); $v };
+    my (@pci, @usb);
+    for my $d (glob "$sys/bus/pci/devices/*") {
+      my $class = $read->("$d/class");
+      next if -e "$d/physfn" || $class !~ /^0x(01|02|03|04|0880|0b|0c03|12)/;
+      my $link = sub { my $l = readlink("$d/$_[0]") // ""; $l =~ s{.*/}{}; $l };
+      my ($render) = map { m{([^/]+)$} } glob "$d/drm/renderD*";
+      push @pci, { address => $d =~ m{([^/]+)$}, class => $class, driver => $link->("driver"),
+        group => $link->("iommu_group"), render => $render // "",
+        map { $_ => $read->("$d/$_") } qw(vendor device subsystem_vendor subsystem_device) };
+    }
+    for my $d (glob "$sys/bus/usb/devices/*") {
+      my ($path) = $d =~ m{([^/]+)$};
+      next if $path =~ /:/ || !-r "$d/idVendor" || $read->("$d/bDeviceClass") eq "09";
+      my ($tty) = map { m{/(tty(?:USB|ACM)\\d+)$} } glob("$d/*/tty*"), glob("$d/*/tty/tty*");
+      push @usb, { path => $path, tty => $tty // "",
+        map { $_ => $read->("$d/$_") } qw(idVendor idProduct manufacturer product) };
+    }
+    print JSON::PP->new->utf8->canonical->encode({ pci => \\@pci, usb => \\@usb })' "$SYS" 2>/dev/null || echo null
+}
+
+# The resource mappings of the cluster: names, servers, IDs and paths, without descriptions.
+mappings() {
+  local f out=""
+  for f in pci usb directory; do
+    [ -r "$ROOT/etc/pve/mapping/$f.cfg" ] || continue
+    out+="# /etc/pve/mapping/$f.cfg"$'\\n'"$(grep -E '^[^[:space:]#]|^[[:space:]]+map[[:space:]]' "$ROOT/etc/pve/mapping/$f.cfg" | sed 's/,description=[^,]*//; s/description=[^,]*,//')"$'\\n'
+  done
+  if [ -n "$out" ]; then s "$out"; else echo null; fi
 }
 
 # What each SSD reports about its wear and health. Hard disks are left out, so none wakes up.
@@ -346,6 +381,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"uefi":%s,' "$(bool test -d "$SYS/firmware/efi")"
   printf '"secureBoot":%s,' "$(text mokutil --sb-state)"
   printf '"iommuGroups":%s,' "$(ls "$SYS/kernel/iommu_groups" 2>/dev/null | wc -l | tr -d ' ')"
+  printf '"devices":%s,"pciNames":%s,' "$(devices)" "$(text lspci -Dmm)"
   printf '"cpuFlags":%s,' "$(s "$(grep -m1 -o -w -E 'vmx|svm' "$ROOT/proc/cpuinfo" 2>/dev/null)")"
   printf '"timezone":%s' "$(file /etc/timezone)"
   printf '},'
@@ -371,6 +407,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"cluster":{'
   printf '"status":%s,' "$(json pvesh get /cluster/status --output-format json)"
   printf '"corosync":%s,' "$(file /etc/pve/corosync.conf)"
+  printf '"mappings":%s,' "$(mappings)"
   printf '"ha":%s,' "$(text ha-manager status)"
   printf '"haResources":%s,' "$(only '^(vm|ct):' /etc/pve/ha/resources.cfg)"
   printf '"jobs":%s,' "$(only '^[a-z]+:|^[[:space:]]+(schedule|storage|enabled|all|vmid|exclude|pool|prune-backups|mode|node)[[:space:]]' /etc/pve/jobs.cfg)"

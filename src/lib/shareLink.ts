@@ -67,7 +67,7 @@ export async function encodeShare(
             // What was read names the guests on the servers too.
             Object.entries(project.servers).map(([node, f]) => [
               node,
-              { ...f, guests: { ...f.guests, list: null } },
+              { ...f, guests: { ...f.guests, list: null }, templates: undefined },
             ]),
           ),
     guests: guests ? project.guests : [],

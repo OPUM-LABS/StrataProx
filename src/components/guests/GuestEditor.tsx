@@ -35,6 +35,8 @@ import { PanelRow } from '../ui/SubPanel.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { guestStatus } from '../../engine/guestStatus.ts';
+import { DevicePicker } from './DevicePicker.tsx';
+import { ImagePicker } from './ImagePicker.tsx';
 import { GuestNext } from './GuestNext.tsx';
 import { GuestTips } from './GuestTips.tsx';
 import { MoreDisks } from './MoreDisks.tsx';
@@ -172,6 +174,9 @@ export function GuestEditor({ guest }: { guest: Guest }) {
               editGuest(guest, changeKind(guest, kind, guests, config))
             }
           />
+          {guest.kind === 'cloud' && (
+            <ImagePicker key={guest.image} guest={guest} others={others} onChange={set} />
+          )}
           <PanelRow bare cols={2}>
             <Field label={f.name}>
               {(id) => (
@@ -285,8 +290,9 @@ export function GuestEditor({ guest }: { guest: Guest }) {
             label={f.device}
             value={guest.device}
             options={devicesFor(guest.kind).map((d) => ({ value: d, label: b.device[d] }))}
-            onChange={(device) => set({ device })}
+            onChange={(device) => set({ device, deviceId: undefined })}
           />
+          <DevicePicker guest={guest} onChange={(deviceId) => set({ deviceId })} />
           <SharedFolders
             kind={guest.kind}
             folders={guest.folders}

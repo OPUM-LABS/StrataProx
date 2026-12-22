@@ -149,6 +149,14 @@ export const GuestCheckSchema = z.object({
    * a backup while it runs copies everything first; missing = not read, or a VM.
    */
   copied: z.array(text(16)).max(300).optional(),
+  /**
+   * What it uses of the server: a mapping (`mapping:gpu`), the address of a card, the ID or port
+   * of a USB device, a device file, or the mapping of a folder; missing = not read.
+   */
+  devices: z
+    .array(z.object({ type: z.enum(['pci', 'usb', 'file', 'dir']), ref: text(128) }))
+    .max(64)
+    .optional(),
 });
 export type GuestLiveCheck = z.infer<typeof GuestCheckSchema>;
 
@@ -169,6 +177,61 @@ export const LiveGuestSchema = z.object({
   check: GuestCheckSchema.optional(),
 });
 export type LiveGuest = z.infer<typeof LiveGuestSchema>;
+
+/** `console` = the plain graphics of a server board or a virtual machine: of no use to a guest. */
+export const PCI_KINDS = [
+  'gpu',
+  'accelerator',
+  'media',
+  'network',
+  'storage',
+  'usb',
+  'console',
+  'other',
+] as const;
+export const PciDeviceSchema = z.object({
+  /** 0000:01:00.0 */
+  address: text(16),
+  /** Vendor and device, 10de:2204; the subsystem's the same way, '' = none. */
+  id: text(9),
+  subsystem: text(9),
+  kind: z.enum(PCI_KINDS),
+  name: text(200),
+  driver: text(64),
+  /** null = the IOMMU is off. */
+  group: z.number().int().min(0).nullable(),
+  /** Its device file for containers, renderD128; '' = none. */
+  render: text(16),
+});
+export type PciDevice = z.infer<typeof PciDeviceSchema>;
+export const UsbDeviceSchema = z.object({
+  id: text(9),
+  name: text(200),
+  /** The port, 1-2. */
+  path: text(32),
+  /** Its serial port, ttyUSB0; '' = none. */
+  tty: text(16),
+});
+export type UsbDevice = z.infer<typeof UsbDeviceSchema>;
+
+export const MappingSchema = z.object({
+  type: z.enum(['pci', 'usb', 'dir']),
+  id: text(128),
+  /** `path` is a card's address, a USB port or a folder; `device` the ID, '' for a folder. */
+  maps: z.array(z.object({ node: text(64), path: text(4096), device: text(9) })).max(1000),
+});
+export type Mapping = z.infer<typeof MappingSchema>;
+
+/** A VM template; `disk` is its boot disk, '' = not told. */
+export const TemplateSchema = z.object({
+  id: z.number().int().min(0),
+  name: text(256),
+  node: text(64),
+  cloudInit: z.boolean(),
+  disk: text(16),
+  sizeGb: z.number().min(0),
+});
+export type Template = z.infer<typeof TemplateSchema>;
 
 export const ServerFactsSchema = z.object({
   collectedAt: text(64),
@@ -253,6 +316,13 @@ export const ServerFactsSchema = z.object({
     )
     .max(100)
     .optional(),
+  /** Cards and USB devices a guest could get; missing = not read. */
+  devices: z
+    .object({ pci: z.array(PciDeviceSchema).max(512), usb: z.array(UsbDeviceSchema).max(256) })
+    .optional(),
+  /** Resource mappings and VM templates of the whole cluster; missing = not read. */
+  mappings: z.array(MappingSchema).max(1000).optional(),
+  templates: z.array(TemplateSchema).max(1000).optional(),
   /** What the server knows of its UPS (v1.44); missing = not read. */
   ups: z
     .object({

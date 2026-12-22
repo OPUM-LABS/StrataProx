@@ -1,5 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { DEFAULT_FOLDER } from '../../engine/guestGuide.ts';
+import { mappingsOf } from '../../engine/deviceChoice.ts';
+import { useProject } from '../../store/projectStore.ts';
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import {
@@ -43,6 +45,17 @@ export function SharedFolders({
   const b = useT().guests.builder;
   const f = b.fields;
   const t = b.folders;
+  const servers = useProject((s) => s.servers);
+  // A container mounts a folder by its path and knows no mappings.
+  const mapped = (kind === 'container' ? [] : mappingsOf(servers))
+    .filter((m) => m.type === 'dir')
+    .flatMap((m) => {
+      const host = HostPathSchema.safeParse(m.maps[0]?.path);
+      const used = m.maps.some((x) => folders.some((y) => y.host === x.path));
+      return host.success && !used
+        ? [{ id: m.id, folder: { host: host.data, guest: `/mnt/${m.id}`, nested: false } }]
+        : [];
+    });
   return (
     <section aria-label={t.title} className="flex flex-col gap-3">
       <div>
@@ -113,6 +126,21 @@ export function SharedFolders({
           </SubPanel>
         );
       })}
+      {mapped.length > 0 && folders.length < MAX_FOLDERS && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-slate-600 dark:text-slate-400">{t.mapped}</span>
+          {mapped.map((m) => (
+            <Button
+              key={m.id}
+              className="px-2! py-1! text-xs!"
+              icon={<Plus className="h-3.5 w-3.5" aria-hidden />}
+              onClick={() => onChange([...folders, m.folder])}
+            >
+              {m.id}
+            </Button>
+          ))}
+        </div>
+      )}
       {folders.length < MAX_FOLDERS && (
         <Button
           className="self-start"

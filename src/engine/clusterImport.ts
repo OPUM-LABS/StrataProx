@@ -1,5 +1,7 @@
+import type { LiveGuest } from '../model/serverFacts.ts';
 import { jobGuests, jobsToKeep, readJob, readRetention } from './backupJobs.ts';
 import { withGuestLoad } from './guestLoad.ts';
+import { mappingsOf, usedDevice } from './deviceChoice.ts';
 import { byServer } from './perServer.ts';
 import { nodeCompute } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -1282,6 +1284,16 @@ class Importer {
       .slice(0, MAX_FOLDERS);
   }
 
+  /** Folders a VM gets through a mapping; where it mounts them is its own business. */
+  private mapped(g: LiveGuest) {
+    return (g.check?.devices ?? []).flatMap(({ type, ref }) => {
+      const map = mappingsOf(this.project.servers)
+        .find((m) => type === 'dir' && m.type === 'dir' && m.id === ref)
+        ?.maps.find((m) => m.node === g.node);
+      return map ? [{ host: map.path, guest: `/mnt/${ref}`, nested: false }] : [];
+    });
+  }
+
   private guests() {
     const { config, project, setup, t } = this;
     const live = liveGuests(project.servers, config.cluster.nodeCount);
@@ -1329,7 +1341,7 @@ class Importer {
           network: networkOf(n),
           address: addressOf(n),
         })),
-        folders: this.folders(own?.binds ?? []),
+        folders: this.folders([...(own?.binds ?? []), ...this.mapped(g)]),
         storage: (first?.storage ?? '').slice(0, 64),
         network: net ? networkOf(net) : '',
         address: net ? addressOf(net) : '',
@@ -1338,7 +1350,9 @@ class Importer {
           : '',
         onboot: own?.onboot ?? false,
         ha: setup.ha.has(g.id),
-        device: own?.pci && g.type === 'vm' ? 'pci' : 'none',
+        ...(usedDevice(g, project.servers) ?? {
+          device: own?.pci && g.type === 'vm' ? ('pci' as const) : ('none' as const),
+        }),
       };
     });
     if (live === null) {
@@ -1362,6 +1376,20 @@ class Importer {
       if (list.some((g) => g.check && !g.check.snapshots))
         this.add('missing', 'guests', t.guestChecksOld);
     }
+    const several = list.filter(
+      (g) => (g.check?.devices?.filter((d) => d.type !== 'dir').length ?? 0) > 1,
+    );
+    if (several.length > 0)
+      this.add(
+        'unclear',
+        'guests',
+        t.devicesLeft(
+          several
+            .map((g) => g.name)
+            .slice(0, 10)
+            .join(', '),
+        ),
+      );
     const left = project.guests.filter(
       (g) => (setup.guests?.get(g.id)?.binds.length ?? 0) > g.folders.length,
     );

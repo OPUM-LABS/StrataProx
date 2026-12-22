@@ -187,5 +187,6 @@ export const clusterImport: Translation<typeof en> = {
     `Die USV ist an ${real} angeschlossen. Der Plan nennt dafür immer den ersten Server (${first}); das ist bei den Schritten zur USV zu beachten.`,
   upsRuntime: 'Wie lange die Batterie der USV hält und welche Netzteile an ihr hängen.',
   guestSystems: 'Wofür jeder Gast da ist, und die Adressen von VMs, die ihre per DHCP bekommen.',
+  devicesLeft: (names) => `Nur das erste von mehreren Geräten übernommen bei: ${names}`,
   foldersLeft: (names) => `Nicht alle eingebundenen Ordner übernommen bei: ${names}`,
 };

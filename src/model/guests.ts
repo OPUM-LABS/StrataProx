@@ -109,6 +109,19 @@ export const GuestSchema = z.object({
   onboot: z.boolean(),
   ha: z.boolean(),
   device: z.enum(GUEST_DEVICES),
+  /**
+   * Which one: a resource mapping (`mapping:gpu`), or the vendor and device ID of a card or USB
+   * device that a server has (engine/deviceChoice.ts); not set = put in by hand.
+   */
+  deviceId: z
+    .string()
+    .regex(/^(?:mapping:[A-Za-z][A-Za-z0-9_-]{1,127}|[0-9a-f]{4}:[0-9a-f]{4})$/)
+    .optional(),
+  /** What a VM from a template is made of: a cloud image, or a template on the servers. */
+  image: z
+    .string()
+    .regex(/^(?:debian-13|ubuntu-26\.04|ubuntu-24\.04|template:[1-9]\d{2,8})$/)
+    .optional(),
   folders: z.array(SharedFolderSchema).max(MAX_FOLDERS),
   disks: z.array(GuestDiskSchema).max(MAX_MORE_DISKS).default([]),
   nets: z.array(GuestNetSchema).max(MAX_MORE_NETS).default([]),

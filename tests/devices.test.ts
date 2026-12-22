@@ -1,0 +1,337 @@
+import { spawnSync } from 'node:child_process';
+import { describe, expect, it } from 'vitest';
+import { importCluster } from '../src/engine/clusterImport.ts';
+import { readCollectorFile } from '../src/engine/collector.ts';
+import {
+  chosenCommands,
+  chosenDevice,
+  deviceChoices,
+  deviceRows,
+  usedDevice,
+} from '../src/engine/deviceChoice.ts';
+import { folderCommands, guestCommands } from '../src/engine/guestGuide.ts';
+import { chosenImage } from '../src/engine/guestImages.ts';
+import { changeKind, newGuest } from '../src/engine/guestList.ts';
+import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { decodeShare, encodeShare } from '../src/lib/shareLink.ts';
+import { createDefaultProject } from '../src/model/defaults.ts';
+import type { Guest } from '../src/model/guests.ts';
+import type { Mapping, PciDevice, ServerFacts, Template } from '../src/model/serverFacts.ts';
+import { fakeCluster, type Raw } from './clusterFixture.ts';
+import { runCollectorSandbox } from './collectorSandbox.ts';
+import { cleanConfig, SCRIPT_TEST } from './helpers.ts';
+
+const card = (address: string, id: string, patch: Partial<PciDevice> = {}): PciDevice => ({
+  address,
+  id,
+  subsystem: '1458:1467',
+  kind: 'gpu',
+  name: 'NVIDIA GeForce RTX 3090',
+  driver: '',
+  group: 14,
+  render: '',
+  ...patch,
+});
+const NVIDIA = card('0000:01:00.0', '10de:2204');
+const SOUND = card('0000:01:00.1', '10de:1aef', { kind: 'media' });
+const IGPU = card('0000:00:02.0', '8086:4680', { render: 'renderD129', name: 'Intel UHD' });
+const NIC = card('0000:41:00.0', '15b3:1017', { kind: 'network', name: 'Mellanox' });
+const STICK = { id: '10c4:ea60', name: 'Zigbee', path: '1-4', tty: 'ttyUSB0' };
+
+const [first] = readCollectorFile(JSON.stringify(fakeCluster()[0]));
+const base = first!.parse.ok ? first!.parse.value : (null as never);
+const server = (host: string, patch: Partial<ServerFacts>): ServerFacts => ({
+  ...structuredClone(base),
+  host,
+  mappings: [],
+  templates: [],
+  ...patch,
+});
+const servers = (mappings: Mapping[] = [], templates: Template[] = []) => ({
+  '1': server('pve1', {
+    devices: { pci: [NVIDIA, SOUND, IGPU, NIC], usb: [STICK] },
+    mappings,
+    templates,
+  }),
+  '2': server('pve2', {
+    devices: { pci: [{ ...NVIDIA, address: '0000:0a:00.0', group: 3 }], usb: [] },
+    mappings,
+    templates,
+  }),
+  '3': server('pve3', { devices: { pci: [], usb: [] }, mappings, templates }),
+});
+const GPU: Mapping = {
+  type: 'pci',
+  id: 'gpu',
+  maps: [{ node: 'pve1', path: '0000:01:00', device: '10de:2204' }],
+};
+const guest = (kind: Guest['kind'], patch: Partial<Guest>): Guest => ({
+  ...newGuest(kind, []),
+  ...patch,
+});
+const config = cleanConfig();
+const build = (g: Guest, s: Record<string, ServerFacts>) =>
+  guestCommands(g, config, planNetwork(config), s);
+
+describe('the collector', () => {
+  it('reads cards, USB devices and mappings, but no serial number or note', SCRIPT_TEST, () => {
+    const raw = runCollectorSandbox(['--stdout'], { cluster: true });
+    expect(raw).not.toContain('S3cret');
+    const [item] = readCollectorFile(raw);
+    if (!item!.parse.ok) throw new Error(item!.parse.error);
+    const f = item!.parse.value;
+    // Neither the ISA bridge nor the virtual function of the network card.
+    expect(f.devices!.pci.map((d) => [d.address, d.kind])).toEqual([
+      ['0000:00:02.0', 'gpu'],
+      ['0000:01:00.0', 'gpu'],
+      ['0000:01:00.1', 'media'],
+      ['0000:03:00.0', 'console'],
+    ]);
+    expect(f.devices!.pci[1]).toMatchObject({
+      id: '10de:2204',
+      subsystem: '1458:1467',
+      name: 'NVIDIA GeForce RTX 3090',
+      group: 14,
+    });
+    expect(f.devices!.pci[0]!.render).toBe('renderD128');
+    expect(f.devices!.usb).toEqual([{ ...STICK, name: 'Silicon Labs CP2102N' }]);
+    expect(f.mappings).toEqual([
+      GPU,
+      { type: 'dir', id: 'media', maps: [{ node: 'pve1', path: '/mnt/media', device: '' }] },
+    ]);
+    expect(f.guests.list![0]!.check!.devices).toEqual([
+      { type: 'pci', ref: 'mapping:gpu' },
+      { type: 'usb', ref: '10c4:ea60' },
+      { type: 'dir', ref: 'media' },
+    ]);
+  });
+
+  it('tells a file from before apart from a server without devices', () => {
+    expect(base.devices).toBeUndefined();
+    expect(deviceChoices('pci', false, { '1': base })).toBeNull();
+    expect(deviceChoices('usb', false, { '1': servers()['3'] })).toEqual([]);
+  });
+});
+
+describe('the devices to choose from', () => {
+  it('are the cards of all servers, each once, without what the host needs itself', () => {
+    const choices = deviceChoices('pci', false, servers())!;
+    expect(choices.map((c) => [c.value, c.nodes])).toEqual([
+      ['10de:2204', ['pve1', 'pve2']],
+      ['8086:4680', ['pve1']],
+    ]);
+  });
+
+  it('put a mapping in the place of its card, also for a guest that chose the card before', () => {
+    const s = servers([GPU]);
+    expect(deviceChoices('pci', false, s)!.map((c) => c.value)).toEqual([
+      'mapping:gpu',
+      '8086:4680',
+    ]);
+    const g = { id: 100, device: 'pci' as const, deviceId: '10de:2204' };
+    expect(chosenDevice(g, false, s)?.value).toBe('mapping:gpu');
+    expect(chosenCommands(g, false, s)!.code).toEqual([
+      'qm set 100 --machine q35 --hostpci0 mapping=gpu,pcie=1',
+    ]);
+  });
+
+  it('give a container the device itself', () => {
+    const s = servers([GPU]);
+    expect(deviceChoices('igpu', true, s)!.map((c) => c.value)).toEqual(['8086:4680']);
+    const code = (device: 'igpu' | 'usb', deviceId: string) =>
+      chosenCommands({ id: 200, device, deviceId }, true, s)!.code.join('\n');
+    expect(code('igpu', '8086:4680')).toContain('/dev/dri/renderD129');
+    expect(code('usb', '10c4:ea60')).toContain('--dev0 /dev/ttyUSB0');
+  });
+});
+
+describe('the commands for a chosen device', () => {
+  const pci = (patch: Partial<Guest> = {}) =>
+    guest('linux', { device: 'pci', deviceId: '10de:2204', ...patch });
+
+  it('map it with all that Proxmox VE compares when the VM starts', () => {
+    const { code, warnings } = build(pci(), servers());
+    expect(code).toContain('pvesh create /cluster/mapping/pci --id gpu');
+    // The whole card where it has several functions.
+    expect(code).toContain(
+      "--map 'node=pve1,path=0000:01:00,id=10de:2204,subsystem-id=1458:1467,iommugroup=14'",
+    );
+    expect(code).toContain(
+      "--map 'node=pve2,path=0000:0a:00.0,id=10de:2204,subsystem-id=1458:1467,iommugroup=3'",
+    );
+    expect(code).toContain('--hostpci0 mapping=gpu,pcie=1');
+    expect(code).not.toContain('<PCI');
+    expect(warnings.join()).toContain('only in: pve1, pve2');
+  });
+
+  it('never take the name of another mapping', () => {
+    const other: Mapping = { ...GPU, maps: [{ ...GPU.maps[0]!, device: '1002:744c' }] };
+    expect(build(pci(), servers([other])).code).toContain('--id gpu-2');
+  });
+
+  it('warn about HA, an IOMMU that is off, and a device that is gone', () => {
+    const fixable = (g: Guest, s: Record<string, ServerFacts>) => build(g, s).fixable.join(' ');
+    expect(fixable(pci({ ha: true }), servers())).toContain('HA cannot start the guest');
+    const off = servers();
+    off['1'].devices!.pci[0] = { ...NVIDIA, group: null };
+    expect(fixable(pci(), off)).toContain('The IOMMU is off on pve1');
+    expect(fixable(pci({ deviceId: '1002:744c' }), servers())).toContain('No server has this');
+  });
+
+  it('take no host name from a file that could change a command', () => {
+    const s = { '1': server("x'; reboot", { devices: { pci: [NVIDIA], usb: [] } }) };
+    expect(chosenCommands(pci(), false, s)).toBeNull();
+  });
+
+  it('use a folder’s mapping that is there, and create only the others', () => {
+    const media: Mapping = {
+      type: 'dir',
+      id: 'films',
+      maps: [{ node: 'pve1', path: '/mnt/media', device: '' }],
+    };
+    const code = folderCommands(
+      [
+        { host: '/mnt/media', guest: '/mnt/media', nested: false },
+        { host: '/srv/films', guest: '/mnt/films', nested: false },
+      ],
+      100,
+      { container: false, nodes: ['pve1'], mappings: [media] },
+    ).join('\n');
+    expect(code.match(/mapping\/dir/g)).toHaveLength(1);
+    expect(code).toContain('--virtiofs0 dirid=films');
+    expect(code).toContain('--virtiofs1 dirid=films-2');
+  });
+
+  it('forget the device when a VM becomes a container', () => {
+    const usb = guest('linux', { device: 'usb', deviceId: 'mapping:zigbee' });
+    expect(changeKind(usb, 'container', [], config).deviceId).toBeUndefined();
+    expect(changeKind(usb, 'windows', [], config).deviceId).toBe('mapping:zigbee');
+  });
+});
+
+describe('a VM from a template', () => {
+  const template = (id: number, name: string, patch: Partial<Template> = {}): Template => ({
+    id,
+    name,
+    node: 'pve2',
+    cloudInit: true,
+    disk: 'scsi0',
+    sizeGb: 3,
+    ...patch,
+  });
+  const DEBIAN = template(9000, 'debian-13-template');
+  const cloud = (image?: string, patch: Partial<Guest> = {}) =>
+    guest('cloud', { image, ...patch } as Partial<Guest>);
+
+  it('makes the template only when it is not there', () => {
+    const before = build(cloud(), servers()).code;
+    expect(before).toContain('qm template 9000');
+    const after = build(cloud(), servers([], [DEBIAN])).code;
+    expect(after).not.toContain('wget');
+    expect(after).toContain('run this on pve2');
+    // On this VM's own storage and network, not those of the template.
+    expect(after).toMatch(/qm clone 9000 100 .*--storage \S+/);
+    expect(after).toMatch(/qm set 100[\s\S]*--net0 virtio,bridge=/);
+  });
+
+  it('creates it only from an image whose checksum is right', () => {
+    if (spawnSync('bash', ['-c', 'true']).status !== 0) return;
+    const { code } = build(cloud('ubuntu-24.04'), {});
+    expect(code).toContain("grep '[ *]noble-server-cloudimg-amd64.img$'");
+    const steps = code.slice(0, code.indexOf('qm clone')).replaceAll('/root', '/');
+    const run = (check: number) =>
+      spawnSync(
+        'bash',
+        [
+          '-c',
+          `wget() { echo x; }; grep() { cat; }; sha256sum() { return ${check}; }; qm() { echo "qm $1"; }\n${steps}`,
+        ],
+        { encoding: 'utf8' },
+      ).stdout.match(/^qm \w+/gm);
+    expect(run(0)).toEqual(['qm create', 'qm template']);
+    expect(run(1)).toBeNull();
+  });
+
+  it('gives each image a template of its own, and avoids an ID that is taken', () => {
+    const at = (image: string, templates: Template[]) =>
+      chosenImage({ image }, servers([], templates)).template;
+    expect(at('ubuntu-26.04', [])).toBe(9001);
+    expect(at('debian-13', [template(9000, 'mine')])).toBe(9003);
+    expect(at('debian-13', [template(500, 'debian-13-template')])).toBe(500);
+  });
+
+  it('copies a template of one’s own with its own disk, and Cloud-Init only if it has it', () => {
+    const own = template(8000, 'golden', { cloudInit: false, disk: 'virtio0', sizeGb: 50 });
+    const { code, fixable } = build(cloud('template:8000'), servers([], [own]));
+    expect(code).toContain('qm clone 8000 100');
+    expect(code).toContain('qm disk resize 100 virtio0');
+    expect(code).not.toContain('--ciuser');
+    expect(fixable.join()).toContain('50 GB');
+  });
+});
+
+describe('what the guests use', () => {
+  const live = (devices: { type: 'pci' | 'usb' | 'file' | 'dir'; ref: string }[]) => ({
+    ...structuredClone(base.guests.list![0]!),
+    node: 'pve1',
+    check: { ...structuredClone(base.guests.list![0]!.check!), devices },
+  });
+
+  it('is recognised by mapping, address, ID, port or device file', () => {
+    const s = servers([GPU]);
+    const of = (type: 'pci' | 'usb' | 'file' | 'dir', ref: string) =>
+      usedDevice(live([{ type, ref }]), s);
+    expect(of('pci', 'mapping:gpu')).toEqual({ device: 'pci', deviceId: 'mapping:gpu' });
+    expect(of('pci', '0000:01:00')).toEqual({ device: 'pci', deviceId: '10de:2204' });
+    expect(of('usb', '1-4')).toEqual({ device: 'usb', deviceId: '10c4:ea60' });
+    expect(of('file', '/dev/dri/renderD129')).toEqual({ device: 'igpu', deviceId: '8086:4680' });
+    expect(of('file', '/dev/nvidia0')).toEqual({ device: 'nvidia' });
+    expect(of('dir', 'media')).toBeNull();
+  });
+
+  it('is shown with each device; the host’s own parts only when a guest has them', () => {
+    const rows = deviceRows(servers([GPU]), [live([{ type: 'pci', ref: 'mapping:gpu' }])]);
+    expect(rows.map((r) => r.key)).toEqual(['10de:2204', '8086:4680', '10c4:ea60']);
+    expect(rows[0]).toMatchObject({ mappings: ['gpu'], nodes: ['pve1', 'pve2'] });
+    expect(rows[0]!.guests).toHaveLength(1);
+    const nic = deviceRows(servers(), [live([{ type: 'pci', ref: '0000:41:00.0' }])]);
+    expect(nic.map((r) => r.kind)).toContain('network');
+  });
+
+  it('comes along when a cluster is imported, with a mapped folder', () => {
+    const roots = fakeCluster((s: Raw, i: number) => {
+      s.system.devices = {
+        pci:
+          i === 1
+            ? [{ address: '0000:41:00.0', class: '0x030000', vendor: '0x10de', device: '0x2204' }]
+            : [],
+        usb: [],
+      };
+      s.cluster.mappings =
+        '# /etc/pve/mapping/directory.cfg\nmedia\n\tmap node=pve2,path=/mnt/media\n';
+      s.guestConfigs = s.guestConfigs.replace(
+        'hostpci0: 0000:41:00.0,pcie=1',
+        'hostpci0: 0000:41:00.0,pcie=1\nvirtiofs0: media\nusb0: host=10c4:ea60',
+      );
+    });
+    const r = importCluster(roots, createDefaultProject());
+    if (!r.ok) throw new Error(r.error);
+    expect(r.project.guests.find((g) => g.id === 101)).toMatchObject({
+      device: 'pci',
+      deviceId: '10de:2204',
+      folders: [{ host: '/mnt/media', guest: '/mnt/media' }],
+    });
+    expect(r.lines.map((l) => l.text).join()).toContain('Only the first of several devices');
+    expect(Object.values(r.project.servers)[0]!.templates).toMatchObject([
+      { id: 9000, name: 'tmpl', node: 'pve1' },
+    ]);
+  });
+});
+
+it('keeps the names of templates out of links that share only the servers', async () => {
+  const template = { id: 8000, name: 'golden', node: 'pve1', cloudInit: true, disk: '', sizeGb: 3 };
+  const p = { ...createDefaultProject(), servers: servers([], [template]) };
+  const r = await decodeShare(await encodeShare(p, { servers: true, guests: false }));
+  expect(r.ok && r.project.servers['1']!.devices!.usb).toHaveLength(1);
+  expect(JSON.stringify(r)).not.toContain('golden');
+});

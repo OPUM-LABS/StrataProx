@@ -10,7 +10,9 @@ import {
   type GuestDisk,
 } from '../model/guests.ts';
 import type { ProjectConfig } from '../model/schema.ts';
-import type { ServerFacts } from '../model/serverFacts.ts';
+import type { Mapping, ServerFacts } from '../model/serverFacts.ts';
+import { chosenCommands, devicesRead, mappingsOf } from './deviceChoice.ts';
+import { chosenImage } from './guestImages.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 
@@ -345,17 +347,30 @@ export function deviceCommands(
 
 // ------------------------------------------------------------------- shared folders
 
+export const mappingOfFolder = (host: string, mappings: readonly Mapping[]) =>
+  mappings.find((m) => m.type === 'dir' && m.maps.some((x) => x.path === host));
+
 /** Name of each folder's mapping, from the last part of its path; also its tag in the VM. */
-export function folderTags(folders: readonly SharedFolder[]): string[] {
+export function folderTags(
+  folders: readonly SharedFolder[],
+  /** The mappings that are there: one of the same folder is used as it is. */
+  mappings: readonly Mapping[] = [],
+): string[] {
   const tags: string[] = [];
+  const names = mappings.map((m) => m.id);
   for (const { host } of folders) {
+    const there = mappingOfFolder(host, mappings);
+    if (there) {
+      tags.push(there.id);
+      continue;
+    }
     const last = host
       .split('/')
       .at(-1)!
       .replace(/[^A-Za-z0-9_-]/g, '-');
     const base = /^[A-Za-z]./.test(last) ? last : `dir-${last}`;
     let tag = base;
-    for (let n = 2; tags.includes(tag); n++) tag = `${base}-${n}`;
+    for (let n = 2; tags.includes(tag) || names.includes(tag); n++) tag = `${base}-${n}`;
     tags.push(tag);
   }
   return tags;
@@ -365,18 +380,31 @@ export function folderTags(folders: readonly SharedFolder[]): string[] {
 export function folderCommands(
   folders: readonly SharedFolder[],
   id: number,
-  { container, nodes, disks = 0 }: { container: boolean; nodes: readonly string[]; disks?: number },
+  {
+    container,
+    nodes,
+    disks = 0,
+    mappings = [],
+  }: {
+    container: boolean;
+    nodes: readonly string[];
+    disks?: number;
+    mappings?: readonly Mapping[];
+  },
   locale: Locale = 'en',
 ): string[] {
   const t = MESSAGES[locale].guests.comments;
   const cluster = nodes.length > 1;
   const where = cluster ? t.everyServer : t.onHost;
   if (!container) {
-    const tags = folderTags(folders);
+    const tags = folderTags(folders, mappings);
+    const isNew = folders.map((f) => !mappingOfFolder(f.host, mappings));
     return [
       `apt-get install -y virtiofsd   # ${cluster ? t.everyServer : t.virtiofsd}`,
-      `# ${t.mapFolder}`,
-      ...folders.map((f, i) => mapping('dir', tags[i]!, nodes, `path=${f.host}`)),
+      ...(isNew.includes(true) ? [`# ${t.mapFolder}`] : []),
+      ...folders.flatMap((f, i) =>
+        isNew[i] ? [mapping('dir', tags[i]!, nodes, `path=${f.host}`)] : [],
+      ),
       [`qm set ${id}`, ...tags.map((tag, i) => `--virtiofs${i} dirid=${tag}`)].join(
         folders.length > 1 ? ' \\\n  ' : ' ',
       ),
@@ -448,9 +476,6 @@ export function freeDiskPath(taken: readonly string[]): string {
 const diskPath = (disk: GuestDisk, i: number): string =>
   disk.path || (i === 0 ? '/data' : `/data${i + 1}`);
 
-export const TEMPLATE_ID = 9000;
-const CLOUD_IMAGE = 'debian-13-generic-amd64.qcow2';
-
 /** Creates a pool unless it is there. */
 export const ensurePool = (pool: string): string =>
   `pveum pool list --output-format json | grep -Eq '"poolid" ?: ?"${pool.replaceAll('.', '[.]')}"' || pveum pool add ${pool}`;
@@ -516,6 +541,10 @@ export function guestCommands(
   const pool = spec.pool ? ` --pool ${spec.pool}` : '';
   const command = (...parts: string[]) => parts.join(' \\\n  ');
   const iso = storageFor(config, 'iso');
+  const mappings = mappingsOf(servers);
+  const chosen = chosenCommands({ ...spec, device }, container, servers, locale);
+  // Not every server has the device: the guest belongs on one that does.
+  const few = chosen && chosen.nodes.length < nodes.length ? chosen.nodes.join(', ') : '';
   const out: string[] = [];
   const base = [
     `--cores ${spec.cores} --memory ${memory} --cpu ${cpu}`,
@@ -526,6 +555,7 @@ export function guestCommands(
   const uefi = [`--machine q35 --bios ovmf --efidisk0 ${store}:1,efitype=4m,pre-enrolled-keys=1`];
 
   if (spec.pool) out.push(`# ${c.poolOnce}`, ensurePool(spec.pool), '');
+  const picked = chosenImage(spec, servers);
   switch (kind) {
     case 'linux':
       out.push(
@@ -559,33 +589,46 @@ export function guestCommands(
         ),
       );
       break;
-    case 'cloud':
+    case 'cloud': {
+      const { image, found, template } = picked;
+      // A template of one's own can lack the drive that brings the user, key and address.
+      const cloudInit = image !== null || found === null || found.cloudInit;
+      if (image && !found)
+        out.push(
+          `# ${c.templateOnce}`,
+          `wget -NP /root ${image.url}/${image.file}`,
+          // Only a file that matches the maker's checksum becomes a template.
+          `wget -qO- ${image.url}/${image.sums} | grep '[ *]${image.file}$' | (cd /root && ${image.check} -c -) && \\`,
+          `${command(
+            `qm create ${template} --name ${image.name} --ostype l26`,
+            ...base,
+            ...(device === 'pci' ? uefi : []),
+            `--scsi0 ${store}:0,import-from=/root/${image.file},${qcow2}${disk}`,
+            `--ide2 ${store}:cloudinit --boot order=scsi0`,
+            '--serial0 socket --vga serial0',
+          )} && \\`,
+          `qm template ${template}`,
+          '',
+        );
       out.push(
-        `# ${c.templateOnce}`,
-        `wget -P /root https://cloud.debian.org/images/cloud/trixie/latest/${CLOUD_IMAGE}`,
-        command(
-          `qm create ${TEMPLATE_ID} --name debian-13-template --ostype l26`,
-          ...base,
-          ...(device === 'pci' ? uefi : []),
-          `--scsi0 ${store}:0,import-from=/root/${CLOUD_IMAGE},${qcow2}${disk}`,
-          `--ide2 ${store}:cloudinit --boot order=scsi0`,
-          '--serial0 socket --vga serial0',
-        ),
-        `qm template ${TEMPLATE_ID}`,
-        '',
-        `# ${c.perVm}`,
-        `qm clone ${TEMPLATE_ID} ${id} --name ${name} --full 1${pool}`,
+        `# ${found ? c.cloneOn(found.node) : c.perVm}`,
+        `qm clone ${template} ${id} --name ${name} --full 1 --storage ${store}${pool}`,
         command(
           `qm set ${id} --cores ${spec.cores} --memory ${memory}`,
-          `--ciuser admin --sshkeys '<PUBLIC-KEY-FILE>' --ipconfig0 ${ip}`,
+          ...(cloudInit ? [`--ciuser admin --sshkeys '<PUBLIC-KEY-FILE>' --ipconfig0 ${ip}`] : []),
+          // The template has the network of the VM it was made for.
+          nic,
           ...moreDisks,
           ...moreNets,
-          ...spec.nets.map((n, i) => `--ipconfig${i + 1} ip=${n.address || 'dhcp'}`),
+          ...(cloudInit
+            ? spec.nets.map((n, i) => `--ipconfig${i + 1} ip=${n.address || 'dhcp'}`)
+            : []),
           ...marks,
         ),
-        `qm disk resize ${id} scsi0 ${spec.diskGb}G`,
+        `qm disk resize ${id} ${(!image && found?.disk) || 'scsi0'} ${spec.diskGb}G`,
       );
       break;
+    }
     case 'container': {
       const templates = storageFor(config, 'vztmpl');
       out.push(
@@ -613,7 +656,8 @@ export function guestCommands(
     out.push(
       '',
       `# ${t.devices.kinds[device].title}`,
-      ...deviceCommands(device, id, { container, nodes }, locale),
+      ...(few && cluster ? [`# ${c.onlyOn(few)}`] : []),
+      ...(chosen?.code ?? deviceCommands(device, id, { container, nodes }, locale)),
     );
   const { folders } = spec;
   if (folders.length > 0)
@@ -623,7 +667,7 @@ export function guestCommands(
       ...folderCommands(
         folders,
         id,
-        { container, nodes, disks: container ? spec.disks.length : 0 },
+        { container, nodes, disks: container ? spec.disks.length : 0, mappings },
         locale,
       ),
     );
@@ -646,10 +690,23 @@ export function guestCommands(
         ]
       : []),
     ...(kind === 'windows' && (spec.memoryGb < 4 || spec.diskGb < 64) ? [w.windowsSize] : []),
-    ...(device === 'pci' && !config.backup.features.gpuPassthrough ? [w.iommu] : []),
+    ...(chosen && chosen.noIommu.length > 0
+      ? [w.iommuOff(chosen.noIommu.join(', '))]
+      : // Read with a group, the card is ready, whatever the plan says.
+        device === 'pci' && !config.backup.features.gpuPassthrough && !chosen
+        ? [w.iommu]
+        : []),
+    ...(spec.deviceId && !chosen && device !== 'none' && devicesRead(servers)
+      ? [w.deviceGone]
+      : []),
+    ...(ha && few ? [w.deviceHa(few)] : []),
+    ...(kind === 'cloud' && picked.found && spec.diskGb < picked.found.sizeGb
+      ? [w.templateSize(picked.found.sizeGb)]
+      : []),
   ];
   const warnings = [
     ...fixable,
+    ...(few && cluster && !ha ? [w.deviceFew(few)] : []),
     ...(device !== 'none' && cluster
       ? [container ? w.deviceContainer : device === 'usb' ? w.usbVm : w.pciVm]
       : []),
@@ -662,7 +719,9 @@ export function guestCommands(
       : []),
   ];
   const after = [
-    ...t.builder.after[kind],
+    ...(kind === 'cloud' && picked.image === null && !picked.found?.cloudInit
+      ? [t.builder.ownTemplate]
+      : t.builder.after[kind]),
     ...(spec.disks.length > 0 && !container ? [t.builder.formatDisks(spec.disks.length)] : []),
     ...(spec.nets.length > 0 && kind !== 'cloud' && !container ? [t.builder.setNets] : []),
   ];
@@ -673,10 +732,12 @@ export function guestCommands(
         : kind === 'windows'
           ? [
               folders.length > 1
-                ? t.builder.severalWindows(folderTags(folders).join(', '))
+                ? t.builder.severalWindows(folderTags(folders, mappings).join(', '))
                 : t.builder.mountWindows,
             ]
-          : folderTags(folders).map((tag, i) => t.builder.mountLinux(tag, folders[i]!.guest))),
+          : folderTags(folders, mappings).map((tag, i) =>
+              t.builder.mountLinux(tag, folders[i]!.guest),
+            )),
     );
   return { code: out.join('\n'), after, warnings, fixable };
 }

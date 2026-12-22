@@ -141,7 +141,7 @@ export function runCollectorSandbox(
     if (cluster) {
       put(
         'etc/pve/nodes/pve1/qemu-server/100.conf',
-        'agent: 1\nlxc.mount.entry: /tank/media srv/media none rbind 0 0\ndescription: S3cret note\ncipassword: S3cret\nsshkeys: S3cret\nnet0: virtio=AA:00:00:00:00:01,bridge=web\nonboot: 1\nscsi0: local-zfs:vm-100-disk-0,size=32G\n\n[before-update]\ndescription: S3cret\nsnaptime: 1700000000\nnet0: virtio=AA:00:00:00:00:01,bridge=old\nscsi0: old:vm-100-disk-0\n',
+        'agent: 1\nlxc.mount.entry: /tank/media srv/media none rbind 0 0\ndescription: S3cret note\ncipassword: S3cret\nsshkeys: S3cret\nnet0: virtio=AA:00:00:00:00:01,bridge=web\nonboot: 1\nhostpci0: mapping=gpu,pcie=1\nusb0: host=10c4:ea60\nvirtiofs0: media,cache=auto\nscsi0: local-zfs:vm-100-disk-0,size=32G\n\n[before-update]\ndescription: S3cret\nsnaptime: 1700000000\nnet0: virtio=AA:00:00:00:00:01,bridge=old\nscsi0: old:vm-100-disk-0\n',
       );
       put(
         'etc/pve/vzdump.cron',
@@ -158,11 +158,46 @@ export function runCollectorSandbox(
       put('etc/pve/sdn/ipams.cfg', 'netbox: nb\n\ttoken api-token\n');
       put('etc/pve/sdn/dns.cfg', 'powerdns: dns\n\tkey api-token\n');
     }
+    // ---------------------------------------------------------------- cards for guests
+    const card = (
+      address: string,
+      [cls, vendor, device]: [string, string, string],
+      { driver = '', group = '', render = '', subsystem = '' } = {},
+    ) => {
+      const at = `sys/bus/pci/devices/${address}`;
+      put(`${at}/class`, `${cls}\n`);
+      put(`${at}/vendor`, `${vendor}\n`);
+      put(`${at}/device`, `${device}\n`);
+      if (subsystem) put(`${at}/subsystem_vendor`, `${subsystem}\n`);
+      if (subsystem) put(`${at}/subsystem_device`, '0x1467\n');
+      if (driver)
+        symlinkSync(join(root, `sys/bus/pci/drivers/${driver}`), join(root, at, 'driver'));
+      if (group)
+        symlinkSync(`../../../kernel/iommu_groups/${group}`, join(root, at, 'iommu_group'));
+      if (render) mkdirSync(join(root, at, 'drm', render), { recursive: true });
+      return at;
+    };
+    card('0000:00:02.0', ['0x038000', '0x8086', '0x4680'], { driver: 'i915', group: '0', render: 'renderD128' }); // prettier-ignore
+    card('0000:01:00.0', ['0x030000', '0x10de', '0x2204'], { driver: 'nouveau', group: '14', subsystem: '0x1458' }); // prettier-ignore
+    card('0000:01:00.1', ['0x040300', '0x10de', '0x1aef'], { group: '14', subsystem: '0x1458' });
+    card('0000:03:00.0', ['0x030000', '0x1a03', '0x2000']);
+    card('0000:00:1f.0', ['0x060100', '0x8086', '0x7a84']);
+    // A virtual function of a network card.
+    const vf = card('0000:41:02.0', ['0x020000', '0x15b3', '0x1018']);
+    mkdirSync(join(root, vf, 'physfn'));
+    put(
+      'etc/pve/mapping/pci.cfg',
+      'gpu\n\tdescription S3cret\n\tmap id=10de:2204,iommugroup=14,node=pve1,path=0000:01:00,subsystem-id=1458:1467,description=S3cret\n\tmdev 0\n',
+    );
+    put('etc/pve/mapping/directory.cfg', 'media\n\tmap node=pve1,path=/mnt/media\n');
+
     // ---------------------------------------------------------------- USB and UPS
     const usb = (at: string, files: Record<string, string>) => {
       for (const [k, v] of Object.entries(files)) put(`sys/bus/usb/devices/${at}/${k}`, `${v}\n`);
     };
     usb('usb1', { idVendor: '1d6b', bDeviceClass: '09', product: 'UPS hub' });
+    usb('1-4', { idVendor: '10c4', idProduct: 'ea60', bDeviceClass: '00', manufacturer: 'Silicon Labs', product: 'CP2102N', serial: 'S3cret' }); // prettier-ignore
+    mkdirSync(join(root, 'sys/bus/usb/devices/1-4/1-4:1.0/ttyUSB0'), { recursive: true });
     usb('1-1', { idVendor: '03f0', bDeviceClass: '00', manufacturer: 'HP', product: 'Keyboard' });
     put(
       'sys/bus/usb/devices/1-1/1-1:1.0/0003:03F0:0001.0001/report_descriptor',
@@ -341,6 +376,13 @@ esac`,
   ups1@10.0.0.5:3493) echo "Init SSL without certificate database" >&2; echo "OL CHRG" ;;
   *) echo "Error: Unknown UPS" >&2; exit 1 ;;
 esac`,
+    );
+    stub(
+      'lspci',
+      `[ "$1" = -Dmm ] && cat <<'L'
+0000:00:02.0 "Display controller" "Intel Corporation" "AlderLake-S GT1 [UHD Graphics 770]" -r0c "ASUSTeK" "Device 8694"
+0000:01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GA102 [GeForce RTX 3090]" -ra1 "Gigabyte" "Device 1467"
+L`,
     );
     stub('pvesubscription', 'echo "status: notfound"');
     // A command that hangs or fails must not break the output.

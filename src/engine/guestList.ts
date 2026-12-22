@@ -14,15 +14,15 @@ import {
   guestCommands,
   guestNetworks,
   guestStorages,
-  TEMPLATE_ID,
 } from './guestGuide.ts';
+import { TEMPLATE_IDS } from './guestImages.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 
 /** The guests saved in the project (PLAN.md v1.27): free IDs, totals and what collides. Pure. */
 
 /** The first free ID, from 100 for VMs and 200 for containers. */
 export function nextGuestId(used: Iterable<number>, kind: GuestKind): number {
-  const taken = new Set([...used, TEMPLATE_ID]);
+  const taken = new Set([...used, ...TEMPLATE_IDS]);
   let id = GUEST_DEFAULTS[kind].id;
   while (taken.has(id)) id++;
   return id;
@@ -133,6 +133,8 @@ export function changeKind(
       return { ...d, storage: fits(d.storage), path };
     }),
     device: devicesFor(kind).includes(guest.device) ? guest.device : 'none',
+    // A container takes the device itself, a VM its mapping.
+    ...((kind === 'container') === (guest.kind === 'container') ? {} : { deviceId: undefined }),
   };
 }
 

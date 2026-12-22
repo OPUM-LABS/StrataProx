@@ -259,6 +259,31 @@ export const guests = {
       'The commands use VM 100 and container 200 as examples. The page of each guest has its own commands.',
   },
   builder: {
+    ownTemplate:
+      'Log in as your template provides for, and set the name and address inside the VM.',
+    image: {
+      title: 'Made of',
+      template: (id: number, name: string, node: string) => `Template ${id} · ${name} (${node})`,
+      there: (id: number, node: string) =>
+        `Its template is there already: ${id} on ${node}. The VM is a full copy of it.`,
+      first: (id: number) =>
+        `The commands first make template ${id} from the maker’s own cloud image and check its checksum. Later VMs reuse it.`,
+      unknown: 'Read the servers, and the commands leave out the template when it is there.',
+      noCloudInit:
+        'This template has no Cloud-Init drive: set the user, key and address inside the VM.',
+      gone: 'No server has this template any more, as last read.',
+    },
+    which: {
+      title: 'Which one',
+      byHand: 'Look it up by hand',
+      mapping: 'mapping',
+      nodes: (nodes: string) => `on ${nodes}`,
+      hint: 'A mapping is used as it is. For another device, the commands create one, so the VM finds it on every server that has it.',
+      hintContainer: 'A container gets the device file directly.',
+      none: 'No server has such a device, as last read.',
+      unread:
+        'Read the servers again with the current collector, and you can choose from their devices here.',
+    },
     settings: 'Settings',
     extras: 'Devices and shared folders',
     kind: 'Kind of guest',
@@ -286,7 +311,7 @@ export const guests = {
       linux: { label: 'Linux VM', description: 'From an installation ISO.' },
       cloud: {
         label: 'Linux VM from a template',
-        description: 'Debian cloud image, ready in a minute.',
+        description: 'Debian, Ubuntu or your own template, ready in a minute.',
       },
       windows: { label: 'Windows VM', description: 'Windows 11 or Server 2022 and newer.' },
       container: { label: 'Container', description: 'Small Debian system.' },
@@ -333,6 +358,7 @@ export const guests = {
       remove: (n: number) => `Remove network card ${n}`,
     },
     folders: {
+      mapped: 'Mappings on the servers:',
       title: 'Shared folders',
       hint: 'Folders of the host that the guest sees too, such as a mounted NAS share.',
       add: 'Add folder',
@@ -342,8 +368,8 @@ export const guests = {
       none: 'None',
       igpu: 'Intel/AMD graphics',
       nvidia: 'NVIDIA',
-      pci: 'Whole graphics card',
-      usb: 'USB stick',
+      pci: 'Card, e.g. a GPU',
+      usb: 'USB device',
     },
     mountLinux: (tag: string, path: string) =>
       `Mount the folder: mkdir -p ${path} && mount -t virtiofs ${tag} ${path}. To keep it after a restart, add this line to /etc/fstab: ${tag} ${path} virtiofs rw,relatime 0 0`,
@@ -379,6 +405,15 @@ export const guests = {
       ],
     },
     warnings: {
+      iommuOff: (nodes: string) =>
+        `The IOMMU is off on ${nodes}, so no card can be passed on there. Switch it on in the BIOS (VT-d or AMD-Vi) and restart the server.`,
+      deviceGone: 'No server has this device any more, as last read. Choose another one.',
+      deviceFew: (nodes: string) =>
+        `This device is only in: ${nodes}. Create the guest there; it cannot start on the other servers.`,
+      deviceHa: (nodes: string) =>
+        `This device is only in: ${nodes}. HA cannot start the guest on the other servers: limit it to these with a node affinity rule (Datacenter → HA), or switch HA off here.`,
+      templateSize: (gb: number) =>
+        `The disk of the template has ${gb} GB; a smaller one is not possible. Enter at least this size.`,
       mountPoint:
         'The files in shared folders are not in the container’s backup, and the container can have no snapshots.',
       entry:
@@ -451,6 +486,28 @@ export const guests = {
     intro: 'Only what matters for this kind of guest and its settings.',
     all: 'Whole guide',
     guideIntro: 'VM or container, the right settings, devices of the host, and typical mistakes.',
+  },
+  hardware: {
+    title: 'Devices of the servers',
+    intro:
+      'Cards, USB devices and shared folders that guests can use, as last read. A mapping gives a device one name in the whole cluster.',
+    name: 'Device',
+    nodes: 'Servers',
+    mapping: 'Mapping',
+    guests: 'Used by',
+    none: 'No server has a device for guests.',
+    kind: {
+      gpu: 'Graphics card',
+      accelerator: 'Accelerator',
+      media: 'Audio or video',
+      network: 'Network card',
+      storage: 'Disk controller',
+      usb: 'USB controller',
+      console: 'Screen of the server',
+      other: 'Card',
+      usbDevice: 'USB device',
+      folder: 'Folder',
+    },
   },
   usage: {
     title: 'Do the guests fit?',
@@ -591,6 +648,9 @@ export const guests = {
       `On the servers this ID belongs to “${name}”. The commands rename that guest. If it is another one, choose a different ID here instead.`,
   },
   comments: {
+    newMapping: 'once: the mapping, with the device of each server',
+    onlyOn: (nodes: string) => `only on: ${nodes}`,
+    cloneOn: (node: string) => `the template is there already; run this on ${node}`,
     onHost: 'on the host',
     folderThere: 'the folder must be mounted',
     allMounts: 'must list every dataset',

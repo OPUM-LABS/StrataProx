@@ -261,6 +261,32 @@ export const guests: Translation<typeof en> = {
       'Die Befehle nehmen VM 100 und Container 200 als Beispiel. Die Seite jedes Gasts hat ihre eigenen Befehle.',
   },
   builder: {
+    ownTemplate:
+      'Melde dich so an, wie es deine Vorlage vorsieht, und setze Name und Adresse in der VM.',
+    image: {
+      title: 'Grundlage',
+      template: (id, name, node) => `Vorlage ${id} · ${name} (${node})`,
+      there: (id, node) =>
+        `Die Vorlage gibt es schon: ${id} auf ${node}. Die VM ist eine vollständige Kopie davon.`,
+      first: (id) =>
+        `Die Befehle erstellen zuerst Vorlage ${id} aus dem Cloud-Image des Herstellers und prüfen dessen Prüfsumme. Weitere VMs verwenden sie wieder.`,
+      unknown:
+        'Lies die Server ein, dann lassen die Befehle die Vorlage weg, wenn es sie schon gibt.',
+      noCloudInit:
+        'Diese Vorlage hat kein Cloud-Init-Laufwerk: Setze Benutzer, Schlüssel und Adresse in der VM.',
+      gone: 'Beim letzten Einlesen hatte kein Server diese Vorlage mehr.',
+    },
+    which: {
+      title: 'Welches',
+      byHand: 'Von Hand nachsehen',
+      mapping: 'Mapping',
+      nodes: (nodes) => `auf ${nodes}`,
+      hint: 'Ein Mapping wird verwendet, wie es ist. Für ein anderes Gerät legen die Befehle eines an, damit die VM es auf jedem Server findet, der es hat.',
+      hintContainer: 'Ein Container bekommt die Gerätedatei direkt.',
+      none: 'Beim letzten Einlesen hatte kein Server so ein Gerät.',
+      unread:
+        'Lies die Server mit dem aktuellen Collector neu ein, dann kannst du hier aus ihren Geräten wählen.',
+    },
     settings: 'Einstellungen',
     extras: 'Geräte und geteilte Ordner',
     kind: 'Art des Gasts',
@@ -289,7 +315,7 @@ export const guests: Translation<typeof en> = {
       linux: { label: 'Linux-VM', description: 'Von einem Installations-ISO.' },
       cloud: {
         label: 'Linux-VM aus einer Vorlage',
-        description: 'Debian-Cloud-Image, in einer Minute bereit.',
+        description: 'Debian, Ubuntu oder deine eigene Vorlage, in einer Minute bereit.',
       },
       windows: { label: 'Windows-VM', description: 'Windows 11 oder Server 2022 und neuer.' },
       container: { label: 'Container', description: 'Kleines Debian-System.' },
@@ -336,6 +362,7 @@ export const guests: Translation<typeof en> = {
       remove: (n) => `Netzwerkkarte ${n} entfernen`,
     },
     folders: {
+      mapped: 'Mappings auf den Servern:',
       title: 'Geteilte Ordner',
       hint: 'Ordner des Hosts, die auch der Gast sieht, etwa eine eingehängte NAS-Freigabe.',
       add: 'Ordner hinzufügen',
@@ -345,8 +372,8 @@ export const guests: Translation<typeof en> = {
       none: 'Keines',
       igpu: 'Intel-/AMD-Grafik',
       nvidia: 'NVIDIA',
-      pci: 'Ganze Grafikkarte',
-      usb: 'USB-Stick',
+      pci: 'Karte, z. B. GPU',
+      usb: 'USB-Gerät',
     },
     mountLinux: (tag, path) =>
       `Den Ordner einhängen: mkdir -p ${path} && mount -t virtiofs ${tag} ${path}. Damit er nach einem Neustart bleibt, diese Zeile in /etc/fstab eintragen: ${tag} ${path} virtiofs rw,relatime 0 0`,
@@ -382,6 +409,15 @@ export const guests: Translation<typeof en> = {
       ],
     },
     warnings: {
+      iommuOff: (nodes) =>
+        `Auf ${nodes} ist die IOMMU aus, darum lässt sich dort keine Karte durchreichen. Schalte sie im BIOS ein (VT-d oder AMD-Vi) und starte den Server neu.`,
+      deviceGone: 'Beim letzten Einlesen hatte kein Server dieses Gerät mehr. Wähle ein anderes.',
+      deviceFew: (nodes) =>
+        `Dieses Gerät gibt es nur in: ${nodes}. Lege den Gast dort an; auf den anderen Servern kann er nicht starten.`,
+      deviceHa: (nodes) =>
+        `Dieses Gerät gibt es nur in: ${nodes}. Auf den anderen Servern kann HA den Gast nicht starten: Beschränke ihn mit einer Node-Affinity-Regel auf diese (Rechenzentrum → HA) oder schalte HA hier aus.`,
+      templateSize: (gb) =>
+        `Die Disk der Vorlage hat ${gb} GB; kleiner geht nicht. Gib mindestens diese Grösse ein.`,
       mountPoint:
         'Die Dateien in geteilten Ordnern sind nicht im Backup des Containers, und der Container kann keine Snapshots haben.',
       entry:
@@ -456,6 +492,28 @@ export const guests: Translation<typeof en> = {
     all: 'Ganze Anleitung',
     guideIntro:
       'VM oder Container, die richtigen Einstellungen, Geräte des Hosts und typische Fehler.',
+  },
+  hardware: {
+    title: 'Geräte der Server',
+    intro:
+      'Karten, USB-Geräte und geteilte Ordner, die Gäste nutzen können, Stand letztes Einlesen. Ein Mapping gibt einem Gerät im ganzen Cluster einen Namen.',
+    name: 'Gerät',
+    nodes: 'Server',
+    mapping: 'Mapping',
+    guests: 'Genutzt von',
+    none: 'Kein Server hat ein Gerät für Gäste.',
+    kind: {
+      gpu: 'Grafikkarte',
+      accelerator: 'Beschleuniger',
+      media: 'Audio oder Video',
+      network: 'Netzwerkkarte',
+      storage: 'Disk-Controller',
+      usb: 'USB-Controller',
+      console: 'Bildschirm des Servers',
+      other: 'Karte',
+      usbDevice: 'USB-Gerät',
+      folder: 'Ordner',
+    },
   },
   usage: {
     title: 'Passen die Gäste?',
@@ -592,6 +650,9 @@ export const guests: Translation<typeof en> = {
       `Auf den Servern gehört diese ID zu „${name}“. Die Befehle benennen diesen Gast um. Ist es ein anderer, wähle hier stattdessen eine andere ID.`,
   },
   comments: {
+    newMapping: 'einmal: das Mapping, mit dem Gerät jedes Servers',
+    onlyOn: (nodes) => `nur auf: ${nodes}`,
+    cloneOn: (node) => `die Vorlage gibt es schon; auf ${node} ausführen`,
     onHost: 'auf dem Host',
     folderThere: 'der Ordner muss eingehängt sein',
     allMounts: 'muss jedes Dataset auflisten',

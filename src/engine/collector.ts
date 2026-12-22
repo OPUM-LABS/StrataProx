@@ -8,6 +8,7 @@ import type {
   ServerNic,
 } from '../model/serverFacts.ts';
 import { plausible, readWear, sinceBoot } from './measuredWear.ts';
+import { readDevices, readMappings, readTemplates } from './deviceFacts.ts';
 import { readServices, readUps } from './serverHealth.ts';
 import { readWriters, type VmWrites } from './ssdWriters.ts';
 import { COLLECTOR_VERSION } from './collectorScript.ts';
@@ -136,6 +137,9 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const operations = obj(root.operations);
   const services = readServices(operations.services, num(system.uptime));
   const ups = readUps(operations.ups);
+  const devices = readDevices(system);
+  const mappings = readMappings(cluster);
+  const templates = readTemplates(root);
   return {
     collectedAt: str(root.collectedAt),
     host,
@@ -170,6 +174,9 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     // Missing in files from before v1.44.
     ...(services ? { services } : {}),
     ...(ups ? { ups } : {}),
+    ...(devices ? { devices } : {}),
+    ...(mappings ? { mappings } : {}),
+    ...(templates ? { templates } : {}),
   };
 }
 

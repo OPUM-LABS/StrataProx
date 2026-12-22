@@ -1,3 +1,4 @@
+import { devicesOf } from './deviceFacts.ts';
 import type { GuestLiveCheck, ServerFacts } from '../model/serverFacts.ts';
 import { num, obj, str, type Json } from './collector.ts';
 import {
@@ -106,6 +107,7 @@ export function readChecks(root: Record<string, Json>): GuestChecks {
                 /^mp\d+$/.test(k) && !v.startsWith('/') && !isOn(options(v).backup),
           )
           .map(([k]) => k),
+        devices: devicesOf(lines),
         onboot: lines.get('onboot') === '1',
         ha: ha.has(id),
         snapshots: details
