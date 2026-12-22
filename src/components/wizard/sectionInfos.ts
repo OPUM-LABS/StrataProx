@@ -4,7 +4,7 @@ import { allNodes } from '../../engine/networkRenderer.ts';
 import { mainSpace } from '../../engine/storageCapacity.ts';
 import type { Messages } from '../../i18n/index.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';
-import { roomName, switchesActAsOne } from '../../model/derive.ts';
+import { isHomelab, roomName, switchesActAsOne } from '../../model/derive.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import type { WizardStep } from '../../lib/routes.ts';
@@ -12,6 +12,7 @@ import type { SectionInfo } from '../ui/sectionInfo.ts';
 
 /** The questions a design needs an answer to; everything else has a safe default. */
 const MAIN = new Set([
+  'purpose',
   'servers',
   'install-done',
   'inventory',
@@ -32,6 +33,7 @@ const MAIN = new Set([
 
 /** The settings behind each section, to tell whether any was changed. */
 const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
+  purpose: (c) => isHomelab(c),
   mode: (c) => c.meta.mode,
   servers: ({ cluster: x }) => [x.deployment, x.nodeCount, x.qdevice, x.clusterName],
   ha: (c) => c.cluster.haRequired,
@@ -103,7 +105,10 @@ const SHOWN: Record<string, (c: ProjectConfig) => boolean> = {
 /** Where each section stands, in the order of the page. */
 const PLACE: [WizardStep, string[]][] = [
   ['servers', ['install-done']],
-  ['cluster', ['servers', 'ha', 'compute', 'features', 'migration', 'licensing', 'windows']],
+  [
+    'cluster',
+    ['purpose', 'servers', 'ha', 'compute', 'features', 'migration', 'licensing', 'windows'],
+  ],
   ['storage', ['storage', 'ceph-capacity', 'storage-capacity', 'extra-storage', 'boot', 'ssd']],
   [
     'network',
@@ -188,6 +193,7 @@ export function sectionInfos(
       w.guide.rail.servers(d.nodeCount),
       d.isCluster && w.guide.rail.survives(d.toleratedNodeFailures),
     ),
+    purpose: isHomelab(config) ? w.purpose.homelab : w.purpose.production,
     mode: meta.mode === 'new' ? w.mode.newLabel : w.mode.existingLabel,
     'install-done': config.install.done ? w.install.yes : w.install.no,
     ha: cluster.haRequired ? w.guide.questions.haYes : w.guide.questions.haNo,

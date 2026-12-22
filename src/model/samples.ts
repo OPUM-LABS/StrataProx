@@ -134,6 +134,7 @@ export const SAMPLES: Sample[] = [
     ['ZFS', 'QDevice', 'Homelab'],
     (c) => {
       c.cluster.nodeCount = 2;
+      c.meta.purpose = 'homelab';
       c.cluster.clusterName = 'homelab';
       c.cluster.compute = {
         coresPerSocket: 8,

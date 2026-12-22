@@ -87,6 +87,12 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words: 'existing new vorhanden bestehend neu',
   },
   {
+    field: 'meta.purpose',
+    step: 'cluster',
+    label: (t) => t.wizard.purpose.question,
+    words: 'homelab lab test testing production enterprise produktion produktiv unternehmen firma',
+  },
+  {
     field: 'cluster.haRequired',
     step: 'cluster',
     label: (t) => t.wizard.cluster.haRequired,

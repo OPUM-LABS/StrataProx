@@ -1,10 +1,11 @@
-import { derive, type Derived } from '../model/derive.ts';
+import { derive, isHomelab, type Derived } from '../model/derive.ts';
 import { configForNode, nodesWithOwnPorts } from '../model/nicNames.ts';
 import { allNodes } from './networkRenderer.ts';
 import type { ProjectConfig, RiskAcceptance } from '../model/schema.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { backupRules } from './rules/backup.rules.ts';
 import { clusterRules } from './rules/cluster.rules.ts';
+import { homelabSeverity } from './rules/homelab.ts';
 import { liveRules } from './rules/live.rules.ts';
 import { ASSUMED, DEPENDS, unreadRules } from './rules/unread.ts';
 import { currentReads } from '../model/serverFacts.ts';
@@ -146,7 +147,11 @@ export function evaluate(
 
   for (const rule of rules) {
     const ctx = { config, d, live, t, locale };
-    const hit = rule.ports && kinds.length > 0 ? worstOf(rule, ctx, kinds) : rule.evaluate(ctx);
+    const found = rule.ports && kinds.length > 0 ? worstOf(rule, ctx, kinds) : rule.evaluate(ctx);
+    const hit =
+      found && isHomelab(config)
+        ? { ...found, severity: homelabSeverity(rule.id, found.severity) }
+        : found;
     if (hit === undefined || unread.has(DEPENDS[rule.id] ?? '')) continue;
     const assumed = ASSUMED[rule.id];
     // An assumed default that was changed into a risk is the user's answer.
@@ -189,7 +194,8 @@ export function evaluate(
       fingerprint: fp,
       status: accepted ? 'accepted' : 'open',
       acceptance: accepted ? { reason: acc.reason, acceptedAt: acc.acceptedAt } : undefined,
-      acceptanceVoided: acc !== undefined && !accepted,
+      // Milder in a homelab, it needs no acceptance; back in production the old one counts again.
+      acceptanceVoided: acc !== undefined && !accepted && hit.severity === found?.severity,
     });
   }
 

@@ -118,7 +118,7 @@ describe('a section in one line', () => {
     const open = Object.keys(infos).filter((id) => !infos[id]!.folded);
     expect(open.sort()).toEqual(
       [
-        ...['servers', 'install-done', 'ha', 'compute', 'ports', 'switches'],
+        ...['purpose', 'servers', 'install-done', 'ha', 'compute', 'ports', 'switches'],
         ...['storage', 'ceph-capacity', 'storage-capacity', 'backup', 'alerts', 'admins'],
       ].sort(),
     );
@@ -131,6 +131,7 @@ describe('the order of the steps', () => {
   /** The files of each step, with the sections they are made of. */
   const FILES: Record<string, string[]> = {
     cluster: [
+      'PurposeQuestion',
       'ServerCountQuestion',
       'ModeQuestion',
       'ClusterStep',
@@ -281,8 +282,8 @@ describe('the summary after the last step', () => {
     const c = createDefaultConfig();
     const ids = lines(c).map((l) => l.id);
     expect(ids).toEqual([
-      ...['servers', 'ha', 'compute', 'storage', 'ceph-capacity', 'ports', 'switches', 'backup'],
-      ...['alerts', 'admins'],
+      ...['purpose', 'servers', 'ha', 'compute', 'storage', 'ceph-capacity', 'ports', 'switches'],
+      ...['backup', 'alerts', 'admins'],
     ]);
     c.storage.bootDisk = 'single';
     c.storage.primary = 'local';

@@ -14,6 +14,8 @@ export const markdown: Translation<typeof en> = {
   warnings: 'Warnungen',
   recommendations: 'Empfehlungen',
   unknown: 'Nicht bekannt: Die Server sagen es nicht',
+  homelab:
+    'Als Homelab oder Testumgebung bewertet: Fehlende Redundanz steht unter den Empfehlungen. In der Produktion wäre sie eine Warnung oder kritisch.',
   acceptedRisks: 'Akzeptierte Risiken',
   acceptedNote: 'Diese Abweichungen von bewährter Praxis wurden bewusst akzeptiert.',
   reason: 'Begründung',

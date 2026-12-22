@@ -82,6 +82,17 @@ export const wizard: Translation<typeof en> = {
       'Die Werte, Dateien und Schritte für die Installation stehen im Bereitstellungsplan. Danach hier die Server einlesen.',
     open: 'Installation öffnen',
   },
+  purpose: {
+    question: 'Wofür ist es?',
+    production: 'Produktion',
+    productionDescription:
+      'Andere verlassen sich darauf. Ein einzelnes Kabel oder ein einzelner Switch, der alles stoppen kann, gilt als kritisch oder als Warnung.',
+    homelab: 'Homelab oder Test',
+    homelabDescription:
+      'Ein Ausfall ist verkraftbar. Ein Port, ein Switch oder eine Boot-Disk ist in Ordnung und wird nur vermerkt. Backups und Quorum werden so streng geprüft wie in der Produktion.',
+    onePort: 'Ein Port pro Server ist im Homelab üblich, in der Produktion aber kritisch.',
+    itIsHomelab: 'Das ist ein Homelab',
+  },
   mode: {
     question: 'Sind die Server schon da?',
     newLabel: 'Neue Infrastruktur planen',
@@ -544,6 +555,7 @@ export const wizard: Translation<typeof en> = {
     },
     /** Section titles; the question of the same name stands under each. */
     titles: {
+      purpose: 'Produktion oder Homelab',
       servers: 'Server & Quorum',
       mode: 'Neu oder bestehend',
       ha: 'Hochverfügbarkeit (HA)',

@@ -11,6 +11,7 @@ import {
   isTwoSites,
   siteName,
   twoRoomsInUse,
+  isHomelab,
 } from '../../model/derive.ts';
 import { hasCeph, holdsDisks, isLocal, planStorages } from '../../model/extraStorage.ts';
 import { PRICES_AS_OF, TIER_NAME, formatEuro, licensing } from '../../model/licensing.ts';
@@ -910,7 +911,7 @@ function switchPorts({ config, plan, locale }: Context): Block[] {
     ]);
 }
 
-function review({ evaluation, locale }: Context): Block[] {
+function review({ config, evaluation, locale }: Context): Block[] {
   const t = MESSAGES[locale].engine.markdown;
   const { findings, passed, counts } = evaluation;
   const open = findings.filter((f) => f.status === 'open');
@@ -926,6 +927,7 @@ function review({ evaluation, locale }: Context): Block[] {
       ),
     ),
   ];
+  if (isHomelab(config)) out.push(text(t.homelab));
   if (!findings.length) out.push(text(MESSAGES[locale].engine.report.noReview));
   for (const [severity, title] of [
     ['critical', t.critical],

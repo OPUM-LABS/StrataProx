@@ -148,6 +148,8 @@ export const siteRoom = (site: 0 | 1): 'a' | 'b' => ROOM_OF_SITE[site];
 /** The site of a server room. */
 export const roomSite = (room: 'a' | 'b'): 0 | 1 => (room === 'a' ? 0 : 1);
 
+export const isHomelab = ({ meta }: ProjectConfig): boolean => meta.purpose === 'homelab';
+
 /**
  * Whether the switches must act as one (MLAG, MC-LAG or stacking): two of them, and bonds that
  * use both links at once. Without LACP a bond uses one link at a time, which works across any two.

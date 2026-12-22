@@ -38,7 +38,7 @@ export const networkRules: Rule[] = [
     evaluate: ({ config, d, t }) =>
       d.totalNics === 1
         ? {
-            severity: config.cluster.haRequired ? 'critical' : d.isCluster ? 'warning' : 'info',
+            severity: d.isCluster ? 'critical' : 'info',
             title: t.network['spof.single-nic'].title,
             detail: t.network['spof.single-nic'].detail,
             inputs: { nics: 1, cluster: d.isCluster, ha: config.cluster.haRequired },

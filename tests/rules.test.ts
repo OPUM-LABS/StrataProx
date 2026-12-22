@@ -115,7 +115,7 @@ const cases: Case[] = [
       network: { nicGroups: [{ count: 1, speed: '10G' }] },
     }),
     'spof.single-nic',
-    'warning',
+    'critical',
   ],
   [
     'single NIC standalone',

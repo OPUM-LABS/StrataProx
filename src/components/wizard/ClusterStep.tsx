@@ -1,4 +1,5 @@
 import { ModeQuestion } from './ModeQuestion.tsx';
+import { PurposeQuestion } from './PurposeQuestion.tsx';
 import { ServerCountQuestion } from './ServerCountQuestion.tsx';
 import { useT } from '../../i18n/index.ts';
 import { integerParser } from '../../lib/parsers.ts';
@@ -52,6 +53,7 @@ export function ClusterStep() {
 
   return (
     <>
+      <PurposeQuestion />
       {/* Existing servers: these two open the Servers step instead. */}
       {config.meta.mode === 'new' && (
         <>

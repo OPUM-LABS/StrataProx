@@ -3,7 +3,7 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { billOfMaterials } from './billOfMaterials.ts';
 import { APP_AUTHOR, APP_NAME, APP_ORG, APP_ORG_URL } from '../lib/appInfo.ts';
-import { NIC_SPEED_LABEL } from '../model/derive.ts';
+import { NIC_SPEED_LABEL, isHomelab } from '../model/derive.ts';
 import { MESH_MODE_LABEL } from '../model/labels.ts';
 import type { ProjectData } from '../model/schema.ts';
 import { COLLECTOR_FILENAME } from './collectorScript.ts';
@@ -142,6 +142,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
       accepted.length,
     ),
   );
+  if (isHomelab(config)) p(t.homelab);
   for (const [sev, title] of [
     ['critical', t.critical],
     ['warning', t.warnings],

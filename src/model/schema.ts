@@ -192,6 +192,8 @@ export const MetaSchema = z.object({
    * the wizard starts by reading them (v1.4; defaults on load).
    */
   mode: z.enum(['new', 'existing']).default('new'),
+  /** Homelab or test setup: missing redundancy is a note there. Not set = production. */
+  purpose: z.enum(['production', 'homelab']).optional(),
   /** Read from a running cluster (v1.29): the steps for new servers are not for it. */
   running: z.boolean().optional(),
   /** Health checks on things no server told, until the user answers them (v1.30). */

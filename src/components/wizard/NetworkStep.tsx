@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { formatVlanId, integerParser, parseVlanId, zodParser } from '../../lib/parsers.ts';
-import { NIC_SPEED_LABEL, derive } from '../../model/derive.ts';
+import { NIC_SPEED_LABEL, derive, isHomelab } from '../../model/derive.ts';
 import {
   MAX_NIC_GROUPS,
   MAX_NICS_PER_GROUP,
@@ -35,6 +35,7 @@ const parseOobSubnet = zodParser(OobSchema.shape.subnet);
 export function NetworkStep() {
   const config = useProject((s) => s.config);
   const updateNetwork = useProject((st) => st.updateNetwork);
+  const updateMeta = useProject((st) => st.updateMeta);
   const updateSwitch = useProject((st) => st.updateSwitch);
   const addNicGroup = useProject((st) => st.addNicGroup);
   const updateFeatures = useProject((st) => st.updateFeatures);
@@ -121,6 +122,14 @@ export function NetworkStep() {
             {n.nicsPerNode(d.totalNics)}
           </span>
         </div>
+        {d.totalNics === 1 && !isHomelab(config) && (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-600 dark:text-slate-400">
+            {t.wizard.purpose.onePort}
+            <Button onClick={() => updateMeta({ purpose: 'homelab' })}>
+              {t.wizard.purpose.itIsHomelab}
+            </Button>
+          </p>
+        )}
         <PortLayoutSection outcomes={outcomes.ports} />
         <OwnPorts />
       </FormSection>

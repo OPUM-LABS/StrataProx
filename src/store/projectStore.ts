@@ -44,7 +44,9 @@ export interface ProjectState extends ProjectData {
    */
   restoreError: string | null;
 
-  updateMeta: (patch: Partial<Pick<Config['meta'], 'name' | 'pveVersion' | 'mode'>>) => void;
+  updateMeta: (
+    patch: Partial<Pick<Config['meta'], 'name' | 'pveVersion' | 'mode' | 'purpose'>>,
+  ) => void;
   updateCluster: (patch: Partial<Omit<Config['cluster'], 'compute'>>) => void;
   updateCompute: (patch: Partial<Config['cluster']['compute']>) => void;
   updateInstall: (patch: Partial<Config['install']>) => void;

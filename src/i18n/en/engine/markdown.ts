@@ -19,6 +19,8 @@ export const markdown = {
   warnings: 'Warnings',
   recommendations: 'Recommendations',
   unknown: 'Not known: the servers do not tell',
+  homelab:
+    'Rated as a homelab or test setup: missing redundancy is listed as a recommendation. In production it would be a warning or critical.',
   acceptedRisks: 'Accepted risks',
   acceptedNote: 'These deviations from best practice were accepted deliberately.',
   reason: 'Reason',

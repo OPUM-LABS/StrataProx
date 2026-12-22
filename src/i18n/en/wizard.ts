@@ -84,6 +84,17 @@ export const wizard = {
       'The values, files and steps for the installation are in the deployment plan. Come back here afterwards to read the servers.',
     open: 'Open the installation',
   },
+  purpose: {
+    question: 'What is it for?',
+    production: 'Production',
+    productionDescription:
+      'Others rely on it. A single cable or switch that can stop everything is rated as critical or as a warning.',
+    homelab: 'Homelab or testing',
+    homelabDescription:
+      'Downtime is acceptable. One port, one switch or one boot disk is fine and only noted. Backups and quorum are checked as strictly as in production.',
+    onePort: 'One port per server is common in a homelab, but critical in production.',
+    itIsHomelab: 'This is a homelab',
+  },
   mode: {
     question: 'Are the servers already there?',
     newLabel: 'Plan new infrastructure',
@@ -549,6 +560,7 @@ export const wizard = {
     },
     /** Section titles; the question of the same name stands under each. */
     titles: {
+      purpose: 'Production or homelab',
       servers: 'Servers & quorum',
       mode: 'New or existing',
       ha: 'High availability (HA)',

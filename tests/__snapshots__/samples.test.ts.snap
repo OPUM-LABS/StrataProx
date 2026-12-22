@@ -85,6 +85,8 @@ Counts for this plan, each with the reason. Prices and models are up to you.
 
 100 of 107 checks passed · 0 critical · 0 warnings · 6 recommendations · 1 accepted risk
 
+Rated as a homelab or test setup: missing redundancy is listed as a recommendation. In production it would be a warning or critical.
+
 #### Recommendations
 
 - **Place the QDevice outside the cluster** — Run corosync-qnetd on a host that does not depend on the cluster (not a VM inside it), ideally on separate power and network paths. It needs only TCP port 5403 to all nodes, no low latency. ([docs](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_qdevice_net_setup))
