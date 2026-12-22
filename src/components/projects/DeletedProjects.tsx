@@ -1,0 +1,72 @@
+import { useEffect, useState } from 'react';
+import { useDateLocale, useT } from '../../i18n/index.ts';
+import type { DeletedProject } from '../../lib/serviceTypes.ts';
+import { deletedProjects, serviceProjects } from '../../store/serviceProjects.ts';
+import { Banner } from '../ui/Banner.tsx';
+import { Button } from '../ui/Button.tsx';
+
+/** Projects the self-hosted service still keeps after they were deleted. */
+export function DeletedProjects() {
+  const t = useT().projects.versions;
+  const dates = useDateLocale();
+  const [deleted, setDeleted] = useState<DeletedProject[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    void (async () => {
+      try {
+        // A project deleted just now is sent first.
+        await serviceProjects()?.pass();
+        const list = await deletedProjects();
+        if (!gone) setDeleted(list);
+      } catch {
+        if (!gone) setFailed(true);
+      }
+    })();
+    return () => {
+      gone = true;
+    };
+  }, []);
+  const back = async (d: DeletedProject) => {
+    setBusy(d.key);
+    setFailed(false);
+    try {
+      // The list of projects grows by it, which draws this part anew.
+      await serviceProjects()!.undelete(d.key);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <details className="border-t border-slate-200 pt-4 text-sm dark:border-slate-800">
+      <summary className="cursor-pointer font-medium">
+        {t.deletedTitle}
+        {deleted && deleted.length > 0 && ` (${deleted.length})`}
+      </summary>
+      <div className="mt-2 flex flex-col gap-2">
+        {failed && <Banner tone="error" title={t.unreachable} />}
+        {!failed && deleted === null && <p>{t.loading}</p>}
+        {deleted?.length === 0 && <p>{t.noneDeleted}</p>}
+        <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
+          {deleted?.map((d) => (
+            <li key={d.key} className="flex flex-wrap items-center gap-2 py-2">
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium wrap-anywhere">{d.name}</span>
+                <span className="block text-xs text-slate-600 dark:text-slate-400">
+                  {t.deletedAt(new Date(d.deletedAt).toLocaleString(dates))}
+                </span>
+              </span>
+              <Button busy={busy === d.key} disabled={busy !== null} onClick={() => void back(d)}>
+                {t.bringBack}
+                <span className="sr-only">: {d.name}</span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </details>
+  );
+}

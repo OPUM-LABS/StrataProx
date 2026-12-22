@@ -101,7 +101,7 @@ export const wizard = {
     newDescription: 'For planning or quoting hardware that does not exist yet.',
     existingLabel: 'My servers are already there',
     existingDescription:
-      'Read each server first; the design starts from what is installed. For fresh installs; import a running cluster from the Projects menu.',
+      'Read each server first; the design starts from what is installed. For fresh installs; a running cluster begins under Projects → New project.',
   },
   inventory: {
     stepTitle: 'Read your servers',

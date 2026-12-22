@@ -1,3 +1,4 @@
+import { parseRef, refText, type CompareRef } from './compareRef.ts';
 import { RepairSchema, type Repair } from '../model/schema.ts';
 
 /**
@@ -29,10 +30,19 @@ const LEGACY_TABS: Record<string, OutputTab> = {
   qdevice: 'cluster',
 };
 
+/** What a new project starts with; a running cluster has the import page. */
+export const START_WITH = ['new', 'existing', 'sample', 'file'] as const;
+export type StartWith = (typeof START_WITH)[number];
+
 export type Route =
   | { view: 'wizard'; step: WizardStep }
   | { view: 'output'; tab: OutputTab }
-  | { view: 'compare' }
+  /** How a new project begins. */
+  | { view: 'start'; with?: StartWith }
+  /** All projects. */
+  | { view: 'projects' }
+  /** Two projects, or versions of them. */
+  | { view: 'compare'; a?: CompareRef; b?: CompareRef }
   /** A running cluster as a new project (v1.29). */
   | { view: 'import' }
   /** Sets up and repairs a UPS on running servers (v1.47). */
@@ -53,7 +63,7 @@ export type Route =
 export const DEFAULT_ROUTE: Route = { view: 'wizard', step: 'cluster' };
 
 export function parseHash(hash: string): Route {
-  const [view, sub] = hash.replace(/^#\/?/, '').split('/');
+  const [view, sub, sub2] = hash.replace(/^#\/?/, '').split('/');
   if (view === 'open') return { view, payload: hash.replace(/^#\/?open\/?/, '') };
   // The page was called Wizard before; its old links still open it.
   if ((view === 'design' || view === 'wizard') && isOneOf(WIZARD_STEPS, sub))
@@ -63,11 +73,16 @@ export function parseHash(hash: string): Route {
     const r = m && RepairSchema.safeParse({ kind: m[1], node: Number(m[2]) });
     return r?.success ? { view, repair: r.data } : { view };
   }
+  if (view === 'compare') {
+    const [a, b] = [parseRef(sub), parseRef(sub2)];
+    return a && b ? { view, a, b } : { view };
+  }
+  if (view === 'start') return isOneOf(START_WITH, sub) ? { view, with: sub } : { view };
   if (view === 'guests' && sub === 'guide') return { view, guide: true };
   if (view === 'guests')
     return /^[1-9]\d{2,8}$/.test(sub ?? '') ? { view, guest: Number(sub) } : { view };
   if (
-    view === 'compare' ||
+    view === 'projects' ||
     view === 'docs' ||
     view === 'operation' ||
     view === 'import' ||
@@ -91,7 +106,7 @@ export function parseHash(hash: string): Route {
 
 export function toHash(route: Route): string {
   if (
-    route.view === 'compare' ||
+    route.view === 'projects' ||
     route.view === 'docs' ||
     route.view === 'operation' ||
     route.view === 'import' ||
@@ -103,6 +118,9 @@ export function toHash(route: Route): string {
   if (route.view === 'guests') return route.guest ? `#/guests/${route.guest}` : '#/guests';
   if (route.view === 'change')
     return route.repair ? `#/change/${route.repair.kind}-${route.repair.node}` : '#/change';
+  if (route.view === 'compare')
+    return route.a && route.b ? `#/compare/${refText(route.a)}/${refText(route.b)}` : '#/compare';
+  if (route.view === 'start') return route.with ? `#/start/${route.with}` : '#/start';
   if (route.view === 'open') return `#/open/${route.payload}`;
   return route.view === 'wizard' ? `#/design/${route.step}` : `#/output/${route.tab}`;
 }

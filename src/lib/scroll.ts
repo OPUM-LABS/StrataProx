@@ -20,3 +20,11 @@ export function scrollToElement(el: Element): void {
     } else el.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
   }, 0);
 }
+
+/** Goes to a part of a step guide (GuidePart), once it is drawn open. */
+export function goToGuide(part: string): void {
+  window.setTimeout(() => {
+    const el = document.querySelector<HTMLElement>(`[data-guide="${CSS.escape(part)}"]`);
+    if (el) scrollToElement(el);
+  }, 50);
+}

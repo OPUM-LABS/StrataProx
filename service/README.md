@@ -2,7 +2,7 @@
 
 The same app as on GitHub, handed out by a small service behind a login. It can also read your
 servers over SSH and, in a staging network, do the dry run of the setup on new servers (PLAN.md,
-v2.0). Projects stay in the browser, as on GitHub.
+v2.0). It keeps the projects, so every browser that signs in sees the same ones.
 
 Do not make it reachable from the internet.
 
@@ -79,8 +79,8 @@ service cannot be reached wait there and are sent later.
   service can read, but whoever has the folder or its backup can too: use an account that can only
   send email. The certificate of the mail server has to be valid; for one signed by your own
   authority, name its file in `NODE_EXTRA_CA_CERTS` in `/etc/default/strataprox`.
-- “Versions and deleted projects…” in the project menu restores an older version (as a new one, so
-  it can be undone), opens one as a copy, or brings a deleted project back.
+- The Projects page shows what each project is and how it stands. The clock on a card restores an older version (as a new one, so
+  it can be undone) or adds one as a copy; deleted projects come back at the end of the page.
 - A browser that meets a service with other data (replaced, or another container at the same
   address) deletes none of its copies: it lists them to move in.
 
@@ -115,8 +115,8 @@ in the IP plan, is set up there too; one that is a VM of the cluster still runs 
 Each project has its own deployment, with its own key, passphrase and ISO; a project shows only its
 own, and a new or reset project starts with none. A project must be kept by the service (not only in
 one browser) to be deployed. Two open deployments never plan the same server: one whose names or
-addresses another deployment already uses is refused until that one ends. The Projects menu marks
-projects with an open deployment and lists those whose project is gone, to end them there.
+addresses another deployment already uses is refused until that one ends. The Projects page
+marks projects with an open deployment and lists those whose project is gone, to end them there.
 
 1. “Start” makes a key for this deployment and stores it encrypted with your passphrase.
 2. Run the block in a root shell of every new server. It installs the key only if the server has no

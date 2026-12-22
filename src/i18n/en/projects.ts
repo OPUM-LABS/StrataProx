@@ -2,14 +2,94 @@
 export const projects = {
   menu: 'Projects',
   menuTitle: 'Open, create or compare projects',
-  list: 'Saved projects',
+  list: 'Recent projects',
+  all: (n: number) => `All projects (${n})`,
+  start: {
+    title: 'New project',
+    text: 'Your other projects stay as they are.',
+    welcome: 'Welcome to StrataProx',
+    welcomeText:
+      'It plans Proxmox VE clusters, sets them up with you and looks after them. Everything belongs to a project; say what you have, and the first one begins at the right place.',
+    question: 'What do you have?',
+    back: 'All projects',
+    ways: {
+      new: {
+        title: 'New servers',
+        text: 'Not bought or not installed yet. You plan everything, from the network to the backup.',
+      },
+      existing: {
+        title: 'Servers without a cluster',
+        text: 'The hardware is there and gets a fresh installation. StrataProx reads it first.',
+      },
+      running: {
+        title: 'A running cluster',
+        text: 'StrataProx reads it and shows how it is built and what is missing. It changes nothing.',
+      },
+      sample: {
+        title: 'Nothing yet, just looking',
+        text: 'Open a finished sample and try everything with it.',
+      },
+      file: {
+        title: 'A project file',
+        text: 'Exported from StrataProx, or written by the collector script.',
+      },
+    },
+    next: {
+      new: {
+        title: 'Give it a name',
+        text: 'Then you answer the first question of the design. Everything has a safe default.',
+        go: 'Start the design',
+      },
+      existing: {
+        title: 'Give it a name',
+        text: 'Then you read the servers, and the design starts from what is in them.',
+        go: 'On to the servers',
+      },
+      sample: {
+        title: 'Choose a sample',
+        text: 'It opens as a project of its own. Change or delete it as you like.',
+      },
+      file: { title: 'Load the file', text: 'StrataProx tells by itself which kind it is.' },
+    },
+    name: 'Name of the project',
+    nameHint: 'You can change it any time.',
+    drop: 'Drop the file here',
+  },
+  page: {
+    title: 'Projects',
+    compare: 'Compare',
+    choose: 'Choose two projects to compare.',
+    chooseOther: 'Now choose the other one.',
+    pick: 'Choose',
+    chosen: 'Chosen',
+    find: 'Find a project',
+    notFound: (name: string) => `No project has “${name}” in its name.`,
+    states: { planned: 'Planned', building: 'Being set up', running: 'Running' },
+    change: (name: string) => `Change: ${name}`,
+    goOn: 'Go on',
+    save: 'Save',
+    cancel: 'Cancel',
+    rename: (name: string) => `Rename ${name}`,
+    duplicate: (name: string) => `Duplicate ${name} as a variant`,
+    export: (name: string) => `Export ${name} as a file`,
+    reset: (name: string) => `Reset ${name} to the defaults`,
+    score: (score: number) => `Health ${score} of 100`,
+    steps: (done: number, total: number) => `${done} of ${total} steps done`,
+    problems: (n: number) => (n === 1 ? '1 thing is wrong' : `${n} things are wrong`),
+    due: (n: number) => (n === 1 ? '1 task is due' : `${n} tasks are due`),
+    well: 'All is well',
+    notDue: 'No task is due',
+    readAt: (at: string, old: boolean) =>
+      old ? `Last read ${at}: too old to say how it is` : `Last read ${at}`,
+    neverRead: 'The servers were not read yet',
+  },
   open: 'Open',
   current: 'open now',
   changed: (date: string) => `changed ${date}`,
   create: 'New project',
   duplicate: 'Duplicate as variant',
   duplicateName: (name: string) => `${name} – variant`,
-  compare: 'Compare variants…',
+  compare: 'Compare projects…',
   compareNeedsTwo: 'Needs two projects: duplicate this one as a variant first.',
   remove: (name: string) => `Delete ${name}`,
   removeConfirm: (name: string) =>
@@ -17,17 +97,16 @@ export const projects = {
   stored: 'Saved in this browser only. Export a project to keep or share it.',
   /** Older versions and deleted projects, as the self-hosted service keeps them. */
   versions: {
-    menu: 'Versions and deleted projects…',
+    compare: 'Compare with now',
     title: (name: string) => `Versions of “${name}”`,
     close: 'Close',
     intro:
       'StrataProx keeps the last 20 versions of each project. Restoring one makes it the current version; the version it replaces stays in this list, so restoring can be undone.',
     loading: 'Loading…',
     none: 'No older versions yet: they come with the next changes.',
-    onlyHere: 'This project is only in this browser. Move it in to keep its versions.',
     named: (name: string) => `named “${name}” then`,
     byRead: 'Servers updated by the nightly read',
-    openCopy: 'Open as a copy',
+    openCopy: 'Add as a copy',
     restore: 'Restore',
     restoreConfirm: (at: string) =>
       `Make the version of ${at} the current one? The current version stays in the list.`,
@@ -35,12 +114,11 @@ export const projects = {
     changedMeanwhile:
       'The project was changed in another browser meanwhile. It now shows that version; nothing was restored.',
     copyName: (name: string, at: string) => `${name} (${at})`,
-    copied: (name: string) => `“${name}” was added to your projects and opened.`,
+    copied: (name: string) => `“${name}” was added to your projects.`,
     deletedTitle: 'Deleted projects',
     noneDeleted: 'None. StrataProx keeps the last 50 deleted projects.',
     deletedAt: (at: string) => `deleted ${at}`,
     bringBack: 'Bring back',
-    broughtBack: (name: string) => `“${name}” is back and open.`,
     unreachable: 'StrataProx cannot be reached. Try again in a moment.',
   },
   /** Projects kept by the self-hosted service (PLAN.md v2.0, decision (a)). */
@@ -48,7 +126,7 @@ export const projects = {
     stored:
       'Kept by StrataProx: every browser that signs in sees the same projects. The last 20 versions of each are kept.',
     removeConfirm: (name: string) =>
-      `Delete the project "${name}"? It is gone for every browser; StrataProx keeps a copy in its data folder.`,
+      `Delete the project "${name}"? It is gone for every browser; StrataProx keeps a copy: you find it under “Deleted projects”.`,
     variant: (name: string) => `${name} (from this browser)`,
     offline:
       'StrataProx cannot be reached. Your changes are kept in this browser and sent when it is back.',
@@ -63,6 +141,8 @@ export const projects = {
     localText:
       'This browser had them before it knew StrataProx. Move them in to keep them there, so other browsers see them too; or delete what you no longer need.',
     onlyHere: 'only in this browser',
+    show: 'Show on the Projects page',
+    moveInAll: (n: number) => `Move all ${n} in`,
     moveIn: 'Move in',
     discard: 'Delete',
     discardConfirm: (name: string) =>
@@ -73,13 +153,9 @@ export const projects = {
     open: 'deployment open',
     removeWarning:
       'Its deployment is still open. Its servers keep the deployment key until you end it: open the project and end it first, or end it later under Projects → “Deployments without a project”.',
-    menu: (n: number) =>
-      n === 1 ? 'A deployment without a project' : `${n} deployments without a project`,
     title: 'Deployments without a project',
-    close: 'Close',
     intro:
       'Their project was deleted, or they were started before StrataProx kept the projects. Nothing of them shows in a project; end them here. Ending removes the deployment key from their servers, which needs the passphrase; without it, the key stays there.',
-    none: 'There is none.',
     started: (name: string, at: string) => `“${name}”, started ${at}`,
     servers: (hosts: string) => `Servers: ${hosts}.`,
     running: (n: number) =>
@@ -104,23 +180,57 @@ export const projects = {
   imported: (name: string) => `“${name}” was added to your projects and opened.`,
   /** A running cluster as a new project (PLAN.md v1.29). */
   importCluster: {
-    welcome: 'Import my running cluster',
-    title: 'Import',
+    title: 'Import a cluster',
     intro:
-      'Opens a saved project, or turns a running Proxmox VE cluster or a single server into a new project: servers, networks, storage, backup and all guests. You see what was recognised before anything is created, and your open project stays as it is.',
-    file: 'Load a file',
+      'Turns a running Proxmox VE cluster or a single server into a new project: servers, networks, storage, backup and all guests. Nothing changes on the servers, and your other projects stay as they are.',
+    guide: {
+      title: 'In three steps',
+      steps: {
+        read: 'Read the cluster',
+        check: 'Check what was recognised',
+        create: 'Create the project',
+      },
+      now: {
+        read: {
+          title: 'Now: read the cluster',
+          text: 'Choose one of the ways below. One server is enough, it knows the others.',
+        },
+        check: {
+          title: 'Now: check what was recognised',
+          text: 'Look at what is unclear and at the possible gaps. You can change everything later.',
+        },
+        create: {
+          title: 'Now: name the project and create it',
+          text: 'Then it opens, with a list of what is still to be looked at.',
+        },
+      },
+      locked: {
+        check: 'Opens once the cluster was read.',
+        create: 'Opens after the check.',
+      },
+    },
+    way: 'How should it be read?',
+    ways: {
+      live: {
+        title: 'StrataProx reads it',
+        text: 'The easiest way: the address of one server and its root password, used once.',
+      },
+      script: {
+        title: 'With a script',
+        text: 'You run the collector on one server and load its file here.',
+      },
+      file: { title: 'I have the file', text: 'Written by the collector script.' },
+    },
+    checkText: 'This is what the project will hold. It exists only here until you create it.',
+    goOn: 'Looks right, go on',
+    toOperation: 'To the Operation page',
     drop: 'Drop the file here: a project file, or one or more files of the collector script',
-    fileText:
-      'A project file opens as a new project. A file of the collector script becomes a project of its cluster, after you have seen what it holds. The app tells them apart by itself.',
-    live: 'Read a running cluster from here',
     liveText:
       'StrataProx signs in once with the root password of one server. The collector reads the other servers over the cluster’s own SSH. Nothing stays on the servers, and the password is used for this one connection and kept nowhere.',
     address: 'Address of one server of the cluster',
     showFingerprint: 'Show its fingerprint',
     readCluster: 'Read the cluster',
     readFailed: 'The collector did not finish:',
-    noFile: 'No file yet? Read the cluster with the collector script',
-    noFileText: 'Run it on one server of the cluster. It reads the others over SSH.',
     notOurs: (name: string) =>
       `${name} is no file of StrataProx: neither a project nor a file of the collector script.`,
     dropHint: 'Drop to import: a project file or a file of the collector script',
@@ -140,11 +250,10 @@ export const projects = {
       tooMany: 'The cluster has more servers than a project can hold.',
       invalid: 'A value in the file does not fit the project. Please report this line:',
     },
-    step3: 'Check and create the project',
     todo: 'What was taken over',
     counts: (found: number, unclear: number, missing: number) =>
       `${found} recognised · ${unclear} unclear · ${missing} not known`,
-    create: (name: string) => `Create project “${name}”`,
+    create: 'Create the project',
     createHint: 'You can change everything afterwards. Nothing is changed on your servers.',
     check: 'Please check',
     checkHint:
@@ -205,15 +314,57 @@ export const projects = {
     invalid: 'The link holds a project this version cannot read:',
   },
   compareView: {
-    title: 'Compare variants',
-    intro: 'Key numbers of two projects side by side. Rows that differ are marked.',
-    left: 'Variant A',
-    right: 'Variant B',
-    onlyDifferences: 'Show only differences',
+    title: 'Compare',
+    intro: 'Two projects, or an older version of one: what differs and what it means.',
+    side: (letter: string) => `Project ${letter}`,
+    version: 'Version',
+    now: 'As it is now',
+    swap: 'Swap A and B',
+    open: (letter: string) => `Open ${letter}`,
+    same: 'The two are the same.',
+    meaning: 'What it means',
+    nothingBig: 'The differences are in the details below.',
+    speaksFor: (letter: string) => `Speaks for ${letter}`,
+    noneFor: 'Nothing that stands out.',
+    different: 'Just different',
+    guests: 'VMs and containers in the project',
+    added: (names: string) => `Only in B: ${names}`,
+    removed: (names: string) => `Only in A: ${names}`,
+    problems: 'Problems only one of them has',
+    onlyIn: (letter: string) => `Only in ${letter}`,
+    noProblems: 'None.',
+    numbers: 'Side by side',
+    showAll: 'Also show what is the same',
+    sameNumbers: 'All of these are the same.',
     property: 'Property',
     differs: 'differs',
-    openThis: (name: string) => `Open ${name}`,
-    back: 'Back to the plan',
+    back: 'All projects',
+    words: {
+      quorum: (more: number, less: number) =>
+        `Keeps its majority when ${more === 1 ? 'one server fails' : `${more} servers fail at once`}; the other ${less === 0 ? 'loses it with the first one' : `only with ${less}`}.`,
+      survives: {
+        server: 'Everything keeps running when a server fails; in the other, some services stop.',
+        switch: 'Everything keeps running when a switch fails; in the other, some services stop.',
+        disk: 'Everything keeps running when a disk fails; in the other, some services stop.',
+        site: 'Everything keeps running when a whole room fails; in the other, some services stop.',
+      },
+      keepsAll:
+        'Nothing is lost when a server fails; in the other, guests lose what changed since the last replication.',
+      ha: 'Its guests start again by themselves on another server after a failure (HA).',
+      backup: 'Has backups; the other has none.',
+      offsite: 'Keeps a copy of the backups at another place.',
+      space: (more: string, less: string) => `More room for data: ${more} instead of ${less}.`,
+      ram: (more: string, less: string) => `More RAM for guests: ${more} instead of ${less}.`,
+      vcpus: (more: number, less: number) => `More vCPUs for guests: ${more} instead of ${less}.`,
+      pve: (more: number, less: number) => `Newer Proxmox VE: version ${more} instead of ${less}.`,
+      cheaper: (less: string, more: string) =>
+        `Cheaper Proxmox subscriptions: ${less} a year instead of ${more}.`,
+      cost: (a: string, b: string) => `Proxmox subscriptions a year: ${a} in A, ${b} in B.`,
+      servers: (a: number, b: number) => `Servers: ${a} in A, ${b} in B.`,
+      storage: (a: string, b: string) => `Storage: ${a} in A, ${b} in B.`,
+      backupWith: (a: string, b: string) => `Backup with: ${a} in A, ${b} in B.`,
+      guests: (a: number, b: number) => `VMs and containers in the project: ${a} in A, ${b} in B.`,
+    },
     unreadable: 'This project could not be read.',
     health: 'Health',
     score: 'Health score',

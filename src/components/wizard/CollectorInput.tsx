@@ -19,11 +19,14 @@ export function CollectorInput({
   onLoad,
   peers,
   service = true,
+  pasting = true,
   dropText,
 }: {
   onLoad: (items: CollectorText[]) => void;
   peers?: string[];
   service?: boolean;
+  /** Also takes the text of a file. */
+  pasting?: boolean;
   dropText?: string;
 }) {
   const s = useT().wizard.inventory;
@@ -83,31 +86,33 @@ export function CollectorInput({
         </label>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={pasteId} className="text-sm font-medium">
-          {s.paste}
-        </label>
-        <textarea
-          id={pasteId}
-          value={paste}
-          onChange={(e) => setPaste(e.target.value)}
-          rows={3}
-          spellCheck={false}
-          placeholder='{"strataprox":"collector", …}'
-          className={`${inputClass} font-mono text-xs`}
-        />
-        <div>
-          <Button
-            disabled={paste.trim() === ''}
-            onClick={() => {
-              onLoad([{ source: s.pasted, text: paste }]);
-              setPaste('');
-            }}
-          >
-            {s.read}
-          </Button>
+      {pasting && (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={pasteId} className="text-sm font-medium">
+            {s.paste}
+          </label>
+          <textarea
+            id={pasteId}
+            value={paste}
+            onChange={(e) => setPaste(e.target.value)}
+            rows={3}
+            spellCheck={false}
+            placeholder='{"strataprox":"collector", …}'
+            className={`${inputClass} font-mono text-xs`}
+          />
+          <div>
+            <Button
+              disabled={paste.trim() === ''}
+              onClick={() => {
+                onLoad([{ source: s.pasted, text: paste }]);
+                setPaste('');
+              }}
+            >
+              {s.read}
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

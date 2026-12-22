@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import type { StateStorage } from 'zustand/middleware';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
-import { newProject } from './newProject.ts';
+import { isEmptyProject, newProject } from './newProject.ts';
+import { freeName } from '../lib/projectCard.ts';
 import { parseProjectFile, serializeProject } from '../model/projectFile.ts';
 import type { ProjectData } from '../model/schema.ts';
 import { pickProjectData, projectStore, STORAGE_KEY, type ProjectStore } from './projectStore.ts';
@@ -146,6 +147,14 @@ export function createProjectLibrary(
     }
   }
 
+  /** A copy with a name and dates of its own. */
+  function renewed(project: ProjectData, name: string): ProjectData {
+    const data = structuredClone(project);
+    const at = now().toISOString();
+    data.config.meta = { ...data.config.meta, name, createdAt: at, updatedAt: at };
+    return data;
+  }
+
   function switchTo(id: string): LibraryResult {
     if (id === index.activeId) return { ok: true };
     const read = readProject(id);
@@ -182,9 +191,40 @@ export function createProjectLibrary(
     /** Opens project `id`. Its saved data is checked first; on failure nothing changes. */
     switchTo,
 
-    /** A new, empty project, opened right away. */
+    /** A new, empty project with a name of its own, opened right away. */
     create(): LibraryResult {
-      return open(newId(), newProject(now()), true);
+      const project = newProject(now());
+      const { meta } = project.config;
+      meta.name = freeName(
+        meta.name,
+        withLive(index).map((p) => p.name),
+      );
+      return open(newId(), project, true);
+    },
+
+    /** `name`, or with a number when a project has it; the empty one that is open does not count. */
+    freeName(name: string): string {
+      const empty = isEmptyProject(pickProjectData(store.getState()));
+      return freeName(
+        name,
+        withLive(index).flatMap((p) => (empty && p.id === index.activeId ? [] : [p.name])),
+      );
+    },
+
+    /**
+     * Opens a project made from an import, a sample or the start page: in the place of the open
+     * one while that is still empty, else as one of its own.
+     */
+    begin(project: ProjectData): LibraryResult {
+      if (!isEmptyProject(pickProjectData(store.getState()))) return this.add(project);
+      try {
+        store.getState().loadProject(project);
+        saveActive();
+        commit({ ...index, projects: withLive(index) });
+        return { ok: true };
+      } catch (e) {
+        return fail(e);
+      }
     },
 
     /** Adds a project (import, sample) as a new entry and opens it; the open one is kept. */
@@ -216,10 +256,13 @@ export function createProjectLibrary(
 
     /** A copy of the open project under `name` (a variant to compare), opened right away. */
     duplicate(name: string): LibraryResult {
-      const data = structuredClone(pickProjectData(store.getState()));
-      const at = now().toISOString();
-      data.config.meta = { ...data.config.meta, name, createdAt: at, updatedAt: at };
-      return open(newId(), data, true);
+      return open(newId(), renewed(pickProjectData(store.getState()), name), true);
+    },
+
+    /** A copy of project `id` under `name`; the open project stays open. */
+    copy(id: string, name: string): LibraryResult {
+      const data = this.read(id);
+      return data ? this.keep(renewed(data, name)) : fail(`No saved data for project ${id}`);
     },
 
     /** Renames a project that is not open (the open one is renamed in the top bar). */
@@ -289,8 +332,8 @@ export function createProjectLibrary(
     },
 
     /**
-     * Takes away a project the service deleted. Unlike `remove`, the last one may go: a new,
-     * empty project then takes its place.
+     * Takes away a project, also one the service deleted. Unlike `remove`, the last one may go: a
+     * new, empty project then takes its place.
      */
     drop(id: string): LibraryResult {
       if (!index.projects.some((p) => p.id === id)) return { ok: true };

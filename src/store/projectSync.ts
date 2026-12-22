@@ -1,3 +1,4 @@
+import { isEmptyProject } from './newProject.ts';
 import type { StateStorage } from 'zustand/middleware';
 import { STORAGE_PREFIX } from '../lib/appInfo.ts';
 import type { ProjectInfo, StoredProject } from '../lib/serviceTypes.ts';
@@ -99,8 +100,6 @@ export function hashOf(project: ProjectData): string {
   return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
 }
 
-const untouched = (p: ProjectData) => p.config.meta.createdAt === p.config.meta.updatedAt;
-
 export class Offline extends Error {}
 export class SignedOut extends Error {}
 
@@ -195,7 +194,7 @@ export function createProjectSync({
       if (!data) continue;
       if (projects.some((p) => p.id === id)) continue;
       // An empty project of its own is sent only to an empty service, as its first project.
-      if (!untouched(data)) s.local.push(id);
+      if (!isEmptyProject(data)) s.local.push(id);
       else if (projects.length > 0 || ids().length > 1) drop.push(id);
     }
     for (const p of projects) take(s, await api.get(p.id));

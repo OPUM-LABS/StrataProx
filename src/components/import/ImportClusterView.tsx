@@ -1,5 +1,5 @@
-import { ArrowLeft, ArrowRight, Check, CircleHelp, FolderPlus, TriangleAlert } from 'lucide-react';
-import { useMemo } from 'react';
+import { ArrowDown, ArrowLeft, ArrowRight, Check, CircleHelp, TriangleAlert } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import {
   importCluster,
   IMPORT_AREAS,
@@ -14,6 +14,7 @@ import { ReadCluster } from '../service/ReadCluster.tsx';
 import { CollectorSteps } from '../wizard/CollectorSteps.tsx';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
+import { goToGuide } from '../../lib/scroll.ts';
 import type { ProjectData } from '../../model/schema.ts';
 import { setImportSession, useImportSession } from '../../store/importSession.ts';
 import { newProject } from '../../store/newProject.ts';
@@ -23,6 +24,11 @@ import { SEVERITY_STYLE } from '../health/severity.ts';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
+import { GuidePart } from '../ui/GuidePart.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
+import { StepGuide, type StepState } from '../ui/StepGuide.tsx';
+import { NameForm } from '../start/StartView.tsx';
+import { useProject } from '../../store/projectStore.ts';
 import { CollectorInput, type CollectorText } from '../wizard/CollectorInput.tsx';
 
 const ICON: Record<ImportLine['state'], { icon: typeof Check; className: string }> = {
@@ -32,13 +38,14 @@ const ICON: Record<ImportLine['state'], { icon: typeof Check; className: string 
 };
 
 /**
- * A running cluster as a new project (PLAN.md v1.29): the script, its file, and what comes of
- * it before anything is created. Afterwards each open point leads to its field in the wizard.
+ * A running cluster as a new project (PLAN.md v1.29), step by step: one way to read it, what
+ * comes of it, and only then its name and the project. Afterwards each open point leads to its field in the wizard.
  */
 export function ImportClusterView({
   onCreate,
   onProjectFile,
   onFiles,
+  onOpenOperation,
   onOpenWizard,
   onOpenGuests,
   onBack,
@@ -49,6 +56,7 @@ export function ImportClusterView({
   onProjectFile: (text: string) => void;
   /** Collector files, or what is neither, to show why. */
   onFiles: (files: CollectorText[]) => void;
+  onOpenOperation: () => void;
   onOpenWizard: () => void;
   onOpenGuests: () => void;
   onBack: () => void;
@@ -59,6 +67,7 @@ export function ImportClusterView({
   const session = useImportSession();
   const { activeId } = useLibraryIndex();
   const { files } = session;
+  const openName = useProject((s) => s.config.meta.name);
 
   const items = useMemo(
     () => files.flatMap((f) => readCollectorFile(f.text).map((i) => ({ ...i, source: f.source }))),
@@ -79,17 +88,55 @@ export function ImportClusterView({
     if (rest.length > 0) onFiles(rest);
   };
 
-  const create = () => {
+  const create = (name: string) => {
     if (!result?.ok) return;
-    if (!onCreate(result.project).ok) return;
+    const project = structuredClone(result.project);
+    project.config.meta.name = name;
+    if (!onCreate(project).ok) return;
     setImportSession({ files, projectId: projectLibrary().getIndex().activeId });
     window.scrollTo({ top: 0 });
   };
 
+  const read = result?.ok === true;
+  const at = !read ? 'read' : session.checked ? 'create' : 'check';
+  const stateOf = (id: 'read' | 'check' | 'create'): StepState => {
+    const order = ['read', 'check', 'create'];
+    const d = order.indexOf(id) - order.indexOf(at);
+    return d < 0 ? 'done' : d === 0 ? 'now' : 'later';
+  };
+  const goOn = () => {
+    setImportSession({ ...session, checked: true });
+    goToGuide('import-create');
+  };
+  const problems = (
+    <>
+      {failed.length > 0 && (
+        <Banner tone={result ? 'warning' : 'error'} title={c.notRead}>
+          <ul className="flex list-disc flex-col gap-1 pl-4">
+            {failed.map((f, i) => (
+              <li key={i} className="break-words">
+                <span className="font-mono">{f.host || f.source}</span>:{' '}
+                {f.parse.error === 'unreachable'
+                  ? errors.unreachable(f.parse.detail ?? '')
+                  : errors[f.parse.error]}
+              </li>
+            ))}
+          </ul>
+        </Banner>
+      )}
+      {result && !result.ok && (
+        <Banner tone="error" title={c.failed}>
+          {c.errors[result.error]}
+          {result.detail && <span className="block font-mono text-xs">{result.detail}</span>}
+        </Banner>
+      )}
+    </>
+  );
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-72">
           <h1 className="text-2xl font-semibold tracking-tight">{c.title}</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-400">{c.intro}</p>
         </div>
@@ -98,98 +145,134 @@ export function ImportClusterView({
         </Button>
       </header>
 
-      {created && result?.ok && (
-        <Banner tone="success" title={c.created(result.project.config.meta.name)}>
-          <p>{c.createdText}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button variant="primary" onClick={onOpenWizard}>
-              {c.toWizard}
-            </Button>
-            {result.project.guests.length > 0 && (
-              <Button onClick={onOpenGuests}>{c.toGuests}</Button>
-            )}
-            <Button onClick={() => setImportSession(null)}>{c.again}</Button>
-          </div>
-        </Banner>
-      )}
-
-      {!created && (
+      {created && result?.ok ? (
         <>
-          <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">{c.file}</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400">{c.fileText}</p>
-            <CollectorInput service={false} dropText={c.drop} onLoad={load} />
-          </section>
-          {hasService && (
-            <section className="flex flex-col gap-3">
-              <h2 className="text-lg font-semibold">{c.live}</h2>
-              <ReadCluster onLoad={load} />
-            </section>
-          )}
-          <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">{c.noFile}</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400">{c.noFileText}</p>
-            <CollectorSteps
-              command={`bash ${COLLECTOR_FILENAME} --cluster`}
-              onLoad={load}
-              input={false}
-            />
-          </section>
+          <Banner tone="success" title={c.created(openName)}>
+            <p>{c.createdText}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button variant="primary" onClick={onOpenOperation}>
+                {c.toOperation}
+              </Button>
+              <Button onClick={onOpenWizard}>{c.toWizard}</Button>
+              {result.project.guests.length > 0 && (
+                <Button onClick={onOpenGuests}>{c.toGuests}</Button>
+              )}
+              <Button variant="ghost" onClick={() => setImportSession(null)}>
+                {c.again}
+              </Button>
+            </div>
+          </Banner>
+          <h2 className="text-lg font-semibold">{c.todo}</h2>
+          <Preview lines={result.lines} created project={result.project} />
         </>
-      )}
-
-      <div aria-live="polite" className="flex flex-col gap-4 empty:hidden">
-        {!created && files.length > 0 && (
-          <p className="flex flex-wrap items-center gap-3 text-sm">
-            <span className="min-w-0 break-words">
-              {c.loaded(files.map((f) => f.source).join(', '))}
-            </span>
-            <Button variant="ghost" onClick={() => setImportSession(null)}>
-              {c.clear}
-            </Button>
-          </p>
-        )}
-        {failed.length > 0 && !created && (
-          <Banner tone={result ? 'warning' : 'error'} title={c.notRead}>
-            <ul className="flex list-disc flex-col gap-1 pl-4">
-              {failed.map((f, i) => (
-                <li key={i} className="break-words">
-                  <span className="font-mono">{f.host || f.source}</span>:{' '}
-                  {f.parse.error === 'unreachable'
-                    ? errors.unreachable(f.parse.detail ?? '')
-                    : errors[f.parse.error]}
-                </li>
-              ))}
-            </ul>
-          </Banner>
-        )}
-        {result && !result.ok && (
-          <Banner tone="error" title={c.failed}>
-            {c.errors[result.error]}
-            {result.detail && <span className="block font-mono text-xs">{result.detail}</span>}
-          </Banner>
-        )}
-        {result?.ok && (
-          <Preview lines={result.lines} created={created}>
-            {!created && (
-              <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  variant="primary"
-                  icon={<FolderPlus className="h-4 w-4" />}
-                  onClick={create}
-                >
-                  {c.create(result.project.config.meta.name)}
-                </Button>
-                <p className="min-w-0 flex-1 text-sm text-slate-600 dark:text-slate-400">
-                  {c.createHint}
-                </p>
+      ) : (
+        <>
+          <StepGuide
+            title={c.guide.title}
+            steps={(['read', 'check', 'create'] as const).map((id) => ({
+              id,
+              label: c.guide.steps[id],
+              state: stateOf(id),
+            }))}
+            now={c.guide.now[at]}
+            go={() => goToGuide(`import-${at}`)}
+          />
+          <div aria-live="polite" className="flex flex-col gap-4 empty:hidden">
+            {!read && problems}
+          </div>
+          <GuidePart
+            id="import-read"
+            label="1"
+            title={c.guide.steps.read}
+            state={stateOf('read')}
+            note={files.length > 0 ? c.loaded(files.map((f) => f.source).join(', ')) : undefined}
+          >
+            {files.length > 0 && (
+              <div>
+                <Button onClick={() => setImportSession(null)}>{c.clear}</Button>
               </div>
             )}
-            <Gaps project={result.project} created={created} />
-          </Preview>
-        )}
-      </div>
+            <ReadWays onLoad={load} />
+          </GuidePart>
+          <GuidePart
+            id="import-check"
+            label="2"
+            title={c.guide.steps.check}
+            state={stateOf('check')}
+            {...(read ? {} : { locked: c.guide.locked.check })}
+          >
+            {result?.ok && (
+              <>
+                {problems}
+                <p className="text-sm text-slate-600 dark:text-slate-400">{c.checkText}</p>
+                <Preview lines={result.lines} created={false} project={result.project} />
+                <div>
+                  <Button
+                    variant="primary"
+                    icon={<ArrowDown className="h-4 w-4" aria-hidden />}
+                    onClick={goOn}
+                  >
+                    {c.goOn}
+                  </Button>
+                </div>
+              </>
+            )}
+          </GuidePart>
+          <GuidePart
+            id="import-create"
+            label="3"
+            title={c.guide.steps.create}
+            state={stateOf('create')}
+            {...(at === 'create' ? {} : { locked: c.guide.locked.create })}
+          >
+            {result?.ok && at === 'create' && (
+              <>
+                <NameForm
+                  suggested={projectLibrary().freeName(result.project.config.meta.name)}
+                  label={c.create}
+                  onDone={create}
+                />
+                <p className="text-sm text-slate-600 dark:text-slate-400">{c.createHint}</p>
+              </>
+            )}
+          </GuidePart>
+        </>
+      )}
     </div>
+  );
+}
+
+type Way = 'live' | 'script' | 'file';
+
+/** One way to the data at a time; with the self-hosted service, StrataProx reads it itself. */
+function ReadWays({ onLoad }: { onLoad: (items: CollectorText[]) => void }) {
+  const c = useT().projects.importCluster;
+  const [way, setWay] = useState<Way>(hasService ? 'live' : 'script');
+  const ways: Way[] = hasService ? ['live', 'script', 'file'] : ['script', 'file'];
+  return (
+    <>
+      <Segmented
+        label={c.way}
+        variant="cards"
+        columns={hasService ? 3 : 2}
+        value={way}
+        options={ways.map((w) => ({
+          value: w,
+          label: c.ways[w].title,
+          description: c.ways[w].text,
+        }))}
+        onChange={setWay}
+      />
+      {way === 'live' && <ReadCluster onLoad={onLoad} />}
+      {way === 'script' && (
+        <CollectorSteps
+          command={`bash ${COLLECTOR_FILENAME} --cluster`}
+          onLoad={onLoad}
+          service={false}
+        />
+      )}
+      {way === 'file' && <CollectorInput service={false} dropText={c.drop} onLoad={onLoad} />}
+    </>
   );
 }
 
@@ -241,11 +324,11 @@ function Gaps({ project, created }: { project: ProjectData; created: boolean }) 
 function Preview({
   lines,
   created,
-  children,
+  project,
 }: {
   lines: ImportLine[];
   created: boolean;
-  children?: React.ReactNode;
+  project: ProjectData;
 }) {
   const c = useT().projects.importCluster;
   const count = (state: ImportLine['state']) => lines.filter((l) => l.state === state).length;
@@ -253,14 +336,11 @@ function Preview({
   const found = lines.filter((l) => l.state === 'found');
   return (
     <>
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">{created ? c.todo : c.step3}</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          {c.counts(count('found'), count('unclear'), count('missing'))}
-        </p>
-        {children}
-      </section>
+      <p className="text-sm font-medium">
+        {c.counts(count('found'), count('unclear'), count('missing'))}
+      </p>
       <Group title={c.check} hint={c.checkHint} lines={open} created={created} />
+      <Gaps project={project} created={created} />
       <Group title={c.found} hint={c.foundHint} lines={found} created={created} />
     </>
   );

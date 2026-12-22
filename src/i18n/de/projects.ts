@@ -4,31 +4,109 @@ import type { Translation } from '../types.ts';
 export const projects: Translation<typeof en> = {
   menu: 'Projekte',
   menuTitle: 'Projekte öffnen, anlegen oder vergleichen',
-  list: 'Gespeicherte Projekte',
+  list: 'Letzte Projekte',
+  all: (n) => `Alle Projekte (${n})`,
+  start: {
+    title: 'Neues Projekt',
+    text: 'Deine anderen Projekte bleiben, wie sie sind.',
+    welcome: 'Willkommen bei StrataProx',
+    welcomeText:
+      'Es plant Proxmox-VE-Cluster, richtet sie mit dir ein und kümmert sich um sie. Alles gehört zu einem Projekt; sag, was du hast, dann beginnt das erste am richtigen Ort.',
+    question: 'Was hast du?',
+    back: 'Alle Projekte',
+    ways: {
+      new: {
+        title: 'Neue Server',
+        text: 'Noch nicht gekauft oder nicht installiert. Du planst alles, vom Netzwerk bis zum Backup.',
+      },
+      existing: {
+        title: 'Server ohne Cluster',
+        text: 'Die Hardware ist da und wird frisch installiert. StrataProx liest sie zuerst aus.',
+      },
+      running: {
+        title: 'Einen laufenden Cluster',
+        text: 'StrataProx liest ihn und zeigt, wie er gebaut ist und was fehlt. Es ändert nichts.',
+      },
+      sample: {
+        title: 'Noch nichts, nur schauen',
+        text: 'Ein fertiges Beispiel öffnen und alles damit ausprobieren.',
+      },
+      file: {
+        title: 'Eine Projektdatei',
+        text: 'Aus StrataProx exportiert oder vom Collector-Skript geschrieben.',
+      },
+    },
+    next: {
+      new: {
+        title: 'Gib ihm einen Namen',
+        text: 'Danach beantwortest du die erste Frage der Planung. Alles hat eine sichere Vorgabe.',
+        go: 'Planung beginnen',
+      },
+      existing: {
+        title: 'Gib ihm einen Namen',
+        text: 'Danach liest du die Server aus, und die Planung geht von dem aus, was drin ist.',
+        go: 'Weiter zu den Servern',
+      },
+      sample: {
+        title: 'Beispiel wählen',
+        text: 'Es öffnet sich als eigenes Projekt. Ändere oder lösche es, wie du willst.',
+      },
+      file: { title: 'Datei laden', text: 'StrataProx erkennt selbst, um welche Art es geht.' },
+    },
+    name: 'Name des Projekts',
+    nameHint: 'Du kannst ihn jederzeit ändern.',
+    drop: 'Datei hier ablegen',
+  },
+  page: {
+    title: 'Projekte',
+    compare: 'Vergleichen',
+    choose: 'Wähle zwei Projekte zum Vergleichen.',
+    chooseOther: 'Wähle jetzt das andere.',
+    pick: 'Wählen',
+    chosen: 'Gewählt',
+    find: 'Projekt suchen',
+    notFound: (name) => `Kein Projekt hat „${name}“ im Namen.`,
+    states: { planned: 'Geplant', building: 'Wird eingerichtet', running: 'In Betrieb' },
+    change: (name) => `Änderung: ${name}`,
+    goOn: 'Weiter',
+    save: 'Speichern',
+    cancel: 'Abbrechen',
+    rename: (name) => `${name} umbenennen`,
+    duplicate: (name) => `${name} als Variante duplizieren`,
+    export: (name) => `${name} als Datei exportieren`,
+    reset: (name) => `${name} auf die Vorgaben zurücksetzen`,
+    score: (score) => `Gesundheit ${score} von 100`,
+    steps: (done, total) => `${done} von ${total} Schritten erledigt`,
+    problems: (n) => (n === 1 ? '1 Sache stimmt nicht' : `${n} Sachen stimmen nicht`),
+    due: (n) => (n === 1 ? '1 Aufgabe ist fällig' : `${n} Aufgaben sind fällig`),
+    well: 'Alles in Ordnung',
+    notDue: 'Keine Aufgabe ist fällig',
+    readAt: (at, old) =>
+      old ? `Zuletzt gelesen ${at}: zu alt, um zu sagen, wie es steht` : `Zuletzt gelesen ${at}`,
+    neverRead: 'Die Server wurden noch nicht gelesen',
+  },
   open: 'Öffnen',
   current: 'jetzt offen',
   changed: (date) => `geändert ${date}`,
   create: 'Neues Projekt',
   duplicate: 'Als Variante duplizieren',
   duplicateName: (name) => `${name} – Variante`,
-  compare: 'Varianten vergleichen…',
+  compare: 'Projekte vergleichen…',
   compareNeedsTwo: 'Braucht zwei Projekte: dieses zuerst als Variante duplizieren.',
   remove: (name) => `${name} löschen`,
   removeConfirm: (name) =>
     `Das Projekt „${name}“ löschen? Es ist dann aus diesem Browser entfernt; vorher exportieren, falls es noch gebraucht wird.`,
   versions: {
-    menu: 'Versionen und gelöschte Projekte …',
+    compare: 'Mit jetzt vergleichen',
     title: (name) => `Versionen von „${name}“`,
     close: 'Schliessen',
     intro:
       'StrataProx behält die letzten 20 Versionen jedes Projekts. Wiederherstellen macht eine davon zur aktuellen Version; die ersetzte bleibt in dieser Liste, so lässt sich das Wiederherstellen rückgängig machen.',
     loading: 'Wird geladen …',
     none: 'Noch keine älteren Versionen: Sie entstehen mit den nächsten Änderungen.',
-    onlyHere:
-      'Dieses Projekt ist nur in diesem Browser. Übernimm es in StrataProx, damit seine Versionen erhalten bleiben.',
     named: (name) => `damals „${name}“ benannt`,
     byRead: 'Server vom nächtlichen Auslesen aktualisiert',
-    openCopy: 'Als Kopie öffnen',
+    openCopy: 'Als Kopie hinzufügen',
     restore: 'Wiederherstellen',
     restoreConfirm: (at) =>
       `Die Version vom ${at} zur aktuellen machen? Die aktuelle Version bleibt in der Liste.`,
@@ -36,19 +114,18 @@ export const projects: Translation<typeof en> = {
     changedMeanwhile:
       'Das Projekt wurde inzwischen in einem anderen Browser geändert. Es zeigt jetzt diesen Stand; nichts wurde wiederhergestellt.',
     copyName: (name, at) => `${name} (${at})`,
-    copied: (name) => `„${name}“ wurde zu deinen Projekten hinzugefügt und geöffnet.`,
+    copied: (name) => `„${name}“ wurde zu deinen Projekten hinzugefügt.`,
     deletedTitle: 'Gelöschte Projekte',
     noneDeleted: 'Keine. StrataProx behält die letzten 50 gelöschten Projekte.',
     deletedAt: (at) => `gelöscht ${at}`,
     bringBack: 'Zurückholen',
-    broughtBack: (name) => `„${name}“ ist zurück und geöffnet.`,
     unreachable: 'StrataProx ist nicht erreichbar. Versuche es gleich noch einmal.',
   },
   sync: {
     stored:
       'In StrataProx gespeichert: Jeder Browser, der sich anmeldet, sieht dieselben Projekte. Die letzten 20 Stände jedes Projekts bleiben erhalten.',
     removeConfirm: (name) =>
-      `Das Projekt „${name}“ löschen? Es ist dann für jeden Browser weg; StrataProx behält eine Kopie in seinem Datenordner.`,
+      `Das Projekt „${name}“ löschen? Es ist dann für jeden Browser weg; StrataProx behält eine Kopie: Du findest sie unter „Gelöschte Projekte“.`,
     variant: (name) => `${name} (aus diesem Browser)`,
     offline:
       'StrataProx ist nicht erreichbar. Deine Änderungen bleiben in diesem Browser und werden gesendet, sobald er wieder da ist.',
@@ -63,6 +140,8 @@ export const projects: Translation<typeof en> = {
     localText:
       'Dieser Browser hatte sie, bevor er StrataProx kannte. Übernimm sie in StrataProx, damit andere Browser sie auch sehen; oder lösche, was du nicht mehr brauchst.',
     onlyHere: 'nur in diesem Browser',
+    show: 'Auf der Seite Projekte zeigen',
+    moveInAll: (n) => `Alle ${n} übernehmen`,
     moveIn: 'Übernehmen',
     discard: 'Löschen',
     discardConfirm: (name) =>
@@ -74,13 +153,9 @@ export const projects: Translation<typeof en> = {
     open: 'Bereitstellung offen',
     removeWarning:
       'Seine Bereitstellung ist noch offen. Seine Server behalten den Bereitstellungsschlüssel, bis du sie beendest: Öffne das Projekt und beende sie zuerst, oder beende sie später unter Projekte → „Bereitstellungen ohne Projekt“.',
-    menu: (n) =>
-      n === 1 ? 'Eine Bereitstellung ohne Projekt' : `${n} Bereitstellungen ohne Projekt`,
     title: 'Bereitstellungen ohne Projekt',
-    close: 'Schliessen',
     intro:
       'Ihr Projekt wurde gelöscht, oder sie wurden gestartet, bevor StrataProx die Projekte behielt. In keinem Projekt erscheint etwas davon; beende sie hier. Beim Beenden wird der Bereitstellungsschlüssel von ihren Servern entfernt, dafür braucht es die Passphrase; ohne sie bleibt der Schlüssel dort.',
-    none: 'Es gibt keine.',
     started: (name, at) => `„${name}“, gestartet ${at}`,
     servers: (hosts) => `Server: ${hosts}.`,
     running: (n) =>
@@ -104,23 +179,57 @@ export const projects: Translation<typeof en> = {
   failedBody: (reason) => `Es wurde nichts geändert. Grund: ${reason}`,
   imported: (name) => `„${name}“ wurde zu den Projekten hinzugefügt und geöffnet.`,
   importCluster: {
-    welcome: 'Meinen laufenden Cluster importieren',
-    title: 'Importieren',
+    title: 'Cluster importieren',
     intro:
-      'Öffnet ein gespeichertes Projekt oder macht aus einem laufenden Proxmox-VE-Cluster oder einem einzelnen Server ein neues Projekt: Server, Netze, Storage, Backup und alle Gäste. Du siehst, was erkannt wurde, bevor etwas angelegt wird, und dein offenes Projekt bleibt, wie es ist.',
-    file: 'Eine Datei laden',
+      'Macht aus einem laufenden Proxmox-VE-Cluster oder einem einzelnen Server ein neues Projekt: Server, Netzwerke, Speicher, Backup und alle Gäste. Auf den Servern ändert sich nichts, und deine anderen Projekte bleiben, wie sie sind.',
+    guide: {
+      title: 'In drei Schritten',
+      steps: {
+        read: 'Cluster auslesen',
+        check: 'Prüfen, was erkannt wurde',
+        create: 'Projekt anlegen',
+      },
+      now: {
+        read: {
+          title: 'Jetzt: den Cluster auslesen',
+          text: 'Wähle unten einen der Wege. Ein Server genügt, er kennt die anderen.',
+        },
+        check: {
+          title: 'Jetzt: prüfen, was erkannt wurde',
+          text: 'Sieh dir an, was unklar ist und wo Lücken sein können. Du kannst später alles ändern.',
+        },
+        create: {
+          title: 'Jetzt: das Projekt benennen und anlegen',
+          text: 'Danach öffnet es sich, mit einer Liste, was noch anzusehen ist.',
+        },
+      },
+      locked: {
+        check: 'Öffnet sich, sobald der Cluster ausgelesen ist.',
+        create: 'Öffnet sich nach dem Prüfen.',
+      },
+    },
+    way: 'Wie soll er ausgelesen werden?',
+    ways: {
+      live: {
+        title: 'StrataProx liest ihn aus',
+        text: 'Der einfachste Weg: die Adresse eines Servers und sein root-Passwort, einmal verwendet.',
+      },
+      script: {
+        title: 'Mit einem Skript',
+        text: 'Du führst den Collector auf einem Server aus und lädst seine Datei hier.',
+      },
+      file: { title: 'Ich habe die Datei', text: 'Vom Collector-Skript geschrieben.' },
+    },
+    checkText: 'Das wird das Projekt enthalten. Es ist nur hier, bis du es anlegst.',
+    goOn: 'Stimmt so, weiter',
+    toOperation: 'Zur Seite Betrieb',
     drop: 'Die Datei hier ablegen: eine Projektdatei oder eine oder mehrere Dateien des Collector-Skripts',
-    fileText:
-      'Eine Projektdatei öffnet sich als neues Projekt. Eine Datei des Collector-Skripts wird zu einem Projekt ihres Clusters, nachdem du gesehen hast, was sie enthält. Die App erkennt selbst, welche es ist.',
-    live: 'Einen laufenden Cluster von hier lesen',
     liveText:
       'StrataProx meldet sich einmal mit dem root-Passwort eines Servers an. Der Collector liest die anderen Server über das eigene SSH des Clusters. Auf den Servern bleibt nichts zurück, und das Passwort dient nur dieser einen Verbindung und wird nirgends gespeichert.',
     address: 'Adresse eines Servers des Clusters',
     showFingerprint: 'Seinen Fingerabdruck zeigen',
     readCluster: 'Cluster lesen',
     readFailed: 'Der Collector lief nicht durch:',
-    noFile: 'Noch keine Datei? Den Cluster mit dem Collector-Skript lesen',
-    noFileText: 'Führe es auf einem Server des Clusters aus. Es liest die anderen über SSH.',
     notOurs: (name) =>
       `${name} ist keine Datei von StrataProx: weder ein Projekt noch eine Datei des Collector-Skripts.`,
     dropHint: 'Zum Importieren ablegen: eine Projektdatei oder eine Datei des Collector-Skripts',
@@ -140,11 +249,10 @@ export const projects: Translation<typeof en> = {
       tooMany: 'Der Cluster hat mehr Server, als ein Projekt aufnehmen kann.',
       invalid: 'Ein Wert in der Datei passt nicht ins Projekt. Bitte melde diese Zeile:',
     },
-    step3: 'Prüfen und Projekt anlegen',
     todo: 'Was übernommen wurde',
     counts: (found, unclear, missing) =>
       `${found} erkannt · ${unclear} unklar · ${missing} nicht bekannt`,
-    create: (name) => `Projekt „${name}“ anlegen`,
+    create: 'Projekt anlegen',
     createHint: 'Du kannst danach alles ändern. Auf deinen Servern wird nichts geändert.',
     check: 'Bitte prüfen',
     checkHint:
@@ -205,15 +313,59 @@ export const projects: Translation<typeof en> = {
     invalid: 'Der Link enthält ein Projekt, das diese Version nicht lesen kann:',
   },
   compareView: {
-    title: 'Varianten vergleichen',
-    intro: 'Kennzahlen zweier Projekte nebeneinander. Abweichende Zeilen sind markiert.',
-    left: 'Variante A',
-    right: 'Variante B',
-    onlyDifferences: 'Nur Unterschiede zeigen',
+    title: 'Vergleichen',
+    intro:
+      'Zwei Projekte oder eine ältere Version davon: was sich unterscheidet und was es heisst.',
+    side: (letter) => `Projekt ${letter}`,
+    version: 'Version',
+    now: 'Wie es jetzt ist',
+    swap: 'A und B tauschen',
+    open: (letter) => `${letter} öffnen`,
+    same: 'Die beiden sind gleich.',
+    meaning: 'Was es heisst',
+    nothingBig: 'Die Unterschiede stecken unten in den Einzelheiten.',
+    speaksFor: (letter) => `Für ${letter} spricht`,
+    noneFor: 'Nichts, das heraussticht.',
+    different: 'Einfach anders',
+    guests: 'VMs und Container im Projekt',
+    added: (names) => `Nur in B: ${names}`,
+    removed: (names) => `Nur in A: ${names}`,
+    problems: 'Probleme, die nur eines hat',
+    onlyIn: (letter) => `Nur in ${letter}`,
+    noProblems: 'Keine.',
+    numbers: 'Nebeneinander',
+    showAll: 'Auch zeigen, was gleich ist',
+    sameNumbers: 'All das ist gleich.',
     property: 'Eigenschaft',
     differs: 'abweichend',
-    openThis: (name) => `${name} öffnen`,
-    back: 'Zurück zum Plan',
+    back: 'Alle Projekte',
+    words: {
+      quorum: (more, less) =>
+        `Behält seine Mehrheit, wenn ${more === 1 ? 'ein Server ausfällt' : `${more} Server gleichzeitig ausfallen`}; das andere ${less === 0 ? 'verliert sie mit dem ersten' : `nur bei ${less}`}.`,
+      survives: {
+        server:
+          'Alles läuft weiter, wenn ein Server ausfällt; im anderen stehen einige Dienste still.',
+        switch:
+          'Alles läuft weiter, wenn ein Switch ausfällt; im anderen stehen einige Dienste still.',
+        disk: 'Alles läuft weiter, wenn eine Disk ausfällt; im anderen stehen einige Dienste still.',
+        site: 'Alles läuft weiter, wenn ein ganzer Raum ausfällt; im anderen stehen einige Dienste still.',
+      },
+      keepsAll:
+        'Nichts geht verloren, wenn ein Server ausfällt; im anderen verlieren die Gäste, was sich seit der letzten Replikation geändert hat.',
+      ha: 'Seine Gäste starten nach einem Ausfall von selbst auf einem anderen Server neu (HA).',
+      backup: 'Hat Backups; das andere hat keine.',
+      offsite: 'Hat eine Kopie der Backups an einem anderen Ort.',
+      space: (more, less) => `Mehr Platz für Daten: ${more} statt ${less}.`,
+      ram: (more, less) => `Mehr RAM für Gäste: ${more} statt ${less}.`,
+      vcpus: (more, less) => `Mehr vCPUs für Gäste: ${more} statt ${less}.`,
+      pve: (more, less) => `Neueres Proxmox VE: Version ${more} statt ${less}.`,
+      cheaper: (less, more) => `Günstigere Proxmox-Abos: ${less} im Jahr statt ${more}.`,
+      cost: (a, b) => `Proxmox-Abos im Jahr: ${a} in A, ${b} in B.`,
+      servers: (a, b) => `Server: ${a} in A, ${b} in B.`,
+      storage: (a, b) => `Speicher: ${a} in A, ${b} in B.`,
+      backupWith: (a, b) => `Backup mit: ${a} in A, ${b} in B.`,
+      guests: (a, b) => `VMs und Container im Projekt: ${a} in A, ${b} in B.`,
+    },
     unreadable: 'Dieses Projekt konnte nicht gelesen werden.',
     health: 'Zustand',
     score: 'Zustandswert',

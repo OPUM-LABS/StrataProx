@@ -1,0 +1,173 @@
+import { Columns2, FolderInput, Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useT } from '../../i18n/index.ts';
+import { hasService } from '../../lib/service.ts';
+import type { Route } from '../../lib/routes.ts';
+import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { serviceProjects, useProjectSync } from '../../store/serviceProjects.ts';
+import { Banner } from '../ui/Banner.tsx';
+import { Button } from '../ui/Button.tsx';
+import { inputClass } from '../ui/Field.tsx';
+import { DeletedProjects } from './DeletedProjects.tsx';
+import { OrphanDeployments } from './OrphanDeployments.tsx';
+import { ProjectTile } from './ProjectTile.tsx';
+import { useDeployments } from './useDeployments.ts';
+
+/** From so many projects on, a field finds one by its name. */
+const MANY = 7;
+
+/** All projects, each with what it is and how it is, and everything that can be done with them. */
+export function ProjectsView({
+  onOpen,
+  onCreate,
+  onImport,
+  onCompare,
+  onResult,
+}: {
+  onOpen: (route: Route) => void;
+  onCreate: () => void;
+  onImport: () => void;
+  onCompare: (a: string, b: string) => void;
+  onResult: (result: LibraryResult) => void;
+}) {
+  const p = useT().projects;
+  const t = p.page;
+  const bar = useT().app.topBar;
+  const index = useLibraryIndex();
+  const liveName = useProject((s) => s.config.meta.name);
+  const liveUpdated = useProject((s) => s.config.meta.updatedAt);
+  const { local } = useProjectSync();
+  const [deploying, lookAgain] = useDeployments();
+  const [find, setFind] = useState('');
+  /** Projects chosen to compare; null = not choosing. */
+  const [chosen, setChosen] = useState<string[] | null>(null);
+  const choose = (id: string) => {
+    const next = chosen!.includes(id) ? chosen!.filter((c) => c !== id) : [...chosen!, id];
+    if (next.length === 2) onCompare(next[0]!, next[1]!);
+    else setChosen(next);
+  };
+  const projects = useMemo(
+    () =>
+      index.projects
+        .map((e) =>
+          e.id === index.activeId ? { ...e, name: liveName, updatedAt: liveUpdated } : e,
+        )
+        // The open one first, then the latest change.
+        .sort(
+          (a, b) =>
+            Number(b.id === index.activeId) - Number(a.id === index.activeId) ||
+            b.updatedAt.localeCompare(a.updatedAt),
+        ),
+    [index, liveName, liveUpdated],
+  );
+  const many = projects.length >= MANY;
+  const shown = many
+    ? projects.filter((e) => e.name.toLowerCase().includes(find.trim().toLowerCase()))
+    : projects;
+  const here = projects.filter((e) => local.includes(e.id));
+  const orphans = deploying.filter((d) => !projects.some((e) => e.id === d.projectId));
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1 basis-80">
+          <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            {hasService ? p.sync.stored : p.stored}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="primary"
+            icon={<Plus className="h-4 w-4" aria-hidden />}
+            onClick={onCreate}
+          >
+            {p.create}
+          </Button>
+          <Button icon={<FolderInput className="h-4 w-4" aria-hidden />} onClick={onImport}>
+            {bar.importTitle}
+          </Button>
+          <Button
+            icon={<Columns2 className="h-4 w-4" aria-hidden />}
+            disabled={projects.length < 2}
+            title={projects.length < 2 ? p.compareNeedsTwo : undefined}
+            aria-pressed={chosen !== null}
+            onClick={() => {
+              // With two there is nothing to choose.
+              if (projects.length === 2) onCompare(projects[0]!.id, projects[1]!.id);
+              else setChosen(chosen ? null : []);
+            }}
+          >
+            {t.compare}
+          </Button>
+        </div>
+      </header>
+
+      {here.length > 0 && (
+        <Banner tone="info" title={p.sync.localTitle(here.length)}>
+          <p>{p.sync.localText}</p>
+          <Button
+            className="mt-2"
+            onClick={() => here.forEach((e) => serviceProjects()?.moveIn(e.id))}
+          >
+            {here.length === 1 ? p.sync.moveIn : p.sync.moveInAll(here.length)}
+          </Button>
+        </Banner>
+      )}
+
+      {chosen && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3 text-sm"
+        >
+          <p className="font-medium">{chosen.length === 0 ? t.choose : t.chooseOther}</p>
+          <Button onClick={() => setChosen(null)}>{t.cancel}</Button>
+        </div>
+      )}
+
+      {many && (
+        <input
+          type="search"
+          value={find}
+          aria-label={t.find}
+          placeholder={t.find}
+          onChange={(e) => setFind(e.target.value)}
+          className={`${inputClass} max-w-sm`}
+        />
+      )}
+      <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {shown.map((e) => (
+          <ProjectTile
+            key={e.id}
+            entry={e}
+            active={e.id === index.activeId}
+            local={local.includes(e.id)}
+            deploying={deploying.some((d) => d.projectId === e.id)}
+            {...(chosen
+              ? { choice: { chosen: chosen.includes(e.id), onChoose: () => choose(e.id) } }
+              : {})}
+            onOpen={onOpen}
+            onResult={(r) => {
+              onResult(r);
+              lookAgain();
+            }}
+          />
+        ))}
+      </ul>
+      {shown.length === 0 && <p className="text-sm">{t.notFound(find.trim())}</p>}
+
+      <OrphanDeployments orphans={orphans} onChanged={lookAgain} />
+      {hasService && (
+        <DeletedProjects
+          // Looks again once a project came or went.
+          key={projectLibrary()
+            .getIndex()
+            .projects.map((e) => e.id)
+            .sort()
+            .join()}
+        />
+      )}
+    </div>
+  );
+}

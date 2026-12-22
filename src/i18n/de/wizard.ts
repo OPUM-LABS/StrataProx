@@ -99,7 +99,7 @@ export const wizard: Translation<typeof en> = {
     newDescription: 'Zum Planen oder Offerieren von Hardware, die es noch nicht gibt.',
     existingLabel: 'Meine Server sind schon da',
     existingDescription:
-      'Zuerst jeden Server einlesen; die Planung geht von dem aus, was installiert ist. Für Neuinstallationen; einen laufenden Cluster importierst du im Menü Projekte.',
+      'Zuerst jeden Server einlesen; die Planung geht von dem aus, was installiert ist. Für Neuinstallationen; ein laufender Cluster beginnt unter Projekte → Neues Projekt.',
   },
   inventory: {
     stepTitle: 'Deine Server einlesen',

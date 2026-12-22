@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import { createProjectLibrary, LIBRARY_KEY, projectKey } from '../src/store/projectLibrary.ts';
-import { createProjectStore, STORAGE_KEY } from '../src/store/projectStore.ts';
+import { isEmptyProject, namedProject, newProject } from '../src/store/newProject.ts';
+import { createProjectStore, pickProjectData, STORAGE_KEY } from '../src/store/projectStore.ts';
 
 const NOW = new Date('2026-12-18T12:00:00Z');
 
@@ -133,6 +134,58 @@ describe('project library', () => {
     expect(store.getState().config.meta.name).toBe('Old');
     expect(lib.list().map((p) => p.id)).toEqual(['p1']);
     expect(storage.data[projectKey('p2')]).toBeUndefined();
+  });
+
+  it('gives every new project a name of its own', () => {
+    const { lib } = setup();
+    lib.create();
+    lib.create();
+    const [first, ...others] = lib.list().map((p) => p.name);
+    expect(others).toEqual([`${first} 2`, `${first} 3`]);
+  });
+
+  it('copies a project that is not open, without opening the copy', () => {
+    const { lib, store } = setup();
+    store.getState().updateCluster({ nodeCount: 5 });
+    lib.create();
+    expect(lib.copy('p1', 'Variant').ok).toBe(true);
+    expect(lib.getIndex().activeId).toBe('p2');
+    expect(lib.read('p3')!.config).toMatchObject({
+      meta: { name: 'Variant' },
+      cluster: { nodeCount: 5 },
+    });
+    expect(lib.copy('gone', 'x').ok).toBe(false);
+  });
+
+  it('lets the last project go on the Projects page: an empty one takes its place', () => {
+    const { lib, store } = setup();
+    store.getState().updateMeta({ name: 'Mine' });
+    expect(lib.drop('p1').ok).toBe(true);
+    expect(lib.list().map((p) => [p.id, p.name])).toEqual([['p2', 'New Proxmox VE project']]);
+  });
+
+  it('puts the first real project in the place of the empty one, and never replaces another', () => {
+    const { lib, store } = setup();
+    expect(lib.freeName('New Proxmox VE project')).toBe('New Proxmox VE project');
+    const sample = () => SAMPLES[0]!.build(NOW);
+    expect(lib.begin(sample()).ok).toBe(true);
+    expect(lib.list().map((p) => p.id)).toEqual(['p1']);
+    // A sample nobody has changed yet was chosen all the same.
+    expect(lib.begin(namedProject('Mine', 'existing', NOW)).ok).toBe(true);
+    expect(store.getState().config.meta).toMatchObject({ name: 'Mine', mode: 'existing' });
+    expect(lib.freeName(sample().config.meta.name)).toBe(`${sample().config.meta.name} 2`);
+    // Named on the start page: it stays too, though it is still at its defaults.
+    expect(lib.begin(sample()).ok).toBe(true);
+    expect(lib.list()).toHaveLength(3);
+  });
+
+  it('calls only a project empty that nobody put anything into', () => {
+    const { store } = setup();
+    expect(isEmptyProject(pickProjectData(store.getState()))).toBe(true);
+    expect(isEmptyProject(newProject(NOW))).toBe(true);
+    expect(isEmptyProject(SAMPLES[0]!.build(NOW))).toBe(false);
+    store.getState().updateCluster({ nodeCount: 4 });
+    expect(isEmptyProject(pickProjectData(store.getState()))).toBe(false);
   });
 
   it('rebuilds a broken index from the saved projects', () => {

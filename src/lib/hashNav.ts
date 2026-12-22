@@ -8,6 +8,12 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener('hashchange', onChange);
 }
 
+/** Shows another page in the place of this one: “Back” does not come here again. */
+export function replaceRoute(route: Route): void {
+  window.history.replaceState(null, '', toHash(route));
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+}
+
 const getHash = () => window.location.hash;
 
 export function useRoute(): [Route, (route: Route) => void] {
@@ -22,9 +28,7 @@ export function useRoute(): [Route, (route: Route) => void] {
   // An old link shows its new address.
   useEffect(() => {
     if (!hash.startsWith('#/wizard')) return;
-    const next = toHash(parseHash(hash));
-    window.history.replaceState(null, '', next);
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    replaceRoute(parseHash(hash));
   }, [hash]);
   return [parseHash(hash), navigate];
 }

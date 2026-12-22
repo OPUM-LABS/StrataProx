@@ -1,26 +1,30 @@
 import { useT } from '../../i18n/index.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { projectLibrary, useLibraryIndex } from '../../store/projectLibrary.ts';
 import { serviceProjects, useProjectSync } from '../../store/serviceProjects.ts';
 import { Banner } from '../ui/Banner.tsx';
-import { Button } from '../ui/Button.tsx';
 
 /**
  * How keeping the projects with the service goes (PLAN.md v2.0, decision (a)): unreachable,
  * changed in another browser meanwhile, and projects this browser had before it knew the
- * service, to move in or delete.
+ * service: a line that leads to the Projects page.
  */
-export function ProjectSyncBanner() {
+export function ProjectSyncBanner({
+  quiet = false,
+}: {
+  /** The Projects page says itself which projects are only in this browser. */
+  quiet?: boolean;
+}) {
   const t = useT().projects.sync;
   const { status, local, notices } = useProjectSync();
   useLibraryIndex();
   const sync = serviceProjects();
   if (!sync) return null;
-  const names = new Map(
+  const here = local.filter((id) =>
     projectLibrary()
-      .list()
-      .map((p) => [p.id, p.name]),
+      .getIndex()
+      .projects.some((p) => p.id === id),
   );
-  const here = local.filter((id) => names.has(id));
   return (
     <>
       {status === 'offline' && <Banner tone="warning" title={t.offline} />}
@@ -31,26 +35,16 @@ export function ProjectSyncBanner() {
           ))}
         </Banner>
       )}
-      {here.length > 0 && (
-        <Banner tone="info" title={t.localTitle(here.length)}>
-          <p>{t.localText}</p>
-          <ul className="mt-2 flex flex-col gap-1">
-            {here.map((id) => (
-              <li key={id} className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 truncate font-medium">{names.get(id)}</span>
-                <Button onClick={() => sync.moveIn(id)}>{t.moveIn}</Button>
-                <Button
-                  variant="danger"
-                  onClick={() => {
-                    if (window.confirm(t.discardConfirm(names.get(id)!))) sync.discard(id);
-                  }}
-                >
-                  {t.discard}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </Banner>
+      {here.length > 0 && !quiet && (
+        <p className="flex flex-wrap items-center gap-x-3 text-sm text-slate-600 dark:text-slate-400">
+          {t.localTitle(here.length)}
+          <a
+            href={toHash({ view: 'projects' })}
+            className="font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
+          >
+            {t.show}
+          </a>
+        </p>
       )}
     </>
   );

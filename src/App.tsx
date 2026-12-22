@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { HealthSidebar } from './components/layout/HealthSidebar.tsx';
-import { SamplesDialog } from './components/layout/SamplesDialog.tsx';
 import { StepRail } from './components/layout/StepRail.tsx';
 import { AppFooter } from './components/layout/AppFooter.tsx';
 import { ChangeRail } from './components/layout/ChangeRail.tsx';
@@ -12,6 +11,8 @@ import { openProjectFile, type ImportOutcome } from './store/openProjectFile.ts'
 import { setImportSession, importSession } from './store/importSession.ts';
 import { ChangeView } from './components/change/ChangeView.tsx';
 import { ImportClusterView } from './components/import/ImportClusterView.tsx';
+import { StartView } from './components/start/StartView.tsx';
+import { ProjectsView } from './components/projects/ProjectsView.tsx';
 import { CompareView } from './components/compare/CompareView.tsx';
 import { OpenShared } from './components/layout/OpenShared.tsx';
 import { OutputView } from './components/output/OutputView.tsx';
@@ -37,16 +38,17 @@ import { StepLayout } from './components/wizard/StepLayout.tsx';
 import { StorageStep } from './components/wizard/StorageStep.tsx';
 import { setDeployMode } from './lib/deployMode.ts';
 import { UpsView } from './components/ups/UpsView.tsx';
-import { useRoute, type WizardStep } from './lib/hashNav.ts';
+import { replaceRoute, useRoute, type WizardStep } from './lib/hashNav.ts';
+import { homeOf, projectCard } from './lib/projectCard.ts';
 import { usePrintMode } from './lib/printing.ts';
-import { useSignedOut } from './lib/service.ts';
+import { hasService, useSignedOut } from './lib/service.ts';
 import { STORAGE_PREFIX } from './lib/appInfo.ts';
 import type { Sample } from './model/samples.ts';
 import type { ProjectData } from './model/schema.ts';
+import { isEmptyProject, namedProject, newProject } from './store/newProject.ts';
 import { projectLibrary, type LibraryResult, useLibraryIndex } from './store/projectLibrary.ts';
-import { BACKUP_KEY, projectStore, useProject } from './store/projectStore.ts';
+import { BACKUP_KEY, pickProjectData, projectStore, useProject } from './store/projectStore.ts';
 
-const WELCOME_KEY = `${STORAGE_PREFIX}:welcome`;
 const DISCLAIMER_KEY = `${STORAGE_PREFIX}:disclaimer`;
 
 const STEP_COMPONENTS: Record<WizardStep, () => React.JSX.Element> = {
@@ -62,45 +64,45 @@ export default function App() {
   useDocumentLang();
   const t = useT();
   const [route, navigate] = useRoute();
-  const { activeId } = useLibraryIndex();
+  const { activeId, projects } = useLibraryIndex();
   const printing = usePrintMode();
   const signedOut = useSignedOut();
   const restoreError = useProject((s) => s.restoreError);
   const dismissRestoreError = useProject((s) => s.dismissRestoreError);
   const [importOutcome, setImportOutcome] = useState<ImportOutcome | null>(null);
-  const [samplesOpen, setSamplesOpen] = useState(false);
   const [libraryError, setLibraryError] = useState<string | null>(null);
-  const [welcomeDismissed, setWelcomeDismissed] = useState(
-    () => localStorage.getItem(WELCOME_KEY) === 'dismissed',
-  );
   const [disclaimerSeen, setDisclaimerSeen] = useState(
     () => localStorage.getItem(DISCLAIMER_KEY) === 'seen',
   );
-  const pristine = useProject((s) => s.config.meta.createdAt === s.config.meta.updatedAt);
-  const dismissWelcome = () => {
-    localStorage.setItem(WELCOME_KEY, 'dismissed');
-    setWelcomeDismissed(true);
-  };
-  /**
-   * An untouched project is simply replaced; otherwise the new one becomes a project of its
-   * own and the open one stays in the list.
-   */
+  const live = useProject((s) => s);
+  const empty = useMemo(() => isEmptyProject(pickProjectData(live)), [live]);
+  /** Nobody has a project yet: the page starts with what there is, not with a finished design. */
+  const first = empty && projects.length === 1;
+  /** Someone came without an address and has not gone on from the start page yet. */
+  const arriving = useRef(first && window.location.hash === '');
+  useEffect(() => {
+    if (!arriving.current) return;
+    if (first && window.location.hash === '') return replaceRoute({ view: 'start' });
+    if (first && route.view === 'start') return;
+    arriving.current = false;
+    // A new browser of a service that has projects: they came meanwhile.
+    if (route.view === 'start') replaceRoute({ view: 'projects' });
+  }, [first, route.view]);
+  /** Opens a project that was just made or loaded. */
   const openNew = (project: ProjectData): LibraryResult => {
-    if (pristine) projectStore.getState().loadProject(project);
-    else {
-      const added = projectLibrary().add(project);
-      setLibraryError(added.ok ? null : added.error);
-      if (!added.ok) return added;
-    }
-    dismissWelcome();
-    return { ok: true };
+    arriving.current = false;
+    const r = projectLibrary().begin(project);
+    setLibraryError(r.ok ? null : r.error);
+    return r;
   };
   /** Collector files dropped where it is not clear what they are for. */
   const [dropped, setDropped] = useState<CollectorText[]>([]);
-  const openProject = (text: string) => {
+  const openProject = (text: string): boolean => {
+    arriving.current = false;
     const r = openProjectFile(text);
     if ('library' in r) setLibraryError(r.library.ok ? null : r.library.error);
     else setImportOutcome(r);
+    return 'ok' in r && r.ok;
   };
   /** New files for the import page: the same source once more is a newer read of it. */
   const toImport = (files: CollectorText[]) => {
@@ -129,15 +131,27 @@ export default function App() {
     setDeployMode('app');
     navigate({ view: 'output', tab: 'node' });
   }, [route.view, navigate]);
-  const pickSample = (sample: Sample) => {
-    if (!openNew(sample.build()).ok) return;
-    setSamplesOpen(false);
-    navigate({ view: 'wizard', step: 'cluster' });
+  const createProject = (mode: 'new' | 'existing', name: string) => {
+    if (openNew(namedProject(name, mode)).ok)
+      navigate({ view: 'wizard', step: mode === 'existing' ? 'servers' : 'cluster' });
   };
-  const pickMode = (next: 'new' | 'existing') => {
-    projectStore.getState().updateMeta({ mode: next });
-    dismissWelcome();
-    navigate({ view: 'wizard', step: next === 'existing' ? 'servers' : 'cluster' });
+  const pickSample = (sample: Sample) => {
+    const project = sample.build();
+    project.config.meta.name = projectLibrary().freeName(project.config.meta.name);
+    if (openNew(project).ok) navigate({ view: 'wizard', step: 'cluster' });
+  };
+  /** Files on the start page: a project opens, what the collector wrote goes to the import. */
+  const startWithFiles = (files: CollectorText[]) => {
+    const saved = files.filter((f) => fileKind(f.text) === 'project');
+    const rest = files.filter((f) => fileKind(f.text) !== 'project');
+    const opened = saved.map((f) => openProject(f.text)).some(Boolean);
+    if (rest.length > 0) {
+      toImport(rest);
+      navigate({ view: 'import' });
+    } else if (opened) {
+      const data = pickProjectData(projectStore.getState());
+      navigate(homeOf(data, projectCard(data, new Date(), 'en').state));
+    }
   };
 
   const mode = useProject((s) => s.config.meta.mode);
@@ -153,6 +167,8 @@ export default function App() {
   const StepComponent = step ? STEP_COMPONENTS[step] : null;
   // Pages without the step rail and the health sidebar.
   const fullWidth =
+    route.view === 'start' ||
+    route.view === 'projects' ||
     route.view === 'compare' ||
     route.view === 'open' ||
     route.view === 'import' ||
@@ -161,6 +177,22 @@ export default function App() {
 
   // The document needs the room, and the Operation page has the health of the cluster itself.
   const withHealth = !fullWidth && route.view !== 'docs' && route.view !== 'operation';
+
+  const notice = !disclaimerSeen && (
+    <Banner tone="warning" title={t.app.disclaimer.title}>
+      <p>{hasService ? t.app.disclaimer.dataService : t.app.disclaimer.data}</p>
+      <p className="mt-1">{t.app.disclaimer.commands}</p>
+      <Button
+        className="mt-2"
+        onClick={() => {
+          localStorage.setItem(DISCLAIMER_KEY, 'seen');
+          setDisclaimerSeen(true);
+        }}
+      >
+        {t.app.disclaimer.ok}
+      </Button>
+    </Banner>
+  );
 
   return (
     <>
@@ -186,8 +218,10 @@ export default function App() {
                   : { view: 'output', tab: 'overview' },
             )
           }
-          onOpenSamples={() => setSamplesOpen(true)}
+          onOpenSamples={() => navigate({ view: 'start', with: 'sample' })}
           onLibraryResult={(r) => setLibraryError(r.ok ? null : r.error)}
+          onCreate={() => navigate({ view: 'start' })}
+          onProjects={() => navigate({ view: 'projects' })}
           onCompare={() => navigate({ view: 'compare' })}
           onImport={() => navigate({ view: 'import' })}
           onPlanChange={() => navigate({ view: 'change' })}
@@ -222,7 +256,7 @@ export default function App() {
           )}
 
           <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-4 outline-none">
-            <ProjectSyncBanner />
+            <ProjectSyncBanner quiet={route.view === 'projects'} />
             {signedOut && (
               <Banner tone="warning" title={t.service.signedOut.title}>
                 <p>{t.service.signedOut.text}</p>
@@ -231,45 +265,8 @@ export default function App() {
                 </Button>
               </Banner>
             )}
-            {!disclaimerSeen && (
-              <Banner tone="warning" title={t.app.disclaimer.title}>
-                <p>{t.app.disclaimer.data}</p>
-                <p className="mt-1">{t.app.disclaimer.commands}</p>
-                <Button
-                  className="mt-2"
-                  onClick={() => {
-                    localStorage.setItem(DISCLAIMER_KEY, 'seen');
-                    setDisclaimerSeen(true);
-                  }}
-                >
-                  {t.app.disclaimer.ok}
-                </Button>
-              </Banner>
-            )}
-            {pristine && !welcomeDismissed && route.view === 'wizard' && (
-              <Banner tone="info" title={t.app.welcome.title} onDismiss={dismissWelcome}>
-                <span className="mt-1 mb-2 flex flex-wrap gap-2">
-                  <Button variant="primary" onClick={() => pickMode('new')}>
-                    {t.wizard.mode.newLabel}
-                  </Button>
-                  <Button onClick={() => pickMode('existing')}>
-                    {t.wizard.mode.existingLabel}
-                  </Button>
-                  <Button onClick={() => navigate({ view: 'import' })}>
-                    {t.projects.importCluster.welcome}
-                  </Button>
-                </span>
-                {t.app.welcome.before}{' '}
-                <button
-                  type="button"
-                  onClick={() => setSamplesOpen(true)}
-                  className="font-medium underline underline-offset-2"
-                >
-                  {t.app.welcome.link}
-                </button>{' '}
-                {t.app.welcome.after}
-              </Banner>
-            )}
+            {/* Someone new reads first what to do. */}
+            {!first && notice}
             {restoreError && (
               <Banner
                 tone="warning"
@@ -354,22 +351,46 @@ export default function App() {
                 onDone={(r) => setLibraryError(r.ok ? null : r.error)}
                 repair={route.repair}
               />
+            ) : route.view === 'start' ? (
+              <StartView
+                chosen={route.with}
+                first={first}
+                suggestedName={projectLibrary().freeName(newProject().config.meta.name)}
+                onChoose={(what) => navigate({ view: 'start', with: what })}
+                onRunning={() => navigate({ view: 'import' })}
+                onCreate={createProject}
+                onSample={pickSample}
+                onFiles={startWithFiles}
+                onBack={() => navigate({ view: 'projects' })}
+              />
+            ) : route.view === 'projects' ? (
+              <ProjectsView
+                onOpen={navigate}
+                onCreate={() => navigate({ view: 'start' })}
+                onImport={() => navigate({ view: 'import' })}
+                onCompare={(a, b) => navigate({ view: 'compare', a: { id: a }, b: { id: b } })}
+                onResult={(r) => setLibraryError(r.ok ? null : r.error)}
+              />
             ) : route.view === 'compare' ? (
               <CompareView
-                onOpened={(r) => {
+                a={route.a ?? null}
+                b={route.b ?? null}
+                onChange={(a, b) => navigate({ view: 'compare', a, b })}
+                onOpened={(r, home) => {
                   setLibraryError(r.ok ? null : r.error);
-                  if (r.ok) navigate({ view: 'output', tab: 'overview' });
+                  if (r.ok) navigate(home);
                 }}
-                onBack={() => navigate({ view: 'output', tab: 'overview' })}
+                onBack={() => navigate({ view: 'projects' })}
               />
             ) : route.view === 'import' ? (
               <ImportClusterView
                 onCreate={openNew}
                 onProjectFile={openProject}
                 onFiles={toImport}
+                onOpenOperation={() => navigate({ view: 'operation' })}
                 onOpenWizard={() => navigate({ view: 'wizard', step: 'servers' })}
                 onOpenGuests={() => navigate({ view: 'guests' })}
-                onBack={() => navigate({ view: 'wizard', step: firstStep })}
+                onBack={() => navigate({ view: first ? 'start' : 'projects' })}
               />
             ) : route.view === 'ups' ? (
               <UpsView onBack={() => navigate({ view: 'wizard', step: 'operations' })} />
@@ -379,11 +400,11 @@ export default function App() {
                 payload={route.payload}
                 onDone={(r) => {
                   if (r && !r.ok) setLibraryError(r.error);
-                  dismissWelcome();
                   navigate({ view: 'output', tab: 'overview' });
                 }}
               />
             ) : null}
+            {first && notice && <div className="mx-auto w-full max-w-5xl">{notice}</div>}
           </main>
 
           {withHealth && (
@@ -394,7 +415,6 @@ export default function App() {
         </div>
         <AppFooter className="mx-auto w-full max-w-[1920px] px-4 py-4 sm:px-6" />
       </div>
-      <SamplesDialog open={samplesOpen} onPick={pickSample} onClose={() => setSamplesOpen(false)} />
       {printing && <PrintDocument />}
       <PageFileDrop onFiles={dropFiles} />
     </>

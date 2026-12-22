@@ -37,9 +37,12 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { SearchButton } from '../search/SearchButton.tsx';
 import type { SearchAction } from '../search/SearchDialog.tsx';
 import { useGuestActions } from '../guests/useGuestActions.ts';
+import { resetOpenProject } from '../projects/resetProject.ts';
 import { ProjectMenu } from './ProjectMenu.tsx';
 
 export type View =
+  | 'start'
+  | 'projects'
   | 'wizard'
   | 'output'
   | 'docs'
@@ -57,6 +60,8 @@ interface TopBarProps {
   onViewChange: (view: 'wizard' | 'output' | 'docs' | 'guests' | 'operation') => void;
   onOpenSamples: () => void;
   onLibraryResult: (result: LibraryResult) => void;
+  onCreate: () => void;
+  onProjects: () => void;
   onCompare: () => void;
   /** The import page: a saved project or a running cluster. */
   onImport: () => void;
@@ -71,6 +76,8 @@ export function TopBar({
   onViewChange,
   onOpenSamples,
   onLibraryResult,
+  onCreate,
+  onProjects,
   onCompare,
   onImport,
   onPlanChange,
@@ -137,7 +144,15 @@ export function TopBar({
     },
     {
       ...text('new', (m) => m.projects.create, 'project start'),
-      run: () => onLibraryResult(projectLibrary().create()),
+      run: onCreate,
+    },
+    {
+      ...text(
+        'projects',
+        (m) => m.projects.page.title,
+        'all list versions deleted alle liste gelöscht',
+      ),
+      run: onProjects,
     },
     {
       ...text('duplicate', (m) => m.projects.duplicate, 'copy variant kopie'),
@@ -185,7 +200,7 @@ export function TopBar({
     },
     {
       ...text('reset', (m) => m.app.topBar.reset, 'delete empty leeren'),
-      run: () => handleReset(),
+      run: () => void resetOpenProject(),
     },
     ...(canDeploy
       ? [
@@ -204,12 +219,6 @@ export function TopBar({
         ]
       : []),
   ];
-
-  const handleReset = () => {
-    if (window.confirm(t.app.topBar.resetConfirm)) {
-      projectStore.getState().resetProject();
-    }
-  };
 
   // Its deployment plan belongs to the Operation page.
   const shown = running && view === 'output' ? 'operation' : view;
@@ -257,14 +266,7 @@ export function TopBar({
         </div>
 
         <div className="flex min-w-72 flex-1 items-center gap-2">
-          <ProjectMenu
-            onResult={onLibraryResult}
-            onCompare={onCompare}
-            onSamples={onOpenSamples}
-            onImport={onImport}
-            onExport={handleExport}
-            onReset={handleReset}
-          />
+          <ProjectMenu onResult={onLibraryResult} onCreate={onCreate} />
           <ValidatedInput
             value={name}
             parse={parseName}

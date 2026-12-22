@@ -112,7 +112,7 @@ export const service: Translation<typeof en> = {
     follows: 'Server dieses Projekts',
     none: 'Keine (nachts nicht aktualisiert)',
     followsHint:
-      'Verbunden unter „Gesundheit des Clusters“. Die Angaben werden als neue Version gespeichert, so lässt sich jede Nacht unter „Versionen und gelöschte Projekte …“ rückgängig machen.',
+      'Verbunden unter „Gesundheit des Clusters“. Die Angaben werden als neue Version gespeichert, so lässt sich jede Nacht unter den Versionen auf der Seite Projekte rückgängig machen.',
     noServers:
       'Mit StrataProx ist noch kein Server verbunden. Verbinde einen unter „Gesundheit des Clusters“.',
     schedule: 'Nächtliches Auslesen',
@@ -210,7 +210,7 @@ export const service: Translation<typeof en> = {
     start: {
       title: 'Bereitstellung starten',
       notKept:
-        'Dieses Projekt ist nur in diesem Browser. Übernimm es zuerst in StrataProx (Menü Projekte): Eine Bereitstellung gehört zu einem Projekt, das StrataProx behält.',
+        'Dieses Projekt ist nur in diesem Browser. Übernimm es zuerst in StrataProx (Seite Projekte): Eine Bereitstellung gehört zu einem Projekt, das StrataProx behält.',
       text: 'StrataProx erzeugt einen Schlüssel nur für diese Bereitstellung. Damit handelt er auf diesen Servern als root. Darum wird der Schlüssel verschlüsselt gespeichert und am Ende von den Servern entfernt. Sobald sie gestartet ist, wird hier auch das ISO gebaut, das Proxmox VE von selbst installiert.',
       servers: 'Server im Plan',
       noAddress: 'keine Adresse',

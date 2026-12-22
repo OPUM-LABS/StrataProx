@@ -16,15 +16,11 @@ export const app: Translation<typeof en> = {
   disclaimer: {
     title: 'StrataProx ist mitten in der Entwicklung. Keine Gewähr, Nutzung auf eigenes Risiko.',
     data: 'Daten können verloren gehen: Projekte liegen nur in diesem Browser, und ein Update kann ändern, wie. Exportiere sie regelmässig als JSON.',
+    dataService:
+      'StrataProx behält deine Projekte in seinem Datenordner, jedes mit den letzten 20 Versionen. Sichere diesen Ordner: Bei einem Update kann trotzdem etwas schiefgehen.',
     commands:
       'Erzeugte Befehle, Skripte und Konfigurationen können Fehler enthalten. Lies sie durch, probiere sie zuerst auf einem Testsystem aus und halte ein funktionierendes Backup deiner Server bereit.',
     ok: 'Verstanden',
-  },
-  welcome: {
-    title: 'Neu hier?',
-    before: 'Die Vorgaben Schritt für Schritt anpassen oder',
-    link: 'mit einem Beispielprojekt beginnen',
-    after: '(3-Knoten-Ceph, 2-Knoten-Homelab mit QDevice, Full Mesh, SAN …).',
   },
   restoreErrorTitle: 'Gespeichertes Projekt nicht wiederhergestellt',
   restoreErrorBody: (backupKey, reason) =>
@@ -38,8 +34,7 @@ export const app: Translation<typeof en> = {
     documentation: 'Dokumentation',
     change: 'Änderung',
     samplesTitle: 'Mit einem Beispielprojekt beginnen',
-    importTitle: 'Importieren…',
-    importWords: 'Projektdatei oder laufender Cluster',
+    importTitle: 'Cluster importieren',
     exportTitle: 'Projekt exportieren (JSON)',
     lightTheme: 'Zum hellen Design wechseln',
     darkTheme: 'Zum dunklen Design wechseln',
@@ -47,12 +42,10 @@ export const app: Translation<typeof en> = {
     reset: 'Projekt zurücksetzen',
     resetConfirm:
       'Projekt auf die Vorgaben zurücksetzen? Alle Änderungen gehen verloren – bei Bedarf vorher exportieren.',
+    resetConfirmKept:
+      'Projekt auf die Vorgaben zurücksetzen? Der jetzige Stand bleibt unter seinen Versionen auf der Seite Projekte, du kannst ihn also wiederherstellen.',
   },
   samples: {
-    title: 'Mit einem Beispielprojekt beginnen',
-    close: 'Schließen',
-    footer:
-      'Ein Beispiel öffnet sich als neues Projekt; das aktuelle bleibt unter Projekte erhalten.',
     items: {
       'ceph-3-node': {
         title: '3-Knoten-Ceph-Cluster',

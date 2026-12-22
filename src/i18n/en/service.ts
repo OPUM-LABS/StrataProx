@@ -111,7 +111,7 @@ export const service = {
     follows: 'Servers of this project',
     none: 'None (not updated at night)',
     followsHint:
-      'Connected under “Health of the cluster”. The facts are updated as a new version, so each night can be undone under “Versions and deleted projects…”.',
+      'Connected under “Health of the cluster”. The facts are updated as a new version, so each night can be undone among the versions on the Projects page.',
     noServers:
       'No server is connected to StrataProx yet. Connect one under “Health of the cluster”.',
     schedule: 'Nightly read',
@@ -206,7 +206,7 @@ export const service = {
     start: {
       title: 'Start a deployment',
       notKept:
-        'This project is only in this browser. Move it into StrataProx first (Projects menu): a deployment belongs to a project StrataProx keeps.',
+        'This project is only in this browser. Move it into StrataProx first (Projects page): a deployment belongs to a project StrataProx keeps.',
       text: 'StrataProx makes a key for this deployment only. With it StrataProx acts as root on these servers, so it is stored encrypted and removed from the servers at the end. Once it is started, the ISO that installs Proxmox VE by itself is built here too.',
       servers: 'Servers in the plan',
       noAddress: 'no address',

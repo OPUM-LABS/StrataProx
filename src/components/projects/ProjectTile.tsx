@@ -1,0 +1,367 @@
+import {
+  ArrowRight,
+  Check,
+  CircleCheck,
+  Copy,
+  Download,
+  History,
+  Pencil,
+  Eraser,
+  Trash2,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { planNetwork } from '../../engine/networkGenerator.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { downloadText } from '../../lib/download.ts';
+import { zodParser } from '../../lib/parsers.ts';
+import { freeName, homeOf, projectCard, type ProjectCard } from '../../lib/projectCard.ts';
+import type { Route } from '../../lib/routes.ts';
+import { hasService } from '../../lib/service.ts';
+import { projectFileName, serializeProject } from '../../model/projectFile.ts';
+import { MetaSchema } from '../../model/schema.ts';
+import {
+  projectLibrary,
+  useLibraryIndex,
+  type LibraryResult,
+  type ProjectEntry,
+} from '../../store/projectLibrary.ts';
+import { pickProjectData, useProject } from '../../store/projectStore.ts';
+import { serviceProjects } from '../../store/serviceProjects.ts';
+import { Button } from '../ui/Button.tsx';
+import { inputClass } from '../ui/Field.tsx';
+import { railSummaries } from '../wizard/outcomes.ts';
+import { ProjectVersionsDialog } from './ProjectVersionsDialog.tsx';
+import { resetOpenProject } from './resetProject.ts';
+
+const parseName = zodParser(MetaSchema.shape.name);
+const muted = 'text-xs text-slate-600 dark:text-slate-400';
+
+const BADGE = {
+  planned: 'bg-slate-500/15 text-slate-700 dark:text-slate-300',
+  building: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  running: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
+  plain: 'border border-slate-300 text-slate-700 dark:border-slate-700 dark:text-slate-300',
+} as const;
+
+function Badge({ kind, children }: { kind: keyof typeof BADGE; children: React.ReactNode }) {
+  return (
+    <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${BADGE[kind]}`}>
+      {children}
+    </span>
+  );
+}
+
+/** One project: what it is, how it stands, and what can be done with it. */
+export function ProjectTile({
+  entry,
+  active,
+  local,
+  deploying,
+  choice,
+  onOpen,
+  onResult,
+}: {
+  entry: ProjectEntry;
+  active: boolean;
+  /** Only in this browser, not with the self-hosted service. */
+  local: boolean;
+  deploying: boolean;
+  /** Two are being chosen to compare: this is all the card does then. */
+  choice?: { chosen: boolean; onChoose: () => void };
+  onOpen: (route: Route) => void;
+  onResult: (result: LibraryResult) => void;
+}) {
+  const t = useT();
+  const p = t.projects;
+  const c = p.page;
+  const locale = useLocale();
+  const dates = useDateLocale();
+  const index = useLibraryIndex();
+  // The open project changes live, the others only with the list.
+  const live = useProject((s) => (active ? s : null));
+  const data = useMemo(
+    () => (live ? pickProjectData(live) : projectLibrary().read(entry.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [live, index, entry.id],
+  );
+  const card = useMemo(
+    () => data && projectCard(data, new Date(), locale, deploying),
+    [data, deploying, locale],
+  );
+  const [renaming, setRenaming] = useState(false);
+  const [versions, setVersions] = useState(false);
+  const { name } = entry;
+
+  const open = () => {
+    if (!data || !card) return;
+    const r = projectLibrary().switchTo(entry.id);
+    onResult(r);
+    if (r.ok) onOpen(homeOf(data, card.state));
+  };
+  const remove = () => {
+    if (local) {
+      if (window.confirm(p.sync.discardConfirm(name))) serviceProjects()?.discard(entry.id);
+      return;
+    }
+    const ask = hasService ? p.sync.removeConfirm(name) : p.removeConfirm(name);
+    const all = [ask, deploying ? p.deployments.removeWarning : ''].filter(Boolean).join('\n\n');
+    if (window.confirm(all)) onResult(projectLibrary().drop(entry.id));
+  };
+  const names = index.projects.map((e) => e.name);
+
+  return (
+    <li
+      data-project={entry.id}
+      className={`flex min-w-0 flex-col gap-3 rounded-lg border bg-white p-4 dark:bg-slate-900/60 ${choice?.chosen ? 'bg-accent-500/14! ' : ''}${active ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'}`}
+    >
+      <div className="flex flex-col gap-2">
+        {renaming ? (
+          <RenameForm
+            name={name}
+            onDone={(next) => {
+              if (next !== null && next !== name) onResult(projectLibrary().rename(entry.id, next));
+              setRenaming(false);
+            }}
+          />
+        ) : (
+          <h2 className="text-base font-semibold wrap-anywhere">{name}</h2>
+        )}
+        <p className="flex flex-wrap gap-1.5">
+          {card && <Badge kind={card.state}>{c.states[card.state]}</Badge>}
+          {active && <Badge kind="plain">{p.current}</Badge>}
+          {card?.change && <Badge kind="building">{c.change(card.change)}</Badge>}
+          {deploying && <Badge kind="building">{p.deployments.open}</Badge>}
+          {local && <Badge kind="plain">{p.sync.onlyHere}</Badge>}
+        </p>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-2 text-sm">
+        {card ? (
+          <Facts card={card} />
+        ) : (
+          <p className="text-red-700 dark:text-red-400">{p.compareView.unreadable}</p>
+        )}
+      </div>
+
+      <p className={muted}>
+        {p.changed(
+          new Date(entry.updatedAt).toLocaleString(dates, {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          }),
+        )}
+      </p>
+      {choice ? (
+        <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
+          <Button
+            aria-pressed={choice.chosen}
+            disabled={!data}
+            icon={choice.chosen ? <Check className="h-4 w-4" aria-hidden /> : undefined}
+            onClick={choice.onChoose}
+          >
+            {choice.chosen ? c.chosen : c.pick}
+            <span className="sr-only">: {name}</span>
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+          <span className="flex flex-wrap gap-2">
+            {card && (
+              <Button
+                variant={active ? 'primary' : 'secondary'}
+                icon={<ArrowRight className="h-4 w-4" aria-hidden />}
+                onClick={open}
+              >
+                {active ? c.goOn : p.open}
+                <span className="sr-only">: {name}</span>
+              </Button>
+            )}
+            {local && (
+              <Button onClick={() => serviceProjects()?.moveIn(entry.id)}>
+                {p.sync.moveIn}
+                <span className="sr-only">: {name}</span>
+              </Button>
+            )}
+          </span>
+          <span className="flex">
+            {data && (
+              <>
+                <Tool Icon={Pencil} label={c.rename(name)} onClick={() => setRenaming(true)} />
+                <Tool
+                  Icon={Copy}
+                  label={c.duplicate(name)}
+                  onClick={() =>
+                    onResult(
+                      projectLibrary().copy(entry.id, freeName(p.duplicateName(name), names)),
+                    )
+                  }
+                />
+                <Tool
+                  Icon={Download}
+                  label={c.export(name)}
+                  onClick={() =>
+                    downloadText(projectFileName(name), serializeProject(data), 'application/json')
+                  }
+                />
+                {hasService && !local && (
+                  <Tool
+                    Icon={History}
+                    label={p.versions.title(name)}
+                    onClick={() => setVersions(true)}
+                  />
+                )}
+                {active && (
+                  <Tool
+                    Icon={Eraser}
+                    label={c.reset(name)}
+                    onClick={() => void resetOpenProject()}
+                  />
+                )}
+              </>
+            )}
+            <Tool Icon={Trash2} danger label={p.remove(name)} onClick={remove} />
+          </span>
+        </div>
+      )}
+      {versions && (
+        <ProjectVersionsDialog id={entry.id} name={name} onClose={() => setVersions(false)} />
+      )}
+    </li>
+  );
+}
+
+/** Servers and storage, then what matters most in this state. */
+function Facts({ card }: { card: ProjectCard }) {
+  const t = useT();
+  const c = t.projects.page;
+  const dates = useDateLocale();
+  const rail = useMemo(() => railSummaries(card.config, planNetwork(card.config), t), [card, t]);
+  const { done, total } = card.progress;
+  const waiting = [
+    card.problems > 0 ? c.problems(card.problems) : '',
+    card.due > 0 ? c.due(card.due) : '',
+  ].filter(Boolean);
+  const known = card.readAt !== '' && !card.stale;
+  return (
+    <>
+      <p className="wrap-anywhere">
+        {rail.cluster}
+        <br />
+        {rail.storage}
+      </p>
+      {card.inUse ? (
+        <p
+          className={`flex items-start gap-1.5 ${waiting.length > 0 ? 'font-medium text-amber-800 dark:text-amber-300' : ''}`}
+        >
+          {waiting.length > 0 ? (
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          ) : known ? (
+            <CircleCheck
+              className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+              aria-hidden
+            />
+          ) : null}
+          {waiting.length > 0 ? waiting.join(' · ') : known ? c.well : c.notDue}
+        </p>
+      ) : (
+        <p>
+          {card.critical + card.warnings === 0
+            ? c.score(card.score)
+            : `${c.score(card.score)} · ${[
+                card.critical > 0 ? t.app.criticalCount(card.critical) : '',
+                card.warnings > 0 ? t.app.warningCount(card.warnings) : '',
+              ]
+                .filter(Boolean)
+                .join(', ')}`}
+        </p>
+      )}
+      {card.state === 'building' && total > 0 && (
+        <div className="flex flex-col gap-1">
+          <div
+            role="progressbar"
+            aria-label={t.app.topBar.deploymentPlan}
+            aria-valuenow={done}
+            aria-valuemin={0}
+            aria-valuemax={total}
+            className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800"
+          >
+            <div
+              className="h-full rounded-full bg-accent-500"
+              style={{ width: `${(100 * done) / total}%` }}
+            />
+          </div>
+          <p className={muted}>{c.steps(done, total)}</p>
+        </div>
+      )}
+      {card.inUse && (
+        <p className={muted}>
+          {card.readAt
+            ? c.readAt(
+                new Date(card.readAt).toLocaleString(dates, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                }),
+                card.stale,
+              )
+            : c.neverRead}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Tool({
+  Icon,
+  label,
+  danger,
+  onClick,
+}: {
+  Icon: LucideIcon;
+  label: string;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={`rounded-md p-2 text-slate-600 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 ${danger ? 'hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/50 dark:hover:text-red-300' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+    >
+      <Icon className="h-4 w-4" aria-hidden />
+    </button>
+  );
+}
+
+function RenameForm({ name, onDone }: { name: string; onDone: (name: string | null) => void }) {
+  const t = useT();
+  const [value, setValue] = useState(name);
+  const parsed = parseName(value);
+  return (
+    <form
+      className="flex flex-wrap gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (parsed.ok) onDone(parsed.value);
+      }}
+      onKeyDown={(e) => e.key === 'Escape' && onDone(null)}
+    >
+      <input
+        autoFocus
+        value={value}
+        aria-label={t.app.topBar.projectName}
+        aria-invalid={!parsed.ok}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => setValue(e.target.value)}
+        className={`${inputClass} min-w-40 flex-1`}
+      />
+      <Button type="submit" variant="primary" disabled={!parsed.ok}>
+        {t.projects.page.save}
+      </Button>
+      <Button onClick={() => onDone(null)}>{t.projects.page.cancel}</Button>
+    </form>
+  );
+}

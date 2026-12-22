@@ -41,7 +41,10 @@ function keyNumbers(project: ProjectData, locale: Locale): Facts {
         [t.score, `${evaluation.score}/100`],
         [t.findings, `${c.critical} · ${c.warning} · ${c.info}`],
         [t.ha, ha.label],
-        [t.steps, t.stepsDone(progress.done, progress.total)],
+        // Nobody carries out the plan of a cluster that is there.
+        ...(config.meta.running
+          ? []
+          : [[t.steps, t.stepsDone(progress.done, progress.total)] as [string, string]]),
       ],
     },
     ...summaryFacts(config, plan, locale),

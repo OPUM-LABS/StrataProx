@@ -14,15 +14,11 @@ export const app = {
   disclaimer: {
     title: 'StrataProx is under heavy development. No warranty; use it at your own risk.',
     data: 'You may lose data: projects are stored only in this browser, and an update can change how. Export them as JSON regularly.',
+    dataService:
+      'StrataProx keeps your projects in its data folder, with the last 20 versions of each. Back up that folder: an update can still go wrong.',
     commands:
       'Generated commands, scripts and configs can contain mistakes. Read them, try them on a test system first, and have a working backup of your servers.',
     ok: 'Understood',
-  },
-  welcome: {
-    title: 'New here?',
-    before: 'Adjust the defaults step by step, or',
-    link: 'start from a sample project',
-    after: '(3-node Ceph, 2-node homelab with QDevice, full mesh, SAN…).',
   },
   restoreErrorTitle: 'Saved project not restored',
   restoreErrorBody: (backupKey: string, reason: string) =>
@@ -36,20 +32,18 @@ export const app = {
     documentation: 'Documentation',
     change: 'Change',
     samplesTitle: 'Start from a sample project',
-    importTitle: 'Import…',
-    importWords: 'Project file or running cluster',
+    importTitle: 'Import a cluster',
     exportTitle: 'Export project (JSON)',
     lightTheme: 'Switch to light theme',
     darkTheme: 'Switch to dark theme',
     toggleTheme: 'Toggle theme',
     reset: 'Reset project',
     resetConfirm: 'Reset the project to defaults? Your changes are lost — export first if needed.',
+    resetConfirmKept:
+      'Reset the project to defaults? What it is now stays among its versions on the Projects page, so you can restore it.',
   },
   samples: {
-    title: 'Start from a sample project',
-    close: 'Close',
-    footer: 'A sample opens as a new project; the current one stays in your projects.',
-    /** Sample titles/descriptions by sample id; missing ids fall back to the data text. */
+    /** By sample id; missing ones fall back to the data's text. */
     items: {
       'ceph-3-node': {
         title: '3-node Ceph cluster',

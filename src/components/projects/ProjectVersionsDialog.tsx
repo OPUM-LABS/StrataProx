@@ -1,31 +1,27 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useDateLocale, useT } from '../../i18n/index.ts';
-import type { DeletedProject, ProjectInfo } from '../../lib/serviceTypes.ts';
+import { toHash } from '../../lib/hashNav.ts';
+import type { ProjectInfo } from '../../lib/serviceTypes.ts';
 import { parseProjectFile } from '../../model/projectFile.ts';
-import { projectLibrary, useLibraryIndex } from '../../store/projectLibrary.ts';
-import { useProject } from '../../store/projectStore.ts';
-import {
-  deletedProjects,
-  projectRevision,
-  projectRevisions,
-  serviceProjects,
-  useProjectSync,
-} from '../../store/serviceProjects.ts';
+import { projectLibrary } from '../../store/projectLibrary.ts';
+import { projectRevision, projectRevisions, serviceProjects } from '../../store/serviceProjects.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 
 interface Props {
-  open: boolean;
+  /** The project whose versions are shown, and its name. */
+  id: string;
+  name: string;
   onClose: () => void;
 }
 
 /**
- * Older versions of the open project and deleted projects, as the self-hosted service keeps
- * them (PLAN.md v2.0, decision (a)). Restoring makes an older version the current one, as a
+ * Older versions of a project, as the self-hosted service keeps them (PLAN.md v2.0, decision
+ * (a)). Restoring makes an older version the current one, as a
  * new version, so it can itself be undone; a version can also be opened as a project of its own.
  */
-export function ProjectVersionsDialog({ open, onClose }: Props) {
+export function ProjectVersionsDialog({ id, name, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const t = useT().projects.versions;
   // With seconds: versions often come within a minute.
@@ -33,39 +29,23 @@ export function ProjectVersionsDialog({ open, onClose }: Props) {
     dateStyle: 'medium',
     timeStyle: 'medium',
   });
-  const { activeId } = useLibraryIndex();
-  const { local } = useProjectSync();
-  const name = useProject((s) => s.config.meta.name);
-  const [loadedRevisions, setRevisions] = useState<{ id: string; list: ProjectInfo[] } | null>(
-    null,
-  );
-  const revisions = loadedRevisions?.id === activeId ? loadedRevisions.list : null;
-  const [deleted, setDeleted] = useState<DeletedProject[] | null>(null);
+  const [revisions, setRevisions] = useState<ProjectInfo[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
-  const onlyHere = local.includes(activeId);
 
   useEffect(() => {
     const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    else if (!open && dialog.open) dialog.close();
-  }, [open]);
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
 
   const [loaded, setLoaded] = useState(0);
   useEffect(() => {
-    if (!open) return;
     let gone = false;
     void (async () => {
       try {
         await serviceProjects()?.pass();
-        const [r, d] = await Promise.all([
-          onlyHere ? Promise.resolve([]) : projectRevisions(activeId),
-          deletedProjects(),
-        ]);
-        if (gone) return;
-        setRevisions({ id: activeId, list: r });
-        setDeleted(d);
+        const r = await projectRevisions(id);
+        if (!gone) setRevisions(r);
       } catch {
         if (!gone) setMessage({ tone: 'error', text: t.unreachable });
       }
@@ -73,7 +53,7 @@ export function ProjectVersionsDialog({ open, onClose }: Props) {
     return () => {
       gone = true;
     };
-  }, [open, activeId, onlyHere, loaded, t.unreachable]);
+  }, [id, loaded, t.unreachable]);
 
   const run = (key: string, fn: () => Promise<string>) => {
     setBusy(key);
@@ -91,26 +71,19 @@ export function ProjectVersionsDialog({ open, onClose }: Props) {
 
   const restore = (r: ProjectInfo) =>
     run(`r${r.revision}`, async () => {
-      const done = await serviceProjects()!.restore(activeId, r.revision);
+      const done = await serviceProjects()!.restore(id, r.revision);
       return done ? t.restored(date.format(new Date(r.savedAt))) : t.changedMeanwhile;
     });
 
   const copy = (r: ProjectInfo) =>
     run(`c${r.revision}`, async () => {
-      const read = parseProjectFile((await projectRevision(activeId, r.revision)).text);
+      const read = parseProjectFile((await projectRevision(id, r.revision)).text);
       if (!read.ok) throw new Error(read.errors.join('; '));
       const at = date.format(new Date(r.savedAt));
       read.project.config.meta.name = t.copyName(r.name, at);
-      const added = projectLibrary().add(read.project);
+      const added = projectLibrary().keep(read.project);
       if (!added.ok) throw new Error(added.error);
       return t.copied(t.copyName(r.name, at));
-    });
-
-  const undelete = (d: DeletedProject) =>
-    run(d.key, async () => {
-      const id = await serviceProjects()!.undelete(d.key);
-      projectLibrary().switchTo(id);
-      return t.broughtBack(d.name);
     });
 
   return (
@@ -138,9 +111,7 @@ export function ProjectVersionsDialog({ open, onClose }: Props) {
         {message && <Banner tone={message.tone} title={message.text} />}
         <section className="flex flex-col gap-2">
           <p className="text-slate-600 dark:text-slate-400">{t.intro}</p>
-          {onlyHere ? (
-            <p>{t.onlyHere}</p>
-          ) : revisions === null ? (
+          {revisions === null ? (
             <p className="text-slate-600 dark:text-slate-400">{t.loading}</p>
           ) : revisions.length === 0 ? (
             <p>{t.none}</p>
@@ -161,6 +132,12 @@ export function ProjectVersionsDialog({ open, onClose }: Props) {
                       </span>
                     )}
                   </span>
+                  <a
+                    href={toHash({ view: 'compare', a: { id, revision: r.revision }, b: { id } })}
+                    className="px-2 py-1.5 text-sm font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
+                  >
+                    {t.compare}
+                  </a>
                   <Button
                     busy={busy === `c${r.revision}`}
                     disabled={busy !== null}
@@ -177,34 +154,6 @@ export function ProjectVersionsDialog({ open, onClose }: Props) {
                     }}
                   >
                     {t.restore}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-        <section className="flex flex-col gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-          <h3 className="font-semibold">{t.deletedTitle}</h3>
-          {deleted === null ? (
-            <p className="text-slate-600 dark:text-slate-400">{t.loading}</p>
-          ) : deleted.length === 0 ? (
-            <p>{t.noneDeleted}</p>
-          ) : (
-            <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
-              {deleted.map((d) => (
-                <li key={d.key} className="flex flex-wrap items-center gap-2 py-2">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{d.name}</span>
-                    <span className="block text-xs text-slate-600 dark:text-slate-400">
-                      {t.deletedAt(date.format(new Date(d.deletedAt)))}
-                    </span>
-                  </span>
-                  <Button
-                    busy={busy === d.key}
-                    disabled={busy !== null}
-                    onClick={() => undelete(d)}
-                  >
-                    {t.bringBack}
                   </Button>
                 </li>
               ))}

@@ -7,6 +7,8 @@ import { useSyncExternalStore } from 'react';
  */
 export interface ImportSession {
   files: { source: string; text: string }[];
+  /** Somebody looked through what was recognised. */
+  checked?: boolean;
   /** Library ID of the project made from the files; null = not made yet. */
   projectId: string | null;
 }
