@@ -598,9 +598,9 @@ export const guests = {
     },
   },
   check: {
-    title: 'Compare with the servers',
+    title: 'Read the servers',
     intro:
-      'Run the command on one server and load the file here. The app then shows which guests exist, what differs from your entries and what it does not know yet. It compares name, cores, memory, boot disk and pool.',
+      'Shows which guests are on the servers, what differs from your entries, and what the project does not know yet. It compares name, cores, memory, boot disk and pool.',
     readAt: (date: string) => `As of ${date}`,
     none: 'Every guest on the servers is in the project.',
     partial: 'Not every planned server has been read yet.',

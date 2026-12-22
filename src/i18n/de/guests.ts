@@ -603,9 +603,9 @@ export const guests: Translation<typeof en> = {
     },
   },
   check: {
-    title: 'Mit den Servern vergleichen',
+    title: 'Server einlesen',
     intro:
-      'Führe den Befehl auf einem Server aus und lade die Datei hier. Danach zeigt die App, welche Gäste es gibt, was von deinen Angaben abweicht und was sie noch nicht kennt. Verglichen werden Name, Kerne, RAM, Boot-Disk und Pool.',
+      'Zeigt, welche Gäste auf den Servern sind, was von deinen Angaben abweicht und was das Projekt noch nicht kennt. Verglichen werden Name, Kerne, RAM, Boot-Disk und Pool.',
     readAt: (date) => `Stand: ${date}`,
     none: 'Alle Gäste auf den Servern sind im Projekt.',
     partial: 'Noch nicht alle geplanten Server wurden gelesen.',
