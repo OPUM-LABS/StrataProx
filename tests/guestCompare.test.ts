@@ -4,6 +4,7 @@ import {
   adoptGuest,
   changeCommands,
   checkGuest,
+  guestsByServer,
   liveGuests,
   unknownGuests,
 } from '../src/engine/guestCompare.ts';
@@ -235,4 +236,15 @@ it('keeps the names of real guests out of links that share only the servers', as
   };
   expect(await listOf(false)).toBeNull();
   expect(await listOf(true)).toHaveLength(2);
+});
+
+describe('guests by server', () => {
+  it('counts them where a read tells, and says nothing about other servers', () => {
+    const c = createDefaultProject().config;
+    c.cluster.nodeCount = 3;
+    const one = { '1': facts('pve1', RESOURCES, undefined, ['pve1', 'pve2']) };
+    expect(guestsByServer(c, one)).toEqual({ 1: { on: 1, all: 1 }, 2: { on: 0, all: 1 } });
+    expect(guestsByServer(c, {})).toEqual({});
+    expect(guestsByServer(c, { '1': { ...one['1'], outdated: true } })).toEqual({});
+  });
 });

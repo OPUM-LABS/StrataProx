@@ -4,6 +4,10 @@ import type { ProjectConfig } from '../model/schema.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import {
   buildTopology,
+  cardLineY,
+  strandsOf,
+  trafficOf,
+  type Carries,
   type Tone,
   type TopoBox,
   type TopoLane,
@@ -12,6 +16,8 @@ import {
   type Topology,
 } from './topology.ts';
 
+import type { ServerFacts } from '../model/serverFacts.ts';
+import { guestsByServer } from './guestCompare.ts';
 import { TRAFFIC_COLOR } from './trafficColors.ts';
 /**
  * The topology as one standalone SVG file (PLAN.md v1.6 item 6): the same layout as the live
@@ -34,7 +40,6 @@ const SANS =
   "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const MONO =
   "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace";
-const ROW_H = 17;
 
 /** Truncate text to roughly fit a width (SVG text does not wrap). */
 export function fit(text: string, width: number, charW: number): string {
@@ -58,6 +63,23 @@ const text = (a: Attrs, s: string) => el('text', a, esc(s));
 const tone = (p: { tone: Tone; failed?: boolean }): Tone => (p.failed ? 'danger' : p.tone);
 const dash = (p: { dashed?: boolean; failed?: boolean }) =>
   p.failed ? '4 3' : p.dashed ? '5 4' : undefined;
+
+/** A dot in the colour of its traffic; a square with a stripe for each when there are several. */
+function mark(
+  p: Carries & { tone: Tone; failed?: boolean },
+  x: number,
+  y: number,
+  r: number,
+): string {
+  const all = trafficOf(p);
+  if (p.failed || all.length < 2) return el('circle', { cx: x, cy: y, r, fill: COLOR[tone(p)] });
+  const h = (2 * r) / all.length;
+  return all
+    .map((c, i) =>
+      el('rect', { x: x - r, y: y - r + i * h, width: 2 * r, height: h, fill: COLOR[c] }),
+    )
+    .join('');
+}
 
 /** Lays the legend out in rows of swatch + label; returns the SVG and its height. */
 function legendRows(topo: Topology, y0: number): { svg: string; height: number } {
@@ -228,17 +250,19 @@ function box(b: TopoBox): string {
 
 function lane(l: TopoLane): string {
   return [
-    el('line', {
-      x1: l.x1,
-      y1: l.y,
-      x2: l.x2,
-      y2: l.y,
-      stroke: COLOR[tone(l)],
-      'stroke-width': 2.5,
-      'stroke-linecap': 'round',
-      'stroke-dasharray': dash(l),
-    }),
-    el('circle', { cx: 20, cy: l.y - (l.detail ? 4 : 0), r: 3.5, fill: COLOR[tone(l)] }),
+    ...strandsOf(l, 2.5).map((s) =>
+      el('line', {
+        x1: l.x1,
+        y1: l.y + s.offset,
+        x2: l.x2,
+        y2: l.y + s.offset,
+        stroke: COLOR[s.tone],
+        'stroke-width': s.width,
+        'stroke-linecap': 'round',
+        'stroke-dasharray': dash(l),
+      }),
+    ),
+    mark(l, 20, l.y - (l.detail ? 4 : 0), 3.5),
     text(
       {
         x: 28,
@@ -260,6 +284,12 @@ function lane(l: TopoLane): string {
             fill: l.failed ? RED_TEXT : SUBTEXT,
           },
           fit(l.detail, l.x1 - 34, 4.7),
+        )
+      : '',
+    l.detail2
+      ? text(
+          { x: 28, y: l.y + 21, 'font-size': 9, fill: l.failed ? RED_TEXT : SUBTEXT },
+          fit(l.detail2, l.x1 - 34, 4.7),
         )
       : '',
   ].join('');
@@ -295,12 +325,7 @@ function node(n: TopoNode): string {
         stroke: LINE,
         'stroke-width': 1,
       }),
-      el('circle', {
-        cx: named ? p.x - w / 2 + 6 : p.x,
-        cy: n.y - 0.5 + (named ? 0 : 0.5),
-        r: 2.5,
-        fill: COLOR[tone(p)],
-      }),
+      mark(p, named ? p.x - w / 2 + 6 : p.x, n.y - 0.5 + (named ? 0 : 0.5), 2.5),
       named
         ? text(
             {
@@ -332,13 +357,49 @@ function node(n: TopoNode): string {
       n.sub ?? '',
     ),
   );
+  for (const tile of n.tiles ?? [])
+    parts.push(
+      el('rect', {
+        x: tile.x,
+        y: tile.y,
+        width: tile.w,
+        height: tile.h,
+        rx: 3,
+        fill: tile.failed ? RED_TINT : '#fafafa',
+        stroke: tile.failed ? COLOR.danger : LINE,
+        'stroke-width': tile.failed ? 1.5 : 1,
+        'stroke-dasharray': dash(tile),
+      }),
+      text(
+        { x: tile.x + 7, y: tile.y + 13, 'font-size': 10, 'font-weight': 600, fill: TEXT },
+        tile.title,
+      ),
+      text(
+        {
+          x: tile.x + 7,
+          y: tile.y + 24,
+          'font-family': MONO,
+          'font-size': 8.5,
+          fill: tile.failed ? RED_TEXT : SUBTEXT,
+        },
+        fit(tile.sub, tile.w - 12, 5.2),
+      ),
+    );
+  n.facts.forEach((f, i) =>
+    parts.push(
+      text(
+        { x: n.x + 10, y: cardLineY(n, i), 'font-size': 9.5, fill: SUBTEXT },
+        fit(f, n.w - 18, 4.9),
+      ),
+    ),
+  );
   n.rows.forEach((r, i) => {
-    const y = n.y + 44 + (n.stacked ? 12 : 0) + i * ROW_H;
+    const y = cardLineY(n, n.facts.length + i);
     const labelW = r.label.length * 5.6 + 8;
     parts.push(
-      el('circle', { cx: n.x + 13, cy: y - 3, r: 3.5, fill: COLOR[r.tone] }),
+      mark(r, n.x + 13, y - 3, 3.5),
       text(
-        { x: n.x + 22, y, 'font-family': MONO, 'font-size': 9.5, fill: TEXT },
+        { x: n.x + 22, y, 'font-family': MONO, 'font-size': 9.5, fill: r.failed ? RED_TEXT : TEXT },
         fit(r.label, n.w - 28, 5.7),
       ),
       n.w - 30 - labelW >= 28
@@ -359,12 +420,16 @@ export function topologySvg(topo: Topology, title: string): string {
   const height = Math.ceil(captionY + 8 + (topo.legend.length ? legend.height + 4 : 0));
   const edges = topo.edges.map((e) =>
     [
-      el('path', {
-        d: e.d,
-        stroke: COLOR[tone(e)],
-        'stroke-width': e.width ?? 1.5,
-        'stroke-dasharray': dash(e),
-      }),
+      // Only straight risers and drops carry several kinds: moving them sideways is enough.
+      ...strandsOf(e, e.width ?? 1.5).map((s) =>
+        el('path', {
+          d: e.d,
+          stroke: COLOR[s.tone],
+          'stroke-width': s.width,
+          'stroke-dasharray': dash(e),
+          transform: s.offset ? `translate(${s.offset} 0)` : undefined,
+        }),
+      ),
       e.label
         ? text(
             {
@@ -387,7 +452,7 @@ export function topologySvg(topo: Topology, title: string): string {
     ...topo.rooms.map(roomFrame),
     el('g', { fill: 'none', 'stroke-linecap': 'round' }, edges.join('')),
     ...topo.lanes.map(lane),
-    ...topo.junctions.map((j) => el('circle', { cx: j.x, cy: j.y, r: 3, fill: COLOR[tone(j)] })),
+    ...topo.junctions.map((j) => mark(j, j.x, j.y, trafficOf(j).length > 1 && !j.failed ? 4 : 3)),
     ...topo.rooms.map(roomLabel),
     ...topo.boxes.map(box),
     ...topo.nodes.map(node),
@@ -421,8 +486,10 @@ export function exportTopologySvg(
   config: ProjectConfig,
   plan: NetworkPlan,
   locale: Locale = 'en',
+  servers: Record<string, ServerFacts> = {},
 ): string {
-  const topo = buildTopology(config, plan, locale, { width: EXPORT_WIDTH });
+  const guests = guestsByServer(config, servers);
+  const topo = buildTopology(config, plan, locale, { width: EXPORT_WIDTH, guests });
   const title = `${config.meta.name}: ${MESSAGES[locale].output.summary.topology}`;
   return topologySvg(topo, title);
 }

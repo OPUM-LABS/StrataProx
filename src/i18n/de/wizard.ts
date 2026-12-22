@@ -950,7 +950,7 @@ export const wizard: Translation<typeof en> = {
   },
   topology: {
     expand: 'Breite Ansicht',
-    closeExpanded: 'Schließen',
+    closeExpanded: 'Schliessen',
     title: 'Live-Topologie',
     show: 'Diagramm öffnen',
     hint: {

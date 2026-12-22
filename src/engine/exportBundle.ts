@@ -45,7 +45,7 @@ export function exportFiles(
   add(projectFileName(config.meta.name), serializeProject(project, now));
   add(COLLECTOR_FILENAME, COLLECTOR_SCRIPT, true);
   add('bill-of-materials.csv', bomCsv(billOfMaterials(config, plan, locale), locale));
-  add('topology.svg', exportTopologySvg(config, plan, locale));
+  add('topology.svg', exportTopologySvg(config, plan, locale, project.servers));
 
   stepFiles('1-prepare', dp.prepare);
 

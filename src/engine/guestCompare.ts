@@ -2,7 +2,9 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { ensurePool } from './guestGuide.ts';
 import { GUEST_TAG, GuestNameSchema, GuestPoolSchema, type Guest } from '../model/guests.ts';
-import type { LiveGuest, ServerFacts } from '../model/serverFacts.ts';
+import type { ProjectConfig } from '../model/schema.ts';
+import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
+import { allNodes } from './networkRenderer.ts';
 
 /**
  * Traces the project's guests on the real servers (PLAN.md v1.27 item 4): the collector reads
@@ -40,6 +42,25 @@ export function liveGuests(
     readAt = f.collectedAt;
   }
   return { guests, readAt, complete: covered.size >= nodeCount };
+}
+
+/** How many guests each server has and how many of them run, by its number in the plan. */
+export function guestsByServer(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+): Record<number, { on: number; all: number }> {
+  const live = liveGuests(currentReads(servers), config.cluster.nodeCount);
+  if (!live) return {};
+  const reads = Object.values(currentReads(servers));
+  return Object.fromEntries(
+    allNodes(config).flatMap((n) => {
+      const host = servers[String(n.index)]?.host || n.hostname;
+      // Of a server no read covers, nothing is known.
+      if (!reads.some((f) => f.host === host || f.cluster?.nodes.includes(host))) return [];
+      const mine = live.guests.filter((g) => g.node === host);
+      return [[n.index, { on: mine.filter((g) => g.running).length, all: mine.length }]];
+    }),
+  );
 }
 
 /** By ID; servers without a cluster can have the same ID twice, then the name decides. */

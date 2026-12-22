@@ -17,7 +17,8 @@ export const health: Translation<typeof en> = {
       `Andere Schritte: ${[critical && `${critical} kritisch`, warnings && `${warnings} ${warnings === 1 ? 'Warnung' : 'Warnungen'}`].filter(Boolean).join(', ')}`,
     allClear: 'Keine offenen kritischen Probleme oder Warnungen.',
     ports: 'Ports pro Server',
-    portsHint: 'Zahl und Breite = Geschwindigkeit in Gbit/s, Farbe = was der Port trägt.',
+    portsHint:
+      'Zahl und Breite = Geschwindigkeit in Gbit/s. Die Farben sind die der Live-Topologie: was ein Port trägt.',
     portUnused: 'nicht genutzt',
     portLost: 'im simulierten Ausfall verloren',
     lostLegend: (what) => `Rot: was „${what}“ lahmlegt`,

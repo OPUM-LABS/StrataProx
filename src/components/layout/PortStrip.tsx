@@ -1,6 +1,8 @@
 import { useId, useMemo } from 'react';
 import { portStrip, type StripPort } from '../../engine/portStrip.ts';
-import type { Traffic } from '../../engine/topology.ts';
+import { TRAFFIC, type Traffic } from '../../engine/topology.ts';
+import { useHighlight } from '../../store/highlightStore.ts';
+import { TrafficLegend } from '../topology/TrafficLegend.tsx';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { MESSAGES, useLocale, useT } from '../../i18n/index.ts';
 import { useFailure } from '../../store/failureStore.ts';
@@ -62,7 +64,11 @@ export function PortStrip() {
 
   const describe = (p: StripPort) =>
     ts.portTitle(
-      p.storage ? `${p.name} (${p.storage})` : p.name,
+      p.storage
+        ? `${p.name} (${p.storage})`
+        : p.link && p.link !== p.name
+          ? `${p.name} (${p.link})`
+          : p.name,
       p.speedLabel,
       (p.traffic.length ? p.traffic.map((x) => legend[x]).join(', ') : ts.portUnused) +
         (p.lost ? `, ${ts.portLost}` : ''),
@@ -76,11 +82,20 @@ export function PortStrip() {
     labelWidth +
     (hbas.length ? HBA_GAP : 0) +
     Math.max(0, ...rows.map((r) => r.ports.reduce((sum, p) => sum + w(p) + GAP, 0)));
-  const used = [
-    ...new Set(
-      rows.flatMap((r) => r.ports.filter((p) => p.kind === 'nic').flatMap((p) => p.traffic)),
-    ),
-  ];
+  const used = [...new Set(rows.flatMap((r) => r.ports.flatMap((p) => p.traffic)))];
+  // The same highlighting as in the live topology.
+  const { pinned, preview, link, point } = useHighlight();
+  const known = (x: Traffic | null) => (x && used.includes(x) ? x : null);
+  const traffic = known(preview) ?? known(pinned);
+  const pointed = rows.some((r) => r.ports.some((p) => p.link === link)) ? link : null;
+  const shade = (p: StripPort, carried?: Traffic) =>
+    (
+      pointed !== null
+        ? p.link === pointed
+        : traffic === null || (carried ? carried === traffic : p.traffic.includes(traffic))
+    )
+      ? ''
+      : 'opacity-25';
 
   return (
     <section className="flex flex-col gap-2">
@@ -138,7 +153,12 @@ export function PortStrip() {
                 x += pw + GAP;
                 const band = BLOCK / Math.max(1, p.traffic.length);
                 return (
-                  <g key={p.name}>
+                  <g
+                    key={p.name}
+                    onPointerEnter={() => point(p.link)}
+                    onPointerLeave={() => point(null)}
+                    className={`transition-opacity duration-300 ${pointed !== null || p.kind === 'hba' ? shade(p) : ''}`}
+                  >
                     <title>{describe(p)}</title>
                     {p.kind === 'hba' ? (
                       // Solid behind the number, hatched only in a band below it.
@@ -166,7 +186,7 @@ export function PortStrip() {
                           y={k * band}
                           width={pw}
                           height={band}
-                          className={FILL[tr]}
+                          className={`${FILL[tr]} transition-opacity duration-300 ${pointed === null ? shade(p, tr) : ''}`}
                         />
                       ))
                     ) : (
@@ -216,15 +236,8 @@ export function PortStrip() {
           );
         })}
       </svg>
+      <TrafficLegend traffic={TRAFFIC.filter((x) => used.includes(x))} />
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">
-        {used.map((tr) => (
-          <li key={tr} className="flex items-center gap-1">
-            <svg width="8" height="8" aria-hidden>
-              <rect width="8" height="8" className={FILL[tr]} />
-            </svg>
-            {legend[tr]}
-          </li>
-        ))}
         {rows.some((r) => r.ports.some((p) => p.rdma)) && (
           <li className="flex items-center gap-1">
             <svg width="8" height="8" aria-hidden>

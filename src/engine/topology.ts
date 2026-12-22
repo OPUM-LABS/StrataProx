@@ -1,6 +1,7 @@
 import { deviceName, shortName } from '../model/naming.ts';
 import {
   extraRoom,
+  nodeCompute,
   isMetro,
   qdeviceRoom,
   roomSite,
@@ -95,6 +96,27 @@ export function trafficOf(part: Carries & { tone: Tone }): Traffic[] {
   return part.traffic ?? (isTraffic(part.tone) ? [part.tone] : []);
 }
 
+export interface Strand {
+  tone: Tone;
+  /** From the middle of the line, across it. */
+  offset: number;
+  width: number;
+}
+
+/**
+ * A line as it is drawn: one strand beside the other for every kind of traffic on it, as in the
+ * port strip, so a shared link never looks like it carries only one. A failed one is red.
+ */
+export function strandsOf(
+  part: Carries & { tone: Tone; failed?: boolean },
+  width: number,
+): Strand[] {
+  if (part.failed) return [{ tone: 'danger', offset: 0, width }];
+  const all = trafficOf(part);
+  if (all.length < 2) return [{ tone: part.tone, offset: 0, width }];
+  return all.map((tone, i) => ({ tone, offset: (i - (all.length - 1) / 2) * 2, width: 2 }));
+}
+
 interface Tagged extends Carries {
   steps: WizardStep[];
   /** Cut off by the simulated switch failure: drawn red and dashed. */
@@ -117,12 +139,33 @@ export interface TopoBox extends Tagged {
 }
 
 export interface TopoRow extends Carries {
+  failed?: boolean;
   label: string;
   detail: string;
   tone: Tone;
 }
 
+/** One server in the card of several. */
+export interface TopoTile {
+  node: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  title: string;
+  sub: string;
+  failed?: boolean;
+}
+
+/** The card of one server, or of a whole group when not every server fits beside the others. */
 export interface TopoNode extends TopoBox {
+  /** Numbers of the servers it stands for. */
+  servers: number[];
+  /** Every server of a group. */
+  tiles?: TopoTile[];
+  /** Its hardware and guests, a line each, as far as they are known. */
+  facts: string[];
+  /** Ports the lanes do not explain; all of them when it has its own, or lanes have no text. */
   rows: TopoRow[];
   /** Uplink ports on the top edge, one per lane. */
   ports: TopoPort[];
@@ -155,9 +198,15 @@ export interface TopoLane extends Tagged {
   /** e.g. `bond1 2×25G`; `detail` lists what it carries (wide layout only). */
   label: string;
   detail?: string;
+  /** The rest of a long `detail`. */
+  detail2?: string;
   tone: Tone;
   dashed?: boolean;
 }
+
+/** Where a line of text stands in a server card, facts first, then rows. */
+export const cardLineY = (n: TopoNode, i: number): number =>
+  n.y + 44 + (n.stacked ? 12 : 0) + i * ROW_H;
 
 /** A connection point: a dot where a drop or riser meets a lane. */
 export interface TopoJunction extends Tagged {
@@ -211,8 +260,6 @@ export interface Topology {
   edges: TopoEdge[];
   lanes: TopoLane[];
   junctions: TopoJunction[];
-  /** Nodes not drawn individually (large clusters). */
-  hiddenNodes: number;
   /** The failures to offer, for the "simulate a failure" buttons. */
   failureOptions: FailureOption[];
   /** The simulated failure, when one was asked for. */
@@ -228,8 +275,14 @@ const SIDE_H = 40;
 const ROOM_LABEL_H = 18;
 const ROOM_PAD = 8;
 const LANE_GAP = 26;
+/** With a label of three lines. */
+const LANE_GAP_LONG = 37;
+/** Characters of a lane's detail that fit in one line. */
+const DETAIL_CHARS = 26;
 const ROW_H = 17;
-const MAX_DRAWN = 4;
+/** Beside each other; more servers share a card, with a tile for each. */
+const MAX_CARDS = 6;
+const TILE = { wide: 104, narrow: 78, h: 30, gap: 6 };
 /** Narrowest server card (wide / narrow layout); below this fewer servers are drawn. */
 const MIN_NODE_W = { wide: 112, narrow: 84 };
 /** Narrowest switch box that still shows its name. */
@@ -272,6 +325,8 @@ function linkDetail(
   sdnTags: string,
   /** The storages sharing the storage traffic, named when there are several (v1.13 item 4). */
   storageNames = '',
+  /** Ceph's traffic is on it. */
+  ceph = false,
 ): string {
   const parts = l.purposes.map((p) =>
     p === 'frontend' && sdnTags
@@ -284,12 +339,32 @@ function linkDetail(
     .filter((a) => a.link === l.name && (a.role === 'corosync0' || a.role === 'corosync1'))
     .map((a) => (a.role === 'corosync0' ? 'link0' : 'link1'));
   const roles = [...new Set(parts)];
+  const has = (role: string) => plan.assignments.some((a) => a.link === l.name && a.role === role);
+  // What rides on a link that is there for something else.
+  if (ceph && !l.purposes.includes('cephCluster')) roles.push('Ceph');
+  if (has('migration') && !l.purposes.includes('storage')) roles.push(t.migration);
+  if (has('management') && !l.purposes.includes('management')) roles.push(t.purpose.management);
   if (extra.length && !l.purposes.includes('corosync'))
     roles.push(t.corosyncLinks(extra.join('+')));
   return roles.join(', ');
 }
 
+/** Splits a long detail at a comma outside of brackets, where the longer part is shortest. */
+function twoLines(detail: string): { detail: string; detail2?: string } {
+  if (detail.length <= DETAIL_CHARS) return { detail };
+  const parts = detail.split(/, (?![^(]*\))/);
+  const cuts = parts.slice(1).map((_, i) => ({
+    detail: `${parts.slice(0, i + 1).join(', ')},`,
+    detail2: parts.slice(i + 1).join(', '),
+  }));
+  const longest = (c: { detail: string; detail2: string }) =>
+    Math.max(c.detail.length, c.detail2.length);
+  return cuts.sort((a, b) => longest(a) - longest(b))[0] ?? { detail };
+}
+
 export interface TopologyOptions {
+  /** Guests on the servers as last read, by the server's number. */
+  guests?: Record<number, { on: number; all: number }>;
   /** Width to lay out for, in CSS pixels (the diagram's real width, so text keeps its size). */
   width?: number;
   /** Simulate this failure. */
@@ -300,7 +375,7 @@ export function buildTopology(
   config: ProjectConfig,
   plan: NetworkPlan = planNetwork(config),
   locale: Locale = 'en',
-  { width = 760, failure: failureScenario = null }: TopologyOptions = {},
+  { width = 760, failure: failureScenario = null, guests = {} }: TopologyOptions = {},
 ): Topology {
   const W = Math.max(360, Math.round(width));
   const wide = W >= WIDE;
@@ -333,6 +408,9 @@ export function buildTopology(
   const cableCount = switchedIds.size * storageSwitches.length;
   const channel = cableCount ? cableCount * 5 + 4 : 0;
 
+  /** A mesh has the colour of what runs over it, as every other link. */
+  const meshTone: Tone = plan.mesh?.role === 'cephPublic' ? 'ceph' : 'storage';
+
   /** A box's second line, led by the device's name when the pattern gives it one. */
   const mainId = planStorages(config).find((p) => p.main)?.id ?? '';
   const named = (key: string, sub: string) => {
@@ -353,7 +431,8 @@ export function buildTopology(
         sub: d.hasQDevice
           ? named('qdevice', cluster.qdeviceAddress || 'corosync-qnetd')
           : t.qdevice.missingSub,
-        tone: d.hasQDevice ? 'witness' : 'danger',
+        // What is missing is dashed and gets the sign of its finding; red is for failures only.
+        tone: d.hasQDevice ? 'witness' : 'muted',
         traffic: ['witness'],
         dashed: !d.hasQDevice,
         steps: ['cluster'],
@@ -384,7 +463,7 @@ export function buildTopology(
           'pbs',
           vm ? t.pbs.vmSub : placement === 'remote' ? t.pbs.remoteSub : t.pbs.dedicatedSub,
         ),
-        vm ? 'danger' : 'backup',
+        'backup',
         vm,
       ),
     );
@@ -392,7 +471,7 @@ export function buildTopology(
   if (d.usesVeeam)
     backups.push(side('veeam', t.veeam.title, named('veeam', t.veeam.sub), 'backup'));
   if (!d.hasBackup)
-    backups.push(side('no-backup', t.noBackup.title, t.noBackup.sub, 'danger', true));
+    backups.push(side('no-backup', t.noBackup.title, t.noBackup.sub, 'muted', true));
   const offsite: TopoBox | null =
     d.hasBackup && backup.offsiteCopy
       ? { ...side('offsite', t.offsite, '', 'backup', true), sub: undefined }
@@ -476,7 +555,7 @@ export function buildTopology(
   }
   const hostLinks: HostLink[] = [];
   if (witness) {
-    const tone: Tone = d.hasQDevice ? 'witness' : 'danger';
+    const tone: Tone = d.hasQDevice ? 'witness' : 'muted';
     const target = qdeviceSwitch(config);
     const base = {
       box: witness,
@@ -589,13 +668,23 @@ export function buildTopology(
     top += SIDE_H + 26;
   }
   const switchY = top;
-  const gutter = (wide ? 150 : 54) + channel;
+  const detailOf = (l: Link, p: NetworkPlan) =>
+    linkDetail(l, p, t, sdnTags, storageNames, linkTraffic(l, p, cephPublic).includes('ceph'));
+  const details = uplinks.map((l) => (wide ? twoLines(detailOf(l, plan)) : null));
+  // As wide as the longest label needs, within reason.
+  const labelChars = Math.max(
+    0,
+    ...details.flatMap((x) => [x?.detail, x?.detail2]).map((x) => x?.length ?? 0),
+  );
+  const labelW = Math.min(200, Math.max(150, Math.ceil(labelChars * 4.7) + 26));
+  const gutter = (wide ? labelW : 54) + channel;
   const areaL = PAD + gutter;
   const areaR = W - PAD;
 
   // ---- Server slots (their x only; the row's y follows the lanes)
   const gap = wide ? 20 : 12;
-  const minW = wide ? MIN_NODE_W.wide : MIN_NODE_W.narrow;
+  const minCard = wide ? MIN_NODE_W.wide : MIN_NODE_W.narrow;
+  const tileMin = wide ? TILE.wide : TILE.narrow;
   // The servers of room A first, then those of room B (each server picks its room).
   const inRoom = (site: 0 | 1) =>
     allHosts.slice(0, d.nodeCount).filter((h) => siteOf(config, h.index) === site);
@@ -622,17 +711,19 @@ export function buildTopology(
   const EMPTY_W = emptyRoom ? Math.max(180, switchRowW(emptyRoom)) : 0;
   const srvL = emptyRoom === 'a' ? areaL + EMPTY_W + gap * 2 : areaL;
   const srvR = emptyRoom === 'b' ? areaR - EMPTY_W - gap * 2 : areaR;
-  const fits = Math.floor((srvR - srvL + gap) / (minW + gap));
-  const maxDrawn = Math.max(2, Math.min(MAX_DRAWN, fits));
-  const drawnCount = d.nodeCount > maxDrawn ? maxDrawn - 1 : d.nodeCount;
-  const hiddenNodes = d.nodeCount - drawnCount;
-  const slots = drawnCount + (hiddenNodes > 0 ? 1 : 0);
+  const fits = Math.floor((srvR - srvL + gap) / (minCard + gap));
+  const grouped = d.nodeCount > Math.max(2, Math.min(MAX_CARDS, fits));
+  // One card for each server, or one for all servers of a room.
+  const cards = grouped
+    ? (twoRooms ? [inRoom(0), inRoom(1)] : [ordered]).filter((hosts) => hosts.length > 0)
+    : ordered.map((h) => [h]);
+  const slots = cards.length;
+  const minW = grouped ? 2 * tileMin + TILE.gap + 16 : minCard;
   // Two rooms: a wider gap before the first server of room B, when it is drawn.
-  const splitAt = twoRooms && !emptyRoom ? countA : Infinity;
+  const splitAt = twoRooms && !emptyRoom ? (grouped ? 1 : countA) : Infinity;
   const siteGap = splitAt > 0 && splitAt < slots ? gap * 2 : 0;
-  /** The room of each slot (the "more" box takes the room of the last hidden server). */
-  const slotSite = (i: number): 0 | 1 =>
-    siteOf(config, ordered[i < drawnCount ? i : ordered.length - 1]!.index);
+  /** The room of each slot. */
+  const slotSite = (i: number): 0 | 1 => siteOf(config, cards[i]![0]!.index);
   /** Slots that stand in room A when both rooms have some. */
   const inA = twoRooms
     ? Array.from({ length: slots }, (_, i) => i).filter((i) => slotSite(i) === 0).length
@@ -652,8 +743,12 @@ export function buildTopology(
     return buildTopology(config, plan, locale, {
       width: W + Math.ceil(missing),
       failure: failureScenario,
+      guests,
     });
-  const evenW = Math.min(240, (srvR - srvL - gap * (slots - 1) - siteGap) / slots);
+  const evenW = Math.min(
+    grouped ? Infinity : 240,
+    (srvR - srvL - gap * (slots - 1) - siteGap) / slots,
+  );
   const evenX0 = srvL + (srvR - srvL - (evenW * slots + gap * (slots - 1) + siteGap)) / 2;
   /** The line between the rooms' areas: between their servers, moved when a room needs more. */
   const half = (gap + siteGap) / 2;
@@ -835,7 +930,8 @@ export function buildTopology(
     Math.max(switchY + SWITCH_H, ...boxes.map((b) => b.y + b.h)) + 28,
     cableCount ? cableLevel(0) + 16 : 0,
   );
-  const laneY = (li: number) => laneTop + li * LANE_GAP;
+  const laneGap = details.some((x) => x?.detail2) ? LANE_GAP_LONG : LANE_GAP;
+  const laneY = (li: number) => laneTop + li * laneGap;
   const nodeY = uplinks.length ? laneY(uplinks.length - 1) + 32 : switchY + SWITCH_H + 40;
 
   // ---- Servers
@@ -862,10 +958,13 @@ export function buildTopology(
       .map((link) => ({ link, li: laneOf(own, link.name), plan: own }))
       .sort((a, b) => a.li - b.li);
   };
+  /** A group is wired like most servers: by the common plan. */
+  const cablesOfCard = (hosts: typeof ordered) =>
+    grouped ? uplinks.map((link, li) => ({ link, li, plan })) : cablesOf(hosts[0]!.index);
   const rowsOf = (p: NetworkPlan): TopoRow[] => [
     ...uplinksOf(p).map((l) => ({
       label: linkLabel(l),
-      detail: linkDetail(l, p, t, sdnTags, storageNames),
+      detail: detailOf(l, p),
       tone: linkTone(l),
       traffic: linkTraffic(l, p, cephPublic),
       link: p === plan ? l.name : uplinks[laneOf(p, l.name)]?.name,
@@ -875,7 +974,7 @@ export function buildTopology(
           {
             label: p.mesh.ports.join(' '),
             detail: p.mesh.role === 'cephPublic' ? t.meshRow.ceph : t.meshRow.storage,
-            tone: 'ceph' as Tone,
+            tone: meshTone,
             link: 'mesh',
           },
         ]
@@ -888,27 +987,87 @@ export function buildTopology(
         tone: 'muted' as Tone,
       })),
   ];
-  const rows = rowsOf(plan);
+  // Wide, the lanes say what the common ports carry: the card has only what they do not.
+  const cardRows = (node: number): TopoRow[] => {
+    const own = ownPlans.get(node);
+    if (own) return rowsOf(own);
+    const all = rowsOf(plan);
+    return wide ? all.slice(uplinks.length) : all;
+  };
+  const hardwareOf = (node: number): string[] => {
+    const { cores, ramPerNodeGb } = nodeCompute(config, node);
+    return [
+      ...(cores ? [t.facts.cores(cores)] : []),
+      ...(ramPerNodeGb ? [t.facts.ram(num(String(ramPerNodeGb)))] : []),
+    ];
+  };
+  const factsOf = (node: number): string[] => {
+    const hardware = hardwareOf(node);
+    const g = guests[node];
+    return [
+      ...(nodeW < 150 ? hardware : hardware.length ? [hardware.join(' · ')] : []),
+      ...(g ? [t.facts.guests(g.all, g.on)] : []),
+    ];
+  };
   // Long names: the address goes on a line of its own.
   const longest = Math.max(...allHosts.map((h) => h.hostname.length));
-  const stacked = nodeW < 150 || longest * 6.7 + 95 > nodeW;
-  const mostRows = Math.max(...[plan, ...ownPlans.values()].map((p) => rowsOf(p).length));
-  const nodeH = 40 + (stacked ? 12 : 0) + mostRows * ROW_H + 6;
+  const stacked = !grouped && (nodeW < 150 || longest * 6.7 + 95 > nodeW);
+  /** Of a group: the hardware when all have the same, and all guests together. */
+  const groupFacts = (hosts: typeof ordered): string[] => {
+    const same = [...new Set(hosts.map((h) => hardwareOf(h.index).join(' · ')))];
+    const known = hosts.flatMap((h) => guests[h.index] ?? []);
+    const sum = (of: 'all' | 'on') => known.reduce((n, g) => n + g[of], 0);
+    return [
+      ...(same.length === 1 && same[0] ? [t.facts.each(same[0])] : []),
+      ...(known.length === hosts.length ? [t.facts.guests(sum('all'), sum('on'))] : []),
+    ];
+  };
+  const cardOf = (hosts: typeof ordered) =>
+    grouped
+      ? { facts: groupFacts(hosts), rows: wide ? rowsOf(plan).slice(uplinks.length) : rowsOf(plan) }
+      : { facts: factsOf(hosts[0]!.index), rows: cardRows(hosts[0]!.index) };
+  const tileCols = Math.max(1, Math.floor((nodeW - 16 + TILE.gap) / (tileMin + TILE.gap)));
+  const tileW = (nodeW - 16 - (tileCols - 1) * TILE.gap) / tileCols;
+  const tilesH = grouped
+    ? Math.max(...cards.map((c) => Math.ceil(c.length / tileCols))) * (TILE.h + TILE.gap) + 2
+    : 0;
+  const mostRows = Math.max(
+    ...cards.map((c) => cardOf(c)).map((c) => c.facts.length + c.rows.length),
+  );
+  const nodeH = 40 + (stacked ? 12 : 0) + mostRows * ROW_H + 6 + tilesH;
   const portX = (x: number, w: number, i: number, n: number) => x + ((i + 1) * w) / (n + 1);
-  const nodes: TopoNode[] = ordered.slice(0, drawnCount).map((h, i) => {
+  const nodes: TopoNode[] = cards.map((hosts, i) => {
     const x = slotX(i);
+    const h = hosts[0]!;
+    const { facts, rows } = cardOf(hosts);
+    const tilesY = nodeY + 40 + (facts.length + rows.length) * ROW_H;
     return {
-      id: `node${h.index}`,
+      id: grouped ? `group${i}` : `node${h.index}`,
+      servers: hosts.map((x) => x.index),
+      ...(grouped && {
+        tiles: hosts.map((host, k) => ({
+          node: host.index,
+          x: x + 8 + (k % tileCols) * (tileW + TILE.gap),
+          y: tilesY + Math.floor(k / tileCols) * (TILE.h + TILE.gap),
+          w: tileW,
+          h: TILE.h,
+          title: shortName(host.hostname, Math.max(6, Math.floor((tileW - 14) / 6))),
+          sub: ownPlans.has(host.index) ? t.ownPorts : (roleIp(plan, 'management', host) ?? ''),
+        })),
+      }),
       x,
       y: nodeY,
       w: nodeW,
       h: nodeH,
-      title: shortName(h.hostname, Math.max(6, Math.floor((nodeW - 20) / 6.7))),
-      sub: roleIp(plan, 'management', h) ?? '',
+      title: grouped
+        ? t.serverGroup(hosts.length)
+        : shortName(h.hostname, Math.max(6, Math.floor((nodeW - 20) / 6.7))),
+      sub: grouped ? '' : (roleIp(plan, 'management', h) ?? ''),
       tone: 'muted',
-      rows: ownPlans.has(h.index) ? rowsOf(ownPlans.get(h.index)!) : rows,
+      facts,
+      rows,
       stacked,
-      ports: cablesOf(h.index).map(({ link: l, li, plan: own }, k, all) => ({
+      ports: cablesOfCard(hosts).map(({ link: l, li, plan: own }, k, all) => ({
         x: portX(x, nodeW, k, all.length),
         label: l.name,
         tone: linkTone(l),
@@ -919,23 +1078,7 @@ export function buildTopology(
       steps: ['cluster'],
     };
   });
-  const drawnNodes = [...nodes];
-  if (hiddenNodes > 0) {
-    nodes.push({
-      id: 'more',
-      x: slotX(drawnCount),
-      y: nodeY,
-      w: nodeW,
-      h: nodeH,
-      title: t.moreNodes(hiddenNodes),
-      sub: `… ${ordered.at(-1)!.hostname}`,
-      tone: 'muted',
-      dashed: true,
-      rows: [],
-      ports: [],
-      steps: ['cluster'],
-    });
-  }
+  const drawnNodes = nodes;
 
   // ---- Wiring: switch drops and server risers, all straight
   const nodePortXs = drawnNodes.flatMap((n) => n.ports.map((p) => p.x));
@@ -971,8 +1114,8 @@ export function buildTopology(
       laneXs[li]!.push(x);
     });
   });
-  drawnNodes.forEach((n) =>
-    cablesOf(Number(n.id.slice(4))).forEach(({ link, li, plan: own }, k) => {
+  drawnNodes.forEach((n, i) =>
+    cablesOfCard(cards[i]!).forEach(({ link, li, plan: own }, k) => {
       const x = n.ports[k]!.x;
       const y = laneY(li);
       const steps = linkSteps(link);
@@ -989,11 +1132,10 @@ export function buildTopology(
       laneXs[li]!.push(x);
     }),
   );
-  const more = nodes.find((n) => n.id === 'more');
   uplinks.forEach((link, li) => {
     const x1 = PAD + gutter - 6;
     const labelEnd = channel ? x1 - channel : undefined;
-    const x2 = Math.max(x1 + 12, ...laneXs[li]!, more ? more.x + 24 : 0);
+    const x2 = Math.max(x1 + 12, ...laneXs[li]!);
     lanes.push({
       id: `lane-${link.name}`,
       y: laneY(li),
@@ -1001,7 +1143,7 @@ export function buildTopology(
       ...(labelEnd !== undefined && { labelEnd }),
       x2,
       label: wide ? linkLabel(link) : link.name,
-      detail: wide ? linkDetail(link, plan, t, sdnTags, storageNames) : undefined,
+      ...details[li],
       tone: linkTone(link),
       traffic: linkTraffic(link, plan, cephPublic),
       link: link.name,
@@ -1026,7 +1168,7 @@ export function buildTopology(
   const center = (n: TopoNode) => n.x + n.w / 2;
 
   // Two rooms: each room's servers span; narrow, a label under them (wide draws the rooms as
-  // areas). The 'more' box belongs to room B.
+  // areas).
   const siteSpans: { x: number; w: number }[] = [];
   if (twoRooms) {
     ([0, 1] as const).forEach((site) => {
@@ -1069,7 +1211,7 @@ export function buildTopology(
         id: `mesh-${mesh.cabling.indexOf(c)}`,
         link: 'mesh',
         d: `M${ax} ${bottom} V${ty} H${bx} V${bottom}`,
-        tone: 'ceph',
+        tone: meshTone,
         width: 2,
         steps: ['storage', 'network'],
       });
@@ -1082,15 +1224,17 @@ export function buildTopology(
       w: W - 2 * PAD,
       h: 0,
       title: t.meshLabel(MESSAGES[locale].common.labels.meshMode[mesh.mode]),
-      tone: 'ceph',
+      tone: meshTone,
       steps: ['storage', 'network'],
     });
     y += 20;
   }
 
-  if (storage.primary === 'zfs-replication' && d.isCluster && drawnNodes.length > 1) {
+  if (storage.primary === 'zfs-replication' && d.isCluster) {
     const a = drawnNodes[0]!;
-    for (let i = 1; i < drawnNodes.length; i++) {
+    // Within a group there is nothing to draw a line between.
+    const others = grouped ? 1 : drawnNodes.length;
+    for (let i = 1; i < others; i++) {
       const b = drawnNodes[i]!;
       const ax = center(a) + 12 + (i - 1) * 8;
       const bx = center(b) - 12;
@@ -1103,7 +1247,7 @@ export function buildTopology(
         steps: ['storage'],
       });
     }
-    y += drawnNodes.length * 10 + 6;
+    y += others * 10 + 6;
     boxes.push({
       id: 'repl-label',
       x: PAD,
@@ -1130,12 +1274,16 @@ export function buildTopology(
     const cap = cephCapacity(config);
     const { x, w } = span();
     const cells: TopoCell[] = nodes.map((n) => {
-      if (n.id === 'more') return { x: n.x + 6, w: n.w - 12, text: '…' };
-      const layout = osdLayout(config, Number(n.id.slice(4)));
+      const texts = n.servers.map((node) => {
+        const layout = osdLayout(config, node);
+        return t.osdCell(n.title, layout.osdsPerNode, num(formatTb(layout.osdSizeTb)));
+      });
+      const osds = n.servers.reduce((sum, node) => sum + osdLayout(config, node).osdsPerNode, 0);
       return {
         x: n.x + 6,
         w: n.w - 12,
-        text: t.osdCell(n.title, layout.osdsPerNode, num(formatTb(layout.osdSizeTb))),
+        text:
+          new Set(texts).size > 1 ? t.osdSum(osds) : grouped ? t.facts.each(texts[0]!) : texts[0]!,
       };
     });
     return {
@@ -1147,7 +1295,7 @@ export function buildTopology(
       cells,
       title: title ?? t.cephTitle(d.nodeCount),
       sub: t.cephSub(cap.osdCount, num(formatTb(cap.usableTb)), cap.size, cap.minSize),
-      tone: d.nodeCount < 3 ? 'danger' : 'ceph',
+      tone: 'ceph',
       dashed: d.nodeCount < 3,
       steps: ['storage'],
     };
@@ -1559,33 +1707,37 @@ export function buildTopology(
   // Everything else the failure takes down (lostParts): servers, ports, storage, paths.
   if (failure) {
     const lost = failure.lost;
-    const drawnNo = (id: string) => (id.startsWith('node') ? Number(id.slice(4)) : NaN);
-    const hidden = (list: number[]) => list.some((x) => !nodes.some((n) => drawnNo(n.id) === x));
     const cut = new Map(lost.cutOff.map((c) => [c.node, c.why]));
     const bondCable = sc?.kind === 'bond-cable' ? sc : null;
     for (const n of nodes) {
-      const no = drawnNo(n.id);
-      const isMore = n.id === 'more';
-      const down = isMore ? hidden(lost.servers) : lost.servers.includes(no);
-      const why = isMore
-        ? hidden(lost.cutOff.map((c) => c.node))
-          ? lost.cutOff[0]!.why
-          : undefined
-        : cut.get(no);
+      // A group is lost only with all of its servers; else their tiles show it.
+      const all = (list: readonly number[]) => n.servers.every((x) => list.includes(x));
+      const down = all(lost.servers);
+      const why = n.servers.every((x) => cut.has(x)) ? cut.get(n.servers[0]!) : undefined;
+      for (const tile of n.tiles ?? []) {
+        const reason = lost.servers.includes(tile.node)
+          ? t.failure.failedNode
+          : cut.get(tile.node) === 'network'
+            ? t.failure.cutOffNode
+            : cut.has(tile.node)
+              ? t.failure.noQuorumNode
+              : null;
+        if (reason) Object.assign(tile, { failed: true, sub: reason });
+      }
       if (down) Object.assign(n, { failed: true, sub: t.failure.failedNode });
       else if (why)
         Object.assign(n, {
           failed: true,
           sub: why === 'network' ? t.failure.cutOffNode : t.failure.noQuorumNode,
         });
-      for (const p of n.ports)
+      for (const p of [...n.ports, ...n.rows])
         if (
           down ||
           (p.link !== undefined && lost.links.includes(p.link)) ||
-          (bondCable && bondCable.node === no && bondCable.link === p.link)
+          (bondCable && !grouped && n.servers[0] === bondCable.node && bondCable.link === p.link)
         )
           p.failed = true;
-      const pathLost = down || lost.storagePaths.includes(no);
+      const pathLost = down || all(lost.storagePaths);
       for (const e of edges) {
         if (!e.id.startsWith(`${n.id}-`)) continue;
         const rest = e.id.slice(n.id.length + 1);
@@ -1593,7 +1745,7 @@ export function buildTopology(
         const extra = /^extra-(\d+)$/.exec(rest);
         const extraId = extra && storages.find((p) => p.index === Number(extra[1]))?.id;
         const extraLost =
-          extraId !== undefined && extraId !== null && lost.extraPaths[extraId]?.includes(no);
+          extraId !== undefined && extraId !== null && all(lost.extraPaths[extraId] ?? []);
         if (down || (storagePath && pathLost) || extraLost) e.failed = true;
       }
     }
@@ -1610,8 +1762,15 @@ export function buildTopology(
     if (ceph) {
       if (gone.has('ceph')) ceph.failed = true;
       for (const o of lost.osds) {
-        const cell = ceph.cells?.[nodes.findIndex((n) => drawnNo(n.id) === o.node)];
-        if (cell) cell.failed = true;
+        const i = nodes.findIndex((n) => n.servers.includes(o.node));
+        const cell = ceph.cells?.[i];
+        if (!cell) continue;
+        const { servers, tiles } = nodes[i]!;
+        // Of a group: its one lost disk by name, or the group when all of them are lost.
+        if (tiles && sc?.kind === 'disk') {
+          const host = tiles.find((x) => x.node === o.node)!.title;
+          Object.assign(cell, { failed: true, text: t.osdCellLost(host) });
+        } else if (servers.every((x) => lost.osds.some((y) => y.node === x))) cell.failed = true;
       }
     }
     /** A storage's own cables to the switches go with it. */
@@ -1655,12 +1814,15 @@ export function buildTopology(
     }
   }
   if (sc?.kind === 'bond-cable') {
-    const n = nodes.find((x) => x.id === `node${sc.node}`);
+    const n =
+      nodes.find((x) => x.id === `node${sc.node}`) ??
+      nodes.flatMap((x) => x.tiles ?? []).find((x) => x.node === sc.node);
     const link = uplinks.find((l) => l.name === sc.link);
     const lane = lanes.find((l) => l.link === sc.link);
     if (n && link && lane) {
       const left = degradedDetail(link.members.length - 1, link.members.length);
       lane.detail = wide ? `${n.title}: ${left}` : left;
+      lane.detail2 = undefined;
     }
   }
 
@@ -1681,7 +1843,6 @@ export function buildTopology(
     edges,
     lanes,
     junctions,
-    hiddenNodes,
     failureOptions: failureOptions(config, plan, locale),
     failure,
     caption,
@@ -1700,7 +1861,10 @@ export function linkTraffic(link: Link, plan: NetworkPlan, cephPublic: boolean):
     (a) => a.link === link.name && (a.role === 'corosync0' || a.role === 'corosync1'),
   );
   // Shared storage can ride on a link whose main purpose is something else (a VM bond).
-  const storage = plan.assignments.some((a) => a.link === link.name && a.role === 'storage');
+  // So can migration, which counts as storage traffic, and the management network.
+  const has = (role: string) =>
+    plan.assignments.some((a) => a.link === link.name && a.role === role);
+  const storage = has('storage') || has('migration');
   // With Ceph as primary storage the storage network is Ceph's public network.
   const ceph =
     cephPublic &&
@@ -1709,9 +1873,10 @@ export function linkTraffic(link: Link, plan: NetworkPlan, cephPublic: boolean):
   return [
     ...new Set<Traffic>([
       ...own,
-      ...(ring ? (['corosync'] as const) : []),
       ...(storage ? (['storage'] as const) : []),
       ...(ceph ? (['ceph'] as const) : []),
+      ...(has('management') ? (['management'] as const) : []),
+      ...(ring ? (['corosync'] as const) : []),
     ]),
   ];
 }

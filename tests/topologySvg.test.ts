@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { exportFiles } from '../src/engine/exportBundle.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
-import { buildTopology } from '../src/engine/topology.ts';
+import { buildTopology, strandsOf } from '../src/engine/topology.ts';
 import { exportTopologySvg, topologySvg } from '../src/engine/topologySvg.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
@@ -60,7 +60,9 @@ describe('topology as SVG', () => {
     for (const n of topo.nodes) expect(svg).toContain(`>${n.title}</text>`);
     for (const l of topo.legend) expect(svg).toContain(`>${l.label}</text>`);
     expect(svg).toContain(`>${topo.caption}</text>`);
-    expect(svg.match(/<path /g)).toHaveLength(topo.edges.length);
+    expect(svg.match(/<path /g)).toHaveLength(
+      topo.edges.reduce((n, e) => n + strandsOf(e, 1).length, 0),
+    );
   });
 
   it('draws a simulated failure in red', () => {

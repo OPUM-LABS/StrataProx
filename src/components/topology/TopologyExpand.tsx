@@ -50,7 +50,7 @@ export function TopologyExpand() {
               </button>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-              <TopologyDiagram layoutWidth={EXPANDED_WIDTH} />
+              <TopologyDiagram layoutWidth={EXPANDED_WIDTH} onLeave={() => ref.current?.close()} />
             </div>
           </div>
         )}

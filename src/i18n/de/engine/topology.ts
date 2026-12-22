@@ -14,6 +14,14 @@ export const topology: Translation<typeof en> = {
     corosync: 'Corosync',
     unused: 'ungenutzt',
   },
+  migration: 'Migration',
+  facts: {
+    each: (what) => `${what} je Server`,
+    cores: (n) => `${n} Kerne`,
+    ram: (gb) => `${gb} GB RAM`,
+    guests: (all, on) =>
+      all === 0 ? 'keine Gäste' : `${all} ${all === 1 ? 'Gast' : 'Gäste'}, ${on} an`,
+  },
   corosyncLinks: (links: string) => `Corosync ${links}`,
   sdnVlans: (tags) => `SDN-VLAN ${tags}`,
   meshRow: {
@@ -44,7 +52,10 @@ export const topology: Translation<typeof en> = {
   switchTitle: 'Switch',
   switchTitleRedundant: (letter: string) => `Switch ${letter}`,
   switchSubRedundant: (caps: string) => `${caps} · MLAG/Stack`,
-  moreNodes: (count: number) => `+${count} weitere`,
+  serverGroup: (n) => `${n} Server`,
+  ownPorts: 'eigene Ports',
+  osdSum: (n) => `${n} OSDs, nicht überall gleich viele`,
+  osdCellLost: (host) => `${host}: 1 OSD ausgefallen`,
   meshLabel: (mode: string) => `Full Mesh · ${mode} · Direktkabel, kein Switch`,
   replicationLabel: 'Lokales ZFS auf jedem Knoten · asynchrone Replikation zwischen Knoten',
   osdCell: (host, osds, size) => `${host} · ${osds}× ${size}`,
@@ -71,7 +82,7 @@ export const topology: Translation<typeof en> = {
     management: 'Management',
     corosync: 'Corosync',
     storage: 'Speicher / Migration',
-    ceph: 'Ceph / Mesh',
+    ceph: 'Ceph',
     backup: 'Backup',
     witness: 'QDevice-Zeuge',
   },
@@ -80,6 +91,29 @@ export const topology: Translation<typeof en> = {
   captionStandalone: 'Einzelner Knoten',
   redundantSwitches: 'redundante Switches',
   singleSwitch: 'ein Switch',
+  live: {
+    server: (host) => `${host} ist aus`,
+    link: (host, link) => `${host}: ${link} ist aus`,
+    ports: (host, link, up, all) => `${host}: nur ${up} von ${all} Ports von ${link} sind aktiv`,
+    storage: (id, hosts) => `${id} ist auf ${hosts} nicht aktiv`,
+    allUp: (at) => `Eingelesen am ${at}: Alle Server und Links sind aktiv.`,
+    some: (at, what) => `Eingelesen am ${at}: ${what}.`,
+    servers: (n) => `${n} Server aus`,
+    links: (n) => `${n} ${n === 1 ? 'Link' : 'Links'} nicht ganz aktiv`,
+    storages: (n) => `${n} Speicher nicht überall aktiv`,
+    unread: (hosts) => `Noch nicht eingelesen: ${hosts}.`,
+  },
+  signs: {
+    label: 'Zeichen',
+    warning: 'Warnung',
+    critical: 'kritisch',
+    down: 'beim letzten Einlesen aus',
+    shown: (shown, total) =>
+      shown === total
+        ? 'Alle offenen Warnungen sind markiert.'
+        : `${shown} von ${total} offenen Warnungen sind markiert; die anderen betreffen keinen einzelnen Teil.`,
+    open: (part) => `${part}: Einstellung öffnen`,
+  },
   failure: {
     simulate: 'Ausfall simulieren',
     severity: { critical: 'Fällt aus:', warning: 'Eingeschränkt:', info: 'Hinweis:' },

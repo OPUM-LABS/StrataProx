@@ -179,7 +179,7 @@ export function buildReport(
         .map((p) => p.trim())
         .filter(Boolean),
       chapters,
-      diagram: exportTopologySvg(config, plan, locale),
+      diagram: exportTopologySvg(config, plan, locale, project.servers),
       footer: {
         madeBy: t.createdWith(APP_NAME),
         author: APP_AUTHOR,

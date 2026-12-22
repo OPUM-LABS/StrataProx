@@ -1,11 +1,14 @@
 import { CircleAlert, CircleCheck, Info, TriangleAlert, Unplug, Wrench } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { sameScenario, type FailureSim } from '../../engine/failures.ts';
 import { useFailure } from '../../store/failureStore.ts';
 import type { Severity } from '../../engine/switchFailure.ts';
 import { fit } from '../../engine/topologySvg.ts';
+import { guestsByServer } from '../../engine/guestCompare.ts';
 import {
   buildTopology,
+  cardLineY,
+  strandsOf,
   trafficOf,
   type Carries,
   type Traffic,
@@ -19,13 +22,31 @@ import {
 } from '../../engine/topology.ts';
 
 const ROW_H = 17;
+/** Parts of other steps, still readable; and what the highlighted link or traffic is not. */
+const FADED = 'opacity-70';
+const UNLIT = 'opacity-25';
 /** A part cut off by the simulated switch failure is drawn red and dashed. */
 const tone = (part: { tone: Tone; failed?: boolean }): Tone => (part.failed ? 'danger' : part.tone);
 const dash = (part: { dashed?: boolean; failed?: boolean }) =>
   part.failed ? '4 3' : part.dashed ? '5 4' : undefined;
-import { useLocale, useT } from '../../i18n/index.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { toHash, type WizardStep } from '../../lib/hashNav.ts';
+import { goToField } from '../../lib/focusField.ts';
+import { useHighlight } from '../../store/highlightStore.ts';
+import { useEvaluation } from '../../engine/useEvaluation.ts';
+import {
+  findingSigns,
+  liveState,
+  signSpots,
+  targetOf,
+  type LiveState,
+  type SignKind,
+  type Spot,
+  type Target,
+} from '../../engine/topologySigns.ts';
+import { SignMark } from './SignMark.tsx';
+import { TrafficLegend } from './TrafficLegend.tsx';
 import { repairFor } from '../../engine/changePlan.ts';
 import { useProject } from '../../store/projectStore.ts';
 
@@ -76,12 +97,15 @@ interface Props {
   layoutWidth?: number;
   /** Only the drawing, small: a picture of the plan, not to be used. */
   thumb?: boolean;
+  /** Called before a click leads to a setting, e.g. to close the dialog around it. */
+  onLeave?: () => void;
 }
 
 /** Live topology of the planned cluster, redrawn from the store on every change. */
-export function TopologyDiagram({ focus = null, layoutWidth, thumb = false }: Props) {
+export function TopologyDiagram({ focus = null, layoutWidth, thumb = false, onLeave }: Props) {
   const locale = useLocale();
   const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
   const plan = useNetworkPlan();
   // Laid out for the real width, so text keeps its size in the narrow wizard column too.
   const figure = useRef<HTMLElement>(null);
@@ -103,8 +127,13 @@ export function TopologyDiagram({ focus = null, layoutWidth, thumb = false }: Pr
   }, [layoutWidth]);
   const layout = layoutWidth ?? width;
   const topo = useMemo(
-    () => buildTopology(config, plan, locale, { width: layout, failure }),
-    [config, plan, locale, layout, failure],
+    () =>
+      buildTopology(config, plan, locale, {
+        width: layout,
+        failure,
+        guests: guestsByServer(config, servers),
+      }),
+    [config, plan, locale, layout, failure, servers],
   );
   const t = useT();
 
@@ -127,11 +156,12 @@ export function TopologyDiagram({ focus = null, layoutWidth, thumb = false }: Pr
   // Highlighting: a link under the pointer wins over a previewed (hovered or focused)
   // legend entry, which wins over the pinned one. Without any, the wizard step's focus dims
   // (not while a failure is simulated).
-  const [pinnedTone, setPinned] = useState<Traffic | null>(null);
-  const [preview, setPreview] = useState<Traffic | null>(null);
-  const [hoverLink, setHoverLink] = useState<string | null>(null);
-  const pinned = topo.legend.some((l) => l.tone === pinnedTone) ? pinnedTone : null;
-  const traffic = preview ?? pinned;
+  // Shared with the port overview, whose colours mean the same.
+  const { pinned, preview, link, point } = useHighlight();
+  const known = (x: Traffic | null) => (topo.legend.some((l) => l.tone === x) ? x : null);
+  const traffic = known(preview) ?? known(pinned);
+  const hoverLink =
+    topo.lanes.some((l) => l.link === link) || (link === 'mesh' && plan.mesh) ? link : null;
   const highlighting = hoverLink !== null || traffic !== null;
   const lit = (part: Carries & { tone: Tone }) => {
     if (hoverLink !== null) return part.link === hoverLink;
@@ -143,14 +173,34 @@ export function TopologyDiagram({ focus = null, layoutWidth, thumb = false }: Pr
     if (highlighting) {
       // Neutral parts (switches, labels) stay as they are; the lines are what lights up.
       if (!part.link && trafficOf(part).length === 0) return 'opacity-100';
-      return lit(part) ? 'opacity-100' : 'opacity-15';
+      return lit(part) ? 'opacity-100' : UNLIT;
     }
     // A simulated failure shows everything it touches, whatever the step.
-    return focus && !failure && !part.steps.includes(focus) ? 'opacity-25' : 'opacity-100';
+    return focus && !failure && !part.steps.includes(focus) ? FADED : 'opacity-100';
   };
   const portShade = (part: Carries & { tone: Tone }) => shade({ ...part, steps: ['network'] });
+  /** Of a shared line, only the strand of the chosen traffic stays bright. */
+  const strandShade = (t: Tone) =>
+    hoverLink === null && traffic !== null && t !== traffic && t !== 'danger' ? UNLIT : '';
   const rowShade = (part: Carries & { tone: Tone }) =>
-    highlighting && (part.link || trafficOf(part).length) && !lit(part) ? 'opacity-25' : '';
+    highlighting && (part.link || trafficOf(part).length) && !lit(part) ? UNLIT : '';
+
+  const { findings } = useEvaluation();
+  const marks = useMemo(() => findingSigns(findings, config, topo), [findings, config, topo]);
+  const live = useMemo(
+    () => liveState(config, plan, servers, locale),
+    [config, plan, servers, locale],
+  );
+  // Not while a failure is simulated: then the drawing shows only what that one takes down.
+  const signed = !thumb && !topo.failure;
+  const spots = signed ? signSpots(topo, [...marks.signs, ...(live?.signs ?? [])], config) : [];
+  /** Leads to a setting; without it, the parts are no links. */
+  const open = thumb
+    ? null
+    : (target: Target) => {
+        onLeave?.();
+        goToField(target.step, target.field, config.meta.mode);
+      };
 
   return (
     <figure ref={figure} className="flex flex-col gap-2">
@@ -158,14 +208,15 @@ export function TopologyDiagram({ focus = null, layoutWidth, thumb = false }: Pr
         ref={svgRef}
         viewBox={`0 0 ${topo.width} ${topo.height}`}
         className={`h-auto w-full font-sans ${thumb ? 'max-h-36' : layoutWidth ? 'max-h-[60vh]' : ''}`}
-        role="img"
+        // Its parts are links to their settings; a picture could not hold any.
+        role={thumb ? 'img' : 'group'}
         aria-label={t.wizard.topology.diagramAria(topo.caption)}
         // One handler for the whole drawing: whatever carries a link highlights it.
         onPointerOver={(e) => {
           const el = (e.target as Element).closest('[data-link]');
-          setHoverLink(el?.getAttribute('data-link') ?? null);
+          point(el?.getAttribute('data-link') ?? null);
         }}
-        onPointerLeave={() => setHoverLink(null)}
+        onPointerLeave={() => point(null)}
       >
         {topo.rooms.map((r) => (
           <RoomFrame key={r.id} room={r} dim={highlighting} />
@@ -181,12 +232,17 @@ export function TopologyDiagram({ focus = null, layoutWidth, thumb = false }: Pr
                 // A wider invisible stroke, so thin lines are easy to point at.
                 <path d={e.d} stroke="transparent" strokeWidth={10} />
               )}
-              <path
-                d={e.d}
-                className={STROKE[tone(e)]}
-                strokeWidth={e.width ?? 1.5}
-                strokeDasharray={dash(e)}
-              />
+              {/* Only straight risers and drops carry several kinds: sideways is enough. */}
+              {strandsOf(e, e.width ?? 1.5).map((s) => (
+                <path
+                  key={s.tone}
+                  d={e.d}
+                  transform={s.offset ? `translate(${s.offset} 0)` : undefined}
+                  className={`${STROKE[s.tone]} ${strandShade(s.tone)}`}
+                  strokeWidth={s.width}
+                  strokeDasharray={dash(e)}
+                />
+              ))}
               {e.label && (
                 <text
                   x={e.label.at.x}
@@ -203,27 +259,31 @@ export function TopologyDiagram({ focus = null, layoutWidth, thumb = false }: Pr
         </g>
 
         {topo.lanes.map((l) => (
-          <Lane key={l.id} lane={l} className={shade(l)} />
+          <Part key={l.id} id={l.id} label={l.label} open={open}>
+            <Lane lane={l} className={shade(l)} strandShade={strandShade} />
+          </Part>
         ))}
         {topo.junctions.map((j, i) => (
-          <circle
-            key={i}
-            cx={j.x}
-            cy={j.y}
-            r={3}
-            data-link={j.link}
-            className={`${FILL[tone(j)]} transition-opacity duration-300 ${shade(j)}`}
-          />
+          <g key={i} data-link={j.link} className={`transition-opacity duration-300 ${shade(j)}`}>
+            <Mark part={j} x={j.x} y={j.y} r={trafficOf(j).length > 1 && !j.failed ? 4 : 3} />
+          </g>
         ))}
 
         {topo.rooms.map((r) => (
           <RoomLabel key={r.id} room={r} dim={highlighting} />
         ))}
         {topo.boxes.map((b) => (
-          <Box key={b.id} box={b} className={shade(b)} />
+          <Part key={b.id} id={b.h > 0 ? b.id : ''} label={b.title} open={open}>
+            <Box box={b} className={shade(b)} />
+          </Part>
         ))}
         {topo.nodes.map((n) => (
-          <Node key={n.id} node={n} portShade={portShade} rowShade={rowShade} />
+          <Part key={n.id} id={n.id} label={n.title} open={open}>
+            <Node node={n} portShade={portShade} rowShade={rowShade} />
+          </Part>
+        ))}
+        {spots.map((s) => (
+          <Sign key={s.key} spot={s} open={open} />
         ))}
       </svg>
       {!thumb && (
@@ -232,47 +292,10 @@ export function TopologyDiagram({ focus = null, layoutWidth, thumb = false }: Pr
           style={zoom !== 1 ? { zoom } : undefined}
         >
           <span>{topo.caption}</span>
-          {topo.legend.length > 0 && (
-            <div
-              role="group"
-              aria-label={t.wizard.topology.filterLabel}
-              title={t.wizard.topology.filterHint}
-              className="flex flex-wrap items-center gap-1.5"
-            >
-              {topo.legend.map((l) => {
-                const on = pinned === l.tone;
-                return (
-                  <button
-                    key={l.tone}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setPinned(on ? null : l.tone)}
-                    onPointerEnter={() => setPreview(l.tone)}
-                    onPointerLeave={() => setPreview(null)}
-                    onFocus={() => setPreview(l.tone)}
-                    onBlur={() => setPreview(null)}
-                    className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 transition-colors ${
-                      on
-                        ? 'border-slate-500 bg-slate-200 font-semibold text-slate-900 dark:border-slate-400 dark:bg-slate-700 dark:text-white'
-                        : 'border-slate-200 hover:border-slate-300 hover:text-slate-800 dark:border-slate-700 dark:hover:border-slate-600 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    <svg width="16" height="6" aria-hidden>
-                      <line
-                        x1="0"
-                        y1="3"
-                        x2="16"
-                        y2="3"
-                        strokeWidth="2.5"
-                        className={STROKE[l.tone]}
-                      />
-                    </svg>
-                    {l.label}
-                  </button>
-                );
-              })}
-            </div>
+          {signed && (
+            <SignLegend spots={spots} shown={marks.shown} total={marks.total} live={live} />
           )}
+          <TrafficLegend traffic={topo.legend.map((l) => l.tone)} />
           {topo.failureOptions.length > 0 && (
             <div
               role="group"
@@ -310,10 +333,143 @@ export function TopologyDiagram({ focus = null, layoutWidth, thumb = false }: Pr
   );
 }
 
+/** A dot in the colour of its traffic; a square with a stripe for each when there are several. */
+function Mark({
+  part,
+  x,
+  y,
+  r,
+}: {
+  part: Carries & { tone: Tone; failed?: boolean };
+  x: number;
+  y: number;
+  r: number;
+}) {
+  const all = trafficOf(part);
+  if (part.failed || all.length < 2)
+    return <circle cx={x} cy={y} r={r} className={FILL[tone(part)]} />;
+  const h = (2 * r) / all.length;
+  return all.map((t, i) => (
+    <rect key={t} x={x - r} y={y - r + i * h} width={2 * r} height={h} className={FILL[t]} />
+  ));
+}
+
 const ROOM_FILL = {
   normal: 'fill-slate-50 dark:fill-slate-900',
   failed: 'fill-red-50 dark:fill-red-950',
 };
+
+type Open = ((target: Target) => void) | null;
+
+/** A part that leads to its setting. */
+function Part({
+  id,
+  label,
+  open,
+  children,
+}: {
+  id: string;
+  label: string;
+  open: Open;
+  children: ReactNode;
+}) {
+  const config = useProject((s) => s.config);
+  const t = useT().engine.topology.signs;
+  const target = targetOf(id, config);
+  if (!open || !target) return children;
+  return (
+    <a
+      href={toHash({ view: 'wizard', step: target.step })}
+      aria-label={t.open(label)}
+      className="group cursor-pointer outline-none"
+      onClick={(e) => {
+        e.preventDefault();
+        open(target);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+/** The outline of a part under the pointer or with the focus; no colour that means something. */
+const ACTIVE =
+  'group-hover:stroke-slate-900 group-focus-visible:stroke-slate-900 group-focus-visible:stroke-[3px] dark:group-hover:stroke-white dark:group-focus-visible:stroke-white';
+
+/** Findings or what was down, on the part they are about. */
+function Sign({ spot, open }: { spot: Spot; open: Open }) {
+  const t = useT().engine.topology.signs;
+  const text = `${t[spot.kind]}: ${spot.texts.join(' · ')}`;
+  return (
+    <a
+      href={spot.target ? toHash({ view: 'wizard', step: spot.target.step }) : undefined}
+      aria-label={text}
+      className="group cursor-pointer outline-none"
+      onClick={(e) => {
+        e.preventDefault();
+        if (spot.target) open?.(spot.target);
+      }}
+    >
+      <title>{text}</title>
+      <SignMark kind={spot.kind} x={spot.x} y={spot.y} />
+      <circle
+        cx={spot.x}
+        cy={spot.y}
+        r={9}
+        className={`fill-transparent stroke-transparent ${ACTIVE}`}
+      />
+    </a>
+  );
+}
+
+/** What the signs mean, and what the last read says about the servers. */
+function SignLegend({
+  spots,
+  shown,
+  total,
+  live,
+}: {
+  spots: readonly Spot[];
+  shown: number;
+  total: number;
+  live: LiveState | null;
+}) {
+  const t = useT().engine.topology;
+  const dates = useDateLocale();
+  const kinds = (['critical', 'warning', 'down'] satisfies SignKind[]).filter((k) =>
+    spots.some((s) => s.kind === k),
+  );
+  const l = t.live;
+  const at = live && new Date(live.readAt).toLocaleString(dates, { dateStyle: 'medium', timeStyle: 'short' }); // prettier-ignore
+  const wrong = live && [
+    ...(live.servers ? [l.servers(live.servers)] : []),
+    ...(live.links ? [l.links(live.links)] : []),
+    ...(live.storages ? [l.storages(live.storages)] : []),
+  ];
+  return (
+    <>
+      {live && at && wrong && (
+        <span>
+          {wrong.length > 0 ? l.some(at, wrong.join(', ')) : l.allUp(at)}
+          {live.unread.length > 0 && ` ${l.unread(live.unread.join(', '))}`}
+        </span>
+      )}
+      {kinds.length > 0 && (
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="font-medium">{t.signs.label}:</span>
+          {kinds.map((k) => (
+            <span key={k} className="inline-flex items-center gap-1">
+              <svg width="16" height="16" aria-hidden>
+                <SignMark kind={k} />
+              </svg>
+              {t.signs[k]}
+            </span>
+          ))}
+          {total > 0 && <span>{t.signs.shown(shown, total)}</span>}
+        </span>
+      )}
+    </>
+  );
+}
 
 /** A room (v1.14): a framed area behind what stands in it. */
 function RoomFrame({ room: r, dim }: { room: TopoRoom; dim: boolean }) {
@@ -384,7 +540,7 @@ function Box({ box: b, className }: { box: TopoBox; className: string }) {
         width={b.w}
         height={b.h}
         rx={4}
-        className={`${TINT[tone(b)]} ${STROKE[tone(b)]}`}
+        className={`${TINT[tone(b)]} ${STROKE[tone(b)]} ${ACTIVE}`}
         strokeWidth={b.failed ? 2 : 1.25}
         strokeDasharray={dash(b)}
       />
@@ -420,7 +576,7 @@ function CellBox({ box: b, className }: { box: TopoBox; className: string }) {
         width={b.w}
         height={b.h}
         rx={4}
-        className={`${TINT[b.tone]} ${STROKE[b.tone]}`}
+        className={`${TINT[b.tone]} ${STROKE[b.tone]} ${ACTIVE}`}
         strokeWidth={1.25}
         strokeDasharray={b.dashed ? '5 4' : undefined}
       />
@@ -463,25 +619,36 @@ function CellBox({ box: b, className }: { box: TopoBox; className: string }) {
 }
 
 /** An uplink lane: its label on the left, then the line the drops and risers meet. */
-function Lane({ lane: l, className }: { lane: TopoLane; className: string }) {
+function Lane({
+  lane: l,
+  className,
+  strandShade,
+}: {
+  lane: TopoLane;
+  className: string;
+  strandShade: (tone: Tone) => string;
+}) {
   return (
     <g data-link={l.link} className={`transition-opacity duration-300 ${className}`}>
       <rect x={16} y={l.y - 12} width={l.x2 - 16} height={24} fill="transparent" />
-      <line
-        x1={l.x1}
-        y1={l.y}
-        x2={l.x2}
-        y2={l.y}
-        className={STROKE[tone(l)]}
-        strokeWidth={2.5}
-        strokeLinecap="round"
-        strokeDasharray={dash(l)}
-      />
-      <circle cx={16 + 4} cy={l.y - (l.detail ? 4 : 0)} r={3.5} className={FILL[tone(l)]} />
+      {strandsOf(l, 2.5).map((s) => (
+        <line
+          key={s.tone}
+          x1={l.x1}
+          y1={l.y + s.offset}
+          x2={l.x2}
+          y2={l.y + s.offset}
+          className={`${STROKE[s.tone]} ${strandShade(s.tone)}`}
+          strokeWidth={s.width}
+          strokeLinecap="round"
+          strokeDasharray={dash(l)}
+        />
+      ))}
+      <Mark part={l} x={20} y={l.y - (l.detail ? 4 : 0)} r={3.5} />
       <text
         x={16 + 12}
         y={l.y - (l.detail ? 1 : -3)}
-        className={`${TEXT} font-mono text-[10px] font-semibold`}
+        className={`${TEXT} font-mono text-[10px] font-semibold group-hover:underline group-focus-visible:underline`}
       >
         {fit(l.label, (l.labelEnd ?? l.x1) - 34, 6)}
       </text>
@@ -492,6 +659,15 @@ function Lane({ lane: l, className }: { lane: TopoLane; className: string }) {
           className={`${l.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : SUBTEXT} text-[9px]`}
         >
           {fit(l.detail, (l.labelEnd ?? l.x1) - 34, 4.7)}
+        </text>
+      )}
+      {l.detail2 && (
+        <text
+          x={16 + 12}
+          y={l.y + 21}
+          className={`${l.failed ? 'fill-red-600 font-semibold dark:fill-red-400' : SUBTEXT} text-[9px]`}
+        >
+          {fit(l.detail2, (l.labelEnd ?? l.x1) - 34, 4.7)}
         </text>
       )}
     </g>
@@ -515,11 +691,11 @@ function Node({
         width={n.w}
         height={n.h}
         rx={4}
-        className={
+        className={`${ACTIVE} ${
           n.failed
             ? 'fill-red-50 stroke-red-500 dark:fill-red-950/40 dark:stroke-red-400'
             : 'fill-white stroke-slate-300 dark:fill-slate-900 dark:stroke-slate-600'
-        }
+        }`}
         strokeWidth={n.failed ? 2 : 1.25}
         strokeDasharray={dash(n)}
       />
@@ -545,11 +721,11 @@ function Node({
               className="fill-white stroke-slate-300 dark:fill-slate-900 dark:stroke-slate-600"
               strokeWidth={1}
             />
-            <circle
-              cx={named ? p.x - w / 2 + 6 : p.x}
-              cy={n.y - 0.5 + (named ? 0 : 0.5)}
+            <Mark
+              part={p}
+              x={named ? p.x - w / 2 + 6 : p.x}
+              y={n.y - 0.5 + (named ? 0 : 0.5)}
               r={2.5}
-              className={FILL[tone(p)]}
             />
             {named && (
               <text
@@ -575,8 +751,41 @@ function Node({
       >
         {n.sub}
       </text>
+      {n.tiles?.map((tile) => (
+        <g key={tile.node}>
+          <rect
+            x={tile.x}
+            y={tile.y}
+            width={tile.w}
+            height={tile.h}
+            rx={3}
+            className={
+              tile.failed
+                ? 'fill-red-50 stroke-red-500 dark:fill-red-950/60 dark:stroke-red-400'
+                : 'fill-slate-50 stroke-slate-300 dark:fill-slate-950 dark:stroke-slate-700'
+            }
+            strokeWidth={tile.failed ? 1.5 : 1}
+            strokeDasharray={dash(tile)}
+          />
+          <text x={tile.x + 7} y={tile.y + 13} className={`${TEXT} text-[10px] font-semibold`}>
+            {tile.title}
+          </text>
+          <text
+            x={tile.x + 7}
+            y={tile.y + 24}
+            className={`${tile.failed ? 'fill-red-600 dark:fill-red-400' : SUBTEXT} font-mono text-[8.5px]`}
+          >
+            {fit(tile.sub, tile.w - 12, 5.2)}
+          </text>
+        </g>
+      ))}
+      {n.facts.map((f, i) => (
+        <text key={f} x={n.x + 10} y={cardLineY(n, i)} className={`${SUBTEXT} text-[9.5px]`}>
+          {fit(f, n.w - 18, 4.9)}
+        </text>
+      ))}
       {n.rows.map((r, i) => {
-        const y = n.y + 44 + (n.stacked ? 12 : 0) + i * 17;
+        const y = cardLineY(n, n.facts.length + i);
         const labelW = r.label.length * 5.6 + 8;
         return (
           <g
@@ -585,8 +794,12 @@ function Node({
             className={`transition-opacity duration-300 ${rowShade(r)}`}
           >
             <rect x={n.x + 4} y={y - 11} width={n.w - 8} height={ROW_H} fill="transparent" />
-            <circle cx={n.x + 13} cy={y - 3} r={3.5} className={FILL[r.tone]} />
-            <text x={n.x + 22} y={y} className={`${TEXT} font-mono text-[9.5px]`}>
+            <Mark part={r} x={n.x + 13} y={y - 3} r={3.5} />
+            <text
+              x={n.x + 22}
+              y={y}
+              className={`${r.failed ? 'fill-red-600 dark:fill-red-400' : TEXT} font-mono text-[9.5px]`}
+            >
               {fit(r.label, n.w - 28, 5.7)}
             </text>
             {n.w - 30 - labelW >= 28 && (

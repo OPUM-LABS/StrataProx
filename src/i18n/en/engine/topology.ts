@@ -13,6 +13,14 @@ export const topology = {
     corosync: 'Corosync',
     unused: 'unused',
   },
+  migration: 'migration',
+  facts: {
+    each: (what: string) => `${what} each`,
+    cores: (n: number) => `${n} cores`,
+    ram: (gb: string) => `${gb} GB RAM`,
+    guests: (all: number, on: number) =>
+      all === 0 ? 'no guests' : `${all} ${all === 1 ? 'guest' : 'guests'}, ${on} running`,
+  },
   corosyncLinks: (links: string) => `Corosync ${links}`,
   sdnVlans: (tags: string) => `SDN VLAN ${tags}`,
   meshRow: {
@@ -43,7 +51,10 @@ export const topology = {
   switchTitle: 'Switch',
   switchTitleRedundant: (letter: string) => `Switch ${letter}`,
   switchSubRedundant: (caps: string) => `${caps} · MLAG/stack`,
-  moreNodes: (count: number) => `+${count} more`,
+  serverGroup: (n: number) => `${n} servers`,
+  ownPorts: 'own ports',
+  osdSum: (n: number) => `${n} OSDs, not the same on every server`,
+  osdCellLost: (host: string) => `${host}: 1 OSD lost`,
   meshLabel: (mode: string) => `Full mesh · ${mode} · direct cables, no switch`,
   replicationLabel: 'Local ZFS on every node · asynchronous replication between nodes',
   osdCell: (host: string, osds: number, size: string) => `${host} · ${osds}× ${size}`,
@@ -71,7 +82,7 @@ export const topology = {
     management: 'Management',
     corosync: 'Corosync',
     storage: 'Storage / migration',
-    ceph: 'Ceph / mesh',
+    ceph: 'Ceph',
     backup: 'Backup',
     witness: 'QDevice witness',
   },
@@ -80,6 +91,30 @@ export const topology = {
   captionStandalone: 'Standalone node',
   redundantSwitches: 'redundant switches',
   singleSwitch: 'single switch',
+  live: {
+    server: (host: string) => `${host} is down`,
+    link: (host: string, link: string) => `${host}: ${link} is down`,
+    ports: (host: string, link: string, up: number, all: number) =>
+      `${host}: only ${up} of ${all} ports of ${link} are up`,
+    storage: (id: string, hosts: string) => `${id} is not active on ${hosts}`,
+    allUp: (at: string) => `As read on ${at}: every server and link is up.`,
+    some: (at: string, what: string) => `As read on ${at}: ${what}.`,
+    servers: (n: number) => `${n} ${n === 1 ? 'server' : 'servers'} down`,
+    links: (n: number) => `${n} ${n === 1 ? 'link' : 'links'} not fully up`,
+    storages: (n: number) => `${n} ${n === 1 ? 'storage' : 'storages'} not active everywhere`,
+    unread: (hosts: string) => `Not read yet: ${hosts}.`,
+  },
+  signs: {
+    label: 'Signs',
+    warning: 'warning',
+    critical: 'critical',
+    down: 'down when last read',
+    shown: (shown: number, total: number) =>
+      shown === total
+        ? 'All open warnings are marked.'
+        : `${shown} of ${total} open warnings are marked; the others are about no single part.`,
+    open: (part: string) => `${part}: open the setting`,
+  },
   failure: {
     simulate: 'Simulate a failure',
     severity: { critical: 'Stops:', warning: 'Reduced:', info: 'Note:' },

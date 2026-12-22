@@ -15,7 +15,8 @@ export const health = {
       `Other steps: ${[critical && `${critical} critical`, warnings && `${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`].filter(Boolean).join(', ')}`,
     allClear: 'No open critical issues or warnings.',
     ports: 'Ports per server',
-    portsHint: 'Number and width = speed in Gbit/s, colour = what the port carries.',
+    portsHint:
+      'Number and width = speed in Gbit/s. The colours are those of the live topology: what a port carries.',
     portUnused: 'not used',
     portLost: 'down in the simulated failure',
     lostLegend: (what: string) => `Red: what “${what}” takes down`,
