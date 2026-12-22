@@ -1,9 +1,9 @@
-import { Box, EqualNot, Info, Monitor, Plus, TriangleAlert } from 'lucide-react';
-import { checkGuest } from '../../engine/guestCompare.ts';
+import { BookOpen, Box, EqualNot, Info, Monitor, Plus, TriangleAlert } from 'lucide-react';
+import { guestStatus } from '../../engine/guestStatus.ts';
 import { guestNotices } from '../../engine/guestList.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
-import { useRoute } from '../../lib/hashNav.ts';
+import { toHash, useRoute } from '../../lib/hashNav.ts';
 import { useMemo, type MouseEvent } from 'react';
 import type { Guest } from '../../model/guests.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -33,18 +33,19 @@ export function GuestsRail() {
   const servers = useProject((s) => s.servers);
   const plan = useNetworkPlan();
   const locale = useLocale();
-  const [route] = useRoute();
+  const [route, navigate] = useRoute();
+  const guide = route.view === 'guests' && route.guide === true;
   const { live, open, create } = useGuestActions();
   const id = route.view === 'guests' ? route.guest : undefined;
   const current = guests.some((g) => g.id === id) ? id : undefined;
   const link = (guest: number | undefined) => ({
     href: guest ? `#/guests/${guest}` : '#/guests',
-    'aria-current': guest === current ? ('page' as const) : undefined,
+    'aria-current': guest === current && !guide ? ('page' as const) : undefined,
     onClick: (e: MouseEvent) => {
       e.preventDefault();
       open(guest);
     },
-    className: `${entry} ${look(guest === current)}`,
+    className: `${entry} ${look(guest === current && !guide)}`,
   });
   const drafts = guests.filter((g) => g.draft);
   const notices = useMemo(
@@ -53,7 +54,7 @@ export function GuestsRail() {
     [guests, config, plan, servers, locale],
   );
   const item = (g: Guest) => {
-    const found = live && checkGuest(g, live.guests, locale);
+    const { status, check: found } = guestStatus(g, live, locale);
     // A draft need not be on the servers.
     const state =
       found && (found.live || !g.draft)
@@ -64,7 +65,7 @@ export function GuestsRail() {
           : 'missing'
         : null;
     const label =
-      state && (state === 'missing' ? r.state.missing : r.state[state](found!.live!.node));
+      state && (state === 'missing' ? t.status.name[status] : r.state[state](found!.live!.node));
     const { warnings, notes } = notices.get(g.id)!;
     const reasons = [...warnings, ...notes];
     // Yellow only for what should be changed.
@@ -150,18 +151,35 @@ export function GuestsRail() {
           {drafts.map(item)}
         </ul>
       </nav>
-      <JumpRail
-        label={r.guide}
-        heading={r.guide}
-        items={[
-          { id: 'guests-decide', title: t.decide.title },
-          { id: 'guests-vm', title: t.guide.vm.title },
-          { id: 'guests-windows', title: t.guide.windows.title },
-          { id: 'guests-container', title: t.guide.container.title },
-          { id: 'guests-devices', title: t.devices.title },
-          { id: 'guests-mistakes', title: t.guide.mistakes.title },
-        ]}
-      />
+      <div className="flex flex-col gap-1">
+        <a
+          href={toHash({ view: 'guests', guide: true })}
+          aria-current={guide ? 'page' : undefined}
+          onClick={(e) => {
+            e.preventDefault();
+            navigate({ view: 'guests', guide: true });
+          }}
+          className={`${entry} ${look(guide)}`}
+        >
+          <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          {r.guide}
+        </a>
+        {guide && (
+          <div className="lg:ml-3 lg:border-l lg:border-slate-300 lg:dark:border-slate-700">
+            <JumpRail
+              label={r.guide}
+              items={[
+                { id: 'guests-decide', title: t.decide.title },
+                { id: 'guests-vm', title: t.guide.vm.title },
+                { id: 'guests-windows', title: t.guide.windows.title },
+                { id: 'guests-container', title: t.guide.container.title },
+                { id: 'guests-devices', title: t.devices.title },
+                { id: 'guests-mistakes', title: t.guide.mistakes.title },
+              ]}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -3,7 +3,8 @@ import { withDeviceAddresses, type DeviceRef } from '../engine/addressPlan.ts';
 import { withGuestLoad } from '../engine/guestLoad.ts';
 import { applyServer } from '../engine/serverImport.ts';
 import type { Guest } from '../model/guests.ts';
-import type { ServerFacts } from '../model/serverFacts.ts';
+import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
+import { markSeen, planAgain } from '../engine/guestStatus.ts';
 import { useStore } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
@@ -188,12 +189,22 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             const next = withGuestLoad(fn(s.config), s.guests, s.servers);
             return { config: { ...next, meta: { ...next.meta, updatedAt: now().toISOString() } } };
           });
-        /** After new reads or another config: the load of the guests, when the design follows it. */
+        /**
+         * After new reads or another config: remembers the guests that are there, and updates
+         * their load when the design follows it.
+         */
         const followGuests = () =>
           set((s) => {
-            const config = withGuestLoad(s.config, s.guests, s.servers);
-            return config === s.config ? {} : { config };
+            const guests = markSeen(s.guests, s.config, s.servers);
+            const config = withGuestLoad(s.config, guests, s.servers);
+            return guests === s.guests && config === s.config ? {} : { guests, config };
           });
+        /** Reads replace each other: what the old one knew is remembered first. */
+        const setServers = (fn: (servers: ProjectData['servers']) => ProjectData['servers']) => {
+          followGuests();
+          set((s) => ({ servers: fn(s.servers) }));
+          followGuests();
+        };
 
         return {
           ...newProject(now()),
@@ -480,7 +491,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ),
               };
             }),
-          setOutdated: (nodes, outdated, stepKeys = []) =>
+          setOutdated: (nodes, outdated, stepKeys = []) => {
             set((s) => {
               const servers = { ...s.servers };
               for (const n of nodes) {
@@ -488,13 +499,18 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 if (facts) servers[String(n)] = { ...facts, outdated: outdated || undefined };
               }
               const gone = new Set(stepKeys);
+              // All servers start anew, and the guests with them: they are planned again.
+              const anew = outdated && Object.keys(currentReads(servers)).length === 0;
               return {
                 servers,
+                ...(anew ? { guests: s.guests.map(planAgain) } : {}),
                 checklistState: Object.fromEntries(
                   Object.entries(s.checklistState).filter(([id]) => !gone.has(id)),
                 ),
               };
-            }),
+            });
+            followGuests();
+          },
           resetChecklist: () =>
             set({ checklistState: {}, testResults: undefined, routinesDone: undefined }),
           recordTest: (stepId, result, note, at = now().toISOString()) =>
@@ -524,21 +540,15 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
 
           applyServer: (node, facts) => {
             setConfig((c) => applyServer(c, node, facts, get().servers));
-            set((s) => ({ servers: { ...s.servers, [String(node)]: facts } }));
-            followGuests();
+            setServers((all) => ({ ...all, [String(node)]: facts }));
           },
-          storeServer: (node, facts) => {
-            set((s) => ({ servers: { ...s.servers, [String(node)]: facts } }));
-            followGuests();
-          },
-          forgetServer: (node) => {
-            set((s) => {
-              const servers = { ...s.servers };
+          storeServer: (node, facts) => setServers((all) => ({ ...all, [String(node)]: facts })),
+          forgetServer: (node) =>
+            setServers((all) => {
+              const servers = { ...all };
               delete servers[String(node)];
-              return { servers };
-            });
-            followGuests();
-          },
+              return servers;
+            }),
           saveGuest: (guest, replaces) => {
             set((s) => ({
               guests: [

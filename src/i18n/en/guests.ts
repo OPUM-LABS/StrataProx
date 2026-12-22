@@ -2,7 +2,7 @@
 export const guests = {
   title: 'VMs & containers',
   intro:
-    'The VMs and containers of this project: choose one on the left, or create a new one. The guide below helps with the settings.',
+    'The VMs and containers of this project: choose one, or create a new one. The guide on the left helps with the settings.',
   rail: {
     guests: 'Guests',
     all: 'All guests',
@@ -16,7 +16,6 @@ export const guests = {
       running: (node: string) => `Runs on ${node}`,
       stopped: (node: string) => `Off, on ${node}`,
       different: 'Differs from the project',
-      missing: 'Not found on the servers',
     },
   },
   docs: 'Docs',
@@ -405,6 +404,54 @@ export const guests = {
         'Passthrough is not switched on in this plan. Switch it on in the Cluster & Compute step, so the server script prepares the servers.',
     },
   },
+  status: {
+    name: {
+      gone: 'Deleted there?',
+      different: 'Differs',
+      incomplete: 'Incomplete',
+      unread: 'Not read yet',
+      planned: 'Planned',
+      draft: 'Draft',
+      matches: 'Matches',
+    },
+    /** The button that leads on. */
+    next: {
+      gone: 'Decide',
+      different: 'Compare',
+      incomplete: 'Complete',
+      unread: 'Read servers',
+      planned: 'Create',
+      draft: 'Plan it',
+    },
+    text: {
+      different: 'The project and the server do not say the same. Which one is right?',
+      unread: 'It was on the servers before, but not all of them have been read since.',
+      planned: 'Ready to be created: run the commands below, then read the servers.',
+      draft: 'Only an idea: it does not count until you plan it.',
+      matches: 'As last read, the server has what the project says.',
+    },
+    waits: 'It can be created once the servers are set up.',
+    on: (node: string, running: boolean) => `${node}, ${running ? 'running' : 'off'}`,
+    changeServer: 'Change the server',
+    takeValues: 'Take over its values',
+    goneTitle: (n: number) =>
+      n === 1
+        ? 'This guest is no longer on the servers'
+        : `${n} guests are no longer on the servers`,
+    goneText:
+      'An earlier read found it, the last one did not. Deleted there, or to be created again? It does not count until you decide.',
+    removeGone: 'Remove from the project',
+    planAgain: 'Plan it again',
+    removeAll: 'Remove all from the project',
+    planAllAgain: 'Plan all again',
+    removeAllConfirm: (n: number) => `Remove these ${n} guests from the project?`,
+  },
+  tips: {
+    title: (n: number) => `Tips for this guest (${n})`,
+    intro: 'Only what matters for this kind of guest and its settings.',
+    all: 'Whole guide',
+    guideIntro: 'VM or container, the right settings, devices of the host, and typical mistakes.',
+  },
   usage: {
     title: 'Do the guests fit?',
     planning:
@@ -440,6 +487,24 @@ export const guests = {
     createContainer: 'Create container',
     intro: (tag: string) =>
       `All VMs and containers saved in the project. The commands give every guest the tag “${tag}”, so you find it in the Proxmox VE interface too.`,
+    col: {
+      id: 'ID',
+      name: 'Name',
+      status: 'State',
+      cores: 'Cores',
+      memory: 'RAM (GB)',
+      disk: 'Disk (GB)',
+      next: 'Next step',
+    },
+    search: 'Search name, ID, address, purpose …',
+    filterStatus: 'State',
+    filterKind: 'Kind',
+    allStates: 'All states',
+    allKinds: 'VMs and containers',
+    onlyVms: 'VMs only',
+    onlyContainers: 'Containers only',
+    shown: (n: number, all: number) => `${n} of ${all} guests.`,
+    showAll: 'Show all',
     empty: 'No guests yet. Create the first one, or take over existing ones below.',
     system: {
       linux: 'Linux VM',
@@ -456,7 +521,7 @@ export const guests = {
     removeConfirm: (name: string) =>
       `Remove “${name}” from the project? The guest on the servers stays as it is.`,
     draft: 'Draft',
-    draftsHint: 'Not in the totals or the documentation.',
+    draftsHint: 'Drafts are not in the totals or the documentation.',
     adopted: 'Taken over from a server: some details are missing.',
     /** Read from the servers. */
     gaps: {

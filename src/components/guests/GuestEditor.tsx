@@ -1,6 +1,6 @@
 import { Copy, Trash2, Undo2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
-import { changeCommands, checkGuest } from '../../engine/guestCompare.ts';
+import { changeCommands } from '../../engine/guestCompare.ts';
 import {
   devicesFor,
   guestCommands,
@@ -34,7 +34,9 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { PanelRow } from '../ui/SubPanel.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
-import { GuestState } from './GuestState.tsx';
+import { guestStatus } from '../../engine/guestStatus.ts';
+import { GuestNext } from './GuestNext.tsx';
+import { GuestTips } from './GuestTips.tsx';
 import { MoreDisks } from './MoreDisks.tsx';
 import { MoreNets } from './MoreNets.tsx';
 import { PlanSelect } from './PlanSelect.tsx';
@@ -63,7 +65,7 @@ export function GuestEditor({ guest }: { guest: Guest }) {
   const t = useT().guests;
   const b = t.builder;
   const f = b.fields;
-  const { live, open, copy, remove, resetGuide } = useGuestActions();
+  const { live, open, copy, remove } = useGuestActions();
   const others = guests.filter((g) => g.id !== guest.id);
   const set = (patch: Partial<Guest>) => editGuest(guest, { ...guest, ...patch });
   const before = guestBefore(guest);
@@ -74,7 +76,6 @@ export function GuestEditor({ guest }: { guest: Guest }) {
     saveGuest(before, guest.id);
     setRound((r) => r + 1);
     if (before.id !== guest.id) open(before.id);
-    else if (before.kind !== guest.kind) resetGuide();
   };
 
   const storages = guestStorages(config, guest.kind === 'container').map((s) => ({
@@ -83,7 +84,8 @@ export function GuestEditor({ guest }: { guest: Guest }) {
   }));
   const networks = guestNetworks(config, plan);
   const addressed = guest.kind === 'container' || guest.kind === 'cloud';
-  const check = live && checkGuest(guest, live.guests, locale);
+  const { status, check } = guestStatus(guest, live, locale);
+  const { run } = useGuestLoad();
   const number = (
     key: 'cores' | 'memoryGb' | 'diskGb',
     label: string,
@@ -138,21 +140,17 @@ export function GuestEditor({ guest }: { guest: Guest }) {
           </Button>
         </div>
       </header>
-      {check && !(guest.draft && !check.live) && (
-        <GuestState check={check} complete={live.complete} />
-      )}
+      <GuestNext
+        guest={guest}
+        status={status}
+        check={check}
+        run={run}
+        onSave={(next) => editGuest(guest, next)}
+      />
       {guest.draft && check?.live && (
         <Banner tone="info" title={b.draftLive}>
           <span className="mt-2 block">
             <Button onClick={() => set({ draft: false })}>{b.draftDone}</Button>
-          </span>
-        </Banner>
-      )}
-      {guest.adopted && (
-        <Banner tone="info" title={t.list.adopted}>
-          <span className="mt-1 block">{b.adoptedText}</span>
-          <span className="mt-2 block">
-            <Button onClick={() => set({ adopted: false })}>{b.adoptedDone}</Button>
           </span>
         </Banner>
       )}
@@ -170,10 +168,9 @@ export function GuestEditor({ guest }: { guest: Guest }) {
             columns={4}
             value={guest.kind}
             options={GUEST_KINDS.map((k) => ({ value: k, ...b.kinds[k] }))}
-            onChange={(kind: GuestKind) => {
-              editGuest(guest, changeKind(guest, kind, guests, config));
-              resetGuide();
-            }}
+            onChange={(kind: GuestKind) =>
+              editGuest(guest, changeKind(guest, kind, guests, config))
+            }
           />
           <PanelRow bare cols={2}>
             <Field label={f.name}>
@@ -195,7 +192,8 @@ export function GuestEditor({ guest }: { guest: Guest }) {
                   value={guest.id}
                   others={others}
                   onCommit={(next) => {
-                    set({ id: next });
+                    // Under another ID it is not the one on the servers.
+                    set({ id: next, seen: false });
                     open(next);
                   }}
                 />
@@ -303,6 +301,7 @@ export function GuestEditor({ guest }: { guest: Guest }) {
         exists={check?.live?.type === (guest.kind === 'container' ? 'container' : 'vm')}
         result={guestCommands(guest, config, plan, servers, locale)}
       />
+      <GuestTips guest={guest} />
     </>
   );
 }

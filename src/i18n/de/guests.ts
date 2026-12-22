@@ -4,7 +4,7 @@ import type { Translation } from '../types.ts';
 export const guests: Translation<typeof en> = {
   title: 'VMs & Container',
   intro:
-    'Die VMs und Container dieses Projekts: Wähle links einen Gast oder lege einen neuen an. Die Anleitung darunter hilft bei den Einstellungen.',
+    'Die VMs und Container dieses Projekts: Wähle einen Gast oder lege einen neuen an. Die Anleitung links hilft bei den Einstellungen.',
   rail: {
     guests: 'Gäste',
     all: 'Alle Gäste',
@@ -18,7 +18,6 @@ export const guests: Translation<typeof en> = {
       running: (node) => `Läuft auf ${node}`,
       stopped: (node) => `Aus, auf ${node}`,
       different: 'Weicht vom Projekt ab',
-      missing: 'Auf den Servern nicht gefunden',
     },
   },
   docs: 'Doku',
@@ -408,6 +407,56 @@ export const guests: Translation<typeof en> = {
         'Passthrough ist in diesem Plan nicht eingeschaltet. Schalte es im Schritt Cluster & Compute ein, dann bereitet das Server-Skript die Server vor.',
     },
   },
+  status: {
+    name: {
+      gone: 'Dort gelöscht?',
+      different: 'Weicht ab',
+      incomplete: 'Unvollständig',
+      unread: 'Nicht eingelesen',
+      planned: 'Geplant',
+      draft: 'Entwurf',
+      matches: 'Stimmt überein',
+    },
+    next: {
+      gone: 'Entscheiden',
+      different: 'Vergleichen',
+      incomplete: 'Ergänzen',
+      unread: 'Server einlesen',
+      planned: 'Anlegen',
+      draft: 'Einplanen',
+    },
+    text: {
+      different: 'Projekt und Server sagen nicht dasselbe. Was stimmt?',
+      unread:
+        'Er war früher auf den Servern, seither wurden aber noch nicht alle wieder eingelesen.',
+      planned:
+        'Bereit zum Anlegen: Führe die Befehle weiter unten aus und lies danach die Server ein.',
+      draft: 'Nur eine Idee: Er zählt erst, wenn du ihn einplanst.',
+      matches: 'Beim letzten Einlesen entsprach der Server dem Projekt.',
+    },
+    waits: 'Du kannst ihn anlegen, sobald die Server eingerichtet sind.',
+    on: (node, running) => `${node}, ${running ? 'läuft' : 'aus'}`,
+    changeServer: 'Server anpassen',
+    takeValues: 'Werte übernehmen',
+    goneTitle: (n) =>
+      n === 1
+        ? 'Dieser Gast ist nicht mehr auf den Servern'
+        : `${n} Gäste sind nicht mehr auf den Servern`,
+    goneText:
+      'Bei einem früheren Einlesen gefunden, beim letzten nicht mehr. Dort gelöscht, oder neu anzulegen? Zählt erst wieder, wenn du entscheidest.',
+    removeGone: 'Aus dem Projekt entfernen',
+    planAgain: 'Wieder einplanen',
+    removeAll: 'Alle aus dem Projekt entfernen',
+    planAllAgain: 'Alle wieder einplanen',
+    removeAllConfirm: (n) => `Diese ${n} Gäste aus dem Projekt entfernen?`,
+  },
+  tips: {
+    title: (n) => `Tipps für diesen Gast (${n})`,
+    intro: 'Nur, was für diese Art von Gast und seine Einstellungen zählt.',
+    all: 'Ganze Anleitung',
+    guideIntro:
+      'VM oder Container, die richtigen Einstellungen, Geräte des Hosts und typische Fehler.',
+  },
   usage: {
     title: 'Passen die Gäste?',
     planning:
@@ -443,6 +492,24 @@ export const guests: Translation<typeof en> = {
     createContainer: 'Container anlegen',
     intro: (tag) =>
       `Alle VMs und Container, die im Projekt gespeichert sind. Die Befehle geben jedem Gast den Tag „${tag}“, so findest du ihn auch in der Oberfläche von Proxmox VE.`,
+    col: {
+      id: 'ID',
+      name: 'Name',
+      status: 'Stand',
+      cores: 'Kerne',
+      memory: 'RAM (GB)',
+      disk: 'Disk (GB)',
+      next: 'Nächster Schritt',
+    },
+    search: 'Name, ID, Adresse, Zweck suchen …',
+    filterStatus: 'Stand',
+    filterKind: 'Art',
+    allStates: 'Jeder Stand',
+    allKinds: 'VMs und Container',
+    onlyVms: 'Nur VMs',
+    onlyContainers: 'Nur Container',
+    shown: (n, all) => `${n} von ${all} Gästen.`,
+    showAll: 'Alle zeigen',
     empty: 'Noch keine Gäste. Lege den ersten an oder übernimm weiter unten bestehende.',
     system: {
       linux: 'Linux-VM',
@@ -459,7 +526,7 @@ export const guests: Translation<typeof en> = {
     removeConfirm: (name) =>
       `„${name}“ aus dem Projekt entfernen? Der Gast auf den Servern bleibt, wie er ist.`,
     draft: 'Entwurf',
-    draftsHint: 'Nicht in der Summe und nicht in der Dokumentation.',
+    draftsHint: 'Entwürfe sind nicht in der Summe und nicht in der Dokumentation.',
     adopted: 'Von einem Server übernommen: Einige Angaben fehlen.',
     gaps: {
       noBackup: 'Kein Backup-Job schliesst diesen Gast ein.',

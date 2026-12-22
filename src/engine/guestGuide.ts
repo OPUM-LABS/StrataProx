@@ -236,11 +236,29 @@ export function guestGuide(
 
 // ------------------------------------------------------------------- devices
 
-/** Whether a part of the guide matters for this kind of guest; the page folds the others. */
+/** Whether a part of the guide matters for this kind of guest; a guest shows only those. */
 export function guideApplies(section: GuideSectionId, kind: GuestKind): boolean {
   if (section === 'mistakes') return true;
   if (section === 'container') return kind === 'container';
   return section === 'windows' ? kind === 'windows' : kind !== 'container';
+}
+
+/** The common mistakes that only one of the two kinds can have. */
+const MISTAKES_OF: Record<string, 'vm' | 'container'> = {
+  privileged: 'container',
+  bindBackup: 'container',
+  emulated: 'vm',
+  agentOff: 'vm',
+};
+
+/** The topics of the guide that matter for this guest. */
+export function guideItems(guide: readonly GuideSection[], guest: Guest): GuideItem[] {
+  const kind = guest.kind === 'container' ? 'container' : 'vm';
+  return guide
+    .filter((s) => guideApplies(s.id, guest.kind))
+    .flatMap((s) => s.items)
+    .filter((i) => (MISTAKES_OF[i.id] ?? kind) === kind)
+    .filter((i) => guest.folders.length > 0 || !['nas', 'nested', 'bindBackup'].includes(i.id));
 }
 
 export const devicesFor = (kind: GuestKind): readonly GuestDevice[] =>

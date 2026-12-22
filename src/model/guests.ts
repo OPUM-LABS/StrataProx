@@ -117,6 +117,11 @@ export const GuestSchema = z.object({
    * someone completes it. `linux` then stands for any VM.
    */
   adopted: z.boolean().default(false),
+  /**
+   * It was on the servers at a read, so when it is missing later it was deleted there. false =
+   * wanted all the same; not set = no read since v2.0 told, then `adopted` does.
+   */
+  seen: z.boolean().optional(),
   /** Only an idea or planned for later: not in the totals or the documents. */
   draft: z.boolean().default(false),
 });

@@ -173,12 +173,12 @@ describe('reads of an installation that is replaced', () => {
       setItem: () => {},
       removeItem: () => {},
     });
-    const facts = { collectedAt: '2026-12-01T00:00:00Z' } as never;
+    const facts = { collectedAt: '2026-12-01T00:00:00Z', guests: { list: null } } as never;
     store.getState().storeServer(1, facts);
     store.getState().tickSteps(['storage.zfs-pools', 'prep.firmware']);
     store.getState().setOutdated([1, 2], true, ['storage.zfs-pools']);
     expect(store.getState().servers).toEqual({
-      '1': { collectedAt: '2026-12-01T00:00:00Z', outdated: true },
+      '1': { collectedAt: '2026-12-01T00:00:00Z', guests: { list: null }, outdated: true },
     });
     expect(store.getState().checklistState).toEqual({ 'prep.firmware': true });
     store.getState().setOutdated([1], false);

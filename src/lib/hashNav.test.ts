@@ -23,6 +23,7 @@ describe('hash navigation', () => {
     ['#/somewhere/else', DEFAULT_ROUTE],
     ['#/guests', { view: 'guests' }],
     ['#/guests/100', { view: 'guests', guest: 100 }],
+    ['#/guests/guide', { view: 'guests', guide: true }],
     ['#/guests/99', { view: 'guests' }],
     ['#/guests/web', { view: 'guests' }],
   ])('parses %j', (hash, route) => expect(parseHash(hash)).toEqual(route));

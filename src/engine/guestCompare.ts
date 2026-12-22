@@ -48,6 +48,12 @@ function findLive(guest: Guest, live: readonly LiveGuest[]): LiveGuest | null {
   return same.find((l) => l.name === guest.name) ?? same[0] ?? null;
 }
 
+/** It is or was on the servers, as far as a read told. */
+export const wasThere = (g: Guest): boolean => g.seen ?? g.adopted;
+
+export const sameKind = (guest: Guest, live: LiveGuest): boolean =>
+  (guest.kind === 'container') === (live.type === 'container');
+
 export interface GuestCheck {
   state: 'created' | 'different' | 'missing';
   live: LiveGuest | null;
@@ -185,6 +191,7 @@ export function adoptGuest(live: LiveGuest): Guest {
     disks: [],
     nets: [],
     adopted: true,
+    seen: true,
     draft: false,
   };
 }

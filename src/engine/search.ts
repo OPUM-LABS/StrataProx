@@ -399,7 +399,7 @@ export function searchEntries(
         'guide',
         [item.title, altGuide[i]?.items[k]?.title ?? ''],
         `${t.guests.title} · ${s.title}`,
-        '#/guests',
+        '#/guests/guide',
         [section(`guests-${s.id}`)],
       ),
     ),
@@ -409,7 +409,7 @@ export function searchEntries(
     'guide',
     [t.guests.devices.title, alt.guests.devices.title],
     t.guests.title,
-    '#/guests',
+    '#/guests/guide',
     [section('guests-devices')],
     'gpu usb pci passthrough durchreichen',
   );
@@ -418,7 +418,7 @@ export function searchEntries(
     'guide',
     [t.guests.decide.title, alt.guests.decide.title],
     t.guests.title,
-    '#/guests',
+    '#/guests/guide',
     [section('guests-decide')],
   );
   page(

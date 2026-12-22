@@ -1,7 +1,7 @@
 import type { Guest } from '../model/guests.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
-import { type LiveGuests, liveGuests } from './guestCompare.ts';
+import { type LiveGuests, liveGuests, wasThere } from './guestCompare.ts';
 import { guestStorages } from './guestGuide.ts';
 
 /** What the guests need of the servers, and whether the servers run at all. Pure. */
@@ -23,9 +23,9 @@ const sum = (list: readonly { cores: number; memoryGb: number }[]) => ({
   memoryGb: Math.round(list.reduce((s, g) => s + g.memoryGb, 0) * 10) / 10,
 });
 
-/** Taken over from a server that no longer has it: most likely deleted there. */
+/** It was on a server that no longer has it: deleted there. */
 const isGone = (g: Guest, live: Pick<LiveGuests, 'complete'> | null, found: boolean) =>
-  g.adopted && !found && live?.complete === true;
+  wasThere(g) && !found && live?.complete === true;
 
 /**
  * The load of all guests: what runs on the servers, plus what the project plans to add. Of a

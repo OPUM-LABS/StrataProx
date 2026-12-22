@@ -6,6 +6,7 @@ import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, renderInterfaces } from '../src/engine/networkRenderer.ts';
 import { evaluate, type Severity } from '../src/engine/rulesEngine.ts';
 import { createDefaultConfig } from '../src/model/defaults.ts';
+import { SCRIPT_TEST } from './helpers.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
 
 type Ports = ProjectConfig['network']['nicGroups'];
@@ -91,47 +92,51 @@ describe('few ports, in all combinations', () => {
     [{ count: 3, speed: '1G' }],
   ];
 
-  it('give a network every server can come up with, and no critical port or switch', () => {
-    let count = 0;
-    for (const ports of PORTS)
-      for (const switches of [1, 2] as const)
-        for (const vlan of [true, false])
-          for (const lacp of [true, false])
-            for (const stack of ['sdn', 'linux'] as const)
-              for (const nodes of [1, 2, 3])
-                for (const primary of [
-                  'ceph',
-                  'zfs-replication',
-                  'local',
-                  'shared-file',
-                ] as const) {
-                  if (primary === 'ceph' && nodes < 3) continue;
-                  const c = design(ports, switches, nodes, primary, 'homelab');
-                  Object.assign(c.network.switch, { vlan8021q: vlan, lacp8023ad: lacp });
-                  c.network.stack = stack;
-                  const id = JSON.stringify([ports, switches, vlan, lacp, stack, nodes, primary]);
-                  const plan = planNetwork(c);
-                  // Every kind of traffic has a link, and no port is used twice.
-                  for (const a of plan.assignments)
+  it(
+    'give a network every server can come up with, and no critical port or switch',
+    SCRIPT_TEST,
+    () => {
+      let count = 0;
+      for (const ports of PORTS)
+        for (const switches of [1, 2] as const)
+          for (const vlan of [true, false])
+            for (const lacp of [true, false])
+              for (const stack of ['sdn', 'linux'] as const)
+                for (const nodes of [1, 2, 3])
+                  for (const primary of [
+                    'ceph',
+                    'zfs-replication',
+                    'local',
+                    'shared-file',
+                  ] as const) {
+                    if (primary === 'ceph' && nodes < 3) continue;
+                    const c = design(ports, switches, nodes, primary, 'homelab');
+                    Object.assign(c.network.switch, { vlan8021q: vlan, lacp8023ad: lacp });
+                    c.network.stack = stack;
+                    const id = JSON.stringify([ports, switches, vlan, lacp, stack, nodes, primary]);
+                    const plan = planNetwork(c);
+                    // Every kind of traffic has a link, and no port is used twice.
+                    for (const a of plan.assignments)
+                      expect(
+                        plan.links.some((l) => l.name === a.link),
+                        `${id} ${a.role}`,
+                      ).toBe(true);
+                    const used = plan.links.flatMap((l) => l.members.map((m) => m.name));
+                    expect(new Set(used).size, id).toBe(used.length);
+                    const file = renderInterfaces(c, plan, allNodes(c)[0]!);
+                    const ifaces = [...file.matchAll(/^iface (\S+)/gm)].map((m) => m[1]);
+                    expect(new Set(ifaces).size, id).toBe(ifaces.length);
+                    expect(file.match(/^\s*gateway /gm), id).toHaveLength(1);
+                    buildDeploymentPlan(c, plan);
+                    billOfMaterials(c, plan);
+                    const bad = evaluate(c).findings.filter((f) => f.severity === 'critical');
                     expect(
-                      plan.links.some((l) => l.name === a.link),
-                      `${id} ${a.role}`,
-                    ).toBe(true);
-                  const used = plan.links.flatMap((l) => l.members.map((m) => m.name));
-                  expect(new Set(used).size, id).toBe(used.length);
-                  const file = renderInterfaces(c, plan, allNodes(c)[0]!);
-                  const ifaces = [...file.matchAll(/^iface (\S+)/gm)].map((m) => m[1]);
-                  expect(new Set(ifaces).size, id).toBe(ifaces.length);
-                  expect(file.match(/^\s*gateway /gm), id).toHaveLength(1);
-                  buildDeploymentPlan(c, plan);
-                  billOfMaterials(c, plan);
-                  const bad = evaluate(c).findings.filter((f) => f.severity === 'critical');
-                  expect(
-                    bad.map((f) => f.ruleId),
-                    id,
-                  ).toEqual([]);
-                  count++;
-                }
-    expect(count).toBe(5 * 2 * 2 * 2 * 2 * 10);
-  });
+                      bad.map((f) => f.ruleId),
+                      id,
+                    ).toEqual([]);
+                    count++;
+                  }
+      expect(count).toBe(5 * 2 * 2 * 2 * 2 * 10);
+    },
+  );
 });

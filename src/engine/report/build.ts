@@ -26,6 +26,8 @@ import { addressList, networkName } from '../addressPlan.ts';
 import { backupJobsOf, jobGuests, jobKeep } from '../backupJobs.ts';
 import { retentionSpan } from '../backupSize.ts';
 import { BOM_GROUPS, billOfMaterials } from '../billOfMaterials.ts';
+import { readGuests } from '../guestLoad.ts';
+import { guestStatus } from '../guestStatus.ts';
 import { guestNetworks } from '../guestGuide.ts';
 import { guestSystem, guestTotals, guestDiskGb, guestStorageIds } from '../guestList.ts';
 import { cephCapacity, formatTb } from '../cephCapacity.ts';
@@ -559,7 +561,10 @@ function migration({ config, locale }: Context): Block[] {
 
 /** The guests saved in the project, without drafts; a customer sees what there is, not how it is connected. */
 function guests({ project, config, plan, locale, level }: Context): Block[] {
-  const saved = (project.guests ?? []).filter((g) => !g.draft);
+  const live = readGuests(config, project.servers ?? {});
+  const saved = (project.guests ?? []).filter(
+    (g) => !g.draft && guestStatus(g, live).status !== 'gone',
+  );
   if (saved.length === 0) return [];
   const M = MESSAGES[locale];
   const t = M.engine.report.guests;

@@ -90,6 +90,8 @@ export function copyGuest(
     gateway: '',
     nets: guest.nets.map((n) => ({ ...n, address: '' })),
     draft: false,
+    // The original is on the servers, not the copy.
+    seen: false,
   };
 }
 
