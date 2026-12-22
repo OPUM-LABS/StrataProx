@@ -20,7 +20,8 @@ export function TopologyPanel({ step }: { step: WizardStep }) {
   const config = useProject((s) => s.config);
   const plan = useNetworkPlan();
   // Where things stand and who looks after them is about all of it.
-  const focus = step === 'rooms' || step === 'operations' ? null : step;
+  const focus =
+    step === 'rooms' || step === 'operations' ? null : step === 'servers' ? 'cluster' : step;
   const toggle = () => {
     localStorage.setItem(KEY, String(!open));
     setOpen(!open);

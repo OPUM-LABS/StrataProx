@@ -399,7 +399,7 @@ function Line({ line, created }: { line: ImportLine; created: boolean }) {
       {created && to && (
         <button
           type="button"
-          onClick={() => goToField(to.step, to.field, 'existing')}
+          onClick={() => goToField(to.step, to.field)}
           aria-label={c.showLabel(line.text)}
           className="inline-flex shrink-0 items-center gap-1 font-medium text-accent-700 underline-offset-2 hover:underline dark:text-accent-400"
         >

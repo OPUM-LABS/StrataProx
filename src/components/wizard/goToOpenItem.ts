@@ -1,9 +1,8 @@
 import type { OpenItem } from '../../engine/openItems.ts';
 import { goToField } from '../../lib/focusField.ts';
-import type { ProjectConfig } from '../../model/schema.ts';
 
 /** To where something open is answered. */
-export const goToOpenItem = (item: OpenItem, mode: ProjectConfig['meta']['mode']): void =>
+export const goToOpenItem = (item: OpenItem): void =>
   item.kind === 'finding'
-    ? goToField(item.finding.step, item.finding.field, mode)
-    : goToField(item.step, item.field, mode);
+    ? goToField(item.finding.step, item.finding.field)
+    : goToField(item.step, item.field);

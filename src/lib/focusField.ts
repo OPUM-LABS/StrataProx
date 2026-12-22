@@ -11,12 +11,11 @@ import { toHash, type WizardStep } from './hashNav.ts';
 export function goToField(
   step: WizardStep,
   field?: string,
-  mode: 'new' | 'existing' = 'new',
   /** Shown instead while the field is not there: the choice it depends on. */
   via: readonly string[] = [],
 ): void {
   goToElement(
-    toHash({ view: 'wizard', step: stepOfField(step, field, mode) }),
+    toHash({ view: 'wizard', step: stepOfField(step, field) }),
     field ? [field, ...via].map((f) => `[data-field="${CSS.escape(f)}"]`) : [],
   );
 }

@@ -3,7 +3,8 @@ import { useScrollCurrentIntoView } from '../../lib/useScrollCurrentIntoView.ts'
 import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { SectionList } from './SectionList.tsx';
-import { useSteps } from '../wizard/steps.ts';
+import { readsServers } from '../../lib/serverState.ts';
+import { STEP_META } from '../wizard/steps.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useOpenItems } from '../wizard/useOpenItems.ts';
 import { useOutcomes } from '../wizard/useOutcomes.ts';
@@ -19,27 +20,24 @@ export function StepRail({ current, onSelect }: StepRailProps) {
   const listRef = useScrollCurrentIntoView<HTMLOListElement>(current);
   const t = useT();
   const { rail } = useOutcomes();
-  const steps = useSteps();
   const nodeCount = useProject((s) =>
     s.config.cluster.deployment === 'cluster' ? s.config.cluster.nodeCount : 1,
   );
   const read = useProject(
     (s) => Object.keys(s.servers).filter((k) => Number(k) <= nodeCount).length,
   );
-  const installed = useProject((s) => s.config.install.done);
+  const asked = useProject((s) => readsServers(s.config, read));
   const summary = (id: WizardStep) =>
-    id !== 'servers'
-      ? rail[id]
-      : installed || read > 0
-        ? t.wizard.inventory.railRead(read, nodeCount)
-        : t.wizard.install.rail;
+    id === 'servers' && asked
+      ? `${rail[id]} · ${t.wizard.inventory.railRead(read, nodeCount)}`
+      : rail[id];
   return (
     <nav aria-label={t.app.wizardSteps} className="print:hidden">
       <ol
         ref={listRef}
         className="flex gap-1 overflow-x-auto lg:max-h-[calc(100vh-var(--header-h,4rem)-2rem)] lg:flex-col"
       >
-        {steps.map((step, i) => {
+        {STEP_META.map((step, i) => {
           const active = step.id === current;
           const Icon = step.icon;
           const items = open.filter((x) => x.step === step.id);

@@ -130,7 +130,7 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
                   />
                   <button
                     type="button"
-                    onClick={() => goToField(f.step, f.field, config.meta.mode)}
+                    onClick={() => goToField(f.step, f.field)}
                     className="text-left hover:underline"
                   >
                     {f.title}

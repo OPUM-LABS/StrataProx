@@ -87,7 +87,7 @@ export function OrderView() {
         <Banner tone="info" title={t.wizard.racks.orderHint}>
           <Button
             icon={<ArrowRight className="h-4 w-4" aria-hidden />}
-            onClick={() => goToField('rooms', 'racks.use', config.meta.mode)}
+            onClick={() => goToField('rooms', 'racks.use')}
           >
             {t.wizard.racks.orderGo}
           </Button>
@@ -134,13 +134,12 @@ export function OrderView() {
 /** Where something open is decided. */
 function GoTo({ line: { open, item } }: { line: BomLine }) {
   const o = useT().output.order;
-  const mode = useProject((s) => s.config.meta.mode);
   if (!open) return null;
   return (
     <Button
       icon={<ArrowRight className="h-4 w-4" aria-hidden />}
       onClick={() =>
-        open === 'cable' ? goToSection('order-cables') : goToField(open.step, open.field, mode)
+        open === 'cable' ? goToSection('order-cables') : goToField(open.step, open.field)
       }
     >
       {o.decide}
@@ -234,7 +233,6 @@ function DeviceCables() {
   const config = useProject((s) => s.config);
   const set = useProject((s) => s.setDeviceCable);
   const plan = useNetworkPlan();
-  const mode = config.meta.mode;
   const rows: {
     key: string;
     name: string;
@@ -264,7 +262,7 @@ function DeviceCables() {
       <Button
         className="w-fit"
         icon={<ArrowRight className="h-4 w-4" aria-hidden />}
-        onClick={() => goToField('network', 'network.portLayout', mode)}
+        onClick={() => goToField('network', 'network.portLayout')}
       >
         {o.serverCables}
       </Button>

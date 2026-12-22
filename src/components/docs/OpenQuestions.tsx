@@ -84,7 +84,7 @@ export function OpenQuestions() {
                     icon={<ArrowRight className="h-3.5 w-3.5" aria-hidden />}
                     className="text-xs!"
                     aria-label={`${d.setting}: ${c.questions[id].label}`}
-                    onClick={() => goToField(setting.step, setting.field, config.meta.mode)}
+                    onClick={() => goToField(setting.step, setting.field)}
                   >
                     {d.setting}
                   </Button>

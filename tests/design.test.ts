@@ -126,9 +126,7 @@ describe('a section in one line', () => {
       JSON.parse(JSON.stringify({ ...createDefaultProject(), config: c })),
     ).config;
     const infos = sectionInfos(saved, planNetwork(saved), MESSAGES.en);
-    const changed = Object.entries(infos).filter(
-      ([id, i]) => !i.isDefault && id !== 'install-done',
-    );
+    const changed = Object.entries(infos).filter(([, i]) => !i.isDefault);
     expect(changed.map(([id]) => id)).toEqual([]);
     saved.rooms.servers = ['a', 'b', 'a'];
     expect(isUntouched('rooms', saved)).toBe(false);
@@ -147,7 +145,7 @@ describe('a section in one line', () => {
     const open = Object.keys(infos).filter((id) => !infos[id]!.folded);
     expect(open.sort()).toEqual(
       [
-        ...['purpose', 'servers', 'install-done', 'ha', 'compute', 'ports', 'networks'],
+        ...['purpose', 'mode', 'servers', 'ha', 'compute', 'ports', 'networks'],
         ...['storage', 'ceph-capacity', 'storage-capacity', 'backup', 'alerts', 'admins'],
         ...['racks', 'power'],
       ].sort(),
@@ -182,15 +180,8 @@ describe('from the design into the deployment', () => {
 describe('the order of the steps', () => {
   /** The files of each step, with the sections they are made of. */
   const FILES: Record<string, string[]> = {
-    cluster: [
-      'PurposeQuestion',
-      'ServerCountQuestion',
-      'ModeQuestion',
-      'ClusterStep',
-      'MigrationSection',
-      'LicensingSection',
-      'WindowsSection',
-    ],
+    servers: ['PurposeQuestion', 'ServerStateQuestion', 'ServerCountQuestion', 'ServersStep'],
+    cluster: ['ClusterStep', 'MigrationSection', 'LicensingSection', 'WindowsSection'],
     storage: [
       'StorageStep',
       'CephCapacitySection',
@@ -379,13 +370,16 @@ describe('the summary after the last step', () => {
     const c = createDefaultConfig();
     const ids = lines(c).map((l) => l.id);
     expect(ids).toEqual([
-      ...['purpose', 'servers', 'ha', 'compute', 'storage', 'ceph-capacity', 'ports', 'networks'],
-      ...['backup', 'racks', 'power', 'alerts', 'admins'],
+      ...['purpose', 'mode', 'servers', 'ha', 'compute', 'storage', 'ceph-capacity', 'ports'],
+      ...['networks', 'backup', 'racks', 'power', 'alerts', 'admins'],
     ]);
     c.storage.bootDisk = 'single';
     c.storage.primary = 'local';
     expect(lines(c).map((l) => l.id)).toEqual(expect.arrayContaining(['boot', 'storage-capacity']));
     expect(lines(c).map((l) => l.id)).not.toContain('ceph-capacity');
+    // Nobody asks how far the servers of a running cluster are.
+    c.meta.running = true;
+    expect(lines(c).map((l) => l.id)).not.toContain('mode');
   });
 
   it('has a title for every section, in both languages', () => {

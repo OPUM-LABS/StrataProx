@@ -2,7 +2,6 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useT } from '../../i18n/index.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { endLookAhead, useLookAhead } from '../../lib/lookAhead.ts';
-import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { openItemText } from '../../engine/openItems.ts';
@@ -35,7 +34,6 @@ export function OpenDesignList() {
 export function DesignUnfinished() {
   const t = useT();
   const u = t.output.view.unfinished;
-  const mode = useProject((s) => s.config.meta.mode);
   const open = useOpenItems();
   if (open.length === 0) return null;
   return (
@@ -47,7 +45,7 @@ export function DesignUnfinished() {
       <Button
         className="mt-2"
         icon={<ArrowRight className="h-4 w-4" aria-hidden />}
-        onClick={() => goToOpenItem(open[0]!, mode)}
+        onClick={() => goToOpenItem(open[0]!)}
       >
         {u.go}
       </Button>
@@ -60,7 +58,6 @@ export function LookAheadBar() {
   const t = useT();
   const l = t.output.view.lookAhead;
   const from = useLookAhead();
-  const mode = useProject((s) => s.config.meta.mode);
   if (!from) return null;
   return (
     <div className="sticky bottom-4 z-20 rounded-lg bg-white shadow-lg dark:bg-slate-900 print:hidden">
@@ -70,7 +67,7 @@ export function LookAheadBar() {
           variant="primary"
           className="mt-2"
           icon={<ArrowLeft className="h-4 w-4" aria-hidden />}
-          onClick={() => goToField(from.step, from.field, mode)}
+          onClick={() => goToField(from.step, from.field)}
         >
           {l.back(t.common.steps[from.step].title)}
         </Button>

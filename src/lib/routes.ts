@@ -40,7 +40,7 @@ const LEGACY_TABS: Record<string, OutputTab> = {
 };
 
 /** What a new project starts with; a running cluster has the import page. */
-export const START_WITH = ['new', 'existing', 'sample', 'file'] as const;
+export const START_WITH = ['new', 'sample', 'file'] as const;
 export type StartWith = (typeof START_WITH)[number];
 
 export type Route =
@@ -71,7 +71,7 @@ export type Route =
   /** A shared project in the link (see lib/shareLink.ts). */
   | { view: 'open'; payload: string };
 
-export const DEFAULT_ROUTE: Route = { view: 'wizard', step: 'cluster' };
+export const DEFAULT_ROUTE: Route = { view: 'wizard', step: 'servers' };
 
 export function parseHash(hash: string): Route {
   const [view, sub, sub2] = hash.replace(/^#\/?/, '').split('/');
@@ -88,6 +88,8 @@ export function parseHash(hash: string): Route {
     const [a, b] = [parseRef(sub), parseRef(sub2)];
     return a && b ? { view, a, b } : { view };
   }
+  // Servers that are there had a way of their own before.
+  if (view === 'start' && sub === 'existing') return { view, with: 'new' };
   if (view === 'start') return isOneOf(START_WITH, sub) ? { view, with: sub } : { view };
   if (view === 'guests' && sub === 'guide') return { view, guide: true };
   if (view === 'guests')

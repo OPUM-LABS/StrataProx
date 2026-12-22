@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import { createProjectLibrary, LIBRARY_KEY, projectKey } from '../src/store/projectLibrary.ts';
+import { SERVER_STATES, serverState } from '../src/lib/serverState.ts';
+import { isHomelab } from '../src/model/derive.ts';
 import { isEmptyProject, namedProject, newProject } from '../src/store/newProject.ts';
 import { createProjectStore, pickProjectData, STORAGE_KEY } from '../src/store/projectStore.ts';
 
@@ -171,8 +173,16 @@ describe('project library', () => {
     expect(lib.begin(sample()).ok).toBe(true);
     expect(lib.list().map((p) => p.id)).toEqual(['p1']);
     // A sample nobody has changed yet was chosen all the same.
-    expect(lib.begin(namedProject('Mine', 'existing', NOW)).ok).toBe(true);
-    expect(store.getState().config.meta).toMatchObject({ name: 'Mine', mode: 'existing' });
+    const answers = { name: 'Mine', purpose: 'homelab', servers: 'installed' } as const;
+    expect(lib.begin(namedProject(answers, NOW)).ok).toBe(true);
+    const { config } = store.getState();
+    expect(config.meta).toMatchObject({ name: 'Mine', mode: 'existing', purpose: 'homelab' });
+    // As the first step of the design shows it, whatever was answered.
+    for (const servers of SERVER_STATES)
+      for (const purpose of ['production', 'homelab'] as const) {
+        const c = namedProject({ name: 'Mine', purpose, servers }, NOW).config;
+        expect([serverState(c), isHomelab(c)]).toEqual([servers, purpose === 'homelab']);
+      }
     expect(lib.freeName(sample().config.meta.name)).toBe(`${sample().config.meta.name} 2`);
     // Named on the start page: it stays too, though it is still at its defaults.
     expect(lib.begin(sample()).ok).toBe(true);

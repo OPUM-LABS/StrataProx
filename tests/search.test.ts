@@ -42,6 +42,7 @@ describe('the search', () => {
     expect(first(de, 'server einlesen')).toBe('read-servers');
     const c = structuredClone(config);
     c.meta.mode = 'existing';
+    c.install.done = true;
     const found = search(entries('en', c), 'collector')[0];
     expect(found?.id).toBe('read-servers');
     expect(found?.target).toMatchObject({ hash: '#/design/servers' });

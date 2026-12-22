@@ -77,17 +77,6 @@ export const wizard = {
     differs: (hosts: string, count: number, value: string) =>
       `${hosts} ${count === 1 ? 'reports' : 'report'} ${value}`,
   },
-  install: {
-    question: 'Is Proxmox VE installed on the servers?',
-    yes: 'Yes, on every server',
-    no: 'Not yet',
-    later:
-      'Then plan them as if they were new: enter CPU, RAM, disks and ports by hand in the next steps. The installation comes afterwards, in the deployment plan, with the names and addresses of the finished design.',
-    readInstead:
-      'If you would rather read the hardware than type it in: install Proxmox VE on each server first, then answer “Yes” here.',
-    waits: 'Once Proxmox VE is installed on the servers',
-    rail: 'Proxmox VE not installed yet',
-  },
   purpose: {
     question: 'What is it for?',
     production: 'Production',
@@ -100,12 +89,26 @@ export const wizard = {
     itIsHomelab: 'This is a homelab',
   },
   mode: {
-    question: 'Are the servers already there?',
-    newLabel: 'Plan new infrastructure',
-    newDescription: 'For planning or quoting hardware that does not exist yet.',
-    existingLabel: 'My servers are already there',
-    existingDescription:
-      'Read each server first; the design starts from what is installed. For fresh installs; a running cluster begins under Projects → New project.',
+    question: 'How far are the servers?',
+    states: {
+      planned: {
+        label: 'Not bought yet',
+        description:
+          'You plan everything and enter the hardware by hand. The servers are on the order list.',
+      },
+      bare: {
+        label: 'There, without Proxmox VE',
+        description:
+          'You enter their hardware by hand. The deployment plan installs Proxmox VE once the design is finished.',
+      },
+      installed: {
+        label: 'Proxmox VE is installed',
+        description:
+          'StrataProx reads the hardware from the servers. The installation drops out of the deployment plan.',
+      },
+    },
+    readInstead:
+      'If you would rather read the hardware than type it in: install Proxmox VE on each server first, then choose “Proxmox VE is installed”.',
   },
   inventory: {
     stepTitle: 'Read your servers',
@@ -449,8 +452,9 @@ export const wizard = {
   /** Wizard redesign (v1.2): step intros, outcome chips and step-rail results. */
   guide: {
     intro: {
-      servers: 'Read each server once; the answers in the next steps start from what is there.',
-      cluster: 'The main questions are open; the rest has a safe default and is folded.',
+      servers: 'What it is for, how far the servers are, and how many there are.',
+      cluster:
+        'What happens when a server fails, and what fits on them. The rest has a safe default and is folded.',
       network:
         'First what is plugged in, then the networks on it. Which port carries what follows by itself.',
       storage: 'Where VM disks live and how the servers boot.',
@@ -608,6 +612,8 @@ export const wizard = {
     rail: {
       servers: (n: number) => (n === 1 ? '1 server' : `${n} servers`),
       ha: 'HA',
+      noHa: 'without HA',
+      hardwareOpen: 'CPU and RAM open',
       survives: (n: number) => `survives ${n}`,
       ports: (n: number) => (n === 1 ? '1 port' : `${n} ports`),
       vlans: 'VLANs',
@@ -629,12 +635,11 @@ export const wizard = {
       networks: 'Networks',
       purpose: 'Production or homelab',
       servers: 'Servers & quorum',
-      mode: 'New or existing',
+      mode: 'State of the servers',
       ha: 'High availability (HA)',
       compute: 'CPU & RAM',
       licensing: 'Licences & cost',
       windows: 'Windows Server licences',
-      install: 'Installation status',
       ports: 'Ports & switches',
       storage: 'VM storage',
       boot: 'Boot disks',
@@ -1087,7 +1092,7 @@ export const wizard = {
     title: 'Live topology',
     show: 'Open the diagram',
     hint: {
-      servers: 'No diagram yet: the servers come first.',
+      servers: 'Highlighted: servers, votes and the quorum witness.',
       cluster: 'Highlighted: nodes, votes and the quorum witness.',
       network: 'Highlighted: switches and every uplink, coloured by the traffic it carries.',
       storage: 'Highlighted: storage paths, mesh cabling, Ceph and shared storage.',

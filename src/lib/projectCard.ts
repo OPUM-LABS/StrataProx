@@ -82,10 +82,10 @@ export function projectCard(
 }
 
 /** Where work on a project goes on. */
-export function homeOf(project: ProjectData, state: ProjectState): Route {
+export function homeOf(state: ProjectState): Route {
   if (state === 'running') return { view: 'operation' };
   if (state === 'building') return { view: 'output', tab: 'overview' };
-  return { view: 'wizard', step: project.config.meta.mode === 'existing' ? 'servers' : 'cluster' };
+  return { view: 'wizard', step: 'servers' };
 }
 
 /** `name`, with a number when another project has it already. */

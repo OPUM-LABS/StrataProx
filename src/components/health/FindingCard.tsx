@@ -50,7 +50,6 @@ export function FindingCard({
 }: FindingCardProps) {
   const t = useT();
   const dates = useDateLocale();
-  const mode = useProject((s) => s.config.meta.mode);
   const hide = useProject((s) => s.hideCheck);
   const accepted = f.status === 'accepted';
   const label = accepted ? t.health.acceptedRisk : t.common.labels.severity[f.severity];
@@ -76,7 +75,7 @@ export function FindingCard({
         }
       : {
           text: f.live ? t.health.card.goToDetails : t.health.card.goToSetting,
-          to: () => goToField(f.step, f.field, mode),
+          to: () => goToField(f.step, f.field),
         };
 
   return (

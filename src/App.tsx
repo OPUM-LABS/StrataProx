@@ -35,7 +35,8 @@ import { OperationsStep } from './components/wizard/OperationsStep.tsx';
 import { ClusterStep } from './components/wizard/ClusterStep.tsx';
 import { NetworkStep } from './components/wizard/NetworkStep.tsx';
 import { ServersStep } from './components/wizard/ServersStep.tsx';
-import { stepsFor } from './components/wizard/steps.ts';
+import { STEP_META } from './components/wizard/steps.ts';
+import { goToField } from './lib/focusField.ts';
 import { StepLayout } from './components/wizard/StepLayout.tsx';
 import { RoomsStep } from './components/wizard/RoomsStep.tsx';
 import { StorageStep } from './components/wizard/StorageStep.tsx';
@@ -48,7 +49,7 @@ import { hasService, useSignedOut } from './lib/service.ts';
 import { STORAGE_PREFIX } from './lib/appInfo.ts';
 import type { Sample } from './model/samples.ts';
 import type { ProjectData } from './model/schema.ts';
-import { isEmptyProject, namedProject, newProject } from './store/newProject.ts';
+import { isEmptyProject, namedProject, newProject, type FirstAnswers } from './store/newProject.ts';
 import { projectLibrary, type LibraryResult, useLibraryIndex } from './store/projectLibrary.ts';
 import { BACKUP_KEY, pickProjectData, projectStore, useProject } from './store/projectStore.ts';
 
@@ -135,14 +136,14 @@ export default function App() {
     setDeployMode('app');
     navigate({ view: 'output', tab: 'node' });
   }, [route.view, navigate]);
-  const createProject = (mode: 'new' | 'existing', name: string) => {
-    if (openNew(namedProject(name, mode)).ok)
-      navigate({ view: 'wizard', step: mode === 'existing' ? 'servers' : 'cluster' });
+  const createProject = (answers: FirstAnswers) => {
+    // On to the first question that the start page has not asked.
+    if (openNew(namedProject(answers)).ok) goToField('servers', 'cluster.nodeCount');
   };
   const pickSample = (sample: Sample) => {
     const project = sample.build();
     project.config.meta.name = projectLibrary().freeName(project.config.meta.name);
-    if (openNew(project).ok) navigate({ view: 'wizard', step: 'cluster' });
+    if (openNew(project).ok) navigate({ view: 'wizard', step: 'servers' });
   };
   /** Files on the start page: a project opens, what the collector wrote goes to the import. */
   const startWithFiles = (files: CollectorText[]) => {
@@ -154,20 +155,13 @@ export default function App() {
       navigate({ view: 'import' });
     } else if (opened) {
       const data = pickProjectData(projectStore.getState());
-      navigate(homeOf(data, projectCard(data, new Date(), 'en').state));
+      navigate(homeOf(projectCard(data, new Date(), 'en').state));
     }
   };
 
-  const mode = useProject((s) => s.config.meta.mode);
-  const firstStep = stepsFor(mode)[0]!.id;
+  const firstStep = STEP_META[0]!.id;
   const goToStep = (step: WizardStep) => navigate({ view: 'wizard', step });
-  // The Servers step exists only for existing servers.
-  const step =
-    route.view === 'wizard' && route.step === 'servers' && mode !== 'existing'
-      ? 'cluster'
-      : route.view === 'wizard'
-        ? route.step
-        : null;
+  const step = route.view === 'wizard' ? route.step : null;
   const StepComponent = step ? STEP_COMPONENTS[step] : null;
   // Pages without the step rail and the health sidebar.
   const fullWidth =

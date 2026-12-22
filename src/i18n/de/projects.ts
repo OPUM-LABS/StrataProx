@@ -11,17 +11,13 @@ export const projects: Translation<typeof en> = {
     text: 'Deine anderen Projekte bleiben, wie sie sind.',
     welcome: 'Willkommen bei StrataProx',
     welcomeText:
-      'Es plant Proxmox-VE-Cluster, richtet sie mit dir ein und kümmert sich um sie. Alles gehört zu einem Projekt; sag, was du hast, dann beginnt das erste am richtigen Ort.',
-    question: 'Was hast du?',
+      'Es plant Proxmox-VE-Cluster, richtet sie mit dir ein und kümmert sich um sie. Alles gehört zu einem Projekt; wähle, wie dein erstes beginnt.',
+    question: 'Wähle einen Anfang',
     back: 'Alle Projekte',
     ways: {
       new: {
-        title: 'Neue Server',
-        text: 'Noch nicht gekauft oder nicht installiert. Du planst alles, vom Netzwerk bis zum Backup.',
-      },
-      existing: {
-        title: 'Server ohne Cluster',
-        text: 'Die Hardware ist da und wird frisch installiert. StrataProx liest sie zuerst aus.',
+        title: 'Einen neuen Cluster',
+        text: 'Mit einem Server oder vielen, gekauft oder nicht. Du planst alles, vom Netzwerk bis zum Backup.',
       },
       running: {
         title: 'Einen laufenden Cluster',
@@ -38,14 +34,9 @@ export const projects: Translation<typeof en> = {
     },
     next: {
       new: {
-        title: 'Gib ihm einen Namen',
-        text: 'Danach beantwortest du die erste Frage der Planung. Alles hat eine sichere Vorgabe.',
+        title: 'Ein neuer Cluster',
+        text: 'Diese Antworten kannst du später ändern. Danach kommt, wie viele Server es sind; der Rest hat sichere Vorgaben.',
         go: 'Planung beginnen',
-      },
-      existing: {
-        title: 'Gib ihm einen Namen',
-        text: 'Danach liest du die Server aus, und die Planung geht von dem aus, was drin ist.',
-        go: 'Weiter zu den Servern',
       },
       sample: {
         title: 'Beispiel wählen',

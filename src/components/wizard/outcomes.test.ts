@@ -24,9 +24,9 @@ describe('wizard outcomes', () => {
     expect(out.ha).toEqual(['good:VMs restart on another server within ~2 min']);
     expect(out.ports).toContain('good:Corosync gets its own port');
     expect(out.primary?.[0]).toMatch(/^good:[\d.]+ TB usable$/);
-    expect(railSummaries(config, planNetwork(config), en).cluster).toBe(
-      '3 servers · HA · survives 1',
-    );
+    const rail = railSummaries(config, planNetwork(config), en);
+    expect(rail.servers).toBe('3 servers · survives 1');
+    expect(rail.cluster).toBe('HA · 32 cores · 384 GB RAM per server');
   });
 
   it('warns about what is missing', () => {

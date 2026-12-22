@@ -98,7 +98,7 @@ export function ProjectTile({
     if (!data || !card) return;
     const r = projectLibrary().switchTo(entry.id);
     onResult(r);
-    if (r.ok) onOpen(homeOf(data, card.state));
+    if (r.ok) onOpen(homeOf(card.state));
   };
   const remove = () => {
     if (local) {

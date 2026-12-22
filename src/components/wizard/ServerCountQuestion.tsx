@@ -17,7 +17,7 @@ import { useOutcomes } from './useOutcomes.ts';
 
 const parseClusterName = zodParser(ClusterSchema.shape.clusterName);
 
-/** “Servers & quorum”: first question in both modes, above the mode choice. */
+/** “Servers & quorum”: how many there are, and who breaks a tie. */
 export function ServerCountQuestion() {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updateCluster);

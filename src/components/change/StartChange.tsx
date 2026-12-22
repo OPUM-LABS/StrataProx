@@ -299,7 +299,7 @@ function CommonChanges({ locked, folded }: SectionProps) {
       if (q === 'qdevice') updateCluster({ qdevice: 'available' });
       const { step, field } = QUICK_CHANGE_FIELD[q];
       // Servers that differ have their hardware in a list of its own.
-      goToField(step, field, config.meta.mode, ['cluster.compute.nodes']);
+      goToField(step, field, ['cluster.compute.nodes']);
     });
   return (
     <FormSection

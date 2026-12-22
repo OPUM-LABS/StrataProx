@@ -10,13 +10,14 @@ import { isHomelab, roomName, switchesActAsOne } from '../../model/derive.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
 import type { WizardStep } from '../../lib/routes.ts';
+import { serverState } from '../../lib/serverState.ts';
 import type { SectionInfo } from '../ui/sectionInfo.ts';
 
 /** The questions a design needs an answer to; everything else has a safe default. */
 const MAIN = new Set([
   'purpose',
+  'mode',
   'servers',
-  'install-done',
   'inventory',
   'ha',
   'compute',
@@ -38,7 +39,7 @@ const MAIN = new Set([
 /** The settings behind each section, to tell whether any was changed. */
 const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   purpose: (c) => isHomelab(c),
-  mode: (c) => c.meta.mode,
+  mode: (c) => serverState(c),
   servers: ({ cluster: x }) => [x.deployment, x.nodeCount, x.qdevice, x.clusterName],
   ha: (c) => c.cluster.haRequired,
   rooms: (c) => c.rooms,
@@ -97,7 +98,7 @@ const DEFAULT_OF = Object.fromEntries(
 
 /** Sections that are only there for some designs. */
 const SHOWN: Record<string, (c: ProjectConfig) => boolean> = {
-  'install-done': (c) => c.meta.mode === 'existing',
+  mode: (c) => c.meta.running !== true,
   rooms: () => true,
   'ceph-capacity': (c) => c.storage.primary === 'ceph',
   'storage-capacity': (c) => c.storage.primary !== 'ceph',
@@ -107,11 +108,8 @@ const SHOWN: Record<string, (c: ProjectConfig) => boolean> = {
 
 /** Where each section stands, in the order of the page. */
 const PLACE: [WizardStep, string[]][] = [
-  ['servers', ['install-done']],
-  [
-    'cluster',
-    ['purpose', 'servers', 'ha', 'compute', 'features', 'migration', 'licensing', 'windows'],
-  ],
+  ['servers', ['purpose', 'mode', 'servers']],
+  ['cluster', ['ha', 'compute', 'features', 'migration', 'licensing', 'windows']],
   ['storage', ['storage', 'ceph-capacity', 'storage-capacity', 'extra-storage', 'boot', 'ssd']],
   ['network', [...['ports', 'networks', 'vm-networks', 'names', 'oob']]],
   ['backup', ['backup', 'retention', 'datastore']],
@@ -139,7 +137,6 @@ export function summaryOf(
 function sectionTitle(id: string, t: Messages): string {
   const titles: Partial<Record<string, string>> = t.wizard.guide.titles;
   const other: Record<string, string> = {
-    'install-done': t.wizard.guide.titles.install,
     features: t.wizard.backup.featuresTitle,
     'ceph-capacity': t.wizard.guide.overview.capacity,
     'storage-capacity': t.wizard.guide.overview.capacity,
@@ -207,8 +204,7 @@ export function sectionInfos(
       d.isCluster && w.guide.rail.survives(d.toleratedNodeFailures),
     ),
     purpose: isHomelab(config) ? w.purpose.homelab : w.purpose.production,
-    mode: meta.mode === 'new' ? w.mode.newLabel : w.mode.existingLabel,
-    'install-done': config.install.done ? w.install.yes : w.install.no,
+    mode: w.mode.states[serverState(config)].label,
     ha: cluster.haRequired ? w.guide.questions.haYes : w.guide.questions.haNo,
     rooms: inB ? s.twoRooms(roomName(config, 'a'), roomName(config, 'b')) : s.oneRoom,
     compute:

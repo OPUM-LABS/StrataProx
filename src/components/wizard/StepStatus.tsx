@@ -5,7 +5,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { openItemText } from '../../engine/openItems.ts';
 import { goToOpenItem } from './goToOpenItem.ts';
-import { useSteps } from './steps.ts';
+import { STEP_META } from './steps.ts';
 import { useOpenItems } from './useOpenItems.ts';
 
 /** What this step still needs, one thing at a time, and where to go once it has it all. */
@@ -20,9 +20,8 @@ export function StepStatus({
 }) {
   const t = useT();
   const s = t.wizard.guide.status;
-  const mode = useProject((x) => x.config.meta.mode);
   const confirm = useProject((x) => x.confirmDesign);
-  const steps = useSteps();
+  const steps = STEP_META;
   const all = useOpenItems();
   const here = all.filter((i) => i.step === step);
   const first = here[0];
@@ -43,7 +42,7 @@ export function StepStatus({
           )}
           <Button
             icon={<ArrowDown className="h-4 w-4" aria-hidden />}
-            onClick={() => goToOpenItem(first, mode)}
+            onClick={() => goToOpenItem(first)}
           >
             {t.service.deploy.guide.go}
           </Button>

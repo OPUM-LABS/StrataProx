@@ -75,17 +75,6 @@ export const wizard: Translation<typeof en> = {
     fromTitle: (hosts) => `Gelesen von ${hosts}`,
     differs: (hosts, count, value) => `${hosts} ${count === 1 ? 'meldet' : 'melden'} ${value}`,
   },
-  install: {
-    question: 'Ist Proxmox VE auf den Servern installiert?',
-    yes: 'Ja, auf jedem Server',
-    no: 'Noch nicht',
-    later:
-      'Dann plane sie wie neue: Gib CPU, RAM, Disks und Ports in den nächsten Schritten von Hand ein. Die Installation kommt danach, im Bereitstellungsplan, mit den Namen und Adressen der fertigen Planung.',
-    readInstead:
-      'Willst du die Hardware lieber einlesen als eintippen: Installiere zuerst Proxmox VE auf jedem Server, dann antworte hier mit „Ja“.',
-    waits: 'Sobald Proxmox VE auf den Servern installiert ist',
-    rail: 'Proxmox VE noch nicht installiert',
-  },
   purpose: {
     question: 'Wofür ist es?',
     production: 'Produktion',
@@ -98,12 +87,26 @@ export const wizard: Translation<typeof en> = {
     itIsHomelab: 'Das ist ein Homelab',
   },
   mode: {
-    question: 'Sind die Server schon da?',
-    newLabel: 'Neue Infrastruktur planen',
-    newDescription: 'Zum Planen oder Offerieren von Hardware, die es noch nicht gibt.',
-    existingLabel: 'Meine Server sind schon da',
-    existingDescription:
-      'Zuerst jeden Server einlesen; die Planung geht von dem aus, was installiert ist. Für Neuinstallationen; ein laufender Cluster beginnt unter Projekte → Neues Projekt.',
+    question: 'Wie weit sind die Server?',
+    states: {
+      planned: {
+        label: 'Noch nicht gekauft',
+        description:
+          'Du planst alles und gibst die Hardware von Hand ein. Die Server stehen auf der Bestellliste.',
+      },
+      bare: {
+        label: 'Da, ohne Proxmox VE',
+        description:
+          'Du gibst ihre Hardware von Hand ein. Der Bereitstellungsplan installiert Proxmox VE, sobald die Planung fertig ist.',
+      },
+      installed: {
+        label: 'Proxmox VE ist installiert',
+        description:
+          'StrataProx liest die Hardware von den Servern. Die Installation entfällt im Bereitstellungsplan.',
+      },
+    },
+    readInstead:
+      'Willst du die Hardware lieber einlesen als eintippen: Installiere zuerst Proxmox VE auf jedem Server, dann wähle „Proxmox VE ist installiert“.',
   },
   inventory: {
     stepTitle: 'Deine Server einlesen',
@@ -445,10 +448,9 @@ export const wizard: Translation<typeof en> = {
   },
   guide: {
     intro: {
-      servers:
-        'Jeden Server einmal einlesen; die Antworten in den nächsten Schritten gehen von dem aus, was da ist.',
+      servers: 'Wofür es ist, wie weit die Server sind und wie viele es sind.',
       cluster:
-        'Die wichtigsten Fragen sind offen; der Rest hat sichere Vorgaben und ist eingeklappt.',
+        'Was beim Ausfall eines Servers passiert und was darauf passt. Der Rest hat sichere Vorgaben und ist eingeklappt.',
       network:
         'Zuerst, was eingesteckt ist, dann die Netze darauf. Welcher Port was trägt, ergibt sich von selbst.',
       storage: 'Wo VM-Disks liegen und wie die Server booten.',
@@ -601,6 +603,8 @@ export const wizard: Translation<typeof en> = {
     rail: {
       servers: (n) => (n === 1 ? '1 Server' : `${n} Server`),
       ha: 'HA',
+      noHa: 'ohne HA',
+      hardwareOpen: 'CPU und RAM offen',
       survives: (n) => `übersteht ${n}`,
       ports: (n) => (n === 1 ? '1 Port' : `${n} Ports`),
       vlans: 'VLANs',
@@ -622,12 +626,11 @@ export const wizard: Translation<typeof en> = {
       networks: 'Netze',
       purpose: 'Produktion oder Homelab',
       servers: 'Server & Quorum',
-      mode: 'Neu oder bestehend',
+      mode: 'Stand der Server',
       ha: 'Hochverfügbarkeit (HA)',
       compute: 'CPU & RAM',
       licensing: 'Lizenzen & Kosten',
       windows: 'Windows-Server-Lizenzen',
-      install: 'Installationsstand',
       ports: 'Ports & Switches',
       storage: 'VM-Speicher',
       boot: 'Boot-Disks',
@@ -1103,7 +1106,7 @@ export const wizard: Translation<typeof en> = {
     title: 'Live-Topologie',
     show: 'Diagramm öffnen',
     hint: {
-      servers: 'Noch kein Diagramm: Zuerst kommen die Server.',
+      servers: 'Hervorgehoben: Server, Stimmen und der Quorum-Zeuge.',
       cluster: 'Hervorgehoben: Knoten, Stimmen und der Quorum-Witness.',
       network: 'Hervorgehoben: Switches und alle Uplinks, eingefärbt nach ihrem Verkehr.',
       storage: 'Hervorgehoben: Speicherpfade, Mesh-Verkabelung, Ceph und gemeinsamer Speicher.',

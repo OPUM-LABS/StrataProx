@@ -12,7 +12,7 @@ import { sectionInfos } from './sectionInfos.ts';
 import { DeploymentDrift } from './DeploymentDrift.tsx';
 import { DesignSummary } from './DesignSummary.tsx';
 import { StepStatus } from './StepStatus.tsx';
-import { useSteps } from './steps.ts';
+import { STEP_META } from './steps.ts';
 import { useFieldMarks } from './useFieldMarks.ts';
 
 interface StepLayoutProps {
@@ -23,7 +23,7 @@ interface StepLayoutProps {
 }
 
 export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutProps) {
-  const steps = useSteps();
+  const steps = STEP_META;
   const index = Math.max(
     0,
     steps.findIndex((s) => s.id === step),
@@ -57,7 +57,7 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
 
       <DeploymentDrift />
       <StepStatus step={step} onNavigate={onNavigate} onFinish={onFinish} />
-      {step !== 'servers' && <TopologyPanel step={step} />}
+      <TopologyPanel step={step} />
 
       <div className="flex flex-col gap-4">
         <SectionInfoContext value={infos}>{children}</SectionInfoContext>

@@ -164,7 +164,7 @@ function Picker({
             onClick={() =>
               onOpened(
                 projectLibrary().switchTo(value.id),
-                homeOf(data, projectCard(data, new Date(), 'en').state),
+                homeOf(projectCard(data, new Date(), 'en').state),
               )
             }
           >

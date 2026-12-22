@@ -202,10 +202,11 @@ export function railSummaries(
   config: ProjectConfig,
   plan: NetworkPlan,
   t: Messages,
-): Record<Exclude<WizardStep, 'servers'>, string> {
+): Record<WizardStep, string> {
   const r = t.wizard.guide.rail;
   const d = plan.derived;
   const { cluster, network, storage, backup } = config;
+  const { socketsPerNode, coresPerSocket, ramPerNodeGb } = cluster.compute;
   const join = (parts: (string | false)[]) => parts.filter(Boolean).join(' · ');
   const bonds = plan.links.filter((l) => l.kind === 'bond').length;
   const space = mainSpace(config);
@@ -213,10 +214,12 @@ export function railSummaries(
     storage.bootDisk
   ];
   return {
+    servers: join([r.servers(d.nodeCount), d.isCluster && r.survives(d.toleratedNodeFailures)]),
     cluster: join([
-      r.servers(d.nodeCount),
-      d.isCluster && cluster.haRequired && r.ha,
-      d.isCluster && r.survives(d.toleratedNodeFailures),
+      d.isCluster && (cluster.haRequired ? r.ha : r.noHa),
+      coresPerSocket > 0 && ramPerNodeGb > 0
+        ? t.wizard.guide.summary.compute(socketsPerNode, coresPerSocket, ramPerNodeGb)
+        : r.hardwareOpen,
     ]),
     network: join([
       r.ports(d.totalNics),

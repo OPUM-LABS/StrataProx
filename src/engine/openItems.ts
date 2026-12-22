@@ -31,7 +31,7 @@ export function openItems(
     if (f.status === 'open' && f.severity !== 'info' && !f.live)
       out.push({
         ...{ kind: 'finding', severity: f.severity, finding: f },
-        step: stepOfField(f.step, f.field, meta.mode),
+        step: stepOfField(f.step, f.field),
       });
   const count = cluster.deployment === 'cluster' ? cluster.nodeCount : 1;
   // Without Proxmox VE there is nothing to read them with yet.

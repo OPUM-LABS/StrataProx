@@ -151,12 +151,11 @@ export function Questions({ evaluation }: { evaluation: Evaluation }) {
 /** An answer that is more than a choice: it is entered in the design. */
 function Elsewhere({ id }: { id: QuestionId }) {
   const text = useT().health.questions.elsewhere[id];
-  const mode = useProject((s) => s.config.meta.mode);
   const setting = questionSetting(id)!;
   return (
     <Button
       icon={<ArrowRight className="h-4 w-4" aria-hidden />}
-      onClick={() => goToField(setting.step, setting.field, mode)}
+      onClick={() => goToField(setting.step, setting.field)}
     >
       {text}
     </Button>

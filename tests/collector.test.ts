@@ -17,7 +17,13 @@ import {
   matchNode,
   serverMarks,
 } from '../src/engine/serverImport.ts';
-import { stepsFor } from '../src/components/wizard/steps.ts';
+import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
+import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { billOfMaterials, toOrder } from '../src/engine/billOfMaterials.ts';
+import { STEP_META } from '../src/components/wizard/steps.ts';
+import { stepOfField } from '../src/lib/designSteps.ts';
+import { WIZARD_STEPS } from '../src/lib/routes.ts';
+import { keptAs, readsServers, SERVER_STATES, serverState } from '../src/lib/serverState.ts';
 import { parseHash } from '../src/lib/hashNav.ts';
 import { hostIp } from '../src/lib/ipv4.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
@@ -505,35 +511,52 @@ describe('project mode', () => {
     expect(ProjectDataSchema.parse(old).config.meta.mode).toBe('new');
   });
 
-  it('starts with the Servers step only for existing servers', () => {
-    expect(stepsFor('new').map((s) => s.id)).toEqual([
-      'cluster',
-      'storage',
-      'network',
-      'backup',
-      'rooms',
-      'operations',
-    ]);
-    expect(stepsFor('existing').map((s) => s.id)).toEqual([
-      'servers',
-      'cluster',
-      'storage',
-      'network',
-      'backup',
-      'rooms',
-      'operations',
-    ]);
+  it('starts every project with the Servers step, whatever is answered there', () => {
+    expect(STEP_META.map((s) => s.id)).toEqual(WIZARD_STEPS);
+    expect(STEP_META[0]!.id).toBe('servers');
     expect(parseHash('#/wizard/servers')).toEqual({ view: 'wizard', step: 'servers' });
+    for (const f of ['meta.purpose', 'meta.mode', 'cluster.nodeCount', 'cluster.deployment'])
+      expect(stepOfField('cluster', f), f).toBe('servers');
+    expect(stepOfField('cluster', 'cluster.haRequired')).toBe('cluster');
+    // Its address stands with the others.
+    expect(stepOfField('network', 'cluster.qdeviceAddress')).toBe('network');
   });
-});
 
-describe('server count question', () => {
-  it('opens the Servers step for existing servers, the Cluster step otherwise', async () => {
-    const { stepOfField } = await import('../src/lib/designSteps.ts');
-    expect(stepOfField('cluster', 'cluster.nodeCount', 'existing')).toBe('servers');
-    expect(stepOfField('cluster', 'cluster.deployment', 'existing')).toBe('servers');
-    expect(stepOfField('cluster', 'cluster.nodeCount', 'new')).toBe('cluster');
-    expect(stepOfField('cluster', 'cluster.haRequired', 'existing')).toBe('cluster');
+  it('keeps how far the servers are in the settings older projects have', () => {
+    const c = createDefaultProject().config;
+    expect(serverState(c)).toBe('planned');
+    for (const state of SERVER_STATES) {
+      const { meta, install } = keptAs(state);
+      Object.assign(c.meta, meta);
+      Object.assign(c.install, install);
+      expect(serverState(c)).toBe(state);
+      expect(readsServers(c, 0), state).toBe(state === 'installed');
+    }
+    // The word of an older project: there, and installed or not.
+    Object.assign(c.meta, { mode: 'existing' });
+    c.install.done = false;
+    expect(serverState(c)).toBe('bare');
+    // What was read stays in sight, also when Proxmox VE is to be installed anew.
+    expect(readsServers(c, 1)).toBe(true);
+    c.meta.running = true;
+    expect(readsServers(c, 0)).toBe(true);
+  });
+
+  it('orders, installs and reads the servers as the answer says', () => {
+    const of = (state: (typeof SERVER_STATES)[number]) => {
+      const c = createDefaultProject().config;
+      Object.assign(c.meta, keptAs(state).meta);
+      Object.assign(c.install, keptAs(state).install);
+      const plan = planNetwork(c);
+      const dp = buildDeploymentPlan(c, plan);
+      return {
+        orders: toOrder(billOfMaterials(c, plan)).some((l) => l.id === 'servers'),
+        installs: [dp.prepare, ...dp.perNode].flat().some((s) => s.id.startsWith('install.')),
+      };
+    };
+    expect(of('planned')).toEqual({ orders: true, installs: true });
+    expect(of('bare')).toEqual({ orders: false, installs: true });
+    expect(of('installed')).toEqual({ orders: false, installs: false });
   });
 });
 

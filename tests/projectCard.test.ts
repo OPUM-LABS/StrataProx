@@ -32,12 +32,12 @@ describe('what a project card says', () => {
   it('tells a plan from one that is being set up', () => {
     const p = createDefaultProject(NOW);
     expect(card(p)).toMatchObject({ state: 'planned', inUse: false, problems: 0, due: 0 });
-    expect(homeOf(p, 'planned')).toEqual({ view: 'wizard', step: 'cluster' });
+    expect(homeOf('planned')).toEqual({ view: 'wizard', step: 'servers' });
     const plan = buildDeploymentPlan(p.config, planNetwork(p.config));
     const begun = { ...p, checklistState: { [plan.prepare[0]!.key]: true } };
     expect(card(begun)).toMatchObject({ state: 'building', progress: { done: 1 } });
     expect(card(p, true).state).toBe('building');
-    expect(homeOf(p, 'building')).toEqual({ view: 'output', tab: 'overview' });
+    expect(homeOf('building')).toEqual({ view: 'output', tab: 'overview' });
 
     // The cluster stands with steps left, then all of them but the checks are done.
     const keys = [plan.prepare, ...plan.perNode, plan.cluster].flat().map((s) => s.key);
@@ -51,7 +51,7 @@ describe('what a project card says', () => {
   it('says what is wrong and due in a running cluster, but not from an old read', () => {
     const p = running();
     expect(card(p)).toMatchObject({ state: 'running', problems: 0, due: 0, stale: false });
-    expect(homeOf(p, 'running')).toEqual({ view: 'operation' });
+    expect(homeOf('running')).toEqual({ view: 'operation' });
     const bad = running((s) => (s.storage.cephStatus.health.status = 'HEALTH_ERR'));
     bad.routinesDone = { 'operate.ceph-health': '2026-12-01' };
     expect(card(bad)).toMatchObject({ problems: 1, due: 1 });
@@ -85,6 +85,8 @@ describe('around it', () => {
         with: with_,
       });
     expect(parseHash('#/start/other')).toEqual({ view: 'start' });
+    // An old link to servers that are there.
+    expect(parseHash('#/start/existing')).toEqual({ view: 'start', with: 'new' });
   });
 
   it('compares the steps of plans, not those of a running cluster', () => {

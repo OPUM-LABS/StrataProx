@@ -9,17 +9,13 @@ export const projects = {
     text: 'Your other projects stay as they are.',
     welcome: 'Welcome to StrataProx',
     welcomeText:
-      'It plans Proxmox VE clusters, sets them up with you and looks after them. Everything belongs to a project; say what you have, and the first one begins at the right place.',
-    question: 'What do you have?',
+      'It plans Proxmox VE clusters, sets them up with you and looks after them. Everything belongs to a project; choose how your first one starts.',
+    question: 'Choose how to start',
     back: 'All projects',
     ways: {
       new: {
-        title: 'New servers',
-        text: 'Not bought or not installed yet. You plan everything, from the network to the backup.',
-      },
-      existing: {
-        title: 'Servers without a cluster',
-        text: 'The hardware is there and gets a fresh installation. StrataProx reads it first.',
+        title: 'A new cluster',
+        text: 'With one server or many, bought or not. You plan everything, from the network to the backup.',
       },
       running: {
         title: 'A running cluster',
@@ -36,14 +32,9 @@ export const projects = {
     },
     next: {
       new: {
-        title: 'Give it a name',
-        text: 'Then you answer the first question of the design. Everything has a safe default.',
+        title: 'A new cluster',
+        text: 'You can change these answers later. After that comes how many servers there are; the rest has a safe default.',
         go: 'Start the design',
-      },
-      existing: {
-        title: 'Give it a name',
-        text: 'Then you read the servers, and the design starts from what is in them.',
-        go: 'On to the servers',
       },
       sample: {
         title: 'Choose a sample',

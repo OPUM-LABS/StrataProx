@@ -83,7 +83,6 @@ function Row({ row, plan }: { row: NetworkRow; plan: NetworkPlan }) {
   const x = t.wizard.ipPlan.table;
   const label = t.common.labels.trafficRole;
   const { sdn } = useProject((s) => s.config.network);
-  const mode = useProject((s) => s.config.meta.mode);
   const own = useProject((s) => s.ownNetwork);
   const { role } = row;
   /** A line without a network of its own. */
@@ -107,7 +106,7 @@ function Row({ row, plan }: { row: NetworkRow; plan: NetworkPlan }) {
           <button
             type="button"
             className={link}
-            onClick={() => goToField('network', 'network.sdn', mode)}
+            onClick={() => goToField('network', 'network.sdn')}
           >
             {t.wizard.ipPlan.vnetsDefine}
           </button>

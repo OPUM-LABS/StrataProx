@@ -54,27 +54,27 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   // Cluster & compute
   {
     field: 'cluster.deployment',
-    step: 'cluster',
+    step: 'servers',
     label: (t) => t.wizard.guide.titles.servers,
     words: 'standalone single einzeln cluster quorum',
   },
   {
     field: 'cluster.nodeCount',
-    step: 'cluster',
+    step: 'servers',
     label: (t) => t.wizard.cluster.nodeCount,
     words: 'nodes hosts knoten',
     ...cluster,
   },
   {
     field: 'cluster.qdevice',
-    step: 'cluster',
+    step: 'servers',
     label: (t) => t.wizard.cluster.qdeviceAvailable,
     words: 'qdevice witness vote quorum tie breaker stimme zeuge raspberry',
     ...cluster,
   },
   {
     field: 'cluster.qdeviceDualUplink',
-    step: 'cluster',
+    step: 'servers',
     label: (t) => t.wizard.cluster.qdeviceDualLabel,
     words: 'qdevice uplink',
     via: 'cluster.qdevice',
@@ -82,13 +82,15 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   },
   {
     field: 'meta.mode',
-    step: 'cluster',
+    step: 'servers',
     label: (t) => t.wizard.mode.question,
-    words: 'existing new vorhanden bestehend neu',
+    words: 'existing new installed bare metal vorhanden bestehend neu installiert installation',
+    via: 'cluster.nodeCount',
+    on: (c) => c.meta.running !== true,
   },
   {
     field: 'meta.purpose',
-    step: 'cluster',
+    step: 'servers',
     label: (t) => t.wizard.purpose.question,
     words: 'homelab lab test testing production enterprise produktion produktiv unternehmen firma',
   },
@@ -840,8 +842,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
 /** Fields the search leaves out on purpose, with the reason. */
 export const NOT_SEARCHED: Record<string, string> = {
   'racks.rooms': 'only once racks are planned; the section is found',
-  inventory: 'only for existing servers; the section is found',
-  'install.done': 'only for existing servers; the section is found',
+  inventory: 'only for installed servers; the section is found',
   'install.method': 'the section is found',
   'install.keyboard': 'the section is found',
   'install.country': 'the section is found',

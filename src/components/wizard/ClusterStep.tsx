@@ -1,6 +1,3 @@
-import { ModeQuestion } from './ModeQuestion.tsx';
-import { PurposeQuestion } from './PurposeQuestion.tsx';
-import { ServerCountQuestion } from './ServerCountQuestion.tsx';
 import { useT } from '../../i18n/index.ts';
 import { integerParser, zodParser } from '../../lib/parsers.ts';
 import { MAX_SOCKETS, OrderModelSchema, type ComputeConfig } from '../../model/schema.ts';
@@ -59,15 +56,6 @@ export function ClusterStep() {
 
   return (
     <>
-      <PurposeQuestion />
-      {/* Existing servers: these two open the Servers step instead. */}
-      {config.meta.mode === 'new' && (
-        <>
-          <ServerCountQuestion />
-          <ModeQuestion />
-        </>
-      )}
-
       <FormSection id="ha" title={g.titles.ha} question={g.questions.ha} terms={['ha']}>
         <Segmented
           field="cluster.haRequired"

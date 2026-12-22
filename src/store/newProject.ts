@@ -1,6 +1,7 @@
 import { browserRegion } from '../lib/browserRegion.ts';
+import { keptAs, type ServerState } from '../lib/serverState.ts';
 import { createDefaultProject } from '../model/defaults.ts';
-import type { ProjectData } from '../model/schema.ts';
+import type { ProjectConfig, ProjectData } from '../model/schema.ts';
 
 /** A new project, with the installer's keyboard, country and time zone from this browser. */
 export function newProject(now: Date = new Date()): ProjectData {
@@ -9,15 +10,23 @@ export function newProject(now: Date = new Date()): ProjectData {
   return project;
 }
 
+/** What the start page asks about a new cluster. */
+export interface FirstAnswers {
+  name: string;
+  purpose: NonNullable<ProjectConfig['meta']['purpose']>;
+  servers: ServerState;
+}
+
 /** The project of the start page: someone named it, so it is no empty one any more. */
 export function namedProject(
-  name: string,
-  mode: 'new' | 'existing',
+  { name, purpose, servers }: FirstAnswers,
   now: Date = new Date(),
 ): ProjectData {
   const project = newProject(now);
   const updatedAt = new Date(now.getTime() + 1).toISOString();
-  Object.assign(project.config.meta, { name, mode, updatedAt });
+  const { meta, install } = keptAs(servers);
+  Object.assign(project.config.meta, { name, purpose, updatedAt, ...meta });
+  Object.assign(project.config.install, install);
   return project;
 }
 

@@ -205,7 +205,7 @@ export function TopologyDiagram({ focus = null, layoutWidth, thumb = false, onLe
     ? null
     : (target: Target) => {
         onLeave?.();
-        goToField(target.step, target.field, config.meta.mode);
+        goToField(target.step, target.field);
       };
 
   /** What a box is, also when it has a name: `Switch A`. */

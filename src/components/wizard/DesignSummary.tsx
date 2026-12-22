@@ -6,7 +6,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 import type { SectionInfo } from '../ui/sectionInfo.ts';
 import { StepCircle } from '../ui/StepGuide.tsx';
 import { summaryOf } from './sectionInfos.ts';
-import { useSteps } from './steps.ts';
+import { STEP_META } from './steps.ts';
 import { useOpenItems } from './useOpenItems.ts';
 import { useProject } from '../../store/projectStore.ts';
 
@@ -14,7 +14,7 @@ import { useProject } from '../../store/projectStore.ts';
 export function DesignSummary({ infos }: { infos: Record<string, SectionInfo> }) {
   const t = useT();
   const s = t.wizard.guide.overview;
-  const steps = useSteps();
+  const steps = STEP_META;
   const open = useOpenItems();
   const config = useProject((x) => x.config);
   const lines = summaryOf(config, infos, t);

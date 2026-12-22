@@ -91,8 +91,7 @@ export function SearchDialog({
     // Closed first: the browser hands the focus back, then the target takes it.
     dialog.current!.close();
     if (target.kind === 'run') target.run();
-    else if (target.kind === 'field')
-      goToField(target.step, target.field, config.meta.mode, target.via);
+    else if (target.kind === 'field') goToField(target.step, target.field, target.via);
     else goToElement(target.hash, target.selectors);
   };
 

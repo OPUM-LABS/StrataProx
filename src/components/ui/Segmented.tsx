@@ -108,8 +108,11 @@ export function Segmented<T extends string>({
                   }`}
                 >
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
-                    {opt.icon}
-                    {opt.label}
+                    {/* A long label breaks beside its icon, not below it. */}
+                    <span className="flex min-w-0 items-start gap-2 [&>svg]:mt-0.5 [&>svg]:shrink-0">
+                      {opt.icon}
+                      <span className="min-w-0">{opt.label}</span>
+                    </span>
                     {opt.badge && (
                       <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-emerald-800 uppercase dark:text-emerald-300">
                         {opt.badge}

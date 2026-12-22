@@ -12,6 +12,7 @@ import {
   type WizardStep,
   WIZARD_STEPS,
 } from '../lib/routes.ts';
+import { readsServers } from '../lib/serverState.ts';
 import type { Guest } from '../model/guests.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 
@@ -181,11 +182,8 @@ function wizardSections(config: ProjectConfig): Section[] {
     (key: keyof (typeof MESSAGES)['en']['wizard']['guide']['titles']): Titles =>
     (l) =>
       MESSAGES[l].wizard.guide.titles[key];
-  const existing = config.meta.mode === 'existing';
   return [
-    ...(existing
-      ? ([['servers', 'install-done', g('install')]] as [WizardStep, string, Titles][])
-      : []),
+    ['servers', 'servers', g('servers')],
     ['cluster', 'ha', g('ha')],
     ['rooms', 'rooms', (l) => MESSAGES[l].wizard.cluster.sites.title],
     ['cluster', 'compute', g('compute')],
@@ -292,16 +290,15 @@ export function searchEntries(
   // Pages, then their sections.
   const bar = t.app.topBar;
   for (const step of WIZARD_STEPS)
-    if (step !== 'servers' || config.meta.mode === 'existing')
-      page(
-        `step-${step}`,
-        'page',
-        [label(step), alt.common.steps[step].title],
-        bar.wizard,
-        toHash({ view: 'wizard', step }),
-      );
-  // The collector script and where its file is loaded: a step of its own when the servers exist.
-  const existing = config.meta.mode === 'existing';
+    page(
+      `step-${step}`,
+      'page',
+      [label(step), alt.common.steps[step].title],
+      bar.wizard,
+      toHash({ view: 'wizard', step }),
+    );
+  // The collector script and where its file is loaded: a section of its own once they are installed.
+  const existing = readsServers(config, 0);
   const readStep: WizardStep = existing ? 'servers' : 'network';
   const readTitle = existing ? 'stepTitle' : 'open';
   page(

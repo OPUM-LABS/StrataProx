@@ -4,7 +4,6 @@ import {
   Factory,
   FileUp,
   LayoutTemplate,
-  ServerCog,
   Waypoints,
   type LucideIcon,
 } from 'lucide-react';
@@ -13,20 +12,23 @@ import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import type { StartWith } from '../../lib/routes.ts';
 import type { Sample } from '../../model/samples.ts';
+import type { ServerState } from '../../lib/serverState.ts';
 import { MetaSchema } from '../../model/schema.ts';
+import type { FirstAnswers } from '../../store/newProject.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { CollectorInput, type CollectorText } from '../wizard/CollectorInput.tsx';
+import { PurposeCards } from '../wizard/PurposeCards.tsx';
+import { ServerStateCards } from '../wizard/ServerStateCards.tsx';
 import { SampleList } from './SampleList.tsx';
 
 const ICON: Record<StartWith | 'running', LucideIcon> = {
   new: Factory,
-  existing: ServerCog,
   running: Waypoints,
   sample: LayoutTemplate,
   file: FileUp,
 };
-const ORDER = ['new', 'existing', 'running', 'sample', 'file'] as const;
+const ORDER = ['new', 'running', 'sample', 'file'] as const;
 
 const parseName = zodParser(MetaSchema.shape.name);
 
@@ -53,7 +55,7 @@ export function StartView({
   onChoose: (what: StartWith) => void;
   /** The import has a page of its own. */
   onRunning: () => void;
-  onCreate: (mode: 'new' | 'existing', name: string) => void;
+  onCreate: (answers: FirstAnswers) => void;
   onSample: (sample: Sample) => void;
   onFiles: (files: CollectorText[]) => void;
   onBack: () => void;
@@ -84,7 +86,7 @@ export function StartView({
         <h2 id="start-what" className="text-lg font-semibold">
           {t.question}
         </h2>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-3 sm:grid-cols-2">
           {ORDER.map((what) => {
             const Icon = ICON[what];
             const active = what === chosen;
@@ -123,14 +125,7 @@ export function StartView({
             {t.next[chosen].title}
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400">{t.next[chosen].text}</p>
-          {(chosen === 'new' || chosen === 'existing') && (
-            <NameForm
-              key={chosen}
-              suggested={suggestedName}
-              label={t.next[chosen].go}
-              onDone={(name) => onCreate(chosen, name)}
-            />
-          )}
+          {chosen === 'new' && <NewCluster suggestedName={suggestedName} onCreate={onCreate} />}
           {chosen === 'sample' && <SampleList onPick={onSample} />}
           {chosen === 'file' && (
             <CollectorInput service={false} pasting={false} dropText={t.drop} onLoad={onFiles} />
@@ -141,15 +136,45 @@ export function StartView({
   );
 }
 
+/** The first questions of the design, asked before there is a project. */
+function NewCluster({
+  suggestedName,
+  onCreate,
+}: {
+  suggestedName: string;
+  onCreate: (answers: FirstAnswers) => void;
+}) {
+  const t = useT().projects.start;
+  const [purpose, setPurpose] = useState<FirstAnswers['purpose']>('production');
+  const [servers, setServers] = useState<ServerState>('planned');
+  return (
+    <div className="flex flex-col gap-5">
+      <PurposeCards value={purpose} onChange={setPurpose} />
+      <div className="flex flex-col gap-2">
+        <ServerStateCards value={servers} onChange={setServers} />
+      </div>
+      <NameForm
+        focus={false}
+        suggested={suggestedName}
+        label={t.next.new.go}
+        onDone={(name) => onCreate({ name, purpose, servers })}
+      />
+    </div>
+  );
+}
+
 export function NameForm({
   suggested,
   label,
   onDone,
+  focus = true,
 }: {
   suggested: string;
   /** Of the button. */
   label: string;
   onDone: (name: string) => void;
+  /** Off where other questions come first. */
+  focus?: boolean;
 }) {
   const t = useT().projects.start;
   const [name, setName] = useState(suggested);
@@ -169,7 +194,7 @@ export function NameForm({
             aria-describedby={hint}
             aria-invalid={!parsed.ok}
             value={name}
-            autoFocus
+            autoFocus={focus}
             onFocus={(e) => e.target.select()}
             onChange={(e) => setName(e.target.value)}
             className={inputClass}
