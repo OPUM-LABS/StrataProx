@@ -146,6 +146,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const backups = readBackups(operations.backups);
   const firewall = readFirewall(operations.firewall);
   const zfs = readZfs(str(storage.zpoolStatus));
+  const power = readPower(operations.power, str(root.collectedAt));
   return {
     collectedAt: str(root.collectedAt),
     host,
@@ -189,6 +190,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     ...(backups ? { backups } : {}),
     ...(firewall ? { firewall } : {}),
     ...(zfs ? { zfs } : {}),
+    ...(power ? { power } : {}),
   };
 }
 
@@ -243,6 +245,26 @@ function readFirewall(v: Json): ServerFacts['firewall'] {
   if (!m) return undefined;
   const host = /^\s*enable:\s*(\d+)/m.exec(str(obj(v).host))?.[1];
   return { on: m[1] === 'enabled' && host !== '0', running: m[2] === 'running' };
+}
+
+/**
+ * `ipmitool dcmi power reading` and the kernel's power meter. Some controllers answer 0 watts, or
+ * say that they do not measure: that is no reading.
+ */
+function readPower(v: Json, at: string): ServerFacts['power'] {
+  if (typeof v !== 'object' || v === null) return undefined;
+  const p = obj(v);
+  const dcmi = /reading state is:\s*deactivated/i.test(str(p.dcmi)) ? '' : str(p.dcmi);
+  const watts = (n: number | null) => (n !== null && n > 0 && n <= 20_000 ? Math.round(n) : null);
+  const of = (label: string) => {
+    const m = new RegExp(`^\\s*${label}[^:]*:\\s*(\\d+)\\s*Watts`, 'im').exec(dcmi);
+    return watts(m ? Number(m[1]) : null);
+  };
+  const micro = num(p.microwatts);
+  const now = of('Instantaneous power reading') ?? watts(micro === null ? null : micro / 1e6);
+  if (now === null)
+    return { now, high: null, since: at, toolMissing: p.controller === true && p.tool === false };
+  return { now, high: Math.max(now, of('Maximum during sampling period') ?? 0), since: at };
 }
 
 /** `zpool status`: one block per pool, with its state and a line about data errors. */

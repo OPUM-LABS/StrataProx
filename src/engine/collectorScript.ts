@@ -312,6 +312,25 @@ firewall() {
     "$(only '^[[:space:]]*enable:' "/etc/pve/nodes/$HOST/host.fw")"
 }
 
+# Watts this server draws, as its management controller (ipmitool, if installed) or its power
+# meter in /sys tells them. Nothing is installed or switched on for it.
+power() {
+  local h f v best=""
+  for h in "$SYS"/class/hwmon/hwmon*; do
+    [ "$(cat "$h/name" 2>/dev/null)" = power_meter ] || continue
+    for f in "$h/power1_average" "$h/power1_input"; do
+      [ -r "$f" ] || continue
+      v=$(run cat "$f")
+      case "$v" in ''|*[!0-9]*) continue ;; esac
+      if [ -z "$best" ] || [ "$v" -gt "$best" ]; then best=$v; fi
+      break
+    done
+  done
+  v=""; have ipmitool && v=$(run ipmitool dcmi power reading | grep -E 'Watts|reading state')
+  printf '{"controller":%s,"tool":%s,"dcmi":%s,"microwatts":%s}' "$(bool test -e "$ROOT/dev/ipmi0")" \\
+    "$(bool have ipmitool)" "$(if [ -n "$v" ]; then s "$v"; else echo null; fi)" "\${best:-null}"
+}
+
 # Pings to --peers: does each planned address answer at its MTU, unfragmented?
 pings() {
   [ -n "$PEERS" ] || { echo null; return; }
@@ -459,7 +478,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"subscription":%s,' "$(text pvesubscription get)"
   printf '"timeSync":%s,' "$(text chronyc tracking)"
   printf '"services":%s,"ups":%s,' "$(services)" "$(ups)"
-  printf '"backups":%s,"firewall":%s' "$(backups)" "$(firewall)"
+  printf '"backups":%s,"firewall":%s,"power":%s' "$(backups)" "$(firewall)" "$(power)"
   printf '},'
   printf '"checks":{'
   printf '"peers":%s,' "$(pings)"

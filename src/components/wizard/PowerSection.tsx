@@ -1,8 +1,11 @@
 import { powerPlan } from '../../engine/power.ts';
-import { useT } from '../../i18n/index.ts';
+import { measuredPower, wattsToPlan } from '../../engine/measuredPower.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
 import { decimalParser } from '../../lib/parsers.ts';
 import { isTwoSites } from '../../model/derive.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { Button } from '../ui/Button.tsx';
+import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { NumberStepper } from '../ui/NumberStepper.tsx';
@@ -87,6 +90,7 @@ export function PowerSection() {
               )}
             </Field>
           </PanelRow>
+          <Measured />
           <PanelRow cols={1} note={p.connectionHint}>
             <Segmented
               field="power.connection"
@@ -109,5 +113,50 @@ export function PowerSection() {
         {t.ups.link} →
       </a>
     </FormSection>
+  );
+}
+
+/** What the servers themselves say about the watts they draw. */
+function Measured() {
+  const servers = useProject((s) => s.servers);
+  const count = useProject((s) => s.config.cluster.nodeCount);
+  const planned = useProject((s) => s.config.power.serverWatts);
+  const update = useProject((s) => s.updatePower);
+  const t = useT();
+  const dates = useDateLocale();
+  const m = t.wizard.backup.power.measured;
+  const power = measuredPower(servers, count);
+  if (!power) return null;
+  const { high, toolMissing, silent } = power;
+  const take = high && wattsToPlan(high.watts);
+  const num = (n: number) => t.common.num(String(n));
+  return (
+    <PanelRow cols={1}>
+      <div className="flex flex-col gap-2 text-sm">
+        {high && take !== null && (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="min-w-0 flex-1 basis-64 font-medium">
+                {m.high(num(high.watts), high.host, new Date(high.since).toLocaleDateString(dates))}
+              </p>
+              {planned !== take && (
+                <Button onClick={() => update({ serverWatts: take })}>{m.take(num(take))}</Button>
+              )}
+            </div>
+            {planned > 0 && planned < high.watts && (
+              <p className="text-amber-800 dark:text-amber-300">{m.below}</p>
+            )}
+            <p className="text-xs text-slate-600 dark:text-slate-400">{m.grows}</p>
+          </>
+        )}
+        {toolMissing.length > 0 && (
+          <>
+            <p>{m.toolMissing(toolMissing.join(', '))}</p>
+            <CodeBlock title="root@server" code="apt install ipmitool" />
+          </>
+        )}
+        {silent.length > 0 && <p>{m.silent(silent.join(', '))}</p>}
+      </div>
+    </PanelRow>
   );
 }

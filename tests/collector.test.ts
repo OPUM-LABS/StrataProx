@@ -233,6 +233,32 @@ describe('collector script', SCRIPT_TEST, () => {
     expect(of('No known data errors', '3 data errors')).toEqual([{ name: 'rpool', well: false }]);
   });
 
+  it('reads the watts the server draws, from its controller or its power meter', () => {
+    const text = runCollectorSandbox();
+    const at = facts(text).collectedAt;
+    expect(facts(text).power).toEqual({ now: 224, high: 412, since: at });
+    const of = (power: unknown) => {
+      const root = JSON.parse(text) as { operations: Record<string, unknown> };
+      root.operations.power = power;
+      return facts(JSON.stringify(root)).power;
+    };
+    const { power } = (JSON.parse(text) as { operations: { power: Record<string, unknown> } })
+      .operations;
+    // The graphics card's 900 W are not the server's.
+    expect(power.microwatts).toBe(231000000);
+    expect(of({ ...power, dcmi: null })).toEqual({ now: 231, high: 231, since: at });
+    const none = { now: null, high: null, since: at };
+    const zero = String(power.dcmi).replace(/\d+ Watts/g, '0 Watts');
+    expect(of({ ...power, dcmi: zero, microwatts: null })).toEqual({ ...none, toolMissing: false });
+    const off = String(power.dcmi).replace(': activated', ': deactivated').replace(/activated$/, 'deactivated'); // prettier-ignore
+    expect(of({ ...power, dcmi: off, microwatts: null })?.now).toBeNull();
+    expect(of({ controller: true, tool: false, dcmi: null, microwatts: null })).toEqual({
+      ...none,
+      toolMissing: true,
+    });
+    expect(of(undefined)).toBeUndefined();
+  });
+
   it('reads how the last backups ended, without who ran them and why one failed', () => {
     const text = runCollectorSandbox();
     expect(facts(text).backups).toEqual([

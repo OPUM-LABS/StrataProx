@@ -1,3 +1,4 @@
+import { keepPower } from './measuredPower.ts';
 import type { ProjectData } from '../model/schema.ts';
 import { collectorRoots, factsOf, readCollectorFile } from './collector.ts';
 import { matchNode } from './serverImport.ts';
@@ -144,8 +145,9 @@ export function applyRead(project: ProjectData, text: string): ProjectData | nul
     const node = matchNode(project.config, parse.value);
     if (node === null) continue;
     const before = servers[String(node)];
-    if (before && same(before, parse.value)) continue;
-    servers[String(node)] = parse.value;
+    const read = keepPower(before, parse.value);
+    if (before && same(before, read)) continue;
+    servers[String(node)] = read;
     changed = true;
   }
   return changed ? { ...project, servers } : null;

@@ -908,7 +908,19 @@ export const wizard: Translation<typeof en> = {
       connectionHint: 'Eine Netzwerkkarte hängt nicht davon ab, dass ein bestimmter Server läuft.',
       serverWatts: 'Watt pro Server',
       serverWattsHint:
-        'Unter Last, aus dem Rechner des Herstellers oder dem BMC. Leer: Die Grösse bleibt offen.',
+        'Unter Last: wie gemessen oder aus dem Rechner des Herstellers. Leer: Die Grösse bleibt offen.',
+      measured: {
+        high: (watts, host, day) =>
+          `Höchster Wert bisher: ${watts} W auf ${host}, beobachtet seit ${day}.`,
+        grows:
+          'StrataProx behält den höchsten Wert von allen Lesungen. Eine einzelne sagt wenig: Lass es ein paar Wochen beobachten oder lies die Server, während sie viel zu tun haben.',
+        take: (watts) => `${watts} W übernehmen`,
+        below: 'Der Wert oben ist tiefer als das, was gemessen wurde.',
+        toolMissing: (hosts) =>
+          `Diese Server haben einen Management-Controller, aber nicht das Programm, das ihn fragt: ${hosts}. Installiere es dort und lies die Server nochmals:`,
+        silent: (hosts) =>
+          `Diese Server sagen nicht, was sie verbrauchen: ${hosts}. Ein Messgerät an der Steckdose sagt es.`,
+      },
       otherWatts: 'Andere Geräte (W)',
       otherWattsHint: 'Switches, Speicher, Router; pro Raum.',
       runtime: 'Minuten auf Batterie',

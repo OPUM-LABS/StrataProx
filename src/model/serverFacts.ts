@@ -345,6 +345,19 @@ export const ServerFactsSchema = z.object({
     .array(z.object({ name: text(64), well: z.boolean() }))
     .max(64)
     .optional(),
+  /** Watts it draws (engine/measuredPower.ts); missing = not read. */
+  power: z
+    .object({
+      /** Null = the server does not tell. */
+      now: z.number().int().min(0).nullable(),
+      /** The highest of all reads, and what the server itself remembers. */
+      high: z.number().int().min(0).nullable(),
+      /** When the first of these reads was made. */
+      since: text(64),
+      /** It has a management controller, but not the program that asks it. */
+      toolMissing: z.boolean().optional(),
+    })
+    .optional(),
   /** HA services that are not well, e.g. `vm:100 (error)`; missing = not read. */
   haProblems: z.array(text(200)).max(1000).optional(),
   /** The last finished backup jobs of this server, the newest first; missing = not read. */

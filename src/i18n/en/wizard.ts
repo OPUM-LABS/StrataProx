@@ -893,7 +893,19 @@ export const wizard = {
       connectionHint: 'A network card does not depend on one server running.',
       serverWatts: 'Watts per server',
       serverWattsHint:
-        'Under load, from the vendor’s power calculator or the BMC. Empty: size stays open.',
+        'Under load: as measured, or from the vendor’s power calculator. Empty: size stays open.',
+      measured: {
+        high: (watts: string, host: string, day: string) =>
+          `Highest value so far: ${watts} W on ${host}, watched since ${day}.`,
+        grows:
+          'StrataProx keeps the highest of all reads. A single read says little: let it watch for a few weeks, or read while the servers are busy.',
+        take: (watts: string) => `Take over ${watts} W`,
+        below: 'The value above is lower than what was measured.',
+        toolMissing: (hosts: string) =>
+          `These servers have a management controller, but not the program that asks it: ${hosts}. Install it there, then read again:`,
+        silent: (hosts: string) =>
+          `These servers do not tell what they draw: ${hosts}. A power meter at the socket does.`,
+      },
       otherWatts: 'Other devices (W)',
       otherWattsHint: 'Switches, storage, router; per room.',
       runtime: 'Minutes on battery',

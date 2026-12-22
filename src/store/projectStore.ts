@@ -6,6 +6,7 @@ import { completeTasks } from '../lib/nightly.ts';
 import { newestEntries } from '../lib/routines.ts';
 import { without, withLog } from '../lib/taskLog.ts';
 import { withGuestLoad } from '../engine/guestLoad.ts';
+import { keepPower } from '../engine/measuredPower.ts';
 import { applyServer } from '../engine/serverImport.ts';
 import type { Guest } from '../model/guests.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
@@ -708,9 +709,13 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
 
           applyServer: (node, facts) => {
             setConfig((c) => applyServer(c, node, facts, get().servers), true);
-            setServers((all) => ({ ...all, [String(node)]: facts }));
+            get().storeServer(node, facts);
           },
-          storeServer: (node, facts) => setServers((all) => ({ ...all, [String(node)]: facts })),
+          storeServer: (node, facts) =>
+            setServers((all) => ({
+              ...all,
+              [String(node)]: keepPower(all[String(node)], facts),
+            })),
           forgetServer: (node) =>
             setServers((all) => {
               const servers = { ...all };

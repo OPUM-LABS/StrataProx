@@ -388,6 +388,17 @@ L`,
     );
     stub('pve-firewall', '[ "$1" = status ] && echo "Status: enabled/running (pending changes)"');
     put('etc/pve/nodes/pve1/host.fw', '[OPTIONS]\nenable: 1\n[RULES]\nIN ACCEPT -source S3cret\n');
+    // A graphics card has a power value too; only the power meter is the server's.
+    put('sys/class/hwmon/hwmon0/name', 'amdgpu\n');
+    put('sys/class/hwmon/hwmon0/power1_average', '900000000\n');
+    put('sys/class/hwmon/hwmon1/name', 'power_meter\n');
+    put('sys/class/hwmon/hwmon1/power1_average', '231000000\n');
+    put('dev/ipmi0', '');
+    stub(
+      'ipmitool',
+      `[ "$*" = "dcmi power reading" ] || exit 1
+printf '\\n    Instantaneous power reading:                   224 Watts\\n    Minimum during sampling period:                 64 Watts\\n    Maximum during sampling period:                412 Watts\\n    Average power reading over sample period:      220 Watts\\n\\n    IPMI timestamp:                           12/22/2026 10:00:00 UTC\\n    Sampling period:                          00000001 Seconds.\\n    Power reading state is:                   activated\\n'`,
+    );
     stub('pvesubscription', 'echo "status: notfound"');
     // A command that hangs or fails must not break the output.
     stub('multipath', 'exit 1');
