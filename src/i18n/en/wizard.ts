@@ -294,6 +294,7 @@ export const wizard = {
     colNames: 'Names',
     shortAria: (device: string) => `Short name for ${device}`,
     card: {
+      names: 'All names and patterns',
       setting: 'Go to the setting',
       close: 'Close',
     },
@@ -528,6 +529,10 @@ export const wizard = {
         mailto: {
           title: 'Enter who gets the notifications',
           text: 'Without an address nobody hears about a failure.',
+        },
+        gotify: {
+          title: 'Enter the address of the Gotify server',
+          text: 'Without it nobody hears about a failure.',
         },
       },
       confirm: {
@@ -922,6 +927,23 @@ export const wizard = {
     },
     alertMailto: 'Send to',
     alertMailtoHint: 'A team address rather than one person’s.',
+    alertServer: 'Mail server',
+    alertServerHint: 'Port 587 with STARTTLS. Empty: the cluster script asks for it.',
+    alertLogin:
+      'The cluster script asks for the user name and password of the mail server. They go straight to Proxmox VE and are not kept here.',
+    gotifyUrl: 'Address of the Gotify server',
+    gotifyUrlHint:
+      'With https, else the token travels unencrypted. The cluster script asks for the token of the application; it is not kept here.',
+    gotifyUrlRunning:
+      'With https, else the token travels unencrypted. You enter the token in Proxmox VE: Datacenter → Notifications.',
+    webhookNote:
+      'You enter the address in Proxmox VE itself, under Datacenter → Notifications. It often contains the secret (Slack, Teams), so StrataProx does not keep it.',
+    showStep: 'Show the step in the deployment plan',
+    passwords:
+      'You set the passwords on a server: when the cluster script has run, it lists a command for each user. StrataProx never sees them.',
+    passwordsRunning:
+      'You set the passwords in Proxmox VE: Datacenter → Permissions → Users. StrataProx never sees them.',
+    passwordsDirectory: 'The directory keeps the passwords; there is nothing to set here.',
     alertUpdates: 'Also tell about pending updates',
     alertUpdatesDescription: 'A daily note when package updates are waiting.',
     updateEvery: 'Updates',

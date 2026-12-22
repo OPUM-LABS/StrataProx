@@ -37,7 +37,7 @@ import { failoverTests } from './failoverTests.ts';
 import { firewallPlan } from './firewall.ts';
 import { consumerPools, consumerZfsPools, hasConsumerSsd, ssdClasses } from './ssdWear.ts';
 import { ACME_PLUGIN, certificateLines, osdFlags, sshLines, syslogLines } from './hardening.ts';
-import { NOTIFY_TARGET, alertAddress } from './notifications.ts';
+import { NOTIFY_TARGET, alertAddress, mailServer } from './notifications.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { backupSize, keepOptions } from './backupSize.ts';
 import {
@@ -1347,7 +1347,7 @@ const STEPS: StepDef[] = [
         detail: t.detail,
         commands: [
           'ceph mgr module enable alerts',
-          set('smtp_host', '<SMTP-SERVER>'),
+          set('smtp_host', mailServer(x.c)),
           `${set('smtp_port', '465')}   ${t.sslComment}`,
           set('smtp_ssl', 'true'),
           set('smtp_user', '<SMTP-USER>'),

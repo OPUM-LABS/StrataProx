@@ -56,6 +56,9 @@ describe('what is open in the design', () => {
     const c = createDefaultConfig();
     c.notifications.channel = 'gotify';
     expect(items(c)).not.toContain('operations missing mailto');
+    expect(items(c)).toContain('operations missing gotify');
+    c.notifications.gotifyUrl = 'https://gotify.example.com';
+    expect(items(c)).not.toContain('operations missing gotify');
     c.meta.mode = 'existing';
     expect(items(c, 1)).toContain('servers missing inventory');
     expect(items(c, 3)).not.toContain('servers missing inventory');

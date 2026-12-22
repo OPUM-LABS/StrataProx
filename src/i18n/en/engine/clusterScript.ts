@@ -44,8 +44,10 @@ export const clusterScript = {
     ssh: 'SSH with keys only',
   },
   later: {
-    smtpPassword: (target: string) =>
-      `SMTP password: Datacenter → Notifications → ${target} → Edit (or leave it empty for a relay without login)`,
+    notify:
+      'Notifications: run this script again once you have what it asks for (server, login or token).',
+    notifyFill: (target: string) =>
+      `Notifications: something is still to be filled in: Datacenter → Notifications → ${target} → Edit`,
     qdevice: 'QDevice: install Debian on the witness, then run this script again.',
     qdeviceApp: 'QDevice: prepare the witness on the page, then run this step again.',
     sdn: 'Apply the network changes: Datacenter → SDN → Apply.',
@@ -57,6 +59,12 @@ export const clusterScript = {
       `SSH with keys only: from your computer run ssh-copy-id root@${ip}, try the login, then run this script again.`,
   },
   ask: {
+    mailServer: 'Notifications: address of the mail server (empty = later):',
+    mailTo: 'Notifications: who gets the mails (empty = later):',
+    mailUser: 'Notifications: user name for the mail server (empty = it needs no login):',
+    mailPassword: 'Notifications: password for the mail server (empty = later):',
+    gotifyUrl: 'Notifications: address of the Gotify server, with https:// (empty = later):',
+    gotifyToken: 'Notifications: token of the application in Gotify (empty = later):',
     password: (id: string) => `${id}: password or token secret:`,
     witness: 'Address of the QDevice witness (empty = later):',
     export: (id: string, path: string) => `${id}: exported path on the NAS [${path}]:`,

@@ -32,7 +32,14 @@ import {
   sdnFabricCommands,
   type NodeInfo,
 } from './networkRenderer.ts';
-import { NOTIFY_CFG, NOTIFY_TARGET, renderNotifications } from './notifications.ts';
+import {
+  NOTIFY_CFG,
+  NOTIFY_TARGET,
+  alertAddress,
+  mailServer,
+  renderNotifications,
+  targetOptions,
+} from './notifications.ts';
 import { QUESTIONS, sq, type SetupScript } from './setupScript.ts';
 
 /**
@@ -47,8 +54,8 @@ import { QUESTIONS, sq, type SetupScript } from './setupScript.ts';
  *
  * Since v1.8 it also writes the day-2 setup (PLAN.md v1.8 item 3): the firewall file, still
  * switched off and never over a file that differs; the admins group with its ACL and the
- * admin users, without passwords; and, for mail, the notification target and matchers,
- * without the SMTP password. What needs a secret is listed at the end as still to do.
+ * admin users, without passwords; and the notifications by mail or Gotify, whose login or
+ * token it asks for. What is left open is listed at the end as still to do.
  *
  * Since v1.25 it also lets the servers join over SSH, sets up the QDevice, SDN, ZFS pools
  * (disks as for the OSDs), NFS and SMB shares, the backup storage, key and job, the log
@@ -155,6 +162,9 @@ function corosyncLinks(plan: NetworkPlan, node: NodeInfo): string {
   return `${l0 ? ` --link0 ${l0}` : ''}${l1 ? ` --link1 ${l1}` : ''}`;
 }
 
+/** A line of output; `args` are shell words. */
+const msg = (format: string, ...args: string[]) => ['msg', sq(format), ...args].join(' ');
+
 export function renderClusterScript(
   config: ProjectConfig,
   plan: NetworkPlan,
@@ -175,7 +185,6 @@ export function renderClusterScript(
   const first = nodes[0]!;
   const file = isCluster ? CLUSTER_SCRIPT_FILENAME : STORAGE_SCRIPT_FILENAME;
   const covers: string[] = [];
-  const msg = (format: string, ...args: string[]) => ['msg', sq(format), ...args].join(' ');
   const section = (title: string) => ['', `# --- ${title}`, `section ${sq(title)}`];
 
   const out: string[] = [
@@ -645,17 +654,10 @@ export function renderClusterScript(
     }
   }
 
-  const notify =
-    config.notifications.channel === 'smtp' ? renderNotifications(config, locale) : null;
-  if (notify) {
+  const { channel } = config.notifications;
+  if (channel === 'smtp' || channel === 'gotify') {
     covers.push('alerts.target');
-    out.push(
-      ...section(t.sections.notifications),
-      `append ${NOTIFY_CFG} ${sq(`smtp: ${NOTIFY_TARGET}`)} <<'STRATAPROX_NOTIFY'`,
-      notify.cfg.replace(/\n+$/, ''),
-      'STRATAPROX_NOTIFY',
-      `LATER+=(${sq(t.later.smtpPassword(NOTIFY_TARGET))})`,
-    );
+    out.push(...section(t.sections.notifications), ...notificationLines(config, locale, channel));
   }
 
   if (ceph) {
@@ -1044,4 +1046,79 @@ export function renderClusterScript(
   );
 
   return { filename: file, code: out.join('\n') + '\n', covers };
+}
+
+/**
+ * The target through the API, which writes the secret into its own file, then what is sent to it.
+ * What the plan does not know is asked; without an answer nothing is created half.
+ */
+function notificationLines(
+  config: ProjectConfig,
+  locale: Locale,
+  channel: 'smtp' | 'gotify',
+): string[] {
+  const t = MESSAGES[locale].engine.clusterScript;
+  const m = t.msg;
+  const { mailto, smtpServer, gotifyUrl } = config.notifications;
+  const mail = channel === 'smtp';
+  const head = `${channel}: ${NOTIFY_TARGET}`;
+  const file = `"\${STRATAPROX_ROOT:-}${NOTIFY_CFG}"`;
+  const path = '/cluster/notifications';
+  const options = Object.entries(targetOptions(config, locale)).map(
+    ([k, v]) => `--${k} ${/^[\w@.:-]+$/.test(v) ? v : sq(v)}`,
+  );
+  const create = (server: string, rest: string[]) =>
+    [`pvesh create ${path}/endpoints/${channel} --name ${NOTIFY_TARGET}`, `--server ${server}`, ...rest, ...options].join(' '); // prettier-ignore
+  const planned = mail
+    ? create(mailServer(config), [`--mailto ${alertAddress(config)}`])
+    : create(gotifyUrl || '<GOTIFY-URL>', ['--token <GOTIFY-TOKEN>']);
+  /** The value from the plan, or the answer to a question; none once `needs` stayed empty. */
+  const take = (name: string, known: string, question: string, needs = '') =>
+    known
+      ? `  ${name}=${/^[\w@.:/-]+$/.test(known) ? known : sq(known)}`
+      : `  ${needs ? `ANSWER=''; [ -z "$${needs}" ] || ` : ''}ask ${sq(question)}; ${name}="$ANSWER"`;
+  return [
+    `if grep -qxF ${sq(head)} ${file} 2>/dev/null; then`,
+    `  ${msg(m.entryExists, sq(head), NOTIFY_CFG)}`,
+    '  # Written by an earlier version of this script, with something left to fill in.',
+    `  if grep -qE '<(SMTP-SERVER|SMTP-USER|ALERT-ADDRESS|GOTIFY-URL)>' ${file}; then LATER+=(${sq(t.later.notifyFill(NOTIFY_TARGET))}); fi`,
+    'elif [ "$APPLY" -eq 0 ]; then',
+    '  CHANGES=$((CHANGES + 1))',
+    `  ${msg(m.wouldRun, '"$FIRST"', sq(planned))}`,
+    'else',
+    ...(mail
+      ? [
+          take('N_SERVER', smtpServer, t.ask.mailServer),
+          take('N_TO', mailto, t.ask.mailTo, 'N_SERVER'),
+          '  N_LOGIN=()',
+          '  N_OK=1',
+          `  if [ -n "$N_SERVER" ] && [ -n "$N_TO" ]; then ask ${sq(t.ask.mailUser)}; else ANSWER=''; fi`,
+          '  N_USER="$ANSWER"',
+          '  if [ -n "$N_USER" ]; then',
+          `    KIND=secret ask ${sq(t.ask.mailPassword)}`,
+          '    N_LOGIN=(--username "$N_USER" --password "$ANSWER")',
+          '    # Proxmox VE sends nothing with a user name and no password.',
+          '    [ -n "$ANSWER" ] || N_OK=0',
+          '  fi',
+          `  if [ "$N_OK" -eq 1 ] && ${smtpServer ? '' : 'is_host "$N_SERVER" && '}[[ "$N_TO" == ?*@?* ]]; then`,
+          `    run "$FIRST" ${create('"$N_SERVER"', ['--mailto "$N_TO"', '${N_LOGIN[@]+"${N_LOGIN[@]}"}'])} || LATER+=(${sq(t.later.notify)})`,
+        ]
+      : [
+          take('N_SERVER', gotifyUrl, t.ask.gotifyUrl),
+          '  # Proxmox VE adds /message to it.',
+          '  N_SERVER="${N_SERVER%/}"',
+          `  ANSWER=''; [ -z "$N_SERVER" ] || KIND=secret ask ${sq(t.ask.gotifyToken)}`,
+          '  if [[ "$N_SERVER" =~ ^https?://[^[:space:]]+$ ]] && [ -n "$ANSWER" ]; then',
+          `    run "$FIRST" ${create('"$N_SERVER"', ['--token "$ANSWER"'])} || LATER+=(${sq(t.later.notify)})`,
+        ]),
+    '  else',
+    `    LATER+=(${sq(t.later.notify)})`,
+    '  fi',
+    'fi',
+    `if [ "$APPLY" -eq 0 ] || grep -qxF ${sq(head)} ${file} 2>/dev/null; then`,
+    `append ${NOTIFY_CFG} ${sq(`matcher: ${NOTIFY_TARGET}-errors`)} <<'STRATAPROX_NOTIFY'`,
+    renderNotifications(config, locale)!.matchers.replace(/\n+$/, ''),
+    'STRATAPROX_NOTIFY',
+    'fi',
+  ];
 }

@@ -1093,12 +1093,32 @@ export const DEFAULT_SECURITY: SecurityConfig = {
   osdEncryption: false,
 };
 
+/** A mail server: a name or an IPv4 address. */
+export const MailServerSchema = z
+  .string()
+  .max(253)
+  .regex(/^$|^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$/, {
+    error: 'A name or address without port, e.g. mail.example.com',
+  });
+/** Without a slash at the end: Proxmox adds `/message`. No login or query, as it goes into commands. */
+export const GotifyUrlSchema = z
+  .string()
+  .max(200)
+  .regex(
+    /^$|^https?:\/\/[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:\d{1,5})?(\/[A-Za-z0-9._~-]+)*$/,
+    { error: 'An address with https://, e.g. https://gotify.example.com' },
+  );
+
 /** Who is told about failures, and how (v1.7 item 6). */
 export const NotificationsSchema = z.object({
   /** `none` leaves only the default mail to root, sent by the server itself. */
   channel: z.enum(['smtp', 'gotify', 'webhook', 'none']),
   /** Mail recipients for `smtp`; empty = a placeholder. */
   mailto: z.union([z.email({ error: 'Enter an email address' }), z.literal('')]),
+  /** The mail server for `smtp`; empty = the script asks. */
+  smtpServer: MailServerSchema.default(''),
+  /** The server for `gotify`. The address of a webhook often is a secret, so it is not kept here. */
+  gotifyUrl: GotifyUrlSchema.default(''),
   /** Also tell about pending package updates. */
   updates: z.boolean(),
 });
@@ -1106,6 +1126,8 @@ export type NotificationsConfig = z.infer<typeof NotificationsSchema>;
 export const DEFAULT_NOTIFICATIONS: NotificationsConfig = {
   channel: 'smtp',
   mailto: '',
+  smtpServer: '',
+  gotifyUrl: '',
   updates: true,
 };
 

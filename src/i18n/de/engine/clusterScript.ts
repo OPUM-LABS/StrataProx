@@ -42,8 +42,10 @@ export const clusterScript: Translation<typeof en> = {
     ssh: 'SSH nur mit Schlüsseln',
   },
   later: {
-    smtpPassword: (target) =>
-      `SMTP-Passwort: Rechenzentrum → Benachrichtigungen → ${target} → Bearbeiten (oder leer lassen bei einem Relay ohne Anmeldung)`,
+    notify:
+      'Benachrichtigungen: dieses Skript erneut ausführen, sobald die Angaben vorliegen (Server, Anmeldung oder Token).',
+    notifyFill: (target) =>
+      `Benachrichtigungen: noch etwas auszufüllen: Rechenzentrum → Benachrichtigungen → ${target} → Bearbeiten`,
     qdevice: 'QDevice: Debian auf dem Witness installieren, dann dieses Skript erneut ausführen.',
     qdeviceApp:
       'QDevice: den Witness auf der Seite vorbereiten, dann diesen Schritt erneut ausführen.',
@@ -58,6 +60,12 @@ export const clusterScript: Translation<typeof en> = {
       `SSH nur mit Schlüsseln: auf dem eigenen Computer ssh-copy-id root@${ip} ausführen, die Anmeldung testen, dann dieses Skript erneut ausführen.`,
   },
   ask: {
+    mailServer: 'Benachrichtigungen: Adresse des Mailservers (leer = später):',
+    mailTo: 'Benachrichtigungen: Wer bekommt die Mails (leer = später):',
+    mailUser: 'Benachrichtigungen: Benutzername für den Mailserver (leer = ohne Anmeldung):',
+    mailPassword: 'Benachrichtigungen: Passwort für den Mailserver (leer = später):',
+    gotifyUrl: 'Benachrichtigungen: Adresse des Gotify-Servers, mit https:// (leer = später):',
+    gotifyToken: 'Benachrichtigungen: Token der Anwendung in Gotify (leer = später):',
     password: (id) => `${id}: Passwort oder Token-Geheimnis:`,
     witness: 'Adresse des QDevice-Witness (leer = später):',
     export: (id, path) => `${id}: freigegebener Pfad auf dem NAS [${path}]:`,

@@ -5,7 +5,12 @@ import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { NOTIFY_CFG, NOTIFY_PRIV, renderNotifications } from '../src/engine/notifications.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { createDefaultConfig } from '../src/model/defaults.ts';
-import { DEFAULT_NOTIFICATIONS, ProjectConfigSchema } from '../src/model/schema.ts';
+import {
+  DEFAULT_NOTIFICATIONS,
+  GotifyUrlSchema,
+  MailServerSchema,
+  ProjectConfigSchema,
+} from '../src/model/schema.ts';
 import type { NotificationsConfig, ProjectConfig } from '../src/model/schema.ts';
 import { cleanConfig } from './helpers.ts';
 
@@ -54,6 +59,37 @@ describe('notifications', () => {
       'Webhook: name strataprox',
     );
     expect(renderNotifications(withAlerts({ channel: 'none' }))).toBeNull();
+  });
+
+  it('puts the servers of the design into the entries', () => {
+    const mail = withAlerts({ smtpServer: 'mail.example.com' });
+    expect(renderNotifications(mail)!.cfg).toContain('\tserver mail.example.com\n');
+    expect(step(mail, 'alerts.ceph')!.commands).toContain('smtp_host mail.example.com');
+    const push = withAlerts({ channel: 'gotify', gotifyUrl: 'https://gotify.example.com' });
+    expect(renderNotifications(push)!.cfg).toContain('\tserver https://gotify.example.com\n');
+  });
+
+  it('takes addresses that are safe in a command, and no secret in them', () => {
+    const url = (u: string) => GotifyUrlSchema.safeParse(u).success;
+    for (const ok of [
+      '',
+      'https://gotify.example.com',
+      'http://192.0.2.5:8080',
+      'https://example.com/push',
+    ])
+      expect(url(ok), ok).toBe(true);
+    for (const no of [
+      'gotify.example.com',
+      'https://a.b/',
+      'https://u:p@a.b',
+      'https://a.b?token=x',
+      "https://a.b';reboot'",
+    ])
+      // prettier-ignore
+      expect(url(no), no).toBe(false);
+    const host = (h: string) => MailServerSchema.safeParse(h).success;
+    expect([host('mail.example.com'), host('192.0.2.5'), host('')]).toEqual([true, true, true]);
+    expect([host('mail.example.com:587'), host('-x'), host('a b')]).toEqual([false, false, false]);
   });
 
   it('is a cluster-stage step with both files and a test message', () => {

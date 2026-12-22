@@ -1,3 +1,4 @@
+import { MESSAGES } from '../src/i18n/messages.ts';
 /// <reference types="node" />
 import { execFileSync } from 'node:child_process';
 import { X509Certificate } from 'node:crypto';
@@ -15,6 +16,15 @@ import { SCRIPT_TEST } from './helpers.ts';
 
 const NOW = new Date('2026-12-18T12:00:00Z');
 /** Yes to every question the script asks. */
+const withMail = (c: ProjectConfig): ProjectConfig => ({
+  ...c,
+  notifications: { ...c.notifications, mailto: 'it@example.com', smtpServer: 'mail.example.com' },
+});
+/** Asks nothing about notifications. */
+const silent = (c: ProjectConfig): ProjectConfig => ({
+  ...c,
+  notifications: { ...c.notifications, channel: 'none' },
+});
 const YES = 'y\n'.repeat(20);
 const sample = (id: string) => SAMPLES.find((s) => s.id === id)!.build(NOW).config;
 
@@ -138,12 +148,16 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
 
   it('writes the day-2 setup: firewall switched off, admins, mail target; secrets left to do', () => {
     const config = sample('ceph-3-node');
+    Object.assign(config.notifications, { mailto: 'it@example.com', smtpServer: 'mail.example.com' }); // prettier-ignore
     box = clusterSandbox(script(config));
     box.run(['--apply']);
     box.join('pve2', 'pve3');
     const dry = box.run([]);
     expect(dry.out).toContain('> would write /etc/pve/firewall/cluster.fw');
-    expect(dry.out).toContain('> would add smtp: strataprox to /etc/pve/notifications.cfg');
+    expect(dry.out).toMatch(/> would run on pve1: pvesh create \S+\/endpoints\/smtp --name strataprox --server mail\.example\.com --mailto it@example\.com/); // prettier-ignore
+    expect(dry.out).toContain(
+      '> would add matcher: strataprox-errors to /etc/pve/notifications.cfg',
+    );
     expect(dry.out).toContain('Still to do by you:');
     expect(dry.out).toContain('  pveum passwd alice@pve');
 
@@ -155,7 +169,6 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     expect(cfg).toContain('smtp: strataprox');
     expect(cfg).toContain('matcher: strataprox-errors');
     expect(cfg).not.toContain('password');
-    expect(box.file('etc/pve/priv/notifications.cfg')).toBeNull();
 
     // Again: nothing changes, and the existing entries are recognised.
     const again = box.run(['--apply'], YES);
@@ -167,7 +180,7 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
   });
 
   it('never overwrites a firewall file that differs, and adds to an existing notifications.cfg', () => {
-    box = clusterSandbox(script(sample('ceph-3-node')));
+    box = clusterSandbox(script(withMail(sample('ceph-3-node'))));
     box.put('etc/pve/firewall/cluster.fw', '[OPTIONS]\nenable: 1\n');
     box.put('etc/pve/notifications.cfg', 'sendmail: mail-to-root\n\tmailto-user root@pam\n');
     box.run(['--apply']);
@@ -182,17 +195,102 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     ).toBe(true);
   });
 
-  it('covers the day-2 steps it writes, and leaves notifications to the steps unless by mail', () => {
+  it('covers the day-2 steps it writes, and leaves only a webhook to the steps', () => {
     const config = sample('ceph-3-node');
     const covers = (c: ProjectConfig) => renderClusterScript(c, planNetwork(c), {})!.covers;
     expect(covers(config)).toEqual(
       expect.arrayContaining(['security.firewall', 'security.admins', 'alerts.target']),
     );
     config.notifications.channel = 'gotify';
+    expect(covers(config)).toContain('alerts.target');
+    config.notifications.channel = 'webhook';
     expect(covers(config)).not.toContain('alerts.target');
     expect(renderClusterScript(config, planNetwork(config), {})!.code).not.toContain(
       'notifications.cfg',
     );
+  });
+
+  describe('the notifications', () => {
+    /** Only their part of the script: the questions before it are others. */
+    const part = (config: ProjectConfig) => {
+      const code = script(config);
+      const title = MESSAGES.en.engine.clusterScript.sections.notifications;
+      const start = code.indexOf(`# --- ${title}`);
+      const first = code.indexOf('\n# --- ');
+      const end = code.indexOf('\n# --- ', start + 1);
+      return `${code.slice(0, first)}\nFIRST=pve1\n${code.slice(start, end < 0 ? undefined : end)}\n`;
+    };
+    const run = (n: Partial<ProjectConfig['notifications']>, answers: string[]) => {
+      const config = sample('ceph-3-node');
+      config.notifications = { ...config.notifications, mailto: '', ...n };
+      box = clusterSandbox(part(config));
+      const r = box.inApp(answers);
+      return { ...r, log: box.log(), cfg: box.file('etc/pve/notifications.cfg') };
+    };
+    const known = { mailto: 'it@example.com', smtpServer: 'mail.example.com' };
+
+    it('sets up mail with a login, and shows no password', () => {
+      const r = run(known, ['robot', 'S3cret phrase']);
+      const create = r.log.find((l) => l.includes('/endpoints/smtp'))!;
+      expect(create).toContain(
+        '--name strataprox --server mail.example.com --mailto it@example.com',
+      );
+      expect(create).toContain('--username robot --password S3cret phrase --port 587');
+      expect(r.out).not.toContain('S3cret');
+      expect(r.cfg).toMatch(/^smtp: strataprox\n[\s\S]*\nmatcher: strataprox-errors\n/);
+      expect(r.out).not.toContain(MESSAGES.en.engine.clusterScript.later.notify);
+      expect(stepsDoneIn('cluster', r.out)).toContain('alerts.target');
+    });
+
+    it('sets up a mail server without a login', () => {
+      const r = run(known, ['']);
+      expect(r.log.find((l) => l.includes('/endpoints/smtp'))).not.toMatch(/username|password/);
+      expect(r.cfg).toContain('smtp: strataprox');
+    });
+
+    it('asks for what the plan does not know', () => {
+      const r = run({}, ['relay.example.com', 'ops@example.com', '']);
+      expect(r.log.join()).toContain('--server relay.example.com --mailto ops@example.com');
+    });
+
+    it('creates nothing half: without a server, an address or a password it is for later', () => {
+      const later = MESSAGES.en.engine.clusterScript.later.notify;
+      for (const [n, answers] of [
+        [{}, ['']],
+        [{ smtpServer: 'mail.example.com' }, ['']],
+        [known, ['robot', '']],
+        [{ channel: 'gotify' }, ['']],
+        [{ channel: 'gotify', gotifyUrl: 'https://gotify.example.com' }, ['']],
+        [{ channel: 'gotify' }, ['gotify.example.com', 'token']],
+      ] as const) {
+        const r = run(n, [...answers]);
+        expect(r.log.join(), JSON.stringify(n)).not.toContain('endpoints');
+        expect(r.cfg).toBeNull();
+        expect(r.out).toContain(later);
+        expect(stepsDoneIn('cluster', r.out)).not.toContain('alerts.target');
+      }
+    });
+
+    it('sets up Gotify with the address of the plan and the token typed in', () => {
+      const r = run({ channel: 'gotify', gotifyUrl: 'https://gotify.example.com' }, ['AbC.123']);
+      expect(r.log.join()).toContain(
+        '/endpoints/gotify --name strataprox --server https://gotify.example.com --token AbC.123',
+      );
+      expect(r.out).not.toContain('AbC.123');
+      expect(r.cfg).toMatch(/^gotify: strataprox\n[\s\S]*matcher: strataprox-errors/);
+      // Proxmox adds its own path to an address typed in.
+      const typed = run({ channel: 'gotify' }, ['https://push.example.com/', 'x']);
+      expect(typed.log.join()).toContain('--server https://push.example.com --token');
+    });
+
+    it('says when an earlier run left placeholders', () => {
+      const config = withMail(sample('ceph-3-node'));
+      box = clusterSandbox(part(config));
+      box.put('etc/pve/notifications.cfg', 'smtp: strataprox\n\tserver <SMTP-SERVER>\n');
+      const r = box.inApp([]);
+      expect(r.out).toContain(MESSAGES.en.engine.clusterScript.later.notifyFill('strataprox'));
+      expect(box.log()).toEqual([]);
+    });
   });
 
   it('asks for the admin names when the plan has none', () => {
@@ -204,7 +302,7 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
   });
 
   it('never creates an OSD on a disk that holds data, and asks before each one', () => {
-    box = clusterSandbox(script(sample('ceph-3-node')), { pve2: 'nvme1n1' });
+    box = clusterSandbox(script(silent(sample('ceph-3-node'))), { pve2: 'nvme1n1' });
     box.run(['--apply']); // creates the cluster
     box.join('pve2', 'pve3');
     // Nobody answers: every OSD is skipped.
@@ -225,7 +323,7 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
   });
 
   it('shows which steps of the plan are done, and none that was left out', () => {
-    box = clusterSandbox(script(sample('ceph-3-node')));
+    box = clusterSandbox(script(silent(sample('ceph-3-node'))));
     const done = (out: string) => stepsDoneIn('cluster', out);
     expect(done(box.run(['--apply']).out)).toEqual([
       'cluster.create',
@@ -416,7 +514,7 @@ describe('cluster script: joins, storage, backup and security', SCRIPT_TEST, () 
   });
 
   it('connects the backup server, then creates the key and one job', () => {
-    box = clusterSandbox(script(sample('ceph-3-node')));
+    box = clusterSandbox(script(silent(sample('ceph-3-node'))));
     const before = box.run(['--apply'], YES);
     expect(before.out).toContain('Storage pbs1: run this script again');
     expect(box.log().some((l) => l.includes('pvesm add pbs'))).toBe(false);
@@ -609,7 +707,7 @@ describe('cluster script in the app', SCRIPT_TEST, () => {
   });
 
   it('asks for the password of the backup server itself and never shows it', () => {
-    box = clusterSandbox(script(sample('ceph-3-node')));
+    box = clusterSandbox(script(silent(sample('ceph-3-node'))));
     box.run(['--apply']);
     box.join('pve2', 'pve3');
     const yes = Array.from({ length: 7 }, () => 'y');

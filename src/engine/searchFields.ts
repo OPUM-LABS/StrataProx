@@ -677,6 +677,22 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     via: 'notifications.channel',
   },
   {
+    field: 'notifications.smtpServer',
+    step: 'operations',
+    label: (t) => t.wizard.backup.alertServer,
+    words: 'smtp mail server host relay',
+    via: 'notifications.channel',
+    on: (c) => c.notifications.channel === 'smtp',
+  },
+  {
+    field: 'notifications.gotifyUrl',
+    step: 'operations',
+    label: (t) => t.wizard.backup.gotifyUrl,
+    words: 'gotify url address push token',
+    via: 'notifications.channel',
+    on: (c) => c.notifications.channel === 'gotify',
+  },
+  {
     field: 'notifications.updates',
     step: 'operations',
     label: (t) => t.wizard.backup.alertUpdates,

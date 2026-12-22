@@ -77,7 +77,7 @@ function laterSteps(e: Engine, line: string): string[] {
   if (line === l.fabric) return ['network.mesh'];
   if (line === l.paperKey) return ['backup.encryption'];
   if (line.startsWith('pveum passwd ')) return ['security.admins'];
-  if (like(l.smtpPassword) !== null) return ['alerts.target'];
+  if (line === l.notify || like(l.notifyFill) !== null) return ['alerts.target'];
   if (like(l.sshKeys) !== null) return ['security.ssh'];
   const storage = like(l.storage);
   if (storage === 'pbs1') return ['backup.pbs-connect', 'backup.encryption', 'backup.job'];

@@ -16,6 +16,8 @@ export const NOTIFY_PRIV = '/etc/pve/priv/notifications.cfg';
 export interface NotificationFiles {
   /** Entries for notifications.cfg. */
   cfg: string;
+  /** Those of them that say what is sent where. */
+  matchers: string;
   /** Entries for priv/notifications.cfg, or null when nothing secret is needed there. */
   priv: string | null;
 }
@@ -28,6 +30,27 @@ export function alertAddress(config: ProjectConfig): string {
   return config.notifications.mailto || '<ALERT-ADDRESS>';
 }
 
+/** The mail server, or a placeholder. */
+export const mailServer = (config: ProjectConfig): string =>
+  config.notifications.smtpServer || '<SMTP-SERVER>';
+
+const sender = (config: ProjectConfig) => ({
+  from: `pve@${config.network.addressing.domain}`,
+  author: `Proxmox VE ${config.cluster.deployment === 'cluster' ? config.cluster.clusterName : 'pve'}`,
+});
+
+/**
+ * What `pvesh create` needs for the target, apart from the login. Proxmox then writes the secret
+ * into its own file, and refuses a Gotify server without its token.
+ */
+export function targetOptions(config: ProjectConfig, locale: Locale): Record<string, string> {
+  const comment = MESSAGES[locale].engine.checklist['alerts.target'].targetComment;
+  const { from, author } = sender(config);
+  return config.notifications.channel === 'smtp'
+    ? { port: '587', mode: 'starttls', 'from-address': from, author, comment }
+    : { comment };
+}
+
 export function renderNotifications(
   config: ProjectConfig,
   locale: Locale = 'en',
@@ -35,23 +58,25 @@ export function renderNotifications(
   const t = MESSAGES[locale].engine.checklist['alerts.target'];
   const { channel, updates } = config.notifications;
   if (channel === 'none') return null;
-  const domain = config.network.addressing.domain;
-  const name = config.cluster.deployment === 'cluster' ? config.cluster.clusterName : 'pve';
+  const { from, author } = sender(config);
 
   const target =
     channel === 'smtp'
       ? entry(`smtp: ${NOTIFY_TARGET}`, [
           `comment ${t.targetComment}`,
-          'server <SMTP-SERVER>',
+          `server ${mailServer(config)}`,
           'port 587',
           'mode starttls',
           'username <SMTP-USER>',
-          `from-address pve@${domain}`,
+          `from-address ${from}`,
           `mailto ${alertAddress(config)}`,
-          `author Proxmox VE ${name}`,
+          `author ${author}`,
         ])
       : channel === 'gotify'
-        ? entry(`gotify: ${NOTIFY_TARGET}`, [`comment ${t.targetComment}`, 'server <GOTIFY-URL>'])
+        ? entry(`gotify: ${NOTIFY_TARGET}`, [
+            `comment ${t.targetComment}`,
+            `server ${config.notifications.gotifyUrl || '<GOTIFY-URL>'}`,
+          ])
         : null;
   const matchers = [
     entry(`matcher: ${NOTIFY_TARGET}-errors`, [
@@ -77,5 +102,9 @@ export function renderNotifications(
       : channel === 'gotify'
         ? entry(`gotify: ${NOTIFY_TARGET}`, ['token <GOTIFY-TOKEN>'])
         : null;
-  return { cfg: [...(target ? [target] : []), ...matchers].join('\n'), priv };
+  return {
+    cfg: [...(target ? [target] : []), ...matchers].join('\n'),
+    matchers: matchers.join('\n'),
+    priv,
+  };
 }

@@ -10,7 +10,7 @@ export type OpenItem =
   | { kind: 'missing'; step: WizardStep; id: MissingId; field: string }
   /** Still what a new project starts with, though it hardly ever fits. */
   | { kind: 'confirm'; step: WizardStep; id: 'addresses'; field: string };
-export type MissingId = 'inventory' | 'hardware' | 'mailto';
+export type MissingId = 'inventory' | 'hardware' | 'mailto' | 'gotify';
 
 const EXAMPLE = createDefaultConfig(new Date(0)).network.addressing;
 
@@ -43,6 +43,8 @@ export function openItems(
     });
   if (notifications.channel === 'smtp' && !notifications.mailto)
     out.push({ kind: 'missing', step: 'operations', id: 'mailto', field: 'notifications.mailto' });
+  if (notifications.channel === 'gotify' && !notifications.gotifyUrl && !meta.running)
+    out.push({ kind: 'missing', step: 'operations', id: 'gotify', field: 'notifications.gotifyUrl' }); // prettier-ignore
   const { gateway, vlans } = network.addressing;
   if (
     !meta.running &&

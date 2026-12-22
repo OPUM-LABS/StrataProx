@@ -275,6 +275,7 @@ export function sectionInfos(
     alerts: join(
       b.channels[config.notifications.channel].label,
       config.notifications.channel === 'smtp' && (config.notifications.mailto || s.noAddress),
+      config.notifications.channel === 'gotify' && (config.notifications.gotifyUrl || s.noAddress),
     ),
     monitoring: b.monitoring.options[config.monitoring.system].label,
     racks: racksText(config, t),

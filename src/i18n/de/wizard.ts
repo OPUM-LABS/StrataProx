@@ -292,6 +292,7 @@ export const wizard: Translation<typeof en> = {
     colNames: 'Namen',
     shortAria: (device) => `Kürzel für ${device}`,
     card: {
+      names: 'Alle Namen und Muster',
       setting: 'Zur Einstellung',
       close: 'Schliessen',
     },
@@ -524,6 +525,10 @@ export const wizard: Translation<typeof en> = {
         mailto: {
           title: 'Gib an, wer die Meldungen bekommt',
           text: 'Ohne Adresse erfährt niemand von einem Ausfall.',
+        },
+        gotify: {
+          title: 'Gib die Adresse des Gotify-Servers an',
+          text: 'Ohne sie erfährt niemand von einem Ausfall.',
         },
       },
       confirm: {
@@ -929,6 +934,23 @@ export const wizard: Translation<typeof en> = {
     },
     alertMailto: 'Senden an',
     alertMailtoHint: 'Lieber eine Team-Adresse als die einer Person.',
+    alertServer: 'Mailserver',
+    alertServerHint: 'Port 587 mit STARTTLS. Leer: Das Cluster-Skript fragt danach.',
+    alertLogin:
+      'Nach Benutzername und Passwort des Mailservers fragt das Cluster-Skript. Sie gehen direkt an Proxmox VE und werden hier nicht gespeichert.',
+    gotifyUrl: 'Adresse des Gotify-Servers',
+    gotifyUrlHint:
+      'Mit https, sonst geht das Token unverschlüsselt über die Leitung. Nach dem Token der Anwendung fragt das Cluster-Skript; hier wird es nicht gespeichert.',
+    gotifyUrlRunning:
+      'Mit https, sonst geht das Token unverschlüsselt über die Leitung. Das Token gibst du in Proxmox VE ein: Rechenzentrum → Benachrichtigungen.',
+    webhookNote:
+      'Die Adresse gibst du direkt in Proxmox VE ein, unter Rechenzentrum → Benachrichtigungen. Oft steckt das Geheimnis in ihr (Slack, Teams), darum speichert StrataProx sie nicht.',
+    showStep: 'Den Schritt im Bereitstellungsplan zeigen',
+    passwords:
+      'Die Passwörter setzt du auf einem Server: Nach dem Cluster-Skript steht dort für jeden Benutzer ein Befehl. StrataProx sieht sie nie.',
+    passwordsRunning:
+      'Die Passwörter setzt du in Proxmox VE: Rechenzentrum → Berechtigungen → Benutzer. StrataProx sieht sie nie.',
+    passwordsDirectory: 'Die Passwörter liegen im Verzeichnis; hier ist nichts zu setzen.',
     alertUpdates: 'Auch über anstehende Updates informieren',
     alertUpdatesDescription: 'Ein täglicher Hinweis, wenn Paket-Updates warten.',
     updateEvery: 'Updates',

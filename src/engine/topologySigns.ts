@@ -56,6 +56,12 @@ export function targetOf(id: string, config: ProjectConfig): Target | null {
   }
 }
 
+/** Where the names of all servers, or of all other devices, are set. */
+export const namesTarget = (key: string): Target => ({
+  step: 'network',
+  field: key.startsWith('server-') ? 'network.naming.pattern' : 'network.naming.devices',
+});
+
 /** The server or device a box stands for, as its name is kept (model/naming.ts); null = none. */
 export function nameKeyOf(id: string, config: ProjectConfig): string | null {
   const known = new Set(nameableDevices(config).map((d) => d.key));

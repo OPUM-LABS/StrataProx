@@ -15,7 +15,8 @@ import {
 import { deviceList } from '../src/engine/deviceList.ts';
 import { rackDevices } from '../src/engine/rackPlan.ts';
 import { buildTopology } from '../src/engine/topology.ts';
-import { nameKeyOf } from '../src/engine/topologySigns.ts';
+import { SEARCH_FIELDS } from '../src/engine/searchFields.ts';
+import { nameKeyOf, namesTarget } from '../src/engine/topologySigns.ts';
 import {
   deviceName,
   deviceNames,
@@ -190,6 +191,15 @@ describe('a name for every device', () => {
         for (const n of topo.nodes.filter((n) => n.id.startsWith('node')))
           expect(nameKeyOf(n.id, x)).toMatch(/^server-\d+$/);
       }
+  });
+
+  it('leads from the diagram to the setting with all names', () => {
+    const fields = new Set(SEARCH_FIELDS.map((f) => `${f.step} ${f.field}`));
+    for (const key of ['server-1', 'switch-0', 'ups1']) {
+      const { step, field } = namesTarget(key);
+      expect(fields).toContain(`${step} ${field}`);
+    }
+    expect(namesTarget('server-1')).not.toEqual(namesTarget('pbs'));
   });
 
   it('takes one typed in, without any pattern', () => {

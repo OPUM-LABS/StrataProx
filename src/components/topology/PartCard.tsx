@@ -13,6 +13,8 @@ export interface ChosenPart {
   /** Under the part, in pixels of the figure. */
   left: number;
   top: number;
+  /** To where all names and their pattern are set. */
+  goNames: () => void;
   /** To its setting; missing = it has none. */
   go?: () => void;
 }
@@ -64,9 +66,20 @@ export function PartCard({ part, onClose }: { part: ChosenPart; onClose: () => v
           onClick={onClose}
         />
       </div>
-      <Field label={s.name}>
-        {(id) => <DeviceNameInput key={part.key} id={id} deviceKey={part.key} label={part.label} />}
-      </Field>
+      <div className="flex flex-col items-start gap-1.5">
+        <Field label={s.name} className="w-full">
+          {(id) => (
+            <DeviceNameInput key={part.key} id={id} deviceKey={part.key} label={part.label} />
+          )}
+        </Field>
+        <button
+          type="button"
+          onClick={part.goNames}
+          className="text-xs font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+        >
+          {s.card.names}
+        </button>
+      </div>
       {part.go && (
         <Button
           className="w-fit"

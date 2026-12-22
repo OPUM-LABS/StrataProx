@@ -403,7 +403,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -927,7 +931,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -1445,7 +1453,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -1737,7 +1749,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -2075,17 +2091,34 @@ fi
 
 # --- Notifications
 section 'Notifications'
-append /etc/pve/notifications.cfg 'smtp: strataprox' <<'STRATAPROX_NOTIFY'
-smtp: strataprox
-	comment StrataProx: alerts for the team
-	server <SMTP-SERVER>
-	port 587
-	mode starttls
-	username <SMTP-USER>
-	from-address pve@home.arpa
-	mailto <ALERT-ADDRESS>
-	author Proxmox VE homelab
-
+if grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+  msg '= %s is in %s' 'smtp: strataprox' /etc/pve/notifications.cfg
+  # Written by an earlier version of this script, with something left to fill in.
+  if grep -qE '<(SMTP-SERVER|SMTP-USER|ALERT-ADDRESS|GOTIFY-URL)>' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg"; then LATER+=('Notifications: something is still to be filled in: Datacenter → Notifications → strataprox → Edit'); fi
+elif [ "$APPLY" -eq 0 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> would run on %s: %s' "$FIRST" 'pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server <SMTP-SERVER> --mailto <ALERT-ADDRESS> --port 587 --mode starttls --from-address pve@home.arpa --author '\\''Proxmox VE homelab'\\'' --comment '\\''StrataProx: alerts for the team'\\'''
+else
+  ask 'Notifications: address of the mail server (empty = later):'; N_SERVER="$ANSWER"
+  ANSWER=''; [ -z "$N_SERVER" ] || ask 'Notifications: who gets the mails (empty = later):'; N_TO="$ANSWER"
+  N_LOGIN=()
+  N_OK=1
+  if [ -n "$N_SERVER" ] && [ -n "$N_TO" ]; then ask 'Notifications: user name for the mail server (empty = it needs no login):'; else ANSWER=''; fi
+  N_USER="$ANSWER"
+  if [ -n "$N_USER" ]; then
+    KIND=secret ask 'Notifications: password for the mail server (empty = later):'
+    N_LOGIN=(--username "$N_USER" --password "$ANSWER")
+    # Proxmox VE sends nothing with a user name and no password.
+    [ -n "$ANSWER" ] || N_OK=0
+  fi
+  if [ "$N_OK" -eq 1 ] && is_host "$N_SERVER" && [[ "$N_TO" == ?*@?* ]]; then
+    run "$FIRST" pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server "$N_SERVER" --mailto "$N_TO" \${N_LOGIN[@]+"\${N_LOGIN[@]}"} --port 587 --mode starttls --from-address pve@home.arpa --author 'Proxmox VE homelab' --comment 'StrataProx: alerts for the team' || LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  else
+    LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  fi
+fi
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -2098,7 +2131,7 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
-LATER+=('SMTP password: Datacenter → Notifications → strataprox → Edit (or leave it empty for a relay without login)')
+fi
 
 # --- ZFS pools
 section 'ZFS pools'
@@ -2947,7 +2980,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -3516,7 +3553,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -4085,7 +4126,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -4648,7 +4693,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -4932,7 +4981,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -5261,17 +5314,34 @@ fi
 
 # --- Notifications
 section 'Notifications'
-append /etc/pve/notifications.cfg 'smtp: strataprox' <<'STRATAPROX_NOTIFY'
-smtp: strataprox
-	comment StrataProx: alerts for the team
-	server <SMTP-SERVER>
-	port 587
-	mode starttls
-	username <SMTP-USER>
-	from-address pve@home.arpa
-	mailto <ALERT-ADDRESS>
-	author Proxmox VE pve-ceph
-
+if grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+  msg '= %s is in %s' 'smtp: strataprox' /etc/pve/notifications.cfg
+  # Written by an earlier version of this script, with something left to fill in.
+  if grep -qE '<(SMTP-SERVER|SMTP-USER|ALERT-ADDRESS|GOTIFY-URL)>' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg"; then LATER+=('Notifications: something is still to be filled in: Datacenter → Notifications → strataprox → Edit'); fi
+elif [ "$APPLY" -eq 0 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> would run on %s: %s' "$FIRST" 'pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server <SMTP-SERVER> --mailto <ALERT-ADDRESS> --port 587 --mode starttls --from-address pve@home.arpa --author '\\''Proxmox VE pve-ceph'\\'' --comment '\\''StrataProx: alerts for the team'\\'''
+else
+  ask 'Notifications: address of the mail server (empty = later):'; N_SERVER="$ANSWER"
+  ANSWER=''; [ -z "$N_SERVER" ] || ask 'Notifications: who gets the mails (empty = later):'; N_TO="$ANSWER"
+  N_LOGIN=()
+  N_OK=1
+  if [ -n "$N_SERVER" ] && [ -n "$N_TO" ]; then ask 'Notifications: user name for the mail server (empty = it needs no login):'; else ANSWER=''; fi
+  N_USER="$ANSWER"
+  if [ -n "$N_USER" ]; then
+    KIND=secret ask 'Notifications: password for the mail server (empty = later):'
+    N_LOGIN=(--username "$N_USER" --password "$ANSWER")
+    # Proxmox VE sends nothing with a user name and no password.
+    [ -n "$ANSWER" ] || N_OK=0
+  fi
+  if [ "$N_OK" -eq 1 ] && is_host "$N_SERVER" && [[ "$N_TO" == ?*@?* ]]; then
+    run "$FIRST" pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server "$N_SERVER" --mailto "$N_TO" \${N_LOGIN[@]+"\${N_LOGIN[@]}"} --port 587 --mode starttls --from-address pve@home.arpa --author 'Proxmox VE pve-ceph' --comment 'StrataProx: alerts for the team' || LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  else
+    LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  fi
+fi
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -5284,7 +5354,7 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
-LATER+=('SMTP password: Datacenter → Notifications → strataprox → Edit (or leave it empty for a relay without login)')
+fi
 
 # --- Ceph
 section 'Ceph'
@@ -6184,7 +6254,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -6737,7 +6811,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -7290,7 +7368,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -7837,7 +7919,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -8130,7 +8216,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -8499,17 +8589,34 @@ fi
 
 # --- Notifications
 section 'Notifications'
-append /etc/pve/notifications.cfg 'smtp: strataprox' <<'STRATAPROX_NOTIFY'
-smtp: strataprox
-	comment StrataProx: alerts for the team
-	server <SMTP-SERVER>
-	port 587
-	mode starttls
-	username <SMTP-USER>
-	from-address pve@home.arpa
-	mailto <ALERT-ADDRESS>
-	author Proxmox VE pve-mesh
-
+if grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+  msg '= %s is in %s' 'smtp: strataprox' /etc/pve/notifications.cfg
+  # Written by an earlier version of this script, with something left to fill in.
+  if grep -qE '<(SMTP-SERVER|SMTP-USER|ALERT-ADDRESS|GOTIFY-URL)>' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg"; then LATER+=('Notifications: something is still to be filled in: Datacenter → Notifications → strataprox → Edit'); fi
+elif [ "$APPLY" -eq 0 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> would run on %s: %s' "$FIRST" 'pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server <SMTP-SERVER> --mailto <ALERT-ADDRESS> --port 587 --mode starttls --from-address pve@home.arpa --author '\\''Proxmox VE pve-mesh'\\'' --comment '\\''StrataProx: alerts for the team'\\'''
+else
+  ask 'Notifications: address of the mail server (empty = later):'; N_SERVER="$ANSWER"
+  ANSWER=''; [ -z "$N_SERVER" ] || ask 'Notifications: who gets the mails (empty = later):'; N_TO="$ANSWER"
+  N_LOGIN=()
+  N_OK=1
+  if [ -n "$N_SERVER" ] && [ -n "$N_TO" ]; then ask 'Notifications: user name for the mail server (empty = it needs no login):'; else ANSWER=''; fi
+  N_USER="$ANSWER"
+  if [ -n "$N_USER" ]; then
+    KIND=secret ask 'Notifications: password for the mail server (empty = later):'
+    N_LOGIN=(--username "$N_USER" --password "$ANSWER")
+    # Proxmox VE sends nothing with a user name and no password.
+    [ -n "$ANSWER" ] || N_OK=0
+  fi
+  if [ "$N_OK" -eq 1 ] && is_host "$N_SERVER" && [[ "$N_TO" == ?*@?* ]]; then
+    run "$FIRST" pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server "$N_SERVER" --mailto "$N_TO" \${N_LOGIN[@]+"\${N_LOGIN[@]}"} --port 587 --mode starttls --from-address pve@home.arpa --author 'Proxmox VE pve-mesh' --comment 'StrataProx: alerts for the team' || LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  else
+    LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  fi
+fi
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -8522,7 +8629,7 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
-LATER+=('SMTP password: Datacenter → Notifications → strataprox → Edit (or leave it empty for a relay without login)')
+fi
 
 # --- Ceph
 section 'Ceph'
@@ -9466,7 +9573,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -10035,7 +10146,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -10604,7 +10719,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -11167,7 +11286,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -11451,7 +11574,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -11773,17 +11900,34 @@ fi
 
 # --- Notifications
 section 'Notifications'
-append /etc/pve/notifications.cfg 'smtp: strataprox' <<'STRATAPROX_NOTIFY'
-smtp: strataprox
-	comment StrataProx: alerts for the team
-	server <SMTP-SERVER>
-	port 587
-	mode starttls
-	username <SMTP-USER>
-	from-address pve@home.arpa
-	mailto <ALERT-ADDRESS>
-	author Proxmox VE pve-nas
-
+if grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+  msg '= %s is in %s' 'smtp: strataprox' /etc/pve/notifications.cfg
+  # Written by an earlier version of this script, with something left to fill in.
+  if grep -qE '<(SMTP-SERVER|SMTP-USER|ALERT-ADDRESS|GOTIFY-URL)>' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg"; then LATER+=('Notifications: something is still to be filled in: Datacenter → Notifications → strataprox → Edit'); fi
+elif [ "$APPLY" -eq 0 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> would run on %s: %s' "$FIRST" 'pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server <SMTP-SERVER> --mailto <ALERT-ADDRESS> --port 587 --mode starttls --from-address pve@home.arpa --author '\\''Proxmox VE pve-nas'\\'' --comment '\\''StrataProx: alerts for the team'\\'''
+else
+  ask 'Notifications: address of the mail server (empty = later):'; N_SERVER="$ANSWER"
+  ANSWER=''; [ -z "$N_SERVER" ] || ask 'Notifications: who gets the mails (empty = later):'; N_TO="$ANSWER"
+  N_LOGIN=()
+  N_OK=1
+  if [ -n "$N_SERVER" ] && [ -n "$N_TO" ]; then ask 'Notifications: user name for the mail server (empty = it needs no login):'; else ANSWER=''; fi
+  N_USER="$ANSWER"
+  if [ -n "$N_USER" ]; then
+    KIND=secret ask 'Notifications: password for the mail server (empty = later):'
+    N_LOGIN=(--username "$N_USER" --password "$ANSWER")
+    # Proxmox VE sends nothing with a user name and no password.
+    [ -n "$ANSWER" ] || N_OK=0
+  fi
+  if [ "$N_OK" -eq 1 ] && is_host "$N_SERVER" && [[ "$N_TO" == ?*@?* ]]; then
+    run "$FIRST" pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server "$N_SERVER" --mailto "$N_TO" \${N_LOGIN[@]+"\${N_LOGIN[@]}"} --port 587 --mode starttls --from-address pve@home.arpa --author 'Proxmox VE pve-nas' --comment 'StrataProx: alerts for the team' || LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  else
+    LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  fi
+fi
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -11796,7 +11940,7 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
-LATER+=('SMTP password: Datacenter → Notifications → strataprox → Edit (or leave it empty for a relay without login)')
+fi
 
 # --- Network storage
 section 'Network storage'
@@ -12566,7 +12710,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -13113,7 +13261,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -13660,7 +13812,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -14201,7 +14357,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -14485,7 +14645,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -14807,17 +14971,34 @@ fi
 
 # --- Notifications
 section 'Notifications'
-append /etc/pve/notifications.cfg 'smtp: strataprox' <<'STRATAPROX_NOTIFY'
-smtp: strataprox
-	comment StrataProx: alerts for the team
-	server <SMTP-SERVER>
-	port 587
-	mode starttls
-	username <SMTP-USER>
-	from-address pve@home.arpa
-	mailto <ALERT-ADDRESS>
-	author Proxmox VE pve-zfs
-
+if grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+  msg '= %s is in %s' 'smtp: strataprox' /etc/pve/notifications.cfg
+  # Written by an earlier version of this script, with something left to fill in.
+  if grep -qE '<(SMTP-SERVER|SMTP-USER|ALERT-ADDRESS|GOTIFY-URL)>' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg"; then LATER+=('Notifications: something is still to be filled in: Datacenter → Notifications → strataprox → Edit'); fi
+elif [ "$APPLY" -eq 0 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> would run on %s: %s' "$FIRST" 'pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server <SMTP-SERVER> --mailto <ALERT-ADDRESS> --port 587 --mode starttls --from-address pve@home.arpa --author '\\''Proxmox VE pve-zfs'\\'' --comment '\\''StrataProx: alerts for the team'\\'''
+else
+  ask 'Notifications: address of the mail server (empty = later):'; N_SERVER="$ANSWER"
+  ANSWER=''; [ -z "$N_SERVER" ] || ask 'Notifications: who gets the mails (empty = later):'; N_TO="$ANSWER"
+  N_LOGIN=()
+  N_OK=1
+  if [ -n "$N_SERVER" ] && [ -n "$N_TO" ]; then ask 'Notifications: user name for the mail server (empty = it needs no login):'; else ANSWER=''; fi
+  N_USER="$ANSWER"
+  if [ -n "$N_USER" ]; then
+    KIND=secret ask 'Notifications: password for the mail server (empty = later):'
+    N_LOGIN=(--username "$N_USER" --password "$ANSWER")
+    # Proxmox VE sends nothing with a user name and no password.
+    [ -n "$ANSWER" ] || N_OK=0
+  fi
+  if [ "$N_OK" -eq 1 ] && is_host "$N_SERVER" && [[ "$N_TO" == ?*@?* ]]; then
+    run "$FIRST" pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server "$N_SERVER" --mailto "$N_TO" \${N_LOGIN[@]+"\${N_LOGIN[@]}"} --port 587 --mode starttls --from-address pve@home.arpa --author 'Proxmox VE pve-zfs' --comment 'StrataProx: alerts for the team' || LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  else
+    LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  fi
+fi
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -14830,7 +15011,7 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
-LATER+=('SMTP password: Datacenter → Notifications → strataprox → Edit (or leave it empty for a relay without login)')
+fi
 
 # --- ZFS pools
 section 'ZFS pools'
@@ -15848,7 +16029,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -16419,7 +16604,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -16990,7 +17179,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -17561,7 +17754,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -18126,7 +18323,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -18411,7 +18612,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -18754,17 +18959,34 @@ fi
 
 # --- Notifications
 section 'Notifications'
-append /etc/pve/notifications.cfg 'smtp: strataprox' <<'STRATAPROX_NOTIFY'
-smtp: strataprox
-	comment StrataProx: alerts for the team
-	server <SMTP-SERVER>
-	port 587
-	mode starttls
-	username <SMTP-USER>
-	from-address pve@home.arpa
-	mailto <ALERT-ADDRESS>
-	author Proxmox VE pve-metro
-
+if grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+  msg '= %s is in %s' 'smtp: strataprox' /etc/pve/notifications.cfg
+  # Written by an earlier version of this script, with something left to fill in.
+  if grep -qE '<(SMTP-SERVER|SMTP-USER|ALERT-ADDRESS|GOTIFY-URL)>' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg"; then LATER+=('Notifications: something is still to be filled in: Datacenter → Notifications → strataprox → Edit'); fi
+elif [ "$APPLY" -eq 0 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> would run on %s: %s' "$FIRST" 'pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server <SMTP-SERVER> --mailto <ALERT-ADDRESS> --port 587 --mode starttls --from-address pve@home.arpa --author '\\''Proxmox VE pve-metro'\\'' --comment '\\''StrataProx: alerts for the team'\\'''
+else
+  ask 'Notifications: address of the mail server (empty = later):'; N_SERVER="$ANSWER"
+  ANSWER=''; [ -z "$N_SERVER" ] || ask 'Notifications: who gets the mails (empty = later):'; N_TO="$ANSWER"
+  N_LOGIN=()
+  N_OK=1
+  if [ -n "$N_SERVER" ] && [ -n "$N_TO" ]; then ask 'Notifications: user name for the mail server (empty = it needs no login):'; else ANSWER=''; fi
+  N_USER="$ANSWER"
+  if [ -n "$N_USER" ]; then
+    KIND=secret ask 'Notifications: password for the mail server (empty = later):'
+    N_LOGIN=(--username "$N_USER" --password "$ANSWER")
+    # Proxmox VE sends nothing with a user name and no password.
+    [ -n "$ANSWER" ] || N_OK=0
+  fi
+  if [ "$N_OK" -eq 1 ] && is_host "$N_SERVER" && [[ "$N_TO" == ?*@?* ]]; then
+    run "$FIRST" pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server "$N_SERVER" --mailto "$N_TO" \${N_LOGIN[@]+"\${N_LOGIN[@]}"} --port 587 --mode starttls --from-address pve@home.arpa --author 'Proxmox VE pve-metro' --comment 'StrataProx: alerts for the team' || LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  else
+    LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  fi
+fi
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -18777,7 +18999,7 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
-LATER+=('SMTP password: Datacenter → Notifications → strataprox → Edit (or leave it empty for a relay without login)')
+fi
 
 # --- Backup
 section 'Backup'
@@ -19811,7 +20033,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -20382,7 +20608,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -20953,7 +21183,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -21524,7 +21758,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -22089,7 +22327,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -22374,7 +22616,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -22717,17 +22963,34 @@ fi
 
 # --- Notifications
 section 'Notifications'
-append /etc/pve/notifications.cfg 'smtp: strataprox' <<'STRATAPROX_NOTIFY'
-smtp: strataprox
-	comment StrataProx: alerts for the team
-	server <SMTP-SERVER>
-	port 587
-	mode starttls
-	username <SMTP-USER>
-	from-address pve@home.arpa
-	mailto <ALERT-ADDRESS>
-	author Proxmox VE pve-san
-
+if grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+  msg '= %s is in %s' 'smtp: strataprox' /etc/pve/notifications.cfg
+  # Written by an earlier version of this script, with something left to fill in.
+  if grep -qE '<(SMTP-SERVER|SMTP-USER|ALERT-ADDRESS|GOTIFY-URL)>' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg"; then LATER+=('Notifications: something is still to be filled in: Datacenter → Notifications → strataprox → Edit'); fi
+elif [ "$APPLY" -eq 0 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> would run on %s: %s' "$FIRST" 'pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server <SMTP-SERVER> --mailto <ALERT-ADDRESS> --port 587 --mode starttls --from-address pve@home.arpa --author '\\''Proxmox VE pve-san'\\'' --comment '\\''StrataProx: alerts for the team'\\'''
+else
+  ask 'Notifications: address of the mail server (empty = later):'; N_SERVER="$ANSWER"
+  ANSWER=''; [ -z "$N_SERVER" ] || ask 'Notifications: who gets the mails (empty = later):'; N_TO="$ANSWER"
+  N_LOGIN=()
+  N_OK=1
+  if [ -n "$N_SERVER" ] && [ -n "$N_TO" ]; then ask 'Notifications: user name for the mail server (empty = it needs no login):'; else ANSWER=''; fi
+  N_USER="$ANSWER"
+  if [ -n "$N_USER" ]; then
+    KIND=secret ask 'Notifications: password for the mail server (empty = later):'
+    N_LOGIN=(--username "$N_USER" --password "$ANSWER")
+    # Proxmox VE sends nothing with a user name and no password.
+    [ -n "$ANSWER" ] || N_OK=0
+  fi
+  if [ "$N_OK" -eq 1 ] && is_host "$N_SERVER" && [[ "$N_TO" == ?*@?* ]]; then
+    run "$FIRST" pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server "$N_SERVER" --mailto "$N_TO" \${N_LOGIN[@]+"\${N_LOGIN[@]}"} --port 587 --mode starttls --from-address pve@home.arpa --author 'Proxmox VE pve-san' --comment 'StrataProx: alerts for the team' || LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  else
+    LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  fi
+fi
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -22740,7 +23003,7 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
-LATER+=('SMTP password: Datacenter → Notifications → strataprox → Edit (or leave it empty for a relay without login)')
+fi
 
 # --- Backup
 section 'Backup'
@@ -23457,7 +23720,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -23918,7 +24185,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -24140,7 +24411,11 @@ QUESTION=0
 SECRETS=()
 question() {
   REPLY=''
-  if [ -z "\${STRATAPROX_ASK:-}" ]; then read -r -p "$2 " REPLY; return; fi
+  if [ -z "\${STRATAPROX_ASK:-}" ]; then
+    # A secret is not shown while it is typed.
+    if [[ "$1" == secret* ]]; then local rc=0; read -r -s -p "$2 " REPLY || rc=$?; echo; return "$rc"; fi
+    read -r -p "$2 " REPLY; return
+  fi
   QUESTION=$((QUESTION + 1))
   local answer="$STRATAPROX_ASK/answer-$QUESTION"
   printf '%s %s %s\\n' "$QUESTION" "$1" "$(printf '%s' "$2" | base64 | tr -d '\\n')" >"$STRATAPROX_ASK/question.new"
@@ -24343,17 +24618,34 @@ fi
 
 # --- Notifications
 section 'Notifications'
-append /etc/pve/notifications.cfg 'smtp: strataprox' <<'STRATAPROX_NOTIFY'
-smtp: strataprox
-	comment StrataProx: alerts for the team
-	server <SMTP-SERVER>
-	port 587
-	mode starttls
-	username <SMTP-USER>
-	from-address pve@home.arpa
-	mailto <ALERT-ADDRESS>
-	author Proxmox VE pve
-
+if grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+  msg '= %s is in %s' 'smtp: strataprox' /etc/pve/notifications.cfg
+  # Written by an earlier version of this script, with something left to fill in.
+  if grep -qE '<(SMTP-SERVER|SMTP-USER|ALERT-ADDRESS|GOTIFY-URL)>' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg"; then LATER+=('Notifications: something is still to be filled in: Datacenter → Notifications → strataprox → Edit'); fi
+elif [ "$APPLY" -eq 0 ]; then
+  CHANGES=$((CHANGES + 1))
+  msg '> would run on %s: %s' "$FIRST" 'pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server <SMTP-SERVER> --mailto <ALERT-ADDRESS> --port 587 --mode starttls --from-address pve@home.arpa --author '\\''Proxmox VE pve'\\'' --comment '\\''StrataProx: alerts for the team'\\'''
+else
+  ask 'Notifications: address of the mail server (empty = later):'; N_SERVER="$ANSWER"
+  ANSWER=''; [ -z "$N_SERVER" ] || ask 'Notifications: who gets the mails (empty = later):'; N_TO="$ANSWER"
+  N_LOGIN=()
+  N_OK=1
+  if [ -n "$N_SERVER" ] && [ -n "$N_TO" ]; then ask 'Notifications: user name for the mail server (empty = it needs no login):'; else ANSWER=''; fi
+  N_USER="$ANSWER"
+  if [ -n "$N_USER" ]; then
+    KIND=secret ask 'Notifications: password for the mail server (empty = later):'
+    N_LOGIN=(--username "$N_USER" --password "$ANSWER")
+    # Proxmox VE sends nothing with a user name and no password.
+    [ -n "$ANSWER" ] || N_OK=0
+  fi
+  if [ "$N_OK" -eq 1 ] && is_host "$N_SERVER" && [[ "$N_TO" == ?*@?* ]]; then
+    run "$FIRST" pvesh create /cluster/notifications/endpoints/smtp --name strataprox --server "$N_SERVER" --mailto "$N_TO" \${N_LOGIN[@]+"\${N_LOGIN[@]}"} --port 587 --mode starttls --from-address pve@home.arpa --author 'Proxmox VE pve' --comment 'StrataProx: alerts for the team' || LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  else
+    LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
+  fi
+fi
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -24366,7 +24658,7 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
-LATER+=('SMTP password: Datacenter → Notifications → strataprox → Edit (or leave it empty for a relay without login)')
+fi
 
 # --- Backup
 section 'Backup'

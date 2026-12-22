@@ -83,7 +83,12 @@ esac`,
   get) if [ "$2" != /cluster/options ]; then
       printf '['; grep -F "$2 " "$S/objects" 2>/dev/null | cut -d' ' -f2- | paste -sd, - ; printf ']'; exit 0; fi
     printf '{"migration":%s,"ha":%s}' "$(cat "$S/migration" 2>/dev/null || echo null)" "$(cat "$S/ha" 2>/dev/null || echo null)" ;;
-  create) log "$@"; path="$2"; shift 2; o=; while [ $# -gt 1 ]; do k="\${1#--}"; [ "$k" = subnet ] && k=cidr; o="$o,\\"$k\\":\\"$2\\""; shift 2; done
+  create) log "$@"; path="$2"
+    case "$path" in /cluster/notifications/endpoints/*)
+      f="$STRATAPROX_ROOT/etc/pve/notifications.cfg"; mkdir -p "$(dirname "$f")"
+      { [ -s "$f" ] && echo; echo "\${path##*/}: $4"; echo "	$5 $6" | tr -d -; } >> "$f" ;;
+    esac
+    shift 2; o=; while [ $# -gt 1 ]; do k="\${1#--}"; [ "$k" = subnet ] && k=cidr; o="$o,\\"$k\\":\\"$2\\""; shift 2; done
     echo "$path {\${o#,}}" >> "$S/objects" ;;
   set) log "$@"
     case "\${4:-}" in

@@ -68,7 +68,7 @@ describe('steps the output of a script shows as done', () => {
         c.msg.later,
         '  pveum passwd someone@pve',
         `  ${c.later.sdn}`,
-        `  ${c.later.smtpPassword('strataprox')}`,
+        `  ${c.later.notify}`,
         `  ${c.later.sshKeys('192.0.2.1')}`,
         `  ${c.later.storage('nas1')}`,
       ].join('\n');

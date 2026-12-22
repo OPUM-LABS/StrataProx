@@ -44,6 +44,7 @@ import {
   liveState,
   signSpots,
   nameKeyOf,
+  namesTarget,
   targetOf,
   type LiveState,
   type SignKind,
@@ -216,12 +217,18 @@ export function TopologyDiagram({ focus = null, layoutWidth, thumb = false, onLe
   const [card, setCard] = useState<ChosenPart | null>(null);
   const closeCard = useCallback(() => setCard(null), []);
   const choose = (key: string, label: string, target: Target | null, el: Element) => {
+    if (!open) return;
+    const go = (to: Target) => () => {
+      setCard(null);
+      open(to);
+    };
     const frame = figure.current!.getBoundingClientRect();
     const at = el.getBoundingClientRect();
     setCard({
       ...{ key, label, top: at.bottom - frame.top + 6 },
       left: Math.max(0, Math.min(at.left - frame.left, frame.width - CARD_WIDTH)),
-      ...(target && open ? { go: () => open(target) } : {}),
+      goNames: go(namesTarget(key)),
+      ...(target ? { go: go(target) } : {}),
     });
   };
 
