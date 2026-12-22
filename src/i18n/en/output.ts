@@ -92,7 +92,8 @@ export const output = {
       failingText: 'The last read shows that something ticked as done is not as planned any more.',
       checkText: 'Read the servers; what matches the plan is ticked.',
       done: 'Everything is done',
-      doneText: 'Every step of the plan is ticked. The list for the handover is under “Export”.',
+      doneText:
+        'Every step of the plan is ticked. The list for the handover is under “Pass on & hand over”.',
       due: (n: number) => (n === 1 ? '1 task is due' : `${n} tasks are due`),
       dueText: 'Do it, then record it on the page “Operation”.',
       routineText:
@@ -197,8 +198,8 @@ export const output = {
           'Keep it safe to run: one-time steps first, then routines with their interval. Record each routine when it was done.',
       },
       export: {
-        title: 'Export',
-        intro: 'What is left before the handover, and the files of the plan.',
+        title: 'Pass on & hand over',
+        intro: 'Give the plan to someone, and hand over the installation once it is done.',
       },
     } satisfies Record<OutputTab | 'operate', { title: string; intro: string }>,
     /** Intro of the cluster stage for a single server. */
@@ -206,7 +207,7 @@ export const output = {
     standaloneTitle: 'Storage & backup',
     overviewRail: 'Diagram, key numbers',
     orderRail: 'Parts, cables, licences',
-    exportRail: 'Handover, ZIP, link',
+    exportRail: 'Files, link, handover',
     progress: (done: number, total: number) => `${done} of ${total} done`,
     totalProgress: (done: number, total: number) => `${done} of ${total} steps done`,
     disks: {
@@ -525,7 +526,7 @@ export const output = {
     sections: 'Sections of the operation',
     more: 'More about the cluster',
     against: 'Check against the design',
-    export: 'Handover and export',
+    export: 'Pass on & hand over',
     waiting: (n: number) => (n === 1 ? '1 thing to do' : `${n} things to do`),
     notBuilt: 'The cluster does not seem to be built yet',
     notBuiltText:
@@ -637,18 +638,35 @@ export const output = {
   },
   export: {
     handover: {
-      title: 'Handover',
-      text: 'What is left before you hand the installation over. StrataProx reads it from the project.',
+      title: 'Hand over the installation',
+      text: 'What is left before you hand it over. StrataProx reads most of it from the project.',
+      notYet: 'Nothing is installed yet. The list opens once the first step on a server is done.',
       ready: 'Nothing is left: the installation can be handed over.',
       complete: 'ready',
       left: (n: number) => `${n} left`,
       isDone: 'done',
       isOpen: 'open',
+      isLater: 'later',
+      after: (what: string) => `Comes after “${what}”.`,
       go: 'Go there',
       tick: 'It is filed',
       untick: 'Take back',
-      openRecord: 'Open the record',
+      getRecord: 'Download the record',
+      recordFile: 'handover-record',
+      package: 'Package for the new team',
+      packageText:
+        'One ZIP with every document as Word, the emergency sheet to print, the record, the project file, and addresses and switch ports as tables. No setup scripts and no passwords.',
+      packageConfiguration: 'The configuration files of the servers are in it too, as planned.',
+      packageEarly: 'It holds what is known now. Download it again once the record is signed.',
+      getPackage: 'Download the package',
+      isSigned: 'It is signed',
+      signedOn: (day: string) => `Signed on ${day}.`,
       items: {
+        change: {
+          title: 'Open change',
+          done: 'None.',
+          open: () => 'Finish it first: until then, the documents show the cluster before it.',
+        },
         steps: {
           title: 'Steps of the plan',
           done: 'All are ticked.',
@@ -678,32 +696,79 @@ export const output = {
         },
         record: {
           title: 'Handover record',
-          done: 'It is a chapter of the documentation, to fill in and sign.',
+          done: 'Signed.',
           open: () =>
-            'With the test results, the open points and lines to sign. It becomes a chapter of the documentation.',
+            'With the test results, the open points and lines to sign. Print it, have both sides sign it, then tick it here.',
         },
         filed: {
           title: 'Documentation filed',
           done: 'Filed.',
           open: () =>
-            'Save the documents and the project file, and keep passwords and keys in your vault.',
+            'File the package below with the signed record, and keep passwords and keys in your vault.',
         },
       },
     },
-    files: 'Files and documents',
-    docsText:
-      'The plan to read or hand out, from a short overview for a customer to the complete plan: as Word, PDF or Markdown, or copied for OneNote.',
-    openDocs: 'Open Documentation',
-    zipTitle: 'All files (ZIP)',
-    zipText:
-      'One folder per stage and server with the scripts, answer files and config files, plus the plan as README.md, the collector and the project file.',
-    downloadZip: 'Download .zip',
-    zipCount: (n: number) => `${n} file${n === 1 ? '' : 's'}`,
-    jsonTitle: 'Project file (JSON)',
-    jsonText:
-      'Everything you entered, incl. accepted risks and ticks. Re-import it via the top bar on any device.',
-    downloadJson: 'Download .json',
-    language: 'Language of the files',
-    languageDescription: 'For the ZIP. Scripts print their messages in this language too.',
+    passOn: {
+      title: 'Pass on the plan',
+      text: 'At any time: the files fit what the project is now.',
+      who: 'Who is it for?',
+      to: {
+        customer: {
+          label: 'Customer or management',
+          short: 'The solution in plain words, as Word or PDF.',
+        },
+        sales: {
+          label: 'Sales or supplier',
+          short: 'What to order, as Excel or Word.',
+        },
+        installer: {
+          label: 'Whoever installs it',
+          inUse: 'Whoever works on it',
+          short: 'All files, and the complete document.',
+        },
+        colleague: {
+          label: 'A colleague with StrataProx',
+          short: 'The project itself, as a link or a file.',
+        },
+        backup: {
+          label: 'Yourself, as a backup',
+          short: 'The project file, to open it again later.',
+        },
+      },
+      nothingToOrder: 'There is nothing to order.',
+      customerText: (chapters: string) =>
+        `A document without IP addresses and commands. In it: ${chapters}.`,
+      word: 'Download Word',
+      look: 'Look at it first, or print a PDF',
+      salesText:
+        'Written for people without StrataProx: counts and parts, with empty columns for article number and price.',
+      salesOpen: (n: number) =>
+        n === 1
+          ? '1 part is not decided yet; the document says so.'
+          : `${n} parts are not decided yet; the document says so.`,
+      toOrder: 'Look at the order list, add a contact and a delivery address',
+      toChange: 'Look at the change and what it needs',
+      documentText: 'The same plan as one document, with every step, command and address.',
+      documentInUse: 'The documentation as one Word document, with every address and routine.',
+      linkText:
+        'The project travels in the link itself: nothing is uploaded, and whoever has the link can read it.',
+      fileInstead:
+        'Or the project file. Unlike the link, it always holds everything: the data read from the servers, the guests, the ticks and the log.',
+      fileText:
+        'Everything you entered, incl. accepted risks, ticks and the log. To open it again: Projects → New project → A project file.',
+      file: 'Download project file',
+      zipText:
+        'One folder per stage and server with the scripts, answer files and config files, plus the plan as README.md, the collector and the project file.',
+      zipInUse:
+        'The complete documentation, the emergency sheet, addresses and switch ports, the collector and the project file. The scripts for new servers are left out: here they would overwrite the network.',
+      zipChange: (name: string) =>
+        `The documentation of the cluster as it runs, the emergency sheet and the project file, and in a folder of its own the plan of the change “${name}”. Setup scripts only for servers that this change adds or installs again.`,
+      zipCount: (n: number) => `${n} file${n === 1 ? '' : 's'}`,
+      zip: 'Download all files (ZIP)',
+      language: 'Language of the files',
+      languageShared: 'For every document of this project.',
+      languageScripts:
+        'For every document of this project. Scripts print their messages in this language too.',
+    },
   },
 };

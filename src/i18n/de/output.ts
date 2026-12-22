@@ -88,7 +88,7 @@ export const output: Translation<typeof en> = {
       checkText: 'Lies die Server; was dem Plan entspricht, wird abgehakt.',
       done: 'Alles ist erledigt',
       doneText:
-        'Jeder Schritt des Plans ist abgehakt. Die Liste für die Übergabe steht unter „Export“.',
+        'Jeder Schritt des Plans ist abgehakt. Die Liste für die Übergabe steht unter „Weitergabe & Übergabe“.',
       due: (n) => (n === 1 ? '1 Aufgabe ist fällig' : `${n} Aufgaben sind fällig`),
       dueText: 'Erledige sie und halte sie auf der Seite „Betrieb“ fest.',
       routineText:
@@ -208,15 +208,15 @@ export const output: Translation<typeof en> = {
           'Sicher im Betrieb halten: zuerst einmalige Schritte, dann Routinen mit ihrem Intervall. Halte bei jeder Routine fest, wann sie erledigt wurde.',
       },
       export: {
-        title: 'Export',
-        intro: 'Was vor der Übergabe noch fehlt, und die Dateien des Plans.',
+        title: 'Weitergabe & Übergabe',
+        intro: 'Den Plan jemandem geben, und die Installation übergeben, sobald sie fertig ist.',
       },
     },
     standaloneIntro: 'Speicher und Backup, sobald auf dem Server Proxmox VE läuft.',
     standaloneTitle: 'Speicher & Backup',
     overviewRail: 'Diagramm, Kennzahlen',
     orderRail: 'Teile, Kabel, Lizenzen',
-    exportRail: 'Übergabe, ZIP, Link',
+    exportRail: 'Dateien, Link, Übergabe',
     progress: (done, total) => `${done} von ${total} erledigt`,
     totalProgress: (done, total) => `${done} von ${total} Schritten erledigt`,
     disks: {
@@ -536,7 +536,7 @@ export const output: Translation<typeof en> = {
     sections: 'Abschnitte des Betriebs',
     more: 'Mehr zum Cluster',
     against: 'Mit der Planung vergleichen',
-    export: 'Übergabe und Export',
+    export: 'Weitergabe & Übergabe',
     waiting: (n) => (n === 1 ? '1 Sache zu tun' : `${n} Dinge zu tun`),
     notBuilt: 'Der Cluster scheint noch nicht gebaut zu sein',
     notBuiltText:
@@ -654,18 +654,37 @@ export const output: Translation<typeof en> = {
   },
   export: {
     handover: {
-      title: 'Übergabe',
-      text: 'Was noch fehlt, bevor du die Installation übergibst. StrataProx liest es aus dem Projekt.',
+      title: 'Die Installation übergeben',
+      text: 'Was vor der Übergabe noch fehlt. Das meiste liest StrataProx aus dem Projekt.',
+      notYet:
+        'Noch ist nichts installiert. Die Liste öffnet sich, sobald der erste Schritt an einem Server erledigt ist.',
       ready: 'Nichts fehlt mehr: Die Installation kann übergeben werden.',
       complete: 'bereit',
       left: (n) => `${n} offen`,
       isDone: 'erledigt',
       isOpen: 'offen',
+      isLater: 'später',
+      after: (what) => `Kommt nach „${what}“.`,
       go: 'Dorthin',
       tick: 'Ist abgelegt',
       untick: 'Zurücknehmen',
-      openRecord: 'Protokoll öffnen',
+      getRecord: 'Protokoll herunterladen',
+      recordFile: 'uebergabeprotokoll',
+      package: 'Paket für das neue Team',
+      packageText:
+        'Ein ZIP mit allen Dokumenten als Word, dem Notfallblatt zum Ausdrucken, dem Protokoll, der Projektdatei sowie Adressen und Switch-Ports als Tabellen. Ohne Setup-Skripte und ohne Passwörter.',
+      packageConfiguration: 'Auch die Konfigurationsdateien der Server sind darin, wie geplant.',
+      packageEarly:
+        'Es enthält, was jetzt bekannt ist. Lade es nochmals herunter, sobald das Protokoll unterschrieben ist.',
+      getPackage: 'Paket herunterladen',
+      isSigned: 'Ist unterschrieben',
+      signedOn: (day) => `Unterschrieben am ${day}.`,
       items: {
+        change: {
+          title: 'Offene Änderung',
+          done: 'Keine.',
+          open: () => 'Schliess sie zuerst ab: Bis dahin zeigen die Dokumente den Cluster davor.',
+        },
         steps: {
           title: 'Schritte des Plans',
           done: 'Alle sind abgehakt.',
@@ -698,33 +717,78 @@ export const output: Translation<typeof en> = {
         },
         record: {
           title: 'Übergabeprotokoll',
-          done: 'Es ist ein Kapitel der Dokumentation, zum Ausfüllen und Unterschreiben.',
+          done: 'Unterschrieben.',
           open: () =>
-            'Mit den Testergebnissen, den offenen Punkten und Zeilen zum Unterschreiben. Es wird ein Kapitel der Dokumentation.',
+            'Mit den Testergebnissen, den offenen Punkten und Zeilen zum Unterschreiben. Druck es aus, lass beide Seiten unterschreiben und hak es dann hier ab.',
         },
         filed: {
           title: 'Dokumentation abgelegt',
           done: 'Abgelegt.',
           open: () =>
-            'Sichere die Dokumente und die Projektdatei, und bewahre Passwörter und Schlüssel im Tresor auf.',
+            'Leg das Paket unten mit dem unterschriebenen Protokoll ab, und bewahre Passwörter und Schlüssel im Tresor auf.',
         },
       },
     },
-    files: 'Dateien und Dokumente',
-    docsText:
-      'Der Plan zum Lesen oder Weitergeben, von der kurzen Übersicht für Kunden bis zum vollständigen Plan: als Word, PDF oder Markdown oder kopiert für OneNote.',
-    openDocs: 'Dokumentation öffnen',
-    zipTitle: 'Alle Dateien (ZIP)',
-    zipText:
-      'Ein Ordner pro Etappe und Server mit Skripten, Antwortdateien und Konfigurationsdateien, dazu der Plan als README.md, der Collector und die Projektdatei.',
-    downloadZip: '.zip herunterladen',
-    zipCount: (n) => `${n} ${n === 1 ? 'Datei' : 'Dateien'}`,
-    jsonTitle: 'Projektdatei (JSON)',
-    jsonText:
-      'Alle Eingaben inkl. akzeptierter Risiken und Haken. Auf jedem Gerät über die obere Leiste wieder importieren.',
-    downloadJson: '.json herunterladen',
-    language: 'Sprache der Dateien',
-    languageDescription:
-      'Für das ZIP. Auch die Skripte geben ihre Meldungen in dieser Sprache aus.',
+    passOn: {
+      title: 'Den Plan weitergeben',
+      text: 'Jederzeit möglich: Die Dateien passen zum heutigen Stand des Projekts.',
+      who: 'Für wen ist es?',
+      to: {
+        customer: {
+          label: 'Kunde oder Geschäftsleitung',
+          short: 'Die Lösung in einfachen Worten, als Word oder PDF.',
+        },
+        sales: {
+          label: 'Verkauf oder Lieferant',
+          short: 'Was zu bestellen ist, als Excel oder Word.',
+        },
+        installer: {
+          label: 'Wer es installiert',
+          inUse: 'Wer daran arbeitet',
+          short: 'Alle Dateien und das vollständige Dokument.',
+        },
+        colleague: {
+          label: 'Jemand mit StrataProx',
+          short: 'Das Projekt selbst, als Link oder Datei.',
+        },
+        backup: {
+          label: 'Für dich, als Sicherung',
+          short: 'Die Projektdatei, um es später wieder zu öffnen.',
+        },
+      },
+      nothingToOrder: 'Es ist nichts zu bestellen.',
+      customerText: (chapters) => `Ein Dokument ohne IP-Adressen und Befehle. Darin: ${chapters}.`,
+      word: 'Word herunterladen',
+      look: 'Zuerst ansehen oder als PDF drucken',
+      salesText:
+        'Geschrieben für Leute ohne StrataProx: Anzahl und Teile, mit leeren Spalten für Artikelnummer und Preis.',
+      salesOpen: (n) =>
+        n === 1
+          ? '1 Teil ist noch nicht entschieden; das steht so im Dokument.'
+          : `${n} Teile sind noch nicht entschieden; das steht so im Dokument.`,
+      toOrder: 'Bestellliste ansehen, Kontakt und Lieferadresse ergänzen',
+      toChange: 'Die Änderung ansehen, und was sie braucht',
+      documentText: 'Derselbe Plan als ein Dokument, mit jedem Schritt, Befehl und jeder Adresse.',
+      documentInUse: 'Die Dokumentation als ein Word-Dokument, mit jeder Adresse und Routine.',
+      linkText:
+        'Das Projekt steckt im Link selbst: Nichts wird hochgeladen, und wer den Link hat, kann es lesen.',
+      fileInstead:
+        'Oder die Projektdatei. Anders als der Link enthält sie immer alles: die von den Servern gelesenen Daten, die Gäste, die Häkchen und das Protokoll.',
+      fileText:
+        'Alles, was du eingegeben hast, samt akzeptierten Risiken, Häkchen und Protokoll. Zum Wiederöffnen: Projekte → Neues Projekt → Eine Projektdatei.',
+      file: 'Projektdatei herunterladen',
+      zipText:
+        'Ein Ordner pro Etappe und Server mit Skripten, Antwortdateien und Konfigurationsdateien, dazu der Plan als README.md, der Collector und die Projektdatei.',
+      zipInUse:
+        'Die vollständige Dokumentation, das Notfallblatt, Adressen und Switch-Ports, der Collector und die Projektdatei. Die Skripte für neue Server fehlen: Hier würden sie das Netzwerk überschreiben.',
+      zipChange: (name) =>
+        `Die Dokumentation des Clusters, wie er läuft, das Notfallblatt und die Projektdatei, und in einem eigenen Ordner der Plan der Änderung „${name}“. Setup-Skripte nur für Server, die diese Änderung hinzufügt oder neu installiert.`,
+      zipCount: (n) => `${n} ${n === 1 ? 'Datei' : 'Dateien'}`,
+      zip: 'Alle Dateien herunterladen (ZIP)',
+      language: 'Sprache der Dateien',
+      languageShared: 'Für jedes Dokument dieses Projekts.',
+      languageScripts:
+        'Für jedes Dokument dieses Projekts. Auch die Skripte geben ihre Meldungen in dieser Sprache aus.',
+    },
   },
 };

@@ -36,7 +36,7 @@ import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FoldAll } from '../ui/FoldAll.tsx';
 import { CheckPanel } from './CheckPanel.tsx';
-import { ExportPanel } from './ExportPanel.tsx';
+import { PassOnCard } from './PassOnCard.tsx';
 import { Drift } from '../wizard/DeploymentDrift.tsx';
 import { HandoverCard } from './HandoverCard.tsx';
 import { dueNow, localDay, routinesOf } from '../../lib/routines.ts';
@@ -64,10 +64,10 @@ const INSTALL = 'install.nodes';
 const MODE_FIELD = 'deploy.mode';
 
 /** Stages that set up new servers, so not for a cluster that was imported. */
-const RUNNING_TABS: OutputTab[] = ['overview', 'prepare', 'node', 'cluster', 'export'];
+const RUNNING_TABS: OutputTab[] = ['overview', 'prepare', 'node', 'cluster'];
 
-/** Stages where something is done to servers. */
-const WORK_TABS: OutputTab[] = ['prepare', 'node', 'cluster'];
+/** Stages where something is done to servers, and the page with the files for it. */
+const WORK_TABS: OutputTab[] = ['prepare', 'node', 'cluster', 'export'];
 
 interface OutputViewProps {
   tab: OutputTab;
@@ -471,11 +471,8 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
       {tab === 'order' && <OrderView />}
       {tab === 'export' && (
         <>
-          <HandoverCard
-            deployment={fromApp && link.state !== undefined ? link.state !== null : null}
-            onGo={go}
-          />
-          <ExportPanel />
+          <PassOnCard />
+          <HandoverCard onGo={go} />
         </>
       )}
 

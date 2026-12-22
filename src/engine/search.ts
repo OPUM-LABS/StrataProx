@@ -166,7 +166,8 @@ const TAB_WORDS: Partial<Record<OutputTab, string>> = {
   cluster:
     'cluster script skript strataprox-cluster.sh strataprox-storage.sh strataprox-pbs.sh download',
   verify: 'check prüfen collector script skript strataprox-collect.sh',
-  export: 'zip download files dateien share link teilen',
+  export:
+    'export zip json word pdf download files dateien share link teilen handover übergabe record protokoll customer kunde',
 };
 
 type Titles = (locale: Locale) => string;

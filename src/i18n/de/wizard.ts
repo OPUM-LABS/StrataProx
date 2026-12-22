@@ -140,7 +140,7 @@ export const wizard: Translation<typeof en> = {
       notJson:
         'Das ist kein JSON. Die Datei des Collectors laden oder alles einfügen, was er mit --stdout ausgegeben hat.',
       project:
-        'Das ist ein gespeichertes Projekt und keine Datei, die von Servern gelesen wurde. Öffne es mit „Importieren…“ im Menü „Projekte“ oben in der Leiste.',
+        'Das ist ein gespeichertes Projekt und keine Datei, die von Servern gelesen wurde. Öffne es unter Projekte → Neues Projekt → Eine Projektdatei.',
       notCollector: 'Dieses JSON stammt nicht vom StrataProx-Collector.',
       version:
         'Diese Datei stammt von einer anderen Version des Collectors. Das Skript oben erneut herunterladen und ausführen.',

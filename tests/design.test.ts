@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { openItems } from '../src/components/wizard/openItems.ts';
+import { openItems } from '../src/engine/openItems.ts';
 import { isUntouched, sectionInfos, summaryOf } from '../src/components/wizard/sectionInfos.ts';
 import { plannedIn } from '../service/deploy.ts';
 import { billOfMaterials } from '../src/engine/billOfMaterials.ts';

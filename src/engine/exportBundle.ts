@@ -3,13 +3,16 @@ import { documentProject } from './report/documentProject.ts';
 import { buildReport } from './report/build.ts';
 import { reportMarkdown } from './report/markdown.ts';
 import { exportTopologySvg } from './topologySvg.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import { APP_NAME } from '../lib/appInfo.ts';
 import { billOfMaterials, bomCsv } from './billOfMaterials.ts';
+import { blockerText, buildChangePlan, changeOrder } from './changePlan.ts';
 import type { ZipEntry } from '../lib/zip.ts';
 import { serializeProject, projectFileName } from '../model/projectFile.ts';
-import type { ProjectData, ReportLevel } from '../model/schema.ts';
+import type { Change, ProjectData, ReportLevel } from '../model/schema.ts';
 import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from './collectorScript.ts';
 import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
-import { exportMarkdown, fileSlug } from './markdownExport.ts';
+import { exportMarkdown, fileSlug, stepLines } from './markdownExport.ts';
 import { planNetwork } from './networkGenerator.ts';
 
 /**
@@ -26,14 +29,24 @@ import { planNetwork } from './networkGenerator.ts';
  *   1-prepare/                answer files and other files of the Prepare stage
  *   2-servers/<host>/         the setup script and files of each server
  *   3-cluster/                the cluster & storage script and cluster-wide files
+ *
+ * Of a cluster that is in use, the files describe how it runs, and none sets it up again:
+ *
+ *   README.md                 what the files are, and that a change is open
+ *   documentation.md          the complete documentation, without setup
+ *   network/                  addresses and switch ports
+ *   change/                   the open change: its plan, its files, what to order, and the
+ *                             setup script of a server that is new or installed again
  */
 export function exportFiles(
   project: ProjectData,
   { locale = 'en', now = new Date() }: { locale?: Locale; now?: Date } = {},
 ): ZipEntry[] {
-  const { config } = project;
+  const documented = documentProject(project);
+  // What is described: the design, or the cluster as it runs while a change is open.
+  const { config } = documented;
   const plan = planNetwork(config, undefined, locale);
-  const dp = buildDeploymentPlan(config, plan, locale, project.servers);
+  const dp = buildDeploymentPlan(config, plan, locale, documented.servers);
   const root = fileSlug(config.meta.name);
   const out: ZipEntry[] = [];
   const add = (path: string, data: string, executable = false) => {
@@ -46,21 +59,35 @@ export function exportFiles(
       for (const f of s.files) add(`${dir}/${f.download}`, f.code, f.download.endsWith('.sh'));
   };
 
-  add('README.md', exportMarkdown(project, { now, locale, includeFiles: true }));
-  add(projectFileName(config.meta.name), serializeProject(project, now));
-  add(COLLECTOR_FILENAME, COLLECTOR_SCRIPT, true);
-  add('bill-of-materials.csv', bomCsv(billOfMaterials(config, plan, locale), locale));
-  // Needed when something is broken, also without the app.
-  const documented = documentProject(project);
-  const documentOf = (level: ReportLevel) =>
+  const documentOf = (level: ReportLevel, chapters = config.report.chapters) =>
     buildReport(
-      { ...documented, config: { ...documented.config, report: { ...config.report, level } } },
+      { ...documented, config: { ...config, report: { ...config.report, level, chapters } } },
       { locale, now },
     ).report;
+  const inUse = isInUse(project);
+
+  if (inUse) add('README.md', readme(project, locale, now));
+  else add('README.md', exportMarkdown(documented, { now, locale, includeFiles: true }));
+  add(projectFileName(config.meta.name), serializeProject(project, now));
+  add(COLLECTOR_FILENAME, COLLECTOR_SCRIPT, true);
+  // Needed when something is broken, also without the app.
   add('emergency.md', reportMarkdown(documentOf('emergency')));
   add('overview.svg', documentOf('overview').diagram);
-  add('topology.svg', exportTopologySvg(config, plan, locale, project.servers));
+  add('topology.svg', exportTopologySvg(config, plan, locale, documented.servers));
 
+  if (inUse) {
+    const { chapters } = config.report;
+    const full = { ...chapters.full, setup: false, files: false };
+    add('documentation.md', reportMarkdown(documentOf('full', { ...chapters, full })));
+    // Lists of the network; what the servers are installed with stays out.
+    for (const s of dp.prepare)
+      for (const x of s.files.filter((y) => y.download.endsWith('.csv')))
+        add(`network/${x.download}`, x.code);
+    if (project.change) changeFiles(project, project.change, locale, add);
+    return out;
+  }
+
+  add('bill-of-materials.csv', bomCsv(billOfMaterials(config, plan, locale), locale));
   stepFiles('1-prepare', dp.prepare);
 
   dp.nodes.forEach((n, i) => {
@@ -74,6 +101,80 @@ export function exportFiles(
   stepFiles('3-cluster', dp.cluster);
   stepFiles('5-operate', dp.operate);
   return out;
+}
+
+/** Read from servers in use, or changed while it runs: nothing may set it up again. */
+export const isInUse = ({ config, change }: Pick<ProjectData, 'config' | 'change'>): boolean =>
+  config.meta.running === true || change !== undefined;
+
+/** What the files of a cluster in use are. */
+function readme({ config, change }: ProjectData, locale: Locale, now: Date): string {
+  const t = MESSAGES[locale].engine.markdown.inUse;
+  return [
+    `# ${config.meta.name}`,
+    t.generated(APP_NAME, now.toISOString().slice(0, 10)),
+    `> ${t.noSetup}`,
+    ...(change ? [`> **${t.change(change.name)}** ${t.changeText}`] : []),
+    [
+      '- `documentation.md`: ' + t.files.documentation,
+      '- `emergency.md`: ' + t.files.emergency,
+      '- `overview.svg`, `topology.svg`: ' + t.files.pictures,
+      '- `network/`: ' + t.files.network,
+      ...(change ? ['- `change/`: ' + t.files.change] : []),
+      `- \`${COLLECTOR_FILENAME}\`: ${t.files.collector}`,
+      `- \`${projectFileName(config.meta.name)}\`: ${t.files.project}`,
+    ].join('\n'),
+    '',
+  ].join('\n\n');
+}
+
+/** The open change: its plan with the ticks, and the files its steps need. */
+function changeFiles(
+  { config, checklistState, servers }: ProjectData,
+  change: Change,
+  locale: Locale,
+  add: (path: string, data: string, executable?: boolean) => void,
+): void {
+  const M = MESSAGES[locale];
+  const c = M.projects.change;
+  const t = M.engine.markdown.inUse;
+  const plan = buildChangePlan(config, change, locale, servers);
+  const out = [`# ${config.meta.name}: ${change.name}`, '', `> ${t.changePlan}`, ''];
+  for (const b of plan.blockers) {
+    const { text, ways } = blockerText(b, locale);
+    const { title, wayOut } = M.engine.change.blocked;
+    out.push(`## ${title}`, '', text, '', `${wayOut}:`, '', ...ways.map((w) => `- ${w}`), '');
+  }
+  if (plan.unplanned.length > 0)
+    out.push(
+      `## ${c.unplanned}`,
+      '',
+      ...plan.unplanned.map((a) => `- ${M.engine.change.unplanned[a]}`),
+      '',
+    );
+  for (const stage of ['before', 'change', 'after'] as const) {
+    if (plan[stage].length === 0) continue;
+    out.push(`## ${c.stages[stage].title}`, '', c.stages[stage].intro, '');
+    out.push(...stepLines(plan[stage], checklistState, locale));
+    for (const s of plan[stage])
+      for (const f of s.files) add(`change/${f.download}`, f.code, f.download.endsWith('.sh'));
+  }
+  add('change/change-plan.md', `${out.join('\n').trimEnd()}\n`);
+  const order = changeOrder(change.before, config, locale);
+  if (order.length > 0) add('change/order.csv', bomCsv(order, locale));
+
+  // Only for servers that are not in use yet, or are installed again after a failure. By
+  // number, as the plan counts them: one that only gets another name stays in use.
+  if (plan.blockers.length > 0) return;
+  const fresh = new Set(plan.items.flatMap((i) => (i.kind === 'add-server' ? [i.index] : [])));
+  if (change.repair?.kind === 'server') fresh.add(change.repair.node);
+  const network = planNetwork(config, undefined, locale);
+  const target = buildDeploymentPlan(config, network, locale, servers);
+  target.nodes.forEach((n, i) => {
+    const script = target.scripts[i];
+    if (script && fresh.has(n.index))
+      add(`change/${n.hostname}/${script.filename}`, script.code, true);
+  });
 }
 
 export function zipFileName(name: string): string {

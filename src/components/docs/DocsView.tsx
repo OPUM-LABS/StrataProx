@@ -2,7 +2,6 @@ import { toHash } from '../../lib/hashNav.ts';
 import { ClipboardCopy, FileText, FileType, Printer } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { chapterOn, chapterTitle, levelTitle } from '../../engine/report/build.ts';
-import { reportDocx } from '../../engine/report/docx.ts';
 import { reportHtml } from '../../engine/report/html.ts';
 import { reportMarkdown } from '../../engine/report/markdown.ts';
 import { fileSlug } from '../../engine/markdownExport.ts';
@@ -30,9 +29,9 @@ import { PanelRow } from '../ui/SubPanel.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { OpenQuestions } from './OpenQuestions.tsx';
 import { PreviewPane } from './PreviewPane.tsx';
+import { documentName, saveWord } from './saveWord.ts';
 import { useDocumentConfig, useReport } from './useReport.ts';
 
-const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const parseCustomer = zodParser(ReportSchema.shape.customer);
 const parseCompany = zodParser(ReportSchema.shape.company);
 
@@ -71,22 +70,15 @@ export function DocsView() {
         if (chapter) scrollToElement(chapter);
       }, 50);
   };
-  const fileName = (ext: string) => `${fileSlug(name)}-${report.level}.${ext}`;
   const finish = (action: Action) => (ok: boolean) => setDone({ action, ok, report });
   // A document changed since is no longer the one copied.
   const copied = (action: Action) =>
     done?.action === action && done.ok && done.report === report ? d.copied : null;
 
-  const word = async () => {
-    const { blob, width, height } = await svgToPng(report.diagram);
-    const png = new Uint8Array(await blob.arrayBuffer());
-    downloadBytes(fileName('docx'), reportDocx(report, { picture: { png, width, height } }), DOCX);
-  };
-
   const [saving, setSaving] = useState(false);
-  const saveWord = () => {
+  const word = () => {
     setSaving(true);
-    void word()
+    void saveWord(documentName(name, report, 'docx'), report)
       .then(
         () => setDone(null),
         () => finish('word')(false),
@@ -249,7 +241,7 @@ export function DocsView() {
           <FormSection id="docs-export" title={d.exportTitle}>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
               <ExportCard icon={FileType} title={d.word} text={d.wordText}>
-                <Button variant="primary" busy={saving} disabled={saving} onClick={saveWord}>
+                <Button variant="primary" busy={saving} disabled={saving} onClick={word}>
                   {d.downloadWord}
                 </Button>
               </ExportCard>
@@ -271,7 +263,11 @@ export function DocsView() {
               <ExportCard icon={FileText} title={d.markdown} text={d.markdownText}>
                 <Button
                   onClick={() =>
-                    downloadText(fileName('md'), reportMarkdown(report), 'text/markdown')
+                    downloadText(
+                      documentName(name, report, 'md'),
+                      reportMarkdown(report),
+                      'text/markdown',
+                    )
                   }
                 >
                   {d.downloadMarkdown}
@@ -283,7 +279,7 @@ export function DocsView() {
             </p>
           </FormSection>
         </div>
-        <PreviewPane report={report} onWord={saveWord} busy={saving} />
+        <PreviewPane report={report} onWord={word} busy={saving} />
       </div>
     </div>
   );

@@ -1,0 +1,23 @@
+import { fileSlug } from '../../engine/markdownExport.ts';
+import { reportDocx, type DocxPicture } from '../../engine/report/docx.ts';
+import type { Report } from '../../engine/report/model.ts';
+import { downloadBytes } from '../../lib/download.ts';
+import { svgToPng } from '../../lib/svgPng.ts';
+
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+/** File name of a document of the project `name`. */
+export const documentName = (name: string, report: Report, ext: string): string =>
+  `${fileSlug(name)}-${report.level}.${ext}`;
+
+/** A picture for Word. */
+export async function wordPicture(svg: string): Promise<DocxPicture> {
+  const { blob, width, height } = await svgToPng(svg);
+  return { png: new Uint8Array(await blob.arrayBuffer()), width, height };
+}
+
+/** Downloads the document as Word, with its picture. */
+export async function saveWord(name: string, report: Report): Promise<void> {
+  const picture = await wordPicture(report.diagram);
+  downloadBytes(name, reportDocx(report, { picture }), DOCX);
+}

@@ -12,6 +12,7 @@ import { haReadiness } from './haReadiness.ts';
 import { describeLink, planNetwork, roleLabel, vlanLabel } from './networkGenerator.ts';
 import { addressRange } from './networkRenderer.ts';
 import { groupTitle, portGroups } from './perServer.ts';
+import { openItemText, openItems } from './openItems.ts';
 import { qdeviceGuide } from './qdeviceGuide.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
 import { confirmedFacts } from './summaryFacts.ts';
@@ -67,6 +68,35 @@ export function code(text: string, lang = ''): string {
 export const langOf = (file: string) =>
   file.endsWith('.sh') ? 'sh' : file.endsWith('.toml') ? 'toml' : '';
 
+/** Steps with their ticks, commands and files. */
+export function stepLines(
+  list: readonly PlanStep[],
+  ticks: Record<string, boolean>,
+  locale: Locale,
+  files = true,
+): string[] {
+  const M = MESSAGES[locale];
+  const t = M.engine.markdown;
+  const v = M.output.view;
+  if (list.length === 0) return [v.nothingToDo, ''];
+  return list.flatMap((s, i) => {
+    const tick = isDone(ticks, s.key) ? 'x' : ' ';
+    const extra: string[] = [];
+    if (s.note) extra.push(s.note);
+    if (s.commands) extra.push(code(s.commands, s.listing ? 'text' : 'sh'));
+    if (files)
+      for (const f of s.files) extra.push(`\`${f.name}\``, code(f.code, langOf(f.download)));
+    else if (s.files.length) extra.push(t.files(s.files.map((f) => `\`${f.name}\``).join(', ')));
+    if (s.embed === 'network-matrix') extra.push(t.seeNetwork);
+    if (s.embed === 'qdevice-guide') extra.push(t.seeGuide);
+    return [
+      `- [${tick}] **${i + 1}. ${s.title}**${s.every ? ` _(${v.every[s.every]})_` : ''}${s.kind === 'hand' ? '' : ` ${t.kind[s.kind]}`} — ${s.detail}`,
+      ...extra.flatMap((e) => ['', e.replace(/^/gm, '  ')]),
+      '',
+    ];
+  });
+}
+
 export function exportMarkdown(project: ExportProject, options: MarkdownOptions = {}): string {
   const { config, riskAcceptances, checklistState, servers } = project;
   const locale = options.locale ?? 'en';
@@ -86,31 +116,23 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
   const h = (level: number, text: string) => out.push(`${'#'.repeat(level)} ${text}`, '');
   const p = (...lines: string[]) => out.push(...lines, '');
 
-  const steps = (list: PlanStep[]) => {
-    if (list.length === 0) return p(v.nothingToDo);
-    list.forEach((s, i) => {
-      const tick = isDone(checklistState, s.key) ? 'x' : ' ';
-      out.push(
-        `- [${tick}] **${i + 1}. ${s.title}**${s.every ? ` _(${v.every[s.every]})_` : ''}${s.kind === 'hand' ? '' : ` ${t.kind[s.kind]}`} — ${s.detail}`,
-      );
-      const extra: string[] = [];
-      if (s.note) extra.push(s.note);
-      if (s.commands) extra.push(code(s.commands, s.listing ? 'text' : 'sh'));
-      if (files)
-        for (const f of s.files) extra.push(`\`${f.name}\``, code(f.code, langOf(f.download)));
-      else if (s.files.length) extra.push(t.files(s.files.map((f) => `\`${f.name}\``).join(', ')));
-      if (s.embed === 'network-matrix') extra.push(t.seeNetwork);
-      if (s.embed === 'qdevice-guide') extra.push(t.seeGuide);
-      for (const e of extra) out.push('', e.replace(/^/gm, '  '));
-      out.push('');
-    });
-  };
+  const steps = (list: PlanStep[]) => out.push(...stepLines(list, checklistState, locale, files));
 
   // ---------------------------------------------------------------- title
   h(1, config.meta.name);
   p(t.generated(config.meta.pveVersion, APP_NAME, now.toISOString().slice(0, 10)));
   p(t.status(evaluation.score, ha.label, ha.detail, progress.done, progress.total));
   if (!files) p(`> ${t.filesLeftOut}`);
+  // Whoever gets only the files has not seen the page: they must say it themselves.
+  const unfinished = config.meta.running
+    ? []
+    : openItems(config, evaluation.findings, Object.keys(servers).length);
+  if (unfinished.length > 0 && progress.done === 0)
+    p(
+      `> **${v.unfinished.title(unfinished.length)}.** ${v.unfinished.text}`,
+      '>',
+      ...unfinished.map((i) => `> - ${M.common.steps[i.step].title}: ${openItemText(i, M).title}`),
+    );
 
   // ---------------------------------------------------------------- overview
   h(2, `1. ${v.stages.overview.title}`);

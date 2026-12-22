@@ -197,6 +197,8 @@ export interface ProjectState extends ProjectData {
     day: string | null,
     entry?: Partial<Pick<TaskLog, 'title' | 'who' | 'result' | 'note'>>,
   ) => void;
+  /** The day the handover record was signed; null = it is not. */
+  setRecordSigned: (day: string | null) => void;
   /** After a read of the servers: completes the tasks that are due and that it proves. */
   completeByRead: () => void;
   /** Takes an entry out of the log; the task counts from the one before it. */
@@ -262,6 +264,7 @@ export function pickProjectData(state: ProjectData): ProjectData {
     checklistState: state.checklistState,
     ...(state.testResults ? { testResults: state.testResults } : {}),
     ...(state.routinesDone ? { routinesDone: state.routinesDone } : {}),
+    ...(state.recordSigned ? { recordSigned: state.recordSigned } : {}),
     ...(state.taskLog ? { taskLog: state.taskLog } : {}),
     servers: state.servers,
     guests: state.guests,
@@ -715,6 +718,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               checklistState: {},
               testResults: undefined,
               routinesDone: undefined,
+              recordSigned: undefined,
               taskLog: undefined,
             }),
           recordTest: (stepId, result, note, at = now().toISOString()) =>
@@ -940,6 +944,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               follows: undefined,
               testResults: undefined,
               routinesDone: undefined,
+              recordSigned: undefined,
               taskLog: undefined,
               ...project,
               restoreError: null,
@@ -955,11 +960,13 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               follows: undefined,
               testResults: undefined,
               routinesDone: undefined,
+              recordSigned: undefined,
               taskLog: undefined,
               ...newProject(now()),
               restoreError: null,
             });
           },
+          setRecordSigned: (day) => set({ recordSigned: day ?? undefined }),
           setFollows: (server) => set({ follows: server ?? undefined }),
           dismissRestoreError: () => set({ restoreError: null }),
         };

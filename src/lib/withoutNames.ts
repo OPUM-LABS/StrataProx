@@ -1,0 +1,84 @@
+import { allNodes } from '../engine/networkRenderer.ts';
+import { mainStorageId } from '../model/extraStorage.ts';
+import { createDefaultConfig } from '../model/defaults.ts';
+import { DEFAULT_NAMING, type ProjectConfig, type ProjectData } from '../model/schema.ts';
+
+const PLAIN = createDefaultConfig(new Date(0));
+const EXAMPLE = 'example.com';
+/** What an open change is called then. */
+export const NAMELESS_CHANGE = 'Change';
+
+/**
+ * A design without the names in it: who it is for and by, people, what servers, devices, rooms
+ * and storages are called, and what the user wrote. The design itself stays the same, IP
+ * addresses included, as it means nothing without them. What refers to a name follows it.
+ */
+export function configWithoutNames(config: ProjectConfig): ProjectConfig {
+  const c = structuredClone(config);
+  const { meta, cluster, network, storage, backup, security, notifications } = c;
+  meta.name = PLAIN.meta.name;
+  // Whose key it is can be looked up, and these keep the names of what they are about.
+  delete meta.guestKey;
+  delete meta.hidden;
+  cluster.clusterName = PLAIN.cluster.clusterName;
+
+  network.naming = { ...structuredClone(DEFAULT_NAMING), start: network.naming.start };
+  network.addressing.nodeNamePrefix = PLAIN.network.addressing.nodeNamePrefix;
+  network.addressing.domain = PLAIN.network.addressing.domain;
+  network.sdn.zoneId = PLAIN.network.sdn.zoneId;
+  network.sdn.vnets = network.sdn.vnets.map((v, i) => ({ ...v, id: `vnet${i + 1}`, alias: '' }));
+
+  const ids = new Map<string, string>();
+  const main = mainStorageId(config);
+  delete storage.mainName;
+  ids.set(main, mainStorageId(c));
+  storage.extra = storage.extra.map((s, i) => {
+    ids.set(s.id, `storage-${i + 1}`);
+    return { ...s, id: `storage-${i + 1}` };
+  });
+  const hosts = allNodes(c);
+  const renamed = new Map(allNodes(config).map((n, i) => [n.hostname, hosts[i]!.hostname]));
+  if (backup.jobs)
+    backup.jobs = backup.jobs.map((j) => ({
+      ...j,
+      storage: j.storage && (ids.get(j.storage) ?? 'backup'),
+      pool: j.pool && 'pool',
+      node: j.node && (renamed.get(j.node) ?? ''),
+    }));
+
+  security.admins = security.admins.map((_, i) => `admin${i + 1}`);
+  if (security.realm !== 'pve') security.realm = 'corp';
+  // Still set, so that the design does not ask for them again.
+  const mail = (address: string) => address && `admin@${EXAMPLE}`;
+  notifications.mailto = mail(notifications.mailto);
+  notifications.smtpServer &&= `mail.${EXAMPLE}`;
+  notifications.gotifyUrl &&= `https://gotify.${EXAMPLE}`;
+  c.install.mailto = mail(c.install.mailto);
+
+  c.rooms.names = ['', '', '', ''];
+  c.report = { ...c.report, customer: '', company: '', intro: '' };
+  if (c.order) delete c.order.own;
+  if (c.racks) {
+    for (const list of Object.values(c.racks.rooms ?? {})) for (const r of list ?? []) r.name = '';
+    if (c.racks.own) c.racks.own = c.racks.own.map((x, i) => ({ ...x, name: `Device ${i + 1}` }));
+  }
+  return c;
+}
+
+/** The whole project without names; accepted risks have reasons in words, so they go too. */
+export function projectWithoutNames(project: ProjectData): ProjectData {
+  const { change, asRuns } = project;
+  return {
+    ...project,
+    config: configWithoutNames(project.config),
+    riskAcceptances: {},
+    // The ticks of a change are kept by server name.
+    checklistState: Object.fromEntries(
+      Object.entries(project.checklistState).filter(([key]) => !key.startsWith('change.')),
+    ),
+    ...(change
+      ? { change: { ...change, name: NAMELESS_CHANGE, before: configWithoutNames(change.before) } }
+      : {}),
+    ...(asRuns ? { asRuns: configWithoutNames(asRuns) } : {}),
+  };
+}

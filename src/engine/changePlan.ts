@@ -390,6 +390,25 @@ export function diffProjects(before: ProjectConfig, after: ProjectConfig): Chang
   return { items, unplanned };
 }
 
+/** Why a change cannot work, and the ways out. */
+export function blockerText(
+  blocker: ChangeBlocker,
+  locale: Locale,
+): { text: string; ways: string[] } {
+  const b = MESSAGES[locale].engine.change.blocked;
+  if (blocker.kind === 'ceph-monitors')
+    return {
+      text: b.cephMonitors(blocker.host),
+      ways: [b.repairHost(blocker.host), b.restoreMonitor, b.newCluster],
+    };
+  const { hosts, stays, size } = blocker;
+  return {
+    text: b.cephCopies(hosts.join(', '), stays, size),
+    // One copy is no way out: a single failure would lose the data.
+    ways: [b.addServer, ...(stays >= 2 ? [b.fewerCopies(stays, size)] : [])],
+  };
+}
+
 export interface ChangePlan extends ChangeDiff {
   /** Why it cannot work: then there are no steps. */
   blockers: ChangeBlocker[];

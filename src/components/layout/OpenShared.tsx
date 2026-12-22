@@ -1,8 +1,9 @@
 import { FolderPlus, Link2Off } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
-import { decodeShare, type ShareResult } from '../../lib/shareLink.ts';
+import { decodeShare, shareContents, type ShareResult } from '../../lib/shareLink.ts';
 import { projectLibrary, type LibraryResult } from '../../store/projectLibrary.ts';
+import { ShareContents } from '../output/ShareContents.tsx';
 import { Button } from '../ui/Button.tsx';
 
 /**
@@ -85,9 +86,10 @@ export function OpenShared({
       </h1>
       <p className="text-sm font-medium">{o.found(project.config.meta.name)}</p>
       <p className="text-sm text-slate-600 dark:text-slate-400">{o.explain}</p>
-      {Object.keys(project.servers).length > 0 && (
-        <p className="text-sm text-amber-800 dark:text-amber-300">{o.withServers}</p>
-      )}
+      <div role="group" aria-label={t.projects.share.holds} className="flex flex-col gap-1">
+        <p className="text-sm font-medium">{t.projects.share.holds}</p>
+        <ShareContents contents={shareContents(project)} />
+      </div>
       <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"

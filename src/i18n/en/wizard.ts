@@ -143,7 +143,7 @@ export const wizard = {
       notJson:
         'This is not JSON. Load the file the collector wrote, or paste everything it printed with --stdout.',
       project:
-        'This is a saved project, not a file read from servers. Open it with “Import…” in the “Projects” menu in the top bar.',
+        'This is a saved project, not a file read from servers. Open it with Projects → New project → A project file.',
       notCollector: 'This JSON does not come from the StrataProx collector.',
       version:
         'This file comes from another version of the collector. Download the script above again and run it.',

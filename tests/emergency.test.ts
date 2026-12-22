@@ -170,8 +170,8 @@ describe('the inventory', () => {
 describe('the plan’s own Markdown', () => {
   it('names what nobody confirmed of a running cluster too', () => {
     const files = exportFiles(imported());
-    const readme = files.find((f) => f.path.endsWith('/README.md'))!.data;
-    expect(readme).toMatch(/PBS placement \| Not confirmed/);
+    const document = files.find((f) => f.path.endsWith('/documentation.md'))!.data;
+    expect(document).toMatch(/placement[^|]* \| Not confirmed/i);
     const plan = exportFiles(SAMPLES[0]!.build()).find((f) => f.path.endsWith('/README.md'))!;
     expect(plan.data).not.toContain('Not confirmed');
   });

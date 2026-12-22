@@ -1559,6 +1559,8 @@ export const ProjectDataSchema = z.preprocess(
     testResults: z.record(z.string(), TestResultSchema).optional(),
     /** The day each routine of the Operation page was last done, by step. */
     routinesDone: z.record(z.string(), z.iso.date()).optional(),
+    /** The day the handover record was signed. */
+    recordSigned: z.iso.date().optional(),
     /** What was done on the Operation page, in the order it was recorded. */
     taskLog: z.array(TaskLogSchema).max(MAX_TASK_LOG).optional(),
     /** Collector facts per server, keyed by node number (v1.4; defaults on load). */

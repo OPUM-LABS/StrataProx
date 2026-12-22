@@ -5,7 +5,8 @@ import { endLookAhead, useLookAhead } from '../../lib/lookAhead.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
-import { goToOpenItem, openItemText } from '../wizard/openItemText.ts';
+import { openItemText } from '../../engine/openItems.ts';
+import { goToOpenItem } from '../wizard/goToOpenItem.ts';
 import { useOpenItems } from '../wizard/useOpenItems.ts';
 
 /** How many are named; the design has them all. */

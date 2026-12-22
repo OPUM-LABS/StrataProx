@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useProject } from '../../store/projectStore.ts';
-import { openItems, type OpenItem } from './openItems.ts';
+import { openItems, type OpenItem } from '../../engine/openItems.ts';
 
 /** What is still open in the design of the current project. */
 export function useOpenItems(): OpenItem[] {

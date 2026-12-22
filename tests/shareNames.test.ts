@@ -1,0 +1,237 @@
+/// <reference types="node" />
+import { describe, expect, it } from 'vitest';
+import { evaluate } from '../src/engine/rulesEngine.ts';
+import {
+  decodeShare,
+  encodeShare,
+  shareContents,
+  sharedProject,
+  type ShareOptions,
+} from '../src/lib/shareLink.ts';
+import { configWithoutNames } from '../src/lib/withoutNames.ts';
+import { mainStorageId } from '../src/model/extraStorage.ts';
+import { SAMPLES } from '../src/model/samples.ts';
+import {
+  ProjectConfigSchema,
+  ProjectDataSchema,
+  type ProjectConfig,
+  type ProjectData,
+} from '../src/model/schema.ts';
+
+const NOW = new Date('2026-12-22T12:00:00Z');
+
+/** Every text a design can hold, by path; `{}` = any key, `[]` = any entry. */
+function texts(schema: unknown): Set<string> {
+  const out = new Set<string>();
+  const walk = (s: unknown, path: string) => {
+    const d = (s as { _zod?: { def?: Record<string, unknown> } })?._zod?.def;
+    if (!d) return;
+    if (d.type === 'object')
+      for (const [k, v] of Object.entries(d.shape as object)) walk(v, path ? `${path}.${k}` : k);
+    else if (d.type === 'record') walk(d.valueType, `${path}{}`);
+    else if (d.type === 'array') walk(d.element, `${path}[]`);
+    else if (d.type === 'tuple') (d.items as unknown[]).forEach((x) => walk(x, `${path}[]`));
+    else if (d.type === 'union') (d.options as unknown[]).forEach((x) => walk(x, path));
+    else if (d.type === 'pipe') [d.in, d.out].forEach((x) => walk(x, path));
+    else if (d.innerType) walk(d.innerType, path);
+    else if (d.type === 'string') out.add(path);
+  };
+  walk(schema, '');
+  return out;
+}
+
+/** Not a name: addresses, times, products and what StrataProx itself writes. */
+const STAYS = [
+  ...['meta.unread[]', 'meta.answers{}', 'meta.confirmed[]', 'meta.createdAt', 'meta.updatedAt'],
+  ...['cluster.qdeviceAddress', 'network.nicGroups[].names[]', 'network.nodeNicNames{}[][]'],
+  ...['network.portLayout[].ports[]', 'network.nodePorts{}.nicGroups[].names[]'],
+  ...['network.nodePorts{}.portLayout[].ports[]', 'network.sdn.vnets[].subnet'],
+  ...['network.sdn.vnets[].gateway', 'network.sdn.corePeers[]', 'network.oob.subnet'],
+  ...['network.addressing.gateway', 'network.addressing.dnsServer'],
+  ...['network.addressing.own{}{}', 'network.addressing.vlans{}.subnet'],
+  ...['storage.sharedAddresses[]', 'storage.extra[].addresses[]', 'backup.pbsAddress'],
+  ...['backup.schedule', 'backup.jobs[].schedule', 'install.country', 'install.timezone'],
+  ...['security.adminSources[]', 'security.syslogServer', 'monitoring.server'],
+  ...['order.models{}', 'racks.own[].id'],
+];
+
+/** Names, and texts of the user: gone or replaced. */
+const GOES = [
+  ...['meta.name', 'meta.guestKey', 'meta.hidden{}', 'cluster.clusterName'],
+  ...['network.sdn.zoneId', 'network.sdn.vnets[].id', 'network.sdn.vnets[].alias'],
+  ...['network.naming.pattern', 'network.naming.own{}', 'network.naming.devicePattern'],
+  ...['network.naming.devices{}', 'network.addressing.nodeNamePrefix'],
+  ...['network.addressing.domain', 'storage.mainName.id', 'storage.extra[].id'],
+  ...['backup.jobs[].storage', 'backup.jobs[].pool', 'backup.jobs[].node', 'install.mailto'],
+  ...['operations.adjusted{}.who', 'operations.adjusted{}.note', 'operations.own[].id'],
+  ...['operations.own[].title', 'operations.own[].text', 'operations.own[].commands'],
+  ...['operations.own[].start', 'operations.own[].who', 'security.admins[]', 'security.realm'],
+  ...['notifications.mailto', 'notifications.smtpServer', 'notifications.gotifyUrl'],
+  ...['rooms.names[]', 'report.customer', 'report.company', 'report.intro', 'order.own[].id'],
+  ...['order.own[].item', 'order.own[].reason', 'order.delivery.contact'],
+  ...['order.delivery.address', 'order.delivery.date', 'order.delivery.note'],
+  ...['racks.rooms.a[].name', 'racks.rooms.b[].name', 'racks.own[].name'],
+];
+
+const KEY = `ssh-ed25519 AAAA${'zebra'.repeat(12)}`;
+
+/** A design with “zebra” in every name. */
+function named(): ProjectConfig {
+  const c = structuredClone(SAMPLES.find((s) => s.id === 'ceph-3-node')!.build(NOW).config);
+  const { network, storage } = c;
+  Object.assign(c.meta, { name: 'Zebra AG', guestKey: KEY, hidden: { x: 'zebra-pve1' } });
+  c.cluster.clusterName = 'zebra-cluster';
+  network.sdn.zoneId = 'zebra';
+  network.sdn.vnets = network.sdn.vnets.map((v) => ({ ...v, id: 'zebra1', alias: 'Zebra VMs' }));
+  network.naming = {
+    ...network.naming,
+    ...{ pattern: 'zebra-pve-##', devicePattern: 'zebra-{type}-#', own: { 2: 'zebra-two' } },
+    devices: { 'switch-a': 'Zebra core' },
+  };
+  network.naming.types.sw = 'zebrasw';
+  network.addressing.nodeNamePrefix = 'zebra';
+  network.addressing.domain = 'zebra.ch';
+  storage.mainName = { primary: storage.primary, id: 'zebra-vms' };
+  storage.extra = [
+    {
+      ...{ id: 'zebra-nas', kind: 'shared-file', fileProtocol: 'nfs', blockProtocol: 'iscsi' },
+      ...{ sanPortSpeed: '32G', multipathPaths: 2, content: ['backup'], room: 'a' },
+      addresses: ['192.0.2.50'],
+    } as ProjectConfig['storage']['extra'][number],
+  ];
+  const job = { schedule: '21:00', all: true, guests: [], retention: null };
+  c.backup.jobs = [
+    { ...job, storage: 'zebra-nas', pool: 'zebra', node: 'zebra-two' },
+    { ...job, storage: 'zebra-other', pool: '', node: '' },
+  ];
+  c.install.mailto = 'root@zebra.ch';
+  c.operations = {
+    ...c.operations,
+    adjusted: { 'operate.updates': { who: 'Zebra', note: 'Zebra' } },
+    own: [
+      { id: 'own.1', title: 'Zebra', text: 'Zebra', commands: 'zebra', every: 'month', who: 'Zebra' } as never, // prettier-ignore
+    ],
+  };
+  Object.assign(c.security, { admins: ['zebra.one', 'zebra.two'], realm: 'zebra' });
+  Object.assign(c.notifications, {
+    ...{ channel: 'smtp', mailto: 'it@zebra.ch' },
+    ...{ smtpServer: 'mail.zebra.ch', gotifyUrl: 'https://gotify.zebra.ch' },
+  });
+  c.rooms.names = ['Zebra 1', 'Zebra 2', 'Zebra 3', 'Zebra 4'];
+  Object.assign(c.report, { customer: 'Zebra AG', company: 'Zebra IT', intro: 'For Zebra.' });
+  c.order = {
+    own: [{ id: 'own.1', count: 1, item: 'Zebra sign', reason: 'Zebra' }],
+    delivery: { contact: 'Zebra', address: 'Zebra street', note: 'Zebra' },
+  };
+  c.racks = {
+    use: 'existing',
+    rooms: { a: [{ units: 42, name: 'Zebra rack' }], b: [{ units: 42, name: 'Zebra rack' }] },
+    own: [{ id: 'rack.1', name: 'Zebra panel', room: 'a', units: 1, feeds: 0 }],
+  };
+  const parsed = ProjectConfigSchema.safeParse(c);
+  if (!parsed.success) throw new Error(JSON.stringify(parsed.error.issues));
+  return parsed.data;
+}
+
+function project(): ProjectData {
+  const config = named();
+  return ProjectDataSchema.parse({
+    ...{ config, servers: {}, guests: [], recordSigned: '2026-12-22' },
+    riskAcceptances: {
+      'backup.no-offsite': {
+        ...{ reason: 'Zebra decided', by: 'Zebra', acceptedAt: NOW.toISOString() },
+        fingerprint: 'zebra-pve1',
+      },
+    },
+    checklistState: { 'prep.firmware': true, 'change.add.zebra-four': true },
+    change: { name: 'Zebra grows', startedAt: NOW.toISOString(), before: named() },
+    asRuns: named(),
+  });
+}
+const link = async (p: ProjectData, options: ShareOptions = {}) => {
+  const r = await decodeShare(await encodeShare(p, { ...options, now: NOW }));
+  if (!r.ok) throw new Error(JSON.stringify(r.error));
+  return r.project;
+};
+
+describe('a link without names', () => {
+  it('has a decision for every text a design can hold', () => {
+    const all = [...texts(ProjectConfigSchema)].filter(
+      (p) => !p.startsWith('network.naming.types.'),
+    );
+    // A new one? Decide: does it name someone or something, or did the user write it?
+    expect([...all].sort()).toEqual([...STAYS, ...GOES].sort());
+  });
+
+  it('names nothing and nobody, not even in the copies a change keeps', async () => {
+    const p = project();
+    expect(JSON.stringify(p).match(/zebra/gi)!.length).toBeGreaterThan(80);
+    expect(JSON.stringify(await link(p, { names: false }))).not.toMatch(/zebra/i);
+  });
+
+  it('leaves out what was read from the servers, and the guests, whatever else is chosen', () => {
+    const p = { ...project(), servers: { 1: {} as never }, guests: [{} as never] };
+    const out = sharedProject(p, { names: false, servers: true, guests: true });
+    expect(out.servers).toEqual({});
+    expect(out.guests).toEqual([]);
+  });
+
+  it('keeps the design, and what refers to a name follows it', () => {
+    const before = named();
+    const c = configWithoutNames(before);
+    expect(c.network.addressing.vlans).toEqual(before.network.addressing.vlans);
+    expect(c.cluster).toEqual({ ...before.cluster, clusterName: c.cluster.clusterName });
+    expect(c.security.admins).toEqual(['admin1', 'admin2']);
+    expect(c.storage.extra[0]!.id).toBe('storage-1');
+    expect(c.backup.jobs!.map((j) => [j.storage, j.pool, j.node])).toEqual([
+      ['storage-1', 'pool', 'pve2'],
+      ['backup', '', ''],
+    ]);
+    expect(mainStorageId(c)).not.toBe('zebra-vms');
+  });
+
+  it('changes nothing in the health check, for every sample', () => {
+    for (const s of SAMPLES) {
+      const { config } = s.build(NOW);
+      const open = (c: ProjectConfig) => evaluate(c, {}).findings.map((f) => f.ruleId);
+      expect(open(configWithoutNames(config)), s.id).toEqual(open(config));
+    }
+  });
+});
+
+describe('a link with names', () => {
+  it('has no delivery address and no notes on tasks, also not in the copies of a change', async () => {
+    const p = await link(project());
+    for (const c of [p.config, p.change!.before, p.asRuns!]) {
+      expect(c.order).not.toHaveProperty('delivery');
+      expect(c.operations.own).toBeUndefined();
+      expect(JSON.stringify(c.operations)).not.toMatch(/zebra/i);
+      expect(c.report.customer).toBe('Zebra AG');
+    }
+    expect(JSON.stringify(p)).not.toContain('Zebra street');
+    expect(Object.values(p.riskAcceptances)[0]).not.toHaveProperty('by');
+  });
+
+  it('says what it holds, the same to who sends it and who opens it', async () => {
+    const p = project();
+    const contents = shareContents(sharedProject(p));
+    expect(shareContents(await link(p))).toEqual(contents);
+    expect(contents).toEqual([
+      { id: 'design', count: 3 },
+      ...[
+        { id: 'called', names: ['Zebra AG', 'zebra-cluster', 'zebra.ch', 'zebra-pve-01', 'zebra-two', 'zebra-pve-03'] }, // prettier-ignore
+        { id: 'parties', names: ['Zebra AG', 'Zebra IT'] },
+        { id: 'people', names: ['zebra.one', 'zebra.two', 'it@zebra.ch', 'root@zebra.ch'] },
+      ],
+      { id: 'intro' },
+      { id: 'change', names: ['Zebra grows'] },
+      { id: 'risks', count: 1 },
+      { id: 'ticks', count: 2 },
+    ]);
+  });
+
+  it('says so when names are left out', () => {
+    const ids = shareContents(sharedProject(project(), { names: false })).map((x) => x.id);
+    expect(ids).toEqual(['design', 'people', 'change', 'ticks']);
+  });
+});

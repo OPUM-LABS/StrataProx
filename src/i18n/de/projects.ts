@@ -282,8 +282,37 @@ export const projects: Translation<typeof en> = {
     again: 'Weiteren Cluster importieren',
   },
   share: {
-    title: 'Als Link teilen',
-    text: 'Das ganze Projekt in einem Link, für Kollegen oder ein Ticket. Das Projekt steckt im Link selbst: Nichts wird hochgeladen, und wer den Link hat, kann es lesen.',
+    withoutNames: 'Namen weglassen',
+    withoutNamesText:
+      'Für ein Forum oder jemanden ausserhalb. Ohne Kunde, Firma und Einleitung, Personen, Mailadressen, deine Namen für Projekt, Server, Geräte, Räume und Speicher, eigene Texte und akzeptierte Risiken. IP-Adressen bleiben: Ohne sie sagt der Entwurf nichts aus.',
+    holds: 'Was im Link steckt',
+    never:
+      'Nie darin: die Lieferadresse, wer welche Aufgabe macht, Notizen zu Aufgaben und Tests, das Protokoll und wer ein Risiko akzeptiert hat.',
+    contents: {
+      design: (n) =>
+        `Der Entwurf mit ${n} Server${n === 1 ? '' : 'n'}, samt IP-Adressen und Netzwerken`,
+      called: (names) => `Deine Namen, etwa ${names}`,
+      parties: (names) => `Kunde und Firma: ${names}`,
+      people: (names) => `Admins und Mailadressen: ${names}`,
+      intro: 'Die Einleitung der Dokumente',
+      change: (name) => `Die offene Änderung${name && ` „${name}“`} und der Cluster davor`,
+      risks: (n) =>
+        n === 1
+          ? '1 akzeptiertes Risiko mit Begründung'
+          : `${n} akzeptierte Risiken mit Begründungen`,
+      ticks: (n) => (n === 1 ? '1 abgehakter Schritt' : `${n} abgehakte Schritte`),
+      reads: (n) =>
+        `Was von ${n === 1 ? '1 Server' : `${n} Servern`} gelesen wurde: Seriennummern, MAC- und IP-Adressen`,
+      guests: (n) =>
+        `${n === 1 ? '1 VM oder Container' : `${n} VMs und Container`} mit Namen und Adressen`,
+    },
+    place: 'Wo öffnet er sich?',
+    public: 'Auf der öffentlichen Website',
+    publicText:
+      'Für alle mit einem Browser. Die Website erhält das Projekt nicht: Es bleibt in dem Teil des Links, den Browser nie senden.',
+    here: (host) => `In diesem StrataProx (${host})`,
+    hereText: 'Nur für Leute, die diese Adresse erreichen und sich anmelden können.',
+    onlyHereText: 'Nur auf diesem Computer: Sonst erreicht niemand diese Adresse.',
     copy: 'Link kopieren',
     copied: 'Link kopiert',
     includeServers: 'Von den Servern gelesene Daten mitgeben',
@@ -302,7 +331,6 @@ export const projects: Translation<typeof en> = {
     found: (name) => `Dieser Link enthält das Projekt „${name}“.`,
     explain:
       'Es öffnet sich als neues Projekt; deine Projekte bleiben, wie sie sind. Nichts wurde irgendwohin gesendet: Das Projekt steckt im Link selbst.',
-    withServers: 'Es enthält von Servern gelesene Daten (Seriennummern und Adressen).',
     open: 'Als neues Projekt öffnen',
     cancel: 'Nicht öffnen',
     failed: 'Dieser Link lässt sich nicht öffnen',

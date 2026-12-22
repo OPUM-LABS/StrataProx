@@ -1,69 +1,113 @@
-import { ArrowRight } from 'lucide-react';
-import { chapterOn } from '../../engine/report/build.ts';
+import { ArrowRight, FileArchive, FileType } from 'lucide-react';
+import { useState } from 'react';
+import { handoverPackage, handoverRecord, packageName } from '../../engine/handoverPackage.ts';
+import { fileSlug } from '../../engine/markdownExport.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
-import { useT } from '../../i18n/index.ts';
-import { FILED, handoverList, type HandoverId } from '../../lib/handover.ts';
+import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { showDay } from '../../lib/days.ts';
+import { setDeployMode, useDeployMode } from '../../lib/deployMode.ts';
+import { downloadBytes } from '../../lib/download.ts';
+import { goToElement } from '../../lib/focusField.ts';
+import { FILED, handoverList, isInstalled, type HandoverId } from '../../lib/handover.ts';
+import { localDay } from '../../lib/routines.ts';
 import { toHash } from '../../lib/routes.ts';
-import { useProject } from '../../store/projectStore.ts';
+import { canDeploy } from '../../lib/service.ts';
+import { createZip } from '../../lib/zip.ts';
+import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
+import { saveWord, wordPicture } from '../docs/saveWord.ts';
+import { useDeployment } from '../service/useDeployment.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { StepCircle } from '../ui/StepGuide.tsx';
+import { DocumentLanguage } from './DocumentLanguage.tsx';
 import type { GoToPlan } from './PlanGuide.tsx';
 
+/** What a person says is done; everything else is read from the project. */
+const BY_HAND: readonly HandoverId[] = ['record', 'filed'];
+
 /** Whether the installation can be handed over, and where to go for what is left. */
-export function HandoverCard({
-  deployment,
-  onGo,
-}: {
-  /** One from the app is still open; null where there can be none, or it is not known yet. */
-  deployment: boolean | null;
-  onGo: GoToPlan;
-}) {
-  const t = useT().output.export.handover;
+export function HandoverCard({ onGo }: { onGo: GoToPlan }) {
+  const { docs, export: texts } = useT().output;
+  const t = texts.handover;
+  const ui = useLocale();
+  const dates = useDateLocale();
   const plan = useDeploymentPlan();
   const ticks = useProject((s) => s.checklistState);
   const routinesDone = useProject((s) => s.routinesDone);
-  const report = useProject((s) => s.config.report);
+  const signed = useProject((s) => s.recordSigned);
+  const locale = useProject((s) => s.config.report.language) ?? ui;
   const running = useProject((s) => s.config.meta.running === true);
-  const updateReport = useProject((s) => s.updateReport);
+  const change = useProject((s) => s.change !== undefined);
   const setStep = useProject((s) => s.setChecklistStep);
+  const setSigned = useProject((s) => s.setRecordSigned);
   const { counts } = useEvaluation();
+  const fromApp = useDeployMode() === 'app';
+  // Asked whichever way is chosen now: one that was begun still has its key on the servers.
+  const { state } = useDeployment(canDeploy && !running);
+  const deployment = state ? true : state === null && canDeploy && fromApp ? false : null;
+  const installed = isInstalled(plan, ticks, running);
   const list = handoverList({
-    ...{ plan, ticks, routinesDone, running, record: chapterOn(report, 'handover', running) },
+    ...{ plan, ticks, routinesDone, running, change, deployment },
+    signed: signed !== undefined,
     findings: counts.critical + counts.warning,
-    deployment,
   });
   const left = list.filter((i) => !i.done).length;
-  const next = list.find((i) => !i.done)?.id;
+  const next = list.find((i) => !i.done && !i.after)?.id;
+  const [working, setWorking] = useState<'record' | 'package' | null>(null);
+  const [failed, setFailed] = useState(false);
+  const save = (what: 'record' | 'package', work: () => Promise<void>) => {
+    setWorking(what);
+    void work()
+      .then(
+        () => setFailed(false),
+        () => setFailed(true),
+      )
+      .finally(() => setWorking(null));
+  };
+  const saveRecord = async () => {
+    const project = pickProjectData(projectStore.getState());
+    const name = `${fileSlug(project.config.meta.name)}-${t.recordFile}.docx`;
+    await saveWord(name, handoverRecord(project, { locale }));
+  };
+  const savePackage = async () => {
+    const project = pickProjectData(projectStore.getState());
+    const files = await handoverPackage(project, { locale, picture: wordPicture });
+    downloadBytes(packageName(project.config.meta.name, locale), createZip(files), 'application/zip'); // prettier-ignore
+  };
   const go: Record<HandoverId, () => void> = {
+    change: () => goToElement(toHash({ view: 'change' }), []),
     steps: () => onGo('overview'),
     tests: () => onGo('verify', 'plan-tests'),
-    findings: () => onGo('overview', 'plan-issues'),
+    // There each has its solution.
+    findings: () => goToElement(toHash({ view: 'health' }), []),
     routines: () => onGo('operate', 'plan-routines'),
-    deployment: () => onGo('node', 'deploy-end'),
-    record: () => {
-      // The emergency sheet has no such chapter.
-      const level = report.level === 'emergency' ? 'full' : report.level;
-      updateReport({
-        level,
-        chapters: { ...report.chapters, [level]: { ...report.chapters[level], handover: true } },
-      });
-      window.location.hash = toHash({ view: 'docs' });
+    deployment: () => {
+      // It is ended where the servers are set up from the app.
+      setDeployMode('app');
+      onGo('node', 'deploy-end');
     },
+    record: () => setSigned(localDay()),
     filed: () => setStep(FILED, true),
+  };
+  const undo: Partial<Record<HandoverId, () => void>> = {
+    record: () => setSigned(null),
+    filed: () => setStep(FILED, false),
   };
   return (
     <FormSection
       id="plan-handover"
       title={t.title}
-      description={left === 0 ? t.ready : t.text}
-      aside={<span>{left === 0 ? t.complete : t.left(left)}</span>}
+      locked={installed ? undefined : t.notYet}
+      description={!installed ? undefined : left === 0 ? t.ready : t.text}
+      aside={installed && <span>{left === 0 ? t.complete : t.left(left)}</span>}
     >
       <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
         {list.map((item, i) => {
           const x: { title: string; done: string; open: (done: number, total: number) => string } =
             t.items[item.id];
+          const waits = !item.done && item.after !== undefined;
+          const byHand = BY_HAND.includes(item.id);
           return (
             <li
               key={item.id}
@@ -76,34 +120,78 @@ export function HandoverCard({
                 <div className="min-w-0">
                   <p className="text-sm font-medium">
                     {x.title}
-                    <span className="sr-only">, {item.done ? t.isDone : t.isOpen}</span>
+                    <span className="sr-only">
+                      , {item.done ? t.isDone : waits ? t.isLater : t.isOpen}
+                    </span>
                   </p>
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    {item.done ? x.done : x.open(...item.count)}
+                    {waits
+                      ? t.after(t.items[item.after!].title)
+                      : !item.done
+                        ? x.open(...item.count)
+                        : item.id === 'record' && signed
+                          ? t.signedOn(showDay(signed, dates))
+                          : x.done}
                   </p>
                 </div>
               </div>
-              {!item.done && (
-                <Button
-                  variant={item.id === next ? 'primary' : 'secondary'}
-                  icon={
-                    item.id === 'filed' ? undefined : <ArrowRight className="h-4 w-4" aria-hidden />
-                  }
-                  onClick={go[item.id]}
-                >
-                  {item.id === 'filed' ? t.tick : item.id === 'record' ? t.openRecord : t.go}
-                  <span className="sr-only">: {x.title}</span>
-                </Button>
-              )}
-              {item.done && item.id === 'filed' && (
-                <Button variant="ghost" onClick={() => setStep(FILED, false)}>
-                  {t.untick}
-                </Button>
-              )}
+              <div className="flex flex-wrap gap-2">
+                {/* Signed or not, it can be printed again. */}
+                {item.id === 'record' && !waits && (
+                  <Button
+                    variant={item.done ? 'ghost' : 'secondary'}
+                    icon={<FileType className="h-4 w-4" aria-hidden />}
+                    disabled={working !== null}
+                    busy={working === 'record'}
+                    onClick={() => save('record', saveRecord)}
+                  >
+                    {t.getRecord}
+                  </Button>
+                )}
+                {!item.done && !waits && (
+                  <Button
+                    variant={item.id === next ? 'primary' : 'secondary'}
+                    icon={byHand ? undefined : <ArrowRight className="h-4 w-4" aria-hidden />}
+                    onClick={go[item.id]}
+                  >
+                    {item.id === 'filed' ? t.tick : item.id === 'record' ? t.isSigned : t.go}
+                    <span className="sr-only">: {x.title}</span>
+                  </Button>
+                )}
+                {item.done && undo[item.id] && (
+                  <Button variant="ghost" onClick={undo[item.id]}>
+                    {t.untick}
+                    <span className="sr-only">: {x.title}</span>
+                  </Button>
+                )}
+              </div>
             </li>
           );
         })}
       </ul>
+      <div className="flex flex-col gap-4 rounded-md border-l-4 border-accent-500 bg-accent-500/5 px-4 py-3">
+        <div className="flex flex-col items-start gap-2">
+          <h3 className="text-sm font-semibold">{t.package}</h3>
+          <p className="text-sm">
+            {t.packageText}
+            {!running && !change && ` ${t.packageConfiguration}`}
+          </p>
+          {!signed && <p className="text-sm">{t.packageEarly}</p>}
+          <Button
+            variant={next === 'filed' ? 'primary' : 'secondary'}
+            icon={<FileArchive className="h-4 w-4" aria-hidden />}
+            disabled={working !== null}
+            busy={working === 'package'}
+            onClick={() => save('package', savePackage)}
+          >
+            {t.getPackage}
+          </Button>
+        </div>
+        <DocumentLanguage />
+        <p role="status" className="text-sm text-red-700 empty:hidden dark:text-red-400">
+          {failed && docs.failed}
+        </p>
+      </div>
     </FormSection>
   );
 }

@@ -10,8 +10,12 @@ import {
   DEFAULT_REPORT,
   DEFAULT_ROOMS,
   DEFAULT_SECURITY,
+  type ProjectConfig,
   type ProjectData,
 } from '../model/schema.ts';
+import { allNodes } from '../engine/networkRenderer.ts';
+import { createDefaultConfig } from '../model/defaults.ts';
+import { NAMELESS_CHANGE, projectWithoutNames } from './withoutNames.ts';
 
 /**
  * A project as a link (PLAN.md v1.5 item 7): the project file, compressed (deflate) and
@@ -48,63 +52,125 @@ function fromBase64Url(text: string): Uint8Array {
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
 
-/** The link data of `project` (what follows `#/open/`). */
-export async function encodeShare(
+export interface ShareOptions {
+  /** What was read from the servers. */
+  servers?: boolean;
+  guests?: boolean;
+  /** Off: nobody and nothing is named; then the two above stay out as well. */
+  names?: boolean;
+}
+
+/** A design without what is only meant for those who work on it. */
+function forOthers(config: ProjectConfig): ProjectConfig {
+  const c = structuredClone(config);
+  // Who looks after what, and notes among colleagues.
+  for (const a of Object.values(c.operations.adjusted ?? {})) {
+    delete a.who;
+    delete a.note;
+  }
+  delete c.operations.own;
+  // Who gets the order, and where.
+  if (c.order) {
+    delete c.order.delivery;
+    if (Object.keys(c.order).length === 0) delete c.order;
+  }
+  return c;
+}
+
+/** The project as it goes into a link. */
+export function sharedProject(
   project: ProjectData,
-  {
-    servers = false,
-    guests = false,
-    now = new Date(),
-  }: { servers?: boolean; guests?: boolean; now?: Date } = {},
-): Promise<string> {
+  { servers = false, guests = false, names = true }: ShareOptions = {},
+): ProjectData {
+  const { change, asRuns } = project;
   const data: ProjectData = {
     ...project,
-    servers: !servers
-      ? {}
-      : guests
-        ? project.servers
-        : Object.fromEntries(
-            // What was read names the guests on the servers too.
-            Object.entries(project.servers).map(([node, f]) => [
-              node,
-              { ...f, guests: { ...f.guests, list: null }, templates: undefined },
-            ]),
-          ),
-    guests: guests ? project.guests : [],
+    config: forOthers(project.config),
+    // They hold a design each, with the same in it.
+    ...(change ? { change: { ...change, before: forOthers(change.before) } } : {}),
+    ...(asRuns ? { asRuns: forOthers(asRuns) } : {}),
+    servers:
+      !servers || !names
+        ? {}
+        : guests
+          ? project.servers
+          : Object.fromEntries(
+              // What was read names the guests on the servers too.
+              Object.entries(project.servers).map(([node, f]) => [
+                node,
+                { ...f, guests: { ...f.guests, list: null }, templates: undefined },
+              ]),
+            ),
+    guests: guests && names ? project.guests : [],
+    // Who accepted a risk.
+    riskAcceptances: Object.fromEntries(
+      Object.entries(project.riskAcceptances).map(([id, a]) => {
+        const rest = { ...a };
+        delete rest.by;
+        return [id, rest];
+      }),
+    ),
   };
   // A server of this service means nothing elsewhere.
   delete data.follows;
   // Their notes may say more than the plan does.
   delete data.testResults;
   delete data.routinesDone;
+  delete data.recordSigned;
   delete data.taskLog;
   delete data.history;
-  // Who accepted a risk.
-  data.riskAcceptances = Object.fromEntries(
-    Object.entries(data.riskAcceptances).map(([id, a]) => {
-      const rest = { ...a };
-      delete rest.by;
-      return [id, rest];
-    }),
-  );
-  // Who looks after what, and notes among colleagues.
-  const { adjusted, own } = data.config.operations;
-  if (adjusted || own) {
-    const operations = structuredClone(data.config.operations);
-    for (const a of Object.values(operations.adjusted ?? {})) {
-      delete a.who;
-      delete a.note;
-    }
-    delete operations.own;
-    data.config = { ...data.config, operations };
-  }
-  // Who gets the order, and where.
-  if (data.config.order?.delivery) {
-    const order = { ...data.config.order };
-    delete order.delivery;
-    data.config = { ...data.config, order };
-    if (Object.keys(order).length === 0) delete data.config.order;
-  }
+  return names ? data : projectWithoutNames(data);
+}
+
+/** What a link tells, read from what is in it. */
+export type ShareContent =
+  | { id: 'design'; count: number }
+  | { id: 'called' | 'parties' | 'people'; names: string[] }
+  | { id: 'intro' }
+  | { id: 'risks' | 'ticks' | 'reads' | 'guests'; count: number }
+  | { id: 'change'; names: string[] };
+
+export function shareContents(data: ProjectData): ShareContent[] {
+  const { config, change } = data;
+  const hosts = allNodes(config).map((n) => n.hostname);
+  const plain = createDefaultConfig(new Date(0));
+  const own = (value: string, normal: string) => (value && value !== normal ? [value] : []);
+  const list = (id: 'called' | 'parties' | 'people', names: string[]): ShareContent[] =>
+    names.length ? [{ id, names: [...new Set(names)] }] : [];
+  const count = (id: 'risks' | 'ticks' | 'reads' | 'guests', n: number): ShareContent[] =>
+    n ? [{ id, count: n }] : [];
+  return [
+    { id: 'design', count: hosts.length },
+    ...list('called', [
+      ...own(config.meta.name, plain.meta.name),
+      ...(hosts.length > 1 ? own(config.cluster.clusterName, plain.cluster.clusterName) : []),
+      ...own(config.network.addressing.domain, plain.network.addressing.domain),
+      ...(hosts[0] === allNodes(plain)[0]!.hostname ? [] : hosts.slice(0, 3)),
+    ]),
+    ...list('parties', [config.report.customer.trim(), config.report.company.trim()].filter(Boolean)), // prettier-ignore
+    ...list(
+      'people',
+      [...config.security.admins, config.notifications.mailto, config.install.mailto].filter(
+        Boolean,
+      ),
+    ),
+    ...(config.report.intro.trim() ? [{ id: 'intro' as const }] : []),
+    ...(change
+      ? [{ id: 'change' as const, names: change.name === NAMELESS_CHANGE ? [] : [change.name] }]
+      : []),
+    ...count('risks', Object.keys(data.riskAcceptances).length),
+    ...count('ticks', Object.values(data.checklistState).filter(Boolean).length),
+    ...count('reads', Object.keys(data.servers).length),
+    ...count('guests', data.guests.length),
+  ];
+}
+
+/** The link data of `project` (what follows `#/open/`). */
+export async function encodeShare(
+  project: ProjectData,
+  { now = new Date(), ...options }: ShareOptions & { now?: Date } = {},
+): Promise<string> {
+  const data = sharedProject(project, options);
   const file = JSON.parse(serializeProject(data, now)) as {
     project: { config: Record<string, unknown>; guests?: unknown };
   };

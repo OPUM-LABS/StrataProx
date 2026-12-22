@@ -1,8 +1,9 @@
-import type { Finding } from '../../engine/rules/types.ts';
-import { stepOfField } from '../../lib/designSteps.ts';
-import type { WizardStep } from '../../lib/hashNav.ts';
-import { createDefaultConfig } from '../../model/defaults.ts';
-import type { ProjectConfig } from '../../model/schema.ts';
+import type { Messages } from '../i18n/messages.ts';
+import type { Finding } from './rules/types.ts';
+import { stepOfField } from '../lib/designSteps.ts';
+import type { WizardStep } from '../lib/routes.ts';
+import { createDefaultConfig } from '../model/defaults.ts';
+import type { ProjectConfig } from '../model/schema.ts';
 
 /** What a step still needs: an open finding, an answer that is missing, or one to confirm. */
 export type OpenItem =
@@ -58,4 +59,11 @@ export function openItems(
       field: 'network.addressing.networks',
     });
   return out.sort((a, b) => rank(a) - rank(b));
+}
+
+/** What is open, in words. */
+export function openItemText(item: OpenItem, t: Messages): { title: string; text?: string } {
+  const s = t.wizard.guide.status;
+  if (item.kind === 'finding') return { title: item.finding.title };
+  return item.kind === 'missing' ? s.missing[item.id] : s.confirm[item.id];
 }

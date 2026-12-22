@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildDeploymentPlan, isTest } from '../src/engine/deploymentPlan.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
-import { FILED, handoverList } from '../src/lib/handover.ts';
+import { FILED, handoverList, isInstalled } from '../src/lib/handover.ts';
 import { planNext } from '../src/lib/planNext.ts';
 import { dueAfter, dueNow, localDay, routinesOf } from '../src/lib/routines.ts';
 import { decodeShare, encodeShare } from '../src/lib/shareLink.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
+import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
 import { ProjectDataSchema } from '../src/model/schema.ts';
 import { createProjectStore, pickProjectData } from '../src/store/projectStore.ts';
 
@@ -91,11 +92,13 @@ describe('the list for the handover', () => {
   type Input = Parameters<typeof handoverList>[0];
   const list = (i: Partial<Input> = {}) =>
     handoverList({
-      ...{ plan, ticks: {}, routinesDone: undefined, findings: 0 },
-      ...{ deployment: null, record: false, running: false, ...i },
+      ...{ plan, ticks: {}, routinesDone: undefined, findings: 0, change: false },
+      ...{ deployment: null, signed: false, running: false, ...i },
     });
   const open = (i?: Partial<Input>) =>
     list(i).flatMap((x) => (x.done ? [] : [`${x.id} ${x.count.join('/')}`]));
+  const waits = (i?: Partial<Input>) =>
+    Object.fromEntries(list(i).flatMap((x) => (x.after ? [[x.id, x.after]] : [])));
 
   it('counts what is left', () => {
     const tests = plan.verify.filter(isTest);
@@ -118,8 +121,8 @@ describe('the list for the handover', () => {
   });
 
   it('is done when nothing is left', () => {
-    expect(open({ ticks: ticksOf(all), record: true, deployment: false })).toEqual([]);
-    expect(open({ ticks: { ...ticksOf(all), [FILED]: false }, record: true })).toEqual([
+    expect(open({ ticks: ticksOf(all), signed: true, deployment: false })).toEqual([]);
+    expect(open({ ticks: { ...ticksOf(all), [FILED]: false }, signed: true })).toEqual([
       'filed 0/0',
     ]);
   });
@@ -130,5 +133,47 @@ describe('the list for the handover', () => {
       'routines',
       'record',
     ]);
+    expect(waits({ running: true })).toEqual({});
+  });
+
+  it('opens once something is installed, not for what is prepared', () => {
+    expect(isInstalled(plan, {}, false)).toBe(false);
+    expect(isInstalled(plan, ticksOf(plan.prepare), false)).toBe(false);
+    expect(isInstalled(plan, { [plan.perNode[0]![0]!.key]: true }, false)).toBe(true);
+    expect(isInstalled(plan, { [plan.cluster[0]!.key]: true }, false)).toBe(true);
+    expect(isInstalled(plan, {}, true)).toBe(true);
+  });
+
+  it('has the record signed after the tests, and filed after that', () => {
+    expect(waits()).toEqual({ record: 'steps', filed: 'record' });
+    const setUp = all.filter((s) => !isTest(s) && s.id !== FILED);
+    expect(waits({ ticks: ticksOf(setUp) })).toEqual({ record: 'tests', filed: 'record' });
+    const tested = ticksOf(all.filter((s) => s.id !== FILED));
+    // Open warnings do not hold it up: they are its open points.
+    expect(waits({ ticks: tested, findings: 2 })).toEqual({ filed: 'record' });
+    expect(waits({ ticks: tested, signed: true })).toEqual({});
+  });
+
+  it('puts an open change first', () => {
+    const l = list({ change: true, running: true });
+    expect(l[0]).toMatchObject({ id: 'change', done: false });
+    expect(l.find((x) => x.id === 'record')!.after).toBe('change');
+  });
+
+  it('keeps the day of the signature with the project, not in a link', async () => {
+    const store = createProjectStore(memory());
+    store.getState().setRecordSigned('2026-12-22');
+    const project = pickProjectData(store.getState());
+    expect(project.recordSigned).toBe('2026-12-22');
+    const file = parseProjectFile(serializeProject(project));
+    expect(file.ok && file.project.recordSigned).toBe('2026-12-22');
+    const shared = await decodeShare(await encodeShare(project));
+    expect(JSON.stringify(shared)).not.toContain('recordSigned');
+    store.getState().setRecordSigned(null);
+    expect(pickProjectData(store.getState())).not.toHaveProperty('recordSigned');
+    // Another project has not been signed.
+    store.getState().setRecordSigned('2026-12-22');
+    store.getState().resetProject();
+    expect(store.getState().recordSigned).toBeUndefined();
   });
 });

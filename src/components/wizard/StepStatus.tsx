@@ -3,7 +3,8 @@ import { useT } from '../../i18n/index.ts';
 import type { WizardStep } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
-import { goToOpenItem, openItemText } from './openItemText.ts';
+import { openItemText } from '../../engine/openItems.ts';
+import { goToOpenItem } from './goToOpenItem.ts';
 import { useSteps } from './steps.ts';
 import { useOpenItems } from './useOpenItems.ts';
 

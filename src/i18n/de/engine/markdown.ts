@@ -2,6 +2,54 @@ import type { markdown as en } from '../../en/engine/markdown.ts';
 import type { Translation } from '../../types.ts';
 
 export const markdown: Translation<typeof en> = {
+  inUse: {
+    generated: (app, date) =>
+      `Dokumentation eines Proxmox-VE-Clusters in Betrieb · erzeugt von ${app} am ${date}`,
+    noSetup:
+      'Dieser Cluster ist in Betrieb. Die Dateien beschreiben, wie er läuft. Die Skripte zum Einrichten neuer Server fehlen absichtlich: Sie würden sein Netzwerk überschreiben.',
+    change: (name) => `Eine Änderung ist offen: „${name}“.`,
+    changeText:
+      'Die Dateien zeigen den Cluster, wie er heute läuft. Was sich ändern soll, steht im Ordner `change`; folge den Schritten dort der Reihe nach.',
+    changePlan:
+      'Die Schritte vom Cluster, wie er läuft, zum Ziel, in ihrer Reihenfolge. Ein Setup-Skript in diesem Ordner ist nur für den Server, dessen Namen es trägt.',
+    files: {
+      documentation: 'die vollständige Dokumentation',
+      emergency: 'was zu tun ist, wenn etwas ausfällt; zum Ausdrucken',
+      pictures: 'die Übersicht und die Topologie',
+      network: 'IP-Adressen und Switch-Ports als Tabellen',
+      change: 'der Plan der offenen Änderung, mit seinen Dateien und dem, was zu bestellen ist',
+      collector: 'liest die Server ein; er ändert nichts',
+      project: 'das Projekt, um es wieder in StrataProx zu öffnen',
+    },
+  },
+  package: {
+    folder: 'uebergabe',
+    readme: '0-zuerst-lesen',
+    files: {
+      overview: '1-ueberblick',
+      design: '2-technisches-konzept',
+      full: '3-vollstaendige-dokumentation',
+      emergency: '4-notfallblatt',
+      record: '5-uebergabeprotokoll',
+    },
+    network: 'netzwerk',
+    configuration: 'konfiguration',
+    generated: (app, date) => `Übergabepaket, erstellt mit ${app} am ${date}`,
+    what: {
+      overview: 'die Installation in einfachen Worten, für die Geschäftsleitung',
+      design: 'Netzwerk, Adressen, Ports und Prüfungen, für das IT-Team',
+      full: 'alles in einem Dokument, mit allen Routinen',
+      emergency: 'was zu tun ist, wenn etwas ausfällt: ausdrucken, ausfüllen, aufhängen',
+      record: 'Ergebnisse der Tests, offene Punkte und Zeilen zum Unterschreiben',
+      project: 'das Projekt, um es in StrataProx zu öffnen',
+      network: 'IP-Adressen und Switch-Ports als Tabellen, für Excel',
+      configuration: 'die Netzwerkkonfiguration und weitere Dateien der Server, wie geplant',
+    },
+    change: (name) =>
+      `Die Änderung „${name}“ ist noch offen. Die Dokumente zeigen den Cluster, wie er davor lief.`,
+    signed: 'Das Protokoll hier ist nicht unterschrieben. Leg das unterschriebene dazu.',
+    passwords: 'Hier sind keine Passwörter oder Schlüssel enthalten. Übergib sie getrennt.',
+  },
   generated: (pve, app, date) =>
     `Bereitstellungsplan Proxmox VE ${pve} · erstellt mit ${app} am ${date}`,
   status: (score, ha, haDetail, done, total) =>
