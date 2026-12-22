@@ -156,6 +156,9 @@ export default function App() {
     route.view === 'deploy' ||
     route.view === 'ups';
 
+  // The document needs the room; what is open in the health check, its page says itself.
+  const withHealth = !fullWidth && route.view !== 'docs';
+
   return (
     <>
       <div className="flex min-h-screen flex-col print:hidden">
@@ -192,7 +195,7 @@ export default function App() {
         />
 
         <div
-          className={`mx-auto grid w-full max-w-[1920px] flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 ${fullWidth ? '' : 'lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_340px] 2xl:grid-cols-[260px_minmax(0,1fr)_380px]'}`}
+          className={`mx-auto grid w-full max-w-[1920px] flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 ${fullWidth ? '' : !withHealth ? 'lg:grid-cols-[220px_minmax(0,1fr)]' : 'lg:grid-cols-[220px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_340px] 2xl:grid-cols-[260px_minmax(0,1fr)_380px]'}`}
         >
           {!fullWidth && (
             <div className="lg:sticky lg:top-[calc(var(--header-h,4rem)+1rem)] lg:self-start">
@@ -376,7 +379,7 @@ export default function App() {
             ) : null}
           </main>
 
-          {!fullWidth && (
+          {withHealth && (
             <div className="lg:sticky lg:top-[calc(var(--header-h,4rem)+1rem)] lg:self-start">
               <HealthSidebar step={step ?? undefined} />
             </div>

@@ -22,9 +22,10 @@ export type Block =
   | { kind: 'text'; text: Rich }
   /** Set apart from the running text. */
   | { kind: 'note'; text: Rich }
-  | { kind: 'list'; items: Rich[] }
-  /** Without `head`, the first column names the row. `small` = many columns. */
-  | { kind: 'table'; head?: string[]; rows: Rich[][]; small?: boolean }
+  /** `ordered` = steps, one after the other. */
+  | { kind: 'list'; items: Rich[]; ordered?: true }
+  /** Without `head`, the first column names the row. `small` = many columns, `even` = to fill in. */
+  | { kind: 'table'; head?: string[]; rows: Rich[][]; small?: boolean; even?: true }
   | { kind: 'code'; text: string; lang: string }
   | { kind: 'diagram'; alt: string }
   /** One step of the plan with its tick; `blocks` are its commands and files. */
@@ -49,8 +50,9 @@ export interface Report {
   /** The user's introduction, one entry per paragraph. */
   intro: string[];
   chapters: Chapter[];
-  /** The topology as SVG in light colours, for every `diagram` block. */
+  /** The picture as SVG in light colours, for every `diagram` block, and its name in the ZIP. */
   diagram: string;
+  diagramFile: 'overview.svg' | 'topology.svg';
   footer: { madeBy: string; author: string; org: string; orgUrl: string; disclaimer: string };
 }
 

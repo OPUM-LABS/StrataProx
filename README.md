@@ -46,6 +46,8 @@ the server room) and can be installed as an app. An optional
   plan) as Word, PDF or Markdown, or copied with its formatting for OneNote. An optional security
   concept lists what is planned, what is open and what the organisation must settle, with references
   to ISO 27001, BSI IT-Grundschutz, NIS2 or the Swiss data protection law (no proof of compliance).
+  For a running cluster they hold an inventory of the hardware and say what nobody confirmed. An
+  emergency sheet on two pages tells what to do when something fails.
 - **Windows Server licences:** core licences for every server a VM can move to, OEM/ROK, CALs and the
   activation by Active Directory, KMS or MAK.
 - **Moving from VMware or Hyper-V, UPS, monitoring and handover:** steps for moving existing VMs group by group,

@@ -49,9 +49,12 @@ const doc = (
   );
 };
 
+/** The emergency sheet has chapters of its own (emergency.test.ts). */
+const DOCUMENTS = REPORT_LEVELS.filter((l) => l !== 'emergency');
+
 describe('security concept', () => {
   it('is offered at every level, but only written when chosen', () => {
-    for (const level of REPORT_LEVELS) {
+    for (const level of DOCUMENTS) {
       const { report, available } = doc(cleanConfig(), { level, chapters: {} });
       expect(available).toContain('security');
       expect(report.chapters.map((c) => c.id)).not.toContain('security');

@@ -38,8 +38,10 @@ function block(b: Block): string {
       return `<p>${inline(b.text)}</p>`;
     case 'note':
       return `<p><i>${inline(b.text)}</i></p>`;
-    case 'list':
-      return `<ul>${b.items.map((i) => `<li>${inline(i)}</li>`).join('')}</ul>`;
+    case 'list': {
+      const tag = b.ordered ? 'ol' : 'ul';
+      return `<${tag}>${b.items.map((i) => `<li>${inline(i)}</li>`).join('')}</${tag}>`;
+    }
     case 'table': {
       const head = b.head
         ? `<tr>${b.head.map((h) => `<th style="${CELL};background:#eeeeee">${escape(h)}</th>`).join('')}</tr>`

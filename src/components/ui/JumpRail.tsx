@@ -48,7 +48,7 @@ export function JumpRail({
                 openSectionOf(target);
                 scrollToElement(target);
               }}
-              className="block rounded-lg px-3 py-1.5 text-sm whitespace-nowrap text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 dark:hover:bg-slate-900"
+              className="block rounded-lg px-3 py-1.5 text-sm whitespace-nowrap text-slate-600 lg:whitespace-normal transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 dark:hover:bg-slate-900"
             >
               {c.title}
             </a>

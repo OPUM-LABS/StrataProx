@@ -30,7 +30,7 @@ export function HandoverCard({
   const setStep = useProject((s) => s.setChecklistStep);
   const { counts } = useEvaluation();
   const list = handoverList({
-    ...{ plan, ticks, routinesDone, running, record: chapterOn(report, 'handover') },
+    ...{ plan, ticks, routinesDone, running, record: chapterOn(report, 'handover', running) },
     findings: counts.critical + counts.warning,
     deployment,
   });
@@ -43,11 +43,11 @@ export function HandoverCard({
     routines: () => onGo('operate', 'plan-routines'),
     deployment: () => onGo('node', 'deploy-end'),
     record: () => {
+      // The emergency sheet has no such chapter.
+      const level = report.level === 'emergency' ? 'full' : report.level;
       updateReport({
-        chapters: {
-          ...report.chapters,
-          [report.level]: { ...report.chapters[report.level], handover: true },
-        },
+        level,
+        chapters: { ...report.chapters, [level]: { ...report.chapters[level], handover: true } },
       });
       window.location.hash = toHash({ view: 'docs' });
     },

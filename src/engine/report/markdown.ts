@@ -32,7 +32,7 @@ function inline(r: Rich): string {
 
 const cell = (r: Rich) => inline(r).replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
-function block(b: Block, chapterLevel: number): string {
+function block(b: Block, chapterLevel: number, picture: string): string {
   switch (b.kind) {
     case 'heading':
       return `${'#'.repeat(chapterLevel + b.level - 1)} ${escape(b.text)}`;
@@ -41,7 +41,7 @@ function block(b: Block, chapterLevel: number): string {
     case 'note':
       return `> ${inline(b.text)}`;
     case 'list':
-      return b.items.map((i) => `- ${inline(i)}`).join('\n');
+      return b.items.map((i, k) => `${b.ordered ? `${k + 1}.` : '-'} ${inline(i)}`).join('\n');
     case 'table': {
       const head = b.head ?? (b.rows[0] ?? []).map(() => '');
       return [
@@ -53,12 +53,12 @@ function block(b: Block, chapterLevel: number): string {
     case 'code':
       return code(b.text, b.lang === 'text' ? '' : b.lang);
     case 'diagram':
-      // A Markdown file has no pictures of its own; topology.svg is in the ZIP.
-      return `![${escape(b.alt)}](topology.svg)`;
+      // A Markdown file has no pictures of its own; they are in the ZIP.
+      return `![${escape(b.alt)}](${picture})`;
     case 'step':
       return [
         `- [${b.done ? 'x' : ' '}] **${escape(b.title)}**${b.note ? ` _${escape(b.note)}_` : ''} — ${inline(b.detail)}`,
-        ...b.blocks.map((x) => block(x, chapterLevel).replace(/^(?=.)/gm, '  ')),
+        ...b.blocks.map((x) => block(x, chapterLevel, picture).replace(/^(?=.)/gm, '  ')),
       ].join('\n\n');
   }
 }
@@ -73,7 +73,7 @@ export function reportMarkdown(report: Report): string {
       ...report.intro.map((p) => line(escape(p))),
       ...report.chapters.flatMap((c) => [
         `## ${escape(c.title)}`,
-        ...c.blocks.map((b) => block(b, 2)),
+        ...c.blocks.map((b) => block(b, 2, report.diagramFile)),
       ]),
       '---',
       `${f.madeBy} ${f.author} [${f.org}](${f.orgUrl})`,

@@ -21,6 +21,7 @@ export const UNREAD_RULES = [
 export const ASSUMED: Record<string, (d: Derived) => boolean> = {
   'backup.pbs-in-cluster': (d) => d.usesPbs,
   'spof.single-switch': (d) => d.isCluster,
+  'operations.no-alerts': () => true,
 };
 
 /** Rules that build on an answer: without it they say nothing. */

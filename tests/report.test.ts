@@ -45,6 +45,9 @@ const paid = cleanConfig({
   backup: { repository: 'enterprise', subscription: 'basic', pbsSubscription: 'basic' },
 });
 
+/** The emergency sheet has chapters of its own (emergency.test.ts). */
+const DOCUMENTS = REPORT_LEVELS.filter((l) => l !== 'emergency');
+
 describe('documents', () => {
   it.each(SAMPLE_CONFIGS)('%s: every level and format in both languages', (_, config) => {
     for (const locale of ['en', 'de'] as const)
@@ -66,7 +69,7 @@ describe('documents', () => {
   });
 
   it('shows prices only with the costs chapter, which is off for customers', () => {
-    for (const level of REPORT_LEVELS) {
+    for (const level of DOCUMENTS) {
       const off = build(paid, level, { chapters: { [level]: { costs: false } } });
       expect(reportMarkdown(off.report)).not.toContain('€');
       const on = build(paid, level, { chapters: { [level]: { costs: true } } });

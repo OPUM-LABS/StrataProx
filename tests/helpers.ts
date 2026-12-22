@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createDefaultConfig } from '../src/model/defaults.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
 
@@ -56,3 +57,6 @@ export const splitRooms = (a: number, b: number) => ({
   servers: [...Array<'a'>(a).fill('a'), ...Array<'b'>(b).fill('b')],
   switches: ['a', 'b'] as ['a', 'b'],
 });
+
+/** The fields the search knows, which are those of the design. */
+export const FIELDS_OF_DESIGN = (): string => readFileSync('src/engine/searchFields.ts', 'utf8');

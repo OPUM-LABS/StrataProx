@@ -1,4 +1,5 @@
 import { useLocale, useT } from '../../i18n/index.ts';
+import { askedQuestions } from '../../engine/confirm.ts';
 import { chapterOn } from '../../engine/report/build.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { JumpRail } from '../ui/JumpRail.tsx';
@@ -11,7 +12,9 @@ import { useReport } from './useReport.ts';
  */
 export function DocsRail() {
   const { report } = useReport();
-  const settings = useProject((s) => s.config.report);
+  const config = useProject((s) => s.config);
+  const settings = config.report;
+  const running = config.meta.running === true;
   const ui = useLocale();
   const d = useT().output.docs;
   return (
@@ -21,7 +24,10 @@ export function DocsRail() {
         items={[
           { id: 'docs-level', title: d.levelNav },
           { id: 'docs-set-contents', title: d.contents },
-          ...(chapterOn(settings, 'security')
+          ...(askedQuestions(config, (id) => chapterOn(settings, id, running)).length > 0
+            ? [{ id: 'docs-confirm', title: d.questions.nav }]
+            : []),
+          ...(chapterOn(settings, 'security', running)
             ? [{ id: 'docs-set-security', title: d.security }]
             : []),
           { id: 'docs-set-title', title: d.titlePage },

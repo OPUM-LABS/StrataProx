@@ -1,0 +1,253 @@
+import { MESSAGES } from '../../i18n/messages.ts';
+import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
+import { planDevices } from '../addressPlan.ts';
+import { allNodes, roleIp } from '../networkRenderer.ts';
+import { oobPlan } from '../oobPlan.ts';
+import { heading, list, someHa, steps, table, text, type Context } from './context.ts';
+import type { Block, Rich } from './model.ts';
+
+/**
+ * The emergency sheet: one or two pages to print and hang up next to the servers. It is read by
+ * someone in a hurry, so it holds only what helps then: where to sign in, what to look at, what
+ * to do for each failure, and the order for switching everything off and on. The order follows
+ * the Proxmox VE documentation (“Shutdown Proxmox VE + Ceph HCI Cluster”, “Cluster Cold Start”).
+ */
+
+const BLANK = '\u00a0';
+const NAMES = 12;
+const some = (names: readonly string[]) =>
+  names.length > NAMES
+    ? `${names.slice(0, NAMES).join(', ')} … (+${names.length - NAMES})`
+    : names.join(', ');
+
+/** A table to write in: every column gets the same room. */
+const fillIn = (b: Block): Block => (b.kind === 'table' ? { ...b, even: true } : b);
+
+const texts = ({ locale }: Context) => MESSAGES[locale].engine.report.emergency;
+const isCluster = ({ plan }: Context) => plan.derived.isCluster;
+const withHa = (c: Context) => isCluster(c) && c.config.cluster.haRequired;
+
+/** Ceph monitors: the plan puts them on the first three servers; of a running cluster nobody read them. */
+function withoutMonitor({ config, running }: Context): string[] | null {
+  const nodes = allNodes(config);
+  if (nodes.length <= 3) return [];
+  return running ? null : nodes.slice(3).map((n) => n.hostname);
+}
+
+export function first(c: Context): Block[] {
+  const t = texts(c).first;
+  const { config, plan } = c;
+  const ceph = hasCeph(config);
+  const zfs =
+    config.storage.bootDisk === 'zfs-mirror' ||
+    planStorages(config).some((p) => p.kind === 'zfs-replication' || p.kind === 'local-zfs');
+  const good: [string, string][] = [
+    ...(isCluster(c) ? [['pvecm status', t.quorate] as [string, string]] : []),
+    ...(withHa(c) ? [['ha-manager status', t.ha] as [string, string]] : []),
+    ...(ceph ? [['ceph -s', t.ceph] as [string, string]] : []),
+    ...(zfs ? [['zpool status -x', t.zfs] as [string, string]] : []),
+    ['pvesm status', t.storages],
+  ];
+  return [
+    text(isCluster(c) ? t.intro : t.introSingle),
+    table(
+      t.head,
+      good.map(([cmd, ok]) => [[{ text: cmd, code: true }], ok]),
+    ),
+    heading(2, t.dontTitle),
+    list([
+      ...(isCluster(c) ? [t.servers(plan.derived.toleratedNodeFailures)] : []),
+      ceph ? t.disksCeph : t.disks,
+      ...(plan.derived.hasBackup ? [t.restore] : []),
+    ]),
+  ];
+}
+
+export function contacts(c: Context): Block[] {
+  const t = texts(c).contacts;
+  const { config, plan } = c;
+  const blank = (what: string, cells: number) => [what, ...Array<string>(cells).fill(BLANK)];
+  return [
+    fillIn(
+      table(
+        t.head,
+        t.people.map((p) => blank(p, 2)),
+      ),
+    ),
+    fillIn(
+      table(t.placesHead, [
+        blank(t.passwords, 1),
+        ...(plan.derived.usesPbs && config.backup.encrypt ? [blank(t.backupKey, 1)] : []),
+        blank(t.spare, 1),
+      ]),
+    ),
+  ];
+}
+
+export function addresses(c: Context): Block[] {
+  const t = texts(c).addresses;
+  const { config, plan, project, running, locale } = c;
+  // Of a running cluster nobody read where its remote maintenance is.
+  const bmc = running ? [] : oobPlan(config, locale).ports;
+  const link = (address: string, port: number): Rich => [
+    { text: `https://${address}:${port}`, href: `https://${address}:${port}` },
+  ];
+  const facts = (index: number) => (project.servers ?? {})[String(index)];
+  const devices = planDevices(config, plan, locale).filter((d) => d.address);
+  return [
+    table(
+      t.head,
+      allNodes(config).map((n) => {
+        const f = facts(n.index);
+        const ip = f?.management?.cidr.split('/')[0] ?? roleIp(plan, 'management', n);
+        const port = bmc.find((p) => p.cabled && p.device === n.hostname && p.address);
+        return [
+          [{ text: f?.host || n.hostname, bold: true }],
+          ip ? link(ip, 8006) : BLANK,
+          port?.address ?? BLANK,
+          f?.hardware.serial || BLANK,
+        ];
+      }),
+    ),
+    ...(devices.length
+      ? [
+          table(
+            t.othersHead,
+            devices.map((d) => [
+              [{ text: d.label, bold: true }],
+              d.ref.kind === 'pbs' ? link(d.address, 8007) : d.address,
+            ]),
+          ),
+        ]
+      : []),
+    text(t.login),
+  ];
+}
+
+/** `happens`: what the chapter “When something fails” says, by the name of the failure. */
+export function cases(c: Context, happens: ReadonlyMap<string, string>): Block[] {
+  const e = texts(c);
+  const t = e.cases;
+  const f = MESSAGES[c.locale].engine.report.failures;
+  const { config, plan } = c;
+  const { storage } = config;
+  const cluster = isCluster(c);
+  const ha = withHa(c);
+  const ceph = hasCeph(config);
+  const out: Block[] = [];
+  const add = (name: string, items: (string | false)[]) => {
+    const text1 = happens.get(name);
+    out.push(
+      heading(2, name),
+      ...(text1 ? [text(text1)] : []),
+      steps(items.filter((x): x is string => x !== false)),
+    );
+  };
+
+  if (!cluster) add(f.theServer, [t.look, t.reinstall, plan.derived.hasBackup && t.restoreAll]);
+  else {
+    const place =
+      storage.primary === 'local' ? 'local' : storage.primary === 'zfs-replication' ? 'replica' : 'shared'; // prettier-ignore
+    add(f.server, [
+      t.look,
+      ha && t.haMoves,
+      // Guests outside of HA stay off until someone acts.
+      (!ha || someHa(c) !== null) && t.byHand[place],
+      ceph && t.cephBack,
+      t.broken,
+    ]);
+  }
+
+  if (happens.has(f.dataDisk))
+    add(
+      f.dataDisk,
+      ceph ? [t.osdFind, t.osdWait, t.oneDisk] : [t.zfsFind, t.zfsReplace, t.oneDisk],
+    );
+  if (storage.bootDisk === 'zfs-mirror' && !c.open.has('bootDisk'))
+    add(f.systemDisk, [t.bootFind, t.bootReplace]);
+  const network = happens.has(f.switch) ? f.switch : f.onlySwitch;
+  add(network, [t.switchPower, t.switchCables, t.switchSwap]);
+  if (happens.has(f.storage)) add(f.storage, [t.storageLook, t.storageGuests]);
+  if (cluster) {
+    out.push(heading(2, t.majority), text(t.majorityText(plan.derived.quorum, plan.derived.expectedVotes))); // prettier-ignore
+    out.push(steps([t.majorityBack, t.majorityNetwork, t.majorityForce]));
+  }
+  add(f.power, [
+    c.open.has('ups') || config.power.ups === 'none' ? t.powerOff : t.powerUps,
+    t.powerBack(e.on.title),
+  ]);
+  if (plan.derived.hasBackup) add(f.data, [t.isolate, t.keepBackups, t.restoreNew, t.passwords]);
+  return out;
+}
+
+/** Guests by what starts them; null = not known. */
+function starts(c: Context): Record<'auto' | 'hand' | 'ha', string[]> | null {
+  const real = c.live?.guests.filter((g) => g.running);
+  const list = real?.length
+    ? real.map((g) => ({ name: g.name, onboot: g.check?.onboot, ha: g.check?.ha ?? false }))
+    : (c.project.guests ?? [])
+        .filter((g) => !g.draft && !g.adopted)
+        .map((g) => ({ name: g.name, onboot: g.onboot, ha: g.ha }));
+  if (!list.length || list.some((g) => g.onboot === undefined)) return null;
+  const of = (want: (g: (typeof list)[number]) => boolean) => list.filter(want).map((g) => g.name);
+  return {
+    auto: of((g) => !g.ha && g.onboot === true),
+    hand: of((g) => !g.ha && !g.onboot),
+    // Shut down by hand, HA remembers them as stopped.
+    ha: of((g) => g.ha),
+  };
+}
+
+const central = ({ config }: Context) =>
+  planStorages(config).some(
+    (p) => holdsDisks(p) && (p.kind === 'shared-block' || p.kind === 'shared-file'),
+  );
+
+export function off(c: Context): Block[] {
+  const t = texts(c).off;
+  const cluster = isCluster(c);
+  const ceph = hasCeph(c.config);
+  const last = withoutMonitor(c);
+  return [
+    text(t.intro),
+    steps([
+      t.guests(withHa(c)),
+      t.check,
+      ...(ceph ? [t.cephFlag] : []),
+      !cluster
+        ? t.server
+        : !ceph || last?.length === 0
+          ? t.servers
+          : last === null
+            ? t.serversMonitor
+            : t.serversLast(some(last)),
+      ...(central(c) ? [t.storage] : []),
+      t.rest,
+    ]),
+  ];
+}
+
+export function on(c: Context): Block[] {
+  const t = texts(c).on;
+  const cluster = isCluster(c);
+  const ceph = hasCeph(c.config);
+  const { quorum, expectedVotes } = c.plan.derived;
+  const guests = starts(c);
+  const items: string[] = [
+    central(c) ? t.networkStorage : t.network,
+    cluster ? (ceph && withoutMonitor(c)?.length !== 0 ? t.serversMonitor : t.servers) : t.server,
+    ...(cluster ? [t.majority(quorum, expectedVotes)] : []),
+    ...(ceph ? [t.ceph, t.cephFlag] : []),
+    guests === null
+      ? t.guests
+      : [
+          guests.auto.length ? t.auto(some(guests.auto)) : '',
+          guests.hand.length ? t.hand(some(guests.hand)) : '',
+          guests.ha.length ? t.ha(some(guests.ha)) : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+    t.check,
+  ];
+  return [steps(items)];
+}

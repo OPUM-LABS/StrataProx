@@ -228,6 +228,9 @@ class Importer {
     return this.project;
   }
 
+  /** Settings the files do not have though a server could tell them (engine/confirm.ts). */
+  private readonly notRead: string[] = [];
+
   /** Checks on what no server told: left out of the health score until they are answered. */
   private unread() {
     const { config, setup, t } = this;
@@ -244,7 +247,7 @@ class Importer {
     if (setup.servers.some((s) => s.switches > 0)) known.add('spof.single-switch');
     if (config.backup.pbsPlacement === 'vm') known.add('backup.pbs-in-cluster');
     if (this.ups()) known.add('power.no-ups');
-    config.meta.unread = UNREAD_RULES.filter((id) => !known.has(id));
+    config.meta.unread = [...UNREAD_RULES.filter((id) => !known.has(id)), ...this.notRead];
   }
 
   /**
@@ -518,6 +521,7 @@ class Importer {
         step: 'storage',
         field: 'storage.bootDisk',
       });
+    else this.notRead.push('read.boot-disk');
 
     for (const s of setup.storages)
       if (s.props.nodes && kindOf(s)?.startsWith('local'))
@@ -1225,6 +1229,8 @@ class Importer {
       jobs.find((j) => j.props.storage === target?.id) ??
       jobs[0];
     const jobTo = { step: 'backup', field: 'backup.schedule' } as const;
+    if (!job || !CalendarEventSchema.safeParse(job.props.schedule ?? '').success)
+      this.notRead.push('read.schedule');
     if (setup.jobs === null) this.add('missing', 'backup', t.jobsOld, jobTo);
     else if (!job) this.add('missing', 'backup', t.noJob, jobTo);
     else {
@@ -1245,11 +1251,13 @@ class Importer {
         step: 'backup',
         field: 'backup.retention',
       });
-    } else if (target)
+    } else if (target) {
+      this.notRead.push('read.retention');
       this.add('missing', 'backup', t.retentionUnknown, {
         step: 'backup',
         field: 'backup.retention',
       });
+    }
   }
 
   private job(j: BackupJob): string {

@@ -200,6 +200,8 @@ export const MetaSchema = z.object({
   running: z.boolean().optional(),
   /** Health checks on things no server told, until the user answers them (v1.30). */
   unread: z.array(z.string().max(64)).max(64).optional(),
+  /** Answers to what no server tells (engine/confirm.ts), by question. */
+  answers: z.record(z.string().max(40), z.string().max(20)).optional(),
   /** Parts of the design that are right though they are what a new project starts with. */
   confirmed: z.array(z.string().max(64)).max(64).optional(),
   createdAt: isoDate,
@@ -1062,7 +1064,8 @@ export type MonitoringConfig = z.infer<typeof MonitoringSchema>;
 export const DEFAULT_MONITORING: MonitoringConfig = { system: 'none', server: '' };
 
 /** How much a document of the Documentation page tells, from customer to administrator. */
-export const REPORT_LEVELS = ['overview', 'design', 'full'] as const;
+/** `emergency` is no level of detail, but a sheet of its own to print. */
+export const REPORT_LEVELS = ['overview', 'design', 'full', 'emergency'] as const;
 export type ReportLevel = (typeof REPORT_LEVELS)[number];
 
 /** Chapters of the documents, in document order; `files` adds file contents to the steps. */
@@ -1077,6 +1080,7 @@ export const REPORT_CHAPTERS = [
   'windows',
   'guests',
   'facts',
+  'inventory',
   'network',
   'addresses',
   'switchPorts',
@@ -1089,6 +1093,12 @@ export const REPORT_CHAPTERS = [
   'operate',
   'handover',
   'files',
+  'emFirst',
+  'emContacts',
+  'emAddresses',
+  'emCases',
+  'emOff',
+  'emOn',
 ] as const;
 export type ReportChapter = (typeof REPORT_CHAPTERS)[number];
 

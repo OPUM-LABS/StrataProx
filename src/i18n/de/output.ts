@@ -383,6 +383,29 @@ export const output: Translation<typeof en> = {
     eyebrow: 'Dokumentation',
     title: 'Dokumentation',
     intro: 'Der Plan als Dokument für andere: Wähle, wie ausführlich es ist, und exportiere es.',
+    running: {
+      intro:
+        'Dein Cluster als Dokument für andere: Wähle, wie ausführlich es ist, und exportiere es. Es enthält, was auf den Servern gelesen wurde und was du hier bestätigst.',
+      levels: {
+        overview: 'Für Kunden oder die Geschäftsleitung: die Installation in einfachen Worten.',
+        design: 'Für ein IT-Team: die Übersicht plus Netzwerk, Adressen, Ports und Prüfungen.',
+        full: 'Für alle, die ihn betreiben: auch die Routinen. Die Schritte zum Einrichten eines Servers lassen sich dazunehmen.',
+        emergency:
+          'Zum Ausdrucken und Aufhängen: wo anmelden, was bei welchem Ausfall tun, alles aus- und einschalten.',
+      },
+      open: (n) => `Der Cluster hat ${n} offene ${n === 1 ? 'Warnung' : 'Warnungen'}`,
+      contentsNote:
+        'Was ein laufender Cluster selten braucht, ist aus: Hardwareliste, Einrichtungsschritte und Skripte.',
+    },
+    questions: {
+      nav: 'Nicht bestätigt',
+      title: (n) => `${n} ${n === 1 ? 'Punkt ist' : 'Punkte sind'} nicht bestätigt`,
+      done: 'Alles ist bestätigt',
+      intro:
+        'Diese Angaben verraten die Server nicht. Deine Antwort kommt ins Dokument; ohne Antwort steht dort „nicht bestätigt“. Gefragt wird nur, was die gewählten Kapitel erwähnen.',
+      setting: 'Zur Einstellung',
+      planned: (value) => `In der Planung: ${value}`,
+    },
     sectionsNav: 'Abschnitte dieser Seite',
     chaptersNav: 'Kapitel des Dokuments',
     inDocument: 'Im Dokument',
@@ -393,6 +416,8 @@ export const output: Translation<typeof en> = {
         'Für Kunden oder die Geschäftsleitung: die Lösung in einfachen Worten, ohne Befehle.',
       design: 'Für ein IT-Team: die Übersicht plus Netzwerk, Adressen, Ports und Prüfungen.',
       full: 'Für alle, die es aufbauen: alles, mit jedem Schritt, Befehl und Skript.',
+      emergency:
+        'Zum Ausdrucken und Aufhängen: wo anmelden, was bei welchem Ausfall tun, alles aus- und einschalten.',
     },
     contents: 'Kapitel',
     contentsNote:
@@ -423,6 +448,7 @@ export const output: Translation<typeof en> = {
     pdf: 'PDF',
     pdfText: 'Öffnet den Druckdialog. Wähle dort „Als PDF speichern“.',
     print: 'Drucken…',
+    printOrPdf: 'Drucken oder PDF',
     copy: 'OneNote, Outlook, Teams',
     copyText:
       'Kopiert Überschriften, Listen und Tabellen zum Einfügen. Das Diagramm kopierst du separat.',
@@ -430,8 +456,7 @@ export const output: Translation<typeof en> = {
     copyDiagram: 'Diagramm kopieren',
     copied: 'Kopiert',
     markdown: 'Markdown',
-    markdownText:
-      'Für ein Wiki oder Git. Das Diagramm ist als topology.svg verlinkt, die Datei liegt im ZIP.',
+    markdownText: 'Für ein Wiki oder Git. Das Bild ist als Datei verlinkt, die im ZIP liegt.',
     downloadMarkdown: '.md herunterladen',
     diagramSaved:
       'Dieser Browser erlaubt das Kopieren von Bildern nicht, deshalb wurde das Diagramm heruntergeladen.',

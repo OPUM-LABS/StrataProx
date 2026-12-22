@@ -1,3 +1,4 @@
+import { withAnswer, type Answer, type QuestionId } from '../engine/confirm.ts';
 import { unreadRules } from '../engine/rules/unread.ts';
 import { withDeviceAddresses, type DeviceRef } from '../engine/addressPlan.ts';
 import { withGuestLoad } from '../engine/guestLoad.ts';
@@ -103,6 +104,8 @@ export interface ProjectState extends ProjectData {
   acceptRisk: (ruleId: string, acceptance: Omit<RiskAcceptance, 'acceptedAt'>) => void;
   revokeRisk: (ruleId: string) => void;
   /** Says that the plan is right about something no server told (v1.30): from now on it counts. */
+  /** What no server tells about a running cluster, for its documents. */
+  answerQuestion: (id: QuestionId, answer: Answer) => void;
   confirmCheck: (ruleId: string) => void;
   /** Says that a part of the design is right as a new project starts with it. */
   confirmDesign: (id: string) => void;
@@ -452,6 +455,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               delete rest[ruleId];
               return { riskAcceptances: rest };
             }),
+
+          answerQuestion: (id, answer) => setConfig((c) => withAnswer(c, id, answer)),
 
           confirmCheck: (ruleId) =>
             setConfig((c) => ({

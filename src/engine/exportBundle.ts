@@ -1,9 +1,11 @@
 import type { Locale } from '../i18n/types.ts';
+import { buildReport } from './report/build.ts';
+import { reportMarkdown } from './report/markdown.ts';
 import { exportTopologySvg } from './topologySvg.ts';
 import { billOfMaterials, bomCsv } from './billOfMaterials.ts';
 import type { ZipEntry } from '../lib/zip.ts';
 import { serializeProject, projectFileName } from '../model/projectFile.ts';
-import type { ProjectData } from '../model/schema.ts';
+import type { ProjectData, ReportLevel } from '../model/schema.ts';
 import { COLLECTOR_FILENAME, COLLECTOR_SCRIPT } from './collectorScript.ts';
 import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
 import { exportMarkdown, fileSlug } from './markdownExport.ts';
@@ -16,7 +18,9 @@ import { planNetwork } from './networkGenerator.ts';
  *   README.md                 the plan (Markdown, with all files)
  *   bill-of-materials.csv     what to order (counts and reasons)
  *   topology.svg              the topology diagram, light colours for print
+ *   overview.svg              the picture of the overview, in plain words
  *   <project>.json            the project file, to open it again in StrataProx
+ *   emergency.md              the emergency sheet
  *   strataprox-collect.sh     the collector
  *   1-prepare/                answer files and other files of the Prepare stage
  *   2-servers/<host>/         the setup script and files of each server
@@ -45,6 +49,14 @@ export function exportFiles(
   add(projectFileName(config.meta.name), serializeProject(project, now));
   add(COLLECTOR_FILENAME, COLLECTOR_SCRIPT, true);
   add('bill-of-materials.csv', bomCsv(billOfMaterials(config, plan, locale), locale));
+  // Needed when something is broken, also without the app.
+  const documentOf = (level: ReportLevel) =>
+    buildReport(
+      { ...project, config: { ...config, report: { ...config.report, level } } },
+      { locale, now },
+    ).report;
+  add('emergency.md', reportMarkdown(documentOf('emergency')));
+  add('overview.svg', documentOf('overview').diagram);
   add('topology.svg', exportTopologySvg(config, plan, locale, project.servers));
 
   stepFiles('1-prepare', dp.prepare);

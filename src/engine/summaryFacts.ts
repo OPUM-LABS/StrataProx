@@ -1,3 +1,4 @@
+import { openQuestions, type QuestionId } from './confirm.ts';
 import { ssdClasses } from './ssdWear.ts';
 import { serverNames } from '../model/naming.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
@@ -208,6 +209,36 @@ export function summaryFacts(
       ],
     },
   ];
+}
+
+/** The same for a document: of a running cluster it says what nobody confirmed (confirm.ts). */
+export function confirmedFacts(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale = 'en',
+  prices = true,
+): FactGroup[] {
+  const groups = summaryFacts(config, plan, locale, prices);
+  if (!config.meta.running) return groups;
+  const M = MESSAGES[locale].engine;
+  const L = M.summary.labels;
+  const open = new Set(openQuestions(config));
+  const label = new Map([
+    [L.plannedData, M.report.running.stored],
+    [L.plannedLoad, M.report.running.load],
+  ]);
+  const asked = new Map<string, QuestionId>([
+    [L.pbsPlacement, 'backupPlace'],
+    [L.offsiteCopy, 'offsite'],
+    [L.bootDisks, 'bootDisk'],
+  ]);
+  return groups.map((g) => ({
+    ...g,
+    facts: g.facts.map(([k, v]): [string, string] => {
+      const id = asked.get(k);
+      return [label.get(k) ?? k, id && open.has(id) ? M.confirm.unknown : v];
+    }),
+  }));
 }
 
 /** Disks and space of ZFS, or the capacity of a SAN or NAS when it is given. */

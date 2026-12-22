@@ -373,6 +373,30 @@ export const output = {
     eyebrow: 'Documentation',
     title: 'Documentation',
     intro: 'The plan as a document for others: choose how much it tells, then export it.',
+    /** For a cluster that runs already. */
+    running: {
+      intro:
+        'Your cluster as a document for others: choose how much it tells, then export it. It holds what was read on the servers and what you confirm here.',
+      levels: {
+        overview: 'For a customer or management: the installation in plain words.',
+        design: 'For an IT team: the overview plus network, addresses, ports and checks.',
+        full: 'For whoever runs it: also the routines. The steps to set up a server can be added.',
+        emergency:
+          'To print and hang up: where to sign in, what to do for each failure, switching everything off and on.',
+      } satisfies Record<ReportLevel, string>,
+      open: (n: number) => `The cluster has ${n} open ${n === 1 ? 'warning' : 'warnings'}`,
+      contentsNote:
+        'What a running cluster rarely needs is off: hardware list, setup steps and scripts.',
+    },
+    questions: {
+      nav: 'Not confirmed',
+      title: (n: number) => `${n} ${n === 1 ? 'point is' : 'points are'} not confirmed`,
+      done: 'Everything is confirmed',
+      intro:
+        'The servers do not tell these. Your answer goes into the document; without one, it says “not confirmed” there. Only what the chosen chapters mention is asked.',
+      setting: 'Go to setting',
+      planned: (value: string) => `In the design: ${value}`,
+    },
     sectionsNav: 'Sections of this page',
     chaptersNav: 'Chapters of the document',
     inDocument: 'In the document',
@@ -382,6 +406,8 @@ export const output = {
       overview: 'For a customer or management: the solution in plain words, without commands.',
       design: 'For an IT team: the overview plus network, addresses, ports and checks.',
       full: 'For whoever builds it: everything, with every step, command and script.',
+      emergency:
+        'To print and hang up: where to sign in, what to do for each failure, switching everything off and on.',
     } satisfies Record<ReportLevel, string>,
     contents: 'Chapters',
     contentsNote: 'Each level remembers its own chapters. Chapters without content are not listed.',
@@ -411,13 +437,14 @@ export const output = {
     pdf: 'PDF',
     pdfText: 'Opens the print dialog. Choose “Save as PDF” there.',
     print: 'Print…',
+    printOrPdf: 'Print or PDF',
     copy: 'OneNote, Outlook, Teams',
     copyText: 'Copies headings, lists and tables to paste. Copy the diagram separately.',
     copyFormatted: 'Copy formatted',
     copyDiagram: 'Copy diagram',
     copied: 'Copied',
     markdown: 'Markdown',
-    markdownText: 'For a wiki or Git. The diagram is linked as topology.svg, which is in the ZIP.',
+    markdownText: 'For a wiki or Git. The picture is linked as a file, which is in the ZIP.',
     downloadMarkdown: 'Download .md',
     diagramSaved: 'This browser does not allow copying pictures, so the diagram was downloaded.',
     failed: 'That did not work in this browser.',

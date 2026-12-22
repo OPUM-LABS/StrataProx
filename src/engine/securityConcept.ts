@@ -1,3 +1,4 @@
+import { answerOf, openQuestions, questionTopic, type QuestionId } from './confirm.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { isMetro, isTwoSites, siteName } from '../model/derive.ts';
@@ -138,6 +139,8 @@ export const reference = (
 
 export interface SecurityRow {
   topic: SecurityTopic;
+  /** What nobody confirmed of a running cluster; nothing for a planned one. */
+  unknown: string[];
   planned: string[];
   open: string[];
 }
@@ -165,6 +168,8 @@ export function securityConcept(
   plan: NetworkPlan,
   evaluation: Evaluation,
   locale: Locale = 'en',
+  /** HA watches only some of the guests. */
+  someHa = false,
 ): SecurityRow[] {
   const t = MESSAGES[locale].engine.report.security;
   const p = t.planned;
@@ -185,6 +190,13 @@ export function securityConcept(
   const central = storage.primary === 'shared-block' || storage.primary === 'shared-file';
   const mirrored = isMetro(storage) && storage.sanMirror.witness;
   const fw = firewallPlan(config, plan, locale);
+  // Of a running cluster only what was read or confirmed; the rest is named as not confirmed.
+  const asked = new Set(openQuestions(config));
+  const running = config.meta.running === true;
+  const answer = (id: QuestionId) => (running ? answerOf(config, id) : 'yes');
+  const told = (id: QuestionId) => !asked.has(id);
+  const has = (id: QuestionId) => told(id) && answer(id) !== 'no';
+  const lacks = (id: QuestionId) => told(id) && answer(id) === 'no';
   const separate = new Set(plan.assignments.map((a) => a.vlan)).size > 1;
   const found = (id: string) => evaluation.findings.some((f) => f.ruleId === id);
   const remote = d.usesPbs && b.pbsPlacement === 'remote';
@@ -194,33 +206,39 @@ export function securityConcept(
     access: {
       planned: [
         s.admins.length > 0 && (s.realm === 'pve' ? p.admins : p.adminsDirectory),
-        p.secondFactor,
+        has('secondFactor') && p.secondFactor,
         s.sshKeysOnly && p.sshKeys,
       ],
-      open: [],
+      open: [lacks('secondFactor') && o.noSecondFactor],
     },
     network: {
       planned: [
         separate && p.vlans,
-        fw.adminSources.length > 0 && p.firewall(fw.adminSources.join(', ')),
+        running
+          ? has('firewall') && p.firewallOn
+          : fw.adminSources.length > 0 && p.firewall(fw.adminSources.join(', ')),
         config.network.oob.placement === 'separate' && p.oob,
       ],
-      open: [],
+      open: [lacks('firewall') && o.noFirewall],
     },
     encryption: {
       planned: [
         d.usesPbs && b.encrypt && p.backupsEncrypted,
-        ceph && s.osdEncryption && p.disksEncrypted,
+        running
+          ? has('diskEncryption') && p.dataDisksEncrypted
+          : ceph && s.osdEncryption && p.disksEncrypted,
         s.certificate !== 'self-signed' && p.certificate,
       ],
       open: [
         central && o.centralEncryption,
-        (!central || ceph) && !(ceph && s.osdEncryption && storage.primary === 'ceph')
-          ? ceph && s.osdEncryption
-            ? o.disksPartly
-            : o.disksPlain
-          : false,
-        s.certificate === 'self-signed' && o.ownCertificate,
+        running
+          ? lacks('diskEncryption') && (!central || ceph) && o.disksPlain
+          : (!central || ceph) && !(ceph && s.osdEncryption && storage.primary === 'ceph')
+            ? ceph && s.osdEncryption
+              ? o.disksPartly
+              : o.disksPlain
+            : false,
+        told('certificate') && s.certificate === 'self-signed' && o.ownCertificate,
         d.usesVeeam && o.veeamEncryption,
       ],
     },
@@ -229,18 +247,24 @@ export function securityConcept(
         d.hasBackup && p.backup,
         otherPlace && b.offsiteCopy && p.offsite,
         otherPlace && !b.offsiteCopy && remote && p.remote,
-        d.usesPbs && p.backupRights,
-        d.usesPbs && p.backupVerified,
+        d.usesPbs && has('backupRights') && p.backupRights,
+        d.usesPbs && has('backupChecked') && p.backupVerified,
         d.hasBackup &&
+          has('restoreTest') &&
           p.restoreTest(MESSAGES[locale].engine.report.backup.every[operations.restoreTestEvery]),
       ],
-      open: [],
+      open: [
+        d.usesPbs && lacks('backupRights') && o.backupRights,
+        d.usesPbs && lacks('backupChecked') && o.backupUnchecked,
+        d.hasBackup && lacks('restoreTest') && o.noRestoreTest,
+      ],
     },
     availability: {
       planned: [
-        server && (config.cluster.haRequired ? p.serverHa : p.serverManual),
-        switches && switchCount(config) > 1 && p.switches,
-        storage.bootDisk !== 'single' && p.bootDisks,
+        server &&
+          (!config.cluster.haRequired ? p.serverManual : someHa ? p.serverHaSome : p.serverHa),
+        told('switches') && switches && switchCount(config) > 1 && p.switches,
+        told('bootDisk') && storage.bootDisk !== 'single' && p.bootDisks,
         ceph && p.copies,
         mirrored && p.mirrored,
         config.power.ups !== 'none' && p.ups,
@@ -248,34 +272,37 @@ export function securityConcept(
       ],
       open: [
         !server && (d.isCluster ? o.server : o.single),
-        !switches && o.switch,
+        told('switches') && !switches && o.switch,
         central && !mirrored && o.centralStorage,
-        storage.bootDisk === 'single' && o.bootDisk,
+        told('bootDisk') && storage.bootDisk === 'single' && o.bootDisk,
         rooms && !room && o.room,
-        config.power.ups === 'none' && o.noUps,
+        told('ups') && config.power.ups === 'none' && (running ? o.withoutUps : o.noUps),
       ],
     },
     logging: {
       planned: [
         s.admins.length > 0 && p.taskLog,
         s.syslogServer !== '' && p.syslog(s.syslogServer),
-        notifications.channel !== 'none' && p.alerts,
+        told('alerts') && notifications.channel !== 'none' && p.alerts,
         config.monitoring.system !== 'none' && p.monitoring,
       ],
-      open: [s.syslogServer === '' && o.noSyslog],
+      open: [told('syslog') && s.syslogServer === '' && o.noSyslog],
     },
     updates: {
       planned: [
-        p.updates(t.every[operations.updateEvery], d.isCluster),
-        b.repository === 'enterprise' && p.enterprise,
-        p.lifecycle,
+        has('updates') && p.updates(t.every[operations.updateEvery], d.isCluster),
+        b.repository === 'enterprise' && (has('updates') ? p.enterprise : p.enterpriseOnly),
+        has('updates') && p.lifecycle,
       ],
-      open: [],
+      open: [lacks('updates') && o.noUpdates],
     },
   };
 
   return SECURITY_TOPICS.map((topic) => ({
     topic,
+    unknown: [...asked]
+      .filter((id) => questionTopic(id) === topic)
+      .map((id) => MESSAGES[locale].engine.confirm.questions[id].label),
     planned: rows[topic].planned.filter((x): x is string => !!x),
     open: [
       ...evaluation.findings

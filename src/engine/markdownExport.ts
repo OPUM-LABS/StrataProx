@@ -14,7 +14,7 @@ import { addressRange } from './networkRenderer.ts';
 import { groupTitle, portGroups } from './perServer.ts';
 import { qdeviceGuide } from './qdeviceGuide.ts';
 import { evaluate, type Finding } from './rulesEngine.ts';
-import { summaryFacts } from './summaryFacts.ts';
+import { confirmedFacts } from './summaryFacts.ts';
 import { checkCommand } from './verifyServers.ts';
 
 /** What a finding is about, as a nested list. */
@@ -114,7 +114,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
   // ---------------------------------------------------------------- overview
   h(2, `1. ${v.stages.overview.title}`);
   h(3, t.summary);
-  for (const g of summaryFacts(config, plan, locale)) {
+  for (const g of confirmedFacts(config, plan, locale)) {
     h(4, g.title);
     p(table(['', ''], g.facts));
   }

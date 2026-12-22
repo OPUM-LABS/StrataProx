@@ -84,7 +84,7 @@ export function reportDocx(
 
   const table = (b: Extract<Block, { kind: 'table' }>): string => {
     const all = [...(b.head ? [b.head] : []), ...b.rows.map((r) => r.map(richText))];
-    const widths = columnWidths(all);
+    const widths = columnWidths(b.even ? [all[0]!.map(() => '')] : all);
     const style = b.small ? 'TableSmall' : 'TableText';
     const row = (cells: string[], head: boolean) =>
       `<w:tr><w:trPr><w:cantSplit/>${head ? '<w:tblHeader/>' : ''}</w:trPr>${cells
@@ -136,7 +136,18 @@ export function reportDocx(
       case 'note':
         return para(inline(b.text), 'Quote');
       case 'list':
-        return b.items.map((i) => para(inline(i), 'ListBullet')).join('');
+        // The numbers are text, so that every list starts at 1 again.
+        return b.ordered
+          ? b.items
+              .map((i, k) =>
+                para(
+                  `${run(`${k + 1}.`)}<w:r><w:tab/></w:r>${inline(i)}`,
+                  undefined,
+                  '<w:tabs><w:tab w:val="left" w:pos="397"/></w:tabs><w:spacing w:before="40" w:after="40"/><w:ind w:left="397" w:hanging="397"/>',
+                ),
+              )
+              .join('')
+          : b.items.map((i) => para(inline(i), 'ListBullet')).join('');
       case 'table':
         return table(b);
       case 'code':
@@ -169,8 +180,8 @@ export function reportDocx(
     report.intro
       .map((p, i) => para(run(p), undefined, i ? '' : '<w:spacing w:before="240"/>'))
       .join('') +
-    // The short overview needs no table of contents.
-    (report.level === 'overview' ? '' : toc(contents)) +
+    // The overview and the emergency sheet are short: they need no table of contents.
+    (report.level === 'overview' || report.level === 'emergency' ? '' : toc(contents)) +
     chapters +
     para(run(`${f.madeBy} ${f.author} ${f.org}. ${f.disclaimer}`), 'Disclaimer') +
     `<w:sectPr><w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="${PAGE.w}" w:h="${PAGE.h}"/><w:pgMar w:top="${PAGE.margin}" w:right="${PAGE.margin}" w:bottom="${PAGE.margin}" w:left="${PAGE.margin}" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>`;
@@ -219,7 +230,7 @@ export function reportDocx(
             links.map((href, i) => rel(`rIdLink${i + 1}`, `${REL}/hyperlink`, href, true)).join(''),
         ),
       },
-      { path: 'word/styles.xml', data: styles(report.locale) },
+      { path: 'word/styles.xml', data: styles(report.locale, report.level === 'emergency') },
       { path: 'word/numbering.xml', data: NUMBERING },
       { path: 'word/footer1.xml', data: footer(report.title) },
       ...(picture && pictures ? [{ path: 'word/media/diagram.png', data: picture.png }] : []),
@@ -269,16 +280,22 @@ const footer = (title: string) =>
 
 const NUMBERING = `${XML}<w:numbering ${NS}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="357" w:hanging="357"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
 
-function styles(locale: string): string {
+/** `compact`: the emergency sheet, small enough for two pages. */
+function styles(locale: string, compact: boolean): string {
   const style = (
     id: string,
     name: string,
     { p = '', r = '', base = 'Normal', next = '', type = 'paragraph' } = {},
   ) =>
     `<w:style w:type="${type}" w:styleId="${id}"><w:name w:val="${name}"/>${base && `<w:basedOn w:val="${base}"/>`}${next && `<w:next w:val="${next}"/>`}<w:qFormat/>${p && `<w:pPr>${p}</w:pPr>`}${r && `<w:rPr>${r}</w:rPr>`}</w:style>`;
+  const room = compact ? 0.4 : 1;
   const space = (before: number, after: number) =>
-    `<w:spacing w:before="${before}" w:after="${after}"/>`;
-  const size = (pt: number) => `<w:sz w:val="${pt * 2}"/><w:szCs w:val="${pt * 2}"/>`;
+    `<w:spacing w:before="${Math.round(before * room)}" w:after="${Math.round(after * room)}"/>`;
+  // Word counts in half points.
+  const size = (pt: number) => {
+    const half = Math.round(pt * 2 * (compact ? 0.82 : 1));
+    return `<w:sz w:val="${half}"/><w:szCs w:val="${half}"/>`;
+  };
   const mono = '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/>';
   const title = (level: number, pt: number, before: number) =>
     style(`Heading${level}`, `heading ${level}`, {
@@ -288,7 +305,7 @@ function styles(locale: string): string {
     });
   const border = (side: string) =>
     `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>`;
-  return `${XML}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/>${size(11)}<w:lang w:val="${locale === 'de' ? 'de-DE' : 'en-US'}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style><w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:tblPr><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders></w:tblPr></w:style>${[
+  return `${XML}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/>${size(11)}<w:lang w:val="${locale === 'de' ? 'de-DE' : 'en-US'}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="${compact ? 50 : 120}" w:line="${compact ? 240 : 264}" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style><w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:tblPr><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders></w:tblPr></w:style>${[
     style('Title', 'Title', { next: 'Subtitle', p: space(0, 60), r: `<w:b/>${size(26)}` }),
     style('Subtitle', 'Subtitle', {
       next: 'Normal',

@@ -1,0 +1,85 @@
+import { MESSAGES } from '../../i18n/messages.ts';
+import type { Locale } from '../../i18n/types.ts';
+import type { ProjectConfig, ReportChapter, ReportLevel } from '../../model/schema.ts';
+import type { ServerFacts } from '../../model/serverFacts.ts';
+import type { QuestionId } from '../confirm.ts';
+import type { DeploymentPlan } from '../deploymentPlan.ts';
+import type { LiveCluster } from '../liveCluster.ts';
+import type { ExportProject } from '../markdownExport.ts';
+import type { NetworkPlan } from '../networkGenerator.ts';
+import { allNodes } from '../networkRenderer.ts';
+import type { Evaluation } from '../rulesEngine.ts';
+import { plain, rich, type Block, type Rich } from './model.ts';
+
+/** What the writers of the chapters share: the project they write about, and the blocks. */
+
+export interface Context {
+  project: ExportProject;
+  config: ProjectConfig;
+  plan: NetworkPlan;
+  evaluation: Evaluation;
+  locale: Locale;
+  level: ReportLevel;
+  on: (id: ReportChapter) => boolean;
+  /** The cluster runs already: the document says what exists and what nobody confirmed. */
+  running: boolean;
+  open: ReadonlySet<QuestionId>;
+  /** What was read of the servers; null = never read. */
+  live: LiveCluster | null;
+  /** The steps, built once and only when a chapter needs them. */
+  deployment: () => DeploymentPlan;
+}
+
+/** When the servers were read, with those that were not; '' = none was. */
+export function readOn(
+  config: ProjectConfig,
+  reads: Record<string, ServerFacts>,
+  locale: Locale,
+): string {
+  const times = Object.values(reads)
+    .map((f) => Date.parse(f.collectedAt))
+    .filter((x) => !Number.isNaN(x));
+  if (!times.length) return '';
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(Math.min(...times));
+  const missing = allNodes(config).filter((n) => !reads[String(n.index)]);
+  return missing.length
+    ? MESSAGES[locale].engine.report.running.notRead(
+        date,
+        missing.map((n) => n.hostname).join(', '),
+      )
+    : date;
+}
+
+/** How many of the guests HA restarts, when that is only some of them; null = all, or not known. */
+export function someHa({ config, running, live }: Context): { on: number; all: number } | null {
+  if (!running || !live || !config.cluster.haRequired) return null;
+  const all = live.guests.length;
+  return live.ha.size < all ? { on: live.ha.size, all } : null;
+}
+
+export const heading = (level: 2 | 3, text: string): Block => ({ kind: 'heading', level, text });
+export const text = (s: string): Block => ({ kind: 'text', text: rich(s) });
+export const note = (s: string): Block => ({ kind: 'note', text: rich(s) });
+export const list = (items: string[]): Block => ({ kind: 'list', items: items.map(rich) });
+/** Steps to take one after the other. */
+export const steps = (items: string[]): Block => ({
+  kind: 'list',
+  items: items.map(rich),
+  ordered: true,
+});
+export const code = (s: string, lang: string): Block => ({
+  kind: 'code',
+  text: s.replace(/\n$/, ''),
+  lang,
+});
+/** Names and values: shown as they are. */
+export const table = (
+  head: readonly string[] | undefined,
+  rows: (string | number | Rich)[][],
+  small = false,
+): Block => ({
+  kind: 'table',
+  ...(head ? { head: [...head] } : {}),
+  rows: rows.map((r) => r.map((c) => (Array.isArray(c) ? c : plain(c)))),
+  ...(small ? { small } : {}),
+});

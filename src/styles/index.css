@@ -168,6 +168,9 @@
     border: 0 !important;
     font-size: 10.5pt !important;
   }
+  .report[data-compact] {
+    font-size: 9pt !important;
+  }
   .report-table {
     overflow: visible !important;
   }
@@ -237,6 +240,7 @@
   }
   p,
   ul,
+  ol,
   pre,
   blockquote {
     margin: 0.6em 0;
@@ -244,6 +248,10 @@
   ul {
     padding-left: 1.3em;
     list-style: disc;
+  }
+  ol {
+    padding-left: 1.6em;
+    list-style: decimal;
   }
   li {
     margin: 0.35em 0;
@@ -263,6 +271,10 @@
   }
   table[data-small] {
     font-size: 0.82em;
+  }
+  /* To fill in by hand: every column gets the same room. */
+  table[data-even] {
+    table-layout: fixed;
   }
   th,
   td {
@@ -306,6 +318,56 @@
     border-top: 1px solid var(--report-line);
     color: #4d4d47;
     font-size: 0.8em;
+  }
+}
+/* The emergency sheet: on two pages, so it can hang on a wall or lie in the rack. */
+.report[data-compact] {
+  line-height: 1.35;
+
+  [data-level='0'] {
+    font-size: 1.6em;
+  }
+  [data-level='1'] {
+    margin: 1em 0 0.4em;
+    font-size: 1.25em;
+  }
+  [data-level='2'] {
+    margin: 0.7em 0 0.15em;
+    font-size: 1em;
+  }
+  .report-subtitle {
+    margin: 0.1em 0 0.4em;
+  }
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 2em;
+    margin-bottom: 0.6em;
+  }
+  dt {
+    min-width: 0;
+  }
+  p,
+  ul,
+  ol {
+    margin: 0.2em 0;
+  }
+  li {
+    margin: 0.1em 0;
+  }
+  .report-table {
+    margin: 0.4em 0 0.6em;
+  }
+  th,
+  td {
+    padding: 0.2em 0.6em;
+  }
+  table[data-even] td {
+    height: 1.9em;
+  }
+  footer {
+    margin-top: 1em;
+    padding-top: 0.4em;
   }
 }
 

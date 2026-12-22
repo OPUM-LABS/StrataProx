@@ -12,6 +12,7 @@ export const report = {
     overview: 'Overview',
     design: 'Technical design',
     full: 'Complete plan',
+    emergency: 'Emergency sheet',
   } satisfies Record<ReportLevel, string>,
   chapters: {
     summary: 'The solution at a glance',
@@ -24,6 +25,7 @@ export const report = {
     windows: 'Windows Server licences',
     guests: 'Virtual machines and containers',
     facts: 'Technical data',
+    inventory: 'Inventory',
     network: 'Network',
     addresses: 'IP addresses',
     switchPorts: 'Switch ports',
@@ -36,6 +38,12 @@ export const report = {
     operate: 'Operation',
     handover: 'Handover record',
     files: 'Files and scripts',
+    emFirst: 'First: get an overview',
+    emContacts: 'Who helps',
+    emAddresses: 'Where to sign in',
+    emCases: 'What to do when …',
+    emOff: 'Switching everything off',
+    emOn: 'Switching everything on',
   } satisfies Record<ReportChapter, string>,
   customer: 'For',
   company: 'Prepared by',
@@ -44,6 +52,231 @@ export const report = {
   disclaimer: 'This plan comes without warranty.',
   yes: 'Yes',
   no: 'No',
+
+  emergency: {
+    first: {
+      intro:
+        'Sign in to the web interface of any server that answers. The list on the left shows what is off. On that server, under “Shell”, these commands tell more:',
+      introSingle: 'Sign in to the web interface. Under “Shell”, these commands tell more:',
+      head: ['Command', 'Good is'],
+      quorate: '“Quorate: Yes”: the cluster has a majority',
+      ha: 'no line with “error” or “fence”',
+      ceph: 'HEALTH_OK',
+      zfs: '“all pools are healthy”',
+      storages: '“active” behind every storage',
+      dontTitle: 'Better not',
+      servers: (n: number) =>
+        n === 0
+          ? 'Do not switch any server off: the cluster needs all of them.'
+          : `Do not switch another server off or restart it while ${n === 1 ? 'one is' : `${n} are`} down: more than that the cluster cannot take.`,
+      disks: 'Do not pull a disk before its serial number is clear.',
+      disksCeph:
+        'Do not pull a disk before its serial number is clear, and never a second one while Ceph is still repairing.',
+      restore:
+        'Do not delete backups, and do not restore over a guest that is still there: restore it under a new ID.',
+    },
+    contacts: {
+      head: ['Who', 'Name', 'Phone'],
+      people: ['Responsible', 'Deputy', 'Service partner', 'Support of the server maker'],
+      placesHead: ['What', 'Where it is kept'],
+      passwords: 'Passwords (root, remote maintenance)',
+      backupKey: 'Key of the encrypted backups: without it no backup can be restored',
+      spare: 'Spare disks and parts',
+    },
+    addresses: {
+      head: ['Server', 'Web interface', 'Remote maintenance', 'Serial number'],
+      othersHead: ['Other device', 'Address'],
+      login: 'Sign in as `root` with the realm “Linux PAM”; over SSH with `ssh root@<address>`.',
+    },
+    cases: {
+      look: 'Look at its screen or its remote maintenance. If it hangs, switch it off and on again once.',
+      haMoves:
+        'Wait: guests under high availability start on another server after about two minutes. `ha-manager status` shows where. Do not move them by hand.',
+      byHand: {
+        shared:
+          'If it stays down, start its other guests elsewhere. First unplug it: a guest that runs twice destroys its disk. Then on another server, for each guest: `mv /etc/pve/nodes/<OLD>/qemu-server/<ID>.conf /etc/pve/nodes/<NEW>/qemu-server/` (containers: `lxc` instead of `qemu-server`), and start it.',
+        replica:
+          'If it stays down, start its other guests from their last copy. First unplug it: a guest must never run twice. Then on the server with the copy, for each guest: `mv /etc/pve/nodes/<OLD>/qemu-server/<ID>.conf /etc/pve/nodes/<NEW>/qemu-server/` (containers: `lxc` instead of `qemu-server`), and start it. Changes since the last copy are lost.',
+        local: 'If it stays down, restore its guests from the backup on another server.',
+      },
+      cephBack: 'Once it is back, wait until `ceph -s` says HEALTH_OK before anything else.',
+      broken:
+        'If it is broken for good, leave it off and unplugged, and replace it with the steps in StrataProx under “Change”.',
+      reinstall: 'If it is broken for good: repair it, or install Proxmox VE again.',
+      restoreAll: 'Add the backup storage again and restore the guests from it.',
+      osdFind:
+        'Find the disk: `ceph osd tree down` shows the number of its OSD and the server, `ceph osd metadata <ID>` its serial number (device_ids). Without an answer, compare with the inventory.',
+      osdWait: 'Wait until `ceph -s` says HEALTH_OK: the copies are then complete again.',
+      oneDisk: 'Replace one disk at a time, with the steps in StrataProx under “Change”.',
+      zfsFind: 'Find the disk: `zpool status` names it, the inventory has its serial number.',
+      zfsReplace:
+        'Swap it and copy the data over: `zpool replace <POOL> <OLD> <NEW>`. Wait until `zpool status` shows no “resilver” any more.',
+      bootFind:
+        'Find the disk: `zpool status rpool` names it, the inventory has its serial number.',
+      bootReplace:
+        'Replace it with the steps in StrataProx under “Change”: the new disk also has to be made bootable.',
+      switchPower: 'Check its power supply and lights, and switch it off and on again once.',
+      switchCables: 'Check the cables between the switches and to the servers.',
+      switchSwap: 'If it is broken, replace it and load its saved configuration.',
+      storageLook: 'Check its power supply, its network ports and its own web interface.',
+      storageGuests:
+        'Once it is back, look at every guest: some have to be restarted, as their disk was away.',
+      majority: 'The cluster has no majority',
+      majorityText: (need: number, all: number) =>
+        `Fewer than ${need} of ${all} votes are there. Nothing can be started or changed until the majority is back.`,
+      majorityBack: 'Bring the missing servers back: that solves it by itself.',
+      majorityNetwork: 'If they run, the network between them is the problem: check the switches.',
+      majorityForce:
+        'Do not force a majority while a missing server could still be running: both halves would write to the same disks.',
+      powerUps: 'The servers shut down by themselves before the battery is empty. Let them.',
+      powerOff:
+        'Without a UPS, all servers go off at once. Leave them off until the power is stable, or switch them off at the power strip.',
+      powerBack: (title: string) => `Then follow “${title}”.`,
+      isolate:
+        'Cut the affected guests off the network: Hardware → Network Device → tick “Disconnect”.',
+      keepBackups:
+        'Keep the backups: switch off the backup jobs (Datacenter → Backup), so no good backup makes room for a bad one.',
+      restoreNew: 'Restore a backup from before under a new ID, without network, and check it.',
+      passwords: 'After an attack, change every password before the guests go back to the network.',
+    },
+    off: {
+      intro: 'For works on the power supply or a move. Take the time: 20 to 30 minutes.',
+      guests: (ha: boolean) =>
+        `Shut down all guests: for each server, Bulk Actions → Bulk Shutdown. The backup server last, if it is a guest.${ha ? ' High availability then leaves them off.' : ''}`,
+      check: 'Wait until no guest runs any more: `qm list` and `pct list` on every server.',
+      cephFlag:
+        'Tell Ceph that the servers go off on purpose: `ceph osd set noout`. It then does not start to repair.',
+      server: 'Shut down the server: `shutdown -h now`.',
+      servers: 'Shut down the servers, one after the other: `shutdown -h now`.',
+      serversMonitor:
+        'Shut down the servers: first those without a Ceph monitor (Ceph → Monitor shows them), then the others: `shutdown -h now`.',
+      serversLast: (names: string) =>
+        `Shut down the servers: first those without a Ceph monitor (${names}), then the others: \`shutdown -h now\`.`,
+      storage: 'Then the central storage, in its own web interface.',
+      rest: 'Last the backup server, other devices such as a NAS, the switches and the UPS.',
+    },
+    on: {
+      title: 'Switching everything on',
+      network: 'Switch on the UPS and the switches, and wait a few minutes.',
+      networkStorage:
+        'Switch on the UPS, the switches and the central storage, and wait until the storage answers.',
+      server: 'Switch on the server.',
+      servers: 'Switch on all servers.',
+      serversMonitor: 'Switch on the servers: first those with a Ceph monitor, then the others.',
+      majority: (need: number, all: number) =>
+        `Wait for the majority: \`pvecm status\` says “Quorate: Yes” once ${need} of ${all} votes are there.`,
+      ceph: 'Wait for Ceph: `ceph -s` may only complain about the flag “noout”.',
+      cephFlag: 'If it is set, take the flag away: `ceph osd unset noout`.',
+      guests:
+        'Guests with “Start at boot” come up by themselves. Start the others by hand, after a planned shutdown those with high availability too.',
+      auto: (names: string) => `These come up by themselves: ${names}.`,
+      hand: (names: string) => `Start these by hand: ${names}.`,
+      ha: (names: string) =>
+        `Under high availability: ${names}. After a power failure they start by themselves; if they were shut down before, start them by hand.`,
+      check: 'Check that backups and the most important services work again.',
+    },
+  },
+
+  inventory: {
+    intro:
+      'What was read on the servers, to find a part, to order one or for the support of the maker.',
+    missing: (hosts: string) => `Not read: ${hosts}.`,
+    servers: 'Servers',
+    serversHead: ['Server', 'Model', 'Serial number', 'CPU', 'RAM', 'BIOS', 'Proxmox VE', 'Read'],
+    disks: 'Disks',
+    disksHead: ['Server', 'Disk', 'Model', 'Serial number', 'Size', 'Kind', 'State'],
+    worn: 'Worn',
+    nvme: 'NVMe SSD',
+    hdd: 'Hard disk',
+    inUse: 'in use',
+    free: 'free',
+    ports: 'Network ports',
+    portsHead: ['Server', 'Port', 'MAC address', 'Speed', 'Driver, firmware'],
+    cards: 'Cards',
+    cardsHead: ['Server', 'Card', 'Slot'],
+  },
+
+  /** The picture of the overview: no term that is not explained. */
+  picture: {
+    title: 'Overview',
+    network: 'Network',
+    switches: 'Two switches: if one fails, the other takes over',
+    switchesPart: 'Two switches, but not everything carries on without one of them',
+    oneSwitch: 'One switch connects everything',
+    switchesUnknown: 'Whether a second switch takes over is not confirmed',
+    room: (letter: string) => `Room ${letter}`,
+    servers: (n: number) => (n === 1 ? '1 server' : `${n} servers`),
+    guests: (n: number): string =>
+      n === 1 ? 'Runs the virtual machines' : 'Run the virtual machines',
+    cephTitle: 'Shared storage across all servers',
+    ceph: (copies: number) => `Everything is stored ${copies} times, on different servers`,
+    ownTitle: 'Storage in every server',
+    replication: 'Every server regularly copies its data to another one',
+    own: 'Every server keeps the data of its own virtual machines',
+    singleTitle: 'Storage in the server',
+    single: 'All data is on its own disks',
+    central: 'Central storage',
+    nas: 'Central file storage (NAS)',
+    centralText: 'All servers use it together',
+    centralFirst: 'Central storage 1',
+    centralSecond: 'Central storage 2',
+    mirror: 'mirrored',
+    backup: 'Backups',
+    placeOwn: 'On a device of its own',
+    placeVm: 'On the same servers',
+    placeRemote: 'In another place',
+    placeUnknown: 'Place not confirmed',
+    reach: (span: string) => `Going back ${span}`,
+    offsite: 'Second copy',
+    offsiteText: 'In another place',
+    offsiteUnknown: 'Not confirmed whether there is one',
+    noBackup: 'No backups',
+    noBackupText: 'Lost data cannot be restored',
+    ups: 'Battery (UPS)',
+    upsText: 'In a power failure the servers shut down cleanly',
+  },
+
+  /** Of a cluster that runs already: what exists, not what is planned. */
+  running: {
+    chapters: {
+      summary: 'The installation at a glance',
+      parts: 'Hardware and subscriptions',
+      review: 'Review',
+    },
+    levels: { design: 'Technical documentation', full: 'Complete documentation' },
+    disclaimer: 'This document comes without warranty.',
+    readAt: 'Servers read on',
+    notRead: (date: string, hosts: string) => `${date} (not read: ${hosts})`,
+    noBackup: 'No backups were found on the servers.',
+    noBackupText:
+      'No backups were found on the servers. Deleted or damaged data cannot be restored.',
+    dataLost: 'The data is lost, because no backups were found.',
+    haSome: (on: number, all: number) =>
+      `If a server fails, those of its virtual machines and containers that are under high availability (${on} of ${all}) restart on the other servers on their own. The rest is started by hand.`,
+    failures: 'What happens in the most common failures, worked out from the installation as read:',
+    switchUnknown: 'It is not confirmed that a second switch takes over.',
+    bootDiskUnknown: 'It is not confirmed whether a second, mirrored disk takes over.',
+    upsUnknown: 'It is not confirmed that a UPS lets the servers shut down cleanly.',
+    stored: 'Stored data',
+    load: 'Guests',
+    diagram: (what: string) => `Drawn as assumed, but not confirmed: ${what}.`,
+    switchPorts:
+      'Worked out from the network cards of the servers, not read from the switches. To be checked there before use.',
+    parts:
+      'Counted from what was read on the servers. Switches, cables and other machines are assumptions.',
+    setup:
+      'For installing a server again or adding one. The servers of this cluster are set up already.',
+    security: (date: string) =>
+      `This chapter sums up what the installation does for information security. It holds what was read on the servers${date && ` on ${date}`} and what was confirmed by hand. What nobody confirmed has a column of its own.`,
+    securityTitle: 'In this installation',
+    securityHead: ['Topic', 'In place', 'Still open', 'Not confirmed'],
+    handover:
+      'This record is filled in and signed when the installation is handed over. The checks fit this installation.',
+    noOpen: 'There are no open warnings and no accepted risks.',
+    docs: 'Documentation: technical and complete documentation',
+    guestTag: (tag: string) =>
+      `Guests created with StrataProx carry the tag \`${tag}\` in Proxmox VE.`,
+  },
 
   summary: {
     cluster: (servers: number) =>
@@ -82,6 +315,7 @@ export const report = {
       none: 'Keeps running',
       short: 'Short interruption',
       stop: 'Outage',
+      unknown: 'Not confirmed',
       restore: 'Restore from backup',
     },
     server: 'One server',
@@ -216,9 +450,11 @@ export const report = {
       vlans: 'The kinds of network traffic are separated from each other.',
       firewall: (from: string) =>
         `A firewall lets only these addresses reach the administration: ${from}.`,
+      firewallOn: 'A firewall limits who reaches the administration.',
       oob: 'The remote maintenance of the servers has a network of its own.',
       backupsEncrypted: 'Backups are encrypted before they leave the servers.',
       disksEncrypted: 'The Ceph data disks are encrypted.',
+      dataDisksEncrypted: 'The data disks in the servers are encrypted.',
       certificate: 'The web interface has a trusted certificate.',
       backup: 'Backups are made regularly.',
       offsite: 'A second copy is kept in another place.',
@@ -227,6 +463,8 @@ export const report = {
       backupVerified: 'Stored backups are checked for damage.',
       restoreTest: (every: string) => `Restoring is tested: ${every.toLowerCase()}.`,
       serverHa: 'If a server fails, its virtual machines restart on the others.',
+      serverHaSome:
+        'If a server fails, those of its virtual machines that are under high availability restart on the others. The rest is started by hand.',
       serverManual: 'If a server fails, its virtual machines are started on another one by hand.',
       switches: 'One network switch can fail.',
       bootDisks: 'The system disks of the servers are mirrored.',
@@ -240,6 +478,7 @@ export const report = {
       alerts: 'Failures are reported automatically.',
       updates: (every: string, cluster: boolean) =>
         `Updates are installed ${every}${cluster ? ', one server at a time' : ''}.`,
+      enterpriseOnly: 'Updates come from the tested enterprise source, with a subscription.',
       enterprise: 'They come from the tested enterprise source, with a subscription.',
       lifecycle: 'The end of support of the platform is checked regularly.',
     },
@@ -256,6 +495,13 @@ export const report = {
       bootDisk: 'The system disk of each server is not mirrored.',
       room: 'If one of the two rooms fails, some or all systems stop.',
       noUps: 'There is no UPS: a power failure stops all servers hard.',
+      noSecondFactor: 'Not every administrator signs in with a second factor.',
+      noFirewall: 'No firewall limits who reaches the administration.',
+      backupRights: 'The servers can also delete backups, and so can malware on them.',
+      backupUnchecked: 'Stored backups are not checked for damage.',
+      noRestoreTest: 'Restoring is not tested regularly.',
+      withoutUps: 'There is no UPS: a power failure stops all servers hard.',
+      noUpdates: 'Updates are not installed regularly.',
       noSyslog: 'The logs are only on the servers themselves.',
     },
     orgTitle: 'To be settled by the organisation',

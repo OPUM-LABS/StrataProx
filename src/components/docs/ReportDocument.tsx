@@ -19,7 +19,11 @@ export function ReportDocument({ report, top, anchor }: ReportDocumentProps) {
     list.map((b, i) => <Fragment key={i}>{renderBlock(b, report, H)}</Fragment>);
   const f = report.footer;
   return (
-    <article className="report" lang={report.locale}>
+    <article
+      className="report"
+      lang={report.locale}
+      data-compact={report.level === 'emergency' || undefined}
+    >
       <header>
         {H({ level: 0, children: report.title })}
         <p className="report-subtitle">{report.subtitle}</p>
@@ -58,18 +62,14 @@ function renderBlock(b: Block, report: Report, H: Heading): React.ReactNode {
       return <p>{inline(b.text)}</p>;
     case 'note':
       return <blockquote>{inline(b.text)}</blockquote>;
-    case 'list':
-      return (
-        <ul>
-          {b.items.map((i, k) => (
-            <li key={k}>{inline(i)}</li>
-          ))}
-        </ul>
-      );
+    case 'list': {
+      const items = b.items.map((i, k) => <li key={k}>{inline(i)}</li>);
+      return b.ordered ? <ol>{items}</ol> : <ul>{items}</ul>;
+    }
     case 'table':
       return (
         <div className="report-table" tabIndex={0}>
-          <table data-small={b.small || undefined}>
+          <table data-small={b.small || undefined} data-even={b.even}>
             {b.head && (
               <thead>
                 <tr>

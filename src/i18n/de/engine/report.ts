@@ -9,6 +9,7 @@ export const report: Translation<typeof en> = {
     overview: 'Übersicht',
     design: 'Technisches Konzept',
     full: 'Vollständiger Plan',
+    emergency: 'Notfallblatt',
   },
   chapters: {
     summary: 'Die Lösung auf einen Blick',
@@ -21,6 +22,7 @@ export const report: Translation<typeof en> = {
     windows: 'Windows-Server-Lizenzen',
     guests: 'Virtuelle Maschinen und Container',
     facts: 'Technische Daten',
+    inventory: 'Inventar',
     network: 'Netzwerk',
     addresses: 'IP-Adressen',
     switchPorts: 'Switch-Ports',
@@ -33,6 +35,12 @@ export const report: Translation<typeof en> = {
     operate: 'Betrieb',
     handover: 'Übergabeprotokoll',
     files: 'Dateien und Skripte',
+    emFirst: 'Zuerst: Überblick verschaffen',
+    emContacts: 'Wer hilft',
+    emAddresses: 'Wo anmelden',
+    emCases: 'Was tun, wenn …',
+    emOff: 'Alles ausschalten',
+    emOn: 'Alles einschalten',
   },
   customer: 'Für',
   company: 'Erstellt von',
@@ -41,6 +49,251 @@ export const report: Translation<typeof en> = {
   disclaimer: 'Dieser Plan ist ohne Gewähr.',
   yes: 'Ja',
   no: 'Nein',
+
+  emergency: {
+    first: {
+      intro:
+        'An der Weboberfläche eines Servers anmelden, der antwortet. Die Liste links zeigt, was aus ist. Auf diesem Server sagen unter „Shell“ diese Befehle mehr:',
+      introSingle: 'An der Weboberfläche anmelden. Unter „Shell“ sagen diese Befehle mehr:',
+      head: ['Befehl', 'Gut ist'],
+      quorate: '„Quorate: Yes“: Der Cluster hat eine Mehrheit',
+      ha: 'keine Zeile mit „error“ oder „fence“',
+      ceph: 'HEALTH_OK',
+      zfs: '„all pools are healthy“',
+      storages: '„active“ hinter jedem Speicher',
+      dontTitle: 'Besser nicht',
+      servers: (n) =>
+        n === 0
+          ? 'Keinen Server ausschalten: Der Cluster braucht alle.'
+          : `Keinen weiteren Server ausschalten oder neu starten, solange ${n === 1 ? 'einer aus ist' : `${n} aus sind`}: Mehr verträgt der Cluster nicht.`,
+      disks: 'Keine Disk ziehen, bevor ihre Seriennummer klar ist.',
+      disksCeph:
+        'Keine Disk ziehen, bevor ihre Seriennummer klar ist, und nie eine zweite, solange Ceph noch repariert.',
+      restore:
+        'Keine Backups löschen und nicht über einen Gast wiederherstellen, der noch da ist: Dafür eine neue ID nehmen.',
+    },
+    contacts: {
+      head: ['Wer', 'Name', 'Telefon'],
+      people: [
+        'Verantwortlich',
+        'Stellvertretung',
+        'Dienstleister',
+        'Support des Server-Herstellers',
+      ],
+      placesHead: ['Was', 'Wo es liegt'],
+      passwords: 'Passwörter (root, Fernwartung)',
+      backupKey:
+        'Schlüssel der verschlüsselten Backups: Ohne ihn lässt sich kein Backup wiederherstellen',
+      spare: 'Ersatzdisks und Ersatzteile',
+    },
+    addresses: {
+      head: ['Server', 'Weboberfläche', 'Fernwartung', 'Seriennummer'],
+      othersHead: ['Weiteres Gerät', 'Adresse'],
+      login: 'Anmelden als `root` mit dem Realm „Linux PAM“; über SSH mit `ssh root@<Adresse>`.',
+    },
+    cases: {
+      look: 'Seinen Bildschirm oder die Fernwartung ansehen. Hängt er, einmal aus- und wieder einschalten.',
+      haMoves:
+        'Warten: Gäste mit Hochverfügbarkeit starten nach etwa zwei Minuten auf einem anderen Server. `ha-manager status` zeigt, wo. Sie nicht von Hand verschieben.',
+      byHand: {
+        shared:
+          'Bleibt er aus, die übrigen Gäste anderswo starten. Zuerst seinen Stecker ziehen: Ein Gast, der doppelt läuft, zerstört seine Disk. Dann auf einem anderen Server für jeden Gast: `mv /etc/pve/nodes/<ALT>/qemu-server/<ID>.conf /etc/pve/nodes/<NEU>/qemu-server/` (Container: `lxc` statt `qemu-server`) und ihn starten.',
+        replica:
+          'Bleibt er aus, die übrigen Gäste aus ihrer letzten Kopie starten. Zuerst seinen Stecker ziehen: Ein Gast darf nie doppelt laufen. Dann auf dem Server mit der Kopie für jeden Gast: `mv /etc/pve/nodes/<ALT>/qemu-server/<ID>.conf /etc/pve/nodes/<NEU>/qemu-server/` (Container: `lxc` statt `qemu-server`) und ihn starten. Änderungen seit der letzten Kopie sind verloren.',
+        local:
+          'Bleibt er aus, seine Gäste auf einem anderen Server aus dem Backup wiederherstellen.',
+      },
+      cephBack: 'Ist er zurück, zuerst warten, bis `ceph -s` HEALTH_OK meldet.',
+      broken:
+        'Ist er endgültig defekt, ausgeschaltet und ohne Strom lassen und mit den Schritten in StrataProx unter „Änderung“ ersetzen.',
+      reinstall: 'Ist er endgültig defekt: reparieren oder Proxmox VE neu installieren.',
+      restoreAll: 'Den Backup-Speicher wieder hinzufügen und die Gäste daraus wiederherstellen.',
+      osdFind:
+        'Die Disk finden: `ceph osd tree down` zeigt die Nummer ihrer OSD und den Server, `ceph osd metadata <ID>` ihre Seriennummer (device_ids). Kommt keine Antwort, mit dem Inventar vergleichen.',
+      osdWait: 'Warten, bis `ceph -s` HEALTH_OK meldet: Dann sind alle Kopien wieder vollständig.',
+      oneDisk:
+        'Eine Disk nach der anderen ersetzen, mit den Schritten in StrataProx unter „Änderung“.',
+      zfsFind: 'Die Disk finden: `zpool status` nennt sie, ihre Seriennummer steht im Inventar.',
+      zfsReplace:
+        'Sie tauschen und die Daten kopieren lassen: `zpool replace <POOL> <ALT> <NEU>`. Warten, bis `zpool status` kein „resilver“ mehr zeigt.',
+      bootFind:
+        'Die Disk finden: `zpool status rpool` nennt sie, ihre Seriennummer steht im Inventar.',
+      bootReplace:
+        'Sie mit den Schritten in StrataProx unter „Änderung“ ersetzen: Die neue Disk muss auch bootfähig werden.',
+      switchPower: 'Stromversorgung und Lämpchen prüfen, einmal aus- und wieder einschalten.',
+      switchCables: 'Die Kabel zwischen den Switches und zu den Servern prüfen.',
+      switchSwap: 'Ist er defekt, ersetzen und seine gesicherte Konfiguration laden.',
+      storageLook:
+        'Stromversorgung, Netzwerkanschlüsse und die eigene Weboberfläche des Speichers prüfen.',
+      storageGuests:
+        'Ist er zurück, jeden Gast ansehen: Manche brauchen einen Neustart, weil ihre Disk weg war.',
+      majority: 'Der Cluster hat keine Mehrheit',
+      majorityText: (need, all) =>
+        `Weniger als ${need} von ${all} Stimmen sind da. Nichts lässt sich starten oder ändern, bis die Mehrheit zurück ist.`,
+      majorityBack: 'Die fehlenden Server zurückbringen: Damit löst es sich von selbst.',
+      majorityNetwork: 'Laufen sie, liegt es am Netzwerk zwischen ihnen: die Switches prüfen.',
+      majorityForce:
+        'Keine Mehrheit erzwingen, solange ein fehlender Server noch laufen könnte: Beide Hälften würden auf dieselben Disks schreiben.',
+      powerUps: 'Die Server fahren von selbst herunter, bevor die Batterie leer ist. Sie lassen.',
+      powerOff:
+        'Ohne USV gehen alle Server sofort aus. Sie aus lassen, bis der Strom stabil ist, notfalls an der Steckdosenleiste ausschalten.',
+      powerBack: (title) => `Danach weiter mit „${title}“.`,
+      isolate:
+        'Betroffene Gäste vom Netzwerk trennen: Hardware → Netzwerkkarte → „Trennen“ (Disconnect) ankreuzen.',
+      keepBackups:
+        'Die Backups behalten: die Backup-Jobs ausschalten (Rechenzentrum → Backup), damit kein gutes Backup einem schlechten Platz macht.',
+      restoreNew:
+        'Ein Backup von vorher unter einer neuen ID wiederherstellen, ohne Netzwerk, und es prüfen.',
+      passwords:
+        'Nach einem Angriff alle Passwörter ändern, bevor die Gäste wieder ins Netzwerk gehen.',
+    },
+    off: {
+      intro:
+        'Für Arbeiten an der Stromversorgung oder einen Umzug. Genug Zeit nehmen: 20 bis 30 Minuten.',
+      guests: (ha) =>
+        `Alle Gäste herunterfahren: bei jedem Server im Menü „Bulk Actions“ alle herunterfahren. Den Backup-Server zuletzt, falls er ein Gast ist.${ha ? ' Die Hochverfügbarkeit lässt sie dann aus.' : ''}`,
+      check: 'Warten, bis kein Gast mehr läuft: `qm list` und `pct list` auf jedem Server.',
+      cephFlag:
+        'Ceph sagen, dass die Server absichtlich ausgehen: `ceph osd set noout`. Es beginnt dann nicht zu reparieren.',
+      server: 'Den Server herunterfahren: `shutdown -h now`.',
+      servers: 'Die Server nacheinander herunterfahren: `shutdown -h now`.',
+      serversMonitor:
+        'Die Server herunterfahren: zuerst die ohne Ceph-Monitor (sichtbar unter Ceph → Monitor), dann die anderen: `shutdown -h now`.',
+      serversLast: (names) =>
+        `Die Server herunterfahren: zuerst die ohne Ceph-Monitor (${names}), dann die anderen: \`shutdown -h now\`.`,
+      storage: 'Dann den zentralen Speicher, in seiner eigenen Weboberfläche.',
+      rest: 'Zuletzt den Backup-Server, weitere Geräte wie ein NAS, die Switches und die USV.',
+    },
+    on: {
+      title: 'Alles einschalten',
+      network: 'Die USV und die Switches einschalten und ein paar Minuten warten.',
+      networkStorage:
+        'Die USV, die Switches und den zentralen Speicher einschalten und warten, bis der Speicher antwortet.',
+      server: 'Den Server einschalten.',
+      servers: 'Alle Server einschalten.',
+      serversMonitor: 'Die Server einschalten: zuerst die mit Ceph-Monitor, dann die anderen.',
+      majority: (need, all) =>
+        `Auf die Mehrheit warten: \`pvecm status\` meldet „Quorate: Yes“, sobald ${need} von ${all} Stimmen da sind.`,
+      ceph: 'Auf Ceph warten: `ceph -s` darf nur noch die Markierung „noout“ melden.',
+      cephFlag: 'Falls sie gesetzt ist, die Markierung entfernen: `ceph osd unset noout`.',
+      guests:
+        'Gäste mit „Beim Booten starten“ (Start at boot) kommen von selbst. Die anderen von Hand starten, nach einem geplanten Ausschalten auch die mit Hochverfügbarkeit.',
+      auto: (names) => `Diese kommen von selbst: ${names}.`,
+      hand: (names) => `Diese von Hand starten: ${names}.`,
+      ha: (names) =>
+        `Mit Hochverfügbarkeit: ${names}. Nach einem Stromausfall starten sie von selbst; wurden sie vorher heruntergefahren, von Hand starten.`,
+      check: 'Prüfen, ob die Backups und die wichtigsten Dienste wieder laufen.',
+    },
+  },
+
+  inventory: {
+    intro:
+      'Was auf den Servern gelesen wurde: um ein Teil zu finden, zu bestellen oder für den Support des Herstellers.',
+    missing: (hosts) => `Nicht eingelesen: ${hosts}.`,
+    servers: 'Server',
+    serversHead: [
+      'Server',
+      'Modell',
+      'Seriennummer',
+      'CPU',
+      'RAM',
+      'BIOS',
+      'Proxmox VE',
+      'Gelesen',
+    ],
+    disks: 'Disks',
+    disksHead: ['Server', 'Disk', 'Modell', 'Seriennummer', 'Grösse', 'Art', 'Zustand'],
+    worn: 'Abgenutzt',
+    nvme: 'NVMe-SSD',
+    hdd: 'Festplatte',
+    inUse: 'in Gebrauch',
+    free: 'frei',
+    ports: 'Netzwerkanschlüsse',
+    portsHead: ['Server', 'Port', 'MAC-Adresse', 'Geschwindigkeit', 'Treiber, Firmware'],
+    cards: 'Karten',
+    cardsHead: ['Server', 'Karte', 'Steckplatz'],
+  },
+
+  picture: {
+    title: 'Übersicht',
+    network: 'Netzwerk',
+    switches: 'Zwei Switches: Fällt einer aus, übernimmt der andere',
+    switchesPart: 'Zwei Switches, aber ohne einen davon läuft nicht alles weiter',
+    oneSwitch: 'Ein Switch verbindet alles',
+    switchesUnknown: 'Ob ein zweiter Switch übernimmt, ist nicht bestätigt',
+    room: (letter) => `Raum ${letter}`,
+    servers: (n) => `${n} Server`,
+    guests: (n) =>
+      n === 1 ? 'Betreibt die virtuellen Maschinen' : 'Betreiben die virtuellen Maschinen',
+    cephTitle: 'Gemeinsamer Speicher über alle Server',
+    ceph: (copies) => `Alles wird ${copies}-mal gespeichert, auf verschiedenen Servern`,
+    ownTitle: 'Speicher in jedem Server',
+    replication: 'Jeder Server kopiert seine Daten regelmässig auf einen anderen',
+    own: 'Jeder Server hält die Daten seiner eigenen virtuellen Maschinen',
+    singleTitle: 'Speicher im Server',
+    single: 'Alle Daten liegen auf seinen eigenen Disks',
+    central: 'Zentraler Speicher',
+    nas: 'Zentraler Dateispeicher (NAS)',
+    centralText: 'Alle Server nutzen ihn gemeinsam',
+    centralFirst: 'Zentraler Speicher 1',
+    centralSecond: 'Zentraler Speicher 2',
+    mirror: 'gespiegelt',
+    backup: 'Backups',
+    placeOwn: 'Auf einem eigenen Gerät',
+    placeVm: 'Auf denselben Servern',
+    placeRemote: 'An einem anderen Ort',
+    placeUnknown: 'Ort nicht bestätigt',
+    reach: (span) => `Reichen ${span} zurück`,
+    offsite: 'Zweite Kopie',
+    offsiteText: 'An einem anderen Ort',
+    offsiteUnknown: 'Nicht bestätigt, ob es eine gibt',
+    noBackup: 'Keine Backups',
+    noBackupText: 'Verlorene Daten sind nicht wiederherstellbar',
+    ups: 'Batterie (USV)',
+    upsText: 'Bei Stromausfall fahren die Server sauber herunter',
+  },
+
+  running: {
+    chapters: {
+      summary: 'Die Installation auf einen Blick',
+      parts: 'Hardware und Subscriptions',
+      review: 'Prüfung',
+    },
+    levels: { design: 'Technische Dokumentation', full: 'Vollständige Dokumentation' },
+    disclaimer: 'Dieses Dokument ist ohne Gewähr.',
+    readAt: 'Server eingelesen am',
+    notRead: (date, hosts) => `${date} (nicht eingelesen: ${hosts})`,
+    noBackup: 'Auf den Servern wurden keine Backups gefunden.',
+    noBackupText:
+      'Auf den Servern wurden keine Backups gefunden. Gelöschte oder beschädigte Daten lassen sich nicht wiederherstellen.',
+    dataLost: 'Die Daten sind verloren, weil keine Backups gefunden wurden.',
+    haSome: (on, all) =>
+      `Fällt ein Server aus, starten seine virtuellen Maschinen und Container mit Hochverfügbarkeit (${on} von ${all}) von selbst auf den anderen Servern neu. Die übrigen werden von Hand gestartet.`,
+    failures:
+      'Was bei den häufigsten Ausfällen passiert, berechnet aus der Installation, wie sie eingelesen wurde:',
+    switchUnknown: 'Es ist nicht bestätigt, dass ein zweiter Switch übernimmt.',
+    bootDiskUnknown: 'Es ist nicht bestätigt, ob eine zweite, gespiegelte Disk übernimmt.',
+    upsUnknown: 'Es ist nicht bestätigt, dass die Server dank einer USV sauber herunterfahren.',
+    stored: 'Gespeicherte Daten',
+    load: 'Gäste',
+    diagram: (what) => `Angenommen gezeichnet, aber nicht bestätigt: ${what}.`,
+    switchPorts:
+      'Berechnet aus den Netzwerkkarten der Server, nicht von den Switches gelesen. Vor der Verwendung dort zu prüfen.',
+    parts:
+      'Gezählt nach dem, was auf den Servern gelesen wurde. Switches, Kabel und weitere Geräte sind Annahmen.',
+    setup:
+      'Um einen Server neu zu installieren oder einen hinzuzufügen. Die Server dieses Clusters sind schon eingerichtet.',
+    security: (date) =>
+      `Dieses Kapitel fasst zusammen, was die Installation für die Informationssicherheit tut. Es enthält, was${date && ` am ${date}`} auf den Servern gelesen und was von Hand bestätigt wurde. Was niemand bestätigt hat, steht in einer eigenen Spalte.`,
+    securityTitle: 'In dieser Installation',
+    securityHead: ['Thema', 'Vorhanden', 'Noch offen', 'Nicht bestätigt'],
+    handover:
+      'Dieses Protokoll wird bei der Übergabe der Installation ausgefüllt und unterschrieben. Die Prüfungen passen zu dieser Installation.',
+    noOpen: 'Es gibt keine offenen Warnungen und keine akzeptierten Risiken.',
+    docs: 'Dokumentation: technische und vollständige Dokumentation',
+    guestTag: (tag) =>
+      `Gäste, die mit StrataProx angelegt wurden, tragen in Proxmox VE den Tag \`${tag}\`.`,
+  },
 
   summary: {
     cluster: (servers) =>
@@ -57,7 +310,7 @@ export const report: Translation<typeof en> = {
       ceph: (copies) =>
         `Die Daten werden ${copies}-mal auf verschiedenen Servern gespeichert, ohne separates Speichersystem.`,
       zfsCluster:
-        'Jeder Server speichert die Daten auf eigenen Disks und kopiert sie regelmäßig auf einen anderen Server.',
+        'Jeder Server speichert die Daten auf eigenen Disks und kopiert sie regelmässig auf einen anderen Server.',
       localCluster:
         'Jeder Server speichert die Daten seiner virtuellen Maschinen nur auf den eigenen Disks.',
       zfsSingle: 'Die Daten liegen auf den eigenen Disks des Servers.',
@@ -67,7 +320,7 @@ export const report: Translation<typeof en> = {
         'Die Daten liegen auf zwei zentralen Speichersystemen, die sich ständig gegenseitig spiegeln.',
     },
     backup:
-      'Es werden regelmäßig Backups erstellt, aus denen sich verlorene Daten wiederherstellen lassen.',
+      'Es werden regelmässig Backups erstellt, aus denen sich verlorene Daten wiederherstellen lassen.',
     noBackup: 'Backups sind nicht Teil dieses Plans.',
   },
 
@@ -81,6 +334,7 @@ export const report: Translation<typeof en> = {
       none: 'Läuft weiter',
       short: 'Kurze Unterbrechung',
       stop: 'Ausfall',
+      unknown: 'Nicht bestätigt',
       restore: 'Aus dem Backup',
     },
     server: 'Ein Server',
@@ -224,9 +478,11 @@ export const report: Translation<typeof en> = {
         'Der Fernzugriff auf die Server (SSH) geht nur mit Schlüsseln, nicht mit Passwörtern.',
       vlans: 'Die Arten von Netzwerkverkehr sind voneinander getrennt.',
       firewall: (from) => `Eine Firewall lässt nur diese Adressen an die Administration: ${from}.`,
+      firewallOn: 'Eine Firewall begrenzt, wer die Administration erreicht.',
       oob: 'Die Fernwartung der Server hat ein eigenes Netz.',
       backupsEncrypted: 'Backups werden verschlüsselt, bevor sie die Server verlassen.',
       disksEncrypted: 'Die Datendisks von Ceph sind verschlüsselt.',
+      dataDisksEncrypted: 'Die Datendisks in den Servern sind verschlüsselt.',
       certificate: 'Die Weboberfläche hat ein vertrauenswürdiges Zertifikat.',
       backup: 'Backups werden regelmässig erstellt.',
       offsite: 'Eine zweite Kopie liegt an einem anderen Ort.',
@@ -236,6 +492,8 @@ export const report: Translation<typeof en> = {
       restoreTest: (every) =>
         `Die Wiederherstellung wird getestet: ${every.charAt(0).toLowerCase()}${every.slice(1)}.`,
       serverHa: 'Fällt ein Server aus, starten seine virtuellen Maschinen auf den anderen neu.',
+      serverHaSome:
+        'Fällt ein Server aus, starten seine virtuellen Maschinen mit Hochverfügbarkeit auf den anderen neu. Die übrigen werden von Hand gestartet.',
       serverManual:
         'Fällt ein Server aus, werden seine virtuellen Maschinen von Hand auf einem anderen gestartet.',
       switches: 'Ein Netzwerk-Switch darf ausfallen.',
@@ -251,6 +509,7 @@ export const report: Translation<typeof en> = {
       alerts: 'Ausfälle werden automatisch gemeldet.',
       updates: (every, cluster) =>
         `Updates werden ${every} installiert${cluster ? ', ein Server nach dem anderen' : ''}.`,
+      enterpriseOnly: 'Updates kommen aus der geprüften Enterprise-Quelle, mit Subscription.',
       enterprise: 'Sie kommen aus der geprüften Enterprise-Quelle, mit Subscription.',
       lifecycle: 'Das Support-Ende der Plattform wird regelmässig geprüft.',
     },
@@ -269,6 +528,14 @@ export const report: Translation<typeof en> = {
       bootDisk: 'Die Systemdisk jedes Servers ist nicht gespiegelt.',
       room: 'Fällt einer der beiden Räume aus, stehen einige oder alle Systeme still.',
       noUps: 'Es ist keine USV geplant: Ein Stromausfall stoppt alle Server hart.',
+      noSecondFactor: 'Nicht jede Anmeldung zur Administration braucht einen zweiten Faktor.',
+      noFirewall: 'Keine Firewall begrenzt, wer die Administration erreicht.',
+      backupRights:
+        'Die Server können Backups auch löschen, und Schadsoftware auf ihnen damit auch.',
+      backupUnchecked: 'Gespeicherte Backups werden nicht auf Schäden geprüft.',
+      noRestoreTest: 'Die Wiederherstellung wird nicht regelmässig getestet.',
+      withoutUps: 'Es gibt keine USV: Ein Stromausfall stoppt alle Server hart.',
+      noUpdates: 'Updates werden nicht regelmässig installiert.',
       noSyslog: 'Die Protokolle liegen nur auf den Servern selbst.',
     },
     orgTitle: 'Von der Organisation zu regeln',

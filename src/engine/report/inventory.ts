@@ -1,0 +1,104 @@
+import { MESSAGES } from '../../i18n/messages.ts';
+import type { ServerDisk, ServerFacts } from '../../model/serverFacts.ts';
+import { formatTb } from '../cephCapacity.ts';
+import { installedRamGb } from '../collector.ts';
+import { formatGb } from '../computeSizing.ts';
+import { plausible } from '../measuredWear.ts';
+import { allNodes } from '../networkRenderer.ts';
+import { heading, note, table, text, type Context } from './context.ts';
+import type { Block } from './model.ts';
+
+/**
+ * The machines as read: model, serial number, disks and network cards, to find a part, to order
+ * one, or to call the maker's support. A read from before a new installation still tells the
+ * hardware. Nothing for servers that were never read.
+ */
+export function inventory({ config, project, locale }: Context): Block[] {
+  const M = MESSAGES[locale];
+  const t = M.engine.report.inventory;
+  const num = M.common.num;
+  const nodes = allNodes(config);
+  const read = nodes.flatMap((n) => {
+    const facts = (project.servers ?? {})[String(n.index)];
+    return facts ? [{ name: facts.host || n.hostname, facts }] : [];
+  });
+  if (read.length === 0) return [];
+  const date = (f: ServerFacts) => {
+    const at = Date.parse(f.collectedAt);
+    return Number.isNaN(at)
+      ? '–'
+      : new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(at);
+  };
+  const missing = nodes.filter((n) => !(project.servers ?? {})[String(n.index)]);
+  const kind = (d: ServerDisk) =>
+    d.transport === 'nvme' ? t.nvme : d.rotational ? t.hdd : `${d.transport.toUpperCase()} SSD`.trim(); // prettier-ignore
+  const size = (bytes: number) =>
+    bytes >= 1e12 ? num(formatTb(bytes / 1e12)) : `${Math.round(bytes / 1e9)} GB`;
+  const disks = read.flatMap(({ name, facts }) =>
+    facts.disks.map((d) => ({ name, d, wear: plausible(d.wear ?? null, d.used) })),
+  );
+  const worn = disks.some((x) => x.wear?.used !== null && x.wear?.used !== undefined);
+  const cards = read.flatMap(({ name, facts }) =>
+    (facts.devices?.pci ?? [])
+      .filter((d) => d.kind === 'gpu' || d.kind === 'accelerator' || d.kind === 'media')
+      // The sound of a graphics card is no card of its own.
+      .filter((d, _, all) => {
+        const slot = d.address.replace(/\.\d$/, '');
+        return all.find((x) => x.address.startsWith(slot)) === d;
+      })
+      .map((d) => [name, d.name, d.address]),
+  );
+  return [
+    text(t.intro),
+    ...(missing.length ? [note(t.missing(missing.map((n) => n.hostname).join(', ')))] : []),
+    heading(2, t.servers),
+    table(
+      t.serversHead,
+      read.map(({ name, facts: f }) => [
+        [{ text: name, bold: true }],
+        [f.hardware.vendor, f.hardware.product].filter(Boolean).join(' ') || '–',
+        f.hardware.serial || '–',
+        f.cpu ? `${Math.max(1, f.cpu.sockets)}× ${f.cpu.model}` : '–',
+        f.memGib ? num(formatGb(installedRamGb(f.memGib))) : '–',
+        f.hardware.bios || '–',
+        f.pveVersion || '–',
+        date(f),
+      ]),
+      true,
+    ),
+    ...(disks.length
+      ? [
+          heading(2, t.disks),
+          table(
+            [...t.disksHead, ...(worn ? [t.worn] : [])],
+            disks.map(({ name, d, wear }) => [
+              name,
+              d.name,
+              d.model || '–',
+              d.serial || '–',
+              size(d.sizeBytes),
+              kind(d),
+              d.used ? t.inUse : t.free,
+              ...(worn ? [wear?.used == null ? '–' : `${num(String(wear.used))} %`] : []),
+            ]),
+            true,
+          ),
+        ]
+      : []),
+    heading(2, t.ports),
+    table(
+      t.portsHead,
+      read.flatMap(({ name, facts }) =>
+        facts.nics.map((n) => [
+          name,
+          n.name,
+          n.mac || '–',
+          n.maxMbps ? `${num(String(n.maxMbps / 1000))} GbE` : '–',
+          [n.driver, n.firmware].filter(Boolean).join(', ') || '–',
+        ]),
+      ),
+      true,
+    ),
+    ...(cards.length ? [heading(2, t.cards), table(t.cardsHead, cards)] : []),
+  ];
+}

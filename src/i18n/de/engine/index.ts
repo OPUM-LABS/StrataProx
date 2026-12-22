@@ -5,6 +5,7 @@ import { firewall } from './firewall.ts';
 import { checklist } from './checklist.ts';
 import { clusterImport } from './clusterImport.ts';
 import { clusterScript } from './clusterScript.ts';
+import { confirm } from './confirm.ts';
 import { diskScript } from './diskScript.ts';
 import { pbsScript } from './pbsScript.ts';
 import { install } from './install.ts';
@@ -29,6 +30,7 @@ export const engine: Translation<typeof en> = {
   checklist,
   clusterImport,
   clusterScript,
+  confirm,
   diskScript,
   pbsScript,
   guestCreate,
