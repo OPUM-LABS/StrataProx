@@ -1,19 +1,155 @@
+import type { QuestionId } from '../../engine/confirm.ts';
+import type { CountedFix, FixId } from '../../engine/fixes.ts';
+import type { Consequence } from '../../engine/rules/consequence.ts';
 import type { Severity } from '../../engine/rulesEngine.ts';
 
 /** English texts — namespace "health". Keys are referenced as t.health.<key>. */
 export const health = {
+  title: 'Health check',
+  all: 'All findings',
+  withCount: (title: string, n: number) => `${title} (${n})`,
+  counts: {
+    critical: (n: number) => `${n} critical`,
+    warning: (n: number) => (n === 1 ? '1 warning' : `${n} warnings`),
+    recommendation: (n: number) => (n === 1 ? '1 recommendation' : `${n} recommendations`),
+    accepted: (n: number) => `${n} accepted`,
+    unknown: (n: number) => `${n} not known`,
+  },
+  /** What happens if it stays as it is. */
+  consequence: {
+    data: 'Data can be lost',
+    outage: 'Something can stop',
+    security: 'Open to others',
+    blocked: 'Does not work like this',
+    slow: 'Slow',
+    effort: 'More work later',
+  } satisfies Record<Consequence, string>,
+  fix: {
+    solve: 'Solve it',
+    hide: 'Close',
+    title: 'How to solve it',
+    apply: 'Apply',
+    plan: 'Plan this change',
+    add: 'Add it to the open change',
+    planText:
+      'The cluster runs, so this is work on it. StrataProx starts a change with every step; nothing happens on the servers by itself.',
+    score: (from: number, to: number) =>
+      from === to ? `Health stays at ${to}` : `Health ${from} → ${to}`,
+    left: {
+      warning: 'A warning about it stays.',
+      info: 'A recommendation about it stays.',
+    },
+    solves: 'Also solves',
+    adds: 'Comes with it',
+    buy: 'To buy',
+    spare: 'No longer needed',
+    more: (euro: string) => `${euro} more a year for Proxmox subscriptions`,
+    less: (euro: string) => `${euro} less a year for Proxmox subscriptions`,
+    done: (what: string) => `Done: ${what}`,
+    undo: 'Undo',
+    titles: {
+      pve9: 'Plan with Proxmox VE 9',
+      haOff: 'Do without HA',
+      threeServers: 'Plan three servers',
+      fourthServer: 'Add a fourth server and a QDevice',
+      qdevice: 'Add a QDevice in a room of its own',
+      noQdevice: 'Remove the QDevice',
+      qdeviceRoomC: 'Put the QDevice in a room of its own',
+      qdeviceBoth: 'Connect the QDevice to both switches',
+      corosyncPorts: 'Add two 1 GbE ports to every server',
+      rdma: 'Use network cards with RDMA',
+      secondSwitch: 'Add a second switch',
+      oobSwitch: 'Add a small management switch',
+      vlans: 'Use switches with VLANs',
+      lacp: 'Let the switches act as one (LACP)',
+      sdn: 'Define the guest networks with SDN',
+      threeCopies: 'Keep three copies',
+      enterpriseSsd: 'Use enterprise SSDs for the VMs',
+      enterpriseBoot: 'Use enterprise SSDs as boot disks',
+      ssdMedia: 'Use SSDs instead of hard disks',
+      bootMirror: 'Mirror the boot disks',
+      ownDisks: 'Give the VMs disks of their own',
+      replication: 'Use ZFS with replication',
+      twoPaths: 'Plan two paths',
+      witness: 'Plan a witness in a third room',
+      frr: 'Let FRR find the way (OpenFabric)',
+      fasterPorts: 'Take 25 GbE ports instead of the 10 GbE ones',
+      storageBoth: 'Connect the storage to both switches',
+      pbs: 'Plan a Proxmox Backup Server',
+      pbsOwn: 'Run the backup server on hardware of its own',
+      offsite: 'Plan a copy at another place',
+      offsiteOutside: 'Keep the copy outside the building',
+      backupBoth: 'Connect the backup server to both switches',
+      retention: 'Keep weekly and monthly backups too',
+      encrypt: 'Encrypt the backups',
+      mail: 'Report failures by email',
+      sshKeys: 'Allow SSH with keys only',
+      ups: 'Plan a UPS',
+      subscription: 'Take Proxmox subscriptions (Community)',
+      adActivation: 'Activate through Active Directory',
+      adminNetwork: 'Allow only the management network',
+    } satisfies Record<Exclude<FixId, CountedFix>, string>,
+    counted: {
+      storagePorts: (from: number, to: number) =>
+        `${to} ports with 25 GbE per server instead of ${from}, so the storage has a link of its own`,
+      moreRam: (from: number, to: number) => `${to} GB of RAM per server instead of ${from}`,
+      moreOsds: (from: number, to: number) => `${to} OSDs per server instead of ${from}`,
+      moreDisks: (from: number, to: number) => `${to} disks per server instead of ${from}`,
+      datastore: (from: number, to: number) => `A datastore of ${to} TB instead of ${from}`,
+      battery: (from: number, to: number) => `A battery for ${to} minutes instead of ${from}`,
+    } satisfies Record<CountedFix, (from: number, to: number) => string>,
+    /** What the list of parts does not say. */
+    notes: {
+      fasterPorts: 'The switches need ports of this speed too.',
+      storagePorts: 'The switches need free ports of this speed too.',
+      lacp: 'Two switches need MLAG or stacking for it.',
+      vlans: 'Every managed switch can do this.',
+      moreRam: 'The parts list has no RAM; order it with the servers.',
+      mail: 'Enter the recipient afterwards in the Administration step.',
+      sshKeys: 'Every admin needs a key first.',
+      encrypt: 'Keep the key at a safe place: without it, no backup can be restored.',
+      ups: 'Enter the watts of the servers afterwards; then its size shows.',
+      pbs: 'Its size shows in the Backup step.',
+      replication: 'If a server fails, the changes since the last replication are lost.',
+    } as Partial<Record<FixId, string>>,
+  },
+  page: {
+    parts: 'Parts of this page',
+    intro: 'What the checks find in this project, the most important first.',
+    introChange: (name: string) =>
+      `The change “${name}” is open: this is about the cluster as it will be.`,
+    first: 'Begin here',
+    firstText: 'Of all findings, this one has the worst consequences.',
+    allClear: 'No critical findings and no warnings.',
+    live: (n: number) => `On the running servers (${n})`,
+    liveText: (day: string) =>
+      `As read on ${day}. No setting in the design repairs these; they go away once the servers are read again.`,
+    accepted: 'Accepted risks',
+    acceptedText:
+      'You decided to live with these. They come back when the settings behind them change. On the day to look at them again, they are a task on the Operation page.',
+    unknown: 'Questions',
+    unknownText:
+      'No server tells these, so they do not count in the score yet. Answer what you know; the documents use the answers too.',
+    recommendations: 'Recommendations',
+    recommendationsText: 'Worth knowing. They cost no points.',
+    hidden: 'Hidden recommendations',
+    hiddenText:
+      'They do not matter to you, so they are not in the documents either. They come back when what is behind them changes.',
+    passed: 'In order',
+    passedText: 'Checks that found nothing.',
+  },
   sidebar: {
-    ariaLabel: 'Architecture health',
-    title: 'Architecture Health',
-    criticalCount: (n: number) => `${n} critical`,
-    warningCount: (n: number) => `${n} warning${n === 1 ? '' : 's'}`,
-    tipCount: (n: number) => `${n} tips`,
-    acceptedCount: (n: number) => `${n} accepted`,
-    thisStep: 'This step',
-    thisStepClear: 'Nothing to fix in this step.',
-    otherSteps: (critical: number, warnings: number) =>
-      `Other steps: ${[critical && `${critical} critical`, warnings && `${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`].filter(Boolean).join(', ')}`,
-    allClear: 'No open critical issues or warnings.',
+    allClear: 'No critical findings and no warnings.',
+    concerns: {
+      step: 'In this step',
+      guests: 'About the guests',
+      most: 'Most important',
+    },
+    clear: {
+      step: 'Nothing to fix in this step.',
+      guests: 'Nothing to fix here.',
+      most: 'Nothing to fix.',
+    },
     ports: 'Ports per server',
     portsHint:
       'Number and width = speed in Gbit/s. The colours are those of the live topology: what a port carries.',
@@ -24,31 +160,10 @@ export const health = {
     hbaLegend: (speed: string) => `SAN via HBA (${speed})`,
     portTitle: (name: string, speed: string, carries: string) => `${name} · ${speed} · ${carries}`,
     portsRow: (host: string, ports: string) => `${host}: ${ports}`,
-    groupCritical: 'Critical',
-    groupWarnings: 'Warnings',
-    groupAccepted: 'Accepted risks',
-    groupUnknown: 'Not known',
-    unknownHint:
-      'The servers do not tell these, so they do not count in the score. Change the setting, or say that it is right.',
-    groupRecommendations: 'Recommendations',
-    withCount: (title: string, n: number) => `${title} (${n})`,
-    passedChecks: (n: number) => `Passed checks (${n})`,
-    clusterFacts: 'Cluster facts',
-    facts: {
-      topology: 'Topology',
-      nodeCluster: (n: number) => `${n}-node cluster`,
-      standalone: 'Standalone node',
-      corosyncVotes: 'Corosync votes',
-      votesInclQDevice: (n: number) => `${n} (incl. QDevice)`,
-      quorum: 'Quorum',
-      votes: (n: number) => `${n} votes`,
-      toleratedFailures: 'Tolerated node failures',
-      haCapable: 'HA capable',
-      nicsPerNode: 'NICs per node',
-      primaryStorage: 'Primary storage',
-    },
   },
   card: {
+    goToOperation: 'To the Operation page',
+    goToDetails: 'Show the details',
     showAll: (n: number) => `Show all ${n}`,
     showLess: 'Show less',
     acceptedOn: (date: string, severity: Severity) => `Accepted ${date} · was ${severity}`,
@@ -60,13 +175,61 @@ export const health = {
     goToSetting: 'Go to setting',
     goToGuests: 'Show the guests',
     readAt: (date: string) => `As read from the servers on ${date}`,
-    confirm: 'That is right',
-    confirmLabel: (title: string) => `That is right: ${title}`,
+    decideAgain: 'Decide again',
+    hide: 'Hide',
+    unhide: 'Show again',
     docs: 'Docs',
     acceptRisk: 'Accept risk',
     revoke: 'Revoke',
   },
+  /** The questions about what no server tells, one after the other. */
+  questions: {
+    step: (n: number, total: number) => `Question ${n} of ${total}`,
+    skip: 'I do not know',
+    /** Answers that are entered in the design. */
+    elsewhere: {
+      accounts: 'Yes, enter the names',
+      retention: 'No, change it in the design',
+    } as Partial<Record<QuestionId, string>>,
+    answered: 'Answered',
+    fine: 'in order',
+    change: 'Change',
+    open: (n: number) =>
+      n === 1
+        ? '1 question stays open. It does not count in the score.'
+        : `${n} questions stay open. They do not count in the score.`,
+    askAgain: 'Ask again',
+    done: 'Every question is answered.',
+    go: 'Answer the questions',
+  },
+  /** An accepted risk is looked at again on its day. */
+  review: {
+    task: (title: string) => `Accepted risk, decide again: ${title}`,
+    by: (who: string) => `Decided by ${who}`,
+    on: (day: string) => `To look at again on ${day}`,
+    since: (day: string) => `To look at again since ${day}`,
+    due: (n: number) =>
+      n === 1 ? '1 accepted risk to look at again' : `${n} accepted risks to look at again`,
+    dueText: 'Does the reason still hold? Decide again, or revoke it.',
+    later: 'Accepted risks to look at again later',
+    link: 'Show on the Health check page',
+  },
   dialog: {
+    again: (finding: string) => `Decide again: ${finding}`,
+    by: 'Who decides',
+    byHint: '(optional)',
+    review: 'Look at it again',
+    reviews: {
+      quarter: 'In 3 months',
+      halfYear: 'In 6 months',
+      year: 'In a year',
+      day: 'On a day',
+      never: 'Never',
+    },
+    day: 'Day',
+    reviewOn: (day: string) => `On ${day} it is a task on the Operation page.`,
+    reviewNever: 'It stays accepted until you revoke it or the settings behind it change.',
+    keep: 'Keep accepting it',
     title: (finding: string) => `Accept risk: ${finding}`,
     justification: 'Justification',
     justificationHint: '(required, appears in exported documentation)',
@@ -77,8 +240,24 @@ export const health = {
     confirm: 'Accept risk',
   },
   score: {
-    ariaLabel: (score: number, verdict: string) => `Health score ${score} of 100: ${verdict}`,
-    caption: 'Health score / 100',
+    ariaLabel: (score: number, verdict: string) => `Health ${score} of 100: ${verdict}`,
+    caption: 'Health',
+    of: (score: number) => `Health ${score} of 100`,
+    how: 'How the number comes about',
+    start: 'To begin with',
+    critical: (n: number, each: number) =>
+      n === 1 ? '1 critical finding' : `${n} critical findings, ${each} each`,
+    warning: (n: number, each: number) => (n === 1 ? '1 warning' : `${n} warnings, ${each} each`),
+    accepted: (n: number) =>
+      n === 1
+        ? '1 accepted risk, half of a warning'
+        : `${n} accepted risks, half of a warning each`,
+    floor: 'It does not go below 0.',
+    noInfo: 'Recommendations cost nothing.',
+    noUnknown: (n: number) =>
+      n === 1
+        ? '1 point is not known and does not count.'
+        : `${n} points are not known and do not count.`,
     verdict: {
       critical: 'Critical issues',
       healthy: 'Healthy',

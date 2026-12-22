@@ -39,6 +39,8 @@ export type Route =
   | { view: 'output'; tab: OutputTab }
   /** How a new project begins. */
   | { view: 'start'; with?: StartWith }
+  /** Every finding of the health check. */
+  | { view: 'health' }
   /** All projects. */
   | { view: 'projects' }
   /** Two projects, or versions of them. */
@@ -82,6 +84,7 @@ export function parseHash(hash: string): Route {
   if (view === 'guests')
     return /^[1-9]\d{2,8}$/.test(sub ?? '') ? { view, guest: Number(sub) } : { view };
   if (
+    view === 'health' ||
     view === 'projects' ||
     view === 'docs' ||
     view === 'operation' ||
@@ -106,6 +109,7 @@ export function parseHash(hash: string): Route {
 
 export function toHash(route: Route): string {
   if (
+    route.view === 'health' ||
     route.view === 'projects' ||
     route.view === 'docs' ||
     route.view === 'operation' ||

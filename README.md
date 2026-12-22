@@ -35,9 +35,11 @@ the server room) and can be installed as an app. An optional
 - **Ceph capacity calculator:** raw, usable and safely usable capacity from the OSD layout and
   pool size — per node if the nodes differ — accounting for the nearfull ratio and for recovery
   after a disk or node failure.
-- **Architecture health** sidebar: 40+ Proxmox best-practice rules (quorum, Corosync, Ceph, single
+- **Health check** with a page of its own: 130 Proxmox best-practice rules (quorum, Corosync, Ceph, single
   points of failure, backups) with a score. Risky but workable designs can be **accepted with a
-  written reason**; the acceptance is voided when the relevant inputs change.
+  written reason**; the acceptance is voided when the relevant inputs change. It can carry who decided and a day to
+  look at it again. What no server tells is asked in a few questions, and recommendations that do
+  not matter can be hidden.
 - **Deployment plan:** summary with HA readiness, network/VLAN matrix, per-node
   `/etc/network/interfaces`, FRR configs for switchless full-mesh Ceph (OpenFabric/OSPF) or PVE 9 SDN
   Fabrics, scripts for the servers, the cluster and the backup server that show every change before

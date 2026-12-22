@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HealthSidebar } from './components/layout/HealthSidebar.tsx';
+import { HealthLine, HealthSidebar } from './components/health/HealthSidebar.tsx';
+import { HealthRail } from './components/health/HealthRail.tsx';
+import { HealthView } from './components/health/HealthView.tsx';
 import { StepRail } from './components/layout/StepRail.tsx';
 import { AppFooter } from './components/layout/AppFooter.tsx';
 import { ChangeRail } from './components/layout/ChangeRail.tsx';
@@ -176,7 +178,8 @@ export default function App() {
     route.view === 'ups';
 
   // The document needs the room, and the Operation page has the health of the cluster itself.
-  const withHealth = !fullWidth && route.view !== 'docs' && route.view !== 'operation';
+  const withHealth =
+    !fullWidth && route.view !== 'docs' && route.view !== 'operation' && route.view !== 'health';
 
   const notice = !disclaimerSeen && (
     <Banner tone="warning" title={t.app.disclaimer.title}>
@@ -222,6 +225,7 @@ export default function App() {
           onLibraryResult={(r) => setLibraryError(r.ok ? null : r.error)}
           onCreate={() => navigate({ view: 'start' })}
           onProjects={() => navigate({ view: 'projects' })}
+          onHealth={() => navigate({ view: 'health' })}
           onCompare={() => navigate({ view: 'compare' })}
           onImport={() => navigate({ view: 'import' })}
           onPlanChange={() => navigate({ view: 'change' })}
@@ -244,6 +248,8 @@ export default function App() {
                 <DocsRail />
               ) : route.view === 'operation' ? (
                 <OperationRail />
+              ) : route.view === 'health' ? (
+                <HealthRail />
               ) : route.view === 'guests' ? (
                 <GuestsRail />
               ) : (
@@ -325,6 +331,7 @@ export default function App() {
               </Banner>
             )}
 
+            {withHealth && <HealthLine />}
             {step && StepComponent ? (
               <StepLayout
                 step={step}
@@ -343,6 +350,8 @@ export default function App() {
               <DocsView />
             ) : route.view === 'operation' ? (
               <OperationView key={activeId} />
+            ) : route.view === 'health' ? (
+              <HealthView key={activeId} />
             ) : route.view === 'guests' ? (
               <GuestsView />
             ) : route.view === 'change' ? (
@@ -408,8 +417,8 @@ export default function App() {
           </main>
 
           {withHealth && (
-            <div className="lg:sticky lg:top-[calc(var(--header-h,4rem)+1rem)] lg:self-start">
-              <HealthSidebar step={step ?? undefined} />
+            <div className="hidden lg:sticky lg:top-[calc(var(--header-h,4rem)+1rem)] lg:block lg:self-start">
+              <HealthSidebar route={step ? { view: 'wizard', step } : route} />
             </div>
           )}
         </div>

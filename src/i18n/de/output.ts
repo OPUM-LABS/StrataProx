@@ -314,7 +314,7 @@ export const output: Translation<typeof en> = {
     acceptedRisks: (n) => `Akzeptierte Risiken (${n}) — dieses Design weicht von Best Practices ab`,
     acceptedAt: (date) => `Akzeptiert am ${date}`,
     checksPassed: (passed, total, info) =>
-      `${passed} von ${total} Best-Practice-Prüfungen bestanden · ${info} ${info === 1 ? 'Empfehlung' : 'Empfehlungen'} in der Seitenleiste „Architektur-Zustand“.`,
+      `${passed} von ${total} Best-Practice-Prüfungen bestanden · ${info} ${info === 1 ? 'Empfehlung' : 'Empfehlungen'} in der Prüfung.`,
   },
   network: {
     trafficTitle: 'Verkehrs- und VLAN-Zuordnung',

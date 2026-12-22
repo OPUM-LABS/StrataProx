@@ -6,7 +6,6 @@ import {
   questionOptions,
   questionSetting,
   type Answer,
-  type QuestionId,
 } from '../../engine/confirm.ts';
 import { useState } from 'react';
 import { chapterOn } from '../../engine/report/build.ts';
@@ -16,6 +15,7 @@ import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
+import { plannedAnswers } from './plannedAnswers.ts';
 import { useDocumentConfig } from './useReport.ts';
 
 /**
@@ -29,20 +29,7 @@ export function OpenQuestions() {
   const d = t.output.docs.questions;
   const c = t.engine.confirm;
   const asked = askedQuestions(config, (id) => chapterOn(config.report, id, true));
-  const r = t.engine.report;
-  const { retention, schedule } = config.backup;
-  /** What the design says, for the questions whether that fits. */
-  const planned: Partial<Record<QuestionId, string>> = {
-    restoreTest: r.backup.every[config.operations.restoreTestEvery],
-    updates: r.security.every[config.operations.updateEvery],
-    schedule,
-    retention: [
-      ...(retention.last ? [r.backup.last(retention.last)] : []),
-      ...(['daily', 'weekly', 'monthly', 'yearly'] as const).flatMap((l) =>
-        retention[l] ? [r.backup.levels[l](retention[l])] : [],
-      ),
-    ].join(', '),
-  };
+  const planned = plannedAnswers(config, t);
   const all = new Set(openQuestions(config));
   const left = asked.filter((id) => all.has(id)).length;
   // Not folded away by the last answer.

@@ -74,14 +74,15 @@ export const storageRules: Rule[] = [
     docs: DOCS.cephRecommendations,
     evaluate: ({ config, d, t }): RuleHit | null => {
       if (!d.isHyperConverged) return null;
-      if (d.fastestNicGbps < 10)
+      const gbps = cephSpeed(config) ?? d.fastestNicGbps;
+      if (gbps < 10)
         return {
           severity: 'critical',
-          title: t.storage['ceph.network-speed'].titleSlow(d.fastestNicGbps),
+          title: t.storage['ceph.network-speed'].titleSlow(gbps),
           detail: t.storage['ceph.network-speed'].detailSlow,
-          inputs: { fastest: d.fastestNicGbps },
+          inputs: { fastest: gbps },
         };
-      if (d.fastestNicGbps === 10)
+      if (gbps === 10)
         return cephCapacity(config).mediaUsed.includes('nvme')
           ? {
               severity: 'warning',
@@ -964,4 +965,16 @@ function ethernetNvme(config: ProjectConfig): 'nvme-tcp' | 'nvme-roce' | null {
   if (storage.primary !== 'shared-block') return null;
   const p = storage.sharedBlockProtocol;
   return p === 'nvme-tcp' || p === 'nvme-roce' ? p : null;
+}
+
+/** The slowest link Ceph runs over, in Gbit/s: faster ports for the VMs do not help it. */
+function cephSpeed(config: ProjectConfig): number | null {
+  const plan = planNetwork(config);
+  const used = new Set(
+    plan.assignments
+      .filter((a) => a.role === 'cephPublic' || a.role === 'cephCluster')
+      .map((a) => a.link),
+  );
+  const speeds = plan.links.filter((l) => used.has(l.name)).map((l) => l.gbps);
+  return speeds.length > 0 ? Math.min(...speeds) : null;
 }

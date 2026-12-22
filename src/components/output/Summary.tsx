@@ -17,6 +17,7 @@ import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { goToField } from '../../lib/focusField.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { showDay } from '../../lib/days.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { ScoreRing } from '../health/ScoreRing.tsx';
 import { SEVERITY_STYLE } from '../health/severity.ts';
@@ -164,6 +165,9 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
                     t.output.summary.acceptedAt(
                       new Date(f.acceptance.acceptedAt).toLocaleString(dates),
                     )}
+                  {f.acceptance?.by && ` · ${t.health.review.by(f.acceptance.by)}`}
+                  {f.acceptance?.review &&
+                    ` · ${t.health.review.on(showDay(f.acceptance.review, dates))}`}
                 </p>
               </li>
             ))}

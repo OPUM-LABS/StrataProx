@@ -79,6 +79,14 @@ export async function encodeShare(
   delete data.routinesDone;
   delete data.taskLog;
   delete data.history;
+  // Who accepted a risk.
+  data.riskAcceptances = Object.fromEntries(
+    Object.entries(data.riskAcceptances).map(([id, a]) => {
+      const rest = { ...a };
+      delete rest.by;
+      return [id, rest];
+    }),
+  );
   // Who looks after what, and notes among colleagues.
   const { adjusted, own } = data.config.operations;
   if (adjusted || own) {

@@ -305,7 +305,7 @@ export const output = {
     acceptedRisks: (n: number) => `Accepted risks (${n}) — this design deviates from best practice`,
     acceptedAt: (date: string) => `Accepted ${date}`,
     checksPassed: (passed: number, total: number, info: number) =>
-      `${passed} of ${total} best-practice checks passed · ${info} recommendation${info === 1 ? '' : 's'} in the health sidebar.`,
+      `${passed} of ${total} best-practice checks passed · ${info} recommendation${info === 1 ? '' : 's'} in the health check.`,
   },
   network: {
     trafficTitle: 'Traffic & VLAN allocation',

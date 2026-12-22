@@ -5,8 +5,11 @@ import type { ProjectConfig, RiskAcceptance } from '../model/schema.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { backupRules } from './rules/backup.rules.ts';
 import { clusterRules } from './rules/cluster.rules.ts';
+import { byImportance } from './rules/consequence.ts';
 import { homelabSeverity } from './rules/homelab.ts';
+import { ONLY_WHEN_BUILDING } from './rules/running.ts';
 import { liveRules } from './rules/live.rules.ts';
+import { unreadChecks } from './confirm.ts';
 import { ASSUMED, DEPENDS, unreadRules } from './rules/unread.ts';
 import type { Guest } from '../model/guests.ts';
 import { currentReads } from '../model/serverFacts.ts';
@@ -59,6 +62,8 @@ export interface Evaluation {
   passed: PassedCheck[];
   /** What no server told after an import; neither a finding nor passed (v1.30). */
   unknown: UnknownCheck[];
+  /** Recommendations that do not matter in this project; they count nowhere. */
+  hidden: Finding[];
   score: number;
   counts: { critical: number; warning: number; info: number; accepted: number };
   /** Open critical/warning counts per wizard step (for step badges). */
@@ -121,6 +126,11 @@ const labelOf = (entry: unknown): string | undefined =>
     ? entry.label
     : undefined;
 
+const titleOf = (entry: unknown): string | undefined =>
+  entry && typeof entry === 'object' && 'title' in entry && typeof entry.title === 'string'
+    ? entry.title
+    : undefined;
+
 export function evaluate(
   config: ProjectConfig,
   acceptances: Record<string, RiskAcceptance> = {},
@@ -146,18 +156,31 @@ export function evaluate(
   const findings: Finding[] = [];
   const passed: PassedCheck[] = [];
   const unknown: UnknownCheck[] = [];
+  const hidden: Finding[] = [];
+  const untold = unreadChecks(config);
+
+  /** The words for a cluster that runs: a finding with another title is about something else. */
+  const inUse = (id: string, hit: RuleHit): RuleHit => {
+    const words = t.running[id];
+    return words && hit.title === titleOf(texts[id]) ? { ...hit, ...words } : hit;
+  };
 
   for (const rule of rules) {
     const ctx = { config, d, live, guests, t, locale };
     const found = rule.ports && kinds.length > 0 ? worstOf(rule, ctx, kinds) : rule.evaluate(ctx);
-    const hit =
+    const rated =
       found && isHomelab(config)
         ? { ...found, severity: homelabSeverity(rule.id, found.severity) }
         : found;
+    const hit = rated && config.meta.running ? inUse(rule.id, rated) : rated;
     if (hit === undefined || unread.has(DEPENDS[rule.id] ?? '')) continue;
+    if (config.meta.running && ONLY_WHEN_BUILDING.has(rule.id)) continue;
     const assumed = ASSUMED[rule.id];
     // An assumed default that was changed into a risk is the user's answer.
-    if (unread.has(rule.id) && (assumed ? !hit && assumed(d) : hit)) {
+    if (
+      (unread.has(rule.id) && (assumed ? !hit && assumed(d) : hit)) ||
+      (!hit && untold.has(rule.id))
+    ) {
       const field = hit?.field ?? rule.field;
       unknown.push({
         ruleId: rule.id,
@@ -180,7 +203,9 @@ export function evaluate(
     const overridable = (rule.overridable ?? true) && hit.severity === 'warning';
     const acc = acceptances[rule.id];
     const accepted = overridable && acc !== undefined && acc.fingerprint === fp;
-    findings.push({
+    // It comes back when what is behind it changes, or when it is more than a recommendation.
+    const away = hit.severity === 'info' && config.meta.hidden?.[rule.id] === fp;
+    (away ? hidden : findings).push({
       ruleId: rule.id,
       category: rule.category,
       severity: hit.severity,
@@ -195,17 +220,21 @@ export function evaluate(
       overridable,
       fingerprint: fp,
       status: accepted ? 'accepted' : 'open',
-      acceptance: accepted ? { reason: acc.reason, acceptedAt: acc.acceptedAt } : undefined,
+      acceptance: accepted
+        ? {
+            ...{ reason: acc.reason, acceptedAt: acc.acceptedAt },
+            ...(acc.by ? { by: acc.by } : {}),
+            ...(acc.review ? { review: acc.review } : {}),
+          }
+        : undefined,
       // Milder in a homelab, it needs no acceptance; back in production the old one counts again.
       acceptanceVoided: acc !== undefined && !accepted && hit.severity === found?.severity,
     });
   }
 
-  // What is wrong on the running servers comes before advice on the design.
-  findings.sort(
-    (a, b) =>
-      SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || Number(!a.live) - Number(!b.live),
-  );
+  // Where to begin comes first.
+  findings.sort(byImportance);
+  hidden.sort(byImportance);
 
   const counts = { critical: 0, warning: 0, info: 0, accepted: 0 };
   const byStep: Evaluation['byStep'] = {
@@ -232,6 +261,7 @@ export function evaluate(
     findings,
     passed,
     unknown,
+    hidden,
     score: Math.max(0, Math.round(100 - penalty)),
     counts,
     byStep,

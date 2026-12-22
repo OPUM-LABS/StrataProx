@@ -41,6 +41,7 @@ import { resetOpenProject } from '../projects/resetProject.ts';
 import { ProjectMenu } from './ProjectMenu.tsx';
 
 export type View =
+  | 'health'
   | 'start'
   | 'projects'
   | 'wizard'
@@ -62,6 +63,7 @@ interface TopBarProps {
   onLibraryResult: (result: LibraryResult) => void;
   onCreate: () => void;
   onProjects: () => void;
+  onHealth: () => void;
   onCompare: () => void;
   /** The import page: a saved project or a running cluster. */
   onImport: () => void;
@@ -78,6 +80,7 @@ export function TopBar({
   onLibraryResult,
   onCreate,
   onProjects,
+  onHealth,
   onCompare,
   onImport,
   onPlanChange,
@@ -153,6 +156,10 @@ export function TopBar({
         'all list versions deleted alle liste gelöscht',
       ),
       run: onProjects,
+    },
+    {
+      ...text('health', (m) => m.health.title, 'findings warnings score risks warnungen risiken'),
+      run: onHealth,
     },
     {
       ...text('duplicate', (m) => m.projects.duplicate, 'copy variant kopie'),

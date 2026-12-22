@@ -1,0 +1,265 @@
+import { CheckCircle2, ChevronRight } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { PENALTY, type Evaluation, type Finding } from '../../engine/rulesEngine.ts';
+import { stepOfRule } from '../../engine/rules/stepOfRule.ts';
+import { useEvaluation } from '../../engine/useEvaluation.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
+import { goToSection } from '../../lib/sections.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { FormSection } from '../ui/FormSection.tsx';
+import { FindingCard } from './FindingCard.tsx';
+import { FixedNote } from './FixedNote.tsx';
+import { HealthCounts } from './HealthCounts.tsx';
+import { healthParts } from './healthParts.ts';
+import { ScoreRing } from './ScoreRing.tsx';
+import { Questions } from './Questions.tsx';
+import { useRisks } from './useRisks.tsx';
+
+const GRID = 'grid items-start gap-3 xl:grid-cols-2';
+
+/**
+ * Every finding of the health check: what matters most first, then the servers as they run and
+ * the design by area, recommendations, accepted risks, what nobody knows, and what is fine.
+ */
+export function HealthView() {
+  const t = useT();
+  const h = t.health;
+  const p = h.page;
+  const name = useProject((s) => s.config.meta.name);
+  const change = useProject((s) => s.change?.name ?? null);
+  const evaluation = useEvaluation();
+  const { first, live, areas, recommendations, accepted } = healthParts(evaluation);
+  const { card, dialog } = useRisks();
+  const dates = useDateLocale();
+  const cards = (list: Finding[]) => (
+    <ul className={GRID}>
+      {list.map((f) => (
+        <FindingCard key={f.ruleId} finding={f} {...card} />
+      ))}
+    </ul>
+  );
+  const readAt = live.find((f) => f.readAt)?.readAt;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <header>
+        <p className="font-mono text-xs text-accent-700 dark:text-accent-400">{name}</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{h.title}</h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          {change ? p.introChange(change) : p.intro}
+        </p>
+      </header>
+
+      <FixedNote />
+      <Score evaluation={evaluation} />
+
+      {first ? (
+        <section
+          id="health-first"
+          aria-labelledby="health-first-title"
+          className="flex scroll-mt-[calc(var(--header-h,4rem)+1rem)] flex-col gap-3 rounded-lg border border-accent-500 p-4"
+        >
+          <div>
+            <h2 id="health-first-title" className="text-lg font-semibold">
+              {p.first}
+            </h2>
+            <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{p.firstText}</p>
+          </div>
+          <ul>
+            <FindingCard finding={first} {...card} />
+          </ul>
+        </section>
+      ) : (
+        <p className="flex items-center gap-2 rounded-lg bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+          {p.allClear}
+        </p>
+      )}
+
+      <Questions evaluation={evaluation} />
+      {live.length > 0 && (
+        <FormSection
+          id="health-live"
+          title={p.live(live.length)}
+          description={readAt ? p.liveText(new Date(readAt).toLocaleDateString(dates)) : undefined}
+        >
+          {cards(live)}
+        </FormSection>
+      )}
+      {areas.map(({ step, findings }) => (
+        <FormSection
+          key={step}
+          id={`health-${step}`}
+          title={h.withCount(t.common.steps[step].title, findings.length)}
+        >
+          {cards(findings)}
+        </FormSection>
+      ))}
+      {accepted.length > 0 && (
+        <FormSection
+          id="health-accepted"
+          title={h.withCount(p.accepted, accepted.length)}
+          description={p.acceptedText}
+        >
+          {cards(accepted)}
+        </FormSection>
+      )}
+      {recommendations.length > 0 && (
+        <Fold
+          id="health-recommendations"
+          title={h.withCount(p.recommendations, recommendations.length)}
+          text={p.recommendationsText}
+        >
+          {cards(recommendations)}
+        </Fold>
+      )}
+      {evaluation.hidden.length > 0 && (
+        <Fold
+          id="health-hidden"
+          title={h.withCount(p.hidden, evaluation.hidden.length)}
+          text={p.hiddenText}
+        >
+          <ul className={GRID}>
+            {evaluation.hidden.map((f) => (
+              <FindingCard key={f.ruleId} finding={f} hidden {...card} />
+            ))}
+          </ul>
+        </Fold>
+      )}
+      <Fold
+        id="health-passed"
+        title={h.withCount(p.passed, evaluation.passed.length)}
+        text={p.passedText}
+      >
+        <Passed evaluation={evaluation} />
+      </Fold>
+      {dialog}
+    </div>
+  );
+}
+
+/** The score and where it comes from. */
+function Score({ evaluation }: { evaluation: Evaluation }) {
+  const { score: s, questions } = useT().health;
+  const { counts, findings, score, unknown } = evaluation;
+  const accepted = findings
+    .filter((f) => f.status === 'accepted')
+    .reduce((sum, f) => sum + PENALTY[f.severity] / 2, 0);
+  const parts = [
+    { n: counts.critical, points: counts.critical * PENALTY.critical, text: s.critical(counts.critical, PENALTY.critical) }, // prettier-ignore
+    { n: counts.warning, points: counts.warning * PENALTY.warning, text: s.warning(counts.warning, PENALTY.warning) }, // prettier-ignore
+    { n: counts.accepted, points: accepted, text: s.accepted(counts.accepted) },
+  ].filter((p) => p.n > 0);
+  const lost = parts.reduce((sum, p) => sum + p.points, 0);
+  return (
+    <section
+      id="health-score"
+      aria-label={s.caption}
+      className="flex scroll-mt-[calc(var(--header-h,4rem)+1rem)] flex-wrap items-start gap-x-10 gap-y-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/60"
+    >
+      <div className="flex flex-col gap-3">
+        <ScoreRing score={score} hasCritical={counts.critical > 0} />
+        <HealthCounts evaluation={evaluation} />
+      </div>
+      <div className="min-w-0 flex-1 basis-72 text-sm">
+        <h2 className="font-semibold">{s.how}</h2>
+        <dl className="mt-1.5 grid max-w-md grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1">
+          <dt>{s.start}</dt>
+          <dd className="text-right tabular-nums">100</dd>
+          {parts.map((p) => (
+            <div key={p.text} className="contents">
+              <dt>{p.text}</dt>
+              <dd className="text-right tabular-nums">−{p.points}</dd>
+            </div>
+          ))}
+          <dt className="border-t border-slate-200 pt-1 font-semibold dark:border-slate-800">
+            {s.caption}
+          </dt>
+          <dd className="border-t border-slate-200 pt-1 text-right font-semibold tabular-nums dark:border-slate-800">
+            {score}
+          </dd>
+        </dl>
+        <ul className="mt-2 flex flex-col gap-0.5 text-xs text-slate-600 dark:text-slate-400">
+          {lost > 100 && <li>{s.floor}</li>}
+          {counts.info > 0 && <li>{s.noInfo}</li>}
+          {unknown.length > 0 && (
+            <li>
+              {s.noUnknown(unknown.length)}{' '}
+              <button
+                type="button"
+                onClick={() => goToSection('health-unknown')}
+                className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+              >
+                {questions.go}
+              </button>
+            </li>
+          )}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function Fold({
+  id,
+  title,
+  text,
+  children,
+}: {
+  id: string;
+  title: string;
+  text: string;
+  children: ReactNode;
+}) {
+  return (
+    <details
+      id={id}
+      className="group/fold scroll-mt-[calc(var(--header-h,4rem)+1rem)] rounded-lg border border-slate-200 dark:border-slate-800"
+    >
+      <summary className="flex cursor-pointer list-none items-start gap-2 px-4 py-3 focus-visible:outline-2 focus-visible:outline-accent-500">
+        <ChevronRight
+          className="mt-0.5 h-4 w-4 shrink-0 transition-transform group-open/fold:rotate-90"
+          aria-hidden
+        />
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold">{title}</span>
+          <span className="block text-xs text-slate-600 dark:text-slate-400">{text}</span>
+        </span>
+      </summary>
+      <div className="px-4 pb-4">{children}</div>
+    </details>
+  );
+}
+
+/** What is fine, by the area it belongs to. */
+function Passed({ evaluation }: { evaluation: Evaluation }) {
+  const steps = useT().common.steps;
+  const areas = new Map<ReturnType<typeof stepOfRule>, Evaluation['passed']>();
+  for (const c of evaluation.passed) {
+    const step = stepOfRule(c.id);
+    areas.set(step, [...(areas.get(step) ?? []), c]);
+  }
+  return (
+    <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
+      {[...areas].map(([step, list]) => (
+        <section key={step}>
+          <h3 className="text-sm font-semibold">
+            {steps[step].title}{' '}
+            <span className="font-normal text-slate-600 dark:text-slate-400">{list.length}</span>
+          </h3>
+          <ul className="mt-1 flex flex-col gap-1 text-xs text-slate-600 dark:text-slate-400">
+            {list.map((c) => (
+              <li key={c.id} className="flex items-start gap-1.5">
+                <CheckCircle2
+                  className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-500"
+                  aria-hidden
+                />
+                {c.label}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}

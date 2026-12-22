@@ -17,9 +17,10 @@ export function OperationRail() {
   const plan = useDeploymentPlan();
   const logged = useProject((s) => (s.taskLog?.length ?? 0) > 0);
   const more = [
-    { tab: 'verify', title: o.against },
-    { tab: 'export', title: o.export },
-    { tab: 'overview', title: t.app.topBar.deploymentPlan },
+    { route: { view: 'health' }, title: t.health.title },
+    { route: { view: 'output', tab: 'verify' }, title: o.against },
+    { route: { view: 'output', tab: 'export' }, title: o.export },
+    { route: { view: 'output', tab: 'overview' }, title: t.app.topBar.deploymentPlan },
   ] as const;
   return (
     <div className="flex flex-col gap-3 lg:gap-5">
@@ -48,9 +49,9 @@ export function OperationRail() {
           </p>
           <ul className="flex gap-1 overflow-x-auto lg:ml-3 lg:flex-col lg:border-l lg:border-slate-300 lg:dark:border-slate-700">
             {more.map((m) => (
-              <li key={m.tab} className="shrink-0">
+              <li key={m.title} className="shrink-0">
                 <a
-                  href={toHash({ view: 'output', tab: m.tab })}
+                  href={toHash(m.route)}
                   className="block rounded-lg px-3 py-1.5 text-sm whitespace-nowrap text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 lg:whitespace-normal dark:text-slate-400 dark:hover:bg-slate-900"
                 >
                   {m.title}

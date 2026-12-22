@@ -273,6 +273,22 @@ const QUESTIONS: Record<QuestionId, Question> = {
   },
 };
 
+/** Checks on something the files of a server may leave out; until it is answered nobody knows. */
+const READ_FOR: Record<string, QuestionId> = {
+  'spof.boot-disk': 'bootDisk',
+  'backup.short-retention': 'retention',
+};
+
+/** The question whose answer a check of the health check waits for. */
+export const questionOfRule = (ruleId: string): QuestionId | undefined =>
+  READ_FOR[ruleId] ?? QUESTION_IDS.find((id) => QUESTIONS[id].unread === ruleId);
+
+/** Checks that found nothing only because nobody said how it is. */
+export function unreadChecks(config: ProjectConfig): ReadonlySet<string> {
+  const open = new Set(openQuestions(config));
+  return new Set(Object.keys(READ_FOR).filter((rule) => open.has(READ_FOR[rule]!)));
+}
+
 export const questionTopic = (id: QuestionId): SecurityTopic => QUESTIONS[id].topic;
 export const questionOptions = (id: QuestionId) => QUESTIONS[id].options;
 export const questionSetting = (id: QuestionId) => QUESTIONS[id].setting;

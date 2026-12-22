@@ -6,6 +6,7 @@ import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, ProjectData } from '../model/schema.ts';
 import { liveWarnings, operationOf, problemsOf, runningState } from './operation.ts';
 import type { Route } from './routes.ts';
+import { riskRoutines } from './risks.ts';
 import { dueNow, localDay, routinesOf } from './routines.ts';
 
 /** What the Projects page says about a project without opening it. Pure. */
@@ -70,8 +71,10 @@ export function projectCard(
     problems:
       inUse && !health.stale ? problemsOf(health).length + liveWarnings(findings).length : 0,
     due: inUse
-      ? dueNow(routinesOf(plan.operate, project.routinesDone, localDay(now), project.taskLog))
-          .length
+      ? dueNow([
+          ...routinesOf(plan.operate, project.routinesDone, localDay(now), project.taskLog),
+          ...riskRoutines(findings, localDay(now), locale),
+        ]).length
       : 0,
     readAt: health.readAt,
     stale: health.stale,

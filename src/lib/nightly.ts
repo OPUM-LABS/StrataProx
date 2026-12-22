@@ -6,6 +6,7 @@ import { evaluate } from '../engine/rulesEngine.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectData, TaskLog } from '../model/schema.ts';
 import { liveWarnings, operationOf, problemsOf, runningState } from './operation.ts';
+import { riskRoutines } from './risks.ts';
 import { dueNow, localDay, routinesOf } from './routines.ts';
 import { entryTexts, withLog } from './taskLog.ts';
 
@@ -87,7 +88,7 @@ export function nightReport(
             text: f.title,
           })),
         ],
-    due: dueNow(routines).map((r) => ({
+    due: dueNow([...routines, ...riskRoutines(findings, today, locale)]).map((r) => ({
       key: `${r.step.key}:${r.due ?? r.last}`,
       text: [
         r.step.title,

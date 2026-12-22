@@ -5,7 +5,7 @@ export const markdown: Translation<typeof en> = {
   generated: (pve, app, date) =>
     `Bereitstellungsplan Proxmox VE ${pve} · erstellt mit ${app} am ${date}`,
   status: (score, ha, haDetail, done, total) =>
-    `**Zustandswert:** ${score}/100 · **${ha}** — ${haDetail} · **Fortschritt:** ${done} von ${total} Schritten erledigt`,
+    `**Gesundheit:** ${score}/100 · **${ha}** — ${haDetail} · **Fortschritt:** ${done} von ${total} Schritten erledigt`,
   summary: 'Zusammenfassung',
   review: 'Architektur-Prüfung',
   reviewCounts: (passed, total, critical, warnings, tips, accepted) =>

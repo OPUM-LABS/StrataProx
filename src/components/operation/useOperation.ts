@@ -3,6 +3,7 @@ import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useLocale } from '../../i18n/index.ts';
 import { liveWarnings, operationOf, problemsOf, type Operation } from '../../lib/operation.ts';
+import { riskRoutines } from '../../lib/risks.ts';
 import { dueNow, localDay, routinesOf, type Routine } from '../../lib/routines.ts';
 import { useProject } from '../../store/projectStore.ts';
 
@@ -42,10 +43,18 @@ export function useRoutines(): Routine[] {
   return useMemo(() => routinesOf(plan.operate, done, today, log), [plan, done, today, log]);
 }
 
+/** Accepted risks with a day to look at them again, as tasks. */
+export function useRiskRoutines(): Routine[] {
+  const { findings } = useEvaluation();
+  const locale = useLocale();
+  const today = localDay(new Date(useNow()));
+  return useMemo(() => riskRoutines(findings, today, locale), [findings, today, locale]);
+}
+
 /** What waits on the Operation page: routines that are due, and what a recent read found wrong. */
 export function useAttention(): { due: number; problems: number } {
   const state = useClusterState();
-  const due = dueNow(useRoutines()).length;
+  const due = dueNow(useRoutines()).length + dueNow(useRiskRoutines()).length;
   const { findings } = useEvaluation();
   const problems = problemsOf(state).length + liveWarnings(findings).length;
   return { due, problems: state.stale ? 0 : problems };

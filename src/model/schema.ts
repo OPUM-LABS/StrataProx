@@ -204,6 +204,8 @@ export const MetaSchema = z.object({
   answers: z.record(z.string().max(40), z.string().max(20)).optional(),
   /** Parts of the design that are right though they are what a new project starts with. */
   confirmed: z.array(z.string().max(64)).max(64).optional(),
+  /** Recommendations that do not matter here: the fingerprint of each, by check. */
+  hidden: z.record(z.string().max(64), z.string().max(4000)).optional(),
   createdAt: isoDate,
   updatedAt: isoDate,
 });
@@ -1232,6 +1234,9 @@ export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
 export const RiskAcceptanceSchema = z.object({
   reason: z.string().trim().min(3, { error: 'Give a short justification' }).max(1000),
   acceptedAt: isoDate,
+  /** Who decided it, and the day to look at it again; without one it stays until taken back. */
+  by: z.string().trim().max(80).optional(),
+  review: z.iso.date().optional(),
   /** Fingerprint of the inputs that triggered the finding; a mismatch voids the acceptance. */
   fingerprint: z.string().min(1),
 });

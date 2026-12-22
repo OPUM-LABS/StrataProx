@@ -4,7 +4,7 @@ import type { Locale } from '../../i18n/types.ts';
 import type { Messages } from '../../i18n/messages.ts';
 import type { Guest } from '../../model/guests.ts';
 import type { LiveCluster } from '../liveCluster.ts';
-import type { ProjectConfig } from '../../model/schema.ts';
+import type { ProjectConfig, RiskAcceptance } from '../../model/schema.ts';
 
 export type Severity = 'critical' | 'warning' | 'info';
 
@@ -120,7 +120,7 @@ export interface Finding {
   fingerprint: string;
   /** `accepted` = the user accepted this exact risk; `open` otherwise. */
   status: 'open' | 'accepted';
-  acceptance?: { reason: string; acceptedAt: string };
+  acceptance?: Omit<RiskAcceptance, 'fingerprint'>;
   /**
    * True when an earlier acceptance exists but no longer applies: the inputs changed, or the
    * finding is critical now (criticals cannot be accepted).

@@ -1,22 +1,22 @@
 import { ArrowRight, CircleCheck, RefreshCw } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { isBuilt } from '../../engine/changePicture.ts';
 import { COLLECTOR_FILENAME } from '../../engine/collectorScript.ts';
 import { planNetwork } from '../../engine/networkGenerator.ts';
 import { documentConfig } from '../../engine/report/documentProject.ts';
-import type { Finding } from '../../engine/rulesEngine.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { checkCommand, checkPeers } from '../../engine/verifyServers.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { liveWarnings, problemsOf } from '../../lib/operation.ts';
-import { dueNow } from '../../lib/routines.ts';
+import { reviewDue } from '../../lib/risks.ts';
+import { dueNow, localDay } from '../../lib/routines.ts';
 import { goToSection } from '../../lib/sections.ts';
 import { hasService } from '../../lib/service.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { FindingCard } from '../health/FindingCard.tsx';
-import { RiskDialog } from '../health/RiskDialog.tsx';
+import { useRisks } from '../health/useRisks.tsx';
 import { CheckLines } from '../output/CheckLines.tsx';
 import { PlanSteps } from '../output/PlanSteps.tsx';
 import { useServerReads } from '../output/useServerReads.ts';
@@ -29,7 +29,7 @@ import { MailPanel } from './MailPanel.tsx';
 import { TaskList } from './TaskList.tsx';
 import { TaskLogTable } from './TaskLogTable.tsx';
 import { Tasks } from './Tasks.tsx';
-import { useClusterState, useRoutines } from './useOperation.ts';
+import { useClusterState, useRiskRoutines, useRoutines } from './useOperation.ts';
 
 /**
  * The cluster in use: how it is and what is to do today, then what comes round again, what is
@@ -41,6 +41,7 @@ export function OperationView() {
   const ticks = useProject((s) => s.checklistState);
   const plan = useDeploymentPlan();
   const routines = useRoutines();
+  const risks = useRiskRoutines();
   const t = useT();
   const o = t.output.operation;
   const built = isBuilt(config, servers, ticks);
@@ -72,7 +73,7 @@ export function OperationView() {
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
         <div className="flex min-w-0 flex-col gap-5">
           <Today due={due} undated={rest.filter((r) => r.state === 'never').length} built={built} />
-          <Tasks routines={routines} rest={rest} />
+          <Tasks routines={routines} rest={rest} risks={risks} />
           {once.length > 0 && (
             <section
               id="op-once"
@@ -112,14 +113,14 @@ function Today({
   const o = t.output.operation;
   const state = useClusterState();
   const evaluation = useEvaluation();
-  const accept = useProject((s) => s.acceptRisk);
-  const revoke = useProject((s) => s.revokeRisk);
-  const [accepting, setAccepting] = useState<Finding | null>(null);
+  const { card, dialog } = useRisks();
   const problems = problemsOf(state);
+  const today = localDay();
+  const risks = evaluation.findings.filter((f) => reviewDue(f, today));
   const warnings = useMemo(() => liveWarnings(evaluation.findings), [evaluation.findings]);
   const wrong = problems.length + warnings.length;
   const unread = built && state.readAt === '';
-  const quiet = wrong === 0 && due.length === 0;
+  const quiet = wrong === 0 && due.length === 0 && risks.length === 0;
   return (
     <FormSection id="op-today" title={o.today}>
       {quiet && (
@@ -149,7 +150,7 @@ function Today({
           {warnings.length > 0 && (
             <ul className="flex flex-col gap-2">
               {warnings.map((f) => (
-                <FindingCard key={f.ruleId} finding={f} onAccept={setAccepting} onRevoke={revoke} />
+                <FindingCard key={f.ruleId} finding={f} onOperation {...card} />
               ))}
             </ul>
           )}
@@ -159,6 +160,19 @@ function Today({
         <div className="flex flex-col gap-1">
           <h3 className="text-sm font-semibold">{t.output.view.guide.due(due.length)}</h3>
           <TaskList routines={due} />
+        </div>
+      )}
+      {risks.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <div>
+            <h3 className="text-sm font-semibold">{t.health.review.due(risks.length)}</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400">{t.health.review.dueText}</p>
+          </div>
+          <ul className="flex flex-col gap-2">
+            {risks.map((f) => (
+              <FindingCard key={f.ruleId} finding={f} {...card} />
+            ))}
+          </ul>
         </div>
       )}
       {built && undated > 0 && (
@@ -173,14 +187,7 @@ function Today({
           </button>
         </p>
       )}
-      <RiskDialog
-        finding={accepting}
-        onClose={() => setAccepting(null)}
-        onConfirm={(finding, reason) => {
-          accept(finding.ruleId, { reason, fingerprint: finding.fingerprint });
-          setAccepting(null);
-        }}
-      />
+      {dialog}
     </FormSection>
   );
 }

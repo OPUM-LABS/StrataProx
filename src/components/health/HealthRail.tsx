@@ -1,0 +1,35 @@
+import { useEvaluation } from '../../engine/useEvaluation.ts';
+import { useT } from '../../i18n/index.ts';
+import { JumpRail } from '../ui/JumpRail.tsx';
+import { healthParts } from './healthParts.ts';
+
+/** The left column of the health page: its parts, with what is in them. */
+export function HealthRail() {
+  const t = useT();
+  const h = t.health;
+  const p = h.page;
+  const evaluation = useEvaluation();
+  const { first, live, areas, recommendations, accepted } = healthParts(evaluation);
+  const { unknown, hidden, passed } = evaluation;
+  const part = (id: string, title: string, n: number) =>
+    n > 0 ? [{ id, title: h.withCount(title, n) }] : [];
+  return (
+    <JumpRail
+      label={p.parts}
+      items={[
+        { id: 'health-score', title: h.score.caption },
+        ...(first ? [{ id: 'health-first', title: p.first }] : []),
+        ...part('health-unknown', p.unknown, unknown.length),
+        ...(live.length > 0 ? [{ id: 'health-live', title: p.live(live.length) }] : []),
+        ...areas.map((a) => ({
+          id: `health-${a.step}`,
+          title: h.withCount(t.common.steps[a.step].title, a.findings.length),
+        })),
+        ...part('health-accepted', p.accepted, accepted.length),
+        ...part('health-recommendations', p.recommendations, recommendations.length),
+        ...part('health-hidden', p.hidden, hidden.length),
+        ...part('health-passed', p.passed, passed.length),
+      ]}
+    />
+  );
+}

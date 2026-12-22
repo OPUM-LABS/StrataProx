@@ -2,9 +2,11 @@ import { CalendarPlus, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { fileSlug } from '../../engine/markdownExport.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
-import { useT } from '../../i18n/index.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
 import { calendarFile } from '../../lib/calendarFile.ts';
+import { showDay } from '../../lib/days.ts';
 import { downloadText } from '../../lib/download.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { localDay, type Routine } from '../../lib/routines.ts';
 import { hasService } from '../../lib/service.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -14,8 +16,19 @@ import { TaskEditor } from './TaskEditor.tsx';
 import { TaskList } from './TaskList.tsx';
 
 /** All tasks that are not due, with those switched off and over; new ones and the calendar. */
-export function Tasks({ routines, rest }: { routines: Routine[]; rest: Routine[] }) {
-  const t = useT().output;
+export function Tasks({
+  routines,
+  rest,
+  risks,
+}: {
+  routines: Routine[];
+  rest: Routine[];
+  /** Accepted risks to look at again. */
+  risks: Routine[];
+}) {
+  const { output: t, health } = useT();
+  const dates = useDateLocale();
+  const later = risks.filter((r) => r.state === 'later');
   const o = t.operation;
   const { name, createdAt } = useProject((s) => s.config.meta);
   const adjust = useProject((s) => s.adjustTask);
@@ -27,14 +40,10 @@ export function Tasks({ routines, rest }: { routines: Routine[]; rest: Routine[]
   const calendar = () =>
     downloadText(
       `${fileSlug(name)}-${o.calendarName}.ics`,
-      calendarFile(
-        routines.filter((r) => r.state !== 'done'),
-        {
-          ...{ project: name, of: createdAt, today: localDay(), now: new Date() },
-          text: (who) =>
-            [who && o.task.responsible(who), o.calendarText].filter(Boolean).join('\n'),
-        },
-      ),
+      calendarFile([...routines.filter((r) => r.state !== 'done'), ...risks], {
+        ...{ project: name, of: createdAt, today: localDay(), now: new Date() },
+        text: (who) => [who && o.task.responsible(who), o.calendarText].filter(Boolean).join('\n'),
+      }),
       'text/calendar',
     );
   return (
@@ -56,6 +65,27 @@ export function Tasks({ routines, rest }: { routines: Routine[]; rest: Routine[]
       <p className="text-xs text-slate-600 dark:text-slate-400">{o.calendarHint}</p>
       {adding && <TaskEditor onClose={() => setAdding(false)} />}
       {open.length > 0 && <TaskList routines={open} />}
+      {later.length > 0 && (
+        <div className="text-sm">
+          <h3 className="font-semibold">{health.review.later}</h3>
+          <ul className="mt-1 flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
+            {later.map(({ step, due }) => (
+              <li key={step.key} className="flex flex-wrap justify-between gap-x-4 py-1.5">
+                <span className="min-w-0 wrap-anywhere">{step.title}</span>
+                <span className="text-slate-600 dark:text-slate-400">
+                  {[showDay(due!, dates), step.who].filter(Boolean).join(' · ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <a
+            href={toHash({ view: 'health' })}
+            className="font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
+          >
+            {health.review.link}
+          </a>
+        </div>
+      )}
       {(switchedOff.length > 0 || over.length > 0) && (
         <details className="text-sm">
           <summary className="cursor-pointer font-medium">

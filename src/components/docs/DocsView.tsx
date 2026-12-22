@@ -1,3 +1,4 @@
+import { toHash } from '../../lib/hashNav.ts';
 import { ClipboardCopy, FileText, FileType, Printer } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { chapterOn, chapterTitle, levelTitle } from '../../engine/report/build.ts';
@@ -132,6 +133,12 @@ export function DocsView() {
           }
         >
           {d.openText}
+          <a
+            href={toHash({ view: 'health' })}
+            className="ml-2 font-medium underline underline-offset-2"
+          >
+            {t.health.all}
+          </a>
         </Banner>
       )}
 

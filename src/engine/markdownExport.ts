@@ -169,7 +169,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
     p(
       ...accepted.map(
         (f) =>
-          `- **${f.title}** (${M.common.labels.severity[f.severity]}) — ${f.detail}${itemLines(f)}\n  - ${t.reason}: _${f.acceptance?.reason ?? ''}_\n  - ${t.acceptedAt}: ${f.acceptance?.acceptedAt ?? ''}`,
+          `- **${f.title}** (${M.common.labels.severity[f.severity]}) — ${f.detail}${itemLines(f)}\n  - ${t.reason}: _${f.acceptance?.reason ?? ''}_\n  - ${t.acceptedAt}: ${f.acceptance?.acceptedAt ?? ''}${f.acceptance?.by ? `\n  - ${M.health.review.by(f.acceptance.by)}` : ''}${f.acceptance?.review ? `\n  - ${M.health.review.on(f.acceptance.review)}` : ''}`,
       ),
     );
   }

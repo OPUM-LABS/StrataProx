@@ -1,5 +1,4 @@
 import { withAnswer, type Answer, type QuestionId } from '../engine/confirm.ts';
-import { unreadRules } from '../engine/rules/unread.ts';
 import { withDeviceAddresses, type DeviceRef } from '../engine/addressPlan.ts';
 import { changeLog } from '../engine/changeLog.ts';
 import { nextTaskId, withAdjustment, withoutOwnTask, withOwnTask } from '../engine/tasks.ts';
@@ -127,7 +126,13 @@ export interface ProjectState extends ProjectData {
   /** Says that the plan is right about something no server told (v1.30): from now on it counts. */
   /** What no server tells about a running cluster, for its documents. */
   answerQuestion: (id: QuestionId, answer: Answer) => void;
-  confirmCheck: (ruleId: string) => void;
+  /**
+   * Takes over a solution of the health check. `change` names the change it is on a cluster that
+   * runs; an open one takes it in.
+   */
+  solve: (config: Config, change: string | null) => void;
+  /** Hides a recommendation as it is now; null shows it again. */
+  hideCheck: (ruleId: string, fingerprint: string | null) => void;
   /** Says that a part of the design is right as a new project starts with it. */
   confirmDesign: (id: string) => void;
 
@@ -546,6 +551,10 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               return { riskAcceptances: rest };
             }),
 
+          solve: (config, change) => {
+            if (change) get().startChange(change);
+            setConfig(() => config);
+          },
           answerQuestion: (id, answer) => {
             setConfig((c) => withAnswer(c, id, answer), true);
             // It is about the cluster as it runs, so it is no part of an open change.
@@ -556,14 +565,24 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             );
           },
 
-          confirmCheck: (ruleId) =>
-            setConfig(
-              (c) => ({
+          hideCheck: (ruleId, fingerprint) => {
+            const hide = (c: Config): Config => {
+              const { hidden = {}, ...meta } = c.meta;
+              const next = Object.fromEntries(
+                Object.entries(hidden).filter(([id]) => id !== ruleId),
+              );
+              if (fingerprint !== null) next[ruleId] = fingerprint;
+              return {
                 ...c,
-                meta: { ...c.meta, unread: unreadRules(c).filter((id) => id !== ruleId) },
-              }),
-              true,
-            ),
+                meta: { ...meta, ...(Object.keys(next).length > 0 ? { hidden: next } : {}) },
+              };
+            };
+            setConfig(hide, true);
+            // It stays hidden when an open change is cancelled.
+            set((s) =>
+              s.change ? { change: { ...s.change, before: hide(s.change.before) } } : {},
+            );
+          },
 
           confirmDesign: (id) =>
             setConfig(

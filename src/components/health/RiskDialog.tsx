@@ -1,41 +1,66 @@
 import { ShieldAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Finding } from '../../engine/rulesEngine.ts';
-import { useT } from '../../i18n/index.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
+import { showDay } from '../../lib/days.ts';
+import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
+import { dueAfter, localDay } from '../../lib/routines.ts';
+import type { RiskAcceptance } from '../../model/schema.ts';
 import { Button } from '../ui/Button.tsx';
-import { inputClass } from '../ui/Field.tsx';
+import { Field, inputClass } from '../ui/Field.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
 import { FindingItems } from './FindingItems.tsx';
 import { SEVERITY_STYLE } from './severity.ts';
 
+export type Decision = Pick<RiskAcceptance, 'reason' | 'by' | 'review'>;
+
+const REVIEWS = ['quarter', 'halfYear', 'year', 'day', 'never'] as const;
+type Review = (typeof REVIEWS)[number];
+
 interface RiskDialogProps {
   finding: Finding | null;
-  onConfirm: (finding: Finding, reason: string) => void;
+  onConfirm: (finding: Finding, decision: Decision) => void;
   onClose: () => void;
 }
 
 const MIN_REASON = 3;
 
-/** Modal "I understand the risk" dialog (PLAN.md §6.1). Uses native <dialog> for focus trapping. */
+/**
+ * Modal "I understand the risk" dialog (PLAN.md §6.1). Uses native <dialog> for focus trapping.
+ * For a risk that is accepted already, the earlier decision is filled in.
+ */
 export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState('');
   const [understood, setUnderstood] = useState(false);
+  const [by, setBy] = useState('');
+  const [review, setReview] = useState<Review>('year');
+  const [day, setDay] = useState('');
+  const dates = useDateLocale();
+  const d = t.health.dialog;
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (finding && !dialog.open) {
-      setReason('');
+      setReason(finding.acceptance?.reason ?? '');
       setUnderstood(false);
+      setBy(finding.acceptance?.by ?? recordedBy());
+      setReview('year');
+      setDay('');
       dialog.showModal();
     } else if (!finding && dialog.open) {
       dialog.close();
     }
   }, [finding]);
 
-  const valid = reason.trim().length >= MIN_REASON && understood;
+  const today = localDay();
+  const on = review === 'never' ? '' : review === 'day' ? day : dueAfter(today, review);
+  const valid =
+    reason.trim().length >= MIN_REASON && understood && (review === 'never' || on > today);
+  const again = finding?.status === 'accepted';
   const style = finding ? SEVERITY_STYLE[finding.severity] : null;
 
   return (
@@ -54,14 +79,19 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
               e.preventDefault();
               return;
             }
-            onConfirm(finding, reason.trim());
+            if (by.trim()) rememberRecordedBy(by.trim());
+            onConfirm(finding, {
+              reason: reason.trim(),
+              ...(by.trim() ? { by: by.trim() } : {}),
+              ...(on ? { review: on } : {}),
+            });
           }}
         >
           <header className="flex items-start gap-3">
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" aria-hidden />
             <div>
               <h2 id="risk-dialog-title" className="text-base font-semibold">
-                {t.health.dialog.title(finding.title)}
+                {again ? d.again(finding.title) : d.title(finding.title)}
               </h2>
               <p className={`mt-0.5 text-xs font-medium ${style.text}`}>
                 {t.common.labels.severity[finding.severity]}
@@ -94,6 +124,47 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
             />
           </div>
 
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="risk-by" className="text-sm font-medium">
+              {d.by} <span className="text-slate-600 dark:text-slate-400">{d.byHint}</span>
+            </label>
+            <input
+              id="risk-by"
+              value={by}
+              maxLength={80}
+              onChange={(e) => setBy(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Segmented
+              label={d.review}
+              value={review}
+              options={REVIEWS.map((value) => ({ value, label: d.reviews[value] }))}
+              onChange={setReview}
+            />
+            {review === 'day' && (
+              <Field label={d.day}>
+                {(id) => (
+                  <input
+                    id={id}
+                    type="date"
+                    min={dueAfter(today, 'day')}
+                    value={day}
+                    onChange={(e) => setDay(e.target.value)}
+                    className={`${inputClass} w-44!`}
+                  />
+                )}
+              </Field>
+            )}
+            {(review === 'never' || on > today) && (
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                {on ? d.reviewOn(showDay(on, dates)) : d.reviewNever}
+              </p>
+            )}
+          </div>
+
           <label className="flex cursor-pointer items-start gap-2 text-sm">
             <input
               type="checkbox"
@@ -113,7 +184,7 @@ export function RiskDialog({ finding, onConfirm, onClose }: RiskDialogProps) {
               disabled={!valid}
               className="inline-flex items-center gap-1.5 rounded-md bg-amber-500 px-3 py-1.5 text-sm font-medium text-slate-950 hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {t.health.dialog.confirm}
+              {again ? d.keep : d.confirm}
             </button>
           </footer>
         </form>

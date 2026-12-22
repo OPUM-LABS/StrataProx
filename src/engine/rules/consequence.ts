@@ -1,0 +1,84 @@
+import type { Finding, Severity } from './types.ts';
+
+/**
+ * What happens if a finding is left as it is, the worst first. It puts the findings of one
+ * severity in order, so that the health page can say where to begin.
+ */
+export const CONSEQUENCES = ['data', 'outage', 'security', 'blocked', 'slow', 'effort'] as const;
+export type Consequence = (typeof CONSEQUENCES)[number];
+
+const BY: Record<Consequence, readonly string[]> = {
+  /** Data can be lost for good. */
+  data: [
+    ...['ceph.min-nodes', 'ceph.replicas', 'storage.zfs-hw-raid', 'storage.metro-witness'],
+    ...['storage.zfs-replication-standalone', 'storage.zfs-replication-rpo'],
+    ...['backup.none', 'backup.same-storage', 'backup.pbs-in-cluster', 'backup.no-offsite'],
+    ...['backup.offsite-building', 'backup.short-retention', 'backup.datastore-size'],
+    ...['live.guest-backup', 'live.guest-disks', 'live.folder-backup', 'live.backup-server'],
+    ...['live.folder-optional', 'live.ssd-wear', 'live.ceph-health', 'power.no-ups'],
+  ],
+  /** Guests or the whole cluster stop. */
+  outage: [
+    ...['quorum.site-loss', 'quorum.ha-single-node', 'quorum.two-node-no-qdevice'],
+    ...['quorum.even-no-qdevice', 'quorum.qdevice-odd', 'quorum.qdevice-room'],
+    ...['quorum.qdevice-placement', 'quorum.qdevice-single-uplink'],
+    ...['compute.ram-fit', 'compute.ha-headroom', 'compute.guest-fit', 'windows.after-failure'],
+    ...['spof.single-nic', 'spof.single-switch', 'spof.single-uplink', 'spof.nas'],
+    ...['spof.boot-disk', 'corosync.no-dedicated-link', 'corosync.single-link'],
+    ...['ceph.dedicated-network', 'ceph.capacity', 'ceph.osd-count', 'mesh.routing-mode'],
+    ...['storage.capacity', 'storage.local-ha', 'storage.local-single', 'storage.multipath'],
+    ...['storage.sites-single-array', 'storage.sites-ceph', 'storage.extra-local-ha'],
+    ...['storage.shared-single-uplink', 'storage.metro-paths', 'backup.single-uplink'],
+    ...['network.address-conflict', 'operations.no-alerts', 'operations.ceph-alerts'],
+    ...['power.short-runtime', 'live.corosync-link', 'live.single-port', 'live.ram'],
+    ...['live.services', 'live.ups', 'live.ups-others', 'live.old-copy', 'live.snapshots'],
+    ...['live.autostart', 'network.oob-shared'],
+  ],
+  /** Someone can get in, or read what they should not. */
+  security: [
+    ...['cluster.pve-eol', 'live.pve-eol', 'backup.unencrypted', 'security.wide-sources'],
+    ...['security.ssh-passwords', 'operations.only-root', 'live.folder-pool'],
+  ],
+  /** It cannot be built or does not work like this. */
+  blocked: [
+    ...['network.subnets', 'network.address-outside', 'network.host-names', 'network.nic-names'],
+    ...['network.port-layout', 'network.switch-ports', 'network.dedicated-storage-ports'],
+    ...['network.vlan-aware-without-8021q', 'network.jumbo-frames', 'network.sdn'],
+    ...['sdn.config', 'sdn.overlap', 'sdn.vlan-switch', 'mesh.port-count', 'mesh.node-count'],
+    ...['storage.local-zfs-boot', 'storage.sites-sas', 'storage.extra-id', 'storage.extra-ceph'],
+    ...['storage.roce-rdma', 'storage.shared-lvm', 'ceph.hardware', 'windows.kms-count'],
+    ...['security.acme-domain', 'migration.vsan', 'operations.gpu-iommu', 'backup.veeam'],
+    ...['operations.nested-virt', 'live.versions'],
+  ],
+  /** Everything works, but slowly. */
+  slow: [
+    ...['compute.vcpu-ratio', 'network.slow-links', 'network.no-vlan', 'sdn.slow-tunnels'],
+    ...['network.lacp-unsupported', 'network.mlag-without-lacp', 'ceph.network-speed'],
+    ...['ceph.media', 'ceph.consumer-ssd', 'storage.zfs-hdd', 'storage.consumer-zfs'],
+    ...['storage.shared-storage-link', 'storage.nvme-speed', 'storage.roce-shared-link'],
+    ...['live.backup-copy', 'live.cpu-type'],
+  ],
+  /** More work later. */
+  effort: [
+    ...['quorum.large-cluster', 'network.oob-none', 'network.sdn-for-cluster', 'ceph.uneven'],
+    ...['storage.zfs-replication-scale', 'storage.consumer-boot', 'mesh.corosync'],
+    ...['operations.no-subscription', 'operations.gpu-ha', 'live.agent'],
+  ],
+};
+
+const OF = new Map(CONSEQUENCES.flatMap((c) => BY[c].map((id) => [id, c] as const)));
+
+/** Tested to know every rule. */
+export const consequenceOf = (ruleId: string): Consequence => OF.get(ruleId) ?? 'effort';
+export const consequenceIds = (): string[] => CONSEQUENCES.flatMap((c) => [...BY[c]]);
+
+const SEVERITY: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
+
+/** Where to begin: the severity, then what can happen, and of equals what is so already. */
+export const byImportance = (
+  a: Pick<Finding, 'ruleId' | 'severity' | 'live'>,
+  b: Pick<Finding, 'ruleId' | 'severity' | 'live'>,
+): number =>
+  SEVERITY[a.severity] - SEVERITY[b.severity] ||
+  CONSEQUENCES.indexOf(consequenceOf(a.ruleId)) - CONSEQUENCES.indexOf(consequenceOf(b.ruleId)) ||
+  Number(!a.live) - Number(!b.live);

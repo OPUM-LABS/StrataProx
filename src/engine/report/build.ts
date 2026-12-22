@@ -1,3 +1,4 @@
+import { showDay } from '../../lib/days.ts';
 import { entryTexts } from '../../lib/taskLog.ts';
 import { GUEST_TAG, type Guest } from '../../model/guests.ts';
 import { hostName } from '../../model/naming.ts';
@@ -900,6 +901,7 @@ function handover(c: Context): Block[] {
 
 function risks({ evaluation, locale, level }: Context): Block[] {
   const t = MESSAGES[locale].engine;
+  const { review } = MESSAGES[locale].health;
   const accepted = evaluation.findings.filter((f) => f.status === 'accepted');
   if (!accepted.length) return [];
   return [
@@ -912,6 +914,18 @@ function risks({ evaluation, locale, level }: Context): Block[] {
         // The reason is the user's own text, so no marks are read in it.
         { text: ` ${t.markdown.reason}: ` },
         { text: f.acceptance?.reason ?? '', italic: true },
+        ...(f.acceptance?.by || f.acceptance?.review
+          ? [
+              {
+                text: ` (${[
+                  f.acceptance.by ? review.by(f.acceptance.by) : '',
+                  f.acceptance.review ? review.on(showDay(f.acceptance.review, locale)) : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')})`,
+              },
+            ]
+          : []),
       ]),
     },
   ];
