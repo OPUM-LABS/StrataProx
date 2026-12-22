@@ -103,7 +103,7 @@ export const backup: Translation<typeof en> = {
     label: 'Cephs Zustand wird gemeldet',
     title: 'Cephs Zustandswarnungen werden nicht verschickt',
     detail:
-      'Die Proxmox-VE-Benachrichtigungen decken Cephs Zustand nicht ab, und Cephs Alerts-Modul kann nur mailen. Mit Gotify oder einem Webhook Ceph wöchentlich prüfen (Etappe „Betreiben“) oder Ceph zusätzlich einen SMTP-Server geben.',
+      'Die Proxmox-VE-Benachrichtigungen decken Cephs Zustand nicht ab, und Cephs Alerts-Modul kann nur mailen. Mit Gotify oder einem Webhook Ceph wöchentlich prüfen (Seite „Betrieb“) oder Ceph zusätzlich einen SMTP-Server geben.',
   },
   'backup.unencrypted': {
     label: 'Backups sind verschlüsselt',

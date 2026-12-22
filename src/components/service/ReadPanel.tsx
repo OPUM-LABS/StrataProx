@@ -1,0 +1,47 @@
+import { hasService } from '../../lib/service.ts';
+import { useT } from '../../i18n/index.ts';
+import { CollectorSteps } from '../wizard/CollectorSteps.tsx';
+import type { CollectorText } from '../wizard/CollectorInput.tsx';
+import { ReadCluster } from './ReadCluster.tsx';
+import { ReadServers } from './ReadServers.tsx';
+
+/**
+ * Every way to read the servers of a cluster that is there: with a connected server, once with a
+ * root password, or by hand with the script. The first two only with the self-hosted service.
+ */
+export function ReadPanel({
+  onLoad,
+  peers,
+  command,
+  openByHand,
+}: {
+  onLoad: (items: CollectorText[]) => void;
+  /** Addresses the servers try to reach. */
+  peers: string[];
+  command: string;
+  /** Without the service: whether the way by hand starts open. */
+  openByHand: boolean;
+}) {
+  const c = useT().projects.change.check;
+  return (
+    <>
+      {hasService && (
+        <>
+          <ReadServers onLoad={onLoad} peers={peers} />
+          <details className="text-sm">
+            <summary className="cursor-pointer font-medium">{c.withPassword}</summary>
+            <div className="mt-3">
+              <ReadCluster onLoad={onLoad} />
+            </div>
+          </details>
+        </>
+      )}
+      <details open={!hasService && openByHand} className="text-sm">
+        <summary className="cursor-pointer font-medium">{c.byHand}</summary>
+        <div className="mt-3">
+          <CollectorSteps command={command} onLoad={onLoad} service={false} />
+        </div>
+      </details>
+    </>
+  );
+}

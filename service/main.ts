@@ -6,6 +6,7 @@ import { IsoStore } from './isoStore.ts';
 import { Deployments } from './deployments.ts';
 import { GuestCreator } from './guests.ts';
 import { hasLogin, Login, resetLogin, setupCode } from './login.ts';
+import { NightMail } from './mail.ts';
 import { createListener } from './server.ts';
 import { Servers } from './servers.ts';
 import { Projects } from './projects.ts';
@@ -31,8 +32,10 @@ const log = (line: string) => console.log(line);
 function serve() {
   const login = new Login(dataDir);
   const projects = new Projects(dataDir, log);
-  const servers = new Servers(dataDir, log, {
+  const mail = new NightMail(dataDir, log);
+  const servers: Servers = new Servers(dataDir, log, {
     onRead: (id, text) => void projects.takeRead(id, text),
+    onNight: () => mail.night(servers.state().servers, (locale) => projects.nightReports(locale)),
   });
   // The nightly read (v2.0 item 4): checked every minute.
   setInterval(() => void servers.tick(), 60_000).unref();
@@ -49,7 +52,7 @@ function serve() {
   const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'), mode);
   const server = createServer(
     { cert: cert.cert, key: cert.key },
-    createListener({ login, app, servers, projects, deployments, guests, log }),
+    createListener({ login, app, servers, projects, deployments, guests, mail, log }),
   );
   server.on('error', (e) => {
     console.error(e.message);

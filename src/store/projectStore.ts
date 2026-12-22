@@ -2,6 +2,10 @@ import { withAnswer, type Answer, type QuestionId } from '../engine/confirm.ts';
 import { unreadRules } from '../engine/rules/unread.ts';
 import { withDeviceAddresses, type DeviceRef } from '../engine/addressPlan.ts';
 import { changeLog } from '../engine/changeLog.ts';
+import { nextTaskId, withAdjustment, withoutOwnTask, withOwnTask } from '../engine/tasks.ts';
+import { completeTasks } from '../lib/nightly.ts';
+import { newestEntries } from '../lib/routines.ts';
+import { without, withLog } from '../lib/taskLog.ts';
 import { withGuestLoad } from '../engine/guestLoad.ts';
 import { applyServer } from '../engine/serverImport.ts';
 import type { Guest } from '../model/guests.ts';
@@ -19,10 +23,14 @@ import {
   MAX_NIC_GROUPS,
   MAX_VNETS,
   MAX_NODES,
+  MAX_OWN_TASKS,
   ProjectDataSchema,
   SCHEMA_VERSION,
   type Change,
   type NicGroup,
+  type OwnTask,
+  type TaskAdjustment,
+  type TaskLog,
   type ProjectConfig,
   type ProjectData,
   type Repair,
@@ -137,7 +145,20 @@ export interface ProjectState extends ProjectData {
   /** Keeps what came out of a test of the Verify stage; passed, its step is ticked. */
   recordTest: (stepId: string, result: TestResult['result'], note: string, at?: string) => void;
   /** The day (YYYY-MM-DD) a routine was last done, which also ticks it; null forgets both. */
-  recordRoutine: (stepId: string, day: string | null) => void;
+  recordRoutine: (
+    stepId: string,
+    day: string | null,
+    entry?: Partial<Pick<TaskLog, 'title' | 'who' | 'result' | 'note'>>,
+  ) => void;
+  /** After a read of the servers: completes the tasks that are due and that it proves. */
+  completeByRead: () => void;
+  /** Takes an entry out of the log; the task counts from the one before it. */
+  deleteLogEntry: (index: number) => void;
+  /** Changes a predefined task; null puts it back to how it comes. */
+  adjustTask: (id: string, patch: TaskAdjustment | null) => void;
+  /** Adds an own task (without `id`) or changes one. */
+  saveTask: (task: Omit<OwnTask, 'id'> & { id?: string }) => void;
+  deleteTask: (id: string) => void;
   /** Takes the result back: the test is still to do. */
   clearTest: (stepId: string) => void;
 
@@ -194,6 +215,7 @@ export function pickProjectData(state: ProjectData): ProjectData {
     checklistState: state.checklistState,
     ...(state.testResults ? { testResults: state.testResults } : {}),
     ...(state.routinesDone ? { routinesDone: state.routinesDone } : {}),
+    ...(state.taskLog ? { taskLog: state.taskLog } : {}),
     servers: state.servers,
     guests: state.guests,
     ...(state.change ? { change: state.change } : {}),
@@ -247,6 +269,14 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             return { config, ...(first ? { asRuns: s.config } : {}) };
           });
         /**
+         * Tasks are about looking after the cluster, not about how it is built: they are no part
+         * of an open change, and no edit that has to be explained.
+         */
+        const setTasks = (fn: (c: Config) => Config) => {
+          setConfig(fn, true);
+          set((s) => (s.change ? { change: { ...s.change, before: fn(s.change.before) } } : {}));
+        };
+        /**
          * After new reads or another config: remembers the guests that are there, and updates
          * their load when the design follows it.
          */
@@ -283,7 +313,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           updateInstall: (patch) =>
             setConfig((c) => ({ ...c, install: { ...c.install, ...patch } })),
           updateOperations: (patch) =>
-            setConfig((c) => ({ ...c, operations: { ...c.operations, ...patch } })),
+            setTasks((c) => ({ ...c, operations: { ...c.operations, ...patch } })),
           updateSecurity: (patch) =>
             setConfig((c) => ({ ...c, security: { ...c.security, ...patch } })),
           updateNotifications: (patch) =>
@@ -591,7 +621,12 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             followGuests();
           },
           resetChecklist: () =>
-            set({ checklistState: {}, testResults: undefined, routinesDone: undefined }),
+            set({
+              checklistState: {},
+              testResults: undefined,
+              routinesDone: undefined,
+              taskLog: undefined,
+            }),
           recordTest: (stepId, result, note, at = now().toISOString()) =>
             set((s) => ({
               checklistState: { ...s.checklistState, [stepId]: result === 'passed' },
@@ -600,16 +635,51 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 [stepId]: { result, note: note.trim().slice(0, 1000), at },
               },
             })),
-          recordRoutine: (stepId, day) =>
+          recordRoutine: (stepId, day, entry = {}) =>
             set((s) => {
-              const routinesDone = { ...s.routinesDone };
-              if (day) routinesDone[stepId] = day;
-              else delete routinesDone[stepId];
-              return {
-                routinesDone,
-                checklistState: { ...s.checklistState, [stepId]: day !== null },
-              };
+              const log = s.taskLog ?? [];
+              if (!day) {
+                // Back to the time before the newest entry; a date without one just goes.
+                const newest = newestEntries(log).get(stepId);
+                return withLog(s, stepId, newest ? log.filter((e) => e !== newest) : log);
+              }
+              const { title = '', who = '', result = 'ok', note = '' } = entry;
+              const next = { task: stepId, title, day, who, result, note };
+              return withLog(s, stepId, [...log, next]);
             }),
+          completeByRead: () => {
+            const next = completeTasks(pickProjectData(get()), now());
+            if (!next) return;
+            const { taskLog, routinesDone, checklistState } = next;
+            set({ taskLog, routinesDone, checklistState });
+          },
+          deleteLogEntry: (index) =>
+            set((s) => {
+              const gone = s.taskLog?.[index];
+              return gone
+                ? withLog(
+                    s,
+                    gone.task,
+                    s.taskLog!.filter((e) => e !== gone),
+                  )
+                : {};
+            }),
+          adjustTask: (id, patch) => setTasks((c) => withAdjustment(c, id, patch)),
+          saveTask: (task) => {
+            const known = (get().taskLog ?? []).map((e) => e.task);
+            const id = task.id ?? nextTaskId(get().config, known);
+            if ((get().config.operations.own?.length ?? 0) >= MAX_OWN_TASKS && !task.id) return;
+            setTasks((c) => withOwnTask(c, { ...task, id }));
+          },
+          deleteTask: (id) => {
+            setTasks((c) => withoutOwnTask(c, id));
+            set((s) => {
+              return {
+                routinesDone: without(s.routinesDone, id),
+                checklistState: without(s.checklistState, id),
+              };
+            });
+          },
           clearTest: (stepId) =>
             set((s) => {
               const testResults = { ...s.testResults };
@@ -776,6 +846,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               follows: undefined,
               testResults: undefined,
               routinesDone: undefined,
+              taskLog: undefined,
               ...project,
               restoreError: null,
             });
@@ -790,6 +861,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               follows: undefined,
               testResults: undefined,
               routinesDone: undefined,
+              taskLog: undefined,
               ...newProject(now()),
               restoreError: null,
             });

@@ -334,7 +334,16 @@ export const ServerFactsSchema = z.object({
       mons: z.array(text(64)).max(64).nullable(),
       /** What Ceph itself reports, in its own words. */
       problems: z.array(text(300)).max(64),
+      /** Used part of its raw space, 0 to 1; missing = not read. */
+      usedRatio: z.number().min(0).optional(),
     })
+    .optional(),
+  /** Whether its firewall is switched on, and works; missing = not read. */
+  firewall: z.object({ on: z.boolean(), running: z.boolean() }).optional(),
+  /** All ZFS pools, the boot pool too; `well` = online and without errors. Missing = not read. */
+  zfs: z
+    .array(z.object({ name: text(64), well: z.boolean() }))
+    .max(64)
     .optional(),
   /** HA services that are not well, e.g. `vm:100 (error)`; missing = not read. */
   haProblems: z.array(text(200)).max(1000).optional(),

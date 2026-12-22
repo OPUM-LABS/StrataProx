@@ -5,6 +5,7 @@ import { isDone, type DeploymentPlan, type PlanStep } from '../engine/deployment
  * there. Steps the check proves belong to Verify, where it runs.
  */
 export const GUIDED_STAGES = ['prepare', 'node', 'cluster', 'verify', 'operate'] as const;
+/** `operate` is no stage of the plan any more, but the page it leads to. */
 export type GuidedStage = (typeof GUIDED_STAGES)[number];
 /** `open`: passed, with something left in it. */
 export type StageState = 'done' | 'now' | 'later' | 'open';

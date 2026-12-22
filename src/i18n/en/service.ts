@@ -1,3 +1,5 @@
+import type { MailErrorKind } from '../../lib/serviceTypes.ts';
+
 /** English texts — namespace "service": the self-hosted edition, its login page and log. */
 export const service = {
   signOut: 'Sign out',
@@ -45,6 +47,63 @@ export const service = {
       data: 'the answer is not a file of the collector.',
     },
   },
+  mail: {
+    title: 'Email after the nightly read',
+    intro:
+      'Optional. StrataProx sends what is wrong, what is due and what the read completed, for every project that follows a connected server.',
+    setUp: 'Set up the email',
+    host: 'Mail server (SMTP)',
+    port: 'Port',
+    security: 'Encryption',
+    none: 'None',
+    noneHint:
+      'Everyone on the way can read the email. Only for a mail server in your own network; signing in is not possible without encryption.',
+    certificate: 'The mail server needs a certificate that is valid for its name.',
+    user: 'User name',
+    userHint: 'Empty if the server takes email without signing in.',
+    password: 'Password',
+    passwordHint:
+      'StrataProx needs it at night without you, so it keeps it readable in its data folder. Take an account that can only send email.',
+    kept: 'stored, leave empty to keep it',
+    from: 'Sender',
+    to: 'Recipients',
+    toHint: 'Several with a comma between them.',
+    when: 'When',
+    whenNew: 'When something is new',
+    whenAlways: 'Every night',
+    whenNewHint: 'What the last email said already sends no other one.',
+    save: 'Save',
+    saved: 'Saved. Send a test email now.',
+    test: 'Send a test email',
+    sending: 'Please wait …',
+    sent: 'The mail server took the test email. Look whether it arrives.',
+    off: 'Switch off',
+    offConfirm: 'Switch the email off? StrataProx forgets the settings and the password.',
+    lastOk: (at: string) => `Last email: ${at}.`,
+    lastBad: (at: string) => `The email of ${at} was not sent:`,
+    kinds: {
+      connect: 'No connection to the mail server.',
+      certificate: 'The certificate of the mail server is not valid for its name.',
+      noTls: 'The mail server does not offer this encryption.',
+      login: 'The mail server does not take the user name or the password.',
+      refused: 'The mail server refused the email.',
+      answer: 'What answers there is no mail server.',
+    } satisfies Record<MailErrorKind, string>,
+    text: {
+      subject: (wrong: number, due: number) =>
+        wrong + due === 0
+          ? 'StrataProx: all is well'
+          : `StrataProx: ${[wrong > 0 ? (wrong === 1 ? '1 problem' : `${wrong} problems`) : '', due > 0 ? (due === 1 ? '1 task due' : `${due} tasks due`) : ''].filter(Boolean).join(', ')}`,
+      unread: 'Not read tonight:',
+      problems: 'Wrong:',
+      due: 'Due:',
+      done: 'Completed by the read:',
+      well: 'All is well, nothing is due.',
+      end: 'More about it in StrataProx, on the page Operation.',
+      testSubject: 'StrataProx: test email',
+      testBody: 'This is the test email of StrataProx. It arrives, so the settings are right.\n',
+    },
+  },
   history: {
     title: 'History of the servers',
     intro:
@@ -52,9 +111,9 @@ export const service = {
     follows: 'Servers of this project',
     none: 'None (not updated at night)',
     followsHint:
-      'Connected under “Read over SSH” in the Verify stage. The facts are updated as a new version, so each night can be undone under “Versions and deleted projects…”.',
+      'Connected under “Health of the cluster”. The facts are updated as a new version, so each night can be undone under “Versions and deleted projects…”.',
     noServers:
-      'No server is connected to StrataProx yet. Connect one under “Read over SSH” in the Verify stage.',
+      'No server is connected to StrataProx yet. Connect one under “Health of the cluster”.',
     schedule: 'Nightly read',
     at: 'Time',
     atHint: 'In the time of the container.',
@@ -105,6 +164,7 @@ export const service = {
     notFound: 'StrataProx does not know this server any more.',
     busy: 'Something is running on this server already.',
     input: 'StrataProx does not accept this.',
+    mailPassword: 'Enter the password of the mail account.',
     signedOut: 'You are signed out. Reload the page to sign in again.',
     offline: 'StrataProx does not answer.',
     exists: 'There is a deployment already. End it first.',

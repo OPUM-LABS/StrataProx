@@ -20,6 +20,7 @@ function reportOf(project: ProjectData, locale: Locale): ReportResult {
     project.servers,
     project.guests,
     project.history,
+    project.taskLog,
     locale,
   ];
   if (!last || inputs.some((x, i) => x !== last!.inputs[i]))

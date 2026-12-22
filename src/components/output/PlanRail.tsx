@@ -4,7 +4,6 @@ import { stageProgress, type WorkStage } from '../../engine/deploymentPlan.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
-import { dueNow, localDay, routinesOf } from '../../lib/routines.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { useDeployMode } from '../../lib/deployMode.ts';
 import { canDeploy } from '../../lib/service.ts';
@@ -24,8 +23,6 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
   const t = useT();
   const running = useProject((s) => s.config.meta.running);
   const mode = useDeployMode();
-  const routinesDone = useProject((s) => s.routinesDone);
-  const due = dueNow(routinesOf(plan.operate, routinesDone, localDay())).length;
   const fromApp = canDeploy && !running && mode === 'app';
 
   return (
@@ -42,9 +39,7 @@ export function PlanRail({ current, onSelect }: PlanRailProps) {
               ? t.output.view.overviewRail
               : tab === 'export'
                 ? t.output.view.exportRail
-                : tab === 'operate' && due > 0
-                  ? t.output.view.routines.dueRail(due)
-                  : t.output.view.progress(p!.done, p!.total);
+                : t.output.view.progress(p!.done, p!.total);
           return (
             <li
               key={tab}

@@ -1,5 +1,4 @@
 import {
-  CalendarClock,
   ClipboardCheck,
   Download,
   LayoutDashboard,
@@ -17,12 +16,16 @@ export const STAGE_ICONS: Record<OutputTab, LucideIcon> = {
   node: Server,
   cluster: ServerCog,
   verify: ClipboardCheck,
-  operate: CalendarClock,
   export: Download,
 };
 
 /** Title and intro of a stage; a single server has no cluster to form. */
-export function stageText(t: Messages, tab: OutputTab, isCluster: boolean, fromApp = false) {
+export function stageText(
+  t: Messages,
+  tab: OutputTab | 'operate',
+  isCluster: boolean,
+  fromApp = false,
+) {
   const v = t.output.view;
   if (tab === 'node' && fromApp) return v.mode.stage;
   if (tab === 'cluster' && !isCluster)

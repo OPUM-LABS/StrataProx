@@ -34,6 +34,7 @@ export const report: Translation<typeof en> = {
     setup: 'Einrichtung',
     operate: 'Betrieb',
     history: 'Änderungen',
+    taskLog: 'Wartungsprotokoll',
     handover: 'Übergabeprotokoll',
     files: 'Dateien und Skripte',
     emFirst: 'Zuerst: Überblick verschaffen',
@@ -51,6 +52,11 @@ export const report: Translation<typeof en> = {
   yes: 'Ja',
   no: 'Nein',
 
+  taskLog: {
+    intro: 'Was zur Pflege des Clusters getan wurde, wie in StrataProx festgehalten.',
+    head: ['Tag', 'Aufgabe', 'Erledigt von', 'Ergebnis'],
+    more: (n) => `Die ${n} älteren Einträge stehen nur in StrataProx.`,
+  },
   history: {
     intro: 'Was am Cluster geändert wurde, wie in StrataProx festgehalten.',
     head: ['Abgeschlossen', 'Änderung', 'Was'],

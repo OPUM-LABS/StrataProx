@@ -1,3 +1,4 @@
+import { adjustedSteps } from './tasks.ts';
 import { prepareIsoCommands, renderAnswerFile } from './answerFile.ts';
 import { addressCsv } from './addressPlan.ts';
 import { hasCeph } from '../model/extraStorage.ts';
@@ -54,6 +55,14 @@ export interface PlanStep extends ChecklistStep {
   key: string;
   files: PlanFile[];
   embed?: PlanEmbed;
+  /** Of a task on the Operation page (tasks.ts): when it starts, who does it, a note. */
+  start?: string;
+  who?: string;
+  note?: string;
+  /** The user wrote it. */
+  own?: true;
+  /** Only a person completes it. */
+  byHand?: true;
   /** Who does this step (v1.25): a script, the check after the setup, or you. */
   kind: StepKind;
   /** File name of the script that carries it out, for `kind: 'script'`. */
@@ -96,8 +105,10 @@ export interface DeploymentPlan {
   pbsScript: SetupScript | null;
   cluster: PlanStep[];
   verify: PlanStep[];
-  /** Routines and one-time steps for running the cluster (v1.7). */
+  /** Routines and one-time steps for running the cluster (v1.7), as the user wants them. */
   operate: PlanStep[];
+  /** Routines the user does not want. */
+  switchedOff: PlanStep[];
 }
 
 export const PREPARE_GROUPS = ['hardware', 'network', 'install'] as const;
@@ -348,6 +359,10 @@ export function buildDeploymentPlan(
     return step;
   });
 
+  const tasks = adjustedSteps(
+    config,
+    byStage('operate').map((s) => plain(s)),
+  );
   const done = leaveOutDone(config, servers, {
     nodes,
     alreadyDone: [],
@@ -358,7 +373,8 @@ export function buildDeploymentPlan(
     pbsScript,
     cluster,
     verify: byStage('verify').map((s) => plain(s)),
-    operate: byStage('operate').map((s) => plain(s)),
+    operate: tasks.on,
+    switchedOff: tasks.off,
   });
   // Building the ISO and starting from it are parts of the deployment, which knows how far it is.
   return viaService ? { ...done, prepare: done.prepare.filter((s) => !PREPARE.has(s.id)) } : done;
@@ -459,7 +475,8 @@ export function stageProgress(
   return stepsProgress(steps, state);
 }
 
+/** Of the plan itself; what comes after it has a page of its own, Operation. */
 export function planProgress(plan: DeploymentPlan, state: Record<string, boolean>): Progress {
-  const all = [plan.prepare, ...plan.perNode, plan.cluster, plan.verify, plan.operate].flat();
+  const all = [plan.prepare, ...plan.perNode, plan.cluster, plan.verify].flat();
   return stepsProgress(all, state);
 }

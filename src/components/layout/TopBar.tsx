@@ -1,5 +1,7 @@
+import { useAttention } from '../operation/useOperation.ts';
 import { useEditAnswers, usePendingEdits } from '../change/usePendingEdits.ts';
 import {
+  Activity,
   Boxes,
   FileText,
   GitCompareArrows,
@@ -41,6 +43,7 @@ export type View =
   | 'wizard'
   | 'output'
   | 'docs'
+  | 'operation'
   | 'guests'
   | 'compare'
   | 'import'
@@ -51,7 +54,7 @@ export type View =
 
 interface TopBarProps {
   view: View;
-  onViewChange: (view: 'wizard' | 'output' | 'docs' | 'guests') => void;
+  onViewChange: (view: 'wizard' | 'output' | 'docs' | 'guests' | 'operation') => void;
   onOpenSamples: () => void;
   onLibraryResult: (result: LibraryResult) => void;
   onCompare: () => void;
@@ -77,6 +80,9 @@ export function TopBar({
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
   const changeName = useProject((s) => s.change?.name ?? null);
   const updateMeta = useProject((s) => s.updateMeta);
+  const running = useProject((s) => s.config.meta.running === true);
+  const attention = useAttention();
+  const waiting = attention.due + attention.problems;
   const pending = usePendingEdits();
   const edits = useEditAnswers();
   const header = useRef<HTMLElement>(null);
@@ -205,23 +211,31 @@ export function TopBar({
     }
   };
 
+  // Its deployment plan belongs to the Operation page.
+  const shown = running && view === 'output' ? 'operation' : view;
   const tab = (
-    v: 'wizard' | 'output' | 'docs' | 'guests' | 'change',
+    v: 'operation' | 'wizard' | 'output' | 'docs' | 'guests' | 'change',
     label: string,
     Icon: typeof Wand2,
   ) => (
     <button
       type="button"
       onClick={() => (v === 'change' ? onPlanChange() : onViewChange(v))}
-      aria-pressed={view === v}
+      aria-pressed={shown === v}
       className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors ${
-        view === v
+        shown === v
           ? 'bg-white font-medium text-slate-900 dark:bg-slate-800 dark:text-white'
           : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
       }`}
     >
       <Icon className="h-3.5 w-3.5" aria-hidden />
       {label}
+      {v === 'operation' && waiting > 0 && (
+        <>
+          <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden />
+          <span className="sr-only">({t.output.operation.waiting(waiting)})</span>
+        </>
+      )}
       {v === 'change' && changeName && (
         <>
           <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden />
@@ -275,9 +289,11 @@ export function TopBar({
         <div className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
           {tab('wizard', t.app.topBar.wizard, Wand2)}
           {tab('guests', t.guests.title, Boxes)}
-          {tab('output', t.app.topBar.deploymentPlan, ListChecks)}
-          {tab('docs', t.app.topBar.documentation, FileText)}
+          {/* Nobody carries out the plan of a cluster that is there: it is under Operation then. */}
+          {!running && tab('output', t.app.topBar.deploymentPlan, ListChecks)}
+          {tab('operation', t.output.operation.title, Activity)}
           {tab('change', t.app.topBar.change, GitCompareArrows)}
+          {tab('docs', t.app.topBar.documentation, FileText)}
         </div>
 
         <SearchButton actions={actions} />

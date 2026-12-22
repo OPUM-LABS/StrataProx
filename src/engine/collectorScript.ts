@@ -296,13 +296,20 @@ writers() {
 # without users and error texts.
 backups() {
   have pvesh || { echo null; return; }
-  run pvesh get "/nodes/$HOST/tasks" --typefilter vzdump --limit 20 --output-format json |
+  run pvesh get "/nodes/$HOST/tasks" --typefilter vzdump --limit 100 --output-format json |
     perl -MJSON::PP -0777 -e 'my $d = eval { JSON::PP->new->utf8->decode(<STDIN> // "") };
       print ref $d ne "ARRAY" ? "null" : JSON::PP->new->utf8->canonical->encode([ map {
         my $s = $_->{status} // "";
         { end => ($_->{endtime} // 0) + 0, guest => ($_->{id} // "") =~ /^(\\d+)$/ ? $1 + 0 : undef,
           result => $s eq "OK" ? "ok" : $s =~ /^WARNINGS/ ? "warnings" : "failed" }
       } grep { ($_->{type} // "") eq "vzdump" && $_->{endtime} } @$d ])'
+}
+
+# Whether the firewall works on this server: its state and the switch, none of its rules.
+firewall() {
+  have pve-firewall || { echo null; return; }
+  printf '{"status":%s,"host":%s}' "$(text pve-firewall status)" \\
+    "$(only '^[[:space:]]*enable:' "/etc/pve/nodes/$HOST/host.fw")"
 }
 
 # Pings to --peers: does each planned address answer at its MTU, unfragmented?
@@ -452,7 +459,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"subscription":%s,' "$(text pvesubscription get)"
   printf '"timeSync":%s,' "$(text chronyc tracking)"
   printf '"services":%s,"ups":%s,' "$(services)" "$(ups)"
-  printf '"backups":%s' "$(backups)"
+  printf '"backups":%s,"firewall":%s' "$(backups)" "$(firewall)"
   printf '},'
   printf '"checks":{'
   printf '"peers":%s,' "$(pings)"

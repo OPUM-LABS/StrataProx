@@ -6,6 +6,7 @@ import type { Deployments } from './deployments.ts';
 import type { GuestCreator } from './guests.ts';
 import type { Login, LoginError } from './login.ts';
 import { loginPage, PAGE_CSP, secondFactorPage, setupPage } from './pages.ts';
+import type { NightMail } from './mail.ts';
 import { ServiceError, type Servers } from './servers.ts';
 import type { Projects } from './projects.ts';
 
@@ -31,6 +32,7 @@ export interface ServiceOptions {
   deployments: Deployments | null;
   /** Creates VMs and containers; missing when the container may only read. */
   guests?: GuestCreator | null;
+  mail?: NightMail | null;
   log: (line: string) => void;
 }
 
@@ -75,6 +77,7 @@ export function createListener({
   projects,
   deployments,
   guests = null,
+  mail = null,
   log,
 }: ServiceOptions): RequestListener {
   const send = (
@@ -197,7 +200,7 @@ export function createListener({
         const body = read ? null : await bodyOf(req, MAX_PROJECT);
         if (!read && body === null) return send(res, 413, '', { Connection: 'close' });
         const r = await api(
-          { servers, deployments, projects, guests },
+          { servers, deployments, projects, guests, mail },
           path,
           url.searchParams,
           body,

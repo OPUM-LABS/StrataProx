@@ -77,6 +77,19 @@ export async function encodeShare(
   // Their notes may say more than the plan does.
   delete data.testResults;
   delete data.routinesDone;
+  delete data.taskLog;
+  delete data.history;
+  // Who looks after what, and notes among colleagues.
+  const { adjusted, own } = data.config.operations;
+  if (adjusted || own) {
+    const operations = structuredClone(data.config.operations);
+    for (const a of Object.values(operations.adjusted ?? {})) {
+      delete a.who;
+      delete a.note;
+    }
+    delete operations.own;
+    data.config = { ...data.config, operations };
+  }
   const file = JSON.parse(serializeProject(data, now)) as {
     project: { config: Record<string, unknown>; guests?: unknown };
   };

@@ -116,7 +116,7 @@ export const clusterScript: Translation<typeof en> = {
     askSsh:
       '%s Administrator-Schlüssel hinterlegt. Ist die Anmeldung mit Schlüssel getestet, und darf die Passwort-Anmeldung auf allen Servern aus?',
     manualSingle:
-      'Weiterhin von Hand (siehe Plan): der zweite Faktor und das Einschalten der Firewall (Etappe Betreiben).',
+      'Weiterhin von Hand (siehe Plan): der zweite Faktor und das Einschalten der Firewall (Seite „Betrieb“).',
     needRoot: 'Als root ausführen: --apply legt den Cluster an.',
     wouldRun: '> würde auf %s ausführen: %s',
     running: '> %s: %s',
@@ -166,10 +166,10 @@ export const clusterScript: Translation<typeof en> = {
     aclExists: '= Gruppe %s hat die Rolle Administrator auf /',
     userExists: '= Benutzer %s besteht',
     noAdmins:
-      '! Keine Admin-Namen im Plan (Schritt Betrieb, „Admin-Zugriff“): die Benutzer von Hand anlegen.',
+      '! Keine Admin-Namen im Plan (Schritt Administration, „Admin-Zugriff“): die Benutzer von Hand anlegen.',
     later: 'Noch von dir zu tun:',
     done: 'Fertig. Die passenden Schritte im StrataProx-Plan abhaken.',
     manual: (replication, san) =>
-      `Weiterhin von Hand (siehe Plan): HA-Ressourcen${replication ? ' und Replikationsjobs' : ''} für deine VMs, ${san ? 'der gemeinsame Blockspeicher (SAN), ' : ''}der zweite Faktor und das Einschalten der Firewall (Etappe Betreiben).`,
+      `Weiterhin von Hand (siehe Plan): HA-Ressourcen${replication ? ' und Replikationsjobs' : ''} für deine VMs, ${san ? 'der gemeinsame Blockspeicher (SAN), ' : ''}der zweite Faktor und das Einschalten der Firewall (Seite „Betrieb“).`,
   },
 };

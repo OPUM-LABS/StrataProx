@@ -68,7 +68,7 @@ const SETTINGS: Record<string, (c: ProjectConfig) => unknown> = {
   backup: ({ backup: b }) => [b.solution, b.pbsPlacement, b.offsiteCopy, b.dualUplink],
   retention: ({ backup: b }) => [b.schedule, b.retention, b.jobs, b.encrypt],
   datastore: ({ backup: b }) => [b.dataTb, b.changeRatePct, b.pbsDiskTb],
-  operate: (c) => c.operations,
+  operate: ({ operations: o }) => [o.updateEvery, o.restoreTestEvery],
   alerts: (c) => c.notifications,
   monitoring: (c) => c.monitoring,
   power: (c) => c.power,

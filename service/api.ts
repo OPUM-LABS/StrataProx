@@ -2,6 +2,7 @@ import type { ProjectDeployment } from './deploy.ts';
 import type { Deployments } from './deployments.ts';
 import type { GuestCreator } from './guests.ts';
 import type { Projects } from './projects.ts';
+import type { NightMail } from './mail.ts';
 import { ServiceError, type Servers } from './servers.ts';
 
 /** What the app asks for after the login, as JSON. */
@@ -40,6 +41,7 @@ const STATUS: Record<ServiceError['code'], number> = {
   unknownIso: 422,
   oldIso: 409,
   overlap: 409,
+  mailPassword: 400,
   noDhcp: 409,
   dhcpTaken: 409,
   dhcpRights: 403,
@@ -232,11 +234,13 @@ export async function api(
     deployments,
     projects,
     guests = null,
+    mail = null,
   }: {
     servers: Servers;
     deployments: Deployments | null;
     projects: Projects;
     guests?: GuestCreator | null;
+    mail?: NightMail | null;
   },
   path: string,
   query: URLSearchParams,
@@ -259,6 +263,7 @@ export async function api(
       if (project) return projectApi(projects, project[1] ?? '', null);
       if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', null);
       if (path === '/api/servers') return json(200, servers.state());
+      if (path === '/api/mail' && mail) return json(200, mail.state());
       if (id && action === 'read' && !day) return { status: 200, body: servers.newest(id) };
       if (id && action === 'history')
         return day
@@ -280,6 +285,15 @@ export async function api(
     if (project) return projectApi(projects, project[1] ?? '', given);
     if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', given);
     const text = (name: string) => textIn(given, name);
+    if (path === '/api/mail' && mail) {
+      mail.save(given);
+      return json(200, {});
+    }
+    if (path === '/api/mail/test' && mail) return json(200, await mail.test());
+    if (path === '/api/mail/off' && mail) {
+      mail.off();
+      return json(200, {});
+    }
     if (path === '/api/servers/scan') return json(200, await servers.scan(text('address')));
     if (path === '/api/servers/cluster')
       return json(

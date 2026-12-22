@@ -112,7 +112,7 @@ export const clusterScript = {
     askSsh:
       '%s administrator key(s) are stored. Have you logged in with a key, and may password login be switched off on all servers?',
     manualSingle:
-      'Still by hand (see the plan): the second factor, and switching the firewall on (Operate stage).',
+      'Still by hand (see the plan): the second factor, and switching the firewall on (page “Operation”).',
     needRoot: 'Run as root: --apply creates the cluster.',
     wouldRun: '> would run on %s: %s',
     running: '> %s: %s',
@@ -162,10 +162,10 @@ export const clusterScript = {
     aclExists: '= Group %s has the Administrator role on /',
     userExists: '= User %s exists',
     noAdmins:
-      '! No admin names in the plan (Operations step, “Admin access”): add the users by hand.',
+      '! No admin names in the plan (Administration step, “Admin access”): add the users by hand.',
     later: 'Still to do by you:',
     done: 'Done. Tick the matching steps in the StrataProx plan.',
     manual: (replication: boolean, san: boolean) =>
-      `Still by hand (see the plan): HA resources${replication ? ' and replication jobs' : ''} for your VMs, ${san ? 'the shared block storage (SAN), ' : ''}the second factor, and switching the firewall on (Operate stage).`,
+      `Still by hand (see the plan): HA resources${replication ? ' and replication jobs' : ''} for your VMs, ${san ? 'the shared block storage (SAN), ' : ''}the second factor, and switching the firewall on (page “Operation”).`,
   },
 };

@@ -18,6 +18,8 @@ import { OutputView } from './components/output/OutputView.tsx';
 import { PlanRail } from './components/output/PlanRail.tsx';
 import { DocsRail } from './components/docs/DocsRail.tsx';
 import { DocsView } from './components/docs/DocsView.tsx';
+import { OperationRail } from './components/operation/OperationRail.tsx';
+import { OperationView } from './components/operation/OperationView.tsx';
 import { GuestsRail } from './components/guests/GuestsRail.tsx';
 import { GuestsView } from './components/guests/GuestsView.tsx';
 import { PrintDocument } from './components/docs/PrintDocument.tsx';
@@ -41,7 +43,7 @@ import { useSignedOut } from './lib/service.ts';
 import { STORAGE_PREFIX } from './lib/appInfo.ts';
 import type { Sample } from './model/samples.ts';
 import type { ProjectData } from './model/schema.ts';
-import { projectLibrary, type LibraryResult } from './store/projectLibrary.ts';
+import { projectLibrary, type LibraryResult, useLibraryIndex } from './store/projectLibrary.ts';
 import { BACKUP_KEY, projectStore, useProject } from './store/projectStore.ts';
 
 const WELCOME_KEY = `${STORAGE_PREFIX}:welcome`;
@@ -60,6 +62,7 @@ export default function App() {
   useDocumentLang();
   const t = useT();
   const [route, navigate] = useRoute();
+  const { activeId } = useLibraryIndex();
   const printing = usePrintMode();
   const signedOut = useSignedOut();
   const restoreError = useProject((s) => s.restoreError);
@@ -156,8 +159,8 @@ export default function App() {
     route.view === 'deploy' ||
     route.view === 'ups';
 
-  // The document needs the room; what is open in the health check, its page says itself.
-  const withHealth = !fullWidth && route.view !== 'docs';
+  // The document needs the room, and the Operation page has the health of the cluster itself.
+  const withHealth = !fullWidth && route.view !== 'docs' && route.view !== 'operation';
 
   return (
     <>
@@ -178,7 +181,7 @@ export default function App() {
             navigate(
               v === 'wizard'
                 ? { view: 'wizard', step: firstStep }
-                : v === 'docs' || v === 'guests'
+                : v === 'docs' || v === 'guests' || v === 'operation'
                   ? { view: v }
                   : { view: 'output', tab: 'overview' },
             )
@@ -205,6 +208,8 @@ export default function App() {
                 <ChangeRail />
               ) : route.view === 'docs' ? (
                 <DocsRail />
+              ) : route.view === 'operation' ? (
+                <OperationRail />
               ) : route.view === 'guests' ? (
                 <GuestsRail />
               ) : (
@@ -339,6 +344,8 @@ export default function App() {
               />
             ) : route.view === 'docs' ? (
               <DocsView />
+            ) : route.view === 'operation' ? (
+              <OperationView key={activeId} />
             ) : route.view === 'guests' ? (
               <GuestsView />
             ) : route.view === 'change' ? (

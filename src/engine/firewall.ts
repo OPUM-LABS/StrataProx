@@ -8,7 +8,7 @@ import { allNodes, roleIp, roleSubnet } from './networkRenderer.ts';
 /**
  * The Proxmox VE firewall for this design (PLAN.md v1.7 item 3): one cluster.fw with an
  * IP set per network and the ports each one needs. It is written switched off
- * (`enable: 0`); the Operate stage switches it on with the user watching.
+ * (`enable: 0`); the Operation page switches it on with the user watching.
  *
  * With the firewall on, Proxmox VE itself lets the `management` IP set reach the GUI,
  * SSH and the consoles, and Corosync talk on the cluster network. The rules below say

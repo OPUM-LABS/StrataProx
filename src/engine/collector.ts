@@ -144,6 +144,8 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const ceph = readCephCluster(storage);
   const ha = readHaProblems(str(cluster.ha));
   const backups = readBackups(operations.backups);
+  const firewall = readFirewall(operations.firewall);
+  const zfs = readZfs(str(storage.zpoolStatus));
   return {
     collectedAt: str(root.collectedAt),
     host,
@@ -185,6 +187,8 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     ...(ceph ? { cephCluster: ceph } : {}),
     ...(ha ? { haProblems: ha } : {}),
     ...(backups ? { backups } : {}),
+    ...(firewall ? { firewall } : {}),
+    ...(zfs ? { zfs } : {}),
   };
 }
 
@@ -193,6 +197,9 @@ function readCephCluster(storage: Record<string, Json>): ServerFacts['cephCluste
   const tree = arr(obj(storage.cephOsdTree).nodes).map(obj);
   if (tree.length === 0) return undefined;
   const status = obj(storage.cephStatus);
+  const df = obj(obj(storage.cephDf).stats);
+  const total = num(df.total_bytes);
+  const used = num(df.total_used_raw_bytes);
   const osds = new Map(tree.filter((n) => str(n.type) === 'osd').map((n) => [num(n.id), n]));
   return {
     osds: tree
@@ -218,6 +225,7 @@ function readCephCluster(storage: Record<string, Json>): ServerFacts['cephCluste
     problems: Object.entries(obj(obj(status.health).checks))
       .map(([code, c]) => str(obj(obj(c).summary).message) || code)
       .slice(0, 64),
+    ...(total && used !== null ? { usedRatio: used / total } : {}),
   };
 }
 
@@ -227,6 +235,24 @@ function readHaProblems(text: string): string[] | undefined {
   return [...text.matchAll(/^service (\S+) \(([^,()]*), (error|fence|recovery)\)/gm)].map(
     (m) => `${m[1]} (${m[2]}, ${m[3]})`,
   );
+}
+
+/** `pve-firewall status` says `Status: enabled/running`; a server can switch its own part off. */
+function readFirewall(v: Json): ServerFacts['firewall'] {
+  const m = /^Status:\s*(enabled|disabled)\/(\w+)/m.exec(str(obj(v).status));
+  if (!m) return undefined;
+  const host = /^\s*enable:\s*(\d+)/m.exec(str(obj(v).host))?.[1];
+  return { on: m[1] === 'enabled' && host !== '0', running: m[2] === 'running' };
+}
+
+/** `zpool status`: one block per pool, with its state and a line about data errors. */
+function readZfs(status: string): ServerFacts['zfs'] {
+  const pools = status.split(/^\s*pool:\s*/m).slice(1);
+  if (pools.length === 0) return undefined;
+  return pools.slice(0, 64).map((p) => ({
+    name: p.split('\n')[0]!.trim().slice(0, 64),
+    well: /^\s*state:\s*ONLINE\s*$/m.test(p) && /^errors: No known data errors/m.test(p),
+  }));
 }
 
 function readBackups(v: Json): ServerFacts['backups'] {

@@ -190,9 +190,13 @@ describe('projects kept by the service', () => {
     expect(projects.revisions(id)[0]!.revision).toBe(projects.get(id).revision - 1);
     // A save with an older revision is refused and names the current one.
     const old = projects.get(id);
-    expect(projects.save(id, old.revision - 1, old.text)).toMatchObject({
+    const other = old.text.replace(/"nodeCount": ?\d+/, '"nodeCount":7');
+    expect(other).not.toBe(old.text);
+    expect(projects.save(id, old.revision - 1, other)).toMatchObject({
       conflict: { revision: old.revision },
     });
+    // With the same content nothing is lost, so it is no conflict and no new revision.
+    expect(projects.save(id, old.revision - 1, old.text)).toEqual({ revision: old.revision });
     expect(() => projects.save(id, old.revision, '{"not":"a project"}')).toThrow();
     expect(() => projects.get('../../etc/passwd')).toThrow();
     // The same project again is no new revision.

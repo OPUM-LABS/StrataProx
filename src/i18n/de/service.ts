@@ -47,6 +47,64 @@ export const service: Translation<typeof en> = {
       data: 'die Antwort ist keine Datei des Sammelskripts.',
     },
   },
+  mail: {
+    title: 'E-Mail nach dem nächtlichen Lesen',
+    intro:
+      'Freiwillig. StrataProx schickt, was nicht stimmt, was fällig ist und was das Lesen erledigt hat, für jedes Projekt, das einem verbundenen Server folgt.',
+    setUp: 'E-Mail einrichten',
+    host: 'Mailserver (SMTP)',
+    port: 'Port',
+    security: 'Verschlüsselung',
+    none: 'Keine',
+    noneHint:
+      'Alle auf dem Weg können die E-Mail lesen. Nur für einen Mailserver im eigenen Netz; ohne Verschlüsselung ist kein Anmelden möglich.',
+    certificate: 'Der Mailserver braucht ein Zertifikat, das für seinen Namen gilt.',
+    user: 'Benutzername',
+    userHint: 'Leer, wenn der Server E-Mails ohne Anmelden annimmt.',
+    password: 'Passwort',
+    passwordHint:
+      'StrataProx braucht es nachts ohne dich und behält es darum lesbar in seinem Datenordner. Nimm ein Konto, das nur E-Mails senden kann.',
+    kept: 'gespeichert, leer lassen behält es',
+    from: 'Absender',
+    to: 'Empfänger',
+    toHint: 'Mehrere mit Komma getrennt.',
+    when: 'Wann',
+    whenNew: 'Wenn etwas neu ist',
+    whenAlways: 'Jede Nacht',
+    whenNewHint: 'Was schon in der letzten E-Mail stand, löst keine weitere aus.',
+    save: 'Speichern',
+    saved: 'Gespeichert. Schick jetzt eine Test-E-Mail.',
+    test: 'Test-E-Mail senden',
+    sending: 'Bitte warten …',
+    sent: 'Der Mailserver hat die Test-E-Mail angenommen. Sieh nach, ob sie ankommt.',
+    off: 'Ausschalten',
+    offConfirm: 'Die E-Mail ausschalten? StrataProx vergisst die Einstellungen und das Passwort.',
+    lastOk: (at) => `Letzte E-Mail: ${at}.`,
+    lastBad: (at) => `Die E-Mail vom ${at} wurde nicht gesendet:`,
+    kinds: {
+      connect: 'Keine Verbindung zum Mailserver.',
+      certificate: 'Das Zertifikat des Mailservers gilt nicht für seinen Namen.',
+      noTls: 'Der Mailserver bietet diese Verschlüsselung nicht an.',
+      login: 'Der Mailserver nimmt den Benutzernamen oder das Passwort nicht an.',
+      refused: 'Der Mailserver hat die E-Mail abgelehnt.',
+      answer: 'Was dort antwortet, ist kein Mailserver.',
+    },
+    text: {
+      subject: (wrong, due) =>
+        wrong + due === 0
+          ? 'StrataProx: alles in Ordnung'
+          : `StrataProx: ${[wrong > 0 ? (wrong === 1 ? '1 Problem' : `${wrong} Probleme`) : '', due > 0 ? (due === 1 ? '1 Aufgabe fällig' : `${due} Aufgaben fällig`) : ''].filter(Boolean).join(', ')}`,
+      unread: 'Heute Nacht nicht gelesen:',
+      problems: 'Nicht in Ordnung:',
+      due: 'Fällig:',
+      done: 'Vom Lesen erledigt:',
+      well: 'Alles in Ordnung, nichts ist fällig.',
+      end: 'Mehr dazu in StrataProx, auf der Seite Betrieb.',
+      testSubject: 'StrataProx: Test-E-Mail',
+      testBody:
+        'Das ist die Test-E-Mail von StrataProx. Sie kommt an, also stimmen die Einstellungen.\n',
+    },
+  },
   history: {
     title: 'Verlauf der Server',
     intro:
@@ -54,9 +112,9 @@ export const service: Translation<typeof en> = {
     follows: 'Server dieses Projekts',
     none: 'Keine (nachts nicht aktualisiert)',
     followsHint:
-      'Verbunden unter „Über SSH auslesen“ in der Phase Prüfen. Die Angaben werden als neue Version gespeichert, so lässt sich jede Nacht unter „Versionen und gelöschte Projekte …“ rückgängig machen.',
+      'Verbunden unter „Gesundheit des Clusters“. Die Angaben werden als neue Version gespeichert, so lässt sich jede Nacht unter „Versionen und gelöschte Projekte …“ rückgängig machen.',
     noServers:
-      'Mit StrataProx ist noch kein Server verbunden. Verbinde einen unter „Über SSH auslesen“ in der Phase Prüfen.',
+      'Mit StrataProx ist noch kein Server verbunden. Verbinde einen unter „Gesundheit des Clusters“.',
     schedule: 'Nächtliches Auslesen',
     at: 'Uhrzeit',
     atHint: 'In der Zeit des Containers.',
@@ -108,6 +166,7 @@ export const service: Translation<typeof en> = {
     notFound: 'StrataProx kennt diesen Server nicht mehr.',
     busy: 'Auf diesem Server läuft schon etwas.',
     input: 'StrataProx nimmt das nicht an.',
+    mailPassword: 'Gib das Passwort des Mailkontos ein.',
     signedOut: 'Du bist abgemeldet. Seite neu laden, um dich wieder anzumelden.',
     offline: 'StrataProx antwortet nicht.',
     exists: 'Es gibt schon eine Bereitstellung. Diese zuerst beenden.',

@@ -816,7 +816,7 @@ export const wizard = {
     alertUpdates: 'Also tell about pending updates',
     alertUpdatesDescription: 'A daily note when package updates are waiting.',
     updateEvery: 'Updates',
-    updateEveryHint: 'One server at a time, in the Operate stage of the plan.',
+    updateEveryHint: 'One server at a time, in the page “Operation”.',
     restoreTestEvery: 'Restore test',
     restoreTestEveryHint: 'Restore one guest and check it: the only proof that backups work.',
     admins: 'Admin users',

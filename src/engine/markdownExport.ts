@@ -37,7 +37,7 @@ export type ExportProject = Pick<
   ProjectData,
   'config' | 'riskAcceptances' | 'checklistState' | 'servers'
 > &
-  Partial<Pick<ProjectData, 'guests' | 'testResults' | 'history'>>;
+  Partial<Pick<ProjectData, 'guests' | 'testResults' | 'history' | 'taskLog'>>;
 
 export interface MarkdownOptions {
   now?: Date;
@@ -94,6 +94,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
         `- [${tick}] **${i + 1}. ${s.title}**${s.every ? ` _(${v.every[s.every]})_` : ''}${s.kind === 'hand' ? '' : ` ${t.kind[s.kind]}`} — ${s.detail}`,
       );
       const extra: string[] = [];
+      if (s.note) extra.push(s.note);
       if (s.commands) extra.push(code(s.commands, s.listing ? 'text' : 'sh'));
       if (files)
         for (const f of s.files) extra.push(`\`${f.name}\``, code(f.code, langOf(f.download)));
@@ -302,7 +303,7 @@ export function exportMarkdown(project: ExportProject, options: MarkdownOptions 
   // ---------------------------------------------------------------- operate
   h(2, `6. ${v.stages.operate.title}`);
   p(`_${v.stages.operate.intro}_`);
-  steps(dp.operate);
+  steps(dp.operate.filter((s) => s.every || !s.own));
 
   // ---------------------------------------------------------------- footer
   const f = M.app.footer;

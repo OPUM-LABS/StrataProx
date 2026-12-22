@@ -1,3 +1,4 @@
+import { entryTexts } from '../../lib/taskLog.ts';
 import { GUEST_TAG, type Guest } from '../../model/guests.ts';
 import { hostName } from '../../model/naming.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
@@ -92,6 +93,8 @@ const OVERVIEW: ReportChapter[] = [
   'costs',
   'handover',
 ];
+/** Entries of the log in a document: more than a year of weekly tasks. */
+const LOG_ROWS = 200;
 const FULL_ONLY: ReportChapter[] = ['qdevice', 'setup', 'operate', 'files'];
 const EMERGENCY: ReportChapter[] = [
   'emFirst',
@@ -124,6 +127,8 @@ export const chapterOn = (report: ReportConfig, id: ReportChapter, running = fal
     !(
       id === 'security' ||
       id === 'handover' ||
+      // It names people.
+      id === 'taskLog' ||
       (id === 'costs' && report.level === 'overview') ||
       // Nobody buys or sets up again what runs already.
       (running && (id === 'parts' || id === 'setup' || id === 'files'))
@@ -287,7 +292,11 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
   setup,
   operate: (c) => {
     const { operate } = MESSAGES[c.locale].output.view.stages;
-    const steps = stepBlocks(c, c.deployment().operate);
+    // A single own task is a note to its users, not how the cluster is run.
+    const steps = stepBlocks(
+      c,
+      c.deployment().operate.filter((s) => s.every || !s.own),
+    );
     return steps.length ? [text(operate.intro), ...steps] : [];
   },
   history: ({ project, locale }) => {
@@ -307,6 +316,31 @@ const WRITERS: Record<Exclude<ReportChapter, 'files'>, (c: Context) => Block[]> 
             [...logLines(h, locale), h.note.trim()].filter(Boolean).join('. '),
           ]),
       ),
+    ];
+  },
+  taskLog: ({ project, locale }) => {
+    const { taskLog = [] } = project;
+    if (taskLog.length === 0) return [];
+    const M = MESSAGES[locale];
+    const t = M.engine.report.taskLog;
+    const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+    const sorted = taskLog
+      .map((e, i) => ({ e, i, says: entryTexts(e, locale) }))
+      .sort((a, b) => b.e.day.localeCompare(a.e.day) || b.i - a.i);
+    return [
+      text(t.intro),
+      table(
+        t.head,
+        sorted
+          .slice(0, LOG_ROWS)
+          .map(({ e, says }) => [
+            date.format(new Date(`${e.day}T00:00:00Z`)),
+            says.title,
+            says.who,
+            [M.output.operation.task.results[e.result], says.note].filter(Boolean).join(': '),
+          ]),
+      ),
+      ...(sorted.length > LOG_ROWS ? [text(t.more(sorted.length - LOG_ROWS))] : []),
     ];
   },
   emFirst: emergency.first,
@@ -1105,6 +1139,7 @@ function stepBlocks({ project, locale, on }: Context, steps: PlanStep[]): Block[
   const t = M.engine.markdown;
   return steps.map((s, i): Block => {
     const blocks: Block[] = [];
+    if (s.note) blocks.push(text(s.note));
     if (s.commands) blocks.push(code(s.commands, s.listing ? 'text' : 'sh'));
     if (on('files'))
       for (const f of s.files)
@@ -1117,7 +1152,11 @@ function stepBlocks({ project, locale, on }: Context, steps: PlanStep[]): Block[
       kind: 'step',
       done: isDone(project.checklistState, s.key),
       title: `${i + 1}. ${s.title}`,
-      note: [s.every && `(${M.output.view.every[s.every]})`, s.kind !== 'hand' && t.kind[s.kind]]
+      note: [
+        s.every && `(${M.output.view.every[s.every]})`,
+        s.who && `(${M.output.operation.task.responsible(s.who)})`,
+        s.kind !== 'hand' && t.kind[s.kind],
+      ]
         .filter(Boolean)
         .join(' '),
       detail: rich(s.detail),

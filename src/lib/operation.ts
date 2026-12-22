@@ -1,0 +1,107 @@
+import { backupLines, healthLines } from '../engine/changeChecks.ts';
+import { documentProject } from '../engine/report/documentProject.ts';
+import type { Finding } from '../engine/rulesEngine.ts';
+import type { CheckLine } from '../engine/verifyServers.ts';
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import type { Change, ProjectConfig } from '../model/schema.ts';
+import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
+
+/** A read older than this says little about today. */
+export const STALE_MS = 2 * 86_400_000;
+
+export interface Operation {
+  /** When the newest read was made; '' = none. */
+  readAt: string;
+  stale: boolean;
+  backups: CheckLine[];
+  health: CheckLine[];
+}
+
+interface Running {
+  config: ProjectConfig;
+  servers: Record<string, ServerFacts>;
+  change?: Change | undefined;
+  asRuns?: ProjectConfig | undefined;
+  checklistState?: Record<string, boolean>;
+}
+
+/**
+ * The cluster as it runs. The design may already be ahead of it: an open change, or edits nobody
+ * has said anything about, are no fault of the cluster.
+ */
+export const runningState = (project: Running) =>
+  documentProject(
+    project.change || !project.asRuns ? project : { ...project, config: project.asRuns },
+  );
+
+/** What only matters while the cluster is in use: ZFS pools, and whether the firewall works. */
+function moreLines(
+  reads: Record<string, ServerFacts>,
+  switchedOn: boolean,
+  locale: Locale,
+): CheckLine[] {
+  const t = MESSAGES[locale].output.operation;
+  const all = Object.values(reads).sort((a, b) => a.host.localeCompare(b.host));
+  const lines: CheckLine[] = [];
+  const pools = all.filter((f) => f.zfs);
+  const bad = pools.filter((f) => f.zfs!.some((p) => !p.well));
+  for (const f of bad) {
+    const names = f.zfs!.filter((p) => !p.well).map((p) => p.name);
+    lines.push({ state: 'fail', text: t.zfsBad(f.host, names.join(', ')) });
+  }
+  if (pools.length > 0 && bad.length === 0) lines.push({ state: 'pass', text: t.zfsOk });
+  const told = all.filter((f) => f.firewall);
+  const hosts = (list: ServerFacts[]) => list.map((f) => f.host).join(', ');
+  const off = told.filter((f) => !f.firewall!.on);
+  const stopped = told.filter((f) => f.firewall!.on && !f.firewall!.running);
+  // Off everywhere is a choice, unless it was switched on once.
+  if (off.length > 0)
+    lines.push({
+      state: switchedOn || off.length < told.length ? 'fail' : 'unknown',
+      text: t.firewallOff(hosts(off)),
+    });
+  if (stopped.length > 0) lines.push({ state: 'fail', text: t.firewallStopped(hosts(stopped)) });
+  if (told.length > 0 && told.length === all.length && off.length + stopped.length === 0)
+    lines.push({ state: 'pass', text: t.firewallOn });
+  return lines;
+}
+
+/** How the cluster is, from the last read of its servers. Pure. */
+export function operationOf(project: Running, now: number, locale: Locale): Operation {
+  const state = runningState(project);
+  const reads = currentReads(state.servers);
+  const readAt =
+    Object.values(reads)
+      .map((f) => f.collectedAt)
+      .sort()
+      .at(-1) ?? '';
+  return {
+    readAt,
+    stale: readAt !== '' && now - Date.parse(readAt) > STALE_MS,
+    backups: readAt ? backupLines(state.config, reads, now, locale) : [],
+    health: readAt
+      ? [
+          ...healthLines(state.config, reads, locale),
+          ...moreLines(reads, project.checklistState?.['operate.firewall-on'] === true, locale),
+        ]
+      : [],
+  };
+}
+
+/** What a read finds wrong, and nothing is proven by an old one. */
+export const problemsOf = ({ backups, health }: Operation): CheckLine[] =>
+  [...backups, ...health].filter((l) => l.state === 'fail');
+
+/** Already said by the lines above. */
+const SAID = new Set(['live.ceph-health', 'live.guest-backup', 'live.corosync-link']);
+
+/** Warnings about the running servers: worn SSDs, failed services, a version at its end. */
+export const liveWarnings = (findings: readonly Finding[]): Finding[] =>
+  findings.filter(
+    (f) =>
+      f.ruleId.startsWith('live.') &&
+      !SAID.has(f.ruleId) &&
+      f.status === 'open' &&
+      f.severity !== 'info',
+  );

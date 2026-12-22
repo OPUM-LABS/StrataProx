@@ -12,7 +12,7 @@ const operate = (c: ProjectConfig) => buildDeploymentPlan(c, planNetwork(c)).ope
 const ids = (c: ProjectConfig) => operate(c).map((s) => s.id);
 const step = (c: ProjectConfig, id: string) => operate(c).find((s) => s.id === id)!;
 
-describe('the Operate stage', () => {
+describe('the Operation page', () => {
   it('holds every routine of the operate phase, each with its interval', () => {
     for (const s of SAMPLES) {
       const c = s.build().config;
@@ -30,6 +30,7 @@ describe('the Operate stage', () => {
       'operate.firewall-on',
       'operate.updates',
       'operate.backup-check',
+      'operate.pbs-check',
       'operate.restore-test',
       'operate.ceph-health',
       'operate.disk-health',
@@ -69,11 +70,12 @@ describe('the Operate stage', () => {
     expect(step(sample('ceph-3-node'), 'operate.capacity').detail).toMatch(/below \d+ GB/);
   });
 
-  it('counts in the progress and goes into the ZIP', () => {
+  it('does not count in the progress of the plan, and goes into the ZIP', () => {
     const c = sample('ceph-3-node');
     const plan = buildDeploymentPlan(c, planNetwork(c));
     const state = Object.fromEntries(plan.operate.map((s) => [s.key, true]));
-    expect(planProgress(plan, state).done).toBe(plan.operate.length);
+    // The page Operation has them; the plan is done without.
+    expect(planProgress(plan, state).done).toBe(0);
     const project = SAMPLES.find((s) => s.id === 'ceph-3-node')!.build();
     // The routines carry no files yet; the folder appears once items 3–6 add some.
     expect(exportFiles(project).some((f) => f.path.includes('/5-operate/'))).toBe(false);

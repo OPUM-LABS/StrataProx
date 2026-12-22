@@ -67,7 +67,30 @@ export type ServiceErrorCode =
   /** A VLAN for the installer needs a Proxmox VE ISO 9.3 or newer. */
   | 'oldIso'
   /** Another project's deployment plans a server with the same name or address. */
-  | 'overlap';
+  | 'overlap'
+  /** The mail account is another one, so its password is needed. */
+  | 'mailPassword';
+
+/** The mail after the nightly read. */
+export interface MailSettings {
+  host: string;
+  port: number;
+  security: 'starttls' | 'tls' | 'none';
+  /** '' = without signing in. */
+  user: string;
+  from: string;
+  to: string[];
+  /** Only when something is new, or every night. */
+  when: 'new' | 'always';
+  locale: 'en' | 'de';
+}
+export type MailErrorKind = 'connect' | 'certificate' | 'noTls' | 'login' | 'refused' | 'answer';
+export type MailResult = { ok: true } | { ok: false; kind: MailErrorKind; detail: string };
+export interface MailState {
+  settings: MailSettings | null;
+  hasPassword: boolean;
+  last: (MailResult & { at: string }) | null;
+}
 
 /** A project kept by the service (decision (a)): what the list shows of it. */
 export interface ProjectInfo {

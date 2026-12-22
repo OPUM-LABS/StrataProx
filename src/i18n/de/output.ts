@@ -89,8 +89,8 @@ export const output: Translation<typeof en> = {
       done: 'Alles ist erledigt',
       doneText:
         'Jeder Schritt des Plans ist abgehakt. Die Liste für die Übergabe steht unter „Export“.',
-      due: (n) => (n === 1 ? '1 Routine ist fällig' : `${n} Routinen sind fällig`),
-      dueText: 'Erledige sie und halte sie in der Stufe „Betreiben“ fest.',
+      due: (n) => (n === 1 ? '1 Aufgabe ist fällig' : `${n} Aufgaben sind fällig`),
+      dueText: 'Erledige sie und halte sie auf der Seite „Betrieb“ fest.',
       routineText:
         'Eine Routine: einmal erledigen, dann festhalten. StrataProx zeigt danach, wann sie wieder fällig ist.',
     },
@@ -132,8 +132,10 @@ export const output: Translation<typeof en> = {
     },
     routines: {
       once: 'Einmalig',
-      title: 'Routinen',
-      text: 'Was immer wiederkehrt, das Fällige zuerst. StrataProx erinnert dich nur hier, trag die Termine darum auch im Kalender des Teams ein.',
+      title: 'Aufgaben',
+      text: 'Was immer wiederkehrt, und was du hinzufügst. StrataProx erinnert dich nur hier, nimm die Termine darum auch in deinen Kalender.',
+      textService:
+        'Was immer wiederkehrt, und was du hinzufügst. Das Lesen der Server erledigt, was es beweist. StrataProx erinnert dich hier und, wenn du es unten einrichtest, per E-Mail; die Termine passen auch in deinen Kalender.',
       last: (day) => `zuletzt am ${day}`,
       never: 'noch kein Datum',
       due: (day) => `wieder fällig am ${day}`,
@@ -141,12 +143,8 @@ export const output: Translation<typeof en> = {
       overdue: (day) => `war fällig am ${day}`,
       doneToday: 'Heute erledigt',
       isDone: 'Erledigt',
-      how: 'So geht es, oder anderer Tag',
-      otherDay: 'An einem anderen Tag erledigt',
-      save: 'Speichern',
-      clear: 'Datum löschen',
-      open: 'Zu den Routinen',
-      dueRail: (n) => (n === 1 ? '1 Routine fällig' : `${n} Routinen fällig`),
+      clear: 'Letzten Eintrag löschen',
+      open: 'Zu den Aufgaben',
     },
     byApp: {
       done: {
@@ -187,7 +185,7 @@ export const output: Translation<typeof en> = {
           'Nachweisen, dass Ausfälle überstanden werden und Backups sich zurückspielen lassen.',
       },
       operate: {
-        title: 'Betreiben',
+        title: 'Betrieb',
         intro:
           'Sicher im Betrieb halten: zuerst einmalige Schritte, dann Routinen mit ihrem Intervall. Halte bei jeder Routine fest, wann sie erledigt wurde.',
       },
@@ -221,9 +219,12 @@ export const output: Translation<typeof en> = {
     hide: 'Ausblenden',
     commands: 'Befehle',
     every: {
+      day: 'täglich',
       week: 'wöchentlich',
+      twoWeeks: 'alle zwei Wochen',
       month: 'monatlich',
       quarter: 'vierteljährlich',
+      halfYear: 'halbjährlich',
       year: 'jährlich',
     },
     script: {
@@ -380,6 +381,106 @@ export const output: Translation<typeof en> = {
     docs: 'Proxmox-Dokumentation',
     changeSettings: 'QDevice-Einstellungen ändern',
     on: 'auf',
+  },
+  operation: {
+    firewallOn: 'Die Firewall ist an, auf jedem Server.',
+    firewallOff: (servers) => `Die Firewall ist aus: ${servers}`,
+    firewallStopped: (servers) => `Die Firewall ist eingeschaltet, läuft aber nicht: ${servers}`,
+    zfsOk: 'Jeder ZFS-Pool ist online und ohne Fehler.',
+    zfsBad: (host, pools) => `${host}: ZFS-Pool mit fehlender Disk oder Fehlern: ${pools}`,
+    proof: {
+      'operate.backup-check':
+        'Jeder Gast ist in einem Backup-Job, sein letztes Backup ist keine zwei Tage alt, und jeder Job der letzten sieben Tage endete gut',
+      'operate.ceph-health':
+        'Ceph ist HEALTH_OK, jede OSD macht mit, und es hat noch den Platz, sich von einem Ausfall zu erholen',
+      'operate.disk-health':
+        'Jede SSD meldet sich gesund, ohne Fehler und nicht abgenutzt, und jeder ZFS-Pool ist online ohne Fehler. Festplatten und Disks hinter einem RAID-Controller sagen es nicht, mit einer davon bleibt die Aufgabe bei dir',
+      'operate.capacity': 'Der RAM der laufenden Gäste passt auf die Server ohne den grössten',
+    },
+    proofText: (what) => `StrataProx erledigt das selbst, wenn das Lesen zeigt: ${what}.`,
+    byHandText: 'StrataProx könnte das aus dem Lesen erledigen, aber du machst es von Hand.',
+    calendar: 'Kalenderdatei (.ics)',
+    calendarName: 'aufgaben',
+    calendarHint:
+      'Für Outlook, Google und andere Kalender: jede Aufgabe an ihrem Tag, mit Erinnerung um neun. Sie enthält die Titel und wer zuständig ist, nicht die Anleitungen. Lade sie erneut herunter, wenn du eine Aufgabe geändert hast.',
+    calendarText: 'Wie es geht, steht in StrataProx, auf der Seite Betrieb.',
+    task: {
+      byHand: 'Nur ich erledige sie, nicht das Lesen der Server',
+      own: 'eigene Aufgabe',
+      once: 'einmal',
+      add: 'Aufgabe hinzufügen',
+      change: 'Aufgabe ändern',
+      how: 'So geht es',
+      nothing: 'Es ist keine Anleitung hinterlegt.',
+      record: 'Anderer Tag, oder etwas stimmte nicht',
+      lastBy: (day, who) => `zuletzt am ${day} von ${who}`,
+      first: (day) => `fällig am ${day}`,
+      responsible: (who) => `Zuständig: ${who}`,
+      wentWrong: (day) => `Am ${day} stimmte etwas nicht:`,
+      day: 'Tag',
+      by: 'Erledigt von',
+      result: 'Ergebnis',
+      results: { ok: 'In Ordnung', problem: 'Etwas stimmte nicht' },
+      logNote: 'Notiz',
+      whatWrong: 'Was stimmte nicht?',
+      repeats: 'Wiederholt sich',
+      who: 'Zuständig',
+      note: 'Eigene Notiz',
+      noteHint: 'Steht bei der Aufgabe und in der Dokumentation.',
+      title: 'Was ist zu tun?',
+      titlePlaceholder: 'z. B. Das Zertifikat erneuern',
+      firstDay: 'Zum ersten Mal am',
+      onDay: 'Am',
+      needsDay: 'Eine einmalige Aufgabe braucht ihren Tag.',
+      text: 'Anleitung',
+      commands: 'Befehle',
+      commandsHint: 'Zum Kopieren. StrataProx führt sie nie aus.',
+      save: 'Speichern',
+      cancel: 'Abbrechen',
+      delete: 'Löschen',
+      deleteConfirm: (task) =>
+        `Die Aufgabe „${task}“ löschen? Was dazu festgehalten wurde, bleibt im Protokoll.`,
+      reset: 'Zurück zur Vorgabe',
+      switchOff: 'Ausschalten',
+      switchOn: 'Einschalten',
+      offTitle: (n) => `Ausgeschaltet oder vorbei (${n})`,
+    },
+    log: {
+      byRead: 'Das Lesen der Server hat es gezeigt.',
+      title: 'Protokoll',
+      text: 'Was erledigt wurde, von wem und mit welchem Ergebnis. Es kann ein Kapitel der Dokumentation sein.',
+      task: 'Aufgabe',
+      all: (n) => `Alle ${n} zeigen`,
+      less: 'Weniger zeigen',
+      delete: (task, day) => `Den Eintrag „${task}“ vom ${day} löschen`,
+      deleteConfirm: (task, day) =>
+        `Den Eintrag „${task}“ vom ${day} löschen? Die Aufgabe zählt dann ab dem Eintrag davor.`,
+    },
+    title: 'Betrieb',
+    intro: 'Wie es dem Cluster geht, was jetzt zu tun ist und was immer wiederkehrt.',
+    sections: 'Abschnitte des Betriebs',
+    more: 'Mehr zum Cluster',
+    against: 'Mit der Planung vergleichen',
+    export: 'Übergabe und Export',
+    waiting: (n) => (n === 1 ? '1 Sache zu tun' : `${n} Dinge zu tun`),
+    notBuilt: 'Der Cluster scheint noch nicht gebaut zu sein',
+    notBuiltText:
+      'Was hier steht, beginnt, sobald er läuft. Bis dahin führt der Bereitstellungsplan Schritt für Schritt.',
+    today: 'Heute',
+    allWell: 'Nichts ist fällig, und beim letzten Lesen war alles in Ordnung.',
+    nothingDue: 'Keine Aufgabe ist fällig.',
+    undated: (n) =>
+      n === 1
+        ? '1 Aufgabe hat noch kein Datum, also weiss niemand, ob sie fällig ist. Halte fest, wann sie zuletzt erledigt wurde.'
+        : `${n} Aufgaben haben noch kein Datum, also weiss niemand, ob sie fällig sind. Halte fest, wann sie zuletzt erledigt wurden.`,
+    neverRead:
+      'StrataProx hat die Server noch nicht gelesen und kann nicht sagen, wie es dem Cluster geht.',
+    oldRead:
+      'Die Server wurden vor mehr als zwei Tagen zuletzt gelesen. Inzwischen kann es dem Cluster anders gehen.',
+    toRead: 'Die Server lesen',
+    wrong: (n) => (n === 1 ? '1 Sache stimmt nicht' : `${n} Dinge stimmen nicht`),
+    health: 'Gesundheit des Clusters',
+    healthText: 'Vom letzten Lesen der Server. Das Lesen ändert nichts.',
   },
   docs: {
     eyebrow: 'Dokumentation',

@@ -736,7 +736,7 @@ export const checklist = {
   'security.admins': {
     title: 'Create the admin users',
     detail: (count: number, local: boolean) =>
-      `${count > 0 ? 'One named account per person' : 'One named account per person (enter the names in the design, Operations step)'}, in a group with the Administrator role, so every change in the task log has a name${local ? '' : ' (the accounts come from the directory, which keeps the passwords)'}. root@pam stays for the console and emergencies: a long password, kept in the vault, not used day to day.`,
+      `${count > 0 ? 'One named account per person' : 'One named account per person (enter the names in the design, Administration step)'}, in a group with the Administrator role, so every change in the task log has a name${local ? '' : ' (the accounts come from the directory, which keeps the passwords)'}. root@pam stays for the console and emergencies: a long password, kept in the vault, not used day to day.`,
     realmComment: (realm: string) =>
       `# the realm ${realm} must exist first: Datacenter → Permissions → Realms`,
     groupComment: 'Proxmox VE administrators',
@@ -753,7 +753,7 @@ export const checklist = {
   'security.firewall': {
     title: 'Write the firewall rules, switched off',
     detail: (sources: string, byDefault: boolean, cluster: boolean) =>
-      `The file below holds an IP set per network and the ports each needs${cluster ? ' (API and SSH between the servers, Corosync, migration, Ceph where planned)' : ''}. The GUI and SSH stay reachable from ${sources}${byDefault ? ' (the management network; set other admin sources in the design, Operations step)' : ''}. It is written with enable: 0, so nothing changes yet; the Operate stage switches it on.`,
+      `The file below holds an IP set per network and the ports each needs${cluster ? ' (API and SSH between the servers, Corosync, migration, Ceph where planned)' : ''}. The GUI and SSH stay reachable from ${sources}${byDefault ? ' (the management network; set other admin sources in the design, Administration step)' : ''}. It is written with enable: 0, so nothing changes yet; it is switched on later, on the page “Operation”.`,
     statusComment: '# Status: disabled',
   },
   'security.ssh': {
@@ -924,10 +924,18 @@ export const checklist = {
     detail: (windows: boolean) =>
       `Keep the old VMs switched off but do not delete them, for at least two weeks and until every moved VM was restored from a new backup once. Then remove the share here and on the Hyper-V host, with its user, and erase the old disks.${windows ? ' The Windows licences of the old hosts may be used on the new servers if they are not OEM licences and were not moved within the last 90 days.' : ''} The old backup software may still be needed to read old backups.`,
   },
+  'operate.firewall-check': {
+    title: 'Look whether the firewall is on',
+    detail:
+      '“Health of the cluster” on the Operation page shows from the last read whether it is on; the commands show it on a server. If it is on, read whether the rules still fit, then tick this step. If it is off, do not just switch it on: from then on Proxmox VE blocks everything that comes in to the servers, apart from a few services from their own local network. Write rules for every service and every admin network first, and switch it on only with a console on a server open (IPMI/iDRAC or the screen).',
+    statusComment: '# “enabled/running” = it is on',
+    rulesComment: '# the rules of the cluster; no such file = none',
+    compileComment: '# what it blocks and allows in the end; changes nothing',
+  },
   'operate.firewall-on': {
     title: 'Switch the firewall on',
     detail:
-      'Once, with a way back: keep a console on the first server open (IPMI/iDRAC or the screen) and an SSH session. Read the compiled rules, switch it on, then check from an admin machine that the GUI and SSH still work, and from any other machine that they do not.',
+      'Once, with a way back: keep a console on the first server open (IPMI/iDRAC or the screen) and an SSH session. Read the compiled rules, switch it on, then check from an admin machine that the GUI and SSH still work, and from any other machine that they do not. The next read of the servers ticks this step.',
     consoleComment: '# keep the console and this SSH session open',
     compileComment: '# the rules it would load: read them first',
     statusComment: '# Status: enabled/running',
@@ -951,8 +959,13 @@ export const checklist = {
   },
   'operate.backup-check': {
     title: 'Check the backups',
-    detail: (pbs: boolean) =>
-      `Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed${pbs ? '. On the Proxmox Backup Server, check that verify jobs pass and garbage collection runs' : ''}.`,
+    detail:
+      'Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.',
+  },
+  'operate.pbs-check': {
+    title: 'Check the backup server',
+    detail:
+      'On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. No server of the cluster tells this.',
   },
   'operate.restore-test': {
     title: 'Test a restore',

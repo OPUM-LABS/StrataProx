@@ -18,6 +18,8 @@ export type CheckState = 'pass' | 'fail' | 'unknown';
 export interface CheckLine {
   state: CheckState;
   text: string;
+  /** Names the matter when the text also counts, e.g. hours. */
+  key?: string;
 }
 export interface ServerCheck {
   node: NodeInfo;

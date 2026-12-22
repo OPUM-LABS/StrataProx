@@ -1,0 +1,105 @@
+import { isBuilt } from '../engine/changePicture.ts';
+import { buildDeploymentPlan } from '../engine/deploymentPlan.ts';
+import { planNetwork } from '../engine/networkGenerator.ts';
+import { isProvable, provenTasks } from '../engine/readTasks.ts';
+import { evaluate } from '../engine/rulesEngine.ts';
+import type { Locale } from '../i18n/types.ts';
+import type { ProjectData, TaskLog } from '../model/schema.ts';
+import { liveWarnings, operationOf, problemsOf, runningState } from './operation.ts';
+import { dueNow, localDay, routinesOf } from './routines.ts';
+import { entryTexts, withLog } from './taskLog.ts';
+
+/**
+ * What a read of the servers does for a project: it completes the tasks it proves, and says what
+ * needs someone. The self-hosted service does it at night, the page after a read. Both come to
+ * the same project, so neither overwrites the other. Pure.
+ */
+
+const planOf = (p: ProjectData, locale: Locale) =>
+  buildDeploymentPlan(p.config, planNetwork(p.config), locale, p.servers);
+
+/**
+ * The project with an entry in its log for each task that is due and that the read shows as
+ * done; null when there is none. What a person found wrong stays until a person says it is well.
+ */
+export function completeTasks(project: ProjectData, now: Date): ProjectData | null {
+  const state = runningState(project);
+  if (!isBuilt(state.config, state.servers, project.checklistState)) return null;
+  const proven = new Set<string>(provenTasks(state.config, state.servers, now.getTime()));
+  if (proven.size === 0) return null;
+  const today = localDay(now);
+  const { operate } = planOf(project, 'en');
+  const due = routinesOf(operate, project.routinesDone, today, project.taskLog)
+    .filter((r) => r.state === 'overdue' || r.state === 'today' || r.state === 'never')
+    .map((r) => r.step);
+  const once = operate.filter((s) => !s.every && !s.own && !project.checklistState[s.key]);
+  let next = project;
+  for (const s of [...once, ...due]) {
+    if (s.byHand || !isProvable(s.id) || !proven.has(s.id)) continue;
+    const entry: TaskLog = {
+      ...{ task: s.key, title: '', day: today, who: '', result: 'ok', note: '', by: 'read' },
+    };
+    next = { ...next, ...withLog(next, s.key, [...(next.taskLog ?? []), entry]) };
+  }
+  return next === project ? null : next;
+}
+
+export interface NightItem {
+  /** The same as long as it is the same matter, whatever its text counts. */
+  key: string;
+  text: string;
+}
+export interface NightReport {
+  project: string;
+  problems: NightItem[];
+  /** Tasks that are due. */
+  due: NightItem[];
+  /** What the read completed today. */
+  done: string[];
+}
+
+/** What a project's servers and tasks say after the nightly read. */
+export function nightReport(
+  project: ProjectData,
+  now: Date,
+  locale: Locale,
+  dayText: (day: string) => string,
+): NightReport {
+  const today = localDay(now);
+  const state = operationOf(project, now.getTime(), locale);
+  const { findings } = evaluate(
+    ...[project.config, project.riskAcceptances, undefined, locale, project.servers, project.guests] as const, // prettier-ignore
+  );
+  const routines = routinesOf(
+    planOf(project, locale).operate,
+    project.routinesDone,
+    today,
+    project.taskLog,
+  );
+  return {
+    project: project.config.meta.name,
+    problems: state.stale
+      ? []
+      : [
+          ...problemsOf(state).map((l) => ({ key: l.key ?? l.text, text: l.text })),
+          ...liveWarnings(findings).map((f) => ({
+            key: `${f.ruleId}:${f.fingerprint}`,
+            text: f.title,
+          })),
+        ],
+    due: dueNow(routines).map((r) => ({
+      key: `${r.step.key}:${r.due ?? r.last}`,
+      text: [
+        r.step.title,
+        r.due && r.state !== 'problem' ? dayText(r.due) : '',
+        r.state === 'problem' ? (r.entry?.note ?? '') : '',
+        r.step.who ?? '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    })),
+    done: (project.taskLog ?? [])
+      .filter((e) => e.by === 'read' && e.day === today)
+      .map((e) => entryTexts(e, locale).title),
+  };
+}

@@ -47,7 +47,7 @@ export const common = {
     network: { title: 'Networking' },
     storage: { title: 'Storage' },
     backup: { title: 'Backup' },
-    operations: { title: 'Operations' },
+    operations: { title: 'Administration' },
   },
   /** One-sentence explanations behind dotted terms (ui/Term.tsx). */
   glossary: {

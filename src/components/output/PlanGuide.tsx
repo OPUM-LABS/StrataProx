@@ -9,8 +9,8 @@ import { useProject } from '../../store/projectStore.ts';
 import { StepGuide } from '../ui/StepGuide.tsx';
 import { stageText } from './planStages.ts';
 
-/** Opens a stage and goes to one of its sections; for a server, with that one chosen. */
-export type GoToPlan = (tab: OutputTab, section?: string, node?: number) => void;
+/** Opens a stage, or the Operation page, and goes to one of its sections; for a server, with that one chosen. */
+export type GoToPlan = (tab: OutputTab | 'operate', section?: string, node?: number) => void;
 
 interface PlanGuideProps {
   fromApp: boolean;
@@ -56,7 +56,10 @@ function Guide({
     ) === null;
   const failedTests = Object.keys(results ?? {}).filter((k) => results![k]!.result === 'failed');
   const routinesDone = useProject((s) => s.routinesDone);
-  const due = dueNow(routinesOf(plan.operate, routinesDone, localDay())).map((r) => r.step.key);
+  const log = useProject((s) => s.taskLog);
+  const due = dueNow(routinesOf(plan.operate, routinesDone, localDay(), log)).map(
+    (r) => r.step.key,
+  );
   const next = planNext({ plan, ticks, fromApp, deployment, failing, failedTests, due });
   const stage = (id: GuidedStage) => stageText(t, id, isCluster, fromApp).title;
   const s = t.output.view.script;
@@ -117,7 +120,7 @@ function Guide({
             text: g.answerIn(stage(at)),
             go: () => onGo(at, 'plan-install'),
           };
-        if (task.step.every)
+        if (task.step.every || task.step.own)
           return {
             title: g.now(task.step.title),
             text: g.routineText,

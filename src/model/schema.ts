@@ -908,16 +908,54 @@ export const DEFAULT_INSTALL: InstallConfig = {
   mailto: '',
 };
 
-/** How often a routine of the Operate stage comes round. */
-export const INTERVALS = ['week', 'month', 'quarter', 'year'] as const;
+/** How often a routine of the Operation page comes round. */
+export const INTERVALS = [
+  'day',
+  'week',
+  'twoWeeks',
+  'month',
+  'quarter',
+  'halfYear',
+  'year',
+] as const;
 export type Interval = (typeof INTERVALS)[number];
 
-/** Running the cluster (v1.7, the Operate stage). */
+const WhoSchema = z.string().max(80);
+/** What the user changed about a task that follows from the design. */
+export const TaskAdjustmentSchema = z.object({
+  off: z.boolean().optional(),
+  every: z.enum(INTERVALS).optional(),
+  /** Who is responsible. */
+  who: WhoSchema.optional(),
+  note: z.string().max(4000).optional(),
+  /** A read of the servers must not complete it, even where it could. */
+  byHand: z.boolean().optional(),
+});
+export type TaskAdjustment = z.infer<typeof TaskAdjustmentSchema>;
+export const OwnTaskSchema = z.object({
+  id: z.string().regex(/^own\.\d{1,6}$/),
+  title: z.string().trim().min(1, { error: 'Name the task' }).max(120),
+  text: z.string().max(4000).default(''),
+  /** Shown to copy; StrataProx never runs them. */
+  commands: z.string().max(8000).default(''),
+  /** Null = once. */
+  every: z.enum(INTERVALS).nullable(),
+  /** The day it is due, for one that comes round again the first time. */
+  start: z.iso.date().nullable().default(null),
+  who: WhoSchema.default(''),
+});
+export type OwnTask = z.infer<typeof OwnTaskSchema>;
+export const MAX_OWN_TASKS = 200;
+
+/** Running the cluster (v1.7, the Operation page). */
 export const OperationsSchema = z.object({
   /** How often updates are installed, one server at a time. */
   updateEvery: z.enum(['week', 'month', 'quarter']),
   /** How often a restore is tested. */
   restoreTestEvery: z.enum(['month', 'quarter', 'year']),
+  /** Changed tasks, by the ID of their step. */
+  adjusted: z.record(z.string().regex(/^operate\.[a-z-]{1,60}$/), TaskAdjustmentSchema).optional(),
+  own: z.array(OwnTaskSchema).max(MAX_OWN_TASKS).optional(),
 });
 export type OperationsConfig = z.infer<typeof OperationsSchema>;
 export const DEFAULT_OPERATIONS: OperationsConfig = {
@@ -1097,6 +1135,7 @@ export const REPORT_CHAPTERS = [
   'setup',
   'operate',
   'history',
+  'taskLog',
   'handover',
   'files',
   'emFirst',
@@ -1226,6 +1265,21 @@ export const ChangeSchema = z.object({
 });
 export type Change = z.infer<typeof ChangeSchema>;
 
+/** A task that was done: when, by whom and what came of it. */
+export const TaskLogSchema = z.object({
+  task: z.string().max(80),
+  /** Kept, as the task may be renamed or deleted later. */
+  title: z.string().max(200),
+  day: z.iso.date(),
+  who: WhoSchema.default(''),
+  result: z.enum(['ok', 'problem']),
+  note: z.string().max(4000).default(''),
+  /** A read of the servers showed it: `title`, `who` and `note` are empty then. */
+  by: z.literal('read').optional(),
+});
+export type TaskLog = z.infer<typeof TaskLogSchema>;
+export const MAX_TASK_LOG = 5000;
+
 export const CHANGE_AREAS = [
   'hardware',
   'disks',
@@ -1333,8 +1387,10 @@ export const ProjectDataSchema = z.preprocess(
     checklistState: z.record(z.string(), z.boolean()),
     /** Results of the tests in the Verify stage, by step; one that passed is ticked too. */
     testResults: z.record(z.string(), TestResultSchema).optional(),
-    /** The day each routine of the Operate stage was last done, by step. */
+    /** The day each routine of the Operation page was last done, by step. */
     routinesDone: z.record(z.string(), z.iso.date()).optional(),
+    /** What was done on the Operation page, in the order it was recorded. */
+    taskLog: z.array(TaskLogSchema).max(MAX_TASK_LOG).optional(),
     /** Collector facts per server, keyed by node number (v1.4; defaults on load). */
     servers: z.record(NodeKeySchema, ServerFactsSchema).default(() => ({})),
     /** Virtual machines and containers (v1.27; defaults on load). */

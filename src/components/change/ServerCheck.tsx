@@ -5,15 +5,12 @@ import { planNetwork } from '../../engine/networkGenerator.ts';
 import { checkCommand, checkPeers, verifyServers } from '../../engine/verifyServers.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import type { ChangeStage } from '../../lib/changeNext.ts';
-import { hasService } from '../../lib/service.ts';
 import type { Change } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { CheckLines } from '../output/CheckLines.tsx';
-import { ReadCluster } from '../service/ReadCluster.tsx';
-import { ReadServers } from '../service/ReadServers.tsx';
+import { ReadPanel } from '../service/ReadPanel.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { CollectorSteps } from '../wizard/CollectorSteps.tsx';
 import { useChangeReads } from './useChangeReads.ts';
 
 /**
@@ -86,27 +83,12 @@ export function ServerCheck({ change, at }: { change: Change; at: ChangeStage })
           <CheckLines lines={g.lines} />
         </div>
       ))}
-      {hasService && (
-        <>
-          <ReadServers onLoad={load} peers={checkPeers(state, network)} />
-          <details className="text-sm">
-            <summary className="cursor-pointer font-medium">{c.withPassword}</summary>
-            <div className="mt-3">
-              <ReadCluster onLoad={load} />
-            </div>
-          </details>
-        </>
-      )}
-      <details open={!hasService && !newest} className="text-sm">
-        <summary className="cursor-pointer font-medium">{c.byHand}</summary>
-        <div className="mt-3">
-          <CollectorSteps
-            command={checkCommand(state, network, COLLECTOR_FILENAME)}
-            onLoad={load}
-            service={false}
-          />
-        </div>
-      </details>
+      <ReadPanel
+        onLoad={load}
+        peers={checkPeers(state, network)}
+        command={checkCommand(state, network, COLLECTOR_FILENAME)}
+        openByHand={!newest}
+      />
     </FormSection>
   );
 }

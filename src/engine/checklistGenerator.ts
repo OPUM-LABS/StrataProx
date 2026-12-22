@@ -109,7 +109,7 @@ export interface ChecklistStep {
   commands?: string;
   /** Set when `commands` is a listing to read rather than run (e.g. the port plan). */
   listing?: { title: string; download: string };
-  /** A routine of the Operate stage: how often it comes round. */
+  /** A routine of the Operation page: how often it comes round. */
   every?: Interval;
   /** `detail` of a failover test in its parts. */
   test?: { action: string; expect: string; recover: string };
@@ -1468,8 +1468,27 @@ const STEPS: StepDef[] = [
   // One-time steps first (no interval), then routines: a tick means the routine is in
   // the team's calendar.
   {
+    // Nobody has read the rules of an imported cluster: switching it on could lock everyone out.
+    id: 'operate.firewall-check',
+    phase: 'operate',
+    when: (x) => x.c.meta.running === true,
+    build: (x) => {
+      const t = x.t['operate.firewall-check'];
+      return {
+        title: t.title,
+        detail: t.detail,
+        commands: [
+          `pve-firewall status   ${t.statusComment}`,
+          `cat /etc/pve/firewall/cluster.fw   ${t.rulesComment}`,
+          `pve-firewall compile   ${t.compileComment}`,
+        ].join('\n'),
+      };
+    },
+  },
+  {
     id: 'operate.firewall-on',
     phase: 'operate',
+    when: (x) => !x.c.meta.running,
     build: (x) => {
       const t = x.t['operate.firewall-on'];
       return {
@@ -1740,8 +1759,19 @@ const STEPS: StepDef[] = [
     when: (x) => x.d.hasBackup,
     build: (x) => ({
       title: x.t['operate.backup-check'].title,
-      detail: x.t['operate.backup-check'].detail(x.d.usesPbs),
+      detail: x.t['operate.backup-check'].detail,
       every: 'week',
+    }),
+  },
+  {
+    // Apart from the weekly look: no server of the cluster tells about it.
+    id: 'operate.pbs-check',
+    phase: 'operate',
+    when: (x) => x.d.usesPbs,
+    build: (x) => ({
+      title: x.t['operate.pbs-check'].title,
+      detail: x.t['operate.pbs-check'].detail,
+      every: 'month',
     }),
   },
   {

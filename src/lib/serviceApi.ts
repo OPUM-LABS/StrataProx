@@ -10,6 +10,9 @@ import type {
   GuestScan,
   InstallState,
   IsoState,
+  MailResult,
+  MailSettings,
+  MailState,
   ReadSchedule,
   ServiceErrorCode,
   ServiceState,
@@ -65,6 +68,13 @@ export const readDays = async (id: string) =>
 export const dayRead = async (id: string, day: string) =>
   (await ask(`servers/${id}/history/${day}`)).text();
 export const setReadSchedule = (schedule: ReadSchedule) => ask('servers/schedule', schedule);
+
+/** The mail after the nightly read; the password only goes there, never back. */
+export const mailState = async () => (await (await ask('mail')).json()) as MailState;
+export const saveMail = (settings: MailSettings & { password: string | null }) =>
+  ask('mail', settings);
+export const testMail = async () => (await (await ask('mail/test', {})).json()) as MailResult;
+export const mailOff = () => ask('mail/off', {});
 
 /** Creating a guest of the open project on a server; the password is kept nowhere. */
 const guestPath = (path = '') => `guests/${projectLibrary().getIndex().activeId}${path}`;

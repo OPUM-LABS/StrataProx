@@ -37,6 +37,7 @@ export const report = {
     setup: 'Setup',
     operate: 'Operation',
     history: 'Changes',
+    taskLog: 'Maintenance log',
     handover: 'Handover record',
     files: 'Files and scripts',
     emFirst: 'First: get an overview',
@@ -54,6 +55,11 @@ export const report = {
   yes: 'Yes',
   no: 'No',
 
+  taskLog: {
+    intro: 'What was done to look after the cluster, as recorded in StrataProx.',
+    head: ['Day', 'Task', 'Done by', 'Result'],
+    more: (n: number) => `The ${n} older entries are only in StrataProx.`,
+  },
   history: {
     intro: 'What was changed on the cluster, as noted in StrataProx.',
     head: ['Finished', 'Change', 'What'],

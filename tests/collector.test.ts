@@ -207,6 +207,32 @@ describe('collector script', SCRIPT_TEST, () => {
     );
   });
 
+  it('reads whether the firewall works, but none of its rules', () => {
+    const text = runCollectorSandbox();
+    expect(facts(text).firewall).toEqual({ on: true, running: true });
+    expect(text).not.toMatch(/IN ACCEPT/);
+    const of = (firewall: unknown) => {
+      const root = JSON.parse(text) as { operations: Record<string, unknown> };
+      root.operations.firewall = firewall;
+      return facts(JSON.stringify(root)).firewall;
+    };
+    const status = 'Status: enabled/running';
+    expect(of({ status, host: 'enable: 0' })).toEqual({ on: false, running: true });
+    expect(of({ status, host: null })).toEqual({ on: true, running: true });
+    expect(of({ status: 'Status: disabled/running', host: null })?.on).toBe(false);
+    expect(of({ status: 'Status: enabled/stopped', host: '' })?.running).toBe(false);
+    expect(of(null)).toBeUndefined();
+    expect(of(undefined)).toBeUndefined();
+  });
+
+  it('tells a ZFS pool that lost a disk or has errors', () => {
+    const text = runCollectorSandbox();
+    expect(facts(text).zfs).toEqual([{ name: 'rpool', well: true }]);
+    const of = (from: string, to: string) => facts(text.replace(from, to)).zfs;
+    expect(of('state: ONLINE', 'state: DEGRADED')).toEqual([{ name: 'rpool', well: false }]);
+    expect(of('No known data errors', '3 data errors')).toEqual([{ name: 'rpool', well: false }]);
+  });
+
   it('reads how the last backups ended, without who ran them and why one failed', () => {
     const text = runCollectorSandbox();
     expect(facts(text).backups).toEqual([

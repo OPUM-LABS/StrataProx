@@ -1,3 +1,4 @@
+import type { Provable } from '../../engine/readTasks.ts';
 import type { ReportLevel } from '../../model/schema.ts';
 import type { Interval } from '../../model/schema.ts';
 import type { LinkPurpose } from '../../engine/networkGenerator.ts';
@@ -92,8 +93,8 @@ export const output = {
       checkText: 'Read the servers; what matches the plan is ticked.',
       done: 'Everything is done',
       doneText: 'Every step of the plan is ticked. The list for the handover is under “Export”.',
-      due: (n: number) => (n === 1 ? '1 routine is due' : `${n} routines are due`),
-      dueText: 'Do it, then record it in the stage “Operate”.',
+      due: (n: number) => (n === 1 ? '1 task is due' : `${n} tasks are due`),
+      dueText: 'Do it, then record it on the page “Operation”.',
       routineText:
         'A routine: do it once, then record it. StrataProx then shows when it is due again.',
     },
@@ -130,8 +131,10 @@ export const output = {
     },
     routines: {
       once: 'Once',
-      title: 'Routines',
-      text: 'What comes round again, with what is due first. StrataProx reminds you only here, so put the dates into your team’s calendar too.',
+      title: 'Tasks',
+      text: 'What comes round again, and what you add. StrataProx reminds you only here, so take the dates into your calendar too.',
+      textService:
+        'What comes round again, and what you add. A read of the servers completes what it proves. StrataProx reminds you here and, if you set it up below, by email; the dates also fit into your calendar.',
       last: (day: string) => `last done ${day}`,
       never: 'no date yet',
       due: (day: string) => `due again ${day}`,
@@ -139,12 +142,8 @@ export const output = {
       overdue: (day: string) => `was due ${day}`,
       doneToday: 'Done today',
       isDone: 'Done',
-      how: 'How to do it, or another day',
-      otherDay: 'Done on another day',
-      save: 'Save',
-      clear: 'Delete the date',
-      open: 'To the routines',
-      dueRail: (n: number) => (n === 1 ? '1 routine due' : `${n} routines due`),
+      clear: 'Delete the last entry',
+      open: 'To the tasks',
     },
     byApp: {
       done: {
@@ -178,7 +177,7 @@ export const output = {
       cluster: { title: 'Cluster & storage', intro: 'Once all servers run Proxmox VE.' },
       verify: { title: 'Verify', intro: 'Prove that failures are survived and backups restore.' },
       operate: {
-        title: 'Operate',
+        title: 'Operation',
         intro:
           'Keep it safe to run: one-time steps first, then routines with their interval. Record each routine when it was done.',
       },
@@ -186,7 +185,7 @@ export const output = {
         title: 'Export',
         intro: 'What is left before the handover, and the files of the plan.',
       },
-    } satisfies Record<OutputTab, { title: string; intro: string }>,
+    } satisfies Record<OutputTab | 'operate', { title: string; intro: string }>,
     /** Intro of the cluster stage for a single server. */
     standaloneIntro: 'Storage and backup, once the server runs Proxmox VE.',
     standaloneTitle: 'Storage & backup',
@@ -212,9 +211,12 @@ export const output = {
     hide: 'Hide',
     commands: 'Commands',
     every: {
+      day: 'daily',
       week: 'weekly',
+      twoWeeks: 'every two weeks',
       month: 'monthly',
       quarter: 'quarterly',
+      halfYear: 'every six months',
       year: 'yearly',
     } satisfies Record<Interval, string>,
     script: {
@@ -370,6 +372,108 @@ export const output = {
     docs: 'Proxmox docs',
     changeSettings: 'Change QDevice settings',
     on: 'on',
+  },
+  operation: {
+    firewallOn: 'The firewall is on, on every server.',
+    firewallOff: (servers: string) => `The firewall is off: ${servers}`,
+    firewallStopped: (servers: string) =>
+      `The firewall is switched on, but does not run: ${servers}`,
+    zfsOk: 'Every ZFS pool is online and without errors.',
+    zfsBad: (host: string, pools: string) =>
+      `${host}: ZFS pool with a missing disk or errors: ${pools}`,
+    /** What StrataProx looks at before it completes a task by itself. */
+    proof: {
+      'operate.backup-check':
+        'every guest is in a backup job, its last backup is less than two days old, and every job of the last seven days ended well',
+      'operate.ceph-health':
+        'Ceph is HEALTH_OK, every OSD takes part, and there is still the room to recover from a failure',
+      'operate.disk-health':
+        'every SSD says it is healthy, without errors or a worn-out life, and every ZFS pool is online without errors. Hard disks and disks behind a RAID controller do not tell, so with one of them the task stays with you',
+      'operate.capacity':
+        'the RAM of the running guests fits on the servers without the largest one',
+    } satisfies Record<Exclude<Provable, 'operate.firewall-on'>, string>,
+    proofText: (what: string) => `StrataProx completes this by itself when a read shows: ${what}.`,
+    byHandText: 'StrataProx could complete this from a read, but you do it by hand.',
+    calendar: 'Calendar file (.ics)',
+    calendarName: 'tasks',
+    calendarHint:
+      'For Outlook, Google and other calendars: every task on its day, with a reminder at nine. It holds the titles and who is responsible, not the instructions. Download it again after you change a task.',
+    calendarText: 'How it is done stands in StrataProx, on the page Operation.',
+    task: {
+      byHand: 'Only I complete it, not a read of the servers',
+      own: 'own task',
+      once: 'once',
+      add: 'Add a task',
+      change: 'Change the task',
+      how: 'How to do it',
+      nothing: 'No instructions were written down.',
+      record: 'Another day, or something went wrong',
+      lastBy: (day: string, who: string) => `last done ${day} by ${who}`,
+      first: (day: string) => `due ${day}`,
+      responsible: (who: string) => `Responsible: ${who}`,
+      wentWrong: (day: string) => `Something was wrong on ${day}:`,
+      day: 'Day',
+      by: 'Done by',
+      result: 'Result',
+      results: { ok: 'In order', problem: 'Something was wrong' },
+      logNote: 'Note',
+      whatWrong: 'What was wrong?',
+      repeats: 'Repeats',
+      who: 'Responsible',
+      note: 'Own note',
+      noteHint: 'Stands with the task and in the documentation.',
+      title: 'What is to be done?',
+      titlePlaceholder: 'e.g. Renew the certificate',
+      firstDay: 'First time on',
+      onDay: 'On',
+      needsDay: 'A task that is done once needs its day.',
+      text: 'Instructions',
+      commands: 'Commands',
+      commandsHint: 'Shown to copy. StrataProx never runs them.',
+      save: 'Save',
+      cancel: 'Cancel',
+      delete: 'Delete',
+      deleteConfirm: (task: string) =>
+        `Delete the task “${task}”? What was recorded about it stays in the log.`,
+      reset: 'Back to the default',
+      switchOff: 'Switch off',
+      switchOn: 'Switch on',
+      offTitle: (n: number) => `Switched off or over (${n})`,
+    },
+    log: {
+      byRead: 'A read of the servers showed it.',
+      title: 'Log',
+      text: 'What was done, by whom and with what result. It can be a chapter of the documentation.',
+      task: 'Task',
+      all: (n: number) => `Show all ${n}`,
+      less: 'Show fewer',
+      delete: (task: string, day: string) => `Delete the entry “${task}” of ${day}`,
+      deleteConfirm: (task: string, day: string) =>
+        `Delete the entry “${task}” of ${day}? The task then counts from the entry before it.`,
+    },
+    title: 'Operation',
+    intro: 'How the cluster is, what is to do now, and what comes round again.',
+    sections: 'Sections of the operation',
+    more: 'More about the cluster',
+    against: 'Check against the design',
+    export: 'Handover and export',
+    waiting: (n: number) => (n === 1 ? '1 thing to do' : `${n} things to do`),
+    notBuilt: 'The cluster does not seem to be built yet',
+    notBuiltText:
+      'What is here begins once it runs. Until then the deployment plan leads from step to step.',
+    today: 'Today',
+    allWell: 'Nothing is due, and the last read found nothing wrong.',
+    nothingDue: 'No task is due.',
+    undated: (n: number) =>
+      n === 1
+        ? '1 task has no date yet, so nobody knows whether it is due. Record when it was last done.'
+        : `${n} tasks have no date yet, so nobody knows whether they are due. Record when they were last done.`,
+    neverRead: 'StrataProx has not read the servers yet, so it cannot say how the cluster is.',
+    oldRead: 'The last read is more than two days old. How the cluster is now may differ.',
+    toRead: 'Read the servers',
+    wrong: (n: number) => (n === 1 ? '1 thing is wrong' : `${n} things are wrong`),
+    health: 'Health of the cluster',
+    healthText: 'From the last read of the servers. Reading changes nothing.',
   },
   docs: {
     eyebrow: 'Documentation',

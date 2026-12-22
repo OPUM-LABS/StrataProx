@@ -322,7 +322,7 @@ esac`,
       'zpool',
       `case "$1" in
   list) printf 'rpool\\t476741369856\\t3000000000\\tONLINE\\n' ;;
-  status) printf '  pool: rpool\\n state: ONLINE\\nconfig:\\n\\n\\tNAME        STATE\\n\\trpool       ONLINE\\n\\t  mirror-0  ONLINE\\n\\t    sda3    ONLINE\\n\\t    sdb3    ONLINE\\n' ;;
+  status) printf '  pool: rpool\\n state: ONLINE\\nconfig:\\n\\n\\tNAME        STATE\\n\\trpool       ONLINE\\n\\t  mirror-0  ONLINE\\n\\t    sda3    ONLINE\\n\\t    sdb3    ONLINE\\n\\nerrors: No known data errors\\n' ;;
 esac`,
     );
     stub(
@@ -386,6 +386,8 @@ esac`,
 0000:01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GA102 [GeForce RTX 3090]" -ra1 "Gigabyte" "Device 1467"
 L`,
     );
+    stub('pve-firewall', '[ "$1" = status ] && echo "Status: enabled/running (pending changes)"');
+    put('etc/pve/nodes/pve1/host.fw', '[OPTIONS]\nenable: 1\n[RULES]\nIN ACCEPT -source S3cret\n');
     stub('pvesubscription', 'echo "status: notfound"');
     // A command that hangs or fails must not break the output.
     stub('multipath', 'exit 1');

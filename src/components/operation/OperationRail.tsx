@@ -1,0 +1,65 @@
+import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
+import { useT } from '../../i18n/index.ts';
+import { toHash } from '../../lib/hashNav.ts';
+import { hasService } from '../../lib/service.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { JumpRail } from '../ui/JumpRail.tsx';
+
+/**
+ * The left column of the Operation page: its sections, and for an imported cluster the parts of
+ * the deployment plan that it still needs, as the plan itself is not in the menu then.
+ */
+export function OperationRail() {
+  const t = useT();
+  const o = t.output.operation;
+  const v = t.output.view;
+  const running = useProject((s) => s.config.meta.running === true);
+  const plan = useDeploymentPlan();
+  const logged = useProject((s) => (s.taskLog?.length ?? 0) > 0);
+  const more = [
+    { tab: 'verify', title: o.against },
+    { tab: 'export', title: o.export },
+    { tab: 'overview', title: t.app.topBar.deploymentPlan },
+  ] as const;
+  return (
+    <div className="flex flex-col gap-3 lg:gap-5">
+      <JumpRail
+        label={o.sections}
+        items={[
+          { id: 'op-today', title: o.today },
+          { id: 'plan-routines', title: v.routines.title },
+          ...(plan.operate.some((s) => !s.every && !s.own)
+            ? [{ id: 'op-once', title: v.routines.once }]
+            : []),
+          { id: 'op-health', title: o.health },
+          ...(logged ? [{ id: 'op-log', title: o.log.title }] : []),
+          ...(hasService
+            ? [
+                { id: 'history', title: t.service.history.title },
+                { id: 'op-mail', title: t.service.mail.title },
+              ]
+            : []),
+        ]}
+      />
+      {running && (
+        <nav aria-label={o.more} className="print:hidden">
+          <p className="mb-1 px-3 text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-400">
+            {o.more}
+          </p>
+          <ul className="flex gap-1 overflow-x-auto lg:ml-3 lg:flex-col lg:border-l lg:border-slate-300 lg:dark:border-slate-700">
+            {more.map((m) => (
+              <li key={m.tab} className="shrink-0">
+                <a
+                  href={toHash({ view: 'output', tab: m.tab })}
+                  className="block rounded-lg px-3 py-1.5 text-sm whitespace-nowrap text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 lg:whitespace-normal dark:text-slate-400 dark:hover:bg-slate-900"
+                >
+                  {m.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+    </div>
+  );
+}

@@ -10,9 +10,12 @@ import {
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import type { DeletedProject, ProjectInfo, StoredProject } from '../src/lib/serviceTypes.ts';
-import { applyRead } from '../src/engine/readHistory.ts';
+import type { Locale } from '../src/i18n/types.ts';
+import { completeTasks, nightReport } from '../src/lib/nightly.ts';
+import { applyRead, same } from '../src/engine/readHistory.ts';
 import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
 import { writePrivate } from './login.ts';
+import type { Night } from './mail.ts';
 import { ServiceError } from './servers.ts';
 
 /**
@@ -55,8 +58,15 @@ export class Projects {
 
   private readonly log: (line: string) => void;
 
-  constructor(dataDir: string, log: (line: string) => void = () => undefined) {
+  private readonly now: () => number;
+
+  constructor(
+    dataDir: string,
+    log: (line: string) => void = () => undefined,
+    now: () => number = Date.now,
+  ) {
     this.log = log;
+    this.now = now;
     this.dir = join(dataDir, 'projects');
     this.history = join(this.dir, 'history');
     this.deleted = join(this.dir, 'deleted');
@@ -114,6 +124,8 @@ export class Projects {
     if (!parsed.ok) throw new ServiceError('input');
     const now = this.read(id);
     if ((now?.revision ?? null) !== base) {
+      // The page took the same read as the nightly run or “Read now” did here: no conflict.
+      if (now && sameProject(now.text, text)) return { revision: now.revision };
       if (now) return { conflict: { id, revision: now.revision, text: now.text } };
       // Deleted elsewhere, or never there: a save based on a revision cannot bring it back.
       throw new ServiceError('notFound');
@@ -146,7 +158,8 @@ export class Projects {
       if (!now || !now.text.includes(server)) continue;
       const parsed = parseProjectFile(now.text);
       if (!parsed.ok || parsed.project.follows !== server) continue;
-      const next = applyRead(parsed.project, text);
+      const read = applyRead(parsed.project, text);
+      const next = completeTasks(read ?? parsed.project, new Date(this.now())) ?? read;
       if (!next) continue;
       const r = this.save(id, now.revision, serializeProject(next), true);
       if ('revision' in r) {
@@ -155,6 +168,22 @@ export class Projects {
       }
     }
     return updated;
+  }
+
+  /** What the projects that follow a server say after the nightly read. */
+  nightReports(locale: Locale): Night[] {
+    const out: Night[] = [];
+    const show = (day: string) =>
+      new Date(`${day}T00:00:00Z`).toLocaleDateString(locale === 'de' ? 'de-CH' : 'en-GB', {
+        timeZone: 'UTC',
+      });
+    for (const { id } of this.list().projects) {
+      const now = this.read(id);
+      const parsed = now && parseProjectFile(now.text);
+      if (!parsed?.ok || !parsed.project.follows) continue;
+      out.push({ id, ...nightReport(parsed.project, new Date(this.now()), locale, show) });
+    }
+    return out;
   }
 
   /** Moves a project aside, with its revisions. `base` as for a save. */
@@ -277,9 +306,9 @@ export class Projects {
 
 /** The same project, whenever it was exported. */
 function sameProject(a: string, b: string): boolean {
-  const project = (t: string) => JSON.stringify((JSON.parse(t) as { project?: unknown }).project);
+  const project = (t: string) => (JSON.parse(t) as { project?: unknown }).project;
   try {
-    return project(a) === project(b);
+    return same(project(a), project(b));
   } catch {
     return false;
   }

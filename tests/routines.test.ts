@@ -41,6 +41,7 @@ describe('when a routine is due again', () => {
     expect(list('2026-12-21', done)).toEqual([
       'ceph-health overdue',
       'backup-check today',
+      'pbs-check never',
       'restore-test never',
       'disk-health never',
       'capacity never',

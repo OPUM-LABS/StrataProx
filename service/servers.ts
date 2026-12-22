@@ -85,6 +85,8 @@ export class Servers {
   private settings: Settings;
   /** Called with every good read, so the projects that follow the server take it. */
   private readonly onRead: (id: string, text: string) => void;
+  /** Called when the nightly read is over, whether it worked or not. */
+  private readonly onNight: () => Promise<void> | void;
   private nightly: Promise<void> | null = null;
 
   /** `user` is another one than root only in the tests. */
@@ -95,9 +97,16 @@ export class Servers {
       now = Date.now,
       user = 'root',
       onRead = () => undefined,
-    }: { now?: () => number; user?: string; onRead?: (id: string, text: string) => void } = {},
+      onNight = () => undefined,
+    }: {
+      now?: () => number;
+      user?: string;
+      onRead?: (id: string, text: string) => void;
+      onNight?: () => Promise<void> | void;
+    } = {},
   ) {
     this.onRead = onRead;
+    this.onNight = onNight;
     this.dataDir = dataDir;
     this.log = log;
     this.now = now;
@@ -159,9 +168,12 @@ export class Servers {
         if (!this.list.includes(s) || this.running.has(s.id)) continue;
         await this.read(s.id, s.peers ?? []).catch(() => undefined);
       }
-    })().finally(() => {
-      this.nightly = null;
-    });
+      if (this.list.length > 0) await this.onNight();
+    })()
+      .catch((e: unknown) => this.log(`After the nightly read: ${String(e)}`))
+      .finally(() => {
+        this.nightly = null;
+      });
     return this.nightly;
   }
 

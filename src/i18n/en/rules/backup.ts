@@ -101,7 +101,7 @@ export const backup = {
     label: 'Ceph health is reported',
     title: 'Ceph’s health warnings are not sent',
     detail:
-      'The Proxmox VE notifications do not cover Ceph’s health, and Ceph’s alerts module can only mail. With Gotify or a webhook, check Ceph weekly (Operate stage) or give Ceph an SMTP server as well.',
+      'The Proxmox VE notifications do not cover Ceph’s health, and Ceph’s alerts module can only mail. With Gotify or a webhook, check Ceph weekly (page “Operation”) or give Ceph an SMTP server as well.',
   },
   'backup.unencrypted': {
     label: 'Backups are encrypted',

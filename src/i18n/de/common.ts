@@ -36,7 +36,7 @@ export const common: Translation<typeof en> = {
     network: { title: 'Netzwerk' },
     storage: { title: 'Speicher' },
     backup: { title: 'Backup' },
-    operations: { title: 'Betrieb' },
+    operations: { title: 'Administration' },
   },
   glossary: {
     qdevice:

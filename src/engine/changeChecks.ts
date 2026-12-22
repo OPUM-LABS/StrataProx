@@ -74,7 +74,8 @@ export function backupLines(
     const hours = Math.max(0, Math.round((now - last.end * 1000) / 3_600_000));
     const recent = now - last.end * 1000 <= RECENT_BACKUP_MS;
     const age = hours < 48 ? t.hours(hours) : t.days(Math.floor(hours / 24));
-    if (last.result === 'failed') lines.push({ state: 'fail', text: t.backupFailed(f.host, age) });
+    if (last.result === 'failed')
+      lines.push({ state: 'fail', key: `backup:${f.host}`, text: t.backupFailed(f.host, age) });
     else if (last.result === 'warnings')
       lines.push({ state: 'unknown', text: t.backupWarnings(f.host, age) });
     else

@@ -41,7 +41,7 @@ export function handoverList({
     ...plan.prepare,
     ...plan.perNode.flat(),
     ...plan.cluster,
-    ...plan.operate.filter((s) => !s.every),
+    ...plan.operate.filter((s) => !s.every && !s.own),
   ];
   const of = (list: { key: string }[], done: (key: string) => boolean): [number, number] => [
     list.filter((s) => done(s.key)).length,

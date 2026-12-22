@@ -388,7 +388,29 @@ export function searchEntries(
   plan.perNode[0]?.forEach((s) => step('node', s));
   plan.cluster.forEach((s) => step('cluster', s));
   plan.verify.forEach((s) => step('verify', s));
-  plan.operate.forEach((s) => step('operate', s));
+  plan.operate.forEach((s) =>
+    page(
+      `plan-${s.key}`,
+      'step',
+      [s.title, s.id.replace(/[.-]/g, ' ')],
+      t.output.operation.title,
+      '#/operation',
+      [section(`plan-${s.key}`), `[data-plan-step="${s.key}"]`],
+      firstWords(s.commands),
+    ),
+  );
+  for (const [id, key] of [
+    ['op-today', 'today'],
+    ['op-health', 'health'],
+  ] as const)
+    page(
+      id,
+      'page',
+      [t.output.operation[key], alt.output.operation[key]],
+      t.output.operation.title,
+      '#/operation',
+      [section(id)],
+    );
 
   const guide = guestGuide(config, {}, locale);
   const altGuide = guestGuide(config, {}, other(locale));

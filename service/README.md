@@ -72,6 +72,13 @@ service cannot be reached wait there and are sent later.
   how many days are kept on the History panel in the Operate stage). One read a day is kept in
   `reads/<server>/`. A project that follows a server takes the facts of its servers from each
   night's read, as a new version that can be undone; the plan itself stays as it is.
+- The nightly read also completes the tasks of the Operation page that it proves and that are due,
+  such as looking at the backups. The log of the page says that StrataProx did it.
+- “Email after the nightly read” on the Operation page sends what is wrong, due and completed, if you
+  set it up. The settings with the password are in `mail.json` in the data folder, which only the
+  service can read, but whoever has the folder or its backup can too: use an account that can only
+  send email. The certificate of the mail server has to be valid; for one signed by your own
+  authority, name its file in `NODE_EXTRA_CA_CERTS` in `/etc/default/strataprox`.
 - “Versions and deleted projects…” in the project menu restores an older version (as a new one, so
   it can be undone), opens one as a copy, or brings a deleted project back.
 - A browser that meets a service with other data (replaced, or another container at the same

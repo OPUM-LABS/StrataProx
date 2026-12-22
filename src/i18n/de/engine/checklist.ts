@@ -731,7 +731,7 @@ export const checklist: Translation<typeof en> = {
   'security.admins': {
     title: 'Admin-Benutzer anlegen',
     detail: (count, local) =>
-      `${count > 0 ? 'Ein persönliches Konto pro Person' : 'Ein persönliches Konto pro Person (die Namen in der Planung eintragen, Schritt Betrieb)'}, in einer Gruppe mit der Rolle Administrator, damit jede Änderung im Task-Log einen Namen hat${local ? '' : ' (die Konten kommen aus dem Verzeichnis, das auch die Passwörter hält)'}. root@pam bleibt für die Konsole und Notfälle: ein langes Passwort im Tresor, nicht für den Alltag.`,
+      `${count > 0 ? 'Ein persönliches Konto pro Person' : 'Ein persönliches Konto pro Person (die Namen in der Planung eintragen, Schritt Administration)'}, in einer Gruppe mit der Rolle Administrator, damit jede Änderung im Task-Log einen Namen hat${local ? '' : ' (die Konten kommen aus dem Verzeichnis, das auch die Passwörter hält)'}. root@pam bleibt für die Konsole und Notfälle: ein langes Passwort im Tresor, nicht für den Alltag.`,
     realmComment: (realm) =>
       `# den Realm ${realm} zuerst einrichten: Rechenzentrum → Berechtigungen → Realms`,
     groupComment: 'Proxmox-VE-Administratoren',
@@ -748,7 +748,7 @@ export const checklist: Translation<typeof en> = {
   'security.firewall': {
     title: 'Firewall-Regeln schreiben, ausgeschaltet',
     detail: (sources, byDefault, cluster) =>
-      `Die Datei unten enthält ein IP-Set pro Netz und die Ports, die jedes braucht${cluster ? ' (API und SSH zwischen den Servern, Corosync, Migration, Ceph wo geplant)' : ''}. GUI und SSH bleiben erreichbar von ${sources}${byDefault ? ' (dem Management-Netz; andere Admin-Quellen in der Planung, Schritt Betrieb)' : ''}. Sie wird mit enable: 0 geschrieben, es ändert sich also noch nichts; die Etappe „Betreiben“ schaltet sie ein.`,
+      `Die Datei unten enthält ein IP-Set pro Netz und die Ports, die jedes braucht${cluster ? ' (API und SSH zwischen den Servern, Corosync, Migration, Ceph wo geplant)' : ''}. GUI und SSH bleiben erreichbar von ${sources}${byDefault ? ' (dem Management-Netz; andere Admin-Quellen in der Planung, Schritt Administration)' : ''}. Sie wird mit enable: 0 geschrieben, es ändert sich also noch nichts; eingeschaltet wird sie später, auf der Seite „Betrieb“.`,
     statusComment: '# Status: disabled',
   },
   'security.ssh': {
@@ -920,10 +920,18 @@ export const checklist: Translation<typeof en> = {
     detail: (windows) =>
       `Die alten VMs ausgeschaltet lassen, aber nicht löschen: mindestens zwei Wochen und bis jede umgezogene VM einmal aus einem neuen Backup wiederhergestellt wurde. Danach die Freigabe hier und auf dem Hyper-V-Host samt Benutzer entfernen und die alten Disks löschen.${windows ? ' Die Windows-Lizenzen der alten Hosts dürfen auf den neuen Servern genutzt werden, wenn es keine OEM-Lizenzen sind und sie in den letzten 90 Tagen nicht umgezogen sind.' : ''} Die alte Backup-Software wird vielleicht noch gebraucht, um alte Backups zu lesen.`,
   },
+  'operate.firewall-check': {
+    title: 'Nachsehen, ob die Firewall an ist',
+    detail:
+      '„Gesundheit des Clusters“ auf der Seite Betrieb zeigt aus dem letzten Lesen, ob sie an ist; die Befehle zeigen es auf einem Server. Ist sie an, prüfen, ob die Regeln noch passen, dann diesen Schritt abhaken. Ist sie aus, sie nicht einfach einschalten: Proxmox VE sperrt dann alles, was bei den Servern hereinkommt, ausser ein paar Diensten aus ihrem eigenen lokalen Netz. Zuerst Regeln für jeden Dienst und jedes Admin-Netz schreiben, und sie nur mit offener Konsole auf einem Server (IPMI/iDRAC oder Bildschirm) einschalten.',
+    statusComment: '# „enabled/running“ = sie ist an',
+    rulesComment: '# die Regeln des Clusters; keine solche Datei = keine',
+    compileComment: '# was sie am Ende sperrt und erlaubt; ändert nichts',
+  },
   'operate.firewall-on': {
     title: 'Firewall einschalten',
     detail:
-      'Einmal, mit einem Weg zurück: eine Konsole auf dem ersten Server offen halten (IPMI/iDRAC oder Bildschirm) und eine SSH-Sitzung. Die kompilierten Regeln lesen, einschalten, dann von einem Admin-Rechner prüfen, dass GUI und SSH noch gehen, und von einem anderen Rechner, dass sie es nicht tun.',
+      'Einmal, mit einem Weg zurück: eine Konsole auf dem ersten Server offen halten (IPMI/iDRAC oder Bildschirm) und eine SSH-Sitzung. Die kompilierten Regeln lesen, einschalten, dann von einem Admin-Rechner prüfen, dass GUI und SSH noch gehen, und von einem anderen Rechner, dass sie es nicht tun. Das nächste Lesen der Server hakt diesen Schritt ab.',
     consoleComment: '# Konsole und diese SSH-Sitzung offen halten',
     compileComment: '# die Regeln, die sie laden würde: zuerst lesen',
     statusComment: '# Status: enabled/running',
@@ -947,8 +955,13 @@ export const checklist: Translation<typeof en> = {
   },
   'operate.backup-check': {
     title: 'Backups prüfen',
-    detail: (pbs) =>
-      `Die Ergebnisse der Backup-Jobs ansehen (Rechenzentrum → Backup und das Task-Log): Jeder Gast hat ein aktuelles Backup und kein Job ist fehlgeschlagen${pbs ? '. Auf dem Proxmox Backup Server prüfen, dass die Verify-Jobs bestehen und die Garbage Collection läuft' : ''}.`,
+    detail:
+      'Die Ergebnisse der Backup-Jobs ansehen (Rechenzentrum → Backup und das Task-Log): Jeder Gast hat ein aktuelles Backup und kein Job ist fehlgeschlagen.',
+  },
+  'operate.pbs-check': {
+    title: 'Backup-Server prüfen',
+    detail:
+      'Auf dem Proxmox Backup Server prüfen, dass die Verify-Jobs bestehen, die Garbage Collection läuft und der Datastore Platz hat. Kein Server des Clusters sagt das.',
   },
   'operate.restore-test': {
     title: 'Wiederherstellung testen',

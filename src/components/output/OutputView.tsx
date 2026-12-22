@@ -14,8 +14,8 @@ import { qdeviceGuide } from '../../engine/qdeviceGuide.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
-import { OUTPUT_TABS, type OutputTab } from '../../lib/hashNav.ts';
-import { canDeploy, hasService } from '../../lib/service.ts';
+import { OUTPUT_TABS, toHash, type OutputTab } from '../../lib/hashNav.ts';
+import { canDeploy } from '../../lib/service.ts';
 import { setDeployMode, useDeployMode } from '../../lib/deployMode.ts';
 import { DeployView } from '../service/DeployView.tsx';
 import { useInstallState } from '../service/useInstallState.ts';
@@ -27,7 +27,6 @@ import { goToSection } from '../../lib/sections.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { PlanGuide, type GoToPlan } from './PlanGuide.tsx';
 import { usePlanTicks } from './usePlanTicks.ts';
-import { HistoryPanel } from '../service/HistoryPanel.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { useProject } from '../../store/projectStore.ts';
 import { InventoryButton } from '../wizard/InventoryDialog.tsx';
@@ -38,7 +37,6 @@ import { CheckPanel } from './CheckPanel.tsx';
 import { ExportPanel } from './ExportPanel.tsx';
 import { Drift } from '../wizard/DeploymentDrift.tsx';
 import { HandoverCard } from './HandoverCard.tsx';
-import { Routines } from './Routines.tsx';
 import { dueNow, localDay, routinesOf } from '../../lib/routines.ts';
 import { InstallCard } from './InstallCard.tsx';
 import {
@@ -164,8 +162,10 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const failing = usePlanTicks(deployment);
   const go: GoToPlan = (to, section, node) => {
     if (node) setSelected(node);
-    onTabChange(to);
-    if (section) openSection([section]);
+    if (to === 'operate') window.location.hash = toHash({ view: 'operation' });
+    else onTabChange(to);
+    // A routine that is due stands under Today.
+    if (section) openSection(to === 'operate' ? [section, 'op-today'] : [section]);
   };
   /** The deployment runs the backup server's script too. */
   const backupByApp = fromApp && (deployment ? !!deployment.backup : !!deployableBackup(config));
@@ -176,7 +176,8 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
     plan.cluster.every((s) => s.kind !== 'script' || isDone(state, s.key));
 
   const routinesDone = useProject((s) => s.routinesDone);
-  const due = dueNow(routinesOf(plan.operate, routinesDone, localDay()));
+  const log = useProject((s) => s.taskLog);
+  const due = dueNow(routinesOf(plan.operate, routinesDone, localDay(), log));
   const setStep = useProject((s) => s.setChecklistStep);
   /** By hand: servers to finish before the cluster script; not once that has begun. */
   const waiting =
@@ -454,20 +455,6 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           <CheckPanel link={link} onServers={() => onTabChange('node')} />
           <TestRuns steps={plan.verify.filter(isTest)} />
           <PlanSteps steps={plan.verify.filter((s) => !isTest(s))} />
-        </>
-      )}
-      {tab === 'operate' && (
-        <>
-          {hasService && <HistoryPanel />}
-          {plan.operate.some((s) => !s.every) && (
-            <section aria-labelledby="plan-once" className="flex flex-col gap-4">
-              <h2 id="plan-once" className="text-lg font-semibold">
-                {t.output.view.routines.once}
-              </h2>
-              <PlanSteps steps={plan.operate.filter((s) => !s.every)} level={3} />
-            </section>
-          )}
-          <Routines steps={plan.operate} />
         </>
       )}
       {tab === 'export' && (

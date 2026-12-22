@@ -17,15 +17,7 @@ export const WIZARD_STEPS = [
 export type WizardStep = (typeof WIZARD_STEPS)[number];
 
 /** Deployment plan stages in order, then the export page. */
-export const OUTPUT_TABS = [
-  'overview',
-  'prepare',
-  'node',
-  'cluster',
-  'verify',
-  'operate',
-  'export',
-] as const;
+export const OUTPUT_TABS = ['overview', 'prepare', 'node', 'cluster', 'verify', 'export'] as const;
 export type OutputTab = (typeof OUTPUT_TABS)[number];
 
 /** Tabs of the pre-1.2 deployment plan, so old links and bookmarks still land somewhere useful. */
@@ -49,6 +41,8 @@ export type Route =
   | { view: 'deploy' }
   /** The documents: overview, technical design, complete plan. */
   | { view: 'docs' }
+  /** The cluster in use: its health, what is due, routines. */
+  | { view: 'operation' }
   /** VMs and containers: all of them, the one with this ID (v1.28), or the guide. */
   | { view: 'guests'; guest?: number; guide?: true }
   /** A change to the running cluster (v1.8 item 4). */
@@ -75,11 +69,14 @@ export function parseHash(hash: string): Route {
   if (
     view === 'compare' ||
     view === 'docs' ||
+    view === 'operation' ||
     view === 'import' ||
     view === 'ups' ||
     view === 'deploy'
   )
     return { view };
+  // Once the last stage of the plan.
+  if (view === 'output' && sub === 'operate') return { view: 'operation' };
   if (view === 'output')
     return {
       view,
@@ -96,6 +93,7 @@ export function toHash(route: Route): string {
   if (
     route.view === 'compare' ||
     route.view === 'docs' ||
+    route.view === 'operation' ||
     route.view === 'import' ||
     route.view === 'ups' ||
     route.view === 'deploy'

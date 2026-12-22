@@ -3,6 +3,7 @@ import type { firewall as en } from '../../en/engine/firewall.ts';
 
 /** Texte des Firewall-Plans (src/engine/firewall.ts). */
 export const firewall: Translation<typeof en> = {
+  // Word for word as it was: the cluster script compares the file with the one on the servers.
   header: [
     'Proxmox-VE-Firewall, erzeugt von StrataProx.',
     'Ausgeschaltet geschrieben (enable: 0): in der Etappe „Betreiben“ einschalten, mit offener Konsole.',

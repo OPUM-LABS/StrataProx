@@ -822,7 +822,7 @@ export const wizard: Translation<typeof en> = {
     alertUpdates: 'Auch über anstehende Updates informieren',
     alertUpdatesDescription: 'Ein täglicher Hinweis, wenn Paket-Updates warten.',
     updateEvery: 'Updates',
-    updateEveryHint: 'Ein Server nach dem anderen, in der Etappe „Betreiben“ des Plans.',
+    updateEveryHint: 'Ein Server nach dem anderen, auf der Seite „Betrieb“.',
     restoreTestEvery: 'Wiederherstellungstest',
     restoreTestEveryHint:
       'Einen Gast wiederherstellen und prüfen: der einzige Beweis, dass die Backups funktionieren.',

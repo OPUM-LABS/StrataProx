@@ -12,7 +12,9 @@ export function useServerReads() {
   const t = useT();
   const c = t.output.check;
   const config = useProject((s) => s.config);
+  const change = useProject((s) => s.change);
   const storeServer = useProject((s) => s.storeServer);
+  const completeByRead = useProject((s) => s.completeByRead);
   const [messages, setMessages] = useState<CheckLine[]>([]);
   const load = (items: CollectorText[]) => {
     const out: CheckLine[] = [];
@@ -26,7 +28,9 @@ export function useServerReads() {
           out.push({ state: 'fail', text: `${name}: ${why}` });
           continue;
         }
-        const node = matchNode(config, parse.value);
+        // While a change is open, a server that leaves is only known from the state before.
+        const before = change && matchNode(change.before, parse.value);
+        const node = before ?? matchNode(config, parse.value);
         if (node === null) {
           out.push({ state: 'fail', text: c.unmatched(parse.value.host) });
           continue;
@@ -34,9 +38,13 @@ export function useServerReads() {
         storeServer(node, parse.value);
         out.push({
           state: 'pass',
-          text: c.loaded(parse.value.host, nodeInfo(config, node).hostname),
+          text: c.loaded(
+            parse.value.host,
+            nodeInfo(before && change ? change.before : config, node).hostname,
+          ),
         });
       }
+    if (out.some((l) => l.state === 'pass')) completeByRead();
     setMessages(out);
     return out;
   };
