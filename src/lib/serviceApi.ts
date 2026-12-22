@@ -6,6 +6,8 @@ import type {
   DhcpSettings,
   DhcpState,
   DeployStep,
+  GuestJob,
+  GuestScan,
   InstallState,
   IsoState,
   ReadSchedule,
@@ -63,6 +65,25 @@ export const readDays = async (id: string) =>
 export const dayRead = async (id: string, day: string) =>
   (await ask(`servers/${id}/history/${day}`)).text();
 export const setReadSchedule = (schedule: ReadSchedule) => ask('servers/schedule', schedule);
+
+/** Creating a guest of the open project on a server; the password is kept nowhere. */
+const guestPath = (path = '') => `guests/${projectLibrary().getIndex().activeId}${path}`;
+export const guestJob = async () =>
+  ((await (await ask(guestPath())).json()) as { job: GuestJob | null }).job;
+export const guestRead = async () => (await ask(guestPath('/read'))).text();
+export const scanGuestServer = async (address: string) =>
+  (await (await ask(guestPath('/scan'), { address })).json()) as GuestScan;
+export const runGuest = (given: {
+  project: string;
+  guest: number;
+  server: number;
+  address: string;
+  hostKey: string;
+  password: string;
+  locale: string;
+  apply: boolean;
+}) => ask(guestPath('/run'), given);
+export const forgetGuestJob = () => ask(guestPath('/forget'), {});
 
 /** All open deployments, of every project. */
 export const deployments = async () =>

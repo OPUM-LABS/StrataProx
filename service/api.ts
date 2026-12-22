@@ -1,5 +1,6 @@
 import type { ProjectDeployment } from './deploy.ts';
 import type { Deployments } from './deployments.ts';
+import type { GuestCreator } from './guests.ts';
 import type { Projects } from './projects.ts';
 import { ServiceError, type Servers } from './servers.ts';
 
@@ -163,6 +164,36 @@ async function deployApi(
   }
 }
 
+/** Requests under `/api/guests/<project id>`: creating a guest of the project. */
+async function guestApi(
+  g: GuestCreator,
+  id: string,
+  path: string,
+  given: Given | null,
+): Promise<ApiAnswer | null> {
+  if (!given) {
+    if (path === '') return json(200, { job: g.state(id) });
+    return path === 'read' ? { status: 200, body: g.read(id) } : null;
+  }
+  if (path === 'scan') return json(200, await g.scan(textIn(given, 'address')));
+  if (path === 'forget') {
+    g.forget(id);
+    return json(200, {});
+  }
+  if (path !== 'run') return null;
+  void g.run(id, {
+    project: textIn(given, 'project'),
+    guest: Number(given.guest),
+    server: Number(given.server),
+    address: textIn(given, 'address'),
+    hostKey: textIn(given, 'hostKey'),
+    password: textIn(given, 'password'),
+    locale: given.locale === 'de' ? 'de' : 'en',
+    apply: given.apply === true,
+  });
+  return json(202, {});
+}
+
 /** Requests under `/api/projects`. */
 function projectApi(p: Projects, path: string, given: Given | null): ApiAnswer | null {
   if (path === '') return given ? null : json(200, p.list());
@@ -200,7 +231,13 @@ export async function api(
     servers,
     deployments,
     projects,
-  }: { servers: Servers; deployments: Deployments | null; projects: Projects },
+    guests = null,
+  }: {
+    servers: Servers;
+    deployments: Deployments | null;
+    projects: Projects;
+    guests?: GuestCreator | null;
+  },
   path: string,
   query: URLSearchParams,
   body: string | null,
@@ -209,6 +246,8 @@ export async function api(
     const deploy = /^\/api\/deploy(?:\/([0-9a-f-]{36}|legacy)(?:\/(.*))?)?$/.exec(path);
     // A container installed only to read has none of this.
     if (deploy && !deployments) return null;
+    const create = /^\/api\/guests\/([0-9a-f-]{36})(?:\/(\w+))?$/.exec(path);
+    if (create && !guests) return null;
     const project = /^\/api\/projects(?:\/(.*))?$/.exec(path);
     const [, id, action, day] =
       /^\/api\/servers\/([0-9a-f]{16})\/(read|remove|history)(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(
@@ -218,6 +257,7 @@ export async function api(
       if (deploy && !deploy[1]) return json(200, { deployments: deployments!.list() });
       if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, null);
       if (project) return projectApi(projects, project[1] ?? '', null);
+      if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', null);
       if (path === '/api/servers') return json(200, servers.state());
       if (id && action === 'read' && !day) return { status: 200, body: servers.newest(id) };
       if (id && action === 'history')
@@ -238,6 +278,7 @@ export async function api(
     if (deploy && !deploy[1]) return null;
     if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, given);
     if (project) return projectApi(projects, project[1] ?? '', given);
+    if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', given);
     const text = (name: string) => textIn(given, name);
     if (path === '/api/servers/scan') return json(200, await servers.scan(text('address')));
     if (path === '/api/servers/cluster')

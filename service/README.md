@@ -223,6 +223,23 @@ For servers that have no Proxmox VE yet, “Install Proxmox VE by itself” come
 - The output of the last 50 runs is kept in the data folder until the deployment ends.
 - By hand: `bash /root/strataprox-deploy.sh --remove` on the server.
 
+## Creating VMs and containers
+
+With `--deploy`, the page of a planned guest can create it on a server that runs, also in a cluster
+StrataProx did not set up.
+
+- StrataProx signs in with the root password. It keeps no key on the server, and the password is
+  used for these connections only and never stored. A server that takes only keys over SSH needs the
+  commands on the page instead.
+- First it checks the server and shows every command: the ID is free in the whole cluster, and
+  storage, network, ISO, template and folders are there. It runs only what was just shown (at most
+  30 minutes ago), and checks again right before.
+- It creates; it never changes or removes a guest that is there. When a step fails it stops and shows
+  what is left to do.
+- The script goes on when the connection breaks. Its log is `/var/log/strataprox-create-<ID>.log`.
+- Afterwards the servers are read once, so the project knows the guest.
+- Confirmed host keys are kept in `guests/hosts.json` in the data folder; another one is reported.
+
 ## What protects it
 
 - Without a login there are only the login page and, before the first login, the setup with its code.

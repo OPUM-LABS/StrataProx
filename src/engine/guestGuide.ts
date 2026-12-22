@@ -12,7 +12,7 @@ import {
 import type { ProjectConfig } from '../model/schema.ts';
 import type { Mapping, ServerFacts } from '../model/serverFacts.ts';
 import { chosenCommands, devicesRead, mappingsOf } from './deviceChoice.ts';
-import { chosenImage } from './guestImages.ts';
+import { chosenImage, driversOf } from './guestImages.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 
@@ -480,8 +480,16 @@ const diskPath = (disk: GuestDisk, i: number): string =>
 export const ensurePool = (pool: string): string =>
   `pveum pool list --output-format json | grep -Eq '"poolid" ?: ?"${pool.replaceAll('.', '[.]')}"' || pveum pool add ${pool}`;
 
+/** One part of the commands: it stands on its own and is run as a whole. */
+export interface GuestStep {
+  id: 'pool' | 'template' | 'create' | 'device' | 'folders' | 'start' | 'ha';
+  code: string[];
+}
+
 export interface GuestCommands {
   code: string;
+  /** The same for the script that runs them (guestCreate.ts), without what is only to look at. */
+  steps: GuestStep[];
   /** What is left to do inside the guest, in order. */
   after: string[];
   /** What the choices cost, and what to change (`fixable`). */
@@ -540,12 +548,27 @@ export function guestCommands(
   const marks = [`--tags ${GUEST_TAG}`, ...(spec.onboot ? ['--onboot 1'] : [])];
   const pool = spec.pool ? ` --pool ${spec.pool}` : '';
   const command = (...parts: string[]) => parts.join(' \\\n  ');
-  const iso = storageFor(config, 'iso');
+  const isoStore = storageFor(config, 'iso');
+  const iso = spec.iso ?? `${isoStore}:iso/<${kind === 'windows' ? 'WINDOWS' : 'LINUX'}-ISO>`;
+  const drivers = driversOf(spec, servers) ?? `${isoStore}:iso/<VIRTIO-WIN-ISO>`;
+  // Once every ISO is chosen, there is no name to look up.
+  const listIsos = `${iso}${kind === 'windows' ? drivers : ''}`.includes('<')
+    ? [`pvesm list ${isoStore} --content iso   # ${c.isoList}`]
+    : [];
+  const key = config.meta.guestKey ?? '';
+  // Proxmox VE takes keys from a file only.
+  const keyFile = key ? ['KEY=$(mktemp)', `echo '${key}' > "$KEY"`] : [];
+  const dropKey = key ? ['rm -f "$KEY"'] : [];
   const mappings = mappingsOf(servers);
   const chosen = chosenCommands({ ...spec, device }, container, servers, locale);
   // Not every server has the device: the guest belongs on one that does.
   const few = chosen && chosen.nodes.length < nodes.length ? chosen.nodes.join(', ') : '';
   const out: string[] = [];
+  const steps: GuestStep[] = [];
+  const add = (id: GuestStep['id'], code: string[]) => {
+    out.push(...code);
+    steps.push({ id, code });
+  };
   const base = [
     `--cores ${spec.cores} --memory ${memory} --cpu ${cpu}`,
     '--scsihw virtio-scsi-single --agent enabled=1',
@@ -554,12 +577,16 @@ export function guestCommands(
   // A whole graphics card works best with UEFI and q35.
   const uefi = [`--machine q35 --bios ovmf --efidisk0 ${store}:1,efitype=4m,pre-enrolled-keys=1`];
 
-  if (spec.pool) out.push(`# ${c.poolOnce}`, ensurePool(spec.pool), '');
+  if (spec.pool) {
+    out.push(`# ${c.poolOnce}`);
+    add('pool', [ensurePool(spec.pool)]);
+    out.push('');
+  }
   const picked = chosenImage(spec, servers);
   switch (kind) {
     case 'linux':
-      out.push(
-        `pvesm list ${iso} --content iso   # ${c.isoList}`,
+      out.push(...listIsos);
+      add('create', [
         command(
           `qm create ${id} --name ${name}${pool} --ostype l26`,
           ...base,
@@ -567,14 +594,14 @@ export function guestCommands(
           `--scsi0 ${store}:${spec.diskGb},${qcow2}${disk}`,
           ...moreDisks,
           ...moreNets,
-          `--ide2 '${iso}:iso/<LINUX-ISO>,media=cdrom' --boot 'order=scsi0;ide2'`,
+          `--ide2 '${iso},media=cdrom' --boot 'order=scsi0;ide2'`,
           ...marks,
         ),
-      );
+      ]);
       break;
     case 'windows':
-      out.push(
-        `pvesm list ${iso} --content iso   # ${c.isoList}`,
+      out.push(...listIsos);
+      add('create', [
         command(
           `qm create ${id} --name ${name}${pool} --ostype win11`,
           ...base,
@@ -583,39 +610,45 @@ export function guestCommands(
           `--scsi0 ${store}:${spec.diskGb},${qcow2}${disk}`,
           ...moreDisks,
           ...moreNets,
-          `--ide0 '${iso}:iso/<VIRTIO-WIN-ISO>,media=cdrom'`,
-          `--ide2 '${iso}:iso/<WINDOWS-ISO>,media=cdrom' --boot 'order=scsi0;ide2'`,
+          `--ide0 '${drivers},media=cdrom'`,
+          `--ide2 '${iso},media=cdrom' --boot 'order=scsi0;ide2'`,
           ...marks,
         ),
-      );
+      ]);
       break;
     case 'cloud': {
       const { image, found, template } = picked;
       // A template of one's own can lack the drive that brings the user, key and address.
       const cloudInit = image !== null || found === null || found.cloudInit;
-      if (image && !found)
-        out.push(
-          `# ${c.templateOnce}`,
-          `wget -NP /root ${image.url}/${image.file}`,
-          // Only a file that matches the maker's checksum becomes a template.
-          `wget -qO- ${image.url}/${image.sums} | grep '[ *]${image.file}$' | (cd /root && ${image.check} -c -) && \\`,
-          `${command(
+      if (image && !found) {
+        const get = `${image.url}/${image.file}`;
+        // Only a file that matches the maker's checksum becomes a template.
+        const checked = [
+          `wget -qO- ${image.url}/${image.sums} | grep '[ *]${image.file}$' | (cd /root && ${image.check} -c -)`,
+          command(
             `qm create ${template} --name ${image.name} --ostype l26`,
             ...base,
             ...(device === 'pci' ? uefi : []),
             `--scsi0 ${store}:0,import-from=/root/${image.file},${qcow2}${disk}`,
             `--ide2 ${store}:cloudinit --boot order=scsi0`,
             '--serial0 socket --vga serial0',
-          )} && \\`,
+          ),
           `qm template ${template}`,
-          '',
-        );
-      out.push(
-        `# ${found ? c.cloneOn(found.node) : c.perVm}`,
+        ];
+        out.push(`# ${c.templateOnce}`, `wget -NP /root ${get}`, checked.join(' && \\\n'), '');
+        steps.push({ id: 'template', code: [`wget -nv -NP /root ${get}`, ...checked] });
+      }
+      out.push(`# ${found ? c.cloneOn(found.node) : c.perVm}`);
+      add('create', [
+        ...(cloudInit ? keyFile : []),
         `qm clone ${template} ${id} --name ${name} --full 1 --storage ${store}${pool}`,
         command(
           `qm set ${id} --cores ${spec.cores} --memory ${memory}`,
-          ...(cloudInit ? [`--ciuser admin --sshkeys '<PUBLIC-KEY-FILE>' --ipconfig0 ${ip}`] : []),
+          ...(cloudInit
+            ? [
+                `--ciuser admin --sshkeys ${key ? '"$KEY"' : "'<PUBLIC-KEY-FILE>'"} --ipconfig0 ${ip}`,
+              ]
+            : []),
           // The template has the network of the VM it was made for.
           nic,
           ...moreDisks,
@@ -626,17 +659,19 @@ export function guestCommands(
           ...marks,
         ),
         `qm disk resize ${id} ${(!image && found?.disk) || 'scsi0'} ${spec.diskGb}G`,
-      );
+        ...(cloudInit ? dropKey : []),
+      ]);
       break;
     }
     case 'container': {
       const templates = storageFor(config, 'vztmpl');
-      out.push(
-        `# ${c.template}`,
+      out.push(`# ${c.template}`);
+      add('create', [
         'pveam update',
         "TEMPLATE=$(pveam available --section system | awk '/debian-13-standard/ { print $2 }' | tail -n 1)",
         `pveam download ${templates} "$TEMPLATE"`,
         '',
+        ...keyFile,
         command(
           `pct create ${id} "${templates}:vztmpl/$TEMPLATE" --hostname ${name}${pool}`,
           '--unprivileged 1 --features nesting=1',
@@ -645,36 +680,45 @@ export function guestCommands(
           `--net0 name=eth0,bridge=${net.bridge}${tag},${ip},firewall=1`,
           ...moreDisks,
           ...moreNets,
+          ...(key ? ['--ssh-public-keys "$KEY"'] : []),
           ...marks,
         ),
+        ...dropKey,
         `pct start ${id}`,
-      );
+      ]);
       break;
     }
   }
-  if (device !== 'none')
+  if (device !== 'none') {
     out.push(
       '',
       `# ${t.devices.kinds[device].title}`,
       ...(few && cluster ? [`# ${c.onlyOn(few)}`] : []),
-      ...(chosen?.code ?? deviceCommands(device, id, { container, nodes }, locale)),
     );
+    add('device', chosen?.code ?? deviceCommands(device, id, { container, nodes }, locale));
+  }
   const { folders } = spec;
-  if (folders.length > 0)
-    out.push(
-      '',
-      `# ${t.builder.folders.title}`,
-      ...folderCommands(
+  if (folders.length > 0) {
+    out.push('', `# ${t.builder.folders.title}`);
+    add(
+      'folders',
+      folderCommands(
         folders,
         id,
         { container, nodes, disks: container ? spec.disks.length : 0, mappings },
         locale,
       ),
     );
-  if (!container) out.push('', `qm start ${id}`);
+  }
+  if (!container) {
+    out.push('');
+    add('start', [`qm start ${id}`]);
+  }
   const ha = spec.ha && cluster;
-  if (ha)
-    out.push('', `ha-manager add ${container ? 'ct' : 'vm'}:${id} --state started   # ${c.ha}`);
+  if (ha) {
+    out.push('');
+    add('ha', [`ha-manager add ${container ? 'ct' : 'vm'}:${id} --state started   # ${c.ha}`]);
+  }
 
   // Last: what is pasted after it would go to the container's shell.
   if (container) out.push('', `pct enter ${id}   # ${c.enter}`);
@@ -721,7 +765,9 @@ export function guestCommands(
   const after = [
     ...(kind === 'cloud' && picked.image === null && !picked.found?.cloudInit
       ? [t.builder.ownTemplate]
-      : t.builder.after[kind]),
+      : container && key
+        ? t.builder.afterKey
+        : t.builder.after[kind]),
     ...(spec.disks.length > 0 && !container ? [t.builder.formatDisks(spec.disks.length)] : []),
     ...(spec.nets.length > 0 && kind !== 'cloud' && !container ? [t.builder.setNets] : []),
   ];
@@ -739,5 +785,5 @@ export function guestCommands(
               t.builder.mountLinux(tag, folders[i]!.guest),
             )),
     );
-  return { code: out.join('\n'), after, warnings, fixable };
+  return { code: out.join('\n'), steps, after, warnings, fixable };
 }

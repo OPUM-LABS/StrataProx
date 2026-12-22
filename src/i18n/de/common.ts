@@ -177,6 +177,8 @@ const FIXED: Record<string, string> = {
   'Project name is required': 'Projektname ist erforderlich',
   'Name the change': 'Die Änderung benennen',
   'Enter an IPv4 address': 'IPv4-Adresse eingeben',
+  'Enter a public SSH key, e.g. ssh-ed25519 AAAA…':
+    'Öffentlichen SSH-Schlüssel eingeben, z. B. ssh-ed25519 AAAA…',
   'Enter an IPv4 address with prefix, e.g. 10.10.100.20/24':
     'IPv4-Adresse mit Präfix eingeben, z. B. 10.10.100.20/24',
   'Another folder already uses this path': 'Diesen Pfad nutzt schon ein anderer Ordner',

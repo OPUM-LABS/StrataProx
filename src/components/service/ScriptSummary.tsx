@@ -9,7 +9,7 @@ const ICONS: Record<Exclude<OutputMark, 'text'>, { icon: typeof Check; className
   problem: { icon: TriangleAlert, className: 'text-red-600 dark:text-red-400' },
 };
 
-function Line({ line }: { line: OutputLine }) {
+function Line({ line, mono }: { line: OutputLine; mono: boolean }) {
   const t = useT().service.deploy.summary;
   const known = line.mark === 'text' ? null : ICONS[line.mark];
   return (
@@ -33,7 +33,10 @@ function Line({ line }: { line: OutputLine }) {
           {line.text}
         </span>
         {line.details.map((d, i) => (
-          <span key={i} className="block text-xs text-slate-600 dark:text-slate-400">
+          <span
+            key={i}
+            className={`block text-xs text-slate-600 dark:text-slate-400 ${mono ? 'font-mono break-words' : ''}`}
+          >
             {d}
           </span>
         ))}
@@ -53,7 +56,14 @@ function Line({ line }: { line: OutputLine }) {
 }
 
 /** The output of a script by its sections: problems and changes open, the rest folded. */
-export function ScriptSummary({ text }: { text: string }) {
+export function ScriptSummary({
+  text,
+  mono = false,
+}: {
+  text: string;
+  /** The details of its lines are commands. */
+  mono?: boolean;
+}) {
   const t = useT().service.deploy.summary;
   const sections = summarizeOutput(text);
   return (
@@ -62,7 +72,7 @@ export function ScriptSummary({ text }: { text: string }) {
         const lines = (
           <ul className="mt-1 flex flex-col gap-1">
             {s.lines.map((l, j) => (
-              <Line key={j} line={l} />
+              <Line key={j} line={l} mono={mono} />
             ))}
           </ul>
         );

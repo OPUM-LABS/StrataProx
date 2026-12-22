@@ -1,5 +1,5 @@
 import type { Guest } from '../model/guests.ts';
-import type { ServerFacts, Template } from '../model/serverFacts.ts';
+import { currentReads, type ServerFacts, type Template } from '../model/serverFacts.ts';
 import { templatesOf } from './deviceChoice.ts';
 
 /** What a “Linux VM from a template” is made of. The images are the makers' own cloud images. */
@@ -40,6 +40,33 @@ export const CLOUD_IMAGES: Record<string, CloudImage> = {
 export const DEFAULT_IMAGE = 'debian-13';
 /** Kept free for the templates. */
 export const TEMPLATE_IDS = Object.values(CLOUD_IMAGES).map((i) => i.template);
+
+export interface IsoChoice {
+  /** `local:iso/debian-13.iso`, as Proxmox VE names it. */
+  value: string;
+  /** Servers that reach it. */
+  nodes: string[];
+}
+/** The ISO files on the servers; null = no server was asked for them. */
+export function isoChoices(servers: Record<string, ServerFacts>): IsoChoice[] | null {
+  const reads = Object.values(currentReads(servers)).filter((f) => f.isos);
+  if (reads.length === 0) return null;
+  const found = new Map<string, string[]>();
+  for (const f of reads)
+    for (const iso of f.isos!) found.set(iso, [...(found.get(iso) ?? []), f.host]);
+  return [...found]
+    .map(([value, nodes]) => ({ value, nodes }))
+    .sort((a, b) => a.value.localeCompare(b.value, 'en', { numeric: true }));
+}
+/** The drivers for Windows, by the name their maker gives the file. */
+export const isDrivers = (iso: string): boolean => /:iso\/virtio-win[^/]*$/i.test(iso);
+
+/** The CD with the drivers: the chosen one, else the newest there is. */
+export const driversOf = (
+  guest: Pick<Guest, 'driverIso'>,
+  servers: Record<string, ServerFacts>,
+): string | undefined =>
+  guest.driverIso ?? isoChoices(servers)?.findLast((i) => isDrivers(i.value))?.value;
 
 const OWN = /^template:(\d+)$/;
 

@@ -323,6 +323,8 @@ export const ServerFactsSchema = z.object({
   /** Resource mappings and VM templates of the whole cluster; missing = not read. */
   mappings: z.array(MappingSchema).max(1000).optional(),
   templates: z.array(TemplateSchema).max(1000).optional(),
+  /** ISO files this server reaches, `local:iso/debian-13.iso`; missing = not read. */
+  isos: z.array(text(300)).max(5000).optional(),
   /** What the server knows of its UPS (v1.44); missing = not read. */
   ups: z
     .object({

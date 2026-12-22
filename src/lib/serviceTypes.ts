@@ -301,6 +301,30 @@ export interface InstallState {
   machines: InstallMachine[];
 }
 
+/** Creating one guest of a project on a server (engine/guestCreate.ts), as far as it is. */
+export interface GuestJob {
+  guest: number;
+  name: string;
+  /** Number and name of the server. */
+  server: number;
+  host: string;
+  /** `preview` only checks and shows; `read` follows once the guest is created. */
+  phase: 'preview' | 'create' | 'read';
+  /** null while it runs. `lost`: the connection broke, but the server goes on. */
+  result: 'ok' | 'blocked' | 'failed' | 'lost' | 'password' | 'noAnswer' | null;
+  /** What the script printed, without the read. */
+  output: string;
+  /** The read after it worked, to be fetched. */
+  read: boolean;
+}
+/** `known`: this host key was confirmed before; `changed`: another one was. */
+export interface GuestScan {
+  hostKey: string;
+  fingerprint: string;
+  known: boolean;
+  changed: boolean;
+}
+
 export interface Deployment {
   /** The project's name as it was started. */
   project: string;

@@ -339,6 +339,7 @@ esac`,
     if [ -n "\${STRATAPROX_FAKE_CLUSTER:-}" ]; then
       echo '[{"vmid":100,"type":"qemu","name":"web","node":"pve1","status":"running","maxcpu":2,"maxmem":4294967296,"maxdisk":34359738368}]'
     else echo '[]'; fi ;;
+  /nodes/*/storage/local/content) echo '[{"volid":"local:iso/debian-13.iso","size":1},{"volid":"local:iso/virtio-win-0.1.285.iso","size":1},{"volid":"local:iso/bad name,x.iso","size":1}]' ;;
   /nodes/*/storage) echo '[{"storage":"local","type":"dir","active":1},{"storage":"backup","type":"pbs","active":1}]' ;;
 esac`,
     );

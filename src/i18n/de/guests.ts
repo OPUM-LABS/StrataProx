@@ -388,6 +388,10 @@ export const guests: Translation<typeof en> = {
     setNets: 'Die Adressen der weiteren Netzwerkkarten einstellen, ohne ein zweites Gateway.',
     commands: 'Befehle',
     afterTitle: 'Danach, im Gast',
+    afterKey: [
+      'Das System aktualisieren: apt update && apt full-upgrade.',
+      'Per SSH kannst du dich als root mit deinem Schlüssel anmelden. Lege für den Alltag einen eigenen Benutzer an.',
+    ],
     after: {
       linux: [
         'Das System über die Konsole in der Weboberfläche installieren.',
@@ -443,6 +447,69 @@ export const guests: Translation<typeof en> = {
         'Passthrough ist in diesem Plan nicht eingeschaltet. Schalte es im Schritt Cluster & Compute ein, dann bereitet das Server-Skript die Server vor.',
     },
   },
+  create: {
+    title: 'Den Gast anlegen',
+    intro:
+      'StrataProx prüft den Server, zeigt, was es ausführen würde, und legt den Gast an, sobald du zustimmst. Bestehende Gäste ändert oder entfernt es nie.',
+    byHand: 'Oder von Hand: die Befehle',
+    missing: 'Fehlt noch',
+    server: 'Auf welchem Server',
+    lacks: {
+      template: 'hat die Vorlage nicht',
+      iso: 'hat das ISO nicht',
+      device: 'hat das Gerät nicht',
+    },
+    address: 'Seine Adresse',
+    password: 'Root-Passwort',
+    passwordHint:
+      'Dient jetzt zum Anmelden und wird nirgends gespeichert: weder hier noch auf dem Server.',
+    keysOnly:
+      'Beim letzten Einlesen nahm dieser Server über SSH keine Passwörter an. Führe stattdessen die Befehle weiter unten darauf aus.',
+    check: 'Prüfen und anzeigen',
+    changedKey: 'Der Server zeigt einen anderen Fingerabdruck als bisher',
+    changedText:
+      'Mach nur weiter, wenn er inzwischen neu installiert wurde. Sonst könnte jemand dazwischen sein.',
+    compare: 'Vergleiche ihn mit dem, was die Konsole des Servers selbst zeigt:',
+    trust: 'Er ist gleich: weiter',
+    cancel: 'Abbrechen',
+    other: (name) => `StrataProx arbeitet gerade an ${name}. Es geht nur einer nach dem anderen.`,
+    running: {
+      preview: (host) => `${host} wird geprüft …`,
+      create: (name, host) =>
+        `${name} wird auf ${host} angelegt. Du kannst die Seite verlassen: Es läuft weiter.`,
+      read: 'Angelegt. Jetzt werden die Server eingelesen, damit das Projekt ihn kennt …',
+    },
+    ready: 'Alles ist bereit. Bisher wurde nichts geändert.',
+    now: (host) => `Jetzt auf ${host} anlegen`,
+    again: 'Nochmals prüfen',
+    changed: 'Der Gast oder der Server wurde nach der Vorschau geändert. Prüfe nochmals.',
+    result: {
+      blocked: 'So lässt er sich nicht anlegen. Behebe, was markiert ist, und prüfe dann nochmals.',
+      failed:
+        'Es hat bei einem Fehler angehalten. Hier steht, was erledigt und was noch offen ist.',
+      lost: 'Die Verbindung ist abgebrochen, aber der Server macht selbst weiter. Lies die Server in ein paar Minuten ein, um den Gast zu sehen.',
+      password:
+        'Der Server liess root mit diesem Passwort nicht hinein. Vielleicht ist es falsch, oder er nimmt nur Schlüssel an; dann verwende die Befehle weiter unten.',
+      noAnswer: 'Der Server antwortet nicht, oder er zeigt jetzt einen anderen Host-Schlüssel.',
+    },
+    output: 'Ganze Ausgabe',
+    done: (name, host) => `${name} wurde auf ${host} angelegt`,
+    unread: 'Danach liessen sich die Server nicht einlesen. Hol es unter „Alle Gäste“ nach.',
+    iso: {
+      title: 'Installations-ISO',
+      drivers: 'CD mit den VirtIO-Treibern',
+      none: 'Noch nicht gewählt',
+      on: (nodes) => `auf ${nodes}`,
+      hint: 'Fehlt es? In Proxmox VE: Speicher → ISO-Images → Von URL herunterladen, dann die Server neu einlesen.',
+      driversHint: 'Die Datei virtio-win.iso vom Fedora-Projekt.',
+      unread:
+        'Lies die Server mit dem aktuellen Collector neu ein, dann kannst du das ISO hier wählen.',
+    },
+    key: {
+      title: 'Dein öffentlicher SSH-Schlüssel',
+      hint: 'Damit meldest du dich an neuen VMs aus einer Vorlage und an Containern an. Er gilt für alle Gäste des Projekts. Der Kommentar hinter dem Schlüssel wird nicht gespeichert.',
+    },
+  },
   status: {
     name: {
       gone: 'Dort gelöscht?',
@@ -465,8 +532,7 @@ export const guests: Translation<typeof en> = {
       different: 'Projekt und Server sagen nicht dasselbe. Was stimmt?',
       unread:
         'Er war früher auf den Servern, seither wurden aber noch nicht alle wieder eingelesen.',
-      planned:
-        'Bereit zum Anlegen: Führe die Befehle weiter unten aus und lies danach die Server ein.',
+      planned: 'Bereit zum Anlegen, siehe weiter unten.',
       draft: 'Nur eine Idee: Er zählt erst, wenn du ihn einplanst.',
       matches: 'Beim letzten Einlesen entsprach der Server dem Projekt.',
     },

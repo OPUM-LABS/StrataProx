@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { readApp } from './app.ts';
 import { IsoStore } from './isoStore.ts';
 import { Deployments } from './deployments.ts';
+import { GuestCreator } from './guests.ts';
 import { hasLogin, Login, resetLogin, setupCode } from './login.ts';
 import { createListener } from './server.ts';
 import { Servers } from './servers.ts';
@@ -44,10 +45,11 @@ function serve() {
           isos: new IsoStore(process.env.STRATAPROX_ISOS || join(dataDir, 'isos'), log),
         })
       : null;
+  const guests = mode === 'deploy' ? new GuestCreator(dataDir, log, { servers }) : null;
   const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'), mode);
   const server = createServer(
     { cert: cert.cert, key: cert.key },
-    createListener({ login, app, servers, projects, deployments, log }),
+    createListener({ login, app, servers, projects, deployments, guests, log }),
   );
   server.on('error', (e) => {
     console.error(e.message);
@@ -74,6 +76,7 @@ function serve() {
     process.on(signal, () => {
       servers.stop();
       deployments?.close();
+      guests?.close();
       server.close(() => process.exit(0));
       server.closeAllConnections();
     });

@@ -384,6 +384,10 @@ export const guests = {
     setNets: 'Set the addresses of the further network cards, without a second gateway.',
     commands: 'Commands',
     afterTitle: 'Then, inside the guest',
+    afterKey: [
+      'Update the system: apt update && apt full-upgrade.',
+      'You can log in by SSH as root with your key. Create a user of your own for daily work.',
+    ],
     after: {
       linux: [
         'Install the system from the console in the web interface.',
@@ -439,6 +443,66 @@ export const guests = {
         'Passthrough is not switched on in this plan. Switch it on in the Cluster & Compute step, so the server script prepares the servers.',
     },
   },
+  create: {
+    title: 'Create the guest',
+    intro:
+      'StrataProx checks the server, shows what it would run, and creates the guest once you agree. It never changes or removes a guest that is there.',
+    byHand: 'Or by hand: the commands',
+    missing: 'Still missing',
+    server: 'On which server',
+    lacks: {
+      template: 'does not have the template',
+      iso: 'does not have the ISO',
+      device: 'does not have the device',
+    },
+    address: 'Its address',
+    password: 'Root password',
+    passwordHint: 'Used to sign in now and kept nowhere: neither here nor on the server.',
+    keysOnly:
+      'This server takes no passwords over SSH, as last read. Use the commands below on it instead.',
+    check: 'Check and show',
+    changedKey: 'The server shows another fingerprint than before',
+    changedText:
+      'Go on only if it was installed again in the meantime. Otherwise someone may be in between.',
+    compare: 'Compare it with what the server’s own console shows:',
+    trust: 'It is the same: go on',
+    cancel: 'Cancel',
+    other: (name: string) => `StrataProx is working on ${name} at the moment. One at a time.`,
+    running: {
+      preview: (host: string) => `Checking ${host} …`,
+      create: (name: string, host: string) =>
+        `Creating ${name} on ${host}. You can leave this page: it goes on.`,
+      read: 'Created. Now the servers are read, so the project knows it …',
+    },
+    ready: 'Everything is ready. Nothing has been changed yet.',
+    now: (host: string) => `Create it on ${host} now`,
+    again: 'Check again',
+    changed: 'The guest or the server was changed after the preview. Check again.',
+    result: {
+      blocked: 'It cannot be created like this. Solve what is marked, then check again.',
+      failed: 'It stopped at an error. What was done and what is left is shown here.',
+      lost: 'The connection broke, but the server goes on by itself. Read the servers in a few minutes to see the guest.',
+      password:
+        'The server did not let root in with this password. It may be wrong, or the server takes keys only; then use the commands below.',
+      noAnswer: 'The server does not answer, or it shows another host key now.',
+    },
+    output: 'Full output',
+    done: (name: string, host: string) => `${name} was created on ${host}`,
+    unread: 'The servers could not be read afterwards. Read them under “All guests”.',
+    iso: {
+      title: 'Installation ISO',
+      drivers: 'CD with the VirtIO drivers',
+      none: 'Not chosen yet',
+      on: (nodes: string) => `on ${nodes}`,
+      hint: 'Missing? In Proxmox VE: storage → ISO Images → Download from URL, then read the servers again.',
+      driversHint: 'The file virtio-win.iso from the Fedora project.',
+      unread: 'Read the servers again with the current collector to choose the ISO here.',
+    },
+    key: {
+      title: 'Your public SSH key',
+      hint: 'Lets you log in to new VMs from a template and to containers. It counts for all guests of the project. The comment behind the key is not kept.',
+    },
+  },
   status: {
     name: {
       gone: 'Deleted there?',
@@ -461,7 +525,7 @@ export const guests = {
     text: {
       different: 'The project and the server do not say the same. Which one is right?',
       unread: 'It was on the servers before, but not all of them have been read since.',
-      planned: 'Ready to be created: run the commands below, then read the servers.',
+      planned: 'Ready to be created, see below.',
       draft: 'Only an idea: it does not count until you plan it.',
       matches: 'As last read, the server has what the project says.',
     },

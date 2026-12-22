@@ -135,6 +135,8 @@ export function changeKind(
     device: devicesFor(kind).includes(guest.device) ? guest.device : 'none',
     // A container takes the device itself, a VM its mapping.
     ...((kind === 'container') === (guest.kind === 'container') ? {} : { deviceId: undefined }),
+    // Another system has another ISO.
+    ...(kind === guest.kind ? {} : { iso: undefined }),
   };
 }
 

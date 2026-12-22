@@ -258,8 +258,9 @@ export function runWithPassword(
   password: string,
   script: string,
   signal: AbortSignal,
-  /** Fixed options of the script, never anything a user typed. */
+  /** Options of the script, fixed or checked: never as a user typed them. */
   scriptArgs = '',
+  onOutput: (chunk: Buffer) => void = () => undefined,
 ): Promise<PasswordRun> {
   const known = join(dataDir, `known-${target.id}-${randomBytes(4).toString('hex')}`);
   writeFileSync(known, `${target.id} ${target.hostKey}\n`, { mode: 0o600 });
@@ -278,6 +279,8 @@ export function runWithPassword(
     'GlobalKnownHostsFile=/dev/null',
     'UpdateHostKeys=no',
     'ConnectTimeout=10',
+    'ServerAliveInterval=15',
+    'ServerAliveCountMax=4',
     'LogLevel=ERROR',
   ].flatMap((o) => ['-o', o]);
   const args = [
@@ -305,7 +308,10 @@ export function runWithPassword(
     let err = '';
     const out: Buffer[] = [];
     let size = 0;
-    const add = (c: Buffer) => (output = (output + c.toString('utf8')).slice(-20_000));
+    const add = (c: Buffer) => {
+      output = (output + c.toString('utf8')).slice(-20_000);
+      onOutput(c);
+    };
     ssh.stdin.on('error', () => undefined);
     ssh.stdin.end(script);
     ssh.stdout.on('data', (c: Buffer) => {

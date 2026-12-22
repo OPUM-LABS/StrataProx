@@ -171,6 +171,22 @@ mappings() {
   if [ -n "$out" ]; then s "$out"; else echo null; fi
 }
 
+# The names of the ISO files, one list for each storage of this server that has any.
+isos() {
+  local ids id first=1
+  have pvesh || { echo null; return; }
+  ids=$(run pvesh get "/nodes/$HOST/storage" --content iso --output-format json | perl -MJSON::PP -0777 -e '
+    my $d = eval { JSON::PP->new->utf8->decode(<STDIN> // "") }; exit 1 unless ref $d eq "ARRAY";
+    print map { "$_->{storage}\\n" } grep { $_->{active} && $_->{storage} =~ /^[\\w.-]+$/ } @$d') || { echo null; return; }
+  printf '['
+  while read -r id; do
+    [ -n "$id" ] || continue
+    [ $first = 1 ] || printf ','; first=0
+    json pvesh get "/nodes/$HOST/storage/$id/content" --content iso --output-format json
+  done <<< "$ids"
+  printf ']'
+}
+
 # What each SSD reports about its wear and health. Hard disks are left out, so none wakes up.
 smart() {
   have smartctl || { echo null; return; }
@@ -395,7 +411,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '},'
   printf '"storage":{'
   printf '"disks":%s,' "$(json lsblk -J -b -o NAME,PATH,SIZE,ROTA,TRAN,TYPE,MODEL,SERIAL,VENDOR,WWN,FSTYPE,MOUNTPOINT,RM,HCTL)"
-  printf '"smart":%s,"writers":%s,' "$(smart)" "$(writers)"
+  printf '"smart":%s,"writers":%s,"isos":%s,' "$(smart)" "$(writers)" "$(isos)"
   printf '"zpoolList":%s,"zpoolStatus":%s,' "$(text zpool list -H -p -o name,size,alloc,health)" "$(text zpool status)"
   printf '"vgs":%s,"pvs":%s,' "$(json vgs --reportformat json --units b)" "$(json pvs --reportformat json --units b)"
   printf '"storageCfg":%s,"pveStorage":%s,' "$(file /etc/pve/storage.cfg)" "$(json pvesh get /storage --output-format json)"

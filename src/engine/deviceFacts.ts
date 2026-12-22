@@ -1,4 +1,5 @@
 import type { Mapping, PciDevice, ServerFacts, Template, UsbDevice } from '../model/serverFacts.ts';
+import { ISO_VOLUME } from '../model/guests.ts';
 import { flag, natural, num, obj, arr, str, type Json } from './collector.ts';
 import { options, splitFiles } from './pveConfig.ts';
 
@@ -142,6 +143,21 @@ export function readTemplates(root: Record<string, Json>): Template[] | undefine
       };
     })
     .sort((a, b) => a.id - b.id);
+}
+
+/** The ISO files, by storage; names that would not fit into a command are left out. */
+export function readIsos(storage: Record<string, Json>): string[] | undefined {
+  if (!Array.isArray(storage.isos)) return undefined;
+  return [
+    ...new Set(
+      storage.isos
+        .flatMap(arr)
+        .map((x) => str(obj(x).volid))
+        .filter((v) => ISO_VOLUME.test(v)),
+    ),
+  ]
+    .sort(natural)
+    .slice(0, 5000);
 }
 
 /** The devices and folders of the server in a guest's configuration. */

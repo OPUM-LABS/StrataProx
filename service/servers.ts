@@ -240,6 +240,13 @@ export class Servers {
     };
   }
 
+  /** The confirmed host key of a server that is read here, if it is one. */
+  hostKeyOf(address: string): string | undefined {
+    const at = splitAddress(address);
+    const name = at && (at.port === 22 ? at.host : `${at.host}:${at.port}`);
+    return this.list.find((s) => s.address === name)?.hostKey;
+  }
+
   async scan(address: string): Promise<{ hostKey: string; fingerprint: string }> {
     const at = splitAddress(address);
     if (!at) throw new ServiceError('address');

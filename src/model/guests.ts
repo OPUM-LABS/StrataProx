@@ -69,6 +69,18 @@ export const SharedFolderSchema = z.object({
 export type SharedFolder = z.infer<typeof SharedFolderSchema>;
 
 const PlanId = z.string().max(64);
+/** `local:iso/debian-13.iso`; it goes into commands, and a comma would end the name there. */
+export const ISO_VOLUME = /^[A-Za-z][A-Za-z0-9._-]{0,63}:iso\/[A-Za-z0-9_.+-]{1,200}\.iso$/i;
+/** Of an SSH key only what is needed: the comment behind it often is a name or address. */
+export const GuestKeySchema = z.union([
+  z
+    .string()
+    .regex(
+      /^(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) AAAA[A-Za-z0-9+/]{40,2000}={0,3}$/,
+      { error: 'Enter a public SSH key, e.g. ssh-ed25519 AAAA…' },
+    ),
+  z.literal(''),
+]);
 
 /** A disk next to the first one (v1.33). */
 export const GuestDiskSchema = z.object({
@@ -122,6 +134,9 @@ export const GuestSchema = z.object({
     .string()
     .regex(/^(?:debian-13|ubuntu-26\.04|ubuntu-24\.04|template:[1-9]\d{2,8})$/)
     .optional(),
+  /** The installation ISO, and the CD with the drivers for Windows, as the servers name them. */
+  iso: z.string().regex(ISO_VOLUME).optional(),
+  driverIso: z.string().regex(ISO_VOLUME).optional(),
   folders: z.array(SharedFolderSchema).max(MAX_FOLDERS),
   disks: z.array(GuestDiskSchema).max(MAX_MORE_DISKS).default([]),
   nets: z.array(GuestNetSchema).max(MAX_MORE_NETS).default([]),

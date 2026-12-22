@@ -3,6 +3,7 @@ import type { Locale } from '../src/i18n/types.ts';
 import { api } from './api.ts';
 import type { BuiltApp } from './app.ts';
 import type { Deployments } from './deployments.ts';
+import type { GuestCreator } from './guests.ts';
 import type { Login, LoginError } from './login.ts';
 import { loginPage, PAGE_CSP, secondFactorPage, setupPage } from './pages.ts';
 import { ServiceError, type Servers } from './servers.ts';
@@ -28,6 +29,8 @@ export interface ServiceOptions {
   projects: Projects;
   /** null when the container may only read. */
   deployments: Deployments | null;
+  /** Creates VMs and containers; missing when the container may only read. */
+  guests?: GuestCreator | null;
   log: (line: string) => void;
 }
 
@@ -71,6 +74,7 @@ export function createListener({
   servers,
   projects,
   deployments,
+  guests = null,
   log,
 }: ServiceOptions): RequestListener {
   const send = (
@@ -192,7 +196,12 @@ export function createListener({
       if (path.startsWith('/api/')) {
         const body = read ? null : await bodyOf(req, MAX_PROJECT);
         if (!read && body === null) return send(res, 413, '', { Connection: 'close' });
-        const r = await api({ servers, deployments, projects }, path, url.searchParams, body);
+        const r = await api(
+          { servers, deployments, projects, guests },
+          path,
+          url.searchParams,
+          body,
+        );
         return r
           ? send(res, r.status, r.body, { 'Content-Type': 'application/json' })
           : send(res, 404);

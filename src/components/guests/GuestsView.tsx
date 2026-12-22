@@ -9,6 +9,7 @@ import { GuestList } from './GuestList.tsx';
 import { GuestServerCheck } from './GuestServerCheck.tsx';
 import { ServerDevices } from './ServerDevices.tsx';
 import { GuestUsage } from './GuestUsage.tsx';
+import { useGuestJob } from './useGuestJob.ts';
 
 /**
  * “VMs & containers” (PLAN.md v1.28): the guest chosen in the list on the left, all of them,
@@ -21,6 +22,7 @@ export function GuestsView() {
   const t = useT().guests;
   const openId = route.view === 'guests' ? route.guest : undefined;
   const guest = guests.find((g) => g.id === openId);
+  const creating = useGuestJob();
   useEffect(() => keepEditsOf(openId), [openId]);
   useEffect(() => () => keepEditsOf(undefined), []);
   return (
@@ -28,7 +30,7 @@ export function GuestsView() {
       {route.view === 'guests' && route.guide ? (
         <GuestGuide />
       ) : guest ? (
-        <GuestEditor key={guest.id} guest={guest} />
+        <GuestEditor key={guest.id} guest={guest} creating={creating} />
       ) : (
         <>
           <header>

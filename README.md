@@ -55,7 +55,8 @@ the server room) and can be installed as an app. An optional
   sharing a GPU, USB stick or folder, and commands that create the guest on the plan's storage and networks.
   All guests are in a list as in Proxmox VE and saved in the project, tagged on the servers, listed in
   the documentation and compared with the real servers; for an existing guest, the page gives the
-  commands for a change.
+  commands for a change. The self-hosted edition can also create a planned guest on a server: it
+  checks, shows what it would run, and never touches a guest that is there.
 - **Export:** all files as a ZIP, JSON project files and links.
 - **English and German:** follows the browser language, switchable in the top bar. Everything is
   translated, including health checks, the checklist, the QDevice guide and the comments in

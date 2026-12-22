@@ -1,4 +1,4 @@
-import { GuestsSchema } from './guests.ts';
+import { GuestKeySchema, GuestsSchema } from './guests.ts';
 import { ServerFactsSchema } from './serverFacts.ts';
 import { z } from 'zod';
 
@@ -194,6 +194,8 @@ export const MetaSchema = z.object({
   mode: z.enum(['new', 'existing']).default('new'),
   /** Homelab or test setup: missing redundancy is a note there. Not set = production. */
   purpose: z.enum(['production', 'homelab']).optional(),
+  /** The public SSH key that new VMs from a template and containers let in. */
+  guestKey: GuestKeySchema.optional(),
   /** Read from a running cluster (v1.29): the steps for new servers are not for it. */
   running: z.boolean().optional(),
   /** Health checks on things no server told, until the user answers them (v1.30). */

@@ -11,6 +11,7 @@ import { changeKind, guestSystem, savedNotices } from '../../engine/guestList.ts
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { useRoute } from '../../lib/hashNav.ts';
+import { canDeploy } from '../../lib/service.ts';
 import { zodParser } from '../../lib/parsers.ts';
 import {
   GUEST_KINDS,
@@ -37,7 +38,10 @@ import { ValidatedInput } from '../ui/ValidatedInput.tsx';
 import { guestStatus } from '../../engine/guestStatus.ts';
 import { DevicePicker } from './DevicePicker.tsx';
 import { ImagePicker } from './ImagePicker.tsx';
+import { GuestCreate, GuestCreated } from './GuestCreate.tsx';
+import { GuestKeyField } from './GuestKeyField.tsx';
 import { GuestNext } from './GuestNext.tsx';
+import { IsoPicker } from './IsoPicker.tsx';
 import { GuestTips } from './GuestTips.tsx';
 import { MoreDisks } from './MoreDisks.tsx';
 import { MoreNets } from './MoreNets.tsx';
@@ -45,6 +49,7 @@ import { PlanSelect } from './PlanSelect.tsx';
 import { SharedFolders } from './SharedFolders.tsx';
 import { useGuestLoad } from './useGuestLoad.ts';
 import { useGuestActions } from './useGuestActions.ts';
+import type { GuestCreating } from './useGuestJob.ts';
 
 const parseName = zodParser(GuestNameSchema);
 const parsePurpose = zodParser(GuestPurposeSchema);
@@ -56,7 +61,7 @@ const parseGateway = zodParser(GuestGatewaySchema);
  * One saved guest: every valid change goes straight into the project, and all of them can be
  * taken back until another guest is open (PLAN.md v1.28).
  */
-export function GuestEditor({ guest }: { guest: Guest }) {
+export function GuestEditor({ guest, creating }: { guest: Guest; creating: GuestCreating }) {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const guests = useProject((s) => s.guests);
@@ -149,6 +154,7 @@ export function GuestEditor({ guest }: { guest: Guest }) {
         run={run}
         onSave={(next) => editGuest(guest, next)}
       />
+      <GuestCreated guest={guest} creating={creating} />
       {guest.draft && check?.live && (
         <Banner tone="info" title={b.draftLive}>
           <span className="mt-2 block">
@@ -177,6 +183,10 @@ export function GuestEditor({ guest }: { guest: Guest }) {
           {guest.kind === 'cloud' && (
             <ImagePicker key={guest.image} guest={guest} others={others} onChange={set} />
           )}
+          {(guest.kind === 'linux' || guest.kind === 'windows') && (
+            <IsoPicker guest={guest} onChange={set} />
+          )}
+          {addressed && !guest.adopted && <GuestKeyField />}
           <PanelRow bare cols={2}>
             <Field label={f.name}>
               {(id) => (
@@ -303,6 +313,7 @@ export function GuestEditor({ guest }: { guest: Guest }) {
       </Fragment>
       <GuestCommandsSection
         guest={guest}
+        creating={creating}
         change={check && changeCommands(guest, check, locale)}
         exists={check?.live?.type === (guest.kind === 'container' ? 'container' : 'vm')}
         result={guestCommands(guest, config, plan, servers, locale)}
@@ -315,11 +326,13 @@ export function GuestEditor({ guest }: { guest: Guest }) {
 /** What to run: to create the guest, or to change the one that exists. */
 function GuestCommandsSection({
   guest,
+  creating,
   change,
   exists,
   result,
 }: {
   guest: Guest;
+  creating: GuestCreating;
   change: ReturnType<typeof changeCommands> | null;
   exists: boolean;
   result: ReturnType<typeof guestCommands>;
@@ -330,6 +343,7 @@ function GuestCommandsSection({
   const [, navigate] = useRoute();
   // Someone can have set the servers up without reading them here.
   const [anyway, setAnyway] = useState(false);
+  const fromApp = canDeploy && !guest.draft && !guest.adopted;
   const create = (foldable: boolean) => (
     <>
       {result.warnings.map((w) => (
@@ -337,7 +351,7 @@ function GuestCommandsSection({
       ))}
       <CodeBlock
         key={String(foldable)}
-        title={foldable ? t.change.all : b.commands}
+        title={!foldable ? b.commands : exists ? t.change.all : t.create.byHand}
         code={result.code}
         foldable={foldable}
       />
@@ -347,8 +361,8 @@ function GuestCommandsSection({
     return (
       <FormSection
         id="guest-commands"
-        title={b.commands}
-        description={b.intro}
+        title={fromApp ? t.create.title : b.commands}
+        description={fromApp ? t.create.intro : b.intro}
         locked={run || anyway ? undefined : b.notYet}
         aside={
           !run &&
@@ -364,7 +378,8 @@ function GuestCommandsSection({
           )
         }
       >
-        {create(false)}
+        {fromApp && <GuestCreate guest={guest} creating={creating} />}
+        {create(fromApp)}
         <div>
           <h3 className="text-sm font-semibold">{b.afterTitle}</h3>
           <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-400">
