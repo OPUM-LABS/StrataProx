@@ -1,3 +1,4 @@
+import { currentZone } from './settings.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,7 +14,7 @@ import {
   type ServiceServer,
   type ServiceState,
 } from '../src/lib/serviceTypes.ts';
-import { writeBinaryPrivate, writePrivate } from './login.ts';
+import { writeBinaryPrivate, writePrivate } from './privateFile.ts';
 import {
   fingerprintOf,
   isHostKey,
@@ -243,6 +244,7 @@ export class Servers {
     return {
       key: readKey(this.dataDir),
       schedule: { at: this.settings.at, keepDays: this.settings.keepDays },
+      zone: currentZone(),
       servers: this.list.map(({ id, address, last, error, hostKey, collector }) => ({
         ...{ id, address, last, error },
         fingerprint: fingerprintOf(hostKey),

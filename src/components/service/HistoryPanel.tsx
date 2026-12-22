@@ -19,6 +19,8 @@ import {
 } from '../../lib/serviceApi.ts';
 import type { ServiceState } from '../../lib/serviceTypes.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
+import { setZone } from '../../lib/accessApi.ts';
+import { browserZone, sameClock } from '../../lib/firstSteps.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
@@ -105,6 +107,7 @@ function Schedule({ state, onSaved }: { state: ServiceState; onSaved: (s: Servic
   const [at, setAt] = useState(state.schedule.at);
   const [keep, setKeep] = useState(String(state.schedule.keepDays));
   const [note, setNote] = useState<string | null>(null);
+  const here = browserZone();
   const changed = at !== state.schedule.at || keep !== String(state.schedule.keepDays);
   return (
     <form
@@ -122,7 +125,7 @@ function Schedule({ state, onSaved }: { state: ServiceState; onSaved: (s: Servic
         );
       }}
     >
-      <Field label={`${t.schedule}: ${t.at}`} hint={t.atHint}>
+      <Field label={`${t.schedule}: ${t.at}`} hint={t.atHint(state.zone)}>
         {(id, hint) => (
           <input
             id={id}
@@ -160,6 +163,20 @@ function Schedule({ state, onSaved }: { state: ServiceState; onSaved: (s: Servic
         <Button type="submit" disabled={!changed}>
           {t.save}
         </Button>
+        {!sameClock(state.zone, here) && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() =>
+              void setZone(here).then(
+                () => onSaved({ ...state, zone: here }),
+                () => setNote(errors.offline),
+              )
+            }
+          >
+            {t.useZone(here)}
+          </Button>
+        )}
         <span role="status" className={muted}>
           {note}
         </span>

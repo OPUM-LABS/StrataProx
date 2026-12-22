@@ -55,7 +55,7 @@ import type { InstallDhcp } from './dhcp.ts';
 import type { DhcpSettings, DhcpState } from '../src/lib/serviceTypes.ts';
 import type { Projects } from './projects.ts';
 import type { ProjectData } from '../src/model/schema.ts';
-import { writePrivate } from './login.ts';
+import { writePrivate } from './privateFile.ts';
 import { newSshKey, seal, unseal, type Sealed } from './seal.ts';
 import { ServiceError } from './servers.ts';
 import { canClearDisks, renderDiskScript, usedDisksIn } from '../src/engine/diskScript.ts';

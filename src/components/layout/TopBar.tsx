@@ -6,6 +6,7 @@ import {
   FileText,
   GitCompareArrows,
   ListChecks,
+  KeyRound,
   LogOut,
   Moon,
   Sun,
@@ -54,6 +55,7 @@ export type View =
   | 'open'
   | 'change'
   | 'ups'
+  | 'access'
   | 'deploy';
 
 interface TopBarProps {
@@ -69,6 +71,8 @@ interface TopBarProps {
   onImport: () => void;
   onPlanChange: () => void;
   onDeploy: () => void;
+  /** Password, authenticator and sign-ins. */
+  onAccess: () => void;
 }
 
 const parseName = zodParser(MetaSchema.shape.name);
@@ -85,6 +89,7 @@ export function TopBar({
   onImport,
   onPlanChange,
   onDeploy,
+  onAccess,
 }: TopBarProps) {
   const name = useProject((s) => s.config.meta.name);
   const pveVersion = useProject((s) => s.config.meta.pveVersion);
@@ -220,6 +225,14 @@ export function TopBar({
     ...(hasService
       ? [
           {
+            ...text(
+              'access',
+              (m) => m.service.access.title,
+              'password passwort authenticator phone telefon 2fa totp recovery codes wiederherstellungscodes sessions sitzungen sign-ins anmeldungen login',
+            ),
+            run: onAccess,
+          },
+          {
             ...text('sign-out', (m) => m.service.signOut, 'logout leave login'),
             run: () => void signOut(),
           },
@@ -330,13 +343,23 @@ export function TopBar({
             aria-label={t.app.topBar.toggleTheme}
           />
           {hasService && (
-            <Button
-              variant="ghost"
-              icon={<LogOut className="h-4 w-4" />}
-              onClick={() => void signOut()}
-              title={t.service.signOut}
-              aria-label={t.service.signOut}
-            />
+            <>
+              <Button
+                variant="ghost"
+                icon={<KeyRound className="h-4 w-4" />}
+                onClick={onAccess}
+                aria-current={view === 'access' ? 'page' : undefined}
+                title={t.service.access.title}
+                aria-label={t.service.access.title}
+              />
+              <Button
+                variant="ghost"
+                icon={<LogOut className="h-4 w-4" />}
+                onClick={() => void signOut()}
+                title={t.service.signOut}
+                aria-label={t.service.signOut}
+              />
+            </>
           )}
         </div>
       </div>

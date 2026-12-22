@@ -30,7 +30,7 @@ Do not make it reachable from the internet.
    bash strataprox-service/install.sh
    ```
 
-The last lines show the address, the fingerprint of the certificate and the setup code. The same
+The last lines say what to do now: open the address, compare the fingerprint, enter the setup code. The same
 steps update it; the login stays.
 
 ## With Docker
@@ -46,12 +46,24 @@ into `STRATAPROX_NAMES` in `compose.yaml` before the first start.
 ## First login
 
 Open `https://<address>:8443`. The browser warns, because the service made its certificate
-itself: compare the fingerprint with the one shown at the start. Then enter the setup code,
-choose a password and scan the QR code with an authenticator app. The clock of the container has to be right.
+itself: compare the fingerprint with the one shown at the start. Then the page asks for the setup
+code, a password and a code from an authenticator app, one after the other. The clock of the
+container has to be right. `strataprox setup-code` in the container shows the setup code again, with
+Docker `docker compose exec strataprox node strataprox.mjs setup-code`.
 
-- **Own certificate:** put `tls.crt` and `tls.key` into the data folder (`/var/lib/strataprox` or
-  the volume `data`), readable by the service, and restart it.
-- **Password or phone lost:** run `strataprox reset-login` in the container, with Docker
+- **Page “Access” (the key in the top bar):** another password, another authenticator, eight
+  recovery codes for a lost phone, who is signed in and who tried. Every change asks for the password
+  and a code once more. The list is in `sign-ins.json` in the data folder: time, address and browser,
+  never what was typed.
+- **Own certificate:** on the page “Access”, as PEM files; it counts at once. Or put `tls.crt` and
+  `tls.key` into the data folder (`/var/lib/strataprox` or the volume `data`), readable by the
+  service: they are taken at the next start, and a renewed one within a day.
+- **First steps:** “Access” lists what a new StrataProx needs once: recovery codes, its time zone
+  (in a container often UTC; one click takes that of the browser), a backup of its data folder.
+- **With Docker, addresses can be hidden:** with Docker Desktop every browser shows up with the
+  address of Docker's own network. Then five wrong tries make everyone wait, and the list of sign-ins
+  cannot tell computers apart. The page says so when it sees it.
+- **Password lost, or the phone without a recovery code:** run `strataprox reset-login` in the container, with Docker
   `docker compose exec strataprox node strataprox.mjs reset-login`. It ends all sessions and shows
   a new setup code.
 
@@ -68,7 +80,7 @@ service cannot be reached wait there and are sent later.
 - The data folder holds each project in `projects/`, its last 20 versions in `projects/history/`
   and deleted projects in `projects/deleted/` (the last 50). Back up the data folder to back up the
   projects. A deployment makes its scripts from the project kept here.
-- Every connected server is read once a night (02:30 in the time of the container; set the time and
+- Every connected server is read once a night (02:30 in StrataProx's time zone; set the time and
   how many days are kept on the History panel in the Operate stage). One read a day is kept in
   `reads/<server>/`. A project that follows a server takes the facts of its servers from each
   night's read, as a new version that can be undone; the plan itself stays as it is.

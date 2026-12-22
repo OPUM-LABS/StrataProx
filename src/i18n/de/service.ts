@@ -117,7 +117,8 @@ export const service: Translation<typeof en> = {
       'Mit StrataProx ist noch kein Server verbunden. Verbinde einen unter „Gesundheit des Clusters“.',
     schedule: 'Nächtliches Auslesen',
     at: 'Uhrzeit',
-    atHint: 'In der Zeit des Containers.',
+    atHint: (zone) => `In der Zeitzone von StrataProx, ${zone}.`,
+    useZone: (zone) => `${zone} verwenden`,
     keep: 'Behaltene Tage',
     keepHint: 'Von 7 bis 730.',
     save: 'Speichern',
@@ -763,35 +764,215 @@ export const service: Translation<typeof en> = {
       forget: 'Beenden, ohne den Schlüssel zu entfernen',
     },
   },
+  access: {
+    title: 'Zugang',
+    intro:
+      'Wer sich bei diesem StrataProx anmelden kann, wer angemeldet ist und wer es versucht hat.',
+    onlyService:
+      'Nur für StrataProx im eigenen Netzwerk. Hier auf der öffentlichen Website gibt es keine Anmeldung.',
+    unknownBrowser: 'Unbekannter Browser',
+    first: {
+      title: 'Erste Schritte',
+      text: 'Was ein neues StrataProx einmal braucht, unabhängig von deinen Projekten.',
+      hide: 'Liste ausblenden',
+      go: 'Dorthin',
+      optional: 'freiwillig',
+      done: 'erledigt',
+      hint: (n) =>
+        n === 1
+          ? '1 erster Schritt für StrataProx selbst ist noch offen'
+          : `${n} erste Schritte für StrataProx selbst sind noch offen`,
+      hintGo: 'Ansehen',
+      recovery: {
+        title: 'Wiederherstellungscodes erstellen',
+        text: 'Ohne sie hilft bei verlorenem Telefon nur ein Zurücksetzen im Container.',
+      },
+      zone: {
+        title: 'Die Uhr stellen',
+        text: (zone) =>
+          `StrataProx geht nach ${zone}, dein Browser nach einer anderen Zeit. Das nächtliche Lesen und fällige Aufgaben folgen seiner Uhr.`,
+        use: (zone) => `${zone} verwenden`,
+      },
+      backup: {
+        title: 'StrataProx sichern',
+        container:
+          'Nimm diesen Container auf deinem Proxmox-VE-Server unter Datacenter → Backup in einen Job auf. Projekte, Anmeldung und Zertifikat sind darin.',
+        docker:
+          'Alles liegt im Volume `data`. Im Ordner von compose.yaml kopiert es `docker compose cp strataprox:/data ./strataprox-data`. Die Kopie enthält die Anmeldung, bewahre sie also geschützt auf.',
+        tick: 'Es ist gesichert',
+      },
+      certificate: {
+        title: 'Eigenes Zertifikat verwenden',
+        text: 'Dann warnen die Browser nicht mehr.',
+      },
+    },
+    certificate: {
+      title: 'Zertifikat',
+      selfMade:
+        'StrataProx hat es selbst erstellt, deshalb warnt jeder Browser einmal. Vergleiche den Fingerabdruck dort mit diesem. Mit einem eigenen Zertifikat warnt kein Browser.',
+      own: 'Dein eigenes. Wird es erneuert, setze hier das neue ein.',
+      madeBy: 'Erstellt von',
+      itself: 'StrataProx',
+      until: 'Gültig bis',
+      names: 'Für',
+      fingerprint: 'Fingerabdruck (SHA-256)',
+      ends: (days) =>
+        days === 0
+          ? 'Es läuft heute ab. Setze ein neues ein.'
+          : `Es läuft in ${days === 1 ? '1 Tag' : `${days} Tagen`} ab. Setze ein neues ein.`,
+      notCovered: (host) =>
+        `Es enthält „${host}“ nicht, womit du diese Seite geöffnet hast, deshalb warnt der Browser hier.`,
+      use: 'Eigenes Zertifikat verwenden',
+      replace: 'Ein neues einsetzen',
+      useNow: 'Dieses Zertifikat verwenden',
+      how: 'Von der Zertifizierungsstelle deiner Firma, oder von Let’s Encrypt für einen eigenen Namen. Es muss den Namen oder die Adresse enthalten, womit du StrataProx öffnest.',
+      iso: 'Ein bereits gebautes Installer-ISO kennt das heutige Zertifikat. Baue es danach neu.',
+      cert: 'Zertifikat',
+      certHint: 'Als PEM-Text. Die Zertifikate seiner Stelle dürfen in derselben Datei folgen.',
+      key: 'Privater Schlüssel',
+      keyHint: 'Als PEM-Text, ohne Passphrase. Er geht nur an StrataProx.',
+      file: 'Datei wählen',
+      used: 'Das neue Zertifikat ist in Gebrauch. Der Browser übernimmt es, wenn du die Seite das nächste Mal öffnest.',
+      forget: 'Zurück zu dem von StrataProx',
+      forgetText:
+        'Dein Zertifikat und sein Schlüssel werden hier gelöscht. Die Browser warnen dann wieder.',
+      forgotten: 'StrataProx verwendet wieder sein eigenes Zertifikat.',
+      problems: {
+        certificate: 'Das ist kein Zertifikat als PEM-Text, oder es ist zu schwach.',
+        key: 'Das ist kein privater Schlüssel als PEM-Text.',
+        encrypted: 'Der Schlüssel hat eine Passphrase. Setze ihn ohne ein.',
+        mismatch: 'Der Schlüssel gehört nicht zu diesem Zertifikat.',
+        ended: 'Dieses Zertifikat ist heute nicht gültig.',
+      },
+    },
+    proof: {
+      password: 'Aktuelles Passwort',
+      code: 'Code',
+      codeHint:
+        'Aus der Authenticator-App, oder ein Wiederherstellungscode. Jeder Code gilt einmal: Warte direkt nach dem Anmelden auf den nächsten.',
+      cancel: 'Abbrechen',
+    },
+    password: {
+      title: 'Passwort',
+      text: 'Wenn du es änderst, werden alle anderen Browser abgemeldet.',
+      change: 'Passwort ändern',
+      done: 'Das Passwort ist geändert. Alle anderen Browser sind abgemeldet.',
+    },
+    authenticator: {
+      title: 'Authenticator',
+      text: 'Für ein anderes Telefon oder eine andere App. Der alte gilt, bis der neue einen richtigen Code zeigt; dann werden alle anderen Browser abgemeldet.',
+      change: 'Anderen Authenticator einrichten',
+      next: 'Weiter',
+      scan: 'Scanne das mit der neuen App und gib dann die 6 Ziffern ein, die sie zeigt.',
+      newCode: 'Code aus der neuen App',
+      finish: 'Neuen Authenticator verwenden',
+      keep: 'Den alten behalten',
+      expired: 'Das hat länger als 15 Minuten gedauert. Bitte beginne nochmals.',
+      done: 'Ab jetzt gilt der neue Authenticator. Den Eintrag im alten kannst du löschen.',
+    },
+    recovery: {
+      title: 'Wiederherstellungscodes',
+      text: 'Für den Fall, dass das Telefon verloren geht: Jeder meldet einmal an, mit dem Passwort, statt eines Codes aus der App.',
+      never: 'Noch keine Wiederherstellungscodes',
+      none: 'Keine Wiederherstellungscodes mehr',
+      noneText:
+        'Geht das Telefon verloren, hilft dann nur ein Zurücksetzen im Container. Erstelle welche und bewahre sie getrennt vom Telefon auf.',
+      go: 'Wiederherstellungscodes erstellen',
+      make: 'Wiederherstellungscodes erstellen',
+      makeNew: 'Neue erstellen',
+      left: (n, day) => `Noch ${n === 1 ? '1 Code' : `${n} Codes`}, erstellt am ${day}.`,
+      newVoid: 'Neue ersetzen die alten.',
+      shownOnce:
+        'Sie werden nur jetzt gezeigt. Bewahre sie im Passwortmanager oder auf Papier auf, nicht nur auf dem Telefon.',
+      download: 'Als Datei herunterladen',
+      copy: 'Kopieren',
+      copied: 'Kopiert',
+      stored: 'Ich habe sie aufbewahrt',
+      fileName: 'strataprox-wiederherstellungscodes.txt',
+      file: (host) => `Wiederherstellungscodes für StrataProx (${host}). Jeder gilt einmal.`,
+    },
+    lost: {
+      title: 'Du hast dich mit einem Wiederherstellungscode angemeldet',
+      text: (left) =>
+        `Noch ${left === 1 ? '1 Code' : `${left} Codes`}. Ist das Telefon verloren, richte jetzt einen anderen Authenticator ein; das braucht einen weiteren Code.`,
+      go: 'Anderen Authenticator einrichten',
+    },
+    failed: {
+      title: (n) => `${n} Fehlversuche seit der vorletzten Anmeldung`,
+      text: 'Warst du das nicht, sieh unten nach, woher sie kamen. Nach fünf hintereinander muss eine Adresse warten.',
+    },
+    sessions: {
+      title: 'Jetzt angemeldet',
+      text: 'Eine Anmeldung gilt 12 Stunden, oder bis StrataProx neu startet.',
+      docker:
+        'Docker zeigt seine eigene Adresse statt deiner. Erscheinen andere Computer mit derselben, kann StrataProx sie nicht unterscheiden, und fünf Fehlversuche lassen alle warten.',
+      current: 'dieser Browser',
+      since: (at) => `seit ${at}`,
+      end: 'Abmelden',
+      endAll: 'Alle anderen Browser abmelden',
+      ended: 'Dieser Browser ist abgemeldet.',
+      endedAll: 'Alle anderen Browser sind abgemeldet.',
+    },
+    records: {
+      title: 'Anmeldungen und Änderungen',
+      text: 'Die letzten 100, und die letzten 50 Fehlversuche. Was eingegeben wurde, wird nie aufbewahrt.',
+      none: 'Noch nichts.',
+      head: ['Wann', 'Was', 'Von', 'Browser'],
+      failed: (n) => (n === 1 ? 'Fehlversuch' : `${n} Fehlversuche`),
+      events: {
+        in: 'Angemeldet',
+        recovery: 'Mit einem Wiederherstellungscode angemeldet',
+        setup: 'Anmeldung eingerichtet',
+        password: 'Passwort geändert',
+        authenticator: 'Anderer Authenticator eingerichtet',
+        codes: 'Neue Wiederherstellungscodes erstellt',
+        ended: 'Andere Browser abgemeldet',
+      },
+      all: (n) => `Alle ${n} anzeigen`,
+    },
+  },
   page: {
     login: 'Anmelden',
     password: 'Passwort',
     code: 'Code aus der Authenticator-App',
     setup: 'Anmeldung einrichten',
+    steps: ['Einrichtungscode', 'Passwort', 'Authenticator'],
+    done: 'erledigt',
     setupIntro:
-      'StrataProx hat noch keine Anmeldung. Der Einrichtungscode steht in seinem Protokoll, damit nur jemand mit Zugriff auf den Container sie einrichten kann.',
+      'StrataProx hat noch keine Anmeldung. Mit dem Einrichtungscode zeigst du, dass du Zugriff darauf hast, wo es läuft. Er steht am Ende der Installation; so siehst du ihn wieder:',
+    inContainer: 'Im Container',
+    withDocker: 'Mit Docker, im Ordner von compose.yaml',
     setupCode: 'Einrichtungscode',
+    passwordIntro:
+      'Der Einrichtungscode stimmt. Wähle jetzt das Passwort, mit dem du dich anmelden wirst.',
     newPassword: (min) => `Neues Passwort (mindestens ${min} Zeichen)`,
     repeat: 'Passwort wiederholen',
     next: 'Weiter',
-    second: 'Zweiter Faktor',
     secondIntro:
-      'Den Code mit einer Authenticator-App scannen oder den Schlüssel eintippen. Danach den Code eingeben, den die App anzeigt.',
-    key: 'Schlüssel',
+      'Zum Anmelden brauchst du auch einen Code aus einer Authenticator-App, auf dem Telefon oder im Passwortmanager. Scanne das hier damit und gib dann die 6 Ziffern ein, die sie zeigt.',
+    openApp: 'Authenticator-App auf diesem Gerät öffnen',
+    key: 'Oder diesen Schlüssel eintippen',
+    noCode: 'Kein Telefon zur Hand?',
+    recovery: 'Wiederherstellungscode, statt des Codes',
     qr: 'QR-Code für die Authenticator-App',
     finish: 'Fertigstellen',
-    lost: 'Passwort oder Authenticator verloren? Im Container „strataprox reset-login“ ausführen und die Anmeldung neu einrichten.',
+    lost: 'Passwort oder Authenticator verloren?',
+    lostText:
+      'Führe das dort aus, wo StrataProx läuft. Es meldet alle ab und zeigt einen neuen Einrichtungscode, mit dem du die Anmeldung neu einrichtest. Deine Projekte bleiben.',
   },
   errors: {
-    login: 'Passwort oder Code ist falsch, oder der Code wurde schon verwendet.',
+    login:
+      'Passwort oder Code ist falsch, oder der Code wurde schon verwendet. Jeder Code gilt einmal: Warte auf den nächsten.',
     locked: (minutes) =>
       `Zu viele Fehlversuche. In ${minutes} ${minutes === 1 ? 'Minute' : 'Minuten'} erneut versuchen.`,
     busy: 'Zu viele Anmeldungen gleichzeitig. Gleich noch einmal versuchen.',
-    setupCode: 'Der Einrichtungscode ist falsch.',
+    setupCode:
+      'Dieser Einrichtungscode ist falsch. Er hat 16 Buchstaben und Ziffern, darunter keine 0, 1, 8 oder 9.',
     short: (min) => `Das Passwort braucht mindestens ${min} Zeichen.`,
     long: 'Das Passwort ist zu lang.',
     different: 'Die beiden Passwörter sind verschieden.',
-    code: 'Der Code ist falsch. Prüfen, ob die Uhren von Telefon und Container stimmen.',
-    expired: 'Das hat zu lange gedauert. Bitte von vorn beginnen.',
+    code: 'Der Code ist falsch. Nimm den neuesten, und prüfe, ob die Uhren von Telefon und Container stimmen.',
+    expired:
+      'Das hat länger als 15 Minuten gedauert. Bitte beginne nochmals mit dem Einrichtungscode.',
   },
 };

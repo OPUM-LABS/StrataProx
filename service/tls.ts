@@ -1,9 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { X509Certificate } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
+import { createPrivateKey, X509Certificate, type KeyObject } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { hostname, networkInterfaces } from 'node:os';
 import { join } from 'node:path';
+import { createSecureContext } from 'node:tls';
+import type { CertificateProblem, CertificateState } from '../src/lib/serviceTypes.ts';
+import { writePrivate } from './privateFile.ts';
 
 /**
  * HTTPS from the start: the certificate in `tls.crt` and `tls.key` of the data folder, or one
@@ -72,4 +75,88 @@ export function certificate(dataDir: string, extra: string[] = []): Certificate 
   renameSync(path('key.new'), path('key'));
   renameSync(path('crt.new'), path('crt'));
   return read('self-signed', true);
+}
+
+/** Why `cert` (its chain may follow) and `key`, as PEM, cannot be used; null = they can. */
+export function certificateProblem(
+  cert: string,
+  key: string,
+  now: number = Date.now(),
+): CertificateProblem | null {
+  let x: X509Certificate;
+  let k: KeyObject;
+  try {
+    x = new X509Certificate(cert);
+  } catch {
+    return 'certificate';
+  }
+  if (/ENCRYPTED/.test(key)) return 'encrypted';
+  try {
+    k = createPrivateKey(key);
+  } catch {
+    return 'key';
+  }
+  if (!x.checkPrivateKey(k)) return 'mismatch';
+  if (new Date(x.validTo).getTime() <= now || new Date(x.validFrom).getTime() > now) return 'ended';
+  try {
+    // As the server will do it: refuses keys that are too weak, and a broken chain.
+    createSecureContext({ cert, key });
+    return null;
+  } catch {
+    return 'certificate';
+  }
+}
+
+/** The certificate in use, and the change to another one while the service runs. */
+export class Certificates {
+  private readonly dataDir: string;
+  private readonly names: string[];
+  private readonly log: (line: string) => void;
+  current: Certificate;
+  /** Takes over a new one. */
+  onChange: (next: Certificate) => void = () => {};
+
+  constructor(dataDir: string, names: string[], log: (line: string) => void) {
+    this.dataDir = dataDir;
+    this.names = names;
+    this.log = log;
+    this.current = certificate(dataDir, names);
+  }
+
+  /** Looks for another one: renewed, put there by hand or by the page. */
+  look() {
+    const next = certificate(this.dataDir, this.names);
+    if (next.fingerprint === this.current.fingerprint) return;
+    this.onChange(next);
+    this.current = next;
+    this.log(`New certificate, SHA-256 ${next.fingerprint}`);
+  }
+
+  state(host: string): CertificateState {
+    const { cert, fingerprint, own, until } = this.current;
+    const x = new X509Certificate(cert);
+    const address = host.replace(/^\[|\]$/g, '');
+    return {
+      ...{ selfMade: own, fingerprint, until: until.toISOString() },
+      issuer: /^(?:O|CN)=(.+)$/m.exec(x.issuer)?.[1] ?? '',
+      names: (x.subjectAltName ?? '')
+        .split(', ')
+        .map((n) => n.replace(/^(DNS|IP Address):/, ''))
+        .filter(Boolean),
+      covers: !!(isIP(address) ? x.checkIP(address) : x.checkHost(address)),
+    };
+  }
+
+  /** Has been looked at with `certificateProblem` before. */
+  use(cert: string, key: string) {
+    writePrivate(join(this.dataDir, 'tls.key'), `${key.trim()}\n`);
+    writePrivate(join(this.dataDir, 'tls.crt'), `${cert.trim()}\n`);
+    this.look();
+  }
+
+  /** Back to the one StrataProx makes itself. */
+  forget() {
+    for (const end of ['crt', 'key']) rmSync(join(this.dataDir, `tls.${end}`), { force: true });
+    this.look();
+  }
 }

@@ -3,6 +3,8 @@
 # the unpacked package: bash install.sh, or bash install.sh --deploy if it may also set up new
 # servers (--read takes that back). Login and certificate in /var/lib/strataprox stay.
 set -euo pipefail
+# Never without a word: what stopped it, and that it can simply be run again.
+trap 'echo "install.sh stopped at line $LINENO: $BASH_COMMAND" >&2; echo "StrataProx is not installed completely. Run it again once that is solved." >&2' ERR
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 TARGET=/opt/strataprox
@@ -34,7 +36,10 @@ fi
 # Setting up servers: Proxmox's tool builds the installer ISO here (only for 64-bit Intel/AMD).
 # Its repository gets a low priority, so it never replaces a package of Debian.
 mode=$MODE
-[ -n "$mode" ] || mode=$(sed -n 's/^STRATAPROX_MODE=//p' /etc/default/strataprox 2>/dev/null | tail -n 1)
+# A new container has no such file yet.
+if [ -z "$mode" ] && [ -f /etc/default/strataprox ]; then
+  mode=$(sed -n 's/^STRATAPROX_MODE=//p' /etc/default/strataprox | tail -n 1)
+fi
 if [ "$mode" = deploy ] && [ "$(dpkg --print-architecture)" = amd64 ] &&
   grep -q '^VERSION_CODENAME=trixie' /etc/os-release &&
   ! command -v proxmox-auto-install-assistant >/dev/null; then
@@ -68,6 +73,8 @@ id strataprox >/dev/null 2>&1 ||
   useradd --system --user-group --home-dir "$DATA" --shell /usr/sbin/nologin strataprox
 install -d -o strataprox -g strataprox -m 0700 "$DATA"
 
+UPDATE=
+[ -f "$TARGET/strataprox.mjs" ] && UPDATE=1
 rm -rf "$TARGET.new"
 install -d -m 0755 "$TARGET.new"
 cp -r "$HERE/app" "$HERE/strataprox.mjs" "$HERE/LICENSE" "$TARGET.new/"
@@ -116,16 +123,29 @@ if ! systemctl is-active -q strataprox; then
   exit 1
 fi
 
+# What to do now, in this order.
+step=0
+next() { step=$((step + 1)); echo; echo "$step. $1"; }
 echo
-echo "StrataProx runs. Open one of these addresses:"
+echo "------------------------------------------------------------"
+if [ -n "$UPDATE" ]; then
+  echo "StrataProx is updated and runs. Projects and settings are as before."
+else
+  echo "StrataProx is installed and runs."
+fi
+next "Open it in a browser:"
 for ip in $(hostname -I); do
-  case "$ip" in *:*) ;; *) echo "  https://$ip:8443" ;; esac
+  case "$ip" in *:*) ;; *) echo "     https://$ip:8443" ;; esac
 done
-for name in tls self-signed; do
-  if [ -f "$DATA/$name.crt" ]; then
-    echo "The browser warns about a certificate of its own. Compare its SHA-256 fingerprint:"
-    echo "  $(openssl x509 -in "$DATA/$name.crt" -noout -fingerprint -sha256 | cut -d= -f2)"
-    break
-  fi
-done
-[ -f "$DATA/login.json" ] || echo "Setup code: $(cat "$DATA/setup-code")"
+if [ ! -f "$DATA/tls.crt" ] && [ -f "$DATA/self-signed.crt" ]; then
+  next "The browser warns, as StrataProx made its certificate itself. Go on if this is its SHA-256 fingerprint:"
+  echo "     $(openssl x509 -in "$DATA/self-signed.crt" -noout -fingerprint -sha256 | cut -d= -f2)"
+fi
+if [ -f "$DATA/login.json" ]; then
+  next "Sign in as before. Password or phone lost: strataprox reset-login"
+else
+  next "Set up the login with this setup code:"
+  echo "     $(cat "$DATA/setup-code")"
+  echo "   To see it again: strataprox setup-code"
+fi
+echo "------------------------------------------------------------"

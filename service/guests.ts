@@ -9,7 +9,7 @@ import { checkPeers } from '../src/engine/verifyServers.ts';
 import type { Locale } from '../src/i18n/types.ts';
 import { splitAddress, type GuestJob, type GuestScan } from '../src/lib/serviceTypes.ts';
 import { parseProjectFile } from '../src/model/projectFile.ts';
-import { writePrivate } from './login.ts';
+import { writePrivate } from './privateFile.ts';
 import { ServiceError, type Servers } from './servers.ts';
 import { fingerprintOf, isHostKey, runWithPassword, scanHostKey, type PasswordRun } from './ssh.ts';
 

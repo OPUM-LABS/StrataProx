@@ -6,6 +6,7 @@ describe('hash navigation', () => {
     ['', DEFAULT_ROUTE],
     ['#', DEFAULT_ROUTE],
     ['#/design/storage', { view: 'wizard', step: 'storage' }],
+    ['#/access', { view: 'access' }],
     ['#/design/operations', { view: 'wizard', step: 'operations' }],
     // Links from before the page was called Design.
     ['#/wizard/storage', { view: 'wizard', step: 'storage' }],

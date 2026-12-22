@@ -5,7 +5,7 @@ import { bootDisksOk, fetchedAnswer } from '../src/engine/answerFile.ts';
 import { parseProjectFile } from '../src/model/projectFile.ts';
 import { ANSWER_MINUTES, type InstallMachine, type InstallState } from '../src/lib/serviceTypes.ts';
 import { sha512Crypt } from './crypt.ts';
-import { writePrivate } from './login.ts';
+import { writePrivate } from './privateFile.ts';
 import { ServiceError } from './servers.ts';
 import { isHostKey } from './ssh.ts';
 

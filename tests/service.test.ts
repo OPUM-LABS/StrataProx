@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readApp } from '../service/app.ts';
-import { Login, resetLogin, setupCode } from '../service/login.ts';
+import { hasLogin, Login, resetLogin, setupCode } from '../service/login.ts';
+import { setupPage } from '../service/pages.ts';
 import { createListener } from '../service/server.ts';
 import { Projects } from '../service/projects.ts';
 import { Servers } from '../service/servers.ts';
@@ -148,21 +149,57 @@ describe('the self-hosted service', TIMEOUT, () => {
   });
 
   it('is set up only with the code from the log, a long password and the second factor', async () => {
-    const setup = (code: string, password: string, repeat = password) =>
-      ask('POST', '/setup', { form: { setup: code, password, repeat } });
-    expect((await setup('AAAA-AAAA-AAAA-AAAA', PASSWORD)).body).toContain('setup code is wrong');
-    expect((await setup(setupCode(data), 'short')).body).toContain('at least 12 characters');
-    expect((await setup(setupCode(data), PASSWORD, 'other')).body).toContain('are different');
+    const setup = (form: Record<string, string>, path = '/setup') => ask('POST', path, { form });
+    const pendingOf = (body: string) => body.match(/name="pending" value="([^"]+)"/)?.[1] ?? '';
+    const secretOf = (body: string) =>
+      body.match(/<span class="code">([A-Z2-7 ]+)</)?.[1]?.replaceAll(' ', '');
 
-    const second = await setup(setupCode(data).toLowerCase().replaceAll('-', ''), PASSWORD);
-    secret = second.body.match(/<span class="code">([A-Z2-7 ]+)</)![1]!.replaceAll(' ', '');
-    const pending = second.body.match(/name="pending" value="([^"]+)"/)![1]!;
-    const wrong = await ask('POST', '/setup/code', { form: { pending, code: '000000' } });
-    expect(wrong.status).toBe(400);
-    expect(wrong.body).toContain('name="pending"');
+    const refused = await setup({ step: 'code', setup: 'AAAA-AAAA-AAAA-AAAA' });
+    expect([refused.status, pendingOf(refused.body)]).toEqual([400, '']);
+    expect(refused.body).toContain('setup code is wrong');
+    // Neither the password nor the second factor without the code from the log.
+    for (const step of ['password', 'factor']) {
+      const form = { step, pending: 'made-up', password: PASSWORD, repeat: PASSWORD, code: '1' };
+      const r = await setup(form);
+      expect([r.status, secretOf(r.body)], step).toEqual([400, undefined]);
+      expect(r.body, step).toContain('start again with the setup code');
+      expect(r.body, step).toContain('name="setup"');
+    }
 
-    const done = await ask('POST', '/setup/code', { form: { pending, code: nextCode() } });
-    expect([done.status, done.headers.location]).toEqual([303, '/']);
+    const typed = setupCode(data).toLowerCase().replaceAll('-', '');
+    const first = await setup({ step: 'code', setup: typed });
+    const pending = pendingOf(first.body);
+    expect(pending).toMatch(/^[\w-]{43}$/);
+    expect(first.body).not.toContain(setupCode(data));
+    // Not yet: the second factor comes after the password.
+    expect((await setup({ step: 'factor', pending, code: '000000' })).body).toContain(
+      'start again',
+    );
+
+    const choose = (password: string, repeat = password) =>
+      setup({ step: 'password', pending, password, repeat });
+    for (const [r, why] of [
+      [await choose('short'), 'at least 12 characters.'],
+      [await choose(PASSWORD, 'other'), 'are different'],
+    ] as const) {
+      expect(r.status).toBe(400);
+      expect(r.body).toContain(why);
+      // Goes on from here, and sends no password back.
+      expect(pendingOf(r.body)).toBe(pending);
+      expect(r.body).not.toContain(PASSWORD);
+    }
+
+    const second = await choose(PASSWORD);
+    secret = secretOf(second.body)!;
+    expect(second.body).toContain(`href="otpauth://totp/StrataProx:127.0.0.1?secret=${secret}`);
+    // The page loaded again shows the code that was scanned already.
+    expect(secretOf((await choose(PASSWORD)).body)).toBe(secret);
+    const wrong = await setup({ step: 'factor', pending, code: '000000' });
+    expect([wrong.status, secretOf(wrong.body)]).toEqual([400, secret]);
+    expect(hasLogin(data)).toBe(false);
+
+    const done = await setup({ step: 'factor', pending, code: nextCode() }, '/setup?lang=de');
+    expect([done.status, done.headers.location]).toEqual([303, '/?lang=de']);
     expect(done.headers['set-cookie']![0]).toMatch(
       /^__Host-strataprox=\S+; Path=\/; Secure; HttpOnly; SameSite=Strict$/,
     );
@@ -170,6 +207,41 @@ describe('the self-hosted service', TIMEOUT, () => {
     expect(stored).not.toContain(PASSWORD);
     expect(statSync(join(data, 'login.json')).mode & 0o077).toBe(0);
     expect((await ask('GET', '/setup')).headers.location).toBe('/login');
+    // Set up once: what is still under way elsewhere leads to the login.
+    expect((await setup({ step: 'password', pending })).headers.location).toBe('/login');
+  });
+
+  it('leads back to where someone wanted to go, in the language chosen there', async () => {
+    const german = await ask('GET', '/login?lang=de', { headers: { 'accept-language': 'en' } });
+    expect(german.body).toContain('Passwort oder Authenticator verloren?');
+    // An address of its own in a form would drop what stands behind “#”.
+    expect(german.body).not.toMatch(/<form[^>]* action=|<a [^>]*href="\?/);
+    expect(german.body).not.toContain('<script');
+    const form = () => ({ password: PASSWORD, code: nextCode() });
+    const to = async (path: string) => (await ask('POST', path, { form: form() })).headers.location;
+    expect(await to('/login')).toBe('/');
+    expect(await to('/login?lang=de')).toBe('/?lang=de');
+    // Nothing but the two languages gets into the address.
+    expect(await to('/login?lang=//example.com')).toBe('/');
+    expect((await ask('GET', '/?lang=de')).headers.location).toBe('/login?lang=de');
+  });
+
+  it('names the commands for the code and for a lost password', async () => {
+    const login = (await ask('GET', '/login')).body;
+    expect(login).toContain('>strataprox reset-login<');
+    expect(login).toContain('>docker compose exec strataprox node strataprox.mjs reset-login<');
+    for (const [locale, projects] of [
+      ['en', 'Your projects stay'],
+      ['de', 'Deine Projekte bleiben'],
+    ] as const) {
+      expect((await ask('GET', `/login?lang=${locale}`)).body).toContain(projects);
+      const page = setupPage(locale);
+      expect(page).toContain('>strataprox setup-code<');
+      expect(page).toContain('aria-current="step"');
+    }
+    // The command is one that the service knows.
+    const main = readFileSync('service/main.ts', 'utf8');
+    for (const c of ['setup-code', 'reset-login']) expect(main).toContain(`case '${c}':`);
   });
 
   it('answers the same for every path without a session', async () => {
@@ -223,6 +295,7 @@ describe('the self-hosted service', TIMEOUT, () => {
       {
         key: expect.stringMatching(/^ssh-ed25519 \S+$/) as string,
         schedule: { at: '02:30', keepDays: 90 },
+        zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         servers: [],
       },
     ]);
@@ -298,6 +371,38 @@ describe('the self-hosted service', TIMEOUT, () => {
     ]);
     expect(await call(`/api/projects/${id}/remove`, { base: 2 })).toEqual([200, { ok: true }]);
     expect(await call(`/api/projects/${id}`)).toEqual([404, { error: 'notFound' }]);
+  });
+
+  it('keeps the page “Access” behind the login, and leads there after a recovery code', async () => {
+    const paths = ['', '/password', '/authenticator', '/recovery', '/end'];
+    for (const p of paths) {
+      const headers = { accept: '*/*' };
+      expect((await ask('GET', `/api/access${p}`, { headers })).status, p).toBe(401);
+      expect((await ask('POST', `/api/access${p}`, { json: {}, headers })).status, p).toBe(401);
+    }
+    const agent = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0';
+    const { cookie } = await signIn();
+    const post = (path: string, json: unknown, more = {}) =>
+      ask('POST', `/api/access${path}`, { json, headers: { cookie, ...more } });
+    const foreign = { origin: 'https://example.com' };
+    expect((await post('/recovery', {}, foreign)).status).toBe(403);
+    expect((await post('/recovery', { password: PASSWORD, code: '1' })).status).toBe(400);
+    const made = await post('/recovery', { password: PASSWORD, code: nextCode() });
+    const { codes } = JSON.parse(made.body) as { codes: string[] };
+
+    // On the login page it has a field of its own, so the one for the app may stay empty.
+    expect((await ask('GET', '/login')).body).toContain('name="recovery"');
+    const form = { password: PASSWORD, code: '', recovery: codes[0]! };
+    const r = await ask('POST', '/login?lang=de', { form, headers: { 'user-agent': agent } });
+    expect([r.status, r.headers.location]).toEqual([303, '/?lang=de#/access']);
+    const state = await ask('GET', '/api/access', { headers: { cookie: r.cookie } });
+    expect(JSON.parse(state.body)).toMatchObject({
+      recovery: { left: 7 },
+      sessions: expect.arrayContaining([
+        expect.objectContaining({ address: '127.0.0.1', browser: 'Firefox, Linux', current: true }),
+      ]) as unknown,
+    });
+    expect(logs.join('\n')).not.toContain(codes[0]);
   });
 
   it('refuses a form of another site, and a code that was used', async () => {

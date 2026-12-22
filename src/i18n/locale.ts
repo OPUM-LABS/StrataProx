@@ -15,8 +15,20 @@ export function preferredLocale(languages: readonly string[]): Locale {
   return 'en';
 }
 
+/** `?lang=de`: chosen on the login page. Taken over once, and out of the address again. */
+function takeAsked(): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  const asked = url.searchParams.get('lang');
+  if (!asked) return;
+  if ((LOCALES as readonly string[]).includes(asked)) localStorage.setItem(LOCALE_KEY, asked);
+  url.searchParams.delete('lang');
+  window.history.replaceState(window.history.state, '', url);
+}
+
 function initialLocale(): Locale {
   try {
+    takeAsked();
     const saved = localStorage.getItem(LOCALE_KEY);
     if (saved && (LOCALES as readonly string[]).includes(saved)) return saved as Locale;
   } catch {

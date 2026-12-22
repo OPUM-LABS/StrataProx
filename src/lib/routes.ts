@@ -58,6 +58,8 @@ export type Route =
   | { view: 'import' }
   /** Sets up and repairs a UPS on running servers (v1.47). */
   | { view: 'ups' }
+  /** Password, authenticator and sign-ins, self-hosted only. */
+  | { view: 'access' }
   /** Sets up new servers over SSH, self-hosted only (v2.0 item 5). */
   | { view: 'deploy' }
   /** The documents: overview, technical design, complete plan. */
@@ -101,6 +103,7 @@ export function parseHash(hash: string): Route {
     view === 'operation' ||
     view === 'import' ||
     view === 'ups' ||
+    view === 'access' ||
     view === 'deploy'
   )
     return { view };
@@ -126,6 +129,7 @@ export function toHash(route: Route): string {
     route.view === 'operation' ||
     route.view === 'import' ||
     route.view === 'ups' ||
+    route.view === 'access' ||
     route.view === 'deploy'
   )
     return `#/${route.view}`;

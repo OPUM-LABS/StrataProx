@@ -8,7 +8,7 @@ import type {
   MailState,
   ServiceServer,
 } from '../src/lib/serviceTypes.ts';
-import { writePrivate } from './login.ts';
+import { writePrivate } from './privateFile.ts';
 import { ServiceError } from './servers.ts';
 import { MailError, sendMail } from './smtp.ts';
 

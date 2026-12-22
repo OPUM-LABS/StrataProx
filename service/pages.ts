@@ -6,7 +6,11 @@ import { PASSWORD_MIN, type LoginError } from './login.ts';
 import { qrSvg } from './qr.ts';
 import { otpauthUri } from './totp.ts';
 
-/** The pages before the login. Plain forms without a script, so nothing can run in them. */
+/**
+ * The pages before the login. Plain forms without a script, so nothing can run in them. No form
+ * names its address: the browser then sends it to the page it is on and keeps the part behind
+ * `#`, so the login leads to where someone wanted to go.
+ */
 
 const TEXTS: Record<Locale, typeof en> = { en, de: de as typeof en };
 
@@ -25,8 +29,28 @@ button{width:100%;padding:9px;border:0;border-radius:3px;background:#a04e00;colo
 :focus-visible{outline:2px solid #e57000;outline-offset:2px}
 .error{padding:8px 10px;border:1px solid #dc2626;border-radius:3px;background:light-dark(#fef2f2,#3b1113)}
 svg{display:block;margin:0 auto 16px}
-nav{margin-top:20px;font-size:13px}
-a{color:inherit}`;
+.lang{margin-top:20px}
+.lang button{width:auto;padding:0;background:none;color:inherit;font-size:13px;font-weight:400;text-decoration:underline}
+.open{display:block;margin:0 0 16px;padding:9px;border:1px solid light-dark(#71717a,#71717a);border-radius:3px;color:inherit;font-weight:600;text-align:center;text-decoration:none}
+@media (hover:hover) and (pointer:fine){.open{display:none}}
+header{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+header svg{width:32px;height:32px;margin:0}
+header h1,header h2{margin:0}
+.steps{display:flex;gap:6px;margin:0 0 20px;padding:0;list-style:none;font-size:13px;color:light-dark(#52525b,#a1a1aa)}
+.steps li{flex:1;padding-top:6px;border-top:3px solid light-dark(#d4d4d8,#3f3f46)}
+.steps .done{border-color:light-dark(#059669,#10b981)}
+.steps [aria-current]{border-color:#e57000;color:inherit;font-weight:600}
+.command{display:block;margin:4px 0 12px;padding:8px 10px;border-radius:3px;background:light-dark(#f4f4f5,#0d0d0f);font-size:13px;user-select:all}
+.where{font-size:13px;color:light-dark(#52525b,#a1a1aa)}
+details{margin-top:20px;font-size:13px}
+summary{cursor:pointer}
+details p{margin:8px 0}
+.instead{margin:0 0 14px}
+.instead label{margin:8px 0 0;font-size:15px}
+.hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}`;
+
+const LOGO =
+  '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0b1220"/><path d="M7 10h18M7 16h18M7 22h18" stroke="#f97316" stroke-width="3" stroke-linecap="round"/><path d="M7 10h6M13 16h6M19 22h6" stroke="#fdba74" stroke-width="3" stroke-linecap="round"/></svg>';
 
 /** Nothing but this style and the forms. */
 export const PAGE_CSP = `default-src 'none'; style-src 'sha256-${createHash('sha256').update(STYLE).digest('base64')}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
@@ -40,9 +64,9 @@ function frame(
   title: string,
   body: string,
   error?: LoginError,
-  fixed = false,
+  { fixed = false, step }: { fixed?: boolean; step?: number } = {},
 ): string {
-  const e = TEXTS[locale].errors;
+  const { errors: e, page: t } = TEXTS[locale];
   const message =
     error &&
     (error.error === 'locked'
@@ -51,6 +75,16 @@ function frame(
         ? e.short(PASSWORD_MIN)
         : e[error.error]);
   const other = locale === 'de' ? 'en' : 'de';
+  const steps =
+    step === undefined
+      ? ''
+      : `<ol class="steps">${t.steps
+          .map((name, i) =>
+            i < step
+              ? `<li class="done">${name}<span class="hidden">, ${t.done}</span></li>`
+              : `<li${i === step ? ' aria-current="step"' : ''}>${name}</li>`,
+          )
+          .join('')}</ol>`;
   return `<!doctype html>
 <html lang="${locale}">
 <head>
@@ -61,47 +95,80 @@ function frame(
 </head>
 <body>
 <main>
-<h1>StrataProx</h1>
-<h2>${title}</h2>
+<header>${LOGO}<div><h1>StrataProx</h1><h2>${title}</h2></div></header>
+${steps}
 ${message ? `<p class="error" role="alert">${escapeHtml(message)}</p>` : ''}
 ${body}
-${fixed ? '' : `<nav><a href="?lang=${other}" lang="${other}">${other === 'de' ? 'Deutsch' : 'English'}</a></nav>`}
+${fixed ? '' : `<form class="lang"><button name="lang" value="${other}" lang="${other}">${other === 'de' ? 'Deutsch' : 'English'}</button></form>`}
 </main>
 </body>
 </html>
 `;
 }
 
-const form = (locale: Locale, action: string, fields: string, button: string) =>
-  `<form method="post" action="${action}?lang=${locale}">\n${fields}\n<button>${button}</button>\n</form>`;
+const form = (fields: string, button: string) =>
+  `<form method="post">\n${fields}\n<button>${button}</button>\n</form>`;
 
-const codeField = (label: string, focus = false) =>
-  `<label>${label}<input name="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required${focus ? ' autofocus' : ''}></label>`;
+const codeField = (label: string, { focus = false, required = true } = {}) =>
+  `<label>${label}<input name="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"${required ? ' required' : ''}${focus ? ' autofocus' : ''}></label>`;
+
+const hidden = (name: string, value: string) =>
+  `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
+/** So that a password manager keeps the password under a name. */
+const USER = '<input type="hidden" name="username" value="admin" autocomplete="username">';
+
+/** A command of the service, in its container and with Docker. */
+const commands = (locale: Locale, command: 'setup-code' | 'reset-login') => {
+  const t = TEXTS[locale].page;
+  return `<span class="where">${t.inContainer}</span><code class="code command">strataprox ${command}</code>
+<span class="where">${t.withDocker}</span><code class="code command">docker compose exec strataprox node strataprox.mjs ${command}</code>`;
+};
 
 export function loginPage(locale: Locale, error?: LoginError): string {
   const t = TEXTS[locale].page;
-  const fields = `<input type="hidden" name="username" value="admin" autocomplete="username">
+  const fields = `${USER}
 <label>${t.password}<input name="password" type="password" autocomplete="current-password" required autofocus></label>
-${codeField(t.code)}`;
+${codeField(t.code, { required: false })}
+<details class="instead"><summary>${t.noCode}</summary><label>${t.recovery}<input name="recovery" class="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24"></label></details>`;
   return frame(
     locale,
     t.login,
-    `${form(locale, '/login', fields, t.login)}\n<small>${t.lost}</small>`,
+    `${form(fields, t.login)}
+<details><summary>${t.lost}</summary><p>${t.lostText}</p>${commands(locale, 'reset-login')}</details>`,
     error,
   );
 }
 
+/** What a form of the setup is about, as it is sent. */
+export type SetupStep = 'code' | 'password' | 'factor';
+
+/** First: who sets it up must have access to where it runs. */
 export function setupPage(locale: Locale, error?: LoginError): string {
   const t = TEXTS[locale].page;
-  const fields = `<label>${t.setupCode}<input name="setup" class="code" autocomplete="off" required autofocus></label>
-<label>${t.newPassword(PASSWORD_MIN)}<input name="password" type="password" autocomplete="new-password" minlength="${PASSWORD_MIN}" required></label>
-<label>${t.repeat}<input name="repeat" type="password" autocomplete="new-password" required></label>`;
+  const fields = `${hidden('step', 'code' satisfies SetupStep)}
+<label>${t.setupCode}<input name="setup" class="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required autofocus></label>`;
   return frame(
     locale,
     t.setup,
-    `<p>${t.setupIntro}</p>\n${form(locale, '/setup', fields, t.next)}`,
+    `<p>${t.setupIntro}</p>
+${commands(locale, 'setup-code')}
+${form(fields, t.next)}`,
     error,
+    { step: 0 },
   );
+}
+
+export function passwordPage(locale: Locale, pending: string, error?: LoginError): string {
+  const t = TEXTS[locale].page;
+  const fields = `${hidden('step', 'password' satisfies SetupStep)}
+${hidden('pending', pending)}
+${USER}
+<label>${t.newPassword(PASSWORD_MIN)}<input name="password" type="password" autocomplete="new-password" minlength="${PASSWORD_MIN}" required autofocus></label>
+<label>${t.repeat}<input name="repeat" type="password" autocomplete="new-password" required></label>`;
+  return frame(locale, t.setup, `<p>${t.passwordIntro}</p>\n${form(fields, t.next)}`, error, {
+    fixed: true,
+    step: 1,
+  });
 }
 
 export function secondFactorPage(
@@ -113,16 +180,19 @@ export function secondFactorPage(
 ): string {
   const t = TEXTS[locale].page;
   const key = (secret.match(/.{4}/g) ?? []).join(' ');
-  const fields = `<input type="hidden" name="pending" value="${escapeHtml(pending)}">
-${codeField(t.code, true)}`;
+  const uri = otpauthUri(secret, host);
+  const fields = `${hidden('step', 'factor' satisfies SetupStep)}
+${hidden('pending', pending)}
+${codeField(t.code, { focus: true })}`;
   return frame(
     locale,
-    t.second,
+    t.setup,
     `<p>${t.secondIntro}</p>
-${qrSvg(otpauthUri(secret, host), t.qr)}
+${qrSvg(uri, t.qr)}
+<a class="open" href="${escapeHtml(uri)}">${t.openApp}</a>
 <p>${t.key}: <span class="code">${key}</span></p>
-${form(locale, '/setup/code', fields, t.finish)}`,
+${form(fields, t.finish)}`,
     error,
-    true,
+    { fixed: true, step: 2 },
   );
 }

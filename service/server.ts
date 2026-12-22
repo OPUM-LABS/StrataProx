@@ -1,13 +1,17 @@
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import type { Locale } from '../src/i18n/types.ts';
+import { accessApi } from './access.ts';
 import { api } from './api.ts';
 import type { BuiltApp } from './app.ts';
 import type { Deployments } from './deployments.ts';
 import type { GuestCreator } from './guests.ts';
 import type { Login, LoginError } from './login.ts';
-import { loginPage, PAGE_CSP, secondFactorPage, setupPage } from './pages.ts';
+import { loginPage, PAGE_CSP, passwordPage, secondFactorPage, setupPage } from './pages.ts';
 import type { NightMail } from './mail.ts';
 import { ServiceError, type Servers } from './servers.ts';
+import type { ServiceSettings } from './settings.ts';
+import { browserOf, plainAddress } from './signIns.ts';
+import type { Certificates } from './tls.ts';
 import type { Projects } from './projects.ts';
 
 /**
@@ -17,6 +21,8 @@ import type { Projects } from './projects.ts';
 
 const COOKIE = '__Host-strataprox';
 const MAX_BODY = 20_000;
+/** A certificate with its chain and key. */
+const MAX_CERTIFICATE = 200_000;
 /** After the login: a project with what was read from its servers. */
 const MAX_PROJECT = 20_000_000;
 /** The installer's system information and report. */
@@ -33,6 +39,9 @@ export interface ServiceOptions {
   /** Creates VMs and containers; missing when the container may only read. */
   guests?: GuestCreator | null;
   mail?: NightMail | null;
+  /** What the page “Access” also shows; missing in tests. */
+  certificates?: Certificates | null;
+  settings?: ServiceSettings | null;
   log: (line: string) => void;
 }
 
@@ -44,10 +53,14 @@ const HEADERS = {
   'Cache-Control': 'no-store',
 };
 
-function localeOf(req: IncomingMessage, url: URL): Locale {
+/** The language someone chose on a page before the login. */
+function askedLocale(url: URL): Locale | null {
   const asked = url.searchParams.get('lang');
-  if (asked === 'de' || asked === 'en') return asked;
-  return /^\s*de\b/i.test(req.headers['accept-language'] ?? '') ? 'de' : 'en';
+  return asked === 'de' || asked === 'en' ? asked : null;
+}
+
+function localeOf(req: IncomingMessage, url: URL): Locale {
+  return askedLocale(url) ?? (/^\s*de\b/i.test(req.headers['accept-language'] ?? '') ? 'de' : 'en');
 }
 
 function sessionOf(req: IncomingMessage): string | undefined {
@@ -78,6 +91,8 @@ export function createListener({
   deployments,
   guests = null,
   mail = null,
+  certificates = null,
+  settings = null,
   log,
 }: ServiceOptions): RequestListener {
   const send = (
@@ -149,6 +164,9 @@ export function createListener({
     const path = url.pathname;
     const address = req.socket.remoteAddress ?? '';
     const locale = localeOf(req, url);
+    // The browser adds what stood behind `#` by itself; a chosen language goes along.
+    const chosen = askedLocale(url);
+    const to = (where: string) => (chosen ? `${where}?lang=${chosen}` : where);
     const read = req.method === 'GET' || req.method === 'HEAD';
 
     if (!read && req.method !== 'POST') return send(res, 405, '', { Allow: 'GET, HEAD, POST' });
@@ -157,7 +175,12 @@ export function createListener({
     if (!read && req.headers.origin !== `https://${req.headers.host}`) return send(res, 403);
 
     const session = sessionOf(req);
-    if (login.valid(session)) {
+    const who = {
+      address: plainAddress(address),
+      browser: browserOf(req.headers['user-agent'] ?? ''),
+    };
+    const host = (req.headers.host ?? '').replace(/:\d+$/, '');
+    if (session && login.valid(session)) {
       if (path === '/api/session' && read) return send(res, 204);
       if (path === '/api/logout' && !read) {
         login.end(session);
@@ -196,6 +219,18 @@ export function createListener({
         if (req.method === 'HEAD') return void res.end();
         return void built.stream.pipe(res);
       }
+      const access = /^\/api\/access(?:\/([a-z/]+))?$/.exec(path);
+      if (access) {
+        const body = read ? null : await bodyOf(req, MAX_CERTIFICATE);
+        if (!read && body === null) return send(res, 413, '', { Connection: 'close' });
+        const what = access[1] ?? '';
+        const context = { login, certificates, settings, session, who, host };
+        const r = await accessApi(context, what, body);
+        if (r && !read) log(`Access, ${what} (${r.status}): ${address}`);
+        return r
+          ? send(res, r.status, r.body, { 'Content-Type': 'application/json' })
+          : send(res, 404);
+      }
       if (path.startsWith('/api/')) {
         const body = read ? null : await bodyOf(req, MAX_PROJECT);
         if (!read && body === null) return send(res, 413, '', { Connection: 'close' });
@@ -209,7 +244,7 @@ export function createListener({
           ? send(res, r.status, r.body, { 'Content-Type': 'application/json' })
           : send(res, 404);
       }
-      if (path === '/login' || path.startsWith('/setup')) return go(res, '/');
+      if (path === '/login' || path.startsWith('/setup')) return go(res, to('/'));
       const file = read ? app.files.get(path) : undefined;
       if (!file) return send(res, 404);
       const gzip = file.gzip && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
@@ -227,45 +262,55 @@ export function createListener({
       if (path === start)
         return page(res, 200, login.exists ? loginPage(locale) : setupPage(locale));
       // A page goes to the login; what a script asks for only hears that there is none.
-      return (req.headers.accept ?? '').includes('text/html') ? go(res, start) : send(res, 401);
+      return (req.headers.accept ?? '').includes('text/html') ? go(res, to(start)) : send(res, 401);
     }
 
-    if (path !== '/login' && path !== '/setup' && path !== '/setup/code') return send(res, 401);
+    if (path !== '/login' && path !== '/setup') return send(res, 401);
     const body = await bodyOf(req);
     if (body === null) return send(res, 413, '', { Connection: 'close' });
     const form = new URLSearchParams(body);
     const field = (name: string) => form.get(name) ?? '';
-    const enter = (token: string, what: string) => {
+    const enter = (token: string, what: string, page = '') => {
       log(`${what}: ${address}`);
-      return go(res, '/', cookie(token));
+      return go(res, `${to('/')}${page}`, cookie(token));
     };
     const refused = (e: LoginError) => log(`Refused (${e.error}): ${address}`);
 
     if (path === '/login') {
-      const r = await login.signIn(address, field('password'), field('code'));
-      if ('session' in r) return enter(r.session, 'Signed in');
+      const code = field('recovery') || field('code');
+      const r = await login.signIn(who, { password: field('password'), code });
+      // Whoever needed a recovery code may have lost the phone: on to where another is set up.
+      if ('session' in r)
+        return r.recovery
+          ? enter(r.session, 'Signed in with a recovery code', '#/access')
+          : enter(r.session, 'Signed in');
       refused(r);
       return page(res, statusOf(r), loginPage(locale, r));
     }
-    if (login.exists) return go(res, '/login');
-    const host = (req.headers.host ?? '').replace(/:\d+$/, '');
-    if (path === '/setup') {
-      const r = await login.begin(address, field('setup'), field('password'), field('repeat'));
-      if ('pending' in r)
-        return page(res, 200, secondFactorPage(locale, r.pending, r.secret, host));
-      refused(r);
-      return page(res, statusOf(r), setupPage(locale, r));
-    }
+    if (login.exists) return go(res, to('/login'));
     const pending = field('pending');
-    const r = await login.finish(address, pending, field('code'));
-    if ('session' in r) return enter(r.session, 'Login set up');
+    if (field('step') === 'password') {
+      const r = await login.choose(who, pending, field('password'), field('repeat'));
+      if ('secret' in r) return page(res, 200, secondFactorPage(locale, pending, r.secret, host));
+      refused(r);
+      const again = r.error === 'expired' ? setupPage(locale, r) : passwordPage(locale, pending, r);
+      return page(res, statusOf(r), again);
+    }
+    if (field('step') === 'factor') {
+      const r = await login.finish(who, pending, field('code'));
+      if ('session' in r) return enter(r.session, 'Login set up');
+      refused(r);
+      const secret = login.pendingSecret(pending);
+      return page(
+        res,
+        statusOf(r),
+        secret ? secondFactorPage(locale, pending, secret, host, r) : setupPage(locale, r),
+      );
+    }
+    const r = await login.begin(who, field('setup'));
+    if ('pending' in r) return page(res, 200, passwordPage(locale, r.pending));
     refused(r);
-    const secret = login.pendingSecret(pending);
-    return page(
-      res,
-      statusOf(r),
-      secret ? secondFactorPage(locale, pending, secret, host, r) : setupPage(locale, r),
-    );
+    return page(res, statusOf(r), setupPage(locale, r));
   }
 
   return (req, res) => {

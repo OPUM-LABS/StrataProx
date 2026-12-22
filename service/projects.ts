@@ -14,7 +14,7 @@ import type { Locale } from '../src/i18n/types.ts';
 import { completeTasks, nightReport } from '../src/lib/nightly.ts';
 import { applyRead, same } from '../src/engine/readHistory.ts';
 import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
-import { writePrivate } from './login.ts';
+import { writePrivate } from './privateFile.ts';
 import type { Night } from './mail.ts';
 import { ServiceError } from './servers.ts';
 

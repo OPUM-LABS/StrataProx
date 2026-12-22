@@ -14,6 +14,7 @@ import { setImportSession, importSession } from './store/importSession.ts';
 import { ChangeView } from './components/change/ChangeView.tsx';
 import { ImportClusterView } from './components/import/ImportClusterView.tsx';
 import { StartView } from './components/start/StartView.tsx';
+import { AccessView } from './components/access/AccessView.tsx';
 import { ProjectsView } from './components/projects/ProjectsView.tsx';
 import { CompareView } from './components/compare/CompareView.tsx';
 import { OpenShared } from './components/layout/OpenShared.tsx';
@@ -45,7 +46,7 @@ import { UpsView } from './components/ups/UpsView.tsx';
 import { replaceRoute, useRoute, type WizardStep } from './lib/hashNav.ts';
 import { homeOf, projectCard } from './lib/projectCard.ts';
 import { usePrintMode } from './lib/printing.ts';
-import { hasService, useSignedOut } from './lib/service.ts';
+import { hasService, toLogin, useSignedOut } from './lib/service.ts';
 import { STORAGE_PREFIX } from './lib/appInfo.ts';
 import type { Sample } from './model/samples.ts';
 import type { ProjectData } from './model/schema.ts';
@@ -171,6 +172,7 @@ export default function App() {
     route.view === 'open' ||
     route.view === 'import' ||
     route.view === 'deploy' ||
+    route.view === 'access' ||
     route.view === 'ups';
 
   // The document needs the room, and the Operation page has the health of the cluster itself.
@@ -225,6 +227,7 @@ export default function App() {
           onCompare={() => navigate({ view: 'compare' })}
           onImport={() => navigate({ view: 'import' })}
           onPlanChange={() => navigate({ view: 'change' })}
+          onAccess={() => navigate({ view: 'access' })}
           onDeploy={() => {
             setDeployMode('app');
             navigate({ view: 'output', tab: 'node' });
@@ -262,7 +265,7 @@ export default function App() {
             {signedOut && (
               <Banner tone="warning" title={t.service.signedOut.title}>
                 <p>{t.service.signedOut.text}</p>
-                <Button className="mt-2" onClick={() => window.location.reload()}>
+                <Button className="mt-2" onClick={toLogin}>
                   {t.service.signedOut.again}
                 </Button>
               </Banner>
@@ -399,6 +402,8 @@ export default function App() {
               />
             ) : route.view === 'ups' ? (
               <UpsView onBack={() => navigate({ view: 'wizard', step: 'rooms' })} />
+            ) : route.view === 'access' ? (
+              <AccessView />
             ) : route.view === 'open' ? (
               <OpenShared
                 key={route.payload}

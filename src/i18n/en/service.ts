@@ -116,7 +116,8 @@ export const service = {
       'No server is connected to StrataProx yet. Connect one under “Health of the cluster”.',
     schedule: 'Nightly read',
     at: 'Time',
-    atHint: 'In the time of the container.',
+    atHint: (zone: string) => `In the time zone of StrataProx, ${zone}.`,
+    useZone: (zone: string) => `Use ${zone}`,
     keep: 'Days kept',
     keepHint: 'From 7 to 730.',
     save: 'Save',
@@ -751,35 +752,213 @@ export const service = {
       forget: 'End without removing the key',
     },
   },
+  /** The page about the login itself. */
+  access: {
+    title: 'Access',
+    intro: 'Who can sign in to this StrataProx, who is signed in, and who tried.',
+    onlyService:
+      'Only for StrataProx in your own network. Here on the public website there is no login.',
+    unknownBrowser: 'Unknown browser',
+    first: {
+      title: 'First steps',
+      text: 'What a new StrataProx needs once, whatever your projects are.',
+      hide: 'Hide this list',
+      go: 'Go there',
+      optional: 'optional',
+      done: 'done',
+      hint: (n: number) =>
+        n === 1
+          ? '1 first step for StrataProx itself is left'
+          : `${n} first steps for StrataProx itself are left`,
+      hintGo: 'Look at them',
+      recovery: {
+        title: 'Make recovery codes',
+        text: 'If the phone gets lost, only a reset in the container helps without them.',
+      },
+      zone: {
+        title: 'Set the clock',
+        text: (zone: string) =>
+          `StrataProx goes by ${zone}, your browser by another time. The nightly read and due tasks follow its clock.`,
+        use: (zone: string) => `Use ${zone}`,
+      },
+      backup: {
+        title: 'Back StrataProx up',
+        container:
+          'On your Proxmox VE server, under Datacenter → Backup, add this container to a job. Projects, login and certificate are in it.',
+        docker:
+          'Everything is in the volume `data`. In the folder of compose.yaml, `docker compose cp strataprox:/data ./strataprox-data` copies it. The copy holds the login, so keep it private.',
+        tick: 'It is backed up',
+      },
+      certificate: {
+        title: 'Use your own certificate',
+        text: 'Then the browsers no longer warn.',
+      },
+    },
+    certificate: {
+      title: 'Certificate',
+      selfMade:
+        'StrataProx made it itself, so every browser warns once. Compare the fingerprint there with this one. With a certificate of your own, no browser warns.',
+      own: 'Your own. When it is renewed, put the new one in here.',
+      madeBy: 'Made by',
+      itself: 'StrataProx',
+      until: 'Valid until',
+      names: 'For',
+      fingerprint: 'Fingerprint (SHA-256)',
+      ends: (days: number) =>
+        days === 0
+          ? 'It ends today. Put in a new one.'
+          : `It ends in ${days === 1 ? '1 day' : `${days} days`}. Put in a new one.`,
+      notCovered: (host: string) =>
+        `It does not hold “${host}”, with which you opened this page, so the browser warns here.`,
+      use: 'Use your own certificate',
+      replace: 'Put in a new one',
+      useNow: 'Use this certificate',
+      how: 'From your company’s certificate authority, or from Let’s Encrypt for a name of your own. It has to hold the name or address with which you open StrataProx.',
+      iso: 'An installer ISO that is built already knows the certificate of now. Build it again afterwards.',
+      cert: 'Certificate',
+      certHint: 'As PEM text. The certificates of its authority may follow in the same file.',
+      key: 'Private key',
+      keyHint: 'As PEM text, without a passphrase. It goes only to StrataProx.',
+      file: 'Choose a file',
+      used: 'The new certificate is in use. The browser takes it over the next time you open the page.',
+      forget: 'Back to StrataProx’s own',
+      forgetText: 'Your certificate and its key are deleted here. The browsers then warn again.',
+      forgotten: 'StrataProx uses its own certificate again.',
+      problems: {
+        certificate: 'This is not a certificate as PEM text, or it is too weak.',
+        key: 'This is not a private key as PEM text.',
+        encrypted: 'The key has a passphrase. Put it in without one.',
+        mismatch: 'The key does not belong to this certificate.',
+        ended: 'This certificate is not valid today.',
+      },
+    },
+    proof: {
+      password: 'Current password',
+      code: 'Code',
+      codeHint:
+        'From the authenticator app, or a recovery code. Each code works once: right after signing in, wait for the next one.',
+      cancel: 'Cancel',
+    },
+    password: {
+      title: 'Password',
+      text: 'Changing it signs out every other browser.',
+      change: 'Change the password',
+      done: 'The password is changed. Every other browser is signed out.',
+    },
+    authenticator: {
+      title: 'Authenticator',
+      text: 'For another phone or app. The old one keeps working until the new one shows a right code; then every other browser is signed out.',
+      change: 'Set up another authenticator',
+      next: 'Next',
+      scan: 'Scan this with the new app, then enter the 6 digits it shows.',
+      newCode: 'Code from the new app',
+      finish: 'Use the new authenticator',
+      keep: 'Keep the old one',
+      expired: 'This took longer than 15 minutes. Please start again.',
+      done: 'The new authenticator counts from now on. You can delete the entry in the old one.',
+    },
+    recovery: {
+      title: 'Recovery codes',
+      text: 'For when the phone is lost: each one signs in once, with the password, instead of a code from the app.',
+      never: 'No recovery codes yet',
+      none: 'No recovery codes left',
+      noneText:
+        'If the phone gets lost, only a reset in the container helps then. Make some and keep them apart from the phone.',
+      go: 'Make recovery codes',
+      make: 'Make recovery codes',
+      makeNew: 'Make new ones',
+      left: (n: number, day: string) =>
+        `${n === 1 ? '1 code is' : `${n} codes are`} left, made on ${day}.`,
+      newVoid: 'New ones replace the old ones.',
+      shownOnce:
+        'Shown only this once. Keep them in the password manager or on paper, not only on the phone.',
+      download: 'Download as a file',
+      copy: 'Copy',
+      copied: 'Copied',
+      stored: 'I have kept them',
+      fileName: 'strataprox-recovery-codes.txt',
+      file: (host: string) => `Recovery codes for StrataProx (${host}). Each one works once.`,
+    },
+    lost: {
+      title: 'You signed in with a recovery code',
+      text: (left: number) =>
+        `${left === 1 ? '1 code is' : `${left} codes are`} left. If the phone is lost, set up another authenticator now; that needs one more code.`,
+      go: 'Set up another authenticator',
+    },
+    failed: {
+      title: (n: number) => `${n} failed attempts since the sign-in before`,
+      text: 'If that was not you, look below where they came from. After five in a row an address has to wait.',
+    },
+    sessions: {
+      title: 'Signed in now',
+      text: 'A sign-in lasts 12 hours, or until StrataProx restarts.',
+      docker:
+        'Docker shows its own address instead of yours. If other computers show up with the same one, StrataProx cannot tell them apart, and five wrong tries make all of them wait.',
+      current: 'this browser',
+      since: (at: string) => `since ${at}`,
+      end: 'Sign out',
+      endAll: 'Sign out every other browser',
+      ended: 'That browser is signed out.',
+      endedAll: 'Every other browser is signed out.',
+    },
+    records: {
+      title: 'Sign-ins and changes',
+      text: 'The last 100, and the last 50 failed attempts. What was typed is never kept.',
+      none: 'Nothing yet.',
+      head: ['When', 'What', 'From', 'Browser'],
+      failed: (n: number) => (n === 1 ? 'Failed attempt' : `${n} failed attempts`),
+      events: {
+        in: 'Signed in',
+        recovery: 'Signed in with a recovery code',
+        setup: 'Login set up',
+        password: 'Password changed',
+        authenticator: 'Another authenticator set up',
+        codes: 'New recovery codes made',
+        ended: 'Other browsers signed out',
+      },
+      all: (n: number) => `Show all ${n}`,
+    },
+  },
   page: {
     login: 'Sign in',
     password: 'Password',
     code: 'Code from the authenticator app',
     setup: 'Set up the login',
+    /** Names of the three steps. */
+    steps: ['Setup code', 'Password', 'Authenticator'],
+    done: 'done',
     setupIntro:
-      'StrataProx has no login yet. The setup code is in its log, so only someone with access to the container can set it up.',
+      'StrataProx has no login yet. With the setup code you show that you have access to where it runs. The installation ends with it; this shows it again:',
+    inContainer: 'In the container',
+    withDocker: 'With Docker, in the folder of compose.yaml',
     setupCode: 'Setup code',
+    passwordIntro: 'The setup code is right. Now choose the password you will sign in with.',
     newPassword: (min: number) => `New password (at least ${min} characters)`,
     repeat: 'Repeat the password',
     next: 'Next',
-    second: 'Second factor',
     secondIntro:
-      'Scan the code with an authenticator app, or type in the key. Then enter the code the app shows.',
-    key: 'Key',
+      'Signing in also needs a code from an authenticator app, on your phone or in your password manager. Scan this with it, then enter the 6 digits it shows.',
+    openApp: 'Open the authenticator app on this device',
+    key: 'Or type in this key',
+    noCode: 'No phone at hand?',
+    recovery: 'Recovery code, instead of the code',
     qr: 'QR code for the authenticator app',
     finish: 'Finish',
-    lost: 'Password or authenticator lost? Run “strataprox reset-login” in the container and set the login up again.',
+    lost: 'Password or authenticator lost?',
+    lostText:
+      'Run this where StrataProx runs. It signs everyone out and shows a new setup code to set the login up again. Your projects stay.',
   },
   errors: {
-    login: 'Password or code is wrong, or the code was used already.',
+    login:
+      'Password or code is wrong, or the code was used already. Each code works once: wait for the next one.',
     locked: (minutes: number) =>
       `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`,
     busy: 'Too many sign-ins at the same time. Try again in a moment.',
-    setupCode: 'The setup code is wrong.',
+    setupCode: 'This setup code is wrong. It has 16 letters and digits, none of them 0, 1, 8 or 9.',
     short: (min: number) => `The password needs at least ${min} characters.`,
     long: 'The password is too long.',
     different: 'The two passwords are different.',
-    code: 'The code is wrong. Check that the clocks of the phone and the container are right.',
-    expired: 'This took too long. Please start again.',
+    code: 'The code is wrong. Take the newest one, and check that the clocks of the phone and the container are right.',
+    expired: 'This took longer than 15 minutes. Please start again with the setup code.',
   },
 };

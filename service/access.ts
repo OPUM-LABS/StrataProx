@@ -1,0 +1,104 @@
+import type { AccessState, CertificateProblem } from '../src/lib/serviceTypes.ts';
+import type { ApiAnswer } from './api.ts';
+import { PASSWORD_MIN, type Login, type LoginError } from './login.ts';
+import { qrSvg } from './qr.ts';
+import { currentZone, dockerGateway, type ServiceSettings } from './settings.ts';
+import type { Who } from './signIns.ts';
+import { certificateProblem, type Certificates } from './tls.ts';
+import { otpauthUri } from './totp.ts';
+
+export interface AccessContext {
+  login: Login;
+  /** null where someone else answers for them, e.g. in a test. */
+  certificates: Certificates | null;
+  settings: ServiceSettings | null;
+  session: string;
+  who: Who;
+  /** The name or address the page was opened with. */
+  host: string;
+}
+
+/**
+ * What the page “Access” asks for under `/api/access`, with a session. Every change of the login
+ * or the certificate needs the password and a code once more, so an open browser alone is not
+ * enough. A wrong one is no 401: the session goes on.
+ */
+export async function accessApi(
+  { login, certificates, settings, session, who, host }: AccessContext,
+  path: string,
+  /** null = only reads. */
+  body: string | null,
+): Promise<ApiAnswer | null> {
+  const json = (status: number, value: unknown): ApiAnswer => ({
+    status,
+    body: JSON.stringify(value),
+  });
+  const done = (r: object | LoginError | { error: CertificateProblem }) =>
+    'error' in r ? json(r.error === 'locked' || r.error === 'busy' ? 429 : 400, r) : json(200, r);
+
+  if (body === null) {
+    if (path !== '') return null;
+    const gateway = dockerGateway();
+    const state: AccessState = {
+      ...login.access(session),
+      ...{ passwordMin: PASSWORD_MIN, zone: currentZone() },
+      ...{ docker: gateway !== null, addressHidden: gateway === who.address },
+      steps: settings?.steps ?? { backup: false, hidden: true },
+      certificate: certificates?.state(host) ?? null,
+    };
+    return json(200, state);
+  }
+  let given: Record<string, unknown>;
+  try {
+    given = Object(JSON.parse(body || '{}')) as Record<string, unknown>;
+  } catch {
+    return json(400, { error: 'input' });
+  }
+  const text = (name: string) => (typeof given[name] === 'string' ? given[name] : '');
+  const flag = (name: string) => (typeof given[name] === 'boolean' ? given[name] : undefined);
+  const proof = { password: text('password'), code: text('code') };
+  switch (path) {
+    case 'password':
+      return done(await login.changePassword(who, session, proof, text('next'), text('repeat')));
+    case 'authenticator': {
+      const r = await login.beginMove(who, session, proof);
+      if ('error' in r) return done(r);
+      const uri = otpauthUri(r.secret, host);
+      return json(200, { key: r.secret, uri, qr: qrSvg(uri, '') });
+    }
+    case 'authenticator/confirm':
+      return done(await login.finishMove(who, session, text('code')));
+    case 'recovery':
+      return done(await login.makeRecoveryCodes(who, proof));
+    case 'end':
+      login.endOthers(who, session, text('id') || null);
+      return json(200, {});
+    case 'certificate': {
+      if (!certificates) return null;
+      // Looked at first, so that a wrong file does not cost a code.
+      const problem = certificateProblem(text('cert'), text('key'));
+      if (problem) return done({ error: problem });
+      const r = await login.confirm(who, proof);
+      if ('ok' in r) certificates.use(text('cert'), text('key'));
+      return done(r);
+    }
+    case 'certificate/forget': {
+      if (!certificates) return null;
+      const r = await login.confirm(who, proof);
+      if ('ok' in r) certificates.forget();
+      return done(r);
+    }
+    case 'zone':
+      return settings?.setZone(text('zone')) ? json(200, {}) : json(400, { error: 'input' });
+    case 'steps': {
+      const [backup, hidden] = [flag('backup'), flag('hidden')];
+      settings?.setSteps({
+        ...(backup === undefined ? {} : { backup }),
+        ...(hidden === undefined ? {} : { hidden }),
+      });
+      return json(200, {});
+    }
+    default:
+      return null;
+  }
+}

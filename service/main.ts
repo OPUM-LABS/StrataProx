@@ -10,7 +10,8 @@ import { NightMail } from './mail.ts';
 import { createListener } from './server.ts';
 import { Servers } from './servers.ts';
 import { Projects } from './projects.ts';
-import { certificate } from './tls.ts';
+import { ServiceSettings } from './settings.ts';
+import { Certificates } from './tls.ts';
 
 /**
  * The self-hosted edition: `serve` (default), `setup-code` and `reset-login`.
@@ -31,6 +32,8 @@ const log = (line: string) => console.log(line);
 
 function serve() {
   const login = new Login(dataDir);
+  // First, as it sets the time zone for everything after it.
+  const settings = new ServiceSettings(dataDir);
   const projects = new Projects(dataDir, log);
   const mail = new NightMail(dataDir, log);
   const servers: Servers = new Servers(dataDir, log, {
@@ -39,38 +42,39 @@ function serve() {
   });
   // The nightly read (v2.0 item 4): checked every minute.
   setInterval(() => void servers.tick(), 60_000).unref();
-  let cert = certificate(dataDir, names);
+  const certificates = new Certificates(dataDir, names, log);
   const deployments =
     mode === 'deploy'
       ? new Deployments(dataDir, log, {
           projects,
-          fingerprint: () => cert.fingerprint,
+          fingerprint: () => certificates.current.fingerprint,
           isos: new IsoStore(process.env.STRATAPROX_ISOS || join(dataDir, 'isos'), log),
         })
       : null;
   const guests = mode === 'deploy' ? new GuestCreator(dataDir, log, { servers }) : null;
   const app = readApp(process.env.STRATAPROX_APP || join(here, 'app'), mode);
   const server = createServer(
-    { cert: cert.cert, key: cert.key },
-    createListener({ login, app, servers, projects, deployments, guests, mail, log }),
+    { cert: certificates.current.cert, key: certificates.current.key },
+    createListener({
+      ...{ login, app, servers, projects, deployments, guests, mail },
+      ...{ certificates, settings, log },
+    }),
   );
+  certificates.onChange = ({ cert, key }) => server.setSecureContext({ cert, key });
   server.on('error', (e) => {
     console.error(e.message);
     process.exit(1);
   });
   server.listen(port, () => {
     log(`StrataProx answers on port ${port} (HTTPS), mode: ${mode}.`);
-    log(`${cert.own ? 'Own certificate' : 'Certificate'}, SHA-256 ${cert.fingerprint}`);
+    const { own, fingerprint } = certificates.current;
+    log(`${own ? 'Certificate made by StrataProx itself' : 'Certificate'}, SHA-256 ${fingerprint}`);
     if (!login.exists) log(`No login yet. Setup code: ${setupCode(dataDir)}`);
   });
   // A renewed certificate is taken over without a restart.
   setInterval(() => {
     try {
-      const next = certificate(dataDir, names);
-      if (next.fingerprint === cert.fingerprint) return;
-      server.setSecureContext({ cert: next.cert, key: next.key });
-      cert = next;
-      log(`New certificate, SHA-256 ${cert.fingerprint}`);
+      certificates.look();
     } catch (e) {
       log(`Certificate not renewed: ${(e as Error).message}`);
     }

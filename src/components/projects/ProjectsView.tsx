@@ -6,6 +6,7 @@ import type { Route } from '../../lib/routes.ts';
 import { projectLibrary, useLibraryIndex, type LibraryResult } from '../../store/projectLibrary.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { serviceProjects, useProjectSync } from '../../store/serviceProjects.ts';
+import { FirstStepsHint } from '../access/FirstSteps.tsx';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
@@ -104,6 +105,7 @@ export function ProjectsView({
         </div>
       </header>
 
+      <FirstStepsHint />
       {here.length > 0 && (
         <Banner tone="info" title={p.sync.localTitle(here.length)}>
           <p>{p.sync.localText}</p>

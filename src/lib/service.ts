@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { currentLocale } from '../i18n/locale.ts';
 import { SERVICE_MARK } from './appInfo.ts';
 
 /**
@@ -40,10 +41,15 @@ export function useSignedOut(): boolean {
   return signedOut;
 }
 
+/** To the login, in the app's language; signing in leads back to the page that is open now. */
+export function toLogin(): void {
+  window.location.assign(`./login?lang=${currentLocale()}${window.location.hash}`);
+}
+
 export async function signOut(): Promise<void> {
   try {
     await fetch('./api/logout', { method: 'POST' });
   } finally {
-    window.location.reload();
+    toLogin();
   }
 }

@@ -18,7 +18,7 @@ export interface ServiceServer {
 
 /** When the service reads every server at night, and how many days it keeps (v2.0 item 4). */
 export interface ReadSchedule {
-  /** Local time of the container, HH:MM. */
+  /** HH:MM in the time zone of StrataProx. */
   at: string;
   keepDays: number;
 }
@@ -29,6 +29,8 @@ export interface ServiceState {
   /** The public key that may read. */
   key: string;
   schedule: ReadSchedule;
+  /** Time zone of StrataProx, e.g. `Europe/Zurich`. */
+  zone: string;
   servers: ServiceServer[];
 }
 
@@ -530,3 +532,54 @@ export function splitAddress(text: string): { host: string; port: number } | nul
   const port = m[2] ? Number(m[2]) : 22;
   return port >= 1 && port <= 65535 ? { host: m[1]!, port } : null;
 }
+
+/** Why the login was refused. */
+export type LoginError =
+  | { error: 'login' | 'busy' | 'setupCode' | 'short' | 'long' | 'different' | 'code' | 'expired' }
+  | { error: 'locked'; minutes: number };
+
+/** What happened to the login: `in`, `recovery` and `setup` are sign-ins. */
+export type AccessEvent =
+  'in' | 'recovery' | 'setup' | 'failed' | 'password' | 'authenticator' | 'codes' | 'ended';
+
+export interface SignInRecord {
+  at: string;
+  event: AccessEvent;
+  address: string;
+  /** `Firefox, macOS`; '' = unknown. */
+  browser: string;
+  /** Failed attempts in a row; missing = one. */
+  count?: number;
+}
+
+/** What the page “Access” shows. */
+export interface AccessState {
+  /** The newest first. */
+  sessions: { id: string; address: string; browser: string; since: string; current: boolean }[];
+  /** Recovery codes that are left; `madeAt` null = never made. */
+  recovery: { left: number; madeAt: string | null };
+  /** The newest first. */
+  records: SignInRecord[];
+  passwordMin: number;
+  zone: string;
+  docker: boolean;
+  /** Docker shows its own address instead of that of the browser. */
+  addressHidden: boolean;
+  steps: { backup: boolean; hidden: boolean };
+  certificate: CertificateState | null;
+}
+
+export interface CertificateState {
+  /** Made by StrataProx itself, so every browser warns once. */
+  selfMade: boolean;
+  /** SHA-256. */
+  fingerprint: string;
+  until: string;
+  issuer: string;
+  names: string[];
+  /** It holds the name or address the page was opened with. */
+  covers: boolean;
+}
+
+/** Why a certificate cannot be used. */
+export type CertificateProblem = 'certificate' | 'key' | 'encrypted' | 'mismatch' | 'ended';
