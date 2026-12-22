@@ -9,6 +9,8 @@ import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { SectionInfoContext } from '../ui/sectionInfo.ts';
 import { sectionInfos } from './sectionInfos.ts';
+import { DeploymentDrift } from './DeploymentDrift.tsx';
+import { DesignSummary } from './DesignSummary.tsx';
 import { StepStatus } from './StepStatus.tsx';
 import { useSteps } from './steps.ts';
 import { useFieldMarks } from './useFieldMarks.ts';
@@ -53,11 +55,13 @@ export function StepLayout({ step, onNavigate, onFinish, children }: StepLayoutP
         <FoldAll />
       </header>
 
+      <DeploymentDrift />
       <StepStatus step={step} onNavigate={onNavigate} onFinish={onFinish} />
       {step !== 'servers' && <TopologyPanel step={step} />}
 
       <div className="flex flex-col gap-4">
         <SectionInfoContext value={infos}>{children}</SectionInfoContext>
+        {!next && <DesignSummary infos={infos} />}
       </div>
 
       <footer className="flex items-center justify-between gap-3 pt-2">

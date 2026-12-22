@@ -144,10 +144,10 @@ export const network: Translation<typeof en> = {
       'Ohne LACP (802.3ad) am Switch schwenken Bonds bei einem Ausfall um, bündeln aber keine Bandbreite. active-backup benötigt keine Switch-Konfiguration und funktioniert über zwei unabhängige Switches hinweg.',
   },
   'network.mlag-without-lacp': {
-    label: 'Redundante Switches und Bonding passen zusammen',
-    title: 'Redundante Switches ohne LACP',
+    label: 'Zwei Switches und die Bonds passen zusammen',
+    title: 'Zwei Switches ohne LACP',
     detail:
-      'MLAG/Stacking dient üblicherweise dazu, einen LACP-Bond über beide Switches zu bilden. Ohne LACP jedes Bond-Mitglied an einen anderen Switch anschließen und active-backup verwenden.',
+      'Jede Leitung eines Bonds an einen anderen Switch anschliessen: Der Bond nutzt eine auf einmal und wechselt, wenn ein Switch ausfällt. Können die Switches als einer arbeiten (MLAG oder Stacking), würde LACP beide Leitungen gleichzeitig nutzen.',
   },
   'network.jumbo-frames': {
     label: 'Jumbo Frames',

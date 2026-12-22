@@ -11,6 +11,7 @@ import {
   isMetro,
   METRO_NAMES,
   sanPortSpeed,
+  switchesActAsOne,
 } from '../model/derive.ts';
 import type { CephMedia, NicSpeed, ProjectConfig } from '../model/schema.ts';
 import { osdLayout } from './cephCapacity.ts';
@@ -151,7 +152,7 @@ export function billOfMaterials(
       'switches',
       'network',
       swCount,
-      swCount > 1 ? t.switchesRedundant : t.switch,
+      switchesActAsOne(config) ? t.switchesRedundant : t.switch,
       t.switchPorts(most, swCount) + (oobMost ? `; ${t.oobPorts(oobMost)}` : ''),
     );
     const cables = new Map<NicSpeed, number>();
@@ -159,7 +160,7 @@ export function billOfMaterials(
       for (const r of sw.rows) cables.set(r.speed, (cables.get(r.speed) ?? 0) + 1);
     for (const [s, count] of [...cables].sort(([a], [b]) => bySpeed(a, b)))
       add(`cable-${s}`, 'network', count, cableItem(s), copper(s) ? t.toSwitch : t.toSwitchFast);
-    if (swCount > 1) add('peer-link', 'network', 2, t.peerLink, t.peerLinkReason);
+    if (switchesActAsOne(config)) add('peer-link', 'network', 2, t.peerLink, t.peerLinkReason);
   }
   // Out-of-band management: a switch of its own and a patch cable per port.
   const oob = oobPlan(config, locale);

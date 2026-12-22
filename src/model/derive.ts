@@ -148,6 +148,13 @@ export const siteRoom = (site: 0 | 1): 'a' | 'b' => ROOM_OF_SITE[site];
 /** The site of a server room. */
 export const roomSite = (room: 'a' | 'b'): 0 | 1 => (room === 'a' ? 0 : 1);
 
+/**
+ * Whether the switches must act as one (MLAG, MC-LAG or stacking): two of them, and bonds that
+ * use both links at once. Without LACP a bond uses one link at a time, which works across any two.
+ */
+export const switchesActAsOne = ({ network }: ProjectConfig): boolean =>
+  network.switch.redundantSwitches && network.switch.lacp8023ad;
+
 /** The room of switch A (0) or B (1). */
 export const switchRoom = (config: ProjectConfig, index: number): ServerRoom =>
   config.rooms.switches[index === 1 ? 1 : 0];

@@ -14,6 +14,7 @@ import {
   siteOf,
   roomInUse,
   siteName,
+  switchesActAsOne,
 } from '../model/derive.ts';
 import { NIC_SPEED_LABEL } from '../model/derive.ts';
 import { cephCapacity, formatTb, osdLayout } from './cephCapacity.ts';
@@ -737,7 +738,7 @@ export function buildTopology(
     w: swWs[i]!,
     h: SWITCH_H,
     title: swCount === 2 ? t.switchTitleRedundant('AB'[i]!) : t.switchTitle,
-    sub: named(`switch-${i}`, swCount === 2 ? t.switchSubRedundant(caps) : caps),
+    sub: named(`switch-${i}`, switchesActAsOne(config) ? t.switchSubRedundant(caps) : caps),
     tone: 'muted',
     steps: ['network'],
   }));

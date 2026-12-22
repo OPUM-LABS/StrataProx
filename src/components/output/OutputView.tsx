@@ -36,6 +36,7 @@ import { Button } from '../ui/Button.tsx';
 import { FoldAll } from '../ui/FoldAll.tsx';
 import { CheckPanel } from './CheckPanel.tsx';
 import { ExportPanel } from './ExportPanel.tsx';
+import { Drift } from '../wizard/DeploymentDrift.tsx';
 import { HandoverCard } from './HandoverCard.tsx';
 import { Routines } from './Routines.tsx';
 import { dueNow, localDay, routinesOf } from '../../lib/routines.ts';
@@ -305,6 +306,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
         <>
           {fromApp && (
             <>
+              {deployment && <Drift deployment={deployment} />}
               <DeployView
                 link={link}
                 install={install}

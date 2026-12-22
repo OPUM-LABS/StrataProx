@@ -347,9 +347,11 @@ export const wizard = {
       'Each BMC keeps its server’s host number; other devices take free numbers from .2.',
     oobVlan: 'Out-of-band VLAN',
     oobVlanHint: 'On the cluster switches; empty = untagged.',
-    redundantLabel: 'Redundant switches (MLAG / MC-LAG / stacking)',
-    redundantDescription:
-      'Two switches that can form one LACP bond across both. Removes the switch as a single point of failure.',
+    switchCount: 'Number of switches',
+    switchCountHint:
+      'For the servers. With two, one of them can fail; the plan can place no more than two.',
+    lacpTwoSwitches:
+      'Bonds use both links at once. With two switches, those must act as one for it: MLAG, MC-LAG or stacking. If yours cannot, switch this off: a bond then uses one link at a time, which works across any two switches.',
     stackTitle: 'Network stack',
     stackLabel: 'Preferred configuration approach',
     linuxLabel: 'Linux bridges & bonds',
@@ -475,6 +477,30 @@ export const wizard = {
         },
       },
     },
+    /** What a change means for an open deployment. */
+    drift: {
+      go: 'To the deployment',
+      none: 'none',
+      wrongTitle: 'The open deployment no longer matches this design',
+      count: (was: string, now: string) => `Servers: ${was}, now ${now}`,
+      cluster: (was: string, now: string) => `Cluster name: ${was}, now ${now}`,
+      name: (was: string, now: string) => `Server ${was} is now called ${now}`,
+      address: (host: string, was: string, now: string) => `Address of ${host}: ${was}, now ${now}`,
+      backup: (was: string, now: string) => `Backup server: ${was}, now ${now}`,
+      wrongText:
+        'Its scripts refuse to run like this. Put it back as it was, or end the deployment and start a new one.',
+      againTitle: (hosts: string) => `The setup of ${hosts} is not up to date any more`,
+      againText:
+        'The design was changed since, or a newer StrataProx does the setup differently. Do the dry run of the setup script again under “Check or repeat a step”: it shows the difference, or that there is none.',
+    },
+    /** The card after the last step. */
+    overview: {
+      title: 'Your design',
+      complete: 'Nothing is open. The deployment plan is made from this.',
+      open: (n: number) => (n === 1 ? '1 thing is still open.' : `${n} things are still open.`),
+      capacity: 'Space for VMs',
+      rest: 'Everything not listed here is as StrataProx suggests it.',
+    },
     /** A section in one line, while it is folded. */
     summary: {
       none: 'none',
@@ -486,8 +512,8 @@ export const wizard = {
       noSub: 'without subscription',
       enterprise: (tier: string) => `enterprise repository, ${tier}`,
       vms: (n: number) => (n === 1 ? '1 VM' : `${n} VMs`),
-      twoSwitches: 'two that act as one',
-      oneSwitch: 'one, or two that do not work together',
+      switches: (n: number) => (n === 1 ? '1 switch' : `${n} switches`),
+      asOne: 'act as one (MLAG or stacking)',
       namesAuto: 'nic0, nic1 … set by the script',
       namesGiven: (n: number) => (n === 1 ? '1 name entered' : `${n} names entered`),
       jumbo: 'jumbo frames for storage',

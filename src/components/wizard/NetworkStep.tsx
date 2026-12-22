@@ -131,6 +131,22 @@ export function NetworkStep() {
         question={g.questions.switches}
         terms={['vlan', 'lacp', 'mlag']}
       >
+        <Field
+          field="network.switch.redundantSwitches"
+          label={n.switchCount}
+          hint={n.switchCountHint}
+        >
+          {(id, hint) => (
+            <NumberStepper
+              id={id}
+              describedBy={hint}
+              value={network.switch.redundantSwitches ? 2 : 1}
+              min={1}
+              max={2}
+              onChange={(count) => updateSwitch({ redundantSwitches: count === 2 })}
+            />
+          )}
+        </Field>
         <Toggle
           field="network.switch.vlan8021q"
           label={n.vlanLabel}
@@ -141,16 +157,9 @@ export function NetworkStep() {
         <Toggle
           field="network.switch.lacp8023ad"
           label={n.lacpLabel}
-          description={n.lacpDescription}
+          description={network.switch.redundantSwitches ? n.lacpTwoSwitches : n.lacpDescription}
           checked={network.switch.lacp8023ad}
           onChange={(lacp8023ad) => updateSwitch({ lacp8023ad })}
-        />
-        <Toggle
-          field="network.switch.redundantSwitches"
-          label={n.redundantLabel}
-          description={n.redundantDescription}
-          checked={network.switch.redundantSwitches}
-          onChange={(redundantSwitches) => updateSwitch({ redundantSwitches })}
         />
         <Field
           field="network.switch.portsPerSwitch"

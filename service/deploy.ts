@@ -339,7 +339,15 @@ export class ProjectDeployment {
     });
     return {
       ...{ project, projectId, cluster, createdAt, publicKey },
-      runs: runs.map((r): DeployRun => ({ ...r, hash: undefined, token: undefined }) as DeployRun),
+      runs: runs.map(
+        (r) =>
+          ({
+            ...r,
+            ...(r.step === 'setup' ? { scriptHash: r.hash } : {}),
+            hash: undefined,
+            token: undefined,
+          }) as DeployRun,
+      ),
       open: this.agent !== null,
       servers: servers.map(shown),
       backup: backup ? shown(backup) : null,

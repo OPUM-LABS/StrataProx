@@ -212,7 +212,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
   {
     field: 'network.switch.redundantSwitches',
     step: 'network',
-    label: (t) => t.wizard.network.redundantLabel,
+    label: (t) => t.wizard.network.switchCount,
     words: 'mlag stack two switches zwei redundanz',
   },
   {

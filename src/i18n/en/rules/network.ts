@@ -166,10 +166,10 @@ export const network = {
       'Without LACP (802.3ad) on the switch, bonds fail over but do not aggregate bandwidth. active-backup needs no switch configuration and works across two independent switches.',
   },
   'network.mlag-without-lacp': {
-    label: 'Redundant switches and bonding agree',
-    title: 'Redundant switches without LACP',
+    label: 'Two switches and the bonds agree',
+    title: 'Two switches without LACP',
     detail:
-      'MLAG/stacking is typically used to build one LACP bond across both switches. Without LACP, connect each bond member to a different switch and use active-backup.',
+      'Connect each link of a bond to a different switch: the bond uses one at a time and changes over when a switch fails. If the switches can act as one (MLAG or stacking), LACP would use both links at once.',
   },
   'network.jumbo-frames': {
     label: 'Jumbo frames',

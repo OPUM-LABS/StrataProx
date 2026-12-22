@@ -21,6 +21,7 @@ import {
   METRO_NAMES,
   SAN_PROTOCOL_LABEL,
   serversAt,
+  switchesActAsOne,
 } from '../model/derive.ts';
 
 import { derive, qdeviceSetupCommand, siteName } from '../model/derive.ts';
@@ -265,7 +266,7 @@ const STEPS: StepDef[] = [
         x.c.network.switch.lacp8023ad &&
           x.plan.links.some((l) => l.bondMode === '802.3ad') &&
           t.lacp,
-        x.c.network.switch.redundantSwitches && t.mlag,
+        switchesActAsOne(x.c) && t.mlag,
         x.plan.links.some((l) => l.mtu === 9000) && t.jumbo,
         t.portDescriptions,
       ].filter((i): i is string => typeof i === 'string');

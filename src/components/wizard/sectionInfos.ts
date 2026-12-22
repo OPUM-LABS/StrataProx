@@ -4,9 +4,10 @@ import { allNodes } from '../../engine/networkRenderer.ts';
 import { mainSpace } from '../../engine/storageCapacity.ts';
 import type { Messages } from '../../i18n/index.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';
-import { roomName } from '../../model/derive.ts';
+import { roomName, switchesActAsOne } from '../../model/derive.ts';
 import type { ProjectConfig } from '../../model/schema.ts';
 import { NIC_SPEED_LABEL } from '../../model/derive.ts';
+import type { WizardStep } from '../../lib/routes.ts';
 import type { SectionInfo } from '../ui/sectionInfo.ts';
 
 /** The questions a design needs an answer to; everything else has a safe default. */
@@ -88,6 +89,71 @@ const DEFAULT_OF = Object.fromEntries(
   Object.entries(SETTINGS).map(([id, of]) => [id, canonical(of(DEFAULTS))]),
 );
 
+/** Sections that are only there for some designs. */
+const SHOWN: Record<string, (c: ProjectConfig) => boolean> = {
+  'install-done': (c) => c.meta.mode === 'existing',
+  rooms: () => true,
+  'ceph-capacity': (c) => c.storage.primary === 'ceph',
+  'storage-capacity': (c) => c.storage.primary !== 'ceph',
+  sdn: (c) => c.network.stack === 'sdn',
+  retention: (c) => c.backup.solution.includes('pbs'),
+  datastore: (c) => c.backup.solution.includes('pbs'),
+};
+
+/** Where each section stands, in the order of the page. */
+const PLACE: [WizardStep, string[]][] = [
+  ['servers', ['install-done']],
+  ['cluster', ['servers', 'ha', 'compute', 'features', 'migration', 'licensing', 'windows']],
+  ['storage', ['storage', 'ceph-capacity', 'storage-capacity', 'extra-storage', 'boot', 'ssd']],
+  [
+    'network',
+    [
+      ...['ports', 'switches', 'storage-network', 'oob', 'nic-names', 'stack', 'sdn', 'names'],
+      'addressing',
+    ],
+  ],
+  ['backup', ['backup', 'retention', 'datastore']],
+  ['operations', ['alerts', 'admins', 'rooms', 'power', 'operate', 'security', 'monitoring']],
+];
+
+/** The lines of the summary: the main answers, and whatever else is not the default. */
+export function summaryOf(
+  config: ProjectConfig,
+  infos: Record<string, SectionInfo>,
+  t: Messages,
+): { step: WizardStep; id: string; title: string; text: string }[] {
+  return PLACE.flatMap(([step, ids]) =>
+    ids.flatMap((id) => {
+      const info = infos[id];
+      if (!info || SHOWN[id]?.(config) === false) return [];
+      if (info.folded && info.isDefault) return [];
+      return [{ step, id, title: sectionTitle(id, t), text: info.text }];
+    }),
+  );
+}
+
+/** As the section is called on its page. */
+function sectionTitle(id: string, t: Messages): string {
+  const titles: Partial<Record<string, string>> = t.wizard.guide.titles;
+  const other: Record<string, string> = {
+    'install-done': t.wizard.guide.titles.install,
+    features: t.wizard.backup.featuresTitle,
+    'ceph-capacity': t.wizard.guide.overview.capacity,
+    'storage-capacity': t.wizard.guide.overview.capacity,
+    'extra-storage': t.storage.step.extra.title,
+    ssd: t.storage.step.ssd.title,
+    'storage-network': t.storage.step.networkTitle,
+    oob: t.wizard.network.oobTitle,
+    'nic-names': t.wizard.nicNames.title,
+    stack: t.wizard.network.stackTitle,
+    sdn: t.wizard.sdn.title,
+    names: t.wizard.names.title,
+    addressing: t.wizard.ipPlan.title,
+    rooms: t.wizard.cluster.sites.title,
+  };
+  return other[id] ?? titles[id] ?? id;
+}
+
 /** Whether the settings of a section are those a new project starts with. */
 export const isUntouched = (id: string, config: ProjectConfig): boolean =>
   id in SETTINGS && canonical(SETTINGS[id]!(config)) === DEFAULT_OF[id];
@@ -134,7 +200,8 @@ export function sectionInfos(
     windows: config.windows.vms > 0 ? s.vms(config.windows.vms) : s.none,
     ports: network.nicGroups.map((g) => `${g.count}× ${num(NIC_SPEED_LABEL[g.speed])}`).join(' + '),
     switches: join(
-      network.switch.redundantSwitches ? s.twoSwitches : s.oneSwitch,
+      s.switches(network.switch.redundantSwitches ? 2 : 1),
+      switchesActAsOne(config) && s.asOne,
       network.switch.vlan8021q && 'VLAN',
       network.switch.lacp8023ad && 'LACP',
     ),

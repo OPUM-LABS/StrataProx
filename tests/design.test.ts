@@ -1,9 +1,18 @@
 /// <reference types="node" />
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { openItems } from '../src/components/wizard/openItems.ts';
-import { isUntouched, sectionInfos } from '../src/components/wizard/sectionInfos.ts';
+import { isUntouched, sectionInfos, summaryOf } from '../src/components/wizard/sectionInfos.ts';
+import { plannedIn } from '../service/deploy.ts';
+import { billOfMaterials } from '../src/engine/billOfMaterials.ts';
+import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { allNodes } from '../src/engine/networkRenderer.ts';
+import { renderSetupScript } from '../src/engine/setupScript.ts';
+import { mismatches, setUpOtherwise } from '../src/lib/designDrift.ts';
+import type { Deployment, DeployRun } from '../src/lib/serviceTypes.ts';
+import { serializeProject } from '../src/model/projectFile.ts';
 import { evaluate, registry } from '../src/engine/rulesEngine.ts';
 import { SEARCH_FIELDS } from '../src/engine/searchFields.ts';
 import { chosenPath, installChoice } from '../src/lib/deployGuide.ts';
@@ -181,5 +190,139 @@ describe('the order of the steps', () => {
     const anew = { ...install, done: true, ...installChoice('iso') };
     expect(anew.done).toBe(false);
     expect(chosenPath(anew, 'existing')).toBe('iso');
+  });
+});
+
+describe('what a change means for an open deployment', () => {
+  const start = (config: ProjectConfig, runs: DeployRun[] = []): Deployment => {
+    const text = serializeProject({ ...createDefaultProject(), config });
+    // Taken by the service itself, so both sides must agree.
+    const p = plannedIn(text);
+    const shown = (x: { index: number; hostname: string; address: string; named?: boolean }) => ({
+      ...{ index: x.index, hostname: x.hostname, address: x.address, fingerprint: 'SHA256:x' },
+      ...(x.named === undefined ? {} : { named: x.named }),
+    });
+    return {
+      ...{ project: 'Test', cluster: p.cluster, createdAt: '', publicKey: '', open: true, runs },
+      servers: p.servers.map(shown),
+      backup: p.backup && shown(p.backup),
+    };
+  };
+  const base = () => {
+    const c = createDefaultConfig();
+    c.backup.pbsAddress = '10.10.10.50';
+    return c;
+  };
+
+  it('says nothing while it is for the same servers, whatever else changes', () => {
+    for (const s of SAMPLES) {
+      const { config } = s.build(new Date(0));
+      expect(mismatches(config, start(config)), s.id).toEqual([]);
+    }
+    const c = base();
+    const d = start(c);
+    c.notifications.mailto = 'it@example.com';
+    c.storage.bootDisk = 'single';
+    c.network.switch.redundantSwitches = false;
+    expect(mismatches(c, d)).toEqual([]);
+  });
+
+  it('names what its scripts would refuse', () => {
+    const d = start(base());
+    const kinds = (change: (c: ProjectConfig) => void) => {
+      const c = base();
+      change(c);
+      return mismatches(c, d).map((m) => `${m.kind}: ${m.was} > ${m.now}`);
+    };
+    expect(kinds((c) => (c.cluster.clusterName = 'other'))).toEqual([
+      'cluster: pve-cluster > other',
+    ]);
+    expect(kinds((c) => (c.cluster.nodeCount = 4))).toEqual(['count: 3 > 4']);
+    expect(kinds((c) => (c.network.naming.own = { '2': 'web' }))).toEqual(['name: pve2 > web']);
+    expect(kinds((c) => (c.network.addressing.firstHostId = 21))).toHaveLength(3);
+    expect(kinds((c) => (c.backup.pbsAddress = '10.10.10.51'))[0]).toMatch(
+      /^backup: .*50.* > .*51/,
+    );
+    expect(kinds((c) => (c.backup.pbsAddress = ''))[0]).toMatch(/^backup: .* > $/);
+  });
+
+  it('tells which servers were set up otherwise, in either language', async () => {
+    const c = base();
+    const hash = (locale: 'en' | 'de') =>
+      createHash('sha256')
+        .update(renderSetupScript(c, planNetwork(c), allNodes(c)[0]!, locale).code)
+        .digest('hex');
+    const run = (r: Partial<DeployRun>): DeployRun => ({
+      ...{ n: 1, server: 1, step: 'setup', apply: true, at: '', end: 'x', result: 'ok' },
+      ...{ refused: null, detail: '', ...r },
+    });
+    for (const locale of ['en', 'de'] as const) {
+      const d = start(c, [run({ scriptHash: hash(locale) })]);
+      expect(await setUpOtherwise(c, d)).toEqual([]);
+      const changed = structuredClone(c);
+      changed.notifications.mailto = 'it@example.com';
+      expect(await setUpOtherwise(changed, d)).toEqual([]);
+      changed.network.jumboFramesStorage = false;
+      expect(await setUpOtherwise(changed, d)).toEqual(['pve1']);
+      // Only shown by a dry run, never carried out: the server is not that far yet.
+      const dry = start(c, [run({ scriptHash: hash(locale), apply: false })]);
+      expect(await setUpOtherwise(changed, dry)).toEqual([]);
+    }
+    // From before the service told it.
+    expect(await setUpOtherwise(c, start(c, [run({})]))).toEqual([]);
+  });
+});
+
+describe('the summary after the last step', () => {
+  const lines = (c: ProjectConfig) =>
+    summaryOf(c, sectionInfos(c, planNetwork(c), MESSAGES.en), MESSAGES.en);
+
+  it('lists the main answers, and the rest only when it is not the default', () => {
+    const c = createDefaultConfig();
+    const ids = lines(c).map((l) => l.id);
+    expect(ids).toEqual([
+      ...['servers', 'ha', 'compute', 'storage', 'ceph-capacity', 'ports', 'switches', 'backup'],
+      ...['alerts', 'admins'],
+    ]);
+    c.storage.bootDisk = 'single';
+    c.storage.primary = 'local';
+    expect(lines(c).map((l) => l.id)).toEqual(expect.arrayContaining(['boot', 'storage-capacity']));
+    expect(lines(c).map((l) => l.id)).not.toContain('ceph-capacity');
+  });
+
+  it('has a title for every section, in both languages', () => {
+    for (const s of SAMPLES) {
+      const { config } = s.build(new Date(0));
+      for (const l of ['en', 'de'] as const)
+        for (const x of summaryOf(
+          config,
+          sectionInfos(config, planNetwork(config), MESSAGES[l]),
+          MESSAGES[l],
+        ))
+          expect(x.title, x.id).not.toBe(x.id);
+    }
+  });
+});
+
+describe('one or two switches', () => {
+  const checks = (count: 1 | 2, lacp: boolean) => {
+    const c = createDefaultConfig();
+    Object.assign(c.network.switch, { redundantSwitches: count === 2, lacp8023ad: lacp });
+    const plan = planNetwork(c);
+    const step = buildDeploymentPlan(c, plan).prepare.find((s) => s.id === 'prep.switches')!;
+    const parts = billOfMaterials(c, plan);
+    return {
+      mlag: step.detail.includes('MLAG'),
+      peer: parts.some((p) => p.id === 'peer-link'),
+      switches: parts.find((p) => p.id === 'switches')!.count,
+      mode: plan.links.find((l) => l.kind === 'bond')?.bondMode,
+    };
+  };
+  it('need MLAG only when a bond uses both links across two of them', () => {
+    expect(checks(2, true)).toEqual({ mlag: true, peer: true, switches: 2, mode: '802.3ad' });
+    expect(checks(2, false)).toEqual({
+      ...{ mlag: false, peer: false, switches: 2, mode: 'active-backup' },
+    });
+    expect(checks(1, true)).toEqual({ mlag: false, peer: false, switches: 1, mode: '802.3ad' });
   });
 });

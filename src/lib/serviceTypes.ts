@@ -149,6 +149,8 @@ export interface DeployRun {
   reboot?: boolean;
   /** A dry run that found nothing left to change. */
   nothing?: boolean;
+  /** SHA-256 of the setup script it ran, to tell whether the design has changed since. */
+  scriptHash?: string;
   at: string;
   /** null while it runs. */
   end: string | null;

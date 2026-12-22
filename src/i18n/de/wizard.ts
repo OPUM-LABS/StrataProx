@@ -346,9 +346,11 @@ export const wizard: Translation<typeof en> = {
       'Jedes BMC behält die Host-Nummer seines Servers; andere Geräte nehmen freie Nummern ab .2.',
     oobVlan: 'Out-of-Band-VLAN',
     oobVlanHint: 'Auf den Cluster-Switches; leer = untagged.',
-    redundantLabel: 'Redundante Switches (MLAG / MC-LAG / Stacking)',
-    redundantDescription:
-      'Zwei Switches, über die sich ein gemeinsamer LACP-Bond bilden lässt. Der Switch ist damit kein Single Point of Failure mehr.',
+    switchCount: 'Anzahl Switches',
+    switchCountHint:
+      'Für die Server. Mit zweien darf einer ausfallen; mehr als zwei kann der Plan nicht aufstellen.',
+    lacpTwoSwitches:
+      'Bonds nutzen beide Leitungen gleichzeitig. Bei zwei Switches müssen diese dafür als einer arbeiten: MLAG, MC-LAG oder Stacking. Können deine das nicht, schalte es aus: Ein Bond nutzt dann nur eine Leitung auf einmal, das geht über zwei beliebige Switches.',
     stackTitle: 'Netzwerk-Stack',
     stackLabel: 'Bevorzugte Konfigurationsart',
     linuxLabel: 'Linux-Bridges & -Bonds',
@@ -473,6 +475,28 @@ export const wizard: Translation<typeof en> = {
         },
       },
     },
+    drift: {
+      go: 'Zur Bereitstellung',
+      none: 'keiner',
+      wrongTitle: 'Die offene Bereitstellung passt nicht mehr zu dieser Planung',
+      count: (was, now) => `Server: ${was}, jetzt ${now}`,
+      cluster: (was, now) => `Clustername: ${was}, jetzt ${now}`,
+      name: (was, now) => `Server ${was} heisst jetzt ${now}`,
+      address: (host, was, now) => `Adresse von ${host}: ${was}, jetzt ${now}`,
+      backup: (was, now) => `Backup-Server: ${was}, jetzt ${now}`,
+      wrongText:
+        'So verweigern ihre Skripte die Ausführung. Stell es wieder so ein, wie es war, oder beende die Bereitstellung und starte eine neue.',
+      againTitle: (hosts) => `Die Einrichtung von ${hosts} ist nicht mehr aktuell`,
+      againText:
+        'Die Planung wurde seither geändert, oder ein neueres StrataProx richtet anders ein. Mach den Probelauf des Einrichtungsskripts unter „Einen Schritt prüfen oder wiederholen“ nochmals: Er zeigt den Unterschied, oder dass es keinen gibt.',
+    },
+    overview: {
+      title: 'Deine Planung',
+      complete: 'Nichts ist offen. Daraus entsteht der Bereitstellungsplan.',
+      open: (n) => (n === 1 ? '1 Punkt ist noch offen.' : `${n} Punkte sind noch offen.`),
+      capacity: 'Platz für VMs',
+      rest: 'Alles, was hier nicht steht, ist so, wie StrataProx es vorschlägt.',
+    },
     summary: {
       none: 'keine',
       notGiven: 'noch nicht angegeben',
@@ -483,8 +507,8 @@ export const wizard: Translation<typeof en> = {
       noSub: 'ohne Subscription',
       enterprise: (tier) => `Enterprise-Repository, ${tier}`,
       vms: (n) => (n === 1 ? '1 VM' : `${n} VMs`),
-      twoSwitches: 'zwei, die als einer arbeiten',
-      oneSwitch: 'einer, oder zwei, die nicht zusammenarbeiten',
+      switches: (n) => (n === 1 ? '1 Switch' : `${n} Switches`),
+      asOne: 'arbeiten als einer (MLAG oder Stacking)',
       namesAuto: 'nic0, nic1 … vom Skript gesetzt',
       namesGiven: (n) => (n === 1 ? '1 Name eingetragen' : `${n} Namen eingetragen`),
       jumbo: 'Jumbo Frames für den Speicher',
