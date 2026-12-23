@@ -539,6 +539,13 @@ L`,
       'proc/4242/root/etc/os-release',
       'PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"\nNAME="Debian GNU/Linux"\nVERSION_ID="12"\nID=debian\nHOME_URL="https://S3cret.example.com/"\n',
     );
+    put(
+      'var/lib/dpkg/status',
+      'Package: bash\nStatus: install ok installed\nMaintainer: S3cret\nVersion: 5.2.37-2+b10\nDescription: S3cret\n more\n\nPackage: bsdutils\nStatus: hold ok installed\nSource: util-linux (2.41.5-0+deb13u1)\nVersion: 1:2.41.5-0+deb13u1\n\nPackage: gone\nStatus: deinstall ok config-files\nVersion: 1\n',
+    );
+    put('etc/os-release', 'ID=debian\nVERSION_ID="13"\nVERSION_CODENAME=trixie\n');
+    put('proc/4242/root/lib/apk/db/installed', 'P:libcrypto3\nV:3.5.1-r0\no:openssl\nm:S3cret\n\n');
+    put('proc/4242/root/var/lib/docker/image/x', '');
     // As `qm` prints the answer of the agent.
     stub(
       'qm',

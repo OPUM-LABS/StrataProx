@@ -1,0 +1,304 @@
+import { describe, expect, it } from 'vitest';
+import { readCollectorFile } from '../src/engine/collector.ts';
+import { type PackageList, packageLists } from '../src/engine/installedPackages.ts';
+import { compareDeb } from '../src/engine/packageVersion.ts';
+import {
+  type Advisory,
+  newestAdvisories,
+  readAdvisoryPage,
+} from '../src/engine/proxmoxAdvisories.ts';
+import {
+  advisoriesToLookAt,
+  checkMachine,
+  debianHole,
+  type SecurityLists,
+} from '../src/engine/securityCheck.ts';
+import { byPackage, sortMachines, summarizeSecurity } from '../src/engine/securitySummary.ts';
+import { runCollectorSandbox } from './collectorSandbox.ts';
+import { SCRIPT_TEST } from './helpers.ts';
+
+describe('versions of Debian packages', () => {
+  it('come in the order of dpkg', () => {
+    // Each pair as `dpkg --compare-versions a lt b` answers with yes.
+    for (const [a, b] of [
+      ['1.0~rc1-1', '1.0-1'],
+      ['3.5.1-1', '3.5.4-1~deb13u2'],
+      ['2.36-9+deb12u3', '2.36-9+deb12u15'],
+      ['1.0-1~deb13u1', '1.0-1'],
+      ['1.0-1', '1.0-1+b1'],
+      ['9.9', '1:0.1'],
+      ['1.9', '1.10'],
+      ['1.0', '1.0a'],
+      ['1.0a', '1.0+'],
+      ['11.1.3-4', '11.1.3-5'],
+    ]) {
+      expect(compareDeb(a!, b!), `${a} ${b}`).toBeLessThan(0);
+      expect(compareDeb(b!, a!), `${b} ${a}`).toBeGreaterThan(0);
+    }
+    for (const [a, b] of [
+      ['1.0', '1.0-0'],
+      ['1.00', '1.0'],
+      ['0:1.0', '1.0'],
+    ])
+      // prettier-ignore
+      expect(compareDeb(a!, b!), `${a} ${b}`).toBe(0);
+  });
+});
+
+/** A page of the forum, as far as it is read. */
+const THREAD = 'some-thread.149331';
+const page = (posts: string[], last = 1) =>
+  `<html><a href="/threads/${THREAD}/page-${last}">${last}</a>${posts
+    .map(
+      (p, i) =>
+        `<article data-content="post-${i + 1}"><div class="bbWrapper">${p.replaceAll('\n', '<br />\n').replaceAll('>=', '&gt;=')}</div><div class="js-selectToQuoteEnd">&nbsp;</div></article>`,
+    )
+    .join('')}</html>`;
+const post = (id: string, fixed: string, more = '') =>
+  `<b>Subject: ${id}: Something &amp; more\u200b</b>\nAdvisory date: 2026-12-23\nPackages: pve-manager, qemu-server\nDetails:\nIt is bad, see version 1.2.\n${more}${fixed}\nReferences:\n- CVE-2026-1111\n- https://example.com/old >= 9`;
+const read = (fixed: string) => readAdvisoryPage(page([post('PSA-2026-00001-1', fixed)]), THREAD)!.advisories[0]!; // prettier-ignore
+
+describe('the advisories of Proxmox', () => {
+  it('are read from the page, with the link to the post', () => {
+    const p = readAdvisoryPage(page(['Welcome', post('PSA-2026-00148-1', 'Fixed in:\n- pve-qemu-kvm >= 11.1.3-5')], 7), THREAD)!; // prettier-ignore
+    expect(p.pages).toBe(7);
+    expect(p.advisories).toEqual([
+      {
+        id: 'PSA-2026-00148-1',
+        title: 'Something & more',
+        date: '2026-12-23',
+        url: `https://forum.proxmox.com/threads/${THREAD}/post-2`,
+        cves: ['CVE-2026-1111'],
+        fixes: [{ package: 'pve-qemu-kvm', version: '11.1.3-5' }],
+        packages: ['pve-manager', 'qemu-server'],
+      },
+    ]);
+    expect(readAdvisoryPage('<html>Sign in</html>', THREAD)).toBeNull();
+  });
+
+  it('have their versions in many ways', () => {
+    const fixes = (text: string) => read(text).fixes.map((f) => `${f.package} ${f.version}${f.release ? ` ${f.release}` : ''}`); // prettier-ignore
+    expect(fixes('Fixed: qemu-server >= 8.3.2, libpve-storage-perl >= 8.3.0')).toEqual(['qemu-server 8.3.2', 'libpve-storage-perl 8.3.0']); // prettier-ignore
+    expect(fixes('Fixed in:\n- proxmox-backup-client(-static), proxmox-backup-file-restore >= 4.2.6-1')).toEqual(['proxmox-backup-client 4.2.6-1', 'proxmox-backup-client-static 4.2.6-1', 'proxmox-backup-file-restore 4.2.6-1']); // prettier-ignore
+    expect(fixes('Fixed:\n- pve-manager 9.1.5 (PVE 9.x)\n- pve-manager 8.4.17 (PVE 8.x)')).toEqual(['pve-manager 9.1.5 trixie', 'pve-manager 8.4.17 bookworm']); // prettier-ignore
+    expect(fixes('Fixed in:\n- pmg-gui (>= 5.2.4)')).toEqual(['pmg-gui 5.2.4']);
+    expect(fixes('Fixed:\nFor Debian Trixie based releases, like Proxmox VE 9:\n- Package proxmox-kernel-6.14.11-2-pve-signed in version 6.14.11-2\nFor Debian Bookworm based releases:\n- Package proxmox-kernel-6.14.8-3-bpo12-pve-signed in version 6.14.8-3~bpo12+1')).toEqual(['proxmox-kernel-6.14 6.14.11-2 trixie', 'proxmox-kernel-6.14 6.14.8-3 bookworm']); // prettier-ignore
+    expect(fixes('Fixed in: proxmox-kernel-7.0.14-25-pve(-signed)')).toEqual(['proxmox-kernel-7.0 7.0.14-25']); // prettier-ignore
+  });
+
+  it('that no program can read have no fix, and are to be looked at', () => {
+    const a = read('Fixed: The likelihood was greatly reduced with version three.');
+    expect(a.fixes).toEqual([]);
+    const list = { packages: [{ name: 'qemu-server' }] } as PackageList;
+    expect(advisoriesToLookAt([a], [list])).toEqual([a]);
+    expect(advisoriesToLookAt([a], [{ ...list, packages: [] }])).toEqual([]);
+  });
+
+  it('count in their newest version only', () => {
+    const [a, b] = ['PSA-2026-00019-1', 'PSA-2026-00019-2'].map((id) => ({ id, date: '2026-05-08' }) as Advisory); // prettier-ignore
+    expect(newestAdvisories([b!, a!])).toEqual([b]);
+  });
+});
+
+const entry = (more: object, release = 'trixie') => ({
+  description: 'A hole',
+  releases: { [release]: { status: 'resolved', urgency: 'not yet assigned', fixed_version: '2.0-1', ...more } }, // prettier-ignore
+});
+describe('the tracker of Debian', () => {
+  it('says what is fixed, open or minor', () => {
+    expect(debianHole('CVE-1', entry({}), 'trixie')).toMatchObject({
+      fixed: '2.0-1',
+      minor: false,
+    });
+    const open = debianHole('CVE-1', entry({ status: 'open', fixed_version: undefined }), 'trixie');
+    expect(open).toMatchObject({ minor: false });
+    expect(open!.fixed).toBeUndefined();
+    expect(debianHole('CVE-1', entry({ status: 'open', nodsa: 'Minor issue' }), 'trixie')).toMatchObject({ minor: true }); // prettier-ignore
+  });
+
+  it('is silent about what does not concern the release', () => {
+    for (const e of [
+      entry({ fixed_version: '0' }),
+      entry({ urgency: 'unimportant' }),
+      entry({ status: 'undetermined' }),
+      entry({}, 'sid'),
+      {},
+      null,
+    ])
+      // prettier-ignore
+      expect(debianHole('CVE-1', e, 'trixie')).toBeNull();
+  });
+});
+
+const lists = (more: Partial<SecurityLists> = {}): SecurityLists => ({
+  debian: {
+    trixie: new Map([
+      ['openssl', [
+        { id: 'CVE-2026-1', title: 'a', fixed: '3.5.2-1', minor: false },
+        { id: 'CVE-2026-2', title: 'b', fixed: '3.5.4-1~deb13u2', minor: false },
+        { id: 'CVE-2026-3', title: 'c', minor: false },
+        { id: 'CVE-2026-4', title: 'd', minor: true },
+      ]],
+      ['linux', [{ id: 'CVE-2026-5', title: 'e', minor: false }]],
+      ['corosync', [{ id: 'CVE-2026-6', title: 'f', fixed: '9', minor: false }]],
+    ]),
+  }, // prettier-ignore
+  debianSources: { trixie: new Set(['openssl', 'linux', 'corosync', 'bash']) },
+  advisories: [],
+  attacked: new Set(),
+  likely: new Map(),
+  ...more,
+});
+const list = (...packages: string[]): PackageList => ({
+  ...{ os: 'debian', version: '13', codename: 'trixie', kind: 'dpkg', docker: false },
+  packages: packages.map((p) => {
+    const [name = '', version = '', source = name, sourceVersion = version] = p.split(' ');
+    return { name, version, source, sourceVersion };
+  }),
+});
+const at = { kind: 'server' as const, node: 'pve1', name: 'pve1', system: 'Debian 13' };
+const check = (l: PackageList, x = lists(), kernel = '') => checkMachine({ ...at, kernel }, l, x);
+const short = (m: ReturnType<typeof check>) => m.findings.map((f) => `${f.package} ${f.state} ${f.fixed ?? '-'} ${f.holes.map((h) => h.id.slice(-5)).join(',')}`); // prettier-ignore
+const advisory = (n: number, ...fixes: string[]): Advisory => ({
+  ...{ id: `PSA-2026-0000${n}-1`, title: 't', date: '2026-12-01', url: 'u', cves: [`CVE-2026-9${n}`], packages: [] }, // prettier-ignore
+  fixes: fixes.map((f) => {
+    const [name = '', version = '', release] = f.split(' ');
+    return { package: name, version, ...(release ? { release } : {}) };
+  }),
+});
+
+describe('a machine', () => {
+  it('needs the highest fix of a package, and waits for what has none', () => {
+    const m = check(list('libssl3t64 3.5.1-1 openssl 3.5.1-1', 'openssl 3.5.1-1', 'bash 5.2'));
+    expect(short(m)).toEqual([
+      'openssl update 3.5.4-1~deb13u2 026-2,026-1',
+      'openssl waiting - 026-3',
+    ]);
+    expect(m).toMatchObject({ checked: 3, minor: 1, elsewhere: [] });
+    expect(short(check(list('openssl 3.5.4-1~deb13u2')))).toEqual(['openssl waiting - 026-3']);
+  });
+
+  it('is not measured by the list of Debian for what Proxmox builds', () => {
+    expect(check(list('corosync 3.1.9-pve2')).findings).toEqual([]);
+    expect(short(check(list('corosync 3.1.9-2')))).toHaveLength(1);
+  });
+
+  it('has no holes of a kernel it only has the headers of', () => {
+    expect(check(list('linux-libc-dev 6.12 linux')).findings).toEqual([]);
+    expect(short(check(list('linux-image-6.12.1-amd64 6.12 linux')))).toHaveLength(1);
+  });
+
+  it('names what nobody has a list for', () => {
+    const m = check(list('bash 5.2', 'plexmediaserver 1.42', 'openssl 3.5.1-1+0~2026+debian13~1.gbp+sury')); // prettier-ignore
+    expect(m.elsewhere).toEqual(['openssl', 'plexmediaserver']);
+    expect(m.checked).toBe(1);
+  });
+
+  it('says why it could not be checked, and never that all is well', () => {
+    const alpine = { ...list('musl 1'), os: 'alpine', codename: '' };
+    expect(check(alpine).unknown).toBe('system');
+    expect(check({ ...list('bash 5'), version: '10', codename: 'buster' }).unknown).toBe('old');
+    expect(check({ ...list('bash 5'), version: '15', codename: 'duke' }).unknown).toBe('system');
+    expect(check(list()).unknown).toBe('packages');
+    expect(check(list('bash 5'), lists({ debianSources: {} })).unknown).toBe('list');
+  });
+
+  it('puts what is used in attacks first, then what is likely', () => {
+    const x = lists({ attacked: new Set(['CVE-2026-1']), likely: new Map([['CVE-2026-2', 0.7]]) });
+    const [f] = check(list('openssl 3.5.1-1'), x).findings;
+    expect(f!.holes.map((h) => [h.id, h.attacked, h.likely])).toEqual([
+      ['CVE-2026-1', true, undefined],
+      ['CVE-2026-2', undefined, 0.7],
+    ]);
+  });
+});
+
+describe('the packages of Proxmox', () => {
+  const psa = (a: Advisory, l: PackageList, kernel = '') => short(check(l, lists({ advisories: [a] }), kernel)); // prettier-ignore
+
+  it('are measured by the fix for their own major version', () => {
+    const a = advisory(1, 'pve-manager 9.1.5', 'pve-manager 8.4.17');
+    expect(psa(a, list('pve-manager 9.1.4'))).toEqual(['pve-manager update 9.1.5 00001']);
+    expect(psa(a, list('pve-manager 9.1.5'))).toEqual([]);
+    expect(psa(a, list('pve-manager 8.4.17'))).toEqual([]);
+    expect(psa(a, list('pve-manager 7.4.1'))).toEqual(['pve-manager newer 8.4.17 00001']);
+    expect(psa(advisory(1, 'pve-manager 8.4.17'), list('pve-manager 9.0.0'))).toEqual([]);
+    expect(psa(advisory(1, 'x-pve 1.2 bookworm'), list('x-pve 1.1'))).toEqual([]);
+  });
+
+  it('of the kernel counts what runs', () => {
+    const a = advisory(2, 'proxmox-kernel-7.0 7.0.14-25', 'proxmox-kernel-6.17 6.17.13-7');
+    const kernels = (...v: string[]) => list(...v.map((x) => `proxmox-kernel-${x}-pve-signed ${x} pve-kernel ${x}`)); // prettier-ignore
+    expect(psa(a, kernels('7.0.14-24'), '7.0.14-24-pve')).toEqual(['proxmox-kernel update 7.0.14-25 00002']); // prettier-ignore
+    expect(psa(a, kernels('7.0.14-24', '7.0.14-30'), '7.0.14-24-pve')).toEqual(['proxmox-kernel restart 7.0.14-30 00002']); // prettier-ignore
+    expect(psa(a, kernels('7.0.14-30'), '7.0.14-30-pve')).toEqual([]);
+    expect(psa(a, kernels('6.17.13-7'), '6.17.13-7-pve')).toEqual([]);
+    // Its series got no fix any more; one that came later has it from the start.
+    expect(psa(a, kernels('6.14.11-9'), '6.14.11-9-pve')).toEqual(['proxmox-kernel newer 6.17.13-7 00002']); // prettier-ignore
+    expect(psa(a, kernels('7.3.1-1'), '7.3.1-1-pve')).toEqual([]);
+  });
+});
+
+describe('the whole of it', () => {
+  const machines = () => {
+    const x = lists({ attacked: new Set(['CVE-2026-1']) });
+    const guest = (id: number, l: PackageList) => checkMachine({ kind: 'container', id, node: 'pve1', name: `g${id}`, system: 'x' }, l, x); // prettier-ignore
+    return [
+      guest(1, list('bash 5')),
+      guest(2, { ...list('musl 1'), os: 'alpine' }),
+      guest(3, list('openssl 3.5.4-1~deb13u2')),
+      guest(4, list('openssl 3.5.1-1')),
+      check(list('openssl 3.5.2-1')),
+    ];
+  };
+
+  it('has the machines with something to do on top', () => {
+    expect(sortMachines(machines()).map((m) => m.name)).toEqual(['g4', 'pve1', 'g3', 'g2', 'g1']);
+  });
+
+  it('counts packages, machines and what was not looked at', () => {
+    const unread = [{ id: 9, name: 'vm', kind: 'vm' as const, node: 'pve1' }];
+    expect(
+      summarizeSecurity([{ at: '', readAt: '', machines: machines(), unread, look: [] }]),
+    ).toEqual({
+      // prettier-ignore
+      attacked: { holes: 1, machines: 1 },
+      repair: { packages: 1, machines: 2 },
+      waiting: { packages: 1, machines: 3 },
+      unknown: 2,
+      checked: 4,
+    });
+  });
+
+  it('is the same by package', () => {
+    expect(byPackage(machines()).map((p) => [p.package, p.state, p.machines.length])).toEqual([
+      ['openssl', 'update', 2],
+      ['openssl', 'waiting', 3],
+    ]);
+  });
+});
+
+describe('the collector', () => {
+  it('lists the packages of the server and its containers, and nothing else about them', SCRIPT_TEST, () => {
+    const text = runCollectorSandbox(['--stdout'], { cluster: true });
+    expect(text).not.toContain('S3cret');
+    expect(readCollectorFile(text)[0]!.parse.ok).toBe(true);
+    expect(packageLists(JSON.parse(text) as never)).toEqual([
+      {
+        ...{ os: 'debian', version: '13', codename: 'trixie', kind: 'dpkg', docker: false },
+        packages: [
+          { name: 'bash', version: '5.2.37-2+b10', source: 'bash', sourceVersion: '5.2.37-2' },
+          { name: 'bsdutils', version: '1:2.41.5-0+deb13u1', source: 'util-linux', sourceVersion: '2.41.5-0+deb13u1' }, // prettier-ignore
+        ],
+      },
+      {
+        ...{ id: 200, os: 'debian', version: '12', codename: '', kind: 'apk', docker: true },
+        packages: [{ name: 'libcrypto3', version: '3.5.1-r0', source: 'openssl', sourceVersion: '3.5.1-r0' }], // prettier-ignore
+      },
+    ]);
+  });
+
+  it('of an older version tells nothing', () => {
+    expect(packageLists({})).toBeNull();
+  });
+}); // prettier-ignore

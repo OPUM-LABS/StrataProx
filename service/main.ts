@@ -11,6 +11,7 @@ import { GuestCreator } from './guests.ts';
 import { hasLogin, Login, resetLogin, setupCode } from './login.ts';
 import { NightMail } from './mail.ts';
 import { createListener } from './server.ts';
+import { Security } from './security.ts';
 import { Servers } from './servers.ts';
 import { Projects } from './projects.ts';
 import { ServiceSettings } from './settings.ts';
@@ -57,12 +58,19 @@ function serve() {
   const projects = new Projects(dataDir, log);
   const mail = new NightMail(dataDir, log);
   const servers: Servers = new Servers(dataDir, log, {
-    onRead: (id, text) => void projects.takeRead(id, text),
-    onNight: () =>
-      mail.night(servers.state().servers, (locale) =>
+    onRead: (id, text) => {
+      projects.takeRead(id, text);
+      // Once this read is noted as the newest one.
+      if (security.isOn) setImmediate(() => void security.check(id));
+    },
+    onNight: async () => {
+      await security.night();
+      await mail.night(servers.state().servers, (locale) =>
         projects.nightReports(locale, (id) => servers.days(id)),
-      ),
+      );
+    },
   });
+  const security: Security = new Security(dataDir, log, servers);
   // The nightly read (v2.0 item 4): checked every minute.
   setInterval(() => void servers.tick(), 60_000).unref();
   const certificates = new Certificates(dataDir, names, log);
@@ -80,7 +88,7 @@ function serve() {
   const server = createServer(
     { cert: certificates.current.cert, key: certificates.current.key },
     createListener({
-      ...{ login, app, servers, projects, deployments, guests, mail },
+      ...{ login, app, servers, projects, deployments, guests, mail, security },
       ...{ certificates, settings, log },
     }),
   );

@@ -14,6 +14,7 @@ import type {
   MailSettings,
   MailState,
   ReadSchedule,
+  SecurityState,
   ServiceErrorCode,
   ServiceState,
 } from './serviceTypes.ts';
@@ -210,3 +211,9 @@ export const endDeployment = async (force: boolean) =>
   ((await (await ask('deploy/end', { force })).json()) as { left: string[] }).left;
 export const runOutput = async (n: number, from: number) =>
   (await ask(`deploy/log/${n}?from=${from}`)).arrayBuffer();
+
+/** Known holes on a connected server and in its guests. */
+export const securityState = async (server: string) =>
+  (await (await ask(`security/${server}`)).json()) as SecurityState;
+export const checkSecurity = (server: string) => ask(`security/${server}/check`, {});
+export const switchSecurity = (on: boolean) => ask('security', { on });

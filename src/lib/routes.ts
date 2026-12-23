@@ -70,6 +70,8 @@ export type Route =
   | { view: 'check' }
   /** Installs updates, one server after the other. */
   | { view: 'updates' }
+  /** Known holes in what is installed. */
+  | { view: 'security' }
   /** Restores one guest beside itself, to see that its backup works. */
   | { view: 'restore-test' }
   /** Makes a project that sets a lost cluster up again. */
@@ -113,6 +115,7 @@ export function parseHash(hash: string): Route {
     view === 'check' ||
     view === 'rebuild' ||
     view === 'updates' ||
+    view === 'security' ||
     view === 'restore-test' ||
     view === 'import' ||
     view === 'ups' ||
@@ -143,6 +146,7 @@ export function toHash(route: Route): string {
     route.view === 'check' ||
     route.view === 'rebuild' ||
     route.view === 'updates' ||
+    route.view === 'security' ||
     route.view === 'restore-test' ||
     route.view === 'import' ||
     route.view === 'ups' ||

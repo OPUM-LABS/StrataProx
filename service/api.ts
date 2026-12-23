@@ -3,6 +3,7 @@ import type { Deployments } from './deployments.ts';
 import type { GuestCreator } from './guests.ts';
 import type { Projects } from './projects.ts';
 import type { NightMail } from './mail.ts';
+import type { Security } from './security.ts';
 import { ServiceError, type Servers } from './servers.ts';
 
 /** What the app asks for after the login, as JSON. */
@@ -243,6 +244,7 @@ export async function api(
     projects,
     guests = null,
     mail = null,
+    security = null,
     build = '',
     by = '',
   }: {
@@ -251,6 +253,7 @@ export async function api(
     projects: Projects;
     guests?: GuestCreator | null;
     mail?: NightMail | null;
+    security?: Security | null;
     /** Of the page this service hands out. */
     build?: string;
     /** Who asks, when several people can sign in. */
@@ -271,7 +274,10 @@ export async function api(
       /^\/api\/servers\/([0-9a-f]{16})\/(read|remove|history|connect|disconnect)(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(
         path,
       ) ?? [];
+    const holes = /^\/api\/security(?:\/([0-9a-f]{16})(?:\/(check))?)?$/.exec(path);
+    if (holes && !security) return null;
     if (body === null) {
+      if (holes?.[1] && !holes[2]) return json(200, security!.state(holes[1]));
       if (deploy && !deploy[1]) return json(200, { deployments: deployments!.list() });
       if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, null);
       if (project) return projectApi(projects, project[1] ?? '', null, build);
@@ -294,6 +300,14 @@ export async function api(
       }
       throw new ServiceError('input');
     })();
+    if (holes && !holes[1]) {
+      security!.switch(given.on === true);
+      return json(200, {});
+    }
+    if (holes?.[2]) {
+      void security!.check(holes[1]!);
+      return json(202, {});
+    }
     if (deploy && !deploy[1]) return null;
     if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, given);
     if (project) return projectApi(projects, project[1] ?? '', given, build, by);
@@ -333,6 +347,7 @@ export async function api(
       return json(200, await servers.disconnect(id, text('password')));
     if (id && action === 'remove') {
       servers.remove(id);
+      security?.forget(id);
       return json(200, {});
     }
     return null;

@@ -1,0 +1,359 @@
+import { RefreshCw, ShieldCheck } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import {
+  byPackage,
+  sortMachines,
+  summarizeSecurity,
+  type SecuritySummary,
+} from '../../engine/securitySummary.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
+import { canEdit, hasService, isAdmin } from '../../lib/service.ts';
+import { ServiceFailure, switchSecurity } from '../../lib/serviceApi.ts';
+import type { ListId, SecurityState } from '../../lib/serviceTypes.ts';
+import { toHash } from '../../lib/hashNav.ts';
+import type { SecurityReport } from '../../model/securityFacts.ts';
+import { GuideHeader } from '../guided/GuideHeader.tsx';
+import { Banner } from '../ui/Banner.tsx';
+import { Button } from '../ui/Button.tsx';
+import { inputClass } from '../ui/Field.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
+import { Segmented } from '../ui/Segmented.tsx';
+import { Holes } from './Holes.tsx';
+import { MachineRow } from './MachineRow.tsx';
+import { NotChecked } from './NotChecked.tsx';
+import { useSecurity } from './useSecurity.ts';
+
+const muted = 'text-sm text-slate-600 dark:text-slate-400';
+const link = 'font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400';
+
+/** Known holes in what is installed on the servers and in the guests of the open project. */
+export function SecurityView({ onBack }: { onBack: () => void }) {
+  const T = useT();
+  const t = T.security;
+  const security = useSecurity();
+  const { ids, states, error } = security;
+  const body = (): ReactNode => {
+    if (!hasService)
+      return (
+        <Banner tone="info" title={t.onlyHosted}>
+          {t.onlyHostedText}
+        </Banner>
+      );
+    if (ids.length === 0)
+      return (
+        <Banner tone="info" title={t.notConnected}>
+          <p>{t.notConnectedText}</p>
+          <p className="mt-2">
+            <a className={link} href={toHash({ view: 'operation' })}>
+              {t.toOperation}
+            </a>
+          </p>
+        </Banner>
+      );
+    if (!states) return error ? null : <p className={muted}>{t.loading}</p>;
+    if (!states.some((s) => s.on)) return <SwitchOn onDone={security.refresh} />;
+    const reports = states.flatMap((s) => s.report ?? []);
+    const working = states.some((s) => s.working);
+    return (
+      <>
+        {working && (
+          <p role="status" className="flex items-center gap-2 text-sm">
+            <RefreshCw className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />
+            {reports.length > 0 ? t.again : t.first}
+          </p>
+        )}
+        {reports.length > 0 && <Report reports={reports} />}
+        {reports.length === 0 && !working && <p className="text-sm">{t.nothingYet}</p>}
+        <Lists states={states} working={working} security={security} />
+      </>
+    );
+  };
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+      <GuideHeader title={t.title} intro={t.intro} onBack={onBack} />
+      {error && <Banner tone="error" title={T.service.failures[error]} />}
+      {body()}
+    </div>
+  );
+}
+
+function SwitchOn({ onDone }: { onDone: () => Promise<void> }) {
+  const T = useT();
+  const t = T.security;
+  const [failed, setFailed] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <section className="flex flex-col gap-3 rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-3 text-sm">
+      <h2 className="font-semibold">{t.off.title}</h2>
+      <ul className="list-disc space-y-1 pl-5">
+        {t.off.points.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ul>
+      {isAdmin ? (
+        <div>
+          <Button
+            variant="primary"
+            busy={busy}
+            icon={<ShieldCheck className="h-4 w-4" aria-hidden />}
+            onClick={() => {
+              setBusy(true);
+              switchSecurity(true)
+                .then(onDone)
+                .catch((e: unknown) =>
+                  setFailed(T.service.failures[e instanceof ServiceFailure ? e.code : 'offline']),
+                )
+                .finally(() => setBusy(false));
+            }}
+          >
+            {t.off.on}
+          </Button>
+        </div>
+      ) : (
+        <p>{t.off.ask}</p>
+      )}
+      {failed && (
+        <p role="alert" className="text-red-700 dark:text-red-400">
+          {failed}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Tile({
+  tone,
+  value,
+  title,
+  text,
+}: {
+  tone: string;
+  value: number;
+  title: string;
+  text: string;
+}) {
+  return (
+    <div
+      className={`rounded-md border-t-4 bg-slate-100 px-4 py-3 dark:bg-slate-900 ${value > 0 ? tone : 'border-slate-300 dark:border-slate-700'}`}
+    >
+      <p className="text-2xl font-semibold tabular-nums">{value}</p>
+      <p className="text-sm font-medium">{title}</p>
+      <p className="text-xs text-slate-600 dark:text-slate-400">{text}</p>
+    </div>
+  );
+}
+
+function Tiles({ sum }: { sum: SecuritySummary }) {
+  const t = useT().security.tiles;
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Tile
+        tone="border-red-500"
+        value={sum.attacked.holes}
+        title={t.attacked}
+        text={sum.attacked.holes > 0 ? t.on(sum.attacked.machines) : t.attackedNone}
+      />
+      <Tile
+        tone="border-amber-500"
+        value={sum.repair.packages}
+        title={t.repair}
+        text={sum.repair.packages > 0 ? t.on(sum.repair.machines) : t.repairNone}
+      />
+      <Tile
+        tone="border-blue-500"
+        value={sum.waiting.packages}
+        title={t.waiting}
+        text={sum.waiting.packages > 0 ? t.waitingText : t.waitingNone}
+      />
+      <Tile
+        tone="border-slate-500"
+        value={sum.unknown}
+        title={t.unknown}
+        text={t.checked(sum.checked)}
+      />
+    </div>
+  );
+}
+
+function Report({ reports }: { reports: SecurityReport[] }) {
+  const t = useT().security;
+  const dates = useDateLocale();
+  const [by, setBy] = useState<'machine' | 'package'>('machine');
+  const [search, setSearch] = useState('');
+  const all = useMemo(() => sortMachines(reports.flatMap((r) => r.machines)), [reports]);
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const fits = (text: string) => words.every((w) => text.toLowerCase().includes(w));
+  const machines = all.filter((m) =>
+    fits(
+      [m.name, m.id, m.node, m.system, ...m.findings.flatMap((f) => [f.package, ...f.holes.map((h) => h.id)])].join(' '), // prettier-ignore
+    ),
+  );
+  const packages = useMemo(() => byPackage(all), [all]).filter((p) =>
+    fits([p.package, ...p.machines.map((m) => m.name), ...p.holes.map((h) => h.id)].join(' ')),
+  );
+  const look = reports.flatMap((r) => r.look);
+  const readAt = reports.map((r) => r.readAt).sort()[0]!;
+  return (
+    <>
+      <Tiles sum={summarizeSecurity(reports)} />
+      <FormSection
+        id="security-holes"
+        title={t.holes}
+        description={t.holesText(new Date(readAt).toLocaleString(dates))}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented
+            label={t.by.label}
+            hideLabel
+            size="sm"
+            value={by}
+            options={[
+              { value: 'machine', label: t.by.machine },
+              { value: 'package', label: t.by.package },
+            ]}
+            onChange={setBy}
+          />
+          <input
+            type="search"
+            aria-label={t.search}
+            placeholder={t.search}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className={`${inputClass} min-w-48 flex-1`}
+          />
+        </div>
+        {by === 'machine' ? (
+          <div className="divide-y divide-slate-200 rounded-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+            {machines.map((m) => (
+              <MachineRow key={`${m.node} ${m.id ?? ''}`} machine={m} />
+            ))}
+          </div>
+        ) : (
+          <ul className="divide-y divide-slate-200 rounded-sm border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+            {packages.map((p) => (
+              <li
+                key={`${p.from} ${p.package} ${p.state}`}
+                className="flex flex-col gap-1.5 px-4 py-3 text-sm"
+              >
+                <p className="flex flex-wrap items-baseline gap-x-3">
+                  <span className="font-medium break-all">{p.package}</span>
+                  <span
+                    className={p.state === 'waiting' ? '' : 'text-amber-800 dark:text-amber-300'}
+                  >
+                    {t.state[p.state]}
+                  </span>
+                </p>
+                <p className="text-xs break-words text-slate-600 dark:text-slate-400">
+                  {t.onMachines(p.machines.length)}{' '}
+                  {p.machines
+                    .slice(0, 12)
+                    .map((m) => m.name)
+                    .join(', ')}
+                  {p.machines.length > 12 && ' …'}
+                </p>
+                <Holes holes={p.holes} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {(by === 'machine' ? machines : packages).length === 0 && (
+          <p className="text-sm">{search ? t.noMatch : t.allGood}</p>
+        )}
+      </FormSection>
+      {look.length > 0 && (
+        <Banner tone="info" title={t.look}>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            {look.map((a) => (
+              <li key={a.id}>
+                <a
+                  className="underline underline-offset-2"
+                  href={a.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {a.id}
+                </a>
+                : {a.title}
+              </li>
+            ))}
+          </ul>
+        </Banner>
+      )}
+      <NotChecked reports={reports} />
+    </>
+  );
+}
+
+const LISTS: { id: ListId; url: string }[] = [
+  { id: 'debian', url: 'https://security-tracker.debian.org/' },
+  { id: 'proxmox', url: 'https://forum.proxmox.com/forums/security-advisories.26/' },
+  { id: 'attacked', url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog' },
+  { id: 'likely', url: 'https://www.first.org/epss/' },
+];
+
+/** Where the answers come from and how old the lists are. */
+function Lists({
+  states,
+  working,
+  security,
+}: {
+  states: SecurityState[];
+  working: boolean;
+  security: ReturnType<typeof useSecurity>;
+}) {
+  const t = useT().security;
+  const dates = useDateLocale();
+  const { lists } = states[0]!;
+  return (
+    <FormSection id="security-lists" title={t.lists.title} description={t.lists.text}>
+      <ul className="flex flex-col gap-1.5 text-sm">
+        {LISTS.map(({ id, url }) => {
+          const { at, error } = lists[id];
+          return (
+            <li key={id}>
+              <a
+                className="underline underline-offset-2"
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t.lists[id]}
+              </a>
+              <span className="text-slate-600 dark:text-slate-400">
+                {': '}
+                {at ? t.lists.from(new Date(at).toLocaleString(dates)) : t.lists.never}
+              </span>
+              {error && (
+                <span className="block text-xs text-amber-800 dark:text-amber-300">
+                  {t.lists.failed(error)}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        {canEdit && (
+          <Button
+            disabled={working}
+            icon={<RefreshCw className="h-4 w-4" aria-hidden />}
+            onClick={() => void security.check()}
+          >
+            {t.compare}
+          </Button>
+        )}
+        {isAdmin && (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              if (window.confirm(t.off.confirm))
+                void switchSecurity(false).then(security.refresh, security.refresh);
+            }}
+          >
+            {t.off.off}
+          </Button>
+        )}
+      </div>
+    </FormSection>
+  );
+}

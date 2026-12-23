@@ -50,6 +50,7 @@ as recovery codes and a backup. [More about the login](docs/login.md)
 | install Proxmox VE on empty machines                             | [Install Proxmox VE](docs/install-proxmox-ve.md)                     |
 | give those machines addresses, as there is no DHCP server        | [DHCP for the installer](docs/dhcp.md)                               |
 | create a VM or container from the app                            | [Create VMs and containers](docs/guests.md)                          |
+| know which vulnerabilities my servers and containers have        | [Known vulnerabilities](docs/security.md)                            |
 | back up, restore or update StrataProx                            | [Docker](DOCKER.md#back-up) or [Debian container](DEBIAN.md#back-up) |
 | let colleagues in, or let them only look                         | [Several people](docs/login.md#several-people)                       |
 | get in again without password or phone                           | [Login](docs/login.md#password-or-phone-lost)                        |

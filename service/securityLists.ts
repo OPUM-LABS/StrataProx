@@ -1,0 +1,411 @@
+import {
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { get as getHttps } from 'node:https';
+import type { IncomingMessage } from 'node:http';
+import { join } from 'node:path';
+import type { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { createGunzip, gzipSync } from 'node:zlib';
+import {
+  ADVISORY_THREADS,
+  type Advisory,
+  FORUM,
+  newestAdvisories,
+  readAdvisoryPage,
+} from '../src/engine/proxmoxAdvisories.ts';
+import {
+  DEBIAN_RELEASES,
+  debianHole,
+  type DebianHole,
+  type SecurityLists,
+} from '../src/engine/securityCheck.ts';
+import type { ListId, ListState } from '../src/lib/serviceTypes.ts';
+import { readPrivate, writePrivate } from './privateFile.ts';
+
+/**
+ * The public lists of known holes. They are downloaded whole and compared here, so nobody outside
+ * learns which packages somebody has. They lie in `security/` of the data folder as they came.
+ */
+
+const TRACKER = 'https://security-tracker.debian.org/tracker/data/json';
+const ATTACKED =
+  'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json';
+const LIKELY = 'https://epss.empiricalsecurity.com/epss_scores-current.csv.gz';
+const sourcesUrl = (release: string, part: string) =>
+  `https://deb.debian.org/debian/dists/${release}/${part}/source/Sources.gz`;
+/** What Debian itself keeps in its repository, with the firmware. */
+const PARTS = ['main', 'contrib', 'non-free', 'non-free-firmware'];
+
+const HOUR = 3600_000;
+/** Once a night is enough; the time of the read moves a little. */
+const FRESH = 20 * HOUR;
+/** New source packages in a stable release are rare. */
+const SOURCES_FRESH = 30 * 24 * HOUR;
+/** Old pages of advisories change when one is corrected. */
+const PAGES_FRESH = 14 * 24 * HOUR;
+const MAX_BYTES = 300 * 1024 * 1024;
+
+export interface Download {
+  /** The body as it came over the line, and whether it is compressed. */
+  body: Readable;
+  gzip: boolean;
+}
+export type Fetch = (url: string) => Promise<Download>;
+
+/** With `Accept-Encoding`, and without undoing it: the tracker is 18 MB instead of 105. */
+export const download: Fetch = (url) =>
+  new Promise((resolve, reject) => {
+    const ask = (at: string, left: number) => {
+      const request = getHttps(
+        at,
+        {
+          headers: { 'Accept-Encoding': 'gzip', 'User-Agent': 'StrataProx' },
+          timeout: 60_000,
+        },
+        (r: IncomingMessage) => {
+          const { statusCode = 0, headers } = r;
+          if (statusCode >= 300 && statusCode < 400 && headers.location && left > 0) {
+            r.resume();
+            const next = new URL(headers.location, at);
+            if (next.protocol !== 'https:') reject(new Error('redirected away from https'));
+            else ask(next.href, left - 1);
+          } else if (statusCode !== 200) {
+            r.resume();
+            reject(new Error(`answer ${statusCode}`));
+          } else
+            resolve({
+              body: r,
+              gzip: headers['content-encoding'] === 'gzip' || new URL(at).pathname.endsWith('.gz'),
+            });
+        },
+      );
+      request.on('timeout', () => request.destroy(new Error('no answer')));
+      request.on('error', reject);
+    };
+    ask(url, 5);
+  });
+
+/**
+ * Reads `{ package: { hole: {…} } }` one hole after the other: as a whole the list of Debian
+ * needs half a gigabyte of memory.
+ */
+export async function eachHole(
+  json: AsyncIterable<Buffer>,
+  wanted: (name: string) => boolean,
+  take: (name: string, hole: string, entry: unknown) => void,
+): Promise<number> {
+  let depth = 0;
+  let inText = false;
+  let escaped = false;
+  let packages = 0;
+  /** The text that is being read, for the names. */
+  let text: Buffer[] = [];
+  let [name, hole] = ['', ''];
+  let want = false;
+  let kept: Buffer[] = [];
+  let keeping = false;
+  const done = () => JSON.parse(Buffer.concat(text).toString('utf8')) as string;
+  for await (const chunk of json) {
+    let from = keeping ? 0 : -1;
+    let textFrom = inText && depth < 3 ? 0 : -1;
+    for (let i = 0; i < chunk.length; i++) {
+      const c = chunk[i]!;
+      if (inText) {
+        if (escaped) escaped = false;
+        else if (c === 0x5c) escaped = true;
+        else if (c === 0x22) {
+          inText = false;
+          if (depth < 3) {
+            text.push(chunk.subarray(textFrom, i + 1));
+            if (depth === 1) {
+              name = done();
+              want = wanted(name);
+              packages++;
+            } else hole = done();
+            text = [];
+            textFrom = -1;
+          }
+        }
+      } else if (c === 0x22) {
+        inText = true;
+        if (depth < 3) textFrom = i;
+      } else if (c === 0x7b) {
+        depth++;
+        if (depth === 3 && want) {
+          keeping = true;
+          from = i;
+        }
+      } else if (c === 0x7d) {
+        depth--;
+        if (depth === 2 && keeping) {
+          kept.push(chunk.subarray(from, i + 1));
+          take(name, hole, JSON.parse(Buffer.concat(kept).toString('utf8')));
+          kept = [];
+          keeping = false;
+          from = -1;
+        }
+      }
+    }
+    if (keeping) kept.push(chunk.subarray(from));
+    if (textFrom >= 0) text.push(chunk.subarray(textFrom));
+  }
+  if (depth !== 0 || inText) throw new Error('the list is not complete');
+  return packages;
+}
+
+interface Kept {
+  /** When it was last fetched, and when it last failed. */
+  at?: number;
+  error?: string;
+}
+interface Pages {
+  [thread: string]: { [page: string]: { at: number; advisories: Advisory[] } };
+}
+
+export class SecurityListStore {
+  private readonly dir: string;
+  private readonly log: (line: string) => void;
+  private readonly fetch: Fetch;
+  private readonly now: () => number;
+  private readonly kept: Record<string, Kept>;
+
+  constructor(
+    dataDir: string,
+    log: (line: string) => void,
+    { fetch = download, now = Date.now }: { fetch?: Fetch; now?: () => number } = {},
+  ) {
+    this.dir = join(dataDir, 'security');
+    this.log = log;
+    this.fetch = fetch;
+    this.now = now;
+    mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+    const isKept = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v);
+    this.kept = (readPrivate(this.path('lists.json'), log, isKept) as Record<string, Kept>) ?? {};
+  }
+
+  private path = (name: string) => join(this.dir, name);
+
+  private note(name: string, kept: Kept) {
+    this.kept[name] = { ...this.kept[name], ...kept };
+    if (!kept.error) delete this.kept[name].error;
+    writePrivate(this.path('lists.json'), JSON.stringify(this.kept));
+  }
+
+  private isFresh = (name: string, time: number, file = name) =>
+    this.now() - (this.kept[name]?.at ?? 0) < time && existsSync(this.path(file));
+
+  /** Fetches one list unless it is there; an old one stays when the new one cannot be had. */
+  private async renew(name: string, time: number, work: () => Promise<void>, file = name) {
+    if (this.isFresh(name, time, file)) return;
+    try {
+      await work();
+      this.note(name, { at: this.now() });
+    } catch (e) {
+      const error = e instanceof Error ? e.message : String(e);
+      this.note(name, { error });
+      this.log(`Security list ${name} not fetched: ${error}`);
+    }
+  }
+
+  /** Writes a download next to its place, checks it, and only then puts it there. */
+  private async store(url: string, file: string, check: (path: string) => Promise<void>) {
+    const part = this.path(`${file}.part`);
+    try {
+      const { body, gzip } = await this.fetch(url);
+      let size = 0;
+      body.on('data', (c: Buffer) => {
+        size += c.length;
+        if (size > MAX_BYTES) body.destroy(new Error('too large'));
+      });
+      await pipeline(body, createWriteStream(part, { mode: 0o600 }));
+      if (!gzip) {
+        writeFileSync(part, gzipSync(readFileSync(part)), { mode: 0o600 });
+      }
+      await check(part);
+      renameSync(part, this.path(file));
+    } finally {
+      rmSync(part, { force: true });
+    }
+  }
+
+  private open = (file: string, at = this.path(file)) => {
+    const zip = createGunzip();
+    createReadStream(at).on('error', (e) => zip.destroy(e)).pipe(zip); // prettier-ignore
+    return zip as AsyncIterable<Buffer>;
+  };
+
+  private async textOf(url: string): Promise<string> {
+    const { body, gzip } = await this.fetch(url);
+    const parts: Buffer[] = [];
+    let size = 0;
+    for await (const c of gzip ? body.pipe(createGunzip()) : body) {
+      size += (c as Buffer).length;
+      if (size > 30 * 1024 * 1024) throw new Error('too large');
+      parts.push(c as Buffer);
+    }
+    return Buffer.concat(parts).toString('utf8');
+  }
+
+  /** Everything that is not fresh; `releases` are those of the machines. */
+  async refresh(releases: readonly string[]): Promise<void> {
+    const mine = DEBIAN_RELEASES.filter((r) => releases.includes(r));
+    if (mine.length > 0)
+      await this.renew('debian.json.gz', FRESH, () =>
+        this.store(TRACKER, 'debian.json.gz', async (part) => {
+          // A list that is cut off or built in another way must not look like “no holes”.
+          let holes = 0;
+          const packages = await eachHole(this.open('', part), (n) => n === 'openssl', (_, id, e) => { if (debianHole(id, e, mine[0]!)) holes++; }); // prettier-ignore
+          if (packages < 1000 || holes < 10) throw new Error('not the list that was expected');
+        }),
+      );
+    for (const release of mine)
+      await this.renew(`sources-${release}.txt`, SOURCES_FRESH, async () => {
+        const names = new Set<string>();
+        for (const part of PARTS) {
+          const file = `sources-${release}-${part}.gz`;
+          await this.store(sourcesUrl(release, part), file, async () => undefined);
+          let rest = '';
+          for await (const c of this.open(file)) {
+            const lines = (rest + c.toString('latin1')).split('\n');
+            rest = lines.pop()!;
+            for (const l of lines) if (l.startsWith('Package: ')) names.add(l.slice(9).trim());
+          }
+          rmSync(this.path(file), { force: true });
+        }
+        if (names.size < 10_000) throw new Error('not the list that was expected');
+        writePrivate(this.path(`sources-${release}.txt`), [...names].join('\n'));
+      });
+    await this.renew('advisories.json', FRESH, () => this.fetchAdvisories());
+    await this.renew('attacked.json', FRESH, async () => {
+      const d = JSON.parse(await this.textOf(ATTACKED)) as { vulnerabilities?: unknown[] };
+      const ids = (d.vulnerabilities ?? []).map((v) => String((v as { cveID?: unknown }).cveID));
+      if (ids.filter((id) => /^CVE-\d{4}-\d+$/.test(id)).length < 500)
+        throw new Error('not the list that was expected');
+      writePrivate(this.path('attacked.json'), JSON.stringify(ids));
+    });
+    await this.renew('likely.csv.gz', FRESH, () =>
+      this.store(LIKELY, 'likely.csv.gz', async (part) => {
+        if (statSync(part).size < 100_000) throw new Error('not the list that was expected');
+      }),
+    );
+  }
+
+  /** Only pages that are new or old enough to have changed: it is somebody's forum. */
+  private async fetchAdvisories() {
+    const file = 'advisories.json';
+    const pages: Pages = existsSync(this.path(file))
+      ? (JSON.parse(readFileSync(this.path(file), 'utf8')) as Pages)
+      : {};
+    for (const thread of Object.values(ADVISORY_THREADS)) {
+      const known = (pages[thread] ??= {});
+      let last = Math.max(1, ...Object.keys(known).map(Number));
+      for (let n = 1; n <= last && n < 200; n++) {
+        const newest = n === last;
+        if (!newest && this.now() - (known[n]?.at ?? 0) < PAGES_FRESH) continue;
+        const html = await this.textOf(`${FORUM}/threads/${thread}/${n > 1 ? `page-${n}` : ''}`);
+        const page = readAdvisoryPage(html, thread);
+        if (!page || (n === 1 && page.advisories.length === 0))
+          throw new Error('the advisories look different now');
+        known[n] = { at: this.now(), advisories: page.advisories };
+        last = Math.max(last, page.pages);
+      }
+    }
+    writePrivate(this.path(file), JSON.stringify(pages));
+  }
+
+  /** The lists for these packages; what could not be had is missing in them. */
+  async read(wanted: Readonly<Record<string, ReadonlySet<string>>>): Promise<SecurityLists> {
+    const releases = DEBIAN_RELEASES.filter((r) => wanted[r]);
+    const debian: Record<string, Map<string, DebianHole[]>> = {};
+    if (releases.length > 0 && existsSync(this.path('debian.json.gz'))) {
+      for (const r of releases) debian[r] = new Map();
+      await eachHole(
+        this.open('debian.json.gz'),
+        (name) => releases.some((r) => wanted[r]!.has(name)),
+        (name, id, entry) => {
+          for (const r of releases) {
+            const h = wanted[r]!.has(name) && debianHole(id, entry, r);
+            if (!h) continue;
+            const list = debian[r]!.get(name);
+            if (list) list.push(h);
+            else debian[r]!.set(name, [h]);
+          }
+        },
+      );
+    }
+    const lines = (file: string) =>
+      existsSync(this.path(file)) ? readFileSync(this.path(file), 'utf8').split('\n') : null;
+    const debianSources: Record<string, ReadonlySet<string>> = {};
+    for (const r of releases) {
+      const names = lines(`sources-${r}.txt`);
+      if (names) debianSources[r] = new Set(names);
+    }
+    const json = <T>(file: string, none: T): T =>
+      existsSync(this.path(file)) ? (JSON.parse(readFileSync(this.path(file), 'utf8')) as T) : none;
+    const advisories = newestAdvisories(
+      Object.values(json<Pages>('advisories.json', {}))
+        .flatMap((t) => Object.values(t))
+        .flatMap((p) => p.advisories),
+    );
+    // Of 300 000 rated ones only those that can come up.
+    const asked = new Set([
+      ...Object.values(debian).flatMap((m) => [...m.values()].flatMap((l) => l.map((h) => h.id))),
+      ...advisories.flatMap((a) => a.cves),
+    ]);
+    const likely = new Map<string, number>();
+    if (existsSync(this.path('likely.csv.gz'))) {
+      let rest = '';
+      for await (const c of this.open('likely.csv.gz')) {
+        const rows = (rest + c.toString('latin1')).split('\n');
+        rest = rows.pop()!;
+        for (const l of rows) {
+          const [id = '', score = ''] = l.split(',');
+          if (asked.has(id) && Number(score) >= 0) likely.set(id, Number(score));
+        }
+      }
+    }
+    return {
+      debian,
+      debianSources,
+      advisories,
+      attacked: new Set(json<string[]>('attacked.json', [])),
+      likely,
+    };
+  }
+
+  /** How old each list is, for the page. */
+  state(): Record<ListId, ListState> {
+    const of = (name: string): ListState => {
+      const { at, error } = this.kept[name] ?? {};
+      return {
+        at: at ? new Date(at).toISOString() : null,
+        ...(error ? { error } : {}),
+      };
+    };
+    return {
+      debian: of('debian.json.gz'),
+      proxmox: of('advisories.json'),
+      attacked: of('attacked.json'),
+      likely: of('likely.csv.gz'),
+    };
+  }
+
+  /** Changes when a list does: then what was compared with the old one is no longer true. */
+  stamp = (): string => JSON.stringify(Object.entries(this.kept).map(([n, k]) => [n, k.at]));
+
+  /** Takes them off the disk again. */
+  clear() {
+    rmSync(this.dir, { recursive: true, force: true });
+    mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+    for (const k of Object.keys(this.kept)) delete this.kept[k];
+  }
+}

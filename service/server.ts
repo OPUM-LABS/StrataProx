@@ -15,6 +15,7 @@ import {
   setupPage,
 } from './pages.ts';
 import type { NightMail } from './mail.ts';
+import type { Security } from './security.ts';
 import { mayAsk } from './roles.ts';
 import { ServiceError, type Servers } from './servers.ts';
 import type { ServiceSettings } from './settings.ts';
@@ -48,6 +49,7 @@ export interface ServiceOptions {
   /** Creates VMs and containers; missing when the container may only read. */
   guests?: GuestCreator | null;
   mail?: NightMail | null;
+  security?: Security | null;
   /** What the page “Settings” also shows; missing in tests. */
   certificates?: Certificates | null;
   settings?: ServiceSettings | null;
@@ -100,6 +102,7 @@ export function createListener({
   deployments,
   guests = null,
   mail = null,
+  security = null,
   certificates = null,
   settings = null,
   log,
@@ -261,7 +264,7 @@ export function createListener({
         if (!read && body === null) return send(res, 413, '', { Connection: 'close' });
         const r = await api(
           {
-            ...{ servers, deployments, projects, guests, mail, build: app.build },
+            ...{ servers, deployments, projects, guests, mail, security, build: app.build },
             by: login.several ? user.name : '',
           },
           path,

@@ -1,0 +1,38 @@
+import { useT } from '../../i18n/index.ts';
+import type { SecurityReport } from '../../model/securityFacts.ts';
+import { FormSection } from '../ui/FormSection.tsx';
+
+/** What nobody looked into, as plainly as what was found: silence would look like safety. */
+export function NotChecked({ reports }: { reports: SecurityReport[] }) {
+  const t = useT().security;
+  const machines = reports.flatMap((r) => r.machines);
+  const unread = reports.flatMap((r) => r.unread);
+  const names = (list: { name: string; id?: number }[]) =>
+    list.map((m) => (m.id === undefined ? m.name : `${m.name} (${m.id})`)).join(', ');
+  const groups = [
+    { text: t.not.vm, list: unread.filter((g) => g.kind === 'vm') },
+    { text: t.not.container, list: unread.filter((g) => g.kind === 'container') },
+    { text: t.not.system, list: machines.filter((m) => m.unknown === 'system') },
+    { text: t.not.old, list: machines.filter((m) => m.unknown === 'old') },
+    { text: t.not.packages, list: machines.filter((m) => m.unknown === 'packages') },
+    { text: t.not.list, list: machines.filter((m) => m.unknown === 'list') },
+    { text: t.not.docker, list: machines.filter((m) => m.docker) },
+    { text: t.not.elsewhere, list: machines.filter((m) => m.elsewhere.length > 0) },
+  ].filter((g) => g.list.length > 0);
+  return (
+    <FormSection id="security-not" title={t.not.title} description={t.not.intro}>
+      <ul className="flex flex-col gap-3 text-sm">
+        {groups.map((g) => (
+          <li key={g.text}>
+            <p className="font-medium">{g.text}</p>
+            <p className="break-words text-slate-600 dark:text-slate-400">{names(g.list)}</p>
+          </li>
+        ))}
+        <li>
+          <p className="font-medium">{t.not.always}</p>
+          <p className="text-slate-600 dark:text-slate-400">{t.not.alwaysText}</p>
+        </li>
+      </ul>
+    </FormSection>
+  );
+}

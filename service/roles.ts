@@ -14,11 +14,13 @@ const LOOK = [
   new RegExp(`^/api/projects/${ID}(/revisions(/\\d{1,9})?)?$`),
   /^\/api\/servers$/,
   new RegExp(`^/api/servers/${SERVER}/(read|history(/\\d{4}-\\d{2}-\\d{2})?)$`),
+  new RegExp(`^/api/security/${SERVER}$`),
 ];
 const EDIT = [
   new RegExp(`^/api/projects/${ID}(/(remove|restore))?$`),
   /^\/api\/projects\/deleted\/[0-9A-Za-z-]{1,80}\/restore$/,
   new RegExp(`^/api/servers/${SERVER}/read$`),
+  new RegExp(`^/api/security/${SERVER}/check$`),
 ];
 
 export function mayAsk(role: UserRole, read: boolean, path: string): boolean {

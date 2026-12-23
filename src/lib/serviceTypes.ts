@@ -1,3 +1,4 @@
+import type { SecurityReport } from '../model/securityFacts.ts';
 /** What the self-hosted service and the app tell each other (PLAN.md v2.0 item 3). */
 
 export type ReadErrorKind = 'hostKey' | 'denied' | 'unreachable' | 'failed' | 'data';
@@ -680,3 +681,20 @@ export interface CertificateState {
 
 /** Why a certificate cannot be used. */
 export type CertificateProblem = 'certificate' | 'key' | 'encrypted' | 'mismatch' | 'ended';
+
+/** The public lists of known holes. */
+export type ListId = 'debian' | 'proxmox' | 'attacked' | 'likely';
+export interface ListState {
+  /** Last fetched; null = never. */
+  at: string | null;
+  /** The last attempt failed, with the reason. */
+  error?: string;
+}
+export interface SecurityState {
+  on: boolean;
+  working: boolean;
+  lists: Record<ListId, ListState>;
+  report: SecurityReport | null;
+  /** It is about the newest read and the newest lists. */
+  fresh: boolean;
+}

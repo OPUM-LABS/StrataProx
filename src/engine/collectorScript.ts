@@ -28,10 +28,10 @@ export const COLLECTOR_SCRIPT = `#!/bin/bash
 # there; without a key, ssh asks for the password. Only this script is sent; it runs there
 # read-only and prints its JSON back. A server that cannot be read is listed with its error.
 #
-# The file holds serial numbers, MAC and IP addresses, the operating systems of the guests, the
-# names of the accounts with their permissions, the firewall rules and the mail addresses that get
-# the notifications; no passwords or keys. StrataProx reads it in your browser only; nothing is
-# uploaded.
+# The file holds serial numbers, MAC and IP addresses, the operating systems and installed packages
+# of the servers and guests, the names of the accounts with their permissions, the firewall rules
+# and the mail addresses that get the notifications; no passwords or keys. StrataProx reads it in
+# your browser only; nothing is uploaded.
 set -u
 export LC_ALL=C
 SYS=\${STRATAPROX_SYS:-/sys}
@@ -639,6 +639,52 @@ memory_peaks() {
     print JSON::PP->new->utf8->canonical->encode(\\%out)' "$ROOT" "$HOST" 2>/dev/null || echo null
 }
 
+# The packages installed on this server and in the containers that run on it, as their package
+# manager lists them: name, version, and the source package with its version. Opened inside the
+# container's own root, as above; nothing is run in it. Also whether Docker is there, as what is in
+# its images is in no such list.
+packages() {
+  local f id pid running=()
+  for f in "$ROOT/etc/pve/nodes/$HOST"/lxc/*.conf; do
+    [ -r "$f" ] && have lxc-info || continue
+    id=\${f##*/}; id=\${id%.conf}
+    pid=$(run lxc-info -n "$id" -p | sed -n 's/^PID:[[:space:]]*\\([0-9][0-9]*\\)$/\\1/p')
+    [ -z "$pid" ] || running+=("$id:$pid")
+  done
+  perl -MJSON::PP -MFcntl -e 'my $root = shift; my @out;
+    for my $who ("", @ARGV) {
+      my ($id, $pid) = split /:/, $who; $id //= ""; my $dir = $id eq "" ? $root : "$root/proc/$pid/root";
+      my $child = open(my $in, "-|") // next;
+      if (!$child) {
+        alarm 30;
+        if ($root eq "" && $id ne "") { chroot $dir and chdir "/" or exit; $dir = "" }
+        my $show = sub { my ($what, $f) = @_; sysopen(my $h, "$dir$f", O_RDONLY | O_NONBLOCK) or return; -f $h or return;
+          print "\\x01$what\\n"; my $n = 0; while (read $h, my $b, 65536) { print $b; last if ($n += 65536) > 64e6 } print "\\n"; 1 };
+        $show->("os", "/etc/os-release") or $show->("os", "/usr/lib/os-release");
+        print "\\x01docker\\n" if grep { -d "$dir$_" } "/var/lib/docker/image", "/var/lib/docker/containerd", "/var/lib/containers/storage";
+        $show->("dpkg", "/var/lib/dpkg/status") or $show->("apk", "/lib/apk/db/installed") or $show->("apk", "/usr/lib/apk/db/installed");
+        close STDOUT; exit }
+      my (%m, %p, $part, $docker, @list); $part = "";
+      my $done = sub {
+        if ($part eq "dpkg" && defined $p{Package} && ($p{Status} // "") =~ / installed$/) {
+          my ($src, $sv) = ($p{Source} // "") =~ /^(\\S+)(?: \\((\\S+)\\))?/; $src //= $p{Package};
+          if (!defined $sv) { ($sv = $p{Version}) =~ s/\\+b\\d+$// }
+          push @list, join " ", $p{Package}, $p{Version}, $src, $sv }
+        if ($part eq "apk" && defined $p{P}) { push @list, join " ", $p{P}, $p{V}, $p{o} // $p{P}, $p{V} }
+        %p = () };
+      while (<$in>) {
+        chomp;
+        if (/^\\x01(\\w+)/) { $done->(); $part = $1; $docker = 1 if $part eq "docker"; $m{kind} = $part if $part =~ /^(dpkg|apk)$/; next }
+        if ($part eq "os") { $m{$1} = $2 if /^(ID|VERSION_ID|VERSION_CODENAME)=["\\x27]?(.*?)["\\x27]?\\s*$/ }
+        elsif ($part eq "dpkg") { if ($_ eq "") { $done->() } elsif (/^(Package|Status|Version|Source): (.*)/) { $p{$1} = $2 } }
+        elsif ($part eq "apk") { if ($_ eq "") { $done->() } elsif (/^([PVo]):(.*)/) { $p{$1} = $2 } }
+      }
+      $done->(); close $in; utf8::decode($_) for values %m;
+      push @out, { %m, ($docker ? (docker => JSON::PP::true) : ()), ($id eq "" ? () : (id => $id + 0)), list => join("\\n", sort @list) };
+    }
+    print JSON::PP->new->utf8->canonical->encode(\\@out)' "$ROOT" \${running[@]+"\${running[@]}"} 2>/dev/null || echo null
+}
+
 # A Proxmox Backup Server about itself: room in its datastores, and its jobs with how they ended.
 # Without notes, names of users and addresses of other servers.
 backup_server() {
@@ -841,6 +887,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '},'
   printf '"guests":%s,' "$(json pvesh get /cluster/resources --type vm --output-format json)"
   printf '"guestUsage":%s,' "$(guest_usage)"
+  printf '"packages":%s,' "$(packages)"
   printf '"guestSystems":%s,"silentAgents":1,' "$(guest_systems)"
   printf '"guestConfigs":%s,"guestDetails":2,' "$(guest_configs)"
   printf '"operations":{'

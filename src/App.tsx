@@ -24,6 +24,7 @@ import { DocsRail } from './components/docs/DocsRail.tsx';
 import { DocsView } from './components/docs/DocsView.tsx';
 import { DesignCheckView } from './components/operation/DesignCheckView.tsx';
 import { RestoreTestView } from './components/guided/RestoreTestView.tsx';
+import { SecurityView } from './components/security/SecurityView.tsx';
 import { UpdatesView } from './components/guided/UpdatesView.tsx';
 import { RebuildView } from './components/operation/RebuildView.tsx';
 import { OperationRail } from './components/operation/OperationRail.tsx';
@@ -198,6 +199,7 @@ export default function App() {
     route.view === 'import' ||
     route.view === 'rebuild' ||
     route.view === 'updates' ||
+    route.view === 'security' ||
     route.view === 'restore-test' ||
     route.view === 'deploy' ||
     route.view === 'access' ||
@@ -400,6 +402,8 @@ export default function App() {
               <DesignCheckView key={activeId} />
             ) : route.view === 'restore-test' ? (
               <RestoreTestView key={activeId} onBack={() => navigate({ view: 'operation' })} />
+            ) : route.view === 'security' ? (
+              <SecurityView key={activeId} onBack={() => navigate({ view: 'operation' })} />
             ) : route.view === 'updates' ? (
               <UpdatesView key={activeId} onBack={() => navigate({ view: 'operation' })} />
             ) : route.view === 'rebuild' ? (

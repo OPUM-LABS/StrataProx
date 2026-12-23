@@ -54,6 +54,7 @@ export type View =
   | 'check'
   | 'rebuild'
   | 'updates'
+  | 'security'
   | 'restore-test'
   | 'guests'
   | 'compare'
@@ -170,6 +171,16 @@ export function TopBar({
         'new guest lxc add create neu anlegen erstellen',
       ),
       run: () => create('container'),
+    },
+    {
+      ...text(
+        'security',
+        (m) => m.security.title,
+        'cve vulnerability vulnerabilities holes scanner exploit patch lücken schwachstellen sicherheitslücken updates',
+      ),
+      run: () => {
+        window.location.hash = toHash({ view: 'security' });
+      },
     },
     {
       ...text(
@@ -304,6 +315,7 @@ export function TopBar({
     view === 'check' ||
     view === 'rebuild' ||
     view === 'updates' ||
+    view === 'security' ||
     view === 'restore-test' ||
     (running && view === 'output')
       ? 'operation'

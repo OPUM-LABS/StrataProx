@@ -20,6 +20,7 @@ export function OperationRail({ current }: { current: 'operation' | 'check' }) {
   const built = useProject((s) => isBuilt(s.config, s.servers, s.checklistState));
   const logged = useProject((s) => (s.taskLog?.length ?? 0) > 0);
   const more = [
+    { route: { view: 'security' }, title: t.security.title },
     { route: { view: 'health' }, title: t.health.title },
     { route: { view: 'check' }, title: o.against },
     { route: { view: 'output', tab: 'export' }, title: o.export },
