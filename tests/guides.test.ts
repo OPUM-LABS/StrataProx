@@ -7,6 +7,7 @@ import { APP_SITE, DOCKER_GUIDE } from '../src/lib/appInfo.ts';
 /** The guides of the self-hosted edition: many small pages, so their links have to hold. */
 const GUIDES = [
   'README.md',
+  'DEVELOPMENT.md',
   ...['README.md', 'DOCKER.md', 'DEBIAN.md'].map((f) => `service/${f}`),
   ...readdirSync('service/docs').map((f) => `service/docs/${f}`),
 ];
@@ -28,7 +29,10 @@ const anchors = (path: string) =>
 describe('the guides', () => {
   it('link only to pages and headings that are there', () => {
     const broken = GUIDES.flatMap((from) =>
-      [...text(from).matchAll(/\]\(([^)\s]+)\)/g)].flatMap(([, link]) => {
+      [
+        ...text(from).matchAll(/\]\(([^)\s]+)\)/g),
+        ...text(from).matchAll(/ src="([^"]+)"/g),
+      ].flatMap(([, link]) => {
         if (/^https?:/.test(link!)) return [];
         const [file, anchor] = link!.split('#');
         const to = file ? normalize(join(dirname(from), file)) : from;
