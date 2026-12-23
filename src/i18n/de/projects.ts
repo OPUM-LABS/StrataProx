@@ -90,6 +90,7 @@ export const projects: Translation<typeof en> = {
   removeConfirm: (name) =>
     `Das Projekt „${name}“ löschen? Es ist dann aus diesem Browser entfernt; vorher exportieren, falls es noch gebraucht wird.`,
   versions: {
+    by: (name) => `von ${name}`,
     compare: 'Mit jetzt vergleichen',
     title: (name) => `Versionen von „${name}“`,
     close: 'Schliessen',

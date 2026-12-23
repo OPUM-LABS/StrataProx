@@ -1,4 +1,4 @@
-import type { AccessState, CertificateProblem, LoginError } from './serviceTypes.ts';
+import type { AccessState, CertificateProblem, LoginError, UserRole } from './serviceTypes.ts';
 
 /** Requests of the page “Access” (service/access.ts). */
 
@@ -49,5 +49,18 @@ export const takeCertificate = (proof: Proof, cert: string, key: string) =>
   ask('/certificate', { ...proof, cert, key });
 /** Back to the one StrataProx makes itself. */
 export const forgetCertificate = (proof: Proof) => ask('/certificate/forget', proof);
+/** Shown once: the new user chooses a password with it. */
+export interface Invitation {
+  code: string;
+  until: string;
+}
+export const addUser = (proof: Proof, name: string, role: UserRole) =>
+  ask<Invitation>('/users/add', { ...proof, name, role });
+/** Their login of before no longer counts. */
+export const inviteUser = (proof: Proof, name: string) =>
+  ask<Invitation>('/users/invite', { ...proof, name });
+export const setUserRole = (proof: Proof, name: string, role: UserRole) =>
+  ask('/users/role', { ...proof, name, role });
+export const removeUser = (proof: Proof, name: string) => ask('/users/remove', { ...proof, name });
 export const setZone = (zone: string) => ask('/zone', { zone });
 export const setSteps = (steps: { backup?: boolean; hidden?: boolean }) => ask('/steps', steps);

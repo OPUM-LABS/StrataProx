@@ -2,7 +2,7 @@ import { isBuilt } from '../../engine/changePicture.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
-import { hasService } from '../../lib/service.ts';
+import { hasService, isAdmin } from '../../lib/service.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { JumpRail } from '../ui/JumpRail.tsx';
 
@@ -45,7 +45,7 @@ export function OperationRail({ current }: { current: 'operation' | 'check' }) {
             ...(hasService
               ? [
                   { id: 'history', title: t.service.history.title },
-                  { id: 'op-mail', title: t.service.mail.title },
+                  ...(isAdmin ? [{ id: 'op-mail', title: t.service.mail.title }] : []),
                 ]
               : []),
             { id: 'op-ready', title: t.projects.ready.title },

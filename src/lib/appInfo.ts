@@ -17,3 +17,5 @@ export const STORAGE_PREFIX = 'strataprox';
 
 /** Mark (a `<meta>` name) the self-hosted service puts in the page it hands out (v2.0). */
 export const SERVICE_MARK = 'strataprox-service';
+/** Meta element with role and name of who is signed in; missing = the first account. */
+export const USER_MARK = `${SERVICE_MARK}-user`;

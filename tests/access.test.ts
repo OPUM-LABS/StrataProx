@@ -93,7 +93,7 @@ describe('the page “Access”', { timeout: 60_000 }, () => {
 
   it('takes each recovery code once, only with the password, and keeps none in plain text', async () => {
     const here = await enter();
-    const made = await login.makeRecoveryCodes(HERE, proof());
+    const made = await login.makeRecoveryCodes(HERE, here, proof());
     const codes = 'codes' in made ? made.codes : [];
     expect(new Set(codes).size).toBe(8);
     for (const c of codes) {
@@ -114,7 +114,7 @@ describe('the page “Access”', { timeout: 60_000 }, () => {
     expect(login.access(here).recovery.left).toBe(6);
     expect(await login.signIn(THERE, proof(NEXT, codes[2]))).toMatchObject({ recovery: true });
     // New ones replace them.
-    await login.makeRecoveryCodes(HERE, proof(NEXT));
+    await login.makeRecoveryCodes(HERE, here, proof(NEXT));
     expect(await login.signIn(THERE, proof(NEXT, codes[3]))).toEqual({ error: 'login' });
     expect(statSync(join(dir, 'login.json')).mode & 0o077).toBe(0);
   });
@@ -125,7 +125,10 @@ describe('the page “Access”', { timeout: 60_000 }, () => {
       await login.changePassword(HERE, here, proof('wrong password'), NEXT, NEXT);
     // Even the right ones, and at the login too.
     now -= 30_000;
-    expect(await login.makeRecoveryCodes(HERE, proof())).toEqual({ error: 'locked', minutes: 1 });
+    expect(await login.makeRecoveryCodes(HERE, here, proof())).toEqual({
+      error: 'locked',
+      minutes: 1,
+    });
     expect(await login.signIn(HERE, proof())).toEqual({ error: 'locked', minutes: 1 });
     // The session itself goes on.
     expect(login.valid(here)).toBe(true);
@@ -157,21 +160,25 @@ describe('the page “Access”', { timeout: 60_000 }, () => {
   it('keeps who signed in and failed over a restart, but nothing that was typed', async () => {
     const here = await enter();
     for (let i = 0; i < 3; i++) await login.signIn(THERE, proof('typed by mistake', '123456'));
-    const events = (l: Login, token = here) =>
-      l.access(token).records.map((r) => [r.event, r.address, r.count ?? 1]);
+    const events = (l: Login) =>
+      l.access(here).records.map((r) => [r.event, r.address, r.count ?? 1]);
     const expected = [
       ['failed', '192.0.2.20', 3],
       ['in', '192.0.2.10', 1],
       ['setup', '192.0.2.10', 1],
     ];
     expect(events(login)).toEqual(expected);
-    expect(events(new Login(dir, () => now), '')).toEqual(expected);
+    // Without a session only the file tells.
+    const fromFile = () =>
+      new SignIns(dir, () => now).list().map((r) => [r.event, r.address, r.count ?? 1]);
+    expect(new Login(dir, () => now).access('').records).toEqual([]);
+    expect(fromFile()).toEqual(expected);
     const kept = readFileSync(join(dir, 'sign-ins.json'), 'utf8');
     expect(kept).not.toMatch(/typed|123456/);
     expect(statSync(join(dir, 'sign-ins.json')).mode & 0o077).toBe(0);
     // Also over a forgotten login.
     resetLogin(dir);
-    expect(events(login)).toEqual(expected);
+    expect(fromFile()).toEqual(expected);
   });
 
   it('answers the page without ending its session, and gives nothing else away', async () => {

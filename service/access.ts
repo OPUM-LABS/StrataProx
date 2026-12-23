@@ -2,6 +2,7 @@ import type { AccessState, CertificateProblem } from '../src/lib/serviceTypes.ts
 import type { ApiAnswer } from './api.ts';
 import { PASSWORD_MIN, type Login, type LoginError } from './login.ts';
 import { qrSvg } from './qr.ts';
+import { ownAccess } from './roles.ts';
 import { currentZone, dockerGateway, type ServiceSettings } from './settings.ts';
 import type { Who } from './signIns.ts';
 import { certificateProblem, type Certificates } from './tls.ts';
@@ -36,6 +37,10 @@ export async function accessApi(
   const done = (r: object | LoginError | { error: CertificateProblem }) =>
     'error' in r ? json(r.error === 'locked' || r.error === 'busy' ? 429 : 400, r) : json(200, r);
 
+  const role = login.user(session)?.role;
+  // Certificate, clock and the other people belong to whoever looks after StrataProx.
+  if (role !== 'admin' && !ownAccess(path)) return json(403, { error: 'role' });
+
   if (body === null) {
     if (path !== '') return null;
     const gateway = dockerGateway();
@@ -43,8 +48,8 @@ export async function accessApi(
       ...login.access(session),
       ...{ passwordMin: PASSWORD_MIN, zone: currentZone() },
       ...{ docker: gateway !== null, addressHidden: gateway === who.address },
-      steps: settings?.steps ?? { backup: false, hidden: true },
-      certificate: certificates?.state(host) ?? null,
+      steps: (role === 'admin' && settings?.steps) || { backup: false, hidden: true },
+      certificate: (role === 'admin' && certificates?.state(host)) || null,
     };
     return json(200, state);
   }
@@ -69,7 +74,7 @@ export async function accessApi(
     case 'authenticator/confirm':
       return done(await login.finishMove(who, session, text('code')));
     case 'recovery':
-      return done(await login.makeRecoveryCodes(who, proof));
+      return done(await login.makeRecoveryCodes(who, session, proof));
     case 'end':
       login.endOthers(who, session, text('id') || null);
       return json(200, {});
@@ -78,16 +83,24 @@ export async function accessApi(
       // Looked at first, so that a wrong file does not cost a code.
       const problem = certificateProblem(text('cert'), text('key'));
       if (problem) return done({ error: problem });
-      const r = await login.confirm(who, proof);
+      const r = await login.confirm(who, session, proof);
       if ('ok' in r) certificates.use(text('cert'), text('key'));
       return done(r);
     }
     case 'certificate/forget': {
       if (!certificates) return null;
-      const r = await login.confirm(who, proof);
+      const r = await login.confirm(who, session, proof);
       if ('ok' in r) certificates.forget();
       return done(r);
     }
+    case 'users/add':
+      return done(await login.addUser(who, session, proof, text('name'), text('role')));
+    case 'users/invite':
+      return done(await login.inviteAgain(who, session, proof, text('name')));
+    case 'users/role':
+      return done(await login.setRole(who, session, proof, text('name'), text('role')));
+    case 'users/remove':
+      return done(await login.removeUser(who, session, proof, text('name')));
     case 'zone':
       return settings?.setZone(text('zone')) ? json(200, {}) : json(400, { error: 'input' });
     case 'steps': {

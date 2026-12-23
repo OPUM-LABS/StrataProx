@@ -4,7 +4,7 @@ import { useDateLocale, useT } from '../../i18n/index.ts';
 import { accessState, endSessions } from '../../lib/accessApi.ts';
 import { goToSection } from '../../lib/sections.ts';
 import { hasService } from '../../lib/service.ts';
-import type { AccessState } from '../../lib/serviceTypes.ts';
+import { FIRST_USER, type AccessState } from '../../lib/serviceTypes.ts';
 import { failedLately, MANY_FAILED, phoneLost } from '../../lib/signIns.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -14,6 +14,7 @@ import { CertificateSection } from './CertificateSection.tsx';
 import { FirstSteps } from './FirstSteps.tsx';
 import { PasswordSection } from './PasswordSection.tsx';
 import { RecoverySection } from './RecoverySection.tsx';
+import { UsersSection } from './UsersSection.tsx';
 import { useAccessError } from './useAccessError.ts';
 
 const muted = 'text-sm text-slate-600 dark:text-slate-400';
@@ -54,6 +55,11 @@ export function AccessView() {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
         <p className={`mt-1 ${muted}`}>{hasService ? t.intro : t.onlyService}</p>
+        {state && state.me.name !== FIRST_USER && (
+          <p className="mt-1 text-sm font-medium">
+            {t.users.me(state.me.name, t.users.roles[state.me.role].title)}
+          </p>
+        )}
       </header>
       {error && <Banner tone="error" title={error} />}
       {done && <Banner tone="success" title={done} onDismiss={() => setDone(null)} />}
@@ -103,6 +109,9 @@ export function AccessView() {
           <PasswordSection min={state.passwordMin} onChanged={() => changed(t.password.done)} />
           <AuthenticatorSection onChanged={() => changed(t.authenticator.done)} />
           <RecoverySection recovery={state.recovery} onChanged={() => void load()} />
+          {state.me.role === 'admin' && (
+            <UsersSection users={state.users} me={state.me.name} onChanged={changed} />
+          )}
           {state.certificate && (
             <CertificateSection certificate={state.certificate} onChanged={changed} />
           )}
@@ -116,7 +125,7 @@ export function AccessView() {
               )
             }
           />
-          <Records records={state.records} />
+          <Records records={state.records} several={state.users.length > 0} />
         </>
       )}
     </div>
@@ -142,6 +151,7 @@ function Sessions({
 }) {
   const t = useT().service.access;
   const when = useWhen();
+  const several = new Set(sessions.map((s) => s.user)).size > 1;
   return (
     <FormSection id="access-sessions" title={t.sessions.title} description={t.sessions.text}>
       {hidden && <p className="text-sm">{t.sessions.docker}</p>}
@@ -150,7 +160,7 @@ function Sessions({
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
             <div className="min-w-0">
               <p className="text-sm font-medium">
-                {s.browser || t.unknownBrowser}
+                {[several && s.user, s.browser || t.unknownBrowser].filter(Boolean).join(' · ')}
                 {s.current && (
                   <span className="ml-2 rounded bg-emerald-500/15 px-1.5 py-0.5 text-xs text-emerald-800 dark:text-emerald-300">
                     {t.sessions.current}
@@ -181,7 +191,7 @@ function Sessions({
   );
 }
 
-function Records({ records }: { records: AccessState['records'] }) {
+function Records({ records, several }: { records: AccessState['records']; several: boolean }) {
   const t = useT().service.access;
   const when = useWhen();
   const [all, setAll] = useState(false);
@@ -213,7 +223,12 @@ function Records({ records }: { records: AccessState['records'] }) {
                         {t.records.failed(r.count ?? 1)}
                       </span>
                     ) : (
-                      t.records.events[r.event]
+                      [
+                        t.records.events[r.event] + (r.about ? `: ${r.about}` : ''),
+                        several && (r.user ?? FIRST_USER),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
                     )}
                   </td>
                   <td className="py-1.5 pr-4 font-mono text-xs">{r.address}</td>

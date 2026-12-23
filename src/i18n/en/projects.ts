@@ -91,6 +91,7 @@ export const projects = {
   stored: 'Saved in this browser only. Export a project to keep or share it.',
   /** Older versions and deleted projects, as the self-hosted service keeps them. */
   versions: {
+    by: (name: string) => `by ${name}`,
     compare: 'Compare with now',
     title: (name: string) => `Versions of “${name}”`,
     close: 'Close',

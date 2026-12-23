@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { SERVICE_MARK } from '../src/lib/appInfo.ts';
-import type { ServiceMode } from '../src/lib/serviceTypes.ts';
+import { SERVICE_MARK, USER_MARK } from '../src/lib/appInfo.ts';
+import { FIRST_USER, type ServiceMode, type User } from '../src/lib/serviceTypes.ts';
 
 /** The built page, read once at the start: a request can only name one of these files. */
 
@@ -34,6 +34,27 @@ export interface BuiltApp {
   csp: string;
   /** The page's main script, whose name changes with every build. */
   build: string;
+}
+
+/**
+ * The page for someone who is no administrator: it says so itself, and offers no setup of
+ * servers. That only spares them buttons that do nothing; what counts is roles.ts.
+ */
+export function indexFor(app: BuiltApp, user: User): Buffer {
+  const index = app.files.get('/')!.body;
+  if (user.role === 'admin' && user.name === FIRST_USER) return index;
+  const safe = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const mark = new RegExp(`<meta name="${SERVICE_MARK}" content="(\\w+)" />`);
+  return Buffer.from(
+    index
+      .toString('utf8')
+      .replace(
+        mark,
+        (_, mode: string) =>
+          `<meta name="${SERVICE_MARK}" content="${user.role === 'admin' ? mode : 'read'}" />` +
+          `<meta name="${USER_MARK}" content="${user.role} ${safe(user.name)}" />`,
+      ),
+  );
 }
 
 export function readApp(dir: string, mode: ServiceMode = 'read'): BuiltApp {

@@ -64,7 +64,7 @@ function frame(
   title: string,
   body: string,
   error?: LoginError,
-  { fixed = false, step }: { fixed?: boolean; step?: number } = {},
+  { fixed = false, step, joins = false }: { fixed?: boolean; step?: number; joins?: boolean } = {},
 ): string {
   const { errors: e, page: t } = TEXTS[locale];
   const message =
@@ -73,12 +73,14 @@ function frame(
       ? e.locked(error.minutes)
       : error.error === 'short'
         ? e.short(PASSWORD_MIN)
-        : e[error.error]);
+        : error.error === 'expired' && joins
+          ? t.joinExpired
+          : e[error.error]);
   const other = locale === 'de' ? 'en' : 'de';
   const steps =
     step === undefined
       ? ''
-      : `<ol class="steps">${t.steps
+      : `<ol class="steps">${(joins ? t.joinSteps : t.steps)
           .map((name, i) =>
             i < step
               ? `<li class="done">${name}<span class="hidden">, ${t.done}</span></li>`
@@ -114,6 +116,9 @@ const codeField = (label: string, { focus = false, required = true } = {}) =>
 
 const hidden = (name: string, value: string) =>
   `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
+/** Asked for when more than one can sign in; empty stands for the first account. */
+const nameField = (label: string) =>
+  `<label>${label}<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" required autofocus></label>`;
 /** So that a password manager keeps the password under a name. */
 const USER = '<input type="hidden" name="username" value="admin" autocomplete="username">';
 
@@ -124,17 +129,17 @@ const commands = (locale: Locale, command: 'setup-code' | 'reset-login') => {
 <span class="where">${t.withDocker}</span><code class="code command">docker compose exec strataprox node strataprox.mjs ${command}</code>`;
 };
 
-export function loginPage(locale: Locale, error?: LoginError): string {
+export function loginPage(locale: Locale, several = false, error?: LoginError): string {
   const t = TEXTS[locale].page;
-  const fields = `${USER}
-<label>${t.password}<input name="password" type="password" autocomplete="current-password" required autofocus></label>
+  const fields = `${several ? nameField(t.nameFirst) : USER}
+<label>${t.password}<input name="password" type="password" autocomplete="current-password" required${several ? '' : ' autofocus'}></label>
 ${codeField(t.code, { required: false })}
 <details class="instead"><summary>${t.noCode}</summary><label>${t.recovery}<input name="recovery" class="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24"></label></details>`;
   return frame(
     locale,
     t.login,
     `${form(fields, t.login)}
-<details><summary>${t.lost}</summary><p>${t.lostText}</p>${commands(locale, 'reset-login')}</details>`,
+<details><summary>${t.lost}</summary>${several ? `<p>${t.lostInvited}</p>` : ''}<p>${t.lostText}</p>${commands(locale, 'reset-login')}</details>`,
     error,
   );
 }
@@ -158,17 +163,38 @@ ${form(fields, t.next)}`,
   );
 }
 
-export function passwordPage(locale: Locale, pending: string, error?: LoginError): string {
+/** First for someone who was invited: their name and the code they got. */
+export function joinPage(locale: Locale, error?: LoginError): string {
+  const t = TEXTS[locale].page;
+  const fields = `${hidden('step', 'code' satisfies SetupStep)}
+${nameField(t.name)}
+<label>${t.invitation}<input name="setup" class="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>`;
+  return frame(locale, t.join, `<p>${t.joinIntro}</p>\n${form(fields, t.next)}`, error, {
+    step: 0,
+    joins: true,
+  });
+}
+
+export function passwordPage(
+  locale: Locale,
+  pending: string,
+  joins = false,
+  error?: LoginError,
+): string {
   const t = TEXTS[locale].page;
   const fields = `${hidden('step', 'password' satisfies SetupStep)}
 ${hidden('pending', pending)}
-${USER}
+${joins ? '' : USER}
 <label>${t.newPassword(PASSWORD_MIN)}<input name="password" type="password" autocomplete="new-password" minlength="${PASSWORD_MIN}" required autofocus></label>
 <label>${t.repeat}<input name="repeat" type="password" autocomplete="new-password" required></label>`;
-  return frame(locale, t.setup, `<p>${t.passwordIntro}</p>\n${form(fields, t.next)}`, error, {
-    fixed: true,
-    step: 1,
-  });
+  const intro = joins ? t.joinPassword : t.passwordIntro;
+  return frame(
+    locale,
+    joins ? t.join : t.setup,
+    `<p>${intro}</p>\n${form(fields, t.next)}`,
+    error,
+    { fixed: true, step: 1, joins },
+  );
 }
 
 export function secondFactorPage(
@@ -176,7 +202,7 @@ export function secondFactorPage(
   pending: string,
   secret: string,
   host: string,
-  error?: LoginError,
+  { joins = false, error }: { joins?: boolean; error?: LoginError } = {},
 ): string {
   const t = TEXTS[locale].page;
   const key = (secret.match(/.{4}/g) ?? []).join(' ');
@@ -186,13 +212,13 @@ ${hidden('pending', pending)}
 ${codeField(t.code, { focus: true })}`;
   return frame(
     locale,
-    t.setup,
+    joins ? t.join : t.setup,
     `<p>${t.secondIntro}</p>
 ${qrSvg(uri, t.qr)}
 <a class="open" href="${escapeHtml(uri)}">${t.openApp}</a>
 <p>${t.key}: <span class="code">${key}</span></p>
 ${form(fields, t.finish)}`,
     error,
-    { fixed: true, step: 2 },
+    { fixed: true, step: 2, joins },
   );
 }

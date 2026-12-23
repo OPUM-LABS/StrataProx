@@ -112,6 +112,8 @@ export interface ProjectInfo {
   savedAt: string;
   /** Saved by the nightly read of its servers (v2.0 item 4). */
   byRead?: boolean;
+  /** Who saved it, when several people can sign in. */
+  by?: string;
   /** The state before a reset, a restore or the end of a change. */
   marked?: boolean;
   /** Names this revision: after a backup was put back, a number can stand for another one. */
@@ -561,12 +563,53 @@ export function splitAddress(text: string): { host: string; port: number } | nul
 
 /** Why the login was refused. */
 export type LoginError =
-  | { error: 'login' | 'busy' | 'setupCode' | 'short' | 'long' | 'different' | 'code' | 'expired' }
+  | {
+      error:
+        | 'login'
+        | 'busy'
+        | 'setupCode'
+        | 'invitation'
+        | 'short'
+        | 'long'
+        | 'different'
+        | 'code'
+        | 'expired'
+        | 'name'
+        | 'taken'
+        | 'unknownUser'
+        | 'role';
+    }
   | { error: 'locked'; minutes: number };
 
 /** What happened to the login: `in`, `recovery` and `setup` are sign-ins. */
 export type AccessEvent =
-  'in' | 'recovery' | 'setup' | 'failed' | 'password' | 'authenticator' | 'codes' | 'ended';
+  | 'in'
+  | 'recovery'
+  | 'setup'
+  | 'failed'
+  | 'password'
+  | 'authenticator'
+  | 'codes'
+  | 'ended'
+  | 'userAdded'
+  | 'userRole'
+  | 'userInvited'
+  | 'userRemoved';
+
+export const USER_ROLES = ['admin', 'editor', 'viewer'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+/** The account that is there from the start. */
+export const FIRST_USER = 'admin';
+export interface User {
+  name: string;
+  role: UserRole;
+}
+/** Someone who can sign in, or was invited to. */
+export interface UserInfo extends User {
+  /** `expired`: invited, and the code no longer works. */
+  state: 'ready' | 'invited' | 'expired';
+  since: string;
+}
 
 export interface SignInRecord {
   at: string;
@@ -576,12 +619,27 @@ export interface SignInRecord {
   browser: string;
   /** Failed attempts in a row; missing = one. */
   count?: number;
+  /** Who; missing = the first account, or nobody was signed in. */
+  user?: string;
+  /** Whose account was changed. */
+  about?: string;
 }
 
 /** What the page “Access” shows. */
 export interface AccessState {
   /** The newest first. */
-  sessions: { id: string; address: string; browser: string; since: string; current: boolean }[];
+  sessions: {
+    id: string;
+    user: string;
+    address: string;
+    browser: string;
+    since: string;
+    current: boolean;
+  }[];
+  /** Who asks. */
+  me: User;
+  /** Everybody else, for administrators only. */
+  users: UserInfo[];
   /** Recovery codes that are left; `madeAt` null = never made. */
   recovery: { left: number; madeAt: string | null };
   /** The newest first. */

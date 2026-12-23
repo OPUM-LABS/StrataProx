@@ -1,22 +1,35 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AccessState, LoginError } from '../src/lib/serviceTypes.ts';
+import {
+  FIRST_USER,
+  USER_ROLES,
+  type AccessState,
+  type LoginError,
+  type User,
+  type UserInfo,
+  type UserRole,
+} from '../src/lib/serviceTypes.ts';
 import { writePrivate } from './privateFile.ts';
 import { SignIns, type Who } from './signIns.ts';
 import { base32, matchCode, newSecret } from './totp.ts';
 
 /**
- * The one local admin (PLAN.md v2.0 item 2): password and second factor in `login.json`,
- * recovery codes, sessions in memory. Without a login the service can only be set up, with a code that
- * stands in its log; there is no default password.
+ * Who can sign in (PLAN.md v2.0 item 2): the first account in `login.json`, an administrator,
+ * and those it invited in `users.json`. Each has a password, a second factor and recovery codes
+ * of its own; sessions are in memory. Without the first account the service can only be set up,
+ * with a code that stands in its log; there is no default password.
  */
 
 export const PASSWORD_MIN = 12;
 const PASSWORD_MAX = 256;
 const SESSION_MS = 12 * 3600_000;
 const PENDING_MS = 15 * 60_000;
-const MAX_SESSIONS = 20;
+const INVITE_MS = 7 * 86_400_000;
+const MAX_USERS = 100;
+/** As someone writes it: letters, digits and a few signs. */
+const NAME = /^[\p{L}\p{N}][\p{L}\p{N} ._@-]{0,39}$/u;
+const MAX_SESSIONS = 100;
 const MAX_PENDING = 5;
 const MAX_WAITING = 20;
 const RECOVERY_CODES = 8;
@@ -32,6 +45,20 @@ interface StoredLogin {
   /** Each one signs in once instead of the authenticator; only their hashes are kept. */
   recovery?: { madeAt: string; codes: string[] };
 }
+
+/** Someone who can sign in; the first one is an administrator. */
+type Account = StoredLogin & User;
+interface StoredUser extends Account {
+  createdAt: string;
+  /** Not set up yet: `salt`, `hash` and `secret` are empty. Only the hash of the code is kept. */
+  invite?: { code: string; until: number };
+}
+/** A code to pass on, and until when it works. */
+interface Invited {
+  code: string;
+  until: string;
+}
+const fold = (name: string) => name.normalize('NFKC').trim().toLowerCase();
 
 interface Session {
   /** Names it on the page; says nothing about its token. */
@@ -56,6 +83,9 @@ const random = () => randomBytes(32).toString('base64url');
 const key = (token: string) => digest(token).toString('hex');
 /** `XXXX-XXXX-XXXX-XXXX`, 80 random bits. */
 const newCode = () => (base32(randomBytes(10)).match(/.{4}/g) ?? []).join('-');
+const isRole = (role: string): role is UserRole => (USER_ROLES as readonly string[]).includes(role);
+/** Of someone who has not chosen a password yet. */
+const EMPTY = { version: 1 as const, salt: '', hash: '', secret: '' };
 const digest = (text: string) => createHash('sha256').update(text).digest();
 /** A setup code as typed: with or without dashes, in any case. */
 const letters = (code: string) => code.toUpperCase().replace(/[^A-Z2-7]/g, '');
@@ -108,11 +138,12 @@ export class Login {
   /** Setups under way; `stored` once the password is chosen. */
   private readonly pending = new Map<
     string,
-    { secret: string; stored: StoredLogin | null; until: number }
+    /** `user` = invited; '' = the first account. */
+    { secret: string; stored: StoredLogin | null; until: number; user: string }
   >();
   private readonly failed = new Map<string, { count: number; until: number }>();
-  /** The last time step a code was used for, so nobody can use a seen code again. */
-  private usedStep = -1;
+  /** By name, the last time step a code was used for, so nobody can use a seen code again. */
+  private readonly usedStep = new Map<string, number>();
   private queue: Promise<unknown> = Promise.resolve();
   private waiting = 0;
 
@@ -123,16 +154,56 @@ export class Login {
     this.signIns = new SignIns(dataDir, now);
   }
 
-  /** Read every time: `strataprox reset-login` works while the service runs. */
-  private stored(): StoredLogin | null {
-    let text: string;
+  private readFile(name: string): unknown {
     try {
-      text = readFileSync(join(this.dataDir, 'login.json'), 'utf8');
+      return JSON.parse(readFileSync(join(this.dataDir, name), 'utf8'));
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
       throw e;
     }
-    return JSON.parse(text) as StoredLogin;
+  }
+
+  /** Read every time: `strataprox reset-login` works while the service runs. */
+  private first(): Account | null {
+    const stored = this.readFile('login.json') as StoredLogin | null;
+    return stored && { ...stored, name: FIRST_USER, role: 'admin' };
+  }
+
+  private invited(): StoredUser[] {
+    return (this.readFile('users.json') as { users: StoredUser[] } | null)?.users ?? [];
+  }
+
+  private saveUsers(users: StoredUser[]) {
+    writePrivate(join(this.dataDir, 'users.json'), `${JSON.stringify({ version: 1, users })}\n`);
+  }
+
+  /** Everybody who is set up. Without the first account nobody signs in. */
+  private accounts(): Account[] {
+    const first = this.first();
+    return first ? [first, ...this.invited().filter((u) => !u.invite)] : [];
+  }
+
+  private byName(name: string): Account | null {
+    const wanted = fold(name) || FIRST_USER;
+    return this.accounts().find((a) => fold(a.name) === wanted) ?? null;
+  }
+
+  /** Whose session it is. */
+  private bySession(token: string | undefined): Account | null {
+    const session = token ? this.sessions.get(key(token)) : undefined;
+    if (!session || session.until <= this.now()) return null;
+    return this.accounts().find((a) => a.id === session.login) ?? null;
+  }
+
+  /** Who is signed in; null = nobody. */
+  user(token: string | undefined): User | null {
+    const account = this.bySession(token);
+    return account && { name: account.name, role: account.role };
+  }
+
+  /** The sign-in asks for a name only when there is more than one. */
+  get several(): boolean {
+    return this.invited().length > 0;
   }
 
   get exists(): boolean {
@@ -140,17 +211,19 @@ export class Login {
   }
 
   valid(token: string | undefined): boolean {
-    if (!token) return false;
-    const session = this.sessions.get(key(token));
-    return !!session && session.until > this.now() && session.login === this.stored()?.id;
+    return this.bySession(token) !== null;
   }
 
   end(token: string | undefined) {
     if (token) this.sessions.delete(key(token));
   }
 
-  private save(stored: StoredLogin) {
-    writePrivate(join(this.dataDir, 'login.json'), `${JSON.stringify(stored)}\n`);
+  private save({ name, role, ...stored }: Account) {
+    if (name === FIRST_USER)
+      return writePrivate(join(this.dataDir, 'login.json'), `${JSON.stringify(stored)}\n`);
+    this.saveUsers(
+      this.invited().map((u) => (u.name === name ? { ...u, ...stored, name, role } : u)),
+    );
   }
 
   /**
@@ -158,18 +231,23 @@ export class Login {
    * does not tell what was wrong. `null` = no.
    */
   private async prove(
-    stored: StoredLogin,
+    stored: Account | null,
     { password, code }: Proof,
-  ): Promise<{ stored: StoredLogin; recovery: boolean } | null> {
+  ): Promise<{ stored: Account; recovery: boolean } | null> {
     if (password.length > PASSWORD_MAX || code.length > 64) return null;
+    if (!stored) {
+      // As long as for a name that exists, so the time does not tell which ones do.
+      await derive(password, 'AAAAAAAAAAAAAAAAAAAAAA');
+      return null;
+    }
     const right = same(await derive(password, stored.salt), stored.hash);
-    const step = matchCode(stored.secret, code, this.now(), this.usedStep);
+    const step = matchCode(stored.secret, code, this.now(), this.usedStep.get(stored.name) ?? -1);
     const typed = letters(code);
     const codes = stored.recovery?.codes ?? [];
     const left = codes.filter((c) => !same(c, key(typed)));
     if (!right) return null;
     if (step !== null) {
-      this.usedStep = step;
+      this.usedStep.set(stored.name, step);
       return { stored, recovery: false };
     }
     if (typed.length !== 16 || left.length === codes.length) return null;
@@ -179,43 +257,168 @@ export class Login {
   }
 
   /** `recovery`: with one of those codes, so the authenticator may be lost. */
-  signIn(who: Who, proof: Proof): Promise<{ session: string; recovery: boolean } | LoginError> {
+  signIn(
+    who: Who,
+    proof: Proof,
+    /** '' = the first account. */
+    name = '',
+  ): Promise<{ session: string; recovery: boolean } | LoginError> {
     return this.attempt(who, async () => {
-      const stored = this.stored();
-      const proven = stored && (await this.prove(stored, proof));
+      const proven = await this.prove(this.byName(name), proof);
       if (!proven) return { error: 'login' };
-      this.signIns.add(proven.recovery ? 'recovery' : 'in', who);
+      this.signIns.add(proven.recovery ? 'recovery' : 'in', who, proven.stored.name);
       return { session: this.start(proven.stored.id, who), recovery: proven.recovery };
     });
   }
 
-  /** What the page “Access” shows to the session of `token`. */
-  access(token: string): Pick<AccessState, 'sessions' | 'recovery' | 'records'> {
-    const stored = this.stored();
+  /** What the page “Access” shows to the session of `token`: others only to an administrator. */
+  access(token: string): Pick<AccessState, 'sessions' | 'recovery' | 'records' | 'me' | 'users'> {
+    const stored = this.bySession(token);
+    const all = stored?.role === 'admin';
+    const names = new Map(this.accounts().map((a) => [a.id, a.name]));
+    const mine = (user: string) => all || user === stored?.name;
     return {
+      me: { name: stored?.name ?? '', role: stored?.role ?? 'viewer' },
+      users: all ? this.users() : [],
       sessions: [...this.sessions]
-        .filter(([, s]) => s.until > this.now() && s.login === stored?.id)
+        .filter(([, s]) => s.until > this.now() && names.has(s.login))
         .map(([k, s]) => ({
-          ...{ id: s.id, ...s.who, current: k === key(token) },
+          ...{ id: s.id, user: names.get(s.login)!, ...s.who, current: k === key(token) },
           since: new Date(s.since).toISOString(),
         }))
+        .filter((s) => mine(s.user))
         .toReversed(),
       recovery: {
         left: stored?.recovery?.codes.length ?? 0,
         madeAt: stored?.recovery?.madeAt ?? null,
       },
-      records: this.signIns.list(),
+      records: this.signIns
+        .list()
+        .filter((r) => all || (r.event !== 'failed' && (r.user ?? FIRST_USER) === stored?.name)),
     };
   }
 
   /** Keeps a changed login, under another id: that ends every session but the one of `token`. */
-  private renew(stored: StoredLogin, token: string) {
+  private renew(stored: Account, token: string) {
     const id = random();
     this.save({ ...stored, id });
     const own = this.sessions.get(key(token));
-    this.sessions.clear();
-    this.moves.clear();
+    this.endOf(stored.id);
+    this.moves.delete(key(token));
     if (own) this.sessions.set(key(token), { ...own, login: id });
+  }
+
+  /** Signs one account out everywhere. */
+  private endOf(login: string) {
+    for (const [k, s] of this.sessions)
+      if (s.login === login) {
+        this.sessions.delete(k);
+        this.moves.delete(k);
+      }
+  }
+
+  users(): UserInfo[] {
+    return this.invited().map(({ name, role, createdAt, invite }) => ({
+      ...{ name, role, since: createdAt },
+      state: !invite ? 'ready' : invite.until > this.now() ? 'invited' : 'expired',
+    }));
+  }
+
+  /**
+   * Changes who can sign in, for an administrator with password and code. `run` gets the list
+   * and gives the new one; the sessions of an account whose id is gone end by themselves.
+   */
+  private changeUsers<T extends object>(
+    who: Who,
+    token: string,
+    proof: Proof,
+    run: (users: StoredUser[], by: Account) => T | LoginError,
+  ): Promise<T | LoginError> {
+    return this.attempt(who, async () => {
+      const by = this.bySession(token);
+      if (by?.role !== 'admin') return { error: 'role' };
+      if (!(await this.prove(by, proof))) return { error: 'login' };
+      return run(this.invited(), by);
+    });
+  }
+
+  private invitation() {
+    const code = newCode();
+    const until = this.now() + INVITE_MS;
+    return { code, invite: { code: key(letters(code)), until } };
+  }
+
+  /** The code is shown only this once; with it the new user chooses a password. */
+  addUser(
+    who: Who,
+    token: string,
+    proof: Proof,
+    name: string,
+    role: string,
+  ): Promise<Invited | LoginError> {
+    const wanted = name.normalize('NFKC').trim();
+    const wrong = ((): LoginError | null => {
+      if (!NAME.test(wanted) || !isRole(role)) return { error: 'name' };
+      const known = [FIRST_USER, ...this.invited().map((u) => u.name)];
+      if (known.some((n) => fold(n) === fold(wanted))) return { error: 'taken' };
+      return this.invited().length >= MAX_USERS ? { error: 'busy' } : null;
+    })();
+    if (wrong) return Promise.resolve(wrong);
+    return this.changeUsers(who, token, proof, (users, by): Invited | LoginError => {
+      if (users.some((u) => fold(u.name) === fold(wanted))) return { error: 'taken' };
+      const { code, invite } = this.invitation();
+      const createdAt = new Date(this.now()).toISOString();
+      this.saveUsers([
+        ...users,
+        { ...EMPTY, id: random(), name: wanted, role: role as UserRole, createdAt, invite },
+      ]);
+      this.signIns.add('userAdded', who, by.name, wanted);
+      return { code, until: new Date(invite.until).toISOString() };
+    });
+  }
+
+  /** A new invitation: password, authenticator and recovery codes of before no longer count. */
+  inviteAgain(who: Who, token: string, proof: Proof, name: string): Promise<Invited | LoginError> {
+    return this.changeUsers(who, token, proof, (users, by): Invited | LoginError => {
+      const user = users.find((u) => u.name === name);
+      if (!user) return { error: 'unknownUser' };
+      if (user.name === by.name) return { error: 'role' };
+      const { code, invite } = this.invitation();
+      const { role, createdAt } = user;
+      this.saveUsers(
+        users.map((u) =>
+          u === user ? { ...EMPTY, id: random(), name, role, createdAt, invite } : u,
+        ),
+      );
+      this.endOf(user.id);
+      this.signIns.add('userInvited', who, by.name, name);
+      return { code, until: new Date(invite.until).toISOString() };
+    });
+  }
+
+  setRole(who: Who, token: string, proof: Proof, name: string, role: string) {
+    return this.changeUsers(who, token, proof, (users, by): { ok: true } | LoginError => {
+      const user = users.find((u) => u.name === name);
+      if (!user) return { error: 'unknownUser' };
+      if (user.name === by.name || !isRole(role)) return { error: 'role' };
+      // Their page still shows what they could do before: they sign in again.
+      this.saveUsers(users.map((u) => (u === user ? { ...u, role, id: random() } : u)));
+      this.endOf(user.id);
+      this.signIns.add('userRole', who, by.name, name);
+      return { ok: true };
+    });
+  }
+
+  removeUser(who: Who, token: string, proof: Proof, name: string) {
+    return this.changeUsers(who, token, proof, (users, by): { ok: true } | LoginError => {
+      const user = users.find((u) => u.name === name);
+      if (!user) return { error: 'unknownUser' };
+      if (user.name === by.name) return { error: 'role' };
+      this.saveUsers(users.filter((u) => u !== user));
+      this.endOf(user.id);
+      this.signIns.add('userRemoved', who, by.name, name);
+      return { ok: true };
+    });
   }
 
   changePassword(
@@ -228,29 +431,26 @@ export class Login {
     return this.attempt(who, async () => {
       const wrong = notAllowed(next, repeat);
       if (wrong) return wrong;
-      const stored = this.stored();
-      const proven = stored && (await this.prove(stored, proof));
+      const proven = await this.prove(this.bySession(token), proof);
       if (!proven) return { error: 'login' };
       const salt = randomBytes(16).toString('base64url');
       this.renew({ ...proven.stored, salt, hash: await derive(next, salt) }, token);
-      this.signIns.add('password', who);
+      this.signIns.add('password', who, proven.stored.name);
       return { ok: true };
     });
   }
 
   /** Whether password and code are right, before something else is changed. */
-  confirm(who: Who, proof: Proof): Promise<{ ok: true } | LoginError> {
-    return this.attempt(who, async () => {
-      const stored = this.stored();
-      return stored && (await this.prove(stored, proof)) ? { ok: true } : { error: 'login' };
-    });
+  confirm(who: Who, token: string, proof: Proof): Promise<{ ok: true } | LoginError> {
+    return this.attempt(who, async () =>
+      (await this.prove(this.bySession(token), proof)) ? { ok: true } : { error: 'login' },
+    );
   }
 
   /** The secret for another authenticator; the old one stays until the new one is proven. */
   beginMove(who: Who, token: string, proof: Proof): Promise<{ secret: string } | LoginError> {
     return this.attempt(who, async () => {
-      const stored = this.stored();
-      if (!stored || !(await this.prove(stored, proof))) return { error: 'login' };
+      if (!(await this.prove(this.bySession(token), proof))) return { error: 'login' };
       const secret = newSecret();
       this.moves.set(key(token), { secret, until: this.now() + PENDING_MS });
       return { secret };
@@ -259,23 +459,26 @@ export class Login {
 
   finishMove(who: Who, token: string, code: string): Promise<{ ok: true } | LoginError> {
     return this.attempt(who, async () => {
-      const stored = this.stored();
+      const stored = this.bySession(token);
       const move = this.moves.get(key(token));
       if (!stored || !move || move.until <= this.now()) return { error: 'expired' };
       const step = matchCode(move.secret, code, this.now());
       if (step === null) return { error: 'code' };
       this.renew({ ...stored, secret: move.secret }, token);
-      this.usedStep = step;
-      this.signIns.add('authenticator', who);
+      this.usedStep.set(stored.name, step);
+      this.signIns.add('authenticator', who, stored.name);
       return { ok: true };
     });
   }
 
   /** New recovery codes; those of before no longer count. They are shown only this once. */
-  makeRecoveryCodes(who: Who, proof: Proof): Promise<{ codes: string[] } | LoginError> {
+  makeRecoveryCodes(
+    who: Who,
+    token: string,
+    proof: Proof,
+  ): Promise<{ codes: string[] } | LoginError> {
     return this.attempt(who, async () => {
-      const stored = this.stored();
-      const proven = stored && (await this.prove(stored, proof));
+      const proven = await this.prove(this.bySession(token), proof);
       if (!proven) return { error: 'login' };
       const codes = Array.from({ length: RECOVERY_CODES }, newCode);
       const madeAt = new Date(this.now()).toISOString();
@@ -283,17 +486,28 @@ export class Login {
         ...proven.stored,
         recovery: { madeAt, codes: codes.map((c) => key(letters(c))) },
       });
-      this.signIns.add('codes', who);
+      this.signIns.add('codes', who, proven.stored.name);
       return { codes };
     });
   }
 
-  /** Signs out the session `id`, or every one but that of `token`. */
+  /**
+   * Signs out the session `id`, or every other one of the same account. An administrator can end
+   * those of others too, one by one.
+   */
   endOthers(who: Who, token: string, id: string | null) {
     const own = key(token);
-    const gone = [...this.sessions].filter(([k, s]) => k !== own && (id === null || s.id === id));
+    const by = this.bySession(token);
+    if (!by) return;
+    const gone = [...this.sessions].filter(
+      ([k, s]) =>
+        k !== own &&
+        (id === null
+          ? s.login === by.id
+          : s.id === id && (by.role === 'admin' || s.login === by.id)),
+    );
     for (const [k] of gone) this.sessions.delete(k);
-    if (gone.length > 0) this.signIns.add('ended', who);
+    if (gone.length > 0) this.signIns.add('ended', who, by.name);
   }
 
   /** First step of the setup: whoever knows the setup code may go on, for a quarter of an hour. */
@@ -301,15 +515,35 @@ export class Login {
     return this.attempt(who, async () => {
       if (this.exists || !same(letters(code), letters(setupCode(this.dataDir))))
         return { error: 'setupCode' };
-      const pending = random();
-      // One secret for the whole setup: a page loaded again shows the code already scanned.
-      this.pending.set(pending, {
-        ...{ secret: newSecret(), stored: null, until: this.now() + PENDING_MS },
-      });
-      while (this.pending.size > MAX_PENDING)
-        this.pending.delete(this.pending.keys().next().value!);
-      return { pending };
+      return { pending: this.setUp('') };
     });
+  }
+
+  /** The same for someone who was invited, with their name and the code they got. */
+  join(who: Who, name: string, code: string): Promise<{ pending: string } | LoginError> {
+    return this.attempt(who, async () => {
+      const user = this.openInvitation(name);
+      // Compared in any case, so a wrong name takes as long.
+      const right = same(user?.invite?.code ?? '', key(letters(code)));
+      return user && right ? { pending: this.setUp(user.name) } : { error: 'invitation' };
+    });
+  }
+
+  private openInvitation(name: string): StoredUser | undefined {
+    if (!this.exists) return undefined;
+    return this.invited().find(
+      (u) => fold(u.name) === fold(name) && u.invite && u.invite.until > this.now(),
+    );
+  }
+
+  private setUp(user: string): string {
+    const pending = random();
+    // One secret for the whole setup: a page loaded again shows the code already scanned.
+    this.pending.set(pending, {
+      ...{ secret: newSecret(), stored: null, until: this.now() + PENDING_MS, user },
+    });
+    while (this.pending.size > MAX_PENDING) this.pending.delete(this.pending.keys().next().value!);
+    return pending;
   }
 
   /** Second step: keeps the password's hash until the second factor is proven. */
@@ -335,7 +569,9 @@ export class Login {
 
   private underWay(pending: string) {
     const p = this.pending.get(pending);
-    return p && p.until > this.now() && !this.exists ? p : null;
+    if (!p || p.until <= this.now()) return null;
+    // An invitation that was taken back or used meanwhile no longer counts.
+    return (p.user ? this.openInvitation(p.user) : !this.exists) ? p : null;
   }
 
   /** The secret of a setup that is under way, to show its page again after a wrong code. */
@@ -345,18 +581,30 @@ export class Login {
 
   finish(who: Who, pending: string, code: string): Promise<LoginResult> {
     return this.attempt(who, async () => {
-      const stored = this.underWay(pending)?.stored;
+      const under = this.underWay(pending);
+      const stored = under?.stored;
       if (!stored) return { error: 'expired' };
       const step = matchCode(stored.secret, code, this.now());
       if (step === null) return { error: 'code' };
-      this.save(stored);
+      if (under.user) {
+        this.saveUsers(
+          this.invited().map(({ invite, ...u }) =>
+            u.name === under.user ? { ...u, ...stored } : { ...u, ...(invite && { invite }) },
+          ),
+        );
+        this.pending.delete(pending);
+        this.usedStep.set(under.user, step);
+        this.signIns.add('setup', who, under.user);
+        return { session: this.start(stored.id, who) };
+      }
+      this.save({ ...stored, name: FIRST_USER, role: 'admin' });
       try {
         unlinkSync(join(this.dataDir, 'setup-code'));
       } catch {
         // Already gone.
       }
       this.pending.clear();
-      this.usedStep = step;
+      this.usedStep.set(FIRST_USER, step);
       this.signIns.add('setup', who);
       return { session: this.start(stored.id, who) };
     });
@@ -393,7 +641,8 @@ export class Login {
         return { error: 'locked', minutes: Math.ceil((before.until - now) / 60_000) };
       const result = await run();
       const wrong =
-        'error' in result && ['login', 'setupCode', 'code'].includes((result as LoginError).error);
+        'error' in result &&
+        ['login', 'setupCode', 'invitation', 'code'].includes((result as LoginError).error);
       if (wrong) {
         this.signIns.add('failed', who);
         const count = (before?.count ?? 0) + 1;

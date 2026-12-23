@@ -941,6 +941,46 @@ export const service = {
       ended: 'That browser is signed out.',
       endedAll: 'Every other browser is signed out.',
     },
+    users: {
+      title: 'People',
+      text: 'Everyone gets a login of their own, with a password and an authenticator that only they know. You are asked for your password and a code before anything here changes.',
+      me: (name: string, role: string) => `You are signed in as ${name} (${role}).`,
+      name: 'Name',
+      nameHint: 'They sign in with it. Letters, digits, spaces and . _ @ -',
+      role: 'What they may do',
+      roles: {
+        admin: {
+          title: 'Administrator',
+          text: 'Everything: also set up servers, connect them, and look after StrataProx and its people.',
+        },
+        editor: {
+          title: 'Editor',
+          text: 'Change projects and have the connected servers read. Nothing on the servers, nothing in StrataProx itself.',
+        },
+        viewer: { title: 'Viewer', text: 'Look at every project, change none.' },
+      },
+      states: { invited: 'invited, has not signed in yet', expired: 'the invitation is over' },
+      add: 'Add someone',
+      actions: { role: 'Change what they may do', invite: 'Invite again', remove: 'Remove' },
+      askRole: (name: string) =>
+        `${name} is signed out and sees the change after signing in again.`,
+      askInvite: (name: string) =>
+        `For a lost phone or password: the login of ${name} no longer counts, and a new code lets them choose another.`,
+      askRemove: (name: string) =>
+        `${name} is signed out at once and cannot sign in any more. Their projects stay.`,
+      added: (name: string) => `${name} was added.`,
+      invitedAgain: (name: string) => `${name} has a new invitation.`,
+      roleChanged: (name: string) => `${name} has other rights now.`,
+      removed: (name: string) => `${name} was removed.`,
+      pass: (name: string) => `Pass this on to ${name}`,
+      passText: (until: string) =>
+        `The code is shown only now and works once, until ${until}. Best give it in person or in a message only they can read.`,
+      message: (link: string, name: string, code: string) =>
+        `${link}\nName: ${name}\nCode: ${code}`,
+      viewer:
+        'You can look at everything here. Changes to a project are not kept; for that, an administrator has to make you an editor.',
+      onlyLook: 'Reading the servers again is for editors and administrators.',
+    },
     records: {
       title: 'Sign-ins and changes',
       text: 'The last 100, and the last 50 failed attempts. What was typed is never kept.',
@@ -955,11 +995,26 @@ export const service = {
         authenticator: 'Another authenticator set up',
         codes: 'New recovery codes made',
         ended: 'Other browsers signed out',
+        userAdded: 'Someone was added',
+        userRole: 'Rights changed',
+        userInvited: 'Invited again',
+        userRemoved: 'Someone was removed',
       },
       all: (n: number) => `Show all ${n}`,
     },
   },
   page: {
+    name: 'Name',
+    nameFirst: 'Name (the first account is called admin)',
+    lostInvited:
+      'If you were invited, ask an administrator to invite you again. For the first account:',
+    join: 'Accept the invitation',
+    joinSteps: ['Invitation', 'Password', 'Authenticator'],
+    joinIntro: 'Enter the name and the code you were given.',
+    joinPassword: 'Now choose the password you will sign in with. Nobody else gets to know it.',
+    joinExpired:
+      'This took longer than 15 minutes, or the invitation was withdrawn. Please start again.',
+    invitation: 'Code of the invitation',
     login: 'Sign in',
     password: 'Password',
     code: 'Code from the authenticator app',
@@ -989,6 +1044,12 @@ export const service = {
       'Run this where StrataProx runs. It signs everyone out and shows a new setup code to set the login up again. Your projects stay.',
   },
   errors: {
+    invitation:
+      'Name or code is wrong, or the invitation is over. Ask for a new one if it does not work.',
+    name: 'This name does not work. It has 1 to 40 letters, digits, spaces or . _ @ - and begins with a letter or digit.',
+    taken: 'Someone has this name already.',
+    unknownUser: 'This person is no longer in the list. Load the page again.',
+    role: 'Your account may not do this.',
     login:
       'Password or code is wrong, or the code was used already. Each code works once: wait for the next one.',
     locked: (minutes: number) =>

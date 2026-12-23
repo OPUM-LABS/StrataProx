@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { currentLocale } from '../i18n/locale.ts';
-import { SERVICE_MARK } from './appInfo.ts';
+import { SERVICE_MARK, USER_MARK } from './appInfo.ts';
+import { FIRST_USER, USER_ROLES, type User } from './serviceTypes.ts';
 
 /**
  * Whether the page comes from the self-hosted service (PLAN.md v2.0 item 2). The page itself
@@ -14,6 +15,21 @@ export const hasService =
 export const canDeploy =
   hasService &&
   document.querySelector<HTMLMetaElement>(`meta[name="${SERVICE_MARK}"]`)?.content === 'deploy';
+
+/** Who is signed in, as the page itself says; what they may do, the service decides. */
+export const me: User = (() => {
+  const mark =
+    typeof document === 'undefined'
+      ? undefined
+      : document.querySelector<HTMLMetaElement>(`meta[name="${USER_MARK}"]`)?.content;
+  const [, role, name] = /^(\w+) (.*)$/.exec(mark ?? '') ?? [];
+  const known = USER_ROLES.find((r) => r === role);
+  return known ? { role: known, name: name! } : { role: 'admin', name: FIRST_USER };
+})();
+/** Looks after StrataProx itself; without the service everybody does. */
+export const isAdmin = me.role === 'admin';
+/** Changes projects. */
+export const canEdit = me.role !== 'viewer';
 
 const CHECK_MS = 5 * 60_000;
 

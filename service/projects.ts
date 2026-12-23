@@ -58,6 +58,8 @@ interface Saved {
   text: string;
   /** Saved by the nightly read, not by someone. */
   byRead?: true;
+  /** Who saved it, when several people can sign in. */
+  by?: string;
   /** The state before a reset, a restore or the end of a change: kept longer. */
   marked?: true;
   /** One tag per revision so far, this one's last; missing = saved before there were tags. */
@@ -176,7 +178,7 @@ export class Projects {
     id: string,
     base: number | null,
     text: string,
-    { byRead = false, tag = '' }: { byRead?: boolean; tag?: string } = {},
+    { byRead = false, tag = '', by = '' }: { byRead?: boolean; tag?: string; by?: string } = {},
   ): { revision: number; tag: string } | { conflict: StoredProject } {
     if (!ID.test(id)) throw new ServiceError('input');
     const parsed = parseProjectFile(text);
@@ -202,6 +204,7 @@ export class Projects {
       savedAt: this.stamp(),
       text,
       ...(byRead && { byRead: true as const }),
+      ...(by && { by }),
       tags: tagged(now?.tags),
     };
     writePrivate(this.file(id), JSON.stringify(saved));
@@ -354,10 +357,11 @@ export class Projects {
     id: string,
     base: number,
     revision: number,
+    by = '',
   ): { revision: number } | { conflict: StoredProject } {
     const old = this.revision(id, revision);
     const now = this.read(id);
-    const r = this.save(id, base, old.text);
+    const r = this.save(id, base, old.text, { by });
     // Whatever was restored over stays findable.
     if ('revision' in r && now && now.revision !== r.revision) this.keep(id, now, true);
     if ('revision' in r)
@@ -487,6 +491,7 @@ function infoOf(id: string, saved: Saved): ProjectInfo {
     revision: saved.revision,
     savedAt: saved.savedAt,
     ...(saved.byRead && { byRead: true }),
+    ...(saved.by && { by: saved.by }),
     ...(saved.marked && { marked: true }),
     ...(saved.tags && { tag: tagOf(saved) }),
   };

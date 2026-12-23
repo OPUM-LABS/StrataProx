@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import type { Proof } from '../../lib/accessApi.ts';
+import { me } from '../../lib/service.ts';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { useAccessError } from './useAccessError.ts';
@@ -49,7 +50,7 @@ export function ProofForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       {/* So that a password manager knows which entry it is. */}
-      <input type="hidden" name="username" value="admin" autoComplete="username" />
+      <input type="hidden" name="username" value={me.name} autoComplete="username" />
       {first}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t.password}>

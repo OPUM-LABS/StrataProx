@@ -953,6 +953,49 @@ export const service: Translation<typeof en> = {
       ended: 'Dieser Browser ist abgemeldet.',
       endedAll: 'Alle anderen Browser sind abgemeldet.',
     },
+    users: {
+      title: 'Personen',
+      text: 'Alle bekommen eine eigene Anmeldung, mit einem Passwort und einem Authenticator, die nur sie kennen. Bevor sich hier etwas ändert, wirst du nach deinem Passwort und einem Code gefragt.',
+      me: (name, role) => `Du bist angemeldet als ${name} (${role}).`,
+      name: 'Name',
+      nameHint: 'Damit wird angemeldet. Buchstaben, Ziffern, Leerzeichen und . _ @ -',
+      role: 'Was erlaubt ist',
+      roles: {
+        admin: {
+          title: 'Administration',
+          text: 'Alles: auch Server einrichten, verbinden und sich um StrataProx und seine Personen kümmern.',
+        },
+        editor: {
+          title: 'Bearbeiten',
+          text: 'Projekte ändern und die verbundenen Server auslesen lassen. Nichts auf den Servern, nichts an StrataProx selbst.',
+        },
+        viewer: { title: 'Ansehen', text: 'Alle Projekte anschauen, keines ändern.' },
+      },
+      states: {
+        invited: 'eingeladen, noch nicht angemeldet',
+        expired: 'die Einladung ist abgelaufen',
+      },
+      add: 'Jemanden hinzufügen',
+      actions: { role: 'Rechte ändern', invite: 'Neu einladen', remove: 'Entfernen' },
+      askRole: (name) =>
+        `${name} wird abgemeldet und sieht die Änderung nach der nächsten Anmeldung.`,
+      askInvite: (name) =>
+        `Bei verlorenem Telefon oder Passwort: Die Anmeldung von ${name} gilt nicht mehr, und mit einem neuen Code lässt sich eine andere wählen.`,
+      askRemove: (name) =>
+        `${name} wird sofort abgemeldet und kann sich nicht mehr anmelden. Die Projekte bleiben.`,
+      added: (name) => `${name} wurde hinzugefügt.`,
+      invitedAgain: (name) => `${name} hat eine neue Einladung.`,
+      roleChanged: (name) => `${name} hat jetzt andere Rechte.`,
+      removed: (name) => `${name} wurde entfernt.`,
+      pass: (name) => `Gib das an ${name} weiter`,
+      passText: (until) =>
+        `Der Code wird nur jetzt gezeigt und gilt einmal, bis am ${until}. Am besten gibst du ihn persönlich weiter oder in einer Nachricht, die sonst niemand lesen kann.`,
+      message: (link, name, code) => `${link}\nName: ${name}\nCode: ${code}`,
+      viewer:
+        'Du kannst hier alles anschauen. Änderungen an einem Projekt werden nicht behalten; dafür muss dir die Administration das Recht zum Bearbeiten geben.',
+      onlyLook:
+        'Die Server neu auslesen können nur Personen, die bearbeiten oder administrieren dürfen.',
+    },
     records: {
       title: 'Anmeldungen und Änderungen',
       text: 'Die letzten 100, und die letzten 50 Fehlversuche. Was eingegeben wurde, wird nie aufbewahrt.',
@@ -967,11 +1010,26 @@ export const service: Translation<typeof en> = {
         authenticator: 'Anderer Authenticator eingerichtet',
         codes: 'Neue Wiederherstellungscodes erstellt',
         ended: 'Andere Browser abgemeldet',
+        userAdded: 'Jemand wurde hinzugefügt',
+        userRole: 'Rechte geändert',
+        userInvited: 'Neu eingeladen',
+        userRemoved: 'Jemand wurde entfernt',
       },
       all: (n) => `Alle ${n} anzeigen`,
     },
   },
   page: {
+    name: 'Name',
+    nameFirst: 'Name (das erste Konto heisst admin)',
+    lostInvited:
+      'Wenn du eingeladen wurdest, bitte die Administration um eine neue Einladung. Für das erste Konto:',
+    join: 'Einladung annehmen',
+    joinSteps: ['Einladung', 'Passwort', 'Authenticator'],
+    joinIntro: 'Gib den Namen und den Code ein, die du bekommen hast.',
+    joinPassword: 'Wähle jetzt das Passwort, mit dem du dich anmeldest. Niemand sonst erfährt es.',
+    joinExpired:
+      'Das dauerte länger als 15 Minuten, oder die Einladung wurde zurückgezogen. Bitte beginne von vorn.',
+    invitation: 'Code der Einladung',
     login: 'Anmelden',
     password: 'Passwort',
     code: 'Code aus der Authenticator-App',
@@ -1001,6 +1059,12 @@ export const service: Translation<typeof en> = {
       'Führe das dort aus, wo StrataProx läuft. Es meldet alle ab und zeigt einen neuen Einrichtungscode, mit dem du die Anmeldung neu einrichtest. Deine Projekte bleiben.',
   },
   errors: {
+    invitation:
+      'Name oder Code ist falsch, oder die Einladung ist abgelaufen. Klappt es nicht, bitte um eine neue.',
+    name: 'Dieser Name geht nicht. Er hat 1 bis 40 Buchstaben, Ziffern, Leerzeichen oder . _ @ - und beginnt mit einem Buchstaben oder einer Ziffer.',
+    taken: 'Diesen Namen hat schon jemand.',
+    unknownUser: 'Diese Person ist nicht mehr in der Liste. Lade die Seite neu.',
+    role: 'Dein Konto darf das nicht.',
     login:
       'Passwort oder Code ist falsch, oder der Code wurde schon verwendet. Jeder Code gilt einmal: Warte auf den nächsten.',
     locked: (minutes) =>

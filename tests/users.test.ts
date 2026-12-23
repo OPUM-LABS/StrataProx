@@ -1,0 +1,361 @@
+/// <reference types="node" />
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer, request, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { indexFor, readApp } from '../service/app.ts';
+import { Login, setupCode, type Proof } from '../service/login.ts';
+import { Projects } from '../service/projects.ts';
+import { mayAsk } from '../service/roles.ts';
+import { createListener } from '../service/server.ts';
+import { Servers } from '../service/servers.ts';
+import type { Who } from '../service/signIns.ts';
+import { codeAt, stepOf } from '../service/totp.ts';
+import { SERVICE_MARK, USER_MARK } from '../src/lib/appInfo.ts';
+import type { UserRole } from '../src/lib/serviceTypes.ts';
+import { createDefaultProject } from '../src/model/defaults.ts';
+import { serializeProject } from '../src/model/projectFile.ts';
+import { createProjectLibrary } from '../src/store/projectLibrary.ts';
+import { createProjectStore } from '../src/store/projectStore.ts';
+import { createProjectSync, type ProjectApi } from '../src/store/projectSync.ts';
+
+const ADMIN = 'correct horse battery';
+const OTHER = 'another long password';
+const HERE: Who = { address: '192.0.2.7', browser: 'Firefox, macOS' };
+
+let dir = '';
+let now = 0;
+let login: Login;
+const secrets: Record<string, string> = {};
+const code = (name: string) => {
+  now += 30_000;
+  return codeAt(secrets[name]!, stepOf(now));
+};
+const proof = (name = 'admin'): Proof => ({
+  ...{ password: name === 'admin' ? ADMIN : OTHER, code: code(name) },
+});
+const enter = async (name = 'admin') => {
+  const r = await login.signIn(HERE, proof(name), name);
+  if (!('session' in r)) throw new Error(r.error);
+  return r.session;
+};
+/** Accepts an invitation, as the pages do. */
+const accept = async (name: string, invitation: string) => {
+  const j = await login.join(HERE, name, invitation);
+  if (!('pending' in j)) return j;
+  const c = await login.choose(HERE, j.pending, OTHER, OTHER);
+  if (!('secret' in c)) return c;
+  secrets[name] = c.secret;
+  return login.finish(HERE, j.pending, code(name));
+};
+const invite = async (admin: string, name: string, role: UserRole) => {
+  const r = await login.addUser(HERE, admin, proof(), name, role);
+  if (!('code' in r)) throw new Error(r.error);
+  return r.code;
+};
+const add = async (admin: string, name: string, role: UserRole) => {
+  const r = await accept(name, await invite(admin, name, role));
+  if (!('session' in r)) throw new Error(r.error);
+  return r.session;
+};
+
+beforeEach(async () => {
+  dir = mkdtempSync(join(tmpdir(), 'strataprox-users-'));
+  now = Date.UTC(2026, 11, 23);
+  login = new Login(dir, () => now);
+  const begun = await login.begin(HERE, setupCode(dir));
+  const pending = 'pending' in begun ? begun.pending : '';
+  const chosen = await login.choose(HERE, pending, ADMIN, ADMIN);
+  secrets.admin = 'secret' in chosen ? chosen.secret : '';
+  await login.finish(HERE, pending, code('admin'));
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+describe('several people', { timeout: 60_000 }, () => {
+  it('choose a password of their own with a code that works once', async () => {
+    const admin = await enter();
+    expect(login.several).toBe(false);
+    const invitation = await invite(admin, 'Eva', 'editor');
+    const file = () => readFileSync(join(dir, 'users.json'), 'utf8');
+    expect(file()).not.toContain(invitation);
+    expect(statSync(join(dir, 'users.json')).mode & 0o077).toBe(0);
+    // Not before they accepted it.
+    secrets.Eva = secrets.admin!;
+    expect(await login.signIn(HERE, proof('Eva'), 'Eva')).toEqual({ error: 'login' });
+    expect(await login.join(HERE, 'Eva', 'AAAA-AAAA-AAAA-AAAA')).toEqual({ error: 'invitation' });
+    expect(await login.join(HERE, 'Max', invitation)).toEqual({ error: 'invitation' });
+    // In any case, as names are typed.
+    const j = await login.join(HERE, 'eva', invitation.toLowerCase());
+    expect(j).toHaveProperty('pending');
+    const r = await accept('Eva', invitation);
+    expect(login.user('session' in r ? r.session : '')).toEqual({ name: 'Eva', role: 'editor' });
+    expect(await accept('Eva', invitation)).toEqual({ error: 'invitation' });
+    // The other setup that was under way with the same code ended too.
+    expect(await login.choose(HERE, 'pending' in j ? j.pending : '', OTHER, OTHER)).toEqual({ error: 'expired' }); // prettier-ignore
+    expect(login.user(await enter('Eva'))?.name).toBe('Eva');
+    expect(file()).not.toContain(OTHER);
+    // Nobody signs in with the password of someone else.
+    expect(await login.signIn(HERE, proof('admin'), 'Eva')).toEqual({ error: 'login' });
+    expect(await login.signIn(HERE, proof('Eva'), '')).toEqual({ error: 'login' });
+  });
+
+  it('are invited for a week', async () => {
+    const invitation = await invite(await enter(), 'Eva', 'viewer');
+    now += 8 * 86_400_000;
+    expect(await login.join(HERE, 'Eva', invitation)).toEqual({ error: 'invitation' });
+    expect(login.users()[0]!.state).toBe('expired');
+  });
+
+  it('are only changed by an administrator, with password and code', async () => {
+    const admin = await enter();
+    const eva = await add(admin, 'Eva', 'editor');
+    for (const p of [
+      { password: ADMIN, code: '000000' },
+      { password: 'x', code: code('admin') },
+    ])
+      expect(await login.addUser(HERE, admin, p, 'Max', 'viewer')).toEqual({ error: 'login' });
+    expect(await login.addUser(HERE, eva, proof('Eva'), 'Max', 'admin')).toEqual({ error: 'role' });
+    expect(await login.setRole(HERE, eva, proof('Eva'), 'Eva', 'admin')).toEqual({ error: 'role' });
+    expect(login.users().map((u) => u.name)).toEqual(['Eva']);
+    for (const [name, error] of [
+      ['', 'name'],
+      ['<b>', 'name'],
+      ['ADMIN', 'taken'],
+      ['eva', 'taken'],
+    ] as const)
+      // prettier-ignore
+      expect(await login.addUser(HERE, admin, proof(), name, 'viewer')).toEqual({ error });
+    expect(await login.addUser(HERE, admin, proof(), 'Max', 'root')).toEqual({ error: 'name' });
+    expect(await login.removeUser(HERE, admin, proof(), 'Nobody')).toEqual({
+      error: 'unknownUser',
+    });
+  });
+
+  it('are signed out when their rights change, are invited again or removed', async () => {
+    const admin = await enter();
+    let eva = await add(admin, 'Eva', 'editor');
+    await login.setRole(HERE, admin, proof(), 'Eva', 'viewer');
+    expect(login.valid(eva)).toBe(false);
+    eva = await enter('Eva');
+    expect(login.user(eva)!.role).toBe('viewer');
+
+    const again = await login.inviteAgain(HERE, admin, proof(), 'Eva');
+    expect(login.valid(eva)).toBe(false);
+    expect(await login.signIn(HERE, proof('Eva'), 'Eva')).toEqual({ error: 'login' });
+    expect(await accept('Eva', 'code' in again ? again.code : '')).toHaveProperty('session');
+
+    eva = await enter('Eva');
+    expect(await login.removeUser(HERE, admin, proof(), 'Eva')).toEqual({ ok: true });
+    expect(login.valid(eva)).toBe(false);
+    expect(await login.signIn(HERE, proof('Eva'), 'Eva')).toEqual({ error: 'login' });
+    expect(login.valid(admin)).toBe(true);
+    expect(
+      login
+        .access(admin)
+        .records.map((r) => [r.event, r.about])
+        .slice(0, 2),
+    ).toEqual([
+      ['failed', undefined],
+      ['userRemoved', 'Eva'],
+    ]);
+  });
+
+  it('see and end only their own sessions; an administrator all of them', async () => {
+    const admin = await enter();
+    const eva = await add(admin, 'Eva', 'editor');
+    const second = await enter('Eva');
+    const seen = login.access(eva);
+    expect(seen.sessions.map((s) => s.user)).toEqual(['Eva', 'Eva']);
+    expect(seen.users).toEqual([]);
+    expect(seen.records.every((r) => r.user === 'Eva')).toBe(true);
+    const ofAdmin = login.access(admin).sessions.find((s) => s.user === 'admin' && s.current)!;
+    login.endOthers(HERE, eva, ofAdmin.id);
+    expect(login.valid(admin)).toBe(true);
+    login.endOthers(HERE, eva, null);
+    expect([login.valid(eva), login.valid(second), login.valid(admin)]).toEqual([
+      true,
+      false,
+      true,
+    ]);
+    login.endOthers(HERE, admin, login.access(admin).sessions.find((s) => s.user === 'Eva')!.id);
+    expect(login.valid(eva)).toBe(false);
+  });
+
+  it('change their own login without touching the others', async () => {
+    const admin = await enter();
+    const eva = await add(admin, 'Eva', 'viewer');
+    const before = readFileSync(join(dir, 'login.json'), 'utf8');
+    expect(await login.changePassword(HERE, eva, proof('Eva'), 'a third long password', 'a third long password')).toEqual({ ok: true }); // prettier-ignore
+    expect([login.valid(eva), login.valid(admin)]).toEqual([true, true]);
+    expect(login.user(eva)).toEqual({ name: 'Eva', role: 'viewer' });
+    expect(readFileSync(join(dir, 'login.json'), 'utf8')).toBe(before);
+  });
+});
+
+const ID = '11111111-1111-4111-8111-111111111111';
+const SERVER = '0123456789abcdef';
+
+describe('what a role may ask for', () => {
+  const all: [read: boolean, path: string, viewer: boolean, editor: boolean][] = [
+    [true, '/api/projects', true, true],
+    [true, `/api/projects/${ID}`, true, true],
+    [true, `/api/projects/${ID}/revisions/3`, true, true],
+    [true, '/api/servers', true, true],
+    [true, `/api/servers/${SERVER}/history/2026-12-20`, true, true],
+    [false, `/api/projects/${ID}`, false, true],
+    [false, `/api/projects/${ID}/remove`, false, true],
+    [false, `/api/servers/${SERVER}/read`, false, true],
+    [false, '/api/servers', false, false],
+    [false, '/api/servers/scan', false, false],
+    [false, '/api/servers/cluster', false, false],
+    [false, '/api/servers/schedule', false, false],
+    [false, `/api/servers/${SERVER}/remove`, false, false],
+    [true, '/api/mail', false, false],
+    [false, '/api/mail/test', false, false],
+    [true, '/api/deploy', false, false],
+    [true, `/api/deploy/${ID}/log/1`, false, false],
+    [true, `/api/deploy/${ID}/iso/file`, false, false],
+    [false, `/api/deploy/${ID}/iso/upload`, false, false],
+    [false, `/api/deploy/${ID}/run`, false, false],
+    [false, `/api/guests/${ID}/run`, false, false],
+    [true, '/api/something-new', false, false],
+    [false, `/api/projects/${ID}/../../mail`, false, false],
+  ];
+  it.each(all)('read %s %s', (read, path, viewer, editor) => {
+    expect(mayAsk('viewer', read, path)).toBe(viewer);
+    expect(mayAsk('editor', read, path)).toBe(editor);
+    expect(mayAsk('admin', read, path)).toBe(true);
+  });
+});
+
+describe('the service itself', { timeout: 60_000 }, () => {
+  let server: Server;
+  let port = 0;
+  let projects: Projects;
+  const ask = (session: string, method: string, path: string, json?: unknown) =>
+    new Promise<{ status: number; body: string }>((resolve, reject) => {
+      const host = `127.0.0.1:${port}`;
+      const req = request(
+        { port, host: '127.0.0.1', method, path, headers: { cookie: `__Host-strataprox=${session}`, accept: 'text/html', ...(method === 'POST' && { origin: `https://${host}` }) } }, // prettier-ignore
+        (res) => {
+          let body = '';
+          res.on('data', (c: Buffer) => (body += c.toString()));
+          res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+        },
+      );
+      req.on('error', reject);
+      req.end(json ? JSON.stringify(json) : undefined);
+    });
+  beforeEach(async () => {
+    const app = join(dir, 'app');
+    mkdirSync(app);
+    writeFileSync(join(app, 'index.html'), '<!doctype html><html><head></head><body>the app</body></html>'); // prettier-ignore
+    projects = new Projects(dir);
+    server = createServer(
+      createListener({
+        ...{ login, projects, app: readApp(app, 'deploy'), servers: new Servers(dir, () => {}) },
+        ...{ deployments: null, log: () => undefined },
+      }),
+    );
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    port = (server.address() as AddressInfo).port;
+  });
+  afterEach(() => server.close());
+
+  it('holds everyone to their role, whatever their page shows', async () => {
+    const admin = await enter();
+    const eva = await add(admin, 'Eva', 'editor');
+    const vic = await add(admin, 'Vic', 'viewer');
+    const project = createDefaultProject(new Date(now));
+    const save = (session: string, base: number | null, name: string) => {
+      project.config.meta.name = name;
+      return ask(session, 'POST', `/api/projects/${ID}`, { base, text: serializeProject(project), tag: '' }); // prettier-ignore
+    };
+    expect((await save(vic, null, 'from Vic')).status).toBe(403);
+    expect((await save(eva, null, 'from Eva')).status).toBe(200);
+    expect((await ask(vic, 'GET', `/api/projects/${ID}`)).body).toContain('from Eva');
+    expect(projects.list().projects[0]).toMatchObject({ name: 'from Eva', by: 'Eva' });
+    expect((await ask(vic, 'POST', `/api/projects/${ID}/remove`, { base: 1 })).status).toBe(403);
+    expect(projects.list().projects).toHaveLength(1);
+
+    for (const s of [eva, vic]) {
+      const body = { ...proof('Eva'), name: 'Mallory', role: 'admin', zone: 'Europe/Zurich' };
+      for (const path of ['users/add', 'zone', 'steps', 'certificate', 'users/role'])
+        expect((await ask(s, 'POST', `/api/access/${path}`, body)).status, path).toBe(403);
+      const state = JSON.parse((await ask(s, 'GET', '/api/access')).body) as { users: unknown[]; certificate: unknown }; // prettier-ignore
+      expect([state.users, state.certificate]).toEqual([[], null]);
+    }
+    const own = { ...proof('Eva'), next: 'x', repeat: 'x' };
+    expect((await ask(eva, 'POST', '/api/access/password', own)).body).toContain('short');
+    expect(login.users().map((u) => u.name)).toEqual(['Eva', 'Vic']);
+  });
+
+  it('tells the page who looks at it, and offers a viewer no setup of servers', async () => {
+    const admin = await enter();
+    const first = (await ask(admin, 'GET', '/')).body;
+    expect(first).toContain(`name="${SERVICE_MARK}" content="deploy"`);
+    expect(first).not.toContain(USER_MARK);
+    const vic = await add(admin, 'Vic', 'viewer');
+    const page = (await ask(vic, 'GET', '/')).body;
+    expect(page).toContain(`name="${SERVICE_MARK}" content="read"`);
+    expect(page).toContain(`name="${USER_MARK}" content="viewer Vic"`);
+    const odd = indexFor(readApp(join(dir, 'app')), { name: '"><script>', role: 'admin' });
+    expect(odd.toString()).not.toContain('<script>');
+  });
+
+  it('asks for a name only once there are several, and shows the invitation page', async () => {
+    const at = async (path: string) => (await ask('', 'GET', path)).body;
+    expect(await at('/login')).toContain('type="hidden" name="username"');
+    await invite(await enter(), 'Eva', 'editor');
+    expect(await at('/login')).not.toContain('type="hidden" name="username"');
+    expect(await at('/join')).toContain('Accept the invitation');
+  });
+});
+
+describe('the page of someone who only looks', () => {
+  it('sends nothing, and shows the project as it is again', async () => {
+    const projects = new Projects(dir);
+    const base = createDefaultProject(new Date(now));
+    base.config.meta.name = 'prod';
+    projects.save(ID, null, serializeProject(base));
+    const sent: string[] = [];
+    const never = (what: string) => async () => {
+      sent.push(what);
+      throw new Error(what);
+    };
+    const api: ProjectApi = {
+      list: async () => projects.list(),
+      get: async (id) => projects.get(id),
+      ...{ save: never('save'), remove: never('remove') },
+      ...{ restore: never('restore'), undelete: never('undelete') },
+    };
+    const data: Record<string, string> = {};
+    const storage = {
+      getItem: (k: string) => data[k] ?? null,
+      setItem: (k: string, v: string) => void (data[k] = v),
+      removeItem: (k: string) => void delete data[k],
+    };
+    const store = createProjectStore(storage);
+    const library = createProjectLibrary(store, storage);
+    const sync = createProjectSync({
+      library,
+      storage,
+      api,
+      variantName: (n) => n,
+      readOnly: true,
+    });
+    await sync.pass();
+    library.switchTo(ID);
+    store.getState().updateMeta({ name: 'changed by a viewer' });
+    await sync.pass();
+    expect(store.getState().config.meta.name).toBe('prod');
+    library.create();
+    await sync.pass();
+    // A project of their own stays in their browser.
+    expect(library.list().length).toBeGreaterThan(1);
+    expect(sync.view().status).toBe('synced');
+    expect(sent).toEqual([]);
+  });
+});

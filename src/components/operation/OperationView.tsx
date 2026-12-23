@@ -13,7 +13,7 @@ import { liveWarnings, problemsOf } from '../../lib/operation.ts';
 import { reviewDue } from '../../lib/risks.ts';
 import { dueNow, localDay } from '../../lib/routines.ts';
 import { goToSection } from '../../lib/sections.ts';
-import { hasService } from '../../lib/service.ts';
+import { hasService, isAdmin } from '../../lib/service.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { FindingCard } from '../health/FindingCard.tsx';
 import { useRisks } from '../health/useRisks.tsx';
@@ -106,7 +106,7 @@ export function OperationView() {
           <AccessPanel />
           <TaskLogTable />
           {hasService && <HistoryPanel />}
-          {hasService && <MailPanel />}
+          {hasService && isAdmin && <MailPanel />}
           <FormSection
             id="op-ready"
             title={t.projects.ready.title}

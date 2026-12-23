@@ -1,4 +1,4 @@
-import { hasService } from '../../lib/service.ts';
+import { canEdit, hasService, isAdmin } from '../../lib/service.ts';
 import { useT } from '../../i18n/index.ts';
 import { CollectorSteps } from '../wizard/CollectorSteps.tsx';
 import type { CollectorText } from '../wizard/CollectorInput.tsx';
@@ -23,17 +23,21 @@ export function ReadPanel({
   openByHand: boolean;
 }) {
   const c = useT().projects.change.check;
+  const only = useT().service.access.users.onlyLook;
+  if (!canEdit) return <p className="text-sm">{only}</p>;
   return (
     <>
       {hasService && (
         <>
           <ReadServers onLoad={onLoad} peers={peers} />
-          <details className="text-sm">
-            <summary className="cursor-pointer font-medium">{c.withPassword}</summary>
-            <div className="mt-3">
-              <ReadCluster onLoad={onLoad} />
-            </div>
-          </details>
+          {isAdmin && (
+            <details className="text-sm">
+              <summary className="cursor-pointer font-medium">{c.withPassword}</summary>
+              <div className="mt-3">
+                <ReadCluster onLoad={onLoad} />
+              </div>
+            </details>
+          )}
         </>
       )}
       <details open={!hasService && openByHand} className="text-sm">

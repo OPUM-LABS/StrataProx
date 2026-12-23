@@ -117,8 +117,13 @@ docker compose logs strataprox              # shows the setup code
   the size of the UPS and a shutdown before its battery is empty, read access or figures for a
   monitoring system, and a handover record to fill in and sign.
 - **After a loss:** from the last good night of a cluster that is gone, StrataProx makes a new project to set it up again,
-  also on other hardware. It keeps old backups and their encryption key, and restores every guest from its last
-  backup before that night. A list shows today what would be missing.
+  also on other hardware. It keeps old backups and their encryption key, restores every guest from its last
+  backup before that night, and puts permissions and firewall rules back. A list shows today what would be missing.
+- **Look after the cluster:** what is wrong and what is due today, how old the newest backup of each guest is and whether
+  it was checked, room and jobs of the backup server, when a storage will be full, guests that are too big or too small,
+  who may do what, and the firewall rules
+- **Guided work on the running cluster:** install updates server by server while the guests go on running, and test the
+  restore of one guest after the other. Every command is shown, StrataProx runs none of them.
 - **VMs & containers:** whether a new guest should be a VM or a container, recommended settings,
   sharing a GPU, USB stick or folder, and commands that create the guest on the plan's storage and networks.
   All guests are in a list as in Proxmox VE and saved in the project, tagged on the servers, listed in
@@ -126,6 +131,7 @@ docker compose logs strataprox              # shows the setup code
   commands for a change. The self-hosted edition can also create a planned guest on a server: it
   checks, shows what it would run, and never touches a guest that is there.
 - **Export:** all files as a ZIP, JSON project files and links.
+- **Several people, self-hosted only:** each with a login of their own, as administrator, editor or viewer
 - **English and German:** follows the browser language, switchable in the top bar. Everything is
   translated, including health checks, the checklist, the QDevice guide and the comments in
   generated configs (commands stay unchanged). Documents can have a language of their own.

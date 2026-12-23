@@ -2,12 +2,20 @@ import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http
 import type { Locale } from '../src/i18n/types.ts';
 import { accessApi } from './access.ts';
 import { api } from './api.ts';
-import type { BuiltApp } from './app.ts';
+import { indexFor, type BuiltApp } from './app.ts';
 import type { Deployments } from './deployments.ts';
 import type { GuestCreator } from './guests.ts';
 import type { Login, LoginError } from './login.ts';
-import { loginPage, PAGE_CSP, passwordPage, secondFactorPage, setupPage } from './pages.ts';
+import {
+  joinPage,
+  loginPage,
+  PAGE_CSP,
+  passwordPage,
+  secondFactorPage,
+  setupPage,
+} from './pages.ts';
 import type { NightMail } from './mail.ts';
+import { mayAsk } from './roles.ts';
 import { ServiceError, type Servers } from './servers.ts';
 import type { ServiceSettings } from './settings.ts';
 import { browserOf, plainAddress } from './signIns.ts';
@@ -16,7 +24,8 @@ import type { Projects } from './projects.ts';
 
 /**
  * Answers the requests (PLAN.md v2.0 item 2). Without a session there is only the login or,
- * once, the setup; every other path gives the same answer, whether it exists or not.
+ * once, the setup; every other path gives the same answer, whether it exists or not. With one,
+ * the role decides (roles.ts).
  */
 
 const COOKIE = '__Host-strataprox';
@@ -183,12 +192,25 @@ export function createListener({
       browser: browserOf(req.headers['user-agent'] ?? ''),
     };
     const host = (req.headers.host ?? '').replace(/:\d+$/, '');
-    if (session && login.valid(session)) {
+    const user = login.user(session);
+    if (session && user) {
       if (path === '/api/session' && read) return send(res, 204);
       if (path === '/api/logout' && !read) {
         login.end(session);
         log(`Signed out: ${address}`);
         return send(res, 204, '', cookie('', '; Max-Age=0'));
+      }
+      if (
+        path.startsWith('/api/') &&
+        !/^\/api\/access(\/|$)/.test(path) &&
+        !mayAsk(user.role, read, path)
+      ) {
+        log(`Not allowed (${user.role}): ${address}`);
+        return send(res, 403, JSON.stringify({ error: 'role' }), {
+          'Content-Type': 'application/json',
+          // What was sent is not read.
+          ...(read ? {} : { Connection: 'close' }),
+        });
       }
       const iso = /^\/api\/deploy\/([0-9a-f-]{36}|legacy)\/iso\/(upload|file)$/.exec(path);
       if (iso?.[2] === 'upload' && !read && deployments) {
@@ -238,7 +260,10 @@ export function createListener({
         const body = read ? null : await bodyOf(req, MAX_PROJECT);
         if (!read && body === null) return send(res, 413, '', { Connection: 'close' });
         const r = await api(
-          { servers, deployments, projects, guests, mail, build: app.build },
+          {
+            ...{ servers, deployments, projects, guests, mail, build: app.build },
+            by: login.several ? user.name : '',
+          },
           path,
           url.searchParams,
           body,
@@ -247,9 +272,15 @@ export function createListener({
           ? send(res, r.status, r.body, { 'Content-Type': 'application/json' })
           : send(res, 404);
       }
-      if (path === '/login' || path.startsWith('/setup')) return go(res, to('/'));
+      if (path === '/login' || path === '/join' || path.startsWith('/setup'))
+        return go(res, to('/'));
       const file = read ? app.files.get(path) : undefined;
       if (!file) return send(res, 404);
+      if (path === '/' || path === '/index.html')
+        return send(res, 200, indexFor(app, user), {
+          'Content-Type': file.type,
+          'Content-Security-Policy': app.csp,
+        });
       const gzip = file.gzip && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
       return send(res, 200, gzip ? file.gzip! : file.body, {
         'Content-Type': file.type,
@@ -263,12 +294,13 @@ export function createListener({
     const start = login.exists ? '/login' : '/setup';
     if (read) {
       if (path === start)
-        return page(res, 200, login.exists ? loginPage(locale) : setupPage(locale));
+        return page(res, 200, login.exists ? loginPage(locale, login.several) : setupPage(locale));
+      if (path === '/join' && login.exists) return page(res, 200, joinPage(locale));
       // A page goes to the login; what a script asks for only hears that there is none.
       return (req.headers.accept ?? '').includes('text/html') ? go(res, to(start)) : send(res, 401);
     }
 
-    if (path !== '/login' && path !== '/setup') return send(res, 401);
+    if (path !== '/login' && path !== '/setup' && path !== '/join') return send(res, 401);
     const body = await bodyOf(req);
     if (body === null) return send(res, 413, '', { Connection: 'close' });
     const form = new URLSearchParams(body);
@@ -281,22 +313,27 @@ export function createListener({
 
     if (path === '/login') {
       const code = field('recovery') || field('code');
-      const r = await login.signIn(who, { password: field('password'), code });
+      const r = await login.signIn(who, { password: field('password'), code }, field('username'));
       // Whoever needed a recovery code may have lost the phone: on to where another is set up.
       if ('session' in r)
         return r.recovery
           ? enter(r.session, 'Signed in with a recovery code', '#/access')
           : enter(r.session, 'Signed in');
       refused(r);
-      return page(res, statusOf(r), loginPage(locale, r));
+      return page(res, statusOf(r), loginPage(locale, login.several, r));
     }
-    if (login.exists) return go(res, to('/login'));
+    // An invitation leads through the same steps as the first setup.
+    const joins = path === '/join';
+    if (login.exists !== joins) return go(res, to(login.exists ? '/login' : '/setup'));
+    const firstPage = joins ? joinPage : setupPage;
     const pending = field('pending');
     if (field('step') === 'password') {
       const r = await login.choose(who, pending, field('password'), field('repeat'));
-      if ('secret' in r) return page(res, 200, secondFactorPage(locale, pending, r.secret, host));
+      if ('secret' in r)
+        return page(res, 200, secondFactorPage(locale, pending, r.secret, host, { joins }));
       refused(r);
-      const again = r.error === 'expired' ? setupPage(locale, r) : passwordPage(locale, pending, r);
+      const again =
+        r.error === 'expired' ? firstPage(locale, r) : passwordPage(locale, pending, joins, r);
       return page(res, statusOf(r), again);
     }
     if (field('step') === 'factor') {
@@ -307,13 +344,17 @@ export function createListener({
       return page(
         res,
         statusOf(r),
-        secret ? secondFactorPage(locale, pending, secret, host, r) : setupPage(locale, r),
+        secret
+          ? secondFactorPage(locale, pending, secret, host, { joins, error: r })
+          : firstPage(locale, r),
       );
     }
-    const r = await login.begin(who, field('setup'));
-    if ('pending' in r) return page(res, 200, passwordPage(locale, r.pending));
+    const r = joins
+      ? await login.join(who, field('username'), field('setup'))
+      : await login.begin(who, field('setup'));
+    if ('pending' in r) return page(res, 200, passwordPage(locale, r.pending, joins));
     refused(r);
-    return page(res, statusOf(r), setupPage(locale, r));
+    return page(res, statusOf(r), firstPage(locale, r));
   }
 
   return (req, res) => {

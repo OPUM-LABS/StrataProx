@@ -131,6 +131,7 @@ export function ProjectVersionsDialog({ id, name, onClose }: Props) {
                         {t.marked}
                       </span>
                     )}
+                    {r.by && <span className="text-xs"> · {t.by(r.by)}</span>}
                     {r.byRead && (
                       <span className="block text-xs text-slate-600 dark:text-slate-400">
                         {t.byRead}

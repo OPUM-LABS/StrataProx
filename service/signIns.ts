@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AccessEvent, SignInRecord } from '../src/lib/serviceTypes.ts';
+import { FIRST_USER, type AccessEvent, type SignInRecord } from '../src/lib/serviceTypes.ts';
 import { writePrivate } from './privateFile.ts';
 
 /** Where a request comes from, as the page “Access” shows it. */
@@ -64,7 +64,8 @@ export class SignIns {
     return this.records.toReversed();
   }
 
-  add(event: AccessEvent, { address, browser }: Who): void {
+  /** `user` = who did it, `about` = whose account it was about. */
+  add(event: AccessEvent, { address, browser }: Who, user = '', about = ''): void {
     const at = new Date(this.now()).toISOString();
     // Attempts in a row are one line with a number.
     const last = this.records.at(-1);
@@ -76,7 +77,12 @@ export class SignIns {
       this.now() - Date.parse(last.at) < SAME_MS
     )
       this.records[this.records.length - 1] = { ...last, at, count: (last.count ?? 1) + 1 };
-    else this.records.push({ at, event, address, browser });
+    else
+      this.records.push({
+        ...{ at, event, address, browser },
+        ...(user && user !== FIRST_USER && { user }),
+        ...(about && { about }),
+      });
     const failed = this.records.filter((r) => r.event === 'failed').slice(-KEEP_FAILED);
     const others = this.records.filter((r) => r.event !== 'failed').slice(-KEEP);
     const kept = new Set([...failed, ...others]);

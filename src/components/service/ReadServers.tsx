@@ -13,6 +13,7 @@ import {
 } from '../../lib/serviceApi.ts';
 import { followsNone } from '../../lib/connectedServers.ts';
 import type { ServiceServer, ServiceState } from '../../lib/serviceTypes.ts';
+import { isAdmin } from '../../lib/service.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
@@ -116,9 +117,11 @@ export function ReadServers({
     <SubPanel
       title={t.title}
       meta={
-        <Button icon={<Plug className="h-4 w-4" />} onClick={() => setConnecting(!connecting)}>
-          {connecting ? t.cancel : t.connect}
-        </Button>
+        isAdmin && (
+          <Button icon={<Plug className="h-4 w-4" />} onClick={() => setConnecting(!connecting)}>
+            {connecting ? t.cancel : t.connect}
+          </Button>
+        )
       }
     >
       {state && own.length === 0 && !connecting && <p className="px-4 py-3 text-sm">{t.none}</p>}

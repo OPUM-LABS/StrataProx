@@ -1,5 +1,6 @@
 import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
+import { canEdit } from '../../lib/service.ts';
 import { projectLibrary, useLibraryIndex } from '../../store/projectLibrary.ts';
 import { serviceProjects, useProjectSync } from '../../store/serviceProjects.ts';
 import { Banner } from '../ui/Banner.tsx';
@@ -17,6 +18,7 @@ export function ProjectSyncBanner({
   quiet?: boolean;
 }) {
   const t = useT().projects.sync;
+  const look = useT().service.access.users.viewer;
   const { status, problem, local, notices, unreadable, refused } = useProjectSync();
   useLibraryIndex();
   const sync = serviceProjects();
@@ -28,6 +30,11 @@ export function ProjectSyncBanner({
   );
   return (
     <>
+      {!canEdit && (
+        <p className="rounded-md border-l-4 border-accent-500 bg-accent-500/10 px-4 py-2 text-sm print:hidden">
+          {look}
+        </p>
+      )}
       {status === 'offline' && <Banner tone="warning" title={t.offline} />}
       {status === 'outdated' && (
         <Banner tone="warning" title={t.outdated}>
@@ -59,7 +66,7 @@ export function ProjectSyncBanner({
           ))}
         </Banner>
       )}
-      {here.length > 0 && !quiet && (
+      {here.length > 0 && !quiet && canEdit && (
         <p className="flex flex-wrap items-center gap-x-3 text-sm text-slate-600 dark:text-slate-400">
           {t.localTitle(here.length)}
           <a

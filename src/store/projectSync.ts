@@ -140,6 +140,7 @@ export function createProjectSync({
   lock = (run) => run(),
   build = '',
   onGone = () => undefined,
+  readOnly = false,
 }: {
   library: ProjectLibrary;
   storage: StateStorage;
@@ -152,6 +153,11 @@ export function createProjectSync({
   build?: string;
   /** The open project was deleted elsewhere, and another one took its place. */
   onGone?: () => void;
+  /**
+   * Someone who only looks: nothing is sent. What they change in a project of the service goes
+   * back to what the service has; projects they make stay in their browser.
+   */
+  readOnly?: boolean;
 }) {
   let view: SyncView = {
     status: 'starting',
@@ -413,6 +419,20 @@ export function createProjectSync({
     writeState(s);
   }
 
+  /** What was put back, so that a page that changes something by itself is not fought with. */
+  const putBack = new Map<string, string>();
+  async function undo(s: SyncState) {
+    for (const [id, k] of Object.entries(s.known)) {
+      const now = current(id);
+      if (now && (now.hash === k.hash || putBack.get(id) === now.hash)) continue;
+      if (now) putBack.set(id, now.hash);
+      take(s, await api.get(id));
+      writeState(s);
+    }
+    const mine = ids().filter((id) => !s.known[id] && !s.local.includes(id));
+    if (mine.length > 0) writeState({ ...s, local: (s.local = [...s.local, ...mine]) });
+  }
+
   /** The list this page has worked through, with what it could not take. */
   let looked = '';
   let running: Promise<void> | null = null;
@@ -434,7 +454,8 @@ export function createProjectSync({
         const s = known ? before : await begin(list);
         library.repaired();
         if (s.local.join() !== view.local.join()) show({ local: [...s.local] });
-        await send(s, list.deleted ?? []);
+        if (readOnly) await undo(s);
+        else await send(s, list.deleted ?? []);
         await fetchChanges(s);
         showProblems();
         show({ status: 'synced', problem: '' });

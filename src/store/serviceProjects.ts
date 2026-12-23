@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { currentLocale, MESSAGES } from '../i18n/index.ts';
 import { toHash } from '../lib/hashNav.ts';
-import { hasService } from '../lib/service.ts';
+import { canEdit, hasService } from '../lib/service.ts';
 import type { DeletedProject, ProjectInfo, StoredProject } from '../lib/serviceTypes.ts';
 import { projectLibrary } from './projectLibrary.ts';
 import { projectStore } from './projectStore.ts';
@@ -106,6 +106,7 @@ export function serviceProjects(): ProjectSync | null {
         ? navigator.locks.request('strataprox-sync', run)
         : run(),
     build: document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? '',
+    readOnly: !canEdit,
     onGone: () => {
       window.location.hash = toHash({ view: 'projects' });
     },

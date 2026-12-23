@@ -203,6 +203,7 @@ function projectApi(
   path: string,
   given: Given | null,
   build: string,
+  by = '',
 ): ApiAnswer | null {
   if (path === '') return given ? null : json(200, { ...p.list(), build });
   if (path === 'deleted') return given ? null : json(200, { deleted: p.deletedProjects() });
@@ -227,8 +228,8 @@ function projectApi(
       : action === 'restore'
         ? base === null
           ? null
-          : p.restore(id, base, Number(given.revision))
-        : p.save(id, base, textIn(given, 'text'), { tag: textIn(given, 'tag') });
+          : p.restore(id, base, Number(given.revision), by)
+        : p.save(id, base, textIn(given, 'text'), { tag: textIn(given, 'tag'), by });
   if (!r) throw new ServiceError('input');
   return 'conflict' in r ? json(409, { error: 'conflict', project: r.conflict }) : json(200, r);
 }
@@ -242,6 +243,7 @@ export async function api(
     guests = null,
     mail = null,
     build = '',
+    by = '',
   }: {
     servers: Servers;
     deployments: Deployments | null;
@@ -250,6 +252,8 @@ export async function api(
     mail?: NightMail | null;
     /** Of the page this service hands out. */
     build?: string;
+    /** Who asks, when several people can sign in. */
+    by?: string;
   },
   path: string,
   query: URLSearchParams,
@@ -291,7 +295,7 @@ export async function api(
     })();
     if (deploy && !deploy[1]) return null;
     if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, given);
-    if (project) return projectApi(projects, project[1] ?? '', given, build);
+    if (project) return projectApi(projects, project[1] ?? '', given, build, by);
     if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', given);
     const text = (name: string) => textIn(given, name);
     if (path === '/api/mail' && mail) {
