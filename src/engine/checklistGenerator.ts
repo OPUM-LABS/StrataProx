@@ -24,7 +24,7 @@ import {
   switchesActAsOne,
 } from '../model/derive.ts';
 
-import { derive, qdeviceSetupCommand, siteName } from '../model/derive.ts';
+import { derive, pbsStore, qdeviceSetupCommand, siteName } from '../model/derive.ts';
 import { nodesWithOwnNicNames } from '../model/nicNames.ts';
 import type { Interval, ProjectConfig, SanProtocol } from '../model/schema.ts';
 import { RAM_TIGHT, computeSizing, formatGb } from './computeSizing.ts';
@@ -994,7 +994,7 @@ const STEPS: StepDef[] = [
               : t.placement.dedicated,
         ),
         detail: `${t.detail} ${sizeText(x)}`,
-        commands: 'proxmox-backup-manager datastore create store1 /mnt/datastore/store1',
+        commands: `proxmox-backup-manager datastore create ${pbsStore(x.c)} /mnt/datastore/${pbsStore(x.c)}`,
       };
     },
   },
@@ -1010,13 +1010,13 @@ const STEPS: StepDef[] = [
         commands: [
           c.onPbs,
           'proxmox-backup-manager user create pve@pbs',
-          "proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs'",
+          `proxmox-backup-manager acl update /datastore/${pbsStore(config)} DatastoreBackup --auth-id 'pve@pbs'`,
           `proxmox-backup-manager user generate-token pve@pbs cluster   ${c.secretComment}`,
-          "proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs!cluster'",
+          `proxmox-backup-manager acl update /datastore/${pbsStore(config)} DatastoreBackup --auth-id 'pve@pbs!cluster'`,
           'proxmox-backup-manager cert info | grep Fingerprint',
           '',
           c.onPve,
-          `pvesm add pbs pbs1 --server ${config.backup.pbsAddress || '<PBS-IP>'} --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint <PBS-FINGERPRINT>   ${c.passwordComment}`,
+          `pvesm add pbs pbs1 --server ${config.backup.pbsAddress || '<PBS-IP>'} --datastore ${pbsStore(config)} --username 'pve@pbs!cluster' --password --fingerprint <PBS-FINGERPRINT>   ${c.passwordComment}`,
         ].join('\n'),
       };
     },
@@ -1069,9 +1069,9 @@ const STEPS: StepDef[] = [
         detail: m.detail(x.c.backup.encrypt),
         commands: [
           m.onPbs,
-          `proxmox-backup-manager prune-job create keep --store store1 --schedule '02:00' ${keepOptions(x.c.backup.retention)}`,
-          "proxmox-backup-manager datastore update store1 --gc-schedule '03:00'",
-          "proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30",
+          `proxmox-backup-manager prune-job create keep --store ${pbsStore(x.c)} --schedule '02:00' ${keepOptions(x.c.backup.retention)}`,
+          `proxmox-backup-manager datastore update ${pbsStore(x.c)} --gc-schedule '03:00'`,
+          `proxmox-backup-manager verify-job create verify --store ${pbsStore(x.c)} --schedule 'sat 05:00' --ignore-verified true --outdated-after 30`,
         ].join('\n'),
       };
     },
@@ -1089,14 +1089,14 @@ const STEPS: StepDef[] = [
         commands: [
           o.onPrimary,
           'proxmox-backup-manager user create sync@pbs',
-          "proxmox-backup-manager acl update /datastore/store1 DatastoreReader --auth-id 'sync@pbs'",
+          `proxmox-backup-manager acl update /datastore/${pbsStore(x.c)} DatastoreReader --auth-id 'sync@pbs'`,
           `proxmox-backup-manager user generate-token sync@pbs offsite   ${o.secretComment}`,
-          "proxmox-backup-manager acl update /datastore/store1 DatastoreReader --auth-id 'sync@pbs!offsite'",
+          `proxmox-backup-manager acl update /datastore/${pbsStore(x.c)} DatastoreReader --auth-id 'sync@pbs!offsite'`,
           '',
           o.onOffsite,
           'proxmox-backup-manager datastore create store1 /mnt/datastore/store1',
           o.remoteComment(x.c.backup.pbsAddress || '<PBS-IP>'),
-          "proxmox-backup-manager sync-job create offsite --store store1 --remote primary --remote-store store1 --schedule '05:00' --remove-vanished false",
+          `proxmox-backup-manager sync-job create offsite --store store1 --remote primary --remote-store ${pbsStore(x.c)} --schedule '05:00' --remove-vanished false`,
           `proxmox-backup-manager prune-job create keep --store store1 --schedule '07:00' ${keepOptions(x.c.backup.retention)}`,
           "proxmox-backup-manager datastore update store1 --gc-schedule '08:00'",
         ].join('\n'),
@@ -1310,7 +1310,7 @@ const STEPS: StepDef[] = [
         detail: t.detail(x.c.backup.pbsPlacement === 'vm', x.c.backup.offsiteCopy),
         commands: [
           t.onPbs,
-          `proxmox-backup-manager user permissions 'pve@pbs!cluster' --path /datastore/store1   ${t.permissions}`,
+          `proxmox-backup-manager user permissions 'pve@pbs!cluster' --path /datastore/${pbsStore(x.c)}   ${t.permissions}`,
           `proxmox-backup-manager acl list   ${t.others}`,
         ].join('\n'),
       };

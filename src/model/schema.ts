@@ -917,6 +917,14 @@ export const BackupSchema = z.object({
   pbsPlacement: z.enum(['dedicated', 'vm', 'remote']),
   /** Address of the Proxmox Backup Server. Added in v1.15. */
   pbsAddress: DeviceAddressSchema.default(''),
+  /**
+   * Name of the datastore on the backup server. Not set = `store1`, as StrataProx makes it; the
+   * one of an imported cluster can be called otherwise.
+   */
+  datastore: z
+    .string()
+    .regex(/^[A-Za-z0-9_][A-Za-z0-9._-]{2,31}$/)
+    .optional(),
   offsiteCopy: z.boolean(),
   /**
    * The backup server (a PBS of its own, or Veeam) has a second NIC on the other switch, so a
@@ -1615,6 +1623,8 @@ export const ProjectDataSchema = z.preprocess(
           .regex(/^[0-9a-f]{16}$/)
           .optional(),
         day: z.iso.date().optional(),
+        /** The server each guest was on that night, by its ID. */
+        nodes: z.record(z.string().regex(/^\d{1,9}$/), z.string().max(253)).optional(),
       })
       .optional(),
   }),

@@ -280,6 +280,25 @@ export const projects = {
     createText: (lost: string) =>
       `“${lost}” stays as it is, with all its nights. If a deployment of it is still open, end that first: two cannot set up the same servers.`,
     create: 'Make the project',
+    guests: {
+      title: 'Bring the guests back',
+      text: (at: string) =>
+        `Last, once the cluster, its storage and the backup server are set up. Each guest gets its newest backup from before ${at}.`,
+      textNewest:
+        'Last, once the cluster, its storage and the backup server are set up. Each guest gets its newest backup.',
+      back: (n: number, all: number) =>
+        n === all ? `All ${all} guests are back` : `${n} of ${all} guests are back`,
+      unread: 'No guests were read yet',
+      missing: (names: string) => `Still missing: ${names}`,
+      differs: (names: string) => `Different from that night: ${names}`,
+      then: 'Once they all run, run the backup server’s script again and say so: until then it deletes no old backup.',
+      toServers: 'To the servers',
+      toList: 'To the list of guests',
+      noScript:
+        'StrataProx has no script for them, as this design has no Proxmox Backup Server. Restore them by hand from your backups.',
+      byHand: (host: string) =>
+        `Run this script on ${host}: first as it is, to see which backup each guest gets, then with --apply. It starts no guest, and touches none that is there.`,
+    },
     note: {
       title: (lost: string, at: string) => `Sets “${lost}” up again, as it was on ${at}`,
       titleDesign: (lost: string) => `Sets “${lost}” up again`,

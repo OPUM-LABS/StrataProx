@@ -134,15 +134,17 @@ export function RebuildView({
   const result = useMemo((): (Rebuild & { unclear: string[] }) | null => {
     if (!picked || !confirmed || !read) return null;
     const lost = pickProjectData(projectStore.getState());
+    const imported = night && importCluster(collectorRoots(read.text), newProject(), locale);
+    const datastore = imported?.ok ? imported.project.config.backup.datastore : undefined;
     const source: RebuildSource = night
       ? {
           servers: applyRead({ ...lost, servers: {} }, read.text)?.servers ?? {},
           at: night.at,
           server: follows!,
           day: night.day,
+          ...(datastore && { datastore }),
         }
       : { servers: picked.kind === 'last' ? lost.servers : {}, at: last ?? '' };
-    const imported = night && importCluster(collectorRoots(read.text), newProject(), locale);
     return {
       ...rebuildFrom(lost, source, { name: t.name(lostName), locale }),
       unclear: imported?.ok

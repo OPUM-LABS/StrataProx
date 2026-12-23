@@ -238,6 +238,7 @@ export const service = {
         setup: 'Set up servers',
         cluster: 'Build the cluster',
         storage: 'Storage and services',
+        guests: 'Bring the guests back',
         finish: 'Compare and finish',
       },
       states: { done: 'done', now: 'now', later: 'later', open: 'something left' },
@@ -322,6 +323,10 @@ export const service = {
         services: {
           title: (host: string) => `set up storage and services on ${host}`,
           text: 'First the dry run, then the script. It asks before it erases disks.',
+        },
+        guests: {
+          title: (host: string) => `bring the guests back, on ${host}`,
+          text: 'First the dry run: it shows which backup each guest gets. Then the script, which can take hours and starts no guest.',
         },
         running: {
           title: (host: string) => `wait, a script runs on ${host}`,
@@ -545,7 +550,7 @@ export const service = {
       text: 'Not needed when you connect with the root password, or for servers installed from StrataProx’s ISO. Only for a server StrataProx may not log in to with a password: run this block in a root shell there, then connect it. It installs the key only if the server has no guests, is in no cluster and has no storage besides the installer’s. The last line shows a fingerprint.',
       script: 'Allow the deployment',
       backupText:
-        'On the backup server the block installs the key only if it is a Proxmox Backup Server with no datastore besides the planned store1.',
+        'On the backup server the block installs the key only if it is a Proxmox Backup Server with no datastore besides the planned one.',
       backupScript: 'Allow it on the backup server',
     },
     order: {
@@ -571,6 +576,7 @@ export const service = {
         services: 'Next: storage and services',
         storage: 'Next: the storage',
         backup: 'Next: the backup server script, until nothing is left to change',
+        restore: 'Next: bring the guests back',
         done: 'Done',
       },
       waits: {
@@ -597,9 +603,11 @@ export const service = {
         services: 'Set up storage and services',
         storage: 'Run the storage script',
         backup: 'Run the backup server script',
+        restore: 'Restore the guests',
       },
       backupServer: 'Backup server',
       backup: 'Dry run: backup server script',
+      restore: 'Dry run: restore the guests',
       join: 'Join the cluster',
       joined: 'In the cluster',
       read: 'Read the server',
@@ -697,6 +705,7 @@ export const service = {
       cluster: 'Dry run of the cluster script',
       backup: 'Dry run of the backup server script',
       disks: 'Clear data disks',
+      restore: 'Restore the guests',
     },
     runAt: (step: string, at: string) => `${step}, ${at}`,
     output: 'Output',

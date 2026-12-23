@@ -62,6 +62,7 @@ const GOES = [
   ...['network.naming.pattern', 'network.naming.own{}', 'network.naming.devicePattern'],
   ...['network.naming.devices{}', 'network.addressing.nodeNamePrefix'],
   ...['network.addressing.domain', 'storage.mainName.id', 'storage.extra[].id'],
+  'backup.datastore',
   ...['backup.jobs[].storage', 'backup.jobs[].pool', 'backup.jobs[].node', 'install.mailto'],
   ...['operations.adjusted{}.who', 'operations.adjusted{}.note', 'operations.own[].id'],
   ...['operations.own[].title', 'operations.own[].text', 'operations.own[].commands'],
@@ -92,6 +93,7 @@ function named(): ProjectConfig {
   network.addressing.nodeNamePrefix = 'zebra';
   network.addressing.domain = 'zebra.ch';
   storage.mainName = { primary: storage.primary, id: 'zebra-vms' };
+  c.backup.datastore = 'zebra-backups';
   storage.extra = [
     {
       ...{ id: 'zebra-nas', kind: 'shared-file', fileProtocol: 'nfs', blockProtocol: 'iscsi' },

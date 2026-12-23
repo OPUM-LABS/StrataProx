@@ -161,6 +161,27 @@ describe('the guide through a deployment', () => {
     expect(at(...checks, ...setups, create, join, create)).toEqual(['finish', 'finish', '']);
   });
 
+  it('brings the guests of a lost cluster back before it ends', () => {
+    const machines = [machine(1, installed)];
+    const upTo = runs(
+      { server: 1, step: 'check' },
+      { server: 1, step: 'setup', apply: true },
+      { server: 1, step: 'cluster', apply: true },
+    );
+    const at = (list: DeployRun[], restore = true) => {
+      const g = guide({ deployment: deployment([true], list), machines, restore });
+      return [...nowAt(g), g.allDone];
+    };
+    expect(at(upTo, false)).toEqual(['finish', 'finish', '', true]);
+    expect(at(upTo)).toEqual(['guests', 'guests', 'node1', false]);
+    const restored = (over: Partial<DeployRun>) =>
+      runs(...[...upTo].reverse(), { server: 1, step: 'restore', ...over });
+    // A dry run that still has something to do is not the end; one with nothing left is.
+    expect(at(restored({ apply: false }))[0]).toBe('guests');
+    expect(at(restored({ apply: false, nothing: true }))[3]).toBe(true);
+    expect(at(restored({ apply: true }))).toEqual(['finish', 'finish', '', true]);
+  });
+
   it('has no cluster step for one server, and leaves the ISO out when it is installed', () => {
     const g = guide({ deployment: deployment([false]), path: 'have', password: false });
     expect(g.steps.map((s) => s.id)).not.toContain('cluster');

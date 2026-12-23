@@ -14,6 +14,7 @@
  * For tests, STRATAPROX_ROOT moves every path.
  */
 import { DATA_DISKS } from './diskScript.ts';
+import { RESTORED_FILE } from './restoreScript.ts';
 import { derive } from '../model/derive.ts';
 import { deviceName } from '../model/naming.ts';
 import type { ProjectConfig } from '../model/schema.ts';
@@ -29,6 +30,8 @@ export interface DeployTarget {
   cluster: string;
   /** Host names of the planned servers; none for a backup server the plan gives no name. */
   hosts: string[];
+  /** The planned datastore of a backup server. */
+  store?: string;
   /**
    * StrataProx itself just installed it: what older disks hold is no sign of a server in use.
    * The cluster script still takes only empty ones.
@@ -38,13 +41,17 @@ export interface DeployTarget {
 
 /** Shared by the block and the bound script; `refuse CODE [DETAIL]` comes from each. */
 const GUARD = `guard() { # HOST first|later
-  local host n=0 f
+  local host n=0 f back
   [ -d "$ROOT/etc/pve/nodes" ] || refuse pve
   host=$(hostname -s)
   case " $HOSTS " in *" $host "*) ;; *) refuse host "$host" ;; esac
   [ -z "$1" ] || [ "$1" = "$host" ] || refuse host "$host"
+  # What the restore script of StrataProx brought back does not count.
+  back=" $(cat "$ROOT${RESTORED_FILE}" 2>/dev/null | tr '\\n' ' ' || true) "
   for f in "$ROOT"/etc/pve/nodes/*/qemu-server/*.conf "$ROOT"/etc/pve/nodes/*/lxc/*.conf; do
-    if [ -e "$f" ]; then n=$((n + 1)); fi
+    [ -e "$f" ] || continue
+    f=\${f##*/}
+    case "$back" in *" \${f%.conf} "*) ;; *) n=$((n + 1)) ;; esac
   done
   [ "$n" -eq 0 ] || refuse guests "$n"
   c=
@@ -78,7 +85,7 @@ const PBS_GUARD = `guard() { # HOST first|later
     [ -z "$1" ] || [ "$1" = "$host" ] || refuse host "$host"
   fi
   other=$(proxmox-backup-manager datastore list --output-format json 2>/dev/null |
-    tr -d ' \\n' | grep -o '"name":"[^"]*"' | cut -d'"' -f4 | grep -vx store1 | tr '\\n' ' ' || true)
+    tr -d ' \\n' | grep -o '"name":"[^"]*"' | cut -d'"' -f4 | grep -vxF "$STORE" | tr '\\n' ' ' || true)
   [ -z "\${other// /}" ] || refuse datastore "\${other% }"
   c=
 }
@@ -96,14 +103,19 @@ const DROP_KEY = `drop_key() {
 }
 `;
 
-const head = ({ cluster, hosts, kind = 'pve' }: DeployTarget) => `ROOT=\${STRATAPROX_ROOT:-}
+const head = ({
+  cluster,
+  hosts,
+  kind = 'pve',
+  store = 'store1',
+}: DeployTarget) => `ROOT=\${STRATAPROX_ROOT:-}
 KIND=${kind}
 DIR=${DIR}
 KEYS=$ROOT/root/.ssh/authorized_keys
 MARK="command=\\"$DIR/deploy.sh\\""
 CLUSTER='${cluster}'
 HOSTS='${hosts.join(' ')}'
-`;
+${kind === 'pbs' ? `STORE='${store}'\n` : ''}`;
 
 const bound = (target: DeployTarget) => `#!/bin/bash
 # Started by the StrataProx deploy key, whatever its owner asks for.
@@ -242,7 +254,7 @@ main() {
   guard "$host" later
   if [ "$step" = check ] && [ "$KIND" = pbs ]; then
     proxmox-backup-manager versions 2>/dev/null | head -n 1
-    echo "$host has no datastore besides store1."
+    echo "$host has no datastore besides $STORE."
     lsblk -d -e 7,11,230 -o NAME,SIZE,SERIAL,MODEL 2>/dev/null
     exit 0
   fi
@@ -299,7 +311,8 @@ export function deployInstaller(target: DeployTarget): string {
   if (
     (cluster !== '' && !SAFE.test(cluster)) ||
     (hosts.length === 0 && !pbs) ||
-    !hosts.every((h) => SAFE.test(h))
+    !hosts.every((h) => SAFE.test(h)) ||
+    !/^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(target.store ?? 'store1')
   )
     throw new Error('Not a valid name');
   return `#!/bin/bash

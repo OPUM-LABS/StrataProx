@@ -373,6 +373,18 @@ describe.skipIf(!SSHD)('deploying over SSH', { timeout: 60_000 }, () => {
     const fresh = { ...target, fresh: true };
     const undo = pve(`nodes/${host}/qemu-server/100.conf`);
     expect(spawnSync('bash', [], { env: env(), input: deployScript(fresh) }).status).toBe(4);
+    // Guests that StrataProx brought back itself are no sign of a server in use; others are.
+    const back = pve('strataprox-restored', '1000\n100\n');
+    expect(spawnSync('bash', [], { env: env(), input: deployScript(fresh) }).status).toBe(0);
+    rmSync(join(ssh.root, DIR), { recursive: true });
+    const other = pve(`nodes/${host}/lxc/200.conf`);
+    const refused = spawnSync('bash', [], { env: env(), input: deployScript(fresh) });
+    expect([refused.status, String(refused.stderr)]).toEqual([
+      4,
+      expect.stringContaining('has 1 guests'),
+    ]);
+    other();
+    back();
     undo();
     expect(spawnSync('bash', [], { env: env(), input: deployScript(fresh) }).status).toBe(0);
     // Back to before, for the next test.
@@ -1045,6 +1057,12 @@ esac`,
     expect(s.bound('hand-over pbs1 0123456789abcdef').stdout).toBe('');
     // A datastore made since then by someone else stops every step.
     writeFileSync(join(s.root, 'stores'), '{"name":"store1"},{"name":"other"}');
+    // Unless it is the planned one: that of an imported cluster has a name of its own.
+    writeFileSync(
+      join(s.root, 'named'),
+      deployScript({ kind: 'pbs', publicKey, cluster: '', hosts: ['pbs1'], store: 'other' }),
+    );
+    expect(s.run([join(s.root, 'named')]).stderr).toContain('other datastores already: store1');
     const refused = s.bound('check pbs1');
     expect(refused.status).toBe(4);
     expect(refused.stderr).toContain('strataprox-refused datastore other');

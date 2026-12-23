@@ -55,6 +55,7 @@ import { PrepareGroups } from './PrepareGroups.tsx';
 import { ServerProgress } from './ServerProgress.tsx';
 import { TestRuns } from './TestRuns.tsx';
 import { notReady, toBeReady } from '../../lib/handProgress.ts';
+import { GuestsBack } from './GuestsBack.tsx';
 import { RebuildNote } from '../operation/RebuildNote.tsx';
 import { stageText } from './planStages.ts';
 import { Summary } from './Summary.tsx';
@@ -478,6 +479,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           )}
           <HandSteps steps={plan.cluster.filter((s) => s.id !== PBS_INSTALL)} />
           <CheckedSteps steps={plan.cluster} onCheck={() => onTabChange('verify')} />
+          <GuestsBack byHand={!fromApp} onServers={() => onTabChange('node')} />
         </>
       )}
       {tab === 'verify' && (
@@ -493,6 +495,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           ) : (
             <CheckPanel link={link} onServers={() => onTabChange('node')} />
           )}
+          <GuestsBack byHand={!fromApp} onServers={() => onTabChange('node')} />
           <TestRuns steps={plan.verify.filter(isTest)} />
           <PlanSteps steps={plan.verify.filter((s) => !isTest(s))} />
         </>

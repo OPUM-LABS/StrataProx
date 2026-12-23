@@ -25,6 +25,7 @@ import {
   type DeployTarget,
 } from '../src/engine/deployScript.ts';
 import { deployableBackup, renderPbsScript } from '../src/engine/pbsScript.ts';
+import { renderRestoreScript } from '../src/engine/restoreScript.ts';
 import { renderJoinScript } from '../src/engine/joinScript.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { allNodes, roleIp } from '../src/engine/networkRenderer.ts';
@@ -93,6 +94,8 @@ interface StoredServer {
   script?: string;
   /** The backup server only: whether the plan names it. */
   named?: boolean;
+  /** Of the backup server, when its datastore is not called store1. */
+  store?: string;
 }
 interface StoredRun extends DeployRun {
   /** Of the script, so that what applies is what the dry run showed. */
@@ -183,7 +186,8 @@ function witnessIn(config: ProjectData['config']): StoredWitness | null {
 /** The backup server, when the app can set it up. */
 function backupIn(config: ProjectData['config']): StoredServer | null {
   const b = deployableBackup(config);
-  return b && { index: BACKUP_SERVER, ...b, hostKey: null };
+  const { datastore } = config.backup;
+  return b && { index: BACKUP_SERVER, ...b, ...(datastore && { store: datastore }), hostKey: null };
 }
 
 /** Checks the project and takes from it whom the deployment is for. */
@@ -564,7 +568,13 @@ export class ProjectDeployment {
   private target(server: StoredServer): DeployTarget {
     const { publicKey, cluster, servers } = this.current;
     if (server.index === BACKUP_SERVER)
-      return { kind: 'pbs', publicKey, cluster: '', hosts: server.named ? [server.hostname] : [] };
+      return {
+        kind: 'pbs',
+        publicKey,
+        cluster: '',
+        hosts: server.named ? [server.hostname] : [],
+        ...(server.store && { store: server.store }),
+      };
     return {
       publicKey,
       cluster,
@@ -586,9 +596,17 @@ export class ProjectDeployment {
       const now = planned.backup;
       const was = this.current.backup;
       const same = (a: StoredServer, b: StoredServer) =>
-        a.hostname === b.hostname && a.address === b.address && !a.named === !b.named;
+        a.hostname === b.hostname &&
+        a.address === b.address &&
+        !a.named === !b.named &&
+        a.store === b.store;
       if (!now || !was || !same(now, was)) throw new ServiceError('differs');
       return renderPbsScript(config, network, locale)!.code;
+    }
+    if (step === 'restore') {
+      const restore = renderRestoreScript(planned.project, network, locale);
+      if (!restore) throw new ServiceError('input');
+      return restore.code;
     }
     if (step === 'read') return COLLECTOR_SCRIPT;
     if (step === 'disks') {
@@ -617,7 +635,8 @@ export class ProjectDeployment {
     const server = this.server(index);
     const stored = this.current;
     const first = stored.servers[0]!;
-    if (!known || (known === 'cluster' && index !== first.index)) throw new ServiceError('input');
+    const onFirst = known === 'cluster' || known === 'restore';
+    if (!known || (onFirst && index !== first.index)) throw new ServiceError('input');
     // The witness has no key of the deployment; the backup server only its check and script.
     if (index === QDEVICE_SERVER) throw new ServiceError('input');
     const backup = index === BACKUP_SERVER;

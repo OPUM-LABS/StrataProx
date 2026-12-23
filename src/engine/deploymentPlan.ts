@@ -12,6 +12,7 @@ import { switchPortCsv, switchPortPlan } from './switchPortPlan.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
+import { pbsStore } from '../model/derive.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { generateChecklist, type ChecklistStep } from './checklistGenerator.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
@@ -314,7 +315,7 @@ export function buildDeploymentPlan(
     if (s.id === 'backup.pbs-install' && pbsScript) {
       // The script creates the datastore; what is left is the installation and its disks.
       const pbs = ct['backup.pbs-install'];
-      step.detail = s.detail.replace(pbs.detail, pbs.detailScript);
+      step.detail = s.detail.replace(pbs.detail, pbs.detailScript(pbsStore(config)));
       step.commands = undefined;
     }
     if (s.id === 'network.mesh' && fabric) {

@@ -1429,7 +1429,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
-STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
+NAME=store1 KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -1452,6 +1452,9 @@ for arg in "$@"; do
     *) msg 'Unknown option: %s' "$arg" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+if [ "$OFFSITE" -eq 1 ]; then NAME=store1; fi
+STORE="/mnt/datastore/$NAME"
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
 # KIND may carry @TAG: an answer the app may know itself, such as the backup token.
@@ -1479,8 +1482,11 @@ shown() {
   for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
   printf '%s' "$line"
 }
+# confirm FORMAT [VALUE...]
 confirm() {
-  question confirm "$1 [y/N]" || return 1
+  local q
+  q="$(msg "$@")"
+  question confirm "$q [y/N]" || return 1
   [[ "$REPLY" =~ ^[yY] ]]
 }
 
@@ -1547,29 +1553,39 @@ fi
 
 # --- Datastore
 section 'Datastore'
-if pbs_has 'datastore list' '"name":"store1"'; then
-  msg '= %s exists' 'datastore store1'
-elif [ -d "$STORE/.chunks" ]; then
-  # Backups of before: one group for each guest, in every namespace.
-  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+# owners DIR: the file with the owner of every backed-up guest there, in every namespace.
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+# keep_old: from now on pruning waits.
+keep_old() {
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+}
+if pbs_has 'datastore list' '"name":"'"$NAME"'"'; then
+  msg '= %s exists' "datastore $NAME"
+  # It can lie somewhere else.
+  STORE="$(proxmox-backup-manager datastore show "$NAME" --output-format json 2>/dev/null | tr -d '\\n' | sed -n 's/.*"path": *"\\([^"]*\\)".*/\\1/p')"
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
+  # The backups of a cluster that was lost, on a server that was not.
+  if [ "$OLD" -gt 0 ] && [ ! -e "$KEEP_OLD" ] && ! pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then keep_old; fi
+elif [ -d "$ROOT$STORE/.chunks" ]; then
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
   msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
   if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
     msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
     exit 0
   fi
   # First, so that pruning waits also when something stops this script right after.
-  REUSED=1
-  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
+  keep_old
+  run proxmox-backup-manager datastore create "$NAME" "$STORE" --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name %s, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.' "$NAME"
 else
-  if ! mountpoint -q /mnt/datastore/store1; then
-    msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
+  if ! mountpoint -q "$STORE"; then
+    msg '! Nothing is mounted at %s: the backups would land on the system disk.' "$STORE"
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at %s and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name %s. Then run this script again.' "$STORE" "$NAME"
       exit 0
     fi
   fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1
+  run proxmox-backup-manager datastore create "$NAME" "$STORE"
 fi
 
 if [ "$OFFSITE" -eq 1 ]; then
@@ -1597,7 +1613,7 @@ if pbs_has 'sync-job list' '"id":"offsite"'; then
 else
   run proxmox-backup-manager sync-job create offsite --store store1 --remote primary --remote-store store1 --schedule '05:00' --remove-vanished false
 fi
-if pbs_has 'prune-job list' '"id":"keep"'; then
+if pbs_has 'prune-job list' '"store":"store1"'; then
   msg '= %s exists' 'prune-job keep'
 elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
   msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
@@ -1645,10 +1661,25 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs!cluster'
 fi
+# The cluster only sees backups that belong to its token. Those of a lost one can belong to
+# another; those of a second cluster on this server do, too, so every owner is asked about.
+OTHERS="$(owners "$ROOT$STORE" | while read -r f; do echo "$(cat "$f") \${f#"$ROOT$STORE/"}"; done | grep -v '^pve@pbs!cluster ' | sort || true)"
+for owner in $(printf '%s\\n' "$OTHERS" | cut -d" " -f1 | uniq); do
+  N="$(printf '%s\\n' "$OTHERS" | grep -cF "$owner ")"
+  if [ "$APPLY" -eq 0 ]; then msg '! The backups of %s guests belong to %s: the cluster cannot see them. With --apply the script asks whether to hand them over.' "$N" "$owner"; continue; fi
+  confirm 'The backups of %s guests belong to %s, so the cluster cannot see them. Hand them over to it? Only if that was the lost cluster: another one could no longer back up.' "$N" "$owner" || continue
+  while read -r who path; do
+    [ "$who" = "$owner" ] || continue
+    group="\${path%/owner}"; id="\${group##*/}"; group="\${group%/*}"; type="\${group##*/}"
+    # ns/a/ns/b/vm/100/owner: the namespace a/b.
+    space="$(printf '%s/' "\${group%"$type"}" | sed 's|ns/||g; s|/*$||')"
+    run proxmox-backup-debug api create "/admin/datastore/$NAME/change-owner" --backup-type "$type" --backup-id "$id" --new-owner 'pve@pbs!cluster' \${space:+--ns "$space"} </dev/null
+  done <<<"$OTHERS"
+done
 
 # --- Pruning, garbage collection and verification
 section 'Pruning, garbage collection and verification'
-if pbs_has 'prune-job list' '"id":"keep"'; then
+if pbs_has 'prune-job list' '"store":"store1"'; then
   msg '= %s exists' 'prune-job keep'
 elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
   msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
@@ -1660,13 +1691,13 @@ if pbs_has 'datastore show store1' '"gc-schedule":"03:00"'; then
 else
   run proxmox-backup-manager datastore update store1 --gc-schedule '03:00'
 fi
-if pbs_has 'verify-job list' '"id":"verify"'; then
+if pbs_has 'verify-job list' '"store":"store1"'; then
   msg '= %s exists' 'verify-job verify'
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
 # Pruning is on: nothing has to wait any more.
-if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Read-only access for the offsite copy
 section 'Read-only access for the offsite copy'
@@ -4791,7 +4822,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
-STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
+NAME=store1 KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -4814,6 +4845,9 @@ for arg in "$@"; do
     *) msg 'Unknown option: %s' "$arg" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+if [ "$OFFSITE" -eq 1 ]; then NAME=store1; fi
+STORE="/mnt/datastore/$NAME"
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
 # KIND may carry @TAG: an answer the app may know itself, such as the backup token.
@@ -4841,8 +4875,11 @@ shown() {
   for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
   printf '%s' "$line"
 }
+# confirm FORMAT [VALUE...]
 confirm() {
-  question confirm "$1 [y/N]" || return 1
+  local q
+  q="$(msg "$@")"
+  question confirm "$q [y/N]" || return 1
   [[ "$REPLY" =~ ^[yY] ]]
 }
 
@@ -4900,29 +4937,39 @@ fi
 
 # --- Datastore
 section 'Datastore'
-if pbs_has 'datastore list' '"name":"store1"'; then
-  msg '= %s exists' 'datastore store1'
-elif [ -d "$STORE/.chunks" ]; then
-  # Backups of before: one group for each guest, in every namespace.
-  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+# owners DIR: the file with the owner of every backed-up guest there, in every namespace.
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+# keep_old: from now on pruning waits.
+keep_old() {
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+}
+if pbs_has 'datastore list' '"name":"'"$NAME"'"'; then
+  msg '= %s exists' "datastore $NAME"
+  # It can lie somewhere else.
+  STORE="$(proxmox-backup-manager datastore show "$NAME" --output-format json 2>/dev/null | tr -d '\\n' | sed -n 's/.*"path": *"\\([^"]*\\)".*/\\1/p')"
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
+  # The backups of a cluster that was lost, on a server that was not.
+  if [ "$OLD" -gt 0 ] && [ ! -e "$KEEP_OLD" ] && ! pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then keep_old; fi
+elif [ -d "$ROOT$STORE/.chunks" ]; then
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
   msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
   if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
     msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
     exit 0
   fi
   # First, so that pruning waits also when something stops this script right after.
-  REUSED=1
-  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
+  keep_old
+  run proxmox-backup-manager datastore create "$NAME" "$STORE" --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name %s, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.' "$NAME"
 else
-  if ! mountpoint -q /mnt/datastore/store1; then
-    msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
+  if ! mountpoint -q "$STORE"; then
+    msg '! Nothing is mounted at %s: the backups would land on the system disk.' "$STORE"
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at %s and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name %s. Then run this script again.' "$STORE" "$NAME"
       exit 0
     fi
   fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1
+  run proxmox-backup-manager datastore create "$NAME" "$STORE"
 fi
 
 if [ "$OFFSITE" -eq 1 ]; then
@@ -4950,7 +4997,7 @@ if pbs_has 'sync-job list' '"id":"offsite"'; then
 else
   run proxmox-backup-manager sync-job create offsite --store store1 --remote primary --remote-store store1 --schedule '05:00' --remove-vanished false
 fi
-if pbs_has 'prune-job list' '"id":"keep"'; then
+if pbs_has 'prune-job list' '"store":"store1"'; then
   msg '= %s exists' 'prune-job keep'
 elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
   msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
@@ -4998,10 +5045,25 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs!cluster'
 fi
+# The cluster only sees backups that belong to its token. Those of a lost one can belong to
+# another; those of a second cluster on this server do, too, so every owner is asked about.
+OTHERS="$(owners "$ROOT$STORE" | while read -r f; do echo "$(cat "$f") \${f#"$ROOT$STORE/"}"; done | grep -v '^pve@pbs!cluster ' | sort || true)"
+for owner in $(printf '%s\\n' "$OTHERS" | cut -d" " -f1 | uniq); do
+  N="$(printf '%s\\n' "$OTHERS" | grep -cF "$owner ")"
+  if [ "$APPLY" -eq 0 ]; then msg '! The backups of %s guests belong to %s: the cluster cannot see them. With --apply the script asks whether to hand them over.' "$N" "$owner"; continue; fi
+  confirm 'The backups of %s guests belong to %s, so the cluster cannot see them. Hand them over to it? Only if that was the lost cluster: another one could no longer back up.' "$N" "$owner" || continue
+  while read -r who path; do
+    [ "$who" = "$owner" ] || continue
+    group="\${path%/owner}"; id="\${group##*/}"; group="\${group%/*}"; type="\${group##*/}"
+    # ns/a/ns/b/vm/100/owner: the namespace a/b.
+    space="$(printf '%s/' "\${group%"$type"}" | sed 's|ns/||g; s|/*$||')"
+    run proxmox-backup-debug api create "/admin/datastore/$NAME/change-owner" --backup-type "$type" --backup-id "$id" --new-owner 'pve@pbs!cluster' \${space:+--ns "$space"} </dev/null
+  done <<<"$OTHERS"
+done
 
 # --- Pruning, garbage collection and verification
 section 'Pruning, garbage collection and verification'
-if pbs_has 'prune-job list' '"id":"keep"'; then
+if pbs_has 'prune-job list' '"store":"store1"'; then
   msg '= %s exists' 'prune-job keep'
 elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
   msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
@@ -5013,13 +5075,13 @@ if pbs_has 'datastore show store1' '"gc-schedule":"03:00"'; then
 else
   run proxmox-backup-manager datastore update store1 --gc-schedule '03:00'
 fi
-if pbs_has 'verify-job list' '"id":"verify"'; then
+if pbs_has 'verify-job list' '"store":"store1"'; then
   msg '= %s exists' 'verify-job verify'
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
 # Pruning is on: nothing has to wait any more.
-if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Read-only access for the offsite copy
 section 'Read-only access for the offsite copy'
@@ -8265,7 +8327,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
-STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
+NAME=store1 KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -8288,6 +8350,9 @@ for arg in "$@"; do
     *) msg 'Unknown option: %s' "$arg" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+if [ "$OFFSITE" -eq 1 ]; then NAME=store1; fi
+STORE="/mnt/datastore/$NAME"
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
 # KIND may carry @TAG: an answer the app may know itself, such as the backup token.
@@ -8315,8 +8380,11 @@ shown() {
   for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
   printf '%s' "$line"
 }
+# confirm FORMAT [VALUE...]
 confirm() {
-  question confirm "$1 [y/N]" || return 1
+  local q
+  q="$(msg "$@")"
+  question confirm "$q [y/N]" || return 1
   [[ "$REPLY" =~ ^[yY] ]]
 }
 
@@ -8383,29 +8451,39 @@ fi
 
 # --- Datastore
 section 'Datastore'
-if pbs_has 'datastore list' '"name":"store1"'; then
-  msg '= %s exists' 'datastore store1'
-elif [ -d "$STORE/.chunks" ]; then
-  # Backups of before: one group for each guest, in every namespace.
-  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+# owners DIR: the file with the owner of every backed-up guest there, in every namespace.
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+# keep_old: from now on pruning waits.
+keep_old() {
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+}
+if pbs_has 'datastore list' '"name":"'"$NAME"'"'; then
+  msg '= %s exists' "datastore $NAME"
+  # It can lie somewhere else.
+  STORE="$(proxmox-backup-manager datastore show "$NAME" --output-format json 2>/dev/null | tr -d '\\n' | sed -n 's/.*"path": *"\\([^"]*\\)".*/\\1/p')"
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
+  # The backups of a cluster that was lost, on a server that was not.
+  if [ "$OLD" -gt 0 ] && [ ! -e "$KEEP_OLD" ] && ! pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then keep_old; fi
+elif [ -d "$ROOT$STORE/.chunks" ]; then
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
   msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
   if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
     msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
     exit 0
   fi
   # First, so that pruning waits also when something stops this script right after.
-  REUSED=1
-  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
+  keep_old
+  run proxmox-backup-manager datastore create "$NAME" "$STORE" --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name %s, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.' "$NAME"
 else
-  if ! mountpoint -q /mnt/datastore/store1; then
-    msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
+  if ! mountpoint -q "$STORE"; then
+    msg '! Nothing is mounted at %s: the backups would land on the system disk.' "$STORE"
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at %s and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name %s. Then run this script again.' "$STORE" "$NAME"
       exit 0
     fi
   fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1
+  run proxmox-backup-manager datastore create "$NAME" "$STORE"
 fi
 
 if [ "$OFFSITE" -eq 1 ]; then
@@ -8433,7 +8511,7 @@ if pbs_has 'sync-job list' '"id":"offsite"'; then
 else
   run proxmox-backup-manager sync-job create offsite --store store1 --remote primary --remote-store store1 --schedule '05:00' --remove-vanished false
 fi
-if pbs_has 'prune-job list' '"id":"keep"'; then
+if pbs_has 'prune-job list' '"store":"store1"'; then
   msg '= %s exists' 'prune-job keep'
 elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
   msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
@@ -8481,10 +8559,25 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs!cluster'
 fi
+# The cluster only sees backups that belong to its token. Those of a lost one can belong to
+# another; those of a second cluster on this server do, too, so every owner is asked about.
+OTHERS="$(owners "$ROOT$STORE" | while read -r f; do echo "$(cat "$f") \${f#"$ROOT$STORE/"}"; done | grep -v '^pve@pbs!cluster ' | sort || true)"
+for owner in $(printf '%s\\n' "$OTHERS" | cut -d" " -f1 | uniq); do
+  N="$(printf '%s\\n' "$OTHERS" | grep -cF "$owner ")"
+  if [ "$APPLY" -eq 0 ]; then msg '! The backups of %s guests belong to %s: the cluster cannot see them. With --apply the script asks whether to hand them over.' "$N" "$owner"; continue; fi
+  confirm 'The backups of %s guests belong to %s, so the cluster cannot see them. Hand them over to it? Only if that was the lost cluster: another one could no longer back up.' "$N" "$owner" || continue
+  while read -r who path; do
+    [ "$who" = "$owner" ] || continue
+    group="\${path%/owner}"; id="\${group##*/}"; group="\${group%/*}"; type="\${group##*/}"
+    # ns/a/ns/b/vm/100/owner: the namespace a/b.
+    space="$(printf '%s/' "\${group%"$type"}" | sed 's|ns/||g; s|/*$||')"
+    run proxmox-backup-debug api create "/admin/datastore/$NAME/change-owner" --backup-type "$type" --backup-id "$id" --new-owner 'pve@pbs!cluster' \${space:+--ns "$space"} </dev/null
+  done <<<"$OTHERS"
+done
 
 # --- Pruning, garbage collection and verification
 section 'Pruning, garbage collection and verification'
-if pbs_has 'prune-job list' '"id":"keep"'; then
+if pbs_has 'prune-job list' '"store":"store1"'; then
   msg '= %s exists' 'prune-job keep'
 elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
   msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
@@ -8496,13 +8589,13 @@ if pbs_has 'datastore show store1' '"gc-schedule":"03:00"'; then
 else
   run proxmox-backup-manager datastore update store1 --gc-schedule '03:00'
 fi
-if pbs_has 'verify-job list' '"id":"verify"'; then
+if pbs_has 'verify-job list' '"store":"store1"'; then
   msg '= %s exists' 'verify-job verify'
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
 # Pruning is on: nothing has to wait any more.
-if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Read-only access for the offsite copy
 section 'Read-only access for the offsite copy'
@@ -11788,7 +11881,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
-STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
+NAME=store1 KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -11811,6 +11904,9 @@ for arg in "$@"; do
     *) msg 'Unknown option: %s' "$arg" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+if [ "$OFFSITE" -eq 1 ]; then NAME=store1; fi
+STORE="/mnt/datastore/$NAME"
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
 # KIND may carry @TAG: an answer the app may know itself, such as the backup token.
@@ -11838,8 +11934,11 @@ shown() {
   for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
   printf '%s' "$line"
 }
+# confirm FORMAT [VALUE...]
 confirm() {
-  question confirm "$1 [y/N]" || return 1
+  local q
+  q="$(msg "$@")"
+  question confirm "$q [y/N]" || return 1
   [[ "$REPLY" =~ ^[yY] ]]
 }
 
@@ -11897,29 +11996,39 @@ fi
 
 # --- Datastore
 section 'Datastore'
-if pbs_has 'datastore list' '"name":"store1"'; then
-  msg '= %s exists' 'datastore store1'
-elif [ -d "$STORE/.chunks" ]; then
-  # Backups of before: one group for each guest, in every namespace.
-  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+# owners DIR: the file with the owner of every backed-up guest there, in every namespace.
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+# keep_old: from now on pruning waits.
+keep_old() {
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+}
+if pbs_has 'datastore list' '"name":"'"$NAME"'"'; then
+  msg '= %s exists' "datastore $NAME"
+  # It can lie somewhere else.
+  STORE="$(proxmox-backup-manager datastore show "$NAME" --output-format json 2>/dev/null | tr -d '\\n' | sed -n 's/.*"path": *"\\([^"]*\\)".*/\\1/p')"
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
+  # The backups of a cluster that was lost, on a server that was not.
+  if [ "$OLD" -gt 0 ] && [ ! -e "$KEEP_OLD" ] && ! pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then keep_old; fi
+elif [ -d "$ROOT$STORE/.chunks" ]; then
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
   msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
   if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
     msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
     exit 0
   fi
   # First, so that pruning waits also when something stops this script right after.
-  REUSED=1
-  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
+  keep_old
+  run proxmox-backup-manager datastore create "$NAME" "$STORE" --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name %s, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.' "$NAME"
 else
-  if ! mountpoint -q /mnt/datastore/store1; then
-    msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
+  if ! mountpoint -q "$STORE"; then
+    msg '! Nothing is mounted at %s: the backups would land on the system disk.' "$STORE"
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at %s and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name %s. Then run this script again.' "$STORE" "$NAME"
       exit 0
     fi
   fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1
+  run proxmox-backup-manager datastore create "$NAME" "$STORE"
 fi
 
 if [ "$OFFSITE" -eq 1 ]; then
@@ -11947,7 +12056,7 @@ if pbs_has 'sync-job list' '"id":"offsite"'; then
 else
   run proxmox-backup-manager sync-job create offsite --store store1 --remote primary --remote-store store1 --schedule '05:00' --remove-vanished false
 fi
-if pbs_has 'prune-job list' '"id":"keep"'; then
+if pbs_has 'prune-job list' '"store":"store1"'; then
   msg '= %s exists' 'prune-job keep'
 elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
   msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
@@ -11995,10 +12104,25 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs!cluster'
 fi
+# The cluster only sees backups that belong to its token. Those of a lost one can belong to
+# another; those of a second cluster on this server do, too, so every owner is asked about.
+OTHERS="$(owners "$ROOT$STORE" | while read -r f; do echo "$(cat "$f") \${f#"$ROOT$STORE/"}"; done | grep -v '^pve@pbs!cluster ' | sort || true)"
+for owner in $(printf '%s\\n' "$OTHERS" | cut -d" " -f1 | uniq); do
+  N="$(printf '%s\\n' "$OTHERS" | grep -cF "$owner ")"
+  if [ "$APPLY" -eq 0 ]; then msg '! The backups of %s guests belong to %s: the cluster cannot see them. With --apply the script asks whether to hand them over.' "$N" "$owner"; continue; fi
+  confirm 'The backups of %s guests belong to %s, so the cluster cannot see them. Hand them over to it? Only if that was the lost cluster: another one could no longer back up.' "$N" "$owner" || continue
+  while read -r who path; do
+    [ "$who" = "$owner" ] || continue
+    group="\${path%/owner}"; id="\${group##*/}"; group="\${group%/*}"; type="\${group##*/}"
+    # ns/a/ns/b/vm/100/owner: the namespace a/b.
+    space="$(printf '%s/' "\${group%"$type"}" | sed 's|ns/||g; s|/*$||')"
+    run proxmox-backup-debug api create "/admin/datastore/$NAME/change-owner" --backup-type "$type" --backup-id "$id" --new-owner 'pve@pbs!cluster' \${space:+--ns "$space"} </dev/null
+  done <<<"$OTHERS"
+done
 
 # --- Pruning, garbage collection and verification
 section 'Pruning, garbage collection and verification'
-if pbs_has 'prune-job list' '"id":"keep"'; then
+if pbs_has 'prune-job list' '"store":"store1"'; then
   msg '= %s exists' 'prune-job keep'
 elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
   msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
@@ -12010,13 +12134,13 @@ if pbs_has 'datastore show store1' '"gc-schedule":"03:00"'; then
 else
   run proxmox-backup-manager datastore update store1 --gc-schedule '03:00'
 fi
-if pbs_has 'verify-job list' '"id":"verify"'; then
+if pbs_has 'verify-job list' '"store":"store1"'; then
   msg '= %s exists' 'verify-job verify'
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
 # Pruning is on: nothing has to wait any more.
-if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Read-only access for the offsite copy
 section 'Read-only access for the offsite copy'
@@ -14991,7 +15115,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
-STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
+NAME=store1 KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -15014,6 +15138,9 @@ for arg in "$@"; do
     *) msg 'Unknown option: %s' "$arg" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+if [ "$OFFSITE" -eq 1 ]; then NAME=store1; fi
+STORE="/mnt/datastore/$NAME"
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
 # KIND may carry @TAG: an answer the app may know itself, such as the backup token.
@@ -15041,8 +15168,11 @@ shown() {
   for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
   printf '%s' "$line"
 }
+# confirm FORMAT [VALUE...]
 confirm() {
-  question confirm "$1 [y/N]" || return 1
+  local q
+  q="$(msg "$@")"
+  question confirm "$q [y/N]" || return 1
   [[ "$REPLY" =~ ^[yY] ]]
 }
 
@@ -15100,29 +15230,39 @@ fi
 
 # --- Datastore
 section 'Datastore'
-if pbs_has 'datastore list' '"name":"store1"'; then
-  msg '= %s exists' 'datastore store1'
-elif [ -d "$STORE/.chunks" ]; then
-  # Backups of before: one group for each guest, in every namespace.
-  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+# owners DIR: the file with the owner of every backed-up guest there, in every namespace.
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+# keep_old: from now on pruning waits.
+keep_old() {
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+}
+if pbs_has 'datastore list' '"name":"'"$NAME"'"'; then
+  msg '= %s exists' "datastore $NAME"
+  # It can lie somewhere else.
+  STORE="$(proxmox-backup-manager datastore show "$NAME" --output-format json 2>/dev/null | tr -d '\\n' | sed -n 's/.*"path": *"\\([^"]*\\)".*/\\1/p')"
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
+  # The backups of a cluster that was lost, on a server that was not.
+  if [ "$OLD" -gt 0 ] && [ ! -e "$KEEP_OLD" ] && ! pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then keep_old; fi
+elif [ -d "$ROOT$STORE/.chunks" ]; then
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
   msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
   if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
     msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
     exit 0
   fi
   # First, so that pruning waits also when something stops this script right after.
-  REUSED=1
-  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
+  keep_old
+  run proxmox-backup-manager datastore create "$NAME" "$STORE" --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name %s, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.' "$NAME"
 else
-  if ! mountpoint -q /mnt/datastore/store1; then
-    msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
+  if ! mountpoint -q "$STORE"; then
+    msg '! Nothing is mounted at %s: the backups would land on the system disk.' "$STORE"
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at %s and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name %s. Then run this script again.' "$STORE" "$NAME"
       exit 0
     fi
   fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1
+  run proxmox-backup-manager datastore create "$NAME" "$STORE"
 fi
 
 if [ "$OFFSITE" -eq 1 ]; then
@@ -15150,7 +15290,7 @@ if pbs_has 'sync-job list' '"id":"offsite"'; then
 else
   run proxmox-backup-manager sync-job create offsite --store store1 --remote primary --remote-store store1 --schedule '05:00' --remove-vanished false
 fi
-if pbs_has 'prune-job list' '"id":"keep"'; then
+if pbs_has 'prune-job list' '"store":"store1"'; then
   msg '= %s exists' 'prune-job keep'
 elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
   msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
@@ -15198,10 +15338,25 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs!cluster'
 fi
+# The cluster only sees backups that belong to its token. Those of a lost one can belong to
+# another; those of a second cluster on this server do, too, so every owner is asked about.
+OTHERS="$(owners "$ROOT$STORE" | while read -r f; do echo "$(cat "$f") \${f#"$ROOT$STORE/"}"; done | grep -v '^pve@pbs!cluster ' | sort || true)"
+for owner in $(printf '%s\\n' "$OTHERS" | cut -d" " -f1 | uniq); do
+  N="$(printf '%s\\n' "$OTHERS" | grep -cF "$owner ")"
+  if [ "$APPLY" -eq 0 ]; then msg '! The backups of %s guests belong to %s: the cluster cannot see them. With --apply the script asks whether to hand them over.' "$N" "$owner"; continue; fi
+  confirm 'The backups of %s guests belong to %s, so the cluster cannot see them. Hand them over to it? Only if that was the lost cluster: another one could no longer back up.' "$N" "$owner" || continue
+  while read -r who path; do
+    [ "$who" = "$owner" ] || continue
+    group="\${path%/owner}"; id="\${group##*/}"; group="\${group%/*}"; type="\${group##*/}"
+    # ns/a/ns/b/vm/100/owner: the namespace a/b.
+    space="$(printf '%s/' "\${group%"$type"}" | sed 's|ns/||g; s|/*$||')"
+    run proxmox-backup-debug api create "/admin/datastore/$NAME/change-owner" --backup-type "$type" --backup-id "$id" --new-owner 'pve@pbs!cluster' \${space:+--ns "$space"} </dev/null
+  done <<<"$OTHERS"
+done
 
 # --- Pruning, garbage collection and verification
 section 'Pruning, garbage collection and verification'
-if pbs_has 'prune-job list' '"id":"keep"'; then
+if pbs_has 'prune-job list' '"store":"store1"'; then
   msg '= %s exists' 'prune-job keep'
 elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
   msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
@@ -15213,13 +15368,13 @@ if pbs_has 'datastore show store1' '"gc-schedule":"03:00"'; then
 else
   run proxmox-backup-manager datastore update store1 --gc-schedule '03:00'
 fi
-if pbs_has 'verify-job list' '"id":"verify"'; then
+if pbs_has 'verify-job list' '"store":"store1"'; then
   msg '= %s exists' 'verify-job verify'
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
 # Pruning is on: nothing has to wait any more.
-if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Read-only access for the offsite copy
 section 'Read-only access for the offsite copy'
@@ -19079,7 +19234,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
-STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
+NAME=store1 KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -19102,6 +19257,9 @@ for arg in "$@"; do
     *) msg 'Unknown option: %s' "$arg" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+if [ "$OFFSITE" -eq 1 ]; then NAME=store1; fi
+STORE="/mnt/datastore/$NAME"
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
 # KIND may carry @TAG: an answer the app may know itself, such as the backup token.
@@ -19129,8 +19287,11 @@ shown() {
   for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
   printf '%s' "$line"
 }
+# confirm FORMAT [VALUE...]
 confirm() {
-  question confirm "$1 [y/N]" || return 1
+  local q
+  q="$(msg "$@")"
+  question confirm "$q [y/N]" || return 1
   [[ "$REPLY" =~ ^[yY] ]]
 }
 
@@ -19188,29 +19349,39 @@ fi
 
 # --- Datastore
 section 'Datastore'
-if pbs_has 'datastore list' '"name":"store1"'; then
-  msg '= %s exists' 'datastore store1'
-elif [ -d "$STORE/.chunks" ]; then
-  # Backups of before: one group for each guest, in every namespace.
-  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+# owners DIR: the file with the owner of every backed-up guest there, in every namespace.
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+# keep_old: from now on pruning waits.
+keep_old() {
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+}
+if pbs_has 'datastore list' '"name":"'"$NAME"'"'; then
+  msg '= %s exists' "datastore $NAME"
+  # It can lie somewhere else.
+  STORE="$(proxmox-backup-manager datastore show "$NAME" --output-format json 2>/dev/null | tr -d '\\n' | sed -n 's/.*"path": *"\\([^"]*\\)".*/\\1/p')"
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
+  # The backups of a cluster that was lost, on a server that was not.
+  if [ "$OLD" -gt 0 ] && [ ! -e "$KEEP_OLD" ] && ! pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then keep_old; fi
+elif [ -d "$ROOT$STORE/.chunks" ]; then
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
   msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
   if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
     msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
     exit 0
   fi
   # First, so that pruning waits also when something stops this script right after.
-  REUSED=1
-  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
+  keep_old
+  run proxmox-backup-manager datastore create "$NAME" "$STORE" --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name %s, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.' "$NAME"
 else
-  if ! mountpoint -q /mnt/datastore/store1; then
-    msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
+  if ! mountpoint -q "$STORE"; then
+    msg '! Nothing is mounted at %s: the backups would land on the system disk.' "$STORE"
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at %s and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name %s. Then run this script again.' "$STORE" "$NAME"
       exit 0
     fi
   fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1
+  run proxmox-backup-manager datastore create "$NAME" "$STORE"
 fi
 
 if [ "$OFFSITE" -eq 1 ]; then
@@ -19238,7 +19409,7 @@ if pbs_has 'sync-job list' '"id":"offsite"'; then
 else
   run proxmox-backup-manager sync-job create offsite --store store1 --remote primary --remote-store store1 --schedule '05:00' --remove-vanished false
 fi
-if pbs_has 'prune-job list' '"id":"keep"'; then
+if pbs_has 'prune-job list' '"store":"store1"'; then
   msg '= %s exists' 'prune-job keep'
 elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
   msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
@@ -19286,10 +19457,25 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs!cluster'
 fi
+# The cluster only sees backups that belong to its token. Those of a lost one can belong to
+# another; those of a second cluster on this server do, too, so every owner is asked about.
+OTHERS="$(owners "$ROOT$STORE" | while read -r f; do echo "$(cat "$f") \${f#"$ROOT$STORE/"}"; done | grep -v '^pve@pbs!cluster ' | sort || true)"
+for owner in $(printf '%s\\n' "$OTHERS" | cut -d" " -f1 | uniq); do
+  N="$(printf '%s\\n' "$OTHERS" | grep -cF "$owner ")"
+  if [ "$APPLY" -eq 0 ]; then msg '! The backups of %s guests belong to %s: the cluster cannot see them. With --apply the script asks whether to hand them over.' "$N" "$owner"; continue; fi
+  confirm 'The backups of %s guests belong to %s, so the cluster cannot see them. Hand them over to it? Only if that was the lost cluster: another one could no longer back up.' "$N" "$owner" || continue
+  while read -r who path; do
+    [ "$who" = "$owner" ] || continue
+    group="\${path%/owner}"; id="\${group##*/}"; group="\${group%/*}"; type="\${group##*/}"
+    # ns/a/ns/b/vm/100/owner: the namespace a/b.
+    space="$(printf '%s/' "\${group%"$type"}" | sed 's|ns/||g; s|/*$||')"
+    run proxmox-backup-debug api create "/admin/datastore/$NAME/change-owner" --backup-type "$type" --backup-id "$id" --new-owner 'pve@pbs!cluster' \${space:+--ns "$space"} </dev/null
+  done <<<"$OTHERS"
+done
 
 # --- Pruning, garbage collection and verification
 section 'Pruning, garbage collection and verification'
-if pbs_has 'prune-job list' '"id":"keep"'; then
+if pbs_has 'prune-job list' '"store":"store1"'; then
   msg '= %s exists' 'prune-job keep'
 elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
   msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
@@ -19301,13 +19487,13 @@ if pbs_has 'datastore show store1' '"gc-schedule":"03:00"'; then
 else
   run proxmox-backup-manager datastore update store1 --gc-schedule '03:00'
 fi
-if pbs_has 'verify-job list' '"id":"verify"'; then
+if pbs_has 'verify-job list' '"store":"store1"'; then
   msg '= %s exists' 'verify-job verify'
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
 # Pruning is on: nothing has to wait any more.
-if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Read-only access for the offsite copy
 section 'Read-only access for the offsite copy'
@@ -23217,7 +23403,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
-STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
+NAME=store1 KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -23240,6 +23426,9 @@ for arg in "$@"; do
     *) msg 'Unknown option: %s' "$arg" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+if [ "$OFFSITE" -eq 1 ]; then NAME=store1; fi
+STORE="/mnt/datastore/$NAME"
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
 # KIND may carry @TAG: an answer the app may know itself, such as the backup token.
@@ -23267,8 +23456,11 @@ shown() {
   for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
   printf '%s' "$line"
 }
+# confirm FORMAT [VALUE...]
 confirm() {
-  question confirm "$1 [y/N]" || return 1
+  local q
+  q="$(msg "$@")"
+  question confirm "$q [y/N]" || return 1
   [[ "$REPLY" =~ ^[yY] ]]
 }
 
@@ -23326,29 +23518,39 @@ fi
 
 # --- Datastore
 section 'Datastore'
-if pbs_has 'datastore list' '"name":"store1"'; then
-  msg '= %s exists' 'datastore store1'
-elif [ -d "$STORE/.chunks" ]; then
-  # Backups of before: one group for each guest, in every namespace.
-  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+# owners DIR: the file with the owner of every backed-up guest there, in every namespace.
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+# keep_old: from now on pruning waits.
+keep_old() {
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+}
+if pbs_has 'datastore list' '"name":"'"$NAME"'"'; then
+  msg '= %s exists' "datastore $NAME"
+  # It can lie somewhere else.
+  STORE="$(proxmox-backup-manager datastore show "$NAME" --output-format json 2>/dev/null | tr -d '\\n' | sed -n 's/.*"path": *"\\([^"]*\\)".*/\\1/p')"
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
+  # The backups of a cluster that was lost, on a server that was not.
+  if [ "$OLD" -gt 0 ] && [ ! -e "$KEEP_OLD" ] && ! pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then keep_old; fi
+elif [ -d "$ROOT$STORE/.chunks" ]; then
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
   msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
   if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
     msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
     exit 0
   fi
   # First, so that pruning waits also when something stops this script right after.
-  REUSED=1
-  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
+  keep_old
+  run proxmox-backup-manager datastore create "$NAME" "$STORE" --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name %s, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.' "$NAME"
 else
-  if ! mountpoint -q /mnt/datastore/store1; then
-    msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
+  if ! mountpoint -q "$STORE"; then
+    msg '! Nothing is mounted at %s: the backups would land on the system disk.' "$STORE"
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at %s and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name %s. Then run this script again.' "$STORE" "$NAME"
       exit 0
     fi
   fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1
+  run proxmox-backup-manager datastore create "$NAME" "$STORE"
 fi
 
 if [ "$OFFSITE" -eq 1 ]; then
@@ -23376,7 +23578,7 @@ if pbs_has 'sync-job list' '"id":"offsite"'; then
 else
   run proxmox-backup-manager sync-job create offsite --store store1 --remote primary --remote-store store1 --schedule '05:00' --remove-vanished false
 fi
-if pbs_has 'prune-job list' '"id":"keep"'; then
+if pbs_has 'prune-job list' '"store":"store1"'; then
   msg '= %s exists' 'prune-job keep'
 elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
   msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
@@ -23424,10 +23626,25 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs!cluster'
 fi
+# The cluster only sees backups that belong to its token. Those of a lost one can belong to
+# another; those of a second cluster on this server do, too, so every owner is asked about.
+OTHERS="$(owners "$ROOT$STORE" | while read -r f; do echo "$(cat "$f") \${f#"$ROOT$STORE/"}"; done | grep -v '^pve@pbs!cluster ' | sort || true)"
+for owner in $(printf '%s\\n' "$OTHERS" | cut -d" " -f1 | uniq); do
+  N="$(printf '%s\\n' "$OTHERS" | grep -cF "$owner ")"
+  if [ "$APPLY" -eq 0 ]; then msg '! The backups of %s guests belong to %s: the cluster cannot see them. With --apply the script asks whether to hand them over.' "$N" "$owner"; continue; fi
+  confirm 'The backups of %s guests belong to %s, so the cluster cannot see them. Hand them over to it? Only if that was the lost cluster: another one could no longer back up.' "$N" "$owner" || continue
+  while read -r who path; do
+    [ "$who" = "$owner" ] || continue
+    group="\${path%/owner}"; id="\${group##*/}"; group="\${group%/*}"; type="\${group##*/}"
+    # ns/a/ns/b/vm/100/owner: the namespace a/b.
+    space="$(printf '%s/' "\${group%"$type"}" | sed 's|ns/||g; s|/*$||')"
+    run proxmox-backup-debug api create "/admin/datastore/$NAME/change-owner" --backup-type "$type" --backup-id "$id" --new-owner 'pve@pbs!cluster' \${space:+--ns "$space"} </dev/null
+  done <<<"$OTHERS"
+done
 
 # --- Pruning, garbage collection and verification
 section 'Pruning, garbage collection and verification'
-if pbs_has 'prune-job list' '"id":"keep"'; then
+if pbs_has 'prune-job list' '"store":"store1"'; then
   msg '= %s exists' 'prune-job keep'
 elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
   msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
@@ -23439,13 +23656,13 @@ if pbs_has 'datastore show store1' '"gc-schedule":"03:00"'; then
 else
   run proxmox-backup-manager datastore update store1 --gc-schedule '03:00'
 fi
-if pbs_has 'verify-job list' '"id":"verify"'; then
+if pbs_has 'verify-job list' '"store":"store1"'; then
   msg '= %s exists' 'verify-job verify'
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
 # Pruning is on: nothing has to wait any more.
-if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Read-only access for the offsite copy
 section 'Read-only access for the offsite copy'
@@ -25211,7 +25428,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
-STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
+NAME=store1 KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -25232,6 +25449,8 @@ for arg in "$@"; do
     *) msg 'Unknown option: %s' "$arg" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+STORE="/mnt/datastore/$NAME"
 
 # question KIND PROMPT: the answer in REPLY. With STRATAPROX_ASK the StrataProx app answers.
 # KIND may carry @TAG: an answer the app may know itself, such as the backup token.
@@ -25259,8 +25478,11 @@ shown() {
   for s in \${SECRETS[@]+"\${SECRETS[@]}"}; do line=\${line//"$s"/***}; done
   printf '%s' "$line"
 }
+# confirm FORMAT [VALUE...]
 confirm() {
-  question confirm "$1 [y/N]" || return 1
+  local q
+  q="$(msg "$@")"
+  question confirm "$q [y/N]" || return 1
   [[ "$REPLY" =~ ^[yY] ]]
 }
 
@@ -25327,29 +25549,39 @@ fi
 
 # --- Datastore
 section 'Datastore'
-if pbs_has 'datastore list' '"name":"store1"'; then
-  msg '= %s exists' 'datastore store1'
-elif [ -d "$STORE/.chunks" ]; then
-  # Backups of before: one group for each guest, in every namespace.
-  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+# owners DIR: the file with the owner of every backed-up guest there, in every namespace.
+owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }
+# keep_old: from now on pruning waits.
+keep_old() {
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+}
+if pbs_has 'datastore list' '"name":"'"$NAME"'"'; then
+  msg '= %s exists' "datastore $NAME"
+  # It can lie somewhere else.
+  STORE="$(proxmox-backup-manager datastore show "$NAME" --output-format json 2>/dev/null | tr -d '\\n' | sed -n 's/.*"path": *"\\([^"]*\\)".*/\\1/p')"
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
+  # The backups of a cluster that was lost, on a server that was not.
+  if [ "$OLD" -gt 0 ] && [ ! -e "$KEEP_OLD" ] && ! pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then keep_old; fi
+elif [ -d "$ROOT$STORE/.chunks" ]; then
+  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d ' ')"
   msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
   if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
     msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
     exit 0
   fi
   # First, so that pruning waits also when something stops this script right after.
-  REUSED=1
-  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
+  keep_old
+  run proxmox-backup-manager datastore create "$NAME" "$STORE" --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name %s, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.' "$NAME"
 else
-  if ! mountpoint -q /mnt/datastore/store1; then
-    msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
+  if ! mountpoint -q "$STORE"; then
+    msg '! Nothing is mounted at %s: the backups would land on the system disk.' "$STORE"
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at %s and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name %s. Then run this script again.' "$STORE" "$NAME"
       exit 0
     fi
   fi
-  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1
+  run proxmox-backup-manager datastore create "$NAME" "$STORE"
 fi
 
 # --- Access for the cluster
@@ -25386,10 +25618,25 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs!cluster'
 fi
+# The cluster only sees backups that belong to its token. Those of a lost one can belong to
+# another; those of a second cluster on this server do, too, so every owner is asked about.
+OTHERS="$(owners "$ROOT$STORE" | while read -r f; do echo "$(cat "$f") \${f#"$ROOT$STORE/"}"; done | grep -v '^pve@pbs!cluster ' | sort || true)"
+for owner in $(printf '%s\\n' "$OTHERS" | cut -d" " -f1 | uniq); do
+  N="$(printf '%s\\n' "$OTHERS" | grep -cF "$owner ")"
+  if [ "$APPLY" -eq 0 ]; then msg '! The backups of %s guests belong to %s: the cluster cannot see them. With --apply the script asks whether to hand them over.' "$N" "$owner"; continue; fi
+  confirm 'The backups of %s guests belong to %s, so the cluster cannot see them. Hand them over to it? Only if that was the lost cluster: another one could no longer back up.' "$N" "$owner" || continue
+  while read -r who path; do
+    [ "$who" = "$owner" ] || continue
+    group="\${path%/owner}"; id="\${group##*/}"; group="\${group%/*}"; type="\${group##*/}"
+    # ns/a/ns/b/vm/100/owner: the namespace a/b.
+    space="$(printf '%s/' "\${group%"$type"}" | sed 's|ns/||g; s|/*$||')"
+    run proxmox-backup-debug api create "/admin/datastore/$NAME/change-owner" --backup-type "$type" --backup-id "$id" --new-owner 'pve@pbs!cluster' \${space:+--ns "$space"} </dev/null
+  done <<<"$OTHERS"
+done
 
 # --- Pruning, garbage collection and verification
 section 'Pruning, garbage collection and verification'
-if pbs_has 'prune-job list' '"id":"keep"'; then
+if pbs_has 'prune-job list' '"store":"store1"'; then
   msg '= %s exists' 'prune-job keep'
 elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
   msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
@@ -25401,13 +25648,13 @@ if pbs_has 'datastore show store1' '"gc-schedule":"03:00"'; then
 else
   run proxmox-backup-manager datastore update store1 --gc-schedule '03:00'
 fi
-if pbs_has 'verify-job list' '"id":"verify"'; then
+if pbs_has 'verify-job list' '"store":"store1"'; then
   msg '= %s exists' 'verify-job verify'
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
 # Pruning is on: nothing has to wait any more.
-if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Result
 section 'Result'

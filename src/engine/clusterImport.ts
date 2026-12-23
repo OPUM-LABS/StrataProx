@@ -1,3 +1,4 @@
+import { BackupSchema } from '../model/schema.ts';
 import { withCephRelease } from './cephCapacity.ts';
 import type { LiveGuest } from '../model/serverFacts.ts';
 import { jobGuests, jobsToKeep, readJob, readRetention } from './backupJobs.ts';
@@ -1233,6 +1234,8 @@ class Importer {
       const ip = isIp(server) ? server : (this.ref.hosts.get(server) ?? '');
       backup.pbsAddress = ip;
       backup.encrypt = target.props['encryption-key'] !== undefined;
+      const store = BackupSchema.shape.datastore.safeParse(target.props.datastore);
+      if (store.success && store.data && store.data !== 'store1') backup.datastore = store.data;
       this.add('found', 'backup', t.pbs(server || '?', backup.encrypt), to);
       if (!ip)
         this.add('unclear', 'backup', t.pbsByName(server || '?'), {

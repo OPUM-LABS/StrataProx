@@ -58,7 +58,7 @@ case "$1 $2" in
   "user generate-token") echo "token-$3 {\\"tokenid\\":\\"$3!$4\\"}" ;;
   "acl update") echo "acl {\\"path\\":\\"$3\\",\\"roleid\\":\\"$4\\",\\"ugid\\":\\"$6\\"}" ;;
   "datastore update") echo "{\\"gc-schedule\\": \\"$5\\"}" > "$S/gc" ;;
-  *-job" create") echo "$1 {\\"id\\":\\"$3\\"}" ;;
+  *-job" create") echo "$1 {\\"id\\":\\"$3\\",\\"store\\":\\"$5\\"}" ;;
   *" create") echo "$1 {\\"name\\":\\"$3\\"}" ;;
   "user delete-token") grep -v "^token-$3 " "$S/db" > "$S/db.new"; mv "$S/db.new" "$S/db" ;;
 esac >> "$S/db"`,
@@ -206,6 +206,48 @@ describe('backup server script', SCRIPT_TEST, () => {
       expect(failed.out).toContain('Reuse existing datastore');
       expect(s.log()).toEqual([]);
     });
+  });
+
+  it('hands the backups of the lost cluster over, on a server that survived', () => {
+    const c = sample();
+    c.backup.datastore = 'prod';
+    const s = server(c);
+    const bin = join(root, 'bin');
+    writeFileSync(join(root, 'db'), 'datastore {"name":"prod"}\n');
+    writeFileSync(join(root, 'gc'), '{"name":"prod","path":"/backup/prod"}');
+    writeFileSync(
+      join(bin, 'proxmox-backup-debug'),
+      `#!/bin/bash\necho "debug $*" >> ${root}/log\n`,
+      {
+        mode: 0o755,
+      },
+    );
+    for (const [g, owner] of [
+      ['vm/100', 'backup@pbs!old'],
+      ['ns/lab/ns/a/ct/200', 'backup@pbs!old'],
+      ['vm/300', 'second@pbs'],
+      ['host/nas', 'root@pam'],
+    ] as const) {
+      mkdirSync(join(root, 'backup/prod', g), { recursive: true });
+      writeFileSync(join(root, 'backup/prod', g, 'owner'), `${owner}\n`);
+    }
+    const dry = s.run([]);
+    expect(dry.out).toContain('! The backups of 2 guests belong to backup@pbs!old');
+    expect(dry.out).toContain('! The backups of 1 guests belong to second@pbs');
+    // The new token’s value is shown; then one question for each owner, and only the first is the lost one.
+    const r = s.run(['--apply'], '\ny\nn\n');
+    expect(r.code).toBe(0);
+    const change = 'debug api create /admin/datastore/prod/change-owner --backup-type';
+    expect(s.log().filter((l) => l.startsWith('debug'))).toEqual([
+      `${change} ct --backup-id 200 --new-owner pve@pbs!cluster --ns lab/a`,
+      `${change} vm --backup-id 100 --new-owner pve@pbs!cluster`,
+    ]);
+    expect(s.log().some((l) => l.startsWith('datastore create'))).toBe(false);
+    expect(s.log()).toContain(
+      'acl update /datastore/prod DatastoreBackup --auth-id pve@pbs!cluster',
+    );
+    // Its old backups stay until all guests are back.
+    expect(s.log().some((l) => l.startsWith('prune-job'))).toBe(false);
   });
 
   it('makes a new secret for the token only when someone says that the cluster is new', () => {

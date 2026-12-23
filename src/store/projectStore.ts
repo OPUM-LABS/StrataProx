@@ -298,6 +298,7 @@ export function pickProjectData(state: ProjectData): ProjectData {
     ...(state.asRuns ? { asRuns: state.asRuns } : {}),
     ...(state.history ? { history: state.history } : {}),
     ...(state.follows ? { follows: state.follows } : {}),
+    ...(state.rebuild ? { rebuild: state.rebuild } : {}),
   };
 }
 
@@ -961,6 +962,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               change: undefined,
               asRuns: undefined,
               follows: undefined,
+              rebuild: undefined,
             });
             const before: ProjectData = {
               ...structuredClone(kept),
@@ -1005,6 +1007,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               asRuns: undefined,
               history: undefined,
               follows: undefined,
+              rebuild: undefined,
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
@@ -1022,6 +1025,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               asRuns: undefined,
               history: undefined,
               follows: undefined,
+              rebuild: undefined,
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,

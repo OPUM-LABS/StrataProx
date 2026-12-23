@@ -1,4 +1,4 @@
-import { derive } from '../model/derive.ts';
+import { derive, pbsStore } from '../model/derive.ts';
 import { deviceName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -49,7 +49,8 @@ export function deployableBackup(
   return { hostname: name ?? UNNAMED_BACKUP, address: pbsAddress, named: name !== null };
 }
 
-const STORE_PATH = '/mnt/datastore/store1';
+/** Of the offsite copy, which StrataProx always makes itself. */
+const OFFSITE_STORE = 'store1';
 const PBM = 'proxmox-backup-manager';
 /** There while the backups of before a rebuild must not be pruned. */
 const KEEP_OLD = '/etc/proxmox-backup/strataprox-keep-old';
@@ -60,6 +61,7 @@ export function renderPbsScript(
   locale: Locale = 'en',
 ): SetupScript | null {
   if (!derive(config).usesPbs) return null;
+  const store = pbsStore(config);
   const t = MESSAGES[locale].engine.pbsScript;
   const base = MESSAGES[locale].engine.script;
   const m = t.msg;
@@ -115,7 +117,9 @@ export function renderPbsScript(
     }
     const acl = /^\S+ acl update (\S+) (\S+) --auth-id '([^']+)'/.exec(line);
     const created = /^\S+ (\S+) create (\S+)/.exec(line);
-    const gc = /--gc-schedule '([^']+)'/.exec(line);
+    const gc = /datastore update (\S+) --gc-schedule '([^']+)'/.exec(line);
+    // One of another name does the same for this datastore.
+    const job = /^\S+ (?:prune|verify)-job create \S+ --store (\S+)/.exec(line)?.[1];
     const [list, patterns, name] = acl
       ? [
           'acl list',
@@ -126,11 +130,13 @@ export function renderPbsScript(
         ? [
             `${created[1]} list`,
             [
-              `"${created[1] === 'user' ? 'userid' : /-job$/.test(created[1]!) ? 'id' : 'name'}":"${created[2]}"`,
+              job
+                ? `"store":"${job}"`
+                : `"${created[1] === 'user' ? 'userid' : /-job$/.test(created[1]!) ? 'id' : 'name'}":"${created[2]}"`,
             ],
             `${created[1]} ${created[2]}`,
           ]
-        : ['datastore show store1', [`"gc-schedule":"${gc?.[1]}"`], `gc-schedule ${gc?.[1]}`];
+        : [`datastore show ${gc?.[1]}`, [`"gc-schedule":"${gc?.[2]}"`], `gc-schedule ${gc?.[2]}`];
     return [
       `if pbs_has ${sq(list)} ${patterns.map(sq).join(' ')}; then`,
       `  ${msg(m.exists, sq(name))}`,
@@ -155,7 +161,7 @@ export function renderPbsScript(
     '',
     'APPLY=0 OFFSITE=0 CHANGES=0',
     'ROOT="${STRATAPROX_ROOT:-}"',
-    `STORE="$ROOT${STORE_PATH}" KEEP_OLD="$ROOT${KEEP_OLD}" REUSED=0`,
+    `NAME=${store} KEEP_OLD="$ROOT${KEEP_OLD}" REUSED=0`,
     '',
     'usage() {',
     `  cat <<'STRATAPROX_USAGE'`,
@@ -179,9 +185,15 @@ export function renderPbsScript(
     '  esac',
     'done',
     '',
+    ...(offsite ? [`if [ "$OFFSITE" -eq 1 ]; then NAME=${OFFSITE_STORE}; fi`] : []),
+    'STORE="/mnt/datastore/$NAME"',
+    '',
     ...QUESTIONS,
+    '# confirm FORMAT [VALUE...]',
     'confirm() {',
-    `  question confirm "$1 ${base.ask}" || return 1`,
+    '  local q',
+    '  q="$(msg "$@")"',
+    `  question confirm "$q ${base.ask}" || return 1`,
     `  [[ "$REPLY" =~ ^[${base.yes}] ]]`,
     '}',
     '',
@@ -261,29 +273,39 @@ export function renderPbsScript(
     `  ${msg(base.msg.upgradeHint)}`,
     'fi',
     ...section(t.sections.datastore),
-    `if pbs_has 'datastore list' '"name":"store1"'; then`,
-    `  ${msg(m.exists, sq('datastore store1'))}`,
-    'elif [ -d "$STORE/.chunks" ]; then',
-    '  # Backups of before: one group for each guest, in every namespace.',
-    `  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"`,
+    '# owners DIR: the file with the owner of every backed-up guest there, in every namespace.',
+    'owners() { find "$1" -name .chunks -prune -o \\( -path "*/vm/*/owner" -o -path "*/ct/*/owner" \\) -type f -print 2>/dev/null; }',
+    '# keep_old: from now on pruning waits.',
+    'keep_old() {',
+    '  REUSED=1',
+    '  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi',
+    '}',
+    `if pbs_has 'datastore list' '"name":"'"$NAME"'"'; then`,
+    `  ${msg(m.exists, '"datastore $NAME"')}`,
+    '  # It can lie somewhere else.',
+    `  STORE="$(${PBM} datastore show "$NAME" --output-format json 2>/dev/null | tr -d '\\n' | sed -n 's/.*"path": *"\\([^"]*\\)".*/\\1/p')"`,
+    '  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d \' \')"',
+    '  # The backups of a cluster that was lost, on a server that was not.',
+    `  if [ "$OLD" -gt 0 ] && [ ! -e "$KEEP_OLD" ] && ! pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then keep_old; fi`,
+    'elif [ -d "$ROOT$STORE/.chunks" ]; then',
+    '  OLD="$(owners "$ROOT$STORE" | wc -l | tr -d \' \')"',
     `  ${msg(m.oldFound, '"$STORE"', '"$OLD"')}`,
     `  if [ "$APPLY" -eq 1 ] && ! confirm ${sq(t.askReuse)}; then`,
     `    ${msg(m.oldLeft)}`,
     '    exit 0',
     '  fi',
     '  # First, so that pruning waits also when something stops this script right after.',
-    '  REUSED=1',
-    '  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi',
-    `  run ${commands('backup.pbs-install')[0]!} --reuse-datastore true || fail ${sq(m.reuseFailed)}`,
+    '  keep_old',
+    `  run ${PBM} datastore create "$NAME" "$STORE" --reuse-datastore true || fail ${sq(m.reuseFailed)} "$NAME"`,
     'else',
-    `  if ! mountpoint -q ${STORE_PATH}; then`,
-    `    ${msg(m.notMounted, STORE_PATH)}`,
+    '  if ! mountpoint -q "$STORE"; then',
+    `    ${msg(m.notMounted, '"$STORE"')}`,
     `    if [ "$APPLY" -eq 1 ] && ! confirm ${sq(t.askSystemDisk)}; then`,
-    `      ${msg(m.mountFirst)}`,
+    `      ${msg(m.mountFirst, '"$STORE"', '"$NAME"')}`,
     '      exit 0',
     '    fi',
     '  fi',
-    `  run ${commands('backup.pbs-install')[0]!}`,
+    `  run ${PBM} datastore create "$NAME" "$STORE"`,
     'fi',
   );
 
@@ -320,10 +342,25 @@ export function renderPbsScript(
     ...commands('backup.pbs-connect')
       .filter((l) => !l.includes(' cert info'))
       .flatMap(guarded),
+    '# The cluster only sees backups that belong to its token. Those of a lost one can belong to',
+    '# another; those of a second cluster on this server do, too, so every owner is asked about.',
+    `OTHERS="$(owners "$ROOT$STORE" | while read -r f; do echo "$(cat "$f") \${f#"$ROOT$STORE/"}"; done | grep -v '^${PBS_CLUSTER_TOKEN} ' | sort || true)"`,
+    'for owner in $(printf \'%s\\n\' "$OTHERS" | cut -d" " -f1 | uniq); do',
+    `  N="$(printf '%s\\n' "$OTHERS" | grep -cF "$owner ")"`,
+    `  if [ "$APPLY" -eq 0 ]; then ${msg(m.ownerOther, '"$N"', '"$owner"')}; continue; fi`,
+    `  confirm ${sq(t.askOwner)} "$N" "$owner" || continue`,
+    '  while read -r who path; do',
+    '    [ "$who" = "$owner" ] || continue',
+    '    group="${path%/owner}"; id="${group##*/}"; group="${group%/*}"; type="${group##*/}"',
+    '    # ns/a/ns/b/vm/100/owner: the namespace a/b.',
+    '    space="$(printf \'%s/\' "${group%"$type"}" | sed \'s|ns/||g; s|/*$||\')"',
+    `    run proxmox-backup-debug api create "/admin/datastore/$NAME/change-owner" --backup-type "$type" --backup-id "$id" --new-owner ${sq(PBS_CLUSTER_TOKEN)} \${space:+--ns "$space"} </dev/null`,
+    '  done <<<"$OTHERS"',
+    'done',
     ...section(t.sections.jobs),
     ...commands('backup.pbs-maintenance').flatMap(guarded),
     '# Pruning is on: nothing has to wait any more.',
-    `if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi`,
+    `if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"store":"'"$NAME"'"'; then rm -f "$KEEP_OLD"; fi`,
   );
   if (offsite)
     out.push(

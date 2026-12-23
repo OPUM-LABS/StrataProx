@@ -3,6 +3,7 @@ import {
   ANSWER_MINUTES,
   backupProgress,
   deployProgress,
+  guestsRestored,
   letsIn,
   type Deployment,
   type DeployStage,
@@ -26,6 +27,8 @@ export const GUIDE_STEPS = [
   'setup',
   'cluster',
   'storage',
+  /** Only when it sets a lost cluster up again. */
+  'guests',
   'finish',
 ] as const;
 export type GuideStepId = (typeof GUIDE_STEPS)[number];
@@ -58,6 +61,7 @@ export type GuideAction =
   | 'backup'
   | 'witness'
   | 'services'
+  | 'guests'
   | 'running'
   | 'finish';
 
@@ -71,6 +75,8 @@ export interface GuideInput {
   network: boolean;
   /** The installer ISO is built. */
   iso: boolean;
+  /** The project has guests of a lost cluster to bring back. */
+  restore?: boolean;
   now: number;
 }
 
@@ -228,6 +234,7 @@ export function deployGuide(i: GuideInput): Guide {
     setup: setUp === total,
     cluster: members === total,
     storage: allInstalled && storageDone,
+    guests: guestsRestored(d),
     finish: false,
   };
   const count: Partial<Record<GuideStepId, [number, number]>> = {
@@ -236,7 +243,9 @@ export function deployGuide(i: GuideInput): Guide {
     setup: [setUp, total],
     cluster: [members, total],
   };
-  const ids = GUIDE_STEPS.filter((id) => id !== 'cluster' || cluster !== '');
+  const ids = GUIDE_STEPS.filter((id) =>
+    id === 'cluster' ? cluster !== '' : id !== 'guests' || i.restore === true,
+  );
   const steps = inOrder(ids, (id) => done[id]).map((s) => ({
     ...s,
     ...(count[s.id] ? { count: count[s.id] } : {}),
@@ -282,6 +291,7 @@ export function deployGuide(i: GuideInput): Guide {
     if (step === 'finish') return ['finish', ''];
     if (running)
       return ['running', name(running.server) || (running.server === 0 ? backup!.hostname : '')];
+    if (step === 'guests') return ['guests', servers[0]!.hostname];
     // Servers go on side by side; the guide names one that is still at the step it shows.
     const own = STAGES[step] ?? [];
     const mine = progress.findIndex((p) => p.next && own.includes(p.stage));
@@ -293,5 +303,12 @@ export function deployGuide(i: GuideInput): Guide {
     return ['services', servers[0]!.hostname];
   })();
 
-  return { steps, action, host, parts, installed, allDone: done.storage };
+  return {
+    steps,
+    action,
+    host,
+    parts,
+    installed,
+    allDone: done.storage && (!i.restore || done.guests),
+  };
 }

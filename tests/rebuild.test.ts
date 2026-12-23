@@ -13,6 +13,7 @@ import { createDefaultProject } from '../src/model/defaults.ts';
 import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
 import { ProjectDataSchema, type ProjectData } from '../src/model/schema.ts';
 import type { ServerFacts } from '../src/model/serverFacts.ts';
+import { createProjectStore, pickProjectData } from '../src/store/projectStore.ts';
 import { fakeCluster } from './clusterFixture.ts';
 
 const NOW = new Date('2026-12-24T08:00:00Z');
@@ -50,7 +51,12 @@ describe('the project to set a lost cluster up again', () => {
     expect(project.config.meta.running).toBeUndefined();
     expect(project.config.install).toMatchObject({ done: false });
     expect(untouched(project.config)).toBe(false);
-    expect(project.rebuild).toEqual({ of: 'prod', at: AT, day: '2026-12-22' });
+    expect(project.rebuild).toEqual({
+      of: 'prod',
+      at: AT,
+      day: '2026-12-22',
+      nodes: { '100': 'pve1', '101': 'pve2', '200': 'pve3' },
+    });
     // It survives being saved.
     const again = parseProjectFile(serializeProject(project));
     expect(again.ok && again.project.rebuild).toEqual(project.rebuild);
@@ -141,6 +147,19 @@ describe('the project to set a lost cluster up again', () => {
     expect(r.project.guests[0]).toMatchObject({ cores: 4, purpose: 'Shop' });
   });
 
+  it('knows the datastore of the backup server, and which guests HA watched', () => {
+    const lost = imported();
+    // Imported before StrataProx kept its name.
+    const store = lost.config.backup.datastore;
+    expect(store).toBeDefined();
+    delete lost.config.backup.datastore;
+    lost.guests = lost.guests.map((g) => ({ ...g, ha: !g.ha }));
+    const source = { servers: facts(), at: AT, datastore: store! };
+    const { project } = rebuildFrom(lost, source, { name: 'x', now: NOW });
+    expect(project.config.backup.datastore).toBe(store);
+    expect(project.guests.filter((g) => g.ha).map((g) => g.id)).toEqual([100]);
+  });
+
   it('takes the design as it ran, not an open change or edits', () => {
     const lost = imported();
     lost.asRuns = structuredClone(lost.config);
@@ -148,6 +167,36 @@ describe('the project to set a lost cluster up again', () => {
     const { project } = rebuild(lost);
     expect(project.config.network.addressing.gateway).toBe('192.168.10.1');
     expect(project.asRuns).toBeUndefined();
+  });
+});
+
+describe('a project in the store', () => {
+  it('keeps every part it has, and none of the one before', () => {
+    const lost = imported();
+    const full: Required<ProjectData> = {
+      ...lost,
+      testResults: {},
+      routinesDone: {},
+      recordSigned: '2026-12-01',
+      taskLog: [],
+      change: { name: 'More disks', startedAt: AT, before: lost.config } as never,
+      asRuns: lost.config,
+      history: [],
+      follows: '0123456789abcdef',
+      rebuild: { of: 'prod', at: AT },
+    };
+    // A new part of a project belongs in here, and in `pickProjectData`.
+    const parts = Object.keys(
+      (ProjectDataSchema as unknown as { out: { shape: object } }).out.shape,
+    ).sort();
+    expect(Object.keys(full).sort()).toEqual(parts);
+    const store = createProjectStore(undefined);
+    store.getState().loadProject(full);
+    expect(Object.keys(pickProjectData(store.getState())).sort()).toEqual(parts);
+    store.getState().loadProject(createDefaultProject(NOW));
+    expect(Object.keys(pickProjectData(store.getState())).sort()).toEqual(
+      ['checklistState', 'config', 'guests', 'riskAcceptances', 'servers'].sort(),
+    );
   });
 });
 

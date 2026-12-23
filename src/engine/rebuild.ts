@@ -70,6 +70,8 @@ export interface RebuildSource {
   at: string;
   server?: string;
   day?: string;
+  /** Name of the datastore on the backup server, when that read tells and it is not `store1`. */
+  datastore?: string;
 }
 
 /** One difference between the design and that night, told once for all its servers. */
@@ -144,12 +146,17 @@ export function rebuildFrom(
   const live = liveGuests(servers, config.cluster.nodeCount);
   const found = (g: Guest) => live?.guests.find((l) => l.id === g.id && sameKind(g, l));
   const gone = live?.complete ? lost.guests.filter((g) => wasThere(g) && !found(g)) : [];
-  const added = live ? unknownGuests(lost.guests, live.guests).map(adoptGuest).map(planAgain) : [];
+  const added = live ? unknownGuests(lost.guests, live.guests).map(adoptGuest) : [];
+  /** Guests of that night as they were then: also whether HA watched over them. */
+  const asThen = (g: Guest): Guest => {
+    const check = found(g)?.check;
+    return planAgain(check ? { ...g, ha: check.ha, onboot: check.onboot } : g);
+  };
   const guests = lost.guests
     .filter((g) => !gone.includes(g))
     .map((g) => {
       const l = found(g);
-      return planAgain(l ? takeLiveValues(g, l) : g);
+      return asThen(l ? takeLiveValues(g, l) : g);
     });
 
   // New servers: nothing is installed, and their cards have other names. On Proxmox VE 9 the
@@ -164,6 +171,7 @@ export function rebuildFrom(
   delete config.meta.running;
   delete config.meta.unread;
   config.install.done = false;
+  if (source.datastore && !config.backup.datastore) config.backup.datastore = source.datastore;
   delete config.install.chosen;
   if (config.meta.pveVersion === 9) {
     for (const g of config.network.nicGroups) delete g.names;
@@ -180,12 +188,15 @@ export function rebuildFrom(
       riskAcceptances: structuredClone(lost.riskAcceptances),
       checklistState: {},
       servers: {},
-      guests: [...guests, ...added].sort((a, b) => a.id - b.id),
+      guests: [...guests, ...added.map(asThen)].sort((a, b) => a.id - b.id),
       rebuild: {
         of: lost.config.meta.name,
         at: source.at,
         ...(source.server && { server: source.server }),
         ...(source.day && { day: source.day }),
+        ...(live && {
+          nodes: Object.fromEntries(live.guests.map((g) => [String(g.id), g.node])),
+        }),
       },
     },
     taken: together(taken),

@@ -242,6 +242,7 @@ export const service: Translation<typeof en> = {
         setup: 'Server einrichten',
         cluster: 'Cluster bilden',
         storage: 'Speicher und Dienste',
+        guests: 'Gäste zurückholen',
         finish: 'Vergleichen und abschliessen',
       },
       states: { done: 'erledigt', now: 'jetzt', later: 'später', open: 'noch etwas offen' },
@@ -326,6 +327,10 @@ export const service: Translation<typeof en> = {
         services: {
           title: (host) => `Speicher und Dienste auf ${host} einrichten`,
           text: 'Zuerst der Probelauf, dann das Skript. Es fragt, bevor es Disks löscht.',
+        },
+        guests: {
+          title: (host) => `die Gäste zurückholen, auf ${host}`,
+          text: 'Zuerst der Probelauf: Er zeigt, welches Backup jeder Gast bekommt. Dann das Skript; es kann Stunden dauern und startet keinen Gast.',
         },
         running: {
           title: (host) => `warten, auf ${host} läuft ein Skript`,
@@ -553,7 +558,7 @@ export const service: Translation<typeof en> = {
       text: 'Nicht nötig, wenn du mit dem root-Passwort verbindest, oder für Server, die vom ISO von StrataProx installiert wurden. Nur für einen Server, auf dem sich StrataProx nicht mit Passwort anmelden darf: Führ diesen Block dort in einer Root-Shell aus und verbinde ihn dann. Er installiert den Schlüssel nur, wenn der Server keine Gäste hat, in keinem Cluster ist und ausser dem Speicher des Installers keinen hat. Die letzte Zeile zeigt einen Fingerabdruck.',
       script: 'Bereitstellung erlauben',
       backupText:
-        'Auf dem Backup-Server installiert der Block den Schlüssel nur, wenn er ein Proxmox Backup Server ist und ausser dem geplanten store1 keinen Datastore hat.',
+        'Auf dem Backup-Server installiert der Block den Schlüssel nur, wenn er ein Proxmox Backup Server ist und ausser dem geplanten keinen Datastore hat.',
       backupScript: 'Auf dem Backup-Server erlauben',
     },
     order: {
@@ -579,6 +584,7 @@ export const service: Translation<typeof en> = {
         services: 'Als Nächstes: Speicher und Dienste',
         storage: 'Als Nächstes: der Speicher',
         backup: 'Als Nächstes: das Skript des Backup-Servers, bis nichts mehr zu ändern ist',
+        restore: 'Als Nächstes: die Gäste zurückholen',
         done: 'Fertig',
       },
       waits: {
@@ -605,9 +611,11 @@ export const service: Translation<typeof en> = {
         services: 'Speicher und Dienste einrichten',
         storage: 'Speicher-Skript ausführen',
         backup: 'Skript des Backup-Servers ausführen',
+        restore: 'Gäste zurückholen',
       },
       backupServer: 'Backup-Server',
       backup: 'Probelauf: Skript des Backup-Servers',
+      restore: 'Probelauf: Gäste zurückholen',
       join: 'Dem Cluster beitreten',
       joined: 'Im Cluster',
       read: 'Server auslesen',
@@ -709,6 +717,7 @@ export const service: Translation<typeof en> = {
       cluster: 'Probelauf des Cluster-Skripts',
       backup: 'Probelauf des Skripts des Backup-Servers',
       disks: 'Daten-Disks leeren',
+      restore: 'Gäste zurückholen',
     },
     runAt: (step, at) => `${step}, ${at}`,
     output: 'Ausgabe',

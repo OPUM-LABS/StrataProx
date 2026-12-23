@@ -341,3 +341,6 @@ export const allCompute = (config: ProjectConfig) =>
 /** Physical cores of one server, all CPUs together; 0 = not specified. */
 export const coresPerServer = (config: ProjectConfig): number =>
   config.cluster.compute.coresPerSocket * config.cluster.compute.socketsPerNode;
+
+/** The datastore on the Proxmox Backup Server; an imported cluster can have one of its own name. */
+export const pbsStore = (config: ProjectConfig): string => config.backup.datastore ?? 'store1';

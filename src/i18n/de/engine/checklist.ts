@@ -518,8 +518,8 @@ export const checklist: Translation<typeof en> = {
     title: (placement: string) => `Proxmox Backup Server installieren (${placement})`,
     detail:
       'Vom PBS-ISO installieren, die Repositories wie bei PVE einrichten und einen Datastore auf schnellem, möglichst SSD-basiertem Speicher anlegen.',
-    detailScript:
-      'Vom PBS-ISO installieren. Dann in der Weboberfläche (Administration → Storage / Disks, Verzeichnis oder ZFS) die Daten-Disks mit dem Namen store1 einrichten, auf schnellem, möglichst SSD-basiertem Speicher. Den Rest erledigt das Skript für den Backup-Server. Eine Disk, auf der noch alte Backups sind, nur unter `/mnt/datastore/store1` einhängen und nicht neu einrichten: Das würde sie löschen.',
+    detailScript: (store) =>
+      `Vom PBS-ISO installieren. Dann in der Weboberfläche (Administration → Storage / Disks, Verzeichnis oder ZFS) die Daten-Disks mit dem Namen ${store} einrichten, auf schnellem, möglichst SSD-basiertem Speicher. Den Rest erledigt das Skript für den Backup-Server. Eine Disk, auf der noch alte Backups sind, nur unter \`/mnt/datastore/${store}\` einhängen und nicht neu einrichten: Das würde sie löschen.`,
     size: (disk, stored, data, rate) =>
       `Den Datastore für etwa ${disk} TB auslegen: Die aufbewahrten Backups belegen bis zu ${stored} TB für ${data} TB Daten bei ${rate} % Änderung pro Tag, und 20 % bleiben für die Garbage Collection frei (obere Schätzung: ein Backup pro Tag, ohne Kompression gerechnet).`,
     sizeUnknown:

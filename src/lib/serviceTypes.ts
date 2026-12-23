@@ -136,11 +136,12 @@ export const DEPLOY_STEPS = [
   'read',
   'backup',
   'disks',
+  'restore',
 ] as const;
 /**
  * Asks the server whether it is empty; the setup or the cluster script, first as a dry run;
  * lets it join the cluster; reads it with the collector; the backup server's script; clears
- * the data disks chosen in its question.
+ * the data disks chosen in its question; brings the guests of a lost cluster back.
  */
 export type DeployStep = (typeof DEPLOY_STEPS)[number];
 export type RefusedCode = 'pve' | 'host' | 'guests' | 'cluster' | 'pbs' | 'datastore';
@@ -202,6 +203,8 @@ export interface DeployServer {
   fingerprint: string | null;
   /** The backup server only: whether the plan names it, which its key then checks. */
   named?: boolean;
+  /** The backup server only: its datastore, when that is not called store1. */
+  store?: string;
 }
 
 /** How long an assignment waits for its installer (v2.0 item 6). */
@@ -443,7 +446,7 @@ export function toRead({ runs, servers }: Pick<Deployment, 'runs' | 'servers'>):
 
 /** Steps that show what they would do before they may do it. */
 export const hasDryRun = (step: DeployStep) =>
-  step === 'setup' || step === 'cluster' || step === 'backup';
+  step === 'setup' || step === 'cluster' || step === 'backup' || step === 'restore';
 
 /** Where a server is in the order of the page. */
 export type DeployStage = 'connect' | 'setup' | 'create' | 'join' | 'services' | 'backup' | 'done';
@@ -522,6 +525,10 @@ export function deployProgress({
     });
   });
 }
+
+/** Did the script that restores the guests of a lost cluster end, on the first server? */
+export const guestsRestored = ({ runs, servers }: Pick<Deployment, 'runs' | 'servers'>): boolean =>
+  scriptDone(runs, servers[0]!.index, 'restore');
 
 /** The backup server: connect, then its script until nothing is left. It waits for nobody. */
 export function backupProgress(server: DeployServer, runs: DeployRun[]): ServerProgress {

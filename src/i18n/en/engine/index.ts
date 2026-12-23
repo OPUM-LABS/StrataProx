@@ -9,6 +9,7 @@ import { clusterScript } from './clusterScript.ts';
 import { confirm } from './confirm.ts';
 import { diskScript } from './diskScript.ts';
 import { pbsScript } from './pbsScript.ts';
+import { restoreScript } from './restoreScript.ts';
 import { install } from './install.ts';
 import { guestCreate } from './guestCreate.ts';
 import { inventory } from './inventory.ts';
@@ -34,6 +35,7 @@ export const engine = {
   confirm,
   diskScript,
   pbsScript,
+  restoreScript,
   guestCreate,
   install,
   inventory,

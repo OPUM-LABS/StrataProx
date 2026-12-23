@@ -1,3 +1,4 @@
+import { canRestore } from '../../engine/restoreScript.ts';
 import { Play, Plug, Square } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PBS_SECRET_TAG } from '../../engine/clusterScript.ts';
@@ -29,6 +30,7 @@ import {
 import {
   backupProgress,
   deployProgress,
+  guestsRestored,
   letsIn,
   oldDisks,
   type InstallMachine,
@@ -325,6 +327,7 @@ function Started({
   useEffect(() => {
     if (checked > 0 && !answered && path) updateInstall(installChoice(path));
   }, [checked, answered, path, updateInstall]);
+  const restore = useProject((s) => canRestore(s));
   const guide = deployGuide({
     deployment: state,
     path,
@@ -332,6 +335,7 @@ function Started({
     machines,
     network: dhcp || choices.ownDhcp,
     iso,
+    restore,
     now: checked,
   });
   // The installer pins the host key by itself: then the server below is ready to connect.
@@ -382,6 +386,7 @@ function Started({
         publicKey: state.publicKey,
         cluster: '',
         hosts: backup.named ? [backup.hostname] : [],
+        ...(backup.store && { store: backup.store }),
       }),
     [state.publicKey, backup],
   );
@@ -454,6 +459,7 @@ function Started({
             key={s.index}
             server={s}
             first={i === 0}
+            restore={restore}
             canClear={
               canClearDisks(config) &&
               machines.some((m) => m.assigned?.server === s.index && m.reported !== null)
@@ -561,6 +567,7 @@ function Locked({ act }: { act: Act }) {
 function ServerCard({
   server: s,
   first,
+  restore = false,
   backup = false,
   canClear = false,
   cluster,
@@ -575,6 +582,8 @@ function ServerCard({
 }: {
   server: DeployServer;
   first: boolean;
+  /** The guests of a lost cluster come back, by a script on the first server. */
+  restore?: boolean;
   /** The Proxmox Backup Server: only its check and its script. */
   backup?: boolean;
   /** StrataProx installed it in this deployment, so it may clear its old data disks. */
@@ -614,6 +623,8 @@ function ServerCard({
   const spins = (id: DeployStep, apply: boolean) =>
     active?.step === id && (active.apply ?? false) === apply;
   const order = t.order;
+  const bringBack =
+    restore && first && p.stage === 'done' && !guestsRestored({ runs, servers: [s] });
   const nextStep: DeployStep | null =
     p.stage === 'setup'
       ? 'setup'
@@ -623,14 +634,18 @@ function ServerCard({
           ? 'join'
           : p.stage === 'backup'
             ? 'backup'
-            : null;
+            : bringBack
+              ? 'restore'
+              : null;
   const status = !installed
     ? t.guide.notInstalled
-    : p.waits
-      ? p.waits.for === 'setup' || p.waits.for === 'members'
-        ? order.waits[p.waits.for]
-        : order.waits[p.waits.for](p.waits.host)
-      : order.next[p.stage === 'services' && !cluster ? 'storage' : p.stage];
+    : bringBack
+      ? order.next.restore
+      : p.waits
+        ? p.waits.for === 'setup' || p.waits.for === 'members'
+          ? order.waits[p.waits.for]
+          : order.waits[p.waits.for](p.waits.host)
+        : order.next[p.stage === 'services' && !cluster ? 'storage' : p.stage];
   const start = async (id: DeployStep, apply = false) => {
     await sent();
     return runStep(s.index, id, projectNow(), locale, apply);
@@ -656,10 +671,21 @@ function ServerCard({
     </Button>
   );
   /** The dry run, and next to it the real one once the dry run has worked. */
-  const script = (id: 'setup' | 'cluster' | 'backup', label: string, applyLabel: string) => (
+  const script = (
+    id: 'setup' | 'cluster' | 'backup' | 'restore',
+    label: string,
+    applyLabel: string,
+  ) => (
     <>
       {!spins(id, true) &&
-        step(id, label, p.next && !active && nextStep === id && !mayApply(runs, s.index, id))}
+        step(
+          id,
+          label,
+          (p.next || id === 'restore') &&
+            !active &&
+            nextStep === id &&
+            !mayApply(runs, s.index, id),
+        )}
       {(mayApply(runs, s.index, id) || spins(id, true)) && (
         <Button
           variant={last?.step === id ? 'primary' : undefined}
@@ -702,7 +728,7 @@ function ServerCard({
   return (
     <article
       data-guide={`host ${s.hostname}`}
-      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 rounded-lg border p-4 transition-opacity ${p.next ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !running && !afterScript ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
+      className={`flex scroll-mt-[calc(var(--header-h,4rem)+4rem)] flex-col gap-3 rounded-lg border p-4 transition-opacity ${p.next || bringBack ? 'border-accent-500' : 'border-slate-200 dark:border-slate-800'} ${dim && !running && !afterScript ? 'opacity-60 focus-within:opacity-100 hover:opacity-100' : ''}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
@@ -718,7 +744,7 @@ function ServerCard({
                 : t.servers.notConnected}
           </p>
           <p
-            className={`mt-1 text-sm ${p.next ? 'font-medium text-accent-700 dark:text-accent-400' : muted}`}
+            className={`mt-1 text-sm ${p.next || bringBack ? 'font-medium text-accent-700 dark:text-accent-400' : muted}`}
           >
             {status}
           </p>
@@ -778,6 +804,9 @@ function ServerCard({
         <div className="flex flex-wrap gap-2">
           {/* Only what its turn is; what was done before is under “again”. */}
           {connected && nextStep === 'backup' && script('backup', t.servers.backup, names.backup)}
+          {connected &&
+            nextStep === 'restore' &&
+            script('restore', t.servers.restore, names.restore)}
           {connected && nextStep === 'setup' && script('setup', t.servers.setup, names.setup)}
           {connected && first && nextStep === 'cluster' && (p.next || active) && clusterScript()}
           {connected && nextStep === 'join' && (p.next || spins('join', true)) && (
@@ -818,6 +847,11 @@ function ServerCard({
             {backup && p.stage === 'done' && script('backup', t.servers.backup, names.backup)}
             {!backup && nextStep !== 'setup' && script('setup', t.servers.setup, names.setup)}
             {first && p.stage === 'done' && clusterScript()}
+            {restore &&
+              first &&
+              p.stage === 'done' &&
+              !bringBack &&
+              script('restore', t.servers.restore, names.restore)}
           </div>
         </details>
       )}

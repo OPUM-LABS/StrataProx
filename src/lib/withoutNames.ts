@@ -38,6 +38,7 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   });
   const hosts = allNodes(c);
   const renamed = new Map(allNodes(config).map((n, i) => [n.hostname, hosts[i]!.hostname]));
+  delete backup.datastore;
   if (backup.jobs)
     backup.jobs = backup.jobs.map((j) => ({
       ...j,

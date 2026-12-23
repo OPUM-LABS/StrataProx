@@ -1,3 +1,4 @@
+import { pbsStore } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import {
   derive,
@@ -2034,14 +2035,14 @@ export function buildChangePlan(
         `pbs3to4 --full   ${u.check}`,
         `tar czf "pbs3-etc-backup-$(date -I).tar.gz" -C "/etc" "proxmox-backup"   ${u.pbsConfig}`,
         `df -h /   ${u.pbsSpace}`,
-        `proxmox-backup-manager datastore update store1 --maintenance-mode read-only   ${u.readOnly}`,
+        `proxmox-backup-manager datastore update ${pbsStore(target)} --maintenance-mode read-only   ${u.readOnly}`,
         "sed -i 's/bookworm/trixie/g' /etc/apt/sources.list",
         u.writeFilesPbs,
         `apt update && apt policy   ${u.policy}`,
         `apt dist-upgrade   ${u.prompts}`,
         'systemctl reboot',
         `systemctl status proxmox-backup-proxy.service proxmox-backup.service   ${u.running}`,
-        'proxmox-backup-manager datastore update store1 --delete maintenance-mode',
+        `proxmox-backup-manager datastore update ${pbsStore(target)} --delete maintenance-mode`,
       ]);
       s.files = [
         target.backup.pbsSubscription !== 'none'

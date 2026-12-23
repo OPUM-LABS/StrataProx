@@ -278,6 +278,25 @@ export const projects: Translation<typeof en> = {
     createText: (lost) =>
       `„${lost}“ bleibt, wie es ist, mit allen Nächten. Ist davon noch eine Bereitstellung offen, beende sie zuerst: Zwei können nicht dieselben Server einrichten.`,
     create: 'Projekt erstellen',
+    guests: {
+      title: 'Gäste zurückholen',
+      text: (at) =>
+        `Zuletzt, wenn Cluster, Speicher und Backup-Server eingerichtet sind. Jeder Gast bekommt sein neuestes Backup von vor dem ${at}.`,
+      textNewest:
+        'Zuletzt, wenn Cluster, Speicher und Backup-Server eingerichtet sind. Jeder Gast bekommt sein neuestes Backup.',
+      back: (n, all) =>
+        n === all ? `Alle ${all} Gäste sind zurück` : `${n} von ${all} Gästen sind zurück`,
+      unread: 'Noch wurden keine Gäste ausgelesen',
+      missing: (names) => `Es fehlen noch: ${names}`,
+      differs: (names) => `Anders als in jener Nacht: ${names}`,
+      then: 'Wenn alle laufen, führ das Skript des Backup-Servers nochmals aus und sag es ihm: Bis dahin löscht es kein altes Backup.',
+      toServers: 'Zu den Servern',
+      toList: 'Zur Liste der Gäste',
+      noScript:
+        'Dafür hat StrataProx kein Skript, weil dieser Entwurf keinen Proxmox Backup Server hat. Hol sie von Hand aus deinen Backups zurück.',
+      byHand: (host) =>
+        `Führ dieses Skript auf ${host} aus: zuerst so, um zu sehen, welches Backup jeder Gast bekommt, dann mit --apply. Es startet keinen Gast und fasst keinen an, der da ist.`,
+    },
     note: {
       title: (lost, at) => `Richtet „${lost}“ neu ein, wie es am ${at} war`,
       titleDesign: (lost) => `Richtet „${lost}“ neu ein`,

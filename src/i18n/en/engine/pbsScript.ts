@@ -25,6 +25,8 @@ export const pbsScript = {
   askReuse: 'Use this datastore again, with all backups in it?',
   askNewSecret:
     'The token pve@pbs!cluster is there already. Make a new secret for it? Only if the cluster was set up anew: a running one could no longer back up.',
+  askOwner:
+    'The backups of %s guests belong to %s, so the cluster cannot see them. Hand them over to it? Only if that was the lost cluster: another one could no longer back up.',
   askPrune:
     'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?',
   askPrimary: (known: string) => `Address of the first backup server${known ? ` [${known}]` : ''}:`,
@@ -50,12 +52,14 @@ export const pbsScript = {
     oldLeft:
       'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.',
     reuseFailed:
-      'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.',
+      'The datastore could not be used again. Add it in the web interface: Add Datastore, name %s, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.',
+    ownerOther:
+      '! The backups of %s guests belong to %s: the cluster cannot see them. With --apply the script asks whether to hand them over.',
     pruneWaits:
       '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.',
     notMounted: '! Nothing is mounted at %s: the backups would land on the system disk.',
     mountFirst:
-      'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.',
+      'Is there a disk with old backups? Mount it at %s and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name %s. Then run this script again.',
     remoteWould: '> would ask for the first backup server and connect to it',
     remoteAdd: '> connecting to the first backup server %s',
     remoteLater: 'Address, fingerprint and secret are all needed. Run this script again with them.',
