@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import { importCluster } from '../src/engine/clusterImport.ts';
+import { readCollectorFile } from '../src/engine/collector.ts';
+import { changeCommands, checkGuest } from '../src/engine/guestCompare.ts';
+import { guestCommands } from '../src/engine/guestGuide.ts';
+import { changeKind, guestGaps, newGuest } from '../src/engine/guestList.ts';
+import { takeLiveValues } from '../src/engine/guestStatus.ts';
+import { planNetwork } from '../src/engine/networkGenerator.ts';
+import { evaluate } from '../src/engine/rulesEngine.ts';
+import { newProject } from '../src/store/newProject.ts';
+import { fakeCluster, type Raw } from './clusterFixture.ts';
+import { runCollectorSandbox } from './collectorSandbox.ts';
+import { named } from './findingItems.ts';
+import { cleanConfig, SCRIPT_TEST } from './helpers.ts';
+
+const GB = 2 ** 30;
+const KB = 2 ** 20;
+interface Swap {
+  total: number;
+  used: number;
+  available: number;
+  swappiness: number;
+  killed: number;
+  devices: string[];
+  guests: object[];
+}
+/** The same swap on pve3, where container 200 (dns) runs; the others have none. */
+const project = (more: Partial<Swap> = {}, change: (s: Raw) => void = () => {}) => {
+  const swap = { total: 8, used: 1, available: 100, swappiness: 10, killed: 0, devices: ['/dev/dm-0'], guests: [], ...more }; // prettier-ignore
+  const r = importCluster(
+    fakeCluster((s) => {
+      const here = s.system.hostname === 'pve3';
+      const { total, used, available, ...rest } = swap;
+      s.system.swap = here ? rest : { guests: [], killed: 0, swappiness: 60, devices: [] };
+      s.system.meminfo += `\nMemAvailable: ${(here ? available : 100) * KB} kB\nSwapTotal: ${(here ? total : 0) * KB} kB\nSwapFree: ${(here ? total - used : 0) * KB} kB\n`;
+      change(s);
+    }),
+    newProject(),
+  );
+  if (!r.ok) throw new Error(r.error);
+  return r.project;
+};
+const DNS = (more: object = {}) => ({ id: 200, type: 'container', used: 0, max: GB, killed: 0, ...more }); // prettier-ignore
+const find = (p: ReturnType<typeof project>, id: string, locale: 'en' | 'de' = 'en') =>
+  evaluate(p.config, {}, undefined, locale, p.servers).findings.find((f) => f.ruleId === id);
+
+describe('the swap of a server', () => {
+  it('says nothing while there is room, or without any', () => {
+    for (const p of [project(), project({ total: 0, used: 0 })])
+      for (const id of ['live.swap', 'live.swap-limits', 'live.swap-zfs', 'live.killed'])
+        expect(find(p, id), id).toBeUndefined();
+  });
+
+  it('is nearly full: who uses it, and worse when RAM is short too', () => {
+    const guests = [DNS({ used: 3 * GB }), { id: 101, type: 'vm', used: 2 * GB }];
+    const p = project({ used: 7.5, guests });
+    expect(named(find(p, 'live.swap'))).toBe('pve3 (7.5 of 8 GB, dns 3 GB, gpu 2 GB)');
+    expect(find(p, 'live.swap')!.severity).toBe('info');
+    expect(find(project({ used: 7.5, available: 1 }), 'live.swap')!.severity).toBe('warning');
+  });
+
+  it('advises less swapping only where Linux swaps early', () => {
+    expect(find(project({ used: 8 }), 'live.swap')!.detail).not.toContain('swappiness=10');
+    expect(find(project({ used: 8, swappiness: 60 }), 'live.swap')!.detail).toContain(
+      'vm.swappiness=10',
+    );
+  });
+
+  it('is smaller than what the containers may use, once some of it is in use', () => {
+    const guests = [DNS({ max: 6 * GB }), DNS({ id: 201, max: 4 * GB }), { id: 101, type: 'vm', used: 0 }]; // prettier-ignore
+    expect(named(find(project({ used: 3, guests }), 'live.swap-limits'))).toBe(
+      'pve3 (limits of 10 GB, swap of 8 GB)',
+    );
+    expect(find(project({ used: 1, guests }), 'live.swap-limits')).toBeUndefined();
+    const open = [DNS({ max: null })];
+    expect(named(find(project({ used: 3, guests: open }), 'live.swap-limits'))).toContain(
+      'no limit',
+    );
+  });
+
+  it('should not be on ZFS', () => {
+    expect(named(find(project({ devices: ['/dev/zd16'] }), 'live.swap-zfs'))).toBe('pve3');
+    expect(find(project({ devices: ['/dev/sda3'] }), 'live.swap-zfs')).toBeUndefined();
+  });
+});
+
+describe('processes killed for lack of memory', () => {
+  it('names the container, and what is left for the server', () => {
+    const p = project({ killed: 5, guests: [DNS({ killed: 3 })] });
+    const f = find(p, 'live.killed')!;
+    expect(f.severity).toBe('warning');
+    expect(f.title).toContain('1 guest');
+    expect(named(f)).toBe(
+      'dns (200: 3 processes since it started), pve3 (2 processes on the server itself or in guests that were restarted since)',
+    );
+    const dns = p.guests.find((g) => g.id === 200)!;
+    expect(guestGaps(dns, p.config, p.servers).warnings.join(' ')).toContain(
+      '3 processes were killed',
+    );
+  });
+
+  it('is only worth knowing when no running guest is known for it', () => {
+    expect(find(project({ killed: 1 }), 'live.killed')!.severity).toBe('info');
+  });
+});
+
+describe('the swap of a container', () => {
+  const plan = (c = cleanConfig()) => [c, planNetwork(c), {}] as const;
+  const code = (g: ReturnType<typeof newGuest>) => guestCommands(g, ...plan()).code;
+
+  it('is 512 MB as in Proxmox VE, or what was entered, also none', () => {
+    const g = newGuest('container', []);
+    expect(g.swapMb).toBe(512);
+    expect(code(g)).toContain('--swap 512');
+    expect(code({ ...g, swapMb: undefined })).toBe(code(g));
+    expect(code({ ...g, swapMb: 0 })).toContain('--swap 0');
+    expect(newGuest('linux', []).swapMb).toBeUndefined();
+    expect(changeKind(g, 'linux', [], cleanConfig()).swapMb).toBeUndefined();
+  });
+
+  it('comes from the servers, and a change gives the command for it', () => {
+    const p = project({}, (s) => {
+      s.guestDetails = 2;
+      s.guestConfigs = s.guestConfigs.replace('rootfs: ceph_vms:vm-200', 'swap: 2048\nrootfs: ceph_vms:vm-200'); // prettier-ignore
+    });
+    const dns = p.guests.find((g) => g.id === 200)!;
+    expect(dns.swapMb).toBe(2048);
+    expect(p.guests.find((g) => g.id === 100)!.swapMb).toBeUndefined();
+    const live = Object.values(p.servers)[0]!.guests.list!;
+    expect(checkGuest(dns, live).state).toBe('created');
+    const none = { ...dns, swapMb: 0 };
+    const check = checkGuest(none, live);
+    expect(check.differences).toEqual(['Swap: 0 MB in the project, 2048 MB on the server.']);
+    expect(changeCommands(none, check).code).toContain('pct set 200 --swap 0');
+    expect(takeLiveValues(none, check.live!).swapMb).toBe(2048);
+    // Nobody said anything about it here: then nothing differs.
+    expect(checkGuest({ ...dns, swapMb: undefined }, live).state).toBe('created');
+  });
+
+  it('is not guessed from files of an older collector', () => {
+    expect(project().guests.find((g) => g.id === 200)!.swapMb).toBeUndefined();
+    const none = project({}, (s) => {
+      s.guestDetails = 2;
+    });
+    expect(none.guests.find((g) => g.id === 200)!.swapMb).toBe(0);
+  });
+});
+
+describe('the collector', () => {
+  it('reads the swap, who uses it and what was killed', SCRIPT_TEST, () => {
+    const [item] = readCollectorFile(runCollectorSandbox(['--stdout'], { cluster: true }));
+    if (!item?.parse.ok) throw new Error('not read');
+    expect(item.parse.value.swap).toEqual({
+      ...{ totalGb: 8, usedGb: 7, availableGb: 4, swappiness: 60, onZfs: true, killed: 4 },
+      guests: [
+        { id: 200, type: 'container', usedGb: 0.5, limitGb: 0.5, killed: 3 },
+        { id: 100, type: 'vm', usedGb: 2, limitGb: null, killed: 0 },
+      ],
+    });
+  });
+});

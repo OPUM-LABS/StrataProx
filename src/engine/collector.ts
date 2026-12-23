@@ -167,6 +167,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const isos = readVolumes(storage.isos, ISO_VOLUME);
   const containerTemplates = readVolumes(storage.containerTemplates, TEMPLATE_VOLUME);
   const guestSystems = readSystems(root.guestSystems);
+  const swap = readSwap(system.swap, str(system.meminfo));
   const ceph = readCephCluster(storage);
   const cephMajor = Number(/^ceph version (\d+)\./.exec(str(storage.cephVersion))?.[1] ?? 0);
   const ha = readHaProblems(str(cluster.ha));
@@ -218,6 +219,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     ...(templates ? { templates } : {}),
     ...(isos ? { isos } : {}),
     ...(containerTemplates ? { containerTemplates } : {}),
+    ...(swap ? { swap } : {}),
     ...(guestSystems ? { guestSystems } : {}),
     // Files from before do not tell a silent agent from one that was not asked.
     ...(guestSystems && root.silentAgents !== undefined
@@ -491,6 +493,38 @@ function readSystems(v: Json): ServerFacts['guestSystems'] {
     }))
     .filter((s) => s.id > 0 && s.name)
     .slice(0, 10_000);
+}
+
+function readSwap(v: Json, meminfo: string): ServerFacts['swap'] {
+  const s = obj(v);
+  if (!Array.isArray(s.guests)) return undefined;
+  const gb = (bytes: number) => Math.round((bytes / 2 ** 30) * 100) / 100;
+  const of = (key: string) =>
+    gb(Number(new RegExp(`^${key}:\\s+(\\d+)\\s*kB`, 'm').exec(meminfo)?.[1] ?? 0) * 1024);
+  const count = (x: Json) => {
+    const n = num(x);
+    return n === null ? null : Math.max(0, Math.round(n));
+  };
+  return {
+    totalGb: of('SwapTotal'),
+    usedGb: Math.max(0, Math.round((of('SwapTotal') - of('SwapFree')) * 100) / 100),
+    availableGb: of('MemAvailable'),
+    swappiness: count(s.swappiness),
+    // ZFS volumes are block devices called zd0, zd16 …
+    onZfs: arr(s.devices).some((d) => /^\/dev\/(?:zd\d|zvol\/)/.test(str(d))),
+    killed: count(s.killed),
+    guests: s.guests
+      .map(obj)
+      .map((g) => ({
+        id: num(g.id) ?? 0,
+        type: str(g.type) === 'vm' ? ('vm' as const) : ('container' as const),
+        usedGb: gb(num(g.used) ?? 0),
+        limitGb: num(g.max) === null ? null : gb(num(g.max)!),
+        killed: count(g.killed) ?? 0,
+      }))
+      .filter((g) => g.id > 0)
+      .slice(0, 10_000),
+  };
 }
 
 const readSilent = (v: Json): number[] =>

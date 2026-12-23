@@ -7,6 +7,8 @@ interface NumberStepperProps {
   value: number;
   min: number;
   max: number;
+  /** What the buttons add or take away. */
+  step?: number;
   onChange: (value: number) => void;
   ariaLabel?: string;
   describedBy?: string;
@@ -20,6 +22,7 @@ export function NumberStepper({
   value,
   min,
   max,
+  step = 1,
   onChange,
   ariaLabel,
   describedBy,
@@ -40,7 +43,7 @@ export function NumberStepper({
       <button
         type="button"
         className={btn}
-        onClick={() => commit(value - 1)}
+        onClick={() => commit(value - step)}
         disabled={value <= min}
         aria-label={t.app.ui.decrease}
       >
@@ -66,7 +69,7 @@ export function NumberStepper({
       <button
         type="button"
         className={btn}
-        onClick={() => commit(value + 1)}
+        onClick={() => commit(value + step)}
         disabled={value >= max}
         aria-label={t.app.ui.increase}
       >

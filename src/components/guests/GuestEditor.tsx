@@ -2,6 +2,7 @@ import { Copy, Trash2, Undo2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { changeCommands, sameKind } from '../../engine/guestCompare.ts';
 import {
+  DEFAULT_SWAP_MB,
   devicesFor,
   guestCommands,
   guestNetworks,
@@ -245,6 +246,21 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
           <PanelRow bare cols={2}>
             {number('cores', f.cores, 1, 1024)}
             {number('memoryGb', f.memory, 1, 65_536)}
+            {guest.kind === 'container' && (
+              <Field label={f.swap} hint={f.swapHint}>
+                {(id, describedBy) => (
+                  <NumberStepper
+                    id={id}
+                    describedBy={describedBy}
+                    value={guest.swapMb ?? check?.live?.check?.swapMb ?? DEFAULT_SWAP_MB}
+                    min={0}
+                    max={1_048_576}
+                    step={256}
+                    onChange={(swapMb) => set({ swapMb })}
+                  />
+                )}
+              </Field>
+            )}
             {number('diskGb', f.disk, guest.kind === 'container' ? 2 : 4, 1_000_000)}
             <PlanSelect
               label={f.storage}

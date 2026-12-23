@@ -163,6 +163,14 @@ export const guests = {
         title: 'Set limits',
         text: 'A container uses the memory and cores of the host directly. Memory is a hard limit: above it, processes are killed. Cores and memory can be changed while it runs.',
       },
+      swap: {
+        title: 'Swap belongs to the server',
+        text: 'A container has no swap of its own: the value says how much of the server’s swap it may use. Together the containers should not be allowed more than there is, or one can take it from all the others. With 0 a container stays out of it: if its memory runs out, something in it is stopped, and nothing elsewhere.',
+      },
+      media: {
+        title: 'Plex, Jellyfin and other media servers',
+        text: 'Put the folder for transcoding on a disk of its own; in `/tmp` or `/dev/shm` the files can take up the container’s RAM. Large files that are read and written also fill the RAM as a cache, and Linux may move programs to swap for it. Enough RAM and a swap of 0 prevent that.',
+      },
       mounts: {
         title: 'Data: mount point or folder of the host',
         text: 'A mount point on a storage is the normal way: it can be included in backups and moves with the container. A bind mount shows a folder of the host in the container: good for data shared by several containers, but it is never in the container’s backup, and the container can have no snapshots.',
@@ -353,6 +361,8 @@ export const guests = {
       poolHint: 'Optional: for permissions or backup jobs of a group.',
       cores: 'Cores',
       memory: 'Memory (GB)',
+      swap: 'Swap (MB)',
+      swapHint: 'How much of the server’s swap it may use. 0 = none: then it needs enough RAM.',
       disk: 'Disk (GB)',
       storage: 'Storage',
       network: 'Network',
@@ -726,6 +736,9 @@ export const guests = {
         `Never used more than ${peak} of its ${has} cores in a month: ${enough} would do.`,
       cpuSmall: 'Often uses all of its cores: give it more.',
       ramSmall: 'Has filled its memory: give it more.',
+      killed: (n: number) =>
+        `Memory ran out in it: ${n === 1 ? '1 process was' : `${n} processes were`} killed since it started.`,
+      swap: (gb: string) => `Uses ${gb} GB of the server’s swap.`,
       cpu: (type: string) => `Very old CPU type: ${type}.`,
     },
     problems: {
@@ -738,7 +751,7 @@ export const guests = {
   check: {
     title: 'Read the servers',
     intro:
-      'Shows which guests are on the servers, what differs from your entries, and what the project does not know yet. It compares name, cores, memory, boot disk and pool.',
+      'Shows which guests are on the servers, what differs from your entries, and what the project does not know yet. It compares name, cores, memory, boot disk, pool and the swap of containers.',
     readAt: (date: string) => `As of ${date}`,
     none: 'Every guest on the servers is in the project.',
     partial: 'Not every planned server has been read yet.',
@@ -763,6 +776,8 @@ export const guests = {
         `Memory: ${plan} GB in the project, ${real} GB on the server.`,
       disk: (plan: string, real: string) =>
         `Disk: ${plan} GB in the project, ${real} GB on the server.`,
+      swap: (plan: string, real: string) =>
+        `Swap: ${plan} MB in the project, ${real} MB on the server.`,
       pool: (plan: string, real: string) =>
         `Pool: ${plan || 'none'} in the project, ${real || 'none'} on the server.`,
     },

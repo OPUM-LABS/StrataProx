@@ -33,6 +33,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['storage.shared-single-uplink', 'storage.metro-paths', 'backup.single-uplink'],
     ...['network.address-conflict', 'operations.no-alerts', 'operations.ceph-alerts'],
     ...['power.short-runtime', 'live.corosync-link', 'live.single-port', 'live.ram'],
+    ...['live.killed', 'live.swap', 'live.swap-zfs'],
     ...['live.services', 'live.ups', 'live.ups-others', 'live.old-copy', 'live.snapshots'],
     ...['live.autostart', 'network.oob-shared'],
   ],
@@ -72,7 +73,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['quorum.large-cluster', 'network.oob-none', 'network.sdn-for-cluster', 'ceph.uneven'],
     ...['storage.zfs-replication-scale', 'storage.consumer-boot', 'mesh.corosync'],
     ...['operations.no-subscription', 'operations.gpu-ha', 'live.agent'],
-    ...['live.agent-silent'],
+    ...['live.agent-silent', 'live.swap-limits'],
   ],
 };
 

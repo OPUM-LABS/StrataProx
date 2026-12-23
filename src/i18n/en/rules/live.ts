@@ -85,6 +85,44 @@ export const live = {
     detail:
       'The list shows how much RAM the running guests may use. Proxmox VE and the ZFS cache need some too. When it runs out, the server stops a guest. Give guests less, or move one to another server.',
   },
+  'live.killed': {
+    label: 'No process was killed for lack of memory',
+    title: (n: number) =>
+      n === 0
+        ? 'Processes were killed because memory ran out'
+        : `Memory ran out: processes were killed in ${guests(n)}`,
+    times: (n: number) =>
+      n === 1 ? '1 process since it started' : `${n} processes since it started`,
+    elsewhere: (n: number) =>
+      `${n === 1 ? '1 process' : `${n} processes`} on the server itself or in guests that were restarted since`,
+    detail:
+      'When memory runs out, Linux ends a process at once, often a service that then is simply gone. In a container it is its own limit: give it more RAM, or look for what fills it. On the server itself, RAM and swap were full: give guests less, or move one. The count of a container starts again at zero when it is restarted, that of a server when the server is.',
+  },
+  'live.swap': {
+    label: 'The swap of the servers has room',
+    title: (n: number) => `Swap nearly full on ${n === 1 ? '1 server' : `${n} servers`}`,
+    used: (used: string, total: string) => `${used} of ${total} GB`,
+    by: (name: string, used: string) => `${name} ${used} GB`,
+    detail:
+      'The list shows who uses most of it; containers and VMs all share the swap of their server. While RAM is free this only costs speed. When RAM gets short too, Linux kills processes, also in guests that did nothing wrong. A container can be kept out of it with a swap of 0 on its page, if it has enough RAM. What was moved to swap once stays there until it is used again, so a full swap can also come from an earlier peak.',
+    eager: (good: number) =>
+      `These servers also swap early: Linux makes room for cached files that way. Proxmox recommends a swappiness of ${good} for servers: \`sysctl -w vm.swappiness=${good}\`; the line \`vm.swappiness = ${good}\` in \`/etc/sysctl.d/99-swappiness.conf\` keeps it after a restart.`,
+  },
+  'live.swap-limits': {
+    label: 'The containers cannot fill the swap',
+    title: (n: number) =>
+      `The containers may use more swap than there is on ${n === 1 ? '1 server' : `${n} servers`}`,
+    limits: (limits: string, total: string) => `limits of ${limits} GB, swap of ${total} GB`,
+    noLimit: (total: string) => `one has no limit, swap of ${total} GB`,
+    detail:
+      'The swap of a container is no memory of its own, but a share of the server’s swap. Together the limits of the running containers are larger than that, and VMs and the server need some too. Lower the swap of the containers that use most, or set it to 0 for those with enough RAM.',
+  },
+  'live.swap-zfs': {
+    label: 'The swap is not on ZFS',
+    title: (n: number) => `Swap on ZFS on ${n === 1 ? '1 server' : `${n} servers`}`,
+    detail:
+      'ZFS needs memory itself to write. When memory runs short and the swap is on a ZFS volume, the server can block. Proxmox advises against it. Better a partition of its own on a disk, or no swap and enough RAM.',
+  },
   'live.ssd-wear': {
     label: 'The SSDs are not worn out',
     title: (n: number) => `Worn out or with a problem: ${n === 1 ? '1 SSD' : `${n} SSDs`}`,

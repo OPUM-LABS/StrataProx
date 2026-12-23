@@ -127,6 +127,8 @@ export const GuestSchema = z.object({
   /** A container read from a server can have less than 1 GB. */
   memoryGb: z.number().min(0.01).max(65_536),
   diskGb: z.number().min(0).max(1_000_000),
+  /** How much of the server's swap a container may use, in MB; not set = nobody said it here. */
+  swapMb: z.number().min(0).max(1_048_576).optional(),
   /** Storage ID and network ID of the plan; '' = the first one. */
   storage: PlanId,
   network: PlanId,

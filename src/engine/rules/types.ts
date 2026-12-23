@@ -182,6 +182,8 @@ export const DOCS = {
   diskHealth: `${PVE}chapter-sysadmin.html#disk_health_monitoring`,
   zfs: `${PVE}chapter-sysadmin.html#chapter_zfs`,
   installerZfs: `${PVE}chapter-pve-installation.html#advanced_zfs_options`,
+  swap: `${PVE}chapter-sysadmin.html#zfs_swap`,
+  containerMemory: `${PVE}chapter-pct.html#pct_memory`,
   qmMemory: `${PVE}chapter-qm.html#qm_memory`,
   guestAgent: `${PVE}chapter-qm.html#qm_qemu_agent`,
   guestStartup: `${PVE}chapter-qm.html#qm_startup_and_shutdown`,

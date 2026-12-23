@@ -130,6 +130,10 @@ export function readChecks(root: Record<string, Json>): GuestChecks {
             : null,
         ...(lines.has('ostype') ? { ostype: lines.get('ostype')!.slice(0, 16) } : {}),
         ...linkedTo(config.body),
+        // Without the line it is none.
+        ...(!config.vm && (lines.has('swap') || root.guestDetails === 2)
+          ? { swapMb: Math.max(0, num(lines.get('swap') ?? '0') ?? 0) }
+          : {}),
         folders: mountedFolders(config.body).map((f) => ({
           // `/pool/` is the same folder as `/pool`.
           host: f.host.replace(/(.)\/+$/, '$1').slice(0, 255),

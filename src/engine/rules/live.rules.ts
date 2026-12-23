@@ -5,6 +5,7 @@ import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { measuredSsds, writesPerDay } from '../measuredWear.ts';
 import { mainWriters, writerShares } from '../ssdWriters.ts';
 import { agentSilent, endOfUpdates, isOver } from '../guestOs.ts';
+import { GOOD_SWAPPINESS, guestSwap, serverSwap } from '../swapState.ts';
 import { hearsUps, upsProblem } from '../serverHealth.ts';
 import { worstHealth } from '../verifyServers.ts';
 import { DOCS, type Rule, type RuleContext, type RuleHit } from './types.ts';
@@ -307,6 +308,116 @@ export const liveRules: Rule[] = [
             },
           }
         : null;
+    },
+  },
+  {
+    id: 'live.killed',
+    category: 'operations',
+    step: 'cluster',
+    live: 'servers',
+    docs: DOCS.containerMemory,
+    evaluate: ({ live, t }) => {
+      const read = live?.servers.filter((s) => typeof s.swap?.killed === 'number') ?? [];
+      if (read.length === 0) return undefined;
+      const x = t.live['live.killed'];
+      const guests = (live?.guests ?? []).flatMap((g) => {
+        const killed = guestSwap(g, read)?.killed ?? 0;
+        return killed > 0 ? [{ name: g.name, guest: g.id, note: x.times(killed) }] : [];
+      });
+      // The server counts those in the guests too, also of guests that were restarted since.
+      const servers = read.flatMap((s) => {
+        const rest = s.swap!.killed! - s.swap!.guests.reduce((n, g) => n + g.killed, 0);
+        return rest > 0 ? [{ name: s.host, note: x.elsewhere(rest) }] : [];
+      });
+      const items = [...guests.sort((a, b) => a.guest - b.guest), ...servers];
+      if (items.length === 0) return null;
+      return {
+        severity: guests.length > 0 ? 'warning' : 'info',
+        title: x.title(guests.length),
+        detail: x.detail,
+        items,
+        inputs: { killed: items.map((i) => `${i.name}: ${i.note}`).join(',') },
+      };
+    },
+  },
+  {
+    id: 'live.swap',
+    category: 'operations',
+    step: 'cluster',
+    live: 'servers',
+    docs: DOCS.swap,
+    evaluate: (ctx) => {
+      const read = swapOf(ctx);
+      if (!read) return undefined;
+      const hit = read.filter((s) => s.full);
+      if (hit.length === 0) return null;
+      const x = ctx.t.live['live.swap'];
+      const num = (n: number) => MESSAGES[ctx.locale].common.num(String(n));
+      const names = new Map(ctx.live?.guests.map((g) => [g.id, g.name]));
+      const eager = hit.filter((s) => (s.swap.swappiness ?? 0) > GOOD_SWAPPINESS);
+      return {
+        severity: hit.some((s) => s.short) ? 'warning' : 'info',
+        title: x.title(hit.length),
+        detail: eager.length > 0 ? `${x.detail} ${x.eager(GOOD_SWAPPINESS)}` : x.detail,
+        items: hit.map((s) => ({
+          name: s.host,
+          note: [
+            x.used(num(s.swap.usedGb), num(s.swap.totalGb)),
+            ...s.top.map((g) => x.by(names.get(g.id) || String(g.id), num(g.usedGb))),
+          ].join(', '),
+        })),
+        // Not the amounts, which change with every read.
+        inputs: { servers: hit.map((s) => `${s.host}${s.short ? '!' : ''}`).join(',') },
+      };
+    },
+  },
+  {
+    id: 'live.swap-limits',
+    category: 'operations',
+    step: 'cluster',
+    live: 'servers',
+    docs: DOCS.containerMemory,
+    evaluate: (ctx) => {
+      const read = swapOf(ctx);
+      if (!read) return undefined;
+      const hit = read.filter((s) => s.over);
+      if (hit.length === 0) return null;
+      const x = ctx.t.live['live.swap-limits'];
+      const num = (n: number) => MESSAGES[ctx.locale].common.num(String(n));
+      return {
+        severity: 'info',
+        title: x.title(hit.length),
+        detail: x.detail,
+        items: hit.map((s) => ({
+          name: s.host,
+          note:
+            s.limitGb === null
+              ? x.noLimit(num(s.swap.totalGb))
+              : x.limits(num(s.limitGb), num(s.swap.totalGb)),
+        })),
+        inputs: { servers: hit.map((s) => `${s.host}:${s.limitGb}`).join(',') },
+      };
+    },
+  },
+  {
+    id: 'live.swap-zfs',
+    category: 'operations',
+    step: 'cluster',
+    live: 'servers',
+    docs: DOCS.swap,
+    evaluate: (ctx) => {
+      const read = swapOf(ctx);
+      if (!read) return undefined;
+      const hit = read.filter((s) => s.swap.onZfs);
+      if (hit.length === 0) return null;
+      const x = ctx.t.live['live.swap-zfs'];
+      return {
+        severity: 'warning',
+        title: x.title(hit.length),
+        detail: x.detail,
+        items: hit.map((s) => ({ name: s.host, note: '' })),
+        inputs: { servers: hit.map((s) => s.host).join(',') },
+      };
     },
   },
   {
@@ -668,6 +779,12 @@ export const liveRules: Rule[] = [
       }),
   },
 ];
+
+/** The swap of every server that tells; undefined = none does. */
+function swapOf({ live }: RuleContext) {
+  const read = (live?.servers ?? []).flatMap((s) => serverSwap(s) ?? []);
+  return read.length > 0 ? read : undefined;
+}
 
 const byNumber = ({ live }: RuleContext) =>
   Object.fromEntries((live?.servers ?? []).map((s, i) => [i, s]));

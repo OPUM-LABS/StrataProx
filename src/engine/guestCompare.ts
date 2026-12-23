@@ -87,6 +87,12 @@ export interface GuestCheck {
 const near = (plan: number, real: number, container: boolean) =>
   Math.abs(plan - real) <= (container ? Math.max(1, plan * 0.1) : 0.1);
 
+/** The swap a container really has, when the project says another; null = the same, or not told. */
+function swapDiffers(guest: Guest, live: LiveGuest): number | null {
+  const real = live.check?.swapMb;
+  return guest.swapMb !== undefined && real !== undefined && real !== guest.swapMb ? real : null;
+}
+
 export function checkGuest(
   guest: Guest,
   live: readonly LiveGuest[],
@@ -114,6 +120,8 @@ export function checkGuest(
   // 0 = the server does not say, e.g. a VM without a boot disk.
   if (found.diskGb > 0 && !near(guest.diskGb, found.diskGb, container))
     out.push(t.disk(num(guest.diskGb), num(found.diskGb)));
+  const swap = swapDiffers(guest, found);
+  if (swap !== null) out.push(t.swap(num(guest.swapMb!), num(swap)));
   if (found.pool !== guest.pool) out.push(t.pool(guest.pool, found.pool));
   return {
     state: out.length > 0 ? 'different' : 'created',
@@ -155,6 +163,7 @@ export function changeCommands(
       size.push(`${container ? '' : '--sockets 1 '}--cores ${guest.cores}`);
     if (!near(guest.memoryGb, live.memoryGb, false))
       size.push(`--memory ${Math.round(guest.memoryGb * 1024)}`);
+    if (swapDiffers(guest, live) !== null) size.push(`--swap ${guest.swapMb}`);
     options.push(...size);
     if (options.length > 0)
       out.push(
@@ -200,6 +209,7 @@ export function adoptGuest(live: LiveGuest): Guest {
     cores: Math.min(1024, Math.max(1, live.cores)),
     memoryGb: Math.min(65_536, Math.max(0.01, live.memoryGb)),
     diskGb: Math.min(1_000_000, live.diskGb),
+    ...(live.check?.swapMb === undefined ? {} : { swapMb: Math.min(1_048_576, live.check.swapMb) }),
     storage: '',
     network: '',
     address: '',

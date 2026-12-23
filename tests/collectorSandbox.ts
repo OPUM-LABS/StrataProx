@@ -100,8 +100,30 @@ export function runCollectorSandbox(
     cgroup('lxc/200', 50);
 
     // ---------------------------------------------------------------- /etc and /proc
-    put('proc/meminfo', 'MemTotal:       131621720 kB\nMemFree:        120000000 kB\n');
+    put(
+      'proc/meminfo',
+      'MemTotal:       131621720 kB\nMemFree:        120000000 kB\nMemAvailable:   4194304 kB\nSwapTotal:      8388604 kB\nSwapFree:       1048572 kB\n',
+    );
     put('proc/cpuinfo', 'processor\t: 0\nflags\t\t: fpu vme vmx sse\n');
+    put(
+      'proc/swaps',
+      'Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n/dev/zd0                                partition\t8388604\t\t7340032\t\t-2\n',
+    );
+    put('proc/sys/vm/swappiness', '60\n');
+    put('proc/vmstat', 'nr_free_pages 5\noom_kill 4\n');
+    // 200 may use 512 MB; the inner group of a container does not count.
+    for (const [path, used, max, killed] of [
+      ['lxc/200', 536870912, '536870912', 3],
+      ['lxc/200/ns', 1, 'max', 9],
+      ['qemu.slice/100.scope', 2147483648, 'max', 0],
+    ] as const) {
+      put(`sys/fs/cgroup/${path}/memory.swap.current`, `${used}\n`);
+      put(`sys/fs/cgroup/${path}/memory.swap.max`, `${max}\n`);
+      put(
+        `sys/fs/cgroup/${path}/memory.events`,
+        `low 0\nhigh 0\nmax 12\noom 5\noom_kill ${killed}\noom_group_kill 0\n`,
+      );
+    }
     put('proc/uptime', '864000.25 1000.00\n');
     put('etc/timezone', 'Europe/Zurich\n');
     put(
@@ -150,7 +172,10 @@ export function runCollectorSandbox(
         if (id !== 104) put(`var/run/qemu-server/${id}.pid`, `${process.pid}\n`);
       }
       for (const id of [200, 201])
-        put(`etc/pve/nodes/pve1/lxc/${id}.conf`, `hostname: S3cret\nostype: debian\n`);
+        put(
+          `etc/pve/nodes/pve1/lxc/${id}.conf`,
+          `hostname: S3cret\nostype: debian\n${id === 200 ? 'swap: 512\n' : ''}`,
+        );
       put(
         'etc/pve/vzdump.cron',
         '# old jobs\n0 1 * * 6 root vzdump 100 --mailto S3cret@example.com\n',

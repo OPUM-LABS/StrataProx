@@ -155,6 +155,8 @@ export const GuestCheckSchema = z.object({
   cpu: text(64).nullable(),
   /** The kind of system set in Proxmox VE, `l26` or `debian`; missing = not read. */
   ostype: text(16).optional(),
+  /** Swap of a container in MB, as set; missing = not read, or a VM. */
+  swapMb: z.number().min(0).optional(),
   /** ID of the template a linked clone was made of; missing = none, or not read. */
   template: z.number().int().min(0).optional(),
   /** Folders of the server in a container (v1.34); missing = not read. */
@@ -279,6 +281,36 @@ export const GuestSystemSchema = z.object({
   version: text(64),
   name: text(100),
 });
+
+/** Swap of a server, and who uses it. */
+export const SwapSchema = z.object({
+  /** 0 = it has none. */
+  totalGb: z.number().min(0),
+  usedGb: z.number().min(0),
+  /** RAM that programs can still get. */
+  availableGb: z.number().min(0),
+  /** How eagerly Linux swaps, 60 by default; null = not told. */
+  swappiness: z.number().int().min(0).nullable(),
+  /** It is on a ZFS volume. */
+  onZfs: z.boolean(),
+  /** Processes killed since the server started, because memory ran out; null = not told. */
+  killed: z.number().int().min(0).nullable(),
+  /** The guests that run. */
+  guests: z
+    .array(
+      z.object({
+        id: z.number().int().min(0),
+        type: z.enum(['vm', 'container']),
+        usedGb: z.number().min(0),
+        /** How much of the server's swap it may use; null = as much as there is. */
+        limitGb: z.number().min(0).nullable(),
+        /** Killed in it since it started. */
+        killed: z.number().int().min(0),
+      }),
+    )
+    .max(10_000),
+});
+export type SwapFacts = z.infer<typeof SwapSchema>;
 
 export const ServerFactsSchema = z.object({
   collectedAt: text(64),
@@ -464,6 +496,8 @@ export const ServerFactsSchema = z.object({
     .optional(),
   /** Load of the guests on this server; missing = not read. */
   guestUsage: z.array(GuestUsageSchema).max(10_000).optional(),
+  /** Missing = not read. */
+  swap: SwapSchema.optional(),
   /** Systems of the guests that ran on this server and gave an answer; missing = not read. */
   guestSystems: z.array(GuestSystemSchema).max(10_000).optional(),
   /** VMs on it that run with the guest agent switched on, but got no answer; missing = not read. */

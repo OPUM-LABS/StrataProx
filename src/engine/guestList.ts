@@ -10,6 +10,7 @@ import { isOld, OLD_CPU } from './rules/live.rules.ts';
 import { addressList } from './addressPlan.ts';
 import {
   local,
+  DEFAULT_SWAP_MB,
   devicesFor,
   freeDiskPath,
   GUEST_DEFAULTS,
@@ -21,6 +22,7 @@ import {
 import { DEFAULT_SYSTEM } from './containerSystems.ts';
 import { DEFAULT_IMAGE, TEMPLATE_IDS } from './guestImages.ts';
 import { agentSilent, endOfUpdates, isOver, monthOf } from './guestOs.ts';
+import { guestSwap } from './swapState.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 
 /** The guests saved in the project (PLAN.md v1.27): free IDs, totals and what collides. Pure. */
@@ -49,7 +51,7 @@ export function freeGuestName(name: string, guests: readonly Guest[]): string {
  */
 const madeOf = (kind: GuestKind): Partial<Guest> =>
   kind === 'container'
-    ? { system: DEFAULT_SYSTEM }
+    ? { system: DEFAULT_SYSTEM, swapMb: DEFAULT_SWAP_MB }
     : kind === 'cloud'
       ? { image: DEFAULT_IMAGE }
       : {};
@@ -155,7 +157,10 @@ export function changeKind(
     // Another system has another ISO.
     ...(kind === guest.kind
       ? {}
-      : { iso: undefined, system: undefined, image: undefined, ...madeOf(kind) }),
+      : {
+          ...{ iso: undefined, system: undefined, image: undefined, swapMb: undefined },
+          ...madeOf(kind),
+        }),
   };
 }
 
@@ -295,6 +300,7 @@ export function guestGaps(
     .find((u) => u.id === found.id);
   const size = usage ? sizeOf(found, usage) : null;
   const ends = endOfUpdates(found, servers);
+  const swap = guestSwap(found, live.servers);
   const veeam = ['veeam', 'pbs+veeam'].includes(config.backup.solution);
   const old = check.snapshots && isOld(check.snapshots.oldest, live.readAt);
   const date = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(locale);
@@ -306,6 +312,7 @@ export function guestGaps(
         : []),
       ...(size?.small?.includes('cpu') ? [t.cpuSmall] : []),
       ...(size?.small?.includes('ram') ? [t.ramSmall] : []),
+      ...(swap?.killed ? [t.killed(swap.killed)] : []),
       ...(ends && isOver(ends.until, live.readAt)
         ? [t.unsupported(ends.name, monthOf(ends.until, locale))]
         : []),
@@ -318,6 +325,7 @@ export function guestGaps(
       ...(found.running && !check.onboot && !check.ha ? [t.autostart] : []),
       ...(check.cpu && OLD_CPU.test(check.cpu) ? [t.cpu(check.cpu)] : []),
       ...(size?.ram ? [t.ramLarge(num(String(size.ram.peakGb)), num(String(found.memoryGb)), num(String(size.ram.enoughGb)))] : []), // prettier-ignore
+      ...(swap && swap.usedGb >= 0.5 ? [t.swap(num(String(swap.usedGb)))] : []),
       ...(size?.cpu ? [t.cpuLarge(num(String(size.cpu.peak)), found.cores, size.cpu.enough)] : []),
     ],
   };

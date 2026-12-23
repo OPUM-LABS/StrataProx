@@ -86,7 +86,7 @@ guest_configs() {
   local f out=""
   for f in "$ROOT"/etc/pve/nodes/*/qemu-server/*.conf "$ROOT"/etc/pve/nodes/*/lxc/*.conf; do
     [ -r "$f" ] || continue
-    out+="# \${f#"$ROOT"}"$'\\n'"$(sed '/^\\[/,$d' "$f" | grep -E '^(net|ipconfig|ide|sata|scsi|virtio|mp|hostpci|usb|dev|virtiofs)[0-9]+:|^(rootfs|boot|onboot|ostype|agent|cpu|lxc\\.mount\\.entry):')"$'\\n'
+    out+="# \${f#"$ROOT"}"$'\\n'"$(sed '/^\\[/,$d' "$f" | grep -E '^(net|ipconfig|ide|sata|scsi|virtio|mp|hostpci|usb|dev|virtiofs)[0-9]+:|^(rootfs|boot|onboot|ostype|agent|cpu|swap|lxc\\.mount\\.entry):')"$'\\n'
     out+="$(sed -n '/^\\[/,$p' "$f" | grep -E '^snaptime: [0-9]+$')"$'\\n'
   done
   if [ -n "$out" ]; then s "$out"; else echo null; fi
@@ -338,6 +338,26 @@ ups() {
   else printf null; fi
   # CyberPower's own program
   printf ',"other":%s}' "$([ "$(run systemctl is-active pwrstatd)" = active ] && echo true || echo false)"
+}
+
+# The swap of this server: where it is, how eagerly it is used, who uses it and how much a container
+# may, and how many processes Linux killed because memory ran out.
+swap_use() {
+  [ -r "$ROOT/proc/swaps" ] || { echo null; return; }
+  perl -MJSON::PP -e 'my ($sys, $root) = @ARGV; my %out = (guests => []);
+    my $read = sub { open my $f, "<", $_[0] or return; local $/; <$f> };
+    $out{devices} = [($read->("$root/proc/swaps") // "") =~ /^(\\/\\S+)/mg];
+    $out{swappiness} = $1 + 0 if ($read->("$root/proc/sys/vm/swappiness") // "") =~ /^(\\d+)/;
+    $out{killed} = $1 + 0 if ($read->("$root/proc/vmstat") // "") =~ /^oom_kill (\\d+)/m;
+    for my $d (glob("$sys/fs/cgroup/lxc/*"), glob("$sys/fs/cgroup/qemu.slice/*.scope")) {
+      my ($kind, $id) = $d =~ m{/(lxc|qemu\\.slice)/(\\d+)(?:\\.scope)?$} or next;
+      my %g = (id => $id + 0, type => $kind eq "lxc" ? "container" : "vm");
+      ($read->("$d/memory.swap.current") // "") =~ /^(\\d+)/ or next; $g{used} = $1 + 0;
+      my $max = $read->("$d/memory.swap.max") // ""; $g{max} = $1 + 0 if $max =~ /^(\\d+)/;
+      $g{killed} = $1 + 0 if ($read->("$d/memory.events") // "") =~ /^oom_kill (\\d+)/m;
+      push @{ $out{guests} }, \\%g;
+    }
+    print JSON::PP->new->utf8->canonical->encode(\\%out)' "$SYS" "$ROOT" 2>/dev/null || echo null
 }
 
 # Bytes that each service, VM and container wrote to each SSD since the last restart, as the
@@ -700,6 +720,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"pveversion":%s,"kernel":%s,' "$(text pveversion)" "$(text uname -r)"
   printf '"dmi":%s,"cpu":%s,' "$(dmi)" "$(json lscpu -J)"
   printf '"meminfo":%s,' "$(file /proc/meminfo)"
+  printf '"swap":%s,' "$(swap_use)"
   printf '"uptime":%s,' "$(s "$(cut -d' ' -f1 "$ROOT/proc/uptime" 2>/dev/null)")"
   printf '"uefi":%s,' "$(bool test -d "$SYS/firmware/efi")"
   printf '"secureBoot":%s,' "$(text mokutil --sb-state)"
@@ -747,7 +768,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"guests":%s,' "$(json pvesh get /cluster/resources --type vm --output-format json)"
   printf '"guestUsage":%s,' "$(guest_usage)"
   printf '"guestSystems":%s,"silentAgents":1,' "$(guest_systems)"
-  printf '"guestConfigs":%s,"guestDetails":1,' "$(guest_configs)"
+  printf '"guestConfigs":%s,"guestDetails":2,' "$(guest_configs)"
   printf '"operations":{'
   printf '"sources":%s,' "$(files '/etc/apt/sources.list /etc/apt/sources.list.d/*')"
   printf '"ssh":%s,' "$(s "$(run sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) ')")"

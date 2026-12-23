@@ -76,6 +76,7 @@ export function takeLiveValues(guest: Guest, live: LiveGuest): Guest {
     name: real.name,
     cores: real.cores,
     memoryGb: real.memoryGb,
+    ...(real.swapMb === undefined ? {} : { swapMb: real.swapMb }),
     // 0 = the server does not say.
     diskGb: live.diskGb > 0 ? real.diskGb : guest.diskGb,
     pool: real.pool,

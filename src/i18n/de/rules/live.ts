@@ -86,6 +86,43 @@ export const live: Translation<typeof en> = {
     detail:
       'Die Liste zeigt, wie viel RAM die laufenden Gäste nutzen dürfen. Auch Proxmox VE und der ZFS-Cache brauchen etwas. Geht der RAM aus, beendet der Server einen Gast. Gästen weniger geben oder einen auf einen anderen Server verschieben.',
   },
+  'live.killed': {
+    label: 'Kein Prozess wurde wegen Speichermangel beendet',
+    title: (n) =>
+      n === 0
+        ? 'Prozesse wurden beendet, weil der Speicher voll war'
+        : `Speicher voll, Prozesse beendet: ${guests(n)}`,
+    times: (n) => (n === 1 ? '1 Prozess seit seinem Start' : `${n} Prozesse seit seinem Start`),
+    elsewhere: (n) =>
+      `${n === 1 ? '1 Prozess' : `${n} Prozesse`} auf dem Server selbst oder in Gästen, die seither neu gestartet wurden`,
+    detail:
+      'Geht der Speicher aus, beendet Linux sofort einen Prozess, oft einen Dienst, der dann einfach weg ist. In einem Container ist es seine eigene Grenze: Gib ihm mehr RAM oder suche, was ihn füllt. Auf dem Server selbst waren RAM und Swap voll: Gib Gästen weniger oder verschiebe einen. Die Zahl eines Containers beginnt nach seinem Neustart wieder bei null, die eines Servers nach dem des Servers.',
+  },
+  'live.swap': {
+    label: 'Der Swap der Server hat Platz',
+    title: (n) => `Swap fast voll auf ${n === 1 ? '1 Server' : `${n} Servern`}`,
+    used: (used, total) => `${used} von ${total} GB`,
+    by: (name, used) => `${name} ${used} GB`,
+    detail:
+      'Die Liste zeigt, wer am meisten davon nutzt; Container und VMs teilen sich den Swap ihres Servers. Solange RAM frei ist, kostet das nur Tempo. Wird auch der RAM knapp, beendet Linux Prozesse, auch in Gästen, die nichts dafür können. Ein Container bleibt mit Swap 0 auf seiner Seite davon weg, sofern er genug RAM hat. Was einmal im Swap liegt, bleibt dort, bis es wieder gebraucht wird; ein voller Swap kann also auch von einer früheren Spitze kommen.',
+    eager: (good) =>
+      `Diese Server lagern ausserdem früh aus: Linux schafft so Platz für zwischengespeicherte Dateien. Proxmox empfiehlt für Server eine Swappiness von ${good}: \`sysctl -w vm.swappiness=${good}\`; mit der Zeile \`vm.swappiness = ${good}\` in \`/etc/sysctl.d/99-swappiness.conf\` bleibt es nach einem Neustart so.`,
+  },
+  'live.swap-limits': {
+    label: 'Die Container können den Swap nicht füllen',
+    title: (n) =>
+      `Die Container dürfen mehr Swap nutzen, als da ist: ${n === 1 ? '1 Server' : `${n} Server`}`,
+    limits: (limits, total) => `Grenzen von ${limits} GB, Swap von ${total} GB`,
+    noLimit: (total) => `einer hat keine Grenze, Swap von ${total} GB`,
+    detail:
+      'Der Swap eines Containers ist kein eigener Speicher, sondern ein Anteil am Swap des Servers. Zusammen sind die Grenzen der laufenden Container grösser als dieser, und auch VMs und der Server brauchen etwas. Senke den Swap der Container, die am meisten nutzen, oder setze ihn bei denen mit genug RAM auf 0.',
+  },
+  'live.swap-zfs': {
+    label: 'Der Swap liegt nicht auf ZFS',
+    title: (n) => `Swap auf ZFS: ${n === 1 ? '1 Server' : `${n} Server`}`,
+    detail:
+      'ZFS braucht zum Schreiben selbst Speicher. Wird der Speicher knapp und liegt der Swap auf einem ZFS-Volume, kann der Server blockieren. Proxmox rät davon ab. Besser ist eine eigene Partition auf einer Disk, oder kein Swap und genug RAM.',
+  },
   'live.ssd-wear': {
     label: 'Die SSDs sind nicht abgenutzt',
     title: (n) => `Abgenutzt oder mit Problem: ${n === 1 ? '1 SSD' : `${n} SSDs`}`,

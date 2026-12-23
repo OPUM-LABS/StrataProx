@@ -32,6 +32,21 @@ Of the others only the kind set in Proxmox VE is known, such as “Linux”. Pro
 guest was made from; only a linked clone shows it. When a system gets no free security updates any more, the health of
 the cluster says so.
 
+## Swap
+
+A container has no swap of its own. Its value under **Swap (MB)** says how much of the server's swap it may use; `0`
+keeps it out of it. When the value differs from the server, the page shows the command that changes it.
+
+The health of the cluster says when
+
+- the swap of a server is nearly full, and which containers and VMs use most of it
+- the containers together may use more swap than there is, once some of it is in use
+- Linux killed processes because memory ran out, and in which container
+- the swap is on a ZFS volume, which can block the server
+
+These are the values at the time of the read. A short peak in between shows only in the killed processes, as Linux keeps
+counting them.
+
 <details>
 <summary>Technical details</summary>
 

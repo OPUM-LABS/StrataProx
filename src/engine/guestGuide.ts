@@ -259,6 +259,8 @@ export function guestGuide(
         item('unprivileged', c.unprivileged, `${PCT}#_unprivileged_containers`),
         item('docker', c.docker, `${PCT}#chapter_pct`),
         item('limits', c.limits, `${PCT}#pct_memory`),
+        item('swap', c.swap, `${PCT}#pct_memory`),
+        item('media', c.media),
         item('mounts', c.mounts, `${PCT}#_bind_mount_points`),
         item('permissions', c.permissions, `${PCT}#_unprivileged_containers`),
         item('nas', c.nas, `${PCT}#_bind_mount_points`),
@@ -512,6 +514,9 @@ export const GUEST_DEFAULTS: Record<
   container: { id: 200, name: 'container', cores: 2, memoryGb: 1, diskGb: 8 },
 };
 
+/** What Proxmox VE gives a new container. */
+export const DEFAULT_SWAP_MB = 512;
+
 /** `/data`, or `/data2`, `/data3`, … when it is taken. */
 export function freeDiskPath(taken: readonly string[]): string {
   let path = '/data';
@@ -730,7 +735,7 @@ export function guestCommands(
         command(
           `pct create ${id} ${volume ? `'${volume}'` : `"${templates}:vztmpl/$TEMPLATE"`} --hostname ${name}${pool}`,
           '--unprivileged 1 --features nesting=1',
-          `--cores ${spec.cores} --memory ${memory} --swap 512`,
+          `--cores ${spec.cores} --memory ${memory} --swap ${spec.swapMb ?? DEFAULT_SWAP_MB}`,
           `--rootfs ${store}:${spec.diskGb}`,
           `--net0 name=eth0,bridge=${net.bridge}${tag},${ip},firewall=1`,
           ...moreDisks,

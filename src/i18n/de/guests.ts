@@ -164,6 +164,14 @@ export const guests: Translation<typeof en> = {
         title: 'Grenzen setzen',
         text: 'Ein Container nutzt RAM und Kerne des Hosts direkt. Das RAM ist eine harte Grenze: Darüber werden Prozesse beendet. Kerne und RAM kannst du im laufenden Betrieb ändern.',
       },
+      swap: {
+        title: 'Der Swap gehört dem Server',
+        text: 'Ein Container hat keinen eigenen Swap: Der Wert sagt, wie viel vom Swap des Servers er nutzen darf. Zusammen sollten die Container nicht mehr dürfen, als da ist, sonst nimmt ihn einer allen anderen weg. Mit 0 bleibt ein Container davon weg: Geht sein RAM aus, wird etwas in ihm beendet und nichts anderswo.',
+      },
+      media: {
+        title: 'Plex, Jellyfin und andere Medienserver',
+        text: 'Leg den Ordner für die Transkodierung auf eine eigene Disk; in `/tmp` oder `/dev/shm` können die Dateien den RAM des Containers belegen. Grosse Dateien, die gelesen und geschrieben werden, füllen den RAM auch als Zwischenspeicher, und Linux lagert dafür manchmal Programme in den Swap aus. Genug RAM und Swap 0 verhindern das.',
+      },
       mounts: {
         title: 'Daten: Mountpoint oder Ordner des Hosts',
         text: 'Ein Mountpoint auf einem Speicher ist der normale Weg: Er kann ins Backup und zieht mit dem Container um. Ein Bind-Mount zeigt einen Ordner des Hosts im Container: gut für Daten, die mehrere Container teilen, aber nie im Backup des Containers, und der Container kann keine Snapshots haben.',
@@ -355,6 +363,9 @@ export const guests: Translation<typeof en> = {
       poolHint: 'Optional: für Berechtigungen oder Backup-Jobs einer Gruppe.',
       cores: 'Kerne',
       memory: 'RAM (GB)',
+      swap: 'Swap (MB)',
+      swapHint:
+        'Wie viel vom Swap des Servers er nutzen darf. 0 = keinen: Dann braucht er genug RAM.',
       disk: 'Disk (GB)',
       storage: 'Speicher',
       network: 'Netzwerk',
@@ -735,6 +746,9 @@ export const guests: Translation<typeof en> = {
         `Nutzte in einem Monat nie mehr als ${peak} seiner ${has} Kerne: ${enough} würden genügen.`,
       cpuSmall: 'Braucht oft alle seine Kerne: Gib ihm mehr.',
       ramSmall: 'Hatte seinen Speicher voll: Gib ihm mehr.',
+      killed: (n) =>
+        `Sein Speicher war voll: Seit seinem Start ${n === 1 ? 'wurde 1 Prozess' : `wurden ${n} Prozesse`} beendet.`,
+      swap: (gb) => `Nutzt ${gb} GB vom Swap des Servers.`,
       cpu: (type) => `Sehr alter CPU-Typ: ${type}.`,
     },
     problems: {
@@ -747,7 +761,7 @@ export const guests: Translation<typeof en> = {
   check: {
     title: 'Server einlesen',
     intro:
-      'Zeigt, welche Gäste auf den Servern sind, was von deinen Angaben abweicht und was das Projekt noch nicht kennt. Verglichen werden Name, Kerne, RAM, Boot-Disk und Pool.',
+      'Zeigt, welche Gäste auf den Servern sind, was von deinen Angaben abweicht und was das Projekt noch nicht kennt. Verglichen werden Name, Kerne, RAM, Boot-Disk, Pool und der Swap von Containern.',
     readAt: (date) => `Stand: ${date}`,
     none: 'Alle Gäste auf den Servern sind im Projekt.',
     partial: 'Noch nicht alle geplanten Server wurden gelesen.',
@@ -769,6 +783,7 @@ export const guests: Translation<typeof en> = {
       cores: (plan, real) => `Kerne: ${plan} im Projekt, ${real} auf dem Server.`,
       memory: (plan, real) => `RAM: ${plan} GB im Projekt, ${real} GB auf dem Server.`,
       disk: (plan, real) => `Disk: ${plan} GB im Projekt, ${real} GB auf dem Server.`,
+      swap: (plan, real) => `Swap: ${plan} MB im Projekt, ${real} MB auf dem Server.`,
       pool: (plan, real) =>
         `Pool: ${plan || 'keiner'} im Projekt, ${real || 'keiner'} auf dem Server.`,
     },
