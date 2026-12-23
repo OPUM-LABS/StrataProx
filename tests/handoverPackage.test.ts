@@ -30,7 +30,7 @@ const read = async (p: ProjectData, locale: 'en' | 'de' = 'en') => {
 describe('the package for the new team', () => {
   it('has every document as Word, the project and the network', async () => {
     const { root, by } = await read(project());
-    expect(root).toBe('3-node-ceph-cluster-handover');
+    expect(root).toBe('3-server-ceph-cluster-handover');
     expect([...by.keys()]).toEqual(
       expect.arrayContaining([
         ...['0-read-me-first.txt', '1-overview.docx', '2-technical-design.docx'],

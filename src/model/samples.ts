@@ -37,6 +37,8 @@ function sample(
     build: (now = new Date()) => {
       const config = createDefaultConfig(now);
       config.meta.name = title;
+      // All answered, unlike a new project, so it is rated from the start (lib/untouched.ts).
+      config.meta.updatedAt = new Date(now.getTime() + 1000).toISOString();
       // Samples show good practice: named admins rather than root alone.
       config.security.admins = ['alice', 'bob'];
       config.security.sshKeysOnly = true;
@@ -59,7 +61,7 @@ function sample(
 export const SAMPLES: Sample[] = [
   sample(
     'ceph-3-node',
-    '3-node Ceph cluster',
+    '3-server Ceph cluster',
     'Hyper-converged HA cluster with 12 NVMe OSDs, redundant switches, LACP bonds and separate Ceph public and cluster networks.',
     ['Ceph', 'HA', 'MLAG'],
     (c) => {
@@ -96,7 +98,7 @@ export const SAMPLES: Sample[] = [
   ),
   sample(
     'zfs-3-node',
-    '3-node cluster with ZFS replication',
+    '3-server cluster with ZFS replication',
     'HA without shared storage: every server keeps its VMs on mirrored SSDs and replicates them to another one over a 10 GbE network of its own. A failover loses the changes since the last replication.',
     ['ZFS', 'Replication', 'HA'],
     (c) => {
@@ -129,7 +131,7 @@ export const SAMPLES: Sample[] = [
   ),
   sample(
     'homelab-2-node',
-    '2-node homelab + QDevice',
+    '2-server homelab + QDevice',
     'Two small hosts with ZFS replication and mirrored boot disks, HA thanks to a QDevice on the backup server, a separate Corosync link, two switches and an offsite backup copy.',
     ['ZFS', 'QDevice', 'Homelab'],
     (c) => {
@@ -171,7 +173,7 @@ export const SAMPLES: Sample[] = [
   ),
   sample(
     'mesh-3-node',
-    '3-node Ceph full mesh (FRR)',
+    '3-server Ceph full mesh (FRR)',
     'Switchless 25 GbE full mesh for Ceph with FRR OpenFabric; only the 1 GbE ports go to a switch.',
     ['Ceph', 'Full mesh', 'FRR'],
     (c) => {
@@ -196,7 +198,7 @@ export const SAMPLES: Sample[] = [
   ),
   sample(
     'san-4-node',
-    '4-node cluster with iSCSI SAN',
+    '4-server cluster with iSCSI SAN',
     'Existing dual-controller SAN via iSCSI multipath with shared LVM, QDevice for the even node count, PBS plus Veeam.',
     ['SAN', 'iSCSI', 'Veeam'],
     (c) => {
@@ -231,7 +233,7 @@ export const SAMPLES: Sample[] = [
   ),
   sample(
     'nas-3-node',
-    '3-node cluster with NFS NAS',
+    '3-server cluster with NFS NAS',
     'HA with the VMs on a NAS with two controllers, reached over a 10 GbE storage network of its own on two switches. Simple to run; the NAS is the one part everything depends on.',
     ['NAS', 'NFS', 'HA'],
     (c) => {
@@ -269,7 +271,7 @@ export const SAMPLES: Sample[] = [
   ),
   sample(
     'metro-4-node',
-    '4-node cluster across two rooms',
+    '4-server cluster across two rooms',
     'Two servers, a switch and a SAN array in each room; the arrays mirror each other and the QDevice stands in a third room. If either room fails, the other one carries on.',
     ['Two rooms', 'SAN', 'QDevice'],
     (c) => {

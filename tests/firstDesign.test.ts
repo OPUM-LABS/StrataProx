@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { openItems, subscriptionOpen } from '../src/engine/openItems.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
+import { MESSAGES } from '../src/i18n/messages.ts';
 import { untouched } from '../src/lib/untouched.ts';
+import { createDefaultConfig } from '../src/model/defaults.ts';
+import { SAMPLES } from '../src/model/samples.ts';
 import { followsCount } from '../src/model/suggested.ts';
 import { isEmptyProject, namedProject, newProject } from '../src/store/newProject.ts';
 import { createProjectStore } from '../src/store/projectStore.ts';
@@ -112,4 +115,15 @@ it('Ceph on one server stands under Storage, where it was chosen', () => {
   s.getState().updateStorage({ primary: 'ceph' });
   const f = evaluate(s.getState().config).findings.find((x) => x.ruleId === 'ceph.min-nodes')!;
   expect([f.step, f.field]).toEqual(['storage', 'storage.primary']);
+});
+
+describe('a finished sample', () => {
+  it('is rated from the start, and has the name it has in the list', () => {
+    for (const s of SAMPLES) {
+      const { config } = s.build(new Date('2026-12-23T10:00:00Z'));
+      expect(untouched(config), s.id).toBe(false);
+      expect(config.meta.name).toBe(MESSAGES.en.app.samples.items[s.id]!.title);
+    }
+    expect(untouched(createDefaultConfig())).toBe(true);
+  });
 });
