@@ -1,7 +1,8 @@
 # Create VMs and containers
 
-The page of a planned VM or container can create it on a running server, also in a cluster StrataProx did
-not set up. It creates; it never changes or removes a guest that is there.
+**“Plan a VM”** and **“Plan a container”** add a guest to the project only. From there, StrataProx can create it on
+a running server, also in a cluster it did not set up but imported. It creates; it never changes or removes a guest
+that is there: for those the page shows the commands, and you run them.
 
 **You need:** StrataProx in deploy mode ([Docker](../DOCKER.md#change-a-setting),
 [Debian container](../DEBIAN.md#allow-it-to-set-up-new-servers)) and the root password of the server. If
@@ -9,7 +10,7 @@ the server takes only keys over SSH, use the commands on the page instead.
 
 ## Steps
 
-1. Open the planned guest and enter the root password.
+1. Open the planned guest, choose **“Create it now”** and enter the root password.
 2. StrataProx checks the server and shows every command. Nothing has been changed yet.
 3. Start it. If a step fails, it stops and shows what is left to do.
 

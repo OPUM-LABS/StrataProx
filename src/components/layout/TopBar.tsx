@@ -156,11 +156,19 @@ export function TopBar({
   });
   const actions: SearchAction[] = [
     {
-      ...text('create-vm', (m) => m.guests.list.createVm, 'new guest add'),
+      ...text(
+        'create-vm',
+        (m) => m.guests.list.createVm,
+        'new guest add create neu anlegen erstellen',
+      ),
       run: () => create('linux'),
     },
     {
-      ...text('create-container', (m) => m.guests.list.createContainer, 'new guest lxc add'),
+      ...text(
+        'create-container',
+        (m) => m.guests.list.createContainer,
+        'new guest lxc add create neu anlegen erstellen',
+      ),
       run: () => create('container'),
     },
     {

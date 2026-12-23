@@ -92,7 +92,6 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
   const networks = guestNetworks(config, plan, locale);
   const addressed = guest.kind === 'container' || guest.kind === 'cloud';
   const { status, check } = guestStatus(guest, live, locale);
-  const { run } = useGuestLoad();
   const number = (
     key: 'cores' | 'memoryGb' | 'diskGb',
     label: string,
@@ -151,7 +150,6 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
         guest={guest}
         status={status}
         check={check}
-        run={run}
         onSave={(next) => editGuest(guest, next)}
       />
       <GuestCreated guest={guest} creating={creating} />

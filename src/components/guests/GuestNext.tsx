@@ -11,19 +11,18 @@ import { Button } from '../ui/Button.tsx';
 import { GuestState } from './GuestState.tsx';
 import { GuestStatusTag } from './GuestStatusTag.tsx';
 import { useGuestActions } from './useGuestActions.ts';
+import { useGuestWay } from './useGuestWay.ts';
 
 /** Where the open guest stands, and the one thing that comes next. */
 export function GuestNext({
   guest,
   status,
   check,
-  run,
   onSave,
 }: {
   guest: Guest;
   status: GuestStatus;
   check: GuestCheck | null;
-  run: boolean;
   onSave: (guest: Guest) => void;
 }) {
   const t = useT();
@@ -31,6 +30,7 @@ export function GuestNext({
   const b = t.guests.builder;
   const removeGuest = useProject((p) => p.removeGuest);
   const { open } = useGuestActions();
+  const way = useGuestWay();
   if (status === 'gone')
     return (
       <Banner tone="warning" title={s.goneTitle(1)}>
@@ -64,7 +64,7 @@ export function GuestNext({
         <div>
           <GuestStatusTag status={status} />
           <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
-            {status === 'planned' && !run ? s.waits : s.text[status]}
+            {status === 'planned' ? s.planned[way] : s.text[status]}
           </p>
         </div>
         <span className="flex flex-wrap gap-2">
@@ -76,9 +76,9 @@ export function GuestNext({
               )}
             </>
           )}
-          {status === 'planned' && run && (
+          {status === 'planned' && way !== 'later' && (
             <Button variant="primary" onClick={() => goToSection('guest-commands')}>
-              {s.next.planned}
+              {s.create[way]}
             </Button>
           )}
           {status === 'draft' && (

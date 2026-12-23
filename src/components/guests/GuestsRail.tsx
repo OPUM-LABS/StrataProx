@@ -4,6 +4,7 @@ import { guestNotices } from '../../engine/guestList.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { toHash, useRoute } from '../../lib/hashNav.ts';
+import { canEdit } from '../../lib/service.ts';
 import { useMemo, type MouseEvent } from 'react';
 import type { Guest } from '../../model/guests.ts';
 import { useProject } from '../../store/projectStore.ts';
@@ -113,31 +114,29 @@ export function GuestsRail() {
   return (
     <div className="flex flex-col gap-3 lg:gap-5">
       <nav aria-label={t.list.title} className="print:hidden">
-        <div className="mb-1 flex items-center justify-between gap-2 pl-3">
-          <p className="text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-400">
-            {r.guests}
-          </p>
-          <div className="flex gap-1">
+        <p className="mb-1 pl-3 text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-400">
+          {r.guests}
+        </p>
+        {canEdit && (
+          <div className="mb-2 flex flex-wrap gap-1 pl-3">
             {(
               [
-                ['linux', r.vm, t.list.createVm],
-                ['container', r.container, t.list.createContainer],
+                ['linux', t.list.createVm],
+                ['container', t.list.createContainer],
               ] as const
-            ).map(([kind, short, long]) => (
+            ).map(([kind, label]) => (
               <button
                 key={kind}
                 type="button"
-                aria-label={long}
-                title={long}
                 onClick={() => create(kind)}
-                className="inline-flex items-center gap-0.5 rounded-sm border border-slate-300 px-1.5 py-0.5 text-xs font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:hover:bg-slate-800"
+                className="inline-flex items-center gap-1 rounded-sm border border-slate-300 px-1.5 py-0.5 text-xs font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 dark:border-slate-700 dark:hover:bg-slate-800"
               >
-                <Plus className="h-3 w-3" aria-hidden />
-                {short}
+                <Plus className="h-3 w-3 shrink-0" aria-hidden />
+                {label}
               </button>
             ))}
           </div>
-        </div>
+        )}
         <ul className="flex gap-1 overflow-x-auto lg:max-h-[45vh] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto">
           <li className="shrink-0">
             <a {...link(undefined)}>{r.all}</a>

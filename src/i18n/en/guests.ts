@@ -2,7 +2,18 @@
 export const guests = {
   title: 'VMs & containers',
   intro:
-    'The VMs and containers of this project: choose one, or create a new one. The guide on the left helps with the settings.',
+    'The VMs and containers of this project: choose one, or plan a new one. The guide on the left helps with the settings.',
+  /** What planning a guest leads to, as this StrataProx can or cannot create it. */
+  way: {
+    title: 'Plan it here first, then put it on the servers',
+    later:
+      'A new guest is only in this project at first. It counts for the size of the cluster and is in the documentation. It can be created once the servers are set up.',
+    app: 'A new guest is only in this project at first. On its page, StrataProx then creates it on a server: it shows every command, and you agree. Guests that are there already it never changes.',
+    commands:
+      'A new guest is only in this project at first. Its page has the finished commands that create it, for you to run on a server. Nothing on the servers changes from here.',
+    allow:
+      'StrataProx can create guests itself too, once it is allowed to set up servers: switch on its deploy mode where it is installed.',
+  },
   withoutVnet: 'without a VNet',
   rail: {
     guests: 'Guests',
@@ -10,8 +21,6 @@ export const guests = {
     drafts: 'Drafts',
     warning: 'Warning',
     note: 'Note',
-    vm: 'VM',
-    container: 'CT',
     guide: 'Guide',
     state: {
       running: (node: string) => `Runs on ${node}`,
@@ -526,11 +535,15 @@ export const guests = {
     text: {
       different: 'The project and the server do not say the same. Which one is right?',
       unread: 'It was on the servers before, but not all of them have been read since.',
-      planned: 'Ready to be created, see below.',
       draft: 'Only an idea: it does not count until you plan it.',
       matches: 'As last read, the server has what the project says.',
     },
-    waits: 'It can be created once the servers are set up.',
+    planned: {
+      later: 'Only in this project so far. It can be created once the servers are set up.',
+      app: 'Only in this project so far. StrataProx creates it on a server when you agree to its commands.',
+      commands: 'Only in this project so far. Run the commands below on a server to create it.',
+    },
+    create: { app: 'Create it now', commands: 'Show the commands' },
     on: (node: string, running: boolean) => `${node}, ${running ? 'running' : 'off'}`,
     changeServer: 'Change the server',
     takeValues: 'Take over its values',
@@ -619,8 +632,8 @@ export const guests = {
   },
   list: {
     title: 'Guests of this project',
-    createVm: 'Create VM',
-    createContainer: 'Create container',
+    createVm: 'Plan a VM',
+    createContainer: 'Plan a container',
     intro: (tag: string) =>
       `All VMs and containers saved in the project. The commands give every guest the tag “${tag}”, so you find it in the Proxmox VE interface too.`,
     col: {
@@ -641,7 +654,7 @@ export const guests = {
     onlyContainers: 'Containers only',
     shown: (n: number, all: number) => `${n} of ${all} guests.`,
     showAll: 'Show all',
-    empty: 'No guests yet. Create the first one, or take over existing ones below.',
+    empty: 'No guests yet. Plan the first one above, or take over existing ones below.',
     system: {
       linux: 'Linux VM',
       cloud: 'Linux VM',
@@ -718,7 +731,7 @@ export const guests = {
   change: {
     title: 'Change on the servers',
     intro:
-      'This guest exists already. These commands bring it to what the project says, as of the last read of the servers.',
+      'This guest exists already, so StrataProx does not touch it. These commands bring it to what the project says, as of the last read; you run them yourself.',
     nothing: 'Nothing to run: as last read, the guest matches the project.',
     notCompared:
       'This comparison leaves out storage, network, IP address, further disks and network cards, start at boot, HA, devices and shared folders. If you change one of these, change it on the server too.',

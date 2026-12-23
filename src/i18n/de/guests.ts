@@ -4,7 +4,17 @@ import type { Translation } from '../types.ts';
 export const guests: Translation<typeof en> = {
   title: 'VMs & Container',
   intro:
-    'Die VMs und Container dieses Projekts: Wähle einen Gast oder lege einen neuen an. Die Anleitung links hilft bei den Einstellungen.',
+    'Die VMs und Container dieses Projekts: Wähle einen Gast oder plane einen neuen. Die Anleitung links hilft bei den Einstellungen.',
+  way: {
+    title: 'Hier zuerst planen, dann auf die Server bringen',
+    later:
+      'Ein neuer Gast steht zuerst nur in diesem Projekt. Er zählt für die Grösse des Clusters und steht in der Dokumentation. Anlegen lässt er sich, sobald die Server eingerichtet sind.',
+    app: 'Ein neuer Gast steht zuerst nur in diesem Projekt. Auf seiner Seite legt StrataProx ihn dann auf einem Server an: Es zeigt jeden Befehl, und du stimmst zu. Gäste, die schon da sind, ändert es nie.',
+    commands:
+      'Ein neuer Gast steht zuerst nur in diesem Projekt. Auf seiner Seite stehen die fertigen Befehle, die ihn anlegen; du führst sie auf einem Server aus. Von hier aus ändert sich auf den Servern nichts.',
+    allow:
+      'StrataProx kann Gäste auch selbst anlegen, sobald es Server einrichten darf: Schalte dort, wo es installiert ist, seinen Deploy-Modus ein.',
+  },
   withoutVnet: 'ohne VNet',
   rail: {
     guests: 'Gäste',
@@ -12,8 +22,6 @@ export const guests: Translation<typeof en> = {
     drafts: 'Entwürfe',
     warning: 'Warnung',
     note: 'Hinweis',
-    vm: 'VM',
-    container: 'CT',
     guide: 'Anleitung',
     state: {
       running: (node) => `Läuft auf ${node}`,
@@ -533,11 +541,17 @@ export const guests: Translation<typeof en> = {
       different: 'Projekt und Server sagen nicht dasselbe. Was stimmt?',
       unread:
         'Er war früher auf den Servern, seither wurden aber noch nicht alle wieder eingelesen.',
-      planned: 'Bereit zum Anlegen, siehe weiter unten.',
       draft: 'Nur eine Idee: Er zählt erst, wenn du ihn einplanst.',
       matches: 'Beim letzten Einlesen entsprach der Server dem Projekt.',
     },
-    waits: 'Du kannst ihn anlegen, sobald die Server eingerichtet sind.',
+    planned: {
+      later:
+        'Steht erst in diesem Projekt. Anlegen lässt er sich, sobald die Server eingerichtet sind.',
+      app: 'Steht erst in diesem Projekt. StrataProx legt ihn auf einem Server an, wenn du seinen Befehlen zustimmst.',
+      commands:
+        'Steht erst in diesem Projekt. Führ die Befehle weiter unten auf einem Server aus, um ihn anzulegen.',
+    },
+    create: { app: 'Jetzt anlegen', commands: 'Befehle zeigen' },
     on: (node, running) => `${node}, ${running ? 'läuft' : 'aus'}`,
     changeServer: 'Server anpassen',
     takeValues: 'Werte übernehmen',
@@ -627,8 +641,8 @@ export const guests: Translation<typeof en> = {
   },
   list: {
     title: 'Gäste dieses Projekts',
-    createVm: 'VM anlegen',
-    createContainer: 'Container anlegen',
+    createVm: 'VM planen',
+    createContainer: 'Container planen',
     intro: (tag) =>
       `Alle VMs und Container, die im Projekt gespeichert sind. Die Befehle geben jedem Gast den Tag „${tag}“, so findest du ihn auch in der Oberfläche von Proxmox VE.`,
     col: {
@@ -649,7 +663,7 @@ export const guests: Translation<typeof en> = {
     onlyContainers: 'Nur Container',
     shown: (n, all) => `${n} von ${all} Gästen.`,
     showAll: 'Alle zeigen',
-    empty: 'Noch keine Gäste. Lege den ersten an oder übernimm weiter unten bestehende.',
+    empty: 'Noch keine Gäste. Plane oben den ersten oder übernimm weiter unten bestehende.',
     system: {
       linux: 'Linux-VM',
       cloud: 'Linux-VM',
@@ -722,7 +736,7 @@ export const guests: Translation<typeof en> = {
   change: {
     title: 'Auf den Servern ändern',
     intro:
-      'Diesen Gast gibt es schon. Die Befehle bringen ihn auf den Stand des Projekts, ausgehend vom letzten Einlesen der Server.',
+      'Diesen Gast gibt es schon, StrataProx rührt ihn deshalb nicht an. Diese Befehle bringen ihn auf den Stand des Projekts, ausgehend vom letzten Einlesen; ausführen tust du sie selbst.',
     nothing: 'Nichts auszuführen: Beim letzten Einlesen entsprach der Gast dem Projekt.',
     notCompared:
       'Nicht verglichen werden Speicher, Netzwerk, IP-Adresse, weitere Disks und Netzwerkkarten, Start beim Booten, HA, Geräte und geteilte Ordner. Änderst du hier etwas davon, ändere es auch auf dem Server.',

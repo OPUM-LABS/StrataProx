@@ -22,7 +22,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { GoneGuests } from './GoneGuests.tsx';
 import { GuestStatusTag } from './GuestStatusTag.tsx';
 import { useGuestActions } from './useGuestActions.ts';
-import { useGuestLoad } from './useGuestLoad.ts';
+import { useGuestWay } from './useGuestWay.ts';
 
 /** From this many guests on, searching is quicker than looking. */
 const SEARCH_FROM = 6;
@@ -41,7 +41,7 @@ export function GuestList() {
   const config = useProject((s) => s.config);
   const guests = useProject((s) => s.guests);
   const servers = useProject((s) => s.servers);
-  const { live, create } = useGuestActions();
+  const { live } = useGuestActions();
   const plan = useNetworkPlan();
   const project = config.meta.createdAt;
   const [view, setView] = useState(() => (kept?.project === project ? kept.view : GUEST_VIEW));
@@ -94,10 +94,6 @@ export function GuestList() {
         <>
           <p className="text-sm text-slate-600 dark:text-slate-400">{l.empty}</p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={() => create('linux')}>
-              {l.createVm}
-            </Button>
-            <Button onClick={() => create('container')}>{l.createContainer}</Button>
             <Button
               variant="ghost"
               onClick={() =>
@@ -223,7 +219,7 @@ function Row({
   const s = t.guests.status;
   const saveGuest = useProject((p) => p.saveGuest);
   const { open, copy, remove } = useGuestActions();
-  const { run } = useGuestLoad();
+  const way = useGuestWay();
   const Icon = g.kind === 'container' ? Box : Monitor;
   const hash = toHash({ view: 'guests', guest: g.id });
   const next = {
@@ -231,10 +227,14 @@ function Row({
     different: () => open(g.id),
     incomplete: () => open(g.id),
     unread: () => goToElement('#/guests', ['[data-section="guests-check"]']),
-    planned: run ? () => goToElement(hash, ['[data-section="guest-commands"]']) : null,
+    planned: way !== 'later' ? () => goToElement(hash, ['[data-section="guest-commands"]']) : null,
     draft: () => saveGuest({ ...g, draft: false }),
     matches: null,
   }[status];
+  const label =
+    status === 'planned' && way !== 'later'
+      ? s.create[way]
+      : status !== 'matches' && s.next[status];
   const td = 'px-2 py-2 align-top';
   const node = check?.live && s.on(check.live.node, check.live.running);
   return (
@@ -273,13 +273,13 @@ function Row({
       <td className={`${td} text-right whitespace-nowrap tabular-nums`}>{num(guestDiskGb(g))}</td>
       <td className={`${td} py-1!`}>
         <div className="flex items-center justify-end">
-          {next && status !== 'matches' && (
+          {next && label && (
             <Button
               className="px-2! py-1! text-xs! whitespace-nowrap"
-              aria-label={`${s.next[status]}: ${g.name}`}
+              aria-label={`${label}: ${g.name}`}
               onClick={next}
             >
-              {s.next[status]}
+              {label}
             </Button>
           )}
           <Button
