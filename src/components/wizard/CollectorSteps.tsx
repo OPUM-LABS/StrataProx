@@ -11,16 +11,11 @@ import { CollectorInput, type CollectorText } from './CollectorInput.tsx';
 export function CollectorSteps({
   command,
   onLoad,
-  peers,
-  service = true,
   input = true,
 }: {
   /** Without it: one server of a cluster reads all; before a cluster, it names the others. */
   command?: string;
   onLoad: (items: CollectorText[]) => void;
-  peers?: string[];
-  /** With the self-hosted service, also reading the servers from here. */
-  service?: boolean;
   /** Without the place to load the file, which the page has elsewhere. */
   input?: boolean;
 }) {
@@ -51,7 +46,7 @@ export function CollectorSteps({
       {input && (
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold">{t.steps.load}</h3>
-          <CollectorInput onLoad={onLoad} peers={peers} service={service} />
+          <CollectorInput onLoad={onLoad} />
         </div>
       )}
     </div>

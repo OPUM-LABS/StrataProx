@@ -6,6 +6,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { dayOf, summarize, type DaySummary } from '../src/engine/readHistory.ts';
 import { parseCollected } from '../src/engine/collector.ts';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
+import { readerRemoval, readerScript } from '../src/engine/readerScript.ts';
 import {
   splitAddress,
   READ_KEEP_DEFAULT,
@@ -301,6 +302,73 @@ export class Servers {
     return id;
   }
 
+  /**
+   * Lets StrataProx read a server from now on: signs in once with the root password and runs the
+   * same block that can be run there by hand. It leaves the collector and a key that starts only
+   * that. The password is used for this one connection and kept nowhere. A server that is known
+   * keeps its ID and its kept days, also with another host key: `hostKey` is the compared one.
+   */
+  async connect(
+    address: string,
+    hostKey: string,
+    password: string,
+  ): Promise<{ id: string } | { output: string }> {
+    const at = splitAddress(address);
+    if (!at) throw new ServiceError('address');
+    if (!isHostKey(hostKey)) throw new ServiceError('input');
+    const name = at.port === 22 ? at.host : `${at.host}:${at.port}`;
+    const r = await this.block({ address: name, hostKey }, password, readerScript(readKey(this.dataDir))); // prettier-ignore
+    if ('output' in r) return r;
+    this.log(`Allowed to read ${name}, with its password`);
+    const known = this.list.find((s) => s.address === name);
+    if (!known) return { id: this.add(name, hostKey) };
+    known.hostKey = hostKey;
+    known.error = null;
+    // Unknown until the next read, and no longer the old one.
+    known.collector = '';
+    this.save();
+    return { id: known.id };
+  }
+
+  /** The same for a server that is connected, with the host key confirmed before. */
+  reconnect(id: string, password: string) {
+    const { address, hostKey } = this.get(id);
+    return this.connect(address, hostKey, password);
+  }
+
+  /** Takes the key and the collector off the server, then forgets it. */
+  async disconnect(id: string, password: string): Promise<{ ok: true } | { output: string }> {
+    const r = await this.block(this.get(id), password, readerRemoval());
+    if ('output' in r) return r;
+    this.remove(id);
+    return { ok: true };
+  }
+
+  /** Runs a script of StrataProx as root, signing in with the password. */
+  private async block(
+    { address, hostKey }: Pick<Stored, 'address' | 'hostKey'>,
+    password: string,
+    script: string,
+  ): Promise<{ ok: true } | { output: string }> {
+    if (password === '' || password.length > 1024) throw new ServiceError('input');
+    const { host, port } = splitAddress(address)!;
+    const key = `block ${address}`;
+    if (this.running.has(key)) throw new ServiceError('busy');
+    const stop = new AbortController();
+    this.running.set(key, stop);
+    try {
+      const target = { id: 'connect', host, port, hostKey, user: this.user };
+      const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(120_000)]);
+      const r = await runWithPassword(this.dataDir, target, password, script, signal);
+      if (r.failure?.kind === 'denied') throw new ServiceError('password');
+      if (r.failure?.kind === 'hostKey') throw new ServiceError('otherHostKey');
+      if (r.failure?.kind === 'unreachable') throw new ServiceError('noAnswer');
+      return r.code === 0 ? { ok: true } : { output: r.output };
+    } finally {
+      this.running.delete(key);
+    }
+  }
+
   remove(id: string) {
     const { address } = this.get(id);
     this.running.get(id)?.abort();
@@ -311,7 +379,6 @@ export class Servers {
     this.log(`Server removed: ${address}`);
   }
 
-  /** Starts a read; `state()` tells when it is over. */
   /**
    * Reads a whole cluster once from one of its servers, signing in with the root password: the
    * collector reads the others over the cluster's own SSH. Nothing stays on the servers, and the
@@ -351,6 +418,7 @@ export class Servers {
     }
   }
 
+  /** Starts a read; `state()` tells when it is over. */
   read(id: string, peers: string[]): Promise<void> {
     const server = this.get(id);
     if (peers.length > 500 || peers.some((p) => !/^\d{1,3}(\.\d{1,3}){3}(:\d{1,5})?$/.test(p)))

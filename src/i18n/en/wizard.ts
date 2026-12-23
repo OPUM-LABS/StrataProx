@@ -122,7 +122,7 @@ export const wizard = {
     open: 'Read from servers…',
     title: 'Read from servers',
     intro:
-      'Run the collector once for all servers and load its file here. You see per server what differs from the plan before you apply it: host names and addresses, CPU and RAM, ports and their names, boot and Ceph disks.',
+      'Read the servers that are there already. You see per server what differs from the plan before you apply it: host names and addresses, CPU and RAM, ports and their names, boot and Ceph disks.',
     collected: 'Already collected',
     forget: (host: string) => `Forget the collected data of ${host}`,
     script: 'Collector script',

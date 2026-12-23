@@ -407,7 +407,7 @@ export const projects = {
   importCluster: {
     title: 'Import a cluster',
     intro:
-      'Turns a running Proxmox VE cluster or a single server into a new project: servers, networks, storage, backup and all guests. Nothing changes on the servers, and your other projects stay as they are.',
+      'Turns a running Proxmox VE cluster or a single server into a new project: servers, networks, storage, backup and all guests. How the servers are set up does not change, and your other projects stay as they are.',
     guide: {
       title: 'In three steps',
       steps: {
@@ -451,7 +451,11 @@ export const projects = {
     toOperation: 'To the Operation page',
     drop: 'Drop the file here: a project file, or one or more files of the collector script',
     liveText:
-      'StrataProx signs in once with the root password of one server. The collector reads the other servers over the cluster’s own SSH. Nothing stays on the servers, and the password is used for this one connection and kept nowhere.',
+      'StrataProx signs in once with the root password of one server. The collector only reads, the other servers over the cluster’s own SSH. The password is used for this one connection and kept nowhere.',
+    stay: 'Stay connected',
+    stayText:
+      'Then StrataProx can read the cluster again without a password, and does so every night. For that it leaves two things on this server: the collector, and a key that can start only the collector. You can take both away again at any time.',
+    onceText: 'Nothing stays on the servers. To read them again, you enter the password again.',
     address: 'Address of one server of the cluster',
     showFingerprint: 'Show its fingerprint',
     readCluster: 'Read the cluster',
@@ -776,7 +780,7 @@ export const projects = {
       readAt: (at: string) => `Read on ${at}`,
       ticked: (n: number) => (n === 1 ? 'One step is ticked' : `${n} steps are ticked`),
       tickedNone: 'Read, but no further step is proven done',
-      withPassword: 'Or read the whole cluster once with a root password',
+      withPassword: 'Or read once with the root password, without staying connected',
       byHand: 'Read by hand with the script',
     },
     history: {

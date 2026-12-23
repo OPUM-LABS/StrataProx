@@ -9,7 +9,7 @@ import { useLocale, useT } from '../../i18n/index.ts';
 import type { ServerFacts } from '../../model/serverFacts.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
-import { CollectorSteps } from './CollectorSteps.tsx';
+import { ReadPanel } from '../service/ReadPanel.tsx';
 
 const LINE_ICON: Record<InventoryLine['kind'], { icon: typeof Check; className: string }> = {
   change: { icon: ArrowRight, className: 'text-accent-600 dark:text-accent-400' },
@@ -166,7 +166,7 @@ export function CollectorPanel() {
         </section>
       )}
 
-      <CollectorSteps onLoad={add} />
+      <ReadPanel onLoad={add} />
 
       {wanted > nodes.length && (
         <div className="flex flex-wrap items-center gap-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

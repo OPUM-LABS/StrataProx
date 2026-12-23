@@ -404,7 +404,7 @@ export const projects: Translation<typeof en> = {
   importCluster: {
     title: 'Cluster importieren',
     intro:
-      'Macht aus einem laufenden Proxmox-VE-Cluster oder einem einzelnen Server ein neues Projekt: Server, Netzwerke, Speicher, Backup und alle Gäste. Auf den Servern ändert sich nichts, und deine anderen Projekte bleiben, wie sie sind.',
+      'Macht aus einem laufenden Proxmox-VE-Cluster oder einem einzelnen Server ein neues Projekt: Server, Netzwerke, Speicher, Backup und alle Gäste. Wie die Server eingerichtet sind, ändert sich nicht, und deine anderen Projekte bleiben, wie sie sind.',
     guide: {
       title: 'In drei Schritten',
       steps: {
@@ -448,7 +448,12 @@ export const projects: Translation<typeof en> = {
     toOperation: 'Zur Seite Betrieb',
     drop: 'Die Datei hier ablegen: eine Projektdatei oder eine oder mehrere Dateien des Collector-Skripts',
     liveText:
-      'StrataProx meldet sich einmal mit dem root-Passwort eines Servers an. Der Collector liest die anderen Server über das eigene SSH des Clusters. Auf den Servern bleibt nichts zurück, und das Passwort dient nur dieser einen Verbindung und wird nirgends gespeichert.',
+      'StrataProx meldet sich einmal mit dem root-Passwort eines Servers an. Der Collector liest nur, die anderen Server über das eigene SSH des Clusters. Das Passwort dient nur dieser einen Verbindung und wird nirgends gespeichert.',
+    stay: 'Verbunden bleiben',
+    stayText:
+      'Dann kann StrataProx den Cluster ohne Passwort neu auslesen und tut das auch jede Nacht. Dafür hinterlässt es zwei Dinge auf diesem Server: den Collector und einen Schlüssel, der nur den Collector starten kann. Beides kannst du jederzeit wieder wegnehmen.',
+    onceText:
+      'Auf den Servern bleibt nichts zurück. Um sie neu auszulesen, gibst du das Passwort wieder ein.',
     address: 'Adresse eines Servers des Clusters',
     showFingerprint: 'Seinen Fingerabdruck zeigen',
     readCluster: 'Cluster lesen',
@@ -780,7 +785,7 @@ export const projects: Translation<typeof en> = {
       readAt: (at) => `Gelesen am ${at}`,
       ticked: (n) => (n === 1 ? 'Ein Schritt ist abgehakt' : `${n} Schritte sind abgehakt`),
       tickedNone: 'Gelesen, aber kein weiterer Schritt ist nachweislich erledigt',
-      withPassword: 'Oder den ganzen Cluster einmal mit einem root-Passwort lesen',
+      withPassword: 'Oder einmal mit dem root-Passwort lesen, ohne verbunden zu bleiben',
       byHand: 'Von Hand mit dem Skript lesen',
     },
     history: {

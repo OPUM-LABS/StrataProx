@@ -9,7 +9,7 @@ import {
 import { collectorRoots, fileKind, readCollectorFile } from '../../engine/collector.ts';
 import { evaluate } from '../../engine/rulesEngine.ts';
 import { COLLECTOR_FILENAME } from '../../engine/collectorScript.ts';
-import { hasService } from '../../lib/service.ts';
+import { hasService, isAdmin } from '../../lib/service.ts';
 import { ReadCluster } from '../service/ReadCluster.tsx';
 import { CollectorSteps } from '../wizard/CollectorSteps.tsx';
 import { useLocale, useT } from '../../i18n/index.ts';
@@ -92,6 +92,9 @@ export function ImportClusterView({
     if (!result?.ok) return;
     const project = structuredClone(result.project);
     project.config.meta.name = name;
+    const connection = files.findLast((f) => f.connection)?.connection;
+    // From now on it is read every night, and again without a password.
+    if (connection) project.follows = connection;
     if (!onCreate(project).ok) return;
     setImportSession({ files, projectId: projectLibrary().getIndex().activeId });
     window.scrollTo({ top: 0 });
@@ -247,14 +250,16 @@ type Way = 'live' | 'script' | 'file';
 /** One way to the data at a time; with the self-hosted service, StrataProx reads it itself. */
 function ReadWays({ onLoad }: { onLoad: (items: CollectorText[]) => void }) {
   const c = useT().projects.importCluster;
-  const [way, setWay] = useState<Way>(hasService ? 'live' : 'script');
-  const ways: Way[] = hasService ? ['live', 'script', 'file'] : ['script', 'file'];
+  // Signing in to servers is for administrators.
+  const live = hasService && isAdmin;
+  const [way, setWay] = useState<Way>(live ? 'live' : 'script');
+  const ways: Way[] = live ? ['live', 'script', 'file'] : ['script', 'file'];
   return (
     <>
       <Segmented
         label={c.way}
         variant="cards"
-        columns={hasService ? 3 : 2}
+        columns={live ? 3 : 2}
         value={way}
         options={ways.map((w) => ({
           value: w,
@@ -263,15 +268,11 @@ function ReadWays({ onLoad }: { onLoad: (items: CollectorText[]) => void }) {
         }))}
         onChange={setWay}
       />
-      {way === 'live' && <ReadCluster onLoad={onLoad} />}
+      {way === 'live' && <ReadCluster onLoad={onLoad} stays />}
       {way === 'script' && (
-        <CollectorSteps
-          command={`bash ${COLLECTOR_FILENAME} --cluster`}
-          onLoad={onLoad}
-          service={false}
-        />
+        <CollectorSteps command={`bash ${COLLECTOR_FILENAME} --cluster`} onLoad={onLoad} />
       )}
-      {way === 'file' && <CollectorInput service={false} dropText={c.drop} onLoad={onLoad} />}
+      {way === 'file' && <CollectorInput dropText={c.drop} onLoad={onLoad} />}
     </>
   );
 }

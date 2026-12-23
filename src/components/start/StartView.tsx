@@ -130,7 +130,7 @@ export function StartView({
           {chosen === 'new' && <NewCluster suggestedName={suggestedName} onCreate={onCreate} />}
           {chosen === 'sample' && <SampleList onPick={onSample} />}
           {chosen === 'file' && (
-            <CollectorInput service={false} pasting={false} dropText={t.drop} onLoad={onFiles} />
+            <CollectorInput pasting={false} dropText={t.drop} onLoad={onFiles} />
           )}
         </section>
       )}

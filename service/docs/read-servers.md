@@ -1,29 +1,40 @@
 # Read servers
 
-StrataProx fetches the facts of your running servers over SSH, so you need no file from the collector. It
-changes nothing on them.
+StrataProx fetches the facts of your running servers over SSH, so you need no file from the collector. It does
+not change how they are set up. A connection leaves two things on one server: the collector, and a key that can
+start only the collector.
+
+## Stay connected when you import
+
+When you import a running cluster with **StrataProx reads it**, leave **Stay connected** ticked. The root password of
+one server is then all it takes: StrataProx reads the cluster, and from then on it can read it again without a password.
+The new project follows that connection and is [read every night](projects.md#what-happens-at-night).
+
+Without the tick nothing stays on the servers, and you enter the password again for the next read.
 
 ## Connect a server
 
-Wherever the app takes a collector file (“Import cluster”, “Read from servers…”, “Verify”), choose
-**Read over SSH**:
+A project without a connection gets one wherever the servers are read, for example under **Operation → Health of the
+cluster** or in the design under **Read your servers**:
 
-1. **“Connect a server”** shows a block of commands. Run it in a root shell of the server. In a cluster,
-   one server is enough.
-2. **Enter the address** and compare the fingerprint with the one the block printed.
-3. **“Read now”** loads the result.
+1. Choose **“Connect a server”** and enter the address of one server. In a cluster, one is enough.
+2. Compare the fingerprint with the one on the console of the server.
+3. Enter the root password, then **“Connect and read”**.
 
-**“The server does not accept the key”?** Run the block under the message on that server, then choose
-**Read now** again. There is no need to remove the server. The key can be gone because the server or StrataProx was
-installed anew, or because a second StrataProx was connected to the same cluster: only the last one keeps its key.
+**Root may not sign in with a password there?** Then unfold **“Or run a block on the server yourself”** after step 2.
 
-You can read the same servers as often as you like. A new read replaces the one before.
+You can read the same servers as often as you like, with **“Read again”**. A new read replaces the one before.
 
-From then on the server is also [read every night](projects.md#what-happens-at-night).
+## The server does not accept the key, or its collector is too old
+
+Under the message, enter the root password and choose **“Set it up again”**. There is no need to remove the server, and
+its history stays. The key can be gone because the server or StrataProx was installed anew, or because a second
+StrataProx was connected to the same cluster: only the last one keeps its key. After an update of StrataProx the
+collector can be too old, as the key cannot replace it: it may only read.
 
 ## The backup server
 
-Connect the Proxmox Backup Server in the same way, with the same block. StrataProx then reads every night
+Connect the Proxmox Backup Server in the same way. StrataProx then reads every night
 whether its datastores have room, how its jobs ended and whether the copy to another server is up to date. How old
 the newest backup of each guest is, and whether it was checked, it already sees through the cluster.
 
@@ -38,13 +49,15 @@ belong to this cluster, take it over with **Use for this project**.
 - The key StrataProx gets can start only the collector, which only reads: no shell, no forwarding, no
   files.
 - StrataProx connects only to a server whose fingerprint you confirmed.
+- The root password is used for one connection. It is kept neither in a file nor in the log.
 - The newest read is kept in the data folder. It holds names, addresses and serial numbers, the
   names of the accounts and what they may do, the firewall rules and the mail addresses that get the
   notifications, but no passwords, keys or values of tokens.
 
 ## Take it away
 
-On the server:
+Choose **Remove** beside the server. With its root password, StrataProx also takes the key and the collector off the
+server; without it, the connection is only forgotten here. By hand, on the server:
 
 ```bash
 bash /root/strataprox-reader.sh --remove
@@ -53,7 +66,7 @@ bash /root/strataprox-reader.sh --remove
 <details>
 <summary>Technical details</summary>
 
-- The block installs the collector in `/usr/local/lib/strataprox` and adds a key to root's
+- Connecting installs the collector in `/usr/local/lib/strataprox` and adds a key to root's
   `authorized_keys`.
 - Proxmox VE shares root's keys in a cluster, so the key shows up on every server. It works only where the
   block ran.

@@ -10,7 +10,7 @@ import { useGuestActions } from './useGuestActions.ts';
 import { useGuestLoad } from './useGuestLoad.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { CollectorSteps } from '../wizard/CollectorSteps.tsx';
+import { ReadPanel } from '../service/ReadPanel.tsx';
 
 /** Reads the servers again and offers the guests the project does not know (PLAN.md v1.27). */
 export function GuestServerCheck() {
@@ -30,7 +30,7 @@ export function GuestServerCheck() {
   return (
     <FormSection id="guests-check" title={c.title} description={c.intro} startsFolded={!run}>
       {/* The full check of the plan: a shorter read would replace what it knows. */}
-      <CollectorSteps command={checkCommand(config, network, COLLECTOR_FILENAME)} onLoad={load} />
+      <ReadPanel command={checkCommand(config, network, COLLECTOR_FILENAME)} onLoad={load} />
       <div aria-live="polite">{messages.length > 0 && <CheckLines lines={messages} />}</div>
       {live && (
         <div className="flex flex-col gap-2">

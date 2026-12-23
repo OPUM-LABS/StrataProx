@@ -15,7 +15,7 @@ import type { DeploymentLink } from '../service/useDeployment.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { CollectorSteps } from '../wizard/CollectorSteps.tsx';
+import { ReadPanel } from '../service/ReadPanel.tsx';
 import { useNow } from '../operation/useOperation.ts';
 import { CheckLines } from './CheckLines.tsx';
 import { CheckResult } from './CheckResult.tsx';
@@ -140,7 +140,7 @@ export function CheckPanel({
             {deployment ? c.byHand : c.how}
           </summary>
           <div className="mt-3">
-            <CollectorSteps
+            <ReadPanel
               command={checkCommand(config, network, COLLECTOR_FILENAME)}
               onLoad={load}
               peers={checkPeers(config, network)}

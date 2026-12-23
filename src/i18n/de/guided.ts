@@ -22,7 +22,7 @@ export const guided: Translation<typeof en> = {
     security: (n) => `${n} für die Sicherheit`,
     restart: 'Ein Neustart steht noch aus',
     oldScript:
-      'Die letzte Auslesung sagt es nicht. Verbinde die Server neu oder lies sie mit dem aktuellen Skript aus.',
+      'Die letzte Auslesung sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Gesundheit des Clusters“ neu ein oder lies mit dem aktuellen Skript aus.',
     start: 'Server für Server vorgehen',
     goOn: 'Mit den Updates weitermachen',
     running: (n, of) => `Eine Update-Runde ist offen: ${n} von ${of} Servern sind fertig.`,
@@ -276,7 +276,7 @@ export const guided: Translation<typeof en> = {
     title: 'Firewall-Regeln und Rechte',
     text: 'Wer in Proxmox VE was darf und was seine Firewall durchlässt, Stand der letzten Auslesung. StrataProx bewahrt beides auf, damit es nach einem Verlust zurückkommt. Passwörter, zweite Faktoren und die Werte von API-Tokens hat es nie.',
     oldScript:
-      'Die letzte Auslesung sagt es nicht. Verbinde die Server neu oder lies sie mit dem aktuellen Skript aus.',
+      'Die letzte Auslesung sagt es nicht, weil das Sammelskript auf dem Server ein älteres ist. Richte die Verbindung unter „Gesundheit des Clusters“ neu ein oder lies mit dem aktuellen Skript aus.',
     accounts: (n, admins) =>
       `${n === 1 ? '1 Konto oder Token' : `${n} Konten und Tokens`}, davon dürfen ${admins} alles`,
     who: 'Konto',

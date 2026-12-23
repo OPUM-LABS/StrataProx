@@ -21,6 +21,7 @@ const STATUS: Record<ServiceError['code'], number> = {
   address: 400,
   input: 400,
   noAnswer: 502,
+  otherHostKey: 409,
   known: 409,
   busy: 409,
   notFound: 404,
@@ -267,7 +268,7 @@ export async function api(
     if (create && !guests) return null;
     const project = /^\/api\/projects(?:\/(.*))?$/.exec(path);
     const [, id, action, day] =
-      /^\/api\/servers\/([0-9a-f]{16})\/(read|remove|history)(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(
+      /^\/api\/servers\/([0-9a-f]{16})\/(read|remove|history|connect|disconnect)(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(
         path,
       ) ?? [];
     if (body === null) {
@@ -313,6 +314,8 @@ export async function api(
         200,
         await servers.readCluster(text('address'), text('hostKey'), text('password')),
       );
+    if (path === '/api/servers/connect')
+      return json(200, await servers.connect(text('address'), text('hostKey'), text('password')));
     if (path === '/api/servers')
       return json(200, { id: servers.add(text('address'), text('hostKey')) });
     if (path === '/api/servers/schedule') {
@@ -325,6 +328,9 @@ export async function api(
       void servers.read(id, peers);
       return json(202, {});
     }
+    if (id && action === 'connect') return json(200, await servers.reconnect(id, text('password')));
+    if (id && action === 'disconnect')
+      return json(200, await servers.disconnect(id, text('password')));
     if (id && action === 'remove') {
       servers.remove(id);
       return json(200, {});

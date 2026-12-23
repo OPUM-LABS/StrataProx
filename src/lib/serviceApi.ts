@@ -60,6 +60,17 @@ export const scanServer = async (address: string) =>
 /** Connects a server and returns its ID. */
 export const addServer = async (address: string, hostKey: string) =>
   ((await (await ask('servers', { address, hostKey })).json()) as { id: string }).id;
+/** Lets StrataProx read a server from now on; `output` = what its block printed when it failed. */
+export type Connected = { id: string } | { output: string };
+export const connectServer = async (address: string, hostKey: string, password: string) =>
+  (await (await ask('servers/connect', { address, hostKey, password })).json()) as Connected;
+/** The same for a server that is in the list, to repair it. */
+export const reconnectServer = async (id: string, password: string) =>
+  (await (await ask(`servers/${id}/connect`, { password })).json()) as Connected;
+/** Takes the key off the server too. */
+export const disconnectServer = async (id: string, password: string) =>
+  (await (await ask(`servers/${id}/disconnect`, { password })).json()) as
+    { ok: true } | { output: string };
 export const removeServer = (id: string) => ask(`servers/${id}/remove`, {});
 export const startRead = (id: string, peers: string[]) => ask(`servers/${id}/read`, { peers });
 export const newestRead = async (id: string) => (await ask(`servers/${id}/read`)).text();

@@ -13,14 +13,15 @@ export function ReadPanel({
   onLoad,
   peers,
   command,
-  openByHand,
+  openByHand = true,
 }: {
   onLoad: (items: CollectorText[]) => void;
   /** Addresses the servers try to reach. */
-  peers: string[];
-  command: string;
+  peers?: string[];
+  /** Without it: the one for all servers of a cluster. */
+  command?: string;
   /** Without the service: whether the way by hand starts open. */
-  openByHand: boolean;
+  openByHand?: boolean;
 }) {
   const c = useT().projects.change.check;
   const only = useT().service.access.users.onlyLook;
@@ -43,7 +44,7 @@ export function ReadPanel({
       <details open={!hasService && openByHand} className="text-sm">
         <summary className="cursor-pointer font-medium">{c.byHand}</summary>
         <div className="mt-3">
-          <CollectorSteps command={command} onLoad={onLoad} service={false} />
+          <CollectorSteps command={command} onLoad={onLoad} />
         </div>
       </details>
     </>

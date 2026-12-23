@@ -42,6 +42,7 @@ export interface ServiceState {
 }
 
 export type ServiceErrorCode =
+  | 'otherHostKey'
   | 'address'
   | 'noAnswer'
   | 'known'

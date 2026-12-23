@@ -1,30 +1,26 @@
 import { FileUp } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
-import { hasService } from '../../lib/service.ts';
-import { ReadServers } from '../service/ReadServers.tsx';
 import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 
 export interface CollectorText {
   source: string;
   text: string;
+  /** The connected server that read it. */
+  connection?: string;
 }
 
 /**
- * Collector files by drop, file picker or paste, and with the self-hosted service straight
- * from the servers; hands their text on as is. `peers`: addresses the servers should ping.
+ * Collector files by drop, file picker or paste; hands their text on as is. Reading the servers
+ * from here is `ReadPanel`.
  */
 export function CollectorInput({
   onLoad,
-  peers,
-  service = true,
   pasting = true,
   dropText,
 }: {
   onLoad: (items: CollectorText[]) => void;
-  peers?: string[];
-  service?: boolean;
   /** Also takes the text of a file. */
   pasting?: boolean;
   dropText?: string;
@@ -44,7 +40,6 @@ export function CollectorInput({
 
   return (
     <>
-      {hasService && service && <ReadServers onLoad={onLoad} peers={peers} />}
       <div
         // Dropped here, a file is for this place and not for the import of the whole page.
         onDragOver={(e) => {

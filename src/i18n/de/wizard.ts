@@ -120,7 +120,7 @@ export const wizard: Translation<typeof en> = {
     open: 'Von Servern lesen …',
     title: 'Von Servern lesen',
     intro:
-      'Den Collector einmal für alle Server ausführen und seine Datei hier laden. Pro Server siehst du, was vom Plan abweicht, bevor du es übernimmst: Hostnamen und Adressen, CPU und RAM, Ports und ihre Namen, Boot- und Ceph-Disks.',
+      'Lies die Server aus, die schon da sind. Pro Server siehst du, was vom Plan abweicht, bevor du es übernimmst: Hostnamen und Adressen, CPU und RAM, Ports und ihre Namen, Boot- und Ceph-Disks.',
     collected: 'Bereits gelesen',
     forget: (host) => `Gelesene Daten von ${host} vergessen`,
     script: 'Collector-Skript',

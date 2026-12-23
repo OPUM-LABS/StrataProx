@@ -37,25 +37,34 @@ export const service = {
       `${n} ${n === 1 ? 'server' : 'servers'} of the cluster could not be read`,
     failedAt: (at: string) => `Attempt of ${at} failed:`,
     outdated:
-      'The collector on this server is not the one of this version. Run this block there again, as root.',
-    step1: '1. Allow reading on the server',
-    step1Text:
-      'Copy the block into a root shell of the server, or download it and run it with bash. It installs the collector and a key that can start only the collector. The last line shows a fingerprint.',
+      'The collector on this server is not the one of this version, so some of what it could tell is missing.',
     script: 'Allow reading',
-    step2: '2. Connect',
+    checking: 'Checking …',
+    connectText:
+      'StrataProx signs in once with the root password and leaves two things on the server: the collector, and a key that can start only the collector. After that it reads without a password, also every night. The password is kept nowhere. In a cluster one server is enough.',
+    compareOn: 'To compare it, run this on the console of the server:',
+    connectGo: 'Connect and read',
+    byHand: 'Or run a block on the server yourself',
+    byHandText:
+      'For servers where root may not sign in with a password. Copy the block into a root shell of the server; it leaves the same two things there. Its last line shows the fingerprint.',
+    ranIt: 'The block ran there, connect',
+    repair: 'Set it up again',
+    repairText:
+      'Enter the root password of the server once. StrataProx puts the current collector and its key there, then reads it.',
+    again: 'Read again',
+    removeText: (address: string) =>
+      `With the root password of ${address}, StrataProx also takes its key and the collector off the server. In both cases the last reads of this server are deleted here; the project stays.`,
+    removeBoth: 'Remove, also on the server',
+    removeOnly: 'Only remove it here',
+    printed: 'That did not work. This came back:',
     address: 'Name or address',
     addressHint: 'As StrataProx reaches it; with :port if SSH does not use 22.',
-    check: 'Check',
-    checking: 'Checking …',
-    compare: 'The server shows this fingerprint. Is it the same as in its shell?',
-    same: 'It is the same, connect',
     deniedWhy:
-      'It can be missing although the block ran there before: the server was installed again, StrataProx was set up anew, or a second StrataProx was connected to the same cluster. Only the last one connected keeps its key.',
+      'It can be missing although it was there before: the server was installed again, StrataProx was set up anew, or a second StrataProx was connected to the same cluster. Only the last one connected keeps its key.',
     kinds: {
       hostKey:
-        'the server has another host key than the one you confirmed. If it was installed again, remove it here and connect it once more; otherwise someone may be in between.',
-      denied:
-        'the server does not accept the key. Run this block there as root, then choose “Read now”.',
+        'the server has another host key than the one you confirmed. If it was installed again, connect it once more with “Connect a server”; its history stays. Otherwise someone may be in between.',
+      denied: 'the server does not accept the key.',
       unreachable: 'no connection.',
       failed: 'the collector did not finish.',
       data: 'the answer is not a file of the collector.',
@@ -187,6 +196,8 @@ export const service = {
   failures: {
     address: 'This is not a name or an IPv4 address.',
     noAnswer: 'No SSH server answers there.',
+    otherHostKey:
+      'The server shows another fingerprint than the one you confirmed. If it was installed again, connect it once more with “Connect a server”.',
     known:
       'This server is connected already. If it is not in the list, look under “Connected for other projects”.',
     notFound: 'StrataProx does not know this server any more.',

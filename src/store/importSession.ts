@@ -6,7 +6,8 @@ import { useSyncExternalStore } from 'react';
  * wizard. Never stored: the raw data holds more than the project needs.
  */
 export interface ImportSession {
-  files: { source: string; text: string }[];
+  /** `connection`: read by a server that stays connected; the project then follows it. */
+  files: { source: string; text: string; connection?: string }[];
   /** Somebody looked through what was recognised. */
   checked?: boolean;
   /** Library ID of the project made from the files; null = not made yet. */

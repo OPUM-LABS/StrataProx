@@ -37,6 +37,17 @@ nodes=("$root"/etc/pve/nodes/*/)
 timeout 840 bash "$here/collect.sh" "\${args[@]}" < /dev/null 9>&-
 `;
 
+/**
+ * Takes the key and the collector away again, also where the script itself is gone. Several
+ * servers of a cluster share root's keys, so the key goes from all of them.
+ */
+export function readerRemoval(): string {
+  return `f="\${STRATAPROX_ROOT:-}/root/${READER_FILENAME}"
+if [ ! -f "$f" ]; then echo "$f is missing, so nothing was taken away." >&2; exit 1; fi
+bash "$f" --remove
+`;
+}
+
 export function readerScript(publicKey: string): string {
   if (!/^ssh-ed25519 [A-Za-z0-9+/=]+$/.test(publicKey)) throw new Error('Not an ed25519 key');
   return `cat > "\${STRATAPROX_ROOT:-}/root/${READER_FILENAME}" <<'STRATAPROX_READER'

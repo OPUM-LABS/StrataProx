@@ -1,0 +1,18 @@
+import { newestRead, serviceState, startRead } from './serviceApi.ts';
+import type { ServiceServer } from './serviceTypes.ts';
+
+const POLL_MS = 1500;
+
+/** Has a connected server read now and waits for what comes out. */
+export async function readConnected(
+  id: string,
+): Promise<{ text: string } | { error: NonNullable<ServiceServer['error']> | null }> {
+  await startRead(id, []);
+  for (;;) {
+    await new Promise((r) => window.setTimeout(r, POLL_MS));
+    const server = (await serviceState()).servers.find((s) => s.id === id);
+    if (!server) return { error: null };
+    if (server.reading) continue;
+    return server.error || !server.last ? { error: server.error } : { text: await newestRead(id) };
+  }
+}

@@ -36,25 +36,34 @@ export const service: Translation<typeof en> = {
       `${n} Server des Clusters ${n === 1 ? 'konnte' : 'konnten'} nicht ausgelesen werden`,
     failedAt: (at) => `Versuch vom ${at} fehlgeschlagen:`,
     outdated:
-      'Das Sammelskript auf diesem Server ist nicht das dieser Version. Führ dort als root diesen Block noch einmal aus.',
-    step1: '1. Auslesen auf dem Server erlauben',
-    step1Text:
-      'Den Block in eine Root-Shell des Servers kopieren oder herunterladen und mit bash ausführen. Er installiert das Sammelskript und einen Schlüssel, der nur dieses starten kann. Die letzte Zeile zeigt einen Fingerabdruck.',
+      'Das Sammelskript auf diesem Server ist nicht das dieser Version. Ein Teil dessen, was es sagen könnte, fehlt deshalb.',
     script: 'Auslesen erlauben',
-    step2: '2. Verbinden',
+    checking: 'Wird geprüft …',
+    connectText:
+      'StrataProx meldet sich einmal mit dem Root-Passwort an und hinterlässt zwei Dinge auf dem Server: das Sammelskript und einen Schlüssel, der nur das Sammelskript starten kann. Danach liest es ohne Passwort, auch jede Nacht. Das Passwort wird nirgends aufbewahrt. In einem Cluster reicht ein Server.',
+    compareOn: 'Zum Vergleichen auf der Konsole des Servers ausführen:',
+    connectGo: 'Verbinden und auslesen',
+    byHand: 'Oder selbst einen Block auf dem Server ausführen',
+    byHandText:
+      'Für Server, auf denen sich root nicht mit einem Passwort anmelden darf. Kopier den Block in eine Root-Shell des Servers; er hinterlässt dort dieselben zwei Dinge. Seine letzte Zeile zeigt den Fingerabdruck.',
+    ranIt: 'Der Block lief dort, verbinden',
+    repair: 'Neu einrichten',
+    repairText:
+      'Gib einmal das Root-Passwort des Servers ein. StrataProx bringt das aktuelle Sammelskript und seinen Schlüssel dorthin und liest ihn dann aus.',
+    again: 'Neu auslesen',
+    removeText: (address) =>
+      `Mit dem Root-Passwort von ${address} nimmt StrataProx auch seinen Schlüssel und das Sammelskript vom Server. In beiden Fällen werden die letzten Auslesungen dieses Servers hier gelöscht; das Projekt bleibt.`,
+    removeBoth: 'Entfernen, auch auf dem Server',
+    removeOnly: 'Nur hier entfernen',
+    printed: 'Das hat nicht geklappt. Das kam zurück:',
     address: 'Name oder Adresse',
     addressHint: 'So, wie StrataProx ihn erreicht; mit :Port, falls SSH nicht 22 nutzt.',
-    check: 'Prüfen',
-    checking: 'Wird geprüft …',
-    compare: 'Der Server zeigt diesen Fingerabdruck. Ist es derselbe wie in seiner Shell?',
-    same: 'Ist derselbe, verbinden',
     deniedWhy:
-      'Er kann fehlen, obwohl der Block dort schon einmal lief: Der Server wurde neu installiert, StrataProx neu eingerichtet, oder ein zweites StrataProx mit demselben Cluster verbunden. Nur das zuletzt verbundene behält seinen Schlüssel.',
+      'Er kann fehlen, obwohl er schon einmal dort war: Der Server wurde neu installiert, StrataProx neu eingerichtet, oder ein zweites StrataProx mit demselben Cluster verbunden. Nur das zuletzt verbundene behält seinen Schlüssel.',
     kinds: {
       hostKey:
-        'der Server hat einen anderen Host-Schlüssel als den bestätigten. Wurde er neu installiert, hier entfernen und neu verbinden; sonst sitzt vielleicht jemand dazwischen.',
-      denied:
-        'der Server nimmt den Schlüssel nicht an. Führ dort als root diesen Block aus und wähle dann „Jetzt auslesen“.',
+        'der Server hat einen anderen Host-Schlüssel als den bestätigten. Wurde er neu installiert, verbinde ihn über „Server verbinden“ noch einmal; sein Verlauf bleibt. Sonst sitzt vielleicht jemand dazwischen.',
+      denied: 'der Server nimmt den Schlüssel nicht an.',
       unreachable: 'keine Verbindung.',
       failed: 'das Sammelskript lief nicht bis zum Ende.',
       data: 'die Antwort ist keine Datei des Sammelskripts.',
@@ -187,6 +196,8 @@ export const service: Translation<typeof en> = {
   },
   failures: {
     address: 'Das ist kein Name und keine IPv4-Adresse.',
+    otherHostKey:
+      'Der Server zeigt einen anderen Fingerabdruck als den bestätigten. Wurde er neu installiert, verbinde ihn über „Server verbinden“ noch einmal.',
     noAnswer: 'Dort antwortet kein SSH-Server.',
     known:
       'Dieser Server ist schon verbunden. Ist er nicht in der Liste, schau unter „Für andere Projekte verbunden“.',

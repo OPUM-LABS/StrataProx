@@ -1,12 +1,14 @@
 import { Download, Plug, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { READER_FILENAME, readerScript } from '../../engine/readerScript.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import {
   addServer,
+  connectServer,
+  disconnectServer,
   newestRead,
+  reconnectServer,
   removeServer,
-  scanServer,
   ServiceFailure,
   serviceState,
   startRead,
@@ -18,9 +20,10 @@ import { projectLibrary } from '../../store/projectLibrary.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
-import { Field, inputClass } from '../ui/Field.tsx';
 import { SubPanel } from '../ui/SubPanel.tsx';
 import type { CollectorText } from '../wizard/CollectorInput.tsx';
+import { PasswordForm } from './PasswordForm.tsx';
+import { ServerLogin } from './ServerLogin.tsx';
 import { useConnectedServers } from './useConnectedServers.ts';
 
 const POLL_MS = 2000;
@@ -98,19 +101,20 @@ export function ReadServers({
     return () => window.clearInterval(timer);
   }, [busy, refresh]);
 
-  const read = (s: ServiceServer) =>
+  const readNow = (id: string) =>
     attempt(async () => {
-      await startRead(s.id, peers);
-      waiting.current.add(s.id);
+      await startRead(id, peers);
+      waiting.current.add(id);
       await refresh();
     });
 
+  const forget = (s: ServiceServer) =>
+    attempt(async () => {
+      await removeServer(s.id);
+      await refresh();
+    });
   const remove = (s: ServiceServer) => {
-    if (window.confirm(t.removeConfirm(s.address)))
-      void attempt(async () => {
-        await removeServer(s.id);
-        await refresh();
-      });
+    if (window.confirm(t.removeConfirm(s.address))) void forget(s);
   };
 
   return (
@@ -118,7 +122,11 @@ export function ReadServers({
       title={t.title}
       meta={
         isAdmin && (
-          <Button icon={<Plug className="h-4 w-4" />} onClick={() => setConnecting(!connecting)}>
+          <Button
+            variant={state && own.length === 0 && !connecting ? 'primary' : 'secondary'}
+            icon={<Plug className="h-4 w-4" />}
+            onClick={() => setConnecting(!connecting)}
+          >
             {connecting ? t.cancel : t.connect}
           </Button>
         )
@@ -130,9 +138,10 @@ export function ReadServers({
           key={s.id}
           server={s}
           publicKey={state!.key}
-          onRead={() => void read(s)}
+          onRead={() => void readNow(s.id)}
           onUse={() => void attempt(() => use(s))}
-          onRemove={() => remove(s)}
+          onRemove={() => void forget(s)}
+          onRemoved={() => void refresh()}
         />
       ))}
       {state && wantsBackup && !connecting && (
@@ -146,7 +155,7 @@ export function ReadServers({
             // Connected here, so it is one of this project, whatever its address says.
             const project = projectStore.getState();
             if (followsNone(project.follows, state.servers)) project.setFollows(id);
-            void refresh();
+            void readNow(id);
           }}
         />
       )}
@@ -233,14 +242,20 @@ function ServerRow({
   onRead,
   onUse,
   onRemove,
+  onRemoved,
 }: {
   server: ServiceServer;
   publicKey: string;
   onRead: () => void;
   onUse: () => void;
+  /** Only here: the key stays on the server. */
   onRemove: () => void;
+  onRemoved: () => void;
 }) {
   const t = useT().service.reading;
+  const [removing, setRemoving] = useState(false);
+  // What the block puts right: the key, or the collector it starts.
+  const broken = s.outdated || s.error?.kind === 'denied' || s.error?.kind === 'failed';
   const dates = useDateLocale();
   const time = (at: string) => new Date(at).toLocaleString(dates);
   return (
@@ -263,16 +278,18 @@ function ServerRow({
             icon={<RefreshCw className={`h-4 w-4 ${s.reading ? 'animate-spin' : ''}`} />}
             onClick={onRead}
           >
-            <span aria-live="polite">{s.reading ? t.running : t.now}</span>
+            <span aria-live="polite">{s.reading ? t.running : s.last ? t.again : t.now}</span>
           </Button>
           {s.last && !s.reading && (
             <Button icon={<Download className="h-4 w-4" />} onClick={onUse}>
               {t.use}
             </Button>
           )}
-          <Button variant="danger" onClick={onRemove}>
-            {t.remove}
-          </Button>
+          {isAdmin && !removing && (
+            <Button variant="danger" onClick={() => setRemoving(true)}>
+              {t.remove}
+            </Button>
+          )}
         </div>
       </div>
       {s.error && !s.reading && (
@@ -285,113 +302,116 @@ function ServerRow({
         <p className="text-sm text-amber-800 dark:text-amber-300">{t.someFailed(s.last.failed)}</p>
       )}
       {s.outdated && <p className="text-sm text-amber-800 dark:text-amber-300">{t.outdated}</p>}
-      {/* Right here: “Connect a server” would only say that it is connected already. */}
-      {isAdmin && !s.reading && (s.outdated || s.error?.kind === 'denied') && (
-        <>
-          <CodeBlock
-            title={t.script}
-            code={readerScript(publicKey)}
-            filename={READER_FILENAME}
-            foldable
-          />
+      {isAdmin && !s.reading && broken && (
+        <div className="flex flex-col gap-3 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+          <PasswordForm
+            action={t.repair}
+            onSubmit={async (password) => {
+              const made = await reconnectServer(s.id, password);
+              if ('output' in made) return made.output;
+              onRead();
+              return null;
+            }}
+          >
+            <p className="text-sm">{t.repairText}</p>
+          </PasswordForm>
+          <ByHand publicKey={publicKey} />
           {s.error?.kind === 'denied' && <p className={muted}>{t.deniedWhy}</p>}
-        </>
+        </div>
+      )}
+      {removing && (
+        <div className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
+          <PasswordForm
+            action={t.removeBoth}
+            onSubmit={async (password) => {
+              const r = await disconnectServer(s.id, password);
+              if ('output' in r) return r.output;
+              onRemoved();
+              return null;
+            }}
+            more={
+              <>
+                <Button onClick={onRemove}>{t.removeOnly}</Button>
+                <Button variant="ghost" onClick={() => setRemoving(false)}>
+                  {t.cancel}
+                </Button>
+              </>
+            }
+          >
+            <p className="text-sm">{t.removeText(s.address)}</p>
+          </PasswordForm>
+        </div>
       )}
     </div>
   );
 }
 
-/** The block for the server, then its host key to compare before anything connects to it. */
+/** Connects a server: with its root password, or with the block for whoever runs it there. */
 function Connect({
   publicKey,
   onDone,
 }: {
   publicKey: string;
-  /** With the ID of the new connection. */
+  /** With the ID of the connection. */
   onDone: (id: string) => void;
 }) {
   const { reading: t, failures: errors } = useT().service;
-  const [address, setAddress] = useState('');
-  const [found, setFound] = useState<{ hostKey: string; fingerprint: string } | null>(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const run = async (work: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await work();
-    } catch (e) {
-      setError(errors[e instanceof ServiceFailure ? e.code : 'offline']);
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <div className="flex flex-col gap-3 px-4 py-3.5">
-      <h4 className="text-sm font-semibold">{t.step1}</h4>
-      <p className="text-sm text-slate-600 dark:text-slate-400">{t.step1Text}</p>
-      <CodeBlock
-        title={t.script}
-        code={readerScript(publicKey)}
-        filename={READER_FILENAME}
-        foldable
-      />
-      <h4 className="text-sm font-semibold">{t.step2}</h4>
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run(async () => setFound(await scanServer(address)));
+      <p className="text-sm text-slate-600 dark:text-slate-400">{t.connectText}</p>
+      <ServerLogin
+        label={t.address}
+        hint={t.addressHint}
+        action={t.connectGo}
+        onSubmit={async ({ address, hostKey }, password) => {
+          const made = await connectServer(address, hostKey, password);
+          if ('output' in made) return made.output;
+          onDone(made.id);
+          return null;
         }}
-      >
-        <Field label={t.address} hint={t.addressHint}>
-          {(id, hint) => (
-            <div className="flex flex-wrap gap-2">
-              <input
-                id={id}
-                aria-describedby={hint}
-                value={address}
-                spellCheck={false}
-                autoCapitalize="off"
-                onChange={(e) => {
-                  setAddress(e.target.value);
-                  setFound(null);
-                }}
-                className={`${inputClass} max-w-xs font-mono`}
-              />
-              <Button type="submit" disabled={busy || address.trim() === ''}>
-                {busy && !found ? t.checking : t.check}
-              </Button>
-            </div>
-          )}
-        </Field>
-      </form>
-      <div aria-live="polite" className="flex flex-col gap-2 empty:hidden">
-        {found && (
-          <>
-            <p className="text-sm">{t.compare}</p>
-            <p className="font-mono text-sm break-all">{found.fingerprint}</p>
+        otherwise={({ address, hostKey }) => (
+          <ByHand publicKey={publicKey}>
             <div>
               <Button
-                variant="primary"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    onDone(await addServer(address, found.hostKey));
-                  })
-                }
+                onClick={() => {
+                  setError(null);
+                  addServer(address, hostKey).then(onDone, (e: unknown) =>
+                    setError(errors[e instanceof ServiceFailure ? e.code : 'offline']),
+                  );
+                }}
               >
-                {t.same}
+                {t.ranIt}
               </Button>
             </div>
-          </>
+            {error && (
+              <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+                {error}
+              </p>
+            )}
+          </ByHand>
         )}
-        {error && (
-          <p role="alert" className="text-sm text-red-700 dark:text-red-400">
-            {error}
-          </p>
-        )}
-      </div>
+      />
     </div>
+  );
+}
+
+/** The block to run on the server, where root may not sign in with a password. */
+function ByHand({ publicKey, children }: { publicKey: string; children?: ReactNode }) {
+  const t = useT().service.reading;
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer font-medium">{t.byHand}</summary>
+      <div className="mt-2 flex flex-col gap-3">
+        <p className="text-slate-600 dark:text-slate-400">{t.byHandText}</p>
+        <CodeBlock
+          title={t.script}
+          code={readerScript(publicKey)}
+          filename={READER_FILENAME}
+          foldable
+        />
+        {children}
+      </div>
+    </details>
   );
 }

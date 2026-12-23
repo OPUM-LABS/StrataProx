@@ -21,7 +21,7 @@ export const guided = {
     security: (n: number) => `${n} for security`,
     restart: 'A restart is still open',
     oldScript:
-      'The last read does not tell. Connect the servers again, or read them with the current script.',
+      'The last read does not tell, as the collector on the server is an older one. Set the connection up again under “Health of the cluster”, or read with the current script.',
     start: 'Go server by server',
     goOn: 'Go on with the updates',
     running: (n: number, of: number) =>
@@ -274,7 +274,7 @@ export const guided = {
     title: 'Firewall rules and permissions',
     text: 'Who may do what in Proxmox VE, and what its firewall lets through, as of the last read. StrataProx keeps both, so they come back after a loss. It never has passwords, second factors or the values of API tokens.',
     oldScript:
-      'The last read does not tell. Connect the servers again, or read them with the current script.',
+      'The last read does not tell, as the collector on the server is an older one. Set the connection up again under “Health of the cluster”, or read with the current script.',
     accounts: (n: number, admins: number) =>
       `${n === 1 ? '1 account or token' : `${n} accounts and tokens`}, ${admins} of them may do everything`,
     who: 'Account',
