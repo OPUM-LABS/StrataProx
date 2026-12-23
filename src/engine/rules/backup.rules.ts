@@ -1,3 +1,4 @@
+import { channelsOf } from '../notifications.ts';
 import { rackPlan } from '../rackPlan.ts';
 import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { hasCeph, holdsDisks, planStorages } from '../../model/extraStorage.ts';
@@ -300,13 +301,13 @@ export const backupRules: Rule[] = [
     field: 'notifications.channel',
     docs: DOCS.notificationEvents,
     evaluate: ({ config, t }) => {
-      const { channel } = config.notifications;
-      return hasCeph(config) && (channel === 'gotify' || channel === 'webhook')
+      const channels = channelsOf(config);
+      return hasCeph(config) && channels.length > 0 && !channels.includes('smtp')
         ? {
             severity: 'info',
             title: t.backup['operations.ceph-alerts'].title,
             detail: t.backup['operations.ceph-alerts'].detail,
-            inputs: { channel },
+            inputs: { channel: channels.join() },
           }
         : null;
     },

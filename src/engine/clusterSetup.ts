@@ -1,3 +1,4 @@
+import { readNotifications, type NotificationsRead } from './notifications.ts';
 import type { Guest, GuestDisk } from '../model/guests.ts';
 import type { CephMedia } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
@@ -58,6 +59,13 @@ export interface ServerSetup {
   openVSwitch: boolean;
   pools: ZPool[];
   timezone: string;
+  /** Certificate of the web interface; null = not read, as are the next two. */
+  certificate: 'self-signed' | 'acme' | 'custom' | null;
+  /** Servers that get a copy of the logs. */
+  logServers: string[] | null;
+  encryptedOsds: boolean | null;
+  /** Bytes a storage holds, by its ID. */
+  sizes: Map<string, number>;
   /** Names of /etc/hosts. */
   hosts: Map<string, string>;
   switches: number;
@@ -106,6 +114,14 @@ export interface ClusterSetup {
   ha: Set<number>;
   /** null = this file does not hold the backup jobs. */
   jobs: Section[] | null;
+  /** Users with every right, as `name@realm`; null = not read. */
+  admins: string[] | null;
+  /** Addresses in the firewall's IP set `management`. */
+  adminSources: string[] | null;
+  /** Servers that get the cluster's figures. */
+  metrics: Section[] | null;
+  /** Who is told about failures; null = not read. */
+  notifications: NotificationsRead | null;
   /** By guest ID; null = this file does not hold the guests' configuration. */
   guests: Map<number, GuestSetup> | null;
   subscription: string;
@@ -226,6 +242,25 @@ function countSwitches(lldp: Json): number {
   return names.size;
 }
 
+const CERTIFICATES = ['self-signed', 'acme', 'custom'] as const;
+/** Lines of a text; null when it was not read. */
+const listOf = (v: Json): string[] | null =>
+  typeof v === 'string' ? v.split('\n').filter(Boolean) : null;
+
+/** Whether the OSDs of this server are encrypted; null without any, or when only some are. */
+function encryptedOsds(devices: Json): boolean | null {
+  const found: boolean[] = [];
+  const walk = (list: Json, locked: boolean) => {
+    for (const d of arr(list).map(obj)) {
+      const osd = str(d.name).startsWith('ceph--') || str(d.fstype) === 'ceph_bluestore';
+      if (osd && !locked) found.push(str(d.fstype) === 'crypto_LUKS');
+      walk(d.children, locked || osd);
+    }
+  };
+  walk(devices, false);
+  return found.length > 0 && found.every((x) => x === found[0]) ? found[0]! : null;
+}
+
 function readServer(root: Record<string, Json>): ServerSetup {
   const facts = factsOf(root);
   const network = obj(root.network);
@@ -242,6 +277,14 @@ function readServer(root: Record<string, Json>): ServerSetup {
     timezone: str(obj(root.system).timezone),
     hosts,
     switches: countSwitches(network.lldp),
+    certificate: CERTIFICATES.find((c) => c === obj(root.operations).certificate) ?? null,
+    logServers: listOf(obj(root.operations).logServers),
+    encryptedOsds: encryptedOsds(obj(obj(root.storage).disks).blockdevices),
+    sizes: new Map(
+      arr(obj(root.checks).storageStatus)
+        .map(obj)
+        .flatMap((s) => (Number(s.total) > 0 ? [[str(s.storage), Number(s.total)] as const] : [])),
+    ),
   };
 }
 
@@ -346,6 +389,9 @@ export function readSetup(roots: Record<string, Json>[]): ClusterSetup {
     roots.map((r) => str(pick(r))).find((v) => v !== '') ?? '';
   const cluster = (key: string) => first((r) => obj(r.cluster)[key]);
 
+  const list = (key: string) =>
+    roots.map((r) => listOf(obj(r.cluster)[key])).find((v) => v !== null) ?? null;
+
   const status = roots.map((r) => arr(obj(r.cluster).status).map(obj)).find((s) => s.length > 0);
   const listed = (status ?? [])
     .filter((i) => str(i.type) === 'node')
@@ -389,6 +435,13 @@ export function readSetup(roots: Record<string, Json>[]): ClusterSetup {
     jobs: hasJobs
       ? parseSections(cluster('jobs')).filter((j) => j.type === 'vzdump' && j.props.enabled !== '0')
       : null,
+    notifications: roots.some((r) => typeof obj(r.cluster).notifications === 'string')
+      ? readNotifications(cluster('notifications'))
+      : null,
+    admins: list('admins'),
+    adminSources: list('adminSources'),
+    metrics:
+      list('metrics') && parseSections(cluster('metrics')).filter((s) => s.props.disable !== '1'),
     guests: hasGuests
       ? new Map(
           splitFiles(first((r) => r.guestConfigs)).flatMap(({ path, body }) => {

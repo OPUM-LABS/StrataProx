@@ -36,7 +36,7 @@ import { METRICS_ID, MONITOR_USER, sendsMetrics } from './monitoring.ts';
 import { POWERDOWN_SCRIPT } from './power.ts';
 import { diffSettings, type SettingArea, type UnplannedSetting } from './settingsChange.ts';
 import { osdFlags, RSYSLOG_FILE, serverHardening, SSHD_FILE } from './hardening.ts';
-import { NOTIFY_TARGET } from './notifications.ts';
+import { NOTIFY_TARGET, channelsOf, goneTargets, targetName } from './notifications.ts';
 import { CEPH_POOL } from './clusterScript.ts';
 import { billOfMaterials, type BomLine } from './billOfMaterials.ts';
 import { buildDeploymentPlan, type PlanStep } from './deploymentPlan.ts';
@@ -1083,7 +1083,6 @@ export function buildChangePlan(
         script: undefined,
       };
     };
-    const endpoint = before.notifications.channel;
     switch (area) {
       case 'repository': {
         const s = perServer('repos.configure');
@@ -1118,8 +1117,23 @@ export function buildChangePlan(
           ...(before.notifications.updates
             ? [`pvesh delete /cluster/notifications/matchers/${NOTIFY_TARGET}-updates`]
             : []),
-          `pvesh delete /cluster/notifications/endpoints/${endpoint}/${NOTIFY_TARGET}`,
+          ...goneTargets(before, target).map(
+            (x) => `pvesh delete /cluster/notifications/endpoints/${x}`,
+          ),
         ]);
+      case 'alertsFewer': {
+        // The rules first: a target they name cannot be removed.
+        const to = channelsOf(target).map((c) => `--target ${targetName(target, c)}`).join(' '); // prettier-ignore
+        return step(id, 'alerts', x.alertsFewer.title, x.alertsFewer.detail, [
+          `pvesh set /cluster/notifications/matchers/${NOTIFY_TARGET}-errors ${to}`,
+          ...(before.notifications.updates && target.notifications.updates
+            ? [`pvesh set /cluster/notifications/matchers/${NOTIFY_TARGET}-updates ${to}`]
+            : []),
+          ...goneTargets(before, target).map(
+            (x) => `pvesh delete /cluster/notifications/endpoints/${x}`,
+          ),
+        ]);
+      }
       case 'cephAlertsOff':
         return step(id, 'alerts', x.cephAlertsOff.title, x.cephAlertsOff.detail, [
           'ceph mgr module disable alerts',

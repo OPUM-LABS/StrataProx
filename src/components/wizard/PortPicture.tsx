@@ -291,7 +291,7 @@ export function PortPicture() {
                       <span className="font-mono">{c.link.bridge}</span>
                       <span className="block font-normal text-slate-600 dark:text-slate-400">
                         {config.network.bridges?.find((b) => b.name === c.link?.bridge)?.note ||
-                          t.wizard.bridges.title}
+                          t.output.network.purpose.bridge}
                       </span>
                     </span>
                   </li>

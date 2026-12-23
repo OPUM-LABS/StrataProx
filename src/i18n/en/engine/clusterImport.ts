@@ -46,8 +46,47 @@ export const clusterImport = {
   versions: (v: string) =>
     `The servers run different versions (${v}). Bring them all to the same one.`,
   rooms: 'Which rooms the servers, switches and storage stand in. The plan assumes one room.',
-  other: (ups: boolean) =>
-    `Admin accounts, SSH settings, certificates${ups ? ', notifications and UPS' : ' and notifications'}.`,
+  other: (what: string) => `Not read: ${what}.`,
+  left: {
+    admins: 'admin accounts',
+    ssh: 'SSH settings',
+    certificate: 'certificates',
+    notifications: 'notifications',
+    ups: 'UPS',
+  },
+  admins: (names: string, realm: string) => `Admin accounts in the realm ${realm}: ${names}`,
+  noAdmins: 'Only root manages the cluster',
+  otherAdmins: (names: string) =>
+    `More accounts with every right, which the design has no place for: ${names}`,
+  certificate: {
+    'self-signed': 'Certificate of the web interface: Proxmox VE’s own',
+    acme: 'Certificate of the web interface: from ACME (such as Let’s Encrypt)',
+    custom: 'Certificate of the web interface: an uploaded one',
+  },
+  syslog: (ip: string) => `Logs are also sent to ${ip}`,
+  syslogOther: (list: string) =>
+    `Logs go to ${list}. The design holds one server, by its IP address.`,
+  adminSources: (list: string) => `The servers may be managed from: ${list}`,
+  metrics: (kind: string, server: string) => `Figures are sent to ${kind} on ${server}`,
+  osdEncryption: 'The Ceph disks are encrypted',
+  passthrough: (n: number) =>
+    `${n === 1 ? '1 guest has a card' : `${n} guests have a card`} of a server to itself`,
+  size: (id: string, tb: number) => `${id} holds ${tb} TB`,
+  notifications: (ways: string) => `Notifications: ${ways}`,
+  notificationsNone: 'Notifications: only the built-in mail to root',
+  byMail: (to: string, server: string) => `mail to ${to} over ${server}`,
+  mailUser: (user: string) =>
+    `Notifications go to the mail address of the user ${user}, which is not read. Enter it, so the design knows it.`,
+  mailMore: (addresses: string) =>
+    `Notifications also go to ${addresses}. The design has one address; a team address would do for all.`,
+  noFailures: 'No notification rule tells about failed backups.',
+  sendmail: (to: string) =>
+    `The servers also send mail themselves, without a mail server, to ${to}. The design has no place for that, and such mail often ends up as spam.`,
+  otherTargets: {
+    second: (names: string) =>
+      `More notification targets of a kind than the design has a place for: ${names}`,
+    unused: (names: string) => `Notification targets that no rule sends anything to: ${names}`,
+  },
 
   // Network
   ports: (text: string) => `Ports per server: ${text}`,

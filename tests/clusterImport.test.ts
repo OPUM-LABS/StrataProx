@@ -297,7 +297,23 @@ describe('the collector for the import', SCRIPT_TEST, () => {
       expect(text).not.toContain(secret);
     const roots = collectorRoots(text);
     expect(roots).toHaveLength(2);
-    const { config, project } = run(roots);
+    const { config, project, lines } = run(roots);
+    // Only who may do everything, and only by name.
+    expect(config.security).toMatchObject({
+      admins: ['alice', 'bob'],
+      realm: 'pve',
+      adminSources: ['10.10.10.0/24', '192.0.2.7'],
+      syslogServer: '10.10.10.50',
+      certificate: 'acme',
+    });
+    expect(config.monitoring).toEqual({ system: 'influxdb', server: '10.10.10.40' });
+    expect(config.notifications).toMatchObject({
+      channel: 'smtp',
+      more: ['gotify', 'webhook'],
+      mailto: 'it@example.com',
+      gotifyUrl: 'https://gotify.example.com',
+    });
+    expect(of(lines, 'unclear').join()).toContain('10.10.10.50, log.example.com');
     expect(config.cluster).toMatchObject({ clusterName: 'lab', nodeCount: 3, haRequired: true });
     expect(config.backup.schedule).toBe('21:30');
     expect(config.network.sdn.vnets.map((v) => v.id)).toEqual(['web']);

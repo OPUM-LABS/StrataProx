@@ -1,3 +1,4 @@
+import { channelsOf } from '../../engine/notifications.ts';
 import { spaceText } from './outcomes.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
@@ -270,9 +271,11 @@ export function sectionInfos(
       every[config.operations.restoreTestEvery],
     ),
     alerts: join(
-      b.channels[config.notifications.channel].label,
-      config.notifications.channel === 'smtp' && (config.notifications.mailto || s.noAddress),
-      config.notifications.channel === 'gotify' && (config.notifications.gotifyUrl || s.noAddress),
+      channelsOf(config)
+        .map((c) => b.channels[c].label)
+        .join(' + ') || b.channels.none.label,
+      channelsOf(config).includes('smtp') && (config.notifications.mailto || s.noAddress),
+      channelsOf(config).includes('gotify') && (config.notifications.gotifyUrl || s.noAddress),
     ),
     monitoring: b.monitoring.options[config.monitoring.system].label,
     racks: racksText(config, t),

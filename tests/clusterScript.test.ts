@@ -320,6 +320,41 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
       expect(typed.log.join()).toContain('--server https://push.example.com --token');
     });
 
+    it('sets up mail and Gotify side by side, and rules that send to both', () => {
+      const two = { ...known, more: ['gotify' as const], gotifyUrl: 'https://gotify.example.com' };
+      const r = run(two, ['', 'AbC.123']);
+      expect(r.log.join()).toContain('/endpoints/smtp --name strataprox --server mail.example.com');
+      expect(r.log.join()).toContain('/endpoints/gotify --name strataprox-gotify --server');
+      expect(r.cfg).toContain(
+        'matcher: strataprox-errors\n\tcomment failed backups, fencing, failed replication\n\tmatch-field exact:type=vzdump,fencing,replication\n\tmatch-severity error\n\tmode all\n\ttarget strataprox\n\ttarget strataprox-gotify\n',
+      );
+      // Nothing to correct in rules that are right.
+      expect(r.log.join()).not.toContain('matchers');
+      // Without the token there is no Gotify, and no rule names it.
+      const half = run(two, ['', '']);
+      expect(half.cfg).toContain('\ttarget strataprox\n');
+      expect(half.cfg).not.toContain('strataprox-gotify');
+      expect(half.out).toContain(MESSAGES.en.engine.clusterScript.later.notify);
+    });
+
+    it('adds a further target to rules from before', () => {
+      const config = sample('ceph-3-node');
+      config.notifications = {
+        ...config.notifications,
+        ...{ ...known, more: ['gotify', 'webhook'], gotifyUrl: 'https://gotify.example.com' },
+      };
+      box = clusterSandbox(part(config));
+      box.put(
+        'etc/pve/notifications.cfg',
+        'smtp: strataprox\n\tserver mail.example.com\n\nwebhook: strataprox-webhook\n\tmethod post\n\nmatcher: strataprox-errors\n\tmode all\n\ttarget strataprox\n\ttarget own\n',
+      );
+      const r = box.inApp(['AbC.123']);
+      expect(box.log().filter((l) => l.includes('matchers'))).toEqual([
+        'pve1: pvesh set /cluster/notifications/matchers/strataprox-errors --target strataprox --target own --target strataprox-gotify --target strataprox-webhook',
+      ]);
+      expect(r.out).not.toContain('AbC.123');
+    });
+
     it('says when an earlier run left placeholders', () => {
       const config = withMail(sample('ceph-3-node'));
       box = clusterSandbox(part(config));

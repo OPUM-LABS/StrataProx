@@ -169,7 +169,7 @@ describe('UPS', () => {
     expect(r.passed('live.ups') && r.passed('live.ups-others')).toBe(true);
     expect(r.project.config.power).toMatchObject({ ups: 'one', connection: 'usb' });
     expect(r.unknown).not.toContain('power.no-ups');
-    expect(r.lines.some((l) => l.text.includes('certificates and notifications.'))).toBe(true);
+    expect(r.lines.some((l) => l.text.endsWith('certificates, notifications.'))).toBe(true);
     // The plan names the first server.
     expect(r.lines.some((l) => l.text.startsWith('The UPS is plugged into pve2.'))).toBe(true);
   });

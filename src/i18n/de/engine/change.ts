@@ -611,6 +611,11 @@ export const change: Translation<typeof en> = {
       detail:
         'Zuerst die Regeln, dann das Ziel, auf das sie zeigen. Danach erfährt niemand von einem fehlgeschlagenen Backup oder einem gefenceten Server, ausser das eingebaute Mail-Ziel erreicht jemanden.',
     },
+    alertsFewer: {
+      title: 'Ein Benachrichtigungsziel entfernen',
+      detail:
+        'Die Regeln gehen weiter an die Ziele, die bleiben; dann wird das entfernt, das nicht mehr geplant ist.',
+    },
     cephAlertsOff: {
       title: 'E-Mail-Alarme von Ceph ausschalten',
       detail:

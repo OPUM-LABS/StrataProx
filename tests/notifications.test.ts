@@ -2,7 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { generateChecklist } from '../src/engine/checklistGenerator.ts';
 import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
-import { NOTIFY_CFG, NOTIFY_PRIV, renderNotifications } from '../src/engine/notifications.ts';
+import {
+  channelsOf,
+  goneTargets,
+  NOTIFY_CFG,
+  NOTIFY_PRIV,
+  readNotifications,
+  renderNotifications,
+  withChannels,
+} from '../src/engine/notifications.ts';
+import { importCluster } from '../src/engine/clusterImport.ts';
+import { diffSettings } from '../src/engine/settingsChange.ts';
+import { createDefaultProject } from '../src/model/defaults.ts';
+import { fakeCluster } from './clusterFixture.ts';
 import { evaluate } from '../src/engine/rulesEngine.ts';
 import { createDefaultConfig } from '../src/model/defaults.ts';
 import {
@@ -141,5 +153,156 @@ describe('notification rules', () => {
     const old = structuredClone(createDefaultConfig()) as Partial<ProjectConfig>;
     delete old.notifications;
     expect(ProjectConfigSchema.parse(old).notifications).toEqual(DEFAULT_NOTIFICATIONS);
+  });
+});
+
+describe('several ways at once', () => {
+  const both = { channel: 'smtp', more: ['gotify', 'webhook'] } as const;
+  const n = (more: Partial<NotificationsConfig> = {}) =>
+    withAlerts({ ...both, more: [...both.more], mailto: 'ops@example.com', ...more });
+
+  it('writes a target for each, and rules that send to all of them', () => {
+    const f = renderNotifications(n())!;
+    expect(f.cfg).toContain('smtp: strataprox\n');
+    expect(f.cfg).toContain('gotify: strataprox-gotify\n');
+    expect(f.cfg).not.toContain('webhook:');
+    const targets =
+      '\ttarget strataprox\n\ttarget strataprox-gotify\n\ttarget strataprox-webhook\n';
+    expect(f.matchers.split(targets)).toHaveLength(3);
+    expect(f.priv).toBe(
+      'smtp: strataprox\n\tpassword <SMTP-PASSWORD>\n\ngotify: strataprox-gotify\n\ttoken <GOTIFY-TOKEN>\n',
+    );
+    const { commands } = step(n(), 'alerts.target')!;
+    expect(commands).toContain('Webhook: name strataprox-webhook');
+    expect(commands!.match(/targets\/strataprox[a-z-]*\/test/g)).toHaveLength(3);
+    // Mail is among them, so Ceph's health is sent.
+    expect(step(n(), 'alerts.ceph')).toBeDefined();
+    expect(findings(n()).map((x) => x[0])).not.toContain('operations.ceph-alerts');
+  });
+
+  it('keeps the leading way while others come and go', () => {
+    const start = { ...DEFAULT_NOTIFICATIONS };
+    const more = withChannels(start, ['smtp', 'gotify']);
+    expect(more).toMatchObject({ channel: 'smtp', more: ['gotify'] });
+    expect(withChannels(more, ['smtp'])).toEqual(start);
+    expect(withChannels(more, ['gotify'])).toEqual({ ...start, channel: 'gotify' });
+    const none = withChannels(more, []);
+    expect([none.channel, none.more]).toEqual(['none', undefined]);
+    expect(channelsOf({ notifications: more })).toEqual(['smtp', 'gotify']);
+  });
+
+  it('removes only what is no longer planned', () => {
+    const before = n();
+    const after = n({ more: ['webhook'] });
+    expect(goneTargets(before, after)).toEqual(['gotify/strataprox-gotify']);
+    expect(diffSettings(before, after).changes).toContain('alertsFewer');
+    expect(diffSettings(before, n({ channel: 'none', more: undefined })).changes).toContain(
+      'alertsOff',
+    );
+    expect(diffSettings(after, before).changes).not.toContain('alertsFewer');
+  });
+});
+
+describe('the notifications of a running cluster', () => {
+  const smtp = (name: string, more = '') =>
+    `smtp: ${name}\n\tserver mail.example.com\n\tmailto it@example.com\n${more}\n`;
+  const rule = (name: string, targets: string[], more = '') =>
+    `matcher: ${name}\n${more}${targets.map((t) => `\ttarget ${t}\n`).join('')}\n`;
+
+  it('are what some rule sends to', () => {
+    expect(readNotifications('')).toMatchObject({ channels: [], updates: false, others: [] });
+    const read = readNotifications(
+      smtp('mail') +
+        'gotify: push\n\tserver https://gotify.example.com/\n\nwebhook: chat\n\n' +
+        smtp('old') +
+        rule('default-matcher', ['mail', 'push', 'chat']),
+    );
+    expect(read).toMatchObject({
+      channels: ['smtp', 'gotify', 'webhook'],
+      mailto: ['it@example.com'],
+      smtpServer: 'mail.example.com',
+      gotifyUrl: 'https://gotify.example.com',
+      updates: true,
+      failures: true,
+      others: [{ kind: 'smtp', name: 'old', why: 'unused' }],
+    });
+  });
+
+  it('leave out what is switched off, and know what the rules pass on', () => {
+    expect(
+      readNotifications(smtp('mail', '\tdisable 1\n') + rule('default-matcher', ['mail'])).channels,
+    ).toEqual([]);
+    expect(
+      readNotifications(smtp('mail') + rule('mine', ['mail'], '\tdisable true\n')).channels,
+    ).toEqual([]);
+    const only = (more: string) => {
+      const { updates, failures } = readNotifications(smtp('mail') + rule('mine', ['mail'], more));
+      return [updates, failures];
+    };
+    expect(only('')).toEqual([true, true]);
+    expect(only('\tmatch-severity error\n')).toEqual([false, true]);
+    expect(only('\tmatch-field exact:type=package-updates,fencing\n')).toEqual([true, false]);
+    expect(only('\tmatch-field regex:type=^vz\n')).toEqual([false, true]);
+    expect(only('\tmode any\n\tmatch-severity info\n\tmatch-field exact:type=vzdump\n')).toEqual([
+      true,
+      true,
+    ]);
+    expect(only('\tinvert-match 1\n\tmatch-field exact:type=vzdump\n')).toEqual([true, false]);
+  });
+
+  const imported = (cfg: string | null | undefined) => {
+    const raw = fakeCluster();
+    for (const r of raw) if (cfg !== undefined) r.cluster.notifications = cfg;
+    const r = importCluster(raw as never, createDefaultProject());
+    if (!r.ok) throw new Error(r.error);
+    const texts = (state: string) =>
+      r.lines.filter((l) => l.state === state).map((l) => l.text).join('\n'); // prettier-ignore
+    return { n: r.project.config.notifications, unread: r.project.config.meta.unread!, texts };
+  };
+
+  it('come into the design with an import', () => {
+    const { n, unread, texts } = imported(
+      smtp('mail', '\tmailto boss@example.com\n') +
+        'gotify: push\n\tserver https://gotify.example.com\n\n' +
+        rule('default-matcher', ['mail', 'push']),
+    );
+    expect(n).toEqual({
+      channel: 'smtp',
+      more: ['gotify'],
+      mailto: 'it@example.com',
+      smtpServer: 'mail.example.com',
+      gotifyUrl: 'https://gotify.example.com',
+      updates: true,
+    });
+    expect(unread).not.toContain('operations.no-alerts');
+    expect(texts('found')).toContain(
+      'Notifications: mail to it@example.com over mail.example.com + Gotify (https://gotify.example.com)',
+    );
+    expect(texts('unclear')).toContain('boss@example.com');
+    expect(texts('missing')).not.toContain('notifications');
+  });
+
+  it('are none when only the built-in mail is there, and open with an older script', () => {
+    const none = imported('');
+    expect(none.n.channel).toBe('none');
+    expect(none.texts('found')).toContain('only the built-in mail to root');
+    const old = imported(undefined);
+    expect(old.unread).toContain('operations.no-alerts');
+    expect(old.texts('missing')).toContain('certificates, notifications');
+    expect(imported(null).unread).toContain('operations.no-alerts');
+  });
+
+  it('say what the design has no place for', () => {
+    const { n, texts } = imported(
+      'smtp: mail\n\tserver mail.example.com\n\tmailto-user admin@pam\n\n' +
+        'sendmail: own\n\tmailto it@example.com\n\n' +
+        smtp('second') +
+        rule('mine', ['mail', 'second', 'own'], '\tmatch-severity info\n'),
+    );
+    expect(n.mailto).toBe('');
+    expect(texts('missing')).toContain('the user admin@pam');
+    expect(texts('unclear')).toContain('No notification rule tells about failed backups');
+    expect(texts('unclear')).toContain('without a mail server, to it@example.com');
+    expect(texts('unclear')).toContain('second (smtp)');
   });
 });

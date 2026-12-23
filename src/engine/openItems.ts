@@ -1,3 +1,4 @@
+import { channelsOf } from './notifications.ts';
 import type { Messages } from '../i18n/messages.ts';
 import type { Finding } from './rules/types.ts';
 import { stepOfField } from '../lib/designSteps.ts';
@@ -34,6 +35,7 @@ export function openItems(
   read: number,
 ): OpenItem[] {
   const { meta, cluster, network, notifications, install } = config;
+  const channels = channelsOf(config);
   const out: OpenItem[] = [];
   for (const f of findings)
     if (f.status === 'open' && f.severity !== 'info' && !f.live)
@@ -56,9 +58,9 @@ export function openItems(
       ...{ kind: 'missing', step: 'cluster', id: 'subscription' },
       field: 'backup.repository',
     });
-  if (notifications.channel === 'smtp' && !notifications.mailto)
+  if (channels.includes('smtp') && !notifications.mailto)
     out.push({ kind: 'missing', step: 'operations', id: 'mailto', field: 'notifications.mailto' });
-  if (notifications.channel === 'gotify' && !notifications.gotifyUrl && !meta.running)
+  if (channels.includes('gotify') && !notifications.gotifyUrl && !meta.running)
     out.push({ kind: 'missing', step: 'operations', id: 'gotify', field: 'notifications.gotifyUrl' }); // prettier-ignore
   const { gateway, vlans } = network.addressing;
   if (

@@ -1,7 +1,18 @@
 import { mainBridge } from './mainBridge.ts';
 import { subnetFrom } from './moreBridges.ts';
 import { hostIdOf } from '../model/serverOrder.ts';
-import { BridgeNameSchema, DEFAULT_BRIDGE, MAX_MORE_BRIDGES } from '../model/schema.ts';
+import {
+  BridgeNameSchema,
+  DEFAULT_BRIDGE,
+  GotifyUrlSchema,
+  MailServerSchema,
+  MAX_MORE_BRIDGES,
+  SecuritySchema,
+  UserNameSchema,
+} from '../model/schema.ts';
+import { hasCeph, mainStorageId } from '../model/extraStorage.ts';
+import { withChannels } from './notifications.ts';
+import { z } from 'zod';
 import { BackupSchema } from '../model/schema.ts';
 import { withCephRelease } from './cephCapacity.ts';
 import type { LiveGuest } from '../model/serverFacts.ts';
@@ -254,7 +265,170 @@ class Importer {
     if (setup.servers.some((s) => s.switches > 0)) known.add('spof.single-switch');
     if (config.backup.pbsPlacement === 'vm') known.add('backup.pbs-in-cluster');
     if (this.ups()) known.add('power.no-ups');
+    if (this.notifications()) known.add('operations.no-alerts');
+    if (this.admins()) known.add('operations.only-root');
+    this.hardening(told.every((x) => x !== null));
     config.meta.unread = [...UNREAD_RULES.filter((id) => !known.has(id)), ...this.notRead];
+  }
+
+  /** People with an account of their own; false when the files do not say. */
+  private admins(): boolean {
+    const { config, setup, t } = this;
+    if (!setup.admins) return false;
+    const to = { step: 'operations', field: 'security.admins' } as const;
+    const all = setup.admins.map((u) => ({ name: u.slice(0, u.lastIndexOf('@')), realm: u.slice(u.lastIndexOf('@') + 1) })); // prettier-ignore
+    const own = all.filter((u) => u.realm !== 'pam');
+    const realm = most(own, (u) => u.realm)?.realm;
+    const fits = own.filter(
+      (u) =>
+        u.realm === realm &&
+        UserNameSchema.safeParse(u.name).success &&
+        SecuritySchema.shape.realm.safeParse(u.realm).success,
+    );
+    if (fits.length > 0) {
+      config.security.admins = fits.slice(0, 32).map((u) => u.name);
+      config.security.realm = realm!;
+    }
+    this.add(
+      'found',
+      'cluster',
+      fits.length > 0 ? t.admins(fits.map((u) => u.name).join(', '), realm!) : t.noAdmins,
+      to,
+    );
+    const others = all.filter(
+      (u) => !fits.includes(u) && !(u.name === 'root' && u.realm === 'pam'),
+    );
+    if (others.length > 0)
+      this.add('unclear', 'cluster', t.otherAdmins(others.map((u) => `${u.name}@${u.realm}`).join(', ')), to); // prettier-ignore
+    return true;
+  }
+
+  /** Certificate, log server, monitoring and who may manage the servers. */
+  private hardening(sshRead: boolean) {
+    const { config, setup, t } = this;
+    const { security, monitoring } = config;
+    const field = (name: string) => ({ step: 'operations', field: name }) as const;
+    // What is read is an answer to the question about it, which stays as long as nobody gave one.
+    const answer = (id: string, value: string) =>
+      (config.meta.answers = { ...config.meta.answers, [id]: value });
+    const left: string[] = [];
+    if (!setup.admins) left.push(t.left.admins);
+    if (!sshRead) left.push(t.left.ssh);
+
+    const certificates = setup.servers.map((s) => s.certificate);
+    const kind = most(certificates.flatMap((c) => c ?? []), String); // prettier-ignore
+    if (!kind) left.push(t.left.certificate);
+    else {
+      security.certificate = kind;
+      answer('certificate', kind === 'self-signed' ? 'no' : 'yes');
+      const same = certificates.every((c) => c === null || c === kind);
+      this.add(same ? 'found' : 'unclear', 'cluster', t.certificate[kind], field('security.certificate')); // prettier-ignore
+    }
+
+    const logs = [...new Set(setup.servers.flatMap((s) => s.logServers ?? []))];
+    if (setup.servers.every((s) => s.logServers !== null)) {
+      const to = field('security.syslogServer');
+      const ip = logs.map((l) => (isIp(l) ? l : (this.ref.hosts.get(l) ?? ''))).find(Boolean);
+      if (ip) security.syslogServer = ip;
+      if (logs.length === 0) answer('syslog', 'no');
+      if (ip) this.add('found', 'cluster', t.syslog(ip), to);
+      if (logs.length > (ip ? 1 : 0))
+        this.add('unclear', 'cluster', t.syslogOther(logs.join(', ')), to);
+    }
+
+    const sources = (setup.adminSources ?? []).filter(
+      (s) => SecuritySchema.shape.adminSources.safeParse([s]).success,
+    );
+    if (sources.length > 0) {
+      security.adminSources = sources.slice(0, 32);
+      this.add('found', 'network', t.adminSources(sources.join(', ')), field('security.adminSources')); // prettier-ignore
+    }
+
+    const metrics = (setup.metrics ?? []).filter((m) => ['influxdb', 'graphite'].includes(m.type));
+    const [first] = metrics;
+    if (first) {
+      const server = first.props.server ?? '';
+      monitoring.system = first.type as 'influxdb' | 'graphite';
+      monitoring.server = isIp(server) ? server : (this.ref.hosts.get(server) ?? '');
+      this.add(monitoring.server ? 'found' : 'unclear', 'cluster', t.metrics(first.type, server || '?'), field('monitoring.system')); // prettier-ignore
+    }
+
+    if (hasCeph(config)) {
+      const locked = setup.servers.flatMap((s) => s.encryptedOsds ?? []);
+      // Without LUKS nobody knows yet: disks can encrypt themselves too.
+      if (locked.length > 0 && locked.every(Boolean)) {
+        security.osdEncryption = true;
+        answer('diskEncryption', 'yes');
+        this.add('found', 'storage', t.osdEncryption, field('security.osdEncryption'));
+      }
+    }
+
+    const cards = [...(setup.guests ?? [])].filter(([, g]) => g.pci).length;
+    if (cards > 0) {
+      config.backup.features.gpuPassthrough = true;
+      this.add('found', 'guests', t.passthrough(cards), {
+        step: 'cluster',
+        field: 'backup.features.gpuPassthrough',
+      });
+    }
+
+    if (!setup.notifications) left.push(t.left.notifications);
+    if (!setup.servers.some(({ facts: { ups } }) => ups && (ups.usb.length > 0 || hearsUps(ups))))
+      left.push(t.left.ups);
+    if (left.length > 0) this.add('missing', 'cluster', t.other(left.join(', ')));
+  }
+
+  /** What a storage holds in TB, as the servers say; 0 = not told. */
+  private sizeOf(id: string): number {
+    const bytes = this.setup.servers.map((s) => s.sizes.get(id) ?? 0).find((n) => n > 0) ?? 0;
+    return round(bytes / 1e12);
+  }
+
+  /** Who is told about failures; false when the files do not say. */
+  private notifications(): boolean {
+    const { config, setup, t } = this;
+    const n = setup.notifications;
+    if (!n) return false;
+    const to = { step: 'operations', field: 'notifications.channel' } as const;
+    const mail = z.email().safeParse(n.mailto[0]);
+    const server = MailServerSchema.safeParse(n.smtpServer);
+    const url = GotifyUrlSchema.safeParse(n.gotifyUrl);
+    config.notifications = withChannels(
+      {
+        ...config.notifications,
+        mailto: mail.success ? mail.data : '',
+        smtpServer: server.success ? server.data : '',
+        gotifyUrl: url.success ? url.data : '',
+        updates: n.channels.length > 0 ? n.updates : config.notifications.updates,
+      },
+      n.channels,
+    );
+    const { smtpServer, gotifyUrl } = config.notifications;
+    const what = n.channels.map((c) =>
+      c === 'smtp'
+        ? t.byMail(n.mailto[0] ?? n.users[0] ?? '?', smtpServer || n.smtpServer || '?')
+        : c === 'gotify'
+          ? `Gotify${gotifyUrl ? ` (${gotifyUrl})` : ''}`
+          : 'Webhook',
+    );
+    if (what.length > 0) this.add('found', 'cluster', t.notifications(what.join(' + ')), to);
+    else this.add('found', 'cluster', t.notificationsNone, to);
+    if (n.channels.includes('smtp') && !mail.success)
+      this.add('missing', 'cluster', t.mailUser(n.users.join(', ') || '?'), {
+        step: 'operations',
+        field: 'notifications.mailto',
+      });
+    if (n.mailto.length > 1)
+      this.add('unclear', 'cluster', t.mailMore(n.mailto.slice(1).join(', ')), to);
+    if (n.channels.length > 0 && !n.failures) this.add('unclear', 'cluster', t.noFailures, to);
+    if (n.sendmail.length > 0)
+      this.add('unclear', 'cluster', t.sendmail(n.sendmail.join(', ')), to);
+    for (const why of ['second', 'unused'] as const) {
+      const names = n.others.filter((o) => o.why === why).map((o) => `${o.name} (${o.kind})`);
+      if (names.length > 0)
+        this.add('unclear', 'cluster', t.otherTargets[why](names.join(', ')), to);
+    }
+    return true;
   }
 
   /**
@@ -499,12 +673,18 @@ class Importer {
         storage.local = {
           type: kind === 'local-dir' ? 'dir' : 'lvm-thin',
           place: SYSTEM_IDS.includes(s.id) ? 'system' : 'own',
-          sizeTb: 0,
+          sizeTb: this.sizeOf(s.id),
         };
-        this.add('missing', 'storage', t.localSize, {
-          step: 'storage',
-          field: 'storage.local.sizeTb',
-        });
+        const size = storage.local.sizeTb;
+        this.add(
+          size > 0 ? 'found' : 'missing',
+          'storage',
+          size > 0 ? t.size(s.id, size) : t.localSize,
+          {
+            step: 'storage',
+            field: 'storage.local.sizeTb',
+          },
+        );
       } else if (kind === 'shared-file') {
         storage.sharedFileProtocol = s.type === 'cifs' ? 'smb' : 'nfs';
         storage.sharedAddresses = this.addressesOf(s);
@@ -609,11 +789,17 @@ class Importer {
         'storage',
         t.otherPools([...pools].map(([name, hosts]) => `${name} (${hosts.join(', ')})`).join(', ')),
       );
-    if (storage.primary === 'shared-block' || storage.primary === 'shared-file')
-      this.add('missing', 'storage', t.sharedCapacity, {
-        step: 'storage',
-        field: 'storage.sharedCapacityTb',
-      });
+    if (storage.primary === 'shared-block' || storage.primary === 'shared-file') {
+      const id = mainStorageId(config);
+      const size = this.sizeOf(id);
+      if (size > 0) storage.sharedCapacityTb = size;
+      this.add(
+        size > 0 ? 'found' : 'missing',
+        'storage',
+        size > 0 ? t.size(id, size) : t.sharedCapacity,
+        { step: 'storage', field: 'storage.sharedCapacityTb' },
+      );
+    }
   }
 
   /** The servers a storage is limited to, when that is not all of them. */
@@ -935,15 +1121,6 @@ class Importer {
     network.oob.placement = 'none';
     this.add('missing', 'network', t.oob, { step: 'network', field: 'network.oob.placement' });
     this.add('missing', 'cluster', t.rooms, { step: 'cluster', field: 'rooms.servers' });
-    this.add(
-      'missing',
-      'cluster',
-      t.other(
-        !this.setup.servers.some(
-          (s) => s.facts.ups && (s.facts.ups.usb.length > 0 || hearsUps(s.facts.ups)),
-        ),
-      ),
-    );
   }
 
   /** The network of the reference server an address is in, as the server's address there. */
@@ -1298,6 +1475,14 @@ class Importer {
       const store = BackupSchema.shape.datastore.safeParse(target.props.datastore);
       if (store.success && store.data && store.data !== 'store1') backup.datastore = store.data;
       this.add('found', 'backup', t.pbs(server || '?', backup.encrypt), to);
+      const size = this.sizeOf(target.id);
+      if (size > 0) {
+        backup.pbsDiskTb = size;
+        this.add('found', 'backup', t.size(target.id, size), {
+          step: 'backup',
+          field: 'backup.pbsDiskTb',
+        });
+      }
       if (!ip)
         this.add('unclear', 'backup', t.pbsByName(server || '?'), {
           step: 'network',

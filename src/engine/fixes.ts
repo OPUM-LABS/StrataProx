@@ -1,3 +1,4 @@
+import { channelsOf, withChannels } from './notifications.ts';
 import { DEFAULT_RETENTION, MAX_OSDS_PER_NODE, ProjectConfigSchema } from '../model/schema.ts';
 import type { NicSpeed, ProjectConfig, ProjectData } from '../model/schema.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -227,7 +228,10 @@ const APPLY: Record<FixId, (c: Config, solved: (next: Config) => boolean) => Con
     return size ? withBackup(c, { pbsDiskTb: Math.ceil(size.diskTb) }) : null;
   },
   encrypt: (c) => withBackup(c, { encrypt: true }),
-  mail: (c) => ({ ...c, notifications: { ...c.notifications, channel: 'smtp' } }),
+  mail: (c) => ({
+    ...c,
+    notifications: withChannels(c.notifications, [...channelsOf(c), 'smtp']),
+  }),
   sshKeys: (c) => ({ ...c, security: { ...c.security, sshKeysOnly: true } }),
   ups: (c) => ({ ...c, power: { ...c.power, ups: 'one' } }),
   battery: (c, solved) => {

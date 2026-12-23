@@ -131,7 +131,7 @@ export const wizard: Translation<typeof en> = {
       scriptHint:
         'Kopiere es auf den Server oder lade es herunter. Ist deines älter als diese Version, nimm dieses: Es liest mehr.',
       privacy:
-        'Es liest nur und ändert nichts. Es schreibt eine Datei nach /root und zeigt ihren Namen: Kopiere diese Datei auf deinen Computer. Sie enthält Namen, Adressen, MAC-Adressen und Seriennummern, aber keine Passwörter oder Schlüssel. Sie wird nur in deinem Browser gelesen; nichts wird hochgeladen.',
+        'Es liest nur und ändert nichts. Es schreibt eine Datei nach /root und zeigt ihren Namen: Kopiere diese Datei auf deinen Computer. Sie enthält Namen, Adressen, MAC-Adressen und Seriennummern, die Namen der Admin-Konten und wer die Benachrichtigungen bekommt, aber keine Passwörter oder Schlüssel. Sie wird nur in deinem Browser gelesen; nichts wird hochgeladen.',
       load: '2. Seine Datei laden',
     },
     drop: 'Collector-Dateien hier ablegen (mehrere auf einmal)',
@@ -962,6 +962,7 @@ export const wizard: Translation<typeof en> = {
       `${points} Backups von ${data} TB bei ${rate} % Änderung pro Tag belegen bis zu ${stored} TB; 20 % bleiben für die Garbage Collection frei. Eine obere Schätzung: ein Backup pro Tag, Änderungen über die Disks verteilt, Kompression nicht gerechnet.`,
     estimateNoData: 'Die zu sichernden Daten eintragen, um eine Schätzung zu erhalten.',
     channel: 'Benachrichtigungskanal',
+    channelHint: 'Einer oder mehrere, alle bekommen dieselben Meldungen.',
     channels: {
       smtp: {
         label: 'E-Mail (SMTP)',

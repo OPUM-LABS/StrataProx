@@ -1,3 +1,4 @@
+import { channelsOf } from '../../engine/notifications.ts';
 import { rackPlan } from '../../engine/rackPlan.ts';
 import { simulateFailure } from '../../engine/failures.ts';
 import { isTwoSites } from '../../model/derive.ts';
@@ -272,7 +273,9 @@ export function railSummaries(
       config.power.ups !== 'none' ? 'UPS' : r.noUps,
     ]),
     operations: join([
-      t.wizard.backup.channels[config.notifications.channel].label,
+      channelsOf(config)
+        .map((c) => t.wizard.backup.channels[c].label)
+        .join(' + ') || t.wizard.backup.channels.none.label,
       r.admins(config.security.admins.length),
     ]),
   };

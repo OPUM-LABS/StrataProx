@@ -1,3 +1,4 @@
+import { channelsOf } from './notifications.ts';
 import { zfsForGuests } from './zfsAdvice.ts';
 import { asksBootSsd, asksDataSsd } from './ssdWear.ts';
 import { hasCeph, onEthernet, planStorages } from '../model/extraStorage.ts';
@@ -684,7 +685,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     label: (t) => t.wizard.backup.alertServer,
     words: 'smtp mail server host relay',
     via: 'notifications.channel',
-    on: (c) => c.notifications.channel === 'smtp',
+    on: (c) => channelsOf(c).includes('smtp'),
   },
   {
     field: 'notifications.gotifyUrl',
@@ -692,7 +693,7 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     label: (t) => t.wizard.backup.gotifyUrl,
     words: 'gotify url address push token',
     via: 'notifications.channel',
-    on: (c) => c.notifications.channel === 'gotify',
+    on: (c) => channelsOf(c).includes('gotify'),
   },
   {
     field: 'notifications.updates',

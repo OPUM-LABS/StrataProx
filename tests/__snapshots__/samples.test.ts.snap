@@ -2183,8 +2183,7 @@ else
     LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
   fi
 fi
-if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
-append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
+NOTIFY_RULES="$(cat <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -2197,6 +2196,9 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
+)"
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<< "$NOTIFY_RULES"
 fi
 
 # --- ZFS pools
@@ -5560,8 +5562,7 @@ else
     LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
   fi
 fi
-if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
-append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
+NOTIFY_RULES="$(cat <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -5574,6 +5575,9 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
+)"
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<< "$NOTIFY_RULES"
 fi
 
 # --- Ceph
@@ -9118,8 +9122,7 @@ else
     LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
   fi
 fi
-if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
-append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
+NOTIFY_RULES="$(cat <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -9132,6 +9135,9 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
+)"
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<< "$NOTIFY_RULES"
 fi
 
 # --- Ceph
@@ -12616,8 +12622,7 @@ else
     LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
   fi
 fi
-if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
-append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
+NOTIFY_RULES="$(cat <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -12630,6 +12635,9 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
+)"
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<< "$NOTIFY_RULES"
 fi
 
 # --- Network storage
@@ -15845,8 +15853,7 @@ else
     LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
   fi
 fi
-if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
-append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
+NOTIFY_RULES="$(cat <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -15859,6 +15866,9 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
+)"
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<< "$NOTIFY_RULES"
 fi
 
 # --- ZFS pools
@@ -19991,8 +20001,7 @@ else
     LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
   fi
 fi
-if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
-append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
+NOTIFY_RULES="$(cat <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -20005,6 +20014,9 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
+)"
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<< "$NOTIFY_RULES"
 fi
 
 # --- Backup
@@ -24160,8 +24172,7 @@ else
     LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
   fi
 fi
-if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
-append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
+NOTIFY_RULES="$(cat <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -24174,6 +24185,9 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
+)"
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<< "$NOTIFY_RULES"
 fi
 
 # --- Backup
@@ -25965,8 +25979,7 @@ else
     LATER+=('Notifications: run this script again once you have what it asks for (server, login or token).')
   fi
 fi
-if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
-append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<'STRATAPROX_NOTIFY'
+NOTIFY_RULES="$(cat <<'STRATAPROX_NOTIFY'
 matcher: strataprox-errors
 	comment failed backups, fencing, failed replication
 	match-field exact:type=vzdump,fencing,replication
@@ -25979,6 +25992,9 @@ matcher: strataprox-updates
 	match-field exact:type=package-updates
 	target strataprox
 STRATAPROX_NOTIFY
+)"
+if [ "$APPLY" -eq 0 ] || grep -qxF 'smtp: strataprox' "\${STRATAPROX_ROOT:-}/etc/pve/notifications.cfg" 2>/dev/null; then
+append /etc/pve/notifications.cfg 'matcher: strataprox-errors' <<< "$NOTIFY_RULES"
 fi
 
 # --- Backup

@@ -26,8 +26,8 @@ belong to this cluster, take it over with **Use for this project**.
 - The key StrataProx gets can start only the collector, which only reads: no shell, no forwarding, no
   files.
 - StrataProx connects only to a server whose fingerprint you confirmed.
-- The newest read is kept in the data folder. It holds names, addresses and serial numbers, but no
-  passwords or keys.
+- The newest read is kept in the data folder. It holds names, addresses and serial numbers, the
+  names of the admin accounts and the mail addresses that get the notifications, but no passwords, tokens or keys.
 
 ## Take it away
 

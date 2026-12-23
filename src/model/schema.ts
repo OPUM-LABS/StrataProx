@@ -1168,6 +1168,11 @@ export const GotifyUrlSchema = z
 export const NotificationsSchema = z.object({
   /** `none` leaves only the default mail to root, sent by the server itself. */
   channel: z.enum(['smtp', 'gotify', 'webhook', 'none']),
+  /** Further ways beside it, each once (engine/notifications.ts `channelsOf`). */
+  more: z
+    .array(z.enum(['smtp', 'gotify', 'webhook']))
+    .max(2)
+    .optional(),
   /** Mail recipients for `smtp`; empty = a placeholder. */
   mailto: z.union([z.email({ error: 'Enter an email address' }), z.literal('')]),
   /** The mail server for `smtp`; empty = the script asks. */

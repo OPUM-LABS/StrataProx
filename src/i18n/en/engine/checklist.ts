@@ -796,14 +796,15 @@ export const checklist = {
   },
   'alerts.target': {
     title: 'Set up the notifications',
-    detail: (channel: string, updates: boolean) =>
-      `Failed backups, fenced servers and failed replications are sent ${channel === 'smtp' ? 'by mail' : channel === 'gotify' ? 'to Gotify' : 'to the webhook'}${updates ? ', and pending updates once a day' : ''}. Add the entries below to the end of the files (or create them under Datacenter → Notifications); the passwords and tokens go into the root-only file under priv, in place of the placeholders. Then send a test message.`,
+    detail: (channels: readonly string[], updates: boolean) =>
+      `Failed backups, fenced servers and failed replications are sent ${channels.map((c) => (c === 'smtp' ? 'by mail' : c === 'gotify' ? 'to Gotify' : 'to the webhook')).join(' and ')}${updates ? ', and pending updates once a day' : ''}. Add the entries below to the end of the files (or create them under Datacenter → Notifications); the passwords and tokens go into the root-only file under priv, in place of the placeholders. Then send a test message.`,
     targetComment: 'StrataProx: alerts for the team',
     errorsComment: 'failed backups, fencing, failed replication',
     updatesComment: 'pending package updates',
     addComment: '# add the entries below to the end of both files',
+    webhookName: (name: string) =>
+      `Datacenter → Notifications → Add → Webhook: name ${name}, method POST,`,
     webhookGui: [
-      'Datacenter → Notifications → Add → Webhook: name strataprox, method POST,',
       'the URL of your chat or ticket system, header Content-Type: application/json,',
       'body e.g. {"text": "{{ title }}: {{ message }}"}; then add the matchers below',
     ],

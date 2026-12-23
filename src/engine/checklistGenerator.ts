@@ -37,7 +37,7 @@ import { failoverTests } from './failoverTests.ts';
 import { firewallPlan } from './firewall.ts';
 import { consumerPools, consumerZfsPools, hasConsumerSsd, ssdClasses } from './ssdWear.ts';
 import { ACME_PLUGIN, certificateLines, osdFlags, sshLines, syslogLines } from './hardening.ts';
-import { NOTIFY_TARGET, alertAddress, mailServer } from './notifications.ts';
+import { alertAddress, channelsOf, mailServer, targetName } from './notifications.ts';
 import { windowsLicensing } from '../model/windowsLicensing.ts';
 import { backupSize, keepOptions } from './backupSize.ts';
 import {
@@ -1324,13 +1324,20 @@ const STEPS: StepDef[] = [
     when: (x) => x.c.notifications.channel !== 'none',
     build: (x) => {
       const t = x.t['alerts.target'];
-      const channel = x.c.notifications.channel;
+      const channels = channelsOf(x.c);
+      const hook = channels.includes('webhook');
       return {
         title: t.title,
-        detail: t.detail(channel, x.c.notifications.updates),
+        detail: t.detail(channels, x.c.notifications.updates),
         commands: [
-          ...(channel === 'webhook' ? t.webhookGui.map((l) => `# ${l}`) : [t.addComment]),
-          `pvesh create /cluster/notifications/targets/${NOTIFY_TARGET}/test   ${t.testComment}`,
+          ...(channels.some((c) => c !== 'webhook') ? [t.addComment] : []),
+          ...(hook
+            ? [t.webhookName(targetName(x.c, 'webhook')), ...t.webhookGui].map((l) => `# ${l}`)
+            : []),
+          ...channels.map(
+            (c) =>
+              `pvesh create /cluster/notifications/targets/${targetName(x.c, c)}/test   ${t.testComment}`,
+          ),
         ].join('\n'),
       };
     },
@@ -1338,7 +1345,7 @@ const STEPS: StepDef[] = [
   {
     id: 'alerts.ceph',
     phase: 'alerts',
-    when: (x) => x.ceph && x.c.notifications.channel === 'smtp',
+    when: (x) => x.ceph && channelsOf(x.c).includes('smtp'),
     build: (x) => {
       const t = x.t['alerts.ceph'];
       const set = (k: string, v: string) => `ceph config set mgr mgr/alerts/${k} ${v}`;

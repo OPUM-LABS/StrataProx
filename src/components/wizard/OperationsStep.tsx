@@ -1,3 +1,5 @@
+import { channelsOf, NOTIFY_CHANNELS, withChannels } from '../../engine/notifications.ts';
+import { ChoiceCards } from '../ui/ChoiceCards.tsx';
 import { roleSubnet } from '../../engine/networkRenderer.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useT } from '../../i18n/index.ts';
@@ -42,25 +44,33 @@ export function OperationsStep() {
   const g = t.wizard.guide;
   const every = t.output.view.every;
   const running = config.meta.running === true;
+  const channels = channelsOf(config);
 
   return (
     <>
       <FormSection id="alerts" title={g.titles.alerts} question={g.questions.alerts}>
-        <Segmented
-          field="notifications.channel"
-          label={b.channel}
-          hideLabel
-          variant="cards"
-          columns={2}
-          value={notifications.channel}
-          onChange={(channel) => updateNotifications({ channel })}
-          options={(['smtp', 'gotify', 'webhook', 'none'] as const).map((v) => ({
-            value: v,
-            label: b.channels[v].label,
-            description: b.channels[v].description,
-          }))}
-        />
-        {notifications.channel === 'smtp' && (
+        <div data-field="notifications.channel" className="flex flex-col gap-2">
+          <p className="text-sm text-slate-600 dark:text-slate-400">{b.channelHint}</p>
+          <ChoiceCards
+            label={b.channel}
+            options={NOTIFY_CHANNELS.map((v) => ({
+              value: v,
+              label: b.channels[v].label,
+              description: b.channels[v].description,
+            }))}
+            chosen={channels}
+            onChange={(next) =>
+              updateNotifications({ more: undefined, ...withChannels(notifications, next) })
+            }
+          />
+          {channels.length === 0 && (
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              <span className="font-medium">{b.channels.none.label}:</span>{' '}
+              {b.channels.none.description}
+            </p>
+          )}
+        </div>
+        {channels.includes('smtp') && (
           <PanelRow bare note={running ? '' : b.alertLogin}>
             <Field label={b.alertMailto} hint={b.alertMailtoHint} field="notifications.mailto">
               {(id, hint) => (
@@ -96,7 +106,7 @@ export function OperationsStep() {
             </Field>
           </PanelRow>
         )}
-        {notifications.channel === 'gotify' && (
+        {channels.includes('gotify') && (
           <Field
             label={b.gotifyUrl}
             hint={running ? b.gotifyUrlRunning : b.gotifyUrlHint}
@@ -116,14 +126,14 @@ export function OperationsStep() {
             )}
           </Field>
         )}
-        {notifications.channel === 'webhook' && (
+        {channels.includes('webhook') && (
           <Hint
             field="notifications.channel"
             text={b.webhookNote}
             {...(running ? {} : { step: 'alerts.target' })}
           />
         )}
-        {notifications.channel !== 'none' && (
+        {channels.length > 0 && (
           <Toggle
             field="notifications.updates"
             label={b.alertUpdates}

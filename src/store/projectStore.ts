@@ -423,7 +423,11 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           updateSecurity: (patch) =>
             setConfig((c) => ({ ...c, security: { ...c.security, ...patch } })),
           updateNotifications: (patch) =>
-            setConfig((c) => ({ ...c, notifications: { ...c.notifications, ...patch } })),
+            setConfig((c) => {
+              const notifications = { ...c.notifications, ...patch };
+              if (!notifications.more?.length) Reflect.deleteProperty(notifications, 'more');
+              return { ...c, notifications };
+            }),
           updateReport: (patch) =>
             setConfig((c) => ({ ...c, report: { ...c.report, ...patch } }), true),
           updateMigration: (patch) =>

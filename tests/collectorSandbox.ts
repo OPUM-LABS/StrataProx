@@ -152,6 +152,70 @@ export function runCollectorSandbox(
         'etc/pve/jobs.cfg',
         'vzdump: backup-1\n\tcomment S3cret\n\tschedule 21:30\n\tall 1\n\tenabled 1\n\tstorage backup\n',
       );
+      put(
+        'etc/pve/notifications.cfg',
+        [
+          'smtp: mailer',
+          '\tcomment S3cret',
+          '\tfrom-address pve@example.com',
+          '\tmailto it@example.com',
+          '\tmailto boss@example.com',
+          '\tmode starttls',
+          '\tserver mail.example.com',
+          '\tusername S3cret',
+          '',
+          'gotify: push',
+          '\tserver https://u:S3cret@gotify.example.com/?token=S3cret',
+          '',
+          'webhook: chat',
+          '\tbody S3cret',
+          '\theader name=Authorization,value=S3cret',
+          '\tmethod post',
+          '\tsecret name=token,value=S3cret',
+          '\turl https://chat.example.com/hook/S3cret',
+          '',
+          'matcher: default-matcher',
+          '\tcomment S3cret',
+          '\tmode all',
+          '\ttarget mailer',
+          '\ttarget push',
+          '\ttarget chat',
+          '',
+        ].join('\n'),
+      );
+      put(
+        'etc/pve/user.cfg',
+        [
+          'user:alice@pve:1:0:Alice:S3cret:S3cret@example.com:S3cret:S3cret:',
+          'user:bob@pve:1:0::::::',
+          'user:gone@pve:0:0::::::',
+          'user:reader@pve:1:0::::::',
+          'user:root@pam:1:0:::S3cret@example.com:::',
+          'token:alice@pve!S3cret:0:0::',
+          '',
+          'group:admins:alice@pve,gone@pve:S3cret:',
+          'group:readers:reader@pve::',
+          '',
+          'acl:1:/:@admins,bob@pve:Administrator:',
+          'acl:1:/:@readers:PVEAuditor:',
+          'acl:1:/vms:reader@pve:Administrator:',
+          '',
+        ].join('\n'),
+      );
+      put(
+        'etc/pve/firewall/cluster.fw',
+        '[OPTIONS]\n\nenable: 1\n\n[IPSET management] # S3cret\n\n10.10.10.0/24 # S3cret\n192.0.2.7\n\n[IPSET other]\n\n198.51.100.1\n',
+      );
+      put(
+        'etc/pve/status.cfg',
+        'influxdb: figures\n\tserver 10.10.10.40\n\tport 8086\n\ttoken S3cret\n\tbucket S3cret\n',
+      );
+      put('etc/pve/nodes/pve1/config', 'acmedomain0: pve1.example.com,plugin=dns\n');
+      put(
+        'etc/rsyslog.d/strataprox.conf',
+        '# *.* @@192.0.2.99\n*.* action(type="omfwd" target="10.10.10.50" port="514" protocol="tcp")\nauth.* @@log.example.com:6514\n',
+      );
+      put('etc/pve/priv/notifications.cfg', 'smtp: mailer\n\tpassword S3cret\n');
       put('etc/pve/datacenter.cfg', 'http_proxy: http://u:S3cret@proxy:3128\nkeyboard: de\n');
       put('etc/pve/sdn/zones.cfg', 'vlan: lab\n\tbridge vmbr0\n');
       put('etc/pve/sdn/vnets.cfg', 'vnet: web\n\tzone lab\n\ttag 50\n');

@@ -45,8 +45,46 @@ export const clusterImport: Translation<typeof en> = {
     `Auf den Servern laufen verschiedene Versionen (${v}). Alle auf dieselbe Version bringen.`,
   rooms: 'In welchen Räumen Server, Switches und Storage stehen. Der Plan geht von einem Raum aus.',
 
-  other: (ups) =>
-    `Admin-Konten, SSH-Einstellungen, Zertifikate${ups ? ', Benachrichtigungen und USV' : ' und Benachrichtigungen'}.`,
+  other: (what) => `Nicht ausgelesen: ${what}.`,
+  left: {
+    admins: 'Admin-Konten',
+    ssh: 'SSH-Einstellungen',
+    certificate: 'Zertifikate',
+    notifications: 'Benachrichtigungen',
+    ups: 'USV',
+  },
+  admins: (names, realm) => `Admin-Konten im Realm ${realm}: ${names}`,
+  noAdmins: 'Nur root verwaltet den Cluster',
+  otherAdmins: (names) =>
+    `Weitere Konten mit allen Rechten, für die der Entwurf keinen Platz hat: ${names}`,
+  certificate: {
+    'self-signed': 'Zertifikat der Weboberfläche: das eigene von Proxmox VE',
+    acme: 'Zertifikat der Weboberfläche: von ACME (etwa Let’s Encrypt)',
+    custom: 'Zertifikat der Weboberfläche: ein hochgeladenes',
+  },
+  syslog: (ip) => `Logs gehen auch an ${ip}`,
+  syslogOther: (list) =>
+    `Logs gehen an ${list}. Der Entwurf kennt einen Server, mit seiner IP-Adresse.`,
+  adminSources: (list) => `Die Server lassen sich verwalten von: ${list}`,
+  metrics: (kind, server) => `Messwerte gehen an ${kind} auf ${server}`,
+  osdEncryption: 'Die Ceph-Disks sind verschlüsselt',
+  passthrough: (n) =>
+    `${n === 1 ? '1 Gast hat eine Karte' : `${n} Gäste haben eine Karte`} eines Servers für sich`,
+  size: (id, tb) => `${id} fasst ${tb} TB`,
+  notifications: (ways) => `Benachrichtigungen: ${ways}`,
+  notificationsNone: 'Benachrichtigungen: nur die eingebaute Mail an root',
+  byMail: (to, server) => `Mail an ${to} über ${server}`,
+  mailUser: (user) =>
+    `Benachrichtigungen gehen an die Mail-Adresse des Benutzers ${user}, die nicht ausgelesen wird. Trag sie ein, damit der Entwurf sie kennt.`,
+  mailMore: (addresses) =>
+    `Benachrichtigungen gehen auch an ${addresses}. Der Entwurf hat eine Adresse; eine Team-Adresse würde für alle genügen.`,
+  noFailures: 'Keine Benachrichtigungsregel meldet fehlgeschlagene Backups.',
+  sendmail: (to) =>
+    `Die Server schicken auch selbst Mails, ohne Mailserver, an ${to}. Dafür hat der Entwurf keinen Platz, und solche Mails landen oft im Spam.`,
+  otherTargets: {
+    second: (names) => `Mehr Benachrichtigungsziele einer Art, als der Entwurf Platz hat: ${names}`,
+    unused: (names) => `Benachrichtigungsziele, an die keine Regel etwas schickt: ${names}`,
+  },
 
   ports: (text) => `Ports pro Server: ${text}`,
   network: (role, subnet, iface, vlan) =>

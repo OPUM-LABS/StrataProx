@@ -28,7 +28,8 @@ export const COLLECTOR_SCRIPT = `#!/bin/bash
 # there; without a key, ssh asks for the password. Only this script is sent; it runs there
 # read-only and prints its JSON back. A server that cannot be read is listed with its error.
 #
-# The file holds serial numbers, MAC and IP addresses. StrataProx reads it in your browser
+# The file holds serial numbers, MAC and IP addresses, the names of the admin accounts and the
+# mail addresses that get the notifications; no passwords or keys. StrataProx reads it in your browser
 # only; nothing is uploaded.
 set -u
 export LC_ALL=C
@@ -48,7 +49,7 @@ while [ $# -gt 0 ]; do
     --hosts) shift; HOSTS=\${1:-} ;;
     --cluster) CLUSTER=1 ;;
     --peers) shift; PEERS=\${1:-} ;;
-    -h|--help) sed -n '2,22p' "$SELF"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$SELF"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -169,6 +170,69 @@ mappings() {
     out+="# /etc/pve/mapping/$f.cfg"$'\\n'"$(grep -E '^[^[:space:]#]|^[[:space:]]+map[[:space:]]' "$ROOT/etc/pve/mapping/$f.cfg" | sed 's/,description=[^,]*//; s/description=[^,]*,//')"$'\\n'
   done
   if [ -n "$out" ]; then s "$out"; else echo null; fi
+}
+
+# Who is told about failures: kinds, mail and Gotify servers, recipients and rules. No user names,
+# passwords, tokens or notes; of a webhook only that it is there, as its address can be a secret.
+notifications() {
+  local f="$ROOT/etc/pve/notifications.cfg"
+  [ -d "$ROOT/etc/pve" ] || { echo null; return; }
+  # Without the file there are only the built-in ones.
+  [ -e "$f" ] || { echo '""'; return; }
+  [ -r "$f" ] || { echo null; return; }
+  s "$(awk '
+    /^[a-z]+:/ { kind = $1; print; next }
+    kind == "webhook:" && $1 != "disable" { next }
+    $1 ~ /^(server|port|mode|mailto|mailto-user|from-address|disable|target|match-field|match-severity|match-calendar|invert-match)$/ { print }
+  ' "$f" | sed -E '/^[[:space:]]+server[[:space:]]/ { s#//[^/@]*@#//#; s/[?#].*$//; }')"
+}
+
+# Users who may do everything, as user@realm: without names, mail addresses, keys and notes.
+admins() {
+  [ -r "$ROOT/etc/pve/user.cfg" ] || { echo null; return; }
+  s "$(awk -F: '
+    $1 == "user" { on[$2] = $3 }
+    $1 == "group" { members[$2] = $3 }
+    $1 == "acl" && $2 == "1" && $3 == "/" && ("," $5 ",") ~ /,Administrator,/ { who = who "," $4 }
+    END {
+      n = split(who, list, ",")
+      for (i = 1; i <= n; i++) {
+        if (substr(list[i], 1, 1) == "@") { m = split(members[substr(list[i], 2)], more, ",")
+          for (k = 1; k <= m; k++) seen[more[k]] = 1 }
+        else seen[list[i]] = 1
+      }
+      for (u in seen) if (on[u] == "1") print u
+    }' "$ROOT/etc/pve/user.cfg" | sort)"
+}
+
+# Where the logs go besides this server: only the addresses.
+log_servers() {
+  local f found=0
+  for f in "$ROOT"/etc/rsyslog.conf "$ROOT"/etc/rsyslog.d/*.conf; do [ -r "$f" ] && found=1; done
+  [ "$found" = 1 ] || { [ -d "$ROOT/etc/pve" ] && echo '""' || echo null; return; }
+  s "$(cat "$ROOT"/etc/rsyslog.conf "$ROOT"/etc/rsyslog.d/*.conf 2>/dev/null | grep -vE '^[[:space:]]*#' |
+    sed -nE 's/.*omfwd.*[Tt]arget="([^"]+)".*/\\1/p; s/^[^#"]*[[:space:]]@@?(\\([^)]*\\))?([A-Za-z0-9.-]+).*/\\2/p' | sort -u)"
+}
+
+# What certificate the web interface shows: Proxmox VE's own, one from ACME, or an uploaded one.
+certificate() {
+  local d="$ROOT/etc/pve/nodes/$HOST"
+  [ -d "$d" ] || { echo null; return; }
+  if grep -qE '^acme(domain[0-9]+)?:' "$d/config" 2>/dev/null; then echo '"acme"'
+  elif [ -e "$d/pveproxy-ssl.pem" ]; then echo '"custom"'
+  else echo '"self-signed"'; fi
+}
+
+# The addresses that may manage the servers, from the firewall's IP set "management".
+admin_sources() {
+  [ -r "$ROOT/etc/pve/firewall/cluster.fw" ] || { [ -d "$ROOT/etc/pve" ] && echo '""' || echo null; return; }
+  s "$(awk '/^\\[/ { on = (tolower($0) ~ /^\\[ipset management\\]/); next } on && $1 ~ /^[0-9]/ { print $1 }' "$ROOT/etc/pve/firewall/cluster.fw")"
+}
+
+# The servers that get the figures of this cluster: kind, address and port.
+metric_servers() {
+  [ -r "$ROOT/etc/pve/status.cfg" ] || { [ -d "$ROOT/etc/pve" ] && echo '""' || echo null; return; }
+  s "$(grep -E '^[a-z]+:|^[[:space:]]+(server|port|disable)[[:space:]]' "$ROOT/etc/pve/status.cfg")"
 }
 
 # The names of the ISO files, one list for each storage of this server that has any.
@@ -471,6 +535,8 @@ trap 'rm -f "$TMP"' EXIT
   printf '"oldJobs":%s,' "$(grep -cE '^[^#]*vzdump' "$ROOT/etc/pve/vzdump.cron" 2>/dev/null || [ $? = 1 ] && true || echo null)"
   # Without a single job there is no file: that is an answer too.
   printf '"replication":%s,' "$(if [ -d "$ROOT/etc/pve" ] && [ ! -e "$ROOT/etc/pve/replication.cfg" ]; then echo '""'; else only '^local:|^[[:space:]]+(target|disable)[[:space:]]' /etc/pve/replication.cfg; fi)"
+  printf '"notifications":%s,"admins":%s,' "$(notifications)" "$(admins)"
+  printf '"adminSources":%s,"metrics":%s,' "$(admin_sources)" "$(metric_servers)"
   printf '"datacenter":%s' "$(only '^migration:' /etc/pve/datacenter.cfg)"
   printf '},'
   printf '"guests":%s,' "$(json pvesh get /cluster/resources --type vm --output-format json)"
@@ -480,6 +546,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"ssh":%s,' "$(s "$(run sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) ')")"
   printf '"subscription":%s,' "$(text pvesubscription get)"
   printf '"timeSync":%s,' "$(text chronyc tracking)"
+  printf '"certificate":%s,"logServers":%s,' "$(certificate)" "$(log_servers)"
   printf '"services":%s,"ups":%s,' "$(services)" "$(ups)"
   printf '"backups":%s,"firewall":%s,"power":%s' "$(backups)" "$(firewall)" "$(power)"
   printf '},'

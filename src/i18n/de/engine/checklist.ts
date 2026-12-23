@@ -791,14 +791,15 @@ export const checklist: Translation<typeof en> = {
   },
   'alerts.target': {
     title: 'Benachrichtigungen einrichten',
-    detail: (channel, updates) =>
-      `Fehlgeschlagene Backups, gefencte Server und fehlgeschlagene Replikationen werden ${channel === 'smtp' ? 'per Mail' : channel === 'gotify' ? 'an Gotify' : 'an den Webhook'} gemeldet${updates ? ', anstehende Updates einmal am Tag' : ''}. Die Einträge unten ans Ende der Dateien anfügen (oder unter Rechenzentrum → Benachrichtigungen anlegen); Passwörter und Tokens gehören anstelle der Platzhalter in die nur für root lesbare Datei unter priv. Dann eine Testnachricht senden.`,
+    detail: (channels, updates) =>
+      `Fehlgeschlagene Backups, gefencte Server und fehlgeschlagene Replikationen werden ${channels.map((c) => (c === 'smtp' ? 'per Mail' : c === 'gotify' ? 'an Gotify' : 'an den Webhook')).join(' und ')} gemeldet${updates ? ', anstehende Updates einmal am Tag' : ''}. Die Einträge unten ans Ende der Dateien anfügen (oder unter Rechenzentrum → Benachrichtigungen anlegen); Passwörter und Tokens gehören anstelle der Platzhalter in die nur für root lesbare Datei unter priv. Dann eine Testnachricht senden.`,
     targetComment: 'StrataProx: Alarme für das Team',
     errorsComment: 'fehlgeschlagene Backups, Fencing, fehlgeschlagene Replikation',
     updatesComment: 'anstehende Paket-Updates',
     addComment: '# die Einträge unten ans Ende beider Dateien anfügen',
+    webhookName: (name) =>
+      `Rechenzentrum → Benachrichtigungen → Hinzufügen → Webhook: Name ${name}, Methode POST,`,
     webhookGui: [
-      'Rechenzentrum → Benachrichtigungen → Hinzufügen → Webhook: Name strataprox, Methode POST,',
       'die URL des Chat- oder Ticketsystems, Header Content-Type: application/json,',
       'Body z. B. {"text": "{{ title }}: {{ message }}"}; dann die Matcher unten anfügen',
     ],

@@ -1,3 +1,4 @@
+import { channelsOf, goneTargets } from './notifications.ts';
 import { ssdClasses } from './ssdWear.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { backupRoom, derive, qdeviceRoom, storageRoom, switchRoom } from '../model/derive.ts';
@@ -20,6 +21,7 @@ export type SettingArea =
   | 'nestedOn'
   | 'nestedOff'
   | 'alertsOff'
+  | 'alertsFewer'
   | 'cephAlertsOff'
   | 'pbsOff'
   | 'veeamOff'
@@ -69,9 +71,10 @@ export function diffSettings(
   if (b.features.nestedVirt !== a.features.nestedVirt)
     changes.push(a.features.nestedVirt ? 'nestedOn' : 'nestedOff');
 
-  const mail = (c: ProjectConfig) => hasCeph(c) && c.notifications.channel === 'smtp';
+  const mail = (c: ProjectConfig) => hasCeph(c) && channelsOf(c).includes('smtp');
   if (before.notifications.channel !== 'none' && after.notifications.channel === 'none')
     changes.push('alertsOff');
+  else if (goneTargets(before, after).length > 0) changes.push('alertsFewer');
   if (mail(before) && hasCeph(after) && !mail(after)) changes.push('cephAlertsOff');
 
   if (was.usesPbs && !now.usesPbs) changes.push('pbsOff');

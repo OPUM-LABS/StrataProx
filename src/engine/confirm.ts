@@ -1,3 +1,4 @@
+import { channelsOf, withChannels } from './notifications.ts';
 import { createDefaultConfig } from '../model/defaults.ts';
 import { derive, type Derived } from '../model/derive.ts';
 import { hasCeph } from '../model/extraStorage.ts';
@@ -267,15 +268,10 @@ const QUESTIONS: Record<QuestionId, Question> = {
     get: (c) => yes(c.notifications.channel !== 'none'),
     set: (c, a) => ({
       ...c,
-      notifications: {
-        ...c.notifications,
-        channel:
-          a === 'no'
-            ? 'none'
-            : c.notifications.channel === 'none'
-              ? 'smtp'
-              : c.notifications.channel,
-      },
+      notifications: withChannels(
+        c.notifications,
+        a === 'no' ? [] : c.notifications.channel === 'none' ? ['smtp'] : channelsOf(c),
+      ),
     }),
     base: 'yes',
   },

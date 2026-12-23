@@ -37,8 +37,10 @@ import {
   NOTIFY_CFG,
   NOTIFY_TARGET,
   alertAddress,
+  channelsOf,
   mailServer,
   renderNotifications,
+  targetName,
   targetOptions,
 } from './notifications.ts';
 import { QUESTIONS, sq, type SetupScript } from './setupScript.ts';
@@ -663,10 +665,15 @@ export function renderClusterScript(
     }
   }
 
-  const { channel } = config.notifications;
-  if (channel === 'smtp' || channel === 'gotify') {
+  // A webhook is entered by hand: its address is a secret.
+  const channels = channelsOf(config).filter((c) => c !== 'webhook');
+  if (channels.length > 0) {
     covers.push('alerts.target');
-    out.push(...section(t.sections.notifications), ...notificationLines(config, locale, channel));
+    out.push(
+      ...section(t.sections.notifications),
+      ...channels.flatMap((channel) => notificationTarget(config, locale, channel)),
+      ...notificationMatchers(config, locale),
+    );
   }
 
   if (ceph) {
@@ -1078,10 +1085,10 @@ export function renderClusterScript(
 }
 
 /**
- * The target through the API, which writes the secret into its own file, then what is sent to it.
+ * A target through the API, which writes the secret into its own file.
  * What the plan does not know is asked; without an answer nothing is created half.
  */
-function notificationLines(
+function notificationTarget(
   config: ProjectConfig,
   locale: Locale,
   channel: 'smtp' | 'gotify',
@@ -1090,27 +1097,28 @@ function notificationLines(
   const m = t.msg;
   const { mailto, smtpServer, gotifyUrl } = config.notifications;
   const mail = channel === 'smtp';
-  const head = `${channel}: ${NOTIFY_TARGET}`;
+  const name = targetName(config, channel);
+  const head = `${channel}: ${name}`;
   const file = `"\${STRATAPROX_ROOT:-}${NOTIFY_CFG}"`;
   const path = '/cluster/notifications';
-  const options = Object.entries(targetOptions(config, locale)).map(
+  const options = Object.entries(targetOptions(config, locale, channel)).map(
     ([k, v]) => `--${k} ${/^[\w@.:-]+$/.test(v) ? v : sq(v)}`,
   );
   const create = (server: string, rest: string[]) =>
-    [`pvesh create ${path}/endpoints/${channel} --name ${NOTIFY_TARGET}`, `--server ${server}`, ...rest, ...options].join(' '); // prettier-ignore
+    [`pvesh create ${path}/endpoints/${channel} --name ${name}`, `--server ${server}`, ...rest, ...options].join(' '); // prettier-ignore
   const planned = mail
     ? create(mailServer(config), [`--mailto ${alertAddress(config)}`])
     : create(gotifyUrl || '<GOTIFY-URL>', ['--token <GOTIFY-TOKEN>']);
   /** The value from the plan, or the answer to a question; none once `needs` stayed empty. */
-  const take = (name: string, known: string, question: string, needs = '') =>
+  const take = (variable: string, known: string, question: string, needs = '') =>
     known
-      ? `  ${name}=${/^[\w@.:/-]+$/.test(known) ? known : sq(known)}`
-      : `  ${needs ? `ANSWER=''; [ -z "$${needs}" ] || ` : ''}ask ${sq(question)}; ${name}="$ANSWER"`;
+      ? `  ${variable}=${/^[\w@.:/-]+$/.test(known) ? known : sq(known)}`
+      : `  ${needs ? `ANSWER=''; [ -z "$${needs}" ] || ` : ''}ask ${sq(question)}; ${variable}="$ANSWER"`;
   return [
     `if grep -qxF ${sq(head)} ${file} 2>/dev/null; then`,
     `  ${msg(m.entryExists, sq(head), NOTIFY_CFG)}`,
     '  # Written by an earlier version of this script, with something left to fill in.',
-    `  if grep -qE '<(SMTP-SERVER|SMTP-USER|ALERT-ADDRESS|GOTIFY-URL)>' ${file}; then LATER+=(${sq(t.later.notifyFill(NOTIFY_TARGET))}); fi`,
+    `  if grep -qE '<(SMTP-SERVER|SMTP-USER|ALERT-ADDRESS|GOTIFY-URL)>' ${file}; then LATER+=(${sq(t.later.notifyFill(name))}); fi`,
     'elif [ "$APPLY" -eq 0 ]; then',
     '  CHANGES=$((CHANGES + 1))',
     `  ${msg(m.wouldRun, '"$FIRST"', sq(planned))}`,
@@ -1144,10 +1152,61 @@ function notificationLines(
     `    LATER+=(${sq(t.later.notify)})`,
     '  fi',
     'fi',
-    `if [ "$APPLY" -eq 0 ] || grep -qxF ${sq(head)} ${file} 2>/dev/null; then`,
-    `append ${NOTIFY_CFG} ${sq(`matcher: ${NOTIFY_TARGET}-errors`)} <<'STRATAPROX_NOTIFY'`,
+  ];
+}
+
+/** What is sent to the targets that are there, also when one is added to rules from before. */
+function notificationMatchers(config: ProjectConfig, locale: Locale): string[] {
+  const file = `"\${STRATAPROX_ROOT:-}${NOTIFY_CFG}"`;
+  const all = channelsOf(config).map((c) => ({
+    ...{ head: `${c}: ${targetName(config, c)}`, name: targetName(config, c) },
+    byHand: c === 'webhook',
+  }));
+  const rules = [
+    `${NOTIFY_TARGET}-errors`,
+    ...(config.notifications.updates ? [`${NOTIFY_TARGET}-updates`] : []),
+  ];
+  const several = all.length > 1;
+  const any = all
+    .filter((x) => !x.byHand)
+    .map((x) => `grep -qxF ${sq(x.head)} ${file} 2>/dev/null`);
+  return [
+    "NOTIFY_RULES=\"$(cat <<'STRATAPROX_NOTIFY'",
     renderNotifications(config, locale)!.matchers.replace(/\n+$/, ''),
     'STRATAPROX_NOTIFY',
+    ')"',
+    ...(several
+      ? [
+          '# Only targets that are there: one that is missing would be an error at every message.',
+          ...all.flatMap((x) => [
+            `if ${x.byHand ? '' : '[ "$APPLY" -eq 1 ] && '}! grep -qxF ${sq(x.head)} ${file} 2>/dev/null; then`,
+            `  NOTIFY_RULES="$(printf '%s\\n' "$NOTIFY_RULES" | grep -vxF $'\\ttarget ${x.name}')"`,
+            'fi',
+          ]),
+        ]
+      : []),
+    `if [ "$APPLY" -eq 0 ] || ${any.join(' || ')}; then`,
+    `append ${NOTIFY_CFG} ${sq(`matcher: ${NOTIFY_TARGET}-errors`)} <<< "$NOTIFY_RULES"`,
     'fi',
+    ...(several
+      ? [
+          '# rule_targets RULE: where it sends to now.',
+          'rule_targets() {',
+          `  awk -v head="matcher: $1" '/^[^[:space:]]/ { on = ($0 == head); next } on && $1 == "target" { print $2 }' ${file} 2>/dev/null`,
+          '}',
+          `for rule in ${rules.join(' ')}; do`,
+          `  grep -qxF "matcher: $rule" ${file} 2>/dev/null || continue`,
+          '  TO="$(rule_targets "$rule")"',
+          '  RULE_TO=() RULE_NEW=0',
+          '  while IFS= read -r x; do [ -z "$x" ] || RULE_TO+=(--target "$x"); done <<< "$TO"',
+          ...all.flatMap((x) => [
+            `  if grep -qxF ${sq(x.head)} ${file} && ! grep -qxF ${x.name} <<< "$TO"; then`,
+            `    RULE_TO+=(--target ${x.name}); RULE_NEW=1`,
+            '  fi',
+          ]),
+          '  [ "$RULE_NEW" -eq 0 ] || run "$FIRST" pvesh set "/cluster/notifications/matchers/$rule" "${RULE_TO[@]}"',
+          'done',
+        ]
+      : []),
   ];
 }

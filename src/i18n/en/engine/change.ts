@@ -610,6 +610,11 @@ export const change = {
       detail:
         'The rules go first, then the target they point to. Afterwards nobody hears about a failed backup or a fenced server unless the built-in mail target reaches someone.',
     },
+    alertsFewer: {
+      title: 'Remove a notification target',
+      detail:
+        'The rules go on to the targets that stay, then the one that is no longer planned is removed.',
+    },
     cephAlertsOff: {
       title: 'Switch off the Ceph e-mail alerts',
       detail: "Ceph's own e-mails need the SMTP server, which the target no longer uses.",
