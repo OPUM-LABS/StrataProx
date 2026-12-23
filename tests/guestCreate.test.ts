@@ -258,7 +258,7 @@ describe('the script on a server', SCRIPT_TEST, () => {
 
   it('stops when the image does not match its checksum', () => {
     const b = box();
-    b.stub('sha512sum', 'echo "FAILED" >&2; exit 1');
+    b.stub('sha512sum', 'cat >/dev/null; echo "FAILED" >&2; exit 1');
     const r = b.run(script(make('cloud')).replaceAll('/root', b.dir), '--apply');
     expect(r.code).toBe(1);
     expect(b.log().join()).not.toContain('qm create');

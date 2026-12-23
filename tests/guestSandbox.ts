@@ -63,7 +63,8 @@ esac`;
     `${note}\n[ "$1" != available ] || echo 'system debian-13-standard_13.1-2_amd64.tar.zst'`,
   );
   stub('wget', `${note}\ncase "$*" in *SUMS*) echo "abc  debian-13-generic-amd64.qcow2" ;; esac`);
-  stub('sha512sum', 'exit 0');
+  // Reads its input to the end, as the real one does: otherwise the pipe before it can break.
+  stub('sha512sum', 'cat >/dev/null');
   stub(
     'pvesm',
     `case "$1" in
