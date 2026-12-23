@@ -953,9 +953,18 @@ export const service: Translation<typeof en> = {
       ended: 'Dieser Browser ist abgemeldet.',
       endedAll: 'Alle anderen Browser sind abgemeldet.',
     },
+    unlock: {
+      action: 'Entsperren',
+      text: (minutes) =>
+        `Du wirst nur einmal gefragt: Danach kannst du Personen und Zertifikat ändern, bis ${minutes} Minuten lang nichts geändert wurde.`,
+      open: 'Personen und Zertifikat sind entsperrt.',
+      left: (time) =>
+        `In ${time} sperren sie sich von selbst; jede Änderung lässt die Zeit neu beginnen.`,
+      lock: 'Jetzt sperren',
+    },
     users: {
       title: 'Personen',
-      text: 'Alle bekommen eine eigene Anmeldung, mit einem Passwort und einem Authenticator, die nur sie kennen. Bevor sich hier etwas ändert, wirst du nach deinem Passwort und einem Code gefragt.',
+      text: 'Alle bekommen eine eigene Anmeldung, mit einem Passwort und einem Authenticator, die nur sie kennen. Vor der ersten Änderung entsperrst du das mit deinem Passwort und einem Code.',
       me: (name, role) => `Du bist angemeldet als ${name} (${role}).`,
       name: 'Name',
       nameHint: 'Damit wird angemeldet. Buchstaben, Ziffern, Leerzeichen und . _ @ -',
@@ -1010,6 +1019,7 @@ export const service: Translation<typeof en> = {
         authenticator: 'Anderer Authenticator eingerichtet',
         codes: 'Neue Wiederherstellungscodes erstellt',
         ended: 'Andere Browser abgemeldet',
+        unlocked: 'Für Änderungen entsperrt',
         userAdded: 'Jemand wurde hinzugefügt',
         userRole: 'Rechte geändert',
         userInvited: 'Neu eingeladen',
@@ -1059,6 +1069,7 @@ export const service: Translation<typeof en> = {
       'Führe das dort aus, wo StrataProx läuft. Es meldet alle ab und zeigt einen neuen Einrichtungscode, mit dem du die Anmeldung neu einrichtest. Deine Projekte bleiben.',
   },
   errors: {
+    unlock: 'Es ist wieder gesperrt. Gib Passwort und Code noch einmal ein.',
     invitation:
       'Name oder Code ist falsch, oder die Einladung ist abgelaufen. Klappt es nicht, bitte um eine neue.',
     name: 'Dieser Name geht nicht. Er hat 1 bis 40 Buchstaben, Ziffern, Leerzeichen oder . _ @ - und beginnt mit einem Buchstaben oder einer Ziffer.',

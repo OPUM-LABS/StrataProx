@@ -25,6 +25,8 @@ export const PASSWORD_MIN = 12;
 const PASSWORD_MAX = 256;
 const SESSION_MS = 12 * 3600_000;
 const PENDING_MS = 15 * 60_000;
+/** So long after unlocking, or after the last change, an administrator is not asked again. */
+export const UNLOCK_MS = 5 * 60_000;
 const INVITE_MS = 7 * 86_400_000;
 const MAX_USERS = 100;
 /** As someone writes it: letters, digits and a few signs. */
@@ -67,6 +69,8 @@ interface Session {
   since: number;
   until: number;
   who: Who;
+  /** Until when it may change people and the certificate. */
+  unlocked?: number;
 }
 
 /** Password and code once more, for a change of the login. */
@@ -272,7 +276,9 @@ export class Login {
   }
 
   /** What the page “Access” shows to the session of `token`: others only to an administrator. */
-  access(token: string): Pick<AccessState, 'sessions' | 'recovery' | 'records' | 'me' | 'users'> {
+  access(
+    token: string,
+  ): Pick<AccessState, 'sessions' | 'recovery' | 'records' | 'me' | 'users' | 'unlocked'> {
     const stored = this.bySession(token);
     const all = stored?.role === 'admin';
     const names = new Map(this.accounts().map((a) => [a.id, a.name]));
@@ -280,6 +286,7 @@ export class Login {
     return {
       me: { name: stored?.name ?? '', role: stored?.role ?? 'viewer' },
       users: all ? this.users() : [],
+      unlocked: Math.ceil(this.unlockedFor(token) / 1000),
       sessions: [...this.sessions]
         .filter(([, s]) => s.until > this.now() && names.has(s.login))
         .map(([k, s]) => ({
@@ -325,21 +332,45 @@ export class Login {
   }
 
   /**
-   * Changes who can sign in, for an administrator with password and code. `run` gets the list
-   * and gives the new one; the sessions of an account whose id is gone end by themselves.
+   * Password and code once, then an administrator changes people and the certificate without
+   * being asked again, in this session only. The own login still asks every time.
    */
-  private changeUsers<T extends object>(
-    who: Who,
-    token: string,
-    proof: Proof,
-    run: (users: StoredUser[], by: Account) => T | LoginError,
-  ): Promise<T | LoginError> {
+  unlock(who: Who, token: string, proof: Proof): Promise<{ ok: true } | LoginError> {
     return this.attempt(who, async () => {
       const by = this.bySession(token);
       if (by?.role !== 'admin') return { error: 'role' };
       if (!(await this.prove(by, proof))) return { error: 'login' };
-      return run(this.invited(), by);
+      this.stayUnlocked(token);
+      this.signIns.add('unlocked', who, by.name);
+      return { ok: true };
     });
+  }
+
+  lock(token: string) {
+    const session = this.sessions.get(key(token));
+    if (session) delete session.unlocked;
+  }
+
+  private stayUnlocked(token: string) {
+    const session = this.sessions.get(key(token));
+    if (session) session.unlocked = this.now() + UNLOCK_MS;
+  }
+
+  private unlockedFor(token: string): number {
+    return Math.max(0, (this.sessions.get(key(token))?.unlocked ?? 0) - this.now());
+  }
+
+  /** Runs a change that needs the unlocked session. One that is made keeps it unlocked. */
+  whileUnlocked<T extends object>(
+    token: string,
+    run: (by: User) => T | LoginError,
+  ): T | LoginError {
+    const by = this.user(token);
+    if (by?.role !== 'admin') return { error: 'role' };
+    if (this.unlockedFor(token) === 0) return { error: 'unlock' };
+    const result = run(by);
+    if (!('error' in result)) this.stayUnlocked(token);
+    return result;
   }
 
   private invitation() {
@@ -349,76 +380,69 @@ export class Login {
   }
 
   /** The code is shown only this once; with it the new user chooses a password. */
-  addUser(
-    who: Who,
-    token: string,
-    proof: Proof,
-    name: string,
-    role: string,
-  ): Promise<Invited | LoginError> {
-    const wanted = name.normalize('NFKC').trim();
-    const wrong = ((): LoginError | null => {
+  addUser(who: Who, token: string, name: string, role: string): Invited | LoginError {
+    return this.whileUnlocked(token, (by): Invited | LoginError => {
+      const wanted = name.normalize('NFKC').trim();
+      const users = this.invited();
       if (!NAME.test(wanted) || !isRole(role)) return { error: 'name' };
-      const known = [FIRST_USER, ...this.invited().map((u) => u.name)];
-      if (known.some((n) => fold(n) === fold(wanted))) return { error: 'taken' };
-      return this.invited().length >= MAX_USERS ? { error: 'busy' } : null;
-    })();
-    if (wrong) return Promise.resolve(wrong);
-    return this.changeUsers(who, token, proof, (users, by): Invited | LoginError => {
-      if (users.some((u) => fold(u.name) === fold(wanted))) return { error: 'taken' };
+      if ([FIRST_USER, ...users.map((u) => u.name)].some((n) => fold(n) === fold(wanted)))
+        return { error: 'taken' };
+      if (users.length >= MAX_USERS) return { error: 'busy' };
       const { code, invite } = this.invitation();
       const createdAt = new Date(this.now()).toISOString();
-      this.saveUsers([
-        ...users,
-        { ...EMPTY, id: random(), name: wanted, role: role as UserRole, createdAt, invite },
-      ]);
+      this.saveUsers([...users, { ...EMPTY, id: random(), name: wanted, role, createdAt, invite }]);
       this.signIns.add('userAdded', who, by.name, wanted);
       return { code, until: new Date(invite.until).toISOString() };
     });
   }
 
+  /** A change of someone else; the sessions they had end. `next` = null takes them away. */
+  private changeUser<T extends object>(
+    who: Who,
+    token: string,
+    name: string,
+    event: 'userInvited' | 'userRole' | 'userRemoved',
+    next: (user: StoredUser) => StoredUser | null,
+    result: () => T,
+  ): T | LoginError {
+    return this.whileUnlocked(token, (by): T | LoginError => {
+      const users = this.invited();
+      const user = users.find((u) => u.name === name);
+      if (!user) return { error: 'unknownUser' };
+      if (user.name === by.name) return { error: 'role' };
+      this.saveUsers(users.flatMap((u) => (u === user ? (next(u) ?? []) : u)));
+      this.endOf(user.id);
+      this.signIns.add(event, who, by.name, name);
+      return result();
+    });
+  }
+
   /** A new invitation: password, authenticator and recovery codes of before no longer count. */
-  inviteAgain(who: Who, token: string, proof: Proof, name: string): Promise<Invited | LoginError> {
-    return this.changeUsers(who, token, proof, (users, by): Invited | LoginError => {
-      const user = users.find((u) => u.name === name);
-      if (!user) return { error: 'unknownUser' };
-      if (user.name === by.name) return { error: 'role' };
-      const { code, invite } = this.invitation();
-      const { role, createdAt } = user;
-      this.saveUsers(
-        users.map((u) =>
-          u === user ? { ...EMPTY, id: random(), name, role, createdAt, invite } : u,
-        ),
-      );
-      this.endOf(user.id);
-      this.signIns.add('userInvited', who, by.name, name);
-      return { code, until: new Date(invite.until).toISOString() };
-    });
+  inviteAgain(who: Who, token: string, name: string): Invited | LoginError {
+    const { code, invite } = this.invitation();
+    return this.changeUser(
+      ...([who, token, name, 'userInvited'] as const),
+      ({ role, createdAt }) => ({ ...EMPTY, id: random(), name, role, createdAt, invite }),
+      () => ({ code, until: new Date(invite.until).toISOString() }),
+    );
   }
 
-  setRole(who: Who, token: string, proof: Proof, name: string, role: string) {
-    return this.changeUsers(who, token, proof, (users, by): { ok: true } | LoginError => {
-      const user = users.find((u) => u.name === name);
-      if (!user) return { error: 'unknownUser' };
-      if (user.name === by.name || !isRole(role)) return { error: 'role' };
+  setRole(who: Who, token: string, name: string, role: string): { ok: true } | LoginError {
+    if (!isRole(role)) return { error: 'role' };
+    return this.changeUser(
+      ...([who, token, name, 'userRole'] as const),
       // Their page still shows what they could do before: they sign in again.
-      this.saveUsers(users.map((u) => (u === user ? { ...u, role, id: random() } : u)));
-      this.endOf(user.id);
-      this.signIns.add('userRole', who, by.name, name);
-      return { ok: true };
-    });
+      (user) => ({ ...user, role, id: random() }),
+      () => ({ ok: true }),
+    );
   }
 
-  removeUser(who: Who, token: string, proof: Proof, name: string) {
-    return this.changeUsers(who, token, proof, (users, by): { ok: true } | LoginError => {
-      const user = users.find((u) => u.name === name);
-      if (!user) return { error: 'unknownUser' };
-      if (user.name === by.name) return { error: 'role' };
-      this.saveUsers(users.filter((u) => u !== user));
-      this.endOf(user.id);
-      this.signIns.add('userRemoved', who, by.name, name);
-      return { ok: true };
-    });
+  removeUser(who: Who, token: string, name: string): { ok: true } | LoginError {
+    return this.changeUser(
+      ...([who, token, name, 'userRemoved'] as const),
+      () => null,
+      () => ({ ok: true }),
+    );
   }
 
   changePassword(
@@ -438,13 +462,6 @@ export class Login {
       this.signIns.add('password', who, proven.stored.name);
       return { ok: true };
     });
-  }
-
-  /** Whether password and code are right, before something else is changed. */
-  confirm(who: Who, token: string, proof: Proof): Promise<{ ok: true } | LoginError> {
-    return this.attempt(who, async () =>
-      (await this.prove(this.bySession(token), proof)) ? { ok: true } : { error: 'login' },
-    );
   }
 
   /** The secret for another authenticator; the old one stays until the new one is proven. */

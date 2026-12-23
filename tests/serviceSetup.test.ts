@@ -71,7 +71,7 @@ describe('a certificate of one’s own', { timeout: 60_000 }, () => {
     expect(certificateProblem(cert, key, Date.now() - 24 * 3600_000)).toBe('ended');
   });
 
-  it('is changed on the page while the service runs, only with password and code', async () => {
+  it('is changed on the page while the service runs, only once unlocked with password and code', async () => {
     const data = join(dir, 'data');
     let now = Date.now();
     const login = new Login(data, () => now);
@@ -120,15 +120,21 @@ describe('a certificate of one’s own', { timeout: 60_000 }, () => {
 
       const files = { cert: read('a.crt'), key: read('a.key') };
       const proof = () => ({ password: PASSWORD, code: code() });
-      const wrong = { ...files, password: 'wrong password', code: code() };
-      expect(await ask('certificate', wrong)).toEqual([400, { error: 'login' }]);
-      const mixed = { cert: files.cert, key: read('b.key'), ...proof() };
+      // The right files, and even the right proof with them: it has to be unlocked first.
+      expect(await ask('certificate', { ...files, ...proof() })).toEqual([
+        400,
+        { error: 'unlock' },
+      ]);
+      const wrong = { password: 'wrong password', code: code() };
+      expect(await ask('unlock', wrong)).toEqual([400, { error: 'login' }]);
+      expect(await ask('certificate', files)).toEqual([400, { error: 'unlock' }]);
+      expect(await ask('unlock', proof())).toEqual([200, { ok: true }]);
+      const mixed = { cert: files.cert, key: read('b.key') };
       expect(await ask('certificate', mixed)).toEqual([400, { error: 'mismatch' }]);
       expect(existsSync(join(data, 'tls.crt'))).toBe(false);
       expect(await shown()).toBe(before.fingerprint);
 
-      // The file was wrong before the code was looked at, so that one still counts.
-      expect(await ask('certificate', { ...mixed, ...files })).toEqual([200, { ok: true }]);
+      expect(await ask('certificate', files)).toEqual([200, {}]);
       const after = await state();
       expect(after).toMatchObject({
         ...{ selfMade: false, covers: true, issuer: 'Example Authority' },
@@ -142,7 +148,7 @@ describe('a certificate of one’s own', { timeout: 60_000 }, () => {
       // Also after a restart.
       expect(new Certificates(data, [], () => {}).current.fingerprint).toBe(after.fingerprint);
 
-      expect(await ask('certificate/forget', proof())).toEqual([200, { ok: true }]);
+      expect(await ask('certificate/forget', {})).toEqual([200, {}]);
       expect(existsSync(join(data, 'tls.key'))).toBe(false);
       // The same as before: the browsers know it.
       expect(await shown()).toBe(before.fingerprint);

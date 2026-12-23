@@ -1,8 +1,9 @@
 # Login and protection
 
 The first login is on the [start page](../README.md#2-sign-in-for-the-first-time). Everything after it is
-on the page **Access** (the key in the top bar). Every change there asks for the password and a code
-once more.
+on the page **Access** (the key in the top bar). Changing your own login asks for the password and a code
+every time. For people and the certificate you are asked once: then they stay unlocked until nothing was
+changed for five minutes, or until you choose **Lock now**.
 
 ## First steps
 

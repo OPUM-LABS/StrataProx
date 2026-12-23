@@ -14,6 +14,7 @@ import { CertificateSection } from './CertificateSection.tsx';
 import { FirstSteps } from './FirstSteps.tsx';
 import { PasswordSection } from './PasswordSection.tsx';
 import { RecoverySection } from './RecoverySection.tsx';
+import { UnlockBar } from './Unlock.tsx';
 import { UsersSection } from './UsersSection.tsx';
 import { useAccessError } from './useAccessError.ts';
 
@@ -28,11 +29,14 @@ export function AccessView() {
   const [state, setState] = useState<AccessState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  /** People and the certificate can be changed until then, by the clock of this browser. */
+  const [until, setUntil] = useState<number | null>(null);
   const load = useCallback(
     () =>
       accessState().then(
         (s) => {
           setState(s);
+          setUntil(s.unlocked > 0 ? Date.now() + s.unlocked * 1000 : null);
           setError(null);
         },
         (e: unknown) => setError(why(e)),
@@ -47,6 +51,12 @@ export function AccessView() {
     setDone(text);
     void load();
   };
+
+  const unlocking = { open: until !== null, minutes: state?.unlockMinutes ?? 0, refresh: load };
+  const relock = useCallback(() => {
+    setUntil(null);
+    void load();
+  }, [load]);
 
   const lost = state !== null && phoneLost(state.records);
   const failed = state ? failedLately(state.records) : 0;
@@ -63,6 +73,7 @@ export function AccessView() {
       </header>
       {error && <Banner tone="error" title={error} />}
       {done && <Banner tone="success" title={done} onDismiss={() => setDone(null)} />}
+      {until !== null && <UnlockBar until={until} onLocked={relock} />}
       {state && (
         <>
           {/* One thing to do at a time: the lost phone first. */}
@@ -110,10 +121,19 @@ export function AccessView() {
           <AuthenticatorSection onChanged={() => changed(t.authenticator.done)} />
           <RecoverySection recovery={state.recovery} onChanged={() => void load()} />
           {state.me.role === 'admin' && (
-            <UsersSection users={state.users} me={state.me.name} onChanged={changed} />
+            <UsersSection
+              users={state.users}
+              me={state.me.name}
+              unlocking={unlocking}
+              onChanged={changed}
+            />
           )}
           {state.certificate && (
-            <CertificateSection certificate={state.certificate} onChanged={changed} />
+            <CertificateSection
+              certificate={state.certificate}
+              unlocking={unlocking}
+              onChanged={changed}
+            />
           )}
           <Sessions
             hidden={state.addressHidden}

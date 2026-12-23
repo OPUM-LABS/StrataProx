@@ -12,7 +12,7 @@ export class AccessFailure extends Error {
   }
 }
 
-/** Password and code once more; every change needs them. */
+/** Password and code once more. */
 export interface Proof {
   password: string;
   code: string;
@@ -44,23 +44,23 @@ export const confirmAuthenticator = (code: string) => ask('/authenticator/confir
 export const makeRecoveryCodes = (proof: Proof) => ask<{ codes: string[] }>('/recovery', proof);
 /** Signs out one session, or every other one. */
 export const endSessions = (id?: string) => ask('/end', id === undefined ? {} : { id });
+/** From now on people and the certificate can be changed, until nothing was for a while. */
+export const unlock = (proof: Proof) => ask('/unlock', proof);
+export const lock = () => ask('/lock', {});
 /** Certificate (its chain may follow) and key, as PEM. */
-export const takeCertificate = (proof: Proof, cert: string, key: string) =>
-  ask('/certificate', { ...proof, cert, key });
+export const takeCertificate = (cert: string, key: string) => ask('/certificate', { cert, key });
 /** Back to the one StrataProx makes itself. */
-export const forgetCertificate = (proof: Proof) => ask('/certificate/forget', proof);
+export const forgetCertificate = () => ask('/certificate/forget', {});
 /** Shown once: the new user chooses a password with it. */
 export interface Invitation {
   code: string;
   until: string;
 }
-export const addUser = (proof: Proof, name: string, role: UserRole) =>
-  ask<Invitation>('/users/add', { ...proof, name, role });
+export const addUser = (name: string, role: UserRole) =>
+  ask<Invitation>('/users/add', { name, role });
 /** Their login of before no longer counts. */
-export const inviteUser = (proof: Proof, name: string) =>
-  ask<Invitation>('/users/invite', { ...proof, name });
-export const setUserRole = (proof: Proof, name: string, role: UserRole) =>
-  ask('/users/role', { ...proof, name, role });
-export const removeUser = (proof: Proof, name: string) => ask('/users/remove', { ...proof, name });
+export const inviteUser = (name: string) => ask<Invitation>('/users/invite', { name });
+export const setUserRole = (name: string, role: UserRole) => ask('/users/role', { name, role });
+export const removeUser = (name: string) => ask('/users/remove', { name });
 export const setZone = (zone: string) => ask('/zone', { zone });
 export const setSteps = (steps: { backup?: boolean; hidden?: boolean }) => ask('/steps', steps);

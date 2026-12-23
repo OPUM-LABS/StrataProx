@@ -14,7 +14,7 @@ import { Button } from '../ui/Button.tsx';
 import { Commands } from '../ui/Commands.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { ProofForm } from './ProofForm.tsx';
+import { UnlockedForm, type Unlocking } from './Unlock.tsx';
 
 type Doing = { what: 'add' } | { what: 'role' | 'invite' | 'remove'; user: UserInfo };
 
@@ -22,10 +22,12 @@ type Doing = { what: 'add' } | { what: 'role' | 'invite' | 'remove'; user: UserI
 export function UsersSection({
   users,
   me,
+  unlocking,
   onChanged,
 }: {
   users: UserInfo[];
   me: string;
+  unlocking: Unlocking;
   onChanged: (text: string) => void;
 }) {
   const t = useT().service.access.users;
@@ -67,60 +69,59 @@ export function UsersSection({
     </fieldset>
   );
   const form = doing && (
-    <ProofForm
+    <UnlockedForm
+      unlocking={unlocking}
       key={doing.what === 'add' ? 'add' : `${doing.what} ${doing.user.name}`}
       action={doing.what === 'add' ? t.add : t.actions[doing.what]}
       onCancel={close}
-      first={
-        doing.what === 'add' ? (
-          <>
-            <Field label={t.name} hint={t.nameHint}>
-              {(id, hint) => (
-                <input
-                  id={id}
-                  aria-describedby={hint}
-                  value={name}
-                  required
-                  autoFocus
-                  autoComplete="off"
-                  maxLength={40}
-                  onChange={(e) => setName(e.target.value)}
-                  className={`${inputClass} max-w-72`}
-                />
-              )}
-            </Field>
-            {roles}
-          </>
-        ) : (
-          <>
-            <p className="text-sm font-medium">
-              {doing.what === 'role'
-                ? t.askRole(doing.user.name)
-                : doing.what === 'invite'
-                  ? t.askInvite(doing.user.name)
-                  : t.askRemove(doing.user.name)}
-            </p>
-            {doing.what === 'role' && roles}
-          </>
-        )
-      }
-      onSubmit={async (proof) => {
+      onSubmit={async () => {
         if (doing.what === 'add' || doing.what === 'invite') {
           const who = doing.what === 'add' ? name.trim() : doing.user.name;
-          const made =
-            doing.what === 'add' ? await addUser(proof, who, role) : await inviteUser(proof, who);
+          const made = doing.what === 'add' ? await addUser(who, role) : await inviteUser(who);
           setInvited({ ...made, name: who });
           onChanged(doing.what === 'add' ? t.added(who) : t.invitedAgain(who));
         } else if (doing.what === 'role') {
-          await setUserRole(proof, doing.user.name, role);
+          await setUserRole(doing.user.name, role);
           onChanged(t.roleChanged(doing.user.name));
         } else {
-          await removeUser(proof, doing.user.name);
+          await removeUser(doing.user.name);
           onChanged(t.removed(doing.user.name));
         }
         close();
       }}
-    />
+    >
+      {doing.what === 'add' ? (
+        <>
+          <Field label={t.name} hint={t.nameHint}>
+            {(id, hint) => (
+              <input
+                id={id}
+                aria-describedby={hint}
+                value={name}
+                required
+                autoFocus
+                autoComplete="off"
+                maxLength={40}
+                onChange={(e) => setName(e.target.value)}
+                className={`${inputClass} max-w-72`}
+              />
+            )}
+          </Field>
+          {roles}
+        </>
+      ) : (
+        <>
+          <p className="text-sm font-medium">
+            {doing.what === 'role'
+              ? t.askRole(doing.user.name)
+              : doing.what === 'invite'
+                ? t.askInvite(doing.user.name)
+                : t.askRemove(doing.user.name)}
+          </p>
+          {doing.what === 'role' && roles}
+        </>
+      )}
+    </UnlockedForm>
   );
   return (
     <FormSection id="access-users" title={t.title} description={t.text}>

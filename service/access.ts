@@ -1,6 +1,6 @@
 import type { AccessState, CertificateProblem } from '../src/lib/serviceTypes.ts';
 import type { ApiAnswer } from './api.ts';
-import { PASSWORD_MIN, type Login, type LoginError } from './login.ts';
+import { PASSWORD_MIN, UNLOCK_MS, type Login, type LoginError } from './login.ts';
 import { qrSvg } from './qr.ts';
 import { ownAccess } from './roles.ts';
 import { currentZone, dockerGateway, type ServiceSettings } from './settings.ts';
@@ -21,8 +21,9 @@ export interface AccessContext {
 
 /**
  * What the page “Access” asks for under `/api/access`, with a session. Every change of the login
- * or the certificate needs the password and a code once more, so an open browser alone is not
- * enough. A wrong one is no 401: the session goes on.
+ * needs the password and a code once more, so an open browser alone is not enough. For people and
+ * the certificate that is asked once: the session then stays unlocked until nothing was changed for
+ * a while (login.ts). A wrong one is no 401: the session goes on.
  */
 export async function accessApi(
   { login, certificates, settings, session, who, host }: AccessContext,
@@ -46,7 +47,7 @@ export async function accessApi(
     const gateway = dockerGateway();
     const state: AccessState = {
       ...login.access(session),
-      ...{ passwordMin: PASSWORD_MIN, zone: currentZone() },
+      ...{ passwordMin: PASSWORD_MIN, unlockMinutes: UNLOCK_MS / 60_000, zone: currentZone() },
       ...{ docker: gateway !== null, addressHidden: gateway === who.address },
       steps: (role === 'admin' && settings?.steps) || { backup: false, hidden: true },
       certificate: (role === 'admin' && certificates?.state(host)) || null,
@@ -80,27 +81,37 @@ export async function accessApi(
       return json(200, {});
     case 'certificate': {
       if (!certificates) return null;
-      // Looked at first, so that a wrong file does not cost a code.
       const problem = certificateProblem(text('cert'), text('key'));
       if (problem) return done({ error: problem });
-      const r = await login.confirm(who, session, proof);
-      if ('ok' in r) certificates.use(text('cert'), text('key'));
-      return done(r);
+      return done(
+        login.whileUnlocked(session, () => {
+          certificates.use(text('cert'), text('key'));
+          return {};
+        }),
+      );
     }
     case 'certificate/forget': {
       if (!certificates) return null;
-      const r = await login.confirm(who, session, proof);
-      if ('ok' in r) certificates.forget();
-      return done(r);
+      return done(
+        login.whileUnlocked(session, () => {
+          certificates.forget();
+          return {};
+        }),
+      );
     }
+    case 'unlock':
+      return done(await login.unlock(who, session, proof));
+    case 'lock':
+      login.lock(session);
+      return json(200, {});
     case 'users/add':
-      return done(await login.addUser(who, session, proof, text('name'), text('role')));
+      return done(login.addUser(who, session, text('name'), text('role')));
     case 'users/invite':
-      return done(await login.inviteAgain(who, session, proof, text('name')));
+      return done(login.inviteAgain(who, session, text('name')));
     case 'users/role':
-      return done(await login.setRole(who, session, proof, text('name'), text('role')));
+      return done(login.setRole(who, session, text('name'), text('role')));
     case 'users/remove':
-      return done(await login.removeUser(who, session, proof, text('name')));
+      return done(login.removeUser(who, session, text('name')));
     case 'zone':
       return settings?.setZone(text('zone')) ? json(200, {}) : json(400, { error: 'input' });
     case 'steps': {

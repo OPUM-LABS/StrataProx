@@ -1,10 +1,9 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import type { Proof } from '../../lib/accessApi.ts';
 import { me } from '../../lib/service.ts';
-import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
-import { useAccessError } from './useAccessError.ts';
+import { ChangeForm } from './ChangeForm.tsx';
 
 /**
  * Password and code once more, before a change of the login: an open browser alone must not be
@@ -30,25 +29,21 @@ export function ProofForm({
   children?: ReactNode;
 }) {
   const t = useT().service.access.proof;
-  const why = useAccessError(min);
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    onSubmit({ password, code })
-      .catch((x: unknown) => {
-        setError(why(x));
-        // Whatever was wrong, the code may be spent.
-        setCode('');
-      })
-      .finally(() => setBusy(false));
-  };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
+    <ChangeForm
+      action={action}
+      {...(min === undefined ? {} : { min })}
+      onCancel={onCancel}
+      onSubmit={() =>
+        onSubmit({ password, code }).catch((x: unknown) => {
+          // Whatever was wrong, the code may be spent.
+          setCode('');
+          throw x;
+        })
+      }
+    >
       {/* So that a password manager knows which entry it is. */}
       <input type="hidden" name="username" value={me.name} autoComplete="username" />
       {first}
@@ -84,19 +79,6 @@ export function ProofForm({
         </Field>
       </div>
       {children}
-      {error && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
-          {error}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" busy={busy} disabled={busy}>
-          {action}
-        </Button>
-        <Button type="button" variant="ghost" onClick={onCancel}>
-          {t.cancel}
-        </Button>
-      </div>
-    </form>
+    </ChangeForm>
   );
 }

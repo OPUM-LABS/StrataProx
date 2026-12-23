@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { accessApi } from '../service/access.ts';
 import { indexFor, readApp } from '../service/app.ts';
 import { Login, setupCode, type Proof } from '../service/login.ts';
 import { Projects } from '../service/projects.ts';
@@ -41,6 +42,12 @@ const enter = async (name = 'admin') => {
   if (!('session' in r)) throw new Error(r.error);
   return r.session;
 };
+/** Signed in and unlocked for changes. */
+const enterUnlocked = async () => {
+  const session = await enter();
+  expect(await login.unlock(HERE, session, proof())).toEqual({ ok: true });
+  return session;
+};
 /** Accepts an invitation, as the pages do. */
 const accept = async (name: string, invitation: string) => {
   const j = await login.join(HERE, name, invitation);
@@ -51,7 +58,7 @@ const accept = async (name: string, invitation: string) => {
   return login.finish(HERE, j.pending, code(name));
 };
 const invite = async (admin: string, name: string, role: UserRole) => {
-  const r = await login.addUser(HERE, admin, proof(), name, role);
+  const r = login.addUser(HERE, admin, name, role);
   if (!('code' in r)) throw new Error(r.error);
   return r.code;
 };
@@ -75,7 +82,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('several people', { timeout: 60_000 }, () => {
   it('choose a password of their own with a code that works once', async () => {
-    const admin = await enter();
+    const admin = await enterUnlocked();
     expect(login.several).toBe(false);
     const invitation = await invite(admin, 'Eva', 'editor');
     const file = () => readFileSync(join(dir, 'users.json'), 'utf8');
@@ -102,22 +109,19 @@ describe('several people', { timeout: 60_000 }, () => {
   });
 
   it('are invited for a week', async () => {
-    const invitation = await invite(await enter(), 'Eva', 'viewer');
+    const invitation = await invite(await enterUnlocked(), 'Eva', 'viewer');
     now += 8 * 86_400_000;
     expect(await login.join(HERE, 'Eva', invitation)).toEqual({ error: 'invitation' });
     expect(login.users()[0]!.state).toBe('expired');
   });
 
   it('are only changed by an administrator, with password and code', async () => {
-    const admin = await enter();
+    const admin = await enterUnlocked();
     const eva = await add(admin, 'Eva', 'editor');
-    for (const p of [
-      { password: ADMIN, code: '000000' },
-      { password: 'x', code: code('admin') },
-    ])
-      expect(await login.addUser(HERE, admin, p, 'Max', 'viewer')).toEqual({ error: 'login' });
-    expect(await login.addUser(HERE, eva, proof('Eva'), 'Max', 'admin')).toEqual({ error: 'role' });
-    expect(await login.setRole(HERE, eva, proof('Eva'), 'Eva', 'admin')).toEqual({ error: 'role' });
+    // An editor cannot unlock anything, and is refused in any case.
+    expect(await login.unlock(HERE, eva, proof('Eva'))).toEqual({ error: 'role' });
+    expect(login.addUser(HERE, eva, 'Max', 'admin')).toEqual({ error: 'role' });
+    expect(login.setRole(HERE, eva, 'Eva', 'admin')).toEqual({ error: 'role' });
     expect(login.users().map((u) => u.name)).toEqual(['Eva']);
     for (const [name, error] of [
       ['', 'name'],
@@ -126,28 +130,65 @@ describe('several people', { timeout: 60_000 }, () => {
       ['eva', 'taken'],
     ] as const)
       // prettier-ignore
-      expect(await login.addUser(HERE, admin, proof(), name, 'viewer')).toEqual({ error });
-    expect(await login.addUser(HERE, admin, proof(), 'Max', 'root')).toEqual({ error: 'name' });
-    expect(await login.removeUser(HERE, admin, proof(), 'Nobody')).toEqual({
+      expect(login.addUser(HERE, admin, name, 'viewer')).toEqual({ error });
+    expect(login.addUser(HERE, admin, 'Max', 'root')).toEqual({ error: 'name' });
+    expect(login.removeUser(HERE, admin, 'Nobody')).toEqual({
       error: 'unknownUser',
     });
   });
 
-  it('are signed out when their rights change, are invited again or removed', async () => {
+  it('are changed only while unlocked, in this browser alone, until a while after the last change', async () => {
     const admin = await enter();
+    const other = await enter();
+    const make = (session: string, name: string) => login.addUser(HERE, session, name, 'viewer');
+    const minutes = (n: number) => void (now += n * 60_000);
+    expect(make(admin, 'A')).toEqual({ error: 'unlock' });
+    for (const p of [
+      { password: ADMIN, code: '000000' },
+      { password: 'x', code: code('admin') },
+    ])
+      expect(await login.unlock(HERE, admin, p)).toEqual({ error: 'login' });
+    expect(make(admin, 'A')).toEqual({ error: 'unlock' });
+
+    expect(await login.unlock(HERE, admin, proof())).toEqual({ ok: true });
+    expect(login.access(admin).unlocked).toBe(300);
+    expect(make(admin, 'A')).toHaveProperty('code');
+    expect(make(other, 'B')).toEqual({ error: 'unlock' });
+    // Every change starts the time again; one that failed, or only looking, does not.
+    minutes(4);
+    expect(make(admin, 'B')).toHaveProperty('code');
+    minutes(4);
+    expect(make(admin, 'B')).toEqual({ error: 'taken' });
+    expect(login.access(admin).unlocked).toBe(60);
+    minutes(1);
+    expect(login.access(admin).unlocked).toBe(0);
+    expect(login.removeUser(HERE, admin, 'A')).toEqual({ error: 'unlock' });
+    expect(login.valid(admin)).toBe(true);
+
+    await login.unlock(HERE, admin, proof());
+    // The own login asks every time all the same.
+    const none = { password: '', code: '' };
+    expect(await login.changePassword(HERE, admin, none, OTHER, OTHER)).toEqual({ error: 'login' });
+    expect(await login.makeRecoveryCodes(HERE, admin, none)).toEqual({ error: 'login' });
+    login.lock(admin);
+    expect(login.removeUser(HERE, admin, 'A')).toEqual({ error: 'unlock' });
+  });
+
+  it('are signed out when their rights change, are invited again or removed', async () => {
+    const admin = await enterUnlocked();
     let eva = await add(admin, 'Eva', 'editor');
-    await login.setRole(HERE, admin, proof(), 'Eva', 'viewer');
+    login.setRole(HERE, admin, 'Eva', 'viewer');
     expect(login.valid(eva)).toBe(false);
     eva = await enter('Eva');
     expect(login.user(eva)!.role).toBe('viewer');
 
-    const again = await login.inviteAgain(HERE, admin, proof(), 'Eva');
+    const again = login.inviteAgain(HERE, admin, 'Eva');
     expect(login.valid(eva)).toBe(false);
     expect(await login.signIn(HERE, proof('Eva'), 'Eva')).toEqual({ error: 'login' });
     expect(await accept('Eva', 'code' in again ? again.code : '')).toHaveProperty('session');
 
     eva = await enter('Eva');
-    expect(await login.removeUser(HERE, admin, proof(), 'Eva')).toEqual({ ok: true });
+    expect(login.removeUser(HERE, admin, 'Eva')).toEqual({ ok: true });
     expect(login.valid(eva)).toBe(false);
     expect(await login.signIn(HERE, proof('Eva'), 'Eva')).toEqual({ error: 'login' });
     expect(login.valid(admin)).toBe(true);
@@ -163,7 +204,7 @@ describe('several people', { timeout: 60_000 }, () => {
   });
 
   it('see and end only their own sessions; an administrator all of them', async () => {
-    const admin = await enter();
+    const admin = await enterUnlocked();
     const eva = await add(admin, 'Eva', 'editor');
     const second = await enter('Eva');
     const seen = login.access(eva);
@@ -184,7 +225,7 @@ describe('several people', { timeout: 60_000 }, () => {
   });
 
   it('change their own login without touching the others', async () => {
-    const admin = await enter();
+    const admin = await enterUnlocked();
     const eva = await add(admin, 'Eva', 'viewer');
     const before = readFileSync(join(dir, 'login.json'), 'utf8');
     expect(await login.changePassword(HERE, eva, proof('Eva'), 'a third long password', 'a third long password')).toEqual({ ok: true }); // prettier-ignore
@@ -196,6 +237,24 @@ describe('several people', { timeout: 60_000 }, () => {
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const SERVER = '0123456789abcdef';
+
+describe('the certificate', { timeout: 60_000 }, () => {
+  it('is only changed while unlocked, and keeps the session unlocked', async () => {
+    const admin = await enter();
+    let forgotten = 0;
+    const certificates = { forget: () => forgotten++, state: () => null } as never;
+    const ask = (path: string, body: object) =>
+      accessApi({ login, certificates, settings: null, session: admin, who: HERE, host: 'x' }, path, JSON.stringify(body)); // prettier-ignore
+    const locked = await ask('certificate/forget', {});
+    expect([locked!.status, locked!.body, forgotten]).toEqual([400, '{"error":"unlock"}', 0]);
+    expect((await ask('unlock', proof()))!.status).toBe(200);
+    now += 4 * 60_000;
+    expect((await ask('certificate/forget', {}))!.status).toBe(200);
+    expect([forgotten, login.access(admin).unlocked]).toEqual([1, 300]);
+    await ask('lock', {});
+    expect((await ask('certificate/forget', {}))!.status).toBe(400);
+  });
+});
 
 describe('what a role may ask for', () => {
   const all: [read: boolean, path: string, viewer: boolean, editor: boolean][] = [
@@ -265,7 +324,7 @@ describe('the service itself', { timeout: 60_000 }, () => {
   afterEach(() => server.close());
 
   it('holds everyone to their role, whatever their page shows', async () => {
-    const admin = await enter();
+    const admin = await enterUnlocked();
     const eva = await add(admin, 'Eva', 'editor');
     const vic = await add(admin, 'Vic', 'viewer');
     const project = createDefaultProject(new Date(now));
@@ -282,7 +341,15 @@ describe('the service itself', { timeout: 60_000 }, () => {
 
     for (const s of [eva, vic]) {
       const body = { ...proof('Eva'), name: 'Mallory', role: 'admin', zone: 'Europe/Zurich' };
-      for (const path of ['users/add', 'zone', 'steps', 'certificate', 'users/role'])
+      for (const path of [
+        'users/add',
+        'zone',
+        'steps',
+        'certificate',
+        'users/role',
+        'unlock',
+        'lock',
+      ])
         expect((await ask(s, 'POST', `/api/access/${path}`, body)).status, path).toBe(403);
       const state = JSON.parse((await ask(s, 'GET', '/api/access')).body) as { users: unknown[]; certificate: unknown }; // prettier-ignore
       expect([state.users, state.certificate]).toEqual([[], null]);
@@ -293,7 +360,7 @@ describe('the service itself', { timeout: 60_000 }, () => {
   });
 
   it('tells the page who looks at it, and offers a viewer no setup of servers', async () => {
-    const admin = await enter();
+    const admin = await enterUnlocked();
     const first = (await ask(admin, 'GET', '/')).body;
     expect(first).toContain(`name="${SERVICE_MARK}" content="deploy"`);
     expect(first).not.toContain(USER_MARK);
@@ -308,7 +375,7 @@ describe('the service itself', { timeout: 60_000 }, () => {
   it('asks for a name only once there are several, and shows the invitation page', async () => {
     const at = async (path: string) => (await ask('', 'GET', path)).body;
     expect(await at('/login')).toContain('type="hidden" name="username"');
-    await invite(await enter(), 'Eva', 'editor');
+    await invite(await enterUnlocked(), 'Eva', 'editor');
     expect(await at('/login')).not.toContain('type="hidden" name="username"');
     expect(await at('/join')).toContain('Accept the invitation');
   });

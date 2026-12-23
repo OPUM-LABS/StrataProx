@@ -577,7 +577,9 @@ export type LoginError =
         | 'name'
         | 'taken'
         | 'unknownUser'
-        | 'role';
+        | 'role'
+        /** People and certificate are locked: password and code first. */
+        | 'unlock';
     }
   | { error: 'locked'; minutes: number };
 
@@ -591,6 +593,7 @@ export type AccessEvent =
   | 'authenticator'
   | 'codes'
   | 'ended'
+  | 'unlocked'
   | 'userAdded'
   | 'userRole'
   | 'userInvited'
@@ -638,6 +641,11 @@ export interface AccessState {
   }[];
   /** Who asks. */
   me: User;
+  /**
+   * Seconds this session may still change people and the certificate without being asked again;
+   * 0 = locked. A duration, as the clocks of page and service can differ.
+   */
+  unlocked: number;
   /** Everybody else, for administrators only. */
   users: UserInfo[];
   /** Recovery codes that are left; `madeAt` null = never made. */
@@ -645,6 +653,8 @@ export interface AccessState {
   /** The newest first. */
   records: SignInRecord[];
   passwordMin: number;
+  /** So long it stays unlocked without a change. */
+  unlockMinutes: number;
   zone: string;
   docker: boolean;
   /** Docker shows its own address instead of that of the browser. */

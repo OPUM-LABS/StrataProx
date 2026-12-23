@@ -7,16 +7,18 @@ import type { CertificateState } from '../../lib/serviceTypes.ts';
 import { Button } from '../ui/Button.tsx';
 import { inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
-import { ProofForm } from './ProofForm.tsx';
+import { UnlockedForm, type Unlocking } from './Unlock.tsx';
 
 const DAY = 24 * 3600_000;
 
 /** The certificate of this page: what it is, one of your own, or StrataProx's own again. */
 export function CertificateSection({
   certificate: c,
+  unlocking,
   onChanged,
 }: {
   certificate: CertificateState;
+  unlocking: Unlocking;
   onChanged: (text: string) => void;
 }) {
   const t = useT().service.access.certificate;
@@ -77,36 +79,36 @@ export function CertificateSection({
           )}
         </div>
       ) : open === 'use' ? (
-        <ProofForm
+        <UnlockedForm
+          unlocking={unlocking}
           action={t.useNow}
           onCancel={close}
-          onSubmit={async (proof) => {
-            await takeCertificate(proof, cert, key);
+          onSubmit={async () => {
+            await takeCertificate(cert, key);
             close();
             onChanged(t.used);
           }}
-          first={
-            <>
-              <p className="text-sm">{t.how}</p>
-              {canDeploy && <p className="text-sm">{t.iso}</p>}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <PemField label={t.cert} hint={t.certHint} value={cert} onChange={setCert} />
-                <PemField label={t.key} hint={t.keyHint} value={key} onChange={setKey} />
-              </div>
-            </>
-          }
-        />
+        >
+          <p className="text-sm">{t.how}</p>
+          {canDeploy && <p className="text-sm">{t.iso}</p>}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <PemField label={t.cert} hint={t.certHint} value={cert} onChange={setCert} />
+            <PemField label={t.key} hint={t.keyHint} value={key} onChange={setKey} />
+          </div>
+        </UnlockedForm>
       ) : (
-        <ProofForm
+        <UnlockedForm
+          unlocking={unlocking}
           action={t.forget}
           onCancel={close}
-          onSubmit={async (proof) => {
-            await forgetCertificate(proof);
+          onSubmit={async () => {
+            await forgetCertificate();
             close();
             onChanged(t.forgotten);
           }}
-          first={<p className="text-sm">{t.forgetText}</p>}
-        />
+        >
+          <p className="text-sm">{t.forgetText}</p>
+        </UnlockedForm>
       )}
     </FormSection>
   );

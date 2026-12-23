@@ -941,9 +941,18 @@ export const service = {
       ended: 'That browser is signed out.',
       endedAll: 'Every other browser is signed out.',
     },
+    unlock: {
+      action: 'Unlock',
+      text: (minutes: number) =>
+        `You are asked only once: then you can change people and the certificate, until nothing was changed for ${minutes} minutes.`,
+      open: 'People and certificate are unlocked.',
+      left: (time: string) =>
+        `They lock by themselves in ${time}; every change starts the time again.`,
+      lock: 'Lock now',
+    },
     users: {
       title: 'People',
-      text: 'Everyone gets a login of their own, with a password and an authenticator that only they know. You are asked for your password and a code before anything here changes.',
+      text: 'Everyone gets a login of their own, with a password and an authenticator that only they know. Before the first change you unlock this with your password and a code.',
       me: (name: string, role: string) => `You are signed in as ${name} (${role}).`,
       name: 'Name',
       nameHint: 'They sign in with it. Letters, digits, spaces and . _ @ -',
@@ -995,6 +1004,7 @@ export const service = {
         authenticator: 'Another authenticator set up',
         codes: 'New recovery codes made',
         ended: 'Other browsers signed out',
+        unlocked: 'Unlocked for changes',
         userAdded: 'Someone was added',
         userRole: 'Rights changed',
         userInvited: 'Invited again',
@@ -1044,6 +1054,7 @@ export const service = {
       'Run this where StrataProx runs. It signs everyone out and shows a new setup code to set the login up again. Your projects stay.',
   },
   errors: {
+    unlock: 'It is locked again. Enter password and code once more.',
     invitation:
       'Name or code is wrong, or the invitation is over. Ask for a new one if it does not work.',
     name: 'This name does not work. It has 1 to 40 letters, digits, spaces or . _ @ - and begins with a letter or digit.',
