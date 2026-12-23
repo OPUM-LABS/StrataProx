@@ -60,6 +60,7 @@ import {
   type SwitchPortPlan,
   type SwitchPortRow,
 } from './switchPortPlan.ts';
+import { mainBridge } from './mainBridge.ts';
 import { planSdn, renderSdnCommands, subnetId, vnetCreate } from './sdnGenerator.ts';
 import { guestNetwork, planForNode, planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import {
@@ -1572,7 +1573,7 @@ export function buildChangePlan(
         step('change.vnets', 'network', x.bridgesTitle, x.bridgesDetail, [
           ...vnets.flatMap((v) => [
             `grep -lE "bridge=${v.id}(,|$)" /etc/pve/nodes/*/qemu-server/*.conf /etc/pve/nodes/*/lxc/*.conf   ${x.onVnet(v.id)}`,
-            `qm set <VMID> --net0 virtio,bridge=vmbr0${tag(v)}   ${x.retag}`,
+            `qm set <VMID> --net0 virtio,bridge=${mainBridge(target)}${tag(v)}   ${x.retag}`,
           ]),
           '',
           ...vnets.flatMap((v) => [
@@ -1602,7 +1603,9 @@ export function buildChangePlan(
           [
             `grep -lE "tag=${oldTag}([,]|$)" /etc/pve/nodes/*/qemu-server/*.conf /etc/pve/nodes/*/lxc/*.conf   ${x.onTag(oldTag)}`,
             ...(newTag
-              ? [`qm set <VMID> --net0 virtio,bridge=vmbr0,tag=${newTag}   ${x.retag}`]
+              ? [
+                  `qm set <VMID> --net0 virtio,bridge=${mainBridge(target)},tag=${newTag}   ${x.retag}`,
+                ]
               : []),
           ],
         ),

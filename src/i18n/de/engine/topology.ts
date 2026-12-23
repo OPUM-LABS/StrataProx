@@ -7,7 +7,7 @@ export const topology: Translation<typeof en> = {
   extraLocal: (id, kind, holds, hosts) =>
     `${id}: ${kind} auf ${hosts ?? 'jedem Server'} · ${holds}`,
   purpose: {
-    frontend: 'vmbr0 · VMs',
+    frontend: 'VMs',
     storage: 'Speicher',
     cephCluster: 'Ceph-Cluster',
     management: 'Mgmt',

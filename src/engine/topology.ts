@@ -329,8 +329,8 @@ function linkDetail(
   ceph = false,
 ): string {
   const parts = l.purposes.map((p) =>
-    p === 'frontend' && sdnTags
-      ? `${t.purpose[p]} (${t.sdnVlans(sdnTags)})`
+    p === 'frontend'
+      ? `${l.bridge ? `${l.bridge} · ` : ''}${t.purpose[p]}${sdnTags ? ` (${t.sdnVlans(sdnTags)})` : ''}`
       : p === 'storage' && storageNames
         ? `${t.purpose[p]} (${storageNames})`
         : t.purpose[p],

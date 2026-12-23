@@ -15,6 +15,7 @@ import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { osdLayout } from './cephCapacity.ts';
 import { installedRamGb } from './collector.ts';
 import { nodeStepKey } from './deploymentPlan.ts';
+import { bridgeOnServer } from './mainBridge.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, nodeCidr, nodeIp, roleIp, type NodeInfo } from './networkRenderer.ts';
 
@@ -40,7 +41,7 @@ export interface CheckLine {
   take?: Taken;
 }
 /** Parts of the design that can be set to what a server reports. */
-export type Taken = 'version' | 'hardware' | 'bootDisk' | 'repository';
+export type Taken = 'version' | 'hardware' | 'bootDisk' | 'repository' | 'bridge';
 /** What the design says and no read tells, or StrataProx does not look at. */
 export type NotCompared = 'bondMode' | 'ha' | 'sdn' | 'firewall' | 'backupJob' | 'mesh';
 export interface ServerCheck {
@@ -281,10 +282,13 @@ export function verifyServers(
     for (const b of plan.bridges) {
       const there = iface(b.name);
       if (there?.kind === 'bridge') add(lines, key('network.deploy'), 'pass', t.bridge(b.name));
-      else
-        add(lines, key('network.deploy'), 'fail', t.bridgeMissing(b.name), {
-          step: 'network',
-        });
+      else {
+        const called = bridgeOnServer(config, node.index, f);
+        const at = { step: 'network', field: 'network.bridge' } as const;
+        if (called)
+          add(lines, key('network.deploy'), 'fail', t.bridgeCalled(called, b.name), at, 'bridge'); // prettier-ignore
+        else add(lines, key('network.deploy'), 'fail', t.bridgeMissing(b.name), at);
+      }
     }
 
     // Ports and bonds: up, in the right bond, at the planned speed or faster.

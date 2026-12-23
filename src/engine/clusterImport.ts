@@ -1,3 +1,5 @@
+import { mainBridge } from './mainBridge.ts';
+import { BridgeNameSchema, DEFAULT_BRIDGE } from '../model/schema.ts';
 import { BackupSchema } from '../model/schema.ts';
 import { withCephRelease } from './cephCapacity.ts';
 import type { LiveGuest } from '../model/serverFacts.ts';
@@ -895,6 +897,7 @@ class Importer {
 
     // Guests
     const bridge = this.guestNetwork();
+    this.bridges(bridge);
 
     // Switches and ports
     const bonds = links.filter((i) => i.kind === 'bond');
@@ -997,8 +1000,41 @@ class Importer {
         ),
         to,
       );
-    if (bridge !== 'vmbr0') this.add('unclear', 'network', t.bridgeName(bridge), to);
     return bridge;
+  }
+
+  /** The name of the guests' bridge, and the bridges the plan has no place for. */
+  private bridges(main: string) {
+    const { ref, setup, t } = this;
+    const to = { step: 'network', field: 'network.bridge' } as const;
+    if (main !== DEFAULT_BRIDGE) {
+      const fits = BridgeNameSchema.safeParse(main).success;
+      if (fits) this.config.network.bridge = main;
+      this.add(fits ? 'found' : 'unclear', 'network', (fits ? t.bridge : t.bridgeName)(main), to);
+    }
+    const vnets = new Set(setup.vnets.map((v) => v.id));
+    // Those with a network of the plan on their port are in it, only under the port's name.
+    const planned = new Set(
+      Object.values(this.config.network.addressing.vlans).flatMap((v) => {
+        const at = v.subnet ? ifaceIn(ref, v.subnet) : null;
+        return at ? [at.iface.name, carrierOf(ref.ifaces, at.iface.name)?.link.name] : [];
+      }),
+    );
+    const others = [...ref.ifaces.values()]
+      .filter((i) => i.kind === 'bridge' && i.name !== main && !vnets.has(i.name))
+      .filter(
+        (i) => ![i.name, carrierOf(ref.ifaces, i.name)?.link.name].some((n) => planned.has(n)),
+      )
+      .map((i) => {
+        const port = carrierOf(ref.ifaces, i.name)?.link.name;
+        return port ? `${i.name} (${port})` : i.name;
+      })
+      .sort(natural);
+    if (others.length > 0)
+      this.add('unclear', 'network', t.otherBridges(others.join(', ')), {
+        step: 'network',
+        field: 'network.portLayout',
+      });
   }
 
   /** Takes over the SDN zone with the most networks; null without one. */
@@ -1358,8 +1394,11 @@ class Importer {
     const networkOf = (n: Net): string => {
       if (!n.bridge) return '';
       const tag = n.tag ?? carrierOf(this.ref.ifaces, n.bridge)?.vlan ?? null;
-      const plan = sdn ? vnetOf(n) : tag === vlans.vm.id ? 'vmbr0' : undefined;
-      return (plan ?? netLabel(n.bridge, n.tag)).slice(0, 64);
+      const main = mainBridge(config);
+      const plan = sdn ? vnetOf(n) : tag === vlans.vm.id ? main : undefined;
+      // Not the plan's network, which has the name of the bridge but another VLAN.
+      const untagged = !sdn && !plan && n.tag === null && n.bridge === main;
+      return (plan ?? (untagged ? t.untagged(main) : netLabel(n.bridge, n.tag))).slice(0, 64);
     };
     const addressOf = (n: Net): string => {
       const address = guestAddress(n.address);

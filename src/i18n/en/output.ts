@@ -381,7 +381,7 @@ export const output = {
     colPurpose: 'Purpose',
     meshLink: 'Direct server-to-server link (see cabling)',
     purpose: {
-      frontend: 'VM bridge (vmbr0)',
+      frontend: 'VM bridge',
       storage: 'Storage / migration',
       cephCluster: 'Ceph cluster network',
       management: 'Management',

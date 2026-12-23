@@ -185,6 +185,12 @@ export const IfaceNameSchema = z.string().regex(IFACE_NAME_RE, {
   error: 'Use 1–15 letters, digits, - or _, starting with a letter',
 });
 
+/** The bridge of the guests; short enough for a VLAN behind it, as in `vmbr0.4094`. */
+export const DEFAULT_BRIDGE = 'vmbr0';
+export const BridgeNameSchema = z.string().regex(/^(?!(?:lo|bond\d+)$)[a-zA-Z][a-zA-Z0-9_]{0,9}$/, {
+  error: 'Use 1–10 letters, digits or _, starting with a letter',
+});
+
 export const NicGroupSchema = z.object({
   count: z.number().int().min(1).max(MAX_NICS_PER_GROUP),
   speed: NicSpeedSchema,
@@ -530,6 +536,8 @@ export const NetworkSchema = z.object({
     portsPerSwitch: z.number().int().min(0).max(1024).default(0),
   }),
   stack: z.enum(['linux', 'sdn']),
+  /** What the bridge of the guests is called; absent = vmbr0 (engine/mainBridge.ts). */
+  bridge: BridgeNameSchema.optional(),
   /**
    * Per-node interface names that differ from `nicGroups[].names`, keyed by node number:
    * `[group][position]`, '' = use the default name. Nodes beyond the node count are ignored.

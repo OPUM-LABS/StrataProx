@@ -1,3 +1,4 @@
+import { guestsOnBridge } from './mainBridge.ts';
 import type { Locale } from '../i18n/types.ts';
 import { runningState } from '../lib/operation.ts';
 import type { Guest } from '../model/guests.ts';
@@ -129,7 +130,8 @@ export function rebuildFrom(
   { name, now = new Date(), locale = 'en' }: { name: string; now?: Date; locale?: Locale },
 ): Rebuild {
   // An open change or edits nobody carried out were never on the servers.
-  let config = structuredClone(runningState(lost).config);
+  const ran = runningState(lost).config;
+  let config = structuredClone(ran);
   const { servers } = source;
 
   // As it was that night: what the design can take over, it does.
@@ -152,7 +154,7 @@ export function rebuildFrom(
     const check = found(g)?.check;
     return planAgain(check ? { ...g, ha: check.ha, onboot: check.onboot } : g);
   };
-  const guests = lost.guests
+  const guests = guestsOnBridge(lost.guests, ran, config)
     .filter((g) => !gone.includes(g))
     .map((g) => {
       const l = found(g);

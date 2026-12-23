@@ -1,3 +1,4 @@
+import { guestsOnBridge, withBridge } from '../engine/mainBridge.ts';
 import type { ReadyDate } from '../engine/readiness.ts';
 import { cephRelease, withCephRelease } from '../engine/cephCapacity.ts';
 import { hasCeph } from '../model/extraStorage.ts';
@@ -115,6 +116,8 @@ export interface ProjectState extends ProjectData {
   updateRacks: (patch: { [K in keyof RacksConfig]?: RacksConfig[K] | undefined }) => void;
   /** What the Documentation page was set to. */
   updateReport: (patch: Partial<Config['report']>) => void;
+  /** What the bridge of the guests is called. */
+  setBridge: (name: string) => void;
   updateNetwork: (
     patch: Partial<Omit<Config['network'], 'nicGroups' | 'switch' | 'addressing'>>,
   ) => void;
@@ -429,6 +432,19 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           updateRooms: (patch) => setConfig((c) => ({ ...c, rooms: { ...c.rooms, ...patch } })),
           updateNetwork: (patch) =>
             setConfig((c) => ({ ...c, network: { ...c.network, ...patch } })),
+          // It says what the bridge is called on the servers; giving it another name is no change.
+          setBridge: (name) =>
+            set((s) => {
+              const config = withBridge(s.config, name);
+              return {
+                config: { ...config, meta: { ...config.meta, updatedAt: now().toISOString() } },
+                guests: guestsOnBridge(s.guests, s.config, config),
+                ...(s.asRuns ? { asRuns: withBridge(s.asRuns, name) } : {}),
+                ...(s.change
+                  ? { change: { ...s.change, before: withBridge(s.change.before, name) } }
+                  : {}),
+              };
+            }),
           updateSwitch: (patch) =>
             setConfig((c) => ({
               ...c,
@@ -839,6 +855,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             next.meta.updatedAt = now().toISOString();
             set({
               config: withGuestLoad(next, get().guests, servers),
+              guests: guestsOnBridge(get().guests, config, next),
               // It says how the cluster is, so it is no edit that still has to be carried out.
               ...(asRuns ? { asRuns: taken(asRuns) } : {}),
             });

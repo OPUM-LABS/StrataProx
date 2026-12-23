@@ -385,6 +385,8 @@ export const wizard: Translation<typeof en> = {
     useSuggestions: (n) => (n === 1 ? 'Vorschlag übernehmen' : `${n} Vorschläge übernehmen`),
   },
   network: {
+    bridge: 'Name der Bridge',
+    bridgeHint: 'Üblich ist vmbr0. Ändere ihn nur, wenn sie auf deinen Servern anders heisst.',
     bridgePlain: 'eine Bridge pro VLAN',
     bridgeAware: 'eine Bridge für alle VLANs',
     linuxNote: 'Das Netz der VMs steht in der Tabelle oben, unter „Netze“.',

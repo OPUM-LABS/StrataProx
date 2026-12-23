@@ -23,6 +23,7 @@ export const verify: Translation<typeof en> = {
     `${roles}: ${iface} läuft über ${ports}, geplant über ${planned}`,
   bridge: (name) => `Bridge ${name} für die Gäste`,
   bridgeMissing: (name) => `Es gibt keine Bridge ${name} für die Gäste`,
+  bridgeCalled: (there, planned) => `Die Bridge für die Gäste heisst ${there}, nicht ${planned}`,
   faster: (speed, planned) => `${speed}, schneller als die geplanten ${planned}`,
   osdsUnknown: 'Ceph-Disks nicht gelesen',
   osds: (n, planned) =>

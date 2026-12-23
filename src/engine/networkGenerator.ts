@@ -1,4 +1,5 @@
 import { hostName } from '../model/naming.ts';
+import { DEFAULT_BRIDGE } from '../model/schema.ts';
 import { NIC_SPEED_GBPS, NIC_SPEED_LABEL, derive, type Derived } from '../model/derive.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -218,9 +219,10 @@ export function planNetwork(
   // Bridge on the frontend link.
   const bridges: Bridge[] = [];
   if (frontend) {
-    (frontend as Link).bridge = 'vmbr0';
+    const name = network.bridge ?? DEFAULT_BRIDGE;
+    (frontend as Link).bridge = name;
     bridges.push({
-      name: 'vmbr0',
+      name,
       port: (frontend as Link).name,
       vlanAware: vlanCapable && config.backup.features.vlanAwareBridges,
       mtu: 1500,
@@ -417,7 +419,7 @@ export function planNetwork(
     assignments.push({
       role: 'vm',
       link: fe.name,
-      iface: 'vmbr0',
+      iface: br.name,
       vlan: br.vlanAware ? guests.id : null,
       subnet: guests.subnet,
       hostAddressed: false,

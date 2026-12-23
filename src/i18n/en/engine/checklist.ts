@@ -588,7 +588,7 @@ export const checklist = {
   'features.sdn': {
     title: 'Create SDN zones and VNets',
     detail: (zone: string, zoneId: string, vnets: number) =>
-      `Create the ${zone} zone “${zoneId}” and its ${vnets} VNet${vnets === 1 ? '' : 's'} (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of vmbr0 with a VLAN tag.`,
+      `Create the ${zone} zone “${zoneId}” and its ${vnets} VNet${vnets === 1 ? '' : 's'} (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of the bridge with a VLAN tag.`,
   },
 
   // ---------------------------------------------------------------- validate

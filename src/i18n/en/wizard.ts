@@ -388,6 +388,8 @@ export const wizard = {
     useSuggestions: (n: number) => (n === 1 ? 'Use suggestion' : `Use ${n} suggestions`),
   },
   network: {
+    bridge: 'Name of the bridge',
+    bridgeHint: 'Usually vmbr0. Only change it if your servers call it something else.',
     bridgePlain: 'one bridge for each VLAN',
     bridgeAware: 'one bridge for all VLANs',
     linuxNote: 'The network of the VMs is in the table above, under “Networks”.',

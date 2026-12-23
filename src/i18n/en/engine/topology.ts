@@ -6,7 +6,7 @@ export const topology = {
   extraLocal: (id: string, kind: string, holds: string, hosts: string | null) =>
     `${id}: ${kind} on ${hosts ?? 'each server'} · ${holds}`,
   purpose: {
-    frontend: 'vmbr0 · VMs',
+    frontend: 'VMs',
     storage: 'storage',
     cephCluster: 'Ceph cluster',
     management: 'management',

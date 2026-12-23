@@ -22,6 +22,8 @@ export const verify = {
     `${roles}: ${iface} runs over ${ports}, planned over ${planned}`,
   bridge: (name: string) => `Bridge ${name} for the guests`,
   bridgeMissing: (name: string) => `There is no bridge ${name} for the guests`,
+  bridgeCalled: (there: string, planned: string) =>
+    `The bridge for the guests is called ${there}, not ${planned}`,
   faster: (speed: string, planned: string) => `${speed}, faster than the ${planned} planned`,
   osdsUnknown: 'Ceph disks not read',
   osds: (n: number, planned: number) =>

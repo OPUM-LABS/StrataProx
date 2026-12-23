@@ -76,8 +76,12 @@ export const clusterImport = {
     `The guests’ subnet: the servers do not know it. The plan shows ${plan} until you enter yours.`,
   guestNetworks: (all: string, main: string) =>
     `The guests use several networks (${all}). Without SDN the plan has only one; it shows ${main}. Guests in the others are marked in the list.`,
+  bridge: (bridge: string) => `The guests’ bridge is called ${bridge}`,
   bridgeName: (bridge: string) =>
-    `The guests’ bridge is ${bridge}; the plan always calls it vmbr0. Change that name in commands you copy.`,
+    `The guests’ bridge is ${bridge}, a name the plan cannot take; there it is called vmbr0. Change that name in commands you copy.`,
+  untagged: (bridge: string) => `${bridge} untagged`,
+  otherBridges: (list: string) =>
+    `Not in the plan, which knows only one bridge for guests: ${list}. A port on them looks free there, but is in use.`,
   sdn: (zone: string, type: string, vnets: string) =>
     `SDN zone “${zone}” (${type}) with the networks ${vnets}`,
   sdnLeft: (vnets: string) => `Not in the plan, which holds one SDN zone: ${vnets}`,

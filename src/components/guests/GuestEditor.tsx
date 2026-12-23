@@ -89,7 +89,7 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
     id: s.id,
     label: s.id,
   }));
-  const networks = guestNetworks(config, plan);
+  const networks = guestNetworks(config, plan, locale);
   const addressed = guest.kind === 'container' || guest.kind === 'cloud';
   const { status, check } = guestStatus(guest, live, locale);
   const { run } = useGuestLoad();

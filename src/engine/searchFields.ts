@@ -832,6 +832,12 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words: 'nested virtualization vm in vm verschachtelt',
   },
   {
+    field: 'network.bridge',
+    step: 'network',
+    label: (t) => t.wizard.network.bridge,
+    words: 'vmbr0 vmbr1 bridge name rename umbenennen',
+  },
+  {
     field: 'backup.features.vlanAwareBridges',
     step: 'network',
     label: (t) => t.wizard.backup.vlanAwareLabel,

@@ -742,7 +742,7 @@ function guests({ project, config, plan, locale, level, running }: Context): Blo
     ];
 
   const names = (list: readonly Guest[]) => list.map((g) => g.name).join(', ');
-  const networks = new Map(guestNetworks(config, plan).map((n) => [n.id, n.label]));
+  const networks = new Map(guestNetworks(config, plan, locale).map((n) => [n.id, n.label]));
   const yes = (g: Guest, v: boolean) =>
     g.adopted ? '–' : v ? M.engine.report.yes : M.engine.report.no;
   const pools = saved.some((g) => g.pool);

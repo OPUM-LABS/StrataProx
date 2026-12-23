@@ -23,6 +23,7 @@ import {
 } from './inventory.ts';
 import { configForNode, namedNics } from '../model/nicNames.ts';
 import { hostName, namePattern, patternNumber, withPattern } from '../model/naming.ts';
+import { bridgeOnServer, withBridge } from './mainBridge.ts';
 import { nodeInfo } from './networkRenderer.ts';
 
 /**
@@ -351,6 +352,9 @@ export function takeFromServer(
     if (facts.bootDisk) next.storage.bootDisk = facts.bootDisk;
   } else if (what === 'repository') {
     if (facts.repository) next.backup.repository = facts.repository;
+  } else if (what === 'bridge') {
+    const name = bridgeOnServer(config, node, facts);
+    return name ? withBridge(next, name) : next;
   } else {
     const comp = computeOf(facts, sharing(config, node, known));
     const compute = next.cluster.compute.nodes?.[String(node)] ?? next.cluster.compute;

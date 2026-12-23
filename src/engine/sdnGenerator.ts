@@ -1,6 +1,7 @@
 import { rules as enRules } from '../i18n/en/rules/index.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
+import { DEFAULT_BRIDGE } from '../model/schema.ts';
 import { containsIp, ipToInt, networkCidr, overlaps, parseCidr } from '../lib/ipv4.ts';
 import {
   DEFAULT_SDN,
@@ -95,7 +96,7 @@ export function planSdn(config: ProjectConfig, plan: NetworkPlan): SdnPlan | nul
   return {
     type: sdn.zoneType,
     zoneId: sdn.zoneId,
-    bridge: frontend?.bridge ?? 'vmbr0',
+    bridge: frontend?.bridge ?? config.network.bridge ?? DEFAULT_BRIDGE,
     peers: overlay
       ? nodes.map((n) => roleIp(plan, 'management', n)).filter((ip): ip is string => !!ip)
       : [],

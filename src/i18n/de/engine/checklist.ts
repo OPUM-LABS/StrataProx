@@ -587,7 +587,7 @@ export const checklist: Translation<typeof en> = {
   'features.sdn': {
     title: 'SDN-Zonen und VNets anlegen',
     detail: (zone: string, zoneId: string, vnets: number) =>
-      `Die ${zone}-Zone „${zoneId}“ und ${vnets === 1 ? 'ihr VNet' : `ihre ${vnets} VNets`} anlegen (vollständige Befehle unten oder in der GUI unter Rechenzentrum → SDN), dann Anwenden. Gäste an die VNets anbinden statt an vmbr0 mit VLAN-Tag.`,
+      `Die ${zone}-Zone „${zoneId}“ und ${vnets === 1 ? 'ihr VNet' : `ihre ${vnets} VNets`} anlegen (vollständige Befehle unten oder in der GUI unter Rechenzentrum → SDN), dann Anwenden. Gäste an die VNets anbinden statt an die Bridge mit VLAN-Tag.`,
   },
 
   // ---------------------------------------------------------------- validate

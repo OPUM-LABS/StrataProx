@@ -3,6 +3,7 @@ export const guests = {
   title: 'VMs & containers',
   intro:
     'The VMs and containers of this project: choose one, or create a new one. The guide on the left helps with the settings.',
+  withoutVnet: 'without a VNet',
   rail: {
     guests: 'Guests',
     all: 'All guests',

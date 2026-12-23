@@ -242,7 +242,7 @@ export const network: Translation<typeof en> = {
                 ? 'Ein zugewiesener Port existiert nicht mehr (NICs wurden entfernt); die aktuellen Ports neu zuweisen.'
                 : `${p.count} zugewiesene Ports existieren nicht mehr (NICs wurden entfernt); die aktuellen Ports neu zuweisen.`;
             case 'noFrontend':
-              return 'Kein Link trägt die VM-Bridge (vmbr0); dafür wird der schnellste Link verwendet.';
+              return 'Kein Link trägt die VM-Bridge; dafür wird der schnellste Link verwendet.';
             case 'mixedSpeeds':
               return `${p.link} bündelt Ports unterschiedlicher Geschwindigkeit; LACP fasst nur gleich schnelle Ports zusammen.`;
             case 'meshPorts':

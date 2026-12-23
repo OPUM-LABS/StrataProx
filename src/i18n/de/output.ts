@@ -393,7 +393,7 @@ export const output: Translation<typeof en> = {
     colPurpose: 'Zweck',
     meshLink: 'Direkte Verbindung zwischen Servern (siehe Verkabelung)',
     purpose: {
-      frontend: 'VM-Bridge (vmbr0)',
+      frontend: 'VM-Bridge',
       storage: 'Speicher / Migration',
       cephCluster: 'Ceph-Cluster-Netzwerk',
       management: 'Management',

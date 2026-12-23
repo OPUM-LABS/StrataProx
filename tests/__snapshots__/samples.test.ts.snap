@@ -2554,7 +2554,7 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
   proxmox-backup-manager datastore update store1 --gc-schedule '08:00'
   \`\`\`
 
-- [ ] **18. Create SDN zones and VNets** (script) — Create the VLAN zone “main” and its 1 VNet (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of vmbr0 with a VLAN tag.
+- [ ] **18. Create SDN zones and VNets** (script) — Create the VLAN zone “main” and its 1 VNet (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of the bridge with a VLAN tag.
 
   \`\`\`sh
   # Proxmox SDN — VLAN zone "main" with 1 VNet
@@ -5976,7 +5976,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   proxmox-backup-manager datastore update store1 --gc-schedule '08:00'
   \`\`\`
 
-- [ ] **16. Create SDN zones and VNets** (script) — Create the VLAN zone “main” and its 1 VNet (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of vmbr0 with a VLAN tag.
+- [ ] **16. Create SDN zones and VNets** (script) — Create the VLAN zone “main” and its 1 VNet (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of the bridge with a VLAN tag.
 
   \`\`\`sh
   # Proxmox SDN — VLAN zone "main" with 1 VNet
@@ -9555,7 +9555,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   proxmox-backup-manager datastore update store1 --gc-schedule '08:00'
   \`\`\`
 
-- [ ] **17. Create SDN zones and VNets** (script) — Create the VLAN zone “main” and its 1 VNet (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of vmbr0 with a VLAN tag.
+- [ ] **17. Create SDN zones and VNets** (script) — Create the VLAN zone “main” and its 1 VNet (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of the bridge with a VLAN tag.
 
   \`\`\`sh
   # Proxmox SDN — VLAN zone "main" with 1 VNet
@@ -12914,7 +12914,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   proxmox-backup-manager datastore update store1 --gc-schedule '08:00'
   \`\`\`
 
-- [ ] **14. Create SDN zones and VNets** (script) — Create the VLAN zone “main” and its 1 VNet (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of vmbr0 with a VLAN tag.
+- [ ] **14. Create SDN zones and VNets** (script) — Create the VLAN zone “main” and its 1 VNet (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of the bridge with a VLAN tag.
 
   \`\`\`sh
   # Proxmox SDN — VLAN zone "main" with 1 VNet
@@ -16200,7 +16200,7 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
   proxmox-backup-manager datastore update store1 --gc-schedule '08:00'
   \`\`\`
 
-- [ ] **16. Create SDN zones and VNets** (script) — Create the VLAN zone “main” and its 1 VNet (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of vmbr0 with a VLAN tag.
+- [ ] **16. Create SDN zones and VNets** (script) — Create the VLAN zone “main” and its 1 VNet (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of the bridge with a VLAN tag.
 
   \`\`\`sh
   # Proxmox SDN — VLAN zone "main" with 1 VNet
@@ -20356,7 +20356,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
   proxmox-backup-manager datastore update store1 --gc-schedule '08:00'
   \`\`\`
 
-- [ ] **20. Create SDN zones and VNets** (script) — Create the VLAN zone “main” and its 1 VNet (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of vmbr0 with a VLAN tag.
+- [ ] **20. Create SDN zones and VNets** (script) — Create the VLAN zone “main” and its 1 VNet (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of the bridge with a VLAN tag.
 
   \`\`\`sh
   # Proxmox SDN — VLAN zone "main" with 1 VNet
@@ -24477,7 +24477,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
 
 - [ ] **17. Connect Veeam Backup & Replication** — Install the Proxmox VE plug-in on the Veeam server (B&R 12.2+), add the cluster, deploy a worker VM on each server and create backup jobs.
 
-- [ ] **18. Create SDN zones and VNets** (script) — Create the VLAN zone “main” and its 1 VNet (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of vmbr0 with a VLAN tag.
+- [ ] **18. Create SDN zones and VNets** (script) — Create the VLAN zone “main” and its 1 VNet (full commands below, or Datacenter → SDN in the GUI), then Apply. Attach guests to the VNets instead of the bridge with a VLAN tag.
 
   \`\`\`sh
   # Proxmox SDN — VLAN zone "main" with 1 VNet

@@ -5,6 +5,7 @@ export const guests: Translation<typeof en> = {
   title: 'VMs & Container',
   intro:
     'Die VMs und Container dieses Projekts: Wähle einen Gast oder lege einen neuen an. Die Anleitung links hilft bei den Einstellungen.',
+  withoutVnet: 'ohne VNet',
   rail: {
     guests: 'Gäste',
     all: 'Alle Gäste',

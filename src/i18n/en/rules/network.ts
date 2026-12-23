@@ -264,7 +264,7 @@ export const network = {
             case 'missingPorts':
               return `${p.count} assigned port${p.count === 1 ? ' no longer exists' : 's no longer exist'} (NICs were removed); assign the current ports again.`;
             case 'noFrontend':
-              return 'No link carries the VM bridge (vmbr0); the fastest link is used for it.';
+              return 'No link carries the VM bridge; the fastest link is used for it.';
             case 'mixedSpeeds':
               return `${p.link} bonds ports of different speeds; LACP only aggregates ports of the same speed.`;
             case 'meshPorts':

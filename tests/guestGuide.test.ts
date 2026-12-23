@@ -71,9 +71,11 @@ describe('values from the plan', () => {
     expect(net!.bridge).toMatch(/^vmbr\d/);
     expect(net!.tag).toBe(linux.network.addressing.vlans.vm!.id);
     const sdn = cleanConfig({ network: { stack: 'sdn' } });
-    expect(guestNetworks(sdn, planNetwork(sdn)).map((n) => [n.bridge, n.tag])).toEqual(
-      sdn.network.sdn.vnets.map((v) => [v.id, null]),
-    );
+    // The bridge below them comes last, so a new guest starts on a VNet.
+    expect(guestNetworks(sdn, planNetwork(sdn)).map((n) => [n.bridge, n.tag])).toEqual([
+      ...sdn.network.sdn.vnets.map((v) => [v.id, null]),
+      ['vmbr0', null],
+    ]);
   });
 
   it('finds a storage for VMs with every main storage', () => {

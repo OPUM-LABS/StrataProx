@@ -1,5 +1,6 @@
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
+import { containsIp } from '../lib/ipv4.ts';
 import { planStorages, type PlanStorage, isLocal } from '../model/extraStorage.ts';
 import {
   GUEST_TAG,
@@ -13,6 +14,7 @@ import type { ProjectConfig } from '../model/schema.ts';
 import type { Mapping, ServerFacts } from '../model/serverFacts.ts';
 import { chosenCommands, devicesRead, mappingsOf } from './deviceChoice.ts';
 import { chosenImage, driversOf } from './guestImages.ts';
+import { mainBridge } from './mainBridge.ts';
 import { guestNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 
@@ -91,18 +93,40 @@ export interface GuestNetwork {
   gateway: string;
 }
 
-/** Networks a guest can join: the VNets with SDN, else the VM VLAN on the guest bridge. */
-export function guestNetworks(config: ProjectConfig, plan: NetworkPlan): GuestNetwork[] {
+/**
+ * Networks a guest can join: the VNets with SDN and, last, the bridge below them without a VNet;
+ * else the VM VLAN on the guest bridge.
+ */
+export function guestNetworks(
+  config: ProjectConfig,
+  plan: NetworkPlan,
+  locale: Locale = 'en',
+): GuestNetwork[] {
   const { stack, sdn } = config.network;
-  if (stack === 'sdn' && sdn.vnets.length > 0)
-    return sdn.vnets.map((v) => ({
-      id: v.id,
-      label: [v.id, v.alias, v.subnet].filter(Boolean).join(' · '),
-      bridge: v.id,
-      tag: null,
-      gateway: v.gateway,
-    }));
-  const bridge = plan.links.find((l) => l.purposes.includes('frontend'))?.bridge ?? 'vmbr0';
+  const bridge = mainBridge(config);
+  if (stack === 'sdn' && sdn.vnets.length > 0) {
+    // The untagged network of the bridge, if the servers have an address in it.
+    const on = plan.assignments.find((a) => a.hostAddressed && a.iface === bridge);
+    const { gateway } = config.network.addressing;
+    return [
+      ...sdn.vnets.map((v) => ({
+        id: v.id,
+        label: [v.id, v.alias, v.subnet].filter(Boolean).join(' · '),
+        bridge: v.id,
+        tag: null,
+        gateway: v.gateway,
+      })),
+      {
+        id: bridge,
+        label: [bridge, MESSAGES[locale].guests.withoutVnet, on?.subnet]
+          .filter(Boolean)
+          .join(' · '),
+        bridge,
+        tag: null,
+        gateway: on?.subnet && containsIp(on.subnet, gateway) ? gateway : '',
+      },
+    ];
+  }
   const vm = guestNetwork(config);
   return [
     {

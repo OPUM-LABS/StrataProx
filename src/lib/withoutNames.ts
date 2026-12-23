@@ -31,6 +31,7 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   const ids = new Map<string, string>();
   const main = mainStorageId(config);
   delete storage.mainName;
+  delete network.bridge;
   ids.set(main, mainStorageId(c));
   storage.extra = storage.extra.map((s, i) => {
     ids.set(s.id, `storage-${i + 1}`);
