@@ -78,6 +78,7 @@ UPDATE=
 rm -rf "$TARGET.new"
 install -d -m 0755 "$TARGET.new"
 cp -r "$HERE/app" "$HERE/strataprox.mjs" "$HERE/LICENSE" "$TARGET.new/"
+[ ! -f "$HERE/version" ] || cp "$HERE/version" "$TARGET.new/"
 chown -R root:root "$TARGET.new"
 chmod -R u=rwX,go=rX "$TARGET.new"
 rm -rf "$TARGET"
@@ -124,14 +125,15 @@ if ! systemctl is-active -q strataprox; then
 fi
 
 # What to do now, in this order.
+BUILD=$(cat "$TARGET/version" 2>/dev/null) || BUILD=
 step=0
 next() { step=$((step + 1)); echo; echo "$step. $1"; }
 echo
 echo "------------------------------------------------------------"
 if [ -n "$UPDATE" ]; then
-  echo "StrataProx is updated and runs. Projects and settings are as before."
+  echo "StrataProx is updated${BUILD:+ to $BUILD} and runs. Projects and settings are as before."
 else
-  echo "StrataProx is installed and runs."
+  echo "StrataProx${BUILD:+ $BUILD} is installed and runs."
 fi
 next "Open it in a browser:"
 for ip in $(hostname -I); do

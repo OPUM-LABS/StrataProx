@@ -38,8 +38,21 @@ jobs:
       - name: Test
         run: npm test
 
+      # The page, and with it the package for a Debian container (service/DEBIAN.md).
       - name: Build
-        run: npm run build
+        run: |
+          VERSION="sha-${GITHUB_SHA::7}"
+          case "$GITHUB_REF" in refs/tags/v*) VERSION=${GITHUB_REF_NAME#v} ;; esac
+          export VERSION
+          npm run package:service
+
+      # A package that does not start is never published.
+      - name: Install the package in Debian 13
+        run: bash service/try-package.sh
+
+      # Beside the page, so it has an address that stays: …/strataprox-service.tar.gz
+      - name: Add the package to the page
+        run: cp strataprox-service.tar.gz dist/
 
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main'

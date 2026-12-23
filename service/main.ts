@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createServer, get } from 'node:https';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +22,7 @@ import { Certificates } from './tls.ts';
  * STRATAPROX_DATA (folder for the login and the certificate), STRATAPROX_PORT,
  * STRATAPROX_MODE (`read`, or `deploy` to set up new servers too), STRATAPROX_NAMES (more names for its own certificate, separated by commas),
  * STRATAPROX_ISOS (folder of the Proxmox VE ISOs, by default `isos` in the data folder),
- * STRATAPROX_VERSION (set in the image: which build this is).
+ * STRATAPROX_VERSION (set in the image: which build this is; the package has the file `version`).
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -33,6 +34,15 @@ const names = (process.env.STRATAPROX_NAMES ?? '')
   .filter(Boolean);
 const mode = process.env.STRATAPROX_MODE === 'deploy' ? 'deploy' : 'read';
 const log = (line: string) => console.log(line);
+
+/** Which build the package holds (service/package.sh). */
+function packed(): string {
+  try {
+    return readFileSync(join(here, 'version'), 'utf8').trim();
+  } catch {
+    return '';
+  }
+}
 
 function serve() {
   try {
@@ -77,7 +87,7 @@ function serve() {
     process.exit(1);
   });
   server.listen(port, () => {
-    const version = process.env.STRATAPROX_VERSION;
+    const version = process.env.STRATAPROX_VERSION || packed();
     log(
       `StrataProx${version ? ` ${version}` : ''} answers on port ${port} (HTTPS), mode: ${mode}.`,
     );

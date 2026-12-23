@@ -7,26 +7,13 @@ An LXC container on your Proxmox VE server. With Docker instead: [this guide](DO
 1. **Create the container** on Proxmox VE: unprivileged, Debian 13, 1 core, 512 MB of memory, 4 GB of
    disk. Take 12 GB if it will also [install Proxmox VE](docs/install-proxmox-ve.md) on new servers.
 
-2. **Pack StrataProx** on your computer, in a copy of this repository (needs Node.js):
+2. **Open its console** and paste this. It loads StrataProx and installs it:
 
    ```bash
-   npm ci
-   npm run package:service
-   scp strataprox-service.tar.gz root@<Proxmox VE server>:
-   ```
-
-3. **Put it into the container,** on the Proxmox VE server. (A new container allows no SSH login with a
-   password, so it goes this way.)
-
-   ```bash
-   pct push <container ID> strataprox-service.tar.gz /root/strataprox-service.tar.gz
-   pct enter <container ID>
-   ```
-
-4. **Install it,** in the container:
-
-   ```bash
-   cd /root && tar xzf strataprox-service.tar.gz
+   apt-get update && apt-get install -y wget ca-certificates
+   cd /root && rm -rf strataprox-service
+   wget -O strataprox-service.tar.gz https://opum-labs.github.io/StrataProx/strataprox-service.tar.gz
+   tar xzf strataprox-service.tar.gz
    bash strataprox-service/install.sh
    ```
 
@@ -35,7 +22,8 @@ Then go on with [the first login](README.md#2-sign-in-for-the-first-time).
 
 ## Update
 
-Do steps 2 to 4 again. Login, projects and settings stay; everyone signs in again.
+[Back up](#back-up) first, then do step 2 again. Login, projects and settings stay; everyone signs in
+again.
 
 ## Back up
 
@@ -47,7 +35,7 @@ certificate are in it. To go back, restore the container.
 Only in a container of its own in a staging network, never in the one that reads a live cluster:
 
 ```bash
-bash strataprox-service/install.sh --deploy
+bash /root/strataprox-service/install.sh --deploy
 ```
 
 `--read` instead of `--deploy` takes that back. An update without either keeps what is set.
@@ -55,10 +43,39 @@ bash strataprox-service/install.sh --deploy
 
 ## Good to know
 
-| What                   | Where                                                          |
-| ---------------------- | -------------------------------------------------------------- |
-| Data                   | `/var/lib/strataprox`                                          |
-| Settings               | `/etc/default/strataprox`, then `systemctl restart strataprox` |
-| Log                    | `journalctl -u strataprox`                                     |
-| Setup code again       | `strataprox setup-code`                                        |
-| Password or phone lost | `strataprox reset-login`                                       |
+| What                                | Where                                                          |
+| ----------------------------------- | -------------------------------------------------------------- |
+| Data                                | `/var/lib/strataprox`                                          |
+| Settings                            | `/etc/default/strataprox`, then `systemctl restart strataprox` |
+| Log; its first line names the build | `journalctl -u strataprox`                                     |
+| Setup code again                    | `strataprox setup-code`                                        |
+| Password or phone lost              | `strataprox reset-login`                                       |
+
+<details>
+<summary>The container has no internet, or you want to pack StrataProx yourself</summary>
+
+**No internet in the container:** load the package on the Proxmox VE server and put it into the container.
+(A new container allows no SSH login with a password, so it goes this way.) Then install it there. The
+container still needs a Debian mirror for `nodejs`, `openssl` and `openssh-client`, unless they are
+installed already.
+
+```bash
+wget -O strataprox-service.tar.gz https://opum-labs.github.io/StrataProx/strataprox-service.tar.gz
+pct push <container ID> strataprox-service.tar.gz /root/strataprox-service.tar.gz
+pct enter <container ID>
+```
+
+```bash
+cd /root && rm -rf strataprox-service && tar xzf strataprox-service.tar.gz
+bash strataprox-service/install.sh
+```
+
+**Pack it yourself,** in a copy of this repository, also from an older commit (needs Node.js). It makes
+`strataprox-service.tar.gz`:
+
+```bash
+npm ci
+npm run package:service
+```
+
+</details>

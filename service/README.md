@@ -14,11 +14,11 @@ of yours. What you get on top:
 
 Choose one. Both can do the same.
 
-|            | [With Docker](DOCKER.md)              | [In a Debian container](DEBIAN.md)                              |
-| ---------- | ------------------------------------- | --------------------------------------------------------------- |
-| Take it if | you have a computer or VM with Docker | you have a Proxmox VE server and no Docker                      |
-| You need   | Docker with Compose                   | a container with Debian 13; Node.js on your computer to pack it |
-| Update     | one command                           | the same steps again                                            |
+|            | [With Docker](DOCKER.md)              | [In a Debian container](DEBIAN.md)         |
+| ---------- | ------------------------------------- | ------------------------------------------ |
+| Take it if | you have a computer or VM with Docker | you have a Proxmox VE server and no Docker |
+| You need   | Docker with Compose                   | a container with Debian 13                 |
+| Update     | one command                           | the same commands again                    |
 
 In a hurry, with Docker:
 

@@ -109,6 +109,9 @@ it as `ghcr.io/<owner>/<repo>` with the tags `latest` and `sha-<commit>`; a push
 `v1.0.0` adds `1.0.0` and `1.0`. A new package is private at first: open it under **Packages**, then
 **Package settings → Change visibility → Public**. That cannot be taken back.
 
+It also packs the self-hosted edition for a Debian container, installs it once in a fresh Debian 13
+(`service/try-package.sh`), and puts it beside the page as `strataprox-service.tar.gz`.
+
 ## Project layout
 
 ```

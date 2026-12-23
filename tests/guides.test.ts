@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DOCKER_GUIDE } from '../src/lib/appInfo.ts';
+import { APP_SITE, DOCKER_GUIDE } from '../src/lib/appInfo.ts';
 
 /** The guides of the self-hosted edition: many small pages, so their links have to hold. */
 const GUIDES = [
@@ -49,6 +49,15 @@ describe('the guides', () => {
     };
     visit('service/README.md');
     expect(GUIDES.filter((g) => g.startsWith('service/') && !seen.has(g))).toEqual([]);
+  });
+
+  it('load the package from where the workflow puts it', () => {
+    const name = 'strataprox-service.tar.gz';
+    expect(text('service/DEBIAN.md')).toContain(`${APP_SITE.origin}${APP_SITE.pathname}${name}`);
+    const steps = text('.github/workflows/deploy.yml');
+    const at = ['npm run package:service', 'try-package.sh', `cp ${name} dist/`, 'upload-pages'];
+    const places = at.map((s) => steps.indexOf(s));
+    expect(places.every((p, i) => p > (places[i - 1] ?? 0))).toBe(true);
   });
 
   it('have the heading the app links to, and the one older versions link to', () => {

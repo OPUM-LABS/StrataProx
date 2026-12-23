@@ -10,6 +10,10 @@ mkdir "$OUT"
 cp -r dist "$OUT/app"
 rm -f "$OUT/app/sw.js"
 cp dist-service/strataprox.mjs service/install.sh service/strataprox.service LICENSE "$OUT/"
+# Which build this is, for the first line of the log: 1.0.0 for a release, otherwise the commit.
+build=${VERSION:-sha-$(git rev-parse --short=7 HEAD)}
+[ -n "${VERSION:-}" ] || git diff --quiet HEAD || build=$build-changed
+echo "$build" > "$OUT/version"
 # No files and attributes of macOS in the archive.
 find "$OUT" -name .DS_Store -delete
 export COPYFILE_DISABLE=1
