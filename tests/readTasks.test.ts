@@ -206,7 +206,7 @@ describe('the service and the page', () => {
     expect(of(mine)).toEqual(of(projects.get(ID).text));
     // So a page that saves on the older revision is in no conflict.
     const { revision } = projects.get(ID);
-    expect(projects.save(ID, revision - 1, mine)).toEqual({ revision });
+    expect(projects.save(ID, revision - 1, mine)).toMatchObject({ revision });
     const other = mine.replace('"name": "prod"', '"name": "other"');
     expect(other).not.toBe(mine);
     expect(projects.save(ID, revision - 1, other)).toHaveProperty('conflict');

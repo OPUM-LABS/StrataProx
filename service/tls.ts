@@ -23,6 +23,8 @@ export interface Certificate {
   fingerprint: string;
   own: boolean;
   until: Date;
+  /** One is in the data folder and cannot be used. */
+  unusable?: boolean;
 }
 
 /** Names and addresses the service answers on, for its own certificate. */
@@ -36,7 +38,11 @@ export function certificateNames(extra: string[]): string[] {
   );
 }
 
-export function certificate(dataDir: string, extra: string[] = []): Certificate {
+export function certificate(
+  dataDir: string,
+  extra: string[] = [],
+  log: (line: string) => void = () => undefined,
+): Certificate {
   const read = (name: string, own: boolean): Certificate => {
     const cert = readFileSync(join(dataDir, `${name}.crt`), 'utf8');
     const x = new X509Certificate(cert);
@@ -49,11 +55,23 @@ export function certificate(dataDir: string, extra: string[] = []): Certificate 
     };
   };
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-  if (existsSync(join(dataDir, 'tls.crt'))) return read('tls', false);
+  let unusable = false;
+  if (existsSync(join(dataDir, 'tls.crt'))) {
+    try {
+      const given = read('tls', false);
+      const why = certificateProblem(given.cert, given.key);
+      // An ended one is still the one that was asked for: the browser says that it has ended.
+      if (why === null || why === 'ended') return given;
+      log(`The certificate tls.crt cannot be used (${why}): StrataProx takes its own`);
+    } catch (e) {
+      log(`The certificate tls.crt cannot be used: ${(e as Error).message}`);
+    }
+    unusable = true;
+  }
   const path = (end: string) => join(dataDir, `self-signed.${end}`);
   if (existsSync(path('crt')) && existsSync(path('key'))) {
     const made = read('self-signed', true);
-    if (made.until.getTime() - Date.now() > RENEW_MS) return made;
+    if (made.until.getTime() - Date.now() > RENEW_MS) return { ...made, unusable };
   }
   const names = certificateNames(extra).map((n) => `${isIP(n) ? 'IP' : 'DNS'}:${n}`);
   const umask = process.umask(0o077);
@@ -74,7 +92,7 @@ export function certificate(dataDir: string, extra: string[] = []): Certificate 
   }
   renameSync(path('key.new'), path('key'));
   renameSync(path('crt.new'), path('crt'));
-  return read('self-signed', true);
+  return { ...read('self-signed', true), unusable };
 }
 
 /** Why `cert` (its chain may follow) and `key`, as PEM, cannot be used; null = they can. */
@@ -120,13 +138,16 @@ export class Certificates {
     this.dataDir = dataDir;
     this.names = names;
     this.log = log;
-    this.current = certificate(dataDir, names);
+    this.current = certificate(dataDir, names, log);
   }
 
   /** Looks for another one: renewed, put there by hand or by the page. */
   look() {
     const next = certificate(this.dataDir, this.names);
-    if (next.fingerprint === this.current.fingerprint) return;
+    if (next.fingerprint === this.current.fingerprint) {
+      this.current = next;
+      return;
+    }
     this.onChange(next);
     this.current = next;
     this.log(`New certificate, SHA-256 ${next.fingerprint}`);
@@ -144,6 +165,7 @@ export class Certificates {
         .map((n) => n.replace(/^(DNS|IP Address):/, ''))
         .filter(Boolean),
       covers: !!(isIP(address) ? x.checkIP(address) : x.checkHost(address)),
+      unusable: this.current.unusable === true,
     };
   }
 

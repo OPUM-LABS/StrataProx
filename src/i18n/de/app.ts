@@ -17,14 +17,21 @@ export const app: Translation<typeof en> = {
     title: 'StrataProx ist mitten in der Entwicklung. Keine Gewähr, Nutzung auf eigenes Risiko.',
     data: 'Daten können verloren gehen: Projekte liegen nur in diesem Browser, und ein Update kann ändern, wie. Exportiere sie regelmässig als JSON.',
     dataService:
-      'StrataProx behält deine Projekte in seinem Datenordner, jedes mit den letzten 20 Versionen. Sichere diesen Ordner: Bei einem Update kann trotzdem etwas schiefgehen.',
+      'StrataProx behält deine Projekte in seinem Datenordner, jedes mit älteren Versionen. Sichere diesen Ordner: Bei einem Update kann trotzdem etwas schiefgehen.',
     commands:
       'Erzeugte Befehle, Skripte und Konfigurationen können Fehler enthalten. Lies sie durch, probiere sie zuerst auf einem Testsystem aus und halte ein funktionierendes Backup deiner Server bereit.',
     ok: 'Verstanden',
   },
   restoreErrorTitle: 'Gespeichertes Projekt nicht wiederhergestellt',
   restoreErrorBody: (backupKey, reason) =>
-    `Das gespeicherte Projekt ließ sich nicht wiederherstellen, deshalb startet StrataProx mit den Vorgaben. Eine Kopie liegt unter „${backupKey}“ im localStorage. Grund: ${reason}`,
+    `Das geöffnete Projekt liess sich nicht lesen, darum ist jetzt ein leeres offen. Eine Kopie des Textes liegt unter "${backupKey}" im localStorage. Grund: ${reason}`,
+  restoredCopyBody: (at, backupKey, reason) =>
+    `Das geöffnete Projekt liess sich nicht lesen, darum ist jetzt eine ältere Kopie davon offen, zuletzt geändert am ${at}. Der unlesbare Text liegt unter "${backupKey}" im localStorage. Grund: ${reason}`,
+  saveFailedTitle: 'Deine Änderungen werden nicht gespeichert',
+  saveFailedBody:
+    'Dieser Browser hat keinen Platz mehr für StrataProx. Exportiere das offene Projekt jetzt als Datei; lösche dann Projekte, die du nicht mehr brauchst. Was du bis dahin änderst, ist weg, sobald du die Seite schliesst.',
+  saveFailedService:
+    'Dieser Browser hat keinen Platz mehr für StrataProx. Solange diese Seite offen ist, werden deine Änderungen weiterhin an StrataProx gesendet. Lösche Projekte, die du nicht mehr brauchst.',
   importFailed: 'Import fehlgeschlagen – das aktuelle Projekt wurde nicht geändert',
   topBar: {
     projectName: 'Projektname',

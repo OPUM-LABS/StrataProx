@@ -92,11 +92,12 @@ export const projects: Translation<typeof en> = {
     title: (name) => `Versionen von „${name}“`,
     close: 'Schliessen',
     intro:
-      'StrataProx behält die letzten 20 Versionen jedes Projekts. Wiederherstellen macht eine davon zur aktuellen Version; die ersetzte bleibt in dieser Liste, so lässt sich das Wiederherstellen rückgängig machen.',
+      'StrataProx behält die neusten Versionen jedes Projekts, dann eine für alle zehn Minuten, jede Stunde und jeden Tag, 30 Tage lang. Jene vor einem Zurücksetzen, einem Wiederherstellen oder dem Ende einer Änderung bleiben länger. Wiederherstellen macht eine davon zur aktuellen Version; die ersetzte bleibt in dieser Liste, so lässt sich das Wiederherstellen rückgängig machen.',
     loading: 'Wird geladen …',
     none: 'Noch keine älteren Versionen: Sie entstehen mit den nächsten Änderungen.',
     named: (name) => `damals „${name}“ benannt`,
     byRead: 'Server vom nächtlichen Auslesen aktualisiert',
+    marked: 'Vor einem Zurücksetzen, einem Wiederherstellen oder dem Ende einer Änderung',
     openCopy: 'Als Kopie hinzufügen',
     restore: 'Wiederherstellen',
     restoreConfirm: (at) =>
@@ -114,7 +115,7 @@ export const projects: Translation<typeof en> = {
   },
   sync: {
     stored:
-      'In StrataProx gespeichert: Jeder Browser, der sich anmeldet, sieht dieselben Projekte. Die letzten 20 Stände jedes Projekts bleiben erhalten.',
+      'In StrataProx gespeichert: Jeder Browser, der sich anmeldet, sieht dieselben Projekte. Ältere Stände jedes Projekts bleiben erhalten.',
     removeConfirm: (name) =>
       `Das Projekt „${name}“ löschen? Es ist dann für jeden Browser weg; StrataProx behält eine Kopie: Du findest sie unter „Gelöschte Projekte“.`,
     variant: (name) => `${name} (aus diesem Browser)`,
@@ -124,6 +125,29 @@ export const projects: Translation<typeof en> = {
       `„${name}“ wurde inzwischen in einem anderen Browser geändert. Es zeigt jetzt diesen Stand; deine Änderungen sind als „${variant}“ erhalten.`,
     deleted: (name, variant) =>
       `„${name}“ wurde inzwischen in einem anderen Browser gelöscht. Deine Änderungen sind als „${variant}“ erhalten.`,
+    gone: (name) =>
+      `„${name}“ war hier offen und wurde in einem anderen Browser gelöscht. Du findest es unter „Gelöschte Projekte“.`,
+    missing: (name) =>
+      `StrataProx hat „${name}“ nicht mehr, obwohl niemand es gelöscht hat. In diesem Browser ist es noch: Übernimm es, damit es dort wieder erhalten ist.`,
+    older: (name, variant) =>
+      `StrataProx ist bei „${name}“ auf einen älteren Stand zurückgegangen, zum Beispiel aus einem Backup. Der neuere aus diesem Browser ist hier als „${variant}“ erhalten.`,
+    repaired: (name, variant) =>
+      variant
+        ? `Die Kopie von „${name}“ in diesem Browser war beschädigt. Es zeigt wieder den Stand von StrataProx; was inzwischen offen war, ist hier als „${variant}“ erhalten.`
+        : `Die Kopie von „${name}“ in diesem Browser war beschädigt. Es zeigt wieder den Stand von StrataProx.`,
+    outdated: 'StrataProx wurde aktualisiert',
+    outdatedText:
+      'Diese Seite ist noch die alte, darum speichert sie deine Änderungen nicht mehr in StrataProx. Lade sie neu; was du geändert hast, bleibt in diesem Browser und wird dann gesendet.',
+    reload: 'Seite neu laden',
+    failed: 'Die Projekte liessen sich nicht mit StrataProx abgleichen',
+    failedText: (reason) =>
+      `Es wird von selbst nochmals versucht. Bis dahin sind deine Änderungen nur in diesem Browser. Grund: ${reason}`,
+    refused: (names) => `StrataProx nimmt nicht an: ${names}`,
+    refusedText:
+      'Etwas darin liegt ausserhalb des Erlaubten, oder es ist zu gross. Mach die letzte Änderung rückgängig. Bis dahin sind deine Änderungen nur in diesem Browser.',
+    unreadable: (names) => `Diese Seite kann nicht lesen: ${names}`,
+    unreadableText:
+      'Sie wurden von einem neueren StrataProx gespeichert oder sind beschädigt. Die anderen Projekte funktionieren wie gewohnt.',
     noticeTitle: 'Anderswo geändert',
     dismiss: 'Verstanden',
     localTitle: (n) =>

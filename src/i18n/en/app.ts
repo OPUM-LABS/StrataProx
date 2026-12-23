@@ -15,14 +15,21 @@ export const app = {
     title: 'StrataProx is under heavy development. No warranty; use it at your own risk.',
     data: 'You may lose data: projects are stored only in this browser, and an update can change how. Export them as JSON regularly.',
     dataService:
-      'StrataProx keeps your projects in its data folder, with the last 20 versions of each. Back up that folder: an update can still go wrong.',
+      'StrataProx keeps your projects in its data folder, with older versions of each. Back up that folder: an update can still go wrong.',
     commands:
       'Generated commands, scripts and configs can contain mistakes. Read them, try them on a test system first, and have a working backup of your servers.',
     ok: 'Understood',
   },
   restoreErrorTitle: 'Saved project not restored',
   restoreErrorBody: (backupKey: string, reason: string) =>
-    `Your saved project could not be restored, so StrataProx started with defaults. A copy was kept under "${backupKey}" in localStorage. Reason: ${reason}`,
+    `The project that was open could not be read, so an empty one is open now. A copy of the text was kept under "${backupKey}" in localStorage. Reason: ${reason}`,
+  restoredCopyBody: (at: string, backupKey: string, reason: string) =>
+    `The project that was open could not be read, so an older copy of it is open now, last changed ${at}. The text that could not be read was kept under "${backupKey}" in localStorage. Reason: ${reason}`,
+  saveFailedTitle: 'Your changes are not being saved',
+  saveFailedBody:
+    'This browser has no more room for StrataProx. Export the open project as a file now; then delete projects you no longer need. What you change until then is gone when you close the page.',
+  saveFailedService:
+    'This browser has no more room for StrataProx. Your changes are still sent to StrataProx while this page is open. Delete projects you no longer need.',
   importFailed: 'Import failed — the current project was not changed',
   topBar: {
     projectName: 'Project name',

@@ -5,6 +5,7 @@ import { ipToInt, networkCidr, parseCidr } from '../lib/ipv4.ts';
 import {
   HostLabelSchema,
   MAX_SOCKETS,
+  MAX_START_NUMBER,
   NamePatternSchema,
   MAX_NODES,
   ProjectConfigSchema,
@@ -130,6 +131,8 @@ function withHostName(
     const planned = number - from + 1;
     // Out of the planned numbers: the servers start somewhere else.
     const start = planned >= 1 && planned <= count ? from : Math.max(0, number - node + 1);
+    // A name like pve9999 is a name, not the first number of a row.
+    if (start > MAX_START_NUMBER) return keepOwn();
     const next = { ...config, network: { ...base, naming: { ...base.naming, start, own } } };
     return fitting.every((o) => o.host === hostName(next, o.node)) ? next : keepOwn();
   };

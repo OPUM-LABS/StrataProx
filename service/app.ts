@@ -20,6 +20,8 @@ const TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
+const BUILD = /<script type="module"[^>]* src="([^"]+)"/;
+
 export interface AppFile {
   type: string;
   body: Buffer;
@@ -30,6 +32,8 @@ export interface AppFile {
 export interface BuiltApp {
   files: Map<string, AppFile>;
   csp: string;
+  /** The page's main script, whose name changes with every build. */
+  build: string;
 }
 
 export function readApp(dir: string, mode: ServiceMode = 'read'): BuiltApp {
@@ -75,5 +79,5 @@ export function readApp(dir: string, mode: ServiceMode = 'read'): BuiltApp {
   const index = files.get('/index.html');
   if (!index) throw new Error(`No index.html in ${dir}: build the app first (npm run build)`);
   files.set('/', index);
-  return { files, csp };
+  return { files, csp, build: BUILD.exec(index.body.toString('utf8'))?.[1] ?? '' };
 }

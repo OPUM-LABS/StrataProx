@@ -198,6 +198,8 @@ export const service = {
       'Another DHCP server answers on this network already. StrataProx does not start a second one there; the installer can use the one that is there.',
     dhcpRights:
       'StrataProx may not use the DHCP port. Run install.sh --deploy again, which allows it.',
+    noRoom:
+      'The disk of StrataProx has too little room for this. Remove ISOs you no longer need, or make the disk larger.',
     unknownIso:
       'This file is none of the Proxmox VE ISOs on Proxmox’s list. Download the ISO again from proxmox.com.',
   },
@@ -799,6 +801,8 @@ export const service = {
       selfMade:
         'StrataProx made it itself, so every browser warns once. Compare the fingerprint there with this one. With a certificate of your own, no browser warns.',
       own: 'Your own. When it is renewed, put the new one in here.',
+      unusable:
+        'Your own certificate in the data folder cannot be used: it is damaged, or its key is missing. Put it in again, or go back to StrataProx’s own.',
       madeBy: 'Made by',
       itself: 'StrataProx',
       until: 'Valid until',

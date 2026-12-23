@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { currentLocale, MESSAGES } from '../i18n/index.ts';
+import { toHash } from '../lib/hashNav.ts';
 import { hasService } from '../lib/service.ts';
 import type { DeletedProject, ProjectInfo, StoredProject } from '../lib/serviceTypes.ts';
 import { projectLibrary } from './projectLibrary.ts';
@@ -31,6 +32,8 @@ async function ask(path: string, body?: unknown): Promise<{ status: number; valu
   if (r.status === 401) throw new SignedOut();
   const value: unknown = await r.json().catch(() => null);
   if (r.ok || r.status === 409 || r.status === 404) return { status: r.status, value };
+  // The service is there and says no: that is not being offline.
+  if (r.status === 400 || r.status === 413) return { status: r.status, value };
   throw new Offline();
 }
 
@@ -47,20 +50,23 @@ export const serviceProjectApi: ProjectApi = {
     if (r.status !== 200) throw new Offline();
     return r.value as StoredProject;
   },
-  async save(id, base, text) {
-    const r = await ask(`/${id}`, { base, text });
+  async save(id, base, text, tag) {
+    const r = await ask(`/${id}`, { base, text, tag });
     if (r.status === 404) return { gone: true };
+    if (r.status === 400 || r.status === 413) return { refused: true };
     return r.status === 409 ? conflictOf(r.value) : (r.value as { revision: number });
   },
   async remove(id, base) {
     const r = await ask(`/${id}/remove`, { base });
     if (r.status === 404) return { gone: true };
+    if (r.status === 400) throw new Error('refused');
     return r.status === 409 ? conflictOf(r.value) : { ok: true };
   },
 
   async restore(id, base, revision) {
     const r = await ask(`/${id}/restore`, { base, revision });
     if (r.status === 404) return { gone: true };
+    if (r.status === 400) throw new Error('refused');
     return r.status === 409 ? conflictOf(r.value) : (r.value as { revision: number });
   },
   async undelete(key) {
@@ -99,6 +105,10 @@ export function serviceProjects(): ProjectSync | null {
       typeof navigator !== 'undefined' && 'locks' in navigator
         ? navigator.locks.request('strataprox-sync', run)
         : run(),
+    build: document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? '',
+    onGone: () => {
+      window.location.hash = toHash({ view: 'projects' });
+    },
   });
   instance = sync;
   let timer = 0;
@@ -118,7 +128,14 @@ export function serviceProjects(): ProjectSync | null {
   return sync;
 }
 
-const NONE: SyncView = { status: 'synced', local: [], notices: [] };
+const NONE: SyncView = {
+  status: 'synced',
+  problem: '',
+  local: [],
+  notices: [],
+  unreadable: [],
+  refused: [],
+};
 const nothing = () => () => undefined;
 
 /** React hook: how keeping the projects with the service goes; nothing on the GitHub page. */

@@ -6,16 +6,32 @@ import { z } from 'zod';
  * not stored.
  */
 
+/**
+ * Text of a server, or of a project file from someone else. It gets into commands and scripts,
+ * where a line break would start a command of its own, so there are none.
+ */
+const text = (max = 256) =>
+  z
+    .string()
+    .max(max)
+    .overwrite((s) => s.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' '));
+/** What stands in a command as it is: a server, a port, a disk, a storage. */
+const nameText = (max = 64) =>
+  z
+    .string()
+    .max(max)
+    .overwrite((s) => s.replace(/[^\p{L}\p{N}._:@/+-]+/gu, '_'));
+
 export const ServerNicSchema = z.object({
-  name: z.string().max(64),
+  name: nameText(),
   /** Current link speed in Mb/s; null when the link is down. */
   speedMbps: z.number().int().min(0).nullable(),
   /** Highest speed the port supports in Mb/s; null when unknown. */
   maxMbps: z.number().int().min(0).nullable(),
-  state: z.string().max(32),
-  mac: z.string().max(64),
-  driver: z.string().max(64),
-  firmware: z.string().max(128),
+  state: text(32),
+  mac: text(64),
+  driver: text(64),
+  firmware: text(128),
 });
 export type ServerNic = z.infer<typeof ServerNicSchema>;
 
@@ -43,19 +59,19 @@ export type DiskWear = z.infer<typeof DiskWearSchema>;
 export const SsdWriterSchema = z.object({
   kind: z.enum(['vm', 'vms', 'container', 'backup', 'log', 'service', 'user', 'other']),
   /** ID of a guest or name of a service; '' for the others, also for `vms` (all together). */
-  name: z.string().max(128),
+  name: text(128),
   /** Bytes. */
   written: z.number().min(0),
 });
 export type SsdWriter = z.infer<typeof SsdWriterSchema>;
 
 export const ServerDiskSchema = z.object({
-  name: z.string().max(64),
+  name: nameText(),
   sizeBytes: z.number().min(0),
   rotational: z.boolean(),
-  transport: z.string().max(32),
-  model: z.string().max(128),
-  serial: z.string().max(128),
+  transport: text(32),
+  model: text(128),
+  serial: text(128),
   /** Has partitions, a file system, LVM, ZFS or a mount: not free for Ceph. */
   used: z.boolean(),
   /** SSDs only (v1.40); null = it tells nothing, missing = not read. */
@@ -65,11 +81,9 @@ export const ServerDiskSchema = z.object({
 });
 export type ServerDisk = z.infer<typeof ServerDiskSchema>;
 
-const text = (max = 256) => z.string().max(max);
-
 /** A network interface as `ip -d link` and `ip addr` show it (loopback left out). */
 export const ServerIfaceSchema = z.object({
-  name: text(64),
+  name: nameText(),
   kind: z.enum(['nic', 'bond', 'bridge', 'vlan', 'other']),
   /** Bond or bridge this interface is a member of; '' for none. */
   master: text(64),
@@ -89,13 +103,13 @@ export const ServerLiveSchema = z.object({
   ifaces: z.array(ServerIfaceSchema).max(512),
   quorate: z.boolean().nullable(),
   /** Cluster members Proxmox VE sees as online. */
-  online: z.array(text(64)).max(64).nullable(),
+  online: z.array(nameText()).max(64).nullable(),
   /** Corosync link entries to other servers that are not connected. */
   corosyncDown: z.number().int().min(0).nullable(),
   cephHealth: text(32).nullable(),
   timeSynced: z.boolean().nullable(),
   storageStatus: z
-    .array(z.object({ id: text(64), type: text(32), active: z.boolean() }))
+    .array(z.object({ id: nameText(), type: text(32), active: z.boolean() }))
     .max(128)
     .nullable(),
   /** Answers to --peers; null when the read was made without it. */
@@ -165,7 +179,7 @@ export const LiveGuestSchema = z.object({
   id: z.number().int().min(0),
   type: z.enum(['vm', 'container']),
   name: text(256),
-  node: text(64),
+  node: nameText(),
   running: z.boolean(),
   cores: z.number().int().min(0),
   memoryGb: z.number().min(0),
@@ -218,7 +232,7 @@ export const MappingSchema = z.object({
   type: z.enum(['pci', 'usb', 'dir']),
   id: text(128),
   /** `path` is a card's address, a USB port or a folder; `device` the ID, '' for a folder. */
-  maps: z.array(z.object({ node: text(64), path: text(4096), device: text(9) })).max(1000),
+  maps: z.array(z.object({ node: nameText(), path: text(4096), device: text(9) })).max(1000),
 });
 export type Mapping = z.infer<typeof MappingSchema>;
 
@@ -226,7 +240,7 @@ export type Mapping = z.infer<typeof MappingSchema>;
 export const TemplateSchema = z.object({
   id: z.number().int().min(0),
   name: text(256),
-  node: text(64),
+  node: nameText(),
   cloudInit: z.boolean(),
   disk: text(16),
   sizeGb: z.number().min(0),
@@ -235,8 +249,8 @@ export type Template = z.infer<typeof TemplateSchema>;
 
 export const ServerFactsSchema = z.object({
   collectedAt: text(64),
-  host: text(253),
-  fqdn: text(253),
+  host: nameText(253),
+  fqdn: nameText(253),
   hardware: z.object({
     vendor: text(),
     product: text(),
@@ -267,9 +281,9 @@ export const ServerFactsSchema = z.object({
     .nullable(),
   dns: text(64).nullable(),
   bootDisk: z.enum(['single', 'zfs-mirror', 'hw-raid']).nullable(),
-  cluster: z.object({ name: text(64), nodes: z.array(text(64)).max(64) }).nullable(),
+  cluster: z.object({ name: text(64), nodes: z.array(nameText()).max(64) }).nullable(),
   ceph: z.boolean(),
-  storages: z.array(z.object({ id: text(64), type: text(32) })).max(128),
+  storages: z.array(z.object({ id: nameText(), type: text(32) })).max(128),
   guests: z.object({
     count: z.number().int().min(0),
     vcpu: z.number().int().min(0),

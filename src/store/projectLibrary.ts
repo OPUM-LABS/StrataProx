@@ -16,7 +16,8 @@ import { pickProjectData, projectStore, STORAGE_KEY, type ProjectStore } from '.
  * they go through the same migration and validation as an import when opened.
  *
  * Nothing is lost on a switch: the open project is written to its own key first, and the
- * other one is checked before it replaces anything. A failure leaves everything as it was.
+ * other one is checked before it replaces anything. The list changes last. A failure, such as
+ * a full storage, leaves everything as it was.
  * A project saved before this existed becomes the first entry of the list.
  */
 
@@ -33,6 +34,8 @@ export interface ProjectEntry {
 export interface LibraryIndex {
   activeId: string;
   projects: ProjectEntry[];
+  /** Projects whose copy could not be read; what the service has of them is the good one. */
+  damaged?: string[];
 }
 
 export type LibraryResult = { ok: true } | { ok: false; error: string };
@@ -50,6 +53,37 @@ export function createProjectLibrary(
 ) {
   const listeners = new Set<() => void>();
   let index: LibraryIndex = load();
+  if (store.getState().restoreError !== null) recover();
+
+  /**
+   * The open project could not be read, and the store started with an empty one: that must
+   * never stand under the project's id. Its own key has a copy of the last time another project
+   * was opened; without one, an empty project of its own takes its place.
+   */
+  function recover() {
+    const id = index.activeId;
+    const reason = store.getState().restoreError;
+    const damaged = [...new Set([...(index.damaged ?? []), id])];
+    const copy = readProject(id);
+    try {
+      if (copy.ok) {
+        store.getState().loadProject(copy.project);
+        commit({ ...index, projects: withLive(index), damaged });
+      } else {
+        const stand = newId();
+        const projects = index.projects.filter((p) => p.id !== id);
+        const live = pickProjectData(store.getState());
+        commit({ activeId: stand, projects: [entryOf(stand, live), ...projects], damaged });
+        storage.removeItem(projectKey(id));
+      }
+    } catch {
+      // Storage full: nothing here is saved then, and the page says so.
+    }
+    store.setState({
+      restoreError: reason,
+      restoredFrom: copy.ok ? updatedAt(copy.project) : null,
+    });
+  }
 
   function entryOf(id: string, data: ProjectData): ProjectEntry {
     return { id, name: data.config.meta.name, updatedAt: data.config.meta.updatedAt };
@@ -95,6 +129,15 @@ export function createProjectLibrary(
     return null;
   }
 
+  function updatedAt(project: ProjectData): string {
+    return project.config.meta.updatedAt;
+  }
+
+  /** Whether the open project is saved; the store itself never throws. */
+  function saved() {
+    if (store.saving.failed()) throw new Error('QuotaExceededError');
+  }
+
   function writeIndex(next: LibraryIndex) {
     storage.setItem(LIBRARY_KEY, JSON.stringify(next));
   }
@@ -119,7 +162,7 @@ export function createProjectLibrary(
   /** Writes the open project to its own key and refreshes its entry. */
   function saveActive(): ProjectData {
     const data = pickProjectData(store.getState());
-    storage.setItem(projectKey(index.activeId), serializeProject(data, now()));
+    storage.setItem(projectKey(index.activeId), compact(data, now()));
     return data;
   }
 
@@ -131,18 +174,24 @@ export function createProjectLibrary(
 
   /** Saves the open project, then opens `project` under `id` (new or existing entry). */
   function open(id: string, project: ProjectData, isNew: boolean): LibraryResult {
+    const before = pickProjectData(store.getState());
+    const projects = withLive(index);
     try {
       saveActive();
-      if (isNew) storage.setItem(projectKey(id), serializeProject(project, now()));
-      const projects = withLive(index);
+      if (isNew) storage.setItem(projectKey(id), compact(project, now()));
+      store.getState().loadProject(project);
+      saved();
       const entry = entryOf(id, project);
       commit({
+        ...index,
         activeId: id,
         projects: isNew ? [...projects, entry] : projects.map((p) => (p.id === id ? entry : p)),
       });
-      store.getState().loadProject(project);
       return { ok: true };
     } catch (e) {
+      // The room for it was there before.
+      if (isNew) storage.removeItem(projectKey(id));
+      store.getState().loadProject(before);
       return fail(e);
     }
   }
@@ -185,6 +234,12 @@ export function createProjectLibrary(
       return () => listeners.delete(listener);
     },
     getIndex: () => index,
+    /** Projects whose copy here could not be read, until the service's copy took its place. */
+    damaged: (): string[] => index.damaged ?? [],
+    repaired() {
+      if (!index.damaged) return;
+      commit({ activeId: index.activeId, projects: index.projects });
+    },
     /** Every project, the open one with its live name. */
     list: () => withLive(index),
 
@@ -236,7 +291,7 @@ export function createProjectLibrary(
     keep(project: ProjectData): LibraryResult {
       try {
         const id = newId();
-        storage.setItem(projectKey(id), serializeProject(project, now()));
+        storage.setItem(projectKey(id), compact(project, now()));
         commit({ ...index, projects: [...withLive(index), entryOf(id, project)] });
         return { ok: true };
       } catch (e) {
@@ -275,7 +330,7 @@ export function createProjectLibrary(
       if (!read.ok) return read;
       try {
         read.project.config.meta.name = name;
-        storage.setItem(projectKey(id), serializeProject(read.project, now()));
+        storage.setItem(projectKey(id), compact(read.project, now()));
         commit({
           ...index,
           projects: index.projects.map((p) => (p.id === id ? { ...p, name } : p)),
@@ -313,11 +368,12 @@ export function createProjectLibrary(
         const entry = entryOf(id, project);
         if (id === index.activeId) {
           store.getState().loadProject(project);
+          saved();
           saveActive();
           commit({ ...index, projects: withLive(index) });
           return { ok: true };
         }
-        storage.setItem(projectKey(id), serializeProject(project, now()));
+        storage.setItem(projectKey(id), compact(project, now()));
         const known = index.projects.some((p) => p.id === id);
         commit({
           ...index,
@@ -352,6 +408,10 @@ export function createProjectLibrary(
     },
   };
 }
+
+/** A project file without the spaces that make one readable: browsers keep only so much. */
+const compact = (project: ProjectData, at: Date) =>
+  JSON.stringify(JSON.parse(serializeProject(project, at)));
 
 /** Keys of a storage that can list them (localStorage, or a test double with `keys`). */
 function keysOf(storage: StateStorage): string[] {

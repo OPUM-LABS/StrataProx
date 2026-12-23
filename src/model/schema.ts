@@ -119,12 +119,15 @@ export const NamePatternSchema = z
     { error: 'Lowercase letters, digits, dashes, {type} and {room}; no dash at the start or end' },
   );
 
+/** The highest number a name pattern may start with. */
+export const MAX_START_NUMBER = 9000;
+
 /** Names of servers and devices (v1.23), see model/naming.ts. */
 export const NamingSchema = z.object({
   /** '' = `addressing.nodeNamePrefix` and the plain number, as before v1.23. */
   pattern: z.union([z.literal(''), NamePatternSchema]),
   /** Number of the first server. Devices always count from 1. */
-  start: z.number().int().min(0).max(9000),
+  start: z.number().int().min(0).max(MAX_START_NUMBER),
   /** Servers that do not follow the pattern: name by node number. */
   own: z.record(z.string().regex(/^\d+$/), HostLabelSchema),
   types: z.object({

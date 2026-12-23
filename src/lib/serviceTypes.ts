@@ -68,6 +68,8 @@ export type ServiceErrorCode =
   | 'dhcpRights'
   /** A VLAN for the installer needs a Proxmox VE ISO 9.3 or newer. */
   | 'oldIso'
+  /** Too little room on the disk of StrataProx for an ISO. */
+  | 'noRoom'
   /** Another project's deployment plans a server with the same name or address. */
   | 'overlap'
   /** The mail account is another one, so its password is needed. */
@@ -103,6 +105,10 @@ export interface ProjectInfo {
   savedAt: string;
   /** Saved by the nightly read of its servers (v2.0 item 4). */
   byRead?: boolean;
+  /** The state before a reset, a restore or the end of a change. */
+  marked?: boolean;
+  /** Names this revision: after a backup was put back, a number can stand for another one. */
+  tag?: string;
 }
 /** A deleted project the service still keeps. */
 export interface DeletedProject extends ProjectInfo {
@@ -115,6 +121,8 @@ export interface StoredProject {
   id: string;
   revision: number;
   text: string;
+  /** The tags of its revisions so far, its own last. */
+  tags?: string[];
 }
 
 /** What the container was installed for: only to read, or also to set up new servers. */
@@ -579,6 +587,8 @@ export interface CertificateState {
   names: string[];
   /** It holds the name or address the page was opened with. */
   covers: boolean;
+  /** One is in the data folder and cannot be used, so StrataProx made its own. */
+  unusable: boolean;
 }
 
 /** Why a certificate cannot be used. */

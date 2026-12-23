@@ -3,6 +3,7 @@ import { toHash } from '../../lib/hashNav.ts';
 import { projectLibrary, useLibraryIndex } from '../../store/projectLibrary.ts';
 import { serviceProjects, useProjectSync } from '../../store/serviceProjects.ts';
 import { Banner } from '../ui/Banner.tsx';
+import { Button } from '../ui/Button.tsx';
 
 /**
  * How keeping the projects with the service goes (PLAN.md v2.0, decision (a)): unreachable,
@@ -16,7 +17,7 @@ export function ProjectSyncBanner({
   quiet?: boolean;
 }) {
   const t = useT().projects.sync;
-  const { status, local, notices } = useProjectSync();
+  const { status, problem, local, notices, unreadable, refused } = useProjectSync();
   useLibraryIndex();
   const sync = serviceProjects();
   if (!sync) return null;
@@ -28,10 +29,33 @@ export function ProjectSyncBanner({
   return (
     <>
       {status === 'offline' && <Banner tone="warning" title={t.offline} />}
+      {status === 'outdated' && (
+        <Banner tone="warning" title={t.outdated}>
+          <p>{t.outdatedText}</p>
+          <Button className="mt-2" onClick={() => window.location.reload()}>
+            {t.reload}
+          </Button>
+        </Banner>
+      )}
+      {status === 'failed' && (
+        <Banner tone="error" title={t.failed}>
+          <p>{t.failedText(problem)}</p>
+        </Banner>
+      )}
+      {refused.length > 0 && (
+        <Banner tone="error" title={t.refused(refused.join(', '))}>
+          <p>{t.refusedText}</p>
+        </Banner>
+      )}
+      {unreadable.length > 0 && (
+        <Banner tone="warning" title={t.unreadable(unreadable.join(', '))}>
+          <p>{t.unreadableText}</p>
+        </Banner>
+      )}
       {notices.length > 0 && (
         <Banner tone="info" title={t.noticeTitle} onDismiss={() => sync.dismissNotices()}>
           {notices.map((n, i) => (
-            <p key={i}>{t[n.kind](n.name, n.variant)}</p>
+            <p key={i}>{(t[n.kind] as (...a: string[]) => string)(n.name, n.variant)}</p>
           ))}
         </Banner>
       )}

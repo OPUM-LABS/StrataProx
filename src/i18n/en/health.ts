@@ -31,6 +31,9 @@ export const health = {
     apply: 'Apply',
     plan: 'Plan this change',
     add: 'Add it to the open change',
+    pending:
+      'The design has edits of which StrataProx does not know whether the cluster already runs like that. Say so first; otherwise they would be missing from the plan of this change.',
+    toPending: 'To the page “Change”',
     planText:
       'The cluster runs, so this is work on it. StrataProx starts a change with every step; nothing happens on the servers by itself.',
     score: (from: number, to: number) =>

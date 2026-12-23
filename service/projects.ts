@@ -14,7 +14,7 @@ import type { Locale } from '../src/i18n/types.ts';
 import { completeTasks, nightReport } from '../src/lib/nightly.ts';
 import { applyRead, same } from '../src/engine/readHistory.ts';
 import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
-import { writePrivate } from './privateFile.ts';
+import { setAside, writePrivate } from './privateFile.ts';
 import type { Night } from './mail.ts';
 import { ServiceError } from './servers.ts';
 
@@ -24,12 +24,27 @@ import { ServiceError } from './servers.ts';
  *
  * Each project is a project file (the export format) with a revision that goes up with every
  * save. A save names the revision it was based on; one based on an older revision is refused,
- * so a browser never writes over what another one saved in between. The last revisions of
- * every project are kept, and a deleted project is moved aside, not removed.
+ * so a browser never writes over what another one saved in between. Older revisions are kept,
+ * fewer the older they are, and a deleted project is moved aside, not removed.
+ *
+ * Every revision also has a tag, and a project knows the tags of those before it. After a
+ * backup of the data folder was put back, the numbers start over; the tags tell the browsers
+ * that their copy is not an older one of the same line.
  */
 
-/** Revisions kept per project, besides the current one. */
-export const KEPT_REVISIONS = 20;
+/** Of the revisions kept: the newest ones, whenever they were saved. */
+export const KEPT_NEWEST = 5;
+/** Those before a reset, a restore or the end of a change. */
+export const KEPT_MARKED = 20;
+const MINUTE = 60_000;
+/** Then the last one of every ten minutes for three hours, of every hour for a day, of every day. */
+const KEPT_STEPS = [
+  { every: 10 * MINUTE, for: 180 * MINUTE },
+  { every: 60 * MINUTE, for: 24 * 60 * MINUTE },
+  { every: 24 * 60 * MINUTE, for: 30 * 24 * 60 * MINUTE },
+];
+/** Tags of older revisions a project remembers. */
+const KEPT_TAGS = 500;
 /** Deleted projects kept, the oldest go first. */
 const KEPT_DELETED = 50;
 
@@ -43,6 +58,10 @@ interface Saved {
   text: string;
   /** Saved by the nightly read, not by someone. */
   byRead?: true;
+  /** The state before a reset, a restore or the end of a change: kept longer. */
+  marked?: true;
+  /** One tag per revision so far, this one's last; missing = saved before there were tags. */
+  tags?: string[];
 }
 
 export class Projects {
@@ -50,6 +69,9 @@ export class Projects {
   private readonly history: string;
   private readonly deleted: string;
   private index = new Map<string, ProjectInfo>();
+  /** The kept revisions of a project, newest first, once they were asked for. */
+  private readonly older = new Map<string, ProjectInfo[]>();
+  private last = '';
   /** Made once with the data: the page tells by it that it still talks to the same service. */
   private readonly service: string;
   /** Changes with every save and every start, so a page takes the list only when it changed. */
@@ -78,9 +100,27 @@ export class Projects {
     for (const name of readdirSync(this.dir)) {
       const id = name.replace(/\.json$/, '');
       if (!ID.test(id) || name === id) continue;
-      const saved = this.read(id);
+      const saved = this.read(id) ?? this.repair(id);
       if (saved) this.index.set(id, infoOf(id, saved));
     }
+  }
+
+  /** A damaged project: its file is set aside, and the newest kept revision takes its place. */
+  private repair(id: string): Saved | null {
+    setAside(this.file(id), this.log);
+    const dir = join(this.history, id);
+    const names = existsSync(dir) ? readdirSync(dir).filter((n) => REVISION.test(n)) : [];
+    for (const name of names.sort().reverse()) {
+      const kept = this.readKept(id, name);
+      if (!kept) continue;
+      // Past the lost one, whose number a browser may know.
+      const saved: Saved = { ...kept, revision: kept.revision + 2, tags: tagged(kept.tags) };
+      writePrivate(this.file(id), JSON.stringify(saved));
+      this.log(`Project ${id}: its version of ${kept.savedAt} took the place of the damaged one`);
+      return saved;
+    }
+    this.log(`Project ${id}: no older version to put in its place`);
+    return null;
   }
 
   private file(id: string) {
@@ -96,55 +136,79 @@ export class Projects {
     }
   }
 
-  /** Every project, newest change first, and the version of this list. */
-  list(): { service: string; version: string; projects: ProjectInfo[] } {
+  /** A kept revision by its file name; null when it cannot be read. */
+  private readKept(id: string, name: string): Saved | null {
+    try {
+      const saved = JSON.parse(readFileSync(join(this.history, id, name), 'utf8')) as Saved;
+      return typeof saved.text === 'string' && Number.isInteger(saved.revision) ? saved : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Every project, newest change first, and the version of this list. `deleted` names those
+   * someone deleted: a project that is only missing here is not one of them.
+   */
+  list(): { service: string; version: string; projects: ProjectInfo[]; deleted: string[] } {
     const projects = [...this.index.values()].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
-    return { service: this.service, version: `${this.started}:${this.changes}`, projects };
+    const version = `${this.started}:${this.changes}`;
+    const deleted = readdirSync(this.deleted).flatMap((key) => {
+      const id = DELETED.exec(key)?.[1];
+      return id && !this.index.has(id) ? [id] : [];
+    });
+    return { service: this.service, version, projects, deleted: [...new Set(deleted)] };
   }
 
   get(id: string): StoredProject {
     if (!ID.test(id)) throw new ServiceError('input');
     const saved = this.read(id);
     if (!saved) throw new ServiceError('notFound');
-    return { id, revision: saved.revision, text: saved.text };
+    return stored(id, saved);
   }
 
   /**
-   * Saves a project. `base` is the revision the page changed, null for a new project. The new
-   * revision, or 'conflict' with the current one when someone saved in between.
+   * Saves a project. `base` is the revision the page changed, null for a new project, and `tag`
+   * that revision's tag. The new revision, or 'conflict' with the current one when someone
+   * saved in between.
    */
   save(
     id: string,
     base: number | null,
     text: string,
-    byRead = false,
-  ): { revision: number } | { conflict: StoredProject } {
+    { byRead = false, tag = '' }: { byRead?: boolean; tag?: string } = {},
+  ): { revision: number; tag: string } | { conflict: StoredProject } {
     if (!ID.test(id)) throw new ServiceError('input');
     const parsed = parseProjectFile(text);
     if (!parsed.ok) throw new ServiceError('input');
     const now = this.read(id);
-    if ((now?.revision ?? null) !== base) {
+    const same = now && sameProject(now.text, text);
+    const current = tagOf(now);
+    if ((now?.revision ?? null) !== base || (tag && current && tag !== current)) {
       // The page took the same read as the nightly run or “Read now” did here: no conflict.
-      if (now && sameProject(now.text, text)) return { revision: now.revision };
-      if (now) return { conflict: { id, revision: now.revision, text: now.text } };
+      if (same) return { revision: now.revision, tag: current };
+      if (now) return { conflict: stored(id, now) };
       // Deleted elsewhere, or never there: a save based on a revision cannot bring it back.
       throw new ServiceError('notFound');
     }
-    if (now && sameProject(now.text, text)) return { revision: now.revision };
+    if (same) return { revision: now.revision, tag: current };
     // One night's read replaces the one before, so the reads push no one's work out of the
     // kept revisions.
-    if (now && !(byRead && now.byRead)) this.keep(id, now);
+    if (now && !(byRead && now.byRead)) this.keep(id, now, landmark(now.text, text));
+    // A damaged file nobody has set aside yet.
+    if (!now && existsSync(this.file(id))) setAside(this.file(id), this.log);
     const saved: Saved = {
       revision: (now?.revision ?? 0) + 1,
-      savedAt: stamp(),
+      savedAt: this.stamp(),
       text,
       ...(byRead && { byRead: true as const }),
+      tags: tagged(now?.tags),
     };
     writePrivate(this.file(id), JSON.stringify(saved));
     this.index.set(id, infoOf(id, saved));
     this.changes++;
     if (!now) this.log(`Project added: ${parsed.project.config.meta.name}`);
-    return { revision: saved.revision };
+    return { revision: saved.revision, tag: tagOf(saved) };
   }
 
   /**
@@ -161,7 +225,7 @@ export class Projects {
       const read = applyRead(parsed.project, text);
       const next = completeTasks(read ?? parsed.project, new Date(this.now())) ?? read;
       if (!next) continue;
-      const r = this.save(id, now.revision, serializeProject(next), true);
+      const r = this.save(id, now.revision, serializeProject(next), { byRead: true });
       if ('revision' in r) {
         updated.push(id);
         this.log(`Project updated from the read: ${parsed.project.config.meta.name}`);
@@ -191,13 +255,14 @@ export class Projects {
     const now = this.get(id);
     if (now.revision !== base) return { conflict: now };
     const name = this.index.get(id)?.name ?? id;
-    const into = join(this.deleted, `${stamp().replace(/[:.]/g, '-')}-${id}`);
+    const into = join(this.deleted, `${this.stamp().replace(/[:.]/g, '-')}-${id}`);
     mkdirSync(into, { mode: 0o700 });
-    writePrivate(join(into, 'deleted.json'), JSON.stringify({ deletedAt: stamp() }));
+    writePrivate(join(into, 'deleted.json'), JSON.stringify({ deletedAt: this.stamp() }));
     renameSync(this.file(id), join(into, 'project.json'));
     if (existsSync(join(this.history, id)))
       renameSync(join(this.history, id), join(into, 'history'));
     this.index.delete(id);
+    this.older.delete(id);
     this.changes++;
     this.log(`Project deleted: ${name}`);
     this.prune(this.deleted, KEPT_DELETED);
@@ -205,14 +270,31 @@ export class Projects {
   }
 
   /** The revision before a save, kept so a bad change can be undone. */
-  private keep(id: string, saved: Saved) {
+  private keep(id: string, saved: Saved, marked: boolean) {
     const dir = join(this.history, id);
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    writePrivate(
-      join(dir, `${String(saved.revision).padStart(8, '0')}.json`),
-      JSON.stringify(saved),
+    // The tags are with the current one.
+    const kept: Saved = { ...saved, ...(marked && { marked: true as const }), tags: undefined };
+    writePrivate(join(dir, fileOf(saved.revision)), JSON.stringify(kept));
+    const all = [
+      infoOf(id, kept),
+      ...this.revisions(id).filter((r) => r.revision !== saved.revision),
+    ].sort((a, b) => b.revision - a.revision);
+    const stay = keptRevisions(all, this.now());
+    for (const r of all)
+      if (!stay.has(r.revision)) rmSync(join(dir, fileOf(r.revision)), { force: true });
+    this.older.set(
+      id,
+      all.filter((r) => stay.has(r.revision)),
     );
-    this.prune(dir, KEPT_REVISIONS);
+  }
+
+  /** A time that sorts as text and stays unique, unless the clock was far off. */
+  private stamp(): string {
+    const at = this.now();
+    const last = Date.parse(this.last);
+    this.last = new Date(at <= last && last - at < 60_000 ? last + 1 : at).toISOString();
+    return this.last;
   }
 
   /** Keeps the newest `count` entries of a folder; their names sort by age. */
@@ -227,25 +309,30 @@ export class Projects {
   /** The kept revisions of a project, newest first, without the current one. */
   revisions(id: string): ProjectInfo[] {
     if (!ID.test(id)) throw new ServiceError('input');
+    const known = this.older.get(id);
+    if (known) return known;
     const dir = join(this.history, id);
     if (!existsSync(dir) || !statSync(dir).isDirectory()) return [];
-    return readdirSync(dir)
-      .filter((n) => /^\d{8}\.json$/.test(n))
-      .map((n) => infoOf(id, JSON.parse(readFileSync(join(dir, n), 'utf8')) as Saved))
-      .reverse();
+    const all = readdirSync(dir)
+      .filter((n) => REVISION.test(n))
+      .sort()
+      .reverse()
+      .flatMap((n) => {
+        // One that cannot be read hides none of the others.
+        const saved = this.readKept(id, n);
+        return saved ? [infoOf(id, saved)] : [];
+      });
+    this.older.set(id, all);
+    return all;
   }
 
   /** A kept revision of a project. */
   revision(id: string, revision: number): StoredProject {
     if (!ID.test(id) || !Number.isInteger(revision) || revision < 1)
       throw new ServiceError('input');
-    try {
-      const file = join(this.history, id, `${String(revision).padStart(8, '0')}.json`);
-      const saved = JSON.parse(readFileSync(file, 'utf8')) as Saved;
-      return { id, revision: saved.revision, text: saved.text };
-    } catch {
-      throw new ServiceError('notFound');
-    }
+    const saved = this.readKept(id, fileOf(revision));
+    if (!saved) throw new ServiceError('notFound');
+    return stored(id, saved);
   }
 
   /**
@@ -258,7 +345,10 @@ export class Projects {
     revision: number,
   ): { revision: number } | { conflict: StoredProject } {
     const old = this.revision(id, revision);
+    const now = this.read(id);
     const r = this.save(id, base, old.text);
+    // Whatever was restored over stays findable.
+    if ('revision' in r && now && now.revision !== r.revision) this.keep(id, now, true);
     if ('revision' in r)
       this.log(`Project restored: ${this.index.get(id)?.name ?? id}, ${revision}`);
     return r;
@@ -296,11 +386,67 @@ export class Projects {
       renameSync(join(from, 'history'), join(this.history, id));
     renameSync(join(from, 'project.json'), this.file(id));
     rmSync(from, { recursive: true, force: true });
+    this.older.delete(id);
     const saved = this.read(id)!;
     this.index.set(id, infoOf(id, saved));
     this.changes++;
     this.log(`Project brought back: ${this.index.get(id)!.name}`);
     return { id };
+  }
+}
+
+const REVISION = /^\d{8}\.json$/;
+const fileOf = (revision: number) => `${String(revision).padStart(8, '0')}.json`;
+const tagOf = (saved: Saved | null | undefined) => saved?.tags?.at(-1) ?? '';
+/** The tags with one more, for a new revision. */
+const tagged = (tags: string[] = []) => [
+  ...tags.slice(1 - KEPT_TAGS),
+  randomBytes(6).toString('hex'),
+];
+const stored = (id: string, saved: Saved): StoredProject => ({
+  id,
+  revision: saved.revision,
+  text: saved.text,
+  ...(saved.tags && { tags: saved.tags }),
+});
+
+/**
+ * Which revisions stay. An evening of clicking must not push out yesterday's design, so of the
+ * older ones only the last of every step of time stays.
+ */
+export function keptRevisions(
+  all: readonly Pick<ProjectInfo, 'revision' | 'savedAt' | 'marked'>[],
+  now: number,
+): Set<number> {
+  const newest = [...all].sort((a, b) => b.revision - a.revision);
+  const stay = new Set(newest.slice(0, KEPT_NEWEST).map((r) => r.revision));
+  for (const r of newest.filter((x) => x.marked).slice(0, KEPT_MARKED)) stay.add(r.revision);
+  for (const step of KEPT_STEPS) {
+    const seen = new Set<number>();
+    for (const r of newest) {
+      const at = Date.parse(r.savedAt);
+      if (now - at > step.for) continue;
+      const slot = Math.floor(at / step.every);
+      if (!seen.has(slot)) stay.add(r.revision);
+      seen.add(slot);
+    }
+  }
+  return stay;
+}
+
+/** Whether a save replaces the design as a whole or ends a change: the state before it matters. */
+function landmark(before: string, after: string): boolean {
+  const of = (text: string) => {
+    const { project } = JSON.parse(text) as {
+      project?: { config?: { meta?: { createdAt?: string } }; history?: unknown[] };
+    };
+    return { made: project?.config?.meta?.createdAt, changes: project?.history?.length ?? 0 };
+  };
+  try {
+    const [a, b] = [of(before), of(after)];
+    return a.made !== b.made || a.changes !== b.changes;
+  } catch {
+    return false;
   }
 }
 
@@ -330,14 +476,7 @@ function infoOf(id: string, saved: Saved): ProjectInfo {
     revision: saved.revision,
     savedAt: saved.savedAt,
     ...(saved.byRead && { byRead: true }),
+    ...(saved.marked && { marked: true }),
+    ...(saved.tags && { tag: tagOf(saved) }),
   };
-}
-
-/** A time that sorts as text and stays unique within one service. */
-let last = '';
-function stamp(): string {
-  let now = new Date().toISOString();
-  if (now <= last) now = new Date(Date.parse(last) + 1).toISOString();
-  last = now;
-  return now;
 }

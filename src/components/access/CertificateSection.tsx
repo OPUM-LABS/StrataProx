@@ -57,6 +57,7 @@ export function CertificateSection({
           </div>
         ))}
       </dl>
+      {c.unusable && <p className="text-sm text-amber-800 dark:text-amber-300">{t.unusable}</p>}
       {/* StrataProx renews its own by itself. */}
       {!c.selfMade && days < 30 && (
         <p className="text-sm text-amber-800 dark:text-amber-300">{t.ends(Math.max(0, days))}</p>
@@ -69,7 +70,7 @@ export function CertificateSection({
       {open === null ? (
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => setOpen('use')}>{c.selfMade ? t.use : t.replace}</Button>
-          {!c.selfMade && (
+          {(!c.selfMade || c.unusable) && (
             <Button variant="ghost" onClick={() => setOpen('forget')}>
               {t.forget}
             </Button>

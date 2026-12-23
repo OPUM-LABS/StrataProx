@@ -131,6 +131,14 @@ export function withoutGoneServers(config: ProjectConfig): ProjectConfig {
   if (network.nodePorts) network.nodePorts = keep(network.nodePorts);
   if (network.nodeNicNames) network.nodeNicNames = keep(network.nodeNicNames);
   network.naming.own = keep(network.naming.own);
+  // A later server with the number must not come with them. A storage that was only there is gone.
+  storage.extra = storage.extra
+    .map((e) => (e.nodes ? { ...e, nodes: e.nodes.filter((n) => n <= count) } : e))
+    .filter((e) => e.nodes?.length !== 0);
+  if (storage.mainNodes) {
+    storage.mainNodes = storage.mainNodes.filter((n) => n <= count);
+    if (storage.mainNodes.length === 0) delete storage.mainNodes;
+  }
   if (next.racks) next.racks = racksWith(next.racks, (n) => (n <= count ? n : null));
   const { addressing } = network;
   if (addressing.own) addressing.own = keep(addressing.own);
@@ -140,6 +148,9 @@ export function withoutGoneServers(config: ProjectConfig): ProjectConfig {
   }
   return next;
 }
+
+/** Of a /24, the usual size. */
+const MAX_HOST_ID = 254;
 
 /** Records by server number or `…@number` without the servers that are gone. */
 export const withoutGoneKeys = <T>(record: Readonly<Record<string, T>>, count: number) =>
@@ -172,11 +183,14 @@ export function withFreeServers(config: ProjectConfig, from: number): ProjectCon
     const { firstHostId } = next.network.addressing;
     let n = node;
     while (names.has(numberedName(next, node, n)) || ids.has(firstHostId + n - 1)) n++;
+    let id = firstHostId + n - 1;
+    // Past the last address of the usual subnet: one below the first server.
+    if (id > MAX_HOST_ID) for (id = firstHostId - 1; id > 1 && ids.has(id);) id--;
     next = structuredClone(next);
     next.network.naming.own[String(node)] = numberedName(next, node, n);
     next.network.addressing.hostIds = {
       ...next.network.addressing.hostIds,
-      [String(node)]: firstHostId + n - 1,
+      [String(node)]: Math.max(1, id),
     };
   }
   return next;

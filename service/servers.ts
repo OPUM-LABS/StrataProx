@@ -14,7 +14,7 @@ import {
   type ServiceServer,
   type ServiceState,
 } from '../src/lib/serviceTypes.ts';
-import { writeBinaryPrivate, writePrivate } from './privateFile.ts';
+import { readPrivate, writeBinaryPrivate, writePrivate } from './privateFile.ts';
 import {
   fingerprintOf,
   isHostKey,
@@ -113,12 +113,8 @@ export class Servers {
     this.now = now;
     this.user = user;
     mkdirSync(join(dataDir, 'reads'), { recursive: true, mode: 0o700 });
-    try {
-      this.list = JSON.parse(readFileSync(join(dataDir, 'servers.json'), 'utf8')) as Stored[];
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
-      this.list = [];
-    }
+    const kept = readPrivate(join(dataDir, 'servers.json'), log, Array.isArray);
+    this.list = (kept as Stored[] | null) ?? [];
     let stored: Partial<Settings> = {};
     try {
       stored = JSON.parse(readFileSync(this.settingsFile, 'utf8')) as Partial<Settings>;
@@ -149,7 +145,7 @@ export class Servers {
       throw new ServiceError('input');
     this.settings = { ...this.settings, at: next.at, keepDays: next.keepDays };
     writePrivate(this.settingsFile, JSON.stringify(this.settings));
-    for (const s of this.list) this.prune(s.id);
+    for (const s of this.list) this.prune(s.id, true);
   }
 
   /**
@@ -160,9 +156,15 @@ export class Servers {
     if (this.nightly) return null;
     const now = new Date(this.now());
     const today = dayOf(now);
-    if (this.settings.lastNight >= today || !this.due(now, this.settings.at)) return null;
+    // A day still to come was noted while the clock was wrong: it says nothing.
+    if (this.settings.lastNight === today || !this.due(now, this.settings.at)) return null;
     this.settings.lastNight = today;
-    writePrivate(this.settingsFile, JSON.stringify(this.settings));
+    try {
+      writePrivate(this.settingsFile, JSON.stringify(this.settings));
+    } catch (e) {
+      // A full disk, say. Noted here at least, so it is read once and not every minute.
+      this.log(`The day of the nightly read could not be saved: ${String(e)}`);
+    }
     this.nightly = (async () => {
       this.log(`Nightly read of ${this.list.length} servers`);
       for (const s of [...this.list]) {
@@ -186,7 +188,7 @@ export class Servers {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     const summary = summarize(text, at);
     writeBinaryPrivate(join(dir, `${summary.day}.json.gz`), gzipSync(text));
-    const days = this.days(id).filter((d) => d.day !== summary.day);
+    const days = this.allDays(id).filter((d) => d.day !== summary.day);
     days.push(summary);
     days.sort((a, b) => a.day.localeCompare(b.day));
     writePrivate(join(dir, 'days.json'), JSON.stringify(days));
@@ -194,21 +196,32 @@ export class Servers {
   }
 
   /** Forgets the days past the kept ones. */
-  private prune(id: string) {
+  private prune(id: string, asked = false) {
     const dir = this.dayDir(id);
     if (!existsSync(dir)) return;
+    const files = readdirSync(dir)
+      .filter((n) => /^\d{4}-\d{2}-\d{2}\.json\.gz$/.test(n))
+      .sort();
+    // From the read before the newest one, unless someone asks: a clock that is wrong for a
+    // moment must not take them all.
     const from = new Date(this.now());
+    const before = files.at(-2)?.slice(0, 10);
+    if (!asked && before && before < dayOf(from)) from.setTime(Date.parse(`${before}T12:00:00`));
     from.setDate(from.getDate() - this.settings.keepDays + 1);
     const first = dayOf(from);
-    for (const n of readdirSync(dir))
-      if (/^\d{4}-\d{2}-\d{2}\.json\.gz$/.test(n) && n < first) rmSync(join(dir, n));
-    const days = this.days(id);
+    for (const n of files) if (n < first) rmSync(join(dir, n));
+    const days = this.allDays(id);
     const kept = days.filter((d) => d.day >= first);
     if (kept.length !== days.length) writePrivate(join(dir, 'days.json'), JSON.stringify(kept));
   }
 
-  /** The summary of every kept day, oldest first. */
+  /** The summary of every kept day, oldest first; none a wrong clock put into the future. */
   days(id: string): DaySummary[] {
+    const tomorrow = dayOf(new Date(this.now() + 24 * 3600_000));
+    return this.allDays(id).filter((d) => d.day <= tomorrow);
+  }
+
+  private allDays(id: string): DaySummary[] {
     this.get(id);
     try {
       return JSON.parse(readFileSync(join(this.dayDir(id), 'days.json'), 'utf8')) as DaySummary[];

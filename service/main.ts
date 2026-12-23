@@ -79,6 +79,11 @@ function serve() {
       log(`Certificate not renewed: ${(e as Error).message}`);
     }
   }, 24 * 3600_000).unref();
+  // Only from here on, so a start that fails still ends. The last net: one failed write must not end every session and lock an open deployment.
+  for (const what of ['uncaughtException', 'unhandledRejection'] as const)
+    process.on(what, (e: unknown) =>
+      log(`Error: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`),
+    );
   for (const signal of ['SIGINT', 'SIGTERM'] as const)
     process.on(signal, () => {
       servers.stop();

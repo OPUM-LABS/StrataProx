@@ -4,6 +4,7 @@ import { useLocale, useT, type Messages } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { formatEuro } from '../../model/licensing.ts';
 import { projectStore, useProject } from '../../store/projectStore.ts';
+import { usePendingEdits } from '../change/usePendingEdits.ts';
 import { Button } from '../ui/Button.tsx';
 import { setFixed } from './fixed.ts';
 import { SEVERITY_STYLE } from './severity.ts';
@@ -19,6 +20,7 @@ export function FixPanel({ id, fixes }: { id: string; fixes: Fix[] }) {
   const f = t.health.fix;
   const open = useProject((s) => s.change !== undefined);
   const solve = useProject((s) => s.solve);
+  const pending = usePendingEdits();
   const take = (fix: Fix) => {
     const title = titleOf(fix, t);
     const before = projectStore.getState().config;
@@ -43,12 +45,22 @@ export function FixPanel({ id, fixes }: { id: string; fixes: Fix[] }) {
           {fix.asChange && !open && (
             <p className="text-xs text-slate-600 dark:text-slate-400">{f.planText}</p>
           )}
-          <div>
-            <Button variant="primary" onClick={() => take(fix)}>
-              {!fix.asChange ? f.apply : open ? f.add : f.plan}
-              <span className="sr-only">: {titleOf(fix, t)}</span>
-            </Button>
-          </div>
+          {fix.asChange && !open && pending ? (
+            // They would count as how the cluster runs already.
+            <div className="flex flex-col items-start gap-2">
+              <p className="text-xs">{f.pending}</p>
+              <Button onClick={() => (window.location.hash = toHash({ view: 'change' }))}>
+                {f.toPending}
+              </Button>
+            </div>
+          ) : (
+            <div>
+              <Button variant="primary" onClick={() => take(fix)}>
+                {!fix.asChange ? f.apply : open ? f.add : f.plan}
+                <span className="sr-only">: {titleOf(fix, t)}</span>
+              </Button>
+            </div>
+          )}
         </div>
       ))}
     </div>

@@ -235,7 +235,7 @@ export function createListener({
         const body = read ? null : await bodyOf(req, MAX_PROJECT);
         if (!read && body === null) return send(res, 413, '', { Connection: 'close' });
         const r = await api(
-          { servers, deployments, projects, guests, mail },
+          { servers, deployments, projects, guests, mail, build: app.build },
           path,
           url.searchParams,
           body,

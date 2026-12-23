@@ -3,7 +3,6 @@ import {
   closeSync,
   mkdirSync,
   openSync,
-  readFileSync,
   readSync,
   rmSync,
   statSync,
@@ -55,7 +54,7 @@ import type { InstallDhcp } from './dhcp.ts';
 import type { DhcpSettings, DhcpState } from '../src/lib/serviceTypes.ts';
 import type { Projects } from './projects.ts';
 import type { ProjectData } from '../src/model/schema.ts';
-import { writePrivate } from './privateFile.ts';
+import { readPrivate, writePrivate } from './privateFile.ts';
 import { newSshKey, seal, unseal, type Sealed } from './seal.ts';
 import { ServiceError } from './servers.ts';
 import { canClearDisks, renderDiskScript, usedDisksIn } from '../src/engine/diskScript.ts';
@@ -292,11 +291,11 @@ export class ProjectDeployment {
       log,
       isoTool ? { tool: isoTool } : {},
     );
-    try {
-      this.stored = JSON.parse(readFileSync(this.file, 'utf8')) as Stored;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
-    }
+    this.stored = readPrivate(
+      this.file,
+      log,
+      (v) => typeof v === 'object' && v !== null && Array.isArray((v as Stored).servers),
+    ) as Stored | null;
     // Dry runs the service did not see the end of. Scripts that apply go on on the server.
     for (const r of this.stored?.runs ?? [])
       if (!r.end && !r.apply)
@@ -725,18 +724,28 @@ export class ProjectDeployment {
         if (run.step === 'check')
           run.inCluster = !/ is in no cluster\.$/m.test(this.output(run.n, 0).toString('utf8'));
       }
+      if (stored.runs.includes(run) && (run.step === 'check' || run.step === 'disks'))
+        run.usedDisks = usedDisksIn(this.output(run.n, 0).toString('utf8'));
     } catch (e) {
       Object.assign(run, { result: 'failed', detail: String(e) });
     }
-    if (run.step === 'check' || run.step === 'disks')
-      run.usedDisks = usedDisksIn(this.output(run.n, 0).toString('utf8'));
+    // Forgotten meanwhile: the server was installed anew, and another run may be on it.
+    if (!stored.runs.includes(run)) {
+      if (this.running.get(run.server) === stop) this.running.delete(run.server);
+      return;
+    }
     if (signal.aborted && !run.apply) Object.assign(run, { result: 'stopped', detail: '' });
     if (run.result) run.end = new Date().toISOString();
     run.question = null;
     run.waiting = false;
     run.restarting = false;
     this.running.delete(run.server);
-    if (this.stored === stored) this.save();
+    try {
+      if (this.stored === stored) this.save();
+    } catch (e) {
+      // A full disk, say: the page still shows how it ended, until StrataProx starts again.
+      this.log(`Deployment: the end of a run could not be saved: ${String(e)}`);
+    }
     const how = `${run.step}${run.apply ? '' : ' (dry run)'}`;
     this.log(`Deployment: ${how} on ${server.hostname}: ${run.result ?? 'goes on there'}`);
   }

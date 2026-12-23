@@ -41,6 +41,7 @@ const STATUS: Record<ServiceError['code'], number> = {
   unknownIso: 422,
   oldIso: 409,
   overlap: 409,
+  noRoom: 507,
   mailPassword: 400,
   noDhcp: 409,
   dhcpTaken: 409,
@@ -197,8 +198,13 @@ async function guestApi(
 }
 
 /** Requests under `/api/projects`. */
-function projectApi(p: Projects, path: string, given: Given | null): ApiAnswer | null {
-  if (path === '') return given ? null : json(200, p.list());
+function projectApi(
+  p: Projects,
+  path: string,
+  given: Given | null,
+  build: string,
+): ApiAnswer | null {
+  if (path === '') return given ? null : json(200, { ...p.list(), build });
   if (path === 'deleted') return given ? null : json(200, { deleted: p.deletedProjects() });
   const back = /^deleted\/([0-9A-Za-z-]{1,80})\/restore$/.exec(path)?.[1];
   if (back) return given ? json(200, p.undelete(back)) : null;
@@ -222,7 +228,7 @@ function projectApi(p: Projects, path: string, given: Given | null): ApiAnswer |
         ? base === null
           ? null
           : p.restore(id, base, Number(given.revision))
-        : p.save(id, base, textIn(given, 'text'));
+        : p.save(id, base, textIn(given, 'text'), { tag: textIn(given, 'tag') });
   if (!r) throw new ServiceError('input');
   return 'conflict' in r ? json(409, { error: 'conflict', project: r.conflict }) : json(200, r);
 }
@@ -235,12 +241,15 @@ export async function api(
     projects,
     guests = null,
     mail = null,
+    build = '',
   }: {
     servers: Servers;
     deployments: Deployments | null;
     projects: Projects;
     guests?: GuestCreator | null;
     mail?: NightMail | null;
+    /** Of the page this service hands out. */
+    build?: string;
   },
   path: string,
   query: URLSearchParams,
@@ -260,7 +269,7 @@ export async function api(
     if (body === null) {
       if (deploy && !deploy[1]) return json(200, { deployments: deployments!.list() });
       if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, null);
-      if (project) return projectApi(projects, project[1] ?? '', null);
+      if (project) return projectApi(projects, project[1] ?? '', null, build);
       if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', null);
       if (path === '/api/servers') return json(200, servers.state());
       if (path === '/api/mail' && mail) return json(200, mail.state());
@@ -282,7 +291,7 @@ export async function api(
     })();
     if (deploy && !deploy[1]) return null;
     if (deploy) return await deployApi(deployments!, deploy[1]!, deploy[2] ?? '', query, given);
-    if (project) return projectApi(projects, project[1] ?? '', given);
+    if (project) return projectApi(projects, project[1] ?? '', given, build);
     if (create) return await guestApi(guests!, create[1]!, create[2] ?? '', given);
     const text = (name: string) => textIn(given, name);
     if (path === '/api/mail' && mail) {

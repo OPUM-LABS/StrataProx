@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import type { Readable } from 'node:stream';
 import { vlanReady, type IsoState } from '../src/lib/serviceTypes.ts';
 import type { IsoStore } from './isoStore.ts';
+import { hasRoom } from './privateFile.ts';
 import { ServiceError } from './servers.ts';
 
 /**
@@ -134,6 +135,7 @@ export class IsoBuilder {
     // The tool writes its temporary files there too: the container's root is read-only.
     const tmp = join(this.dir, 'tmp');
     mkdirSync(tmp, { recursive: true, mode: 0o700 });
+    if (!hasRoom(tmp, statSync(source).size)) throw new ServiceError('noRoom');
     const out = join(this.dir, OUTPUT);
     rmSync(out, { force: true });
     rmSync(join(this.dir, BUILT), { force: true });
@@ -182,8 +184,12 @@ export class IsoBuilder {
         vlan,
         from: name,
       };
-      writeFileSync(join(this.dir, BUILT), JSON.stringify(this.built), { mode: 0o600 });
       this.log(`ISO built from ${name} for ${base}${vlan ? ` in VLAN ${vlan}` : ''}`);
+      try {
+        writeFileSync(join(this.dir, BUILT), JSON.stringify(this.built), { mode: 0o600 });
+      } catch (e) {
+        this.log(`The built ISO is only known until the next start: ${String(e)}`);
+      }
     });
   }
 

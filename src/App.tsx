@@ -27,7 +27,7 @@ import { OperationView } from './components/operation/OperationView.tsx';
 import { GuestsRail } from './components/guests/GuestsRail.tsx';
 import { GuestsView } from './components/guests/GuestsView.tsx';
 import { PrintDocument } from './components/docs/PrintDocument.tsx';
-import { useDocumentLang, useT } from './i18n/index.ts';
+import { useDateLocale, useDocumentLang, useT } from './i18n/index.ts';
 import { ProjectSyncBanner } from './components/service/ProjectSyncBanner.tsx';
 import { Banner } from './components/ui/Banner.tsx';
 import { Button } from './components/ui/Button.tsx';
@@ -52,7 +52,13 @@ import type { Sample } from './model/samples.ts';
 import type { ProjectData } from './model/schema.ts';
 import { isEmptyProject, namedProject, newProject, type FirstAnswers } from './store/newProject.ts';
 import { projectLibrary, type LibraryResult, useLibraryIndex } from './store/projectLibrary.ts';
-import { BACKUP_KEY, pickProjectData, projectStore, useProject } from './store/projectStore.ts';
+import {
+  BACKUP_KEY,
+  pickProjectData,
+  projectStore,
+  useProject,
+  useSaveFailed,
+} from './store/projectStore.ts';
 
 const DISCLAIMER_KEY = `${STORAGE_PREFIX}:disclaimer`;
 
@@ -69,11 +75,14 @@ const STEP_COMPONENTS: Record<WizardStep, () => React.JSX.Element> = {
 export default function App() {
   useDocumentLang();
   const t = useT();
+  const dateLocale = useDateLocale();
   const [route, navigate] = useRoute();
   const { activeId, projects } = useLibraryIndex();
   const printing = usePrintMode();
   const signedOut = useSignedOut();
   const restoreError = useProject((s) => s.restoreError);
+  const restoredFrom = useProject((s) => s.restoredFrom);
+  const saveFailed = useSaveFailed();
   const dismissRestoreError = useProject((s) => s.dismissRestoreError);
   const [importOutcome, setImportOutcome] = useState<ImportOutcome | null>(null);
   const [libraryError, setLibraryError] = useState<string | null>(null);
@@ -278,7 +287,18 @@ export default function App() {
                 title={t.app.restoreErrorTitle}
                 onDismiss={dismissRestoreError}
               >
-                {t.app.restoreErrorBody(BACKUP_KEY, t.common.validationError(restoreError))}
+                {restoredFrom
+                  ? t.app.restoredCopyBody(
+                      new Date(restoredFrom).toLocaleString(dateLocale),
+                      BACKUP_KEY,
+                      t.common.validationError(restoreError),
+                    )
+                  : t.app.restoreErrorBody(BACKUP_KEY, t.common.validationError(restoreError))}
+              </Banner>
+            )}
+            {saveFailed && (
+              <Banner tone="error" title={t.app.saveFailedTitle}>
+                <p>{hasService ? t.app.saveFailedService : t.app.saveFailedBody}</p>
               </Banner>
             )}
             {libraryError && (

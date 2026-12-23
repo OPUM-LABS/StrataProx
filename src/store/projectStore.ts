@@ -31,6 +31,7 @@ import { applyServer } from '../engine/serverImport.ts';
 import type { Guest } from '../model/guests.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { markSeen, planAgain } from '../engine/guestStatus.ts';
+import { useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
@@ -44,6 +45,7 @@ import {
   MAX_VNETS,
   MAX_NODES,
   MAX_OWN_TASKS,
+  ProjectConfigSchema,
   ProjectDataSchema,
   SCHEMA_VERSION,
   type Change,
@@ -87,6 +89,8 @@ export interface ProjectState extends ProjectData {
    * Holds the technical reason (English); the UI words the message.
    */
   restoreError: string | null;
+  /** With it: when the older copy that is open instead was last changed; null = an empty one. */
+  restoredFrom: string | null;
 
   updateMeta: (
     patch: Partial<Pick<Config['meta'], 'name' | 'pveVersion' | 'mode' | 'purpose' | 'guestKey'>>,
@@ -301,7 +305,8 @@ function asBefore(p: OfServers, change: Change): OfServers {
 
 export function createProjectStore(storage?: StateStorage, now: () => Date = () => new Date()) {
   const backend = () => storage ?? localStorage;
-  return createStore<ProjectState>()(
+  const saving = savingState();
+  const store = createStore<ProjectState>()(
     persist(
       (set, get): ProjectState => {
         /**
@@ -314,7 +319,13 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           set((s) => {
             const next = withGuestLoad(fn(s.config), s.guests, s.servers);
             const config = { ...next, meta: { ...next.meta, updatedAt: now().toISOString() } };
-            if (known) return { config, ...(s.asRuns ? { asRuns: fn(s.asRuns) } : {}) };
+            // No part of an open change either: cancelling that must not take it along.
+            if (known)
+              return {
+                config,
+                ...(s.asRuns ? { asRuns: fn(s.asRuns) } : {}),
+                ...(s.change ? { change: { ...s.change, before: fn(s.change.before) } } : {}),
+              };
             const first = s.config.meta.running && !s.change && !s.asRuns;
             return { config, ...(first ? { asRuns: s.config } : {}) };
           });
@@ -322,10 +333,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
          * Tasks are about looking after the cluster, not about how it is built: they are no part
          * of an open change, and no edit that has to be explained.
          */
-        const setTasks = (fn: (c: Config) => Config) => {
-          setConfig(fn, true);
-          set((s) => (s.change ? { change: { ...s.change, before: fn(s.change.before) } } : {}));
-        };
+        const setTasks = (fn: (c: Config) => Config) => setConfig(fn, true);
         /**
          * After new reads or another config: remembers the guests that are there, and updates
          * their load when the design follows it.
@@ -346,6 +354,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
         return {
           ...newProject(now()),
           restoreError: null,
+          restoredFrom: null,
 
           updateMeta: (patch) =>
             setConfig((c) => ({ ...c, meta: { ...c.meta, ...patch } }), !('pveVersion' in patch)),
@@ -626,18 +635,11 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             }),
 
           solve: (config, change) => {
-            if (change) get().startChange(change);
+            // Edits nobody has explained yet are part of the change, never of what runs.
+            if (change) get().startChange(change, { fromEdits: true });
             setConfig(() => config);
           },
-          answerQuestion: (id, answer) => {
-            setConfig((c) => withAnswer(c, id, answer), true);
-            // It is about the cluster as it runs, so it is no part of an open change.
-            set((s) =>
-              s.change
-                ? { change: { ...s.change, before: withAnswer(s.change.before, id, answer) } }
-                : {},
-            );
-          },
+          answerQuestion: (id, answer) => setConfig((c) => withAnswer(c, id, answer), true),
 
           hideCheck: (ruleId, fingerprint) => {
             const hide = (c: Config): Config => {
@@ -652,10 +654,6 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               };
             };
             setConfig(hide, true);
-            // It stays hidden when an open change is cancelled.
-            set((s) =>
-              s.change ? { change: { ...s.change, before: hide(s.change.before) } } : {},
-            );
           },
 
           confirmDesign: (id) =>
@@ -782,7 +780,19 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             }),
 
           applyServer: (node, facts) => {
-            setConfig((c) => applyServer(c, node, facts, get().servers), true);
+            const { change, asRuns, config, servers } = get();
+            const next = applyServer(config, node, facts, servers);
+            // What a server says must fit into a project, or it could not be opened again.
+            if (ProjectConfigSchema.safeParse(next).success)
+              set({
+                config: withGuestLoad(
+                  { ...next, meta: { ...next.meta, updatedAt: now().toISOString() } },
+                  get().guests,
+                  servers,
+                ),
+                // During a change it can be the target already: the state before stays.
+                ...(asRuns && !change ? { asRuns: applyServer(asRuns, node, facts, servers) } : {}),
+              });
             get().storeServer(node, facts);
           },
           storeServer: (node, facts) =>
@@ -948,6 +958,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               taskLog: undefined,
               ...project,
               restoreError: null,
+              restoredFrom: null,
             });
             followGuests();
           },
@@ -964,17 +975,18 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               taskLog: undefined,
               ...newProject(now()),
               restoreError: null,
+              restoredFrom: null,
             });
           },
           setRecordSigned: (day) => set({ recordSigned: day ?? undefined }),
           setFollows: (server) => set({ follows: server ?? undefined }),
-          dismissRestoreError: () => set({ restoreError: null }),
+          dismissRestoreError: () => set({ restoreError: null, restoredFrom: null }),
         };
       },
       {
         name: STORAGE_KEY,
         version: SCHEMA_VERSION,
-        storage: createJSONStorage(backend),
+        storage: createJSONStorage(() => careful(backend(), saving)),
         partialize: pickProjectData,
         migrate: (persisted, version) => {
           try {
@@ -1002,7 +1014,7 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
             : formatIssues(result!.error, 3).join('; ');
           try {
             const raw = failed ? (persisted as Record<string, unknown>).raw : persisted;
-            backend().setItem(BACKUP_KEY, JSON.stringify(raw));
+            backend().setItem(BACKUP_KEY, typeof raw === 'string' ? raw : JSON.stringify(raw));
           } catch {
             // Storage full or unavailable: nothing more we can do.
           }
@@ -1014,6 +1026,54 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
       },
     ),
   );
+  return Object.assign(store, { saving });
+}
+
+/** Whether the browser took the last save. */
+function savingState() {
+  let failed = false;
+  const listeners = new Set<() => void>();
+  return {
+    failed: () => failed,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    note(next: boolean) {
+      if (failed === next) return;
+      failed = next;
+      listeners.forEach((l) => l());
+    },
+  };
+}
+
+/**
+ * The browser's storage without its two traps: a full one would throw in the middle of an edit,
+ * and text that is cut off would be taken for no project at all.
+ */
+function careful(storage: StateStorage, saving: ReturnType<typeof savingState>): StateStorage {
+  return {
+    getItem: (key) => {
+      const raw = storage.getItem(key);
+      if (typeof raw !== 'string') return raw;
+      try {
+        JSON.parse(raw);
+        return raw;
+      } catch (e) {
+        const state = { [MIGRATION_FAILED]: `Not valid JSON: ${(e as Error).message}`, raw };
+        return JSON.stringify({ state, version: SCHEMA_VERSION });
+      }
+    },
+    setItem: (key, value) => {
+      try {
+        storage.setItem(key, value);
+        saving.note(false);
+      } catch {
+        saving.note(true);
+      }
+    },
+    removeItem: (key) => storage.removeItem(key),
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -1031,3 +1091,7 @@ export type ProjectStore = typeof projectStore;
 export function useProject<T>(selector: (state: ProjectState) => T): T {
   return useStore(projectStore, selector);
 }
+
+/** React hook: the browser does not take the changes any more (its storage is full). */
+export const useSaveFailed = (): boolean =>
+  useSyncExternalStore(projectStore.saving.subscribe, projectStore.saving.failed);

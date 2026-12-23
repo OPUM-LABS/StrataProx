@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { KEPT_REVISIONS, Projects } from '../service/projects.ts';
+import { KEPT_NEWEST, Projects } from '../service/projects.ts';
 import { ServiceError } from '../service/servers.ts';
 import { createProjectLibrary } from '../src/store/projectLibrary.ts';
 import { createProjectStore } from '../src/store/projectStore.ts';
@@ -28,10 +28,10 @@ function apiOf(p: Projects) {
   const api: ProjectApi = {
     list: async () => (up(), p.list()),
     get: async (id) => (up(), p.get(id)),
-    save: async (id, base, text) => {
+    save: async (id, base, text, tag) => {
       up();
       try {
-        const r = p.save(id, base, text);
+        const r = p.save(id, base, text, { tag });
         return 'conflict' in r ? { conflict: r.conflict } : r;
       } catch (e) {
         if (e instanceof ServiceError && e.code === 'notFound') return { gone: true };
@@ -181,12 +181,13 @@ describe('projects kept by the service', () => {
     const { api } = apiOf(projects);
     const a = browser(api);
     await a.sync.pass();
-    for (let i = 0; i < KEPT_REVISIONS + 3; i++) {
+    for (let i = 0; i < KEPT_NEWEST + 3; i++) {
       a.store.getState().updateCluster({ nodeCount: (i % 5) + 2 });
       await a.sync.pass();
     }
     const id = projects.list().projects[0]!.id;
-    expect(projects.revisions(id)).toHaveLength(KEPT_REVISIONS);
+    // Within ten minutes: the newest ones.
+    expect(projects.revisions(id)).toHaveLength(KEPT_NEWEST);
     expect(projects.revisions(id)[0]!.revision).toBe(projects.get(id).revision - 1);
     // A save with an older revision is refused and names the current one.
     const old = projects.get(id);
@@ -196,11 +197,11 @@ describe('projects kept by the service', () => {
       conflict: { revision: old.revision },
     });
     // With the same content nothing is lost, so it is no conflict and no new revision.
-    expect(projects.save(id, old.revision - 1, old.text)).toEqual({ revision: old.revision });
+    expect(projects.save(id, old.revision - 1, old.text)).toMatchObject({ revision: old.revision });
     expect(() => projects.save(id, old.revision, '{"not":"a project"}')).toThrow();
     expect(() => projects.get('../../etc/passwd')).toThrow();
     // The same project again is no new revision.
-    expect(projects.save(id, old.revision, old.text)).toEqual({ revision: old.revision });
+    expect(projects.save(id, old.revision, old.text)).toMatchObject({ revision: old.revision });
     expect(a.lib.create().ok).toBe(true);
     a.store.getState().updateMeta({ name: 'Other' });
     await a.sync.pass();
@@ -267,7 +268,7 @@ describe('projects kept by the service', () => {
     const api: ProjectApi = {
       list: () => link.api.list(),
       get: (id) => link.api.get(id),
-      save: (id, base, text) => link.api.save(id, base, text),
+      save: (id, base, text, tag) => link.api.save(id, base, text, tag),
       remove: (id, base) => link.api.remove(id, base),
       restore: (id, base, r) => link.api.restore(id, base, r),
       undelete: (key) => link.api.undelete(key),

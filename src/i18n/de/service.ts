@@ -200,6 +200,8 @@ export const service: Translation<typeof en> = {
       'In diesem Netz antwortet schon ein anderer DHCP-Server. StrataProx startet dort keinen zweiten; das Installationsprogramm kann den vorhandenen nutzen.',
     dhcpRights:
       'StrataProx darf den DHCP-Port nicht nutzen. Führ install.sh --deploy nochmals aus, das erlaubt es.',
+    noRoom:
+      'Auf der Disk von StrataProx ist zu wenig Platz dafür. Entferne ISOs, die du nicht mehr brauchst, oder vergrössere die Disk.',
     unknownIso:
       'Diese Datei ist keines der Proxmox-VE-ISOs auf der Liste von Proxmox. Lade das ISO nochmals von proxmox.com herunter.',
     names: 'Ein Server- oder Clustername hat Zeichen, die Proxmox VE nicht erlaubt.',
@@ -811,6 +813,8 @@ export const service: Translation<typeof en> = {
       selfMade:
         'StrataProx hat es selbst erstellt, deshalb warnt jeder Browser einmal. Vergleiche den Fingerabdruck dort mit diesem. Mit einem eigenen Zertifikat warnt kein Browser.',
       own: 'Dein eigenes. Wird es erneuert, setze hier das neue ein.',
+      unusable:
+        'Dein eigenes Zertifikat im Datenordner lässt sich nicht verwenden: Es ist beschädigt, oder sein Schlüssel fehlt. Setz es nochmals ein, oder geh zurück zum eigenen von StrataProx.',
       madeBy: 'Erstellt von',
       itself: 'StrataProx',
       until: 'Gültig bis',

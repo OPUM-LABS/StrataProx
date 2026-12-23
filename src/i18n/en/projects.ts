@@ -92,11 +92,12 @@ export const projects = {
     title: (name: string) => `Versions of “${name}”`,
     close: 'Close',
     intro:
-      'StrataProx keeps the last 20 versions of each project. Restoring one makes it the current version; the version it replaces stays in this list, so restoring can be undone.',
+      'StrataProx keeps the newest versions of each project, then one for every ten minutes, every hour and every day, for 30 days. Those before a reset, a restore or the end of a change stay longer. Restoring one makes it the current version; the version it replaces stays in this list, so restoring can be undone.',
     loading: 'Loading…',
     none: 'No older versions yet: they come with the next changes.',
     named: (name: string) => `named “${name}” then`,
     byRead: 'Servers updated by the nightly read',
+    marked: 'Before a reset, a restore or the end of a change',
     openCopy: 'Add as a copy',
     restore: 'Restore',
     restoreConfirm: (at: string) =>
@@ -115,7 +116,7 @@ export const projects = {
   /** Projects kept by the self-hosted service (PLAN.md v2.0, decision (a)). */
   sync: {
     stored:
-      'Kept by StrataProx: every browser that signs in sees the same projects. The last 20 versions of each are kept.',
+      'Kept by StrataProx: every browser that signs in sees the same projects. Older versions of each are kept.',
     removeConfirm: (name: string) =>
       `Delete the project "${name}"? It is gone for every browser; StrataProx keeps a copy: you find it under “Deleted projects”.`,
     variant: (name: string) => `${name} (from this browser)`,
@@ -125,6 +126,29 @@ export const projects = {
       `“${name}” was changed in another browser meanwhile. It now shows that version; your changes are kept as “${variant}”.`,
     deleted: (name: string, variant: string) =>
       `“${name}” was deleted in another browser meanwhile. Your changes are kept as “${variant}”.`,
+    gone: (name: string) =>
+      `“${name}”, which was open here, was deleted in another browser. You find it under “Deleted projects”.`,
+    missing: (name: string) =>
+      `StrataProx has “${name}” no more, though nobody deleted it. It is still in this browser: move it in to keep it there again.`,
+    older: (name: string, variant: string) =>
+      `StrataProx went back to an older version of “${name}”, for example from a backup. The newer one of this browser is kept here as “${variant}”.`,
+    repaired: (name: string, variant: string) =>
+      variant
+        ? `The copy of “${name}” in this browser was damaged. It shows the version of StrataProx again; what was open meanwhile is kept here as “${variant}”.`
+        : `The copy of “${name}” in this browser was damaged. It shows the version of StrataProx again.`,
+    outdated: 'StrataProx was updated',
+    outdatedText:
+      'This page is still the old one, so it no longer saves your changes to StrataProx. Load it again; what you changed stays in this browser and is then sent.',
+    reload: 'Load the page again',
+    failed: 'The projects could not be matched with StrataProx',
+    failedText: (reason: string) =>
+      `It tries again by itself. Until then your changes are only in this browser. Reason: ${reason}`,
+    refused: (names: string) => `StrataProx does not take: ${names}`,
+    refusedText:
+      'Something in it is out of range, or it is too large. Undo the last change. Until then your changes are only in this browser.',
+    unreadable: (names: string) => `This page cannot read: ${names}`,
+    unreadableText:
+      'They were saved by a newer StrataProx, or are damaged. The other projects work as usual.',
     noticeTitle: 'Changed elsewhere',
     dismiss: 'Got it',
     localTitle: (n: number) =>

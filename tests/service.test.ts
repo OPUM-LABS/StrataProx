@@ -340,13 +340,18 @@ describe('the self-hosted service', TIMEOUT, () => {
     };
     const id = '0d5f3c1e-7a2b-4c3d-9e8f-123456789abc';
     const text = serializeProject(createDefaultProject());
-    expect(await call(`/api/projects/${id}`, { base: null, text })).toEqual([200, { revision: 1 }]);
+    expect(await call(`/api/projects/${id}`, { base: null, text })).toEqual([
+      200,
+      { revision: 1, tag: expect.any(String) },
+    ]);
     expect(await call('/api/projects')).toEqual([
       200,
       {
         service: expect.stringMatching(/^[0-9a-f]{16}$/) as string,
         version: expect.any(String) as string,
         projects: [expect.objectContaining({ id, revision: 1 })],
+        deleted: [],
+        build: expect.any(String),
       },
     ]);
     const other = createDefaultProject();
@@ -354,11 +359,11 @@ describe('the self-hosted service', TIMEOUT, () => {
     const changed = serializeProject(other);
     expect(await call(`/api/projects/${id}`, { base: 1, text: changed })).toEqual([
       200,
-      { revision: 2 },
+      { revision: 2, tag: expect.any(String) },
     ]);
     expect(await call(`/api/projects/${id}`, { base: 1, text })).toEqual([
       409,
-      { error: 'conflict', project: { id, revision: 2, text: changed } },
+      { error: 'conflict', project: expect.objectContaining({ id, revision: 2, text: changed }) },
     ]);
     expect(await call(`/api/projects/${id}`, { base: 2, text: '{}' })).toEqual([
       400,

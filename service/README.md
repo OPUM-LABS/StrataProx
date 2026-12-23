@@ -8,7 +8,8 @@ Do not make it reachable from the internet.
 
 ## In a Debian container (LXC)
 
-1. Create an unprivileged container with Debian 13, 1 core, 512 MB of memory and 4 GB of disk.
+1. Create an unprivileged container with Debian 13, 1 core, 512 MB of memory and 4 GB of disk
+   (12 GB if it installs Proxmox VE on new servers: every ISO takes about 1.6 GB).
 2. On your computer, in this repository:
 
    ```bash
@@ -77,7 +78,9 @@ service cannot be reached wait there and are sent later.
   keeps its own changes as a project of its own, “… (from this browser)”. Nothing is lost.
 - Projects a browser had before it knew the service are not sent by themselves: the page lists
   them, to move in or delete.
-- The data folder holds each project in `projects/`, its last 20 versions in `projects/history/`
+- The data folder holds each project in `projects/`, its older versions in `projects/history/` (the
+  newest five, then one per ten minutes, hour and day for 30 days; those before a reset, a restore or
+  the end of a change stay longer)
   and deleted projects in `projects/deleted/` (the last 50). Back up the data folder to back up the
   projects. A deployment makes its scripts from the project kept here.
 - Every connected server is read once a night (02:30 in StrataProx's time zone; set the time and
@@ -94,7 +97,11 @@ service cannot be reached wait there and are sent later.
 - The Projects page shows what each project is and how it stands. The clock on a card restores an older version (as a new one, so
   it can be undone) or adds one as a copy; deleted projects come back at the end of the page.
 - A browser that meets a service with other data (replaced, or another container at the same
-  address) deletes none of its copies: it lists them to move in.
+  address) deletes none of its copies: it lists them to move in. The same goes for an older backup of
+  the data folder that is put back: newer projects and newer versions stay in the browsers that have
+  them.
+- A file of the data folder that cannot be read is set aside (`….damaged-<time>`) and named in the log.
+  A project then comes back from its newest older version.
 
 ## Reading servers
 

@@ -29,6 +29,9 @@ export const health: Translation<typeof en> = {
     apply: 'Übernehmen',
     plan: 'Diese Änderung planen',
     add: 'In die offene Änderung aufnehmen',
+    pending:
+      'In der Planung gibt es Änderungen, von denen StrataProx nicht weiss, ob der Cluster schon so läuft. Sag das zuerst; sonst fehlen sie im Plan dieser Änderung.',
+    toPending: 'Zur Seite „Ändern“',
     planText:
       'Der Cluster läuft, das ist also Arbeit an ihm. StrataProx beginnt eine Änderung mit jedem Schritt; auf den Servern passiert nichts von selbst.',
     score: (from, to) =>

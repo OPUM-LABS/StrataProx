@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DeploymentSummary } from '../src/lib/serviceTypes.ts';
 import { InstallDhcp } from './dhcp.ts';
 import { IsoStore } from './isoStore.ts';
 import { plannedIn, ProjectDeployment, type Options } from './deploy.ts';
+import { readPrivate } from './privateFile.ts';
 import { ServiceError } from './servers.ts';
 
 /**
@@ -37,7 +38,9 @@ export class Deployments {
     mkdirSync(this.root, { recursive: true, mode: 0o700 });
     this.moveOld();
     for (const name of readdirSync(this.root))
-      if (ID.test(name) && existsSync(join(this.root, name, 'deployment.json'))) this.load(name);
+      if (ID.test(name) && existsSync(join(this.root, name, 'deployment.json')))
+        // One that could not be read is set aside: the project can start another.
+        if (this.load(name).state() === null) this.made.delete(name);
   }
 
   /**
@@ -51,7 +54,9 @@ export class Deployments {
       rmSync(join(this.root, 'logs'), { recursive: true, force: true });
       return;
     }
-    const { projectId } = JSON.parse(readFileSync(old, 'utf8')) as { projectId?: string };
+    const kept = readPrivate(old, this.log, (v) => typeof v === 'object' && v !== null);
+    if (!kept) return;
+    const { projectId } = kept as { projectId?: string };
     const id = projectId && ID.test(projectId) ? projectId : LEGACY;
     const to = join(this.root, id);
     mkdirSync(to, { recursive: true, mode: 0o700 });

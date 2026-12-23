@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { IsoState, StoredIso } from '../src/lib/serviceTypes.ts';
+import { hasRoom } from './privateFile.ts';
 import { ServiceError } from './servers.ts';
 
 /**
@@ -58,19 +59,32 @@ export function offeredIsos(sums: string): Offered[] {
     .map(({ name, sha256 }) => ({ name, sha256 }));
 }
 
+/** An ISO that is still on its way. */
+const PART = /^\.(download|upload)(-\d+)?\.part$/;
+
 export interface StoreFetch {
   fetchText?: (url: string) => Promise<string>;
-  fetchFile?: (url: string) => Promise<{ body: Readable; size: number }>;
+  fetchFile?: (url: string, signal: AbortSignal) => Promise<{ body: Readable; size: number }>;
+}
+
+/** What runs now, with a file of its own: one that was stopped never touches the next one's. */
+interface Job {
+  shown: NonNullable<IsoState['job']>;
+  part: string;
+  stop: AbortController;
 }
 
 export class IsoStore {
   readonly dir: string;
   private readonly log: (line: string) => void;
   private readonly fetchText: (url: string) => Promise<string>;
-  private readonly fetchFile: (url: string) => Promise<{ body: Readable; size: number }>;
+  private readonly fetchFile: (
+    url: string,
+    signal: AbortSignal,
+  ) => Promise<{ body: Readable; size: number }>;
   private listed: { at: number; isos: Offered[] | null } | null = null;
-  private job: IsoState['job'] = null;
-  private stop: AbortController | null = null;
+  private job: Job | null = null;
+  private jobs = 0;
   /** ISOs a build is reading, by name: not removed meanwhile. */
   private readonly reading = new Map<string, number>();
   private checking = false;
@@ -84,8 +98,8 @@ export class IsoStore {
         if (!r.ok) throw new Error(`${r.status}`);
         return r.text();
       },
-      fetchFile = async (url) => {
-        const r = await fetch(url);
+      fetchFile = async (url, signal) => {
+        const r = await fetch(url, { signal });
         if (!r.ok || !r.body) throw new Error(`${r.status}`);
         return {
           body: Readable.fromWeb(r.body as import('node:stream/web').ReadableStream),
@@ -98,6 +112,12 @@ export class IsoStore {
     this.log = log;
     this.fetchText = fetchText;
     this.fetchFile = fetchFile;
+    // What a download left behind when StrataProx ended in the middle of it.
+    try {
+      for (const n of readdirSync(dir)) if (PART.test(n)) rmSync(join(dir, n), { force: true });
+    } catch {
+      // No folder yet.
+    }
   }
 
   /** The ISOs Proxmox offers, newest first; null when the list could not be fetched. */
@@ -215,23 +235,33 @@ export class IsoStore {
   }
 
   state(): Pick<IsoState, 'stored' | 'job'> {
-    return { stored: this.list(), job: this.job };
+    return { stored: this.list(), job: this.job?.shown ?? null };
   }
 
-  private begin(kind: 'download' | 'upload', name: string | null, total: number) {
-    if (this.job && !this.job.error && this.job.done <= this.job.total)
-      throw new ServiceError('busy');
-    this.job = { kind, name, done: 0, total, error: null };
+  private begin(kind: 'download' | 'upload', name: string | null, total: number): Job {
+    const now = this.job?.shown;
+    if (now && !now.error && now.done <= now.total) throw new ServiceError('busy');
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+    if (total > 0 && !hasRoom(this.dir, total)) throw new ServiceError('noRoom');
+    const job: Job = {
+      shown: { kind, name, done: 0, total, error: null },
+      part: join(this.dir, `.${kind}-${++this.jobs}.part`),
+      stop: new AbortController(),
+    };
+    this.job = job;
+    return job;
   }
 
-  private fail(e: unknown) {
-    if (this.job) this.job.error = (e as Error).message.slice(0, 300) || 'failed';
-    this.log(`ISO ${this.job?.kind ?? ''} failed: ${(e as Error).message}`);
+  private fail(job: Job, e: unknown) {
+    rmSync(job.part, { force: true });
+    // Stopped by hand: nobody has to be told.
+    if (job.stop.signal.aborted) return;
+    job.shown.error = (e as Error).message.slice(0, 300) || 'failed';
+    this.log(`ISO ${job.shown.kind} failed: ${(e as Error).message}`);
   }
 
-  /** Writes a stream to a file, counting and hashing it. */
-  private async receive(from: Readable, file: string, signal: AbortSignal): Promise<string> {
+  /** Writes a stream to the file of a job, counting and hashing it. */
+  private async receive(from: Readable, job: Job, signal: AbortSignal): Promise<string> {
     const hash = createHash('sha256');
     let size = 0;
     const count = new Transform({
@@ -239,18 +269,19 @@ export class IsoStore {
         size += chunk.length;
         if (size > MAX_SIZE) return done(new Error('too large'));
         hash.update(chunk);
-        if (this.job) this.job.done = size;
+        job.shown.done = size;
         done(null, chunk);
       },
     });
-    await pipeline(from, count, createWriteStream(file, { mode: 0o600 }), { signal });
+    await pipeline(from, count, createWriteStream(job.part, { mode: 0o600 }), { signal });
     return hash.digest('hex');
   }
 
-  private keep(part: string, name: string, sha256: string, verified: boolean) {
-    renameSync(part, join(this.dir, name));
+  private keep(job: Job, name: string, sha256: string, verified: boolean) {
+    job.stop.signal.throwIfAborted();
+    renameSync(job.part, join(this.dir, name));
     this.record(name, { sha256, verified, at: new Date().toISOString() });
-    if (this.job) this.job.done = this.job.total + 1;
+    job.shown.done = job.shown.total + 1;
   }
 
   /** Downloads one of the offered ISOs and checks its SHA-256; runs on after the request. */
@@ -259,21 +290,22 @@ export class IsoStore {
     if (!iso) throw new ServiceError('input');
     if (this.file(iso.name) && this.meta(iso.name)?.sha256 === iso.sha256)
       throw new ServiceError('exists');
-    this.begin('download', iso.name, 0);
-    this.stop = new AbortController();
-    const signal = this.stop.signal;
-    const part = join(this.dir, '.download.part');
+    const job = this.begin('download', iso.name, 0);
+    const { signal } = job.stop;
     void (async () => {
       try {
-        const { body, size } = await this.fetchFile(`${ISO_SERVER}/${iso.name}`);
-        if (this.job) this.job.total = size;
-        const sha = await this.receive(body, part, signal);
+        const { body, size } = await this.fetchFile(`${ISO_SERVER}/${iso.name}`, signal);
+        job.shown.total = size;
+        if (!hasRoom(this.dir, size)) {
+          body.destroy();
+          throw new Error('not enough room on the disk of StrataProx');
+        }
+        const sha = await this.receive(body, job, signal);
         if (sha !== iso.sha256) throw new Error('checksum differs from Proxmox’s list');
-        this.keep(part, iso.name, sha, true);
+        this.keep(job, iso.name, sha, true);
         this.log(`ISO downloaded and checked: ${iso.name}`);
       } catch (e) {
-        rmSync(part, { force: true });
-        this.fail(e);
+        this.fail(job, e);
       }
     })();
   }
@@ -281,31 +313,30 @@ export class IsoStore {
   /** An ISO the browser sends; checked against Proxmox's list when it can be fetched. */
   async upload(body: Readable, size: number): Promise<void> {
     if (!(size > 0 && size <= MAX_SIZE)) throw new ServiceError('input');
-    this.begin('upload', null, size);
-    const part = join(this.dir, '.upload.part');
+    const job = this.begin('upload', null, size);
+    const signal = AbortSignal.any([job.stop.signal, AbortSignal.timeout(3 * 3600_000)]);
     try {
-      const sha = await this.receive(body, part, AbortSignal.timeout(3 * 3600_000));
+      const sha = await this.receive(body, job, signal);
       const offered = await this.offered();
       const known = offered?.find((x) => x.sha256 === sha);
       if (offered && !known) throw new ServiceError('unknownIso');
       const name = known?.name ?? `proxmox-ve-upload-${sha.slice(0, 12)}.iso`;
-      if (this.job) this.job.name = name;
-      this.keep(part, name, sha, !!known);
+      job.shown.name = name;
+      this.keep(job, name, sha, !!known);
       this.log(`ISO uploaded: ${known?.name ?? `unchecked, SHA-256 ${sha}`}`);
     } catch (e) {
-      rmSync(part, { force: true });
       if (e instanceof ServiceError) {
-        this.job = null;
+        rmSync(job.part, { force: true });
+        if (this.job === job) this.job = null;
         throw e;
       }
-      this.fail(e);
+      this.fail(job, e);
     }
   }
 
-  /** Stops a download. */
+  /** Stops a download or an upload. */
   cancel() {
-    this.stop?.abort();
+    this.job?.stop.abort();
     this.job = null;
-    for (const f of ['.download.part', '.upload.part']) rmSync(join(this.dir, f), { force: true });
   }
 }
