@@ -1,6 +1,6 @@
 import { Copy, Trash2, Undo2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
-import { changeCommands } from '../../engine/guestCompare.ts';
+import { changeCommands, sameKind } from '../../engine/guestCompare.ts';
 import {
   devicesFor,
   guestCommands,
@@ -42,11 +42,13 @@ import { GuestCreate, GuestCreated } from './GuestCreate.tsx';
 import { GuestKeyField } from './GuestKeyField.tsx';
 import { GuestNext } from './GuestNext.tsx';
 import { IsoPicker } from './IsoPicker.tsx';
+import { GuestSystem } from './GuestSystem.tsx';
 import { GuestTips } from './GuestTips.tsx';
 import { MoreDisks } from './MoreDisks.tsx';
 import { MoreNets } from './MoreNets.tsx';
 import { PlanSelect } from './PlanSelect.tsx';
 import { SharedFolders } from './SharedFolders.tsx';
+import { SystemPicker } from './SystemPicker.tsx';
 import { useGuestLoad } from './useGuestLoad.ts';
 import { useGuestActions } from './useGuestActions.ts';
 import type { GuestCreating } from './useGuestJob.ts';
@@ -92,6 +94,7 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
   const networks = guestNetworks(config, plan, locale);
   const addressed = guest.kind === 'container' || guest.kind === 'cloud';
   const { status, check } = guestStatus(guest, live, locale);
+  const onServers = !!check?.live && sameKind(guest, check.live);
   const number = (
     key: 'cores' | 'memoryGb' | 'diskGb',
     label: string,
@@ -153,6 +156,7 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
         onSave={(next) => editGuest(guest, next)}
       />
       <GuestCreated guest={guest} creating={creating} />
+      {onServers && check?.live && <GuestSystem guest={guest} live={check.live} />}
       {guest.draft && check?.live && (
         <Banner tone="info" title={b.draftLive}>
           <span className="mt-2 block">
@@ -180,6 +184,9 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
           />
           {guest.kind === 'cloud' && (
             <ImagePicker key={guest.image} guest={guest} others={others} onChange={set} />
+          )}
+          {guest.kind === 'container' && !guest.adopted && !onServers && (
+            <SystemPicker guest={guest} onChange={set} />
           )}
           {(guest.kind === 'linux' || guest.kind === 'windows') && (
             <IsoPicker guest={guest} onChange={set} />

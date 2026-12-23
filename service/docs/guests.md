@@ -16,10 +16,26 @@ the server takes only keys over SSH, use the commands on the page instead.
 
 Afterwards the servers are read once, so the project knows the guest.
 
+## The operating system
+
+**A new container** can be Debian, Ubuntu, Alpine, AlmaLinux, Rocky Linux, Fedora, openSUSE or Arch Linux, or made from
+a template that is already on your servers. A VM is made from a cloud image, a template or an installation ISO.
+
+**Guests on the servers** show their system in the list, on their page and in the documentation. StrataProx sees the
+exact one, such as “Debian 12”, of guests that run while the servers are read:
+
+- a container always
+- a VM only with the guest agent installed in it
+
+Of the others only the kind set in Proxmox VE is known, such as “Linux”. Proxmox VE does not record which template a
+guest was made from; only a linked clone shows it. When a system gets no free security updates any more, the health of
+the cluster says so.
+
 <details>
 <summary>Technical details</summary>
 
 - **Password:** used for these connections only, never stored. StrataProx keeps no key on the server.
+- **Template of a container:** the newest one for 64-bit Intel and AMD processors, from the list of Proxmox VE.
 - **What it checks:** the ID is free in the whole cluster, and storage, network, ISO, template and folders
   are there. It checks again right before it runs.
 - **It runs only what was just shown,** at most 30 minutes ago.

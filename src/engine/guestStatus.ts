@@ -99,14 +99,16 @@ export interface GuestRow {
   guest: Guest;
   status: GuestStatus;
   check: GuestCheck | null;
+  /** Its operating system, '' = not known (engine/guestOs.ts). */
+  system: string;
 }
 
 /** The rows of the list as searched, filtered and sorted; every word of the search must match. */
 export function guestRows(rows: readonly GuestRow[], view: GuestView): GuestRow[] {
   const words = view.search.toLowerCase().split(/\s+/).filter(Boolean);
-  const text = ({ guest: g, check }: GuestRow) =>
+  const text = ({ guest: g, check, system }: GuestRow) =>
     [
-      ...[g.id, g.name, g.purpose, g.pool, check?.live?.node],
+      ...[g.id, g.name, system, g.purpose, g.pool, check?.live?.node],
       ...[...guestAddresses(g), ...guestStorageIds(g), ...guestNetworkIds(g)],
     ]
       .join(' ')

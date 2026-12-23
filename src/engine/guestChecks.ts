@@ -44,6 +44,15 @@ const isOn = (v: string | undefined) => v !== undefined && /^(1|yes|on|true)$/i.
 /** Storages that cannot take snapshots of a container's disk (volume_has_feature in pve-storage). */
 const NO_SNAPSHOTS = new Set(['dir', 'nfs', 'cifs', 'cephfs', 'glusterfs', 'lvm', 'iscsi']);
 
+/** Only a linked clone keeps the name of its template: `base-9000-disk-0/vm-100-disk-0`. */
+function linkedTo(body: string): { template?: number } {
+  const id =
+    /^(?:rootfs|(?:scsi|virtio|sata|ide)\d+):.*[:/]base(?:vol)?-(\d+)-disk-\d+[^/,]*\//m.exec(
+      body,
+    )?.[1];
+  return id ? { template: Number(id) } : {};
+}
+
 export function readChecks(root: Record<string, Json>): GuestChecks {
   const configs = new Map(
     splitFiles(str(root.guestConfigs)).flatMap(({ path, body }) => {
@@ -119,6 +128,8 @@ export function readChecks(root: Record<string, Json>): GuestChecks {
           details && config.vm
             ? (options(cpu).cputype ?? (cpu.split(',')[0] || 'kvm64')).slice(0, 64)
             : null,
+        ...(lines.has('ostype') ? { ostype: lines.get('ostype')!.slice(0, 16) } : {}),
+        ...linkedTo(config.body),
         folders: mountedFolders(config.body).map((f) => ({
           // `/pool/` is the same folder as `/pool`.
           host: f.host.replace(/(.)\/+$/, '$1').slice(0, 255),

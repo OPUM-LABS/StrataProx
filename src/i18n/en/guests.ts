@@ -283,6 +283,18 @@ export const guests = {
         'This template has no Cloud-Init drive: set the user, key and address inside the VM.',
       gone: 'No server has this template any more, as last read.',
     },
+    /** What a new container is made of. */
+    system: {
+      title: 'Operating system',
+      newest: (name: string) => `${name} (newest)`,
+      offered: 'Templates of Proxmox VE',
+      own: 'Templates on your servers',
+      file: (name: string, storage: string) => `${name} (${storage})`,
+      download: 'The newest template is downloaded from Proxmox when the container is created.',
+      there: (nodes: string) => `Its template is on ${nodes}.`,
+      gone: 'No server has this template any more, as last read.',
+      until: (month: string) => `Free security updates until ${month}.`,
+    },
     which: {
       title: 'Which one',
       byHand: 'Look it up by hand',
@@ -324,7 +336,10 @@ export const guests = {
         description: 'Debian, Ubuntu or your own template, ready in a minute.',
       },
       windows: { label: 'Windows VM', description: 'Windows 11 or Server 2022 and newer.' },
-      container: { label: 'Container', description: 'Small Debian system.' },
+      container: {
+        label: 'Container',
+        description: 'Small Linux system, such as Debian or Alpine.',
+      },
     },
     fields: {
       id: 'Number (ID)',
@@ -394,10 +409,15 @@ export const guests = {
     setNets: 'Set the addresses of the further network cards, without a second gateway.',
     commands: 'Commands',
     afterTitle: 'Then, inside the guest',
-    afterKey: [
-      'Update the system: apt update && apt full-upgrade.',
-      'You can log in by SSH as root with your key. Create a user of your own for daily work.',
-    ],
+    /** In a new container, by its system. */
+    afterContainer: {
+      update: (command: string) => `Update the system: ${command}.`,
+      updateOther: 'Update the system with its package manager.',
+      key: 'You can log in by SSH as root with your key. Create a user of your own for daily work.',
+      noKey: 'Create a user of your own and add your SSH key; root has no password.',
+      noSsh: (enter: string) =>
+        `This system usually comes without an SSH server. Open a shell with ${enter} on its server, and install one if you need it.`,
+    },
     after: {
       linux: [
         'Install the system from the console in the web interface.',
@@ -412,10 +432,6 @@ export const guests = {
         'In the installer choose “Load driver”: vioscsi for the disk, NetKVM for the network card.',
         'Afterwards run virtio-win-guest-tools.exe from the CD with the drivers.',
         'Remove both ISOs, install updates and activate Windows.',
-      ],
-      container: [
-        'Update the system: apt update && apt full-upgrade.',
-        'Create a user of your own and add your SSH key; root has no password.',
       ],
     },
     warnings: {
@@ -630,6 +646,23 @@ export const guests = {
       `The design counts with your own number: ${cores} vCPUs and ${ram} RAM.`,
     useGuests: 'Use the guests',
   },
+  /** The operating system of a guest that is on the servers. */
+  os: {
+    title: 'Operating system',
+    unknown: 'Not known',
+    from: {
+      guest: 'As the guest itself said at the last read.',
+      project: 'As chosen in this project. The guest was off or gave no answer at the last read.',
+      type: 'Only the kind set in Proxmox VE is known.',
+    },
+    howContainer: 'StrataProx sees the exact system when the container runs at the next read.',
+    howVm:
+      'StrataProx sees the exact system when the VM runs at the next read and the guest agent is installed in it.',
+    old: 'Read the servers again with the current collector to see the exact system.',
+    until: (month: string) => `Free security updates until ${month}.`,
+    linked: (id: number, name: string) =>
+      `Linked clone of template ${id}${name ? ` (${name})` : ''}: it needs that template, so do not delete it.`,
+  },
   list: {
     title: 'Guests of this project',
     createVm: 'Plan a VM',
@@ -645,7 +678,7 @@ export const guests = {
       disk: 'Disk (GB)',
       next: 'Next step',
     },
-    search: 'Search name, ID, address, purpose …',
+    search: 'Search name, ID, system, address, purpose …',
     filterStatus: 'State',
     filterKind: 'Kind',
     allStates: 'All states',
@@ -679,6 +712,8 @@ export const guests = {
       snapshots: (n: number, date: string) =>
         n === 1 ? `Old snapshot from ${date}.` : `${n} snapshots, the oldest from ${date}.`,
       agent: 'The guest agent is off.',
+      unsupported: (system: string, month: string) =>
+        `${system} has had no free security updates since ${month}.`,
       autostart: 'Does not start with the server.',
       ramLarge: (peak: string, has: string, enough: string) =>
         `Never used more than ${peak} of its ${has} GB in a month: ${enough} GB would do.`,
@@ -757,7 +792,7 @@ export const guests = {
     templateOnce: 'once: the template',
     perVm: 'for each VM',
     poolOnce: 'the pool, if it is not there yet',
-    template: 'newest Debian template',
+    template: (system: string) => `newest template of ${system}`,
     enter: 'a root shell in the container',
     ha: 'HA watches the guest from now on',
     renderNode: 'the card is renderD128; a second one is renderD129',

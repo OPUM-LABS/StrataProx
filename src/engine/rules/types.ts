@@ -138,6 +138,7 @@ const WIKI = 'https://pve.proxmox.com/wiki/';
  * tests/docsLinks.test.ts rejects links without an anchor.
  */
 export const DOCS = {
+  guestSystems: `${PVE}chapter-pct.html#pct_supported_distributions`,
   haRequirements: `${PVE}chapter-ha-manager.html#_requirements`,
   qdevice: `${PVE}chapter-pvecm.html#_corosync_external_vote_support`,
   qdeviceSupported: `${PVE}chapter-pvecm.html#_supported_setups`,

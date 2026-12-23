@@ -13,6 +13,7 @@ import {
 import type { ProjectConfig } from '../model/schema.ts';
 import type { Mapping, ServerFacts } from '../model/serverFacts.ts';
 import { chosenCommands, devicesRead, mappingsOf } from './deviceChoice.ts';
+import { chosenSystem, downloadTemplate } from './containerSystems.ts';
 import { chosenImage, driversOf } from './guestImages.ts';
 import { mainBridge } from './mainBridge.ts';
 import { moreBridges } from './moreBridges.ts';
@@ -544,6 +545,16 @@ export interface GuestCommands {
   fixable: string[];
 }
 
+/** What is left to do in a new container, which depends on its system. */
+function afterContainer(spec: GuestSpec, key: boolean, locale: Locale): string[] {
+  const t = MESSAGES[locale].guests.builder.afterContainer;
+  const { info } = chosenSystem(spec);
+  return [
+    info ? t.update(info.update) : t.updateOther,
+    !info?.ssh ? t.noSsh(`pct enter ${spec.id}`) : key ? t.key : t.noKey,
+  ];
+}
+
 export function guestCommands(
   spec: GuestSpec,
   config: ProjectConfig,
@@ -710,16 +721,14 @@ export function guestCommands(
       break;
     }
     case 'container': {
+      const { id: system, volume, label } = chosenSystem(spec);
       const templates = storageFor(config, 'vztmpl');
-      out.push(`# ${c.template}`);
+      if (system) out.push(`# ${c.template(label)}`);
       add('create', [
-        'pveam update',
-        "TEMPLATE=$(pveam available --section system | awk '/debian-13-standard/ { print $2 }' | tail -n 1)",
-        `pveam download ${templates} "$TEMPLATE"`,
-        '',
+        ...(system ? [...downloadTemplate(system, templates), ''] : []),
         ...keyFile,
         command(
-          `pct create ${id} "${templates}:vztmpl/$TEMPLATE" --hostname ${name}${pool}`,
+          `pct create ${id} ${volume ? `'${volume}'` : `"${templates}:vztmpl/$TEMPLATE"`} --hostname ${name}${pool}`,
           '--unprivileged 1 --features nesting=1',
           `--cores ${spec.cores} --memory ${memory} --swap 512`,
           `--rootfs ${store}:${spec.diskGb}`,
@@ -811,8 +820,8 @@ export function guestCommands(
   const after = [
     ...(kind === 'cloud' && picked.image === null && !picked.found?.cloudInit
       ? [t.builder.ownTemplate]
-      : container && key
-        ? t.builder.afterKey
+      : kind === 'container'
+        ? afterContainer(spec, key !== '', locale)
         : t.builder.after[kind]),
     ...(spec.disks.length > 0 && !container ? [t.builder.formatDisks(spec.disks.length)] : []),
     ...(spec.nets.length > 0 && kind !== 'cloud' && !container ? [t.builder.setNets] : []),

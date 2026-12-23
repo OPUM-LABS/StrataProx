@@ -180,6 +180,12 @@ export const live = {
     detail:
       'With the agent, backups catch the file systems in a clean state, the VM shuts down properly and Proxmox VE shows its addresses. Install it in the VM and turn it on in its options.',
   },
+  'live.guest-eol': {
+    label: 'The systems in the guests get security updates',
+    title: (n: number) => `No more free security updates for ${guests(n)}`,
+    detail:
+      'The makers of these systems have stopped the free security updates, so new holes stay open. Move each to a current version, best as a new guest beside the old one, and try it on a copy first. Accept this if you pay for longer support, such as Ubuntu Pro. Only guests that ran at the last read are checked, and VMs only with the guest agent.',
+  },
   'live.autostart': {
     label: 'Running guests start with the server',
     title: (n: number) => `${guests(n)} will stay off after a restart`,

@@ -103,7 +103,14 @@ export function sharedProject(
               // What was read names the guests on the servers too.
               Object.entries(project.servers).map(([node, f]) => [
                 node,
-                { ...f, ...PRIVATE, guests: { ...f.guests, list: null }, templates: undefined },
+                {
+                  ...f,
+                  ...PRIVATE,
+                  guests: { ...f.guests, list: null },
+                  templates: undefined,
+                  guestSystems: undefined,
+                  containerTemplates: undefined,
+                },
               ]),
             ),
     guests: guests && names ? project.guests : [],

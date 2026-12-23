@@ -143,6 +143,9 @@ export function runCollectorSandbox(
         'etc/pve/nodes/pve1/qemu-server/100.conf',
         'agent: 1\nlxc.mount.entry: /tank/media srv/media none rbind 0 0\ndescription: S3cret note\ncipassword: S3cret\nsshkeys: S3cret\nnet0: virtio=AA:00:00:00:00:01,bridge=web\nonboot: 1\nhostpci0: mapping=gpu,pcie=1\nusb0: host=10c4:ea60\nvirtiofs0: media,cache=auto\nscsi0: local-zfs:vm-100-disk-0,size=32G\n\n[before-update]\ndescription: S3cret\nsnaptime: 1700000000\nnet0: virtio=AA:00:00:00:00:01,bridge=old\nscsi0: old:vm-100-disk-0\n',
       );
+      put('var/run/qemu-server/100.pid', `${process.pid}\n`);
+      for (const id of [200, 201])
+        put(`etc/pve/nodes/pve1/lxc/${id}.conf`, `hostname: S3cret\nostype: debian\n`);
       put(
         'etc/pve/vzdump.cron',
         '# old jobs\n0 1 * * 6 root vzdump 100 --mailto S3cret@example.com\n',
@@ -428,7 +431,7 @@ esac`,
       echo '[{"vmid":100,"type":"qemu","name":"web","node":"pve1","status":"running","maxcpu":2,"maxmem":4294967296,"maxdisk":34359738368}]'
     else echo '[]'; fi ;;
   /nodes/*/tasks) echo '[{"type":"vzdump","id":"","user":"root@pam","upid":"UPID:pve1:x","starttime":1766350000,"endtime":1766353600,"status":"OK"},{"type":"vzdump","id":"100","user":"root@pam","starttime":1766260000,"endtime":1766260100,"status":"secret detail"},{"type":"vzdump","id":"","user":"root@pam","starttime":1766360000}]' ;;
-  /nodes/*/storage/local/content) echo '[{"volid":"local:iso/debian-13.iso","size":1},{"volid":"local:iso/virtio-win-0.1.285.iso","size":1},{"volid":"local:iso/bad name,x.iso","size":1}]' ;;
+  /nodes/*/storage/local/content) [ "$4" = vztmpl ] && { echo '[{"volid":"local:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst","size":1},{"volid":"local:vztmpl/bad name.tar.zst","size":1}]'; exit 0; }; echo '[{"volid":"local:iso/debian-13.iso","size":1},{"volid":"local:iso/virtio-win-0.1.285.iso","size":1},{"volid":"local:iso/bad name,x.iso","size":1}]' ;;
   /nodes/*/storage/backup/content) [ "$4" = backup ] || { echo '[]'; exit 0; }; echo '[{"volid":"backup:backup/vm/100/2026-12-21T01:00:00Z","vmid":100,"ctime":1766278800,"size":9,"notes":"S3cret","verification":{"state":"ok","upid":"UPID:S3cret"}},{"volid":"backup:backup/vm/100/2026-12-22T01:00:00Z","vmid":100,"ctime":1766365200,"size":9,"verification":{"state":"failed","upid":"UPID:S3cret"}},{"volid":"backup:backup/ct/200/2026-12-22T01:00:00Z","vmid":200,"ctime":1766365300,"size":9}]' ;;
   /nodes/*/storage) [ "$4" = backup ] && { echo '[{"storage":"backup","type":"pbs","active":1}]'; exit 0; }; echo '[{"storage":"local","type":"dir","active":1},{"storage":"backup","type":"pbs","active":1}]' ;;
 esac`,
@@ -474,6 +477,21 @@ esac`,
 0000:00:02.0 "Display controller" "Intel Corporation" "AlderLake-S GT1 [UHD Graphics 770]" -r0c "ASUSTeK" "Device 8694"
 0000:01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GA102 [GeForce RTX 3090]" -ra1 "Gigabyte" "Device 1467"
 L`,
+    );
+    // Container 200 runs, 201 does not.
+    stub(
+      'lxc-info',
+      `[ "$2" = 200 ] && printf 'PID:            4242\\n' || { echo "$2 doesn't exist" >&2; exit 1; }`,
+    );
+    put(
+      'proc/4242/root/etc/os-release',
+      'PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"\nNAME="Debian GNU/Linux"\nVERSION_ID="12"\nID=debian\nHOME_URL="https://S3cret.example.com/"\n',
+    );
+    // As `qm` prints the answer of the agent.
+    stub(
+      'qm',
+      `[ "$*" = "guest cmd 100 get-osinfo" ] || { echo "not asked for: $*" >&2; exit 9; }
+echo '{"id":"mswindows","kernel-release":"20348","machine":"x86_64","name":"Microsoft Windows","pretty-name":"Windows Server 2022 Standard","version":"Microsoft Windows Server 2022","version-id":"2022"}'`,
     );
     stub('pve-firewall', '[ "$1" = status ] && echo "Status: enabled/running (pending changes)"');
     put(

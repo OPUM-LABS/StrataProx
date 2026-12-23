@@ -153,6 +153,10 @@ export const GuestCheckSchema = z.object({
   agent: z.boolean().nullable(),
   /** CPU type of a VM; null for containers too. */
   cpu: text(64).nullable(),
+  /** The kind of system set in Proxmox VE, `l26` or `debian`; missing = not read. */
+  ostype: text(16).optional(),
+  /** ID of the template a linked clone was made of; missing = none, or not read. */
+  template: z.number().int().min(0).optional(),
   /** Folders of the server in a container (v1.34); missing = not read. */
   folders: z
     .array(
@@ -266,6 +270,15 @@ export const GuestUsageSchema = z.object({
   memPeakGb: z.number().min(0),
 });
 export type GuestUsageFacts = z.infer<typeof GuestUsageSchema>;
+
+/** What a running guest says about its operating system. */
+export const GuestSystemSchema = z.object({
+  id: z.number().int().min(0),
+  /** `debian` and `13`, as in /etc/os-release; Windows is `mswindows`. */
+  os: text(64),
+  version: text(64),
+  name: text(100),
+});
 
 export const ServerFactsSchema = z.object({
   collectedAt: text(64),
@@ -451,6 +464,8 @@ export const ServerFactsSchema = z.object({
     .optional(),
   /** Load of the guests on this server; missing = not read. */
   guestUsage: z.array(GuestUsageSchema).max(10_000).optional(),
+  /** Systems of the guests that ran on this server and gave an answer; missing = not read. */
+  guestSystems: z.array(GuestSystemSchema).max(10_000).optional(),
   /** The backups its storages hold; missing = not read. */
   stored: z.array(StoredBackupsSchema).max(64).optional(),
   /** Cards and USB devices a guest could get; missing = not read. */
@@ -462,6 +477,8 @@ export const ServerFactsSchema = z.object({
   templates: z.array(TemplateSchema).max(1000).optional(),
   /** ISO files this server reaches, `local:iso/debian-13.iso`; missing = not read. */
   isos: z.array(text(300)).max(5000).optional(),
+  /** Container templates on its storages, `local:vztmpl/…`; missing = not read. */
+  containerTemplates: z.array(text(300)).max(5000).optional(),
   /** What the server knows of its UPS (v1.44); missing = not read. */
   ups: z
     .object({

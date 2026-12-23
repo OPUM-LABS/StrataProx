@@ -13,6 +13,7 @@ import {
   guestStorages,
   type GuestStep,
 } from './guestGuide.ts';
+import { chosenSystem, templateChoices } from './containerSystems.ts';
 import { chosenImage, driversOf, isoChoices } from './guestImages.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp } from './networkRenderer.ts';
@@ -88,6 +89,8 @@ export function createServers(
     guest.kind === 'linux' || guest.kind === 'windows' ? guest.iso : undefined,
     guest.kind === 'windows' ? driversOf(guest, servers) : undefined,
   ].filter((x) => x !== undefined);
+  const volume = guest.kind === 'container' ? chosenSystem(guest).volume : null;
+  const files = templateChoices(servers);
   const device = deviceNodes(guest, servers);
   const live = liveGuests(servers, config.cluster.nodeCount)?.guests ?? [];
   const load = (host: string) =>
@@ -106,7 +109,8 @@ export function createServers(
           roleIp(plan, 'management', n)?.split('/')[0] ??
           '',
         lacks:
-          guest.kind === 'cloud' && found && found.node !== hostname
+          (guest.kind === 'cloud' && found && found.node !== hostname) ||
+          (volume && files?.find((f) => f.value === volume)?.nodes.includes(hostname) === false)
             ? ('template' as const)
             : device && !device.includes(hostname)
               ? ('device' as const)
@@ -145,6 +149,7 @@ function checksFor(
   );
   const { image, found, template } = chosenImage(guest, servers);
   const drivers = guest.kind === 'windows' ? driversOf(guest, servers) : undefined;
+  const volume = container ? chosenSystem(guest).volume : null;
   const code = steps.flatMap((s) => s.code).join('\n');
   const created = [...code.matchAll(/\/cluster\/mapping\/(pci|usb|dir) --id (\S+)/g)];
   const made = new Set(created.map((m) => m[2]!));
@@ -159,7 +164,8 @@ function checksFor(
     ...[...new Set(bridges)].map((b) => `network ${sq(b)}`),
     ...(guest.kind === 'linux' || guest.kind === 'windows' ? [guest.iso, drivers] : [])
       .filter((x) => x !== undefined)
-      .map((v) => `iso ${sq(v)}`),
+      .map((v) => `file ${sq(v)}`),
+    ...(volume ? [`file ${sq(volume)}`] : []),
     ...(guest.kind === 'cloud'
       ? [image && !found ? `new_template ${template} ${sq(image.name)}` : `template ${template}`]
       : []),
@@ -209,7 +215,7 @@ storage() { # ID CONTENT GB
   [ "$free" -ge "$3" ] || say ${sq(t.space)} "$3" "$1"
 }
 network() { if [ -d "$ROOT/sys/class/net/$1" ]; then good ${sq(t.networkOk)} "$1"; else bad ${sq(t.network)} "$1"; fi; }
-iso() {
+file() { # an ISO or a container template
   local path
   path=$(pvesm path "$1" 2>/dev/null)
   if [ -n "$path" ] && [ -e "$ROOT$path" ]; then good ${sq(t.isoOk)} "$1"; else bad ${sq(t.iso)} "$1"; fi

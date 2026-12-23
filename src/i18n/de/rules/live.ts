@@ -183,6 +183,12 @@ export const live: Translation<typeof en> = {
     detail:
       'Mit dem Agent erfassen Backups die Dateisysteme in sauberem Zustand, die VM fährt richtig herunter, und Proxmox VE zeigt ihre Adressen. In der VM installieren und in ihren Optionen einschalten.',
   },
+  'live.guest-eol': {
+    label: 'Die Systeme in den Gästen bekommen Sicherheitsupdates',
+    title: (n) => `Keine kostenlosen Sicherheitsupdates mehr: ${guests(n)}`,
+    detail:
+      'Die Hersteller dieser Systeme liefern keine kostenlosen Sicherheitsupdates mehr, neue Lücken bleiben also offen. Bring sie auf eine aktuelle Version, am besten als neuen Gast neben dem alten, und probiere es zuerst an einer Kopie. Akzeptiere das, wenn du für längere Unterstützung bezahlst, etwa mit Ubuntu Pro. Geprüft werden nur Gäste, die beim letzten Einlesen liefen, und VMs nur mit Guest Agent.',
+  },
   'live.autostart': {
     label: 'Laufende Gäste starten mit dem Server',
     title: (n) => `Nach einem Neustart aus: ${guests(n)}`,

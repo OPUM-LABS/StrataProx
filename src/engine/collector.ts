@@ -11,7 +11,8 @@ import type {
   ServerNic,
 } from '../model/serverFacts.ts';
 import { plausible, readWear, sinceBoot } from './measuredWear.ts';
-import { readDevices, readIsos, readMappings, readTemplates } from './deviceFacts.ts';
+import { ISO_VOLUME, TEMPLATE_VOLUME } from '../model/guests.ts';
+import { readDevices, readMappings, readTemplates, readVolumes } from './deviceFacts.ts';
 import { readServices, readUps } from './serverHealth.ts';
 import { readWriters, type VmWrites } from './ssdWriters.ts';
 import { COLLECTOR_VERSION } from './collectorScript.ts';
@@ -163,7 +164,9 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const devices = readDevices(system);
   const mappings = readMappings(cluster);
   const templates = readTemplates(root);
-  const isos = readIsos(storage);
+  const isos = readVolumes(storage.isos, ISO_VOLUME);
+  const containerTemplates = readVolumes(storage.containerTemplates, TEMPLATE_VOLUME);
+  const guestSystems = readSystems(root.guestSystems);
   const ceph = readCephCluster(storage);
   const cephMajor = Number(/^ceph version (\d+)\./.exec(str(storage.cephVersion))?.[1] ?? 0);
   const ha = readHaProblems(str(cluster.ha));
@@ -214,6 +217,8 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     ...(mappings ? { mappings } : {}),
     ...(templates ? { templates } : {}),
     ...(isos ? { isos } : {}),
+    ...(containerTemplates ? { containerTemplates } : {}),
+    ...(guestSystems ? { guestSystems } : {}),
     ...(ceph ? { cephCluster: ceph } : {}),
     ...(cephMajor ? { cephMajor } : {}),
     ...(ha ? { haProblems: ha } : {}),
@@ -462,6 +467,26 @@ function readUpdates(v: Json, runs: string): ServerFacts['updates'] {
     // A pinned kernel is a choice.
     restart: runs && newest && u.pinned !== true && byVersion(newest, runs) > 0 ? newest : '',
   };
+}
+
+/** The names come from inside the guests, so they can hold anything. */
+function readSystems(v: Json): ServerFacts['guestSystems'] {
+  if (!Array.isArray(v)) return undefined;
+  const plain = (x: Json, max: number) =>
+    str(x)
+      .replace(/[^\p{L}\p{N} .,:;()+/_-]/gu, '')
+      .trim()
+      .slice(0, max);
+  return v
+    .map(obj)
+    .map((s) => ({
+      id: num(s.id) ?? 0,
+      os: plain(s.os, 64).toLowerCase(),
+      version: plain(s.version, 64).toLowerCase(),
+      name: plain(s.name, 100) || plain(s.os, 64),
+    }))
+    .filter((s) => s.id > 0 && s.name)
+    .slice(0, 10_000);
 }
 
 function readUsage(v: Json): ServerFacts['guestUsage'] {

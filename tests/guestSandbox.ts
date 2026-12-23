@@ -42,6 +42,7 @@ export function guestSandbox(dir = mkdtempSync('/tmp/spx-guest-')) {
   put('etc/pve/corosync.conf', 'totem {}\n');
   put('proc/meminfo', 'MemAvailable:   67108864 kB\n');
   put('iso/debian-13.iso');
+  put('template/debian-12-standard_12.7-1_amd64.tar.zst');
   writeFileSync(log, '');
   const note = `printf '%s %s\\n' "\${0##*/}" "$*" >> '${log}'`;
   const guest = (folder: string, name: string) => `${note}
@@ -60,7 +61,7 @@ esac`;
   stub('pveum', `${note}\n[ "$2" != list ] || echo '[]'`);
   stub(
     'pveam',
-    `${note}\n[ "$1" != available ] || echo 'system debian-13-standard_13.1-2_amd64.tar.zst'`,
+    `${note}\n[ "$1" != available ] || printf 'system %s\\n' alpine-3.9-default_20190224_amd64.tar.xz alpine-3.24-default_20261105_amd64.tar.xz alpine-3.24-default_20261105_arm64.tar.xz debian-13-standard_13.6-1_amd64.tar.zst debian-13-standard_13.6-1_arm64.tar.zst`,
   );
   stub('wget', `${note}\ncase "$*" in *SUMS*) echo "abc  debian-13-generic-amd64.qcow2" ;; esac`);
   // Reads its input to the end, as the real one does: otherwise the pipe before it can break.
@@ -70,7 +71,7 @@ esac`;
     `case "$1" in
 status) echo 'Name Type Status Total Used Available %'
   for s in local local-zfs local-lvm vm-zfs ceph-vm vm-pool; do echo "$s x active 1000000000 1 104857600 1%"; done ;;
-path) echo "/iso/\${2#*iso/}" ;;
+path) case "$2" in *:vztmpl/*) echo "/template/\${2#*vztmpl/}" ;; *) echo "/iso/\${2#*iso/}" ;; esac ;;
 esac`,
   );
   stub('pvecm', "echo 'Quorate:          Yes'");

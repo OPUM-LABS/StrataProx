@@ -40,6 +40,7 @@ const BY: Record<Consequence, readonly string[]> = {
   security: [
     ...['cluster.pve-eol', 'live.pve-eol', 'backup.unencrypted', 'security.wide-sources'],
     ...['security.ssh-passwords', 'operations.only-root', 'live.folder-pool'],
+    ...['live.guest-eol'],
   ],
   /** It cannot be built or does not work like this. */
   blocked: [

@@ -71,6 +71,23 @@ export type SharedFolder = z.infer<typeof SharedFolderSchema>;
 const PlanId = z.string().max(64);
 /** `local:iso/debian-13.iso`; it goes into commands, and a comma would end the name there. */
 export const ISO_VOLUME = /^[A-Za-z][A-Za-z0-9._-]{0,63}:iso\/[A-Za-z0-9_.+-]{1,200}\.iso$/i;
+/** `local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst`: a container template on a storage. */
+export const TEMPLATE_VOLUME =
+  /^[A-Za-z][A-Za-z0-9._-]{0,63}:vztmpl\/[A-Za-z0-9_.+-]{1,200}\.tar\.(?:gz|xz|zst|bz2)$/;
+/** Systems Proxmox VE offers container templates of (engine/containerSystems.ts). */
+export const CONTAINER_SYSTEMS = [
+  'debian-13',
+  'debian-12',
+  'ubuntu-26.04',
+  'ubuntu-24.04',
+  'alpine',
+  'almalinux-10',
+  'rockylinux-10',
+  'fedora',
+  'opensuse',
+  'archlinux',
+] as const;
+export type ContainerSystem = (typeof CONTAINER_SYSTEMS)[number];
 /** Of an SSH key only what is needed: the comment behind it often is a name or address. */
 export const GuestKeySchema = z.union([
   z
@@ -134,6 +151,8 @@ export const GuestSchema = z.object({
     .string()
     .regex(/^(?:debian-13|ubuntu-26\.04|ubuntu-24\.04|template:[1-9]\d{2,8})$/)
     .optional(),
+  /** What a container is made of: a system, or a template on the servers; not set = Debian 13. */
+  system: z.union([z.enum(CONTAINER_SYSTEMS), z.string().regex(TEMPLATE_VOLUME)]).optional(),
   /** The installation ISO, and the CD with the drivers for Windows, as the servers name them. */
   iso: z.string().regex(ISO_VOLUME).optional(),
   driverIso: z.string().regex(ISO_VOLUME).optional(),

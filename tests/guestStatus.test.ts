@@ -160,7 +160,11 @@ describe('the list', () => {
     guest(100, { name: 'web-10', cores: 8 }),
     guest(101, { name: 'web-9', address: '192.0.2.7/24', memoryGb: 2 }),
     guest(200, { name: 'dns', kind: 'container', purpose: 'Name server', draft: true }),
-  ].map((g) => ({ guest: g, ...guestStatus(g, null) }));
+  ].map((g) => ({
+    guest: g,
+    ...guestStatus(g, null),
+    system: g.kind === 'container' ? 'Alpine Linux 3.24' : 'Debian 13',
+  }));
   const ids = (view: Partial<GuestView>) =>
     guestRows(rows, { ...GUEST_VIEW, ...view }).map((r) => r.guest.id);
 
@@ -168,6 +172,7 @@ describe('the list', () => {
     expect(ids({ search: 'web' })).toEqual([100, 101]);
     expect(ids({ search: 'web 192.0.2' })).toEqual([101]);
     expect(ids({ search: ' SERVER ' })).toEqual([200]);
+    expect(ids({ search: 'debian web-9' })).toEqual([101]);
     expect(ids({ search: 'nothing' })).toEqual([]);
   });
 

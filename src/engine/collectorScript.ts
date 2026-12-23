@@ -28,10 +28,10 @@ export const COLLECTOR_SCRIPT = `#!/bin/bash
 # there; without a key, ssh asks for the password. Only this script is sent; it runs there
 # read-only and prints its JSON back. A server that cannot be read is listed with its error.
 #
-# The file holds serial numbers, MAC and IP addresses, the names of the accounts with their
-# permissions, the firewall rules and the mail addresses that get the notifications; no passwords
-# or keys. StrataProx reads it in your browser
-# only; nothing is uploaded.
+# The file holds serial numbers, MAC and IP addresses, the operating systems of the guests, the
+# names of the accounts with their permissions, the firewall rules and the mail addresses that get
+# the notifications; no passwords or keys. StrataProx reads it in your browser only; nothing is
+# uploaded.
 set -u
 export LC_ALL=C
 SYS=\${STRATAPROX_SYS:-/sys}
@@ -236,18 +236,19 @@ metric_servers() {
   s "$(grep -E '^[a-z]+:|^[[:space:]]+(server|port|disable)[[:space:]]' "$ROOT/etc/pve/status.cfg")"
 }
 
-# The names of the ISO files, one list for each storage of this server that has any.
-isos() {
+# The names of the ISO files (iso) or container templates (vztmpl), one list for each storage of
+# this server that has any.
+volumes() {
   local ids id first=1
   have pvesh || { echo null; return; }
-  ids=$(run pvesh get "/nodes/$HOST/storage" --content iso --output-format json | perl -MJSON::PP -0777 -e '
+  ids=$(run pvesh get "/nodes/$HOST/storage" --content "$1" --output-format json | perl -MJSON::PP -0777 -e '
     my $d = eval { JSON::PP->new->utf8->decode(<STDIN> // "") }; exit 1 unless ref $d eq "ARRAY";
     print map { "$_->{storage}\\n" } grep { $_->{active} && $_->{storage} =~ /^[\\w.-]+$/ } @$d') || { echo null; return; }
   printf '['
   while read -r id; do
     [ -n "$id" ] || continue
     [ $first = 1 ] || printf ','; first=0
-    json pvesh get "/nodes/$HOST/storage/$id/content" --content iso --output-format json
+    json pvesh get "/nodes/$HOST/storage/$id/content" --content "$1" --output-format json
   done <<< "$ids"
   printf ']'
 }
@@ -493,6 +494,53 @@ guest_usage() {
     print JSON::PP->new->utf8->canonical->encode(\\@out)' "$ROOT" "$HOST" 2>/dev/null || echo null
 }
 
+# The operating system of the guests that run on this server: its ID, version and name. Of a
+# container from its file os-release, opened from here inside the container's own root, so that no
+# link leads out of it and nothing is run in it; of a VM as its guest agent tells.
+guest_systems() {
+  local f id pid n=0 end=$((SECONDS + 60)) running=()
+  local tell='my ($id, $os, $version, $name) = @_; utf8::decode($_) for $os, $version, $name;
+    print JSON::PP->new->utf8->canonical->encode({ id => $id + 0, os => $os // "", version => $version // "", name => $name // "" }), "\\n";'
+  [ -d "$ROOT/etc/pve/nodes/$HOST" ] || { echo null; return; }
+  printf '['
+  {
+    for f in "$ROOT/etc/pve/nodes/$HOST"/lxc/*.conf; do
+      [ -r "$f" ] && have lxc-info || continue
+      id=\${f##*/}; id=\${id%.conf}
+      pid=$(run lxc-info -n "$id" -p | sed -n 's/^PID:[[:space:]]*\\([0-9][0-9]*\\)$/\\1/p')
+      [ -z "$pid" ] || running+=("$id:$pid")
+    done
+    perl -MJSON::PP -MFcntl -e 'my $root = shift; sub tell_it { '"$tell"' }
+      for (@ARGV) {
+        my ($id, $pid) = split /:/; my $dir = "$root/proc/$pid/root";
+        my $child = open(my $out, "-|") // next;
+        if (!$child) {
+          alarm 5;
+          if ($root eq "") { chroot $dir and chdir "/" or exit; $dir = "" }
+          for my $f ("$dir/etc/os-release", "$dir/usr/lib/os-release") {
+            sysopen(my $h, $f, O_RDONLY | O_NONBLOCK) or next; -f $h or next;
+            read $h, my $text, 8192; print $text; last }
+          close STDOUT; exit }
+        my %v; while (<$out>) { $v{$1} = $2 if /^(ID|VERSION_ID|PRETTY_NAME)=["\\x27]?(.*?)["\\x27]?\\s*$/ }
+        close $out; tell_it($id, @v{qw(ID VERSION_ID PRETTY_NAME)}) if defined $v{ID};
+      }' "$ROOT" \${running[@]+"\${running[@]}"} 2>/dev/null
+    for f in "$ROOT/etc/pve/nodes/$HOST"/qemu-server/*.conf; do
+      [ -r "$f" ] && [ $SECONDS -lt $end ] || continue
+      id=\${f##*/}; id=\${id%.conf}
+      sed '/^\\[/,$d' "$f" | grep -Eq '^agent:[[:space:]]*(.*enabled=)?(1|on|yes|true)(,|$)' || continue
+      kill -0 "$(cat "$ROOT/var/run/qemu-server/$id.pid" 2>/dev/null)" 2>/dev/null || continue
+      # A VM without the agent answers only after a few seconds, so eight at a time.
+      run qm guest cmd "$id" get-osinfo | perl -MJSON::PP -0777 -e 'sub tell_it { '"$tell"' }
+        my $d = eval { JSON::PP->new->decode(<STDIN> // "") }; exit unless ref $d eq "HASH";
+        $d = $d->{result} if ref $d->{result} eq "HASH";
+        tell_it($ARGV[0], $d->{id}, $d->{"version-id"}, $d->{"pretty-name"} // $d->{name}) if defined $d->{id}' "$id" &
+      n=$((n + 1)); [ $((n % 8)) != 0 ] || wait
+    done
+    wait
+  } | paste -sd, - | tr -d '\\n'
+  printf ']'
+}
+
 # A Proxmox Backup Server about itself: room in its datastores, and its jobs with how they ended.
 # Without notes, names of users and addresses of other servers.
 backup_server() {
@@ -666,7 +714,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '},'
   printf '"storage":{'
   printf '"disks":%s,' "$(json lsblk -J -b -o NAME,PATH,SIZE,ROTA,TRAN,TYPE,MODEL,SERIAL,VENDOR,WWN,FSTYPE,MOUNTPOINT,RM,HCTL)"
-  printf '"smart":%s,"writers":%s,"isos":%s,' "$(smart)" "$(writers)" "$(isos)"
+  printf '"smart":%s,"writers":%s,"isos":%s,"containerTemplates":%s,' "$(smart)" "$(writers)" "$(volumes iso)" "$(volumes vztmpl)"
   printf '"zpoolList":%s,"zpoolStatus":%s,' "$(text zpool list -H -p -o name,size,alloc,health)" "$(text zpool status)"
   printf '"vgs":%s,"pvs":%s,' "$(json vgs --reportformat json --units b)" "$(json pvs --reportformat json --units b)"
   printf '"storageCfg":%s,"pveStorage":%s,' "$(file /etc/pve/storage.cfg)" "$(json pvesh get /storage --output-format json)"
@@ -694,6 +742,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '},'
   printf '"guests":%s,' "$(json pvesh get /cluster/resources --type vm --output-format json)"
   printf '"guestUsage":%s,' "$(guest_usage)"
+  printf '"guestSystems":%s,' "$(guest_systems)"
   printf '"guestConfigs":%s,"guestDetails":1,' "$(guest_configs)"
   printf '"operations":{'
   printf '"sources":%s,' "$(files '/etc/apt/sources.list /etc/apt/sources.list.d/*')"

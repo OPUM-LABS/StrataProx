@@ -31,6 +31,7 @@ import { BOM_GROUPS, billOfMaterials, lineText } from '../billOfMaterials.ts';
 import { readGuests, serversRun } from '../guestLoad.ts';
 import { guestStatus } from '../guestStatus.ts';
 import { guestNetworks, networkCalled } from '../guestGuide.ts';
+import { guestOs } from '../guestOs.ts';
 import { guestSystem, guestTotals, guestDiskGb, guestStorageIds } from '../guestList.ts';
 import { cephCapacity, formatTb } from '../cephCapacity.ts';
 import { plannedDataTb, storageCapacity } from '../storageCapacity.ts';
@@ -728,7 +729,14 @@ function guests({ project, config, plan, locale, level, running }: Context): Blo
   const M = MESSAGES[locale];
   const t = M.engine.report.guests;
   const gb = (x: number) => M.common.num(formatGb(x));
-  const system = (g: Guest) => M.guests.list.system[guestSystem(g)];
+  const servers = project.servers ?? {};
+  const system = (g: Guest) => {
+    const { name } = guestOs(g, live?.guests.find((l) => l.id === g.id) ?? null, servers);
+    const names = M.guests.list.system;
+    return name
+      ? `${names[g.kind === 'container' ? 'container' : 'vm']}, ${name}`
+      : names[guestSystem(g)];
+  };
   const total = guestTotals(saved);
   const intro = text(t.intro(total.count, total.cores, gb(total.memoryGb), gb(total.diskGb)));
   const size = (g: Guest) => [g.cores, gb(g.memoryGb), gb(guestDiskGb(g))];

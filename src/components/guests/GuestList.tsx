@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Box, Copy, Monitor, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { guestDiskGb, guestNotices, guestSystem, guestTotals } from '../../engine/guestList.ts';
+import { guestOs } from '../../engine/guestOs.ts';
 import {
   GUEST_STATUS,
   GUEST_VIEW,
@@ -51,8 +52,16 @@ export function GuestList() {
     setView(next);
   };
   const all = useMemo<GuestRow[]>(
-    () => guests.map((guest) => ({ guest, ...guestStatus(guest, live, locale) })),
-    [guests, live, locale],
+    () =>
+      guests.map((guest) => {
+        const status = guestStatus(guest, live, locale);
+        return {
+          guest,
+          ...status,
+          system: guestOs(guest, status.check?.live ?? null, servers).name,
+        };
+      }),
+    [guests, live, locale, servers],
   );
   const warnings = useMemo(
     () =>
@@ -206,7 +215,7 @@ export function GuestList() {
 }
 
 function Row({
-  row: { guest: g, status, check },
+  row: { guest: g, status, check, system },
   warnings,
   num,
 }: {
@@ -253,6 +262,7 @@ function Row({
           <span className="sr-only">{l.system[guestSystem(g)]}: </span>
           {g.name}
         </a>
+        {system && <p className="text-xs break-words">{system}</p>}
         {g.purpose && (
           <p className="text-xs break-words text-slate-600 dark:text-slate-400">{g.purpose}</p>
         )}

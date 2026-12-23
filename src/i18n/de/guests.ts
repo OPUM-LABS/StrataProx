@@ -285,6 +285,17 @@ export const guests: Translation<typeof en> = {
         'Diese Vorlage hat kein Cloud-Init-Laufwerk: Setze Benutzer, Schlüssel und Adresse in der VM.',
       gone: 'Beim letzten Einlesen hatte kein Server diese Vorlage mehr.',
     },
+    system: {
+      title: 'Betriebssystem',
+      newest: (name) => `${name} (neuste Version)`,
+      offered: 'Vorlagen von Proxmox VE',
+      own: 'Vorlagen auf deinen Servern',
+      file: (name, storage) => `${name} (${storage})`,
+      download: 'Die neuste Vorlage wird beim Anlegen des Containers von Proxmox heruntergeladen.',
+      there: (nodes) => `Seine Vorlage liegt auf ${nodes}.`,
+      gone: 'Beim letzten Einlesen hatte kein Server diese Vorlage mehr.',
+      until: (month) => `Kostenlose Sicherheitsupdates bis ${month}.`,
+    },
     which: {
       title: 'Welches',
       byHand: 'Von Hand nachsehen',
@@ -327,7 +338,10 @@ export const guests: Translation<typeof en> = {
         description: 'Debian, Ubuntu oder deine eigene Vorlage, in einer Minute bereit.',
       },
       windows: { label: 'Windows-VM', description: 'Windows 11 oder Server 2022 und neuer.' },
-      container: { label: 'Container', description: 'Kleines Debian-System.' },
+      container: {
+        label: 'Container',
+        description: 'Kleines Linux-System, etwa Debian oder Alpine.',
+      },
     },
     fields: {
       id: 'Nummer (ID)',
@@ -397,10 +411,15 @@ export const guests: Translation<typeof en> = {
     setNets: 'Die Adressen der weiteren Netzwerkkarten einstellen, ohne ein zweites Gateway.',
     commands: 'Befehle',
     afterTitle: 'Danach, im Gast',
-    afterKey: [
-      'Das System aktualisieren: apt update && apt full-upgrade.',
-      'Per SSH kannst du dich als root mit deinem Schlüssel anmelden. Lege für den Alltag einen eigenen Benutzer an.',
-    ],
+    afterContainer: {
+      update: (command) => `Das System aktualisieren: ${command}.`,
+      updateOther: 'Das System mit seiner Paketverwaltung aktualisieren.',
+      key: 'Per SSH kannst du dich als root mit deinem Schlüssel anmelden. Lege für den Alltag einen eigenen Benutzer an.',
+      noKey:
+        'Einen eigenen Benutzer anlegen und deinen SSH-Schlüssel eintragen; root hat kein Passwort.',
+      noSsh: (enter) =>
+        `Dieses System kommt meist ohne SSH-Server. Öffne auf seinem Server mit ${enter} eine Shell und installiere einen, falls du ihn brauchst.`,
+    },
     after: {
       linux: [
         'Das System über die Konsole in der Weboberfläche installieren.',
@@ -415,10 +434,6 @@ export const guests: Translation<typeof en> = {
         'Im Installer „Treiber laden“ wählen: vioscsi für die Disk, NetKVM für die Netzwerkkarte.',
         'Danach virtio-win-guest-tools.exe von der Treiber-CD ausführen.',
         'Beide ISOs entfernen, Updates installieren und Windows aktivieren.',
-      ],
-      container: [
-        'Das System aktualisieren: apt update && apt full-upgrade.',
-        'Einen eigenen Benutzer anlegen und deinen SSH-Schlüssel eintragen; root hat kein Passwort.',
       ],
     },
     warnings: {
@@ -639,6 +654,24 @@ export const guests: Translation<typeof en> = {
       `Die Planung rechnet mit deiner eigenen Zahl: ${cores} vCPUs und ${ram} RAM.`,
     useGuests: 'Gäste übernehmen',
   },
+  os: {
+    title: 'Betriebssystem',
+    unknown: 'Nicht bekannt',
+    from: {
+      guest: 'Wie es der Gast beim letzten Einlesen selbst angab.',
+      project:
+        'Wie in diesem Projekt gewählt. Beim letzten Einlesen war der Gast aus oder gab keine Antwort.',
+      type: 'Bekannt ist nur die Art, die in Proxmox VE eingestellt ist.',
+    },
+    howContainer:
+      'Das genaue System sieht StrataProx, wenn der Container beim nächsten Einlesen läuft.',
+    howVm:
+      'Das genaue System sieht StrataProx, wenn die VM beim nächsten Einlesen läuft und der Guest Agent darin installiert ist.',
+    old: 'Lies die Server mit dem aktuellen Collector neu ein, um das genaue System zu sehen.',
+    until: (month) => `Kostenlose Sicherheitsupdates bis ${month}.`,
+    linked: (id, name) =>
+      `Verknüpfter Klon der Vorlage ${id}${name ? ` (${name})` : ''}: Er braucht diese Vorlage, lösche sie also nicht.`,
+  },
   list: {
     title: 'Gäste dieses Projekts',
     createVm: 'VM planen',
@@ -654,7 +687,7 @@ export const guests: Translation<typeof en> = {
       disk: 'Disk (GB)',
       next: 'Nächster Schritt',
     },
-    search: 'Name, ID, Adresse, Zweck suchen …',
+    search: 'Name, ID, System, Adresse, Zweck suchen …',
     filterStatus: 'Stand',
     filterKind: 'Art',
     allStates: 'Jeder Stand',
@@ -687,6 +720,8 @@ export const guests: Translation<typeof en> = {
       snapshots: (n, date) =>
         n === 1 ? `Alter Snapshot vom ${date}.` : `${n} Snapshots, der älteste vom ${date}.`,
       agent: 'Der Guest Agent ist aus.',
+      unsupported: (system, month) =>
+        `${system} bekommt seit ${month} keine kostenlosen Sicherheitsupdates mehr.`,
       autostart: 'Startet nicht mit dem Server.',
       ramLarge: (peak, has, enough) =>
         `Nutzte in einem Monat nie mehr als ${peak} seiner ${has} GB: ${enough} GB würden genügen.`,
@@ -763,7 +798,7 @@ export const guests: Translation<typeof en> = {
     templateOnce: 'einmal: die Vorlage',
     perVm: 'für jede VM',
     poolOnce: 'der Pool, falls es ihn noch nicht gibt',
-    template: 'neuste Debian-Vorlage',
+    template: (system) => `neuste Vorlage von ${system}`,
     enter: 'eine root-Shell im Container',
     ha: 'ab jetzt überwacht HA den Gast',
     renderNode: 'die Karte ist renderD128; eine zweite ist renderD129',

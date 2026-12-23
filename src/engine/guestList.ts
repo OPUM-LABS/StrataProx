@@ -18,7 +18,9 @@ import {
   networkCalled,
   guestStorages,
 } from './guestGuide.ts';
-import { TEMPLATE_IDS } from './guestImages.ts';
+import { DEFAULT_SYSTEM } from './containerSystems.ts';
+import { DEFAULT_IMAGE, TEMPLATE_IDS } from './guestImages.ts';
+import { endOfUpdates, isOver, monthOf } from './guestOs.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 
 /** The guests saved in the project (PLAN.md v1.27): free IDs, totals and what collides. Pure. */
@@ -41,6 +43,17 @@ export function freeGuestName(name: string, guests: readonly Guest[]): string {
   return `${base}-${n}`;
 }
 
+/**
+ * What a new guest is made of. It is written down, though it is the default: of a guest without
+ * it, nobody chose anything here.
+ */
+const madeOf = (kind: GuestKind): Partial<Guest> =>
+  kind === 'container'
+    ? { system: DEFAULT_SYSTEM }
+    : kind === 'cloud'
+      ? { image: DEFAULT_IMAGE }
+      : {};
+
 /** A new guest of this kind with the next free ID, also on the servers. */
 export function newGuest(
   kind: GuestKind,
@@ -51,6 +64,7 @@ export function newGuest(
   return {
     kind,
     ...defaults,
+    ...madeOf(kind),
     id: nextGuestId([...guests.map((g) => g.id), ...liveIds], kind),
     name: freeGuestName(defaults.name, guests),
     purpose: '',
@@ -139,7 +153,9 @@ export function changeKind(
     // A container takes the device itself, a VM its mapping.
     ...((kind === 'container') === (guest.kind === 'container') ? {} : { deviceId: undefined }),
     // Another system has another ISO.
-    ...(kind === guest.kind ? {} : { iso: undefined }),
+    ...(kind === guest.kind
+      ? {}
+      : { iso: undefined, system: undefined, image: undefined, ...madeOf(kind) }),
   };
 }
 
@@ -278,6 +294,7 @@ export function guestGaps(
     .flatMap((f) => f.guestUsage ?? [])
     .find((u) => u.id === found.id);
   const size = usage ? sizeOf(found, usage) : null;
+  const ends = endOfUpdates(found, servers);
   const veeam = ['veeam', 'pbs+veeam'].includes(config.backup.solution);
   const old = check.snapshots && isOld(check.snapshots.oldest, live.readAt);
   const date = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(locale);
@@ -289,6 +306,9 @@ export function guestGaps(
         : []),
       ...(size?.small?.includes('cpu') ? [t.cpuSmall] : []),
       ...(size?.small?.includes('ram') ? [t.ramSmall] : []),
+      ...(ends && isOver(ends.until, live.readAt)
+        ? [t.unsupported(ends.name, monthOf(ends.until, locale))]
+        : []),
       ...(old ? [t.snapshots(check.snapshots!.count, date(check.snapshots!.oldest))] : []),
     ],
     notes: [
