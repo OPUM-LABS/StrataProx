@@ -114,6 +114,8 @@ docker compose logs strataprox              # shows the setup code
 - **Moving from VMware or Hyper-V, UPS, monitoring and handover:** steps for moving existing VMs group by group,
   the size of the UPS and a shutdown before its battery is empty, read access or figures for a
   monitoring system, and a handover record to fill in and sign.
+- **After a loss:** from the last good night of a cluster that is gone, StrataProx makes a new project to set it up again,
+  also on other hardware. Old backups and their encryption key are kept.
 - **VMs & containers:** whether a new guest should be a VM or a container, recommended settings,
   sharing a GPU, USB stick or folder, and commands that create the guest on the plan's storage and networks.
   All guests are in a list as in Proxmox VE and saved in the project, tagged on the servers, listed in

@@ -193,6 +193,103 @@ export const projects: Translation<typeof en> = {
   failed: 'Das Projekt konnte nicht gewechselt werden',
   failedBody: (reason) => `Es wurde nichts geändert. Grund: ${reason}`,
   imported: (name) => `„${name}“ wurde zu den Projekten hinzugefügt und geöffnet.`,
+  /** Richtet einen verlorenen Cluster neu ein. */
+  rebuild: {
+    title: 'Nach einem Verlust neu einrichten',
+    section: 'Nach einem Verlust',
+    all: 'Der ganze Cluster ist verloren?',
+    sectionText:
+      'Der ganze Cluster ist verloren? Fang bei einer Nacht an, in der alles gut war. Ist nur ein Server oder eine Disk ausgefallen, nimm die Seite „Änderung“.',
+    intro:
+      'Wenn der Cluster verloren ist, zum Beispiel nach einem Angriff oder Brand: StrataProx macht aus diesem Entwurf und dem Stand einer Nacht, die du wählst, ein neues Projekt. Dieses Projekt und deine Backups bleiben, wie sie sind.',
+    back: 'Zurück',
+    name: (lost) => `${lost} neu`,
+    guide: 'In drei Schritten',
+    steps: {
+      night: 'Den Stand wählen, zu dem es zurückgeht',
+      look: 'Ansehen, was zurückkommt',
+      create: 'Das neue Projekt erstellen',
+    },
+    now: {
+      night: {
+        title: 'Jetzt: die letzte gute Nacht wählen',
+        text: 'Nimm nach einem Angriff eine von vor seinem Beginn. Weisst du nicht, wann das war, nimm lieber eine frühere.',
+      },
+      look: {
+        title: 'Jetzt: ansehen, was zurückkommt',
+        text: 'Und was nicht: Manches hatte StrataProx nie.',
+      },
+      create: {
+        title: 'Jetzt: dem neuen Projekt einen Namen geben und es erstellen',
+        text: 'Danach richtest du es ein wie einen neuen Cluster, Schritt für Schritt.',
+      },
+    },
+    locked: {
+      look: 'Öffnet sich, wenn ein Stand gewählt ist.',
+      create: 'Öffnet sich nach Schritt 2.',
+    },
+    nightText:
+      'StrataProx weiss nicht, wann ein Angriff begann. Es schlägt die Nacht vor, nach der Server oder viele Gäste weg waren; du entscheidest.',
+    loading: 'Die Nächte werden gesucht …',
+    failed: 'Die Nächte liessen sich nicht laden. Versuch es nochmals.',
+    onlyLast:
+      'Es gibt keine Nächte zur Auswahl, weil dieses Projekt keinem Server folgt. Es hat aber noch das letzte Auslesen seiner Server.',
+    onlyDesign:
+      'Die Server dieses Projekts wurden nie ausgelesen. Das neue Projekt hat dann nur, was im Entwurf steht.',
+    last: (at) => `Zuletzt ausgelesen: ${at}`,
+    design: 'Nur der Entwurf',
+    suggested: 'Vorschlag',
+    had: (servers, guests) => `${servers} Server, ${guests === 1 ? '1 Gast' : `${guests} Gäste`}`,
+    serversGone: (hosts) => `Antwortete nicht mehr: ${hosts}`,
+    guestsGone: (n, names) => `${n === 1 ? '1 Gast war' : `${n} Gäste waren`} weg: ${names}`,
+    guestsNew: (n, names) => `${n === 1 ? '1 neuer Gast' : `${n} neue Gäste`}: ${names}`,
+    older: (n) => (n === 1 ? '1 ältere Nacht zeigen' : `${n} ältere Nächte zeigen`),
+    take: (day) => `${day} nehmen`,
+    goOn: 'Weiter',
+    returns: {
+      title: 'Das kommt zurück',
+      design: (servers) =>
+        `Der Entwurf ${servers === 1 ? 'des Servers' : `der ${servers} Server`}: Netzwerk, Speicher, Backup und Einstellungen`,
+      guests: (n) =>
+        n === 1
+          ? '1 VM oder Container in der Liste. Die Daten kommen aus den Backups.'
+          : `${n} VMs und Container in der Liste. Ihre Daten kommen aus den Backups.`,
+      added: (n, names) =>
+        `${n === 1 ? '1 davon war' : `${n} davon waren`} nicht in diesem Projekt: ${names}`,
+      gone: (n, names) => `Weggelassen, weil schon vorher gelöscht (${n}): ${names}`,
+      taken: (what) => `Gesetzt wie in jener Nacht. ${what}`,
+    },
+    look: {
+      title: 'Schau dir das im neuen Projekt an',
+      text: 'Hier war es in jener Nacht anders als im Entwurf, oder der Entwurf kann es nicht zeigen.',
+    },
+    unread: (hosts) =>
+      `In jener Nacht nicht ausgelesen: ${hosts}. Für sie hat das neue Projekt nur, was im Entwurf steht.`,
+    never: {
+      title: 'Das hatte StrataProx nie',
+      text: 'Es muss von anderswo kommen oder von Hand eingerichtet werden:',
+      lines: [
+        'die Daten der VMs und Container: nur aus den Backups',
+        'Passwörter, Schlüssel und Zertifikate',
+        'Benutzer und Rechte ausser den Admins im Entwurf',
+        'Firewall-Regeln, die in Proxmox VE erstellt wurden',
+      ],
+    },
+    createText: (lost) =>
+      `„${lost}“ bleibt, wie es ist, mit allen Nächten. Ist davon noch eine Bereitstellung offen, beende sie zuerst: Zwei können nicht dieselben Server einrichten.`,
+    create: 'Projekt erstellen',
+    note: {
+      title: (lost, at) => `Richtet „${lost}“ neu ein, wie es am ${at} war`,
+      titleDesign: (lost) => `Richtet „${lost}“ neu ein`,
+      text: 'Bevor das erste Skript läuft:',
+      lines: [
+        'Nach einem Angriff: Finde heraus, wie er begann, und halte die neuen Server bis dahin vom alten Netz fern.',
+        'Ebenfalls dann: neue Installationsdateien von Proxmox und überall neue Passwörter und Schlüssel, auch für StrataProx. Lass die alten Disks in Ruhe, wenn noch jemand den Vorfall untersuchen muss.',
+        'Halte den Schlüssel der verschlüsselten Backups bereit. Ohne ihn sind sie nicht lesbar.',
+        'Andere Hardware? Ändere zuerst Server, Netzwerkkarten und Disks im Entwurf.',
+      ],
+    },
+  },
   importCluster: {
     title: 'Cluster importieren',
     intro:

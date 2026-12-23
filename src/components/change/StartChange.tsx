@@ -12,6 +12,7 @@ import {
   Vote,
   type LucideIcon,
 } from 'lucide-react';
+import { toHash } from '../../lib/hashNav.ts';
 import { useId, useState, type ReactNode } from 'react';
 import { changeNames } from '../../engine/changeNames.ts';
 import { isBuilt } from '../../engine/changePicture.ts';
@@ -216,6 +217,7 @@ interface SectionProps {
 function Repairs({ initial, locked, folded }: SectionProps & { initial?: Repair | undefined }) {
   const config = useProject((s) => s.config);
   const c = useT().projects.change;
+  const { rebuild } = useT().projects;
   return (
     <FormSection
       id="change-failed"
@@ -233,6 +235,15 @@ function Repairs({ initial, locked, folded }: SectionProps & { initial?: Repair 
           />
         ))}
       </Cards>
+      <p className="text-sm">
+        {rebuild.all}{' '}
+        <a
+          href={toHash({ view: 'rebuild' })}
+          className="font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+        >
+          {rebuild.title}
+        </a>
+      </p>
     </FormSection>
   );
 }

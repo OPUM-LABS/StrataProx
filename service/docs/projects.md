@@ -18,6 +18,8 @@ The **Projects** page shows what each project is and how it stands.
 **How long are older versions kept?** The newest five always. Then one per ten minutes, per hour and per
 day, for 30 days. Those before a reset, a restore or the end of a change stay longer.
 
+The whole cluster is gone? See [After a loss](after-a-loss.md).
+
 ## What happens at night
 
 Every [connected server](read-servers.md) is read once a night, at 02:30 in StrataProx's time zone. You

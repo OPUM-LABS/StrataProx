@@ -23,6 +23,7 @@ import { PlanRail } from './components/output/PlanRail.tsx';
 import { DocsRail } from './components/docs/DocsRail.tsx';
 import { DocsView } from './components/docs/DocsView.tsx';
 import { DesignCheckView } from './components/operation/DesignCheckView.tsx';
+import { RebuildView } from './components/operation/RebuildView.tsx';
 import { OperationRail } from './components/operation/OperationRail.tsx';
 import { OperationView } from './components/operation/OperationView.tsx';
 import { GuestsRail } from './components/guests/GuestsRail.tsx';
@@ -181,6 +182,7 @@ export default function App() {
     route.view === 'compare' ||
     route.view === 'open' ||
     route.view === 'import' ||
+    route.view === 'rebuild' ||
     route.view === 'deploy' ||
     route.view === 'access' ||
     route.view === 'ups';
@@ -241,6 +243,7 @@ export default function App() {
           onCompare={() => navigate({ view: 'compare' })}
           onImport={() => navigate({ view: 'import' })}
           onPlanChange={() => navigate({ view: 'change' })}
+          onRebuild={() => navigate({ view: 'rebuild' })}
           onAccess={() => navigate({ view: 'access' })}
           onDeploy={() => {
             setDeployMode('app');
@@ -376,6 +379,14 @@ export default function App() {
               <OperationView key={activeId} />
             ) : route.view === 'check' ? (
               <DesignCheckView key={activeId} />
+            ) : route.view === 'rebuild' ? (
+              <RebuildView
+                key={activeId}
+                onCreate={(project) => {
+                  if (openNew(project).ok) navigate({ view: 'output', tab: 'overview' });
+                }}
+                onBack={() => navigate({ view: 'operation' })}
+              />
             ) : route.view === 'health' ? (
               <HealthView key={activeId} />
             ) : route.view === 'guests' ? (

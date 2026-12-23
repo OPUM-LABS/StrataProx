@@ -42,14 +42,15 @@ as recovery codes and a backup. [More about the login](docs/login.md)
 
 ## 3. What do you want to do?
 
-| I want to …                                               | Page                                                                 |
-| --------------------------------------------------------- | -------------------------------------------------------------------- |
-| find an older version of a project, or a deleted one      | [Projects](docs/projects.md)                                         |
-| compare my running servers with the plan                  | [Read servers](docs/read-servers.md)                                 |
-| set up new servers from the app                           | [Set up new servers](docs/new-servers.md)                            |
-| install Proxmox VE on empty machines                      | [Install Proxmox VE](docs/install-proxmox-ve.md)                     |
-| give those machines addresses, as there is no DHCP server | [DHCP for the installer](docs/dhcp.md)                               |
-| create a VM or container from the app                     | [Create VMs and containers](docs/guests.md)                          |
-| back up, restore or update StrataProx                     | [Docker](DOCKER.md#back-up) or [Debian container](DEBIAN.md#back-up) |
-| get in again without password or phone                    | [Login](docs/login.md#password-or-phone-lost)                        |
-| know how it is protected                                  | [Login and protection](docs/login.md#what-protects-it)               |
+| I want to …                                                      | Page                                                                 |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------- |
+| find an older version of a project, or a deleted one             | [Projects](docs/projects.md)                                         |
+| compare my running servers with the plan                         | [Read servers](docs/read-servers.md)                                 |
+| set up new servers from the app                                  | [Set up new servers](docs/new-servers.md)                            |
+| install Proxmox VE on empty machines                             | [Install Proxmox VE](docs/install-proxmox-ve.md)                     |
+| give those machines addresses, as there is no DHCP server        | [DHCP for the installer](docs/dhcp.md)                               |
+| create a VM or container from the app                            | [Create VMs and containers](docs/guests.md)                          |
+| back up, restore or update StrataProx                            | [Docker](DOCKER.md#back-up) or [Debian container](DEBIAN.md#back-up) |
+| get in again without password or phone                           | [Login](docs/login.md#password-or-phone-lost)                        |
+| set the cluster up again after an attack, a fire or another loss | [After a loss](docs/after-a-loss.md)                                 |
+| know how it is protected                                         | [Login and protection](docs/login.md#what-protects-it)               |

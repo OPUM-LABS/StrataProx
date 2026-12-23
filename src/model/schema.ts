@@ -1602,6 +1602,21 @@ export const ProjectDataSchema = z.preprocess(
       .string()
       .regex(/^[0-9a-f]{16}$/)
       .optional(),
+    /**
+     * Made to set a lost cluster up again (engine/rebuild.ts): the project it comes from, and the
+     * read it follows. `server` and `day` find that read again in the self-hosted service.
+     */
+    rebuild: z
+      .object({
+        of: z.string().max(80),
+        at: z.string().max(64),
+        server: z
+          .string()
+          .regex(/^[0-9a-f]{16}$/)
+          .optional(),
+        day: z.iso.date().optional(),
+      })
+      .optional(),
   }),
 );
 export type ProjectData = z.infer<typeof ProjectDataSchema>;

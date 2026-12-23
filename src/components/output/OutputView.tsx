@@ -55,6 +55,7 @@ import { PrepareGroups } from './PrepareGroups.tsx';
 import { ServerProgress } from './ServerProgress.tsx';
 import { TestRuns } from './TestRuns.tsx';
 import { notReady, toBeReady } from '../../lib/handProgress.ts';
+import { RebuildNote } from '../operation/RebuildNote.tsx';
 import { stageText } from './planStages.ts';
 import { Summary } from './Summary.tsx';
 
@@ -229,6 +230,8 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">{stage.title}</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{stage.intro}</p>
       </header>
+
+      {tab === 'overview' && total.done === 0 && <RebuildNote />}
 
       {config.meta.running && RUNNING_TABS.includes(tab) && (
         <Banner tone="warning" title={t.output.view.runningTitle(config.cluster.clusterName)}>

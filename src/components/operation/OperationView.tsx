@@ -100,9 +100,27 @@ export function OperationView() {
           <TaskLogTable />
           {hasService && <HistoryPanel />}
           {hasService && <MailPanel />}
+          <AfterLoss />
         </>
       )}
     </div>
+  );
+}
+
+/** The way back when the whole cluster is gone; one server or disk is a change. */
+function AfterLoss() {
+  const t = useT().projects.rebuild;
+  return (
+    <FormSection id="op-loss" title={t.section} description={t.sectionText}>
+      <div>
+        <Button
+          icon={<ArrowRight className="h-4 w-4" aria-hidden />}
+          onClick={() => (window.location.hash = toHash({ view: 'rebuild' }))}
+        >
+          {t.title}
+        </Button>
+      </div>
+    </FormSection>
   );
 }
 

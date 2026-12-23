@@ -194,6 +194,104 @@ export const projects = {
   failedBody: (reason: string) => `Nothing was changed. Reason: ${reason}`,
   imported: (name: string) => `“${name}” was added to your projects and opened.`,
   /** A running cluster as a new project (PLAN.md v1.29). */
+  /** Sets a lost cluster up again (PLAN.md, “Rebuild after a loss”). */
+  rebuild: {
+    title: 'Set it up again after a loss',
+    section: 'After a loss',
+    all: 'The whole cluster is gone?',
+    sectionText:
+      'The whole cluster is gone? Start from a night when everything was well. If only one server or disk failed, use the page “Change”.',
+    intro:
+      'When the cluster is gone, for example after an attack or a fire: StrataProx makes a new project from this design and the state of a night you choose. This project and your backups stay as they are.',
+    back: 'Back',
+    name: (lost: string) => `${lost} again`,
+    guide: 'In three steps',
+    steps: {
+      night: 'Choose the state to go back to',
+      look: 'See what comes back',
+      create: 'Make the new project',
+    },
+    now: {
+      night: {
+        title: 'Now: choose the last good night',
+        text: 'After an attack, take one from before it began. If you do not know when that was, rather take an earlier one.',
+      },
+      look: {
+        title: 'Now: see what comes back',
+        text: 'And what does not: some things StrataProx never had.',
+      },
+      create: {
+        title: 'Now: name the new project and make it',
+        text: 'Then set it up like a new cluster, step by step.',
+      },
+    },
+    locked: { look: 'Opens once a state is chosen.', create: 'Opens after step 2.' },
+    nightText:
+      'StrataProx cannot tell when an attack began. It suggests the night before servers or many guests were gone; you decide.',
+    loading: 'Looking up the nights …',
+    failed: 'The nights could not be loaded. Try again.',
+    onlyLast:
+      'There are no nights to choose from, as this project follows no server. It still has the last read of its servers.',
+    onlyDesign:
+      'The servers of this project were never read. The new project then has only what is in the design.',
+    last: (at: string) => `Last read: ${at}`,
+    design: 'Only the design',
+    suggested: 'suggested',
+    had: (servers: number, guests: number) =>
+      `${servers === 1 ? '1 server' : `${servers} servers`}, ${guests === 1 ? '1 guest' : `${guests} guests`}`,
+    serversGone: (hosts: string) => `Did not answer any more: ${hosts}`,
+    guestsGone: (n: number, names: string) =>
+      `${n === 1 ? '1 guest was' : `${n} guests were`} gone: ${names}`,
+    guestsNew: (n: number, names: string) =>
+      `${n === 1 ? '1 new guest' : `${n} new guests`}: ${names}`,
+    older: (n: number) => (n === 1 ? 'Show 1 older night' : `Show ${n} older nights`),
+    take: (day: string) => `Take ${day}`,
+    goOn: 'Go on',
+    returns: {
+      title: 'This comes back',
+      design: (servers: number) =>
+        `The design of ${servers === 1 ? 'the server' : `the ${servers} servers`}: network, storage, backup and settings`,
+      guests: (n: number) =>
+        n === 1
+          ? '1 VM or container in the list. Its data comes from the backups.'
+          : `${n} VMs and containers in the list. Their data comes from the backups.`,
+      added: (n: number, names: string) =>
+        `${n === 1 ? '1 of them was' : `${n} of them were`} not in this project: ${names}`,
+      gone: (n: number, names: string) =>
+        `Left out, as ${n === 1 ? 'it was' : 'they were'} deleted before: ${names}`,
+      taken: (what: string) => `Set as it was that night. ${what}`,
+    },
+    look: {
+      title: 'Look at this in the new project',
+      text: 'Here that night was different from the design, or the design cannot show it.',
+    },
+    unread: (hosts: string) =>
+      `Not read that night: ${hosts}. For them the new project has only what is in the design.`,
+    never: {
+      title: 'StrataProx never had this',
+      text: 'It has to come from somewhere else, or be set up by hand:',
+      lines: [
+        'the data of the VMs and containers: only from the backups',
+        'passwords, keys and certificates',
+        'users and permissions beyond the admins in the design',
+        'firewall rules made in Proxmox VE',
+      ],
+    },
+    createText: (lost: string) =>
+      `“${lost}” stays as it is, with all its nights. If a deployment of it is still open, end that first: two cannot set up the same servers.`,
+    create: 'Make the project',
+    note: {
+      title: (lost: string, at: string) => `Sets “${lost}” up again, as it was on ${at}`,
+      titleDesign: (lost: string) => `Sets “${lost}” up again`,
+      text: 'Before the first script runs:',
+      lines: [
+        'After an attack: find out how it began, and keep the new servers off the old network until then.',
+        'Also then: new installation files from Proxmox, and new passwords and keys everywhere, for StrataProx too. Leave the old disks alone if someone still has to look into it.',
+        'Have the key of the encrypted backups at hand. Without it they cannot be read.',
+        'Other hardware? Change the servers, network cards and disks in the design first.',
+      ],
+    },
+  },
   importCluster: {
     title: 'Import a cluster',
     intro:

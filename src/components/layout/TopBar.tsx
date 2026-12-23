@@ -50,6 +50,7 @@ export type View =
   | 'docs'
   | 'operation'
   | 'check'
+  | 'rebuild'
   | 'guests'
   | 'compare'
   | 'import'
@@ -71,6 +72,7 @@ interface TopBarProps {
   /** The import page: a saved project or a running cluster. */
   onImport: () => void;
   onPlanChange: () => void;
+  onRebuild: () => void;
   onDeploy: () => void;
   /** Password, authenticator and sign-ins. */
   onAccess: () => void;
@@ -89,6 +91,7 @@ export function TopBar({
   onCompare,
   onImport,
   onPlanChange,
+  onRebuild,
   onDeploy,
   onAccess,
 }: TopBarProps) {
@@ -150,6 +153,14 @@ export function TopBar({
     {
       ...text('change', (m) => m.app.topBar.change, 'plan upgrade extend umbau'),
       run: onPlanChange,
+    },
+    {
+      ...text(
+        'rebuild',
+        (m) => m.projects.rebuild.title,
+        'disaster attack ransomware fire restore recovery angriff brand katastrophe wiederherstellen ausfall',
+      ),
+      run: onRebuild,
     },
     {
       ...text('new', (m) => m.projects.create, 'project start'),
@@ -242,7 +253,8 @@ export function TopBar({
   ];
 
   // Its deployment plan belongs to the Operation page.
-  const shown = view === 'check' || (running && view === 'output') ? 'operation' : view;
+  const shown =
+    view === 'check' || view === 'rebuild' || (running && view === 'output') ? 'operation' : view;
   const tab = (
     v: 'operation' | 'wizard' | 'output' | 'docs' | 'guests' | 'change',
     label: string,
