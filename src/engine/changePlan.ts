@@ -1090,6 +1090,12 @@ export function buildChangePlan(
         s.commands = [s.commands, 'apt update'].filter(Boolean).join('\n');
         return s;
       }
+      case 'lldpOn':
+        return perServer('features.lldp');
+      case 'lldpOff':
+        return step(id, 'features', x.lldpOff.title, x.lldpOff.detail, [
+          `apt purge -y lldpd   ${x.onEvery}`,
+        ]);
       case 'gpuOn':
         return perServer('features.iommu');
       case 'nestedOn':

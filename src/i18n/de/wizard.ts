@@ -400,6 +400,9 @@ export const wizard: Translation<typeof en> = {
     addNicRow: 'Weitere Geschwindigkeit',
     nicsPerNode: (n) => `${n} ${n === 1 ? 'Port' : 'Ports'} pro Server`,
     switchTitle: 'Switches',
+    lldpLabel: 'Server und Switches sagen, wer sie sind (LLDP)',
+    lldpDescription:
+      'Dann sieht StrataProx nach dem Einrichten, ob jedes Kabel wie geplant steckt. Es installiert auf den Servern ein kleines Programm, das den Switches ihre Namen und Versionen nennt. Aus, wenn das nicht in deinem Netz stehen soll.',
     vlanLabel: 'Sie können Netze trennen (VLAN)',
     vlanDescription:
       'Mehrere Netze teilen sich dann einen Port. Jeder verwaltbare Switch kann das. Ohne das braucht jedes Netz einen eigenen Port.',

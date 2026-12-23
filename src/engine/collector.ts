@@ -349,6 +349,7 @@ function readLive(root: Record<string, Json>): ServerLive {
           .map((s) => ({ id: str(s.storage), type: str(s.type), active: flag(s.active) }))
           .filter((s) => s.id)
       : null,
+    ...(network.lldp === undefined ? {} : { neighbours: readNeighbours(network.lldp) }),
     pings: Array.isArray(checks.peers)
       ? arr(checks.peers)
           .map(obj)
@@ -356,6 +357,29 @@ function readLive(root: Record<string, Json>): ServerLive {
           .filter((p) => p.target)
       : null,
   };
+}
+
+/** The switch at each port of this server, as LLDP names it; '' = one that has no name. */
+function readNeighbours(lldp: Json): ServerLive['neighbours'] {
+  if (lldp === null || lldp === undefined) return lldp;
+  const out = new Map<string, string>();
+  const list = obj(obj(lldp).lldp).interface;
+  for (const entry of Array.isArray(list) ? list : [list])
+    for (const [nic, port] of Object.entries(obj(entry)))
+      for (const [name, chassis] of Object.entries(obj(obj(port).chassis))) {
+        // Without a name there is the chassis itself: `{ id: { type, value }, … }`.
+        const unnamed = name === 'id' && obj(chassis).value !== undefined;
+        // One capability is an object, several are a list.
+        const can = [obj(unnamed ? obj(port).chassis : chassis).capability].flat().filter(Boolean).map(obj); // prettier-ignore
+        // A phone or another server is no switch.
+        if (can.length > 0 && !can.some((c) => str(c.type) === 'Bridge' && c.enabled === true))
+          continue;
+        if (!out.has(nic)) out.set(nic, unnamed ? '' : name);
+        if (unnamed) break;
+      }
+  return [...out]
+    .map(([nic, name]) => ({ nic: nic.slice(0, 64), name: name.slice(0, 255) }))
+    .slice(0, 256);
 }
 
 const KINDS = new Set(['bond', 'bridge', 'vlan']);

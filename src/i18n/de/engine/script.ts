@@ -21,6 +21,7 @@ export const script: Translation<typeof en> = {
     checks: 'Prüfungen',
     repos: 'Paketquellen',
     hosts: 'Hostnamen (/etc/hosts)',
+    tools: 'Hilfsprogramme',
     iommu: 'PCIe-Passthrough (vfio)',
     nics: 'Netzwerkkarten',
     network: 'Netzwerkkonfiguration',
@@ -37,6 +38,10 @@ export const script: Translation<typeof en> = {
       '! Die Paketlisten liessen sich nicht aktualisieren. Netzwerk und Paketquellen prüfen.',
     upToDate: '= Keine Updates zu installieren.',
     askUpgrade: 'Jetzt %s Updates installieren?',
+    toolThere: '= %s ist installiert',
+    toolFailed:
+      '! %s liess sich nicht installieren. Nichts hängt davon ab; versuch es später noch einmal.',
+    noController: '= Hier ist kein Management-Controller, also fragt ihn auch niemand',
     noIommu:
       '! Keine IOMMU-Gruppen: VT-d oder AMD-Vi im BIOS einschalten (ältere Intel-Systeme brauchen auch intel_iommu=on).',
     nicsFound: '= Alle %s geplanten Netzwerkkarten sind da.',

@@ -585,6 +585,12 @@ export const checklist = {
     detail: 'Usually already on. Give nested-hypervisor guests CPU type "host".',
     checkComment: '# or kvm_amd — expect Y/1',
   },
+  'features.lldp': {
+    title: 'Let the servers and switches say who they are',
+    detail:
+      'lldpd tells the switch at each port the name of the server, and learns the name of the switch. With it, “Check against the design” sees whether the cables are plugged as planned. LLDP has to be on at the switches too. Some Intel cards (X710 and the like) keep the answers to themselves: ethtool --set-priv-flags <PORT> disable-fw-lldp on.',
+    checkComment: '# the switch at each port, after half a minute',
+  },
   'features.sdn': {
     title: 'Create SDN zones and VNets',
     detail: (zone: string, zoneId: string, vnets: number) =>

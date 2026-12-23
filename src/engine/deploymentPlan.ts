@@ -128,7 +128,7 @@ export const isTest = (s: PlanStep): boolean =>
 /** Before the first server is installed; left out once every server is. */
 const PREPARE = new Set(['install.iso', 'install.machine', 'install.answers', 'install.media']);
 const PER_NODE_PHASES = new Set(['repos', 'network']);
-const PER_NODE = new Set(['install.nodes', 'features.iommu', 'features.nested']);
+const PER_NODE = new Set(['install.nodes', 'features.iommu', 'features.nested', 'features.lldp']);
 
 function stageOf(step: ChecklistStep, fabric: boolean): WorkStage {
   if (step.phase === 'prep' || PREPARE.has(step.id)) return 'prepare';

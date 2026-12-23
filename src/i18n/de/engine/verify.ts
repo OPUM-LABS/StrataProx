@@ -22,6 +22,15 @@ export const verify: Translation<typeof en> = {
   otherPorts: (roles, iface, ports, planned) =>
     `${roles}: ${iface} läuft über ${ports}, geplant über ${planned}`,
   bridge: (name) => `Bridge ${name} für die Gäste`,
+  lldp: 'Die Switches sagen, wer sie sind (LLDP)',
+  lldpMissing: 'lldpd ist nicht installiert, darum lässt sich die Verkabelung nicht prüfen',
+  lldpSilent: 'Kein Switch sagt, wer er ist. Ist LLDP dort an?',
+  cabled: (n) => `${n === 1 ? '1 Kabel geht' : `${n} Kabel gehen`} zum geplanten Switch`,
+  plugged: (port, there, planned) => `${port} steckt in ${there}, geplant ist ${planned}`,
+  oneSwitch: (link, name) =>
+    `Alle Ports von ${link} gehen zu ${name}. Fällt dieser Switch aus, ist der ganze Link weg`,
+  ringsTogether: (name) =>
+    `Beide Corosync-Links gehen zu ${name}. Fällt dieser Switch aus, verliert der Server den Cluster`,
   bridgeMissing: (name) => `Es gibt keine Bridge ${name} für die Gäste`,
   moreBridges: (names) => `Nicht im Entwurf: die Bridges ${names}`,
   bridgeCalled: (there, planned) => `Die Bridge für die Gäste heisst ${there}, nicht ${planned}`,

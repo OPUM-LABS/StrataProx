@@ -584,6 +584,12 @@ export const checklist: Translation<typeof en> = {
       'Meist bereits aktiv. Gästen mit verschachteltem Hypervisor den CPU-Typ "host" zuweisen.',
     checkComment: '# bzw. kvm_amd — Y/1 erwartet',
   },
+  'features.lldp': {
+    title: 'Server und Switches sagen lassen, wer sie sind',
+    detail:
+      'lldpd nennt dem Switch an jedem Port den Namen des Servers und erfährt den des Switches. Damit sieht „Mit der Planung vergleichen“, ob die Kabel wie geplant stecken. LLDP muss auch an den Switches an sein. Manche Intel-Karten (X710 und ähnliche) behalten die Antworten für sich: ethtool --set-priv-flags <PORT> disable-fw-lldp on.',
+    checkComment: '# der Switch an jedem Port, nach einer halben Minute',
+  },
   'features.sdn': {
     title: 'SDN-Zonen und VNets anlegen',
     detail: (zone: string, zoneId: string, vnets: number) =>

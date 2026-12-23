@@ -557,6 +557,8 @@ export const NetworkSchema = z.object({
     portsPerSwitch: z.number().int().min(0).max(1024).default(0),
   }),
   stack: z.enum(['linux', 'sdn']),
+  /** The servers tell their switches who they are, and learn who those are (lldpd). */
+  lldp: z.boolean().optional(),
   /** What the bridge of the guests is called; absent = vmbr0 (engine/mainBridge.ts). */
   bridge: BridgeNameSchema.optional(),
   /** Bridges for guests beside it; the ports they are on are in the port assignment. */

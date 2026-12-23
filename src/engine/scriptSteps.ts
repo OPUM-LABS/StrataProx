@@ -21,6 +21,7 @@ const parts = (e: Engine): Record<ScriptStep, [title: string, steps: string[]][]
     setup: [
       [s.repos, ['repos.configure']],
       [s.upgrade, ['repos.upgrade']],
+      [s.tools, ['features.lldp']],
       [s.hosts, ['network.hosts']],
       [s.iommu, ['features.iommu']],
       [s.nics, ['network.pinning']],

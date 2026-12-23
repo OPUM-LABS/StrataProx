@@ -342,6 +342,28 @@ export function renderSetupScript(
     'fi',
   );
 
+  // ------------------------------------------------------------------ helpers
+  // Neither is needed to run, so one that fails stops nothing.
+  const { lldp } = config.network;
+  if (lldp) covers.push('features.lldp');
+  out.push(
+    ...section(t.sections.tools),
+    'install_tool() {',
+    '  if dpkg -s "$1" >/dev/null 2>&1; then',
+    `    ${msg(m.toolThere, '"$1"')}`,
+    '    return 0',
+    '  fi',
+    `  run apt-get install -y "$1" </dev/null || ${msg(m.toolFailed, '"$1"')}`,
+    '}',
+    '# The management controller of the server (iDRAC, iLO, IPMI), where there is one.',
+    'if [ -e "${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then',
+    '  install_tool ipmitool',
+    'else',
+    `  ${msg(m.noController)}`,
+    'fi',
+    ...(lldp ? ['install_tool lldpd'] : []),
+  );
+
   // ------------------------------------------------------------------ hosts
   if (cluster) {
     covers.push('network.hosts');

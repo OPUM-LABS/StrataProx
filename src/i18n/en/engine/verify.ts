@@ -21,6 +21,16 @@ export const verify = {
   otherPorts: (roles: string, iface: string, ports: string, planned: string) =>
     `${roles}: ${iface} runs over ${ports}, planned over ${planned}`,
   bridge: (name: string) => `Bridge ${name} for the guests`,
+  lldp: 'The switches say who they are (LLDP)',
+  lldpMissing: 'lldpd is not installed, so the cabling cannot be checked',
+  lldpSilent: 'No switch says who it is. Is LLDP on there?',
+  cabled: (n: number) => `${n === 1 ? '1 cable goes' : `${n} cables go`} to the planned switch`,
+  plugged: (port: string, there: string, planned: string) =>
+    `${port} is plugged into ${there}, planned is ${planned}`,
+  oneSwitch: (link: string, name: string) =>
+    `All ports of ${link} go to ${name}. If that switch fails, the whole link is gone`,
+  ringsTogether: (name: string) =>
+    `Both Corosync links go to ${name}. If that switch fails, the server loses the cluster`,
   bridgeMissing: (name: string) => `There is no bridge ${name} for the guests`,
   moreBridges: (names: string) => `Not in the design: the bridges ${names}`,
   bridgeCalled: (there: string, planned: string) =>

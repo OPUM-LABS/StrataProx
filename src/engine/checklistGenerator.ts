@@ -1136,6 +1136,16 @@ const STEPS: StepDef[] = [
     }),
   },
   {
+    id: 'features.lldp',
+    phase: 'features',
+    when: (x) => x.c.network.lldp === true,
+    build: ({ t }) => ({
+      title: t['features.lldp'].title,
+      detail: t['features.lldp'].detail,
+      commands: `apt install -y lldpd\nlldpctl   ${t['features.lldp'].checkComment}`,
+    }),
+  },
+  {
     id: 'features.sdn',
     phase: 'features',
     when: (x) => x.c.network.stack === 'sdn',

@@ -403,6 +403,9 @@ export const wizard = {
     addNicRow: 'Add another speed',
     nicsPerNode: (n: number) => `${n} port${n === 1 ? '' : 's'} per server`,
     switchTitle: 'Switches',
+    lldpLabel: 'Servers and switches say who they are (LLDP)',
+    lldpDescription:
+      'Then StrataProx sees after the setup whether every cable is plugged as planned. It installs a small program on the servers that tells the switches their names and versions. Off if your network should not carry that.',
     vlanLabel: 'They can separate networks (VLAN)',
     vlanDescription:
       'Several networks then share one port. Every managed switch can do this. Without it, each network needs a port of its own.',

@@ -32,6 +32,7 @@ export function PortsSection() {
   const config = useProject((s) => s.config);
   const updateMeta = useProject((s) => s.updateMeta);
   const updateSwitch = useProject((s) => s.updateSwitch);
+  const updateNetwork = useProject((s) => s.updateNetwork);
   const addNicGroup = useProject((s) => s.addNicGroup);
   const updateNicGroup = useProject((s) => s.updateNicGroup);
   const removeNicGroup = useProject((s) => s.removeNicGroup);
@@ -173,6 +174,15 @@ export function PortsSection() {
             description={network.switch.redundantSwitches ? n.lacpTwoSwitches : n.lacpDescription}
             checked={network.switch.lacp8023ad}
             onChange={(lacp8023ad) => updateSwitch({ lacp8023ad })}
+          />
+        </PanelRow>
+        <PanelRow cols={1}>
+          <Toggle
+            field="network.lldp"
+            label={n.lldpLabel}
+            description={n.lldpDescription}
+            checked={network.lldp === true}
+            onChange={(on) => updateNetwork({ lldp: on || undefined })}
           />
         </PanelRow>
       </SubPanel>

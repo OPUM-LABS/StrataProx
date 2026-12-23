@@ -219,6 +219,12 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words: 'nic interface names namen eno1 enp schnittstelle',
   },
   {
+    field: 'network.lldp',
+    step: 'network',
+    label: (t) => t.wizard.network.lldpLabel,
+    words: 'lldp lldpd cabling neighbour verkabelung nachbar switch port',
+  },
+  {
     field: 'network.switch.vlan8021q',
     step: 'network',
     label: (t) => t.wizard.network.vlanLabel,

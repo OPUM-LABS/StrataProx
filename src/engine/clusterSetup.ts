@@ -68,8 +68,6 @@ export interface ServerSetup {
   sizes: Map<string, number>;
   /** Names of /etc/hosts. */
   hosts: Map<string, string>;
-  /** The switch at each port, over LLDP; '' = it has no name. */
-  neighbours: Map<string, string>;
   /** The management controller; null = not read. */
   bmc: Bmc | null;
 }
@@ -236,26 +234,6 @@ function readPools(root: Record<string, Json>): ZPool[] {
 }
 
 /** Different switches seen by LLDP; 0 = not told. */
-/** The switch at each port of this server, as LLDP names it; '' = one that has no name. */
-function readNeighbours(lldp: Json): Map<string, string> {
-  const out = new Map<string, string>();
-  const list = obj(obj(lldp).lldp).interface;
-  for (const entry of Array.isArray(list) ? list : [list])
-    for (const [nic, port] of Object.entries(obj(entry)))
-      for (const [name, chassis] of Object.entries(obj(obj(port).chassis))) {
-        // Without a name there is the chassis itself: `{ id: { type, value }, … }`.
-        const unnamed = name === 'id' && obj(chassis).value !== undefined;
-        // One capability is an object, several are a list.
-        const can = [obj(unnamed ? obj(port).chassis : chassis).capability].flat().filter(Boolean).map(obj); // prettier-ignore
-        // A phone or another server is no switch.
-        if (can.length > 0 && !can.some((c) => str(c.type) === 'Bridge' && c.enabled === true))
-          continue;
-        if (!out.has(nic)) out.set(nic, unnamed ? '' : name);
-        if (unnamed) break;
-      }
-  return out;
-}
-
 const isIp = (v: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(v);
 
 export interface Bmc {
@@ -318,7 +296,6 @@ function readServer(root: Record<string, Json>): ServerSetup {
     pools: readPools(root),
     timezone: str(obj(root.system).timezone),
     hosts,
-    neighbours: readNeighbours(network.lldp),
     bmc: readBmc(obj(root.operations).bmc),
     certificate: CERTIFICATES.find((c) => c === obj(root.operations).certificate) ?? null,
     logServers: listOf(obj(root.operations).logServers),

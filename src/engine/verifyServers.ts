@@ -15,6 +15,7 @@ import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { osdLayout } from './cephCapacity.ts';
 import { installedRamGb } from './collector.ts';
 import { nodeStepKey } from './deploymentPlan.ts';
+import { checkCabling } from './cabling.ts';
 import { bridgeOnServer } from './mainBridge.ts';
 import { unplannedBridges } from './moreBridges.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
@@ -116,6 +117,7 @@ export function verifyServers(
   };
 
   const read = nodes.map((n) => servers[String(n.index)]).filter((f): f is ServerFacts => !!f);
+  const cabling = checkCabling(config, base, servers);
   const serverChecks = nodes.map((node): ServerCheck => {
     const f = servers[String(node.index)];
     const lines: CheckLine[] = [];
@@ -293,6 +295,27 @@ export function verifyServers(
           add(lines, key('network.deploy'), 'fail', t.bridgeCalled(called, b.name), at, 'bridge'); // prettier-ignore
         else add(lines, key('network.deploy'), 'fail', t.bridgeMissing(b.name), at);
       }
+    }
+
+    // Where the cables go, as far as the switches say who they are.
+    const lldp = key('features.lldp');
+    if (config.network.lldp && live.neighbours === null) add(lines, lldp, 'fail', t.lldpMissing);
+    else if (config.network.lldp && live.neighbours?.length === 0)
+      add(lines, lldp, 'unknown', t.lldpSilent);
+    else if (config.network.lldp && live.neighbours) add(lines, lldp, 'pass', t.lldp);
+    if (cabling) {
+      const ports = { step: 'network', field: 'network.portLayout' } as const;
+      const on = <T extends { node: number }>(list: T[]) =>
+        list.filter((x) => x.node === node.index);
+      for (const x of on(cabling.oneSwitch))
+        add(lines, null, 'fail', t.oneSwitch(x.link, x.name), ports);
+      for (const x of on(cabling.corosync))
+        add(lines, null, 'fail', t.ringsTogether(x.name), ports);
+      // A running cluster keeps its cables, as long as a switch can fail.
+      const wrong = config.meta.running ? [] : on(cabling.wrong);
+      for (const x of wrong) add(lines, null, 'fail', t.plugged(x.nic, x.name, x.wants), ports);
+      const right = cabling.right.get(node.index) ?? 0;
+      if (right > 0) add(lines, null, 'pass', t.cabled(right));
     }
 
     // The main bridge under another name is told above.

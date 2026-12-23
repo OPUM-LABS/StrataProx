@@ -22,6 +22,7 @@ export const script = {
     checks: 'Checks',
     repos: 'Package repositories',
     hosts: 'Host names (/etc/hosts)',
+    tools: 'Helper programs',
     iommu: 'PCIe passthrough (vfio)',
     nics: 'Network cards',
     network: 'Network configuration',
@@ -39,6 +40,9 @@ export const script = {
       '! The package lists could not be updated. Check the network and the repositories.',
     upToDate: '= No updates to install.',
     askUpgrade: 'Install %s updates now?',
+    toolThere: '= %s is installed',
+    toolFailed: '! %s could not be installed. Nothing depends on it; try it again later.',
+    noController: '= No management controller here, so nothing asks for one',
     noIommu:
       '! No IOMMU groups: switch on VT-d or AMD-Vi in the BIOS (older Intel systems also need intel_iommu=on).',
     nicsFound: '= All %s planned network cards exist.',

@@ -1,5 +1,5 @@
-import { planForNode, planNetwork } from './networkGenerator.ts';
-import { switchCabling, switchCount } from './switchFailure.ts';
+import { planNetwork } from './networkGenerator.ts';
+import { plugsOf, switchesAt, switchOrder } from './cabling.ts';
 import { DeviceLabelSchema } from '../model/schema.ts';
 import { mainBridge } from './mainBridge.ts';
 import { subnetFrom } from './moreBridges.ts';
@@ -265,7 +265,7 @@ class Importer {
         field: 'security.sshKeysOnly',
       });
     }
-    if (setup.servers.some((s) => s.neighbours.size > 0)) known.add('spof.single-switch');
+    if (setup.servers.some((s) => this.switchesOf(s).length > 0)) known.add('spof.single-switch');
     if (this.bmc()) known.add('network.oob-none');
     if (config.backup.pbsPlacement === 'vm') known.add('backup.pbs-in-cluster');
     if (this.ups()) known.add('power.no-ups');
@@ -1109,11 +1109,8 @@ class Importer {
     network.switch.vlan8021q = tagged || Object.values(vlans).some((v) => v.id !== null);
     network.switch.lacp8023ad = bonds.some((b) => b.bondMode === '802.3ad');
     // A neighbour without a name is one switch, as far as anybody can tell; a server is none.
-    const hosts = new Set(this.nodes.map((n) => n.name.toLowerCase()));
     const seen = this.nodes.flatMap((n, i) =>
-      [...(n.setup?.neighbours ?? [])]
-        .filter(([, name]) => !hosts.has(name.toLowerCase().split('.')[0]!))
-        .map(([nic, name]) => ({ node: i + 1, host: n.name, nic, name })),
+      (n.setup ? this.switchesOf(n.setup) : []).map((s) => ({ ...s, node: i + 1, host: n.name })),
     );
     const switches = [...new Set(seen.map((s) => s.name))].sort(natural);
     network.switch.redundantSwitches = switches.length !== 1 && network.switch.redundantSwitches;
@@ -1141,6 +1138,8 @@ class Importer {
     );
     this.hostIds(new Map([...real].map(([k, v]) => [k, v.subnet])));
     this.switchNames(seen, switches.filter(Boolean));
+    // Where lldpd runs on every server, the design has it too.
+    if (this.nodes.every((n) => n.setup?.facts.live.neighbours)) network.lldp = true;
     network.oob.placement = 'none';
     this.add('missing', 'cluster', t.rooms, { step: 'cluster', field: 'rooms.servers' });
   }
@@ -1322,6 +1321,14 @@ class Importer {
     );
   }
 
+  /** The switches a server sees: neither phones nor the other servers. */
+  private switchesOf(s: ServerSetup) {
+    return switchesAt(
+      s.facts.live.neighbours ?? [],
+      this.nodes.map((n) => n.name),
+    );
+  }
+
   /**
    * The names of the switches at the ports of the plan. Which is A and which is B follows from
    * the ports as they are plugged; the plan has places for two.
@@ -1334,23 +1341,10 @@ class Importer {
     const to = { step: 'network', field: 'network.naming.devices' } as const;
     if (names.length === 0) return;
     const base = planNetwork(config);
-    const count = switchCount(config);
     // What the plan says about each port that was seen.
-    const plugged = seen.flatMap((s) => {
-      const plan = planForNode(config, s.node, base);
-      const link = plan.links.find((l) => l.members.some((m) => m.name === s.nic));
-      const at = link && switchCabling(config, plan)[link.name];
-      const index = at?.[link!.members.findIndex((m) => m.name === s.nic)];
-      return index === undefined || !s.name ? [] : [{ ...s, index }];
-    });
-    const used = names.filter((name) => plugged.some((p) => p.name === name));
-    const fits = (order: string[]) => plugged.filter((p) => order[p.index] === p.name).length;
-    const pairs = used.flatMap(
-      (a) =>
-      count === 1 ? [[a]] : used.length === 1 ? [[a]] : used.filter((b) => b !== a).map((b) => [a, b]), // prettier-ignore
-    );
-    const [best] = pairs.sort((a, b) => fits(b) - fits(a));
-    if (!best) return;
+    const plugged = seen.flatMap((s) => plugsOf(config, base, s.node, s.host, [s]));
+    const best = switchOrder(config, plugged);
+    if (best.length === 0) return;
     const label = (name: string) => name.replace(/[^\p{L}\p{N} ._()/&+-]/gu, '').slice(0, 32).trim(); // prettier-ignore
     const devices = { ...config.network.naming.devices };
     const taken: string[] = [];
@@ -1366,7 +1360,7 @@ class Importer {
     }
     const others = names.filter((n) => !best.includes(n));
     if (others.length > 0) this.add('unclear', 'network', t.switchesMore(others.join(', ')), to);
-    const wrong = plugged.filter((p) => best.includes(p.name) && best[p.index] !== p.name);
+    const wrong = plugged.filter((p) => best.includes(p.name) && best[p.planned] !== p.name);
     if (wrong.length > 0)
       this.add(
         'unclear',

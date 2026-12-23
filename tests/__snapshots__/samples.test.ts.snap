@@ -562,6 +562,22 @@ else
   msg 'Updates not installed. Later: run this script again.'
 fi
 
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
+fi
+
 # --- Host names (/etc/hosts)
 section 'Host names (/etc/hosts)'
 ensure_host '10.10.10.11' 'pve1.home.arpa' 'pve1'
@@ -1088,6 +1104,22 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
+fi
+
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
 fi
 
 # --- Host names (/etc/hosts)
@@ -3294,6 +3326,22 @@ else
   msg 'Updates not installed. Later: run this script again.'
 fi
 
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
+fi
+
 # --- Host names (/etc/hosts)
 section 'Host names (/etc/hosts)'
 ensure_host '10.10.10.11' 'pve1.home.arpa' 'pve1'
@@ -3867,6 +3915,22 @@ else
   msg 'Updates not installed. Later: run this script again.'
 fi
 
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
+fi
+
 # --- Host names (/etc/hosts)
 section 'Host names (/etc/hosts)'
 ensure_host '10.10.10.11' 'pve1.home.arpa' 'pve1'
@@ -4438,6 +4502,22 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
+fi
+
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
 fi
 
 # --- Host names (/etc/hosts)
@@ -6764,6 +6844,22 @@ else
   msg 'Updates not installed. Later: run this script again.'
 fi
 
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
+fi
+
 # --- Host names (/etc/hosts)
 section 'Host names (/etc/hosts)'
 ensure_host '10.10.10.11' 'pve1.home.arpa' 'pve1'
@@ -7352,6 +7448,22 @@ else
   msg 'Updates not installed. Later: run this script again.'
 fi
 
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
+fi
+
 # --- Host names (/etc/hosts)
 section 'Host names (/etc/hosts)'
 ensure_host '10.10.10.11' 'pve1.home.arpa' 'pve1'
@@ -7938,6 +8050,22 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
+fi
+
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
 fi
 
 # --- Host names (/etc/hosts)
@@ -10357,6 +10485,22 @@ else
   msg 'Updates not installed. Later: run this script again.'
 fi
 
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
+fi
+
 # --- Host names (/etc/hosts)
 section 'Host names (/etc/hosts)'
 ensure_host '10.10.10.11' 'pve1.home.arpa' 'pve1'
@@ -10930,6 +11074,22 @@ else
   msg 'Updates not installed. Later: run this script again.'
 fi
 
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
+fi
+
 # --- Host names (/etc/hosts)
 section 'Host names (/etc/hosts)'
 ensure_host '10.10.10.11' 'pve1.home.arpa' 'pve1'
@@ -11501,6 +11661,22 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
+fi
+
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
 fi
 
 # --- Host names (/etc/hosts)
@@ -13659,6 +13835,22 @@ else
   msg 'Updates not installed. Later: run this script again.'
 fi
 
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
+fi
+
 # --- Host names (/etc/hosts)
 section 'Host names (/etc/hosts)'
 ensure_host '10.10.10.11' 'pve1.home.arpa' 'pve1'
@@ -14210,6 +14402,22 @@ else
   msg 'Updates not installed. Later: run this script again.'
 fi
 
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
+fi
+
 # --- Host names (/etc/hosts)
 section 'Host names (/etc/hosts)'
 ensure_host '10.10.10.11' 'pve1.home.arpa' 'pve1'
@@ -14759,6 +14967,22 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
+fi
+
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
 fi
 
 # --- Host names (/etc/hosts)
@@ -17133,6 +17357,22 @@ else
   msg 'Updates not installed. Later: run this script again.'
 fi
 
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
+fi
+
 # --- Host names (/etc/hosts)
 section 'Host names (/etc/hosts)'
 ensure_host '10.10.10.11' 'pve1.home.arpa' 'pve1'
@@ -17706,6 +17946,22 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
+fi
+
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
 fi
 
 # --- Host names (/etc/hosts)
@@ -18283,6 +18539,22 @@ else
   msg 'Updates not installed. Later: run this script again.'
 fi
 
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
+fi
+
 # --- Host names (/etc/hosts)
 section 'Host names (/etc/hosts)'
 ensure_host '10.10.10.11' 'pve1.home.arpa' 'pve1'
@@ -18856,6 +19128,22 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
+fi
+
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
 fi
 
 # --- Host names (/etc/hosts)
@@ -21304,6 +21592,22 @@ else
   msg 'Updates not installed. Later: run this script again.'
 fi
 
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
+fi
+
 # --- Host names (/etc/hosts)
 section 'Host names (/etc/hosts)'
 ensure_host '10.10.10.11' 'pve1.home.arpa' 'pve1'
@@ -21877,6 +22181,22 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
+fi
+
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
 fi
 
 # --- Host names (/etc/hosts)
@@ -22454,6 +22774,22 @@ else
   msg 'Updates not installed. Later: run this script again.'
 fi
 
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
+fi
+
 # --- Host names (/etc/hosts)
 section 'Host names (/etc/hosts)'
 ensure_host '10.10.10.11' 'pve1.home.arpa' 'pve1'
@@ -23027,6 +23363,22 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
+fi
+
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
 fi
 
 # --- Host names (/etc/hosts)
@@ -25156,6 +25508,22 @@ elif [ "$UPGRADE" -eq 1 ] || confirm "$(msg 'Install %s updates now?' "$UPDATES"
   elif [ "$YES" -eq 1 ]; then run apt-get -y full-upgrade; else run apt-get full-upgrade; fi
 else
   msg 'Updates not installed. Later: run this script again.'
+fi
+
+# --- Helper programs
+section 'Helper programs'
+install_tool() {
+  if dpkg -s "$1" >/dev/null 2>&1; then
+    msg '= %s is installed' "$1"
+    return 0
+  fi
+  run apt-get install -y "$1" </dev/null || msg '! %s could not be installed. Nothing depends on it; try it again later.' "$1"
+}
+# The management controller of the server (iDRAC, iLO, IPMI), where there is one.
+if [ -e "\${STRATAPROX_ROOT:-}/dev/ipmi0" ]; then
+  install_tool ipmitool
+else
+  msg '= No management controller here, so nothing asks for one'
 fi
 
 # --- Network cards

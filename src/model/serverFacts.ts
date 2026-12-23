@@ -112,6 +112,12 @@ export const ServerLiveSchema = z.object({
     .array(z.object({ id: nameText(), type: text(32), active: z.boolean() }))
     .max(128)
     .nullable(),
+  /** The switch at each port, as LLDP names it; null = no lldpd there, missing = not read. */
+  neighbours: z
+    .array(z.object({ nic: text(64), name: text(255) }))
+    .max(256)
+    .nullable()
+    .optional(),
   /** Answers to --peers; null when the read was made without it. */
   pings: z
     .array(z.object({ target: text(64), mtu: z.number().int().min(0), ok: z.boolean() }))

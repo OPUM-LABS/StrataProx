@@ -16,6 +16,8 @@ import { dualHomed, qdeviceDualHomed, storageDualHomed, switchCount } from './sw
 export type SettingArea =
   | 'haOff'
   | 'repository'
+  | 'lldpOn'
+  | 'lldpOff'
   | 'gpuOn'
   | 'gpuOff'
   | 'nestedOn'
@@ -68,6 +70,8 @@ export function diffSettings(
     changes.push('repository');
   if (b.features.gpuPassthrough !== a.features.gpuPassthrough)
     changes.push(a.features.gpuPassthrough ? 'gpuOn' : 'gpuOff');
+  if (!before.network.lldp !== !after.network.lldp)
+    changes.push(after.network.lldp ? 'lldpOn' : 'lldpOff');
   if (b.features.nestedVirt !== a.features.nestedVirt)
     changes.push(a.features.nestedVirt ? 'nestedOn' : 'nestedOff');
 

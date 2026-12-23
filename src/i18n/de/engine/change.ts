@@ -585,6 +585,11 @@ export const change: Translation<typeof en> = {
       remove: '# einmal pro Gast; er läuft weiter',
       policy: '# /etc/pve/datacenter.cfg: die Zeile "ha: shutdown_policy=migrate" entfernen',
     },
+    lldpOff: {
+      title: 'lldpd entfernen',
+      detail:
+        'Die Server sagen den Switches nicht mehr, wer sie sind, und die Verkabelung wird nicht mehr geprüft.',
+    },
     gpuOff: {
       title: 'GPU-Passthrough zurücknehmen (jeder Server)',
       detail:
