@@ -57,7 +57,9 @@ export const scanServer = async (address: string) =>
     hostKey: string;
     fingerprint: string;
   };
-export const addServer = (address: string, hostKey: string) => ask('servers', { address, hostKey });
+/** Connects a server and returns its ID. */
+export const addServer = async (address: string, hostKey: string) =>
+  ((await (await ask('servers', { address, hostKey })).json()) as { id: string }).id;
 export const removeServer = (id: string) => ask(`servers/${id}/remove`, {});
 export const startRead = (id: string, peers: string[]) => ask(`servers/${id}/read`, { peers });
 export const newestRead = async (id: string) => (await ask(`servers/${id}/read`)).text();

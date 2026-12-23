@@ -10,7 +10,15 @@ export const service: Translation<typeof en> = {
   },
   reading: {
     title: 'Über SSH auslesen',
-    none: 'Noch kein Server verbunden. In einem Cluster reicht einer: er liest die anderen mit aus.',
+    none: 'Noch ist kein Server dieses Projekts verbunden. In einem Cluster reicht einer: er liest die anderen mit aus.',
+    others: (n) => `Für andere Projekte verbunden (${n})`,
+    othersText:
+      'StrataProx liest auch diese Server aus, aber sie gehören anscheinend nicht zu diesem Projekt. Übernimm einen nur, wenn er ein Server dieses Clusters ist.',
+    usedBy: (projects) => `Verwendet von: ${projects}`,
+    unused: 'Von keinem Projekt verwendet',
+    take: 'Für dieses Projekt verwenden',
+    takeConfirm: (address, name) =>
+      `Ist ${address}${name ? ` (${name})` : ''} ein Server des Clusters in diesem Projekt? Was er ausliest, kommt ab jetzt in dieses Projekt.`,
     connect: 'Server verbinden',
     cancel: 'Abbrechen',
     now: 'Jetzt auslesen',
@@ -120,6 +128,7 @@ export const service: Translation<typeof en> = {
       'StrataProx liest die Server jede Nacht aus und behält einen Stand pro Tag. Dieses Projekt übernimmt die Angaben seiner Server aus dem neusten; der Plan selbst bleibt, wie du ihn gemacht hast.',
     follows: 'Server dieses Projekts',
     none: 'Keine (nachts nicht aktualisiert)',
+    others: 'Für andere Projekte verbunden',
     followsHint:
       'Verbunden unter „Gesundheit des Clusters“. Die Angaben werden als neue Version gespeichert, so lässt sich jede Nacht unter den Versionen auf der Seite Projekte rückgängig machen.',
     noServers:
@@ -172,7 +181,8 @@ export const service: Translation<typeof en> = {
   failures: {
     address: 'Das ist kein Name und keine IPv4-Adresse.',
     noAnswer: 'Dort antwortet kein SSH-Server.',
-    known: 'Dieser Server ist schon verbunden.',
+    known:
+      'Dieser Server ist schon verbunden. Ist er nicht in der Liste, schau unter „Für andere Projekte verbunden“.',
     notFound: 'StrataProx kennt diesen Server nicht mehr.',
     busy: 'Auf diesem Server läuft schon etwas.',
     input: 'StrataProx nimmt das nicht an.',

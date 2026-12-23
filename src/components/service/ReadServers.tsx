@@ -1,5 +1,5 @@
 import { Download, Plug, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { READER_FILENAME, readerScript } from '../../engine/readerScript.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import {
@@ -11,20 +11,24 @@ import {
   serviceState,
   startRead,
 } from '../../lib/serviceApi.ts';
+import { followsNone } from '../../lib/connectedServers.ts';
 import type { ServiceServer, ServiceState } from '../../lib/serviceTypes.ts';
+import { projectLibrary } from '../../store/projectLibrary.ts';
 import { projectStore } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { SubPanel } from '../ui/SubPanel.tsx';
 import type { CollectorText } from '../wizard/CollectorInput.tsx';
+import { useConnectedServers } from './useConnectedServers.ts';
 
 const POLL_MS = 2000;
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 
 /**
  * Servers the self-hosted service reads over SSH (PLAN.md v2.0 item 3): “Read now” takes the
- * place of running the collector, copying its file and loading it.
+ * place of running the collector, copying its file and loading it. Shown are those of the open
+ * project; the connections of other projects are folded away, to take one over or to remove it.
  */
 export function ReadServers({
   onLoad,
@@ -76,6 +80,7 @@ export function ReadServers({
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  const { own, others } = useConnectedServers(state?.servers);
   const busy = state?.servers.some((s) => s.reading) ?? false;
   useEffect(() => {
     if (!busy) return;
@@ -90,6 +95,14 @@ export function ReadServers({
       await refresh();
     });
 
+  const remove = (s: ServiceServer) => {
+    if (window.confirm(t.removeConfirm(s.address)))
+      void attempt(async () => {
+        await removeServer(s.id);
+        await refresh();
+      });
+  };
+
   return (
     <SubPanel
       title={t.title}
@@ -99,27 +112,24 @@ export function ReadServers({
         </Button>
       }
     >
-      {state?.servers.length === 0 && !connecting && <p className="px-4 py-3 text-sm">{t.none}</p>}
-      {state?.servers.map((s) => (
+      {state && own.length === 0 && !connecting && <p className="px-4 py-3 text-sm">{t.none}</p>}
+      {own.map((s) => (
         <ServerRow
           key={s.id}
           server={s}
           onRead={() => void read(s)}
           onUse={() => void attempt(() => use(s))}
-          onRemove={() => {
-            if (window.confirm(t.removeConfirm(s.address)))
-              void attempt(async () => {
-                await removeServer(s.id);
-                await refresh();
-              });
-          }}
+          onRemove={() => remove(s)}
         />
       ))}
       {connecting && state && (
         <Connect
           publicKey={state.key}
-          onDone={() => {
+          onDone={(id) => {
             setConnecting(false);
+            // Connected here, so it is one of this project, whatever its address says.
+            const project = projectStore.getState();
+            if (followsNone(project.follows, state.servers)) project.setFollows(id);
             void refresh();
           }}
         />
@@ -129,7 +139,75 @@ export function ReadServers({
           {error}
         </p>
       )}
+      {others.length > 0 && (
+        <OtherServers
+          servers={others}
+          onTake={(s) => {
+            if (!window.confirm(t.takeConfirm(s.address, s.last?.name ?? ''))) return;
+            if (s.last) void attempt(() => use(s));
+            else projectStore.getState().setFollows(s.id);
+          }}
+          onRemove={remove}
+        />
+      )}
     </SubPanel>
+  );
+}
+
+/** Connected for other projects: folded, and without what is wrong with them. */
+function OtherServers({
+  servers,
+  onTake,
+  onRemove,
+}: {
+  servers: ServiceServer[];
+  onTake: (s: ServiceServer) => void;
+  onRemove: (s: ServiceServer) => void;
+}) {
+  const t = useT().service.reading;
+  const dates = useDateLocale();
+  // Which project each one belongs to; read only once somebody opens the list.
+  const [open, setOpen] = useState(false);
+  const users = useMemo(() => {
+    if (!open) return [];
+    const library = projectLibrary();
+    return library.getIndex().projects.map((p) => ({
+      name: p.name,
+      follows: library.read(p.id)?.follows,
+    }));
+  }, [open]);
+  return (
+    <details className="px-4 py-3 text-sm" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer font-medium">{t.others(servers.length)}</summary>
+      <p className="mt-2 text-slate-600 dark:text-slate-400">{t.othersText}</p>
+      <ul className="mt-2 flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
+        {servers.map((s) => {
+          const by = users.filter((u) => u.follows === s.id).map((u) => u.name);
+          return (
+            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <div className="min-w-0">
+                <p className="font-mono text-sm font-medium break-all">{s.address}</p>
+                <p className={muted}>
+                  {s.last
+                    ? t.last(new Date(s.last.at).toLocaleString(dates), s.last.name, s.last.servers)
+                    : t.never}
+                </p>
+                <p className={muted}>{by.length > 0 ? t.usedBy(by.join(', ')) : t.unused}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button onClick={() => onTake(s)}>{t.take}</Button>
+                {/* One that is in use is removed in its own project. */}
+                {by.length === 0 && (
+                  <Button variant="danger" onClick={() => onRemove(s)}>
+                    {t.remove}
+                  </Button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }
 
@@ -190,7 +268,14 @@ function ServerRow({
 }
 
 /** The block for the server, then its host key to compare before anything connects to it. */
-function Connect({ publicKey, onDone }: { publicKey: string; onDone: () => void }) {
+function Connect({
+  publicKey,
+  onDone,
+}: {
+  publicKey: string;
+  /** With the ID of the new connection. */
+  onDone: (id: string) => void;
+}) {
   const { reading: t, failures: errors } = useT().service;
   const [address, setAddress] = useState('');
   const [found, setFound] = useState<{ hostKey: string; fingerprint: string } | null>(null);
@@ -258,8 +343,7 @@ function Connect({ publicKey, onDone }: { publicKey: string; onDone: () => void 
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
-                    await addServer(address, found.hostKey);
-                    onDone();
+                    onDone(await addServer(address, found.hostKey));
                   })
                 }
               >

@@ -15,6 +15,12 @@ Wherever the app takes a collector file (“Import cluster”, “Read from serv
 
 From then on the server is also [read every night](projects.md#what-happens-at-night).
 
+## Several clusters
+
+A project shows only the servers of its own cluster. StrataProx knows them by address and cluster name. The
+others are folded under **Connected for other projects**, with the project that uses each one. If one of them does
+belong to this cluster, take it over with **Use for this project**.
+
 ## Is that safe?
 
 - The key StrataProx gets can start only the collector, which only reads: no shell, no forwarding, no

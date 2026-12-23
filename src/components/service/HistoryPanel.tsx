@@ -17,7 +17,7 @@ import {
   ServiceFailure,
   setReadSchedule,
 } from '../../lib/serviceApi.ts';
-import type { ServiceState } from '../../lib/serviceTypes.ts';
+import type { ServiceServer, ServiceState } from '../../lib/serviceTypes.ts';
 import { pickProjectData, projectStore, useProject } from '../../store/projectStore.ts';
 import { setZone } from '../../lib/accessApi.ts';
 import { browserZone, sameClock } from '../../lib/firstSteps.ts';
@@ -25,6 +25,7 @@ import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { SubPanel } from '../ui/SubPanel.tsx';
+import { useConnectedServers } from './useConnectedServers.ts';
 
 const muted = 'text-xs text-slate-600 dark:text-slate-400';
 const head = 'py-1.5 pr-3 font-medium';
@@ -62,6 +63,12 @@ export function HistoryPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [follows]);
   const days = history && history.id === follows ? history.days : null;
+  const { own, others } = useConnectedServers(state?.servers);
+  const option = (s: ServiceServer) => (
+    <option key={s.id} value={s.id}>
+      {s.last?.name ? `${s.last.name} (${s.address})` : s.address}
+    </option>
+  );
 
   return (
     <FormSection id="history" title={t.title} description={t.intro}>
@@ -78,11 +85,8 @@ export function HistoryPanel() {
                 onChange={(e) => setFollows(e.target.value || null)}
               >
                 <option value="">{t.none}</option>
-                {state.servers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.last?.name ? `${s.last.name} (${s.address})` : s.address}
-                  </option>
-                ))}
+                {own.map(option)}
+                {others.length > 0 && <optgroup label={t.others}>{others.map(option)}</optgroup>}
               </select>
             )}
           </Field>

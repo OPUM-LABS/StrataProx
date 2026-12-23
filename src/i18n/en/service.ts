@@ -10,7 +10,15 @@ export const service = {
   },
   reading: {
     title: 'Read over SSH',
-    none: 'No server connected yet. In a cluster one server is enough: it reads the others too.',
+    none: 'No server of this project is connected yet. In a cluster one server is enough: it reads the others too.',
+    others: (n: number) => `Connected for other projects (${n})`,
+    othersText:
+      'StrataProx reads these servers too, but they do not seem to belong to this project. Take one over only if it is a server of this cluster.',
+    usedBy: (projects: string) => `Used by: ${projects}`,
+    unused: 'Used by no project',
+    take: 'Use for this project',
+    takeConfirm: (address: string, name: string) =>
+      `Is ${address}${name ? ` (${name})` : ''} a server of the cluster in this project? From now on its reads go into this project.`,
     connect: 'Connect a server',
     cancel: 'Cancel',
     now: 'Read now',
@@ -119,6 +127,7 @@ export const service = {
       'StrataProx reads the servers every night and keeps one read a day. This project takes the facts of its servers from the newest one; the plan itself stays as you made it.',
     follows: 'Servers of this project',
     none: 'None (not updated at night)',
+    others: 'Connected for other projects',
     followsHint:
       'Connected under “Health of the cluster”. The facts are updated as a new version, so each night can be undone among the versions on the Projects page.',
     noServers:
@@ -170,7 +179,8 @@ export const service = {
   failures: {
     address: 'This is not a name or an IPv4 address.',
     noAnswer: 'No SSH server answers there.',
-    known: 'This server is connected already.',
+    known:
+      'This server is connected already. If it is not in the list, look under “Connected for other projects”.',
     notFound: 'StrataProx does not know this server any more.',
     busy: 'Something is running on this server already.',
     input: 'StrataProx does not accept this.',
