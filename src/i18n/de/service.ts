@@ -50,7 +50,7 @@ export const service: Translation<typeof en> = {
   mail: {
     title: 'E-Mail nach dem nächtlichen Lesen',
     intro:
-      'Freiwillig. StrataProx schickt, was nicht stimmt, was fällig ist und was das Lesen erledigt hat, für jedes Projekt, das einem verbundenen Server folgt.',
+      'Freiwillig. StrataProx schickt, was nicht stimmt, was fällig ist, was nach einem Verlust fehlen würde und was das Lesen erledigt hat, für jedes Projekt, das einem verbundenen Server folgt.',
     setUp: 'E-Mail einrichten',
     host: 'Mailserver (SMTP)',
     port: 'Port',
@@ -90,13 +90,22 @@ export const service: Translation<typeof en> = {
       answer: 'Was dort antwortet, ist kein Mailserver.',
     },
     text: {
-      subject: (wrong, due) =>
-        wrong + due === 0
-          ? 'StrataProx: alles in Ordnung'
-          : `StrataProx: ${[wrong > 0 ? (wrong === 1 ? '1 Problem' : `${wrong} Probleme`) : '', due > 0 ? (due === 1 ? '1 Aufgabe fällig' : `${due} Aufgaben fällig`) : ''].filter(Boolean).join(', ')}`,
+      subject: (wrong, due, ready) => {
+        const parts = [
+          wrong > 0 ? (wrong === 1 ? '1 Problem' : `${wrong} Probleme`) : '',
+          due > 0 ? (due === 1 ? '1 Aufgabe fällig' : `${due} Aufgaben fällig`) : '',
+          ready > 0
+            ? ready === 1
+              ? '1 offener Punkt für einen Verlust'
+              : `${ready} offene Punkte für einen Verlust`
+            : '',
+        ].filter(Boolean);
+        return `StrataProx: ${parts.join(', ') || 'alles in Ordnung'}`;
+      },
       unread: 'Heute Nacht nicht gelesen:',
       problems: 'Nicht in Ordnung:',
       due: 'Fällig:',
+      ready: 'Noch nicht bereit für einen Verlust:',
       done: 'Vom Lesen erledigt:',
       well: 'Alles in Ordnung, nichts ist fällig.',
       end: 'Mehr dazu in StrataProx, auf der Seite Betrieb.',

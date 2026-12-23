@@ -243,7 +243,7 @@ describe('after the nightly read', () => {
     last: { at: '', name: 'prod', servers: 3, failed: 0 },
   });
   const night = (more: Partial<Night> = {}): Night => ({
-    ...{ id: 'p1', project: 'Büro', problems: [], due: [], done: ['Check Ceph'] },
+    ...{ id: 'p1', project: 'Büro', problems: [], due: [], ready: [], done: ['Check Ceph'] },
     ...more,
   });
   const bad = { key: 'backup:pve1', text: 'pve1: the last backup failed (5 hours ago)' };
@@ -264,6 +264,26 @@ describe('after the nightly read', () => {
     // Gone and back again is new.
     await m.night([server()], () => [night()]);
     await m.night([server()], () => [night({ problems: [bad] })]);
+    expect(got.length).toBe(before + 2);
+  });
+
+  it('tells once what would be missing after a loss, and again when it is open anew', async () => {
+    const m = mailer();
+    const before = got.length;
+    const ready = [
+      { key: 'ready:key:missing', text: 'The key of the backups, on paper: missing' },
+      { key: 'ready:file:old', text: 'A rescue file outside the cluster: out of date' },
+    ];
+    await m.night([server()], () => [night({ ready })]);
+    expect(got.at(-1)!.subject).toBe('StrataProx: 2 open points for a loss');
+    expect(got.at(-1)!.text).toContain(
+      'Not ready for a loss yet:\r\n- The key of the backups, on paper: missing',
+    );
+    expect(got.at(-1)!.text).not.toContain('All is well');
+    await m.night([server()], () => [night({ ready })]);
+    await m.night([server()], () => [night({ ready: ready.slice(0, 1) })]);
+    expect(got.length).toBe(before + 1);
+    await m.night([server()], () => [night({ ready })]);
     expect(got.length).toBe(before + 2);
   });
 

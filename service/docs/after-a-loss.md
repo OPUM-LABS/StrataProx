@@ -77,16 +77,18 @@ The cluster script asks for the old encryption key and checks that it fits.
 
 **Operation → Ready for a loss?** shows what would be missing today, from top to bottom:
 
-| What                            | Who checks it                                                                   |
-| ------------------------------- | ------------------------------------------------------------------------------- |
-| A state to go back to           | StrataProx: does the project follow a server, and was it read?                  |
-| A backup of every guest         | StrataProx, from the last read. The jobs of Veeam it cannot see.                |
-| Backups that survive the loss   | StrataProx, from the design: a copy at another place?                           |
-| The key of the backups on paper | You. Without it, encrypted backups cannot be read.                              |
-| A rescue file                   | You download it there. After a month or a change of the design, take a new one. |
-| What StrataProx never has       | You: passwords, certificates, firewall rules, users and permissions.            |
-| A rehearsal                     | You, once a year.                                                               |
+| What                                | Who checks it                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------- |
+| A state to go back to               | StrataProx: does the project follow a server, and was it read?                  |
+| A backup of every guest             | StrataProx, from the last read. The jobs of Veeam it cannot see.                |
+| Backups that survive the loss       | StrataProx, from the design: a copy at another place?                           |
+| The key of the backups on paper     | You. Without it, encrypted backups cannot be read.                              |
+| A rescue file                       | You download it there. After a month or a change of the design, take a new one. |
+| Passwords, firewall rules and users | You. StrataProx never has them, nor the certificates and permissions.           |
+| A rehearsal                         | You, once a year.                                                               |
 
+- **The nightly email** tells the open points too, if it is set up. For the same point it sends no second one.
+  What you accepted as a risk is left out.
 - **The rescue file** is the project with its last read. It has names and addresses in it, but no passwords.
   Keep it off the cluster, for example with the printed key.
 - **It does not replace a backup of StrataProx,** which also has every kept night. If StrataProx runs on the

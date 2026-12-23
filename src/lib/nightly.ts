@@ -2,7 +2,9 @@ import { isBuilt } from '../engine/changePicture.ts';
 import { buildDeploymentPlan } from '../engine/deploymentPlan.ts';
 import { planNetwork } from '../engine/networkGenerator.ts';
 import { isProvable, provenTasks } from '../engine/readTasks.ts';
+import { readiness, type ReadyItem } from '../engine/readiness.ts';
 import { evaluate } from '../engine/rulesEngine.ts';
+import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectData, TaskLog } from '../model/schema.ts';
 import { liveWarnings, operationOf, problemsOf, runningState } from './operation.ts';
@@ -55,8 +57,36 @@ export interface NightReport {
   problems: NightItem[];
   /** Tasks that are due. */
   due: NightItem[];
+  /** What would be missing if the cluster were lost (engine/readiness.ts). */
+  ready: NightItem[];
   /** What the read completed today. */
   done: string[];
+}
+
+/**
+ * What is open for the case of a loss and not told already: guests without a good backup are
+ * among the problems, nobody can answer for Veeam here, and an accepted risk is decided.
+ */
+function openForLoss(
+  project: ProjectData,
+  now: Date,
+  accepted: ReadonlySet<string>,
+  locale: Locale,
+): NightItem[] {
+  const { config, servers } = runningState(project);
+  if (!isBuilt(config, servers, project.checklistState)) return [];
+  const t = MESSAGES[locale].projects.ready;
+  const told = (i: ReadyItem) =>
+    i.names !== undefined ||
+    i.why === 'veeam' ||
+    (i.why === 'none' && accepted.has('backup.none')) ||
+    (i.id === 'offsite' && accepted.has('backup.no-offsite'));
+  return readiness(project, { now: now.getTime(), service: true })
+    .filter((i) => i.state !== 'ok' && !told(i))
+    .map((i) => ({
+      key: `ready:${i.id}:${i.state}`,
+      text: `${t.items[i.id].title}: ${t.states[i.state]}`,
+    }));
 }
 
 /** What a project's servers and tasks say after the nightly read. */
@@ -99,6 +129,12 @@ export function nightReport(
         .filter(Boolean)
         .join(' · '),
     })),
+    ready: openForLoss(
+      project,
+      now,
+      new Set(findings.filter((f) => f.status === 'accepted').map((f) => f.ruleId)),
+      locale,
+    ),
     done: (project.taskLog ?? [])
       .filter((e) => e.by === 'read' && e.day === today)
       .map((e) => entryTexts(e, locale).title),

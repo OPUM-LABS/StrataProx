@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { importCluster } from '../src/engine/clusterImport.ts';
 import { readiness, READY_IDS, type ReadyId } from '../src/engine/readiness.ts';
+import { evaluate } from '../src/engine/rulesEngine.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
+import { nightReport } from '../src/lib/nightly.ts';
 import { sharedProject } from '../src/lib/shareLink.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
@@ -132,6 +134,46 @@ describe('ready for a loss', () => {
     expect(sharedProject(p).ready).toBeUndefined();
     store.getState().setReady('key', null);
     expect(store.getState().ready).toBeUndefined();
+  });
+
+  it('is in the nightly email, without what that tells already', () => {
+    const p = running();
+    const keys = (q = p) =>
+      nightReport(q, new Date(NOW), 'en', (d) => d).ready.map((i) => i.key.replace('ready:', ''));
+    expect(keys()).toEqual([
+      ...['offsite:missing', 'key:missing', 'file:missing', 'notes:missing', 'rehearsal:missing'],
+    ]);
+    expect(nightReport(p, new Date(NOW), 'de', (d) => d).ready[1]!.text).toBe(
+      'Der Schlüssel der Backups, auf Papier: fehlt',
+    );
+    p.ready = { key: '2026-12-21', notes: '2026-12-21', rehearsal: '2025-01-02' };
+    expect(keys()).toEqual(['offsite:missing', 'file:missing', 'rehearsal:old']);
+
+    // A guest without a backup is a problem of tonight already.
+    const bare = structuredClone(p);
+    for (const f of Object.values(bare.servers))
+      for (const g of f.guests.list ?? []) if (g.check) g.check.backup = false;
+    expect(check(bare, 'guests')?.state).toBe('missing');
+    expect(keys(bare)).toEqual(keys());
+    const night = nightReport(bare, new Date(NOW), 'en', (d) => d);
+    expect(night.problems.length).toBeGreaterThan(0);
+
+    // An accepted risk is decided, and nobody can answer for Veeam.
+    const { findings } = evaluate(p.config, {}, undefined, 'en', p.servers, p.guests);
+    const risk = findings.find((f) => f.ruleId === 'backup.no-offsite')!;
+    p.riskAcceptances = {
+      [risk.ruleId]: {
+        fingerprint: risk.fingerprint,
+        reason: 'made up',
+        acceptedAt: START.toISOString(),
+      },
+    };
+    expect(keys()).toEqual(['file:missing', 'rehearsal:old']);
+    p.config.backup.solution = 'veeam';
+    expect(keys()).not.toContain('guests:unknown');
+
+    // Nothing is there to be lost yet.
+    expect(keys(createDefaultProject(START))).toEqual([]);
   });
 
   it('has a text for every state it can be in', () => {

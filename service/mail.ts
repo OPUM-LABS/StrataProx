@@ -13,8 +13,8 @@ import { ServiceError } from './servers.ts';
 import { MailError, sendMail } from './smtp.ts';
 
 /**
- * The mail after the nightly read: what is wrong, what is due and what the read completed. Off
- * until someone sets it up. The password has to be usable at night without anyone, so it lies in
+ * The mail after the nightly read: what is wrong, what is due, what would be missing after a loss
+ * and what the read completed. Off until someone sets it up. The password has to be usable at night without anyone, so it lies in
  * `mail.json` in the data folder, which only the service can read; the page never gets it back.
  */
 
@@ -158,7 +158,9 @@ export class NightMail {
     });
     const keys = [
       ...failed.map((f) => f.key),
-      ...projects.flatMap((p) => [...p.problems, ...p.due].map((i) => `${p.id}:${i.key}`)),
+      ...projects.flatMap((p) =>
+        [...p.problems, ...p.due, ...p.ready].map((i) => `${p.id}:${i.key}`),
+      ),
     ];
     const seen = new Set(this.memory.seen);
     if (s.when === 'new' && keys.every((k) => seen.has(k))) {
@@ -177,13 +179,18 @@ export class NightMail {
           t.due,
           p.due.map((i) => i.text),
         ),
+        ...list(
+          t.ready,
+          p.ready.map((i) => i.text),
+        ),
         ...list(t.done, p.done),
       ];
       return [`== ${p.project} ==`, ...(inside.length > 0 ? inside : [t.well])];
     });
     const wrong = failed.length + projects.reduce((n, p) => n + p.problems.length, 0);
     const due = projects.reduce((n, p) => n + p.due.length, 0);
-    const subject = t.subject(wrong, due);
+    const ready = projects.reduce((n, p) => n + p.ready.length, 0);
+    const subject = t.subject(wrong, due, ready);
     const body = [
       ...list(
         t.unread,

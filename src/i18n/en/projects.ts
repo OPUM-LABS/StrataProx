@@ -379,10 +379,10 @@ export const projects = {
         changed: 'The design was changed since the last one. Download a new one.',
       },
       notes: {
-        title: 'What StrataProx never has',
+        title: 'Passwords, firewall rules and users',
         ok: (at: string) => `Confirmed on ${at}.`,
         missing:
-          'Passwords, certificates, firewall rules, users and permissions: written down or saved somewhere outside the cluster.',
+          'StrataProx never has them. Write them down or save them outside the cluster, also the certificates and permissions.',
         old: (at: string) => `Confirmed on ${at}, over a year ago. Does it still fit?`,
       },
       rehearsal: {

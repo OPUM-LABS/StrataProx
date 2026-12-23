@@ -50,7 +50,7 @@ export const service = {
   mail: {
     title: 'Email after the nightly read',
     intro:
-      'Optional. StrataProx sends what is wrong, what is due and what the read completed, for every project that follows a connected server.',
+      'Optional. StrataProx sends what is wrong, what is due, what would be missing after a loss and what the read completed, for every project that follows a connected server.',
     setUp: 'Set up the email',
     host: 'Mail server (SMTP)',
     port: 'Port',
@@ -90,13 +90,22 @@ export const service = {
       answer: 'What answers there is no mail server.',
     } satisfies Record<MailErrorKind, string>,
     text: {
-      subject: (wrong: number, due: number) =>
-        wrong + due === 0
-          ? 'StrataProx: all is well'
-          : `StrataProx: ${[wrong > 0 ? (wrong === 1 ? '1 problem' : `${wrong} problems`) : '', due > 0 ? (due === 1 ? '1 task due' : `${due} tasks due`) : ''].filter(Boolean).join(', ')}`,
+      subject: (wrong: number, due: number, ready: number) => {
+        const parts = [
+          wrong > 0 ? (wrong === 1 ? '1 problem' : `${wrong} problems`) : '',
+          due > 0 ? (due === 1 ? '1 task due' : `${due} tasks due`) : '',
+          ready > 0
+            ? ready === 1
+              ? '1 open point for a loss'
+              : `${ready} open points for a loss`
+            : '',
+        ].filter(Boolean);
+        return `StrataProx: ${parts.join(', ') || 'all is well'}`;
+      },
       unread: 'Not read tonight:',
       problems: 'Wrong:',
       due: 'Due:',
+      ready: 'Not ready for a loss yet:',
       done: 'Completed by the read:',
       well: 'All is well, nothing is due.',
       end: 'More about it in StrataProx, on the page Operation.',

@@ -377,10 +377,10 @@ export const projects: Translation<typeof en> = {
         changed: 'Der Entwurf wurde seit der letzten geändert. Lade eine neue herunter.',
       },
       notes: {
-        title: 'Was StrataProx nie hat',
+        title: 'Passwörter, Firewall-Regeln und Benutzer',
         ok: (at) => `Bestätigt am ${at}.`,
         missing:
-          'Passwörter, Zertifikate, Firewall-Regeln, Benutzer und Rechte: aufgeschrieben oder gesichert, ausserhalb des Clusters.',
+          'StrataProx hat sie nie. Schreib sie auf oder sichere sie ausserhalb des Clusters, auch die Zertifikate und Rechte.',
         old: (at) => `Bestätigt am ${at}, vor über einem Jahr. Stimmt es noch?`,
       },
       rehearsal: {

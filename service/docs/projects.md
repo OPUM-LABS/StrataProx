@@ -29,7 +29,7 @@ set the time, and how many days are kept, on the **History** panel in the Operat
   itself stays as it is.
 - **Tasks of the Operation page** that the read proves and that are due, such as looking at the backups,
   are completed. The log of the page says that StrataProx did it.
-- **An email** tells what is wrong, due and completed, if you set it up: “Email after the nightly read” on
+- **An email** tells what is wrong, due, completed and [open for a loss](after-a-loss.md#be-prepared), if you set it up: “Email after the nightly read” on
   the Operation page.
 
 > [!NOTE]
