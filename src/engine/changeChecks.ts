@@ -5,6 +5,7 @@ import { hasCeph } from '../model/extraStorage.ts';
 import { configForNode } from '../model/nicNames.ts';
 import type { Change, ProjectConfig, Repair } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
+import { storedLines } from './backupState.ts';
 import { osdLayout } from './cephCapacity.ts';
 import type { ChangePlan } from './changePlan.ts';
 import type { PlanStep } from './deploymentPlan.ts';
@@ -84,7 +85,7 @@ export function backupLines(
         text: recent ? t.backupOk(f.host, age) : t.backupOld(f.host, age),
       });
   }
-  return lines;
+  return [...lines, ...storedLines(list, all, now, locale)];
 }
 
 /**

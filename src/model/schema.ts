@@ -1,3 +1,4 @@
+import { BackupServerFactsSchema } from './backupFacts.ts';
 import { GuestKeySchema, GuestsSchema } from './guests.ts';
 import { ServerFactsSchema } from './serverFacts.ts';
 import { z } from 'zod';
@@ -1648,6 +1649,13 @@ export const ProjectDataSchema = z.preprocess(
       .string()
       .regex(/^[0-9a-f]{16}$/)
       .optional(),
+    /** The backup server's own connection there, if it has one. */
+    followsBackup: z
+      .string()
+      .regex(/^[0-9a-f]{16}$/)
+      .optional(),
+    /** What the backup server said about itself when it was last read. */
+    backupServer: BackupServerFactsSchema.optional(),
     /** What only a person can say about being ready for a loss, and when (engine/readiness.ts). */
     ready: z
       .object({

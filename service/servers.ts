@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:f
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { dayOf, summarize, type DaySummary } from '../src/engine/readHistory.ts';
+import { parseCollected } from '../src/engine/collector.ts';
 import { COLLECTOR_SCRIPT } from '../src/engine/collectorScript.ts';
 import {
   splitAddress,
@@ -57,12 +58,15 @@ export class ServiceError extends Error {
 }
 
 /** Name and number of servers in what the collector printed, or null if it is no such file. */
-function describe(text: string): { name: string; servers: number; failed: number } | null {
+function describe(text: string): Omit<NonNullable<ServiceServer['last']>, 'at'> | null {
   try {
     const d = JSON.parse(text) as Record<string, unknown>;
     if (d.strataprox === 'collector') {
       const system = d.system as { hostname?: unknown } | undefined;
-      return { name: String(system?.hostname ?? ''), servers: 1, failed: 0 };
+      const name = String(system?.hostname ?? '');
+      const about = parseCollected(text);
+      const backup = !about.ok && about.error === 'backupServer';
+      return { name, servers: 1, failed: 0, ...(backup ? { backup } : {}) };
     }
     if (d.strataprox === 'collector-bundle' && Array.isArray(d.servers))
       return {

@@ -1,3 +1,4 @@
+import { StoredBackupsSchema } from './backupFacts.ts';
 import { z } from 'zod';
 
 /**
@@ -411,6 +412,8 @@ export const ServerFactsSchema = z.object({
     )
     .max(100)
     .optional(),
+  /** The backups its storages hold; missing = not read. */
+  stored: z.array(StoredBackupsSchema).max(64).optional(),
   /** Cards and USB devices a guest could get; missing = not read. */
   devices: z
     .object({ pci: z.array(PciDeviceSchema).max(512), usb: z.array(UsbDeviceSchema).max(256) })

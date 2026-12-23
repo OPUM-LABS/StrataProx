@@ -350,6 +350,8 @@ export const projects = {
         title: 'A backup of every guest',
         ok: 'Every guest is in a backup job, and the last ones ended well.',
         missing: 'No read tells whether every guest is backed up.',
+        unusable: (names: string) =>
+          `No backup you could restore from, because it is missing, too old or damaged: ${names}`,
         without: (names: string) => `Without a backup, and gone after a loss: ${names}`,
         failed: (names: string) => `The last backup failed on ${names}.`,
         none: 'This design has no backups. After a loss, all data would be gone.',
@@ -362,6 +364,8 @@ export const projects = {
           'All backups are where the cluster is. A fire or an attack can take both. A copy at another place, which nobody can delete from the cluster, survives.',
         unknown:
           'No read tells whether a copy of the backups is at another place. If there is one, say so in the design.',
+        copyFailed:
+          'The backup server copies to another place, but the last copy failed or is too old. Look at its sync job.',
         inCluster:
           'The backup server is a VM of this cluster: it would be lost together with it, and all backups too.',
         none: 'There are no backups to copy.',

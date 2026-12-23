@@ -51,6 +51,7 @@ export const output: Translation<typeof en> = {
     byHand: 'Stattdessen von Hand lesen',
     how: 'So liest du die Server',
     state: { pass: 'bestanden', fail: 'nicht bestanden', unknown: 'nicht geprüft' },
+    backupServer: (host) => `${host}: Was der Backup-Server über sich sagt, ist jetzt hier`,
     loaded: (host, node) => (host === node ? `${host} gelesen` : `${host} gelesen als ${node}`),
     unmatched: (host) => `${host} ist keiner der geplanten Server (nach Hostname oder Nummer).`,
     cluster: 'Cluster',
@@ -495,6 +496,8 @@ export const output: Translation<typeof en> = {
     proof: {
       'operate.backup-check':
         'Jeder Gast ist in einem Backup-Job, sein letztes Backup ist keine zwei Tage alt, und jeder Job der letzten sieben Tage endete gut',
+      'operate.pbs-check':
+        'seine Datastores haben Platz, ein Job prüft die Backups, und alle seine Jobs endeten gut',
       'operate.ceph-health':
         'Ceph ist HEALTH_OK, jede OSD macht mit, und es hat noch den Platz, sich von einem Ausfall zu erholen',
       'operate.disk-health':

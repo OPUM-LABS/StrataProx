@@ -26,13 +26,18 @@ export function useClusterState(): Operation {
   const change = useProject((s) => s.change);
   const asRuns = useProject((s) => s.asRuns);
   const checklistState = useProject((s) => s.checklistState);
+  const backupServer = useProject((s) => s.backupServer);
   const locale = useLocale();
   const now = useNow();
   return useMemo(() => {
     // A read made just now is newer than the last tick of the clock.
     const at = Math.max(now, ...Object.values(servers).map((f) => Date.parse(f.collectedAt) || 0));
-    return operationOf({ config, servers, change, asRuns, checklistState }, at, locale);
-  }, [config, servers, change, asRuns, checklistState, now, locale]);
+    return operationOf(
+      { config, servers, change, asRuns, checklistState, backupServer },
+      at,
+      locale,
+    );
+  }, [config, servers, change, asRuns, checklistState, backupServer, now, locale]);
 }
 
 export function useRoutines(): Routine[] {

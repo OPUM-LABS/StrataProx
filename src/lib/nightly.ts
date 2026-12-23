@@ -28,7 +28,9 @@ const planOf = (p: ProjectData, locale: Locale) =>
 export function completeTasks(project: ProjectData, now: Date): ProjectData | null {
   const state = runningState(project);
   if (!isBuilt(state.config, state.servers, project.checklistState)) return null;
-  const proven = new Set<string>(provenTasks(state.config, state.servers, now.getTime()));
+  const proven = new Set<string>(
+    provenTasks(state.config, state.servers, now.getTime(), 'en', project.backupServer),
+  );
   if (proven.size === 0) return null;
   const today = localDay(now);
   const { operate } = planOf(project, 'en');

@@ -221,7 +221,9 @@ export class Projects {
       const now = this.read(id);
       if (!now || !now.text.includes(server)) continue;
       const parsed = parseProjectFile(now.text);
-      if (!parsed.ok || parsed.project.follows !== server) continue;
+      if (!parsed.ok) continue;
+      const { follows, followsBackup } = parsed.project;
+      if (follows !== server && followsBackup !== server) continue;
       const read = applyRead(parsed.project, text);
       const next = completeTasks(read ?? parsed.project, new Date(this.now())) ?? read;
       if (!next) continue;

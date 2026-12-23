@@ -15,6 +15,12 @@ Wherever the app takes a collector file (“Import cluster”, “Read from serv
 
 From then on the server is also [read every night](projects.md#what-happens-at-night).
 
+## The backup server
+
+Connect the Proxmox Backup Server in the same way, with the same block. StrataProx then reads every night
+whether its datastores have room, how its jobs ended and whether the copy to another server is up to date. How old
+the newest backup of each guest is, and whether it was checked, it already sees through the cluster.
+
 ## Several clusters
 
 A project shows only the servers of its own cluster. StrataProx knows them by address and cluster name. The

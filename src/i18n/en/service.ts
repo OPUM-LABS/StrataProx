@@ -11,6 +11,8 @@ export const service = {
   reading: {
     title: 'Read over SSH',
     none: 'No server of this project is connected yet. In a cluster one server is enough: it reads the others too.',
+    backupHint:
+      'The Proxmox Backup Server can be connected in the same way. Then StrataProx also sees whether its datastores have room, whether its jobs run and whether the copy elsewhere is up to date.',
     others: (n: number) => `Connected for other projects (${n})`,
     othersText:
       'StrataProx reads these servers too, but they do not seem to belong to this project. Take one over only if it is a server of this cluster.',
@@ -28,6 +30,7 @@ export const service = {
     removeConfirm: (address: string) =>
       `Remove ${address} and its last read from StrataProx? The key stays on the server until you run “bash /root/strataprox-reader.sh --remove” there.`,
     never: 'Not read yet',
+    lastBackup: (at: string, name: string) => `Backup server ${name}, read ${at}`,
     last: (at: string, name: string, servers: number) =>
       `${name}, ${servers} ${servers === 1 ? 'server' : 'servers'}, read ${at}`,
     someFailed: (n: number) =>

@@ -140,7 +140,12 @@ export function same(a: unknown, b: unknown): boolean {
 export function applyRead(project: ProjectData, text: string): ProjectData | null {
   const servers = { ...project.servers };
   let changed = false;
-  for (const { parse } of readCollectorFile(text)) {
+  let { backupServer } = project;
+  for (const { parse, backup } of readCollectorFile(text)) {
+    if (backup && !same(backup, backupServer)) {
+      backupServer = backup;
+      changed = true;
+    }
     if (!parse.ok) continue;
     const node = matchNode(project.config, parse.value);
     if (node === null) continue;
@@ -150,7 +155,7 @@ export function applyRead(project: ProjectData, text: string): ProjectData | nul
     servers[String(node)] = read;
     changed = true;
   }
-  return changed ? { ...project, servers } : null;
+  return changed ? { ...project, servers, ...(backupServer && { backupServer }) } : null;
 }
 
 export interface TrendPoint {

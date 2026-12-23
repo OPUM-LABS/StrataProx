@@ -57,6 +57,7 @@ export const output = {
     byHand: 'Read by hand instead',
     how: 'How to read the servers',
     state: { pass: 'passes', fail: 'fails', unknown: 'not checked' },
+    backupServer: (host: string) => `${host}: what the backup server says about itself is here now`,
     loaded: (host: string, node: string) =>
       host === node ? `${host} read` : `${host} read as ${node}`,
     unmatched: (host: string) =>
@@ -483,6 +484,8 @@ export const output = {
     proof: {
       'operate.backup-check':
         'every guest is in a backup job, its last backup is less than two days old, and every job of the last seven days ended well',
+      'operate.pbs-check':
+        'its datastores have room, a job checks the backups, and all its jobs ended well',
       'operate.ceph-health':
         'Ceph is HEALTH_OK, every OSD takes part, and there is still the room to recover from a failure',
       'operate.disk-health':

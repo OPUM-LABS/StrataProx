@@ -2,6 +2,7 @@ import { derive } from '../model/derive.ts';
 import type { ProjectData } from '../model/schema.ts';
 import { currentReads, type LiveGuest } from '../model/serverFacts.ts';
 import { runningState } from '../lib/operation.ts';
+import { newestBackup, offsiteCopy, storedBackups } from './backupState.ts';
 
 /**
  * What would be missing if the whole cluster were lost today (PLAN.md, “Rebuild after a loss”,
@@ -38,7 +39,7 @@ export interface ReadyItem {
    * More about it: `changed` the design since the file, `inCluster` the backup server, `failed`
    * the last backup, `veeam` its jobs are not read, `none` no backup at all.
    */
-  why?: 'changed' | 'inCluster' | 'failed' | 'veeam' | 'none';
+  why?: 'changed' | 'inCluster' | 'failed' | 'veeam' | 'none' | 'unusable' | 'copyFailed';
   /** Guests without a backup, or servers whose last backup failed. */
   names?: string[];
 }
@@ -49,6 +50,8 @@ const READ_DAYS = { service: 2, file: 30 };
 /** A rescue file older than this may miss guests and disks. */
 const FILE_DAYS = 30;
 const YEAR = 366;
+/** The newest backup of a guest is older only when a job was missed, also a weekly one. */
+const BACKUP_DAYS = 8;
 
 const older = (at: string, days: number, now: number) => now - Date.parse(at) > days * DAY;
 
@@ -66,7 +69,7 @@ function readsItem(project: ProjectData, now: number, service: boolean): ReadyIt
 
 const nameOf = (g: LiveGuest) => (g.name ? `${g.id} ${g.name}` : String(g.id));
 
-function guestsItem(project: ProjectData): ReadyItem {
+function guestsItem(project: ProjectData, now: number): ReadyItem {
   const { config } = runningState(project);
   const id = 'guests';
   if (!derive(config).hasBackup) return { id, state: 'missing', why: 'none' };
@@ -81,15 +84,29 @@ function guestsItem(project: ProjectData): ReadyItem {
   // On a server the last job can be of one guest only; a failed one is worth a look all the same.
   const failed = reads.filter((f) => f.backups?.[0]?.result === 'failed').map((f) => f.host);
   if (failed.length > 0) return { id, state: 'missing', why: 'failed', names: failed.sort() };
+  // In a job is not enough: there has to be one, not too old and not damaged.
+  const stored = storedBackups(reads);
+  if (stored?.length) {
+    const useless = list.filter((g) => {
+      const b = newestBackup(stored, g.id);
+      return !b || b.verified === false || now / 1000 - b.newest > BACKUP_DAYS * 86_400;
+    });
+    if (useless.length > 0)
+      return { id, state: 'missing', why: 'unusable', names: useless.map(nameOf) };
+  }
   const told = list.every((g) => typeof g.check?.backup === 'boolean');
   return { id, state: told ? 'ok' : 'unknown' };
 }
 
-function offsiteItem(project: ProjectData): ReadyItem {
+function offsiteItem(project: ProjectData, now: number): ReadyItem {
   const { config } = runningState(project);
   const { backup, meta } = config;
   const id = 'offsite';
   if (!derive(config).hasBackup) return { id, state: 'missing', why: 'none' };
+  // What the backup server says counts more than what the design says.
+  const copy = offsiteCopy(project.backupServer, now / 1000);
+  if (copy === 'ok') return { id, state: 'ok' };
+  if (copy !== 'none') return { id, state: 'missing', why: 'copyFailed' };
   if (backup.offsiteCopy || (derive(config).usesPbs && backup.pbsPlacement === 'remote'))
     return { id, state: 'ok' };
   // An import cannot tell; until someone answers, the design only says what it starts with.
@@ -119,8 +136,8 @@ export function readiness(
   const ready = project.ready ?? {};
   return [
     readsItem(project, now, service),
-    guestsItem(project),
-    offsiteItem(project),
+    guestsItem(project, now),
+    offsiteItem(project, now),
     ...(derive(config).usesPbs && config.backup.encrypt
       ? [dated('key', ready.key, Infinity, now)]
       : []),

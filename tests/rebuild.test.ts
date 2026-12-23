@@ -185,6 +185,8 @@ describe('a project in the store', () => {
       follows: '0123456789abcdef',
       rebuild: { of: 'prod', at: AT },
       ready: {},
+      followsBackup: '0123456789abcdef',
+      backupServer: { collectedAt: AT, host: 'pbs', version: '4', datastores: [], jobs: [] },
     };
     // A new part of a project belongs in here, and in `pickProjectData`.
     const parts = Object.keys(

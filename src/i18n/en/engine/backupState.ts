@@ -1,0 +1,32 @@
+/** English texts — namespace "engine.backupState" (src/engine/backupState.ts). */
+export const backupState = {
+  withDays: (guest: string, days: number) => `${guest}: ${days} days`,
+  none: (guests: string) => `In a backup job, but no backup is there: ${guests}`,
+  old: (guests: string) => `The newest backup is too old: ${guests}`,
+  fresh: (n: number, days: number) =>
+    `The newest backup of ${n === 1 ? 'the guest' : `all ${n} guests`} is younger than ${days} days.`,
+  damaged: (guests: string) =>
+    `The backup server found damage in the newest backup of: ${guests}. Make a new one now.`,
+  checked: (n: number) =>
+    `The backup server has checked a backup of ${n === 1 ? 'the guest' : `all ${n} guests`} and found it sound.`,
+  unchecked: (guests: string) =>
+    `The backup server has not checked a backup lately of: ${guests}. Is there a verify job?`,
+  storeGone: (host: string, store: string) => `${host}: the datastore ${store} does not answer.`,
+  storeFull: (host: string, store: string, percent: string) =>
+    `${host}: the datastore ${store} is ${percent} % full.`,
+  storeRoom: (host: string, store: string, percent: string) =>
+    `${host}: the datastore ${store} has room (${percent} % used).`,
+  jobs: {
+    sync: (store: string) => `the copy of ${store}`,
+    verify: (store: string) => `the check of the backups in ${store}`,
+    prune: (store: string) => `clearing out old backups in ${store}`,
+    gc: (store: string) => `freeing the space in ${store}`,
+  },
+  jobFailed: (host: string, job: string) => `${host}: ${job} failed the last time.`,
+  jobNever: (host: string, job: string) => `${host}: ${job} has never run.`,
+  jobsWell: (host: string, n: number) =>
+    `${host}: ${n === 1 ? 'its job' : `all ${n} jobs`} ended well.`,
+  noVerify: (host: string) =>
+    `${host}: no job checks the stored backups. Damage would only show when you restore.`,
+  offsite: (host: string) => `${host}: the copy to another server is up to date.`,
+};

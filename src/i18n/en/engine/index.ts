@@ -14,6 +14,7 @@ import { install } from './install.ts';
 import { guestCreate } from './guestCreate.ts';
 import { inventory } from './inventory.ts';
 import { markdown } from './markdown.ts';
+import { backupState } from './backupState.ts';
 import { verify } from './verify.ts';
 import { network } from './network.ts';
 import { qdevice } from './qdevice.ts';
@@ -46,5 +47,6 @@ export const engine = {
   script,
   summary,
   topology,
+  backupState,
   verify,
 };

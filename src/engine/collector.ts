@@ -1,3 +1,4 @@
+import { BACKUP_JOBS, type BackupServerFacts } from '../model/backupFacts.ts';
 import { parseSections } from './pveConfig.ts';
 import { readChecks, readSetupFacts, type GuestChecks } from './guestChecks.ts';
 import type {
@@ -20,7 +21,15 @@ import { COLLECTOR_VERSION } from './collectorScript.ts';
  */
 
 export type CollectorError =
-  'empty' | 'notJson' | 'project' | 'notCollector' | 'version' | 'noNics' | 'unreachable';
+  | 'empty'
+  | 'notJson'
+  | 'project'
+  | 'notCollector'
+  | 'version'
+  | 'noNics'
+  | 'unreachable'
+  /** No server of the cluster: `backup` of the item has what it says. */
+  | 'backupServer';
 export type CollectorParse =
   | { ok: true; value: ServerFacts }
   | { ok: false; error: CollectorError; /** What ssh said, for 'unreachable'. */ detail?: string };
@@ -30,6 +39,8 @@ export interface CollectedItem {
   /** Host name as the bundle names it; '' for a single read. */
   host: string;
   parse: CollectorParse;
+  /** What a Proxmox Backup Server says about itself, also one that is a server of the cluster. */
+  backup?: BackupServerFacts;
 }
 
 export type Json = unknown;
@@ -82,12 +93,21 @@ export function readCollectorFile(text: string): CollectedItem[] {
   const r = readJson(text);
   if (!('root' in r)) return [{ host: '', parse: r }];
   const root = r.root;
-  if (root.strataprox !== 'collector-bundle') return [{ host: '', parse: fromRoot(root) }];
+  const about = (r: Record<string, Json>) => {
+    const backup = readBackupServer(r);
+    return backup ? { backup } : {};
+  };
+  if (root.strataprox !== 'collector-bundle')
+    return [{ host: '', parse: fromRoot(root), ...about(root) }];
   if (root.version !== COLLECTOR_VERSION)
     return [{ host: '', parse: { ok: false, error: 'version' } }];
   const read = arr(root.servers).map((s) => {
     const parse = fromRoot(obj(s));
-    return { host: parse.ok ? parse.value.host : str(obj(obj(s).system).hostname), parse };
+    return {
+      host: parse.ok ? parse.value.host : str(obj(obj(s).system).hostname),
+      parse,
+      ...about(obj(s)),
+    };
   });
   const failed = arr(root.errors).map((e) => ({
     host: str(obj(e).host),
@@ -114,6 +134,7 @@ function fromRoot(root: Record<string, Json>): CollectorParse {
   if (root.strataprox !== 'collector') return { ok: false, error: 'notCollector' };
   if (root.version !== COLLECTOR_VERSION) return { ok: false, error: 'version' };
   const facts = toFacts(root);
+  if (!facts.pveVersion && readBackupServer(root)) return { ok: false, error: 'backupServer' };
   if (facts.nics.length === 0) return { ok: false, error: 'noNics' };
   return { ok: true, value: facts };
 }
@@ -146,6 +167,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const cephMajor = Number(/^ceph version (\d+)\./.exec(str(storage.cephVersion))?.[1] ?? 0);
   const ha = readHaProblems(str(cluster.ha));
   const backups = readBackups(operations.backups);
+  const stored = readStored(operations.stored);
   const firewall = readFirewall(operations.firewall);
   const zfs = readZfs(str(storage.zpoolStatus));
   const power = readPower(operations.power, str(root.collectedAt));
@@ -191,6 +213,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     ...(cephMajor ? { cephMajor } : {}),
     ...(ha ? { haProblems: ha } : {}),
     ...(backups ? { backups } : {}),
+    ...(stored && { stored }),
     ...(firewall ? { firewall } : {}),
     ...(zfs ? { zfs } : {}),
     ...(typeof cluster.replication === 'string'
@@ -316,6 +339,72 @@ function readBackups(v: Json): ServerFacts['backups'] {
     })
     .sort((a, b) => b.end - a.end)
     .slice(0, 100);
+}
+
+function readStored(v: Json): ServerFacts['stored'] {
+  if (!Array.isArray(v)) return undefined;
+  const bool = (x: Json) => (typeof x === 'boolean' ? x : null);
+  return v
+    .map(obj)
+    .map((s) => ({
+      storage: str(s.storage).slice(0, 100),
+      type: str(s.type).slice(0, 32),
+      guests: arr(s.guests)
+        .map(obj)
+        .map((g) => ({
+          ...{ id: num(g.id) ?? 0, count: num(g.count) ?? 0, newest: num(g.newest) ?? 0 },
+          ...{
+            verified: bool(g.verified),
+            lastGood: num(g.lastGood),
+            damaged: num(g.damaged) ?? 0,
+          },
+        }))
+        .filter((g) => g.id > 0 && g.newest > 0)
+        .slice(0, 10_000),
+    }))
+    .filter((s) => s.storage)
+    .slice(0, 64);
+}
+
+/** What a Proxmox Backup Server says about itself; undefined on any other server. */
+export function readBackupServer(root: Record<string, Json>): BackupServerFacts | undefined {
+  const b = obj(obj(root.operations).backupServer);
+  if (!Array.isArray(b.usage)) return undefined;
+  const jobs = obj(b.jobs);
+  return {
+    collectedAt: str(root.collectedAt),
+    host: str(obj(root.system).hostname).slice(0, 253),
+    version: (/proxmox-backup-server\s+(\d[\w.~-]*)/.exec(str(b.version))?.[1] ?? '').slice(0, 64),
+    datastores: b.usage
+      .map(obj)
+      .map((d) => ({
+        name: str(d.store).slice(0, 64),
+        totalBytes: Math.max(0, num(d.total) ?? 0),
+        usedBytes: Math.max(0, num(d.used) ?? 0),
+        failed: str(d.error) !== '',
+      }))
+      .filter((d) => d.name)
+      .slice(0, 64),
+    jobs: BACKUP_JOBS.flatMap((kind) =>
+      arr(jobs[kind])
+        .map(obj)
+        .filter((j) => !flag(j.disable))
+        .map((j) => {
+          const end = num(j['last-run-endtime']);
+          const state = str(j['last-run-state']);
+          return {
+            ...{
+              kind,
+              id: (str(j.id) || str(j.store)).slice(0, 64),
+              store: str(j.store).slice(0, 64),
+            },
+            ...{ remote: j.remote === true, schedule: str(j.schedule).slice(0, 128) },
+            end,
+            ok: end === null || state === '' ? null : /^(OK|WARNINGS)/i.test(state),
+          };
+        }),
+    ).slice(0, 200),
+  };
 }
 
 function readLive(root: Record<string, Json>): ServerLive {

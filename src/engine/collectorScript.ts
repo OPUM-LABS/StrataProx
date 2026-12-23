@@ -373,6 +373,56 @@ backups() {
       } grep { ($_->{type} // "") eq "vzdump" && $_->{endtime} } @$d ])'
 }
 
+# The backups each storage holds, by guest: when the newest one was made and whether the backup
+# server has checked it. Without notes and sizes.
+stored() {
+  local ids id type first=1 one
+  have pvesh || { echo null; return; }
+  ids=$(run pvesh get "/nodes/$HOST/storage" --content backup --output-format json | perl -MJSON::PP -0777 -e '
+    my $d = eval { JSON::PP->new->utf8->decode(<STDIN> // "") }; exit 1 unless ref $d eq "ARRAY";
+    print map { "$_->{storage} $_->{type}\\n" } grep { $_->{active} && $_->{storage} =~ /^[\\w.-]+$/ } @$d') || { echo null; return; }
+  printf '['
+  while read -r id type; do
+    [ -n "$id" ] || continue
+    one=$(LIMIT=90 run pvesh get "/nodes/$HOST/storage/$id/content" --content backup --output-format json |
+      perl -MJSON::PP -0777 -e 'my ($id, $type) = @ARGV; @ARGV = ();
+        my $d = eval { JSON::PP->new->utf8->decode(<STDIN> // "") }; exit 1 unless ref $d eq "ARRAY";
+        my %g;
+        for my $b (sort { ($b->{ctime} // 0) <=> ($a->{ctime} // 0) } @$d) {
+          next unless ($b->{vmid} // "") =~ /^\\d+$/;
+          my $at = ($b->{ctime} // 0) + 0;
+          my $state = ref $b->{verification} eq "HASH" ? $b->{verification}{state} // "" : "";
+          my $g = $g{$b->{vmid}} //= { id => $b->{vmid} + 0, count => 0, newest => $at, damaged => 0, lastGood => undef,
+            verified => $state eq "ok" ? JSON::PP::true : $state eq "failed" ? JSON::PP::false : undef };
+          $g->{count}++; $g->{damaged}++ if $state eq "failed";
+          $g->{lastGood} //= $at if $state eq "ok";
+        }
+        print JSON::PP->new->utf8->canonical->encode({ storage => $id, type => $type, guests => [map { $g{$_} } sort { $a <=> $b } keys %g] })' "$id" "$type") || continue
+    [ $first = 1 ] || printf ','; first=0
+    printf '%s' "$one"
+  done <<< "$ids"
+  printf ']'
+}
+
+# A Proxmox Backup Server about itself: room in its datastores, and its jobs with how they ended.
+# Without notes, names of users and addresses of other servers.
+backup_server() {
+  have proxmox-backup-manager && have proxmox-backup-debug || { echo null; return; }
+  local kind first=1
+  api() {
+    run proxmox-backup-debug api get "$1" --output-format json | perl -MJSON::PP -0777 -e 'my @keys = @ARGV; @ARGV = ();
+      my $d = eval { JSON::PP->new->utf8->decode(<STDIN> // "") }; if (ref $d ne "ARRAY") { print "null"; exit }
+      print JSON::PP->new->utf8->canonical->encode([map { my $x = $_; +{ (map { $_ => $x->{$_} } grep { defined $x->{$_} } @keys),
+        remote => $x->{remote} ? JSON::PP::true : JSON::PP::false } } @$d])' "\${@:2}"
+  }
+  printf '{"version":%s,"usage":%s,"jobs":{' "$(text proxmox-backup-manager versions)" "$(api /status/datastore-usage store total used error)"
+  for kind in sync verify prune gc; do
+    [ $first = 1 ] || printf ','; first=0
+    printf '"%s":%s' "$kind" "$(api "/admin/$kind" id store schedule disable last-run-state last-run-endtime)"
+  done
+  printf '}}'
+}
+
 # Whether the firewall works on this server: its state and the switch, none of its rules.
 firewall() {
   have pve-firewall || { echo null; return; }
@@ -561,6 +611,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"timeSync":%s,' "$(text chronyc tracking)"
   printf '"certificate":%s,"logServers":%s,' "$(certificate)" "$(log_servers)"
   printf '"services":%s,"ups":%s,' "$(services)" "$(ups)"
+  printf '"stored":%s,"backupServer":%s,' "$(stored)" "$(backup_server)"
   printf '"backups":%s,"firewall":%s,"power":%s,' "$(backups)" "$(firewall)" "$(power)"
   printf '"bmc":%s' "$(bmc)"
   printf '},'

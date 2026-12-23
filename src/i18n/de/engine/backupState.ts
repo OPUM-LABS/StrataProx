@@ -1,0 +1,32 @@
+import type { backupState as en } from '../../en/engine/backupState.ts';
+import type { Translation } from '../../types.ts';
+
+export const backupState: Translation<typeof en> = {
+  withDays: (guest, days) => `${guest}: ${days} Tage`,
+  none: (guests) => `In einem Backup-Job, aber ohne Backup: ${guests}`,
+  old: (guests) => `Das neuste Backup ist zu alt: ${guests}`,
+  fresh: (n, days) =>
+    `Das neuste Backup ${n === 1 ? 'des Gastes' : `aller ${n} Gäste`} ist jünger als ${days} Tage.`,
+  damaged: (guests) =>
+    `Der Backup-Server fand Schäden im neusten Backup von: ${guests}. Mach jetzt ein neues.`,
+  checked: (n) =>
+    `Der Backup-Server hat ein Backup ${n === 1 ? 'des Gastes' : `aller ${n} Gäste`} geprüft und für gut befunden.`,
+  unchecked: (guests) =>
+    `Der Backup-Server hat in letzter Zeit kein Backup geprüft von: ${guests}. Gibt es einen Verify-Job?`,
+  storeGone: (host, store) => `${host}: Der Datastore ${store} antwortet nicht.`,
+  storeFull: (host, store, percent) => `${host}: Der Datastore ${store} ist zu ${percent} % voll.`,
+  storeRoom: (host, store, percent) =>
+    `${host}: Der Datastore ${store} hat Platz (${percent} % belegt).`,
+  jobs: {
+    sync: (store) => `die Kopie von ${store}`,
+    verify: (store) => `die Prüfung der Backups in ${store}`,
+    prune: (store) => `das Ausmisten alter Backups in ${store}`,
+    gc: (store) => `das Freigeben von Platz in ${store}`,
+  },
+  jobFailed: (host, job) => `${host}: Zuletzt schlug ${job} fehl.`,
+  jobNever: (host, job) => `${host}: Noch nie lief ${job}.`,
+  jobsWell: (host, n) => `${host}: ${n === 1 ? 'Sein Job endete' : `Alle ${n} Jobs endeten`} gut.`,
+  noVerify: (host) =>
+    `${host}: Kein Job prüft die gespeicherten Backups. Schäden fielen erst beim Wiederherstellen auf.`,
+  offsite: (host) => `${host}: Die Kopie auf einen anderen Server ist aktuell.`,
+};

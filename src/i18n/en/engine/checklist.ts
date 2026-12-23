@@ -973,7 +973,7 @@ export const checklist = {
   'operate.pbs-check': {
     title: 'Check the backup server',
     detail:
-      'On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. No server of the cluster tells this.',
+      'On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.',
   },
   'operate.restore-test': {
     title: 'Test a restore',

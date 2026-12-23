@@ -405,7 +405,8 @@ esac`,
     else echo '[]'; fi ;;
   /nodes/*/tasks) echo '[{"type":"vzdump","id":"","user":"root@pam","upid":"UPID:pve1:x","starttime":1766350000,"endtime":1766353600,"status":"OK"},{"type":"vzdump","id":"100","user":"root@pam","starttime":1766260000,"endtime":1766260100,"status":"secret detail"},{"type":"vzdump","id":"","user":"root@pam","starttime":1766360000}]' ;;
   /nodes/*/storage/local/content) echo '[{"volid":"local:iso/debian-13.iso","size":1},{"volid":"local:iso/virtio-win-0.1.285.iso","size":1},{"volid":"local:iso/bad name,x.iso","size":1}]' ;;
-  /nodes/*/storage) echo '[{"storage":"local","type":"dir","active":1},{"storage":"backup","type":"pbs","active":1}]' ;;
+  /nodes/*/storage/backup/content) [ "$4" = backup ] || { echo '[]'; exit 0; }; echo '[{"volid":"backup:backup/vm/100/2026-12-21T01:00:00Z","vmid":100,"ctime":1766278800,"size":9,"notes":"S3cret","verification":{"state":"ok","upid":"UPID:S3cret"}},{"volid":"backup:backup/vm/100/2026-12-22T01:00:00Z","vmid":100,"ctime":1766365200,"size":9,"verification":{"state":"failed","upid":"UPID:S3cret"}},{"volid":"backup:backup/ct/200/2026-12-22T01:00:00Z","vmid":200,"ctime":1766365300,"size":9}]' ;;
+  /nodes/*/storage) [ "$4" = backup ] && { echo '[{"storage":"backup","type":"pbs","active":1}]'; exit 0; }; echo '[{"storage":"local","type":"dir","active":1},{"storage":"backup","type":"pbs","active":1}]' ;;
 esac`,
     );
     stub(

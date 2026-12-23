@@ -9,7 +9,14 @@ export interface ServiceServer {
   fingerprint: string;
   reading: boolean;
   /** The newest read that worked; kept when a later one fails. */
-  last: { at: string; name: string; servers: number; failed: number } | null;
+  last: {
+    at: string;
+    name: string;
+    servers: number;
+    failed: number;
+    /** It is a backup server, not one of a cluster. */
+    backup?: boolean;
+  } | null;
   /** Why the latest attempt failed, or null. */
   error: { at: string; kind: ReadErrorKind; detail: string } | null;
   /** The collector on the server is another one than the app's. */

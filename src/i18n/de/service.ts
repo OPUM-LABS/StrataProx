@@ -11,6 +11,8 @@ export const service: Translation<typeof en> = {
   reading: {
     title: 'Über SSH auslesen',
     none: 'Noch ist kein Server dieses Projekts verbunden. In einem Cluster reicht einer: er liest die anderen mit aus.',
+    backupHint:
+      'Der Proxmox Backup Server lässt sich genauso verbinden. Dann sieht StrataProx auch, ob seine Datastores Platz haben, ob seine Jobs laufen und ob die Kopie an einem anderen Ort aktuell ist.',
     others: (n) => `Für andere Projekte verbunden (${n})`,
     othersText:
       'StrataProx liest auch diese Server aus, aber sie gehören anscheinend nicht zu diesem Projekt. Übernimm einen nur, wenn er ein Server dieses Clusters ist.',
@@ -28,6 +30,7 @@ export const service: Translation<typeof en> = {
     removeConfirm: (address) =>
       `${address} und den letzten Stand aus StrataProx entfernen? Der Schlüssel bleibt auf dem Server, bis du dort „bash /root/strataprox-reader.sh --remove“ ausführst.`,
     never: 'Noch nicht ausgelesen',
+    lastBackup: (at, name) => `Backup-Server ${name}, ausgelesen ${at}`,
     last: (at, name, servers) => `${name}, ${servers} Server, ausgelesen ${at}`,
     someFailed: (n) =>
       `${n} Server des Clusters ${n === 1 ? 'konnte' : 'konnten'} nicht ausgelesen werden`,

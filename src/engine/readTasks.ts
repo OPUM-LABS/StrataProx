@@ -3,6 +3,8 @@ import { hasCeph } from '../model/extraStorage.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { cephCapacity } from './cephCapacity.ts';
+import type { BackupServerFacts } from '../model/backupFacts.ts';
+import { backupServerLines } from './backupState.ts';
 import { allPass, backupLines } from './changeChecks.ts';
 import { computeSizing, RAM_TIGHT } from './computeSizing.ts';
 import { wearState } from './measuredWear.ts';
@@ -23,6 +25,7 @@ const JOBS_READ = 100;
 
 export const PROVABLE = [
   'operate.backup-check',
+  'operate.pbs-check',
   'operate.ceph-health',
   'operate.disk-health',
   'operate.capacity',
@@ -100,6 +103,7 @@ export function provenTasks(
   servers: Record<string, ServerFacts>,
   now: number,
   locale: Locale = 'en',
+  backupServer?: BackupServerFacts,
 ): Provable[] {
   const reads = currentReads(servers);
   const all = allNodes(config).map((n) => reads[String(n.index)]);
@@ -108,6 +112,11 @@ export function provenTasks(
   if (told.some((f) => !(now - Date.parse(f.collectedAt) <= FRESH_MS))) return [];
   const proves: Record<Provable, () => boolean> = {
     'operate.backup-check': () => backupsWell(config, told, now, locale),
+    'operate.pbs-check': () =>
+      backupServer !== undefined &&
+      now - Date.parse(backupServer.collectedAt) <= FRESH_MS &&
+      backupServer.datastores.length > 0 &&
+      allPass(backupServerLines(backupServer, now, locale)),
     'operate.ceph-health': () => hasCeph(config) && cephWell(config, told),
     'operate.disk-health': () => disksWell(config, told),
     'operate.capacity': () => roomLeft(config, told),

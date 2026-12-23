@@ -347,6 +347,8 @@ export const projects: Translation<typeof en> = {
         title: 'Ein Backup von jedem Gast',
         ok: 'Jeder Gast ist in einem Backup-Job, und die letzten endeten gut.',
         missing: 'Kein Auslesen sagt, ob jeder Gast gesichert wird.',
+        unusable: (names) =>
+          `Kein Backup, das sich wiederherstellen liesse, weil es fehlt, zu alt oder beschädigt ist: ${names}`,
         without: (names) => `Ohne Backup, und nach einem Verlust weg: ${names}`,
         failed: (names) => `Das letzte Backup schlug fehl auf ${names}.`,
         none: 'Dieser Entwurf hat keine Backups. Nach einem Verlust wären alle Daten weg.',
@@ -359,6 +361,8 @@ export const projects: Translation<typeof en> = {
           'Alle Backups sind dort, wo der Cluster ist. Ein Brand oder Angriff kann beides treffen. Eine Kopie an einem anderen Ort, die vom Cluster aus niemand löschen kann, übersteht das.',
         unknown:
           'Kein Auslesen sagt, ob eine Kopie der Backups an einem anderen Ort ist. Gibt es eine, trag sie im Entwurf ein.',
+        copyFailed:
+          'Der Backup-Server kopiert an einen anderen Ort, aber die letzte Kopie schlug fehl oder ist zu alt. Schau dir seinen Sync-Job an.',
         inCluster:
           'Der Backup-Server ist eine VM dieses Clusters: Er ginge mit ihm verloren, und alle Backups auch.',
         none: 'Es gibt keine Backups zum Kopieren.',

@@ -1,3 +1,4 @@
+import type { BackupServerFacts } from '../model/backupFacts.ts';
 import { guestsOnBridge, withBridge } from '../engine/mainBridge.ts';
 import {
   addBridge,
@@ -271,6 +272,9 @@ export interface ProjectState extends ProjectData {
   loadProject: (project: ProjectData) => void;
   /** The read server whose reads this project follows (v2.0 item 4); null = none. */
   setFollows: (server: string | null) => void;
+  /** The connection of the backup server, and what it last said. */
+  setFollowsBackup: (server: string | null) => void;
+  storeBackupServer: (facts: BackupServerFacts) => void;
   resetProject: () => void;
   dismissRestoreError: () => void;
 }
@@ -321,6 +325,8 @@ export function pickProjectData(state: ProjectData): ProjectData {
     ...(state.follows ? { follows: state.follows } : {}),
     ...(state.rebuild ? { rebuild: state.rebuild } : {}),
     ...(state.ready ? { ready: state.ready } : {}),
+    ...(state.followsBackup ? { followsBackup: state.followsBackup } : {}),
+    ...(state.backupServer ? { backupServer: state.backupServer } : {}),
   };
 }
 
@@ -1013,6 +1019,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               follows: undefined,
               rebuild: undefined,
               ready: undefined,
+              followsBackup: undefined,
+              backupServer: undefined,
             });
             const before: ProjectData = {
               ...structuredClone(kept),
@@ -1059,6 +1067,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               follows: undefined,
               rebuild: undefined,
               ready: undefined,
+              followsBackup: undefined,
+              backupServer: undefined,
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
@@ -1078,6 +1088,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               follows: undefined,
               rebuild: undefined,
               ready: undefined,
+              followsBackup: undefined,
+              backupServer: undefined,
               testResults: undefined,
               routinesDone: undefined,
               recordSigned: undefined,
@@ -1095,6 +1107,8 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               return { ready: Object.keys(ready).length > 0 ? ready : undefined };
             }),
           setFollows: (server) => set({ follows: server ?? undefined }),
+          setFollowsBackup: (server) => set({ followsBackup: server ?? undefined }),
+          storeBackupServer: (backupServer) => set({ backupServer }),
           dismissRestoreError: () => set({ restoreError: null, restoredFrom: null }),
         };
       },

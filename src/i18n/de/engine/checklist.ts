@@ -969,7 +969,7 @@ export const checklist: Translation<typeof en> = {
   'operate.pbs-check': {
     title: 'Backup-Server prüfen',
     detail:
-      'Auf dem Proxmox Backup Server prüfen, dass die Verify-Jobs bestehen, die Garbage Collection läuft und der Datastore Platz hat. Kein Server des Clusters sagt das.',
+      'Auf dem Proxmox Backup Server prüfen, dass die Verify-Jobs bestehen, die Garbage Collection läuft und der Datastore Platz hat. Ist auch der Backup-Server verbunden, liest StrataProx das jede Nacht aus.',
   },
   'operate.restore-test': {
     title: 'Wiederherstellung testen',

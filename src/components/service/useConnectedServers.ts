@@ -8,8 +8,9 @@ export function useConnectedServers(connected: readonly ServiceServer[] | undefi
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const follows = useProject((s) => s.follows);
+  const followsBackup = useProject((s) => s.followsBackup);
   return useMemo(
-    () => ownServers(connected ?? [], { config, servers, follows }),
-    [connected, config, servers, follows],
+    () => ownServers(connected ?? [], { config, servers, follows, followsBackup }),
+    [connected, config, servers, follows, followsBackup],
   );
 }

@@ -1,3 +1,5 @@
+import type { BackupServerFacts } from '../model/backupFacts.ts';
+import { backupServerLines } from '../engine/backupState.ts';
 import { backupLines, healthLines } from '../engine/changeChecks.ts';
 import { documentProject } from '../engine/report/documentProject.ts';
 import type { Finding } from '../engine/rulesEngine.ts';
@@ -24,6 +26,7 @@ interface Running {
   change?: Change | undefined;
   asRuns?: ProjectConfig | undefined;
   checklistState?: Record<string, boolean>;
+  backupServer?: BackupServerFacts | undefined;
 }
 
 /**
@@ -79,7 +82,13 @@ export function operationOf(project: Running, now: number, locale: Locale): Oper
   return {
     readAt,
     stale: readAt !== '' && now - Date.parse(readAt) > STALE_MS,
-    backups: readAt ? backupLines(state.config, reads, now, locale) : [],
+    backups: [
+      ...(readAt ? backupLines(state.config, reads, now, locale) : []),
+      // It has a connection of its own, so its read can be older or newer.
+      ...(project.backupServer && now - Date.parse(project.backupServer.collectedAt) <= STALE_MS
+        ? backupServerLines(project.backupServer, now, locale)
+        : []),
+    ],
     health: readAt
       ? [
           ...healthLines(state.config, reads, locale),

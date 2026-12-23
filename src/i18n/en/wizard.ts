@@ -156,6 +156,7 @@ export const wizard = {
       notCollector: 'This JSON does not come from the StrataProx collector.',
       version:
         'This file comes from another version of the collector. Download the script above again and run it.',
+      backupServer: 'This is a backup server, not a server of the cluster.',
       noNics: 'The file lists no network ports. Did the collector run on the Proxmox server?',
       unreachable: (detail: string) =>
         `The collector could not read this server${detail ? `: ${detail}` : ''}. Check that it is on and reachable over SSH as root, then run it again or run the collector on this server itself.`,

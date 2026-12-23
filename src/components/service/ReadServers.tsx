@@ -14,7 +14,7 @@ import {
 import { followsNone } from '../../lib/connectedServers.ts';
 import type { ServiceServer, ServiceState } from '../../lib/serviceTypes.ts';
 import { projectLibrary } from '../../store/projectLibrary.ts';
-import { projectStore } from '../../store/projectStore.ts';
+import { projectStore, useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { CodeBlock } from '../ui/CodeBlock.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
@@ -62,7 +62,12 @@ export function ReadServers({
   const use = useCallback(async (s: ServiceServer) => {
     load.current([{ source: s.address, text: await newestRead(s.id) }]);
     // From now on the service puts its nightly reads into this project.
-    projectStore.getState().setFollows(s.id);
+    const project = projectStore.getState();
+    if (s.last?.backup) {
+      // Connected before anybody knew what it is.
+      if (project.follows === s.id) project.setFollows(null);
+      project.setFollowsBackup(s.id);
+    } else project.setFollows(s.id);
   }, []);
   const refresh = useCallback(
     () =>
@@ -81,6 +86,10 @@ export function ReadServers({
     void refresh();
   }, [refresh]);
   const { own, others } = useConnectedServers(state?.servers);
+  // One server of the cluster first; then the backup server, if nothing is read of it yet.
+  const wantsBackup =
+    useProject((s) => s.config.backup.solution.includes('pbs') && !s.followsBackup) &&
+    own.some((s) => s.last && !s.last.backup);
   const busy = state?.servers.some((s) => s.reading) ?? false;
   useEffect(() => {
     if (!busy) return;
@@ -122,6 +131,9 @@ export function ReadServers({
           onRemove={() => remove(s)}
         />
       ))}
+      {state && wantsBackup && !connecting && (
+        <p className={`px-4 py-3 ${muted}`}>{t.backupHint}</p>
+      )}
       {connecting && state && (
         <Connect
           publicKey={state.key}
@@ -231,7 +243,11 @@ function ServerRow({
         <div className="min-w-0">
           <p className="font-mono text-sm font-medium break-all">{s.address}</p>
           <p className={muted}>
-            {s.last ? t.last(time(s.last.at), s.last.name, s.last.servers) : t.never}
+            {s.last
+              ? s.last.backup
+                ? t.lastBackup(time(s.last.at), s.last.name)
+                : t.last(time(s.last.at), s.last.name, s.last.servers)
+              : t.never}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

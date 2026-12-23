@@ -153,6 +153,7 @@ export const wizard: Translation<typeof en> = {
       notCollector: 'Dieses JSON stammt nicht vom StrataProx-Collector.',
       version:
         'Diese Datei stammt von einer anderen Version des Collectors. Das Skript oben erneut herunterladen und ausführen.',
+      backupServer: 'Das ist ein Backup-Server, kein Server des Clusters.',
       noNics: 'Die Datei enthält keine Netzwerk-Ports. Lief der Collector auf dem Proxmox-Server?',
       unreachable: (detail) =>
         `Der Collector konnte diesen Server nicht lesen${detail ? `: ${detail}` : ''}. Prüfen, ob er läuft und per SSH als root erreichbar ist, dann erneut ausführen oder den Collector direkt auf diesem Server laufen lassen.`,

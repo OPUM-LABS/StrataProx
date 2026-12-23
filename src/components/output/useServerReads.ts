@@ -14,13 +14,19 @@ export function useServerReads() {
   const config = useProject((s) => s.config);
   const change = useProject((s) => s.change);
   const storeServer = useProject((s) => s.storeServer);
+  const storeBackupServer = useProject((s) => s.storeBackupServer);
   const completeByRead = useProject((s) => s.completeByRead);
   const [messages, setMessages] = useState<CheckLine[]>([]);
   const load = (items: CollectorText[]) => {
     const out: CheckLine[] = [];
     for (const { source, text } of items)
-      for (const { host, parse } of readCollectorFile(text)) {
+      for (const { host, parse, backup } of readCollectorFile(text)) {
         const name = host || source;
+        if (backup) storeBackupServer(backup);
+        if (!parse.ok && parse.error === 'backupServer') {
+          out.push({ state: 'pass', text: c.backupServer(backup!.host) });
+          continue;
+        }
         if (!parse.ok) {
           const e = t.wizard.inventory.errors;
           const why =

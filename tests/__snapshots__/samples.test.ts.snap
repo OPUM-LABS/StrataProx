@@ -2831,7 +2831,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
 
 - [ ] **3. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. No server of the cluster tells this.
+- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
 - [ ] **5. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 
@@ -6336,7 +6336,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
 
 - [ ] **3. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. No server of the cluster tells this.
+- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
 - [ ] **5. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 
@@ -9974,7 +9974,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
 
 - [ ] **3. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. No server of the cluster tells this.
+- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
 - [ ] **5. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 
@@ -13348,7 +13348,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
 
 - [ ] **3. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. No server of the cluster tells this.
+- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
 - [ ] **5. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 
@@ -16688,7 +16688,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
 
 - [ ] **3. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. No server of the cluster tells this.
+- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
 - [ ] **5. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 
@@ -20923,7 +20923,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
 
 - [ ] **3. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. No server of the cluster tells this.
+- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
 - [ ] **5. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 
@@ -25094,7 +25094,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
 
 - [ ] **3. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. No server of the cluster tells this.
+- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
 - [ ] **5. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 
@@ -26762,7 +26762,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
 
 - [ ] **3. Check the backups** _(weekly)_ — Look at the results of the backup jobs (Datacenter → Backup and the task log): every guest has a recent backup and no job failed.
 
-- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. No server of the cluster tells this.
+- [ ] **4. Check the backup server** _(monthly)_ — On the Proxmox Backup Server, check that verify jobs pass, garbage collection runs and the datastore has room. Once the backup server is connected too, StrataProx reads this every night.
 
 - [ ] **5. Test a restore** _(quarterly)_ — Restore one guest under a spare ID, with its network unplugged so it cannot clash with the original, start it, check its data, and delete it again. Note how long it took.
 

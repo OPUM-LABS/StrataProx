@@ -10,7 +10,7 @@ import { splitAddress, type ServiceServer } from './serviceTypes.ts';
  * page of a project shows only its own: the read of another cluster must not get into it. Pure.
  */
 
-type Of = Pick<ProjectData, 'config' | 'servers' | 'follows'>;
+type Of = Pick<ProjectData, 'config' | 'servers' | 'follows' | 'followsBackup'>;
 type Connected = Pick<ServiceServer, 'id' | 'address' | 'last'>;
 
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
@@ -54,7 +54,8 @@ export function ownServers<T extends Connected>(
 ): { own: T[]; others: T[] } {
   const k = known(project);
   const isOwn = (s: T): boolean => {
-    if (s.id === project.follows) return true;
+    if (s.id === project.follows || s.id === project.followsBackup) return true;
+    if (s.last?.backup) return splitAddress(s.address)?.host === project.config.backup.pbsAddress;
     // Another cluster can have the same addresses, for example in a lab.
     const name = s.last?.name ?? '';
     const named = k.cluster.has(name) || k.hosts.has(short(name));
