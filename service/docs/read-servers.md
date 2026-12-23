@@ -1,0 +1,42 @@
+# Read servers
+
+StrataProx fetches the facts of your running servers over SSH, so you need no file from the collector. It
+changes nothing on them.
+
+## Connect a server
+
+Wherever the app takes a collector file (“Import cluster”, “Read from servers…”, “Verify”), choose
+**Read over SSH**:
+
+1. **“Connect a server”** shows a block of commands. Run it in a root shell of the server. In a cluster,
+   one server is enough.
+2. **Enter the address** and compare the fingerprint with the one the block printed.
+3. **“Read now”** loads the result.
+
+From then on the server is also [read every night](projects.md#what-happens-at-night).
+
+## Is that safe?
+
+- The key StrataProx gets can start only the collector, which only reads: no shell, no forwarding, no
+  files.
+- StrataProx connects only to a server whose fingerprint you confirmed.
+- The newest read is kept in the data folder. It holds names, addresses and serial numbers, but no
+  passwords or keys.
+
+## Take it away
+
+On the server:
+
+```bash
+bash /root/strataprox-reader.sh --remove
+```
+
+<details>
+<summary>Technical details</summary>
+
+- The block installs the collector in `/usr/local/lib/strataprox` and adds a key to root's
+  `authorized_keys`.
+- Proxmox VE shares root's keys in a cluster, so the key shows up on every server. It works only where the
+  block ran.
+
+</details>

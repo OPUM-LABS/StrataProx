@@ -8,7 +8,7 @@ Everything runs in your browser. No backend, no accounts: projects are stored in
 can be exported/imported as JSON. After the first visit it also opens without a network (on site, in
 the server room) and can be installed as an app. An optional
 [self-hosted edition](service/README.md) hands out the same app behind a login in your own network,
-in a Debian container or [with Docker](service/DOCKER.md).
+[with Docker](service/DOCKER.md) or [in a Debian container](service/DEBIAN.md).
 
 > [!WARNING]
 > **StrataProx is under heavy development.** It comes without any warranty; use it at your own risk.

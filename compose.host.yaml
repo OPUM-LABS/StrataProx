@@ -1,6 +1,6 @@
 # DHCP for the installer, first way: StrataProx uses the network of this computer directly.
 # Only on Linux. In .env: COMPOSE_FILE=compose.yaml:compose.host.yaml
-# The guide: service/DOCKER.md, "DHCP for the installer"
+# The guide, with an example: service/docs/dhcp.md
 services:
   strataprox:
     network_mode: host

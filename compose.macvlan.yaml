@@ -1,7 +1,7 @@
 # DHCP for the installer, second way: StrataProx gets a network card of its own in the install
 # network, beside Docker's network. It sees no other network of this computer.
 # Only on Linux. In .env: COMPOSE_FILE=compose.yaml:compose.macvlan.yaml
-# The guide: service/DOCKER.md, "DHCP for the installer"
+# The guide, with an example: service/docs/dhcp.md
 services:
   strataprox:
     networks:

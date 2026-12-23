@@ -1,0 +1,29 @@
+# Create VMs and containers
+
+The page of a planned VM or container can create it on a running server, also in a cluster StrataProx did
+not set up. It creates; it never changes or removes a guest that is there.
+
+**You need:** StrataProx in deploy mode ([Docker](../DOCKER.md#change-a-setting),
+[Debian container](../DEBIAN.md#allow-it-to-set-up-new-servers)) and the root password of the server. If
+the server takes only keys over SSH, use the commands on the page instead.
+
+## Steps
+
+1. Open the planned guest and enter the root password.
+2. StrataProx checks the server and shows every command. Nothing has been changed yet.
+3. Start it. If a step fails, it stops and shows what is left to do.
+
+Afterwards the servers are read once, so the project knows the guest.
+
+<details>
+<summary>Technical details</summary>
+
+- **Password:** used for these connections only, never stored. StrataProx keeps no key on the server.
+- **What it checks:** the ID is free in the whole cluster, and storage, network, ISO, template and folders
+  are there. It checks again right before it runs.
+- **It runs only what was just shown,** at most 30 minutes ago.
+- **When the connection breaks,** the script goes on. Its log is
+  `/var/log/strataprox-create-<ID>.log`.
+- **Confirmed fingerprints** are in `guests/hosts.json` in the data folder. Another one is reported.
+
+</details>
