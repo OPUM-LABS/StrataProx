@@ -54,6 +54,7 @@ export const security: Translation<typeof en> = {
     attacked: (n) => `${n} für Angriffe benutzt`,
     repair: (n) => `${n} zu aktualisieren`,
     waiting: (n) => `${n} ohne Reparatur`,
+    stale: (n) => (n === 1 ? '1 neu zu starten' : `${n} neu zu starten`),
     unknown: 'nicht geprüft',
     none: 'nichts bekannt',
   },
@@ -85,6 +86,29 @@ export const security: Translation<typeof en> = {
     list: () => 'Die Liste für dieses System konnte noch nicht geholt werden.',
     packages: () =>
       'Welche Pakete installiert sind, ist nicht bekannt. Richte die Verbindung neu ein, damit das aktuelle Sammelskript auf dem Server ist.',
+  },
+  stale: {
+    title: 'Aktualisiert, aber die alte Version läuft noch',
+    intro: 'Ein Update hilft erst, wenn neu gestartet wurde, was es ersetzt hat.',
+    vms: (n) => (n === 1 ? '1 VM mit dem alten QEMU' : `${n} VMs mit dem alten QEMU`),
+    vmsText:
+      'Fahre jede herunter und starte sie wieder; ein Neustart von innen genügt nicht. Oder verschiebe sie im laufenden Betrieb auf einen Server, der das Update hat.',
+    server:
+      'Am einfachsten startest du den Server neu, wie in der Update-Runde. Die Gäste ziehen vorher um.',
+    container: (node) => `Diese Dienste neu starten, auf ${node}:`,
+    whole: (node) => `Den ganzen Container neu starten, auf ${node}:`,
+  },
+  cpu: {
+    title: 'Die Prozessoren',
+    intro:
+      'Lücken im Prozessor selbst. Ein Angreifer in einem Gast könnte lesen, was einem anderen gehört.',
+    good: (n) =>
+      `Der Kernel schützt ${n === 1 ? 'den Server' : `alle ${n} Server`} vor allem, was er kennt.`,
+    off: 'Der Schutz ist ausgeschaltet (mitigations=off). Das ist schneller, aber nur richtig, wo du jedem Gast vertraust.',
+    old: 'Die Updates des Prozessors sind zu alt:',
+    noMicrocode:
+      'Das Paket mit den Updates des Prozessors ist nicht installiert: `intel-microcode` oder `amd64-microcode`, aus dem Bereich „non-free-firmware“ von Debian. Das BIOS enthält auch welche, aber oft ältere.',
+    help: 'Was offen ist, braucht meist ein Update des Prozessors (Microcode), über das Paket oder ein neues BIOS, und danach einen Neustart. Für sehr alte Prozessoren gibt es keines.',
   },
   look: 'Hinweise von Proxmox zum Selberlesen, weil kein Programm erkennt, um welche Versionen es geht',
   compare: 'Jetzt vergleichen',

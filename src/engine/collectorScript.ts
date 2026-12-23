@@ -685,6 +685,41 @@ packages() {
     print JSON::PP->new->utf8->canonical->encode(\\@out)' "$ROOT" \${running[@]+"\${running[@]}"} 2>/dev/null || echo null
 }
 
+# What still runs from files that an update has replaced: services of this server and of its
+# containers, and VMs. Only the names of the services and of those files.
+stale() {
+  [ -d "$ROOT/proc/1" ] || { echo null; return; }
+  perl -MJSON::PP -e 'my $root = shift; my %by;
+    for my $p (glob "$root/proc/[0-9]*") {
+      open my $m, "<", "$p/maps" or next; my %f;
+      while (<$m>) { $f{$1} = 1 if m{^\\S+ ..x. \\S+ \\S+ \\d+ +/(?:usr/|opt/)?(?:local/)?(?:s?bin|lib|lib64|libexec|[\\w.-]+)/(?:.*/)?([^/]+) \\(deleted\\)$} && !m{ /(?:dev|memfd|run|tmp|var/tmp|SYSV)} }
+      next unless %f;
+      open my $c, "<", "$p/cgroup" or next; my ($g) = join("", <$c>) =~ /^0::(.*)$/m; next unless defined $g;
+      next if $g =~ m{/docker-|/docker/|/libpod};
+      my ($type, $id) = $g =~ m{^/(lxc|qemu\\.slice)/(\\d+)}; my ($unit) = $g =~ m{([^/]+)\\.(?:service|scope|socket)(?:/|$)(?!.*\\.service)};
+      if (!defined $unit || ($type // "") eq "qemu.slice") { open my $n, "<", "$p/comm" or next; chomp($unit = <$n> // "") }
+      my $k = join "\\0", $type // "", $id // "", $unit; $by{$k}{$_} = 1 for keys %f;
+    }
+    my @out;
+    for (sort keys %by) { my ($type, $id, $unit) = split /\\0/, $_, 3; my @f = sort keys %{ $by{$_} }; utf8::decode($unit);
+      push @out, { unit => $unit, files => [splice @f, 0, 8], ($id eq "" ? () : (id => $id + 0, type => $type eq "lxc" ? "container" : "vm")) } }
+    print JSON::PP->new->utf8->canonical->encode([splice @out, 0, 2000])' "$ROOT" 2>/dev/null || echo null
+}
+
+# What the kernel says about the known holes of the processor, and whether somebody switched the
+# protection against them off.
+cpu_holes() {
+  local d="$SYS/devices/system/cpu/vulnerabilities" f first=1
+  [ -d "$d" ] || { echo null; return; }
+  printf '{"list":{'
+  for f in "$d"/*; do
+    [ -r "$f" ] || continue
+    [ $first = 1 ] || printf ','; first=0
+    printf '%s:%s' "$(s "\${f##*/}")" "$(val "$f")"
+  done
+  printf '},"mitigations":%s}' "$(s "$(grep -oE '(^| )mitigations=[^ ]+' "$ROOT/proc/cmdline" 2>/dev/null | sed 's/.*=//')")"
+}
+
 # A Proxmox Backup Server about itself: room in its datastores, and its jobs with how they ended.
 # Without notes, names of users and addresses of other servers.
 backup_server() {
@@ -887,7 +922,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '},'
   printf '"guests":%s,' "$(json pvesh get /cluster/resources --type vm --output-format json)"
   printf '"guestUsage":%s,' "$(guest_usage)"
-  printf '"packages":%s,' "$(packages)"
+  printf '"packages":%s,"stale":%s,"cpuHoles":%s,' "$(packages)" "$(stale)" "$(cpu_holes)"
   printf '"guestSystems":%s,"silentAgents":1,' "$(guest_systems)"
   printf '"guestConfigs":%s,"guestDetails":2,' "$(guest_configs)"
   printf '"operations":{'

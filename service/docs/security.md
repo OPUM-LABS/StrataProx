@@ -10,6 +10,9 @@ lists of known vulnerabilities. It is off until an administrator switches it on.
 - **Used in attacks:** vulnerabilities that are known to be used. Do these first.
 - **To update:** a fixed version is there. The page has the command, or leads to the update round of the servers.
 - **Restart:** the fixed version is installed, but the old one still runs, as with a kernel before a restart.
+- **Updated, but the old version still runs:** services, containers and VMs that were started before the update. The page
+  says what to restart.
+- **The processors:** vulnerabilities of the processor itself, by what the kernel of each server says.
 - **Without a fix:** the maker is still working on it. There is nothing to install yet.
 - **What was not checked:** as important as the rest. Nothing is known about these; that does not make them safe.
 

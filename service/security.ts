@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { arr, num, obj, str, type Json } from '../src/engine/collector.ts';
 import { type PackageList, packageLists } from '../src/engine/installedPackages.ts';
 import { advisoriesToLookAt, checkMachine } from '../src/engine/securityCheck.ts';
+import { processorHoles, staleFacts } from '../src/engine/staleFacts.ts';
 import type { SecurityState } from '../src/lib/serviceTypes.ts';
 import type { CheckedMachine, SecurityReport } from '../src/model/securityFacts.ts';
 import { writePrivate } from './privateFile.ts';
@@ -16,7 +17,7 @@ import { ServiceError, type Servers } from './servers.ts';
  */
 
 /** Goes up when the comparison itself changes, so that old results are made anew. */
-const RULES = 1;
+const RULES = 2;
 
 interface Kept {
   stamp: string;
@@ -132,24 +133,37 @@ export class Security {
         .map((g) => [num(g.vmid) ?? 0, g] as const),
     );
     const checked: CheckedMachine[] = [];
+    const oldVms: SecurityReport['oldVms'] = [];
     for (const { root, lists: mine } of machines) {
       const node = str(obj(root.system).hostname);
       const kernel = str(obj(root.system).kernel).trim();
+      const still = staleFacts(root);
+      const cpu = processorHoles(
+        root,
+        mine?.find((l) => l.id === undefined),
+      );
+      for (const vm of still?.vms ?? [])
+        oldVms.push({ id: vm, name: str(guests.get(vm)?.name) || String(vm), node });
       if (!mine) {
         const nothing = { system: '', checked: 0, findings: [], minor: 0, elsewhere: [], docker: false }; // prettier-ignore
         checked.push({ kind: 'server', node, name: node, ...nothing, unknown: 'packages' });
         continue;
       }
-      for (const l of mine)
-        checked.push(
-          checkMachine(
-            l.id === undefined
+      for (const l of mine) {
+        const server = l.id === undefined;
+        const stale = still && (server ? still.server : (still.containers.get(l.id!) ?? []));
+        checked.push({
+          ...checkMachine(
+            server
               ? { kind: 'server', node, name: node, system: systemOf(l), kernel }
-              : { kind: 'container', id: l.id, node, name: str(guests.get(l.id)?.name) || String(l.id), system: systemOf(l) }, // prettier-ignore
+              : { kind: 'container', id: l.id!, node, name: str(guests.get(l.id!)?.name) || String(l.id), system: systemOf(l) }, // prettier-ignore
             l,
             lists,
           ),
-        );
+          ...(stale ? { stale } : {}),
+          ...(server && cpu ? { cpu } : {}),
+        });
+      }
     }
     const seen = new Set(checked.flatMap((m) => m.id ?? []));
     const report: SecurityReport = {
@@ -165,6 +179,7 @@ export class Security {
           node: str(g.node),
         }))
         .sort((a, b) => a.id - b.id),
+      oldVms: oldVms.sort((a, b) => a.id - b.id),
       look: advisoriesToLookAt(lists.advisories, all).map(({ id: a, title, url }) => ({
         id: a,
         title,

@@ -543,6 +543,35 @@ L`,
       'var/lib/dpkg/status',
       'Package: bash\nStatus: install ok installed\nMaintainer: S3cret\nVersion: 5.2.37-2+b10\nDescription: S3cret\n more\n\nPackage: bsdutils\nStatus: hold ok installed\nSource: util-linux (2.41.5-0+deb13u1)\nVersion: 1:2.41.5-0+deb13u1\n\nPackage: gone\nStatus: deinstall ok config-files\nVersion: 1\n',
     );
+    // Only files of programs count, and not those of Docker, whose images never change.
+    for (const [pid, group, comm, file] of [
+      [
+        1,
+        '/system.slice/ssh.service',
+        'sshd',
+        '/usr/lib/x86_64-linux-gnu/libcrypto.so.3 (deleted)',
+      ],
+      [
+        2,
+        '/lxc/200/ns/system.slice/nginx.service',
+        'nginx',
+        '/usr/lib/x86_64-linux-gnu/libssl.so.3 (deleted)',
+      ],
+      [3, '/qemu.slice/100.scope', 'kvm', '/usr/bin/qemu-system-x86_64 (deleted)'],
+      [4, '/system.slice/cron.service', 'cron', '/usr/sbin/cron'],
+      [5, '/system.slice/x.service', 'x', '/memfd:S3cret (deleted)'],
+      [6, '/lxc/200/ns/system.slice/docker-ab.scope', 'y', '/usr/bin/y (deleted)'],
+    ] as const) {
+      put(
+        `proc/${pid}/maps`,
+        `7f00-7f01 r-xp 00000000 fd:00 12     ${file}\n7f02-7f03 rw-p 00000000 fd:00 13     /usr/lib/data (deleted)\n`,
+      );
+      put(`proc/${pid}/cgroup`, `0::${group}\n`);
+      put(`proc/${pid}/comm`, `${comm}\n`);
+    }
+    put('proc/cmdline', 'BOOT_IMAGE=S3cret quiet mitigations=off\n');
+    put('sys/devices/system/cpu/vulnerabilities/mds', 'Vulnerable: no microcode\n');
+    put('sys/devices/system/cpu/vulnerabilities/meltdown', 'Not affected\n');
     put('etc/os-release', 'ID=debian\nVERSION_ID="13"\nVERSION_CODENAME=trixie\n');
     put('proc/4242/root/lib/apk/db/installed', 'P:libcrypto3\nV:3.5.1-r0\no:openssl\nm:S3cret\n\n');
     put('proc/4242/root/var/lib/docker/image/x', '');

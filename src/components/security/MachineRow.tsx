@@ -52,12 +52,17 @@ export function MachineRow({ machine: m, open }: { machine: CheckedMachine; open
               {t.chip.waiting(waiting.length)}
             </span>
           )}
+          {(m.stale?.length ?? 0) > 0 && (
+            <span className={`${chip} bg-amber-500/10 text-amber-800 dark:text-amber-300`}>
+              {t.chip.stale(m.stale!.length)}
+            </span>
+          )}
           {m.unknown && (
             <span className={`${chip} bg-slate-500/10 text-slate-700 dark:text-slate-300`}>
               {t.chip.unknown}
             </span>
           )}
-          {!m.unknown && m.findings.length === 0 && (
+          {!m.unknown && m.findings.length === 0 && !m.stale?.length && (
             <span className={`${chip} bg-emerald-500/10 text-emerald-800 dark:text-emerald-300`}>
               {t.chip.none}
             </span>

@@ -51,6 +51,7 @@ export const security = {
     attacked: (n: number) => `${n} used in attacks`,
     repair: (n: number) => `${n} to update`,
     waiting: (n: number) => `${n} without a fix`,
+    stale: (n: number) => (n === 1 ? '1 to restart' : `${n} to restart`),
     unknown: 'not checked',
     none: 'nothing known',
   },
@@ -82,6 +83,30 @@ export const security = {
     list: () => 'The list for this system could not be fetched yet.',
     packages: () =>
       'Which packages are installed is not known. Set the connection up again, so that the current collector is on the server.',
+  },
+  /** What was started before an update replaced its files. */
+  stale: {
+    title: 'Updated, but the old version still runs',
+    intro: 'An update only helps once what it replaced has been started anew.',
+    vms: (n: number) => (n === 1 ? '1 VM with the old QEMU' : `${n} VMs with the old QEMU`),
+    vmsText:
+      'Shut each one down and start it again; a restart from inside is not enough. Or move it while it runs to a server that has the update.',
+    server:
+      'The simplest way is to restart the server, as the update round does. The guests move away before.',
+    container: (node: string) => `Restart these services, on ${node}:`,
+    whole: (node: string) => `Restart the whole container, on ${node}:`,
+  },
+  cpu: {
+    title: 'The processors',
+    intro:
+      'Vulnerabilities of the processor itself. An attacker in one guest could read what belongs to another one.',
+    good: (n: number) =>
+      `The kernel protects ${n === 1 ? 'the server' : `all ${n} servers`} against all it knows.`,
+    off: 'The protection is switched off (mitigations=off). That is faster, but only right where you trust every guest.',
+    old: 'The updates of the processor are too old:',
+    noMicrocode:
+      'The package with the updates of the processor is not installed: `intel-microcode` or `amd64-microcode`, from the part “non-free-firmware” of Debian. The BIOS has some of them too, but often older ones.',
+    help: 'What is open mostly needs an update of the processor (microcode), by the package or by a new BIOS, and then a restart. For very old processors there is none.',
   },
   look: 'Advisories of Proxmox to read yourself, as no program can tell which versions they are about',
   compare: 'Compare now',

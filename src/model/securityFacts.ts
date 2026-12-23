@@ -30,6 +30,20 @@ export interface Finding {
   holes: Hole[];
 }
 
+/** A service that was started before its files were replaced by an update. */
+export interface Stale {
+  unit: string;
+  files: string[];
+}
+export interface ProcessorHoles {
+  /** Not protected, in the words of the kernel. */
+  open: { id: string; text: string }[];
+  /** Somebody switched the protection off (`mitigations=off`). */
+  off: boolean;
+  /** Its updates for the processor are not installed as a package. */
+  noMicrocode: boolean;
+}
+
 export interface CheckedMachine {
   kind: 'server' | 'container';
   /** Of a guest. */
@@ -48,6 +62,10 @@ export interface CheckedMachine {
   elsewhere: string[];
   /** Docker or Podman is there; what is in its images was not looked at. */
   docker: boolean;
+  /** Missing = not read. */
+  stale?: Stale[];
+  /** Of a server; missing = not read. */
+  cpu?: ProcessorHoles;
   /** Why nothing could be said at all; missing = it was compared. */
   unknown?: 'system' | 'old' | 'list' | 'packages';
 }
@@ -59,6 +77,8 @@ export interface SecurityReport {
   machines: CheckedMachine[];
   /** Guests that run, but of which nothing was read: VMs, or containers of a server that failed. */
   unread: { id: number; name: string; kind: 'vm' | 'container'; node: string }[];
+  /** VMs that run with the QEMU from before an update. */
+  oldVms: { id: number; name: string; node: string }[];
   /** Advisories about installed packages that no program can read. */
   look: { id: string; title: string; url: string }[];
 }

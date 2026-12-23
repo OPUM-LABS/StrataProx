@@ -21,6 +21,8 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { Holes } from './Holes.tsx';
 import { MachineRow } from './MachineRow.tsx';
 import { NotChecked } from './NotChecked.tsx';
+import { Processors } from './Processors.tsx';
+import { StillRuns } from './StillRuns.tsx';
 import { useSecurity } from './useSecurity.ts';
 
 const muted = 'text-sm text-slate-600 dark:text-slate-400';
@@ -279,6 +281,8 @@ function Report({ reports }: { reports: SecurityReport[] }) {
           </ul>
         </Banner>
       )}
+      <StillRuns reports={reports} />
+      <Processors reports={reports} />
       <NotChecked reports={reports} />
     </>
   );

@@ -14,6 +14,7 @@ import {
   type SecurityLists,
 } from '../src/engine/securityCheck.ts';
 import { byPackage, sortMachines, summarizeSecurity } from '../src/engine/securitySummary.ts';
+import { canRestart, processorHoles, staleFacts } from '../src/engine/staleFacts.ts';
 import { runCollectorSandbox } from './collectorSandbox.ts';
 import { SCRIPT_TEST } from './helpers.ts';
 
@@ -259,7 +260,9 @@ describe('the whole of it', () => {
   it('counts packages, machines and what was not looked at', () => {
     const unread = [{ id: 9, name: 'vm', kind: 'vm' as const, node: 'pve1' }];
     expect(
-      summarizeSecurity([{ at: '', readAt: '', machines: machines(), unread, look: [] }]),
+      summarizeSecurity([
+        { at: '', readAt: '', machines: machines(), unread, oldVms: [], look: [] },
+      ]),
     ).toEqual({
       // prettier-ignore
       attacked: { holes: 1, machines: 1 },
@@ -275,6 +278,51 @@ describe('the whole of it', () => {
       ['openssl', 'update', 2],
       ['openssl', 'waiting', 3],
     ]);
+  });
+});
+
+describe('what still runs', () => {
+  it('is told by server, container and VM', () => {
+    const root = {
+      stale: [
+        { unit: 'ssh', files: ['libssl.so.3'] },
+        { unit: 'nginx', files: ['libssl.so.3', 'libc.so.6'], id: 200, type: 'container' },
+        { unit: 'dbus', files: ['libc.so.6'], id: 200, type: 'container' },
+        { unit: 'a\\x2db; rm', files: ['x'], id: 201, type: 'container' },
+        { unit: 'kvm', files: ['qemu-system-x86_64'], id: 100, type: 'vm' },
+      ],
+    };
+    const s = staleFacts(root as never)!;
+    expect(s.server).toEqual([{ unit: 'ssh', files: ['libssl.so.3'] }]);
+    expect(s.containers.get(200)!.map((u) => [u.unit, canRestart(u)])).toEqual([['nginx', true], ['dbus', false]]); // prettier-ignore
+    // What cannot stand in a command is not offered in one.
+    expect(s.containers.get(201)!.map(canRestart)).toEqual([false]);
+    expect(s.vms).toEqual([100]);
+    expect(staleFacts({})).toBeNull();
+  });
+});
+
+describe('the processor', () => {
+  const cpu = (list: Record<string, string>, mitigations = '', fields = 'AuthenticAMD') =>
+    processorHoles({ cpuHoles: { list, mitigations }, system: { cpu: { lscpu: [{ data: fields }] } } } as never, packagesOf('bash 5')); // prettier-ignore
+  const packagesOf = (...p: string[]) => list(...p);
+
+  it('is judged by the words of its kernel', () => {
+    const words = { meltdown: 'Not affected', spectre_v2: 'Mitigation: Retpolines; SMT vulnerable', mds: 'Vulnerable: Clear CPU buffers attempted, no microcode', itlb_multihit: 'KVM: Vulnerable' }; // prettier-ignore
+    expect(cpu(words)!.open.map((h) => h.id)).toEqual(['mds', 'itlb_multihit']);
+    expect(cpu(words, 'auto,nosmt')!.off).toBe(false);
+    expect(cpu(words, 'off')!.off).toBe(true);
+    expect(processorHoles({}, undefined)).toBeUndefined();
+  });
+
+  it('misses its microcode only on real hardware of a known maker', () => {
+    const none = (fields: string, ...p: string[]) => processorHoles({ cpuHoles: { list: { a: '' } }, system: { cpu: { lscpu: [{ field: 'x', data: fields }] } } } as never, packagesOf(...p))!.noMicrocode; // prettier-ignore
+    expect(none('AuthenticAMD', 'bash 5')).toBe(true);
+    expect(none('AuthenticAMD', 'amd64-microcode 3')).toBe(false);
+    expect(none('GenuineIntel', 'amd64-microcode 3')).toBe(true);
+    expect(none('ARM', 'bash 5')).toBe(false);
+    const vm = { cpuHoles: { list: { a: '' } }, system: { cpu: { lscpu: [{ field: 'Vendor ID:', data: 'GenuineIntel' }, { field: 'Hypervisor vendor:', data: 'KVM' }] } } }; // prettier-ignore
+    expect(processorHoles(vm as never, packagesOf('bash 5'))!.noMicrocode).toBe(false);
   });
 });
 
@@ -296,6 +344,19 @@ describe('the collector', () => {
         packages: [{ name: 'libcrypto3', version: '3.5.1-r0', source: 'openssl', sourceVersion: '3.5.1-r0' }], // prettier-ignore
       },
     ]);
+  });
+
+  it('sees services with replaced files, and what the kernel says of the processor', SCRIPT_TEST, () => {
+    const raw = JSON.parse(runCollectorSandbox(['--stdout'], { cluster: true })) as Record<string, never>; // prettier-ignore
+    expect(raw.stale).toEqual([
+      { unit: 'ssh', files: ['libcrypto.so.3'] },
+      { unit: 'nginx', files: ['libssl.so.3'], id: 200, type: 'container' },
+      { unit: 'kvm', files: ['qemu-system-x86_64'], id: 100, type: 'vm' },
+    ]);
+    expect(raw.cpuHoles).toEqual({
+      list: { mds: 'Vulnerable: no microcode', meltdown: 'Not affected' },
+      mitigations: 'off',
+    });
   });
 
   it('of an older version tells nothing', () => {

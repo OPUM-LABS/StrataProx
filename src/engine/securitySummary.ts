@@ -23,7 +23,7 @@ export function sortMachines(machines: readonly CheckedMachine[]): CheckedMachin
   const rank = (m: CheckedMachine) =>
     attackedHoles(m).length > 0
       ? 0
-      : m.findings.some(canBeRepaired)
+      : m.findings.some(canBeRepaired) || (m.stale?.length ?? 0) > 0
         ? 1
         : m.findings.length > 0
           ? 2
