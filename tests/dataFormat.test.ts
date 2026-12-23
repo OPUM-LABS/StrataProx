@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { checkDataFormat, DATA_FORMAT } from '../service/dataFormat.ts';
+import { DOCKER_GUIDE } from '../src/lib/appInfo.ts';
 import { MESSAGES } from '../src/i18n/messages.ts';
 import { SCHEMA_VERSION } from '../src/model/schema.ts';
 
@@ -57,6 +58,27 @@ describe('the image', () => {
       expect(command).toMatch(/ tar cz -C \/data \. > /);
       expect(guide).toContain(command);
     }
+  });
+
+  it('gives the container the same three rights with both compose files, and none without', () => {
+    const rights = /cap_add: \[NET_BIND_SERVICE, NET_ADMIN, NET_RAW\]/;
+    for (const f of ['compose.host.yaml', 'compose.macvlan.yaml']) {
+      expect(text(f)).toMatch(rights);
+      expect(text('service/DOCKER.md')).toContain(`COMPOSE_FILE=compose.yaml:${f}`);
+      // What a file asks for stands in the example.
+      for (const [, name] of text(f).matchAll(/\$\{(STRATAPROX_INSTALL_\w+):\?/g))
+        expect(text('service/DOCKER.md')).toContain(`\n${name}=`);
+    }
+    expect(text('compose.yaml')).not.toContain('cap_add');
+    expect(text('compose.yaml')).toContain('no-new-privileges:true');
+  });
+
+  it('has the chapter the page links to', () => {
+    const [, anchor] = DOCKER_GUIDE.split('#');
+    const chapters = [...text('service/DOCKER.md').matchAll(/^## (.+)$/gm)].map((m) =>
+      m[1]!.toLowerCase().replaceAll(' ', '-'),
+    );
+    expect(chapters).toContain(anchor);
   });
 
   it('answers the health check only while the service runs', () => {

@@ -12,7 +12,7 @@ FROM node:24-trixie-slim
 # Its repository gets a low priority, so it never replaces a package of Debian.
 ARG PROXMOX_KEY_SHA256=136673be77aba35dcce385b28737689ad64fd785a797e57897589aed08db6e45
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssl openssh-client ca-certificates curl \
+  && apt-get install -y --no-install-recommends openssl openssh-client ca-certificates curl dnsmasq-base libcap2-bin \
   && if [ "$(dpkg --print-architecture)" = amd64 ]; then \
     k=/usr/share/keyrings/proxmox-archive-keyring-trixie.gpg \
     && curl -fsSL -o "$k" https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg \
@@ -24,12 +24,18 @@ RUN apt-get update \
     && apt-get update \
     && apt-get install -y --no-install-recommends proxmox-auto-install-assistant xorriso; \
   fi \
-  && apt-get purge -y curl && apt-get autoremove -y \
+  # For the DHCP server of the installer (service/docker-entrypoint.sh). It works only if the
+  # container is allowed these rights. No program in the image can make anyone root.
+  && cp /usr/bin/setpriv /usr/local/bin/strataprox-net \
+  && setcap cap_net_bind_service,cap_net_admin,cap_net_raw+ep /usr/local/bin/strataprox-net \
+  && find / -xdev -type f -perm /6000 -exec chmod a-s {} + \
+  && apt-get purge -y curl libcap2-bin && apt-get autoremove -y \
   && rm -rf /var/lib/apt/lists/* \
   && install -d -o node -g node -m 0700 /data /isos
 WORKDIR /opt/strataprox
 COPY --from=build /src/dist ./app
 COPY --from=build /src/dist-service/strataprox.mjs /src/LICENSE ./
+COPY --chmod=755 service/docker-entrypoint.sh /usr/local/bin/strataprox-start
 # Which build this is; it stands in the first line of the log.
 ARG VERSION=
 ENV STRATAPROX_DATA=/data STRATAPROX_ISOS=/isos STRATAPROX_VERSION=$VERSION NODE_ENV=production
@@ -38,5 +44,5 @@ VOLUME /data /isos
 EXPOSE 8443
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s \
   CMD ["node", "/opt/strataprox/strataprox.mjs", "health"]
-ENTRYPOINT ["node", "/opt/strataprox/strataprox.mjs"]
+ENTRYPOINT ["strataprox-start"]
 CMD ["serve"]

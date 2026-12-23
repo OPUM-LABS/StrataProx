@@ -5,6 +5,7 @@ import { readApp } from './app.ts';
 import { checkDataFormat } from './dataFormat.ts';
 import { IsoStore } from './isoStore.ts';
 import { Deployments } from './deployments.ts';
+import { InstallDhcp } from './dhcp.ts';
 import { GuestCreator } from './guests.ts';
 import { hasLogin, Login, resetLogin, setupCode } from './login.ts';
 import { NightMail } from './mail.ts';
@@ -57,6 +58,7 @@ function serve() {
       ? new Deployments(dataDir, log, {
           projects,
           fingerprint: () => certificates.current.fingerprint,
+          dhcp: new InstallDhcp(join(dataDir, 'dhcp'), log, { port }),
           isos: new IsoStore(process.env.STRATAPROX_ISOS || join(dataDir, 'isos'), log),
         })
       : null;

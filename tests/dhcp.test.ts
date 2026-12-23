@@ -3,7 +3,15 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { cardsOf, discoverPacket, InstallDhcp, offerIn } from '../service/dhcp.ts';
+import {
+  cardsOf,
+  discoverPacket,
+  InstallDhcp,
+  mayServeDhcp,
+  offerIn,
+  PROBE_MS,
+} from '../service/dhcp.ts';
+import { MESSAGES } from '../src/i18n/messages.ts';
 import { checkSettings, suggestedRange } from '../src/lib/dhcpRange.ts';
 import type { DhcpCard } from '../src/lib/serviceTypes.ts';
 
@@ -37,6 +45,34 @@ describe('the cards and ranges of the installer’s DHCP', () => {
       'eth1\t006433C6\t00000000\t0001',
     ].join('\n');
     expect(cardsOf(found, routes)).toEqual(CARDS);
+  });
+
+  it('leaves out the networks Docker makes for itself, which the host’s network shows too', () => {
+    const at = (address: string) => [
+      { address, family: 'IPv4', internal: false, cidr: `${address}/24` },
+    ];
+    const found = {
+      docker0: at('203.0.113.1'),
+      'br-0123456789ab': at('203.0.113.2'),
+      'br-staging': at('198.51.100.5'),
+      eth0: at('192.0.2.10'),
+    } as unknown as Parameters<typeof cardsOf>[0];
+    expect(cardsOf(found, '').map((c) => c.name)).toEqual(['br-staging', 'eth0']);
+  });
+
+  it('needs three rights, all of them', () => {
+    const status = (caps: string) => `Name:\tnode\nCapInh:\t0\nCapEff:\t${caps}\n`;
+    expect(mayServeDhcp(status('0000000000003400'))).toBe(true);
+    expect(mayServeDhcp(status('000001ffffffffff'))).toBe(true);
+    expect(mayServeDhcp(status('0000000000002400'))).toBe(false);
+    expect(mayServeDhcp(status('0000000000000000'))).toBe(false);
+    expect(mayServeDhcp('')).toBe(false);
+  });
+
+  it('waits long enough for dnsmasq, which pings an address for 3 seconds first', () => {
+    expect(PROBE_MS).toBeGreaterThanOrEqual(6000);
+    for (const l of ['en', 'de'] as const)
+      expect(MESSAGES[l].service.deploy.auto.dhcp.check).toContain(` ${PROBE_MS / 1000} `);
   });
 
   it('takes a range only inside the card’s network, small, without the card itself', () => {
@@ -167,6 +203,14 @@ exec sleep 30
     await expect(dhcp.start('a', SETTINGS)).rejects.toThrow('dhcpRights');
     answers = null;
     expect(dhcp.state('a').running).toBeNull();
+  });
+
+  it('is not offered in a container that Docker keeps out of the network', async () => {
+    const dhcp = new InstallDhcp(join(dir, 'closed'), () => {}, {
+      ...{ binary: fake, cards: () => CARDS, closedIn: () => true, port: 9443 },
+    });
+    expect(dhcp.state('a')).toMatchObject({ available: false, closedIn: true, port: 9443 });
+    await expect(dhcp.start('a', SETTINGS)).rejects.toThrow('dhcpRights');
   });
 
   it('says why dnsmasq stopped, and when it is missing', async () => {

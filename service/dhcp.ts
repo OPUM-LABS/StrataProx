@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { DhcpCard, DhcpSettings, DhcpState } from '../src/lib/serviceTypes.ts';
 import { checkSettings, LEASE_MAX, maskOf, subnetOf, toIp } from '../src/lib/dhcpRange.ts';
 import { ServiceError } from './servers.ts';
+import { dockerGateway } from './settings.ts';
 
 /**
  * An optional DHCP server for the installer (PLAN.md v2.0 item 6), off until a deployment starts
@@ -17,7 +18,33 @@ import { ServiceError } from './servers.ts';
  */
 
 const BINARY = 'dnsmasq';
-const PROBE_MS = 3000;
+/**
+ * How long another DHCP server has to answer. dnsmasq (OpenWrt, Pi-hole, libvirt …) pings an
+ * address for 3 seconds before it offers it, longer when several ask at once.
+ */
+export const PROBE_MS = 8000;
+/** Then it asks once more, in case the first request was lost. */
+const PROBE_AGAIN_MS = 3500;
+
+/** Whether a process may be a DHCP server, by its `/proc/self/status`: ports, broadcasts, ARP. */
+export function mayServeDhcp(status: string): boolean {
+  const has = BigInt(`0x${/^CapEff:\s*([0-9a-f]+)/m.exec(status)?.[1] ?? '0'}`);
+  // CAP_NET_BIND_SERVICE, CAP_NET_ADMIN, CAP_NET_RAW
+  return [10n, 12n, 13n].every((bit) => (has >> bit) & 1n);
+}
+
+/** In a container without the network and the rights for it (compose.host.yaml, compose.macvlan.yaml). */
+function closedIn(): boolean {
+  if (dockerGateway() === null) return false;
+  try {
+    return !mayServeDhcp(readFileSync('/proc/self/status', 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+/** Docker's own networks, which a container on the network of the host sees too. */
+const DOCKERS = /^(docker\d+|docker_gwbridge|br-[0-9a-f]{12}|veth.*)$/;
 
 /** The cards with an IPv4 address, and which one carries the default route. */
 export function cardsOf(found: ReturnType<typeof networkInterfaces>, routes: string): DhcpCard[] {
@@ -38,7 +65,7 @@ export function cardsOf(found: ReturnType<typeof networkInterfaces>, routes: str
         .map((a) => ({ address: a.address, prefix: Number(a.cidr?.split('/')[1] ?? 24) })),
       defaultRoute: withDefault.has(name),
     }))
-    .filter((c) => c.addresses.length > 0)
+    .filter((c) => c.addresses.length > 0 && !DOCKERS.test(c.name))
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
 }
 
@@ -85,11 +112,14 @@ export function probeDhcp(address: string, prefix: number): Promise<string | nul
     const socket = createSocket({ type: 'udp4', reuseAddr: true });
     const done = (result: string | null, error?: Error) => {
       clearTimeout(timer);
+      clearTimeout(again);
       socket.close();
       if (error) reject(error);
       else resolve(result);
     };
+    const ask = () => socket.send(discoverPacket(xid, mac), 67, toIp(broadcast));
     const timer = setTimeout(() => done(null), PROBE_MS);
+    const again = setTimeout(ask, PROBE_AGAIN_MS);
     socket.on('error', (e) => done(null, e));
     socket.on('message', (msg, from) => {
       const offer = offerIn(msg, xid);
@@ -97,13 +127,17 @@ export function probeDhcp(address: string, prefix: number): Promise<string | nul
     });
     socket.bind(68, () => {
       socket.setBroadcast(true);
-      socket.send(discoverPacket(xid, mac), 67, toIp(broadcast));
+      ask();
     });
   });
 }
 
 export interface DhcpOptions {
   binary?: string;
+  /** Where StrataProx answers, for the installer. */
+  port?: number;
+  /** Whether Docker keeps it from the install network. */
+  closedIn?: () => boolean;
   cards?: () => DhcpCard[];
   probe?: (address: string, prefix: number) => Promise<string | null>;
 }
@@ -112,6 +146,8 @@ export class InstallDhcp {
   private readonly dir: string;
   private readonly log: (line: string) => void;
   private readonly binary: string;
+  private readonly port: number;
+  private readonly closedIn: () => boolean;
   private readonly cards: () => DhcpCard[];
   private readonly probe: (address: string, prefix: number) => Promise<string | null>;
   private child: ChildProcess | null = null;
@@ -123,6 +159,8 @@ export class InstallDhcp {
     this.dir = dir;
     this.log = log;
     this.binary = options.binary ?? BINARY;
+    this.port = options.port ?? 8443;
+    this.closedIn = options.closedIn ?? closedIn;
     this.cards =
       options.cards ??
       (() => {
@@ -143,8 +181,9 @@ export class InstallDhcp {
 
   private available(): boolean {
     return (
+      !this.closedIn() &&
       spawnSync(this.binary, ['--version'], { stdio: 'ignore', timeout: 10_000 }).error ===
-      undefined
+        undefined
     );
   }
 
@@ -171,6 +210,8 @@ export class InstallDhcp {
     }
     return {
       available: this.available(),
+      closedIn: this.closedIn(),
+      port: this.port,
       cards: this.cards(),
       running: this.running && {
         card: this.running.card,
@@ -188,6 +229,7 @@ export class InstallDhcp {
 
   async start(owner: string, s: DhcpSettings): Promise<void> {
     if (this.running || this.starting) throw new ServiceError('busy');
+    if (this.closedIn()) throw new ServiceError('dhcpRights');
     if (!this.available()) throw new ServiceError('noDhcp');
     const cards = this.cards();
     if (checkSettings(cards, s)) throw new ServiceError('input');

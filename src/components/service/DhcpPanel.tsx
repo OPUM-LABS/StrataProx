@@ -3,6 +3,7 @@ import { useDateLocale, useT } from '../../i18n/index.ts';
 import { checkSettings, LEASE_MAX, suggestedRange } from '../../lib/dhcpRange.ts';
 import { dhcpState, ServiceFailure, startDhcp, stopDhcp } from '../../lib/serviceApi.ts';
 import type { DhcpSettings, DhcpState } from '../../lib/serviceTypes.ts';
+import { DOCKER_GUIDE } from '../../lib/appInfo.ts';
 import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Field, inputClass } from '../ui/Field.tsx';
@@ -13,8 +14,8 @@ const POLL_MS = 5000;
 
 /**
  * The optional DHCP server for the installer (v2.0 item 6): dnsmasq on one card of the container,
- * off until started here. `onAddress` gets the address of StrataProx on the chosen card, which
- * the installer reaches, or null.
+ * off until started here. `onAddress` gets the address and port of StrataProx on the chosen card,
+ * which the installer reaches, or null.
  */
 export function DhcpPanel({
   onAddress,
@@ -51,7 +52,8 @@ export function DhcpPanel({
   const running = state?.running ?? null;
   const cardName = running?.mine ? running.card : form.card;
   const card = state?.cards.find((c) => c.name === cardName);
-  const address = card?.addresses[0]?.address ?? null;
+  const own = card?.addresses[0]?.address;
+  const address = own ? `${own}:${state!.port}` : null;
   useEffect(() => onAddress(address), [address, onAddress]);
   const runs = running !== null;
   useEffect(() => onRunning(runs), [runs, onRunning]);
@@ -102,7 +104,16 @@ export function DhcpPanel({
         {error && <Banner tone="error" title={error} onDismiss={() => setError(null)} />}
         {state.error && <Banner tone="warning" title={t.stopped(state.error)} />}
         {!state.available ? (
-          <Banner tone="warning" title={t.missing} />
+          state.closedIn ? (
+            <Banner tone="info" title={t.closedIn.title}>
+              {t.closedIn.text}{' '}
+              <a className="underline" href={DOCKER_GUIDE} target="_blank" rel="noreferrer">
+                {t.closedIn.guide}
+              </a>
+            </Banner>
+          ) : (
+            <Banner tone="warning" title={t.missing} />
+          )
         ) : running && !running.mine ? (
           <p className="text-sm">{t.other(running.card)}</p>
         ) : running ? (

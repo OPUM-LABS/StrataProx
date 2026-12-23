@@ -194,12 +194,11 @@ export const service: Translation<typeof en> = {
       orphan
         ? `${servers} sind in der Bereitstellung „${name}“ geplant, die zu keinem Projekt mehr gehört. Beende sie unter Projekte → „Bereitstellungen ohne Projekt“; ohne ihre Passphrase wähl dort „Beenden, ohne den Schlüssel zu entfernen“. Oder ändere hier Namen und Adressen.`
         : `${servers} sind in der Bereitstellung des Projekts „${name}“ geplant. Öffne dieses Projekt und beende dort seine Bereitstellung, oder ändere hier Namen und Adressen.`,
-    noDhcp:
-      'dnsmasq ist nicht installiert. Führ install.sh --deploy nochmals aus; mit Docker gibt es kein DHCP.',
+    noDhcp: 'dnsmasq ist nicht installiert. Führ install.sh --deploy nochmals aus.',
     dhcpTaken:
       'In diesem Netz antwortet schon ein anderer DHCP-Server. StrataProx startet dort keinen zweiten; das Installationsprogramm kann den vorhandenen nutzen.',
     dhcpRights:
-      'StrataProx darf den DHCP-Port nicht nutzen. Führ install.sh --deploy nochmals aus, das erlaubt es.',
+      'StrataProx darf hier kein DHCP-Server sein. Führ install.sh --deploy nochmals aus, das erlaubt es; mit Docker nimm compose.host.yaml oder compose.macvlan.yaml.',
     noRoom:
       'Auf der Disk von StrataProx ist zu wenig Platz dafür. Entferne ISOs, die du nicht mehr brauchst, oder vergrössere die Disk.',
     unknownIso:
@@ -432,7 +431,7 @@ export const service: Translation<typeof en> = {
           dns: 'Eine IPv4-Adresse, oder leer.',
         },
         check:
-          'Zuerst fragt StrataProx in diesem Netz, ob ein anderer DHCP-Server antwortet; das dauert 3 Sekunden.',
+          'Zuerst fragt StrataProx in diesem Netz, ob ein anderer DHCP-Server antwortet; das dauert 8 Sekunden.',
         start: 'DHCP starten',
         stop: 'DHCP stoppen',
         running: (card, from, to) => `DHCP läuft auf ${card}: ${from} bis ${to}.`,
@@ -442,8 +441,12 @@ export const service: Translation<typeof en> = {
         leases: 'Vergebene Adressen',
         noLeases: 'Noch keine. Starte eine Maschine vom ISO.',
         until: (at) => `bis ${at}`,
-        missing:
-          'dnsmasq ist nicht installiert: Führ install.sh --deploy nochmals aus. Mit Docker gibt es kein DHCP: Ein Container im Netz von Docker sieht die Anfragen des Installationsnetzes nicht.',
+        missing: 'dnsmasq ist nicht installiert: Führ install.sh --deploy nochmals aus.',
+        closedIn: {
+          title: 'Docker trennt StrataProx vom Installationsnetz',
+          text: 'Für DHCP braucht der Container das Netz seines Hosts oder eine eigene Netzwerkkarte (macvlan). Die Anleitung zeigt die Schritte, mit einem Beispiel für beides.',
+          guide: 'Anleitung öffnen',
+        },
       },
       iso: 'Das Installations-ISO',
       isoText:

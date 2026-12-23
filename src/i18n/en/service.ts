@@ -192,12 +192,11 @@ export const service = {
       orphan
         ? `${servers} are planned in the deployment “${name}”, which belongs to no project any more. End it under Projects → “Deployments without a project”; without its passphrase, choose “End without removing the key” there. Or change the names and addresses here.`
         : `${servers} are planned in the deployment of the project “${name}”. Open that project and end its deployment there, or change the names and addresses here.`,
-    noDhcp:
-      'dnsmasq is not installed. Run install.sh --deploy again; with Docker, DHCP is not available.',
+    noDhcp: 'dnsmasq is not installed. Run install.sh --deploy again.',
     dhcpTaken:
       'Another DHCP server answers on this network already. StrataProx does not start a second one there; the installer can use the one that is there.',
     dhcpRights:
-      'StrataProx may not use the DHCP port. Run install.sh --deploy again, which allows it.',
+      'StrataProx may not be a DHCP server here. Run install.sh --deploy again, which allows it; with Docker, use compose.host.yaml or compose.macvlan.yaml.',
     noRoom:
       'The disk of StrataProx has too little room for this. Remove ISOs you no longer need, or make the disk larger.',
     unknownIso:
@@ -426,7 +425,7 @@ export const service = {
           dns: 'An IPv4 address, or empty.',
         },
         check:
-          'First StrataProx asks on that network whether another DHCP server answers; that takes 3 seconds.',
+          'First StrataProx asks on that network whether another DHCP server answers; that takes 8 seconds.',
         start: 'Start DHCP',
         stop: 'Stop DHCP',
         running: (card: string, from: string, to: string) =>
@@ -437,8 +436,12 @@ export const service = {
         leases: 'Addresses given',
         noLeases: 'None yet. Boot a machine from the ISO.',
         until: (at: string) => `until ${at}`,
-        missing:
-          'dnsmasq is not installed: run install.sh --deploy again. With Docker, DHCP is not available: a container on Docker’s network does not see the install network’s requests.',
+        missing: 'dnsmasq is not installed: run install.sh --deploy again.',
+        closedIn: {
+          title: 'Docker keeps StrataProx out of the install network',
+          text: 'For DHCP, the container needs the network of its host or a network card of its own (macvlan). The guide has the steps, with an example for each.',
+          guide: 'Open the guide',
+        },
       },
       iso: 'The installer ISO',
       isoText:

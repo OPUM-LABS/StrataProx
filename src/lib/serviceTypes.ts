@@ -273,8 +273,12 @@ export interface DhcpSettings {
 
 /** The optional DHCP server for the installer (v2.0 item 6), as one deployment sees it. */
 export interface DhcpState {
-  /** Whether dnsmasq is installed. */
+  /** Whether it can be started: dnsmasq is there, and Docker does not keep it from the network. */
   available: boolean;
+  /** It runs with Docker, without the install network and the rights for it. */
+  closedIn: boolean;
+  /** Where StrataProx itself answers; Docker can show it to browsers on another one. */
+  port: number;
   cards: DhcpCard[];
   /** `mine`: started by this deployment; otherwise another one uses it. */
   running: (DhcpSettings & { at: string; mine: boolean }) | null;

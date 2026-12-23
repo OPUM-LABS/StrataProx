@@ -206,7 +206,9 @@ For servers that have no Proxmox VE yet, “Install Proxmox VE by itself” come
   StrataProx's address on that card. `install.sh --deploy` installs `dnsmasq-base` and gives the
   service three rights for it (`CAP_NET_BIND_SERVICE`, `CAP_NET_RAW`, `CAP_NET_ADMIN`, in
   `/etc/systemd/system/strataprox.service.d/dhcp.conf`); `--read` takes them away. With Docker
-  there is no DHCP: a container on Docker's network does not see the install network's requests.
+  it needs the network of the host or a macvlan: [the guide](DOCKER.md#dhcp-for-the-installer) has
+  an example for both. The check for another DHCP server takes 8 seconds, as dnsmasq needs over 3 to
+  answer.
 - **Where the Proxmox VE ISOs are kept:** `isos` in the data folder, with Docker the volume
   `isos` (`/isos`). To keep them on a disk of your own, mount a folder there: with Docker
   `STRATAPROX_ISOS=/srv/proxmox-isos` in `.env` (writable by user 1000), in an LXC container a

@@ -33,6 +33,7 @@ export function IsoPanel({
   installAddress,
   onBuilt,
 }: {
+  /** With its port. */
   installAddress: string | null;
   /** Whether the installer ISO is there, for the guide. */
   onBuilt: (built: boolean) => void;
@@ -47,9 +48,7 @@ export function IsoPanel({
   const [offer, setOffer] = useState('');
   // As the browser reaches StrataProx, or its address on the DHCP card, until changed here.
   const [edited, setEdited] = useState<string | null>(null);
-  const port = window.location.port ? `:${window.location.port}` : '';
-  const url =
-    edited ?? (installAddress ? `https://${installAddress}${port}` : window.location.origin);
+  const url = edited ?? (installAddress ? `https://${installAddress}` : window.location.origin);
   const setUrl = setEdited;
   const [vlan, setVlan] = useState('');
   const [sending, setSending] = useState(false);
