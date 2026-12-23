@@ -141,7 +141,22 @@ export const clusterImport = {
     `The shared storage (${a}) and Ceph (${b}) use different ports; the plan shows them on the same ones.`,
   mtu: (mtu: number) => `Storage network with MTU ${mtu}`,
   switches: (n: number) => `${n} switch${n === 1 ? '' : 'es'} seen over LLDP`,
-  switchesUnknown: 'How many switches there are, and whether bonds span both.',
+  switchNames: (names: string) => `Switches: ${names}`,
+  switchesMore: (names: string) =>
+    `More switches than the plan has places for: ${names}. It holds two for the servers.`,
+  pluggedOther: (list: string) =>
+    `Plugged in another way than the plan shows, so its switch failures can be wrong for them: ${list}`,
+  bmc: (list: string, vlan: number | null) =>
+    `Remote maintenance over the switches of the cluster${vlan === null ? '' : `, VLAN ${vlan}`}: ${list}`,
+  bmcWhere: (list: string) =>
+    `Remote maintenance has a network of its own: ${list}. Say in the design whether it has its own switch or a VLAN on the cluster’s.`,
+  bmcOther: (list: string) => `Controllers in another network than the others: ${list}`,
+  bmcTool: (hosts: string) =>
+    `Remote maintenance: ${hosts} ${hosts.includes(',') ? 'have' : 'has'} a controller, but not the program that asks it. Install it there (apt install ipmitool) and import again, or enter the network.`,
+  upsLasts: (minutes: number, load: number | null) =>
+    `The battery of the UPS lasts ${minutes} minutes${load === null ? ' at its present load' : ` at ${load} % load`}. With all servers under full load it is less.`,
+  switchesUnknown:
+    'How many switches there are, and whether bonds span both. Servers with lldpd installed can tell.',
   oob: 'Out-of-band management (iDRAC, iLO, IPMI), if there is any.',
   hostIds: (list: string) => `Addresses that do not count up from server to server: ${list}`,
 

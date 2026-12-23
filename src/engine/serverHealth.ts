@@ -49,6 +49,13 @@ export function readServices(v: Json, uptime: number | null): ServerService[] | 
     .slice(0, 100);
 }
 
+/** How long a battery lasts, where a UPS says so; some answer 0 or nothing. */
+function lasts(runtime: string, perMinute: number, load: string) {
+  const minutes = Math.floor(parseFloat(runtime) / perMinute);
+  const percent = Math.round(parseFloat(load));
+  return minutes > 0 ? { minutes, ...(percent > 0 ? { load: percent } : {}) } : {};
+}
+
 /** The collector's `ups` section; undefined = not read. */
 export function readUps(v: Json): ServerUps | undefined {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
@@ -78,9 +85,21 @@ export function readUps(v: Json): ServerUps | undefined {
     monitors: [
       ...(Array.isArray(nut.monitors) ? nut.monitors : [])
         .map(rec)
-        .map((m) => ({ name: text(m.ups), status: text(m.status, 64) || null }))
+        .map((m) => ({
+          ...{ name: text(m.ups), status: text(m.status, 64) || null },
+          // Seconds.
+          ...lasts(text(m.runtime), 60, text(m.load)),
+        }))
         .filter((m) => m.name),
-      ...(on(apc) ? [{ name: 'apcupsd', status: apcStatus.slice(0, 64) || null }] : []),
+      ...(on(apc)
+        ? [
+            {
+              ...{ name: 'apcupsd', status: apcStatus.slice(0, 64) || null },
+              // “42.0 Minutes”
+              ...lasts(text(apc.runtime), 1, text(apc.load)),
+            },
+          ]
+        : []),
     ].slice(0, 16),
     running: on(nut) || on(apc),
     other: root.other === true,

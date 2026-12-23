@@ -47,6 +47,7 @@ const STAYS = [
   ...['network.portLayout[].ports[]', 'network.nodePorts{}.nicGroups[].names[]'],
   ...['network.nodePorts{}.portLayout[].ports[]', 'network.sdn.vnets[].subnet'],
   'network.bridges[].subnet',
+  'network.oob.addresses{}',
   ...['network.sdn.vnets[].gateway', 'network.sdn.corePeers[]', 'network.oob.subnet'],
   ...['network.addressing.gateway', 'network.addressing.dnsServer'],
   ...['network.addressing.own{}{}', 'network.addressing.vlans{}.subnet'],

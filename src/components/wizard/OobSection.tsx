@@ -1,7 +1,10 @@
+import { allNodes } from '../../engine/networkRenderer.ts';
 import { useT } from '../../i18n/index.ts';
+import { containsIp } from '../../lib/ipv4.ts';
 import { formatVlanId, parseVlanId, zodParser } from '../../lib/parsers.ts';
 import { OobSchema } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { Button } from '../ui/Button.tsx';
 import { Field } from '../ui/Field.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { Outcomes } from '../ui/Outcomes.tsx';
@@ -13,10 +16,16 @@ const parseOobSubnet = zodParser(OobSchema.shape.subnet);
 
 /** “Remote maintenance”: where the management controllers of the servers are connected. */
 export function OobSection() {
-  const { oob } = useProject((s) => s.config.network);
+  const config = useProject((s) => s.config);
+  const { oob } = config.network;
   const updateNetwork = useProject((s) => s.updateNetwork);
   const n = useT().wizard.network;
   const { outcomes } = useOutcomes();
+  // Those outside the subnet do not count, as after a change of it.
+  const own = allNodes(config).flatMap((node) => {
+    const ip = oob.addresses?.[String(node.index)];
+    return ip && containsIp(oob.subnet, ip) ? [`${node.hostname} ${ip}`] : [];
+  });
   return (
     <FormSection id="oob" title={n.oobTitle} description={n.oobDescription} terms={['bmc']}>
       <Segmented
@@ -63,6 +72,19 @@ export function OobSection() {
             </Field>
           )}
         </div>
+      )}
+      {oob.placement !== 'none' && own.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span>
+            {n.oobOwn} <span className="font-mono">{own.join(', ')}</span>
+          </span>
+          <Button
+            variant="ghost"
+            onClick={() => updateNetwork({ oob: { ...oob, addresses: undefined } })}
+          >
+            {n.oobCount}
+          </Button>
+        </p>
       )}
       <Outcomes items={outcomes.oob} />
     </FormSection>

@@ -60,7 +60,7 @@ describe('the script on a server', () => {
       usb: ['EcoFlow EF-UPS-RIVER 3 Plus', 'Acme Box "1"'],
       monitors: [
         { name: 'apc@localhost', status: null },
-        { name: 'ups1@10.0.0.5:3493', status: 'OL CHRG' },
+        { name: 'ups1@192.0.2.5:3493', status: 'OL CHRG', minutes: 42, load: 18 },
       ],
       running: true,
       other: false,

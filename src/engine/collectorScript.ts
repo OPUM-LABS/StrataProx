@@ -321,14 +321,18 @@ ups() {
     while read -r u; do
       case "$u" in ''|*[!][A-Za-z0-9_.@:-]*) continue ;; esac
       [ $first = 1 ] || printf ','; first=0
-      printf '{"ups":%s,"status":%s}' "$(s "$u")" "$(text upsc "$u" ups.status < /dev/null)"
+      printf '{"ups":%s,"status":%s,"runtime":%s,"load":%s}' "$(s "$u")" \\
+        "$(text upsc "$u" ups.status < /dev/null)" "$(text upsc "$u" battery.runtime < /dev/null)" \\
+        "$(text upsc "$u" ups.load < /dev/null)"
     done <<< "$(awk '$1 == "MONITOR" { gsub(/"/, "", $2); print $2 }' "$ROOT/etc/nut/upsmon.conf" 2>/dev/null)"
     printf ']}'
   else printf null; fi
   printf ',"apcupsd":'
   if have apcaccess; then
-    printf '{"active":%s,"status":%s}' "$(text systemctl is-active apcupsd)" \\
-      "$(s "$(run apcaccess status | sed -n 's/^STATUS *: *//p')")"
+    printf '{"active":%s,"status":%s,"runtime":%s,"load":%s}' "$(text systemctl is-active apcupsd)" \\
+      "$(s "$(run apcaccess status | sed -n 's/^STATUS *: *//p')")" \\
+      "$(s "$(run apcaccess status | sed -n 's/^TIMELEFT *: *//p')")" \\
+      "$(s "$(run apcaccess status | sed -n 's/^LOADPCT *: *//p')")"
   else printf null; fi
   # CyberPower's own program
   printf ',"other":%s}' "$([ "$(run systemctl is-active pwrstatd)" = active ] && echo true || echo false)"
@@ -374,6 +378,15 @@ firewall() {
   have pve-firewall || { echo null; return; }
   printf '{"status":%s,"host":%s}' "$(text pve-firewall status)" \\
     "$(only '^[[:space:]]*enable:' "/etc/pve/nodes/$HOST/host.fw")"
+}
+
+# Address and VLAN of this server's management controller, if ipmitool is there to ask it; nothing
+# else it says, such as its community string.
+bmc() {
+  local v=""
+  have ipmitool && v=$(run ipmitool lan print | grep -E '^(IP Address|Subnet Mask|802\\.1q VLAN ID)[[:space:]]*:')
+  printf '{"controller":%s,"tool":%s,"lan":%s}' "$(bool test -e "$ROOT/dev/ipmi0")" \\
+    "$(bool have ipmitool)" "$(if [ -n "$v" ]; then s "$v"; else echo null; fi)"
 }
 
 # Watts this server draws, as its management controller (ipmitool, if installed) or its power
@@ -548,7 +561,8 @@ trap 'rm -f "$TMP"' EXIT
   printf '"timeSync":%s,' "$(text chronyc tracking)"
   printf '"certificate":%s,"logServers":%s,' "$(certificate)" "$(log_servers)"
   printf '"services":%s,"ups":%s,' "$(services)" "$(ups)"
-  printf '"backups":%s,"firewall":%s,"power":%s' "$(backups)" "$(firewall)" "$(power)"
+  printf '"backups":%s,"firewall":%s,"power":%s,' "$(backups)" "$(firewall)" "$(power)"
+  printf '"bmc":%s' "$(bmc)"
   printf '},'
   printf '"checks":{'
   printf '"peers":%s,' "$(pings)"

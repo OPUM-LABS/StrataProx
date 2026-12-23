@@ -420,6 +420,8 @@ export const wizard: Translation<typeof en> = {
       'In einem eigenen VLAN. Kein zusätzlicher Switch, aber fällt einer aus, ist auch die Konsole seiner Server weg.',
     oobNone: 'Nicht geplant',
     oobNoneDescription: 'Ein Server ohne Netzwerk lässt sich dann nur vor Ort reparieren.',
+    oobOwn: 'Wie auf den Servern:',
+    oobCount: 'Zählen wie die Server',
     oobSubnet: 'Subnetz',
     oobSubnetHint:
       'Jeder endet auf dieselbe Nummer wie sein Server; andere Geräte nehmen freie Nummern ab .2.',

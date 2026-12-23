@@ -422,6 +422,8 @@ export const wizard = {
       'In a VLAN of their own. No extra switch, but one that fails takes the console of its servers with it.',
     oobNone: 'Not planned',
     oobNoneDescription: 'A server without network can then only be repaired on site.',
+    oobOwn: 'As on the servers:',
+    oobCount: 'Count them like the servers',
     oobSubnet: 'Subnet',
     oobSubnetHint:
       'Each one ends in the same number as its server; other devices take free numbers from .2.',

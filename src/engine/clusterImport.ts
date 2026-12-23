@@ -1,3 +1,6 @@
+import { planForNode, planNetwork } from './networkGenerator.ts';
+import { switchCabling, switchCount } from './switchFailure.ts';
+import { DeviceLabelSchema } from '../model/schema.ts';
 import { mainBridge } from './mainBridge.ts';
 import { subnetFrom } from './moreBridges.ts';
 import { hostIdOf } from '../model/serverOrder.ts';
@@ -262,7 +265,8 @@ class Importer {
         field: 'security.sshKeysOnly',
       });
     }
-    if (setup.servers.some((s) => s.switches > 0)) known.add('spof.single-switch');
+    if (setup.servers.some((s) => s.neighbours.size > 0)) known.add('spof.single-switch');
+    if (this.bmc()) known.add('network.oob-none');
     if (config.backup.pbsPlacement === 'vm') known.add('backup.pbs-in-cluster');
     if (this.ups()) known.add('power.no-ups');
     if (this.notifications()) known.add('operations.no-alerts');
@@ -459,7 +463,18 @@ class Importer {
     const first = this.nodes[0]!.name;
     if (usb.length > 0 && !usb.some((s) => s.host === first))
       this.add('unclear', 'cluster', t.upsServer(first, usb.map((s) => s.host).join(', ')), to);
-    this.add('missing', 'cluster', t.upsRuntime, { step: 'backup', field: 'power.runtimeMin' });
+    const runtime = { step: 'backup', field: 'power.runtimeMin' } as const;
+    // The shortest answer: every server hears of its own.
+    const [least] = told
+      .flatMap((s) =>
+        s.ups.monitors.flatMap((m) => (m.minutes ? [{ ...m, minutes: m.minutes }] : [])),
+      )
+      .sort((a, b) => a.minutes - b.minutes);
+    if (least) {
+      config.power.runtimeMin = Math.min(480, Math.max(1, Math.floor(least.minutes)));
+      // At the load it has now, which is not the full one of the design.
+      this.add('unclear', 'cluster', t.upsLasts(config.power.runtimeMin, least.load ?? null), runtime); // prettier-ignore
+    } else this.add('missing', 'cluster', t.upsRuntime, runtime);
     return true;
   }
 
@@ -1093,9 +1108,17 @@ class Importer {
     const tagged = links.some((i) => i.kind === 'vlan' || i.vlanAware);
     network.switch.vlan8021q = tagged || Object.values(vlans).some((v) => v.id !== null);
     network.switch.lacp8023ad = bonds.some((b) => b.bondMode === '802.3ad');
-    network.switch.redundantSwitches = ref.switches !== 1 && network.switch.redundantSwitches;
+    // A neighbour without a name is one switch, as far as anybody can tell; a server is none.
+    const hosts = new Set(this.nodes.map((n) => n.name.toLowerCase()));
+    const seen = this.nodes.flatMap((n, i) =>
+      [...(n.setup?.neighbours ?? [])]
+        .filter(([, name]) => !hosts.has(name.toLowerCase().split('.')[0]!))
+        .map(([nic, name]) => ({ node: i + 1, host: n.name, nic, name })),
+    );
+    const switches = [...new Set(seen.map((s) => s.name))].sort(natural);
+    network.switch.redundantSwitches = switches.length !== 1 && network.switch.redundantSwitches;
     const switchTo = { step: 'network', field: 'network.switch.redundantSwitches' } as const;
-    if (ref.switches > 0) this.add('found', 'network', t.switches(ref.switches), switchTo);
+    if (switches.length > 0) this.add('found', 'network', t.switches(switches.length), switchTo);
     else this.add('missing', 'network', t.switchesUnknown, switchTo);
     config.backup.features.vlanAwareBridges = ref.ifaces.get(bridge)?.vlanAware ?? false;
 
@@ -1117,9 +1140,8 @@ class Importer {
       new Map([...real].map(([k, v]) => [k, v.subnet])),
     );
     this.hostIds(new Map([...real].map(([k, v]) => [k, v.subnet])));
-    // Nothing on the servers tells of it.
+    this.switchNames(seen, switches.filter(Boolean));
     network.oob.placement = 'none';
-    this.add('missing', 'network', t.oob, { step: 'network', field: 'network.oob.placement' });
     this.add('missing', 'cluster', t.rooms, { step: 'cluster', field: 'rooms.servers' });
   }
 
@@ -1298,6 +1320,101 @@ class Importer {
       zone.props.bridge ??
       (this.ref.ifaces.get(mgmt)?.kind === 'bridge' ? mgmt : (first?.name ?? 'vmbr0'))
     );
+  }
+
+  /**
+   * The names of the switches at the ports of the plan. Which is A and which is B follows from
+   * the ports as they are plugged; the plan has places for two.
+   */
+  private switchNames(
+    seen: { node: number; host: string; nic: string; name: string }[],
+    names: string[],
+  ) {
+    const { config, t } = this;
+    const to = { step: 'network', field: 'network.naming.devices' } as const;
+    if (names.length === 0) return;
+    const base = planNetwork(config);
+    const count = switchCount(config);
+    // What the plan says about each port that was seen.
+    const plugged = seen.flatMap((s) => {
+      const plan = planForNode(config, s.node, base);
+      const link = plan.links.find((l) => l.members.some((m) => m.name === s.nic));
+      const at = link && switchCabling(config, plan)[link.name];
+      const index = at?.[link!.members.findIndex((m) => m.name === s.nic)];
+      return index === undefined || !s.name ? [] : [{ ...s, index }];
+    });
+    const used = names.filter((name) => plugged.some((p) => p.name === name));
+    const fits = (order: string[]) => plugged.filter((p) => order[p.index] === p.name).length;
+    const pairs = used.flatMap(
+      (a) =>
+      count === 1 ? [[a]] : used.length === 1 ? [[a]] : used.filter((b) => b !== a).map((b) => [a, b]), // prettier-ignore
+    );
+    const [best] = pairs.sort((a, b) => fits(b) - fits(a));
+    if (!best) return;
+    const label = (name: string) => name.replace(/[^\p{L}\p{N} ._()/&+-]/gu, '').slice(0, 32).trim(); // prettier-ignore
+    const devices = { ...config.network.naming.devices };
+    const taken: string[] = [];
+    best.forEach((name, i) => {
+      const short = label(name);
+      if (!DeviceLabelSchema.safeParse(short).success) return;
+      devices[`switch-${i}`] = short;
+      taken.push(short);
+    });
+    if (taken.length > 0) {
+      config.network.naming.devices = devices;
+      this.add('found', 'network', t.switchNames(taken.join(', ')), to);
+    }
+    const others = names.filter((n) => !best.includes(n));
+    if (others.length > 0) this.add('unclear', 'network', t.switchesMore(others.join(', ')), to);
+    const wrong = plugged.filter((p) => best.includes(p.name) && best[p.index] !== p.name);
+    if (wrong.length > 0)
+      this.add(
+        'unclear',
+        'network',
+        t.pluggedOther(wrong.map((p) => `${p.host} ${p.nic} → ${p.name}`).join(', ')),
+        { step: 'network', field: 'network.portLayout' },
+      );
+  }
+
+  /** Where the management controllers are; false when that stays open. */
+  private bmc(): boolean {
+    const { config, t } = this;
+    const { network } = config;
+    const to = { step: 'network', field: 'network.oob.placement' } as const;
+    const all = this.nodes.map((n, i) => ({
+      name: n.name,
+      node: i + 1,
+      bmc: n.setup?.bmc ?? null,
+    }));
+    const found = all.flatMap(
+      ({ name, node, bmc }) =>
+      bmc?.address ? [{ name, node, ip: ipOf(bmc.address), net: networkCidr(bmc.address), vlan: bmc.vlan }] : [], // prettier-ignore
+    );
+    const toolless = all.filter(({ bmc }) => bmc?.controller && !bmc.tool).map((n) => n.name);
+    if (toolless.length > 0) this.add('missing', 'network', t.bmcTool(toolless.join(', ')), to);
+    const subnet = most(found, (f) => f.net)?.net;
+    if (!subnet) {
+      if (toolless.length === 0) this.add('missing', 'network', t.oob, to);
+      return false;
+    }
+    const here = found.filter((f) => f.net === subnet);
+    network.oob.subnet = subnet;
+    network.oob.addresses = Object.fromEntries(here.map((f) => [String(f.node), f.ip]));
+    const list = here.map((f) => `${f.name} ${f.ip}`).join(', ');
+    const strange = found.filter((f) => f.net !== subnet);
+    if (strange.length > 0)
+      this.add('unclear', 'network', t.bmcOther(strange.map((f) => `${f.name} ${f.ip}`).join(', ')), to); // prettier-ignore
+    // In a network of the servers, or with a tag: on the switches of the cluster.
+    const tag = most(here.filter((f) => f.vlan !== null), (f) => String(f.vlan))?.vlan ?? null; // prettier-ignore
+    const same = Object.values(network.addressing.vlans).find((v) => v.subnet && networkCidr(v.subnet) === subnet); // prettier-ignore
+    if (tag === null && !same) {
+      this.add('unclear', 'network', t.bmcWhere(list), to);
+      return false;
+    }
+    network.oob.placement = 'shared';
+    network.oob.vlan = tag ?? same?.id ?? null;
+    this.add('found', 'network', t.bmc(list, network.oob.vlan), to);
+    return true;
   }
 
   /** The ports as they are bonded and used, from the reference server. */

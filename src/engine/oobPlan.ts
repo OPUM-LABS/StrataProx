@@ -4,7 +4,7 @@ import type { Locale } from '../i18n/types.ts';
 import { isMetro } from '../model/derive.ts';
 import { planStorages } from '../model/extraStorage.ts';
 import type { ProjectConfig } from '../model/schema.ts';
-import { hostIp } from '../lib/ipv4.ts';
+import { containsIp, hostIp, ipToInt, parseCidr } from '../lib/ipv4.ts';
 import { allNodes } from './networkRenderer.ts';
 import { backupHosts, backupSwitch, switchCount, switchLetter } from './switchFailure.ts';
 
@@ -44,7 +44,18 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
   const shared = placement === 'shared';
   const switches = switchCount(config);
   const nodes = allNodes(config);
-  const taken = new Set(nodes.map((n) => n.hostId));
+  /** A controller's own address, as long as it is in this network. */
+  const own = (node: number) => {
+    const ip = config.network.oob.addresses?.[String(node)];
+    return ip && containsIp(subnet, ip) ? ip : null;
+  };
+  const { network } = parseCidr(subnet);
+  const taken = new Set(
+    nodes.map((n) => {
+      const ip = own(n.index);
+      return ip ? ipToInt(ip) - network : n.hostId;
+    }),
+  );
   // Hosts other than the servers take the free host numbers from .2 upwards (.1 is the
   // gateway), around the servers' own numbers.
   let next = 2;
@@ -79,8 +90,11 @@ export function oobPlan(config: ProjectConfig, locale: Locale = 'en'): OobPlan {
       cabled: placement === 'separate',
     });
   // The servers: the BMC keeps the server's own host number; with `shared` they alternate.
-  for (const n of nodes)
+  for (const n of nodes) {
     add(`bmc-${n.index}`, n.hostname, t.bmc, n.hostId, (n.index - 1) % switches);
+    const ip = own(n.index);
+    if (ip && placement !== 'none') ports.at(-1)!.address = ip;
+  }
 
   // Storage outside the servers: two controllers per SAN (four for a mirrored pair), one
   // management port per NAS. Controller A on switch A, B on B.

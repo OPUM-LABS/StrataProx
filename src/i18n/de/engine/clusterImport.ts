@@ -136,7 +136,22 @@ export const clusterImport: Translation<typeof en> = {
     `Der gemeinsame Storage (${a}) und Ceph (${b}) nutzen verschiedene Ports; der Plan zeigt sie auf denselben.`,
   mtu: (mtu) => `Storage-Netz mit MTU ${mtu}`,
   switches: (n) => `${n} ${n === 1 ? 'Switch' : 'Switches'} über LLDP erkannt`,
-  switchesUnknown: 'Wie viele Switches es gibt, und ob Bonds über beide gehen.',
+  switchNames: (names) => `Switches: ${names}`,
+  switchesMore: (names) =>
+    `Mehr Switches, als der Plan Platz hat: ${names}. Er kennt zwei für die Server.`,
+  pluggedOther: (list) =>
+    `Anders eingesteckt, als der Plan zeigt; für sie können seine Switch-Ausfälle falsch sein: ${list}`,
+  bmc: (list, vlan) =>
+    `Fernwartung über die Switches des Clusters${vlan === null ? '' : `, VLAN ${vlan}`}: ${list}`,
+  bmcWhere: (list) =>
+    `Die Fernwartung hat ein eigenes Netz: ${list}. Sag im Entwurf, ob sie einen eigenen Switch hat oder ein VLAN auf denen des Clusters.`,
+  bmcOther: (list) => `Controller in einem anderen Netz als die übrigen: ${list}`,
+  bmcTool: (hosts) =>
+    `Fernwartung: ${hosts} ${hosts.includes(',') ? 'haben' : 'hat'} einen Controller, aber nicht das Programm, das ihn fragt. Installiere es dort (apt install ipmitool) und importiere noch einmal, oder trag das Netz ein.`,
+  upsLasts: (minutes, load) =>
+    `Der Akku der USV hält ${minutes} Minuten${load === null ? ' bei der jetzigen Last' : ` bei ${load} % Last`}. Mit allen Servern unter Volllast ist es weniger.`,
+  switchesUnknown:
+    'Wie viele Switches es gibt, und ob Bonds über beide gehen. Server mit installiertem lldpd können es sagen.',
   oob: 'Out-of-Band-Management (iDRAC, iLO, IPMI), falls vorhanden.',
   hostIds: (list) => `Adressen, die nicht von Server zu Server hochzählen: ${list}`,
 

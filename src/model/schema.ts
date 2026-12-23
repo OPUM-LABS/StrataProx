@@ -540,6 +540,8 @@ export const OobSchema = z.object({
   subnet: z.cidrv4({ error: 'Enter an IPv4 subnet in CIDR notation, e.g. 10.10.99.0/24' }),
   /** VLAN on the cluster switches (`shared`); null = untagged there. */
   vlan: z.number().int().min(1).max(4094).nullable(),
+  /** Addresses of the servers' controllers as they are, by server; missing = counted. */
+  addresses: z.record(NodeKeySchema, z.ipv4()).optional(),
 });
 export type OobConfig = z.infer<typeof OobSchema>;
 export const DEFAULT_OOB: OobConfig = { placement: 'separate', subnet: '10.10.99.0/24', vlan: 99 };

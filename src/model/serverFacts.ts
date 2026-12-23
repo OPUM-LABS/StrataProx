@@ -420,7 +420,17 @@ export const ServerFactsSchema = z.object({
       /** UPSs plugged in by USB. */
       usb: z.array(text(260)).max(16),
       /** UPSs that NUT or apcupsd asks for; `status` null = no answer. */
-      monitors: z.array(z.object({ name: text(128), status: text(64).nullable() })).max(16),
+      monitors: z
+        .array(
+          z.object({
+            name: text(128),
+            status: text(64).nullable(),
+            /** Minutes the battery lasts at the load it has now, and that load in percent. */
+            minutes: z.number().min(0).optional(),
+            load: z.number().min(0).optional(),
+          }),
+        )
+        .max(16),
       /** The program that shuts the server down is on. */
       running: z.boolean(),
       /** A program of a maker looks after it; what it knows is not read. */

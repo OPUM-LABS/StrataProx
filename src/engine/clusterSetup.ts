@@ -2,7 +2,7 @@ import { readNotifications, type NotificationsRead } from './notifications.ts';
 import type { Guest, GuestDisk } from '../model/guests.ts';
 import type { CephMedia } from '../model/schema.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
-import { containsIp, networkCidr } from '../lib/ipv4.ts';
+import { containsIp, ipToInt, networkCidr } from '../lib/ipv4.ts';
 import {
   child,
   options,
@@ -68,7 +68,10 @@ export interface ServerSetup {
   sizes: Map<string, number>;
   /** Names of /etc/hosts. */
   hosts: Map<string, string>;
-  switches: number;
+  /** The switch at each port, over LLDP; '' = it has no name. */
+  neighbours: Map<string, string>;
+  /** The management controller; null = not read. */
+  bmc: Bmc | null;
 }
 
 export interface GuestSetup {
@@ -233,13 +236,52 @@ function readPools(root: Record<string, Json>): ZPool[] {
 }
 
 /** Different switches seen by LLDP; 0 = not told. */
-function countSwitches(lldp: Json): number {
-  const names = new Set<string>();
+/** The switch at each port of this server, as LLDP names it; '' = one that has no name. */
+function readNeighbours(lldp: Json): Map<string, string> {
+  const out = new Map<string, string>();
   const list = obj(obj(lldp).lldp).interface;
   for (const entry of Array.isArray(list) ? list : [list])
-    for (const port of Object.values(obj(entry)))
-      for (const name of Object.keys(obj(obj(port).chassis))) names.add(name);
-  return names.size;
+    for (const [nic, port] of Object.entries(obj(entry)))
+      for (const [name, chassis] of Object.entries(obj(obj(port).chassis))) {
+        // Without a name there is the chassis itself: `{ id: { type, value }, … }`.
+        const unnamed = name === 'id' && obj(chassis).value !== undefined;
+        // One capability is an object, several are a list.
+        const can = [obj(unnamed ? obj(port).chassis : chassis).capability].flat().filter(Boolean).map(obj); // prettier-ignore
+        // A phone or another server is no switch.
+        if (can.length > 0 && !can.some((c) => str(c.type) === 'Bridge' && c.enabled === true))
+          continue;
+        if (!out.has(nic)) out.set(nic, unnamed ? '' : name);
+        if (unnamed) break;
+      }
+  return out;
+}
+
+const isIp = (v: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(v);
+
+export interface Bmc {
+  /** There is a controller, as far as the kernel sees one. */
+  controller: boolean;
+  tool: boolean;
+  /** With prefix; '' = it says none. */
+  address: string;
+  vlan: number | null;
+}
+
+function readBmc(v: Json): Bmc | null {
+  if (!v || typeof v !== 'object') return null;
+  const b = obj(v);
+  const value = (key: string) =>
+    new RegExp(`^${key}\\s*:\\s*(\\S+)`, 'm').exec(str(b.lan))?.[1] ?? '';
+  const ip = value('IP Address');
+  const mask = value('Subnet Mask');
+  const bits = isIp(mask) ? ipToInt(mask).toString(2).padStart(32, '0') : '';
+  const known = isIp(ip) && ip !== '0.0.0.0' && /^1+0*$/.test(bits);
+  return {
+    controller: b.controller === true,
+    tool: b.tool === true,
+    address: known ? `${ip}/${bits.replace(/0/g, '').length}` : '',
+    vlan: Number(value('802\\.1q VLAN ID')) || null,
+  };
 }
 
 const CERTIFICATES = ['self-signed', 'acme', 'custom'] as const;
@@ -276,7 +318,8 @@ function readServer(root: Record<string, Json>): ServerSetup {
     pools: readPools(root),
     timezone: str(obj(root.system).timezone),
     hosts,
-    switches: countSwitches(network.lldp),
+    neighbours: readNeighbours(network.lldp),
+    bmc: readBmc(obj(root.operations).bmc),
     certificate: CERTIFICATES.find((c) => c === obj(root.operations).certificate) ?? null,
     logServers: listOf(obj(root.operations).logServers),
     encryptedOsds: encryptedOsds(obj(obj(root.storage).disks).blockdevices),

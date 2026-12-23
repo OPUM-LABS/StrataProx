@@ -282,7 +282,7 @@ export function runCollectorSandbox(
     );
     put(
       'etc/nut/upsmon.conf',
-      '# MONITOR old@localhost 1 u S3cret master\nMONITOR apc@localhost 1 upsadmin S3cret master\nMONITOR "ups1@10.0.0.5:3493" 1 admin "S3 cret" slave\nMONITOR $(id)@x 1 a S3cret slave\nSHUTDOWNCMD "/sbin/shutdown -h"\n',
+      '# MONITOR old@localhost 1 u S3cret master\nMONITOR apc@localhost 1 upsadmin S3cret master\nMONITOR "ups1@192.0.2.5:3493" 1 admin "S3 cret" slave\nMONITOR $(id)@x 1 a S3cret slave\nSHUTDOWNCMD "/sbin/shutdown -h"\n',
     );
     mkdirSync(join(root, 'root'), { recursive: true });
 
@@ -439,7 +439,7 @@ esac`,
     stub(
       'upsc',
       `case "$1" in
-  ups1@10.0.0.5:3493) echo "Init SSL without certificate database" >&2; echo "OL CHRG" ;;
+  ups1@192.0.2.5:3493) echo "Init SSL without certificate database" >&2; case "$2" in battery.runtime) echo 2520 ;; ups.load) echo 18 ;; *) echo "OL CHRG" ;; esac ;;
   *) echo "Error: Unknown UPS" >&2; exit 1 ;;
 esac`,
     );
@@ -460,7 +460,10 @@ L`,
     put('dev/ipmi0', '');
     stub(
       'ipmitool',
-      `[ "$*" = "dcmi power reading" ] || exit 1
+      `if [ "$*" = "lan print" ]; then
+  printf 'Set in Progress         : Set Complete\\nIP Address Source       : Static Address\\nIP Address              : 192.0.2.21\\nSubnet Mask             : 255.255.255.0\\nMAC Address             : aa:bb:cc:dd:ee:ff\\nSNMP Community String   : S3cret\\nDefault Gateway IP      : 192.0.2.1\\n802.1q VLAN ID          : 50\\n'; exit 0
+fi
+[ "$*" = "dcmi power reading" ] || exit 1
 printf '\\n    Instantaneous power reading:                   224 Watts\\n    Minimum during sampling period:                 64 Watts\\n    Maximum during sampling period:                412 Watts\\n    Average power reading over sample period:      220 Watts\\n\\n    IPMI timestamp:                           12/22/2026 10:00:00 UTC\\n    Sampling period:                          00000001 Seconds.\\n    Power reading state is:                   activated\\n'`,
     );
     stub('pvesubscription', 'echo "status: notfound"');
