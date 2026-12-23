@@ -819,7 +819,22 @@ export const guests: Translation<typeof en> = {
       cpuLarge: (peak, has, enough) =>
         `Nutzte in einem Monat nie mehr als ${peak} seiner ${has} Kerne: ${enough} würden genügen.`,
       cpuSmall: 'Braucht oft alle seine Kerne: Gib ihm mehr.',
-      ramSmall: 'Hatte seinen Speicher voll: Gib ihm mehr.',
+      ramFullOnce: (time) => `Sein RAM war einmal fast voll, etwa am ${time}.`,
+      ramFullDays: (days, time) =>
+        `Sein RAM war im letzten Monat an ${days} Tagen fast voll, zuletzt etwa am ${time}.`,
+      ramSince: (used, has) => `Seither brauchte er höchstens ${used} von ${has} GB.`,
+      ramMore: 'Gib ihm mehr oder suche, was ihn füllt.',
+      ramOnceUndated: 'Sein RAM war irgendwann im letzten Monat fast voll.',
+      killedLast: (n, process, time) =>
+        n === 1
+          ? `Am ${time} ging ihm der Speicher aus: Linux hat ${process} beendet.`
+          : `Ihm ging der Speicher aus, und Linux hat seit seinem Start ${n} Prozesse beendet, zuletzt ${process} am ${time}.`,
+      killedNoLog: 'Welcher und wann, weiss das Protokoll des Servers nicht mehr.',
+      killedBy: {
+        inside:
+          'Das war nicht seine eigene Grenze, sondern eine in ihm, etwa die eines Docker-Containers.',
+        server: 'Der ganze Server hatte da keinen Speicher mehr.',
+      },
       killed: (n) =>
         `Sein Speicher war voll: Seit seinem Start ${n === 1 ? 'wurde 1 Prozess' : `wurden ${n} Prozesse`} beendet.`,
       swap: (gb) => `Nutzt ${gb} GB vom Swap des Servers.`,

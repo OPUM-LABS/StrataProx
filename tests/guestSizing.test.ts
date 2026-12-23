@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { importCluster } from '../src/engine/clusterImport.ts';
 import { factsOf } from '../src/engine/collector.ts';
-import { guestSizing, sizeOf } from '../src/engine/guestSizing.ts';
+import { guestSizing, sizeOf as judge } from '../src/engine/guestSizing.ts';
 import { guestGaps } from '../src/engine/guestList.ts';
 import { createDefaultProject } from '../src/model/defaults.ts';
 import type { GuestUsageFacts, LiveGuest } from '../src/model/serverFacts.ts';
@@ -12,6 +12,9 @@ const guest = (more: Partial<LiveGuest> = {}) =>
 const used = (more: Partial<GuestUsageFacts> = {}): GuestUsageFacts => ({
   ...{ id: 100, days: 30, cpuPeak: 5, cpuHigh: 3, memPeakGb: 12, ...more },
 });
+
+const READ = '2026-12-23T22:00:00Z';
+const sizeOf = (g: LiveGuest, u: GuestUsageFacts) => judge(g, u, READ);
 
 describe('the size of a guest', () => {
   it('fits when it uses a good part of it', () => {
@@ -33,7 +36,18 @@ describe('the size of a guest', () => {
     expect(sizeOf(guest(), used({ cpuPeak: 8, cpuHigh: 7.4 }))!.small).toEqual(['cpu']);
     // The cache of a VM fills its memory; that of a container does not count.
     expect(sizeOf(guest(), used({ memPeakGb: 15.9 }))).toBeNull();
-    expect(sizeOf(guest({ type: 'container' }), used({ memPeakGb: 15.9 }))!.small).toEqual(['ram']);
+  });
+
+  it('of a container needs more RAM when it was full lately or often, not once weeks ago', () => {
+    const container = guest({ type: 'container' });
+    const full = (days: number, at?: string) =>
+      sizeOf(container, used({ memPeakGb: 15.9, memFull: { days, ...(at ? { at } : {}) } }));
+    expect(full(1, '2026-12-22T10:00:00Z')!.small).toEqual(['ram']);
+    expect(full(4, '2026-12-01T10:00:00Z')!.small).toEqual(['ram']);
+    expect(full(1, '2026-12-01T10:00:00Z')).toBeNull();
+    expect(full(0)).toBeNull();
+    // An older collector does not say when: that is no reason to ask for more.
+    expect(sizeOf(container, used({ memPeakGb: 15.9 }))).toBeNull();
   });
 
   it('is not judged when it is off or known for a few days only', () => {

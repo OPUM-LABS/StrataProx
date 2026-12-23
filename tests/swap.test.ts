@@ -151,8 +151,87 @@ describe('processes killed for lack of memory', () => {
     );
   });
 
+  const kill = (iso: string, more: object = {}) => ({
+    ...{ at: Date.parse(iso) / 1000, process: 'ffmpeg', id: 200, type: 'container', limit: 'guest' }, // prettier-ignore
+    ...more,
+  });
+  const logged = (...kills: object[]) =>
+    project({ killed: 1, guests: [DNS({ killed: 1 })] }, (s) => {
+      if (s.system.hostname === 'pve3') s.system.swap.kills = kills;
+    });
+  const gaps = (p: ReturnType<typeof project>) =>
+    guestGaps(
+      p.guests.find((g) => g.id === 200)!,
+      p.config,
+      p.servers,
+    );
+
+  it('is a warning while it is recent, with the process and the time', () => {
+    const p = logged(kill('2026-12-17T14:10:00Z'));
+    expect(find(p, 'live.killed')!.severity).toBe('warning');
+    expect(named(find(p, 'live.killed'))).toContain('last ffmpeg on Dec 17, 2026');
+    expect(gaps(p).warnings.join(' ')).toMatch(/Dec 17, 2026.*Linux killed ffmpeg\./);
+  });
+
+  it('is only worth knowing once it is weeks ago, or no longer in the log', () => {
+    for (const p of [logged(kill('2026-11-28T14:10:00Z')), logged()]) {
+      expect(find(p, 'live.killed')!.severity).toBe('info');
+      expect(gaps(p).warnings.join(' ')).not.toContain('killed');
+      expect(gaps(p).notes.join(' ')).toContain('killed');
+    }
+  });
+
+  it('says so when the log does not know the process any more', () => {
+    expect(gaps(logged()).notes.join(' ')).toContain('no longer says which');
+    const older = project({ killed: 1, guests: [DNS({ killed: 1 })] });
+    expect(gaps(older).warnings.join(' ')).not.toContain('no longer says which');
+  });
+
+  it('says when it was the limit of something inside, or the whole server', () => {
+    const text = (limit: string) => {
+      const p = logged(kill('2026-12-17T14:10:00Z', { limit }));
+      return gaps(p).warnings.join(' ');
+    };
+    expect(text('inside')).toContain('Docker');
+    expect(text('server')).toContain('whole server');
+    expect(text('guest')).not.toContain('Docker');
+  });
+
   it('is only worth knowing when no running guest is known for it', () => {
     expect(find(project({ killed: 1 }), 'live.killed')!.severity).toBe('info');
+  });
+});
+
+describe('a container that filled its memory', () => {
+  const full = (memFull?: object) => {
+    const p = project({}, (s) => {
+      s.guestUsage = [{ id: 200, days: 30, cpuPeak: 0.1, cpuHigh: 0.1, memPeak: 0.5 * GB, memFull }]; // prettier-ignore
+    });
+    return guestGaps(
+      p.guests.find((g) => g.id === 200)!,
+      p.config,
+      p.servers,
+    );
+  };
+  const at = (iso: string) => Date.parse(iso) / 1000;
+
+  it('needs more when it was full in the last days', () => {
+    expect(full({ days: 1, at: at('2026-12-17T10:00:00Z') }).warnings.join(' ')).toMatch(
+      /nearly full once, around Dec 17, 2026.*Give it more/,
+    );
+  });
+
+  it('does not need more after one moment weeks ago, and says what it used since', () => {
+    const g = full({ days: 1, at: at('2026-11-28T10:00:00Z'), since: 0.3 * GB });
+    expect(g.warnings).toEqual([]);
+    expect(g.notes.join(' ')).toMatch(
+      /nearly full once, around Nov 28, 2026.*Since then it used at most 0\.3 of 0\.5 GB\./,
+    );
+  });
+
+  it('says of an older collector only what is known', () => {
+    expect(full().warnings).toEqual([]);
+    expect(full().notes.join(' ')).toContain('at some moment in the last month');
   });
 });
 
@@ -207,6 +286,12 @@ describe('the collector', () => {
       guests: [
         { id: 200, type: 'container', usedGb: 0.5, limitGb: 0.5, killed: 3 },
         { id: 100, type: 'vm', usedGb: 2, limitGb: null, killed: 0 },
+      ],
+      kills: [
+        { at: '2025-12-17T19:33:21.000Z', process: 'Plex Transcoder', id: 200, type: 'container', limit: 'guest' }, // prettier-ignore
+        { at: '2025-12-17T19:33:22.000Z', process: 'ffmpeg', id: 200, type: 'container', limit: 'inside' }, // prettier-ignore
+        { at: '2025-12-17T19:33:23.000Z', process: 'kvm', id: 100, type: 'vm', limit: 'server' },
+        { at: '2025-12-17T19:33:24.000Z', process: 'pvedaemon worke', limit: 'server' },
       ],
     });
   });

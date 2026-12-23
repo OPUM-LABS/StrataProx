@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { guestSizing, type GuestSizing } from '../../engine/guestSizing.ts';
-import { useT } from '../../i18n/index.ts';
+import { memoryText } from '../../engine/memoryTexts.ts';
+import { useLocale, useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
 import { useProject } from '../../store/projectStore.ts';
 
@@ -12,13 +13,14 @@ export function GuestSizes() {
   const config = useProject((s) => s.config);
   const servers = useProject((s) => s.servers);
   const T = useT();
+  const locale = useLocale();
   const t = T.guests.usage.sizing;
   const report = useMemo(() => guestSizing(config, servers), [config, servers]);
   if (!report || report.told === 0) return null;
   const num = (n: number) => T.common.num(String(n));
   const more = (s: GuestSizing) => [
     s.small?.includes('cpu') && T.guests.list.gaps.cpuSmall,
-    s.small?.includes('ram') && T.guests.list.gaps.ramSmall,
+    s.full && memoryText(s.full, s.guest, locale),
   ];
   const less = (s: GuestSizing) => [
     s.ram && t.ram(num(s.guest.memoryGb), num(s.ram.enoughGb)),

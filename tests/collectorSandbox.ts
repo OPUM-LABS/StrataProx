@@ -508,6 +508,17 @@ esac`,
 0000:01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GA102 [GeForce RTX 3090]" -ra1 "Gigabyte" "Device 1467"
 L`,
     );
+    // As `journalctl -k -o short-unix` prints the lines of the kernel.
+    stub(
+      'journalctl',
+      `[ "$1" = -k ] || exit 1; cat <<'L'
+1766000000.100000 pve1 kernel: S3cret other line
+1766000001.123456 pve1 kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=ns,mems_allowed=0,oom_memcg=/lxc/200,task_memcg=/lxc/200/ns/system.slice/x.service,task=Plex Transcoder,pid=77,uid=100997
+1766000002.123456 pve1 kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=docker-ab.scope,mems_allowed=0,oom_memcg=/lxc/200/ns/system.slice/docker-ab.scope,task_memcg=/lxc/200/ns/system.slice/docker-ab.scope,task=ffmpeg,pid=78,uid=100000
+1766000003.123456 pve1 kernel: oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=qemu.slice,mems_allowed=0,global_oom,task_memcg=/qemu.slice/100.scope,task=kvm,pid=79,uid=0
+1766000004.123456 pve1 kernel: oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,mems_allowed=0,global_oom,task_memcg=/system.slice/pvedaemon.service,task=pvedaemon worke,pid=80,uid=0
+L`,
+    );
     // Container 200 runs, 201 does not.
     stub(
       'lxc-info',

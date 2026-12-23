@@ -28,6 +28,10 @@ const MIN_CORES = 2;
 const CPU_HIGH = 0.85;
 const RAM_HIGH = 0.95;
 
+/** One full moment weeks ago is no reason for more memory: it has to be recent, or to come back. */
+const RECENT_DAYS = 7;
+const OFTEN_DAYS = 3;
+
 /** Sizes people choose. */
 const RAM_STEPS = [0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512];
 
@@ -39,11 +43,50 @@ export interface GuestSizing {
   cpu?: { peak: number; enough: number };
   /** Less than it needs. */
   small?: ('cpu' | 'ram')[];
+  /** When its memory was full, with `ram` in `small`. */
+  full?: MemoryFull;
+}
+
+/** Whether `at` was shortly before the read. */
+export const isRecent = (at: string, readAt: string): boolean =>
+  Date.parse(readAt) - Date.parse(at) <= RECENT_DAYS * 86_400_000;
+
+export interface MemoryFull {
+  /** null = a read of an older collector, which does not tell when. */
+  days: number | null;
+  at?: string;
+  sinceGb?: number;
+  /** Recently or again and again: it needs more. */
+  needsMore: boolean;
+}
+/**
+ * Whether a container filled its memory in the last month. Of a VM the memory it uses as a cache
+ * counts too, so a full one is no sign; of a container Proxmox VE leaves the cache out.
+ */
+export function memoryFull(
+  guest: LiveGuest,
+  usage: GuestUsageFacts,
+  readAt: string,
+): MemoryFull | null {
+  if (guest.type !== 'container') return null;
+  const full = usage.memFull;
+  if (!full)
+    return usage.memPeakGb >= guest.memoryGb * RAM_HIGH ? { days: null, needsMore: false } : null;
+  if (full.days === 0 || !full.at) return null;
+  return {
+    ...full,
+    needsMore: full.days >= OFTEN_DAYS || isRecent(full.at, readAt),
+  };
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-export function sizeOf(guest: LiveGuest, usage: GuestUsageFacts): GuestSizing | null {
+export function sizeOf(
+  guest: LiveGuest,
+  usage: GuestUsageFacts,
+  /** When the servers were read. */
+  readAt: string,
+): GuestSizing | null {
   if (!guest.running || usage.days < MIN_DAYS) return null;
   const out: GuestSizing = { guest, usage };
   if (usage.memPeakGb > 0 && usage.memPeakGb <= guest.memoryGb * RAM_LOW) {
@@ -58,8 +101,11 @@ export function sizeOf(guest: LiveGuest, usage: GuestUsageFacts): GuestSizing | 
   }
   const small: GuestSizing['small'] = [];
   if (guest.cores > 0 && usage.cpuHigh >= guest.cores * CPU_HIGH) small.push('cpu');
-  // Of a VM the memory it uses as a cache counts too, so a full one is no sign.
-  if (guest.type === 'container' && usage.memPeakGb >= guest.memoryGb * RAM_HIGH) small.push('ram');
+  const full = memoryFull(guest, usage, readAt);
+  if (full?.needsMore) {
+    small.push('ram');
+    out.full = full;
+  }
   if (small.length > 0) out.small = small;
   return out.ram || out.cpu || out.small ? out : null;
 }
@@ -81,12 +127,14 @@ export function guestSizing(
   const reads = Object.values(currentReads(servers));
   if (!reads.some((f) => f.guestUsage)) return null;
   const usage = new Map(reads.flatMap((f) => (f.guestUsage ?? []).map((u) => [u.id, u] as const)));
-  const guests = (readGuests(config, servers)?.guests ?? []).filter((g) => g.running);
+  const read = readGuests(config, servers);
+  const readAt = read?.readAt ?? '';
+  const guests = (read?.guests ?? []).filter((g) => g.running);
   const told = guests.flatMap((g) => {
     const u = usage.get(g.id);
     return u && u.days >= MIN_DAYS ? [{ g, u }] : [];
   });
-  const all = told.flatMap(({ g, u }) => sizeOf(g, u) ?? []);
+  const all = told.flatMap(({ g, u }) => sizeOf(g, u, readAt) ?? []);
   const large = all.filter((s) => s.ram || s.cpu);
   const freed = (s: GuestSizing) => (s.ram ? s.guest.memoryGb - s.ram.enoughGb : 0);
   return {

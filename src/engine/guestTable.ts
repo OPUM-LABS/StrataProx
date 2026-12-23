@@ -13,11 +13,12 @@ import {
   guestSystem,
 } from './guestList.ts';
 import { agentSilent, guestOs, isOver, monthOf } from './guestOs.ts';
-import { sizeOf } from './guestSizing.ts';
+import { memoryFull, sizeOf } from './guestSizing.ts';
 import { GUEST_STATUS, type GuestRow } from './guestStatus.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { isOld } from './rules/live.rules.ts';
-import { guestSwap } from './swapState.ts';
+import { killedText, memoryText } from './memoryTexts.ts';
+import { guestKills, guestSwap } from './swapState.ts';
 
 /** All guests side by side, with everything that is known of each (asked 2026-12-23). Pure. */
 
@@ -136,8 +137,10 @@ export function guestTable(
     const container = g.kind === 'container';
     const os = guestOs(g, live, servers);
     const used = live ? usage.get(live.id) : undefined;
-    const size = live && used ? sizeOf(live, used) : null;
+    const size = live && used ? sizeOf(live, used, readAt) : null;
     const swap = live ? guestSwap(live, reads) : undefined;
+    const killed = live && guestKills(live, reads, readAt);
+    const full = live && used ? memoryFull(live, used, readAt) : null;
     const backup = live && stored ? newestBackup(stored, live.id) : undefined;
     const silent = live && agentSilent(live, servers);
     const notes = warnings.get(g.id) ?? [];
@@ -188,7 +191,10 @@ export function guestTable(
       memory: planned(g.memoryGb, live?.memoryGb, ' GB'),
       ramPeak:
         used && live!.memoryGb > 0
-          ? share(used.memPeakGb, live!.memoryGb, 'GB', size?.small?.includes('ram'))
+          ? {
+              ...share(used.memPeakGb, live!.memoryGb, 'GB', size?.small?.includes('ram')),
+              ...(full ? { title: memoryText(full, live!, locale) } : {}),
+            }
           : NOTHING,
       swap: container
         ? (g.swapMb ?? check?.swapMb) === undefined
@@ -196,7 +202,10 @@ export function guestTable(
           : planned(g.swapMb ?? check!.swapMb!, check?.swapMb, ' MB')
         : NOTHING,
       swapUsed: swap ? { ...count(swap.usedGb, ''), text: num(swap.usedGb) } : NOTHING,
-      killed: swap && container ? count(swap.killed, '', true) : NOTHING,
+      killed:
+        swap && container
+          ? count(swap.killed, killed ? killedText(killed, locale) : '', killed?.recent)
+          : NOTHING,
       disk: planned(guestDiskGb(g), undefined),
       storage: words(guestStorageIds(g)),
       network: words(guestNetworkIds(g).map((id) => networkCalled(networks, id)?.label ?? id)),

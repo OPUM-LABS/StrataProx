@@ -93,6 +93,8 @@ export const live = {
         : `Memory ran out: processes were killed in ${guests(n)}`,
     times: (n: number) =>
       n === 1 ? '1 process since it started' : `${n} processes since it started`,
+    last: (process: string, time: string) => `last ${process} on ${time}`,
+    inside: 'at a limit inside of it, such as that of a Docker container',
     elsewhere: (n: number) =>
       `${n === 1 ? '1 process' : `${n} processes`} on the server itself or in guests that were restarted since`,
     detail:

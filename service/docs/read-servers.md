@@ -53,7 +53,7 @@ belong to this cluster, take it over with **Use for this project**.
 - StrataProx connects only to a server whose fingerprint you confirmed.
 - The root password is used for one connection. It is kept neither in a file nor in the log.
 - The newest read is kept in the data folder. It holds names, addresses and serial numbers, the
-  operating systems of the guests, the names of the accounts and what they may do, the firewall rules and the mail addresses that get the
+  operating systems of the guests, the names of processes Linux killed for lack of memory, the names of the accounts and what they may do, the firewall rules and the mail addresses that get the
   notifications, but no passwords, keys or values of tokens.
 
 ## Take it away

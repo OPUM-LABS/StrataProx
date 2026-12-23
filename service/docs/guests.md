@@ -48,7 +48,8 @@ The health of the cluster says when
 
 - the swap of a server is nearly full, and which containers and VMs use most of it
 - the containers together may use more swap than there is, once some of it is in use
-- Linux killed processes because memory ran out, and in which container
+- Linux killed processes because memory ran out: which one, when, and in which container. It also says when that was not
+  the limit of the container, but one inside of it, such as that of a Docker container
 - the swap is on a ZFS volume, which can block the server
 
 StrataProx is no live monitoring: it reads once a night, or when you ask for it. What happened in between it takes from the

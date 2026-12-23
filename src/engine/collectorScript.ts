@@ -341,10 +341,12 @@ ups() {
 }
 
 # The swap of this server: where it is, how eagerly it is used, who uses it and how much a container
-# may, and how many processes Linux killed because memory ran out.
+# may, and which processes Linux killed because memory ran out: their names and when, from the log
+# of the kernel.
 swap_use() {
   [ -r "$ROOT/proc/swaps" ] || { echo null; return; }
-  perl -MJSON::PP -e 'my ($sys, $root) = @ARGV; my %out = (guests => []);
+  { ! have journalctl || run journalctl -k -o short-unix --no-pager; } | grep -F 'oom-kill:' | tail -n 200 |
+  perl -MJSON::PP -e 'my ($sys, $root, $log) = @ARGV; my %out = (guests => []);
     my $read = sub { open my $f, "<", $_[0] or return; local $/; <$f> };
     $out{devices} = [($read->("$root/proc/swaps") // "") =~ /^(\\/\\S+)/mg];
     $out{swappiness} = $1 + 0 if ($read->("$root/proc/sys/vm/swappiness") // "") =~ /^(\\d+)/;
@@ -357,7 +359,18 @@ swap_use() {
       $g{killed} = $1 + 0 if ($read->("$d/memory.events") // "") =~ /^oom_kill (\\d+)/m;
       push @{ $out{guests} }, \\%g;
     }
-    print JSON::PP->new->utf8->canonical->encode(\\%out)' "$SYS" "$ROOT" 2>/dev/null || echo null
+    # Whose limit it was: that of the guest, one inside of it such as a Docker container, or none,
+    # as the whole server ran out.
+    while (<STDIN>) {
+      my ($at, $rest) = /^(\\d+)\\.\\d+ .*?oom-kill:(.*)/ or next; my ($name) = $rest =~ /,task=(.*),pid=\\d+/ or next;
+      my ($limit) = $rest =~ /,oom_memcg=([^,]*)/; my ($in) = $rest =~ /,task_memcg=([^,]*)/;
+      my ($kind, $id) = ($limit // $in // "") =~ m{^/(lxc|qemu\\.slice)/(\\d+)};
+      utf8::decode($name);
+      push @{ $out{kills} }, { at => $at + 0, process => $name, (defined $id ? (id => $id + 0, type => $kind eq "lxc" ? "container" : "vm") : ()),
+        limit => !defined $limit ? "server" : $limit =~ m{^/lxc/\\d+(/ns)?$} || $limit =~ m{^/qemu\\.slice/\\d+\\.scope$} ? "guest" : "inside" };
+    }
+    $out{kills} //= [] if $log;
+    print JSON::PP->new->utf8->canonical->encode(\\%out)' "$SYS" "$ROOT" "$(! have journalctl || echo 1)" 2>/dev/null || echo null
 }
 
 # Bytes that each service, VM and container wrote to each SSD since the last restart, as the
@@ -498,18 +511,31 @@ guest_usage() {
         ($start, $step, $names, $data) = RRDs::fetch(@a) unless $data;
         next unless $data;
         my %at = map { $names->[$_] => $_ } 0 .. $#$names;
-        my (@cpu, $mem, $n);
-        for my $row (@$data) {
-          my ($c, $m, $u) = map { defined $at{$_} ? $row->[$at{$_}] : undef } qw(cpu maxcpu mem);
+        my (@cpu, @mem, $mem, $n);
+        for my $i (0 .. $#$data) {
+          my ($c, $m, $u, $has) = map { defined $at{$_} ? $data->[$i][$at{$_}] : undef } qw(cpu maxcpu mem maxmem);
           next unless defined $c && defined $m; $n++;
           push @cpu, $c * $m; $mem = $u if defined $u && (!defined $mem || $u > $mem);
+          push @mem, [$start + $i * $step, $u, $has] if defined $u && $has;
+        }
+        # When its memory was full, on how many days, and the most it used after that. What was
+        # before it got another size says nothing any more.
+        my ($full, %days, $since);
+        if (@mem) {
+          my $size = $mem[-1][2]; @mem = grep { abs($_->[2] - $size) < 0.01 * $size } @mem;
+          for (@mem) {
+            if ($_->[1] >= 0.95 * $size) { $full = $_->[0]; $days{int($full / 86400)} = 1; $since = undef }
+            elsif (!defined $since || $_->[1] > $since) { $since = $_->[1] }
+          }
         }
         next unless $n; @cpu = sort { $a <=> $b } @cpu;
-        $r{$cf} = { days => $n * $step / 86400, high => $cpu[int(0.95 * $#cpu)], top => $cpu[-1], mem => $mem // 0 };
+        $r{$cf} = { days => $n * $step / 86400, high => $cpu[int(0.95 * $#cpu)], top => $cpu[-1], mem => $mem // 0,
+          full => { days => scalar(keys %days), ($full ? (at => $full + 0, (defined $since ? (since => sprintf("%.0f", $since) + 0) : ())) : ()) } };
       }
       my ($avg, $max) = @r{qw(AVERAGE MAX)}; $max //= $avg; next unless $avg;
       push @out, { id => $id + 0, days => sprintf("%.1f", $avg->{days}) + 0, cpuPeak => sprintf("%.2f", $max->{top}) + 0,
-        cpuHigh => sprintf("%.2f", $avg->{high}) + 0, memPeak => sprintf("%.0f", $max->{mem}) + 0 };
+        cpuHigh => sprintf("%.2f", $avg->{high}) + 0, memPeak => sprintf("%.0f", $max->{mem}) + 0,
+        memFull => $max->{full} };
     }
     print JSON::PP->new->utf8->canonical->encode(\\@out)' "$ROOT" "$HOST" 2>/dev/null || echo null
 }

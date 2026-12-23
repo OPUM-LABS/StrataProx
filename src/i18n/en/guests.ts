@@ -805,7 +805,22 @@ export const guests = {
       cpuLarge: (peak: string, has: number, enough: number) =>
         `Never used more than ${peak} of its ${has} cores in a month: ${enough} would do.`,
       cpuSmall: 'Often uses all of its cores: give it more.',
-      ramSmall: 'Has filled its memory: give it more.',
+      ramFullOnce: (time: string) => `Its memory was nearly full once, around ${time}.`,
+      ramFullDays: (days: number, time: string) =>
+        `Its memory was nearly full on ${days} days in the last month, last around ${time}.`,
+      ramSince: (used: string, has: string) => `Since then it used at most ${used} of ${has} GB.`,
+      ramMore: 'Give it more, or look for what fills it.',
+      ramOnceUndated: 'Its memory was nearly full at some moment in the last month.',
+      killedLast: (n: number, process: string, time: string) =>
+        n === 1
+          ? `Memory ran out in it on ${time}: Linux killed ${process}.`
+          : `Memory ran out in it, and Linux killed ${n} processes since it started, last ${process} on ${time}.`,
+      killedNoLog: 'The log of the server no longer says which and when.',
+      killedBy: {
+        inside:
+          'That was not its own limit, but one inside of it, such as that of a Docker container.',
+        server: 'The whole server had no memory left then.',
+      },
       killed: (n: number) =>
         `Memory ran out in it: ${n === 1 ? '1 process was' : `${n} processes were`} killed since it started.`,
       swap: (gb: string) => `Uses ${gb} GB of the server’s swap.`,

@@ -1,3 +1,4 @@
+import { isRecent } from './guestSizing.ts';
 import type { LiveGuest, MemoryPeaks, ServerFacts, SwapFacts } from '../model/serverFacts.ts';
 
 /**
@@ -67,6 +68,31 @@ export function serverSwap(facts: ServerFacts): ServerSwap | null {
     limitGb,
     over: totalGb > 0 && usedGb >= totalGb * IN_USE && (limitGb === null || limitGb > totalGb),
   };
+}
+
+type Kill = NonNullable<SwapFacts['kills']>[number];
+export interface GuestKills {
+  count: number;
+  /** The last one in the log; null = the log does not tell, or no longer. */
+  last: Kill | null;
+  /** The log was read. */
+  logged: boolean;
+  /** In the last days, or nobody knows when. */
+  recent: boolean;
+}
+
+/** What Linux killed in a guest since it started; null = nothing, or not told. */
+export function guestKills(
+  live: LiveGuest,
+  servers: readonly ServerFacts[],
+  readAt: string,
+): GuestKills | null {
+  const count = guestSwap(live, servers)?.killed ?? 0;
+  if (count === 0) return null;
+  const log = servers.find((f) => f.host === live.node && f.swap)?.swap!.kills;
+  const last = log?.findLast((k) => k.id === live.id && k.type === live.type) ?? null;
+  // A log that no longer knows of it: it was long ago.
+  return { count, last, logged: !!log, recent: last ? isRecent(last.at, readAt) : !log };
 }
 
 /** What a guest uses of its server's swap, and what was killed in it; undefined = not told. */

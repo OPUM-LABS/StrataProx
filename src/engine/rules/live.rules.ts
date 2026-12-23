@@ -5,7 +5,8 @@ import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { measuredSsds, writesPerDay } from '../measuredWear.ts';
 import { mainWriters, writerShares } from '../ssdWriters.ts';
 import { agentSilent, endOfUpdates, isOver } from '../guestOs.ts';
-import { GOOD_SWAPPINESS, guestSwap, serverSwap } from '../swapState.ts';
+import { GOOD_SWAPPINESS, guestKills, serverSwap } from '../swapState.ts';
+import { timeOf } from '../memoryTexts.ts';
 import { hearsUps, upsProblem } from '../serverHealth.ts';
 import { worstHealth } from '../verifyServers.ts';
 import { DOCS, type Rule, type RuleContext, type RuleHit } from './types.ts';
@@ -316,23 +317,49 @@ export const liveRules: Rule[] = [
     step: 'cluster',
     live: 'servers',
     docs: DOCS.containerMemory,
-    evaluate: ({ live, t }) => {
+    evaluate: ({ live, t, locale }) => {
       const read = live?.servers.filter((s) => typeof s.swap?.killed === 'number') ?? [];
       if (read.length === 0) return undefined;
       const x = t.live['live.killed'];
       const guests = (live?.guests ?? []).flatMap((g) => {
-        const killed = guestSwap(g, read)?.killed ?? 0;
-        return killed > 0 ? [{ name: g.name, guest: g.id, note: x.times(killed) }] : [];
+        const killed = guestKills(g, read, live!.readAt);
+        if (!killed) return [];
+        const { count, last, recent } = killed;
+        const note = [
+          x.times(count),
+          ...(last ? [x.last(last.process, timeOf(last.at, locale))] : []),
+          ...(last?.limit === 'inside' ? [x.inside] : []),
+        ].join(', ');
+        return [{ name: g.name, guest: g.id, note, recent }];
       });
       // The server counts those in the guests too, also of guests that were restarted since.
       const servers = read.flatMap((s) => {
         const rest = s.swap!.killed! - s.swap!.guests.reduce((n, g) => n + g.killed, 0);
-        return rest > 0 ? [{ name: s.host, note: x.elsewhere(rest) }] : [];
+        // Of the guests that run, the list above has it.
+        const mine = new Set(s.swap!.guests.filter((g) => g.killed > 0).map((g) => g.id));
+        const last = s.swap!.kills?.findLast((k) => k.id === undefined || !mine.has(k.id));
+        return rest > 0
+          ? [
+              {
+                name: s.host,
+                note: [
+                  x.elsewhere(rest),
+                  ...(last ? [x.last(last.process, timeOf(last.at, locale))] : []),
+                ].join(', '),
+              },
+            ]
+          : [];
       });
-      const items = [...guests.sort((a, b) => a.guest - b.guest), ...servers];
+      const items = [
+        ...guests
+          .sort((a, b) => a.guest - b.guest)
+          .map(({ name, guest, note }) => ({ name, guest, note })),
+        ...servers,
+      ];
       if (items.length === 0) return null;
       return {
-        severity: guests.length > 0 ? 'warning' : 'info',
+        // Once and weeks ago is worth knowing, but nothing to do today.
+        severity: guests.some((g) => g.recent) ? 'warning' : 'info',
         title: x.title(guests.length),
         detail: x.detail,
         items,

@@ -1,4 +1,5 @@
-import { sizeOf } from './guestSizing.ts';
+import { memoryFull, sizeOf } from './guestSizing.ts';
+import { killedText, memoryText } from './memoryTexts.ts';
 import { currentReads } from '../model/serverFacts.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { MESSAGES } from '../i18n/messages.ts';
@@ -22,7 +23,7 @@ import {
 import { DEFAULT_SYSTEM } from './containerSystems.ts';
 import { DEFAULT_IMAGE, TEMPLATE_IDS } from './guestImages.ts';
 import { agentSilent, endOfUpdates, isOver, monthOf } from './guestOs.ts';
-import { guestSwap } from './swapState.ts';
+import { guestKills, guestSwap } from './swapState.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 
 /** The guests saved in the project (PLAN.md v1.27): free IDs, totals and what collides. Pure. */
@@ -298,7 +299,9 @@ export function guestGaps(
   const usage = Object.values(currentReads(servers))
     .flatMap((f) => f.guestUsage ?? [])
     .find((u) => u.id === found.id);
-  const size = usage ? sizeOf(found, usage) : null;
+  const size = usage ? sizeOf(found, usage, live.readAt) : null;
+  const full = usage ? memoryFull(found, usage, live.readAt) : null;
+  const killed = guestKills(found, live.servers, live.readAt);
   const ends = endOfUpdates(found, servers);
   const swap = guestSwap(found, live.servers);
   const veeam = ['veeam', 'pbs+veeam'].includes(config.backup.solution);
@@ -311,8 +314,8 @@ export function guestGaps(
         ? [t.disks(check.noBackup.join(', '))]
         : []),
       ...(size?.small?.includes('cpu') ? [t.cpuSmall] : []),
-      ...(size?.small?.includes('ram') ? [t.ramSmall] : []),
-      ...(swap?.killed ? [t.killed(swap.killed)] : []),
+      ...(full?.needsMore ? [memoryText(full, found, locale)] : []),
+      ...(killed?.recent ? [killedText(killed, locale)] : []),
       ...(ends && isOver(ends.until, live.readAt)
         ? [t.unsupported(ends.name, monthOf(ends.until, locale))]
         : []),
@@ -325,6 +328,8 @@ export function guestGaps(
       ...(found.running && !check.onboot && !check.ha ? [t.autostart] : []),
       ...(check.cpu && OLD_CPU.test(check.cpu) ? [t.cpu(check.cpu)] : []),
       ...(size?.ram ? [t.ramLarge(num(String(size.ram.peakGb)), num(String(found.memoryGb)), num(String(size.ram.enoughGb)))] : []), // prettier-ignore
+      ...(full && !full.needsMore ? [memoryText(full, found, locale)] : []),
+      ...(killed && !killed.recent ? [killedText(killed, locale)] : []),
       ...(swap && swap.usedGb >= 0.5 ? [t.swap(num(String(swap.usedGb)))] : []),
       ...(size?.cpu ? [t.cpuLarge(num(String(size.cpu.peak)), found.cores, size.cpu.enough)] : []),
     ],

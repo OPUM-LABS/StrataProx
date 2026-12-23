@@ -270,6 +270,17 @@ export const GuestUsageSchema = z.object({
   cpuPeak: z.number().min(0),
   cpuHigh: z.number().min(0),
   memPeakGb: z.number().min(0),
+  /** When its memory was full, at the size it has now; missing = not read. */
+  memFull: z
+    .object({
+      /** On how many days. */
+      days: z.number().int().min(0),
+      /** The last time; missing = never. */
+      at: text(64).optional(),
+      /** The most it used after that. */
+      sinceGb: z.number().min(0).optional(),
+    })
+    .optional(),
 });
 export type GuestUsageFacts = z.infer<typeof GuestUsageSchema>;
 
@@ -309,6 +320,21 @@ export const SwapSchema = z.object({
       }),
     )
     .max(10_000),
+  /** What the log of the kernel says about them, the oldest first; missing = not read. */
+  kills: z
+    .array(
+      z.object({
+        at: text(64),
+        process: text(64),
+        /** The guest it was in; missing = a process of the server itself. */
+        id: z.number().int().min(0).optional(),
+        type: z.enum(['vm', 'container']).optional(),
+        /** What was full: the guest, something with a limit of its own in it, or the server. */
+        limit: z.enum(['guest', 'inside', 'server']),
+      }),
+    )
+    .max(200)
+    .optional(),
 });
 const PeaksSchema = z.object({
   /** Missing = the server has no swap. */

@@ -93,6 +93,8 @@ export const live: Translation<typeof en> = {
         ? 'Prozesse wurden beendet, weil der Speicher voll war'
         : `Speicher voll, Prozesse beendet: ${guests(n)}`,
     times: (n) => (n === 1 ? '1 Prozess seit seinem Start' : `${n} Prozesse seit seinem Start`),
+    last: (process, time) => `zuletzt ${process} am ${time}`,
+    inside: 'an einer Grenze in ihm, etwa der eines Docker-Containers',
     elsewhere: (n) =>
       `${n === 1 ? '1 Prozess' : `${n} Prozesse`} auf dem Server selbst oder in Gästen, die seither neu gestartet wurden`,
     detail:

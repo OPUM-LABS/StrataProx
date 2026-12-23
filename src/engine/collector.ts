@@ -477,21 +477,22 @@ function readUpdates(v: Json, runs: string): ServerFacts['updates'] {
   };
 }
 
-/** The names come from inside the guests, so they can hold anything. */
+/** Names from inside a guest can hold anything. */
+const plainName = (x: Json, max: number) =>
+  str(x)
+    .replace(/[^\p{L}\p{N} .,:;()+/_-]/gu, '')
+    .trim()
+    .slice(0, max);
+
 function readSystems(v: Json): ServerFacts['guestSystems'] {
   if (!Array.isArray(v)) return undefined;
-  const plain = (x: Json, max: number) =>
-    str(x)
-      .replace(/[^\p{L}\p{N} .,:;()+/_-]/gu, '')
-      .trim()
-      .slice(0, max);
   return v
     .map(obj)
     .map((s) => ({
       id: num(s.id) ?? 0,
-      os: plain(s.os, 64).toLowerCase(),
-      version: plain(s.version, 64).toLowerCase(),
-      name: plain(s.name, 100) || plain(s.os, 64),
+      os: plainName(s.os, 64).toLowerCase(),
+      version: plainName(s.version, 64).toLowerCase(),
+      name: plainName(s.name, 100) || plainName(s.os, 64),
     }))
     .filter((s) => s.id > 0 && s.name)
     .slice(0, 10_000);
@@ -526,7 +527,22 @@ function readSwap(v: Json, meminfo: string): ServerFacts['swap'] {
       }))
       .filter((g) => g.id > 0)
       .slice(0, 10_000),
+    ...(Array.isArray(s.kills) ? { kills: s.kills.map(obj).flatMap(readKill).slice(-200) } : {}),
   };
+}
+
+/** The name of a process is whatever a guest calls it. */
+function readKill(k: Record<string, Json>): NonNullable<NonNullable<ServerFacts['swap']>['kills']> {
+  const limit = (['guest', 'inside', 'server'] as const).find((l) => l === k.limit);
+  if (!num(k.at) || !limit) return [];
+  return [
+    {
+      at: isoOf(k.at),
+      process: plainName(k.process, 64) || '?',
+      ...(num(k.id) ? { id: num(k.id)!, type: k.type === 'vm' ? 'vm' : 'container' } : {}),
+      limit,
+    },
+  ];
 }
 
 function readPeaks(v: Json): ServerFacts['memoryPeaks'] {
@@ -562,6 +578,16 @@ const readSilent = (v: Json): number[] =>
     .filter((id) => id > 0)
     .slice(0, 10_000);
 
+const isoOf = (seconds: Json) => new Date((num(seconds) ?? 0) * 1000).toISOString();
+
+const readFull = (f: Record<string, Json>) => ({
+  days: Math.max(0, Math.round(num(f.days) ?? 0)),
+  ...(num(f.at) ? { at: isoOf(f.at) } : {}),
+  ...(num(f.since) === null
+    ? {}
+    : { sinceGb: Math.max(0, Math.round((num(f.since)! / 2 ** 30) * 100) / 100) }),
+});
+
 function readUsage(v: Json): ServerFacts['guestUsage'] {
   if (!Array.isArray(v)) return undefined;
   const of = (x: Json) => Math.max(0, num(x) ?? 0);
@@ -570,6 +596,7 @@ function readUsage(v: Json): ServerFacts['guestUsage'] {
     .map((u) => ({
       ...{ id: num(u.id) ?? 0, days: of(u.days), cpuPeak: of(u.cpuPeak), cpuHigh: of(u.cpuHigh) },
       memPeakGb: Math.round((of(u.memPeak) / 2 ** 30) * 100) / 100,
+      ...(num(obj(u.memFull).days) === null ? {} : { memFull: readFull(obj(u.memFull)) }),
     }))
     .filter((u) => u.id > 0 && u.days > 0)
     .slice(0, 10_000);
