@@ -1,3 +1,5 @@
+import { sizeOf } from './guestSizing.ts';
+import { currentReads } from '../model/serverFacts.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -266,11 +268,16 @@ export function guestGaps(
   locale: Locale = 'en',
 ): GuestNotices {
   const t = MESSAGES[locale].guests.list.gaps;
+  const num = MESSAGES[locale].common.num;
   const live = liveCluster(servers, config.cluster.nodeCount);
   const found = live?.guests.find((g) => g.id === guest.id);
   const check =
     (found?.type === 'container') === (guest.kind === 'container') ? found?.check : undefined;
   if (!live || !found || !check) return { warnings: [], notes: [] };
+  const usage = Object.values(currentReads(servers))
+    .flatMap((f) => f.guestUsage ?? [])
+    .find((u) => u.id === found.id);
+  const size = usage ? sizeOf(found, usage) : null;
   const veeam = ['veeam', 'pbs+veeam'].includes(config.backup.solution);
   const old = check.snapshots && isOld(check.snapshots.oldest, live.readAt);
   const date = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(locale);
@@ -280,6 +287,8 @@ export function guestGaps(
       ...(check.backup !== false && check.noBackup.length > 0 && !veeam
         ? [t.disks(check.noBackup.join(', '))]
         : []),
+      ...(size?.small?.includes('cpu') ? [t.cpuSmall] : []),
+      ...(size?.small?.includes('ram') ? [t.ramSmall] : []),
       ...(old ? [t.snapshots(check.snapshots!.count, date(check.snapshots!.oldest))] : []),
     ],
     notes: [
@@ -287,6 +296,8 @@ export function guestGaps(
       ...(check.agent === false ? [t.agent] : []),
       ...(found.running && !check.onboot && !check.ha ? [t.autostart] : []),
       ...(check.cpu && OLD_CPU.test(check.cpu) ? [t.cpu(check.cpu)] : []),
+      ...(size?.ram ? [t.ramLarge(num(String(size.ram.peakGb)), num(String(found.memoryGb)), num(String(size.ram.enoughGb)))] : []), // prettier-ignore
+      ...(size?.cpu ? [t.cpuLarge(num(String(size.cpu.peak)), found.cores, size.cpu.enough)] : []),
     ],
   };
 }

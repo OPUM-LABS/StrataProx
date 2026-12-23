@@ -168,6 +168,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const ha = readHaProblems(str(cluster.ha));
   const backups = readBackups(operations.backups);
   const stored = readStored(operations.stored);
+  const guestUsage = readUsage(root.guestUsage);
   const firewall = readFirewall(operations.firewall);
   const zfs = readZfs(str(storage.zpoolStatus));
   const power = readPower(operations.power, str(root.collectedAt));
@@ -214,6 +215,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     ...(ha ? { haProblems: ha } : {}),
     ...(backups ? { backups } : {}),
     ...(stored && { stored }),
+    ...(guestUsage && { guestUsage }),
     ...(firewall ? { firewall } : {}),
     ...(zfs ? { zfs } : {}),
     ...(typeof cluster.replication === 'string'
@@ -339,6 +341,19 @@ function readBackups(v: Json): ServerFacts['backups'] {
     })
     .sort((a, b) => b.end - a.end)
     .slice(0, 100);
+}
+
+function readUsage(v: Json): ServerFacts['guestUsage'] {
+  if (!Array.isArray(v)) return undefined;
+  const of = (x: Json) => Math.max(0, num(x) ?? 0);
+  return v
+    .map(obj)
+    .map((u) => ({
+      ...{ id: num(u.id) ?? 0, days: of(u.days), cpuPeak: of(u.cpuPeak), cpuHigh: of(u.cpuHigh) },
+      memPeakGb: Math.round((of(u.memPeak) / 2 ** 30) * 100) / 100,
+    }))
+    .filter((u) => u.id > 0 && u.days > 0)
+    .slice(0, 10_000);
 }
 
 function readStored(v: Json): ServerFacts['stored'] {

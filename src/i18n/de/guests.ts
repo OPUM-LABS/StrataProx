@@ -583,6 +583,20 @@ export const guests: Translation<typeof en> = {
     },
   },
   usage: {
+    sizing: {
+      title: 'Was sie wirklich nutzen',
+      text: 'Aus den Werten, die Proxmox VE im letzten Monat aufgezeichnet hat, mit Luft über dem höchsten.',
+      fits: (n) => `Alle ${n} Gäste haben etwa, was sie brauchen.`,
+      free: (gb, cores) =>
+        `${[gb === '0' ? '' : `${gb} GB RAM`, cores === 0 ? '' : `${cores} Kerne`].filter(Boolean).join(' und ')} könnten für andere frei werden.`,
+      large: (n) =>
+        n === 1 ? '1 Gast hat mehr, als er nutzt' : `${n} Gäste haben mehr, als sie nutzen`,
+      small: (n) => (n === 1 ? '1 Gast braucht mehr' : `${n} Gäste brauchen mehr`),
+      ram: (has, enough) => `${has} → ${enough} GB`,
+      cpu: (has, enough) => `${has} → ${enough} Kerne`,
+      note: 'Ein Monatsende oder ein jährlicher Lauf ist vielleicht nicht dabei. Ändere einen Gast nach dem anderen; die meisten brauchen dafür einen Neustart.',
+      more: (n) => `und ${n} weitere`,
+    },
     title: 'Passen die Gäste?',
     planning:
       'Die Server sind noch geplant, darum zählt hier jeder Gast der Liste. Entwürfe zählen nicht.',
@@ -660,6 +674,12 @@ export const guests: Translation<typeof en> = {
         n === 1 ? `Alter Snapshot vom ${date}.` : `${n} Snapshots, der älteste vom ${date}.`,
       agent: 'Der Guest Agent ist aus.',
       autostart: 'Startet nicht mit dem Server.',
+      ramLarge: (peak, has, enough) =>
+        `Nutzte in einem Monat nie mehr als ${peak} seiner ${has} GB: ${enough} GB würden genügen.`,
+      cpuLarge: (peak, has, enough) =>
+        `Nutzte in einem Monat nie mehr als ${peak} seiner ${has} Kerne: ${enough} würden genügen.`,
+      cpuSmall: 'Braucht oft alle seine Kerne: Gib ihm mehr.',
+      ramSmall: 'Hatte seinen Speicher voll: Gib ihm mehr.',
       cpu: (type) => `Sehr alter CPU-Typ: ${type}.`,
     },
     problems: {

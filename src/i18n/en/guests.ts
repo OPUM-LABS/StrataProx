@@ -575,6 +575,20 @@ export const guests = {
     },
   },
   usage: {
+    sizing: {
+      title: 'What they really use',
+      text: 'From the figures Proxmox VE recorded in the last month, with room above the highest value.',
+      fits: (n: number) => `All ${n} guests have about what they need.`,
+      free: (gb: string, cores: number) =>
+        `${[gb === '0' ? '' : `${gb} GB of RAM`, cores === 0 ? '' : `${cores} cores`].filter(Boolean).join(' and ')} could be free for others.`,
+      large: (n: number) =>
+        n === 1 ? '1 guest has more than it uses' : `${n} guests have more than they use`,
+      small: (n: number) => (n === 1 ? '1 guest needs more' : `${n} guests need more`),
+      ram: (has: string, enough: string) => `${has} → ${enough} GB`,
+      cpu: (has: number, enough: number) => `${has} → ${enough} cores`,
+      note: 'A month end or a yearly job may not be in it. Change one guest at a time; most need a restart for it.',
+      more: (n: number) => `and ${n} more`,
+    },
     title: 'Do the guests fit?',
     planning:
       'The servers are still planned, so this counts every guest of the list. Drafts do not count.',
@@ -653,6 +667,12 @@ export const guests = {
         n === 1 ? `Old snapshot from ${date}.` : `${n} snapshots, the oldest from ${date}.`,
       agent: 'The guest agent is off.',
       autostart: 'Does not start with the server.',
+      ramLarge: (peak: string, has: string, enough: string) =>
+        `Never used more than ${peak} of its ${has} GB in a month: ${enough} GB would do.`,
+      cpuLarge: (peak: string, has: number, enough: number) =>
+        `Never used more than ${peak} of its ${has} cores in a month: ${enough} would do.`,
+      cpuSmall: 'Often uses all of its cores: give it more.',
+      ramSmall: 'Has filled its memory: give it more.',
       cpu: (type: string) => `Very old CPU type: ${type}.`,
     },
     problems: {

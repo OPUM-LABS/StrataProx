@@ -404,6 +404,39 @@ stored() {
   printf ']'
 }
 
+# How much the guests on this server used in the last 30 days, from the figures Proxmox VE records
+# anyway: only the highest values, no course of time.
+guest_usage() {
+  perl -MRRDs -e 1 2>/dev/null || { echo null; return; }
+  perl -MRRDs -MJSON::PP -e 'my ($root, $host) = @ARGV; my (%mine, @out);
+    for my $f (glob("$root/etc/pve/nodes/$host/qemu-server/*.conf"), glob("$root/etc/pve/nodes/$host/lxc/*.conf")) {
+      $mine{$1} = 1 if $f =~ m{/(\\d+)\\.conf$} }
+    my $db = "$root/var/lib/rrdcached/db"; my $sock = "$root/var/run/rrdcached.sock";
+    for my $id (sort { $a <=> $b } keys %mine) {
+      my ($file) = grep { -e $_ } "$db/pve-vm-9.0/$id", "$db/pve2-vm/$id"; next unless $file;
+      my %r;
+      for my $cf (qw(AVERAGE MAX)) {
+        my @a = ($file, $cf, "--start", "-30d", "--end", "now");
+        my ($start, $step, $names, $data) = RRDs::fetch(@a, -S $sock ? ("--daemon", "unix:$sock") : ());
+        ($start, $step, $names, $data) = RRDs::fetch(@a) unless $data;
+        next unless $data;
+        my %at = map { $names->[$_] => $_ } 0 .. $#$names;
+        my (@cpu, $mem, $n);
+        for my $row (@$data) {
+          my ($c, $m, $u) = map { defined $at{$_} ? $row->[$at{$_}] : undef } qw(cpu maxcpu mem);
+          next unless defined $c && defined $m; $n++;
+          push @cpu, $c * $m; $mem = $u if defined $u && (!defined $mem || $u > $mem);
+        }
+        next unless $n; @cpu = sort { $a <=> $b } @cpu;
+        $r{$cf} = { days => $n * $step / 86400, high => $cpu[int(0.95 * $#cpu)], top => $cpu[-1], mem => $mem // 0 };
+      }
+      my ($avg, $max) = @r{qw(AVERAGE MAX)}; $max //= $avg; next unless $avg;
+      push @out, { id => $id + 0, days => sprintf("%.1f", $avg->{days}) + 0, cpuPeak => sprintf("%.2f", $max->{top}) + 0,
+        cpuHigh => sprintf("%.2f", $avg->{high}) + 0, memPeak => sprintf("%.0f", $max->{mem}) + 0 };
+    }
+    print JSON::PP->new->utf8->canonical->encode(\\@out)' "$ROOT" "$HOST" 2>/dev/null || echo null
+}
+
 # A Proxmox Backup Server about itself: room in its datastores, and its jobs with how they ended.
 # Without notes, names of users and addresses of other servers.
 backup_server() {
@@ -603,6 +636,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"datacenter":%s' "$(only '^migration:' /etc/pve/datacenter.cfg)"
   printf '},'
   printf '"guests":%s,' "$(json pvesh get /cluster/resources --type vm --output-format json)"
+  printf '"guestUsage":%s,' "$(guest_usage)"
   printf '"guestConfigs":%s,"guestDetails":1,' "$(guest_configs)"
   printf '"operations":{'
   printf '"sources":%s,' "$(files '/etc/apt/sources.list /etc/apt/sources.list.d/*')"

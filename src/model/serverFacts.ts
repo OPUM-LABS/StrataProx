@@ -254,6 +254,18 @@ export const TemplateSchema = z.object({
 });
 export type Template = z.infer<typeof TemplateSchema>;
 
+/** What a guest used in the last month at most, as Proxmox VE recorded it. */
+export const GuestUsageSchema = z.object({
+  id: z.number().int().min(0),
+  /** Days with figures. */
+  days: z.number().min(0),
+  /** Cores at the highest moment, and those it needed less of for 95 % of the time. */
+  cpuPeak: z.number().min(0),
+  cpuHigh: z.number().min(0),
+  memPeakGb: z.number().min(0),
+});
+export type GuestUsageFacts = z.infer<typeof GuestUsageSchema>;
+
 export const ServerFactsSchema = z.object({
   collectedAt: text(64),
   host: nameText(253),
@@ -412,6 +424,8 @@ export const ServerFactsSchema = z.object({
     )
     .max(100)
     .optional(),
+  /** Load of the guests on this server; missing = not read. */
+  guestUsage: z.array(GuestUsageSchema).max(10_000).optional(),
   /** The backups its storages hold; missing = not read. */
   stored: z.array(StoredBackupsSchema).max(64).optional(),
   /** Cards and USB devices a guest could get; missing = not read. */

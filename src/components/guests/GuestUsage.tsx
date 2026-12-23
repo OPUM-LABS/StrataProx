@@ -12,6 +12,7 @@ import { goToField } from '../../lib/focusField.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
+import { GuestSizes } from './GuestSizes.tsx';
 import { useGuestLoad } from './useGuestLoad.ts';
 
 type Tone = 'good' | 'tight' | 'full';
@@ -146,6 +147,7 @@ export function GuestUsage() {
           <Button onClick={() => updateCompute({ loadFrom: 'guests' })}>{u.useGuests}</Button>
         </div>
       )}
+      <GuestSizes />
     </FormSection>
   );
 }
