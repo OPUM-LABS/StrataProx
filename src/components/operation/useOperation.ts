@@ -1,3 +1,8 @@
+import { forecastLines } from '../../engine/forecast.ts';
+import type { DaySummary } from '../../engine/readHistory.ts';
+import type { CheckLine } from '../../engine/verifyServers.ts';
+import { hasService } from '../../lib/service.ts';
+import { readDays } from '../../lib/serviceApi.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
@@ -38,6 +43,29 @@ export function useClusterState(): Operation {
       locale,
     );
   }, [config, servers, change, asRuns, checklistState, backupServer, now, locale]);
+}
+
+/** Storages that will be full soon, from the nights the service keeps; nothing without it. */
+export function useForecast(): CheckLine[] {
+  const follows = useProject((s) => s.follows ?? null);
+  const locale = useLocale();
+  const [kept, setKept] = useState<{ id: string; days: DaySummary[] } | null>(null);
+  useEffect(() => {
+    if (!hasService || !follows) return;
+    let gone = false;
+    readDays(follows).then(
+      (days) => !gone && setKept({ id: follows, days }),
+      // The history of the servers says what is wrong.
+      () => undefined,
+    );
+    return () => {
+      gone = true;
+    };
+  }, [follows]);
+  return useMemo(
+    () => (kept && kept.id === follows ? forecastLines(kept.days, locale) : []),
+    [kept, follows, locale],
+  );
 }
 
 export function useRoutines(): Routine[] {

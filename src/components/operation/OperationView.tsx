@@ -30,7 +30,7 @@ import { ReadyPanel } from './ReadyPanel.tsx';
 import { TaskList } from './TaskList.tsx';
 import { TaskLogTable } from './TaskLogTable.tsx';
 import { Tasks } from './Tasks.tsx';
-import { useClusterState, useRiskRoutines, useRoutines } from './useOperation.ts';
+import { useClusterState, useForecast, useRiskRoutines, useRoutines } from './useOperation.ts';
 
 /**
  * The cluster in use: how it is and what is to do today, then what comes round again, what is
@@ -148,7 +148,8 @@ function Today({
   const state = useClusterState();
   const evaluation = useEvaluation();
   const { card, dialog } = useRisks();
-  const problems = problemsOf(state);
+  const forecast = useForecast();
+  const problems = [...problemsOf(state), ...forecast];
   const today = localDay();
   const risks = evaluation.findings.filter((f) => reviewDue(f, today));
   const warnings = useMemo(() => liveWarnings(evaluation.findings), [evaluation.findings]);

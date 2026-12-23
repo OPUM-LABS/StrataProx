@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import type { DeletedProject, ProjectInfo, StoredProject } from '../src/lib/serviceTypes.ts';
 import type { Locale } from '../src/i18n/types.ts';
 import { completeTasks, nightReport } from '../src/lib/nightly.ts';
-import { applyRead, same } from '../src/engine/readHistory.ts';
+import { applyRead, same, type DaySummary } from '../src/engine/readHistory.ts';
 import { parseProjectFile, serializeProject } from '../src/model/projectFile.ts';
 import { setAside, writePrivate } from './privateFile.ts';
 import type { Night } from './mail.ts';
@@ -237,7 +237,7 @@ export class Projects {
   }
 
   /** What the projects that follow a server say after the nightly read. */
-  nightReports(locale: Locale): Night[] {
+  nightReports(locale: Locale, days: (server: string) => DaySummary[] = () => []): Night[] {
     const out: Night[] = [];
     const show = (day: string) =>
       new Date(`${day}T00:00:00Z`).toLocaleDateString(locale === 'de' ? 'de-CH' : 'en-GB', {
@@ -247,7 +247,16 @@ export class Projects {
       const now = this.read(id);
       const parsed = now && parseProjectFile(now.text);
       if (!parsed?.ok || !parsed.project.follows) continue;
-      out.push({ id, ...nightReport(parsed.project, new Date(this.now()), locale, show) });
+      const { follows } = parsed.project;
+      const kept = (() => {
+        try {
+          return days(follows);
+        } catch {
+          // The connection is gone; the project does not know yet.
+          return [];
+        }
+      })();
+      out.push({ id, ...nightReport(parsed.project, new Date(this.now()), locale, show, kept) });
     }
     return out;
   }

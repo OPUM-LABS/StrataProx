@@ -1,3 +1,5 @@
+import { forecastLines } from '../engine/forecast.ts';
+import type { DaySummary } from '../engine/readHistory.ts';
 import { isBuilt } from '../engine/changePicture.ts';
 import { buildDeploymentPlan } from '../engine/deploymentPlan.ts';
 import { planNetwork } from '../engine/networkGenerator.ts';
@@ -97,6 +99,8 @@ export function nightReport(
   now: Date,
   locale: Locale,
   dayText: (day: string) => string,
+  /** The days kept of its servers, for what will be full soon. */
+  days: DaySummary[] = [],
 ): NightReport {
   const today = localDay(now);
   const state = operationOf(project, now.getTime(), locale);
@@ -119,6 +123,7 @@ export function nightReport(
             key: `${f.ruleId}:${f.fingerprint}`,
             text: f.title,
           })),
+          ...forecastLines(days, locale).map((l) => ({ key: l.key ?? l.text, text: l.text })),
         ],
     due: dueNow([...routines, ...riskRoutines(findings, today, locale)]).map((r) => ({
       key: `${r.step.key}:${r.due ?? r.last}`,

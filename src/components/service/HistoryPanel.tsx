@@ -1,3 +1,4 @@
+import { daysUntilFull, daysUntilWorn, inDays, WARN_DAYS } from '../../engine/forecast.ts';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   applyRead,
@@ -255,6 +256,7 @@ function Days({ server, days }: { server: string; days: DaySummary[] }) {
                                     {t.since(last.value - first.value)}
                                   </span>
                                 )}
+                                <Left days={daysUntilWorn(s)} text={t.wornOut} />
                               </>
                             ) : null
                           }
@@ -305,6 +307,19 @@ function Days({ server, days }: { server: string; days: DaySummary[] }) {
   );
 }
 
+/** When something is used up, if it goes on like this; nothing without a clear direction. */
+function Left({ days, text }: { days: number | null; text: (when: string) => string }) {
+  const locale = useLocale();
+  if (days === null) return null;
+  return (
+    <span
+      className={`block text-xs ${days <= WARN_DAYS ? 'font-medium text-red-700 dark:text-red-400' : 'text-slate-600 dark:text-slate-400'}`}
+    >
+      {text(inDays(days, locale))}
+    </span>
+  );
+}
+
 function StorageTable({
   trends,
   n,
@@ -337,7 +352,12 @@ function StorageTable({
             <td className="py-2">
               <Sparkline
                 points={s.points}
-                value={<span className="font-mono">{n(s.points.at(-1)!.value)} %</span>}
+                value={
+                  <>
+                    <span className="font-mono">{n(s.points.at(-1)!.value)} %</span>
+                    <Left days={daysUntilFull(s.points)} text={t.fullIn} />
+                  </>
+                }
                 label={(p) => t.point(dayText(p.day), `${n(p.value, 1)} %`)}
                 from={0}
                 to={100}

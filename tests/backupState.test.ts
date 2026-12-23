@@ -211,7 +211,11 @@ describe('in a project', () => {
   it('gets the nightly read of the backup server by its own connection', () => {
     const dir = mkdtempSync(join(tmpdir(), 'strataprox-pbs-'));
     afterAll(() => rmSync(dir, { recursive: true, force: true }));
-    const projects = new Projects(dir, () => {}, () => NOW);
+    const projects = new Projects(
+      dir,
+      () => {},
+      () => NOW,
+    );
     const p = project();
     p.followsBackup = 'fedcba9876543210';
     const id = '11111111-1111-4111-8111-111111111111';

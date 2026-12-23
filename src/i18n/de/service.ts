@@ -154,6 +154,8 @@ export const service: Translation<typeof en> = {
       'Abnutzung, wie die SSD sie meldet, und was der Server pro Tag darauf geschrieben hat.',
     noSsds: 'Keine SSD dieser Server meldet ihre Abnutzung.',
     storages: 'Speicherplatz',
+    fullIn: (when) => `voll ${when}`,
+    wornOut: (when) => `verbraucht ${when}`,
     noStorages: 'Kein Speicher hat seinen Platz gemeldet.',
     disk: 'SSD',
     storage: 'Speicher',

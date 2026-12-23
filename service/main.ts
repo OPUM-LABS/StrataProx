@@ -58,7 +58,10 @@ function serve() {
   const mail = new NightMail(dataDir, log);
   const servers: Servers = new Servers(dataDir, log, {
     onRead: (id, text) => void projects.takeRead(id, text),
-    onNight: () => mail.night(servers.state().servers, (locale) => projects.nightReports(locale)),
+    onNight: () =>
+      mail.night(servers.state().servers, (locale) =>
+        projects.nightReports(locale, (id) => servers.days(id)),
+      ),
   });
   // The nightly read (v2.0 item 4): checked every minute.
   setInterval(() => void servers.tick(), 60_000).unref();

@@ -152,6 +152,8 @@ export const service = {
     ssdsIntro: 'Wear as the SSD reports it, and what the server wrote to it per day.',
     noSsds: 'No SSD of these servers tells its wear.',
     storages: 'Storage space',
+    fullIn: (when: string) => `full ${when}`,
+    wornOut: (when: string) => `worn out ${when}`,
     noStorages: 'No storage told its space.',
     disk: 'SSD',
     storage: 'Storage',
