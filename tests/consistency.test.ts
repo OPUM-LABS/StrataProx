@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { createDefaultConfig } from '../src/model/defaults.ts';
 import { derive } from '../src/model/derive.ts';
@@ -259,6 +261,7 @@ describe('the parts of the app agree on random configurations', () => {
         (before, id) => {
           const other = randomConfig(id + COUNT);
           const found: string[] = [];
+          const unchanged = work(before);
           for (const section of [
             'cluster',
             'network',
@@ -272,11 +275,13 @@ describe('the parts of the app agree on random configurations', () => {
             for (const key of Object.keys(before[section])) {
               // Sizes of servers and clusters have tests of their own.
               if (['nodeCount', 'deployment'].includes(key)) continue;
+              const value = (other[section] as Record<string, unknown>)[key];
+              // The same value makes the same plan.
+              if (isDeepStrictEqual(value, (before[section] as Record<string, unknown>)[key]))
+                continue;
               const after = structuredClone(before);
-              (after[section] as Record<string, unknown>)[key] = structuredClone(
-                (other[section] as Record<string, unknown>)[key],
-              );
-              if (!ProjectConfigSchema.safeParse(after).success || work(before) === work(after))
+              (after[section] as Record<string, unknown>)[key] = structuredClone(value);
+              if (!ProjectConfigSchema.safeParse(after).success || unchanged === work(after))
                 continue;
               const { items, unplanned } = diffProjects(before, after);
               if (items.length + unplanned.length === 0) found.push(`${section}.${key}`);
