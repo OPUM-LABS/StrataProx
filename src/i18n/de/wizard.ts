@@ -17,11 +17,11 @@ export const wizard: Translation<typeof en> = {
       'Hier ohne Wirkung: Ein gespiegeltes Paar (z. B. HyperMetro) braucht die Server über FC oder Ethernet, über zwei Switches zu beiden Arrays; SAS verbindet einen Server direkt mit einem Array.',
   },
   cluster: {
-    nodeCount: 'Anzahl Knoten',
+    nodeCount: 'Anzahl Server',
     nodeCountHintLarge:
-      'Großer Cluster: Corosync braucht eigene, redundante Links und sorgfältiges Tuning.',
+      'Grosser Cluster: Corosync braucht eigene, redundante Links und sorgfältiges Tuning.',
     nodeCountHintOdd:
-      'Eine ungerade Knotenanzahl (3, 5, 7 …) sichert eine klare Mehrheit ohne QDevice.',
+      'Eine ungerade Serverzahl (3, 5, 7 …) sichert eine klare Mehrheit ohne QDevice.',
     suggested: {
       one: 'Für einen Server schlägt StrataProx ZFS auf eigenen Disks vor, ohne HA.',
       two: 'Für zwei Server schlägt StrataProx ZFS vor, das die Gäste auf den anderen Server kopiert, und ein QDevice für die entscheidende Stimme.',
@@ -35,7 +35,7 @@ export const wizard: Translation<typeof en> = {
     qdeviceYes: 'Ja, verfügbar',
     qdeviceNo: 'Nein',
     qdeviceHintEven:
-      'Bei einer geraden Knotenanzahl bleiben nach einer Teilung beide Hälften ohne Mehrheit. Ein kleiner externer Host mit corosync-qnetd (VM an anderer Stelle, Raspberry Pi, PBS-Host) liefert die entscheidende Stimme.',
+      'Bei einer geraden Serverzahl bleiben nach einer Teilung beide Hälften ohne Mehrheit. Ein kleiner externer Host mit corosync-qnetd (VM an anderer Stelle, Raspberry Pi, PBS-Host) liefert die entscheidende Stimme.',
     qdeviceHintOdd: (votes) =>
       `Optional bei ungerader Anzahl: Das QDevice hält dann ${votes} Stimmen (Proxmox' Last-Man-Standing-Modus). Es hilft einem gestreckten Cluster mit ungleichen Räumen, z. B. 2 + 1 Server, den Verlust jedes Raums zu überstehen; sonst bringt es wenig und wird zu einem Ausfallpunkt für das Quorum.`,
     qdeviceGuide: 'Wann ein QDevice hilft, und was zwei Server für HA brauchen',
@@ -50,7 +50,7 @@ export const wizard: Translation<typeof en> = {
       namesTitle: 'Namen',
       name: (letter) => `Raum ${letter}`,
       namePlaceholder: (letter) =>
-        `z. B. ${({ A: 'RZ Nord', B: 'RZ Süd', C: 'Technikraum', D: 'Außenstelle' } as Record<string, string>)[letter] ?? ''}`,
+        `z. B. ${({ A: 'RZ Nord', B: 'RZ Süd', C: 'Technikraum', D: 'Aussenstelle' } as Record<string, string>)[letter] ?? ''}`,
       roomHint: {
         a: 'Server, Switches, Speicher, Backup',
         b: 'Server, Switches, Speicher, Backup',
@@ -73,7 +73,7 @@ export const wizard: Translation<typeof en> = {
         offsite: (room) => `Offsite-Kopie (${room})`,
       },
       offsiteBuilding: 'Im Gebäude',
-      offsiteExternal: 'Außerhalb',
+      offsiteExternal: 'Ausserhalb',
     },
   },
   serverMark: {
@@ -161,7 +161,7 @@ export const wizard: Translation<typeof en> = {
     applyAll: (n) => `Alle ${n} Server übernehmen`,
     nothingToApply: 'Nichts zu übernehmen',
     applied: (host) => `Als ${host} übernommen.`,
-    close: 'Schließen',
+    close: 'Schliessen',
   },
 
   compute: {
@@ -257,7 +257,7 @@ export const wizard: Translation<typeof en> = {
     byStandard: (servers, cores, sets, vms) =>
       `${servers} Server × ${cores} Kerne × ${sets}: Standard deckt zwei VMs ab, sooft alle Kerne lizenziert sind, und ${servers === 1 ? `hier laufen ${vms}` : `auf jedem Server können bis zu ${vms} laufen`}.`,
     byDatacenter: (servers, cores) => `${servers} Server × ${cores} Kerne, für beliebig viele VMs.`,
-    byVm: (vms, cores) => `${vms} VMs × ${cores} virtuelle Kerne.`,
+    byVm: (vms, cores) => `${vms === 1 ? '1 VM' : `${vms} VMs`} × ${cores} virtuelle Kerne.`,
     activation: 'Aktivierung',
     activations: {
       ad: {
@@ -524,7 +524,7 @@ export const wizard: Translation<typeof en> = {
       bootSingle: 'Ein Boot-Disk-Ausfall stoppt den Server',
       noBackup: 'Kein Weg zurück nach Löschung oder Ransomware',
       pbsDedup: 'Deduplizierte, prüfbare Backups',
-      offsite: '3-2-1: eine Kopie außer Haus',
+      offsite: '3-2-1: eine Kopie ausser Haus',
       noOffsite: 'Alle Kopien in einem Gebäude',
     },
     status: {
@@ -652,7 +652,7 @@ export const wizard: Translation<typeof en> = {
       boot: 'Boot-Disks',
       backup: 'Backup-Lösung',
       retention: 'Zeitplan & Aufbewahrung',
-      datastore: 'Datastore-Größe',
+      datastore: 'Datastore-Grösse',
       operate: 'Wartung',
       alerts: 'Benachrichtigungen',
       admins: 'Admin-Zugriff',
@@ -674,7 +674,7 @@ export const wizard: Translation<typeof en> = {
       boot: 'Wie sind die Boot-Disks eingerichtet?',
       backup: 'Wie sicherst du?',
       retention: 'Wann laufen die Backups, und wie lange werden sie aufbewahrt?',
-      datastore: 'Wie groß muss der Datastore sein?',
+      datastore: 'Wie gross muss der Datastore sein?',
       operate: 'Wie oft wird er gepflegt?',
       alerts: 'Wer erfährt von Ausfällen?',
       admins: 'Wer verwaltet ihn, und von wo?',
@@ -797,12 +797,12 @@ export const wizard: Translation<typeof en> = {
   nicNames: {
     title: 'Namen der Netzwerkports',
     descriptionPve9:
-      'Leer lassen, um nic0 … nicN zu behalten und mit pve-network-interface-pinning festzulegen, oder die bereits verwendeten Namen der Knoten eingeben. Sie erscheinen in jeder erzeugten Konfiguration.',
+      'Leer lassen, um nic0 … nicN zu behalten und mit pve-network-interface-pinning festzulegen, oder die bereits verwendeten Namen der Server eingeben. Sie erscheinen in jeder erzeugten Konfiguration.',
     descriptionPve8:
-      'Die Namen eingeben, die die Knoten verwenden (siehe ip -br link), z. B. eno1 oder enp65s0f0np0. Leere Zeilen behalten den Platzhalter nicN.',
-    identifyTitle: 'Welcher Port ist welcher? Befehle für einen frisch installierten Knoten',
+      'Die Namen eingeben, die die Server verwenden (siehe ip -br link), z. B. eno1 oder enp65s0f0np0. Leere Zeilen behalten den Platzhalter nicN.',
+    identifyTitle: 'Welcher Port ist welcher? Befehle für einen frisch installierten Server',
     identifyIntro:
-      'Auf jedem Knoten nach der Grundinstallation ausführen, bevor die erzeugte Konfiguration angewendet wird.',
+      'Auf jedem Server nach der Grundinstallation ausführen, bevor die erzeugte Konfiguration angewendet wird.',
     identifyCommands: [
       '# Alle Interfaces mit Link-Status und MAC-Adresse',
       'ip -br link',
@@ -819,10 +819,10 @@ export const wizard: Translation<typeof en> = {
       'ip monitor link',
     ].join('\n'),
     namesFor: 'Namen für:',
-    allNodes: 'Alle Knoten',
+    allNodes: 'Alle Server',
     ownNames: ' (eigene Namen)',
     nodeNote: (host) =>
-      `Nur Namen, die auf ${host} abweichen — z. B. nach einem NIC- oder Mainboard-Tausch. Leere Felder verwenden den Namen für alle Knoten (grau angezeigt).`,
+      `Nur Namen, die auf ${host} abweichen — z. B. nach einem NIC- oder Mainboard-Tausch. Leere Felder verwenden den Namen für alle Server (grau angezeigt).`,
     colNic: 'NIC',
     colSpeed: 'Geschwindigkeit',
     colUsedFor: 'Verwendet für',
@@ -840,10 +840,10 @@ export const wizard: Translation<typeof en> = {
     zoneDescription: {
       vlan: 'Taggt den Gastverkehr mit 802.1Q-VLANs auf der VM-Bridge. Die einfachste Wahl, wenn die Switches die VLANs führen.',
       vxlan:
-        'Layer-2-Tunnel zwischen den Knoten über das bestehende Netz; keine Switch-VLANs nötig. Gäste brauchen eine um 50 Byte kleinere MTU.',
-      evpn: 'VXLAN plus BGP-EVPN: geroutete VNets mit Anycast-Gateway auf jedem Knoten. Für größere Multi-Tenant-Umgebungen.',
+        'Layer-2-Tunnel zwischen den Servern über das bestehende Netz; keine Switch-VLANs nötig. Gäste brauchen eine um 50 Byte kleinere MTU.',
+      evpn: 'VXLAN plus BGP-EVPN: geroutete VNets mit Anycast-Gateway auf jedem Server. Für grössere Multi-Tenant-Umgebungen.',
       simple:
-        'Eine isolierte Bridge pro Knoten mit optionalem SNAT. Kein Verkehr zwischen Knoten — für Labore und Einzelhosts.',
+        'Eine isolierte Bridge pro Server mit optionalem SNAT. Kein Verkehr zwischen Servern — für Labore und Einzelhosts.',
     },
     recommended: 'Empfohlen',
     zoneId: 'Zonen-ID',
@@ -865,7 +865,7 @@ export const wizard: Translation<typeof en> = {
     tunnelsEnd: '.',
     exitNodes: (nodes) => ` Exit-Knoten: ${nodes} (leiten Verkehr aus dem Overlay heraus).`,
     simpleNote:
-      'Jeder Knoten erhält eine eigene isolierte Bridge; das Gateway liegt auf dem Knoten selbst.',
+      'Jeder Server erhält eine eigene isolierte Bridge; das Gateway liegt auf dem Server selbst.',
     vnets: 'Netze der VMs (VNets)',
     noVnets: 'Noch keine VNets — für jedes Gastnetz eines hinzufügen.',
     addVnet: 'VNet hinzufügen',
@@ -1127,7 +1127,7 @@ export const wizard: Translation<typeof en> = {
     show: 'Diagramm öffnen',
     hint: {
       servers: 'Hervorgehoben: Server, Stimmen und der Quorum-Zeuge.',
-      cluster: 'Hervorgehoben: Knoten, Stimmen und der Quorum-Witness.',
+      cluster: 'Hervorgehoben: Server, Stimmen und der Quorum-Witness.',
       network: 'Hervorgehoben: Switches und alle Uplinks, eingefärbt nach ihrem Verkehr.',
       storage: 'Hervorgehoben: Speicherpfade, Mesh-Verkabelung, Ceph und gemeinsamer Speicher.',
       backup: 'Hervorgehoben: Backup-Ziele und die externe Kopie.',

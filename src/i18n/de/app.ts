@@ -55,37 +55,37 @@ export const app: Translation<typeof en> = {
   samples: {
     items: {
       'ceph-3-node': {
-        title: '3-Knoten-Ceph-Cluster',
+        title: '3-Server-Ceph-Cluster',
         description:
           'Hyperkonvergenter HA-Cluster mit 12 NVMe-OSDs, redundanten Switches, LACP-Bonds und getrennten Ceph-Public- und -Cluster-Netzwerken.',
       },
       'zfs-3-node': {
-        title: '3-Knoten-Cluster mit ZFS-Replikation',
+        title: '3-Server-Cluster mit ZFS-Replikation',
         description:
           'HA ohne gemeinsamen Speicher: Jeder Server hält seine VMs auf gespiegelten SSDs und repliziert sie über ein eigenes 10-GbE-Netz auf einen anderen. Beim Failover gehen die Änderungen seit der letzten Replikation verloren.',
       },
       'homelab-2-node': {
-        title: '2-Knoten-Homelab + QDevice',
+        title: '2-Server-Homelab + QDevice',
         description:
           'Zwei kleine Hosts mit ZFS-Replikation und gespiegelten Boot-Disks, HA dank QDevice auf dem Backup-Server, eigenem Corosync-Link, zwei Switches und externer Backup-Kopie.',
       },
       'mesh-3-node': {
-        title: '3-Knoten-Ceph-Full-Mesh (FRR)',
+        title: '3-Server-Ceph-Full-Mesh (FRR)',
         description:
           'Switchloses 25-GbE-Full-Mesh für Ceph mit FRR OpenFabric; nur die 1-GbE-Ports gehen an einen Switch.',
       },
       'san-4-node': {
-        title: '4-Knoten-Cluster mit iSCSI-SAN',
+        title: '4-Server-Cluster mit iSCSI-SAN',
         description:
-          'Vorhandenes Dual-Controller-SAN per iSCSI-Multipath mit gemeinsamem LVM, QDevice wegen der geraden Knotenzahl, PBS plus Veeam.',
+          'Vorhandenes Dual-Controller-SAN per iSCSI-Multipath mit gemeinsamem LVM, QDevice wegen der geraden Serverzahl, PBS plus Veeam.',
       },
       'nas-3-node': {
-        title: '3-Knoten-Cluster mit NFS-NAS',
+        title: '3-Server-Cluster mit NFS-NAS',
         description:
           'HA mit den VMs auf einem NAS mit zwei Controllern, erreichbar über ein eigenes 10-GbE-Speichernetz an zwei Switches. Einfach zu betreiben; das NAS ist der eine Teil, von dem alles abhängt.',
       },
       'metro-4-node': {
-        title: '4-Knoten-Cluster über zwei Räume',
+        title: '4-Server-Cluster über zwei Räume',
         description:
           'In jedem Raum zwei Server, ein Switch und ein SAN-Array; die Arrays spiegeln sich, und der QDevice steht in einem dritten Raum. Fällt ein Raum aus, läuft der andere weiter.',
       },
@@ -97,7 +97,7 @@ export const app: Translation<typeof en> = {
     },
   },
   ui: {
-    dismiss: 'Schließen',
+    dismiss: 'Schliessen',
     copy: 'Kopieren',
     copied: 'Kopiert',
     commandsLabel: 'Befehle',

@@ -24,10 +24,10 @@ export const backup: Translation<typeof en> = {
       'Gehen der Cluster oder sein Speicher verloren, sind die Backups ebenfalls weg – genau dann, wenn sie gebraucht werden. PBS auf separater Hardware betreiben oder seinen Datastore zumindest auf einen entfernten PBS synchronisieren.',
   },
   'backup.offsite-building': {
-    label: 'Die Offsite-Kopie liegt außerhalb des Gebäudes',
+    label: 'Die Offsite-Kopie liegt ausserhalb des Gebäudes',
     title: 'Offsite-Kopie im selben Gebäude',
     detail:
-      'Die Offsite-Kopie steht in einem anderen Raum desselben Gebäudes: Sie übersteht einen Brand im Serverraum, aber keinen, der das Gebäude erfasst, und auch kein Hochwasser oder einen Einbruch dort. Eine Kopie außerhalb des Gebäudes (anderer Standort oder Anbieter) deckt das ab.',
+      'Die Offsite-Kopie steht in einem anderen Raum desselben Gebäudes: Sie übersteht einen Brand im Serverraum, aber keinen, der das Gebäude erfasst, und auch kein Hochwasser oder einen Einbruch dort. Eine Kopie ausserhalb des Gebäudes (anderer Standort oder Anbieter) deckt das ab.',
   },
   'backup.no-offsite': {
     label: 'Externe Kopie (3-2-1)',
@@ -57,7 +57,7 @@ export const backup: Translation<typeof en> = {
     label: 'Passthrough-Gäste und HA',
     title: 'Gäste mit GPU-Passthrough lassen sich normalerweise nicht live migrieren',
     detail:
-      'Eine VM mit einem physischen PCIe-Gerät muss zum Verschieben heruntergefahren werden (Ausnahme, noch experimentell: manche NVIDIA-GPUs, deren Mapping als live-migration-capable markiert ist). Mit einer PCI-Ressourcenzuordnung (Resource Mapping) kann sie auf jedem Knoten mit gleichwertigem Gerät starten, auch durch HA – die Zuordnung für jeden infrage kommenden Knoten definieren.',
+      'Eine VM mit einem physischen PCIe-Gerät muss zum Verschieben heruntergefahren werden (Ausnahme, noch experimentell: manche NVIDIA-GPUs, deren Mapping als live-migration-capable markiert ist). Mit einer PCI-Ressourcenzuordnung (Resource Mapping) kann sie auf jedem Server mit gleichwertigem Gerät starten, auch durch HA – die Zuordnung für jeden infrage kommenden Server definieren.',
   },
   'operations.gpu-iommu': {
     label: 'Voraussetzungen für Passthrough',
@@ -69,7 +69,7 @@ export const backup: Translation<typeof en> = {
     label: 'Verschachtelte Virtualisierung und Migration',
     title: 'Verschachtelte Virtualisierung erfordert CPU-Typ host',
     detail:
-      'Verschachtelte Gäste benötigen den CPU-Typ `host`, der die exakte Host-CPU durchreicht. Live-Migration funktioniert dann nur zwischen Knoten mit identischen CPUs.',
+      'Verschachtelte Gäste benötigen den CPU-Typ `host`, der die exakte Host-CPU durchreicht. Live-Migration funktioniert dann nur zwischen Servern mit identischen CPUs.',
   },
   'operations.only-root': {
     label: 'Persönliche Admin-Konten',
@@ -87,7 +87,7 @@ export const backup: Translation<typeof en> = {
       'Stehen alle Aufbewahrungswerte auf 0, behält der PBS jedes Backup, und der Datastore wächst, bis er voll ist. Eine Aufbewahrung festlegen.',
   },
   'backup.datastore-size': {
-    label: 'Datastore-Größe reicht für die Backups',
+    label: 'Datastore-Grösse reicht für die Backups',
     title: 'Der Datastore ist knapp',
     fullTitle: 'Die Backups passen nicht auf den Datastore',
     detail: (disk, stored, planned) =>

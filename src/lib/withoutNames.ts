@@ -57,7 +57,13 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
 
   c.rooms.names = ['', '', '', ''];
   c.report = { ...c.report, customer: '', company: '', intro: '' };
-  if (c.order) delete c.order.own;
+  if (c.order) {
+    // Models, articles and who gets the order are the user's own words.
+    delete c.order.own;
+    delete c.order.models;
+    delete c.order.exact;
+    delete c.order.delivery;
+  }
   if (c.racks) {
     for (const list of Object.values(c.racks.rooms ?? {})) for (const r of list ?? []) r.name = '';
     if (c.racks.own) c.racks.own = c.racks.own.map((x, i) => ({ ...x, name: `Device ${i + 1}` }));

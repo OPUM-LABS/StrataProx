@@ -1,4 +1,4 @@
-import { hasCeph, planStorages } from '../model/extraStorage.ts';
+import { hasCeph, planStorages, storageNodes } from '../model/extraStorage.ts';
 import { allCompute, derive } from '../model/derive.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import { cephCapacity } from './cephCapacity.ts';
@@ -65,18 +65,26 @@ export const usesZfs = (config: ProjectConfig): boolean =>
   config.storage.bootDisk === 'zfs-mirror' ||
   planStorages(config).some((p) => p.kind === 'local-zfs');
 
+const zfsOn = (config: ProjectConfig, node: number): boolean =>
+  config.storage.bootDisk === 'zfs-mirror' ||
+  planStorages(config).some(
+    (p) =>
+      (p.kind === 'local-zfs' || p.kind === 'zfs-replication') &&
+      storageNodes(config, p).includes(node),
+  );
+
 export function computeSizing(config: ProjectConfig): ComputeSizing {
   const d = derive(config);
   const c = config.cluster.compute;
   const n = d.nodeCount;
-  const zfs = usesZfs(config);
   const ceph = hasCeph(config) ? cephCapacity(config) : null;
   const compute = allCompute(config);
 
   const hosts: HostReserve[] = Array.from({ length: n }, (_, i) => {
     const node = i + 1;
     const ram = compute[i]!.ramPerNodeGb;
-    const zfsGb = zfs && ram > 0 ? Math.min(ram * ZFS_ARC_SHARE, ZFS_ARC_MAX_GB) : 0;
+    const zfsGb =
+      zfsOn(config, node) && ram > 0 ? Math.min(ram * ZFS_ARC_SHARE, ZFS_ARC_MAX_GB) : 0;
     const osds = ceph?.hosts[i]?.osdsPerNode ?? 0;
     const cephGb = ceph ? osds * CEPH_GB_PER_OSD + (node <= 3 ? CEPH_MON_MGR_GB : 0) : 0;
     const guestGb = Math.max(0, ram - PVE_RESERVE_GB - zfsGb - cephGb);
@@ -129,6 +137,9 @@ export function formatRatio(r: number): string {
 }
 
 /** Share as a whole percent; anything that cannot fit shows as "> 999 %". */
+/** A little too much is more than 100 %, not 100 %. */
 export function formatShare(share: number): string {
-  return Number.isFinite(share) && share < 10 ? `${Math.round(share * 100)} %` : '> 999 %';
+  return Number.isFinite(share) && share < 10
+    ? `${share > 1 ? Math.ceil(share * 100) : Math.round(share * 100)} %`
+    : '> 999 %';
 }

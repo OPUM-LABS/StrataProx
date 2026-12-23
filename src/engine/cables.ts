@@ -214,6 +214,12 @@ export function cableRuns(config: ProjectConfig, plan: NetworkPlan): CableRun[] 
   return [...out.values()];
 }
 
+/**
+ * HBA ports per server for this many paths over Fibre Channel: from three paths on, each port
+ * reaches both controllers of the array through its switch.
+ */
+export const portsForPaths = (paths: number): number => (paths <= 2 ? paths : Math.ceil(paths / 2));
+
 /** Fibre Channel: the cables from the servers and the arrays to the switches of each SAN. */
 export function fibreChannel(config: ProjectConfig): {
   id: string;
@@ -231,7 +237,7 @@ export function fibreChannel(config: ProjectConfig): {
       const rooms = isTwoSites(config);
       return {
         ...{ id: p.id, main: p.main, switches: p.paths > 1 ? 2 : 1 },
-        cables: n * p.paths + arrays * p.paths,
+        cables: n * portsForPaths(p.paths) + arrays * p.paths,
         cable: {
           kind: choice?.kind === 'singlemode' ? 'singlemode' : 'multimode',
           lengthM: choice?.lengthM ?? (rooms ? 0 : 5),

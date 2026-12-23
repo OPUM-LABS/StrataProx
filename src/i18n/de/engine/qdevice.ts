@@ -5,24 +5,24 @@ export const qdevice: Translation<typeof en> = {
   witnessHost: 'Witness',
   verdict: {
     notApplicable:
-      'Ein einzelner Knoten hat kein Quorum, das geschützt werden muss – diese Anleitung gilt nur für Cluster.',
+      'Ein einzelner Server hat kein Quorum, das geschützt werden muss – diese Anleitung gilt nur für Cluster.',
     discouraged: (nodes) =>
-      `Mit ${nodes} Knoten hat der Cluster bereits eine klare Mehrheit. Ein QDevice erhielte ${nodes - 1} Stimmen (LMS-Algorithmus) und würde zum Single Point of Failure – die Proxmox-Dokumentation rät davon ab.`,
+      `Mit ${nodes} Servern hat der Cluster bereits eine klare Mehrheit. Ein QDevice erhielte ${nodes - 1} Stimmen (LMS-Algorithmus) und würde zum Single Point of Failure – die Proxmox-Dokumentation rät davon ab.`,
     stretched: (nodes) =>
-      `Mit ${nodes} Servern in zwei Räumen hält der größere Raum allein die Mehrheit: Fällt er aus, steht der Cluster. Ein QDevice in einem dritten Raum hält ${nodes - 1} Stimmen (LMS-Algorithmus) und hält den anderen Raum beschlussfähig. Das Setup braucht bei ungerader Anzahl --force, und der Witness muss von beiden Räumen über einen eigenen Weg erreichbar sein.`,
+      `Mit ${nodes} Servern in zwei Räumen hält der grössere Raum allein die Mehrheit: Fällt er aus, steht der Cluster. Ein QDevice in einem dritten Raum hält ${nodes - 1} Stimmen (LMS-Algorithmus) und hält den anderen Raum beschlussfähig. Das Setup braucht bei ungerader Anzahl --force, und der Witness muss von beiden Räumen über einen eigenen Weg erreichbar sein.`,
     required: (ha) =>
-      `Ein 2-Knoten-Cluster verliert das Quorum, sobald ein Knoten ausfällt: /etc/pve wird schreibgeschützt, Gäste lassen sich nicht starten${ha ? ' und HA kann nichts übernehmen' : ''}. Ein QDevice liefert die dritte Stimme.`,
+      `Ein 2-Server-Cluster verliert das Quorum, sobald ein Server ausfällt: /etc/pve wird schreibgeschützt, Gäste lassen sich nicht starten${ha ? ' und HA kann nichts übernehmen' : ''}. Ein QDevice liefert die dritte Stimme.`,
     recommended: (nodes) =>
-      `Mit ${nodes} Knoten hat bei einer Teilung in zwei gleich große Hälften keine Seite das Quorum. Ein QDevice entscheidet das Patt (ffsplit-Algorithmus, 1 Stimme).`,
+      `Mit ${nodes} Servern hat bei einer Teilung in zwei gleich grosse Hälften keine Seite das Quorum. Ein QDevice entscheidet das Patt (ffsplit-Algorithmus, 1 Stimme).`,
   },
   how: {
     title: 'Funktionsweise',
     daemon:
-      'Das QDevice ist kein Cluster-Mitglied: Es führt keine Gäste aus und speichert keine Daten. Auf jedem Knoten läuft der Dienst corosync-qdevice, der über TCP-Port 5403 mit corosync-qnetd auf dem externen Witness spricht und dessen Stimme dem Cluster hinzufügt.',
+      'Das QDevice ist kein Cluster-Mitglied: Es führt keine Gäste aus und speichert keine Daten. Auf jedem Server läuft der Dienst corosync-qdevice, der über TCP-Port 5403 mit corosync-qnetd auf dem externen Witness spricht und dessen Stimme dem Cluster hinzufügt.',
     votes: (nodes, total, quorum, twoNode) =>
-      `Mit ${nodes} Knoten + QDevice gibt es ${total} Stimmen, ${quorum} davon sind für das Quorum nötig.${twoNode ? ' Der Cluster behält das Quorum, wenn entweder ein Knoten oder der Witness ausfällt – nicht aber, wenn ein Knoten und der Witness gleichzeitig ausfallen.' : ''}`,
+      `Mit ${nodes} Servern + QDevice gibt es ${total} Stimmen, ${quorum} davon sind für das Quorum nötig.${twoNode ? ' Der Cluster behält das Quorum, wenn entweder ein Server oder der Witness ausfällt – nicht aber, wenn ein Server und der Witness gleichzeitig ausfallen.' : ''}`,
     latency:
-      'Der Witness braucht nur einen zuverlässigen Netzwerkpfad zu den Knoten; anders als Corosync selbst verträgt er höhere Latenz und kann daher in einem anderen Raum oder Standort stehen.',
+      'Der Witness braucht nur einen zuverlässigen Netzwerkpfad zu den Servern; anders als Corosync selbst verträgt er höhere Latenz und kann daher in einem anderen Raum oder Standort stehen.',
   },
   witness: {
     title: 'Witness-Host auswählen',
@@ -32,52 +32,52 @@ export const qdevice: Translation<typeof en> = {
     pi: 'Ein Raspberry Pi oder kleiner Mini-PC mit Debian.',
     vm: 'Eine VM auf einem NAS oder einem anderen Hypervisor – nie eine VM auf diesem Cluster selbst, sie fiele mit ihm aus.',
     power:
-      'Idealerweise mit eigener Stromversorgung und an einem anderen Switch als mindestens einer der Knoten.',
+      'Idealerweise mit eigener Stromversorgung und an einem anderen Switch als mindestens einer der Server.',
     missingIp:
       'Die Adresse des QDevice im Assistenten (Netzwerk → Namen & Adressen) eingeben, um sie in die Befehle unten einzusetzen.',
   },
   witnessInstall: {
     title: 'Witness vorbereiten',
     intro:
-      'Den qnetd-Server installieren und TCP 5403 von den Knoten erlauben. Der Setup-Befehl meldet sich einmalig per SSH als root an, um Zertifikate auszutauschen; danach wird nur Port 5403 genutzt, root-SSH kann also wieder deaktiviert werden.',
+      'Den qnetd-Server installieren und TCP 5403 von den Servern erlauben. Der Setup-Befehl meldet sich einmalig per SSH als root an, um Zertifikate auszutauschen; danach wird nur Port 5403 genutzt, root-SSH kann also wieder deaktiviert werden.',
     sshComment: (host) => `# ${host} root-SSH-Zugriff auf den Witness geben (schlüsselbasiert)`,
     sshCheckComment: '# muss ohne Passwortabfrage funktionieren',
     firewall: (ips) => `Firewall auf dem Witness: TCP 5403 von ${ips} erlauben.`,
   },
   nodesInstall: {
-    title: 'Client auf jedem Knoten installieren',
+    title: 'Client auf jedem Server installieren',
     intro:
-      'Das Paket corosync-qdevice muss vor dem Setup auf allen Cluster-Knoten installiert sein.',
+      'Das Paket corosync-qdevice muss vor dem Setup auf allen Servern des Clusters installiert sein.',
   },
   setup: {
     title: 'QDevice verbinden',
     intro:
-      'Das Setup einmal auf einem beliebigen Knoten ausführen, während alle Knoten online sind und der Cluster das Quorum hat. Es erstellt die TLS-Zertifikate, verteilt sie und startet corosync-qdevice auf jedem Knoten.',
+      'Das Setup einmal auf einem beliebigen Server ausführen, während alle Server online sind und der Cluster das Quorum hat. Es erstellt die TLS-Zertifikate, verteilt sie und startet corosync-qdevice auf jedem Server.',
   },
   verify: {
     title: 'Prüfen',
     intro:
-      'Das QDevice erscheint jetzt als zusätzliche Stimme. Auf einem beliebigen Knoten und auf dem Witness prüfen:',
+      'Das QDevice erscheint jetzt als zusätzliche Stimme. Auf einem beliebigen Server und auf dem Witness prüfen:',
     expectedComment: '# erwartet (Auszug):',
-    membershipComment: '#   Membership: jeder Knoten zeigt "A,V,NMW" in der Qdevice-Spalte,',
+    membershipComment: '#   Membership: jeder Server zeigt "A,V,NMW" in der Qdevice-Spalte,',
     qdeviceLineComment: '#   dazu eine Zeile "0x00000000  1  Qdevice"',
-    qnetdToolComment: '# listet den Cluster und alle Knoten',
+    qnetdToolComment: '# listet den Cluster und alle Server',
   },
   ha: {
-    titleTwoNode: 'HA mit zwei Knoten',
+    titleTwoNode: 'HA mit zwei Servern',
     title: 'HA einrichten',
     intro:
-      'HA braucht Speicher, der auf dem verbleibenden Knoten verfügbar ist, und einen funktionierenden Fencing-Mechanismus. Proxmox nutzt dafür einen Watchdog (standardmäßig softdog): Ein Knoten mit aktiven HA-Gästen, der das Quorum verliert, setzt sich nach etwa einer Minute selbst zurück, damit die andere Seite sicher übernehmen kann.',
+      'HA braucht Speicher, der auf dem verbleibenden Server verfügbar ist, und einen funktionierenden Fencing-Mechanismus. Proxmox nutzt dafür einen Watchdog (standardmässig softdog): Ein Server mit aktiven HA-Gästen, der das Quorum verliert, setzt sich nach etwa einer Minute selbst zurück, damit die andere Seite sicher übernehmen kann.',
     replication:
-      'ZFS-Replikation: jeden HA-Gast auf den anderen Knoten replizieren (Gast → Replikation). Beim Failover startet der Gast vom letzten Replikat – Änderungen seitdem gehen verloren, daher einen kurzen Zeitplan wählen (z. B. */5).',
+      'ZFS-Replikation: jeden HA-Gast auf den anderen Server replizieren (Gast → Replikation). Beim Failover startet der Gast vom letzten Replikat – Änderungen seitdem gehen verloren, daher einen kurzen Zeitplan wählen (z. B. */5).',
     cephTwoNode:
-      'Ceph mit zwei Knoten kann weder 3 Kopien noch 3 Monitore halten – für einen 2-Knoten-Cluster ZFS-Replikation oder gemeinsamen Speicher verwenden.',
+      'Ceph mit zwei Servern kann weder 3 Kopien noch 3 Monitore halten – für einen 2-Server-Cluster ZFS-Replikation oder gemeinsamen Speicher verwenden.',
     shared:
-      'Gemeinsamer Speicher: Die Gast-Disks sind von beiden Knoten erreichbar, ein Failover verliert keine Daten.',
+      'Gemeinsamer Speicher: Die Gast-Disks sind von beiden Servern erreichbar, ein Failover verliert keine Daten.',
     resourcesPve9:
-      'Die Gäste als HA-Ressourcen hinzufügen (Rechenzentrum → HA → Ressourcen); Knotenpräferenzen werden mit HA-Regeln (Node Affinity) festgelegt.',
+      'Die Gäste als HA-Ressourcen hinzufügen (Rechenzentrum → HA → Ressourcen); Serverpräferenzen werden mit HA-Regeln (Node Affinity) festgelegt.',
     resources:
-      'Die Gäste als HA-Ressourcen hinzufügen (Rechenzentrum → HA → Ressourcen), optional mit einer HA-Gruppe für Knotenpräferenzen.',
+      'Die Gäste als HA-Ressourcen hinzufügen (Rechenzentrum → HA → Ressourcen), optional mit einer HA-Gruppe für Serverpräferenzen.',
     shutdownPolicy:
       '"ha: shutdown_policy=migrate" setzen, damit geplante Neustarts HA-Gäste vorher wegmigrieren.',
     watchdog:
@@ -92,15 +92,15 @@ export const qdevice: Translation<typeof en> = {
     nodeDown: (other, first, ha) =>
       `${other} hart ausgeschaltet (über BMC): ${first} behält mit dem Witness das Quorum${ha ? `; nach der Fencing-Verzögerung (~2–3 min) starten die HA-Gäste auf ${first}` : ''}.`,
     nodeAndWitnessDown: (other, first, ha) =>
-      `${other} und der Witness gleichzeitig ausgefallen: ${first} verliert das Quorum${ha ? ' und fenct sich selbst (Neustart), falls HA-Gäste darauf laufen' : ''}. Das ist erwartet – keine geplanten Arbeiten am Witness, solange ein Knoten ausgefallen ist.`,
+      `${other} und der Witness gleichzeitig ausgefallen: ${first} verliert das Quorum${ha ? ' und fenct sich selbst (Neustart), falls HA-Gäste darauf laufen' : ''}. Das ist erwartet – keine geplanten Arbeiten am Witness, solange ein Server ausgefallen ist.`,
   },
   maintenance: {
     title: 'Wartung und Änderungen',
-    updates: 'Updates auf dem Witness sind jederzeit möglich, solange beide Knoten laufen.',
+    updates: 'Updates auf dem Witness sind jederzeit möglich, solange beide Server laufen.',
     nodeChanges:
-      'Vor dem Hinzufügen oder Entfernen eines Cluster-Knotens zuerst das QDevice entfernen und danach neu einrichten (nur bei gerader neuer Knotenzahl).',
+      'Vor dem Hinzufügen oder Entfernen eines Servers im Cluster zuerst das QDevice entfernen und danach neu einrichten (nur bei gerader neuer Serverzahl).',
     move: 'Witness umziehen: pvecm qdevice remove, dann pvecm qdevice setup <neue IP>.',
     emergency:
-      'Nur im Notfall: Ist nur noch ein Knoten übrig und der Witness weg, stellt "pvecm expected 1" das Quorum wieder her. Nur verwenden, wenn sicher ist, dass der andere Knoten wirklich aus ist – sonst können beide Seiten schreiben und es droht ein Split-Brain.',
+      'Nur im Notfall: Ist nur noch ein Server übrig und der Witness weg, stellt "pvecm expected 1" das Quorum wieder her. Nur verwenden, wenn sicher ist, dass der andere Server wirklich aus ist – sonst können beide Seiten schreiben und es droht ein Split-Brain.',
   },
 };

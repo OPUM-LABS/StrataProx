@@ -1,3 +1,4 @@
+import { portsForPaths } from './cables.ts';
 import { sanPortSpeed } from '../model/derive.ts';
 import { hasCeph, onHba, planStorages } from '../model/extraStorage.ts';
 import type { NicSpeed, ProjectConfig, SanPortSpeed } from '../model/schema.ts';
@@ -62,18 +63,21 @@ function hbaPorts(config: ProjectConfig): StripPort[] {
         sanPortSpeed: p.sanPortSpeed,
       })!;
       const prefix = p.blockProtocol === 'sas' ? 'sas' : 'fc';
-      return Array.from({ length: p.paths }, (): StripPort => ({
-        kind: 'hba',
-        name: `${prefix}${count[prefix]++}`,
-        speed: hba.speed,
-        speedLabel: hba.label,
-        gbps: hba.gbps,
-        rdma: false,
-        traffic: ['storage'],
-        link: 'san',
-        width: portWidth(hba.gbps),
-        storage: p.id,
-      }));
+      return Array.from(
+        { length: prefix === 'fc' ? portsForPaths(p.paths) : p.paths },
+        (): StripPort => ({
+          kind: 'hba',
+          name: `${prefix}${count[prefix]++}`,
+          speed: hba.speed,
+          speedLabel: hba.label,
+          gbps: hba.gbps,
+          rdma: false,
+          traffic: ['storage'],
+          link: 'san',
+          width: portWidth(hba.gbps),
+          storage: p.id,
+        }),
+      );
     });
 }
 

@@ -86,7 +86,7 @@ source /etc/network/interfaces.d/*
 # 1) On pve1: create the cluster
 pvecm create pve-cluster --link0 10.10.20.11 --link1 10.10.21.11
 
-# 2) On each other node: join via the first node’s management IP
+# 2) On each other server: join via the first server’s management IP
 pvecm add 10.10.10.11 --link0 10.10.20.12 --link1 10.10.21.12   # on pve2
 pvecm add 10.10.10.11 --link0 10.10.20.13 --link1 10.10.21.13   # on pve3
 
@@ -97,10 +97,10 @@ pvecm status
 # Live migration uses this network:
 migration: secure,network=10.10.40.0/24
 
-# Run once, on the first node, after \`pveceph install\` on all nodes:
+# Run once, on the first server, after \`pveceph install\` on all servers:
 pveceph init --network 10.10.30.0/24
 
-# /etc/hosts — add on every node
+# /etc/hosts — add on every server
 10.10.10.11  pve1.home.arpa pve1
 10.10.10.12  pve2.home.arpa pve2
 10.10.10.13  pve3.home.arpa pve3
@@ -206,7 +206,7 @@ source /etc/network/interfaces.d/*
 # 1) On pve1: create the cluster
 pvecm create pve-cluster --link0 10.10.20.11 --link1 10.10.21.11
 
-# 2) On each other node: join via the first node’s management IP
+# 2) On each other server: join via the first server’s management IP
 pvecm add 10.10.10.11 --link0 10.10.20.12 --link1 10.10.21.12   # on pve2
 pvecm add 10.10.10.11 --link0 10.10.20.13 --link1 10.10.21.13   # on pve3
 
@@ -217,10 +217,10 @@ pvecm status
 # Live migration uses this network:
 migration: secure,network=10.10.40.0/24
 
-# Run once, on the first node, after \`pveceph install\` on all nodes:
+# Run once, on the first server, after \`pveceph install\` on all servers:
 pveceph init --network 10.10.30.0/24
 
-# /etc/hosts — add on every node
+# /etc/hosts — add on every server
 10.10.10.11  pve1.home.arpa pve1
 10.10.10.12  pve2.home.arpa pve2
 10.10.10.13  pve3.home.arpa pve3
@@ -298,7 +298,7 @@ source /etc/network/interfaces.d/*
 # 1) On pve1: create the cluster
 pvecm create pve-cluster --link0 10.10.20.11 --link1 10.10.21.11
 
-# 2) On each other node: join via the first node’s management IP
+# 2) On each other server: join via the first server’s management IP
 pvecm add 10.10.10.11 --link0 10.10.20.12 --link1 10.10.21.12   # on pve2
 pvecm add 10.10.10.11 --link0 10.10.20.13 --link1 10.10.21.13   # on pve3
 
@@ -310,7 +310,7 @@ pvecm status
 migration: secure,network=10.10.40.0/24
 
 -
-# /etc/hosts — add on every node
+# /etc/hosts — add on every server
 10.10.10.11  pve1.home.arpa pve1
 10.10.10.12  pve2.home.arpa pve2
 10.10.10.13  pve3.home.arpa pve3
@@ -374,15 +374,15 @@ auto vmbr0.21
 iface vmbr0.21 inet static
         address 10.10.21.11/24
 
-# --- Full mesh (frr-ospf) — 2 direct links to the other nodes ---
+# --- Full mesh (frr-ospf) — 2 direct links to the other servers ---
 
-# nic2 → node 2 (OSPF point-to-point, unnumbered /32)
+# nic2 → server 2 (OSPF point-to-point, unnumbered /32)
 auto nic2
 iface nic2 inet static
         address 10.10.30.11/32
         mtu 9000
 
-# nic3 → node 3 (OSPF point-to-point, unnumbered /32)
+# nic3 → server 3 (OSPF point-to-point, unnumbered /32)
 auto nic3
 iface nic3 inet static
         address 10.10.30.11/32
@@ -424,7 +424,7 @@ line vty
 # 1) On pve1: create the cluster
 pvecm create pve-cluster --link0 10.10.20.11 --link1 10.10.21.11
 
-# 2) On each other node: join via the first node’s management IP
+# 2) On each other server: join via the first server’s management IP
 pvecm add 10.10.10.11 --link0 10.10.20.12 --link1 10.10.21.12   # on pve2
 pvecm add 10.10.10.11 --link0 10.10.20.13 --link1 10.10.21.13   # on pve3
 
@@ -435,10 +435,10 @@ pvecm status
 # Live migration uses this network:
 migration: secure,network=10.10.30.0/24
 
-# Run once, on the first node, after \`pveceph install\` on all nodes:
+# Run once, on the first server, after \`pveceph install\` on all servers:
 pveceph init --network 10.10.30.0/24
 
-# /etc/hosts — add on every node
+# /etc/hosts — add on every server
 10.10.10.11  pve1.home.arpa pve1
 10.10.10.12  pve2.home.arpa pve2
 10.10.10.13  pve3.home.arpa pve3
@@ -501,14 +501,14 @@ auto vmbr0.21
 iface vmbr0.21 inet static
         address 10.10.21.11/24
 
-# --- Full mesh (frr-openfabric) — 2 direct links to the other nodes ---
+# --- Full mesh (frr-openfabric) — 2 direct links to the other servers ---
 
-# nic2 → node 2 (routed by FRR OpenFabric; address is on lo in frr.conf)
+# nic2 → server 2 (routed by FRR OpenFabric; address is on lo in frr.conf)
 auto nic2
 iface nic2 inet manual
         mtu 9000
 
-# nic3 → node 3 (routed by FRR OpenFabric; address is on lo in frr.conf)
+# nic3 → server 3 (routed by FRR OpenFabric; address is on lo in frr.conf)
 auto nic3
 iface nic3 inet manual
         mtu 9000
@@ -554,7 +554,7 @@ router openfabric 1
 # Proxmox VE 9: manage the mesh as an SDN Fabric instead of editing frr.conf by hand
 # Datacenter → SDN → Fabrics → Add → OpenFabric
 #   Name: mesh   IPv4 prefix: 10.10.30.0/24
-# Then add every node to the fabric:
+# Then add every server to the fabric:
 #   pve1: router IP 10.10.30.11  interfaces nic2, nic3
 #   pve2: router IP 10.10.30.12  interfaces nic2, nic3
 #   pve3: router IP 10.10.30.13  interfaces nic2, nic3
@@ -564,7 +564,7 @@ router openfabric 1
 # 1) On pve1: create the cluster
 pvecm create pve-cluster --link0 10.10.20.11 --link1 10.10.21.11
 
-# 2) On each other node: join via the first node’s management IP
+# 2) On each other server: join via the first server’s management IP
 pvecm add 10.10.10.11 --link0 10.10.20.12 --link1 10.10.21.12   # on pve2
 pvecm add 10.10.10.11 --link0 10.10.20.13 --link1 10.10.21.13   # on pve3
 
@@ -575,10 +575,10 @@ pvecm status
 # Live migration uses this network:
 migration: secure,network=10.10.30.0/24
 
-# Run once, on the first node, after \`pveceph install\` on all nodes:
+# Run once, on the first server, after \`pveceph install\` on all servers:
 pveceph init --network 10.10.30.0/24
 
-# /etc/hosts — add on every node
+# /etc/hosts — add on every server
 10.10.10.11  pve1.home.arpa pve1
 10.10.10.12  pve2.home.arpa pve2
 10.10.10.13  pve3.home.arpa pve3
@@ -641,9 +641,9 @@ auto vmbr0.21
 iface vmbr0.21 inet static
         address 10.10.21.11/24
 
-# --- Full mesh (routed-simple) — 2 direct links to the other nodes ---
+# --- Full mesh (routed-simple) — 2 direct links to the other servers ---
 
-# nic2 → node 2 (static route, no failover)
+# nic2 → server 2 (static route, no failover)
 auto nic2
 iface nic2 inet static
         address 10.10.30.11/24
@@ -651,7 +651,7 @@ iface nic2 inet static
         up ip route add 10.10.30.12/32 dev nic2
         down ip route del 10.10.30.12/32
 
-# nic3 → node 3 (static route, no failover)
+# nic3 → server 3 (static route, no failover)
 auto nic3
 iface nic3 inet static
         address 10.10.30.11/24
@@ -670,7 +670,7 @@ source /etc/network/interfaces.d/*
 # 1) On pve1: create the cluster
 pvecm create pve-cluster --link0 10.10.20.11 --link1 10.10.21.11
 
-# 2) On each other node: join via the first node’s management IP
+# 2) On each other server: join via the first server’s management IP
 pvecm add 10.10.10.11 --link0 10.10.20.12 --link1 10.10.21.12   # on pve2
 pvecm add 10.10.10.11 --link0 10.10.20.13 --link1 10.10.21.13   # on pve3
 
@@ -681,10 +681,10 @@ pvecm status
 # Live migration uses this network:
 migration: secure,network=10.10.30.0/24
 
-# Run once, on the first node, after \`pveceph install\` on all nodes:
+# Run once, on the first server, after \`pveceph install\` on all servers:
 pveceph init --network 10.10.30.0/24
 
-# /etc/hosts — add on every node
+# /etc/hosts — add on every server
 10.10.10.11  pve1.home.arpa pve1
 10.10.10.12  pve2.home.arpa pve2
 10.10.10.13  pve3.home.arpa pve3
@@ -787,7 +787,7 @@ source /etc/network/interfaces.d/*
 # 1) On pve1: create the cluster
 pvecm create pve-cluster --link0 10.10.20.11 --link1 10.10.21.11
 
-# 2) On each other node: join via the first node’s management IP
+# 2) On each other server: join via the first server’s management IP
 pvecm add 10.10.10.11 --link0 10.10.20.12 --link1 10.10.21.12   # on pve2
 pvecm add 10.10.10.11 --link0 10.10.20.13 --link1 10.10.21.13   # on pve3
 
@@ -798,10 +798,10 @@ pvecm status
 # Live migration uses this network:
 migration: secure,network=10.10.40.0/24
 
-# Run once, on the first node, after \`pveceph install\` on all nodes:
+# Run once, on the first server, after \`pveceph install\` on all servers:
 pveceph init --network 10.10.30.0/24
 
-# /etc/hosts — add on every node
+# /etc/hosts — add on every server
 10.10.10.11  pve1.home.arpa pve1
 10.10.10.12  pve2.home.arpa pve2
 10.10.10.13  pve3.home.arpa pve3
@@ -861,7 +861,7 @@ source /etc/network/interfaces.d/*
 # 1) On pve1: create the cluster
 pvecm create pve-cluster --link0 10.10.10.11
 
-# 2) On each other node: join via the first node’s management IP
+# 2) On each other server: join via the first server’s management IP
 pvecm add 10.10.10.11 --link0 10.10.10.12   # on pve2
 pvecm add 10.10.10.11 --link0 10.10.10.13   # on pve3
 
@@ -870,7 +870,7 @@ pvecm status
 
 -
 -
-# /etc/hosts — add on every node
+# /etc/hosts — add on every server
 10.10.10.11  pve1.home.arpa pve1
 10.10.10.12  pve2.home.arpa pve2
 10.10.10.13  pve3.home.arpa pve3
@@ -916,7 +916,7 @@ source /etc/network/interfaces.d/*
 -
 -
 -
-# /etc/hosts — add on every node
+# /etc/hosts — add on every server
 10.10.10.11  pve1.home.arpa pve1
 "
 `;
@@ -1021,7 +1021,7 @@ source /etc/network/interfaces.d/*
 # 1) On pve1: create the cluster
 pvecm create pve-cluster --link0 10.10.20.11 --link1 10.10.21.11
 
-# 2) On each other node: join via the first node’s management IP
+# 2) On each other server: join via the first server’s management IP
 pvecm add 10.10.10.11 --link0 10.10.20.12 --link1 10.10.21.12   # on pve2
 pvecm add 10.10.10.11 --link0 10.10.20.13 --link1 10.10.21.13   # on pve3
 
@@ -1033,7 +1033,7 @@ pvecm status
 migration: secure,network=10.10.40.0/24
 
 -
-# /etc/hosts — add on every node
+# /etc/hosts — add on every server
 10.10.10.11  pve1.home.arpa pve1
 10.10.10.12  pve2.home.arpa pve2
 10.10.10.13  pve3.home.arpa pve3

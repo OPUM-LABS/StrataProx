@@ -11,7 +11,7 @@ export const summary: Translation<typeof en> = {
   },
   labels: {
     topology: 'Topologie',
-    nodes: 'Knoten',
+    nodes: 'Server',
     quorum: 'Quorum',
     toleratedFailures: 'Tolerierte Ausfälle',
     perServer: 'Pro Server',
@@ -22,7 +22,7 @@ export const summary: Translation<typeof en> = {
     vcpuRatio: 'vCPU pro Kern',
     pve: 'Proxmox VE',
     subscriptions: 'Subskriptionen',
-    nicsPerNode: 'NICs pro Knoten',
+    nicsPerNode: 'NICs pro Server',
     bonds: 'Bonds',
     vlans: 'VLANs',
     corosync: 'Corosync',
@@ -57,7 +57,7 @@ export const summary: Translation<typeof en> = {
     syslog: (ip) => `Logs an ${ip}`,
     certAcme: 'Let’s-Encrypt-Zertifikat',
     windows: (vms, edition, licences) =>
-      `${vms} VMs · ${edition}${licences ? ` · ${licences} Core-Lizenzen` : ''}`,
+      `${vms === 1 ? '1 VM' : `${vms} VMs`} · ${edition}${licences ? ` · ${licences} Core-Lizenzen` : ''}`,
     certCustom: 'Zertifikat der eigenen CA',
     ups: (count, minutes) => `${count}× für ${minutes} Minuten bei voller Last`,
     monitoring: {
@@ -71,16 +71,16 @@ export const summary: Translation<typeof en> = {
     guestRoom: (room, ha) => `${room}${ha ? ' · mit 1 ausgefallenen Server' : ''}`,
     ramUse: (use, after) => `${use} belegt${after ? ` · ${after} mit 1 ausgefallenen Server` : ''}`,
     ratio: (ratio, after) => `${ratio}${after ? ` · ${after} mit 1 ausgefallenen Server` : ''}`,
-    cluster: (nodes, name) => `${nodes}-Knoten-Cluster „${name}“`,
-    standalone: 'Einzelner Knoten',
+    cluster: (nodes, name) => `${nodes}-Server-Cluster „${name}“`,
+    standalone: 'Einzelner Server',
     quorum: (votes, hasQDevice, address, required) =>
       `${votes} Stimmen${hasQDevice ? ` (inkl. QDevice${address ? ` ${address}` : ''})` : ''}, ${required} erforderlich`,
-    nodeCount: (n) => `${n} Knoten`,
+    nodeCount: (n) => `${n} Server`,
     pveSubscription: (tier, cpus) => `Proxmox VE ${tier} (${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'})`,
     subscriptions: (list, price) => `${list} · ${price} pro Jahr (Listenpreis, netto)`,
     pve: (version, enterprise) =>
       `${version}.x · ${enterprise ? 'Enterprise' : 'No-Subscription'}-Repository`,
-    bond: (name, speed, mode) => `${name} (2× ${speed}, ${mode})`,
+    bond: (name, ports, speed, mode) => `${name} (${ports}× ${speed}, ${mode})`,
     none: 'keine',
     noneUsed: 'keine verwendet',
     notAvailable: 'nicht verfügbar',
@@ -105,10 +105,10 @@ export const summary: Translation<typeof en> = {
     nestedVirt: 'verschachtelte Virtualisierung',
     vlanAwareBridges: 'VLAN-fähige Bridges',
     osdsUniform: (count, size, media, perNode) =>
-      `${count} × ${size} ${media} (${perNode} ${perNode === 1 ? 'OSD' : 'OSDs'} pro Knoten)`,
+      `${count} × ${size} ${media} (${perNode} ${perNode === 1 ? 'OSD' : 'OSDs'} pro Server)`,
     osdsMixed: (count, hosts) => `${count} OSDs – ${hosts}`,
     cephCapacity: (raw, usable, size, minSize, plan, stranded) =>
-      `${raw} brutto · ${usable} nutzbar (size ${size}/min ${minSize}) · Planung ≤ ${plan}${stranded ? ` · ${stranded} brutto nicht nutzbar (ungleiche Knoten)` : ''}`,
+      `${raw} brutto · ${usable} nutzbar (size ${size}/min ${minSize}) · Planung ≤ ${plan}${stranded ? ` · ${stranded} brutto nicht nutzbar (ungleiche Server)` : ''}`,
     capacity: (raw, usable, plan, replicated) =>
       `${raw ? `${raw} brutto · ` : ''}${usable} nutzbar${replicated ? ' (ein Replikat pro VM)' : ''} · Planung ≤ ${plan}`,
     plannedData: (tb, fill) => `${tb} (${fill} der nutzbaren Kapazität)`,
@@ -116,28 +116,28 @@ export const summary: Translation<typeof en> = {
   ha: {
     notRequested: {
       label: 'HA nicht gewünscht',
-      detail: 'Gäste werden nach einem Knotenausfall nicht automatisch neu gestartet.',
+      detail: 'Gäste werden nach einem Serverausfall nicht automatisch neu gestartet.',
     },
     impossible: {
       label: 'HA nicht möglich',
       detailCluster: (votes) =>
-        `${votes} Stimmen können das Quorum nach einem Knotenausfall nicht halten – einen Knoten oder ein QDevice ergänzen.`,
-      detailStandalone: 'Ein einzelner Knoten hat nichts, worauf er ausweichen kann.',
+        `${votes} Stimmen können das Quorum nach einem Serverausfall nicht halten – einen Server oder ein QDevice ergänzen.`,
+      detailStandalone: 'Ein einzelner Server hat nichts, worauf er ausweichen kann.',
     },
     blocked: {
       label: 'HA gefährdet',
       detail: (critical) =>
-        `${critical} ${critical === 1 ? 'kritisches Problem muss' : 'kritische Probleme müssen'} behoben oder ausdrücklich akzeptiert werden.`,
+        `${critical} ${critical === 1 ? 'kritisches Problem muss' : 'kritische Probleme müssen'} behoben werden.`,
     },
     readyWithWarnings: {
       label: 'HA bereit, mit Warnungen',
       detail: (failures, warnings) =>
-        `Übersteht ${failures} ${failures === 1 ? 'Knotenausfall' : 'Knotenausfälle'}; ${warnings} ${warnings === 1 ? 'Warnung bleibt' : 'Warnungen bleiben'} offen.`,
+        `Übersteht ${failures} ${failures === 1 ? 'Serverausfall' : 'Serverausfälle'}; ${warnings} ${warnings === 1 ? 'Warnung bleibt' : 'Warnungen bleiben'} offen.`,
     },
     ready: {
       label: 'HA bereit',
       detail: (failures) =>
-        `Übersteht ${failures} ${failures === 1 ? 'Knotenausfall' : 'Knotenausfälle'} mit Quorum.`,
+        `Übersteht ${failures} ${failures === 1 ? 'Serverausfall' : 'Serverausfälle'} mit Quorum.`,
     },
   },
 };

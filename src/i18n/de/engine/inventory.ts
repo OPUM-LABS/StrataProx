@@ -13,14 +13,14 @@ export const inventory: Translation<typeof en> = {
   guests: (n) =>
     `Auf diesem Server ${n === 1 ? 'gibt es 1 Gast' : `gibt es ${n} Gäste`}. Er ist also in Betrieb. Diese Seite plant Neuinstallationen; ein laufender Cluster kommt über Projekte → Cluster importieren in die App.`,
   inCluster: (name, nodes) =>
-    `Der Server ist bereits im Cluster „${name}“ (${nodes} ${nodes === 1 ? 'Knoten' : 'Knoten'}). Die Cluster-Schritte des Plans gehen von einem neuen Cluster aus.`,
+    `Der Server ist bereits im Cluster „${name}“ (${nodes} ${nodes === 1 ? 'Server' : 'Server'}). Die Cluster-Schritte des Plans gehen von einem neuen Cluster aus.`,
   cephConfigured:
     'Ceph ist auf diesem Server bereits eingerichtet; der Plan geht von einem neuen Ceph-Cluster aus.',
   hostUnusual: (host, planned) =>
     `Der Hostname „${host}“ ist als Servername nicht verwendbar; dieser Server bleibt im Plan „${planned}“.`,
   hostNames: (plan, server) => `Hostnamen: ${plan} … im Plan → ${server} … wie am Server`,
   hostOwn: (plan, server) => `Name dieses Servers: ${plan} → ${server}`,
-  hostNumber: (host, planned) => `Der Server heißt „${host}“, wird aber als „${planned}“ geladen.`,
+  hostNumber: (host, planned) => `Der Server heisst „${host}“, wird aber als „${planned}“ geladen.`,
   domain: (plan, server) => `Domain: ${plan} → ${server}`,
   pveVersion: (plan, server) => `Proxmox VE: ${plan} im Plan → ${server} installiert`,
   management: (plan, server) =>
@@ -58,6 +58,6 @@ export const inventory: Translation<typeof en> = {
   noFreeDisks:
     'Keine freien Disks für Ceph: Jede Disk hat Partitionen, ein Dateisystem oder LVM. Die Ceph-Disks bleiben wie geplant.',
   mixedDisks:
-    'Die freien Disks unterscheiden sich in Größe oder Typ; die häufigste Art wird verwendet.',
+    'Die freien Disks unterscheiden sich in Grösse oder Typ; die häufigste Art wird verwendet.',
   usedDisks: (names) => `Belegt, für Ceph nicht gezählt: ${names}`,
 };

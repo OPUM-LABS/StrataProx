@@ -19,10 +19,10 @@ export const wizard = {
       'No effect here: a mirrored pair (e.g. HyperMetro) needs the servers on FC or Ethernet, through two switches to both arrays; SAS connects a server straight to one array.',
   },
   cluster: {
-    nodeCount: 'Number of nodes',
+    nodeCount: 'Number of servers',
     nodeCountHintLarge:
       'Large cluster: Corosync needs dedicated, redundant links and careful tuning.',
-    nodeCountHintOdd: 'Odd node counts (3, 5, 7…) keep a clear majority without a QDevice.',
+    nodeCountHintOdd: 'Odd server counts (3, 5, 7…) keep a clear majority without a QDevice.',
     suggested: {
       one: 'For one server StrataProx suggests ZFS on its own disks, without HA.',
       two: 'For two servers StrataProx suggests ZFS that copies the guests to the other server, and a QDevice as tie-breaker.',
@@ -36,7 +36,7 @@ export const wizard = {
     qdeviceYes: 'Yes, available',
     qdeviceNo: 'No',
     qdeviceHintEven:
-      'With an even number of nodes a split leaves both halves without a majority. A small external host running corosync-qnetd (VM elsewhere, Raspberry Pi, PBS host) adds the tie-breaking vote.',
+      'With an even number of servers a split leaves both halves without a majority. A small external host running corosync-qnetd (VM elsewhere, Raspberry Pi, PBS host) adds the tie-breaking vote.',
     qdeviceHintOdd: (votes: number) =>
       `Optional with an odd count: the QDevice then holds ${votes} votes (Proxmox's last-man-standing mode). It helps a stretched cluster whose rooms are uneven, e.g. 2 + 1 servers, survive losing either room; otherwise it adds little and becomes a point of failure for quorum.`,
     qdeviceGuide: 'When a QDevice helps, and what two servers need for HA',
@@ -261,7 +261,8 @@ export const wizard = {
       `${servers} ${servers === 1 ? 'server' : 'servers'} × ${cores} cores × ${sets}: Standard covers two VMs each time all cores are licensed, and ${servers === 1 ? `${vms} run here` : `up to ${vms} can run on every server`}.`,
     byDatacenter: (servers: number, cores: string) =>
       `${servers} ${servers === 1 ? 'server' : 'servers'} × ${cores} cores, for any number of VMs.`,
-    byVm: (vms: number, cores: number) => `${vms} VMs × ${cores} virtual cores.`,
+    byVm: (vms: number, cores: number) =>
+      `${vms === 1 ? '1 VM' : `${vms} VMs`} × ${cores} virtual cores.`,
     activation: 'Activation',
     activations: {
       ad: { label: 'Active Directory', description: 'Servers in the domain activate themselves.' },
@@ -801,12 +802,12 @@ export const wizard = {
   nicNames: {
     title: 'Names of the network ports',
     descriptionPve9:
-      'Leave empty to keep nic0 … nicN and pin them with pve-network-interface-pinning, or enter the names the nodes already use. They appear in every generated config.',
+      'Leave empty to keep nic0 … nicN and pin them with pve-network-interface-pinning, or enter the names the servers already use. They appear in every generated config.',
     descriptionPve8:
-      'Enter the names the nodes use (see ip -br link), e.g. eno1 or enp65s0f0np0. Empty rows keep the placeholder nicN.',
-    identifyTitle: 'Which port is which? Commands for a freshly installed node',
+      'Enter the names the servers use (see ip -br link), e.g. eno1 or enp65s0f0np0. Empty rows keep the placeholder nicN.',
+    identifyTitle: 'Which port is which? Commands for a freshly installed server',
     identifyIntro:
-      'Run on each node after the base installation, before applying the generated config.',
+      'Run on each server after the base installation, before applying the generated config.',
     identifyCommands: [
       '# All interfaces with link state and MAC address',
       'ip -br link',
@@ -823,10 +824,10 @@ export const wizard = {
       'ip monitor link',
     ].join('\n'),
     namesFor: 'Names for:',
-    allNodes: 'All nodes',
+    allNodes: 'All servers',
     ownNames: ' (own names)',
     nodeNote: (host: string) =>
-      `Only names that differ on ${host} — e.g. after a NIC or mainboard change. Empty fields use the name for all nodes (shown greyed out).`,
+      `Only names that differ on ${host} — e.g. after a NIC or mainboard change. Empty fields use the name for all servers (shown greyed out).`,
     colNic: 'NIC',
     colSpeed: 'Speed',
     colUsedFor: 'Used for',
@@ -844,10 +845,10 @@ export const wizard = {
     zoneDescription: {
       vlan: 'Tags guest traffic with 802.1Q VLANs on the VM bridge. Simplest choice when the switches carry the VLANs.',
       vxlan:
-        'Layer-2 tunnels between the nodes over the existing network; no switch VLANs needed. Guests need a 50-byte smaller MTU.',
-      evpn: 'VXLAN plus BGP-EVPN: routed VNets with an anycast gateway on every node. For larger multi-tenant setups.',
+        'Layer-2 tunnels between the servers over the existing network; no switch VLANs needed. Guests need a 50-byte smaller MTU.',
+      evpn: 'VXLAN plus BGP-EVPN: routed VNets with an anycast gateway on every server. For larger multi-tenant setups.',
       simple:
-        'An isolated bridge per node with optional SNAT. No cross-node traffic — for labs and single hosts.',
+        'An isolated bridge per server with optional SNAT. No cross-server traffic — for labs and single hosts.',
     } satisfies Record<SdnZoneType, string>,
     recommended: 'Recommended',
     zoneId: 'Zone ID',
@@ -868,7 +869,7 @@ export const wizard = {
     tunnelsMtu: '; guest MTU ',
     tunnelsEnd: '.',
     exitNodes: (nodes: string) => ` Exit nodes: ${nodes} (route traffic out of the overlay).`,
-    simpleNote: 'Each node gets its own isolated bridge; the gateway lives on the node itself.',
+    simpleNote: 'Each server gets its own isolated bridge; the gateway lives on the server itself.',
     vnets: 'Networks of the VMs (VNets)',
     noVnets: 'No VNets yet — add one for each guest network.',
     addVnet: 'Add VNet',
@@ -1112,7 +1113,7 @@ export const wizard = {
     show: 'Open the diagram',
     hint: {
       servers: 'Highlighted: servers, votes and the quorum witness.',
-      cluster: 'Highlighted: nodes, votes and the quorum witness.',
+      cluster: 'Highlighted: servers, votes and the quorum witness.',
       network: 'Highlighted: switches and every uplink, coloured by the traffic it carries.',
       storage: 'Highlighted: storage paths, mesh cabling, Ceph and shared storage.',
       backup: 'Highlighted: backup targets and the offsite copy.',

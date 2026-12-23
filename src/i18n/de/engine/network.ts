@@ -13,7 +13,7 @@ export const network: Translation<typeof en> = {
     sasStorage:
       'SAS-Speicher ist von den HBAs direkt mit den Array-Controllern verkabelt, nicht über diese Ethernet-NICs.',
     meshTooFewNics: (ports, available) =>
-      `Ein Full Mesh braucht ${ports} Ports pro Knoten und mindestens einen für Management — es sind nur ${available} NICs vorhanden, daher wird stattdessen ein Layout mit Switches erzeugt.`,
+      `Ein Full Mesh braucht ${ports} Ports pro Server und mindestens einen für Management — es sind nur ${available} NICs vorhanden, daher wird stattdessen ein Layout mit Switches erzeugt.`,
     unusedLinks: (names) =>
       `${names.join(', ')} ${plural(names.length, 'trägt', 'tragen')} keinen Verkehr — freie Kapazität, z. B. für ein eigenes Backup-Netz.`,
     corosyncSharedPath:
@@ -29,7 +29,7 @@ export const network: Translation<typeof en> = {
     iscsiMultipath:
       'iSCSI-Multipath funktioniert am besten mit zwei Interfaces ohne Bond in getrennten Subnetzen (eines pro SAN-Pfad). Den Speicher-Link entsprechend anpassen, wenn das SAN zwei Fabrics nutzt.',
     ownNicNames: (nodes) =>
-      `${nodes.join(', ')} ${plural(nodes.length, 'verwendet eigene', 'verwenden eigene')} Interface-Namen; diese Übersicht zeigt die Standardnamen, die Konfigurationen pro Knoten nutzen die echten.`,
+      `${nodes.join(', ')} ${plural(nodes.length, 'verwendet eigene', 'verwenden eigene')} Interface-Namen; diese Übersicht zeigt die Standardnamen, die Konfigurationen pro Server nutzen die echten.`,
     sdnPhysicalLayer:
       'Mit Proxmox SDN bleibt diese Datei die physische Ebene (Bonds, Bridges, Host-Adressen). Die Gast-VLANs werden nicht hier eingerichtet: Sie sind die VNets der SDN-Zone, einmal für den Cluster festgelegt und beim Anwenden der SDN-Konfiguration auf jeden Server geschrieben.',
     fullMesh: (ports) => `Full Mesh (${ports})`,
@@ -57,7 +57,7 @@ export const network: Translation<typeof en> = {
     bondPortOf: (mode, bridge) => `${mode}, Port von ${bridge}`,
     vmBridge: 'VM-Bridge',
     meshHeader: (mode, links) =>
-      `# --- Full Mesh (${mode}) — ${links} ${plural(links, 'direkter Link', 'direkte Links')} zu den anderen Knoten ---`,
+      `# --- Full Mesh (${mode}) — ${links} ${plural(links, 'direkter Link', 'direkte Links')} zu den anderen Servern ---`,
     meshOpenFabric: (port, peer) =>
       `# ${port} → Knoten ${peer} (geroutet von FRR OpenFabric; Adresse liegt auf lo in frr.conf)`,
     meshOspf: (port, peer) => `# ${port} → Knoten ${peer} (OSPF Point-to-Point, unnumbered /32)`,
@@ -69,57 +69,57 @@ export const network: Translation<typeof en> = {
     fabricAdd: (proto) => `# Rechenzentrum → SDN → Fabrics → Hinzufügen → ${proto}`,
     fabricFields: (area, prefix) =>
       `#   Name: mesh${area ? '   Area: 0' : ''}   IPv4-Präfix: ${prefix}`,
-    fabricAddNodes: '# Danach jeden Knoten zur Fabric hinzufügen:',
+    fabricAddNodes: '# Danach jeden Server zur Fabric hinzufügen:',
     fabricNode: (host, ip, ifaces) => `#   ${host}: Router-IP ${ip}  Interfaces ${ifaces}`,
     fabricApply:
       '# Zum Schluss: Rechenzentrum → SDN → Anwenden. Nicht zusätzlich eine manuelle frr.conf ausrollen.',
-    hostsHeader: '# /etc/hosts — auf jedem Knoten ergänzen',
+    hostsHeader: '# /etc/hosts — auf jedem Server ergänzen',
     createCluster: (host) => `# 1) Auf ${host}: Cluster erstellen`,
     joinCluster:
-      '# 2) Auf jedem weiteren Knoten: über die Management-IP des ersten Knotens beitreten',
+      '# 2) Auf jedem weiteren Server: über die Management-IP des ersten Servers beitreten',
     onNode: (host) => `# auf ${host}`,
     verify: '# 3) Prüfen',
     qdeviceWitness: '# 4) QDevice — auf dem externen Witness-Host:',
-    qdeviceEveryNode: '#    auf jedem Cluster-Knoten:',
-    qdeviceOneNode: '#    danach auf einem Cluster-Knoten:',
+    qdeviceEveryNode: '#    auf jedem Server des Clusters:',
+    qdeviceOneNode: '#    danach auf einem Server des Clusters:',
     qdeviceGuideTab: '# siehe QDevice-Anleitung im Bereitstellungsplan',
     datacenterHeader:
       '# /etc/pve/datacenter.cfg — oder Rechenzentrum → Optionen → Migrationseinstellungen',
     migrationAndReplication: '# Live-Migration und Speicher-Replikation nutzen dieses Netz:',
     migrationOnly: '# Live-Migration nutzt dieses Netz:',
-    cephInit: '# Einmal auf dem ersten Knoten ausführen, nach `pveceph install` auf allen Knoten:',
+    cephInit: '# Einmal auf dem ersten Server ausführen, nach `pveceph install` auf allen Servern:',
   },
   sdn: {
     header: (zoneType, zoneId, vnets) =>
       `# Proxmox SDN — ${zoneType}-Zone „${zoneId}“ mit ${vnets} ${plural(vnets, 'VNet', 'VNets')}`,
     clusterWide:
-      '# Clusterweit: einmal auf einem beliebigen Knoten ausführen (oder in der GUI unter Rechenzentrum → SDN).',
-    evpnTools: '# EVPN braucht die Python-Tools von FRR auf jedem Knoten:',
-    onNodes: (hosts) => `# auf ${hosts.length === 1 ? 'dem Knoten' : hosts.join(', ')}`,
-    evpnController: '# BGP-EVPN-Controller (Peers = Management-Adressen aller Knoten)',
+      '# Clusterweit: einmal auf einem beliebigen Server ausführen (oder in der GUI unter Rechenzentrum → SDN).',
+    evpnTools: '# EVPN braucht die Python-Tools von FRR auf jedem Server:',
+    onNodes: (hosts) => `# auf ${hosts.length === 1 ? 'dem Server' : hosts.join(', ')}`,
+    evpnController: '# BGP-EVPN-Controller (Peers = Management-Adressen aller Server)',
     coreController: (peers, asn, ebgp) =>
       `# BGP zu den Core-Routern ${peers} (AS ${asn}, ${ebgp ? 'eBGP' : 'iBGP'}): die Exit-Knoten melden die VNet-Subnetze`,
     coreSide: (exits, asn) =>
       `# Auf den Core-Routern: ein BGP-Nachbar je Exit-Knoten (${exits}), Remote-AS ${asn}`,
     zone: '# Zone',
-    apply: '# Anwenden (lädt das Netzwerk auf jedem Knoten neu), danach Status prüfen',
+    apply: '# Anwenden (lädt das Netzwerk auf jedem Server neu), danach Status prüfen',
     summaryVlan: (zoneType, zoneId, bridge, vnets, tags) =>
       `${zoneType}-Zone ${zoneId} auf ${bridge} · ${vnets} ${plural(vnets, 'VNet', 'VNets')} (${tags})`,
     summarySimple: (zoneType, zoneId, vnets) =>
-      `${zoneType}-Zone ${zoneId} (pro Knoten) · ${vnets} ${plural(vnets, 'VNet', 'VNets')}`,
+      `${zoneType}-Zone ${zoneId} (pro Server) · ${vnets} ${plural(vnets, 'VNet', 'VNets')}`,
     summaryOverlay: (zoneType, zoneId, peers, mtu, vnets, tags) =>
       `${zoneType}-Zone ${zoneId} über ${peers} ${plural(peers, 'Peer', 'Peers')}, MTU ${mtu} · ${vnets} ${plural(vnets, 'VNet', 'VNets')} (${tags})`,
   },
   ceph: {
     layout: (osds, size, media) => `${osds} × ${size} ${media}`,
     nodeLossUniform: (remaining, nearfull) =>
-      `Fällt ein Knoten aus, erzeugt Ceph seine Kopien auf den verbleibenden ${remaining} Knoten neu; diese müssen danach weiterhin unter der Nearfull-Marke von ${nearfull} bleiben.`,
+      `Fällt ein Server aus, erzeugt Ceph seine Kopien auf den verbleibenden ${remaining} Servern neu; diese müssen danach weiterhin unter der Nearfull-Marke von ${nearfull} bleiben.`,
     nodeLossHost: (host, nearfull) =>
-      `Fällt ${host} aus, erzeugt Ceph seine Kopien auf den anderen Knoten neu; diese müssen danach weiterhin unter der Nearfull-Marke von ${nearfull} bleiben.`,
+      `Fällt ${host} aus, erzeugt Ceph seine Kopien auf den anderen Servern neu; diese müssen danach weiterhin unter der Nearfull-Marke von ${nearfull} bleiben.`,
     osdLossUniform: (nodes, size, osds, nearfull) =>
-      `Bei ${nodes} Knoten und ${size} Kopien können die Daten einer ausgefallenen Disk nur auf ${plural(osds, 'das andere OSD', `die anderen ${osds} OSDs`)} desselben Knotens wandern, ${plural(osds, 'das', 'die')} unter der Nearfull-Marke von ${nearfull} bleiben ${plural(osds, 'muss', 'müssen')}.`,
+      `Bei ${nodes} Servern und ${size} Kopien können die Daten einer ausgefallenen Disk nur auf ${plural(osds, 'das andere OSD', `die anderen ${osds} OSDs`)} desselben Servers wandern, ${plural(osds, 'das', 'die')} unter der Nearfull-Marke von ${nearfull} bleiben ${plural(osds, 'muss', 'müssen')}.`,
     osdLossHost: (nodes, size, osds, host, nearfull) =>
-      `Bei ${nodes} Knoten und ${size} Kopien können die Daten einer ausgefallenen Disk nur auf ${plural(osds, 'das andere OSD', `die anderen ${osds} OSDs`)} in ${host} wandern, ${plural(osds, 'das', 'die')} unter der Nearfull-Marke von ${nearfull} bleiben ${plural(osds, 'muss', 'müssen')}.`,
+      `Bei ${nodes} Servern und ${size} Kopien können die Daten einer ausgefallenen Disk nur auf ${plural(osds, 'das andere OSD', `die anderen ${osds} OSDs`)} in ${host} wandern, ${plural(osds, 'das', 'die')} unter der Nearfull-Marke von ${nearfull} bleiben ${plural(osds, 'muss', 'müssen')}.`,
     fillTarget: (nearfull) =>
       `Hält den Normalbetrieb unter der Nearfull-Warnung von ${nearfull}, mit Reserve für Wachstum und Rebalancing.`,
   },

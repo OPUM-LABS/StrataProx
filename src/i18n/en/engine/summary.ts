@@ -11,7 +11,7 @@ export const summary = {
   },
   labels: {
     topology: 'Topology',
-    nodes: 'Nodes',
+    nodes: 'Servers',
     quorum: 'Quorum',
     toleratedFailures: 'Tolerated failures',
     perServer: 'Per server',
@@ -22,7 +22,7 @@ export const summary = {
     vcpuRatio: 'vCPU per core',
     pve: 'Proxmox VE',
     subscriptions: 'Subscriptions',
-    nicsPerNode: 'NICs per node',
+    nicsPerNode: 'NICs per server',
     bonds: 'Bonds',
     vlans: 'VLANs',
     corosync: 'Corosync',
@@ -57,7 +57,7 @@ export const summary = {
     syslog: (ip: string) => `logs to ${ip}`,
     certAcme: 'Let’s Encrypt certificate',
     windows: (vms: number, edition: string, licences: string | null) =>
-      `${vms} VMs · ${edition}${licences ? ` · ${licences} core licences` : ''}`,
+      `${vms === 1 ? '1 VM' : `${vms} VMs`} · ${edition}${licences ? ` · ${licences} core licences` : ''}`,
     certCustom: 'certificate of the own CA',
     ups: (count: number, minutes: number) => `${count}× for ${minutes} minutes at full load`,
     monitoring: {
@@ -73,18 +73,19 @@ export const summary = {
       `${use} used${after ? ` · ${after} with 1 server down` : ''}`,
     ratio: (ratio: string, after: string | null) =>
       `${ratio}${after ? ` · ${after} with 1 server down` : ''}`,
-    cluster: (nodes: number, name: string) => `${nodes}-node cluster “${name}”`,
-    standalone: 'Standalone node',
+    cluster: (nodes: number, name: string) => `${nodes}-server cluster “${name}”`,
+    standalone: 'Single server',
     /** `address` is empty when no QDevice address is known. */
     quorum: (votes: number, hasQDevice: boolean, address: string, required: number) =>
       `${votes} votes${hasQDevice ? ` (incl. QDevice${address ? ` ${address}` : ''})` : ''}, ${required} required`,
-    nodeCount: (n: number) => plural(n, 'node'),
+    nodeCount: (n: number) => plural(n, 'server'),
     pveSubscription: (tier: string, cpus: number) =>
       `Proxmox VE ${tier} (${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'})`,
     subscriptions: (list: string, price: string) => `${list} · ${price} per year (list price, net)`,
     pve: (version: number, enterprise: boolean) =>
       `${version}.x · ${enterprise ? 'enterprise' : 'no-subscription'} repository`,
-    bond: (name: string, speed: string, mode: string) => `${name} (2× ${speed}, ${mode})`,
+    bond: (name: string, ports: number, speed: string, mode: string) =>
+      `${name} (${ports}× ${speed}, ${mode})`,
     none: 'none',
     noneUsed: 'none used',
     notAvailable: 'not available',
@@ -110,7 +111,7 @@ export const summary = {
     nestedVirt: 'nested virtualization',
     vlanAwareBridges: 'VLAN-aware bridges',
     osdsUniform: (count: number, size: string, media: string, perNode: number) =>
-      `${count} × ${size} ${media} (${plural(perNode, 'OSD')} per node)`,
+      `${count} × ${size} ${media} (${plural(perNode, 'OSD')} per server)`,
     osdsMixed: (count: number, hosts: string) => `${count} OSDs — ${hosts}`,
     /** `stranded` is null when no raw capacity is stranded. */
     cephCapacity: (
@@ -121,7 +122,7 @@ export const summary = {
       plan: string,
       stranded: string | null,
     ) =>
-      `${raw} raw · ${usable} usable (size ${size}/min ${minSize}) · plan ≤ ${plan}${stranded ? ` · ${stranded} raw unusable (uneven nodes)` : ''}`,
+      `${raw} raw · ${usable} usable (size ${size}/min ${minSize}) · plan ≤ ${plan}${stranded ? ` · ${stranded} raw unusable (uneven servers)` : ''}`,
     /** `raw` is null for a SAN or NAS. */
     capacity: (raw: string | null, usable: string, plan: string, replicated: boolean) =>
       `${raw ? `${raw} raw · ` : ''}${usable} usable${replicated ? ' (one replica per VM)' : ''} · plan ≤ ${plan}`,
@@ -130,28 +131,28 @@ export const summary = {
   ha: {
     notRequested: {
       label: 'HA not requested',
-      detail: 'Guests are not restarted automatically after a node failure.',
+      detail: 'Guests are not restarted automatically after a server failure.',
     },
     impossible: {
       label: 'HA not possible',
       detailCluster: (votes: number) =>
-        `${votes} votes cannot keep quorum after a node failure — add a node or a QDevice.`,
-      detailStandalone: 'A standalone node cannot fail over to anything.',
+        `${votes} votes cannot keep quorum after a server failure — add a server or a QDevice.`,
+      detailStandalone: 'A single server cannot fail over to anything.',
     },
     blocked: {
       label: 'HA at risk',
       detail: (critical: number) =>
-        `${critical} critical issue${critical === 1 ? '' : 's'} must be resolved or explicitly accepted.`,
+        `${critical} critical issue${critical === 1 ? '' : 's'} must be resolved.`,
     },
     readyWithWarnings: {
       label: 'HA ready, with warnings',
       detail: (failures: number, warnings: number) =>
-        `Survives ${failures} node failure${failures === 1 ? '' : 's'}; ${warnings} warning${warnings === 1 ? '' : 's'} remain.`,
+        `Survives ${failures} server failure${failures === 1 ? '' : 's'}; ${warnings} warning${warnings === 1 ? '' : 's'} remain.`,
     },
     ready: {
       label: 'HA ready',
       detail: (failures: number) =>
-        `Survives ${failures} node failure${failures === 1 ? '' : 's'} with quorum.`,
+        `Survives ${failures} server failure${failures === 1 ? '' : 's'} with quorum.`,
     },
   },
 };

@@ -379,7 +379,7 @@ const cases: Case[] = [
       storage: { storageTopology: 'full-mesh' },
     }),
     'mesh.node-count',
-    'warning',
+    'info',
   ],
   [
     '6-node mesh',

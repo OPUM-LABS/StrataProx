@@ -24,6 +24,8 @@ function subnetProblem(p: SubnetProblem, name: (n: TrafficRole | 'oob') => strin
       return `not all servers fit in the subnet ${p.subnet} (${name(p.network)})`;
     case 'sameAddress':
       return `${p.a} and ${p.b} have the same address ${p.address}`;
+    case 'oobDontFit':
+      return `${p.ports === 1 ? '1 maintenance port gets' : `${p.ports} maintenance ports get`} no address in the subnet ${p.subnet}: choose a larger one`;
   }
 }
 
@@ -53,7 +55,7 @@ function sdnProblem(p: SdnProblemText): string {
     case 'vnetOverlap':
       return `${p.id} and ${p.other} have overlapping subnets`;
     case 'noGateway':
-      return `${p.id}: ${ZONE[p.zone]} zones route on the nodes — without a subnet and gateway its guests cannot leave the VNet`;
+      return `${p.id}: ${ZONE[p.zone]} zones route on the servers — without a subnet and gateway its guests cannot leave the VNet`;
     case 'noCoreRoute':
       return `EVPN zone ${p.zone}: no BGP peering with the core routers, so the network outside the cluster does not know ${p.subnets} — add the core routers, set static routes on the core towards the exit nodes, or enable SNAT`;
   }
@@ -105,9 +107,9 @@ export const network = {
   },
   'spof.single-nic': {
     label: 'Redundant network interfaces',
-    title: 'Single NIC per node',
+    title: 'Single NIC per server',
     detail:
-      'One cable, port or NIC failure isolates the node, and all traffic (management, Corosync, storage, VMs) competes for the same link. Add at least a second NIC.',
+      'One cable, port or NIC failure isolates the server, and all traffic (management, Corosync, storage, VMs) competes for the same link. Add at least a second NIC.',
   },
   'corosync.no-dedicated-link': {
     titleShared: 'Corosync shares its ports',
@@ -116,7 +118,7 @@ export const network = {
     label: 'Corosync can get its own link',
     title: 'No dedicated Corosync link',
     detailHaCeph:
-      'Corosync must share links with Ceph. Ceph recovery or backfill can saturate them, delay Corosync tokens and make HA nodes self-fence (reboot). Add a NIC (1 GbE is enough) dedicated to Corosync.',
+      'Corosync must share links with Ceph. Ceph recovery or backfill can saturate them, delay Corosync tokens and make HA servers self-fence (reboot). Add a NIC (1 GbE is enough) dedicated to Corosync.',
     detail:
       'Corosync needs low, stable latency (< 5 ms). With ≤ 2 NICs it shares links with storage and migration traffic, which can cause token timeouts. A separate NIC — even 1 GbE — for Corosync link0 is recommended.',
     detailMoved: (others: string) =>
@@ -126,13 +128,13 @@ export const network = {
     label: 'Corosync has a redundant link',
     title: 'Only one Corosync link possible',
     detail:
-      'Corosync (kronosnet) supports up to 8 links and fails over between them. With a single NIC there is no link1, so one port failure removes the node from the cluster.',
+      'Corosync (kronosnet) supports up to 8 links and fails over between them. With a single NIC there is no link1, so one port failure removes the server from the cluster.',
   },
   'spof.single-switch': {
     label: 'Switches are redundant',
     title: 'Single switch is a single point of failure',
     detail:
-      'If the only switch fails, every node loses Corosync at once and the whole cluster stops, HA included. Use two switches (MLAG/stacking) or at least put Corosync link1 on a second, independent switch.',
+      'If the only switch fails, every server loses Corosync at once and the whole cluster stops, HA included. Use two switches (MLAG/stacking) or at least put Corosync link1 on a second, independent switch.',
   },
   'spof.single-uplink': {
     label: 'Every network reaches both switches',
@@ -196,12 +198,12 @@ export const network = {
     label: 'SDN prerequisites',
     title: (zone: SdnZoneType) => `SDN ${zone === 'simple' ? 'simple' : zone.toUpperCase()} zone`,
     detail: {
-      vlan: 'VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the node switch ports (trunk). Changes take effect only after Apply.',
+      vlan: 'VLAN zones tag guest traffic on the VM bridge: allow every VNet tag on the server switch ports (trunk). Changes take effect only after Apply.',
       vxlan:
-        'VXLAN tunnels guest traffic between the nodes over the management network. Guests must use an MTU 50 bytes below the underlay (1450 on a 1500 network), or the underlay needs jumbo frames.',
-      evpn: 'EVPN routes between VNets on the nodes (anycast gateway) using BGP. Install frr-pythontools on every node, set the guest MTU 50 bytes below the underlay, and make the exit nodes reachable from your upstream router.',
+        'VXLAN tunnels guest traffic between the servers over the management network. Guests must use an MTU 50 bytes below the underlay (1450 on a 1500 network), or the underlay needs jumbo frames.',
+      evpn: 'EVPN routes between VNets on the servers (anycast gateway) using BGP. Install frr-pythontools on every server, set the guest MTU 50 bytes below the underlay, and make the exit nodes reachable from your upstream router.',
       simple:
-        'Simple zones create an isolated bridge on every node: guests on different nodes cannot reach each other, and SNAT is the only way out. Good for labs, not for HA guests.',
+        'Simple zones create an isolated bridge on every server: guests on different servers cannot reach each other, and SNAT is the only way out. Good for labs, not for HA guests.',
     } satisfies Record<SdnZoneType, string>,
   },
   'sdn.config': {
@@ -266,7 +268,7 @@ export const network = {
             case 'mixedSpeeds':
               return `${p.link} bonds ports of different speeds; LACP only aggregates ports of the same speed.`;
             case 'meshPorts':
-              return `The full mesh needs ${p.expected} mesh port${p.expected === 1 ? '' : 's'} per node, ${p.got} ${p.got === 1 ? 'is' : 'are'} assigned; mesh traffic falls back to the switched network.`;
+              return `The full mesh needs ${p.expected} mesh port${p.expected === 1 ? '' : 's'} per server, ${p.got} ${p.got === 1 ? 'is' : 'are'} assigned; mesh traffic falls back to the switched network.`;
             case 'lacpUnsupported':
               return `${p.links.join(', ')} ${p.links.length === 1 ? 'uses' : 'use'} LACP, but the switch has no LACP; use active-backup or enable LACP on the switch.`;
           }

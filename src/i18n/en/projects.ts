@@ -524,11 +524,11 @@ export const projects = {
     unplanned: 'Also changed, but not planned by StrataProx',
     riskier: 'The target is less safe than the cluster today',
     riskierText:
-      'The architecture review finds these in the target but not in the cluster as it runs. Settle them before you start, or accept them knowingly.',
+      'The health check finds these in the target but not in the cluster as it runs. Settle them before you start, or accept them knowingly.',
     network: 'Network changes',
     storage: 'Storage changes',
     order: 'To order for the target',
-    rules: 'What the architecture review says about the target',
+    rules: 'What the health check says about the target',
     rulesNew: 'New',
     rulesResolved: 'No longer reported',
     stagesLabel: 'Stages of the change',

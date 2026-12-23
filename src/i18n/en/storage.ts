@@ -4,14 +4,14 @@ export const storage = {
     primaryLabel: 'Where do VM disks live?',
     primaryDesc: {
       'zfs-replication':
-        'Each node has its own ZFS pool; pvesr replicates guests asynchronously (≥ 1 min interval). Failover may lose recent writes.',
+        'Each server has its own ZFS pool; pvesr replicates guests asynchronously (≥ 1 min interval). Failover may lose recent writes.',
       local:
         'Each server keeps its VMs on its own disks (LVM-thin or a directory), without copies. Simple, but a failed server takes its VMs with it.',
-      ceph: 'Distributed storage on the cluster nodes themselves. Needs ≥ 3 nodes, fast networking and HBA/IT-mode disks.',
+      ceph: 'Distributed storage on the servers of the cluster themselves. Needs ≥ 3 servers, fast networking and HBA/IT-mode disks.',
       'shared-block':
         'LUNs over iSCSI, Fibre Channel or SAS, or NVMe over Fabrics, with multipath and shared LVM on top.',
       'shared-file':
-        'NFS or SMB/CIFS export used by all nodes. Simple, but the NAS must itself be highly available.',
+        'NFS or SMB/CIFS export used by all servers. Simple, but the NAS must itself be highly available.',
     },
     extra: {
       title: 'Additional storage',
@@ -109,7 +109,7 @@ export const storage = {
     },
     multipathLabel: 'Paths to the SAN (multipath)',
     multipathHint:
-      'Independent paths via separate NICs/HBAs and switches, fabrics or array controllers.',
+      'Independent paths via separate NICs/HBAs and switches, fabrics or array controllers. Four paths over Fibre Channel are two ports per server, each reaching both controllers.',
     fileProtocol: 'File protocol',
     zfsCache: {
       title: 'ZFS cache',
@@ -218,7 +218,7 @@ export const storage = {
     bootMirror: 'ZFS RAID1 mirror',
     bootMirrorDesc: 'Two disks, selectable in the installer. Survives a disk failure.',
     bootSingle: 'Single disk',
-    bootSingleDesc: 'ext4/xfs or ZFS on one disk. A disk failure takes the node down.',
+    bootSingleDesc: 'ext4/xfs or ZFS on one disk. A disk failure takes the server down.',
     bootHwRaid: 'Hardware RAID 1 / boot kit',
     bootHwRaidDesc:
       'Mirrored boot device from the vendor (e.g. Dell BOSS, HPE NS204i). Install ext4/xfs on it — no ZFS on hardware RAID — and monitor the controller.',
@@ -255,7 +255,7 @@ export const storage = {
       '(Datacenter → SDN → Fabrics); the plan will include both GUI steps and the equivalent FRR config.',
     pve8Install: 'On Proxmox VE 8 the mesh is configured manually: install',
     pve8Enable: ', enable the daemon in',
-    pve8Deploy: 'and deploy a per-node',
+    pve8Deploy: 'and deploy a per-server',
     pve8After: '(generated in the plan).',
     corosyncOff: 'Keep Corosync off the mesh-only links.',
   },
@@ -318,9 +318,9 @@ export const storage = {
   ceph: {
     title: 'Ceph disks & capacity',
     description:
-      'The default OSD layout applies to every node unless a node has its own below. The calculator uses a replicated pool with the host failure domain.',
-    osdsPerNodeDefault: 'OSD disks per node (default)',
-    osdsPerNode: 'OSD disks per node',
+      'The default OSD layout applies to every server unless a server has its own below. The calculator uses a replicated pool with the host failure domain.',
+    osdsPerNodeDefault: 'OSD disks per server (default)',
+    osdsPerNode: 'OSD disks per server',
     osdsHint: 'One OSD per data disk; not counting the boot disks.',
     diskSize: 'Disk size (TB)',
     diskSizeHint: 'As printed on the drive, e.g. 1.92, 3.84 or 7.68.',
@@ -335,7 +335,7 @@ export const storage = {
     plannedPlaceholder: 'e.g. 8',
     raw: 'Raw',
     rawUniform: (osds: number, size: string) => `${osds} OSDs × ${size}`,
-    rawMixed: (osds: number, nodes: number) => `${osds} OSDs on ${nodes} nodes`,
+    rawMixed: (osds: number, nodes: number) => `${osds} OSDs on ${nodes} servers`,
     usable: 'Usable',
     usableSub: (copies: number, tib: string) => `÷ ${copies} copies · ${tib}`,
     planAtMost: 'Plan for at most',
@@ -346,13 +346,13 @@ export const storage = {
     barScale: (safe: string, nearfull: string, full: string) =>
       `safe ${safe} · nearfull ${nearfull} · full ${full}`,
     noSelfHealing: (nodes: number, copies: number) =>
-      `With ${nodes} nodes and ${copies} copies a failed node cannot be re-created elsewhere; data stays degraded until it returns.`,
+      `With ${nodes} servers and ${copies} copies a failed server cannot be re-created elsewhere; data stays degraded until it returns.`,
     stranded: (tb: string) =>
-      `${tb} of raw capacity on the larger nodes can never be used: each node holds at most one copy of every object.`,
-    perNodeTitle: 'Nodes with different disks',
+      `${tb} of raw capacity on the larger servers can never be used: each server holds at most one copy of every object.`,
+    perNodeTitle: 'Servers with different disks',
     customisedCount: (custom: number, nodes: number) => `${custom} of ${nodes} customised`,
-    allDefault: 'all nodes use the default',
-    colNode: 'Node',
+    allDefault: 'all servers use the default',
+    colNode: 'Server',
     colOsds: 'OSD disks',
     colSize: 'Size (TB)',
     colType: 'Type',

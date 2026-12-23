@@ -71,15 +71,18 @@ describe('the parts of the page', () => {
     });
     const e = check(p);
     const parts = healthParts(e);
-    expect(parts.live.map((f) => f.ruleId)).toContain('live.services');
+    expect([parts.first!, ...parts.live].map((f) => f.ruleId)).toContain('live.services');
     expect(parts.areas.flatMap((a) => a.findings).every((f) => !f.live)).toBe(true);
     const shown = [
+      // Where to begin stands at the top only.
+      parts.first!,
       ...parts.live,
       ...parts.areas.flatMap((a) => a.findings),
       ...parts.recommendations,
       ...parts.accepted,
     ];
     expect(shown.length).toBe(e.findings.length);
+    expect(new Set(shown).size).toBe(shown.length);
     expect(parts.first).toBe(e.findings[0]);
     // The score adds up from what is shown.
     expect(e.score).toBe(

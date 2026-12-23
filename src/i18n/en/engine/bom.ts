@@ -19,7 +19,7 @@ export const bom = {
   csvHeader: ['group', 'count', 'per server', 'item', 'model', 'reason'],
   isThere: (what: string) => `already there: ${what}`,
   servers: 'Proxmox VE server',
-  serversCluster: (n: number) => `${n}-node cluster`,
+  serversCluster: (n: number) => `${n}-server cluster`,
   serversSingle: 'standalone server',
   serverHeight: (units: number) => `${units} rack unit${units === 1 ? '' : 's'} high`,
   rails: 'Rail kit',
@@ -111,8 +111,8 @@ export const bom = {
   sasPorts: (speed: string) => `SAS HBA port (external), ${speed}`,
   sasCable: (speed: string) => `External SAS cable (Mini-SAS HD), ${speed}`,
   sasCableReason: 'One per HBA port, to one array controller; mind the short maximum length',
-  fcReason: (paths: number, metro: boolean) =>
-    `${paths} per server, one per path to the SAN${metro ? ', each zoned to both arrays' : ''}`,
+  fcReason: (ports: number, paths: number, metro: boolean) =>
+    `${ports} per server for ${paths === 1 ? '1 path' : `${paths} paths`} to the SAN${metro ? ', each zoned to both arrays' : ''}`,
   ups: (va: number) => (va ? `UPS, at least ${va} VA` : 'UPS, size open'),
   upsReason: (minutes: number) => `${minutes} minutes at full load`,
   upsCard: 'Network card for the UPS (SNMP)',
@@ -123,7 +123,7 @@ export const bom = {
   windowsByCore: (servers: number, cores: string, sets: number) =>
     `${servers} × ${cores} cores${sets > 1 ? ` × ${sets}, once per two VMs` : ''}; sold in packs of 2 and 16`,
   windowsByVm: (vms: number, cores: number) =>
-    `${vms} VMs × ${cores} virtual cores; needs a subscription or Software Assurance`,
+    `${vms === 1 ? '1 VM' : `${vms} VMs`} × ${cores} virtual cores; needs a subscription or Software Assurance`,
   cal: (type: 'user' | 'device', rds: boolean): string =>
     `Windows Server 2025 ${rds ? 'RDS ' : ''}CAL, ${type === 'user' ? 'user' : 'device'}`,
   calReason: 'one per user or device that uses a Windows server',

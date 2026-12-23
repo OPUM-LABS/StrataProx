@@ -9,19 +9,19 @@ import type { MeshMode } from '../../../model/schema.ts';
 export const storage = {
   // --- Ceph ----------------------------------------------------------------
   'ceph.min-nodes': {
-    label: 'Ceph has enough nodes',
-    titleTooFew: (nodes: number) => `Ceph with ${nodes} node${nodes === 1 ? '' : 's'}`,
+    label: 'Ceph has enough servers',
+    titleTooFew: (nodes: number) => `Ceph with ${nodes} server${nodes === 1 ? '' : 's'}`,
     detailTooFew:
-      'Ceph needs at least 3 nodes (3 MONs for quorum, size=3/min_size=2 pools with host failure domain). With fewer nodes you must lower replication or failure domain, risking data loss and I/O freezes when a node is down. Use ZFS replication for 2 nodes instead.',
-    titleThree: '3-node Ceph cannot self-heal',
+      'Ceph needs at least 3 servers (3 MONs for quorum, size=3/min_size=2 pools with host failure domain). With fewer servers you must lower replication or failure domain, risking data loss and I/O freezes when a server is down. Use ZFS replication for 2 servers instead.',
+    titleThree: '3-server Ceph cannot self-heal',
     detailThree:
-      'Three nodes run size=3/min_size=2 pools fine, but after a node failure Ceph has nowhere to re-create the third copy and stays degraded until the node returns. A 4th node allows automatic recovery.',
+      'Three servers run size=3/min_size=2 pools fine, but after a server failure Ceph has nowhere to re-create the third copy and stays degraded until the server returns. A 4th server allows automatic recovery.',
   },
   'ceph.network-speed': {
     label: 'Ceph network is fast enough',
     titleSlow: (gbps: number) => `Ceph on ${gbps} GbE`,
     detailSlow:
-      'Every write is replicated to other nodes over the network. Below 10 GbE, recovery after a disk or node failure takes hours and VM I/O suffers severely. Proxmox requires at least 10 GbE for Ceph.',
+      'Every write is replicated to other servers over the network. Below 10 GbE, recovery after a disk or server failure takes hours and VM I/O suffers severely. Proxmox recommends at least 10 GbE for Ceph.',
     titleNvme: 'NVMe OSDs on 10 GbE',
     detailNvme:
       'A single NVMe drive can outrun a 10 GbE link, so the network caps write speed and makes recovery slow. Plan 25 GbE or faster for the Ceph network.',
@@ -55,29 +55,29 @@ export const storage = {
       `The cluster holds at most ${usable} with ${copies} copies. Above ${nearfull} Ceph warns (nearfull) and at ${full} it blocks all writes. Add OSDs or larger disks; plan for at most ${recommended}.`,
     titleHeadroom: (planned: string) => `${planned} leaves too little Ceph headroom`,
     detailNodeLoss: (fill: string, usable: string, recommended: string) =>
-      `It fits (${fill} of ${usable} usable), but after a node failure the recovered data would push the remaining nodes past nearfull. Plan for at most ${recommended}.`,
+      `It fits (${fill} of ${usable} usable), but after a server failure the recovered data would push the remaining servers past nearfull. Plan for at most ${recommended}.`,
     detailOsdLoss: (fill: string, usable: string, recommended: string) =>
-      `It fits (${fill} of ${usable} usable), but after a disk failure the other disks in that node would run past nearfull. Plan for at most ${recommended}.`,
+      `It fits (${fill} of ${usable} usable), but after a disk failure the other disks in that server would run past nearfull. Plan for at most ${recommended}.`,
     detailFillTarget: (fill: string, usable: string, recommended: string) =>
       `It fits (${fill} of ${usable} usable), but there is no room left for growth, snapshots and rebalancing. Plan for at most ${recommended}.`,
   },
   'ceph.osd-count': {
-    label: 'Ceph has several OSDs per node',
-    titleAll: 'One OSD per node',
+    label: 'Ceph has several OSDs per server',
+    titleAll: 'One OSD per server',
     titleSome: (hostnames: string) => `One OSD on ${hostnames}`,
     detail:
-      'A single failed disk then takes out a whole node’s copy, and Ceph spreads load over very few drives. Use at least two, ideally four or more OSDs per node of the same size.',
+      'A single failed disk then takes out a whole server’s copy, and Ceph spreads load over very few drives. Use at least two, ideally four or more OSDs per server of the same size.',
   },
   'ceph.uneven': {
-    label: 'Ceph nodes are balanced',
+    label: 'Ceph servers are balanced',
     titleStranded: (stranded: string) => `${stranded} of Ceph raw capacity is unusable`,
     detailStranded: (copies: number, hosts: string) =>
-      `Each node holds at most one copy of every object, so with ${copies} copies the larger nodes cannot be filled beyond what the smaller ones can mirror (${hosts}). Even out the nodes or add disks to the smaller ones.`,
-    titleUneven: 'Uneven Ceph nodes',
+      `Each server holds at most one copy of every object, so with ${copies} copies the larger servers cannot be filled beyond what the smaller ones can mirror (${hosts}). Even out the servers or add disks to the smaller ones.`,
+    titleUneven: 'Uneven Ceph servers',
     detailUneven: (hosts: string) =>
-      `${hosts}. Ceph weights OSDs by size, so larger nodes get more data and more I/O. Failure planning already accounts for losing the largest node.`,
+      `${hosts}. Ceph weights OSDs by size, so larger servers get more data and more I/O. Failure planning already accounts for losing the largest server.`,
     detailUnevenMixed: (hosts: string) =>
-      `${hosts}. Ceph weights OSDs by size, so larger nodes get more data and more I/O, and mixed disk types make the slowest OSDs set the pace — use device classes (pveceph pool create … --crush_rule) to keep pools on one type. Failure planning already accounts for losing the largest node.`,
+      `${hosts}. Ceph weights OSDs by size, so larger servers get more data and more I/O, and mixed disk types make the slowest OSDs set the pace — use device classes (pveceph pool create … --crush_rule) to keep pools on one type. Failure planning already accounts for losing the largest server.`,
   },
   'ceph.media': {
     label: 'Ceph OSD media suits VM disks',
@@ -177,21 +177,21 @@ export const storage = {
   },
   'storage.zfs-replication-standalone': {
     label: 'Replication has a target',
-    title: 'Replication needs a second node',
+    title: 'Replication needs a second server',
     detail:
-      'Storage replication (pvesr) copies ZFS volumes between cluster nodes. On a standalone host this is plain local ZFS — backups are the only copy.',
+      'Storage replication (pvesr) copies ZFS volumes between servers of the cluster. On a standalone host this is plain local ZFS — backups are the only copy.',
   },
   'storage.zfs-replication-rpo': {
     label: 'Replication data-loss window understood',
     title: 'HA with ZFS replication may lose recent writes',
     detail:
-      'Replication is asynchronous (shortest interval 1 minute). When HA recovers a guest on another node it starts from the last replicated snapshot; changes since then are lost. Suitable where an RPO of minutes is acceptable.',
+      'Replication is asynchronous (shortest interval 1 minute). When HA recovers a guest on another server it starts from the last replicated snapshot; changes since then are lost. Suitable where an RPO of minutes is acceptable.',
   },
   'storage.zfs-replication-scale': {
     label: 'Replication fits cluster size',
-    title: (nodes: number) => `ZFS replication across ${nodes} nodes`,
+    title: (nodes: number) => `ZFS replication across ${nodes} servers`,
     detail:
-      'Each replication job targets specific nodes and each guest must be replicated to every node HA may move it to. This grows quickly and wastes capacity; for larger clusters Ceph or shared storage is a better fit.',
+      'Each replication job targets specific servers and each guest must be replicated to every server HA may move it to. This grows quickly and wastes capacity; for larger clusters Ceph or shared storage is a better fit.',
   },
 
   // --- Shared storage ------------------------------------------------------
@@ -271,7 +271,7 @@ export const storage = {
     titleNas: 'The NAS is a single point of failure',
     titleSan: 'The SAN is a single point of failure',
     detail:
-      'HA protects against node failures, but every guest disk lives on one external system. Make sure it has redundant controllers, power and network paths — otherwise its outage stops the whole cluster.',
+      'HA protects against server failures, but every guest disk lives on one external system. Make sure it has redundant controllers, power and network paths — otherwise its outage stops the whole cluster.',
   },
 
   // --- Boot disk -----------------------------------------------------------
@@ -279,7 +279,7 @@ export const storage = {
     label: 'Boot disk is mirrored',
     title: 'Single boot disk',
     detailCluster:
-      'A failed OS disk takes the node down and requires a reinstall and re-join. A ZFS RAID1 mirror (selectable in the installer) avoids this for the price of a second small SSD.',
+      'A failed OS disk takes the server down and requires a reinstall and re-join. A ZFS RAID1 mirror (selectable in the installer) avoids this for the price of a second small SSD.',
     detailStandalone:
       'A failed OS disk takes down the only host and every guest on it. Use a ZFS RAID1 mirror (selectable in the installer).',
   },
@@ -289,19 +289,19 @@ export const storage = {
     label: 'Enough ports for the mesh',
     title: 'Not enough NICs for a full mesh',
     detail: (meshPorts: number, total: number, planned: number) =>
-      `Each node needs ${meshPorts} ports for the mesh plus at least one for management/VM/Corosync traffic — ${total} in total, but only ${planned} are planned.`,
+      `Each server needs ${meshPorts} ports for the mesh plus at least one for management/VM/Corosync traffic — ${total} in total, but only ${planned} are planned.`,
   },
   'mesh.node-count': {
     label: 'Mesh size',
-    title: (nodes: number) => `Full mesh with ${nodes} nodes`,
+    title: (nodes: number) => `Full mesh with ${nodes} servers`,
     detail: (cables: number, ports: number) =>
-      `A full mesh needs ${cables} direct cables and ${ports} ports per node. It is the documented pattern for 3 nodes and gets impractical beyond that — use storage switches.`,
+      `A full mesh needs ${cables} direct cables and ${ports} ports per server. It is documented for 3 to 5 servers; each further one needs a cable to every other. With more servers use storage switches.`,
   },
   'mesh.routing-mode': {
     label: 'Mesh survives a cable failure',
     title: (mode: MeshMode) => `${MESH_MODE_LABEL[mode]} mesh`,
     detailRouted:
-      'With static routes a broken cable cuts the two nodes off from each other; traffic is not rerouted via the third node. FRR (OpenFabric or OSPF) reroutes automatically.',
+      'With static routes a broken cable cuts the two servers off from each other; traffic is not rerouted via the third server. FRR (OpenFabric or OSPF) reroutes automatically.',
     detailBroadcast:
       'A broadcast bond sends every packet on all mesh ports, halving usable bandwidth. FRR (OpenFabric or OSPF) uses each link point-to-point and reroutes on failure.',
   },
@@ -310,6 +310,6 @@ export const storage = {
     label: 'Mesh operating notes',
     title: 'Full mesh: plan for growth and keep Corosync separate',
     detail:
-      'Adding a node later means re-cabling to switches. Do not run Corosync only over the mesh — use it at most as an additional link besides a switched Corosync network.',
+      'Adding a server later means re-cabling to switches. Do not run Corosync only over the mesh — use it at most as an additional link besides a switched Corosync network.',
   },
 };

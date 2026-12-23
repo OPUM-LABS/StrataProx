@@ -17,7 +17,7 @@ export const network = {
     sasStorage:
       'SAS storage is cabled from the HBAs straight to the array controllers, not over these Ethernet NICs.',
     meshTooFewNics: (ports: number, available: number) =>
-      `A full mesh needs ${ports} ports per node plus at least one for management — only ${available} NICs are available, so a switched layout is generated instead.`,
+      `A full mesh needs ${ports} ports per server plus at least one for management — only ${available} NICs are available, so a switched layout is generated instead.`,
     unusedLinks: (names: string[]) =>
       `${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} not assigned any traffic — spare capacity, e.g. for a dedicated backup network.`,
     corosyncSharedPath:
@@ -33,7 +33,7 @@ export const network = {
     iscsiMultipath:
       'iSCSI multipath works best with two unbonded interfaces in separate subnets (one per SAN path). Adjust the storage link accordingly if your SAN uses two fabrics.',
     ownNicNames: (nodes: string[]) =>
-      `${nodes.join(', ')} ${nodes.length === 1 ? 'uses its' : 'use their'} own interface names; this overview shows the default names, the per-node configs use the real ones.`,
+      `${nodes.join(', ')} ${nodes.length === 1 ? 'uses its' : 'use their'} own interface names; this overview shows the default names, the per-server configs use the real ones.`,
     sdnPhysicalLayer:
       'With Proxmox SDN this file stays the physical layer (bonds, bridges, host addresses). The guest VLANs are not set up here: they are the VNets of the SDN zone, defined once for the cluster and written to every server when the SDN configuration is applied.',
     /** RoleAssignment.note */
@@ -67,13 +67,13 @@ export const network = {
     bondPortOf: (mode: string, bridge: string) => `${mode}, port of ${bridge}`,
     vmBridge: 'VM bridge',
     meshHeader: (mode: string, links: number) =>
-      `# --- Full mesh (${mode}) — ${links} direct link${links === 1 ? '' : 's'} to the other nodes ---`,
+      `# --- Full mesh (${mode}) — ${links} direct link${links === 1 ? '' : 's'} to the other servers ---`,
     meshOpenFabric: (port: string, peer: number) =>
-      `# ${port} → node ${peer} (routed by FRR OpenFabric; address is on lo in frr.conf)`,
+      `# ${port} → server ${peer} (routed by FRR OpenFabric; address is on lo in frr.conf)`,
     meshOspf: (port: string, peer: number) =>
-      `# ${port} → node ${peer} (OSPF point-to-point, unnumbered /32)`,
+      `# ${port} → server ${peer} (OSPF point-to-point, unnumbered /32)`,
     meshRouted: (port: string, peer: number) =>
-      `# ${port} → node ${peer} (static route, no failover)`,
+      `# ${port} → server ${peer} (static route, no failover)`,
     meshBondMember: (port: string) => `# ${port} — member of bond-mesh`,
     meshBroadcastBond: '# Broadcast bond over all mesh ports',
     fabricTitle:
@@ -81,44 +81,44 @@ export const network = {
     fabricAdd: (proto: string) => `# Datacenter → SDN → Fabrics → Add → ${proto}`,
     fabricFields: (area: boolean, prefix: string) =>
       `#   Name: mesh${area ? '   Area: 0' : ''}   IPv4 prefix: ${prefix}`,
-    fabricAddNodes: '# Then add every node to the fabric:',
+    fabricAddNodes: '# Then add every server to the fabric:',
     fabricNode: (host: string, ip: string, ifaces: string) =>
       `#   ${host}: router IP ${ip}  interfaces ${ifaces}`,
     fabricApply: '# Finally: Datacenter → SDN → Apply. Do not also deploy a manual frr.conf.',
-    hostsHeader: '# /etc/hosts — add on every node',
+    hostsHeader: '# /etc/hosts — add on every server',
     createCluster: (host: string) => `# 1) On ${host}: create the cluster`,
-    joinCluster: '# 2) On each other node: join via the first node’s management IP',
+    joinCluster: '# 2) On each other server: join via the first server’s management IP',
     /** Trailing comment after a command, e.g. `pvecm add …   # on pve2`. */
     onNode: (host: string) => `# on ${host}`,
     verify: '# 3) Verify',
     qdeviceWitness: '# 4) QDevice — on the external witness host:',
-    qdeviceEveryNode: '#    on every cluster node:',
-    qdeviceOneNode: '#    then on one cluster node:',
+    qdeviceEveryNode: '#    on every server of the cluster:',
+    qdeviceOneNode: '#    then on one server of the cluster:',
     qdeviceGuideTab: '# see the QDevice guide in the deployment plan',
     datacenterHeader: '# /etc/pve/datacenter.cfg — or Datacenter → Options → Migration Settings',
     migrationAndReplication: '# Live migration and storage replication use this network:',
     migrationOnly: '# Live migration uses this network:',
-    cephInit: '# Run once, on the first node, after `pveceph install` on all nodes:',
+    cephInit: '# Run once, on the first server, after `pveceph install` on all servers:',
   },
   /** sdnGenerator.ts: comments in the `pvesh` commands and the one-line summary. */
   sdn: {
     header: (zoneType: string, zoneId: string, vnets: number) =>
       `# Proxmox SDN — ${zoneType} zone "${zoneId}" with ${vnets} VNet${vnets === 1 ? '' : 's'}`,
-    clusterWide: '# Cluster-wide: run once on any node (or use Datacenter → SDN in the GUI).',
-    evpnTools: `# EVPN needs FRR's python tools on every node:`,
+    clusterWide: '# Cluster-wide: run once on any server (or use Datacenter → SDN in the GUI).',
+    evpnTools: `# EVPN needs FRR's python tools on every server:`,
     /** Trailing comment after `apt install frr-pythontools`. */
-    onNodes: (hosts: string[]) => `# on ${hosts.length === 1 ? 'the node' : hosts.join(', ')}`,
-    evpnController: `# BGP-EVPN controller (peers = all nodes' management addresses)`,
+    onNodes: (hosts: string[]) => `# on ${hosts.length === 1 ? 'the server' : hosts.join(', ')}`,
+    evpnController: `# BGP-EVPN controller (peers = all servers' management addresses)`,
     coreController: (peers: string, asn: number, ebgp: boolean) =>
       `# BGP to the core routers ${peers} (AS ${asn}, ${ebgp ? 'eBGP' : 'iBGP'}): the exit nodes announce the VNet subnets`,
     coreSide: (exits: string, asn: number) =>
       `# On the core routers: a BGP neighbour for each exit node (${exits}), remote AS ${asn}`,
     zone: '# Zone',
-    apply: '# Apply (reloads the network on every node), then check the status',
+    apply: '# Apply (reloads the network on every server), then check the status',
     summaryVlan: (zoneType: string, zoneId: string, bridge: string, vnets: number, tags: string) =>
       `${zoneType} zone ${zoneId} on ${bridge} · ${vnets} VNet${vnets === 1 ? '' : 's'} (${tags})`,
     summarySimple: (zoneType: string, zoneId: string, vnets: number) =>
-      `${zoneType} zone ${zoneId} (per node) · ${vnets} VNet${vnets === 1 ? '' : 's'}`,
+      `${zoneType} zone ${zoneId} (per server) · ${vnets} VNet${vnets === 1 ? '' : 's'}`,
     summaryOverlay: (
       zoneType: string,
       zoneId: string,
@@ -133,13 +133,13 @@ export const network = {
   ceph: {
     layout: (osds: number, size: string, media: string) => `${osds} × ${size} ${media}`,
     nodeLossUniform: (remaining: number, nearfull: string) =>
-      `If a node fails, Ceph re-creates its copies on the remaining ${remaining} nodes; they must still stay below the ${nearfull} nearfull mark afterwards.`,
+      `If a server fails, Ceph re-creates its copies on the remaining ${remaining} servers; they must still stay below the ${nearfull} nearfull mark afterwards.`,
     nodeLossHost: (host: string, nearfull: string) =>
-      `If ${host} fails, Ceph re-creates its copies on the other nodes; they must still stay below the ${nearfull} nearfull mark afterwards.`,
+      `If ${host} fails, Ceph re-creates its copies on the other servers; they must still stay below the ${nearfull} nearfull mark afterwards.`,
     osdLossUniform: (nodes: number, size: number, osds: number, nearfull: string) =>
-      `With ${nodes} nodes and ${size} copies, a failed disk's data can only move to the other ${osds} OSD${osds === 1 ? '' : 's'} in the same node, which must stay below the ${nearfull} nearfull mark.`,
+      `With ${nodes} servers and ${size} copies, a failed disk's data can only move to the other ${osds} OSD${osds === 1 ? '' : 's'} in the same server, which must stay below the ${nearfull} nearfull mark.`,
     osdLossHost: (nodes: number, size: number, osds: number, host: string, nearfull: string) =>
-      `With ${nodes} nodes and ${size} copies, a failed disk's data can only move to the other ${osds} OSD${osds === 1 ? '' : 's'} in ${host}, which must stay below the ${nearfull} nearfull mark.`,
+      `With ${nodes} servers and ${size} copies, a failed disk's data can only move to the other ${osds} OSD${osds === 1 ? '' : 's'} in ${host}, which must stay below the ${nearfull} nearfull mark.`,
     fillTarget: (nearfull: string) =>
       `Keeps normal operation below the ${nearfull} nearfull warning, with room for growth and rebalancing.`,
   },

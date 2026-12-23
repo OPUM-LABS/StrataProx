@@ -618,7 +618,7 @@ export type CephMedia = z.infer<typeof CephMediaSchema>;
 export const SsdClassSchema = z.enum(['consumer', 'enterprise']);
 export type SsdClass = z.infer<typeof SsdClassSchema>;
 
-export const MAX_OSDS_PER_NODE = 24;
+export const MAX_OSDS_PER_NODE = 60;
 
 /** OSD disks of one node. */
 export const OsdLayoutSchema = z.object({
@@ -627,7 +627,7 @@ export const OsdLayoutSchema = z.object({
   osdSizeTb: z
     .number()
     .min(0.1, { error: 'At least 0.1 TB' })
-    .max(100, { error: 'At most 100 TB' }),
+    .max(300, { error: 'At most 300 TB' }),
   media: CephMediaSchema,
 });
 export type OsdLayout = z.infer<typeof OsdLayoutSchema>;

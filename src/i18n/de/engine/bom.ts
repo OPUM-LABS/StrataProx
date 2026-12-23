@@ -22,7 +22,7 @@ export const bom: Translation<typeof en> = {
   csvHeader: ['Gruppe', 'Anzahl', 'pro Server', 'Position', 'Modell', 'Grund'],
   isThere: (what) => `schon vorhanden: ${what}`,
   servers: 'Proxmox-VE-Server',
-  serversCluster: (n) => `Cluster mit ${n} Knoten`,
+  serversCluster: (n) => `Cluster mit ${n} Servern`,
   serversSingle: 'einzelner Server',
   serverHeight: (units) => `${units} ${units === 1 ? 'Höheneinheit' : 'Höheneinheiten'} hoch`,
   rails: 'Schienen-Set',
@@ -114,8 +114,8 @@ export const bom: Translation<typeof en> = {
   sasPorts: (speed) => `SAS-HBA-Port (extern), ${speed}`,
   sasCable: (speed) => `Externes SAS-Kabel (Mini-SAS HD), ${speed}`,
   sasCableReason: 'Eines pro HBA-Port, zu einem Array-Controller; die kurze Maximallänge beachten',
-  fcReason: (paths, metro) =>
-    `${paths} pro Server, einer pro Pfad zum SAN${metro ? ', jeder zu beiden Arrays gezont' : ''}`,
+  fcReason: (ports, paths, metro) =>
+    `${ports} pro Server für ${paths === 1 ? '1 Pfad' : `${paths} Pfade`} zum SAN${metro ? ', jeder zu beiden Arrays gezont' : ''}`,
   ups: (va) => (va ? `USV, mindestens ${va} VA` : 'USV, Grösse offen'),
   upsReason: (minutes) => `${minutes} Minuten bei voller Last`,
   upsCard: 'Netzwerkkarte für die USV (SNMP)',
@@ -126,13 +126,13 @@ export const bom: Translation<typeof en> = {
   windowsByCore: (servers, cores, sets) =>
     `${servers} × ${cores} Kerne${sets > 1 ? ` × ${sets}, einmal pro zwei VMs` : ''}; erhältlich in Paketen zu 2 und 16`,
   windowsByVm: (vms, cores) =>
-    `${vms} VMs × ${cores} virtuelle Kerne; braucht ein Abonnement oder Software Assurance`,
+    `${vms === 1 ? '1 VM' : `${vms} VMs`} × ${cores} virtuelle Kerne; braucht ein Abonnement oder Software Assurance`,
   cal: (type, rds) =>
     `Windows Server 2025 ${rds ? 'RDS-' : ''}CAL, ${type === 'user' ? 'Benutzer' : 'Gerät'}`,
   calReason: 'eine pro Benutzer oder Gerät, das einen Windows-Server nutzt',
   rdsReason: 'für Remotedesktops, zusätzlich zur CAL',
   qdevice: 'QDevice-Host',
-  qdeviceReason: 'Tie-Break-Stimme; jede kleine Linux-Maschine außerhalb des Clusters',
+  qdeviceReason: 'Tie-Break-Stimme; jede kleine Linux-Maschine ausserhalb des Clusters',
   pbs: 'Proxmox Backup Server',
   pbsDedicated: 'eigener Host mit eigenen Disks',
   pbsRemote: 'am entfernten Standort',

@@ -354,13 +354,13 @@ export const output = {
   network: {
     trafficTitle: 'Traffic & VLAN allocation',
     trafficDescription:
-      'Which interface carries each traffic type, identical on every node; addresses increment per node.',
+      'Which interface carries each traffic type, identical on every server; addresses increment per server.',
     colTraffic: 'Traffic',
     colInterface: 'Interface',
     colCarrier: 'Physical carrier',
     colVlan: 'VLAN',
     colSubnet: 'Subnet',
-    colAddresses: 'Node addresses',
+    colAddresses: 'Server addresses',
     colMtu: 'MTU',
     fullMesh: (ports: string) => `Full mesh: ${ports}`,
     untagged: 'untagged',
@@ -374,12 +374,12 @@ export const output = {
     colPort: 'Port',
     colNetwork: 'Network',
     suggested: 'suggested',
-    portsTitle: 'Physical ports (per node)',
+    portsTitle: 'Physical ports (per server)',
     colNic: 'NIC',
     colSpeed: 'Speed',
     colMemberOf: 'Member of',
     colPurpose: 'Purpose',
-    meshLink: 'Direct node-to-node link (see cabling)',
+    meshLink: 'Direct server-to-server link (see cabling)',
     purpose: {
       frontend: 'VM bridge (vmbr0)',
       storage: 'Storage / migration',
@@ -405,14 +405,14 @@ export const output = {
   },
   qdevice: {
     tone: {
-      required: 'Needed for your 2-node cluster',
-      recommended: 'Recommended for your even node count',
-      discouraged: 'Not recommended for your odd node count',
-      'not-applicable': 'Not applicable to a standalone node',
+      required: 'Needed for your 2-server cluster',
+      recommended: 'Recommended for your even server count',
+      discouraged: 'Not recommended for your odd server count',
+      'not-applicable': 'Not applicable to a single server',
     } satisfies Record<QDeviceApplicability, string>,
     /** Text before the witness name, e.g. "2 nodes + QDevice = 3 votes · quorum 2 · witness ". */
     votes: (nodes: number, total: number, quorum: number) =>
-      `${nodes} nodes + QDevice = ${total} votes · quorum ${quorum} · witness `,
+      `${nodes} servers + QDevice = ${total} votes · quorum ${quorum} · witness `,
     docs: 'Proxmox docs',
     changeSettings: 'Change QDevice settings',
     on: 'on',

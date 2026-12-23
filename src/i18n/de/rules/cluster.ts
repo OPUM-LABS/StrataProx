@@ -18,7 +18,7 @@ export const cluster: Translation<typeof en> = {
     detailBothNoQdevice:
       'Mit gleich verteilten Servern hat kein Raum allein die Mehrheit: Fällt ein Raum aus oder nur die Verbindung zwischen ihnen, steht der ganze Cluster. Ein QDevice in einem dritten Raum hinzufügen, von beiden Räumen über einen eigenen Weg erreichbar.',
     detailBoth:
-      'Kein Raum behält allein die Mehrheit der Stimmen, auch nicht mit dem QDevice. Server so verschieben, dass die Räume gleich groß sind und das QDevice im dritten Raum entscheidet.',
+      'Kein Raum behält allein die Mehrheit der Stimmen, auch nicht mit dem QDevice. Server so verschieben, dass die Räume gleich gross sind und das QDevice im dritten Raum entscheidet.',
     detailOneOdd: (letter) =>
       `Raum ${letter} hält die Mehrheit der Stimmen: Der Cluster übersteht nur den Verlust des kleineren Raums. Ein QDevice in einem dritten Raum hinzufügen, von beiden Räumen über einen eigenen Weg erreichbar: Bei ungerader Serverzahl hält es eine Stimme weniger, als es Server gibt, und hält jeden Raum beschlussfähig.`,
     detailQdeviceHere: (letter) =>
@@ -31,27 +31,27 @@ export const cluster: Translation<typeof en> = {
     label: 'HA hat einen Cluster zur Verfügung',
     title: 'HA erfordert einen Cluster',
     detail:
-      'Hochverfügbarkeit startet Gäste auf anderen Knoten neu. Ein einzelner Host hat keinen weiteren Knoten und kein Quorum, ha-manager kann also nichts tun. Mindestens 3 Knoten (oder 2 + QDevice) einplanen oder HA deaktivieren.',
+      'Hochverfügbarkeit startet Gäste auf anderen Servern neu. Ein einzelner Host hat keinen weiteren Server und kein Quorum, ha-manager kann also nichts tun. Mindestens 3 Server (oder 2 + QDevice) einplanen oder HA deaktivieren.',
   },
   'quorum.two-node-no-qdevice': {
-    label: '2-Knoten-Cluster hat einen Tie-Breaker',
-    title: '2-Knoten-Cluster ohne QDevice',
+    label: '2-Server-Cluster hat einen Tie-Breaker',
+    title: '2-Server-Cluster ohne QDevice',
     detailHa:
-      'Bei zwei Stimmen braucht das Quorum beide Knoten: Fällt einer aus, verliert der andere das Quorum, /etc/pve wird schreibgeschützt und HA kann nichts übernehmen. Ein QDevice ergänzen (corosync-qnetd auf einem externen Host).',
+      'Bei zwei Stimmen braucht das Quorum beide Server: Fällt einer aus, verliert der andere das Quorum, /etc/pve wird schreibgeschützt und HA kann nichts übernehmen. Ein QDevice ergänzen (corosync-qnetd auf einem externen Host).',
     detailNoHa:
-      'Fällt ein Knoten aus, verliert der andere das Quorum: /etc/pve wird schreibgeschützt und Gäste lassen sich erst nach einem manuellen `pvecm expected 1` starten. Ein QDevice verhindert das.',
+      'Fällt ein Server aus, verliert der andere das Quorum: /etc/pve wird schreibgeschützt und Gäste lassen sich erst nach einem manuellen `pvecm expected 1` starten. Ein QDevice verhindert das.',
   },
   'quorum.even-no-qdevice': {
-    label: 'Gerade Knotenzahl hat einen Tie-Breaker',
-    title: (nodes) => `Gerade Knotenzahl (${nodes}) ohne QDevice`,
+    label: 'Gerade Serverzahl hat einen Tie-Breaker',
+    title: (nodes) => `Gerade Serverzahl (${nodes}) ohne QDevice`,
     detail: (half) =>
-      `Eine 50/50-Teilung (z. B. ein ausgefallener Link zwischen den Switches mit je ${half} Knoten auf jeder Seite) lässt beide Hälften ohne Quorum und stoppt HA im ganzen Cluster. Ein QDevice oder eine ungerade Knotenzahl dient als Tie-Breaker.`,
+      `Eine 50/50-Teilung (z. B. ein ausgefallener Link zwischen den Switches mit je ${half} Servern auf jeder Seite) lässt beide Hälften ohne Quorum und stoppt HA im ganzen Cluster. Ein QDevice oder eine ungerade Serverzahl dient als Tie-Breaker.`,
   },
   'quorum.qdevice-odd': {
     label: 'QDevice nur dort, wo es hilft',
-    title: 'QDevice bei ungerader Knotenzahl',
+    title: 'QDevice bei ungerader Serverzahl',
     detail:
-      'Proxmox rät bei ungerader Knotenzahl von einem QDevice ab: Der Cluster hat bereits eine klare Mehrheit, und das QDevice erhält dann (N−1) Stimmen – damit wird es zum Single Point of Failure für das Quorum. Entfernen oder einen Knoten hinzufügen bzw. entfernen.',
+      'Proxmox rät bei ungerader Serverzahl von einem QDevice ab: Der Cluster hat bereits eine klare Mehrheit, und das QDevice erhält dann (N−1) Stimmen – damit wird es zum Single Point of Failure für das Quorum. Entfernen oder einen Server hinzufügen bzw. entfernen.',
   },
   'quorum.qdevice-room': {
     label: 'Das QDevice hat einen eigenen Raum',
@@ -61,9 +61,9 @@ export const cluster: Translation<typeof en> = {
   },
   'quorum.qdevice-placement': {
     label: 'Platzierung des QDevice',
-    title: 'QDevice außerhalb des Clusters betreiben',
+    title: 'QDevice ausserhalb des Clusters betreiben',
     detail:
-      'corosync-qnetd auf einem Host betreiben, der nicht vom Cluster abhängt (keine VM darin), idealerweise mit getrennter Stromversorgung und eigenen Netzwerkpfaden. Nötig ist nur TCP-Port 5403 zu allen Knoten, keine niedrige Latenz.',
+      'corosync-qnetd auf einem Host betreiben, der nicht vom Cluster abhängt (keine VM darin), idealerweise mit getrennter Stromversorgung und eigenen Netzwerkpfaden. Nötig ist nur TCP-Port 5403 zu allen Servern, keine niedrige Latenz.',
   },
   'quorum.qdevice-single-uplink': {
     label: 'QDevice an beiden Switches',
@@ -72,10 +72,10 @@ export const cluster: Translation<typeof en> = {
       'Fällt dieser Switch aus, verliert der Cluster die Tie-Break-Stimme genau dann, wenn er sie brauchen könnte. Gib dem QDevice-Host eine zweite NIC am anderen Switch (Cluster → QDevice an beiden Switches).',
   },
   'quorum.large-cluster': {
-    label: 'Clustergröße in komfortablen Corosync-Grenzen',
-    title: (nodes) => `Großer Cluster (${nodes} Knoten)`,
+    label: 'Clustergrösse in komfortablen Corosync-Grenzen',
+    title: (nodes) => `Grosser Cluster (${nodes} Server)`,
     detail:
-      'Corosync-Verkehr und Mitgliedschaftsänderungen wachsen mit jedem Knoten. Ab etwa 16 Knoten eigene, redundante Corosync-Links auf eigenen Switches nutzen und eine Aufteilung in mehrere Cluster erwägen.',
+      'Corosync-Verkehr und Mitgliedschaftsänderungen wachsen mit jedem Server. Ab etwa 16 Server eigene, redundante Corosync-Links auf eigenen Switches nutzen und eine Aufteilung in mehrere Cluster erwägen.',
   },
   'windows.kms-count': {
     label: 'Genug Windows-Server für KMS',

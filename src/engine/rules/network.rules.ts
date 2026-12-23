@@ -367,8 +367,8 @@ export const networkRules: Rule[] = [
     step: 'network',
     field: 'network.stack',
     docs: DOCS.sdnZones,
-    evaluate: ({ config, t }) =>
-      config.cluster.nodeCount > 1 && config.network.stack !== 'sdn'
+    evaluate: ({ config, d, t }) =>
+      d.isCluster && config.network.stack !== 'sdn'
         ? {
             severity: 'info',
             title: t.network['network.sdn-for-cluster'].title,

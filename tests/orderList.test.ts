@@ -207,7 +207,7 @@ describe('what the user says about the list', () => {
     c = withOwnPart(c, { count: 1, item: 'Warranty', reason: '5 years' });
     c = withThere(c, 'oob-switch', true, false);
     const csv = bomCsv(bom(c)).split('\r\n');
-    expect(csv).toContain('Servers,3,,Proxmox VE server,"Vendor, Model 1",3-node cluster');
+    expect(csv).toContain('Servers,3,,Proxmox VE server,"Vendor, Model 1",3-server cluster');
     expect(csv).toContain('Own lines,1,,Warranty,,5 years');
     expect(csv.join()).not.toContain('Management switch');
   });

@@ -53,37 +53,37 @@ export const app = {
     /** By sample id; missing ones fall back to the data's text. */
     items: {
       'ceph-3-node': {
-        title: '3-node Ceph cluster',
+        title: '3-server Ceph cluster',
         description:
           'Hyper-converged HA cluster with 12 NVMe OSDs, redundant switches, LACP bonds and separate Ceph public and cluster networks.',
       },
       'zfs-3-node': {
-        title: '3-node cluster with ZFS replication',
+        title: '3-server cluster with ZFS replication',
         description:
           'HA without shared storage: every server keeps its VMs on mirrored SSDs and replicates them to another one over a 10 GbE network of its own. A failover loses the changes since the last replication.',
       },
       'homelab-2-node': {
-        title: '2-node homelab + QDevice',
+        title: '2-server homelab + QDevice',
         description:
           'Two small hosts with ZFS replication and mirrored boot disks, HA thanks to a QDevice on the backup server, a separate Corosync link, two switches and an offsite backup copy.',
       },
       'mesh-3-node': {
-        title: '3-node Ceph full mesh (FRR)',
+        title: '3-server Ceph full mesh (FRR)',
         description:
           'Switchless 25 GbE full mesh for Ceph with FRR OpenFabric; only the 1 GbE ports go to a switch.',
       },
       'san-4-node': {
-        title: '4-node cluster with iSCSI SAN',
+        title: '4-server cluster with iSCSI SAN',
         description:
-          'Existing dual-controller SAN via iSCSI multipath with shared LVM, QDevice for the even node count, PBS plus Veeam.',
+          'Existing dual-controller SAN via iSCSI multipath with shared LVM, QDevice for the even server count, PBS plus Veeam.',
       },
       'nas-3-node': {
-        title: '3-node cluster with NFS NAS',
+        title: '3-server cluster with NFS NAS',
         description:
           'HA with the VMs on a NAS with two controllers, reached over a 10 GbE storage network of its own on two switches. Simple to run; the NAS is the one part everything depends on.',
       },
       'metro-4-node': {
-        title: '4-node cluster across two rooms',
+        title: '4-server cluster across two rooms',
         description:
           'Two servers, a switch and a SAN array in each room; the arrays mirror each other and the QDevice stands in a third room. If either room fails, the other one carries on.',
       },

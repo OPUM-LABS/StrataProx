@@ -89,7 +89,7 @@ describe('bill of materials', () => {
     const c = sample('ceph-3-node');
     const csv = bomCsv(billOfMaterials(c, planNetwork(c), 'de'), 'de').split('\r\n');
     expect(csv[0]).toBe('Gruppe,Anzahl,pro Server,Position,Modell,Grund');
-    expect(csv).toContain('Server,3,,Proxmox-VE-Server,,Cluster mit 3 Knoten');
+    expect(csv).toContain('Server,3,,Proxmox-VE-Server,,Cluster mit 3 Servern');
     const project = SAMPLES.find((s) => s.id === 'ceph-3-node')!.build();
     expect(exportMarkdown(project)).toContain(
       '| 12× | NVMe SSD, 3.84 TB (Ceph OSD) | 4 per server |',

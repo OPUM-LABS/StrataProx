@@ -48,7 +48,7 @@ describe('QDevice guide', () => {
   it('adds the HA section with replication for 2-node ZFS', () => {
     const g = qdeviceGuide(cleanConfig({ ...nodes(2), storage: { primary: 'zfs-replication' } }));
     const ha = g.sections.find((s) => s.id === 'ha')!;
-    expect(ha.title).toBe('HA with two nodes');
+    expect(ha.title).toBe('HA with two servers');
     expect(ha.commands?.[0]?.code).toContain('pvesr create-local-job 100-0 pve2');
     expect(
       g.sections.find((s) => s.id === 'test')?.bullets?.some((b) => b.includes('loses quorum')),

@@ -508,7 +508,10 @@ export const storageRules: Rule[] = [
     field: 'storage.multipathPaths',
     docs: DOCS.multipath,
     evaluate: ({ config, t }) =>
-      config.storage.primary === 'shared-block' && config.storage.multipathPaths < 2
+      // A mirrored SAN has a finding of its own.
+      config.storage.primary === 'shared-block' &&
+      !isMetro(config.storage) &&
+      config.storage.multipathPaths < 2
         ? {
             severity: 'warning',
             title: t.storage['storage.multipath'].title,
@@ -607,7 +610,7 @@ export const storageRules: Rule[] = [
     evaluate: ({ d, t }) =>
       d.isFullMesh && d.nodeCount > 3
         ? {
-            severity: d.nodeCount > 5 ? 'critical' : 'warning',
+            severity: d.nodeCount > 5 ? 'critical' : 'info',
             title: t.storage['mesh.node-count'].title(d.nodeCount),
             detail: t.storage['mesh.node-count'].detail(
               (d.nodeCount * (d.nodeCount - 1)) / 2,

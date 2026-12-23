@@ -16,6 +16,8 @@ const subnetProblem: typeof en.subnetProblem = (p, name) => {
       return `nicht alle Server passen ins Subnetz ${p.subnet} (${name(p.network)})`;
     case 'sameAddress':
       return `${p.a} und ${p.b} haben dieselbe Adresse ${p.address}`;
+    case 'oobDontFit':
+      return `${p.ports === 1 ? '1 Wartungsport bekommt' : `${p.ports} Wartungsports bekommen`} keine Adresse im Subnetz ${p.subnet}: ein grösseres wählen`;
   }
 };
 
@@ -37,7 +39,7 @@ export const network: Translation<typeof en> = {
       case 'gatewayWithoutSubnet':
         return `${p.id}: Ein Gateway benötigt ein Subnetz`;
       case 'gatewayOutside':
-        return `${p.id}: Gateway ${p.gateway} liegt außerhalb von ${p.subnet}`;
+        return `${p.id}: Gateway ${p.gateway} liegt ausserhalb von ${p.subnet}`;
       case 'gatewayReserved':
         return `${p.id}: Gateway ${p.gateway} ist die Netz- oder Broadcast-Adresse`;
       case 'infraOverlap':
@@ -47,9 +49,9 @@ export const network: Translation<typeof en> = {
       case 'vnetOverlap':
         return `${p.id} und ${p.other} haben sich überschneidende Subnetze`;
       case 'noGateway':
-        return `${p.id}: ${p.zone === 'simple' ? 'Simple' : p.zone.toUpperCase()}-Zonen routen auf den Knoten – ohne Subnetz und Gateway können ihre Gäste das VNet nicht verlassen`;
+        return `${p.id}: ${p.zone === 'simple' ? 'Simple' : p.zone.toUpperCase()}-Zonen routen auf den Servern – ohne Subnetz und Gateway können ihre Gäste das VNet nicht verlassen`;
       case 'noCoreRoute':
-        return `EVPN-Zone ${p.zone}: kein BGP zu den Core-Routern, also kennt das Netz außerhalb des Clusters ${p.subnets} nicht – trage die Core-Router ein, setze auf dem Core statische Routen zu den Exit-Knoten oder schalte SNAT ein`;
+        return `EVPN-Zone ${p.zone}: kein BGP zu den Core-Routern, also kennt das Netz ausserhalb des Clusters ${p.subnets} nicht – trage die Core-Router ein, setze auf dem Core statische Routen zu den Exit-Knoten oder schalte SNAT ein`;
     }
   },
   subnetProblem,
@@ -76,16 +78,16 @@ export const network: Translation<typeof en> = {
   },
   'network.address-outside': {
     label: 'Geräte liegen in ihrem Netz',
-    title: 'Gerät liegt außerhalb seines Netzes',
+    title: 'Gerät liegt ausserhalb seines Netzes',
     device: (device, address, subnet) => `${device} (${address}) liegt nicht in ${subnet}`,
     detail: (devices) =>
       `${devices}. Der Verkehr läuft dann über das Gateway statt direkt: langsamer und vom Router abhängig.`,
   },
   'spof.single-nic': {
     label: 'Redundante Netzwerkschnittstellen',
-    title: 'Nur eine NIC pro Knoten',
+    title: 'Nur eine NIC pro Server',
     detail:
-      'Ein defektes Kabel, ein Port- oder NIC-Ausfall isoliert den Knoten, und der gesamte Verkehr (Management, Corosync, Speicher, VMs) teilt sich denselben Link. Mindestens eine zweite NIC ergänzen.',
+      'Ein defektes Kabel, ein Port- oder NIC-Ausfall isoliert den Server, und der gesamte Verkehr (Management, Corosync, Speicher, VMs) teilt sich denselben Link. Mindestens eine zweite NIC ergänzen.',
   },
   'corosync.no-dedicated-link': {
     titleShared: 'Corosync teilt sich seine Ports',
@@ -94,7 +96,7 @@ export const network: Translation<typeof en> = {
     label: 'Corosync kann einen eigenen Link erhalten',
     title: 'Kein dedizierter Corosync-Link',
     detailHaCeph:
-      'Corosync muss sich die Links mit Ceph teilen. Ceph-Recovery oder -Backfill kann sie auslasten, Corosync-Tokens verzögern und HA-Knoten zum Self-Fencing (Neustart) bringen. Eine eigene NIC für Corosync ergänzen (1 GbE genügt).',
+      'Corosync muss sich die Links mit Ceph teilen. Ceph-Recovery oder -Backfill kann sie auslasten, Corosync-Tokens verzögern und HA-Server zum Self-Fencing (Neustart) bringen. Eine eigene NIC für Corosync ergänzen (1 GbE genügt).',
     detail:
       'Corosync braucht eine niedrige, stabile Latenz (< 5 ms). Mit ≤ 2 NICs teilt es sich die Links mit Speicher- und Migrationsverkehr, was zu Token-Timeouts führen kann. Empfohlen ist eine eigene NIC – auch 1 GbE – für Corosync link0.',
     detailMoved: (others) =>
@@ -104,13 +106,13 @@ export const network: Translation<typeof en> = {
     label: 'Corosync hat einen redundanten Link',
     title: 'Nur ein Corosync-Link möglich',
     detail:
-      'Corosync (kronosnet) unterstützt bis zu 8 Links und schwenkt zwischen ihnen um. Mit nur einer NIC gibt es keinen link1, sodass ein einzelner Port-Ausfall den Knoten aus dem Cluster entfernt.',
+      'Corosync (kronosnet) unterstützt bis zu 8 Links und schwenkt zwischen ihnen um. Mit nur einer NIC gibt es keinen link1, sodass ein einzelner Port-Ausfall den Server aus dem Cluster entfernt.',
   },
   'spof.single-switch': {
     label: 'Switches sind redundant',
     title: 'Ein einzelner Switch ist ein Single Point of Failure',
     detail:
-      'Fällt der einzige Switch aus, verlieren alle Knoten gleichzeitig Corosync und der gesamte Cluster steht still, HA eingeschlossen. Zwei Switches (MLAG/Stacking) verwenden oder zumindest Corosync link1 auf einen zweiten, unabhängigen Switch legen.',
+      'Fällt der einzige Switch aus, verlieren alle Server gleichzeitig Corosync und der gesamte Cluster steht still, HA eingeschlossen. Zwei Switches (MLAG/Stacking) verwenden oder zumindest Corosync link1 auf einen zweiten, unabhängigen Switch legen.',
   },
   'spof.single-uplink': {
     label: 'Jedes Netz erreicht beide Switches',
@@ -168,18 +170,18 @@ export const network: Translation<typeof en> = {
     label: 'Jumbo Frames',
     title: 'MTU 9000 durchgängig prüfen',
     detail:
-      'Ein einziger Port mit MTU 1500 verursacht schwer zu findende Hänger (kleine Pakete kommen an, große werden verworfen). Nach der Einrichtung jeden Speicherpfad mit `ping -M do -s 8972 <peer>` testen.',
+      'Ein einziger Port mit MTU 1500 verursacht schwer zu findende Hänger (kleine Pakete kommen an, grosse werden verworfen). Nach der Einrichtung jeden Speicherpfad mit `ping -M do -s 8972 <peer>` testen.',
   },
   'network.sdn': {
     label: 'SDN-Voraussetzungen',
     title: (zone) => `SDN-${zone === 'simple' ? 'Simple' : zone.toUpperCase()}-Zone`,
     detail: {
-      vlan: 'VLAN-Zonen taggen den Gastverkehr auf der VM-Bridge: Alle VNet-Tags auf den Switch-Ports der Knoten zulassen (Trunk). Änderungen werden erst nach „Anwenden“ wirksam.',
+      vlan: 'VLAN-Zonen taggen den Gastverkehr auf der VM-Bridge: Alle VNet-Tags auf den Switch-Ports der Server zulassen (Trunk). Änderungen werden erst nach „Anwenden“ wirksam.',
       vxlan:
-        'VXLAN tunnelt den Gastverkehr zwischen den Knoten über das Management-Netz. Gäste müssen eine MTU 50 Byte unter der des Underlays verwenden (1450 bei einem 1500er-Netz), oder das Underlay braucht Jumbo Frames.',
-      evpn: 'EVPN routet per BGP zwischen den VNets auf den Knoten (Anycast-Gateway). frr-pythontools auf jedem Knoten installieren, die Gast-MTU 50 Byte unter die des Underlays setzen und die Exit-Knoten vom Upstream-Router aus erreichbar machen.',
+        'VXLAN tunnelt den Gastverkehr zwischen den Servern über das Management-Netz. Gäste müssen eine MTU 50 Byte unter der des Underlays verwenden (1450 bei einem 1500er-Netz), oder das Underlay braucht Jumbo Frames.',
+      evpn: 'EVPN routet per BGP zwischen den VNets auf den Servern (Anycast-Gateway). frr-pythontools auf jedem Server installieren, die Gast-MTU 50 Byte unter die des Underlays setzen und die Exit-Knoten vom Upstream-Router aus erreichbar machen.',
       simple:
-        'Simple-Zonen erstellen auf jedem Knoten eine isolierte Bridge: Gäste auf verschiedenen Knoten erreichen einander nicht, und SNAT ist der einzige Weg nach außen. Gut für Testumgebungen, nicht für HA-Gäste.',
+        'Simple-Zonen erstellen auf jedem Server eine isolierte Bridge: Gäste auf verschiedenen Servern erreichen einander nicht, und SNAT ist der einzige Weg nach aussen. Gut für Testumgebungen, nicht für HA-Gäste.',
     },
   },
   'sdn.config': {
@@ -244,7 +246,7 @@ export const network: Translation<typeof en> = {
             case 'mixedSpeeds':
               return `${p.link} bündelt Ports unterschiedlicher Geschwindigkeit; LACP fasst nur gleich schnelle Ports zusammen.`;
             case 'meshPorts':
-              return `Das Full Mesh braucht ${p.expected} Mesh-Ports pro Knoten, zugewiesen ${p.got === 1 ? 'ist' : 'sind'} ${p.got}; Mesh-Verkehr läuft stattdessen über das geswitchte Netz.`;
+              return `Das Full Mesh braucht ${p.expected} Mesh-Ports pro Server, zugewiesen ${p.got === 1 ? 'ist' : 'sind'} ${p.got}; Mesh-Verkehr läuft stattdessen über das geswitchte Netz.`;
             case 'lacpUnsupported':
               return `${p.links.join(', ')} ${p.links.length === 1 ? 'nutzt' : 'nutzen'} LACP, der Switch kann aber kein LACP; active-backup wählen oder LACP am Switch aktivieren.`;
           }
@@ -255,6 +257,6 @@ export const network: Translation<typeof en> = {
     label: 'Die Switches haben genug Ports',
     title: 'Zu wenige Switch-Ports',
     detail: (needed, available, letters, switches) =>
-      `Die Server brauchen ${needed} Port${needed === 1 ? '' : 's'} ${switches === 1 ? 'am Switch' : `an Switch ${letters.join(' und ')}`}, aber nur ${available} ${available === 1 ? 'ist' : 'sind'} frei. Einen größeren Switch, weniger Kabel pro Server oder mehr Switches einplanen; Peer-Link und Uplinks brauchen eigene Ports.`,
+      `Die Server brauchen ${needed} Port${needed === 1 ? '' : 's'} ${switches === 1 ? 'am Switch' : `an Switch ${letters.join(' und ')}`}, aber nur ${available} ${available === 1 ? 'ist' : 'sind'} frei. Einen grösseren Switch, weniger Kabel pro Server oder mehr Switches einplanen; Peer-Link und Uplinks brauchen eigene Ports.`,
   },
 };

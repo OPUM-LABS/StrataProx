@@ -15,19 +15,19 @@ const MESH_TITLE: Record<MeshMode, string> = {
 export const storage: Translation<typeof en> = {
   // --- Ceph ----------------------------------------------------------------
   'ceph.min-nodes': {
-    label: 'Ceph hat genügend Knoten',
-    titleTooFew: (nodes) => `Ceph mit ${nodes} Knoten`,
+    label: 'Ceph hat genügend Server',
+    titleTooFew: (nodes) => `Ceph mit ${nodes} Servern`,
     detailTooFew:
-      'Ceph braucht mindestens 3 Knoten (3 MONs für das Quorum, Pools mit size=3/min_size=2 und Host als Failure Domain). Mit weniger Knoten müssen Replikation oder Failure Domain reduziert werden – mit dem Risiko von Datenverlust und blockierter I/O, solange ein Knoten ausgefallen ist. Für 2 Knoten stattdessen ZFS-Replikation verwenden.',
-    titleThree: 'Ceph mit 3 Knoten kann sich nicht selbst heilen',
+      'Ceph braucht mindestens 3 Server (3 MONs für das Quorum, Pools mit size=3/min_size=2 und Host als Failure Domain). Mit weniger Servern müssen Replikation oder Failure Domain reduziert werden – mit dem Risiko von Datenverlust und blockierter I/O, solange ein Server ausgefallen ist. Für 2 Server stattdessen ZFS-Replikation verwenden.',
+    titleThree: 'Ceph mit 3 Servern kann sich nicht selbst heilen',
     detailThree:
-      'Drei Knoten betreiben Pools mit size=3/min_size=2 problemlos, aber nach dem Ausfall eines Knotens kann Ceph die dritte Kopie nirgends neu anlegen und bleibt degradiert, bis der Knoten zurück ist. Ein 4. Knoten ermöglicht die automatische Wiederherstellung.',
+      'Drei Server betreiben Pools mit size=3/min_size=2 problemlos, aber nach dem Ausfall eines Servers kann Ceph die dritte Kopie nirgends neu anlegen und bleibt degradiert, bis der Server zurück ist. Ein 4. Server ermöglicht die automatische Wiederherstellung.',
   },
   'ceph.network-speed': {
     label: 'Ceph-Netzwerk ist schnell genug',
     titleSlow: (gbps) => `Ceph über ${gbps} GbE`,
     detailSlow:
-      'Jeder Schreibvorgang wird über das Netzwerk auf andere Knoten repliziert. Unter 10 GbE dauert die Wiederherstellung nach einem Platten- oder Knotenausfall Stunden, und die I/O der VMs leidet stark. Proxmox setzt für Ceph mindestens 10 GbE voraus.',
+      'Jeder Schreibvorgang wird über das Netzwerk auf andere Server repliziert. Unter 10 GbE dauert die Wiederherstellung nach einem Platten- oder Serverausfall Stunden, und die I/O der VMs leidet stark. Proxmox empfiehlt für Ceph mindestens 10 GbE.',
     titleNvme: 'NVMe-OSDs über 10 GbE',
     detailNvme:
       'Ein einzelnes NVMe-Laufwerk kann einen 10-GbE-Link übertreffen, das Netzwerk begrenzt also die Schreibgeschwindigkeit und verlangsamt die Wiederherstellung. Für das Ceph-Netzwerk 25 GbE oder schneller einplanen.',
@@ -52,32 +52,32 @@ export const storage: Translation<typeof en> = {
     titleNoFit: (planned) => `${dec(planned)} passen nicht in Ceph`,
     titleFill: (planned, fill) => `${dec(planned)} füllen Ceph zu ${fill}`,
     detailFull: (usable, copies, nearfull, full, recommended) =>
-      `Der Cluster fasst mit ${copies} Kopien höchstens ${dec(usable)}. Ab ${nearfull} warnt Ceph (nearfull), bei ${full} blockiert es alle Schreibvorgänge. Weitere OSDs oder größere Platten hinzufügen; höchstens ${dec(recommended)} einplanen.`,
+      `Der Cluster fasst mit ${copies} Kopien höchstens ${dec(usable)}. Ab ${nearfull} warnt Ceph (nearfull), bei ${full} blockiert es alle Schreibvorgänge. Weitere OSDs oder grössere Platten hinzufügen; höchstens ${dec(recommended)} einplanen.`,
     titleHeadroom: (planned) => `${dec(planned)} lassen Ceph zu wenig Reserve`,
     detailNodeLoss: (fill, usable, recommended) =>
-      `Die Daten passen (${fill} von ${dec(usable)} nutzbar), aber nach einem Knotenausfall würden die wiederhergestellten Daten die verbleibenden Knoten über nearfull bringen. Höchstens ${dec(recommended)} einplanen.`,
+      `Die Daten passen (${fill} von ${dec(usable)} nutzbar), aber nach einem Serverausfall würden die wiederhergestellten Daten die verbleibenden Server über nearfull bringen. Höchstens ${dec(recommended)} einplanen.`,
     detailOsdLoss: (fill, usable, recommended) =>
-      `Die Daten passen (${fill} von ${dec(usable)} nutzbar), aber nach einem Plattenausfall würden die anderen Platten dieses Knotens über nearfull laufen. Höchstens ${dec(recommended)} einplanen.`,
+      `Die Daten passen (${fill} von ${dec(usable)} nutzbar), aber nach einem Plattenausfall würden die anderen Platten dieses Servers über nearfull laufen. Höchstens ${dec(recommended)} einplanen.`,
     detailFillTarget: (fill, usable, recommended) =>
       `Die Daten passen (${fill} von ${dec(usable)} nutzbar), aber es bleibt kein Platz für Wachstum, Snapshots und Rebalancing. Höchstens ${dec(recommended)} einplanen.`,
   },
   'ceph.osd-count': {
-    label: 'Ceph hat mehrere OSDs pro Knoten',
-    titleAll: 'Ein OSD pro Knoten',
+    label: 'Ceph hat mehrere OSDs pro Server',
+    titleAll: 'Ein OSD pro Server',
     titleSome: (hostnames) => `Ein OSD auf ${hostnames}`,
     detail:
-      'Eine einzige ausgefallene Platte kostet dann die Kopie eines ganzen Knotens, und Ceph verteilt die Last auf sehr wenige Laufwerke. Mindestens zwei, idealerweise vier oder mehr gleich große OSDs pro Knoten verwenden.',
+      'Eine einzige ausgefallene Platte kostet dann die Kopie eines ganzen Servers, und Ceph verteilt die Last auf sehr wenige Laufwerke. Mindestens zwei, idealerweise vier oder mehr gleich grosse OSDs pro Server verwenden.',
   },
   'ceph.uneven': {
-    label: 'Ceph-Knoten sind ausgewogen',
+    label: 'Ceph-Server sind ausgewogen',
     titleStranded: (stranded) => `${dec(stranded)} der Ceph-Brutto-Kapazität sind nicht nutzbar`,
     detailStranded: (copies, hosts) =>
-      `Jeder Knoten hält höchstens eine Kopie jedes Objekts, daher lassen sich die größeren Knoten mit ${copies} Kopien nur so weit füllen, wie die kleineren spiegeln können (${dec(hosts)}). Knoten angleichen oder den kleineren Knoten Platten hinzufügen.`,
-    titleUneven: 'Ungleiche Ceph-Knoten',
+      `Jeder Server hält höchstens eine Kopie jedes Objekts, daher lassen sich die grösseren Server mit ${copies} Kopien nur so weit füllen, wie die kleineren spiegeln können (${dec(hosts)}). Server angleichen oder den kleineren Servern Platten hinzufügen.`,
+    titleUneven: 'Ungleiche Ceph-Server',
     detailUneven: (hosts) =>
-      `${dec(hosts)}. Ceph gewichtet OSDs nach Größe, größere Knoten erhalten also mehr Daten und mehr I/O. Die Ausfallplanung berücksichtigt bereits den Verlust des größten Knotens.`,
+      `${dec(hosts)}. Ceph gewichtet OSDs nach Grösse, grössere Server erhalten also mehr Daten und mehr I/O. Die Ausfallplanung berücksichtigt bereits den Verlust des grössten Servers.`,
     detailUnevenMixed: (hosts) =>
-      `${dec(hosts)}. Ceph gewichtet OSDs nach Größe, größere Knoten erhalten also mehr Daten und mehr I/O, und bei gemischten Plattentypen geben die langsamsten OSDs das Tempo vor – Device Classes (pveceph pool create … --crush_rule) verwenden, um Pools auf einem Typ zu halten. Die Ausfallplanung berücksichtigt bereits den Verlust des größten Knotens.`,
+      `${dec(hosts)}. Ceph gewichtet OSDs nach Grösse, grössere Server erhalten also mehr Daten und mehr I/O, und bei gemischten Plattentypen geben die langsamsten OSDs das Tempo vor – Device Classes (pveceph pool create … --crush_rule) verwenden, um Pools auf einem Typ zu halten. Die Ausfallplanung berücksichtigt bereits den Verlust des grössten Servers.`,
   },
   'ceph.media': {
     label: 'Ceph-OSD-Medien eignen sich für VM-Disks',
@@ -178,21 +178,21 @@ export const storage: Translation<typeof en> = {
   },
   'storage.zfs-replication-standalone': {
     label: 'Replikation hat ein Ziel',
-    title: 'Replikation braucht einen zweiten Knoten',
+    title: 'Replikation braucht einen zweiten Server',
     detail:
-      'Die Speicher-Replikation (pvesr) kopiert ZFS-Volumes zwischen Cluster-Knoten. Auf einem einzelnen Host ist das einfach lokales ZFS – Backups sind die einzige Kopie.',
+      'Die Speicher-Replikation (pvesr) kopiert ZFS-Volumes zwischen den Servern des Clusters. Auf einem einzelnen Host ist das einfach lokales ZFS – Backups sind die einzige Kopie.',
   },
   'storage.zfs-replication-rpo': {
     label: 'Datenverlustfenster der Replikation verstanden',
     title: 'HA mit ZFS-Replikation kann jüngste Schreibvorgänge verlieren',
     detail:
-      'Die Replikation ist asynchron (kürzestes Intervall 1 Minute). Stellt HA einen Gast auf einem anderen Knoten wieder her, startet er vom zuletzt replizierten Snapshot; Änderungen seitdem gehen verloren. Geeignet, wo ein RPO von einigen Minuten akzeptabel ist.',
+      'Die Replikation ist asynchron (kürzestes Intervall 1 Minute). Stellt HA einen Gast auf einem anderen Server wieder her, startet er vom zuletzt replizierten Snapshot; Änderungen seitdem gehen verloren. Geeignet, wo ein RPO von einigen Minuten akzeptabel ist.',
   },
   'storage.zfs-replication-scale': {
-    label: 'Replikation passt zur Clustergröße',
-    title: (nodes) => `ZFS-Replikation über ${nodes} Knoten`,
+    label: 'Replikation passt zur Clustergrösse',
+    title: (nodes) => `ZFS-Replikation über ${nodes} Server`,
     detail:
-      'Jeder Replikationsjob zielt auf bestimmte Knoten, und jeder Gast muss auf jeden Knoten repliziert werden, auf den HA ihn verschieben darf. Das wächst schnell und verschwendet Kapazität; für größere Cluster eignen sich Ceph oder gemeinsamer Speicher besser.',
+      'Jeder Replikationsjob zielt auf bestimmte Server, und jeder Gast muss auf jeden Server repliziert werden, auf den HA ihn verschieben darf. Das wächst schnell und verschwendet Kapazität; für grössere Cluster eignen sich Ceph oder gemeinsamer Speicher besser.',
   },
 
   // --- Shared storage ------------------------------------------------------
@@ -249,7 +249,7 @@ export const storage: Translation<typeof en> = {
     titleNoFit: (planned) => `${dec(planned)} passen nicht auf den Speicher`,
     titleHeadroom: (planned) => `${dec(planned)} lassen auf dem Speicher zu wenig Reserve`,
     detailNoFit: (usable, recommended, replicated) =>
-      `Er fasst höchstens ${dec(usable)}${replicated ? ' mit einem Replikat pro VM' : ''}. Mehr oder größere Disks einplanen, oder weniger Daten: höchstens ${dec(recommended)}.`,
+      `Er fasst höchstens ${dec(usable)}${replicated ? ' mit einem Replikat pro VM' : ''}. Mehr oder grössere Disks einplanen, oder weniger Daten: höchstens ${dec(recommended)}.`,
     detailHeadroom: (usable, recommended, replicated) =>
       `Die Daten passen (${dec(usable)} nutzbar${replicated ? ' mit einem Replikat pro VM' : ''}), aber es bleibt zu wenig Platz für Wachstum und Snapshots. Höchstens ${dec(recommended)} einplanen.`,
   },
@@ -272,7 +272,7 @@ export const storage: Translation<typeof en> = {
     titleNas: 'Das NAS ist ein Single Point of Failure',
     titleSan: 'Das SAN ist ein Single Point of Failure',
     detail:
-      'HA schützt vor Knotenausfällen, aber jede Gast-Disk liegt auf einem einzigen externen System. Sicherstellen, dass es redundante Controller, Stromversorgung und Netzwerkpfade hat – sonst legt sein Ausfall den ganzen Cluster still.',
+      'HA schützt vor Serverausfällen, aber jede Gast-Disk liegt auf einem einzigen externen System. Sicherstellen, dass es redundante Controller, Stromversorgung und Netzwerkpfade hat – sonst legt sein Ausfall den ganzen Cluster still.',
   },
 
   // --- Boot disk -----------------------------------------------------------
@@ -280,7 +280,7 @@ export const storage: Translation<typeof en> = {
     label: 'Boot-Disk ist gespiegelt',
     title: 'Einzelne Boot-Disk',
     detailCluster:
-      'Eine ausgefallene OS-Disk legt den Knoten lahm und erfordert Neuinstallation und erneuten Cluster-Beitritt. Ein ZFS-RAID1-Mirror (im Installer auswählbar) verhindert das für den Preis einer zweiten kleinen SSD.',
+      'Eine ausgefallene OS-Disk legt den Server lahm und erfordert Neuinstallation und erneuten Cluster-Beitritt. Ein ZFS-RAID1-Mirror (im Installer auswählbar) verhindert das für den Preis einer zweiten kleinen SSD.',
     detailStandalone:
       'Eine ausgefallene OS-Disk legt den einzigen Host und alle Gäste darauf lahm. Einen ZFS-RAID1-Mirror verwenden (im Installer auswählbar).',
   },
@@ -290,19 +290,19 @@ export const storage: Translation<typeof en> = {
     label: 'Genügend Ports für das Mesh',
     title: 'Nicht genügend NICs für ein Full Mesh',
     detail: (meshPorts, total, planned) =>
-      `Jeder Knoten braucht ${meshPorts} Ports für das Mesh plus mindestens einen für Management-, VM- und Corosync-Verkehr – insgesamt ${total}, geplant sind aber nur ${planned}.`,
+      `Jeder Server braucht ${meshPorts} Ports für das Mesh plus mindestens einen für Management-, VM- und Corosync-Verkehr – insgesamt ${total}, geplant sind aber nur ${planned}.`,
   },
   'mesh.node-count': {
-    label: 'Größe des Mesh',
-    title: (nodes) => `Full Mesh mit ${nodes} Knoten`,
+    label: 'Grösse des Mesh',
+    title: (nodes) => `Full Mesh mit ${nodes} Servern`,
     detail: (cables, ports) =>
-      `Ein Full Mesh braucht ${cables} direkte Kabel und ${ports} Ports pro Knoten. Es ist das dokumentierte Muster für 3 Knoten und wird darüber unpraktikabel – Storage-Switches verwenden.`,
+      `Ein Full Mesh braucht ${cables} direkte Kabel und ${ports} Ports pro Server. Es ist für 3 bis 5 Server dokumentiert; jeder weitere braucht ein Kabel zu jedem anderen. Bei mehr Servern Storage-Switches verwenden.`,
   },
   'mesh.routing-mode': {
     label: 'Mesh übersteht einen Kabelausfall',
     title: (mode) => MESH_TITLE[mode],
     detailRouted:
-      'Mit statischen Routen trennt ein defektes Kabel die beiden Knoten voneinander; der Verkehr wird nicht über den dritten Knoten umgeleitet. FRR (OpenFabric oder OSPF) leitet automatisch um.',
+      'Mit statischen Routen trennt ein defektes Kabel die beiden Server voneinander; der Verkehr wird nicht über den dritten Server umgeleitet. FRR (OpenFabric oder OSPF) leitet automatisch um.',
     detailBroadcast:
       'Ein Broadcast-Bond sendet jedes Paket über alle Mesh-Ports und halbiert so die nutzbare Bandbreite. FRR (OpenFabric oder OSPF) nutzt jeden Link Punkt-zu-Punkt und leitet bei Ausfällen um.',
   },
@@ -311,6 +311,6 @@ export const storage: Translation<typeof en> = {
     label: 'Betriebshinweise zum Mesh',
     title: 'Full Mesh: Wachstum einplanen und Corosync getrennt halten',
     detail:
-      'Einen Knoten später hinzuzufügen bedeutet, auf Switches umzuverkabeln. Corosync nicht ausschließlich über das Mesh betreiben – höchstens als zusätzlichen Link neben einem geswitchten Corosync-Netzwerk.',
+      'Einen Server später hinzuzufügen bedeutet, auf Switches umzuverkabeln. Corosync nicht ausschliesslich über das Mesh betreiben – höchstens als zusätzlichen Link neben einem geswitchten Corosync-Netzwerk.',
   },
 };

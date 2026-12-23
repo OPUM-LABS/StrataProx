@@ -21,10 +21,13 @@ const AREAS: readonly WizardStep[] = [
 export function healthParts({ findings }: Evaluation): HealthParts {
   const open = findings.filter((f) => f.status === 'open');
   const problems = open.filter((f) => f.severity !== 'info');
-  const design = problems.filter((f) => !f.live);
+  const first = problems[0] ?? null;
+  // It stands at the top, not a second time in its group.
+  const rest = problems.filter((f) => f !== first);
+  const design = rest.filter((f) => !f.live);
   return {
-    first: problems[0] ?? null,
-    live: problems.filter((f) => f.live),
+    first,
+    live: rest.filter((f) => f.live),
     areas: AREAS.flatMap((step) => {
       const own = design.filter((f) => f.step === step);
       return own.length > 0 ? [{ step, findings: own }] : [];

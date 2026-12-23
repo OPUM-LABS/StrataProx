@@ -290,7 +290,9 @@ export type SubnetProblem =
   | { code: 'gatewayOutside'; gateway: string; subnet: string }
   | { code: 'gatewayIsServer'; gateway: string; host: string }
   | { code: 'serversDontFit'; network: TrafficRole; subnet: string }
-  | { code: 'sameAddress'; address: string; a: string; b: string };
+  | { code: 'sameAddress'; address: string; a: string; b: string }
+  /** Maintenance ports that get no address any more. */
+  | { code: 'oobDontFit'; subnet: string; ports: number };
 
 export function subnetProblems(config: ProjectConfig, plan: NetworkPlan): SubnetProblem[] {
   const out: SubnetProblem[] = [];
@@ -307,6 +309,22 @@ export function subnetProblems(config: ProjectConfig, plan: NetworkPlan): Subnet
       if (config.meta.running && networkCidr(a.subnet) === networkCidr(b.subnet)) continue;
       else if (overlaps(a.subnet, b.subnet)) out.push({ code: 'overlap', a: a.name, b: b.name });
   });
+  // The guests of a bridge may live in a network of the servers, but not in a second VLAN with
+  // the same addresses.
+  const vm = plan.assignments.find((a) => a.role === 'vm');
+  if (vm && config.network.stack === 'linux' && !config.meta.running) {
+    const vlanOf = (name: Network) =>
+      name === 'oob' ? oob.vlan : (own.find((a) => a.role === name)?.vlan ?? null);
+    for (const n of nets)
+      if (overlaps(n.subnet, vm.subnet) && vlanOf(n.name) !== vm.vlan)
+        out.push({ code: 'overlap', a: n.name, b: 'vm' });
+  } else if (config.network.stack === 'sdn' && oob.placement !== 'none' && !config.meta.running) {
+    if (config.network.sdn.vnets.some((v) => v.subnet && overlaps(v.subnet, oob.subnet)))
+      out.push({ code: 'overlap', a: 'oob', b: 'vm' });
+  }
+  const noAddress = oob.placement === 'none' ? 0 : oobPlan(config).ports.filter((p) => !p.address).length; // prettier-ignore
+  if (noAddress > 0)
+    out.push({ code: 'oobDontFit', subnet: networkCidr(oob.subnet), ports: noAddress });
   const nodes = allNodes(config);
   for (const a of own)
     if (nodes.some((n) => !nodeIp(n, a.role, a.subnet)))

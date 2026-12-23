@@ -41,7 +41,7 @@ describe('cephCapacity', () => {
     expect(limitExplanation(cap)).toContain('other 3 OSDs');
   });
 
-  it('uses the 80 % target when a single OSD per node leaves nothing to rebalance onto', () => {
+  it('uses the 80 % target when a single OSD per server leaves nothing to rebalance onto', () => {
     const cap = cephCapacity(cleanConfig(ceph({ osdsPerNode: 1 })));
     expect(cap.limit).toBe('fill-target');
     expect(cap.safeRatio).toBe(0.8);
@@ -157,7 +157,7 @@ describe('Ceph capacity in outputs', () => {
     const config = cleanConfig(ceph({ plannedDataTb: 4 }));
     const storage = summaryFacts(config, planNetwork(config)).find((g) => g.title === 'Storage')!;
     const facts = Object.fromEntries(storage.facts);
-    expect(facts['Ceph OSDs']).toBe('12 × 1.92 TB SATA/SAS SSD (4 OSDs per node)');
+    expect(facts['Ceph OSDs']).toBe('12 × 1.92 TB SATA/SAS SSD (4 OSDs per server)');
     expect(facts['Ceph capacity']).toContain('7.68 TB usable (size 3/min 2)');
     expect(facts['Planned data']).toBe('4 TB (52 % of usable)');
   });
@@ -167,7 +167,7 @@ describe('Ceph capacity in outputs', () => {
     const steps = generateChecklist(config);
     const osd = steps.find((s) => s.id === 'storage.ceph-osd')!;
     expect(osd.commands).toContain('pveceph pool create vm-pool --size 3 --min_size 2');
-    expect(osd.detail).toContain('6 OSDs per node');
+    expect(osd.detail).toContain('6 OSDs per server');
   });
 
   it('loads older projects without Ceph settings', () => {

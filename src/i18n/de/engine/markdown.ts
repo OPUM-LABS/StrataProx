@@ -55,7 +55,7 @@ export const markdown: Translation<typeof en> = {
   status: (score, ha, haDetail, done, total) =>
     `**Gesundheit:** ${score}/100 · **${ha}** — ${haDetail} · **Fortschritt:** ${done} von ${total} Schritten erledigt`,
   summary: 'Zusammenfassung',
-  review: 'Architektur-Prüfung',
+  review: 'Prüfung',
   reviewCounts: (passed, total, critical, warnings, tips, accepted) =>
     `${passed} von ${total} Prüfungen bestanden · ${critical} kritisch · ${warnings} ${warnings === 1 ? 'Warnung' : 'Warnungen'} · ${tips} ${tips === 1 ? 'Empfehlung' : 'Empfehlungen'} · ${accepted} ${accepted === 1 ? 'akzeptiertes Risiko' : 'akzeptierte Risiken'}`,
   critical: 'Kritisch',
@@ -80,7 +80,7 @@ export const markdown: Translation<typeof en> = {
   meshHead: ['Kabel', 'Von', 'Nach'],
   meshCarrier: (ports) => `Full Mesh: ${ports}`,
   notes: 'Hinweise',
-  qdevice: 'QDevice- & 2-Knoten-HA-Anleitung',
+  qdevice: 'QDevice- & 2-Server-HA-Anleitung',
   onHost: (host) => `Auf \`${host}\`:`,
   alreadyDone: 'Weggelassen: auf den Servern bereits erledigt',
   setupScript: (file) =>

@@ -55,7 +55,7 @@ export const markdown = {
   status: (score: number, ha: string, haDetail: string, done: number, total: number) =>
     `**Health:** ${score}/100 · **${ha}** — ${haDetail} · **Progress:** ${done} of ${total} steps done`,
   summary: 'Summary',
-  review: 'Architecture review',
+  review: 'Health check',
   reviewCounts: (
     passed: number,
     total: number,
@@ -87,7 +87,7 @@ export const markdown = {
   meshHead: ['Cable', 'From', 'To'],
   meshCarrier: (ports: string) => `Full mesh: ${ports}`,
   notes: 'Notes',
-  qdevice: 'QDevice & 2-node HA guide',
+  qdevice: 'QDevice & 2-server HA guide',
   onHost: (host: string) => `On \`${host}\`:`,
   alreadyDone: 'Left out: already done on the servers',
   setupScript: (file: string) =>

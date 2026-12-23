@@ -55,7 +55,7 @@ export const backup = {
     label: 'Passthrough guests and HA',
     title: 'GPU passthrough guests normally cannot live-migrate',
     detail:
-      'A VM with a physical PCIe device has to be shut down to move it (exception, still experimental: some NVIDIA GPUs whose mapping is marked live-migration-capable). With a PCI resource mapping, it can start on every node that has an equivalent device, also by HA — define the mapping for every candidate node.',
+      'A VM with a physical PCIe device has to be shut down to move it (exception, still experimental: some NVIDIA GPUs whose mapping is marked live-migration-capable). With a PCI resource mapping, it can start on every server that has an equivalent device, also by HA — define the mapping for every candidate server.',
   },
   'operations.gpu-iommu': {
     label: 'Passthrough prerequisites',
@@ -67,7 +67,7 @@ export const backup = {
     label: 'Nested virtualization and migration',
     title: 'Nested virtualization requires CPU type host',
     detail:
-      'Nested guests need CPU type `host`, which exposes the exact host CPU. Live migration then only works between nodes with identical CPUs.',
+      'Nested guests need CPU type `host`, which exposes the exact host CPU. Live migration then only works between servers with identical CPUs.',
   },
   'operations.only-root': {
     label: 'Named admin accounts',

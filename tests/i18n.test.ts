@@ -134,7 +134,7 @@ describe('engine-built finding texts', () => {
     const en = find(c, 'sdn.config', 'en')!;
     const de = find(c, 'sdn.config', 'de')!;
     expect(en.detail).toBe('web: gateway 10.30.0.1 is outside 10.20.0.0/24.');
-    expect(de.detail).toBe('web: Gateway 10.30.0.1 liegt außerhalb von 10.20.0.0/24.');
+    expect(de.detail).toBe('web: Gateway 10.30.0.1 liegt ausserhalb von 10.20.0.0/24.');
     expect(de.fingerprint).toBe(en.fingerprint);
   });
 

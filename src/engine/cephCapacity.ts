@@ -277,7 +277,7 @@ export function describeHosts(cap: CephCapacity, locale: Locale = 'en'): string 
 
 /** `7.68 TB`, `15.4 TB`, `184 TB`; `850 GB` below 1 TB. */
 export function formatTb(tb: number): string {
-  if (tb < 1) return `${Math.round(tb * 1000)} GB`;
+  if (Math.round(tb * 1000) < 1000) return `${Math.round(tb * 1000)} GB`;
   return `${tb >= 100 ? Math.round(tb) : round(tb, tb >= 10 ? 1 : 2)} TB`;
 }
 

@@ -160,7 +160,10 @@ export function createListener({
     e.error === 'locked' || e.error === 'busy' ? 429 : e.error === 'login' ? 401 : 400;
 
   async function answer(req: IncomingMessage, res: ServerResponse) {
-    const url = new URL(req.url ?? '/', 'https://service.invalid');
+    // `//` alone is no address of another host, but a page that is not there.
+    const asked = req.url ?? '/';
+    const base = 'https://service.invalid';
+    const url = asked.startsWith('//') ? new URL(`${base}${asked}`) : new URL(asked, base);
     const path = url.pathname;
     const address = req.socket.remoteAddress ?? '';
     const locale = localeOf(req, url);

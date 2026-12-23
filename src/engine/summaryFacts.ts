@@ -89,6 +89,7 @@ export function summaryFacts(
                 .map((b) =>
                   v.bond(
                     b.name,
+                    b.members.length,
                     m.common.num(NIC_SPEED_LABEL[b.members[0]!.speed]),
                     b.bondMode ?? '',
                   ),

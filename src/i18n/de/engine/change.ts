@@ -98,11 +98,11 @@ export const change: Translation<typeof en> = {
     checkTitle: (name) => `${name} auf jedem Server prüfen`,
     checkDetail:
       'Jeder Server muss den neuen Speicher als aktiv sehen, bevor ein Gast darauf umzieht; ein Server ohne ihn könnte diese Gäste nicht ausführen.',
-    active: '# Status: active, mit seiner Größe',
+    active: '# Status: active, mit seiner Grösse',
     onHost: (host) => `# auf ${host}:`,
     pathsTitle: (from, to) => `SAN-Pfade: ${from} → ${to}`,
     pathsDetail:
-      'Die Pfade zuerst am SAN und in der Fabric anschließen oder entfernen (Kabel, Zoning, Target-Portale); multipathd übernimmt sie selbst. Die Gäste laufen die ganze Zeit weiter.',
+      'Die Pfade zuerst am SAN und in der Fabric anschliessen oder entfernen (Kabel, Zoning, Target-Portale); multipathd übernimmt sie selbst. Die Gäste laufen die ganze Zeit weiter.',
     paths: (n) => `# ${n} Pfade pro LUN, jeder active ready running`,
   },
   extra: {
@@ -154,7 +154,7 @@ export const change: Translation<typeof en> = {
   retire: {
     newDisks:
       'Nur auf neuen Disks: nie auf denen, auf denen die Gäste noch laufen, denn das Löschen (zap) zerstört, was darauf ist.',
-    title: (from) => `${from} außer Betrieb nehmen`,
+    title: (from) => `${from} ausser Betrieb nehmen`,
     detail: {
       ceph: 'Erst wenn kein Gast mehr darauf ist. Der Pool und sein Speicher gehen; Ceph selbst (OSDs, Monitore) bleibt, bis du es bewusst entfernst (pveceph osd destroy, pveceph mon destroy, pveceph purge), was seine Disks freigibt.',
       zfs: 'Erst wenn kein Gast mehr darauf ist. Der Speicher wird abgeschaltet, nicht gelöscht: sein Pool ist der Boot-Pool der Server (rpool), der bleibt.',
@@ -211,7 +211,7 @@ export const change: Translation<typeof en> = {
         : 'Ceph löscht eine Kopie jedes Objekts: schnell, und es macht Platz frei, aber der Pool übersteht danach nur noch eine verlorene Kopie, bevor er nicht mehr schreibt.',
     df: (to) =>
       `# MAX AVAIL des Pools muss seine STORED-Daten ${to === 3 ? 'noch einmal zur Hälfte' : 'noch einmal'} fassen`,
-    pools: '# jeder Pool und seine Größe; .mgr kann bleiben, wie er ist',
+    pools: '# jeder Pool und seine Grösse; .mgr kann bleiben, wie er ist',
     otherPools: '# dieselben zwei Zeilen für jeden weiteren Pool, den du angelegt hast',
     check: (to) => `# size: ${to}`,
     tight:
@@ -284,7 +284,7 @@ export const change: Translation<typeof en> = {
     fewer: (host, count) =>
       `${host} verliert ${count === 1 ? 'ein OSD' : `${count} OSDs`}. Jedes auf „out“ setzen, warten, bis Ceph seine Daten anderswohin kopiert hat (HEALTH_OK), dann löschen.`,
     replace: (host) =>
-      `Die Disks von ${host} ändern Größe oder Art. Eine nach der anderen ersetzen: das neue OSD anlegen, ein altes auf „out“ setzen, auf HEALTH_OK warten, es löschen.`,
+      `Die Disks von ${host} ändern Grösse oder Art. Eine nach der anderen ersetzen: das neue OSD anlegen, ein altes auf „out“ setzen, auf HEALTH_OK warten, es löschen.`,
     create: '# einmal pro neuer Disk',
   },
   names: {
@@ -811,12 +811,12 @@ export const change: Translation<typeof en> = {
   mtu: {
     switchTitle: 'Jumbo Frames auf den Switch-Ports erlauben',
     switchDetail:
-      'Bevor ein Server MTU 9000 nutzt: die MTU dieser Ports auf das Maximum des Switches setzen (oft 9216), auf beiden Switches; bei einem LACP-Bond auf seinem Port-Channel. Ein Switch-Port mit größerer MTU als sein Server schadet nicht.',
+      'Bevor ein Server MTU 9000 nutzt: die MTU dieser Ports auf das Maximum des Switches setzen (oft 9216), auf beiden Switches; bei einem LACP-Bond auf seinem Port-Channel. Ein Switch-Port mit grösserer MTU als sein Server schadet nicht.',
     switchLine: (sw, port, bond, host) =>
       `# Switch ${sw}, ${port}${bond ? ` (${bond})` : ''} zu ${host}: MTU 9216 (oder das Maximum des Switches)`,
     checkTitle: (mtu) => `MTU ${mtu} durchgängig prüfen`,
     checkDetail: (mtu, size) =>
-      `Sobald jeder Server sein neues Netzwerk hat: von jedem Server ein Ping mit ${size} Bytes (MTU ${mtu} minus 28 Bytes Header), der nicht fragmentiert werden darf, zu jedem anderen Server in jedem Netz, das sich ändert. Jeder Ping muss antworten.${mtu > 1500 ? ' „Message too long“ oder keine Antwort heißt, ein Server oder Switch-Port hat noch die alte MTU.' : ''}`,
+      `Sobald jeder Server sein neues Netzwerk hat: von jedem Server ein Ping mit ${size} Bytes (MTU ${mtu} minus 28 Bytes Header), der nicht fragmentiert werden darf, zu jedem anderen Server in jedem Netz, das sich ändert. Jeder Ping muss antworten.${mtu > 1500 ? ' „Message too long“ oder keine Antwort heisst, ein Server oder Switch-Port hat noch die alte MTU.' : ''}`,
   },
   vlans: {
     bridgesTitle: 'Die Gäste vom SDN auf die Bridges umziehen',
@@ -882,7 +882,7 @@ export const change: Translation<typeof en> = {
       `Erst, wenn der Server davor wieder da und gesund ist. Bevor ${host} sein Netzwerk neu lädt, wird eine Kopie der Datei behalten und ein Timer gestartet: verliert ${host} sein Netzwerk, legt der Timer nach ${minutes} Minuten die alte Datei zurück und ${host} kommt von selbst wieder. Sind alle Prüfungen bestanden, den Timer stoppen, um das neue Netzwerk zu behalten. Scheitert eine Prüfung, nichts tun und warten, oder das alte Netzwerk sofort zurückholen mit systemctl start strataprox-netback.service.`,
     console: (host) => `# die Konsole von ${host} offen haben (IPMI), falls sein Netzwerk wegfällt`,
     copy: '# der Weg zurück',
-    timer: (minutes) => `# legt sie in ${minutes} Minuten zurück, außer er wird gestoppt`,
+    timer: (minutes) => `# legt sie in ${minutes} Minuten zurück, ausser er wird gestoppt`,
     writeFile: '# die neue /etc/network/interfaces (unten) schreiben, dann:',
     gateway: '# das Gateway antwortet',
     keep: '# alle Prüfungen bestanden: das neue Netzwerk behalten',

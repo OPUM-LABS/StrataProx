@@ -56,10 +56,10 @@ export const topology = {
   osdSum: (n: number) => `${n} OSDs, not the same on every server`,
   osdCellLost: (host: string) => `${host}: 1 OSD lost`,
   meshLabel: (mode: string) => `Full mesh · ${mode} · direct cables, no switch`,
-  replicationLabel: 'Local ZFS on every node · asynchronous replication between nodes',
+  replicationLabel: 'Local ZFS on every server · asynchronous replication between servers',
   osdCell: (host: string, osds: number, size: string) => `${host} · ${osds}× ${size}`,
   cephTitle: (nodeCount: number) =>
-    `Ceph cluster · MON/MGR/OSDs on ${nodeCount === 1 ? 'the node' : `all ${nodeCount} nodes`}`,
+    `Ceph cluster · MON/MGR/OSDs on ${nodeCount === 1 ? 'the server' : `all ${nodeCount} servers`}`,
   cephSub: (osds: number, usable: string, size: number, minSize: number) =>
     `${osds} OSDs · ${usable} usable · RBD pool size ${size} / min_size ${minSize}, failure domain host`,
   rooms: {
@@ -76,7 +76,7 @@ export const topology = {
   sanSub: (protocol: string, paths: number) =>
     `${protocol} · ${paths} path${paths === 1 ? '' : 's'} · shared LVM`,
   nasSub: (protocol: string) => `${protocol} share`,
-  localLabel: 'Local ZFS on the node · no replication target',
+  localLabel: 'Local ZFS on the server · no replication target',
   legend: {
     vm: 'VM / frontend',
     management: 'Management',
@@ -87,8 +87,8 @@ export const topology = {
     witness: 'QDevice witness',
   },
   captionCluster: (nodes: number, votes: number, quorum: number, tolerated: number) =>
-    `${nodes}-node cluster · ${votes} votes, quorum ${quorum}, tolerates ${tolerated} node failure${tolerated === 1 ? '' : 's'}`,
-  captionStandalone: 'Standalone node',
+    `${nodes}-server cluster · ${votes} votes, quorum ${quorum}, tolerates ${tolerated} server failure${tolerated === 1 ? '' : 's'}`,
+  captionStandalone: 'Single server',
   redundantSwitches: 'redundant switches',
   singleSwitch: 'single switch',
   live: {
@@ -140,7 +140,7 @@ export const topology = {
     storageDown: (link: string, ids: string) =>
       `${link} is down: the storage network to ${ids} is gone, VM disks there stall.`,
     corosyncDown: (ha: boolean) =>
-      `All Corosync links are down: the nodes lose quorum${ha ? ' and HA fences (reboots) them' : ''}.`,
+      `All Corosync links are down: the servers lose quorum${ha ? ' and HA fences (reboots) them' : ''}.`,
     corosyncOneLeft: (links: string) => `Corosync keeps quorum over ${links}.`,
     managementDown: (link: string) => `${link} is down: web UI, SSH and API are unreachable.`,
     migrationDown: (link: string) => `${link} is down: live migration stops.`,

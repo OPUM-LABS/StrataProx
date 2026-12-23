@@ -57,10 +57,10 @@ export const topology: Translation<typeof en> = {
   osdSum: (n) => `${n} OSDs, nicht überall gleich viele`,
   osdCellLost: (host) => `${host}: 1 OSD ausgefallen`,
   meshLabel: (mode: string) => `Full Mesh · ${mode} · Direktkabel, kein Switch`,
-  replicationLabel: 'Lokales ZFS auf jedem Knoten · asynchrone Replikation zwischen Knoten',
+  replicationLabel: 'Lokales ZFS auf jedem Server · asynchrone Replikation zwischen Servern',
   osdCell: (host, osds, size) => `${host} · ${osds}× ${size}`,
   cephTitle: (nodeCount: number) =>
-    `Ceph-Cluster · MON/MGR/OSDs auf ${nodeCount === 1 ? 'dem Knoten' : `allen ${nodeCount} Knoten`}`,
+    `Ceph-Cluster · MON/MGR/OSDs auf ${nodeCount === 1 ? 'dem Server' : `allen ${nodeCount} Server`}`,
   cephSub: (osds: number, usable: string, size: number, minSize: number) =>
     `${osds} OSDs · ${usable} nutzbar · RBD-Pool size ${size} / min_size ${minSize}, Failure Domain host`,
   rooms: {
@@ -76,7 +76,7 @@ export const topology: Translation<typeof en> = {
   sanSub: (protocol: string, paths: number) =>
     `${protocol} · ${paths} ${paths === 1 ? 'Pfad' : 'Pfade'} · gemeinsames LVM`,
   nasSub: (protocol: string) => `${protocol}-Freigabe`,
-  localLabel: 'Lokales ZFS auf dem Knoten · kein Replikationsziel',
+  localLabel: 'Lokales ZFS auf dem Server · kein Replikationsziel',
   legend: {
     vm: 'VM / Frontend',
     management: 'Management',
@@ -87,8 +87,8 @@ export const topology: Translation<typeof en> = {
     witness: 'QDevice-Zeuge',
   },
   captionCluster: (nodes: number, votes: number, quorum: number, tolerated: number) =>
-    `Cluster mit ${nodes} Knoten · ${votes} Stimmen, Quorum ${quorum}, verkraftet ${tolerated} ${tolerated === 1 ? 'Knotenausfall' : 'Knotenausfälle'}`,
-  captionStandalone: 'Einzelner Knoten',
+    `Cluster mit ${nodes} Servern · ${votes} Stimmen, Quorum ${quorum}, verkraftet ${tolerated} ${tolerated === 1 ? 'Serverausfall' : 'Serverausfälle'}`,
+  captionStandalone: 'Einzelner Server',
   redundantSwitches: 'redundante Switches',
   singleSwitch: 'ein Switch',
   live: {
@@ -139,7 +139,7 @@ export const topology: Translation<typeof en> = {
     storageDown: (link, ids) =>
       `${link} ist ausgefallen: Das Speichernetz zu ${ids} fehlt, VM-Disks dort hängen.`,
     corosyncDown: (ha) =>
-      `Alle Corosync-Links sind ausgefallen: Die Knoten verlieren das Quorum${ha ? ' und HA fenct (rebootet) sie' : ''}.`,
+      `Alle Corosync-Links sind ausgefallen: Die Server verlieren das Quorum${ha ? ' und HA fenct (rebootet) sie' : ''}.`,
     corosyncOneLeft: (links) => `Corosync hält das Quorum über ${links}.`,
     managementDown: (link) =>
       `${link} ist ausgefallen: Weboberfläche, SSH und API sind nicht erreichbar.`,

@@ -39,7 +39,7 @@ export const checklist = {
   'prep.firmware': {
     title: 'Update BIOS/UEFI, BMC and NIC/HBA firmware',
     detail: (oob: string) =>
-      `Bring every node to the same, current firmware level before installing. ${oob}`,
+      `Bring every server to the same, current firmware level before installing. ${oob}`,
     oobNone: 'Configure the BMC/IPMI on a separate management network for out-of-band access.',
     oobSeparate: (subnet: string) =>
       `Cable every BMC and management port below to the management switch and give it its address in ${subnet}; change the factory passwords.`,
@@ -84,7 +84,7 @@ export const checklist = {
     title: (iommu: boolean) =>
       `Enable CPU virtualization (VT-x/AMD-V)${iommu ? ' and IOMMU (VT-d/AMD-Vi)' : ''} in the BIOS`,
     detail:
-      'Required for KVM. Also disable unneeded power-saving C-states if you see latency issues, and make sure all nodes use identical CPU settings.',
+      'Required for KVM. Also disable unneeded power-saving C-states if you see latency issues, and make sure all servers use identical CPU settings.',
   },
   'prep.hba': {
     title: 'Put disk controllers in HBA / IT mode',
@@ -97,7 +97,7 @@ export const checklist = {
     lacp: 'LACP port-channels (802.3ad) for each bond',
     mlag: 'MLAG/MC-LAG or stacking across both switches',
     jumbo: 'MTU 9000 (jumbo frames) on all storage ports',
-    portDescriptions: 'port descriptions with node and NIC names',
+    portDescriptions: 'port descriptions with server and NIC names',
     detail: (items: string[]) => `Prepare: ${items.join('; ')}.`,
     cablingNote:
       'Cable every server the same way, so each bond and one Corosync ring survive either switch failing. One row per cable (also as a CSV file):',
@@ -147,7 +147,7 @@ export const checklist = {
   'prep.qdevice-host': {
     title: 'Prepare the QDevice host',
     detail:
-      'A small Debian-based machine outside the cluster (not a VM on it), reachable from all nodes on TCP 5403, with SSH root login allowed temporarily for the setup.',
+      'A small Debian-based machine outside the cluster (not a VM on it), reachable from all servers on TCP 5403, with SSH root login allowed temporarily for the setup.',
   },
 
   // ---------------------------------------------------------------- install
@@ -181,7 +181,7 @@ export const checklist = {
   'install.nodes': {
     title: (nodes: string) => `Install Proxmox VE on ${nodes}`,
     detail: (bootDisk: BootDisk) =>
-      `Target disk: ${BOOT_TARGET[bootDisk]}. Use the FQDN and management IP of each node; the installer creates a simple vmbr0 that the generated network config replaces later.`,
+      `Target disk: ${BOOT_TARGET[bootDisk]}. Use the FQDN and management IP of each server; the installer creates a simple vmbr0 that the generated network config replaces later.`,
   },
 
   // ---------------------------------------------------------------- repos
@@ -189,10 +189,10 @@ export const checklist = {
     titleNoSub: 'Switch to the no-subscription repository',
     titleSub: 'Activate the subscription (enterprise repository)',
     detailNoSub:
-      'Disable the enterprise repository and enable pve-no-subscription (GUI: Node → Updates → Repositories). Repeat on every node.',
+      'Disable the enterprise repository and enable pve-no-subscription (GUI: Node → Updates → Repositories). Repeat on every server.',
     detailSub:
-      'Upload the subscription key on every node (GUI: Node → Subscription); the enterprise repository is enabled by default.',
-    subComment: '# on every node, its own key',
+      'Upload the subscription key on every server (GUI: Node → Subscription); the enterprise repository is enabled by default.',
+    subComment: '# on every server, its own key',
     disableEnterprise: '# disable the enterprise repo: add "Enabled: no" to',
   },
   'repos.upgrade': {
@@ -203,18 +203,18 @@ export const checklist = {
   'repos.time': {
     title: 'Verify time synchronization',
     detail:
-      'Proxmox VE uses chrony. All nodes should show a synchronized source with small offset.',
+      'Proxmox VE uses chrony. All servers should show a synchronized source with small offset.',
   },
 
   // ---------------------------------------------------------------- network
   'network.pinning': {
     /** Appended to the detail, with a leading space. */
     ownNames: (nodes: string[]) =>
-      ` ${nodes.join(', ')} ${nodes.length === 1 ? 'uses' : 'use'} ${nodes.length === 1 ? 'its' : 'their'} own names (see each node's config).`,
+      ` ${nodes.join(', ')} ${nodes.length === 1 ? 'uses' : 'use'} ${nodes.length === 1 ? 'its' : 'their'} own names (see each server's config).`,
     macComment: '# permanent MAC, to label ports',
     verifyTitle: 'Verify NIC names',
     verifyDetail: (names: string) =>
-      `The generated config uses the interface names you entered (${names}). Check that every node has exactly these names and that each is cabled as planned.`,
+      `The generated config uses the interface names you entered (${names}). Check that every server has exactly these names and that each is cabled as planned.`,
     remainingTitle: 'Map the remaining NIC names',
     remainingDetail: (names: string) =>
       `Some NICs have no name yet. Identify the ports and replace ${names} in the generated config (or enter the names in the Networking step).`,
@@ -227,15 +227,15 @@ export const checklist = {
     pinComment: '# review /usr/local/lib/systemd/network/*.link, then reboot',
   },
   'network.deploy': {
-    title: 'Deploy /etc/network/interfaces on every node',
+    title: 'Deploy /etc/network/interfaces on every server',
     detail:
-      'Each node gets its own generated file. Apply from the console or BMC, not over an SSH session on the interface being changed.',
+      'Each server gets its own generated file. Apply from the console or BMC, not over an SSH session on the interface being changed.',
     pasteComment: '# paste the generated file',
   },
   'network.hosts': {
-    title: 'Add all nodes to /etc/hosts',
+    title: 'Add all servers to /etc/hosts',
     detail:
-      'Copy the generated /etc/hosts block to every node so names resolve even when DNS is down.',
+      'Copy the generated /etc/hosts block to every server so names resolve even when DNS is down.',
   },
   'network.bonds': {
     title: 'Verify bonds',
@@ -253,9 +253,9 @@ export const checklist = {
     titleFabric: 'Create the mesh as an SDN Fabric',
     titleFrr: 'Install and configure FRR for the mesh',
     detailFabric:
-      'Datacenter → SDN → Fabrics: add the fabric and all nodes with the settings listed in the plan, then Apply. Verify that every node reaches the others’ router IPs.',
+      'Datacenter → SDN → Fabrics: add the fabric and all servers with the settings listed in the plan, then Apply. Verify that every server reaches the others’ router IPs.',
     detailFrr:
-      'Install FRR, enable the routing daemon, deploy each node’s frr.conf and restart FRR.',
+      'Install FRR, enable the routing daemon, deploy each server’s frr.conf and restart FRR.',
     frrComment: '# enable the daemon in /etc/frr/daemons, deploy frr.conf',
     fabricFile: 'SDN fabric settings',
   },
@@ -271,25 +271,25 @@ export const checklist = {
   'cluster.create': {
     title: (host: string) => `Create the cluster on ${host}`,
     detail:
-      'Create it before any guests exist on the joining nodes — a node with guests cannot join.',
+      'Create it before any guests exist on the joining servers — a server with guests cannot join.',
   },
   'cluster.join': {
-    title: 'Join the remaining nodes',
-    detail: 'Run on each joining node, one at a time; wait until each join finishes.',
+    title: 'Join the remaining servers',
+    detail: 'Run on each joining server, one at a time; wait until each join finishes.',
     onNode: (host: string) => `# on ${host}`,
   },
   'cluster.verify': {
     title: 'Verify quorum and Corosync links',
     detail: (nodes: number, qdevice: boolean) =>
-      `Expect ${nodes} nodes${qdevice ? ' (+ QDevice after the next step)' : ''}, "Quorate: Yes", and every knet link connected.`,
+      `Expect ${nodes} servers${qdevice ? ' (+ QDevice after the next step)' : ''}, "Quorate: Yes", and every knet link connected.`,
   },
   'cluster.qdevice': {
     title: 'Add the QDevice',
     detail:
-      'Install corosync-qnetd on the witness and corosync-qdevice on every node, then run the setup once from any node. The QDevice guide has the full walkthrough incl. SSH, firewall and failover tests.',
+      'Install corosync-qnetd on the witness and corosync-qdevice on every server, then run the setup once from any server. The QDevice guide has the full walkthrough incl. SSH, firewall and failover tests.',
     onWitness: '# on the witness host',
-    onEveryNode: '# on every cluster node',
-    onceOnOneNode: '# once, on one node',
+    onEveryNode: '# on every server of the cluster',
+    onceOnOneNode: '# once, on one server',
     statusComment: '# Qdevice listed, expected votes include its votes',
     thirdSite:
       'With two rooms, the witness stands in a third room, reachable from both rooms without passing through either.',
@@ -302,64 +302,64 @@ export const checklist = {
 
   // ---------------------------------------------------------------- storage
   'storage.ceph-install': {
-    title: 'Install Ceph on all nodes',
+    title: 'Install Ceph on all servers',
     detail: 'Or use the GUI wizard (Node → Ceph). Use the same repository type as for Proxmox VE.',
-    onEveryNode: '# on every node',
+    onEveryNode: '# on every server',
   },
   'storage.ceph-init': {
     title: 'Initialise Ceph, create monitors and managers',
     detail: (threeMonitors: boolean) =>
-      `Run init once. Create ${threeMonitors ? 'three monitors (on three different nodes)' : 'a monitor on each node'} and at least two managers.`,
+      `Run init once. Create ${threeMonitors ? 'three monitors (on three different servers)' : 'a monitor on each server'} and at least two managers.`,
     monComment: (hosts: string) => `# on ${hosts}`,
-    mgrComment: '# on at least two nodes',
+    mgrComment: '# on at least two servers',
   },
   'storage.ceph-osd': {
     encrypted:
       'Each OSD is encrypted; Ceph’s monitors hold the keys. If all monitors are lost, so is the data.',
     title: 'Create OSDs and the VM pool',
     detailUniform: (osds: number, replicas: number) =>
-      `${osds} OSD${osds === 1 ? '' : 's'} per node, one per data disk, same layout on every node. Pool size=${replicas}/min_size=2 with the "host" failure domain; let the PG autoscaler manage placement groups.`,
+      `${osds} OSD${osds === 1 ? '' : 's'} per server, one per data disk, same layout on every server. Pool size=${replicas}/min_size=2 with the "host" failure domain; let the PG autoscaler manage placement groups.`,
     detailMixed: (hosts: string, replicas: number) =>
       `One OSD per data disk: ${hosts}. Pool size=${replicas}/min_size=2 with the "host" failure domain; let the PG autoscaler manage placement groups.`,
     zapComment: '# only if the disk was used before',
-    repeatComment: (osds: number) => `#   repeat for each of the ${disks(osds)} on every node`,
+    repeatComment: (osds: number) => `#   repeat for each of the ${disks(osds)} on every server`,
     hostComment: (host: string, osds: number, layout: string) =>
       `#   ${host}: ${disks(osds)} (${layout})`,
     healthComment: '# expect HEALTH_OK',
     dfComment: '# check raw and usable capacity',
   },
   'storage.local': {
-    everyNode: '# on every node: active',
+    everyNode: '# on every server: active',
     once: '# once',
-    titleOwn: (id: string) => `Create ${id} on every node`,
+    titleOwn: (id: string) => `Create ${id} on every server`,
     detailOwn: {
       'lvm-thin':
-        'The VMs go on disks of their own. Create the volume group and thin pool with the same names on every node (or Node → Disks → LVM-Thin), then add the storage once at datacenter level.',
-      dir: 'The VMs go on disks of their own. Create the directory with the same name on every node (or Node → Disks → Directory), then add the storage once at datacenter level.',
+        'The VMs go on disks of their own. Create the volume group and thin pool with the same names on every server (or Node → Disks → LVM-Thin), then add the storage once at datacenter level.',
+      dir: 'The VMs go on disks of their own. Create the directory with the same name on every server (or Node → Disks → Directory), then add the storage once at datacenter level.',
     },
-    titleSystem: (id: string) => `Check ${id} on every node`,
+    titleSystem: (id: string) => `Check ${id} on every server`,
     detailSystem: {
       'lvm-thin':
-        'The installer created this LVM-thin pool on the boot disk (with ext4 or xfs). It must be active on every node.',
+        'The installer created this LVM-thin pool on the boot disk (with ext4 or xfs). It must be active on every server.',
       dir: 'The directory /var/lib/vz on the boot disk is there from the start; allow disks of VMs and containers on it.',
     },
   },
   'storage.zfs-pools': {
-    titleSystem: 'Check the ZFS pool on every node',
+    titleSystem: 'Check the ZFS pool on every server',
     detailSystem:
-      'The VMs go on the pool the installer created on the mirrored boot disks. It must be ONLINE on every node.',
+      'The VMs go on the pool the installer created on the mirrored boot disks. It must be ONLINE on every server.',
     detailOwn: (disks: string, cluster: boolean) =>
-      `${disks}. Create the pool with the same name on every node${cluster ? ', as replication needs it' : ''}, then add the storage once for the whole cluster.`,
-    everyNode: '# on every node',
+      `${disks}. Create the pool with the same name on every server${cluster ? ', as replication needs it' : ''}, then add the storage once for the whole cluster.`,
+    everyNode: '# on every server',
     once: '# once',
-    title: 'Create identical ZFS pools on every node',
+    title: 'Create identical ZFS pools on every server',
     detail: (cluster: boolean) =>
-      `Node → Disks → ZFS → Create (mirror or RAIDZ as needed). The pool and storage name must be identical on all nodes${cluster ? ' for replication to work' : ''}; add the storage once at datacenter level.`,
+      `Node → Disks → ZFS → Create (mirror or RAIDZ as needed). The pool and storage name must be identical on all servers${cluster ? ' for replication to work' : ''}; add the storage once at datacenter level.`,
   },
   'storage.zfs-ram': {
     title: 'Limit the RAM ZFS takes',
     detail:
-      'On every node. Without a limit, ZFS takes half of the RAM or more for its cache, and the guests run short. The installer sets one only since Proxmox VE 8.1. The commands set 10 % of the RAM, at most 16 GiB, as this plan counts on; a limit that is already there stays.',
+      'On every server. Without a limit, ZFS takes half of the RAM or more for its cache, and the guests run short. The installer sets one only since Proxmox VE 8.1. The commands set 10 % of the RAM, at most 16 GiB, as this plan counts on; a limit that is already there stays.',
     ssd: 'The pool is on SSDs: it needs no L2ARC and no special device.',
     hdd: 'The pool is on hard disks: before adding an SSD for L2ARC, SLOG or metadata, check that it fits the load.',
     look: '# shows a limit that is already set',
@@ -371,58 +371,58 @@ export const checklist = {
     title: 'Go easy on the consumer SSDs',
     detail:
       'TRIM tells the SSD which space is free, so it has to move less data. Debian’s scheduled TRIM leaves out many SATA SSDs; the first command includes the whole pool. Keep at least 20 % of the pool free, put no swap on ZFS, and leave `sync` at its default: with `sync=disabled`, a crash loses the last seconds of data.',
-    everyNode: '# on every node',
+    everyNode: '# on every server',
     trimNow: '# once now; slows the disks for a while',
     relatime: '# relatime on (or atime off): reading does not cause a write each time',
   },
   'storage.zfs-replication': {
     title: 'Create replication jobs',
     detail:
-      'For each guest, replicate to every node HA may move it to. Choose the schedule from your acceptable data-loss window (minimum every minute).',
+      'For each guest, replicate to every server HA may move it to. Choose the schedule from your acceptable data-loss window (minimum every minute).',
     wear: 'Each run also writes on the target: on consumer SSDs, replicate no more often than needed.',
   },
   'storage.iscsi': {
     title: 'Connect the iSCSI targets',
-    detail: 'Log in to the target on every node through each storage path.',
+    detail: 'Log in to the target on every server through each storage path.',
   },
   'storage.fc': {
     title: 'Zone the FC fabric and present the LUNs',
     detail:
-      'Zone each node’s HBA WWPNs to the array on both fabrics and map the LUNs to all nodes.',
+      'Zone each server’s HBA WWPNs to the array on both fabrics and map the LUNs to all servers.',
     wwpnComment: '# WWPNs for zoning',
   },
   'storage.sas': {
     title: 'Cable the SAS paths and present the LUNs',
     detail:
-      'Cable each node’s HBA ports to both array controllers, one port per controller, and map the LUNs to every node by its SAS address. Each LUN then shows once per path.',
+      'Cable each server’s HBA ports to both array controllers, one port per controller, and map the LUNs to every server by its SAS address. Each LUN then shows once per path.',
     addressComment: '# SAS addresses for the LUN mapping',
   },
   'storage.nvme-host': {
     title: 'Install nvme-cli and give the array the host NQN',
     detail:
-      'On every node. The package creates the host NQN; map each node’s NQN to the subsystem on the array, so every node sees the same namespace.',
+      'On every server. The package creates the host NQN; map each server’s NQN to the subsystem on the array, so every server sees the same namespace.',
     nqnComment: '# host NQN for the array’s host mapping',
   },
   'storage.nvme-roce': {
     title: 'Make the storage network lossless for RoCE',
     detail:
-      'On the switches: PFC (priority flow control) and ECN for the storage VLAN’s traffic class, on every port of the storage link, the same on both switches. On every node: the storage NICs must show as RDMA devices, and the nvme-rdma module loads at boot.',
+      'On the switches: PFC (priority flow control) and ECN for the storage VLAN’s traffic class, on every port of the storage link, the same on both switches. On every server: the storage NICs must show as RDMA devices, and the nvme-rdma module loads at boot.',
     rdmaComment: '# an RDMA device per storage port',
   },
   'storage.nvme-fc': {
     title: 'Zone the FC fabric for NVMe/FC',
     detail:
-      'Zone each node’s HBA WWPNs to the array’s NVMe/FC ports on both fabrics, and make sure the HBA driver has FC-NVMe enabled (a driver option on some HBAs). Then map the namespace to every node’s host NQN.',
+      'Zone each server’s HBA WWPNs to the array’s NVMe/FC ports on both fabrics, and make sure the HBA driver has FC-NVMe enabled (a driver option on some HBAs). Then map the namespace to every server’s host NQN.',
   },
   'storage.nvme-connect': {
     title: (transport: string) => `Connect the NVMe/${transport} paths, also after a reboot`,
     detail: (paths: number) =>
-      `On every node: one discovery entry per path (${paths}), with the portal address the array gives for that path. nvme-cli reads them at boot (nvmf-autoconnect).`,
+      `On every server: one discovery entry per path (${paths}), with the portal address the array gives for that path. nvme-cli reads them at boot (nvmf-autoconnect).`,
     titleFc: 'Connect the NVMe/FC paths, also after a reboot',
     detailFc:
-      'On every node: once zoned and mapped, NVMe/FC connects by itself, at boot too, through the nvmefc-boot-connections service.',
+      'On every server: once zoned and mapped, NVMe/FC connects by itself, at boot too, through the nvmefc-boot-connections service.',
     connectComment: '# connects every path in discovery.conf',
-    listComment: '# the namespace, once per node',
+    listComment: '# the namespace, once per server',
   },
   'storage.nvme-multipath': {
     title: 'Check native NVMe multipath',
@@ -434,7 +434,7 @@ export const checklist = {
   'storage.nvme-lvm': {
     title: 'Create shared LVM on the namespace',
     detail:
-      'On ONE node only, then add the storage as shared. Use the namespace’s stable name (EUI), as the /dev/nvmeXnY numbers differ between nodes. Thick LVM — not LVM-thin.',
+      'On ONE server only, then add the storage as shared. Use the namespace’s stable name (EUI), as the /dev/nvmeXnY numbers differ between servers. Thick LVM — not LVM-thin.',
     euiComment: '# the namespace’s stable name',
   },
   'storage.metro-arrays': {
@@ -444,18 +444,18 @@ export const checklist = {
       `Each server prefers the array in its own room: ${a} the array in room ${siteA}, ${b} the one in room ${siteB} (the host's site or preferred-path setting on the array).`,
     witness: 'the witness',
     detail: (witness: string | null): string =>
-      `On the arrays, before any host connects: set up the mirror link between them, create the mirrored LUN or namespace on both, and present it to every node from both arrays with the same identity. ${witness ? `Run ${witness} in a third room, reachable from both arrays and not through either of them.` : 'No witness is planned: decide in advance which array stops when the mirror link fails.'} Then set which array each host prefers.`,
+      `On the arrays, before any host connects: set up the mirror link between them, create the mirrored LUN or namespace on both, and present it to every server from both arrays with the same identity. ${witness ? `Run ${witness} in a third room, reachable from both arrays and not through either of them.` : 'No witness is planned: decide in advance which array stops when the mirror link fails.'} Then set which array each host prefers.`,
   },
   'storage.metro-alua': {
     title: 'Prefer the paths the array marks best (ALUA)',
     detail:
-      'On every node. Path groups by ALUA priority: I/O goes to the preferred array’s paths, the other array’s paths wait in a second group, and return when the preferred array is back. `overrides` takes precedence over the built-in settings for the array.',
+      'On every server. Path groups by ALUA priority: I/O goes to the preferred array’s paths, the other array’s paths wait in a second group, and return when the preferred array is back. `overrides` takes precedence over the built-in settings for the array.',
     groupsComment: '# two groups per LUN: “active” (preferred array), “enabled” (the other)',
   },
   'storage.metro-ana': {
     title: 'Check the preferred paths (ANA)',
     detail:
-      'On every node. NVMe takes the preference from the arrays (ANA): paths to the preferred array are “optimized”, the others “non-optimized”, and native multipath uses the optimized ones.',
+      'On every server. NVMe takes the preference from the arrays (ANA): paths to the preferred array are “optimized”, the others “non-optimized”, and native multipath uses the optimized ones.',
     anaComment: '# paths to both arrays: “optimized” to the preferred one',
     policyComment: '# numa or round-robin: either keeps to optimized paths',
   },
@@ -469,32 +469,32 @@ export const checklist = {
   },
   'storage.shared-lvm': {
     title: 'Create shared LVM on the multipath device',
-    detail: 'On ONE node only, then add the storage as shared. Thick LVM — not LVM-thin.',
+    detail: 'On ONE server only, then add the storage as shared. Thick LVM — not LVM-thin.',
   },
   'storage.nas': {
     title: (protocol: string) => `Add the ${protocol} storage`,
-    detail: 'Add once at datacenter level; it is mounted on every node automatically.',
+    detail: 'Add once at datacenter level; it is mounted on every server automatically.',
   },
   'storage.extra': {
     nasTitle: (id: string, protocol: string) => `Add ${id}, the ${protocol} share`,
     nasDetail: (holds: string) =>
-      `It holds ${holds}. Add it once at datacenter level; every node mounts it automatically.`,
+      `It holds ${holds}. Add it once at datacenter level; every server mounts it automatically.`,
     sanTitle: (id: string, protocol: string) => `Add ${id}, the SAN over ${protocol}`,
     sanDetail: (holds: string, paths: number) =>
-      `It holds ${holds}. Present its LUN to every node, with ${paths} path${paths === 1 ? '' : 's'} each, and add the WWID to multipath on every node. Then, on ONE node only, create the volume group and add it as shared storage (thick LVM, not LVM-thin).`,
+      `It holds ${holds}. Present its LUN to every server, with ${paths} path${paths === 1 ? '' : 's'} each, and add the WWID to multipath on every server. Then, on ONE server only, create the volume group and add it as shared storage (thick LVM, not LVM-thin).`,
     sanDetailNvme: (holds: string, paths: number) =>
-      `It holds ${holds}. Map the host NQN of every node on the array and connect its ${paths} path${paths === 1 ? '' : 's'} on every node; native NVMe multipath joins them. Then, on ONE node only, create the volume group and add it as shared storage (thick LVM).`,
-    zfsTitle: (id: string) => `Create ${id}, a ZFS pool on every node`,
+      `It holds ${holds}. Map the host NQN of every server on the array and connect its ${paths} path${paths === 1 ? '' : 's'} on every server; native NVMe multipath joins them. Then, on ONE server only, create the volume group and add it as shared storage (thick LVM).`,
+    zfsTitle: (id: string) => `Create ${id}, a ZFS pool on every server`,
     zfsDetail: (holds: string) =>
-      `It holds ${holds}. Create the pool with the same name on every node (or Node → Disks → ZFS), then add the storage once at datacenter level. It is local: HA cannot restart guests from it on another node.`,
-    dirTitle: (id: string) => `Create ${id}, a directory storage on every node`,
+      `It holds ${holds}. Create the pool with the same name on every server (or Node → Disks → ZFS), then add the storage once at datacenter level. It is local: HA cannot restart guests from it on another server.`,
+    dirTitle: (id: string) => `Create ${id}, a directory storage on every server`,
     dirDetail: (holds: string) =>
-      `It holds ${holds}. Create the directory with the same name on every node (or Node → Disks → Directory), then add the storage once at datacenter level. It is local: HA cannot restart guests from it on another node.`,
-    lvmTitle: (id: string) => `Create ${id}, an LVM-thin pool on every node`,
+      `It holds ${holds}. Create the directory with the same name on every server (or Node → Disks → Directory), then add the storage once at datacenter level. It is local: HA cannot restart guests from it on another server.`,
+    lvmTitle: (id: string) => `Create ${id}, an LVM-thin pool on every server`,
     lvmDetail: (holds: string) =>
-      `It holds ${holds}. Create the volume group and thin pool with the same names on every node (or Node → Disks → LVM-Thin), then add the storage once at datacenter level. It is local: HA cannot restart guests from it on another node.`,
-    everyNode: '# on every node',
-    oneNode: '# on ONE node',
+      `It holds ${holds}. Create the volume group and thin pool with the same names on every server (or Node → Disks → LVM-Thin), then add the storage once at datacenter level. It is local: HA cannot restart guests from it on another server.`,
+    everyNode: '# on every server',
+    oneNode: '# on ONE server',
     once: '# once, at datacenter level',
     onNodes: (hosts: string) => `on ${hosts}`,
     metaComment: '# leaves room for the pool’s metadata',
@@ -504,14 +504,14 @@ export const checklist = {
   'ha.policy': {
     title: 'Set the HA shutdown policy',
     detail:
-      'With "migrate", HA guests are live-migrated away when a node is shut down or rebooted for maintenance.',
+      'With "migrate", HA guests are live-migrated away when a server is shut down or rebooted for maintenance.',
   },
   'ha.resources': {
     titleRules: 'Add HA resources and node affinity rules',
     titleGroups: 'Add HA groups and resources',
     detailRules:
       'Proxmox VE 9 replaces HA groups with HA rules: define node/resource affinity under Datacenter → HA → Affinity Rules, then add guests as HA resources.',
-    detailGroups: 'Create HA groups for node preferences, then add guests as HA resources.',
+    detailGroups: 'Create HA groups for server preferences, then add guests as HA resources.',
   },
 
   // ---------------------------------------------------------------- backup
@@ -571,7 +571,7 @@ export const checklist = {
   'backup.veeam': {
     title: 'Connect Veeam Backup & Replication',
     detail:
-      'Install the Proxmox VE plug-in on the Veeam server (B&R 12.2+), add the cluster, deploy a worker VM on each node and create backup jobs.',
+      'Install the Proxmox VE plug-in on the Veeam server (B&R 12.2+), add the cluster, deploy a worker VM on each server and create backup jobs.',
   },
 
   // ---------------------------------------------------------------- features

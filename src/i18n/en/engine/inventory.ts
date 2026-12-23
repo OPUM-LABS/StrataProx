@@ -12,7 +12,7 @@ export const inventory = {
   guests: (n: number) =>
     `${n} ${n === 1 ? 'guest exists' : 'guests exist'} on this server, so it is in use. This page plans fresh installs; take over a running cluster with Projects → Import a cluster`,
   inCluster: (name: string, nodes: number) =>
-    `The server is already in cluster “${name}” (${nodes} ${nodes === 1 ? 'node' : 'nodes'}). The plan’s cluster steps assume a new cluster.`,
+    `The server is already in cluster “${name}” (${nodes} ${nodes === 1 ? 'server' : 'servers'}). The plan’s cluster steps assume a new cluster.`,
   cephConfigured: 'Ceph is already set up on this server; the plan assumes a new Ceph cluster.',
   hostUnusual: (host: string, planned: string) =>
     `The host name “${host}” cannot be used as a server name; this server stays “${planned}” in the plan.`,

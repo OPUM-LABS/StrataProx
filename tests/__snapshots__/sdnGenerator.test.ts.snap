@@ -2,7 +2,7 @@
 
 exports[`renderSdnCommands > renders a VLAN zone 1`] = `
 "# Proxmox SDN — VLAN zone "main" with 2 VNets
-# Cluster-wide: run once on any node (or use Datacenter → SDN in the GUI).
+# Cluster-wide: run once on any server (or use Datacenter → SDN in the GUI).
 
 # Zone
 pvesh create /cluster/sdn/zones --zone main --type vlan --bridge vmbr0 --ipam pve
@@ -15,7 +15,7 @@ pvesh create /cluster/sdn/vnets/servers/subnets --subnet 10.20.0.0/24 --type sub
 pvesh create /cluster/sdn/vnets --vnet dmz --zone main --tag 210 --alias 'DMZ (public)'
 pvesh create /cluster/sdn/vnets/dmz/subnets --subnet 10.21.0.0/24 --type subnet --gateway 10.21.0.1
 
-# Apply (reloads the network on every node), then check the status
+# Apply (reloads the network on every server), then check the status
 pvesh set /cluster/sdn
 pvesh get /cluster/resources --type sdn
 "

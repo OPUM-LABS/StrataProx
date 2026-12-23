@@ -56,7 +56,7 @@ export const common: Translation<typeof en> = {
     mlag: 'Zwei Switches, die für Bonds wie einer wirken – so übersteht ein Bond den Ausfall eines ganzen Switches.',
     bmc: 'Ein kleiner Computer auf dem Mainboard (iDRAC, iLO, IPMI) mit eigenem Netzwerk-Port: Remote-Konsole und Strom, auch wenn der Server selbst nicht läuft.',
     vlan: 'Eine Markierung, die Verkehrsarten auf demselben Kabel trennt, als wären es eigene Netze.',
-    jumbo: 'Größere Pakete (MTU 9000), die Speicherverkehr mit weniger Overhead übertragen.',
+    jumbo: 'Grössere Pakete (MTU 9000), die Speicherverkehr mit weniger Overhead übertragen.',
     fullMesh: 'Server direkt miteinander verkabelt, ohne Switch; geht für 2–4 Server.',
     pbs: 'Proxmox Backup Server: hält deduplizierte Backups deiner VMs, die er prüfen kann.',
     offsite:
@@ -195,7 +195,7 @@ const FIXED: Record<string, string> = {
   'Letters, digits, spaces and ( ) - _ . only':
     'Nur Buchstaben, Ziffern, Leerzeichen und ( ) - _ .',
   'At least 0.1 TB': 'Mindestens 0,1 TB',
-  'At most 100 TB': 'Höchstens 100 TB',
+  'At most 300 TB': 'Höchstens 300 TB',
   'Give a short justification': 'Bitte kurz begründen',
   'Invalid value': 'Ungültiger Wert',
   'Invalid name': 'Ungültiger Name',

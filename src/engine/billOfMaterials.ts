@@ -14,6 +14,7 @@ import {
   serverPorts,
   transceiver,
   type Cable,
+  portsForPaths,
 } from './cables.ts';
 import { csvFile } from '../lib/csv.ts';
 import {
@@ -367,10 +368,10 @@ export function billOfMaterials(
       add(
         id(san),
         'network',
-        n * p.paths,
+        n * portsForPaths(p.paths),
         san === 'fc' ? t.fcPorts(hba.speed) : t.nvmeFcPorts(hba.speed),
-        why(t.fcReason(p.paths, metro)),
-        inServers(p.paths),
+        why(t.fcReason(portsForPaths(p.paths), p.paths, metro)),
+        inServers(portsForPaths(p.paths)),
       );
     const fabric = fabrics.find((f) => f.id === p.id);
     if (fabric) {
@@ -385,7 +386,7 @@ export function billOfMaterials(
         'network',
         n * p.paths,
         t.sasPorts(hba.speed),
-        why(t.fcReason(p.paths, metro)),
+        why(t.fcReason(p.paths, p.paths, metro)),
         inServers(p.paths),
       );
       add(id('sas-cable'), 'cables', n * p.paths, t.sasCable(hba.speed), why(t.sasCableReason));

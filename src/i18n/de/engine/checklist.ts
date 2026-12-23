@@ -35,7 +35,7 @@ export const checklist: Translation<typeof en> = {
   'prep.firmware': {
     title: 'BIOS/UEFI-, BMC- und NIC/HBA-Firmware aktualisieren',
     detail: (oob) =>
-      `Alle Knoten vor der Installation auf denselben, aktuellen Firmware-Stand bringen. ${oob}`,
+      `Alle Server vor der Installation auf denselben, aktuellen Firmware-Stand bringen. ${oob}`,
     oobNone:
       'Das BMC/IPMI für den Out-of-Band-Zugriff in einem separaten Management-Netz einrichten.',
     oobSeparate: (subnet) =>
@@ -80,7 +80,7 @@ export const checklist: Translation<typeof en> = {
     title: (iommu: boolean) =>
       `CPU-Virtualisierung (VT-x/AMD-V)${iommu ? ' und IOMMU (VT-d/AMD-Vi)' : ''} im BIOS aktivieren`,
     detail:
-      'Für KVM erforderlich. Bei Latenzproblemen unnötige Energiespar-C-States deaktivieren und auf allen Knoten identische CPU-Einstellungen verwenden.',
+      'Für KVM erforderlich. Bei Latenzproblemen unnötige Energiespar-C-States deaktivieren und auf allen Servern identische CPU-Einstellungen verwenden.',
   },
   'prep.hba': {
     title: 'Disk-Controller in den HBA-/IT-Modus versetzen',
@@ -93,7 +93,7 @@ export const checklist: Translation<typeof en> = {
     lacp: 'LACP-Port-Channels (802.3ad) für jeden Bond',
     mlag: 'MLAG/MC-LAG oder Stacking über beide Switches',
     jumbo: 'MTU 9000 (Jumbo Frames) auf allen Storage-Ports',
-    portDescriptions: 'Port-Beschreibungen mit Knoten- und NIC-Namen',
+    portDescriptions: 'Port-Beschreibungen mit Server- und NIC-Namen',
     detail: (items: string[]) => `Vorbereiten: ${items.join('; ')}.`,
     cablingNote:
       'Jeden Server gleich verkabeln, damit jeder Bond und ein Corosync-Ring den Ausfall eines Switches überstehen. Eine Zeile pro Kabel (auch als CSV-Datei):',
@@ -143,7 +143,7 @@ export const checklist: Translation<typeof en> = {
   'prep.qdevice-host': {
     title: 'QDevice-Host vorbereiten',
     detail:
-      'Ein kleiner Debian-basierter Rechner außerhalb des Clusters (keine VM darauf), von allen Knoten über TCP 5403 erreichbar, mit vorübergehend erlaubtem SSH-Root-Login für die Einrichtung.',
+      'Ein kleiner Debian-basierter Rechner ausserhalb des Clusters (keine VM darauf), von allen Servern über TCP 5403 erreichbar, mit vorübergehend erlaubtem SSH-Root-Login für die Einrichtung.',
   },
 
   // ---------------------------------------------------------------- install
@@ -176,7 +176,7 @@ export const checklist: Translation<typeof en> = {
   'install.nodes': {
     title: (nodes: string) => `Proxmox VE auf ${nodes} installieren`,
     detail: (bootDisk) =>
-      `Zieldisk: ${BOOT_TARGET[bootDisk]}. FQDN und Management-IP des jeweiligen Knotens verwenden; der Installer legt eine einfache vmbr0 an, die später durch die generierte Netzwerkkonfiguration ersetzt wird.`,
+      `Zieldisk: ${BOOT_TARGET[bootDisk]}. FQDN und Management-IP des jeweiligen Servers verwenden; der Installer legt eine einfache vmbr0 an, die später durch die generierte Netzwerkkonfiguration ersetzt wird.`,
   },
 
   // ---------------------------------------------------------------- repos
@@ -184,10 +184,10 @@ export const checklist: Translation<typeof en> = {
     titleNoSub: 'Auf das No-Subscription-Repository umstellen',
     titleSub: 'Subscription aktivieren (Enterprise-Repository)',
     detailNoSub:
-      'Das Enterprise-Repository deaktivieren und pve-no-subscription aktivieren (GUI: Knoten → Updates → Repositories). Auf jedem Knoten wiederholen.',
+      'Das Enterprise-Repository deaktivieren und pve-no-subscription aktivieren (GUI: Knoten → Updates → Repositories). Auf jedem Server wiederholen.',
     detailSub:
-      'Den Subscription-Key auf jedem Knoten hochladen (GUI: Knoten → Subscription); das Enterprise-Repository ist standardmäßig aktiv.',
-    subComment: '# auf jedem Knoten, jeweils eigener Key',
+      'Den Subscription-Key auf jedem Server hochladen (GUI: Knoten → Subscription); das Enterprise-Repository ist standardmässig aktiv.',
+    subComment: '# auf jedem Server, jeweils eigener Key',
     disableEnterprise: '# Enterprise-Repo deaktivieren: "Enabled: no" ergänzen in',
   },
   'repos.upgrade': {
@@ -198,17 +198,17 @@ export const checklist: Translation<typeof en> = {
   'repos.time': {
     title: 'Zeitsynchronisation prüfen',
     detail:
-      'Proxmox VE verwendet chrony. Alle Knoten sollten eine synchronisierte Quelle mit kleinem Offset anzeigen.',
+      'Proxmox VE verwendet chrony. Alle Server sollten eine synchronisierte Quelle mit kleinem Offset anzeigen.',
   },
 
   // ---------------------------------------------------------------- network
   'network.pinning': {
     ownNames: (nodes: string[]) =>
-      ` ${nodes.join(', ')} ${nodes.length === 1 ? 'verwendet eigene Namen (siehe Konfiguration des Knotens).' : 'verwenden eigene Namen (siehe Konfiguration der Knoten).'}`,
+      ` ${nodes.join(', ')} ${nodes.length === 1 ? 'verwendet eigene Namen (siehe Konfiguration des Servers).' : 'verwenden eigene Namen (siehe Konfiguration der Server).'}`,
     macComment: '# permanente MAC, zum Beschriften der Ports',
     verifyTitle: 'NIC-Namen prüfen',
     verifyDetail: (names: string) =>
-      `Die generierte Konfiguration verwendet die eingegebenen Interface-Namen (${names}). Prüfen, dass jeder Knoten genau diese Namen hat und jedes Interface wie geplant verkabelt ist.`,
+      `Die generierte Konfiguration verwendet die eingegebenen Interface-Namen (${names}). Prüfen, dass jeder Server genau diese Namen hat und jedes Interface wie geplant verkabelt ist.`,
     remainingTitle: 'Restliche NIC-Namen zuordnen',
     remainingDetail: (names: string) =>
       `Einige NICs haben noch keinen Namen. Die Ports identifizieren und ${names} in der generierten Konfiguration ersetzen (oder die Namen im Schritt Netzwerk eingeben).`,
@@ -221,15 +221,15 @@ export const checklist: Translation<typeof en> = {
     pinComment: '# /usr/local/lib/systemd/network/*.link prüfen, dann neu starten',
   },
   'network.deploy': {
-    title: '/etc/network/interfaces auf jedem Knoten einspielen',
+    title: '/etc/network/interfaces auf jedem Server einspielen',
     detail:
-      'Jeder Knoten bekommt seine eigene, generierte Datei. Über die Konsole oder das BMC anwenden, nicht über eine SSH-Sitzung auf dem Interface, das gerade geändert wird.',
+      'Jeder Server bekommt seine eigene, generierte Datei. Über die Konsole oder das BMC anwenden, nicht über eine SSH-Sitzung auf dem Interface, das gerade geändert wird.',
     pasteComment: '# generierte Datei einfügen',
   },
   'network.hosts': {
-    title: 'Alle Knoten in /etc/hosts eintragen',
+    title: 'Alle Server in /etc/hosts eintragen',
     detail:
-      'Den generierten /etc/hosts-Block auf jeden Knoten kopieren, damit Namen auch bei ausgefallenem DNS aufgelöst werden.',
+      'Den generierten /etc/hosts-Block auf jeden Server kopieren, damit Namen auch bei ausgefallenem DNS aufgelöst werden.',
   },
   'network.bonds': {
     title: 'Bonds prüfen',
@@ -239,7 +239,7 @@ export const checklist: Translation<typeof en> = {
   'network.mtu': {
     title: 'Jumbo Frames durchgängig testen',
     detail:
-      'Scheitert ein großer Ping, während kleine Pings funktionieren, gibt es irgendwo auf dem Pfad eine abweichende MTU.',
+      'Scheitert ein grosser Ping, während kleine Pings funktionieren, gibt es irgendwo auf dem Pfad eine abweichende MTU.',
     peerPlaceholder: '<Storage-IP des Gegenübers>',
   },
   'network.mesh': {
@@ -247,9 +247,9 @@ export const checklist: Translation<typeof en> = {
     titleFabric: 'Mesh als SDN-Fabric anlegen',
     titleFrr: 'FRR für das Mesh installieren und konfigurieren',
     detailFabric:
-      'Rechenzentrum → SDN → Fabrics: die Fabric und alle Knoten mit den im Plan aufgeführten Einstellungen anlegen, dann Anwenden. Prüfen, dass jeder Knoten die Router-IPs der anderen erreicht.',
+      'Rechenzentrum → SDN → Fabrics: die Fabric und alle Server mit den im Plan aufgeführten Einstellungen anlegen, dann Anwenden. Prüfen, dass jeder Server die Router-IPs der anderen erreicht.',
     detailFrr:
-      'FRR installieren, den Routing-Daemon aktivieren, die frr.conf jedes Knotens einspielen und FRR neu starten.',
+      'FRR installieren, den Routing-Daemon aktivieren, die frr.conf jedes Servers einspielen und FRR neu starten.',
     frrComment: '# Daemon in /etc/frr/daemons aktivieren, frr.conf einspielen',
     fabricFile: 'SDN-Fabric-Einstellungen',
   },
@@ -264,26 +264,26 @@ export const checklist: Translation<typeof en> = {
   'cluster.create': {
     title: (host: string) => `Cluster auf ${host} erstellen`,
     detail:
-      'Erstellen, bevor auf den beitretenden Knoten Gäste existieren — ein Knoten mit Gästen kann nicht beitreten.',
+      'Erstellen, bevor auf den beitretenden Servern Gäste existieren — ein Server mit Gästen kann nicht beitreten.',
   },
   'cluster.join': {
-    title: 'Restliche Knoten hinzufügen',
+    title: 'Restliche Server hinzufügen',
     detail:
-      'Auf jedem beitretenden Knoten ausführen, einen nach dem anderen; jeweils warten, bis der Beitritt abgeschlossen ist.',
+      'Auf jedem beitretenden Server ausführen, einen nach dem anderen; jeweils warten, bis der Beitritt abgeschlossen ist.',
     onNode: (host: string) => `# auf ${host}`,
   },
   'cluster.verify': {
     title: 'Quorum und Corosync-Links prüfen',
     detail: (nodes: number, qdevice: boolean) =>
-      `Erwartet: ${nodes} Knoten${qdevice ? ' (+ QDevice nach dem nächsten Schritt)' : ''}, "Quorate: Yes" und jeder knet-Link verbunden.`,
+      `Erwartet: ${nodes} Server${qdevice ? ' (+ QDevice nach dem nächsten Schritt)' : ''}, "Quorate: Yes" und jeder knet-Link verbunden.`,
   },
   'cluster.qdevice': {
     title: 'QDevice hinzufügen',
     detail:
-      'corosync-qnetd auf dem Witness und corosync-qdevice auf jedem Knoten installieren, dann das Setup einmal von einem beliebigen Knoten ausführen. Die QDevice-Anleitung enthält die vollständige Anleitung inkl. SSH, Firewall und Ausfalltests.',
+      'corosync-qnetd auf dem Witness und corosync-qdevice auf jedem Server installieren, dann das Setup einmal von einem beliebigen Server ausführen. Die QDevice-Anleitung enthält die vollständige Anleitung inkl. SSH, Firewall und Ausfalltests.',
     onWitness: '# auf dem Witness-Host',
-    onEveryNode: '# auf jedem Cluster-Knoten',
-    onceOnOneNode: '# einmal, auf einem Knoten',
+    onEveryNode: '# auf jedem Server des Clusters',
+    onceOnOneNode: '# einmal, auf einem Server',
     statusComment: '# Qdevice aufgeführt, erwartete Stimmen enthalten seine Stimmen',
     thirdSite:
       'Mit zwei Räumen steht der Witness in einem dritten Raum, von beiden Räumen erreichbar, ohne durch einen von ihnen zu laufen.',
@@ -296,65 +296,65 @@ export const checklist: Translation<typeof en> = {
 
   // ---------------------------------------------------------------- storage
   'storage.ceph-install': {
-    title: 'Ceph auf allen Knoten installieren',
+    title: 'Ceph auf allen Servern installieren',
     detail:
       'Oder den GUI-Assistenten verwenden (Knoten → Ceph). Denselben Repository-Typ wie für Proxmox VE verwenden.',
-    onEveryNode: '# auf jedem Knoten',
+    onEveryNode: '# auf jedem Server',
   },
   'storage.ceph-init': {
     title: 'Ceph initialisieren, Monitore und Manager anlegen',
     detail: (threeMonitors: boolean) =>
-      `init einmal ausführen. ${threeMonitors ? 'Drei Monitore (auf drei verschiedenen Knoten)' : 'Einen Monitor auf jedem Knoten'} und mindestens zwei Manager anlegen.`,
+      `init einmal ausführen. ${threeMonitors ? 'Drei Monitore (auf drei verschiedenen Servern)' : 'Einen Monitor auf jedem Server'} und mindestens zwei Manager anlegen.`,
     monComment: (hosts: string) => `# auf ${hosts}`,
-    mgrComment: '# auf mindestens zwei Knoten',
+    mgrComment: '# auf mindestens zwei Servern',
   },
   'storage.ceph-osd': {
     encrypted:
       'Jede OSD ist verschlüsselt; Cephs Monitore halten die Schlüssel. Gehen alle Monitore verloren, sind auch die Daten verloren.',
     title: 'OSDs und den VM-Pool anlegen',
     detailUniform: (osds: number, replicas: number) =>
-      `${osds} ${osds === 1 ? 'OSD' : 'OSDs'} pro Knoten, eines pro Daten-Disk, auf jedem Knoten dasselbe Layout. Pool size=${replicas}/min_size=2 mit der Failure-Domain "host"; die Placement Groups verwaltet der PG-Autoscaler.`,
+      `${osds} ${osds === 1 ? 'OSD' : 'OSDs'} pro Server, eines pro Daten-Disk, auf jedem Server dasselbe Layout. Pool size=${replicas}/min_size=2 mit der Failure-Domain "host"; die Placement Groups verwaltet der PG-Autoscaler.`,
     detailMixed: (hosts: string, replicas: number) =>
       `Ein OSD pro Daten-Disk: ${hosts}. Pool size=${replicas}/min_size=2 mit der Failure-Domain "host"; die Placement Groups verwaltet der PG-Autoscaler.`,
     zapComment: '# nur, falls die Disk bereits benutzt wurde',
-    repeatComment: (osds: number) => `#   für jede der ${disks(osds)} auf jedem Knoten wiederholen`,
+    repeatComment: (osds: number) => `#   für jede der ${disks(osds)} auf jedem Server wiederholen`,
     hostComment: (host: string, osds: number, layout: string) =>
       `#   ${host}: ${disks(osds)} (${layout})`,
     healthComment: '# HEALTH_OK erwartet',
     dfComment: '# Brutto- und nutzbare Kapazität prüfen',
   },
   'storage.local': {
-    everyNode: '# auf jedem Knoten: active',
+    everyNode: '# auf jedem Server: active',
     once: '# einmal',
-    titleOwn: (id) => `${id} auf jedem Knoten anlegen`,
+    titleOwn: (id) => `${id} auf jedem Server anlegen`,
     detailOwn: {
       'lvm-thin':
-        'Die VMs liegen auf eigenen Disks. Volume Group und Thin-Pool auf jedem Knoten mit denselben Namen anlegen (oder Knoten → Disks → LVM-Thin), dann den Speicher einmal auf Datacenter-Ebene hinzufügen.',
-      dir: 'Die VMs liegen auf eigenen Disks. Das Verzeichnis auf jedem Knoten mit demselben Namen anlegen (oder Knoten → Disks → Directory), dann den Speicher einmal auf Datacenter-Ebene hinzufügen.',
+        'Die VMs liegen auf eigenen Disks. Volume Group und Thin-Pool auf jedem Server mit denselben Namen anlegen (oder Knoten → Disks → LVM-Thin), dann den Speicher einmal auf Datacenter-Ebene hinzufügen.',
+      dir: 'Die VMs liegen auf eigenen Disks. Das Verzeichnis auf jedem Server mit demselben Namen anlegen (oder Knoten → Disks → Directory), dann den Speicher einmal auf Datacenter-Ebene hinzufügen.',
     },
-    titleSystem: (id) => `${id} auf jedem Knoten prüfen`,
+    titleSystem: (id) => `${id} auf jedem Server prüfen`,
     detailSystem: {
       'lvm-thin':
-        'Der Installer hat diesen LVM-Thin-Pool auf der Boot-Disk angelegt (mit ext4 oder xfs). Er muss auf jedem Knoten aktiv sein.',
+        'Der Installer hat diesen LVM-Thin-Pool auf der Boot-Disk angelegt (mit ext4 oder xfs). Er muss auf jedem Server aktiv sein.',
       dir: 'Das Verzeichnis /var/lib/vz auf der Boot-Disk gibt es von Anfang an; Disks von VMs und Containern darauf erlauben.',
     },
   },
   'storage.zfs-pools': {
-    titleSystem: 'Den ZFS-Pool auf jedem Knoten prüfen',
+    titleSystem: 'Den ZFS-Pool auf jedem Server prüfen',
     detailSystem:
-      'Die VMs liegen auf dem Pool, den der Installer auf den gespiegelten Boot-Disks angelegt hat. Er muss auf jedem Knoten ONLINE sein.',
+      'Die VMs liegen auf dem Pool, den der Installer auf den gespiegelten Boot-Disks angelegt hat. Er muss auf jedem Server ONLINE sein.',
     detailOwn: (disks: string, cluster: boolean) =>
-      `${disks}. Den Pool auf jedem Knoten unter demselben Namen anlegen${cluster ? ', das braucht die Replikation' : ''}, dann den Speicher einmal für den ganzen Cluster hinzufügen.`,
-    everyNode: '# auf jedem Knoten',
+      `${disks}. Den Pool auf jedem Server unter demselben Namen anlegen${cluster ? ', das braucht die Replikation' : ''}, dann den Speicher einmal für den ganzen Cluster hinzufügen.`,
+    everyNode: '# auf jedem Server',
     once: '# einmal',
-    title: 'Identische ZFS-Pools auf jedem Knoten anlegen',
+    title: 'Identische ZFS-Pools auf jedem Server anlegen',
     detail: (cluster: boolean) =>
-      `Knoten → Disks → ZFS → Erstellen (Mirror oder RAIDZ nach Bedarf). Pool- und Speichername müssen auf allen Knoten identisch sein${cluster ? ', damit die Replikation funktioniert' : ''}; den Speicher einmal auf Rechenzentrumsebene hinzufügen.`,
+      `Knoten → Disks → ZFS → Erstellen (Mirror oder RAIDZ nach Bedarf). Pool- und Speichername müssen auf allen Servern identisch sein${cluster ? ', damit die Replikation funktioniert' : ''}; den Speicher einmal auf Rechenzentrumsebene hinzufügen.`,
   },
   'storage.zfs-ram': {
     title: 'Den RAM für ZFS begrenzen',
     detail:
-      'Auf jedem Knoten. Ohne Grenze nimmt ZFS die Hälfte des RAM oder mehr für seinen Cache, und den Gästen fehlt er. Der Installer setzt erst seit Proxmox VE 8.1 eine. Die Befehle setzen 10 % des RAM, höchstens 16 GiB, womit dieser Plan rechnet; eine vorhandene Grenze bleibt.',
+      'Auf jedem Server. Ohne Grenze nimmt ZFS die Hälfte des RAM oder mehr für seinen Cache, und den Gästen fehlt er. Der Installer setzt erst seit Proxmox VE 8.1 eine. Die Befehle setzen 10 % des RAM, höchstens 16 GiB, womit dieser Plan rechnet; eine vorhandene Grenze bleibt.',
     ssd: 'Der Pool liegt auf SSDs: Er braucht kein L2ARC und kein Special Device.',
     hdd: 'Der Pool liegt auf Festplatten: Vor einer SSD für L2ARC, SLOG oder Metadaten prüfen, ob sie zur Last passt.',
     look: '# zeigt eine bereits gesetzte Grenze',
@@ -366,58 +366,58 @@ export const checklist: Translation<typeof en> = {
     title: 'Die Consumer-SSDs schonen',
     detail:
       'TRIM sagt der SSD, welcher Platz frei ist, so muss sie weniger Daten umschichten. Das geplante TRIM von Debian lässt viele SATA-SSDs aus; der erste Befehl nimmt den ganzen Pool auf. Mindestens 20 % des Pools frei lassen, keinen Swap auf ZFS legen und `sync` auf dem Standard lassen: Mit `sync=disabled` fehlen nach einem Absturz die letzten Sekunden an Daten.',
-    everyNode: '# auf jedem Knoten',
+    everyNode: '# auf jedem Server',
     trimNow: '# einmal jetzt; bremst die Disks eine Weile',
     relatime: '# relatime on (oder atime off): Lesen löst nicht jedes Mal ein Schreiben aus',
   },
   'storage.zfs-replication': {
     title: 'Replikationsjobs anlegen',
     detail:
-      'Jeden Gast auf jeden Knoten replizieren, auf den HA ihn verschieben kann. Den Zeitplan nach dem akzeptablen Datenverlust-Fenster wählen (minimal jede Minute).',
+      'Jeden Gast auf jeden Server replizieren, auf den HA ihn verschieben kann. Den Zeitplan nach dem akzeptablen Datenverlust-Fenster wählen (minimal jede Minute).',
     wear: 'Jeder Lauf schreibt auch auf dem Ziel: Auf Consumer-SSDs nicht öfter als nötig replizieren.',
   },
   'storage.iscsi': {
     title: 'iSCSI-Targets verbinden',
-    detail: 'Auf jedem Knoten über jeden Speicherpfad am Target anmelden.',
+    detail: 'Auf jedem Server über jeden Speicherpfad am Target anmelden.',
   },
   'storage.fc': {
     title: 'FC-Fabric zonen und die LUNs bereitstellen',
     detail:
-      'Die HBA-WWPNs jedes Knotens auf beiden Fabrics zum Array zonen und die LUNs allen Knoten zuordnen.',
+      'Die HBA-WWPNs jedes Servers auf beiden Fabrics zum Array zonen und die LUNs allen Servern zuordnen.',
     wwpnComment: '# WWPNs für das Zoning',
   },
   'storage.sas': {
     title: 'SAS-Pfade verkabeln und die LUNs bereitstellen',
     detail:
-      'Die HBA-Ports jedes Knotens mit beiden Array-Controllern verkabeln, ein Port pro Controller, und die LUNs jedem Knoten über seine SAS-Adresse zuordnen. Jede LUN erscheint dann einmal pro Pfad.',
+      'Die HBA-Ports jedes Servers mit beiden Array-Controllern verkabeln, ein Port pro Controller, und die LUNs jedem Server über seine SAS-Adresse zuordnen. Jede LUN erscheint dann einmal pro Pfad.',
     addressComment: '# SAS-Adressen für die LUN-Zuordnung',
   },
   'storage.nvme-host': {
     title: 'nvme-cli installieren und dem Array die Host-NQN geben',
     detail:
-      'Auf jedem Knoten. Das Paket legt die Host-NQN an; die NQN jedes Knotens auf dem Array dem Subsystem zuordnen, damit alle Knoten denselben Namespace sehen.',
+      'Auf jedem Server. Das Paket legt die Host-NQN an; die NQN jedes Servers auf dem Array dem Subsystem zuordnen, damit alle Server denselben Namespace sehen.',
     nqnComment: '# Host-NQN für die Host-Zuordnung auf dem Array',
   },
   'storage.nvme-roce': {
     title: 'Das Speichernetz für RoCE verlustfrei machen',
     detail:
-      'Auf den Switches: PFC (Priority Flow Control) und ECN für die Verkehrsklasse des Speicher-VLANs, an jedem Port des Speicher-Links, auf beiden Switches gleich. Auf jedem Knoten: Die Speicher-NICs müssen als RDMA-Geräte erscheinen, und das Modul nvme-rdma lädt beim Start.',
+      'Auf den Switches: PFC (Priority Flow Control) und ECN für die Verkehrsklasse des Speicher-VLANs, an jedem Port des Speicher-Links, auf beiden Switches gleich. Auf jedem Server: Die Speicher-NICs müssen als RDMA-Geräte erscheinen, und das Modul nvme-rdma lädt beim Start.',
     rdmaComment: '# ein RDMA-Gerät pro Speicher-Port',
   },
   'storage.nvme-fc': {
     title: 'Die FC-Fabric für NVMe/FC zonen',
     detail:
-      'Die HBA-WWPNs jedes Knotens auf beiden Fabrics zu den NVMe/FC-Ports des Arrays zonen und sicherstellen, dass der HBA-Treiber FC-NVMe aktiviert hat (bei manchen HBAs eine Treiberoption). Dann den Namespace der Host-NQN jedes Knotens zuordnen.',
+      'Die HBA-WWPNs jedes Servers auf beiden Fabrics zu den NVMe/FC-Ports des Arrays zonen und sicherstellen, dass der HBA-Treiber FC-NVMe aktiviert hat (bei manchen HBAs eine Treiberoption). Dann den Namespace der Host-NQN jedes Servers zuordnen.',
   },
   'storage.nvme-connect': {
     title: (transport) => `Die NVMe/${transport}-Pfade verbinden, auch nach einem Neustart`,
     detail: (paths) =>
-      `Auf jedem Knoten: ein Discovery-Eintrag pro Pfad (${paths}), mit der Portal-Adresse, die das Array für diesen Pfad nennt. nvme-cli liest sie beim Start (nvmf-autoconnect).`,
+      `Auf jedem Server: ein Discovery-Eintrag pro Pfad (${paths}), mit der Portal-Adresse, die das Array für diesen Pfad nennt. nvme-cli liest sie beim Start (nvmf-autoconnect).`,
     titleFc: 'Die NVMe/FC-Pfade verbinden, auch nach einem Neustart',
     detailFc:
-      'Auf jedem Knoten: Einmal gezont und zugeordnet, verbindet sich NVMe/FC von selbst, auch beim Start, über den Dienst nvmefc-boot-connections.',
+      'Auf jedem Server: Einmal gezont und zugeordnet, verbindet sich NVMe/FC von selbst, auch beim Start, über den Dienst nvmefc-boot-connections.',
     connectComment: '# verbindet jeden Pfad aus discovery.conf',
-    listComment: '# der Namespace, einmal pro Knoten',
+    listComment: '# der Namespace, einmal pro Server',
   },
   'storage.nvme-multipath': {
     title: 'Natives NVMe-Multipath prüfen',
@@ -429,7 +429,7 @@ export const checklist: Translation<typeof en> = {
   'storage.nvme-lvm': {
     title: 'Gemeinsames LVM auf dem Namespace anlegen',
     detail:
-      'Nur auf EINEM Knoten, dann den Speicher als gemeinsam hinzufügen. Den stabilen Namen des Namespace (EUI) verwenden, da sich die Nummern /dev/nvmeXnY zwischen den Knoten unterscheiden. Thick-LVM – nicht LVM-thin.',
+      'Nur auf EINEM Server, dann den Speicher als gemeinsam hinzufügen. Den stabilen Namen des Namespace (EUI) verwenden, da sich die Nummern /dev/nvmeXnY zwischen den Servern unterscheiden. Thick-LVM – nicht LVM-thin.',
     euiComment: '# der stabile Name des Namespace',
   },
   'storage.metro-arrays': {
@@ -439,18 +439,18 @@ export const checklist: Translation<typeof en> = {
       `Jeder Server bevorzugt das Array in seinem eigenen Raum: ${a} das Array in Raum ${siteA}, ${b} das in Raum ${siteB} (die Standort- bzw. Pfadpräferenz des Hosts auf dem Array).`,
     witness: 'den Witness',
     detail: (witness) =>
-      `Auf den Arrays, bevor sich ein Host verbindet: die Spiegelverbindung zwischen ihnen einrichten, die gespiegelte LUN bzw. den Namespace auf beiden anlegen und jedem Knoten von beiden Arrays mit derselben Identität bereitstellen. ${witness ? `${witness.charAt(0).toUpperCase()}${witness.slice(1)} in einem dritten Raum betreiben, von beiden Arrays erreichbar und nicht über eines von ihnen.` : 'Es ist kein Witness geplant: vorab festlegen, welches Array anhält, wenn die Spiegelverbindung ausfällt.'} Dann festlegen, welches Array jeder Host bevorzugt.`,
+      `Auf den Arrays, bevor sich ein Host verbindet: die Spiegelverbindung zwischen ihnen einrichten, die gespiegelte LUN bzw. den Namespace auf beiden anlegen und jedem Server von beiden Arrays mit derselben Identität bereitstellen. ${witness ? `${witness.charAt(0).toUpperCase()}${witness.slice(1)} in einem dritten Raum betreiben, von beiden Arrays erreichbar und nicht über eines von ihnen.` : 'Es ist kein Witness geplant: vorab festlegen, welches Array anhält, wenn die Spiegelverbindung ausfällt.'} Dann festlegen, welches Array jeder Host bevorzugt.`,
   },
   'storage.metro-alua': {
     title: 'Die vom Array als beste markierten Pfade bevorzugen (ALUA)',
     detail:
-      'Auf jedem Knoten. Pfadgruppen nach ALUA-Priorität: I/O läuft über die Pfade des bevorzugten Arrays, die Pfade des anderen warten in einer zweiten Gruppe und übernehmen zurück, sobald das bevorzugte Array wieder da ist. `overrides` geht den eingebauten Einstellungen für das Array vor.',
+      'Auf jedem Server. Pfadgruppen nach ALUA-Priorität: I/O läuft über die Pfade des bevorzugten Arrays, die Pfade des anderen warten in einer zweiten Gruppe und übernehmen zurück, sobald das bevorzugte Array wieder da ist. `overrides` geht den eingebauten Einstellungen für das Array vor.',
     groupsComment: '# zwei Gruppen pro LUN: „active“ (bevorzugtes Array), „enabled“ (das andere)',
   },
   'storage.metro-ana': {
     title: 'Die bevorzugten Pfade prüfen (ANA)',
     detail:
-      'Auf jedem Knoten. NVMe übernimmt die Bevorzugung von den Arrays (ANA): Pfade zum bevorzugten Array sind „optimized“, die anderen „non-optimized“, und natives Multipath nutzt die optimierten.',
+      'Auf jedem Server. NVMe übernimmt die Bevorzugung von den Arrays (ANA): Pfade zum bevorzugten Array sind „optimized“, die anderen „non-optimized“, und natives Multipath nutzt die optimierten.',
     anaComment: '# Pfade zu beiden Arrays: „optimized“ zum bevorzugten',
     policyComment: '# numa oder round-robin: beide bleiben bei optimierten Pfaden',
   },
@@ -465,34 +465,34 @@ export const checklist: Translation<typeof en> = {
   'storage.shared-lvm': {
     title: 'Shared LVM auf dem Multipath-Device anlegen',
     detail:
-      'Nur auf EINEM Knoten, dann den Speicher als shared hinzufügen. Thick LVM — kein LVM-thin.',
+      'Nur auf EINEM Server, dann den Speicher als shared hinzufügen. Thick LVM — kein LVM-thin.',
   },
   'storage.nas': {
     title: (protocol: string) => `${protocol}-Speicher hinzufügen`,
     detail:
-      'Einmal auf Rechenzentrumsebene hinzufügen; er wird automatisch auf jedem Knoten eingebunden.',
+      'Einmal auf Rechenzentrumsebene hinzufügen; er wird automatisch auf jedem Server eingebunden.',
   },
   'storage.extra': {
     nasTitle: (id, protocol) => `${id} hinzufügen, die ${protocol}-Freigabe`,
     nasDetail: (holds) =>
-      `Darauf liegen ${holds}. Einmal auf Datacenter-Ebene hinzufügen; jeder Knoten bindet sie automatisch ein.`,
+      `Darauf liegen ${holds}. Einmal auf Datacenter-Ebene hinzufügen; jeder Server bindet sie automatisch ein.`,
     sanTitle: (id, protocol) => `${id} hinzufügen, das SAN über ${protocol}`,
     sanDetail: (holds, paths) =>
-      `Darauf liegen ${holds}. Seine LUN jedem Knoten zuweisen, mit ${paths} ${paths === 1 ? 'Pfad' : 'Pfaden'} je Knoten, und die WWID auf jedem Knoten in Multipath eintragen. Dann auf NUR einem Knoten die Volume Group anlegen und als gemeinsamen Speicher hinzufügen (Thick-LVM, nicht LVM-Thin).`,
+      `Darauf liegen ${holds}. Seine LUN jedem Server zuweisen, mit ${paths} ${paths === 1 ? 'Pfad' : 'Pfaden'} je Server, und die WWID auf jedem Server in Multipath eintragen. Dann auf NUR einem Server die Volume Group anlegen und als gemeinsamen Speicher hinzufügen (Thick-LVM, nicht LVM-Thin).`,
     sanDetailNvme: (holds, paths) =>
-      `Darauf liegen ${holds}. Die Host-NQN jedes Knotens auf dem Array eintragen und auf jedem Knoten seine ${paths} ${paths === 1 ? 'Pfad' : 'Pfade'} verbinden; natives NVMe-Multipath fasst sie zusammen. Dann auf NUR einem Knoten die Volume Group anlegen und als gemeinsamen Speicher hinzufügen (Thick-LVM).`,
-    zfsTitle: (id) => `${id} anlegen, ein ZFS-Pool auf jedem Knoten`,
+      `Darauf liegen ${holds}. Die Host-NQN jedes Servers auf dem Array eintragen und auf jedem Server seine ${paths} ${paths === 1 ? 'Pfad' : 'Pfade'} verbinden; natives NVMe-Multipath fasst sie zusammen. Dann auf NUR einem Server die Volume Group anlegen und als gemeinsamen Speicher hinzufügen (Thick-LVM).`,
+    zfsTitle: (id) => `${id} anlegen, ein ZFS-Pool auf jedem Server`,
     zfsDetail: (holds) =>
-      `Darauf liegen ${holds}. Den Pool auf jedem Knoten mit demselben Namen anlegen (oder Knoten → Disks → ZFS), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Knoten neu starten.`,
-    dirTitle: (id) => `${id} anlegen, ein Verzeichnis auf jedem Knoten`,
+      `Darauf liegen ${holds}. Den Pool auf jedem Server mit demselben Namen anlegen (oder Knoten → Disks → ZFS), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Server neu starten.`,
+    dirTitle: (id) => `${id} anlegen, ein Verzeichnis auf jedem Server`,
     dirDetail: (holds) =>
-      `Darauf liegen ${holds}. Das Verzeichnis auf jedem Knoten mit demselben Namen anlegen (oder Knoten → Disks → Directory), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Knoten neu starten.`,
-    lvmTitle: (id) => `${id} anlegen, ein LVM-Thin-Pool auf jedem Knoten`,
+      `Darauf liegen ${holds}. Das Verzeichnis auf jedem Server mit demselben Namen anlegen (oder Knoten → Disks → Directory), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Server neu starten.`,
+    lvmTitle: (id) => `${id} anlegen, ein LVM-Thin-Pool auf jedem Server`,
     lvmDetail: (holds) =>
-      `Darauf liegen ${holds}. Volume Group und Thin-Pool auf jedem Knoten mit denselben Namen anlegen (oder Knoten → Disks → LVM-Thin), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Knoten neu starten.`,
-    everyNode: '# auf jedem Knoten',
+      `Darauf liegen ${holds}. Volume Group und Thin-Pool auf jedem Server mit denselben Namen anlegen (oder Knoten → Disks → LVM-Thin), dann den Speicher einmal auf Datacenter-Ebene hinzufügen. Er ist lokal: HA kann Gäste darauf nicht auf einem anderen Server neu starten.`,
+    everyNode: '# auf jedem Server',
     onNodes: (hosts) => `auf ${hosts}`,
-    oneNode: '# auf NUR einem Knoten',
+    oneNode: '# auf NUR einem Server',
     once: '# einmal, auf Datacenter-Ebene',
     metaComment: '# lässt Platz für die Metadaten des Pools',
   },
@@ -501,7 +501,7 @@ export const checklist: Translation<typeof en> = {
   'ha.policy': {
     title: 'HA-Shutdown-Policy festlegen',
     detail:
-      'Mit "migrate" werden HA-Gäste live migriert, wenn ein Knoten zur Wartung heruntergefahren oder neu gestartet wird.',
+      'Mit "migrate" werden HA-Gäste live migriert, wenn ein Server zur Wartung heruntergefahren oder neu gestartet wird.',
   },
   'ha.resources': {
     titleRules: 'HA-Ressourcen und Knoten-Affinitätsregeln hinzufügen',
@@ -509,7 +509,7 @@ export const checklist: Translation<typeof en> = {
     detailRules:
       'Proxmox VE 9 ersetzt HA-Gruppen durch HA-Regeln: Knoten-/Ressourcen-Affinität unter Rechenzentrum → HA → Affinitätsregeln festlegen, dann Gäste als HA-Ressourcen hinzufügen.',
     detailGroups:
-      'HA-Gruppen für Knotenpräferenzen anlegen, dann Gäste als HA-Ressourcen hinzufügen.',
+      'HA-Gruppen für Serverpräferenzen anlegen, dann Gäste als HA-Ressourcen hinzufügen.',
   },
 
   // ---------------------------------------------------------------- backup
@@ -523,7 +523,7 @@ export const checklist: Translation<typeof en> = {
     size: (disk, stored, data, rate) =>
       `Den Datastore für etwa ${disk} TB auslegen: Die aufbewahrten Backups belegen bis zu ${stored} TB für ${data} TB Daten bei ${rate} % Änderung pro Tag, und 20 % bleiben für die Garbage Collection frei (obere Schätzung: ein Backup pro Tag, ohne Kompression gerechnet).`,
     sizeUnknown:
-      'Die zu sichernden Daten in der Planung (Schritt Backup) eintragen, um eine Schätzung der Datastore-Größe zu erhalten.',
+      'Die zu sichernden Daten in der Planung (Schritt Backup) eintragen, um eine Schätzung der Datastore-Grösse zu erhalten.',
   },
   'backup.pbs-connect': {
     title: 'PBS zum Cluster hinzufügen',
@@ -535,7 +535,7 @@ export const checklist: Translation<typeof en> = {
     passwordComment: '# fragt nach dem Token-Secret',
   },
   'backup.encryption': {
-    title: 'Backups verschlüsseln und den Schlüssel außerhalb des Clusters aufbewahren',
+    title: 'Backups verschlüsseln und den Schlüssel ausserhalb des Clusters aufbewahren',
     detail:
       'Die Backups werden auf den Servern verschlüsselt, bevor sie sie verlassen; weder der PBS noch die Offsite-Kopie kann sie lesen. Ohne Schlüssel lässt sich nichts wiederherstellen: den Papierschlüssel ausdrucken und mit einer Kopie der Schlüsseldatei im Tresor ablegen, getrennt vom Cluster.',
     autogenComment: '# vor dem ersten Backup',
@@ -569,14 +569,14 @@ export const checklist: Translation<typeof en> = {
   'backup.veeam': {
     title: 'Veeam Backup & Replication anbinden',
     detail:
-      'Das Proxmox-VE-Plug-in auf dem Veeam-Server installieren (B&R 12.2+), den Cluster hinzufügen, auf jedem Knoten eine Worker-VM bereitstellen und Backup-Jobs anlegen.',
+      'Das Proxmox-VE-Plug-in auf dem Veeam-Server installieren (B&R 12.2+), den Cluster hinzufügen, auf jedem Server eine Worker-VM bereitstellen und Backup-Jobs anlegen.',
   },
 
   // ---------------------------------------------------------------- features
   'features.iommu': {
     title: 'IOMMU und vfio für PCIe-Passthrough aktivieren',
     detail:
-      'Ab Kernel 6.8 ist Intel-IOMMU standardmäßig aktiv; ältere Systeme brauchen intel_iommu=on. Prüfen, dass die GPU in einer eigenen IOMMU-Gruppe liegt, dann ein PCI-Resource-Mapping anlegen (Rechenzentrum → Ressourcen-Mappings), damit die Zuordnung HA und Migration berücksichtigt.',
+      'Ab Kernel 6.8 ist Intel-IOMMU standardmässig aktiv; ältere Systeme brauchen intel_iommu=on. Prüfen, dass die GPU in einer eigenen IOMMU-Gruppe liegt, dann ein PCI-Resource-Mapping anlegen (Rechenzentrum → Ressourcen-Mappings), damit die Zuordnung HA und Migration berücksichtigt.',
   },
   'features.nested': {
     title: 'Nested Virtualization aktivieren',
@@ -636,7 +636,7 @@ export const checklist: Translation<typeof en> = {
     bond: {
       title: (link, host) => `Failover-Test: Ein ${link}-Kabel an ${host} fällt aus`,
       action: (link, host) =>
-        `Ein Kabel von ${link} an ${host} ziehen, während ein Gast darauf weiter nach außen pingt.`,
+        `Ein Kabel von ${link} an ${host} ziehen, während ein Gast darauf weiter nach aussen pingt.`,
       recover: (link) =>
         `Wieder einstecken; beide Ports von ${link} müssen wieder \`MII Status: up\` zeigen.`,
     },
@@ -985,8 +985,8 @@ export const checklist: Translation<typeof en> = {
     title: 'Platz für einen ausgefallenen Server prüfen',
     detail: (room) =>
       room
-        ? `HA braucht Platz für die Gäste auf den übrigen Servern. Den RAM der Gäste unter ${room} halten, dem Platz, der bei Ausfall des größten Servers bleibt (bei 90 %).`
-        : 'HA braucht Platz für die Gäste auf den übrigen Servern. Den RAM der Gäste mit dem vergleichen, was alle Server außer dem größten bieten.',
+        ? `HA braucht Platz für die Gäste auf den übrigen Servern. Den RAM der Gäste unter ${room} halten, dem Platz, der bei Ausfall des grössten Servers bleibt (bei 90 %).`
+        : 'HA braucht Platz für die Gäste auf den übrigen Servern. Den RAM der Gäste mit dem vergleichen, was alle Server ausser dem grössten bieten.',
   },
   'operate.lifecycle': {
     title: 'Support-Status prüfen',
@@ -1000,7 +1000,7 @@ export const checklist: Translation<typeof en> = {
     reposNoSub:
       'Das Enterprise-Repository deaktivieren und pve-no-subscription aktivieren (GUI: Knoten → Updates → Repositories).',
     reposSub:
-      'Den Subscription-Key dieses Servers hochladen (GUI: Knoten → Subscription); das Enterprise-Repository ist standardmäßig aktiv.',
+      'Den Subscription-Key dieses Servers hochladen (GUI: Knoten → Subscription); das Enterprise-Repository ist standardmässig aktiv.',
     subComment: '# eigener Key dieses Servers',
     time: 'Proxmox VE verwendet chrony. Dieser Server sollte eine synchronisierte Quelle mit kleinem Offset anzeigen.',
     deployTitle: '/etc/network/interfaces einspielen',
