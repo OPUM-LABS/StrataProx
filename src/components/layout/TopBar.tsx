@@ -172,6 +172,16 @@ export function TopBar({
       run: () => create('container'),
     },
     {
+      ...text(
+        'guest-table',
+        (m) => m.guests.table.title,
+        'table overview list compare vms containers lxc tabelle übersicht liste sortieren sort csv',
+      ),
+      run: () => {
+        window.location.hash = toHash({ view: 'guests', table: true });
+      },
+    },
+    {
       ...text('change', (m) => m.app.topBar.change, 'plan upgrade extend umbau'),
       run: onPlanChange,
     },

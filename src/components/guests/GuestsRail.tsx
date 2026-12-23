@@ -6,6 +6,7 @@ import {
   Monitor,
   Plus,
   Search,
+  Table2,
   TriangleAlert,
   X,
 } from 'lucide-react';
@@ -201,6 +202,17 @@ export function GuestsRail() {
           <li className="shrink-0">
             <a {...link(undefined)}>{r.all}</a>
           </li>
+          {guests.length > 1 && (
+            <li className="shrink-0">
+              <a
+                href={toHash({ view: 'guests', table: true })}
+                className={`${entry} ${look(false)}`}
+              >
+                <Table2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                {t.table.open}
+              </a>
+            </li>
+          )}
           {rows.filter((x) => !x.guest.draft).map(item)}
           {drafts.length > 0 && (
             <li className="shrink-0 self-center px-3 py-1 text-xs font-semibold tracking-wide text-slate-600 uppercase lg:mt-2 lg:self-auto dark:text-slate-400">

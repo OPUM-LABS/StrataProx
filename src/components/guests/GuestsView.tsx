@@ -7,6 +7,7 @@ import { GuestGuide } from './GuestGuide.tsx';
 import { GuestsIntro } from './GuestsIntro.tsx';
 import { GuestList } from './GuestList.tsx';
 import { GuestServerCheck } from './GuestServerCheck.tsx';
+import { GuestTable } from './GuestTable.tsx';
 import { ServerDevices } from './ServerDevices.tsx';
 import { GuestUsage } from './GuestUsage.tsx';
 import { useGuestJob } from './useGuestJob.ts';
@@ -27,6 +28,8 @@ export function GuestsView() {
     <div className="flex flex-col gap-5">
       {route.view === 'guests' && route.guide ? (
         <GuestGuide />
+      ) : route.view === 'guests' && route.table ? (
+        <GuestTable />
       ) : guest ? (
         <GuestEditor key={guest.id} guest={guest} creating={creating} />
       ) : (

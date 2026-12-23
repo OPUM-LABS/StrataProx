@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Box, Copy, Monitor, Search, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Box, Copy, Monitor, Search, Table2, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { guestDiskGb, guestNotices, guestSystem, guestTotals } from '../../engine/guestList.ts';
 import {
@@ -13,7 +13,7 @@ import {
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { goToElement } from '../../lib/focusField.ts';
-import { toHash } from '../../lib/hashNav.ts';
+import { toHash, useRoute } from '../../lib/hashNav.ts';
 import { GUEST_TAG } from '../../model/guests.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Button } from '../ui/Button.tsx';
@@ -40,6 +40,7 @@ export function GuestList() {
   const guests = useProject((s) => s.guests);
   const servers = useProject((s) => s.servers);
   const plan = useNetworkPlan();
+  const [, navigate] = useRoute();
   const project = config.meta.createdAt;
   const [view, setView] = useState(() => (kept?.project === project ? kept.view : GUEST_VIEW));
   const change = (patch: Partial<GuestView>) => {
@@ -83,7 +84,21 @@ export function GuestList() {
     );
   };
   return (
-    <FormSection id="guests-list" title={l.title} description={l.intro(GUEST_TAG)}>
+    <FormSection
+      id="guests-list"
+      title={l.title}
+      description={l.intro(GUEST_TAG)}
+      aside={
+        guests.length > 1 && (
+          <Button
+            icon={<Table2 className="h-4 w-4" aria-hidden />}
+            onClick={() => navigate({ view: 'guests', table: true })}
+          >
+            {t.guests.table.open}
+          </Button>
+        )
+      }
+    >
       {guests.length === 0 ? (
         <>
           <p className="text-sm text-slate-600 dark:text-slate-400">{l.empty}</p>

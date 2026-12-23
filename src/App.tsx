@@ -201,7 +201,8 @@ export default function App() {
     route.view === 'restore-test' ||
     route.view === 'deploy' ||
     route.view === 'access' ||
-    route.view === 'ups';
+    route.view === 'ups' ||
+    (route.view === 'guests' && route.table === true);
 
   // The document needs the room, and the Operation page has the health of the cluster itself.
   const withHealth =

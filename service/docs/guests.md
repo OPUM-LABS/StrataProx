@@ -32,6 +32,13 @@ Of the others only the kind set in Proxmox VE is known, such as “Linux”. Pro
 guest was made from; only a linked clone shows it. When a system gets no free security updates any more, the health of
 the cluster says so.
 
+## Compare all guests
+
+**“Compare in a table”**, above the list of guests, shows them side by side with everything StrataProx knows: size and
+real use, network, backups, updates and more. Choose which columns you need, click a column to sort, and save it as CSV
+for a spreadsheet. The table is only to look at. A click on a name opens the guest, where you change it and get the
+commands for the server.
+
 ## Swap
 
 A container has no swap of its own. Its value under **Swap (MB)** says how much of the server's swap it may use; `0`
