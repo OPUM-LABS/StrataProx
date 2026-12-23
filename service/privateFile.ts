@@ -1,3 +1,4 @@
+import { dirname } from 'node:path';
 import {
   closeSync,
   fsyncSync,
@@ -24,6 +25,7 @@ export function writeBinaryPrivate(path: string, data: Buffer | string) {
       closeSync(fd);
     }
     renameSync(next, path);
+    syncFolder(dirname(path));
   } catch (e) {
     try {
       rmSync(next, { force: true });
@@ -31,6 +33,20 @@ export function writeBinaryPrivate(path: string, data: Buffer | string) {
       // The reason it failed says more.
     }
     throw e;
+  }
+}
+
+/** Only then does the new name survive a power failure as well. */
+function syncFolder(dir: string) {
+  try {
+    const fd = openSync(dir, 'r');
+    try {
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    // Some file systems do not offer it; the file itself is complete.
   }
 }
 

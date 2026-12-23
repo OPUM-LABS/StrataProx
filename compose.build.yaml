@@ -1,0 +1,6 @@
+# Builds the image from this repository instead of loading it:
+# docker compose -f compose.yaml -f compose.build.yaml up -d --build
+services:
+  strataprox:
+    image: strataprox:local
+    build: .

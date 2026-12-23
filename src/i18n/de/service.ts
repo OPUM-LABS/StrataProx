@@ -800,7 +800,7 @@ export const service: Translation<typeof en> = {
         container:
           'Nimm diesen Container auf deinem Proxmox-VE-Server unter Datacenter → Backup in einen Job auf. Projekte, Anmeldung und Zertifikat sind darin.',
         docker:
-          'Alles liegt im Volume `data`. Im Ordner von compose.yaml kopiert es `docker compose cp strataprox:/data ./strataprox-data`. Die Kopie enthält die Anmeldung, bewahre sie also geschützt auf.',
+          'Alles liegt im Volume `data`. Im Ordner von compose.yaml schreibt es `docker compose exec -T strataprox tar cz -C /data . > strataprox-data.tar.gz` in eine Datei. Sie enthält die Anmeldung, bewahre sie also geschützt auf.',
         tick: 'Es ist gesichert',
       },
       certificate: {

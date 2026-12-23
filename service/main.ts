@@ -1,7 +1,8 @@
-import { createServer } from 'node:https';
+import { createServer, get } from 'node:https';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readApp } from './app.ts';
+import { checkDataFormat } from './dataFormat.ts';
 import { IsoStore } from './isoStore.ts';
 import { Deployments } from './deployments.ts';
 import { GuestCreator } from './guests.ts';
@@ -14,10 +15,12 @@ import { ServiceSettings } from './settings.ts';
 import { Certificates } from './tls.ts';
 
 /**
- * The self-hosted edition: `serve` (default), `setup-code` and `reset-login`.
+ * The self-hosted edition: `serve` (default), `setup-code`, `reset-login` and
+ * `health` (whether it answers, for Docker).
  * STRATAPROX_DATA (folder for the login and the certificate), STRATAPROX_PORT,
  * STRATAPROX_MODE (`read`, or `deploy` to set up new servers too), STRATAPROX_NAMES (more names for its own certificate, separated by commas),
- * STRATAPROX_ISOS (folder of the Proxmox VE ISOs, by default `isos` in the data folder).
+ * STRATAPROX_ISOS (folder of the Proxmox VE ISOs, by default `isos` in the data folder),
+ * STRATAPROX_VERSION (set in the image: which build this is).
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -31,6 +34,12 @@ const mode = process.env.STRATAPROX_MODE === 'deploy' ? 'deploy' : 'read';
 const log = (line: string) => console.log(line);
 
 function serve() {
+  try {
+    checkDataFormat(dataDir, log);
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
   const login = new Login(dataDir);
   // First, as it sets the time zone for everything after it.
   const settings = new ServiceSettings(dataDir);
@@ -66,7 +75,10 @@ function serve() {
     process.exit(1);
   });
   server.listen(port, () => {
-    log(`StrataProx answers on port ${port} (HTTPS), mode: ${mode}.`);
+    const version = process.env.STRATAPROX_VERSION;
+    log(
+      `StrataProx${version ? ` ${version}` : ''} answers on port ${port} (HTTPS), mode: ${mode}.`,
+    );
     const { own, fingerprint } = certificates.current;
     log(`${own ? 'Certificate made by StrataProx itself' : 'Certificate'}, SHA-256 ${fingerprint}`);
     if (!login.exists) log(`No login yet. Setup code: ${setupCode(dataDir)}`);
@@ -94,6 +106,19 @@ function serve() {
     });
 }
 
+/** Asks the running service on this machine; its own certificate is no question here. */
+function health() {
+  const request = get(
+    { host: '127.0.0.1', port, path: '/login', rejectUnauthorized: false, timeout: 4000 },
+    (r) => process.exit((r.statusCode ?? 500) < 500 ? 0 : 1),
+  );
+  request.on('timeout', () => request.destroy(new Error('No answer within 4 seconds')));
+  request.on('error', (e) => {
+    console.error(e.message);
+    process.exit(1);
+  });
+}
+
 switch (process.argv[2] ?? 'serve') {
   case 'serve':
     serve();
@@ -105,7 +130,10 @@ switch (process.argv[2] ?? 'serve') {
   case 'reset-login':
     log(`Login and sessions are gone. New setup code: ${resetLogin(dataDir)}`);
     break;
+  case 'health':
+    health();
+    break;
   default:
-    console.error('Use: strataprox [serve | setup-code | reset-login]');
+    console.error('Use: strataprox [serve | setup-code | reset-login | health]');
     process.exit(2);
 }

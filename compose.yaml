@@ -1,20 +1,27 @@
+# StrataProx with Docker. The guide: service/DOCKER.md
+# Your own values belong into a file .env next to this one, so this file can be replaced.
+name: strataprox
+
 services:
   strataprox:
-    build: .
-    image: strataprox
+    # latest, or a fixed build such as sha-1a2b3c4 (STRATAPROX_TAG in .env).
+    image: ghcr.io/opum-labs/strataprox:${STRATAPROX_TAG:-latest}
     restart: unless-stopped
+    # Ends what the SSH connections leave behind.
+    init: true
     ports:
-      - '8443:8443'
+      - '${STRATAPROX_PORT:-8443}:8443'
     environment:
-      # Names and addresses the browser uses, for the service's own certificate.
-      STRATAPROX_NAMES: ''
+      # Names and addresses the browser uses, separated by commas, for StrataProx's own certificate.
+      STRATAPROX_NAMES: ${STRATAPROX_NAMES:-}
       # deploy = may also set up new servers; only in a staging network.
-      STRATAPROX_MODE: read
+      STRATAPROX_MODE: ${STRATAPROX_MODE:-read}
     volumes:
+      # Projects, login and certificate: this is what a backup needs.
       - data:/data
       # Proxmox VE ISOs, kept for every project (deploy mode). A folder of your own instead,
-      # writable by user 1000 of the container: - /srv/proxmox-isos:/isos
-      - isos:/isos
+      # writable by user 1000: STRATAPROX_ISOS=/srv/proxmox-isos in .env
+      - ${STRATAPROX_ISOS:-isos}:/isos
     read_only: true
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']

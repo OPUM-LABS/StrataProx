@@ -1,5 +1,6 @@
 # The self-hosted edition (service/README.md).
-FROM node:24-trixie-slim AS build
+# The page and the service are the same for every processor, so they are built once.
+FROM --platform=$BUILDPLATFORM node:24-trixie-slim AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -29,9 +30,13 @@ RUN apt-get update \
 WORKDIR /opt/strataprox
 COPY --from=build /src/dist ./app
 COPY --from=build /src/dist-service/strataprox.mjs /src/LICENSE ./
-ENV STRATAPROX_DATA=/data STRATAPROX_ISOS=/isos NODE_ENV=production
+# Which build this is; it stands in the first line of the log.
+ARG VERSION=
+ENV STRATAPROX_DATA=/data STRATAPROX_ISOS=/isos STRATAPROX_VERSION=$VERSION NODE_ENV=production
 USER node
 VOLUME /data /isos
 EXPOSE 8443
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s \
+  CMD ["node", "/opt/strataprox/strataprox.mjs", "health"]
 ENTRYPOINT ["node", "/opt/strataprox/strataprox.mjs"]
 CMD ["serve"]

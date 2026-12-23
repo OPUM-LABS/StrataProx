@@ -9,3 +9,6 @@ coverage
 /lab/strataprox-*
 dist-service
 strataprox-service.tar.gz
+
+# Own values for compose.yaml
+.env

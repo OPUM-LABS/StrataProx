@@ -1,19 +1,19 @@
-name: Deploy to GitHub Pages
+name: Test and publish
 
 on:
   push:
     branches: [main]
+    # A version such as v1.0.0 gets an image of that name.
+    tags: ['v*']
   workflow_dispatch:
 
-# Required by actions/deploy-pages (OIDC token + Pages write access).
+# Every job gets only what it needs.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# One deployment at a time; don't cancel a running production deploy.
+# One run at a time; don't cancel a running production deploy.
 concurrency:
-  group: pages
+  group: publish-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -42,13 +42,20 @@ jobs:
         run: npm run build
 
       - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
   deploy:
+    name: GitHub Pages
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Required by actions/deploy-pages (OIDC token + Pages write access).
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -56,3 +63,84 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  # The self-hosted edition: ghcr.io/<owner>/<repository> (service/DOCKER.md).
+  image:
+    name: Container image
+    needs: build
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up emulation for arm64
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Names and labels
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          labels: |
+            org.opencontainers.image.title=StrataProx
+            org.opencontainers.image.licenses=GPL-3.0-only
+
+      # What the log of StrataProx says: 1.0.0 for a release, otherwise the commit.
+      - name: Name of this build
+        id: build
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/v*) echo "name=${GITHUB_REF_NAME#v}" ;;
+            *) echo "name=sha-${GITHUB_SHA::7}" ;;
+          esac >> "$GITHUB_OUTPUT"
+
+      - name: Build for the test
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: strataprox:local
+          build-args: VERSION=${{ steps.build.outputs.name }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # An image that does not start is never published.
+      - name: Start it as compose.yaml does
+        run: |
+          docker compose -f compose.yaml -f compose.build.yaml up -d --no-build --wait --wait-timeout 90 ||
+            { docker compose logs; exit 1; }
+          docker compose logs
+          docker compose down -v
+
+      - name: Log in to the GitHub container registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: VERSION=${{ steps.build.outputs.name }}
+          cache-from: type=gha

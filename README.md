@@ -7,7 +7,8 @@ warnings, a network/VLAN matrix, `/etc/network/interfaces` templates, and an imp
 Everything runs in your browser. No backend, no accounts: projects are stored in `localStorage` and
 can be exported/imported as JSON. After the first visit it also opens without a network (on site, in
 the server room) and can be installed as an app. An optional
-[self-hosted edition](service/README.md) hands out the same app behind a login in your own network.
+[self-hosted edition](service/README.md) hands out the same app behind a login in your own network,
+in a Debian container or [with Docker](service/DOCKER.md).
 
 > [!WARNING]
 > **StrataProx is under heavy development.** It comes without any warranty; use it at your own risk.
@@ -92,7 +93,7 @@ npm run preview    # serve the production build locally
 npm run package:service  # pack the self-hosted edition (service/README.md)
 ```
 
-## Deploy to GitHub Pages
+## Deploy to GitHub Pages and the container registry
 
 The workflow in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) lints, tests, builds
 and publishes `dist/` on every push to `main`. Assets use relative paths (`base: './'`) and the app
@@ -102,6 +103,11 @@ uses hash-based navigation, so it works under `https://<user>.github.io/<repo>/`
 2. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
 3. **Push to `main`** (or run the workflow manually under **Actions**). After it finishes, the site is
    live at `https://<user>.github.io/<repo>/`.
+
+The same run then builds the self-hosted edition as a container image, starts it once, and publishes
+it as `ghcr.io/<owner>/<repo>` with the tags `latest` and `sha-<commit>`; a pushed Git tag such as
+`v1.0.0` adds `1.0.0` and `1.0`. A new package is private at first: open it under **Packages**, then
+**Package settings → Change visibility → Public**. That cannot be taken back.
 
 ## Project layout
 

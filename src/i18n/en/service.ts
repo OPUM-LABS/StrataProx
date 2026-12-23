@@ -788,7 +788,7 @@ export const service = {
         container:
           'On your Proxmox VE server, under Datacenter → Backup, add this container to a job. Projects, login and certificate are in it.',
         docker:
-          'Everything is in the volume `data`. In the folder of compose.yaml, `docker compose cp strataprox:/data ./strataprox-data` copies it. The copy holds the login, so keep it private.',
+          'Everything is in the volume `data`. In the folder of compose.yaml, `docker compose exec -T strataprox tar cz -C /data . > strataprox-data.tar.gz` writes it to one file. It holds the login, so keep it private.',
         tick: 'It is backed up',
       },
       certificate: {

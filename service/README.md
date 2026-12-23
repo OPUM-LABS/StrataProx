@@ -36,13 +36,8 @@ steps update it; the login stays.
 
 ## With Docker
 
-```bash
-docker compose up -d --build
-docker compose logs strataprox
-```
-
-The log shows the fingerprint and the setup code. Put the names and addresses you open it with
-into `STRATAPROX_NAMES` in `compose.yaml` before the first start.
+There is a ready image, `ghcr.io/opum-labs/strataprox`. [The guide for Docker](DOCKER.md) has the
+installation, settings, backup, update and what to do when something does not work.
 
 ## First login
 
@@ -81,7 +76,10 @@ service cannot be reached wait there and are sent later.
 - The data folder holds each project in `projects/`, its older versions in `projects/history/` (the
   newest five, then one per ten minutes, hour and day for 30 days; those before a reset, a restore or
   the end of a change stay longer)
-  and deleted projects in `projects/deleted/` (the last 50). Back up the data folder to back up the
+  and deleted projects in `projects/deleted/` (the last 50). These are plain files on purpose, not a
+  database: one service writes them, each write replaces a file in one step, and a copy of the folder
+  is a backup. `format` says how the folder is written, so an older version does not start on data of
+  a newer one. Back up the data folder to back up the
   projects. A deployment makes its scripts from the project kept here.
 - Every connected server is read once a night (02:30 in StrataProx's time zone; set the time and
   how many days are kept on the History panel in the Operate stage). One read a day is kept in
@@ -126,7 +124,7 @@ has **Read over SSH**:
 
 Only in a container of its own in a staging network, never in the one that reads a live cluster.
 Install the service with `bash strataprox-service/install.sh --deploy` (with Docker
-`STRATAPROX_MODE: deploy`); `--read` takes that back, and updates without an option keep it. The
+`STRATAPROX_MODE=deploy` in `.env`); `--read` takes that back, and updates without an option keep it. The
 deployment plan then has a switch “By hand” / “From the app” on its Overview; from the app, its
 stage “Set up the servers” does what follows. A Proxmox Backup Server of its own, with its address
 in the IP plan, is set up there too; one that is a VM of the cluster still runs its script by hand.
@@ -210,8 +208,8 @@ For servers that have no Proxmox VE yet, “Install Proxmox VE by itself” come
   `/etc/systemd/system/strataprox.service.d/dhcp.conf`); `--read` takes them away. With Docker
   there is no DHCP: a container on Docker's network does not see the install network's requests.
 - **Where the Proxmox VE ISOs are kept:** `isos` in the data folder, with Docker the volume
-  `isos` (`/isos`). To keep them on a disk of your own, mount a folder there: with Docker a bind
-  mount in `compose.yaml` (`/srv/proxmox-isos:/isos`, writable by user 1000), in an LXC container a
+  `isos` (`/isos`). To keep them on a disk of your own, mount a folder there: with Docker
+  `STRATAPROX_ISOS=/srv/proxmox-isos` in `.env` (writable by user 1000), in an LXC container a
   mount point at `/var/lib/strataprox/isos` writable by the user `strataprox`, or another folder
   set as `STRATAPROX_ISOS=` in `/etc/default/strataprox`. An ISO copied into it by hand shows up
   and is checked against Proxmox's list once.
