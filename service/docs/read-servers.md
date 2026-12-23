@@ -13,6 +13,12 @@ Wherever the app takes a collector file (“Import cluster”, “Read from serv
 2. **Enter the address** and compare the fingerprint with the one the block printed.
 3. **“Read now”** loads the result.
 
+**“The server does not accept the key”?** Run the block under the message on that server, then choose
+**Read now** again. There is no need to remove the server. The key can be gone because the server or StrataProx was
+installed anew, or because a second StrataProx was connected to the same cluster: only the last one keeps its key.
+
+You can read the same servers as often as you like. A new read replaces the one before.
+
 From then on the server is also [read every night](projects.md#what-happens-at-night).
 
 ## The backup server

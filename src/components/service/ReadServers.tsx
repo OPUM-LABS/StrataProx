@@ -129,6 +129,7 @@ export function ReadServers({
         <ServerRow
           key={s.id}
           server={s}
+          publicKey={state!.key}
           onRead={() => void read(s)}
           onUse={() => void attempt(() => use(s))}
           onRemove={() => remove(s)}
@@ -228,11 +229,13 @@ function OtherServers({
 
 function ServerRow({
   server: s,
+  publicKey,
   onRead,
   onUse,
   onRemove,
 }: {
   server: ServiceServer;
+  publicKey: string;
   onRead: () => void;
   onUse: () => void;
   onRemove: () => void;
@@ -282,6 +285,18 @@ function ServerRow({
         <p className="text-sm text-amber-800 dark:text-amber-300">{t.someFailed(s.last.failed)}</p>
       )}
       {s.outdated && <p className="text-sm text-amber-800 dark:text-amber-300">{t.outdated}</p>}
+      {/* Right here: “Connect a server” would only say that it is connected already. */}
+      {isAdmin && !s.reading && (s.outdated || s.error?.kind === 'denied') && (
+        <>
+          <CodeBlock
+            title={t.script}
+            code={readerScript(publicKey)}
+            filename={READER_FILENAME}
+            foldable
+          />
+          {s.error?.kind === 'denied' && <p className={muted}>{t.deniedWhy}</p>}
+        </>
+      )}
     </div>
   );
 }

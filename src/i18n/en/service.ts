@@ -37,7 +37,7 @@ export const service = {
       `${n} ${n === 1 ? 'server' : 'servers'} of the cluster could not be read`,
     failedAt: (at: string) => `Attempt of ${at} failed:`,
     outdated:
-      'The collector on this server is not the one of this version. Run the block under “Connect a server” there again.',
+      'The collector on this server is not the one of this version. Run this block there again, as root.',
     step1: '1. Allow reading on the server',
     step1Text:
       'Copy the block into a root shell of the server, or download it and run it with bash. It installs the collector and a key that can start only the collector. The last line shows a fingerprint.',
@@ -49,10 +49,13 @@ export const service = {
     checking: 'Checking …',
     compare: 'The server shows this fingerprint. Is it the same as in its shell?',
     same: 'It is the same, connect',
+    deniedWhy:
+      'It can be missing although the block ran there before: the server was installed again, StrataProx was set up anew, or a second StrataProx was connected to the same cluster. Only the last one connected keeps its key.',
     kinds: {
       hostKey:
         'the server has another host key than the one you confirmed. If it was installed again, remove it here and connect it once more; otherwise someone may be in between.',
-      denied: 'the server does not accept the key. Run the block under “Connect a server” there.',
+      denied:
+        'the server does not accept the key. Run this block there as root, then choose “Read now”.',
       unreachable: 'no connection.',
       failed: 'the collector did not finish.',
       data: 'the answer is not a file of the collector.',

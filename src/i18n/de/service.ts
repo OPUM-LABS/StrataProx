@@ -36,7 +36,7 @@ export const service: Translation<typeof en> = {
       `${n} Server des Clusters ${n === 1 ? 'konnte' : 'konnten'} nicht ausgelesen werden`,
     failedAt: (at) => `Versuch vom ${at} fehlgeschlagen:`,
     outdated:
-      'Das Sammelskript auf diesem Server ist nicht das dieser Version. Dort den Block unter „Server verbinden“ noch einmal ausführen.',
+      'Das Sammelskript auf diesem Server ist nicht das dieser Version. Führ dort als root diesen Block noch einmal aus.',
     step1: '1. Auslesen auf dem Server erlauben',
     step1Text:
       'Den Block in eine Root-Shell des Servers kopieren oder herunterladen und mit bash ausführen. Er installiert das Sammelskript und einen Schlüssel, der nur dieses starten kann. Die letzte Zeile zeigt einen Fingerabdruck.',
@@ -48,11 +48,13 @@ export const service: Translation<typeof en> = {
     checking: 'Wird geprüft …',
     compare: 'Der Server zeigt diesen Fingerabdruck. Ist es derselbe wie in seiner Shell?',
     same: 'Ist derselbe, verbinden',
+    deniedWhy:
+      'Er kann fehlen, obwohl der Block dort schon einmal lief: Der Server wurde neu installiert, StrataProx neu eingerichtet, oder ein zweites StrataProx mit demselben Cluster verbunden. Nur das zuletzt verbundene behält seinen Schlüssel.',
     kinds: {
       hostKey:
         'der Server hat einen anderen Host-Schlüssel als den bestätigten. Wurde er neu installiert, hier entfernen und neu verbinden; sonst sitzt vielleicht jemand dazwischen.',
       denied:
-        'der Server nimmt den Schlüssel nicht an. Dort den Block unter „Server verbinden“ ausführen.',
+        'der Server nimmt den Schlüssel nicht an. Führ dort als root diesen Block aus und wähle dann „Jetzt auslesen“.',
       unreachable: 'keine Verbindung.',
       failed: 'das Sammelskript lief nicht bis zum Ende.',
       data: 'die Antwort ist keine Datei des Sammelskripts.',
