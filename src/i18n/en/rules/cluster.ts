@@ -11,6 +11,10 @@ export const cluster = {
       'It gets no more updates since August 2026, security fixes included. Plan new servers with Proxmox VE 9.',
   },
   'quorum.site-loss': {
+    detailQdeviceSwitch: (letter: string) =>
+      `The QDevice hangs on one switch only, and that one stands in room ${letter}: losing the room takes the servers there and the QDevice’s votes, and the other room is left without a majority. Connect the QDevice to a switch in each room.`,
+    detailSwitches: (letter: string, count: number) =>
+      `${count > 1 ? 'Both switches stand' : 'The only switch stands'} in room ${letter}. Without it the servers in the other room lose the network and each other, whatever the votes say. Put a switch into each room.`,
     label: 'The cluster survives losing a room',
     titleBoth: 'Losing either room stops the cluster',
     detailBothNoQdevice:
@@ -95,6 +99,12 @@ export const cluster = {
     titleTight: (use: string) => `Guest RAM is ${use} full`,
     detail: (reserved: string) =>
       `Each server keeps about ${reserved} for Proxmox VE, the ZFS cache and Ceph; the rest is for guests. Plan more RAM or fewer guests. Ballooning and KSM only reclaim memory that guests do not actually use.`,
+  },
+  'compute.room-headroom': {
+    label: 'The guests fit into one room',
+    title: (letter: string) => `Without room ${letter} the guests do not fit`,
+    detail: (share: string) =>
+      `The servers in the other room would need ${share} of their RAM for all guests, so HA cannot start every one of them there. Plan more RAM, fewer guests, or say which of them may stay down.`,
   },
   'compute.ha-headroom': {
     label: 'Guests fit with one server down',

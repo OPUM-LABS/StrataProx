@@ -5,6 +5,10 @@ export const confirm = {
   unknown: 'Not confirmed',
   /** `label` stands in the documents, `question` on the page. */
   questions: {
+    replication: {
+      label: 'Copies of the guests on another server',
+      question: 'Are the guests replicated to another server (Datacenter → Replication)?',
+    },
     switches: {
       label: 'Second network switch',
       question: 'Are there two switches, with every server connected to both?',

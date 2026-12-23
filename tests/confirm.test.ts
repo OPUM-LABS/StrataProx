@@ -58,6 +58,8 @@ describe('questions nobody can read from a server', () => {
     config.meta.unread!.push('security.ssh-passwords');
     for (const id of QUESTION_IDS)
       for (const option of questionOptions(id)) {
+        // Only local ZFS can be replicated or not.
+        if (id === 'replication') config.storage.primary = 'zfs-replication';
         const next = withAnswer(config, id, option);
         expect(answerOf(next, id), `${id} ${option}`).toBe(option);
         expect(openQuestions(next)).not.toContain(id);

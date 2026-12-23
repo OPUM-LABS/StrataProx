@@ -18,6 +18,7 @@ export const QUESTION_IDS = [
   'switches',
   'ups',
   'bootDisk',
+  'replication',
   'schedule',
   'retention',
   'backupPlace',
@@ -126,6 +127,19 @@ const QUESTIONS: Record<QuestionId, Question> = {
       storage: { ...c.storage, bootDisk: a as ProjectConfig['storage']['bootDisk'] },
     }),
     base: createDefaultConfig().storage.bootDisk,
+  },
+  replication: {
+    options: ['yes', 'no'],
+    topic: 'availability',
+    chapters: ['failures', 'emCases', 'facts'],
+    applies: (c, d) => d.isCluster && c.storage.primary === 'zfs-replication',
+    unread: 'read.replication',
+    get: (c) => (c.storage.zfs.replicated === false ? 'no' : 'yes'),
+    set: (c, a) => ({
+      ...c,
+      storage: { ...c.storage, zfs: { ...c.storage.zfs, replicated: a === 'yes' } },
+    }),
+    base: 'yes',
   },
   schedule: {
     options: ['asSet'],
@@ -277,6 +291,7 @@ const QUESTIONS: Record<QuestionId, Question> = {
 const READ_FOR: Record<string, QuestionId> = {
   'spof.boot-disk': 'bootDisk',
   'backup.short-retention': 'retention',
+  'storage.local-ha': 'replication',
 };
 
 /** The question whose answer a check of the health check waits for. */

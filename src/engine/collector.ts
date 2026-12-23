@@ -1,3 +1,4 @@
+import { parseSections } from './pveConfig.ts';
 import { readChecks, readSetupFacts, type GuestChecks } from './guestChecks.ts';
 import type {
   LiveGuest,
@@ -190,6 +191,9 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     ...(backups ? { backups } : {}),
     ...(firewall ? { firewall } : {}),
     ...(zfs ? { zfs } : {}),
+    ...(typeof cluster.replication === 'string'
+      ? { replication: readReplication(cluster.replication) }
+      : {}),
     ...(power ? { power } : {}),
   };
 }
@@ -224,12 +228,33 @@ function readCephCluster(storage: Record<string, Json>): ServerFacts['cephCluste
       )
       .sort((a, b) => a.id - b.id),
     mons: Array.isArray(status.quorum_names) ? status.quorum_names.map(str) : null,
+    ...(Array.isArray(storage.cephPools)
+      ? {
+          // Ceph's own pools start with a dot.
+          pools: storage.cephPools
+            .map(obj)
+            .map((p) => ({
+              name: str(p.pool_name),
+              size: num(p.size) ?? 0,
+              minSize: num(p.min_size) ?? 0,
+            }))
+            .filter((p) => p.name && !p.name.startsWith('.') && p.size > 0)
+            .slice(0, 64),
+        }
+      : {}),
     problems: Object.entries(obj(obj(status.health).checks))
       .map(([code, c]) => str(obj(obj(c).summary).message) || code)
       .slice(0, 64),
     ...(total && used !== null ? { usedRatio: used / total } : {}),
   };
 }
+
+/** `/etc/pve/replication.cfg`: jobs such as `local: 100-0` with their target. */
+const readReplication = (text: string): NonNullable<ServerFacts['replication']> =>
+  parseSections(text).flatMap((s) => {
+    const guest = Number(/^(\d+)-/.exec(s.id)?.[1]);
+    return guest && s.props.disable !== '1' ? [{ guest, target: s.props.target ?? '' }] : [];
+  });
 
 /** `ha-manager status`: lines such as `service vm:100 (pve1, error)`. */
 function readHaProblems(text: string): string[] | undefined {
@@ -588,11 +613,16 @@ export function readRepository(sources: string): ServerFacts['repository'] {
   return null;
 }
 
-/** RAM as sold: the smallest common module total at or above MemTotal. */
-const RAM_SIZES = [
-  4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 160, 192, 256, 320, 384, 512, 640, 768, 1024, 1536, 2048,
-  3072, 4096, 6144, 8192,
-];
+/**
+ * Installed RAM from MemTotal, which lacks what the kernel and the firmware keep (1.5 to 3 %, on
+ * small machines up to a few GB). Modules come in many sizes, so no list of totals holds: the
+ * largest step whose next multiple is that close counts, else the next multiple of 4 GB.
+ */
 export function installedRamGb(memGib: number): number {
-  return RAM_SIZES.find((s) => s >= memGib) ?? Math.ceil(memGib);
+  const slack = Math.max(memGib * 0.025, 1);
+  for (const step of [256, 128, 64, 32, 16, 8]) {
+    const total = Math.ceil(memGib / step) * step;
+    if (total - memGib <= slack) return total;
+  }
+  return Math.ceil(memGib / 4) * 4;
 }

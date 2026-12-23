@@ -316,6 +316,11 @@ export const ServerFactsSchema = z.object({
       backupServers: z.array(text(253)).max(64).optional(),
     })
     .optional(),
+  /** Jobs that copy a guest's ZFS disks to another server; missing = not read. */
+  replication: z
+    .array(z.object({ guest: z.number().int().min(0), target: nameText() }))
+    .max(1000)
+    .optional(),
   /** Services that failed or that systemd keeps restarting (v1.44); missing = not read. */
   services: z
     .array(
@@ -346,6 +351,17 @@ export const ServerFactsSchema = z.object({
         .max(4096),
       /** Servers whose monitor takes part; null = not told. */
       mons: z.array(text(64)).max(64).nullable(),
+      /** Ceph's own pools left out; missing = not read. */
+      pools: z
+        .array(
+          z.object({
+            name: text(128),
+            size: z.number().int().min(0),
+            minSize: z.number().int().min(0),
+          }),
+        )
+        .max(64)
+        .optional(),
       /** What Ceph itself reports, in its own words. */
       problems: z.array(text(300)).max(64),
       /** Used part of its raw space, 0 to 1; missing = not read. */

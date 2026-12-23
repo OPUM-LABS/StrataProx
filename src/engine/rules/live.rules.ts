@@ -506,13 +506,83 @@ export const liveRules: Rule[] = [
     },
   },
   {
+    // Copies of the pools as they are; the plan always means two or three, two of them needed.
+    id: 'live.ceph-copies',
+    category: 'ceph',
+    step: 'storage',
+    live: 'servers',
+    docs: DOCS.cephPools,
+    evaluate: ({ live, t }) => {
+      const pools = live?.servers.map((s) => s.cephCluster?.pools).find((p) => p !== undefined);
+      if (!pools || pools.length === 0) return undefined;
+      const weak = pools.filter((p) => p.size < 2 || p.minSize === 1);
+      if (weak.length === 0) return null;
+      const single = weak.some((p) => p.size < 2);
+      const x = t.live['live.ceph-copies'];
+      return {
+        severity: single ? 'critical' : 'warning',
+        title: single ? x.titleSingle : x.titleMin,
+        detail: single ? x.detailSingle : x.detailMin,
+        items: weak.map((p) => ({ name: p.name, note: `size ${p.size}, min_size ${p.minSize}` })),
+        inputs: { pools: weak.map((p) => `${p.name}:${p.size}/${p.minSize}`).join(',') },
+      };
+    },
+  },
+  {
+    id: 'live.ceph-monitors',
+    category: 'ceph',
+    step: 'storage',
+    live: 'servers',
+    docs: DOCS.cephPools,
+    evaluate: ({ config, d, live, t }) => {
+      const mons = live?.servers.map((s) => s.cephCluster?.mons).find(Boolean);
+      if (!mons || !d.isHyperConverged) return undefined;
+      return mons.length >= 3 || d.nodeCount < 3
+        ? null
+        : {
+            severity: 'warning',
+            title: t.live['live.ceph-monitors'].title(mons.length),
+            detail: t.live['live.ceph-monitors'].detail(mons.length),
+            items: mons.map((name) => ({ name, note: '' })),
+            inputs: { mons: mons.join(','), nodes: config.cluster.nodeCount },
+          };
+    },
+  },
+  {
+    // Guests on a server's own ZFS that no job copies to another one.
+    id: 'live.replication',
+    category: 'storage',
+    step: 'storage',
+    live: 'guests',
+    docs: DOCS.replicationSchedule,
+    evaluate: ({ config, live, t }) => {
+      const jobs = live?.servers.map((s) => s.replication).find((r) => r !== undefined);
+      // Without any job, storage.local-ha and the failure simulation say it for all of them.
+      if (!jobs || jobs.length === 0 || config.storage.primary !== 'zfs-replication')
+        return undefined;
+      const copied = new Set(jobs.map((j) => j.guest));
+      const hit = (live?.guests ?? []).filter((g) => live?.ha.has(g.id) && !copied.has(g.id));
+      if (hit.length === 0) return null;
+      const x = t.live['live.replication'];
+      return {
+        severity: 'critical',
+        title: x.title(hit.length),
+        detail: x.detail,
+        items: hit.map((g) => ({ name: g.name, guest: g.id, note: g.node })),
+        inputs: { guests: hit.map((g) => g.id).join(',') },
+      };
+    },
+  },
+  {
     id: 'live.ceph-health',
     category: 'ceph',
     step: 'storage',
     live: 'servers',
     docs: DOCS.cephRecommendations,
     evaluate: ({ live, t }) => {
-      const health = live?.servers.map((s) => s.live.cephHealth).find(Boolean);
+      // Every server tells of the same Ceph: the worst answer counts.
+      const all = live?.servers.flatMap((s) => s.live.cephHealth ?? []) ?? [];
+      const health = all.find((h) => h === 'HEALTH_ERR') ?? all.find((h) => h !== 'HEALTH_OK') ?? all[0]; // prettier-ignore
       if (!health) return undefined;
       return health === 'HEALTH_OK'
         ? null

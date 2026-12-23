@@ -441,9 +441,9 @@ export const report: Translation<typeof en> = {
     },
     keepAll: 'Alle Backups',
     reach: 'Reicht zurück',
-    days: (d) => n(d, 'Tag', 'Tage'),
-    months: (m) => `etwa ${n(m, 'Monat', 'Monate')}`,
-    years: (y) => `etwa ${n(y, 'Jahr', 'Jahre')}`,
+    days: (d) => `mindestens ${n(d, 'Tag', 'Tage')}`,
+    months: (m) => `mindestens ${n(m, 'Monat', 'Monate')}`,
+    years: (y) => `mindestens ${n(y, 'Jahr', 'Jahre')}`,
     place: 'Gespeichert auf',
     places: {
       dedicated: 'Einem eigenen Backup-Server',

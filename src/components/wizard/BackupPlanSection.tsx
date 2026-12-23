@@ -75,7 +75,7 @@ export function BackupPlanSection() {
             ))}
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            {span.points === 0 ? b.keepAll : b.span(span.points, span.days)}
+            {span.points === 0 ? b.keepAll : b.span(span.points, span.days, span.most)}
           </p>
         </div>
         <Toggle

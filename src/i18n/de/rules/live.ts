@@ -145,6 +145,32 @@ export const live: Translation<typeof en> = {
     detail:
       'Während eines Updates ist das in Ordnung, aber nicht auf Dauer: Einen Gast auf eine ältere Version zu verschieben kann scheitern. Alle Server auf denselben Stand bringen.',
   },
+  'live.ceph-copies': {
+    label: 'Ceph hält genug Kopien',
+    titleSingle: 'Ein Ceph-Pool hält nur eine Kopie',
+    detailSingle:
+      'Fällt eine Disk aus, sind ihre Daten verloren und die Gäste mit ihnen. Erhöhe den Pool auf drei Kopien: Ceph schreibt die weiteren im laufenden Betrieb, wenn der Platz reicht (Datacenter → Ceph → Pools).',
+    titleMin: 'Ein Ceph-Pool schreibt auch mit nur einer Kopie weiter',
+    detailMin:
+      'Mit min_size 1 nimmt Ceph Schreibzugriffe noch an, wenn nur eine Kopie übrig ist. Fällt auch diese Disk aus, sind die neusten Daten weg. Setz min_size auf 2.',
+  },
+  'live.ceph-monitors': {
+    label: 'Ceph hat drei Monitore',
+    title: (n) => `Ceph hat nur ${n === 1 ? 'einen Monitor' : `${n} Monitore`}`,
+    detail: (n) =>
+      n === 1
+        ? 'Ist sein Server aus, steht ganz Ceph still, egal was die Disks tun. Erstelle Monitore auf zwei weiteren Servern: pveceph mon create.'
+        : 'Für eine Mehrheit braucht es beide, der Ausfall eines einzigen stoppt also ganz Ceph. Erstelle einen auf einem dritten Server: pveceph mon create.',
+  },
+  'live.replication': {
+    label: 'Gäste unter HA werden auf einen anderen Server kopiert',
+    title: (n) =>
+      n === 1
+        ? '1 Gast unter HA wird nicht repliziert'
+        : `${n} Gäste unter HA werden nicht repliziert`,
+    detail:
+      'Seine Disks liegen nur auf dem Server, auf dem er läuft. Fällt der aus, kann HA anderswo nichts starten. Erstelle einen Replikationsjob für ihn (beim Gast → Replication).',
+  },
   'live.ceph-health': {
     label: 'Ceph ist gesund',
     title: (status) => `Ceph meldet ${status}`,

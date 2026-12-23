@@ -68,7 +68,8 @@ export function guestDataTb(
     .flatMap((g) => [{ storage: g.storage, sizeGb: g.diskGb }, ...g.disks])
     .filter((d) => (d.storage || main) === main)
     .reduce((s, d) => s + d.sizeGb, 0);
-  return Math.round(gb) / 1000;
+  // Proxmox VE counts disks in GiB, the storages of the plan in TB.
+  return Math.round((gb * 2 ** 30) / 1e9) / 1000;
 }
 
 /** The guests as last read, without what was read before a server is installed anew. */

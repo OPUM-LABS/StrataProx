@@ -56,7 +56,7 @@ export function first(c: Context): Block[] {
     ),
     heading(2, t.dontTitle),
     list([
-      ...(isCluster(c) ? [t.servers(plan.derived.toleratedNodeFailures)] : []),
+      ...(isCluster(c) ? [t.servers(plan.derived.survives)] : []),
       ceph ? t.disksCeph : t.disks,
       ...(plan.derived.hasBackup ? [t.restore] : []),
     ]),

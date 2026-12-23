@@ -201,7 +201,7 @@ export function sectionInfos(
   const texts: Record<string, string> = {
     servers: join(
       w.guide.rail.servers(d.nodeCount),
-      d.isCluster && w.guide.rail.survives(d.toleratedNodeFailures),
+      d.isCluster && w.guide.rail.survives(d.survives),
     ),
     purpose: isHomelab(config) ? w.purpose.homelab : w.purpose.production,
     mode: w.mode.states[serverState(config)].label,

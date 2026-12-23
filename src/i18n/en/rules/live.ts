@@ -144,6 +144,30 @@ export const live = {
     detail:
       'This is fine during an update, but not for long: moving a guest to an older version can fail. Bring all servers to the same one.',
   },
+  'live.ceph-copies': {
+    label: 'Ceph keeps enough copies',
+    titleSingle: 'A Ceph pool keeps a single copy',
+    detailSingle:
+      'When one disk fails, the data on it is lost, and the guests with it. Raise the pool to three copies: Ceph writes the others while everything runs, if there is room (Datacenter → Ceph → Pools).',
+    titleMin: 'A Ceph pool goes on writing with a single copy',
+    detailMin:
+      'With min_size 1 Ceph still accepts writes when only one copy is left. If that disk fails too, the newest data is gone. Set min_size to 2.',
+  },
+  'live.ceph-monitors': {
+    label: 'Ceph has three monitors',
+    title: (n: number) => `Ceph has only ${n === 1 ? 'one monitor' : `${n} monitors`}`,
+    detail: (n: number): string =>
+      n === 1
+        ? 'When its server is down, all of Ceph stops, whatever the disks do. Create monitors on two more servers: pveceph mon create.'
+        : 'Both have to be there for a majority, so the failure of either one stops all of Ceph. Create one on a third server: pveceph mon create.',
+  },
+  'live.replication': {
+    label: 'Guests under HA are copied to another server',
+    title: (n: number) =>
+      n === 1 ? '1 guest under HA is not replicated' : `${n} guests under HA are not replicated`,
+    detail:
+      'Its disks are only on the server it runs on. When that one fails, HA has nothing to start elsewhere. Create a replication job for it (the guest → Replication).',
+  },
   'live.ceph-health': {
     label: 'Ceph is healthy',
     title: (status: string) => `Ceph reports ${status}`,

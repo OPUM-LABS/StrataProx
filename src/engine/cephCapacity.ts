@@ -102,6 +102,38 @@ export function maxData(caps: number[], size: number): number {
   return best;
 }
 
+/** The servers (1-based) with a Ceph monitor: the first three, unless a read says otherwise. */
+export function cephMonitors(config: ProjectConfig): number[] {
+  const n = config.cluster.deployment === 'cluster' ? config.cluster.nodeCount : 1;
+  const read = config.storage.ceph.mons?.filter((x) => x <= n) ?? [];
+  return read.length > 0 ? read : Array.from({ length: Math.min(3, n) }, (_, i) => i + 1);
+}
+
+const choose = (n: number, k: number): number => {
+  let out = 1;
+  for (let i = 0; i < k; i++) out = (out * (n - i)) / (i + 1);
+  return k < 0 || k > n ? 0 : out;
+};
+
+/**
+ * What the loss of `lost` of `nodes` servers does to a pool whose copies lie on `size` different
+ * servers each: the share of its data with fewer than `minSize` copies left, whose I/O stops,
+ * and the share without any. For servers of one size; otherwise about that much.
+ */
+export function cephLoss(
+  nodes: number,
+  lost: number,
+  size: number,
+  minSize: number,
+): { stopped: number; gone: number } {
+  const all = choose(nodes, size);
+  if (all === 0) return { stopped: 1, gone: 0 };
+  const share = (k: number) => (choose(lost, k) * choose(nodes - lost, size - k)) / all;
+  let stopped = 0;
+  for (let k = size - minSize + 1; k <= size; k++) stopped += share(k);
+  return { stopped, gone: share(size) };
+}
+
 /**
  * Capacity of a hyper-converged Ceph cluster with a replicated pool and host failure domain.
  *

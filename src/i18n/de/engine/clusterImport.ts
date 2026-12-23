@@ -127,6 +127,13 @@ export const clusterImport: Translation<typeof en> = {
   replicasOther: (pool, n) =>
     `Die Anzahl Kopien im Pool „${pool}“: nicht bekannt oder nicht 2 oder 3. Im Plan steht ${n}.`,
   stored: (tb) => `Heute ${tb} TB Daten im Pool. Im Plan erhöhen, wenn die Daten wachsen werden.`,
+  replicated: (n) =>
+    n === 1
+      ? 'Replikation: 1 Job kopiert einen Gast auf einen anderen Server'
+      : `Replikation: ${n} Jobs kopieren Gäste auf andere Server`,
+  notReplicated:
+    'Keine Replikationsjobs: Die Disks der Gäste liegen nur auf dem Server, auf dem sie laufen',
+  monitors: (hosts) => `Ceph-Monitore auf: ${hosts}`,
   zfsSystem: 'ZFS auf den Boot-Disks',
   zfsPool: (name, n, size, layout) => `ZFS-Pool „${name}“ mit ${n} Disks zu ${size} TB, ${layout}`,
   zfsUnclear: (name) =>

@@ -123,7 +123,8 @@ describe('the load of the guests', () => {
   it('adds up the disks on the main storage only', () => {
     const c = design();
     const other = { storage: 'nas', sizeGb: 500, path: '', backup: true };
-    expect(guestDataTb([guest(100, { disks: [other] }), guest(101)], c, null)).toBe(0.2);
+    // 200 GiB as Proxmox VE counts them.
+    expect(guestDataTb([guest(100, { disks: [other] }), guest(101)], c, null)).toBe(0.215);
   });
 });
 

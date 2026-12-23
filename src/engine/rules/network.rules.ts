@@ -9,7 +9,7 @@ import { singleSwitchLinks, storageNetwork, switchCount } from '../switchFailure
 import { overfullSwitches, switchPortPlan } from '../switchPortPlan.ts';
 import { MESSAGES } from '../../i18n/messages.ts';
 import type { TrafficRole } from '../../model/schema.ts';
-import { movedToCorosync } from '../portPlan.ts';
+import { besideCorosync, movedToCorosync } from '../portPlan.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
 import { dedicatedStorageInEffect, jumboInEffect } from '../../model/inactive.ts';
 
@@ -58,9 +58,22 @@ export const networkRules: Rule[] = [
       if (!d.isCluster) return null;
       const severe = config.cluster.haRequired && d.isHyperConverged;
       if (d.totalNics >= 3) {
-        const beside = movedToCorosync(config, planNetwork(config));
-        if (beside.length === 0) return null;
         const label = MESSAGES[locale].common.labels.trafficRole;
+        const beside = movedToCorosync(config, planNetwork(config));
+        if (beside.length === 0) {
+          // StrataProx arranged them: with these ports there is none left for Corosync alone.
+          const shared = besideCorosync(planNetwork(config));
+          return shared.length === 0
+            ? null
+            : {
+                severity: 'warning',
+                title: t.network['corosync.no-dedicated-link'].titleShared,
+                detail: t.network['corosync.no-dedicated-link'].detailShared(
+                  shared.map((r) => label[r]).join(', '),
+                ),
+                inputs: { beside: shared.join(','), arranged: true },
+              };
+        }
         return {
           severity: severe ? 'critical' : 'warning',
           title: t.network['corosync.no-dedicated-link'].title,

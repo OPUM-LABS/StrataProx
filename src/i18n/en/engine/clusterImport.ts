@@ -131,6 +131,12 @@ export const clusterImport = {
     `The number of copies of pool “${pool}”: not told, or not 2 or 3. The plan says ${n}.`,
   stored: (tb: string) =>
     `${tb} TB of data in the pool today. Raise it in the plan if the data will grow.`,
+  replicated: (n: number) =>
+    n === 1
+      ? 'Replication: 1 job copies a guest to another server'
+      : `Replication: ${n} jobs copy guests to other servers`,
+  notReplicated: 'No replication jobs: the guests’ disks are only on the server they run on',
+  monitors: (hosts: string) => `Ceph monitors on: ${hosts}`,
   zfsSystem: 'ZFS on the boot disks',
   zfsPool: (name: string, n: number, size: string, layout: string) =>
     `ZFS pool “${name}” with ${n} disks of ${size} TB, ${layout}`,

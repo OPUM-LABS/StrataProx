@@ -165,6 +165,10 @@ export const topology: Translation<typeof en> = {
     cutOffNode: 'abgeschnitten',
     noQuorumNode: 'kein Quorum',
     server: {
+      cephPartStops: (host, share, heals) =>
+        `Etwa ${share} der Daten in Ceph haben eine Kopie auf ${host} und noch eine weitere: Mit nur einer Kopie steht ihr I/O still${heals ? ', bis Ceph die fehlenden Kopien neu angelegt hat (frühestens nach zehn Minuten)' : `, bis ${host} zurück ist`}.`,
+      zfsUnknown: (host) =>
+        `Ob die Gäste von ${host} auf einen anderen Server kopiert werden, ist nicht bekannt. Mit Replikation startet HA sie aus der letzten Kopie; ohne sie bleiben sie aus, bis ${host} zurück ist.`,
       label: (host) => `${host} fällt aus`,
       standalone: 'Der einzige Server ist ausgefallen: Alle Gäste stehen, bis er zurück ist.',
       quorumHolds: (votes, total, quorum) =>
@@ -201,6 +205,8 @@ export const topology: Translation<typeof en> = {
         `Die Mesh-Kabel von ${host} tragen nichts mehr; die anderen behalten ihre direkten Kabel.`,
     },
     site: {
+      cephPartStops: (site, share, gone) =>
+        `Ceph weiss nichts von Räumen: Etwa ${share} seiner Daten behalten ohne ${site} weniger als zwei Kopien, ihr I/O steht also still${gone ? `, und ${gone} haben gar keine Kopie mehr, bis der Raum zurück ist` : ''}.`,
       label: (letter) => `Raum ${letter} fällt aus`,
       name: (letter) => `Raum ${letter}`,
       down: (site, hosts) => `${site} ist ausgefallen: ${hosts}.`,
@@ -231,6 +237,8 @@ export const topology: Translation<typeof en> = {
         `Nur ${left} von ${total} Ceph-Monitoren bleiben: Ceph verliert sein eigenes Quorum, und alle I/O stoppt.`,
     },
     disk: {
+      partStops:
+        'Bei insgesamt zwei Kopien bleibt den Daten dieser Disk nur eine: Ihr I/O steht still, bis Ceph die Kopien neu angelegt hat.',
       labelOsd: (host) => `Ein OSD auf ${host} fällt aus`,
       labelBoot: (host) => `Eine Boot-Disk auf ${host} fällt aus`,
       labelZfs: (host) => `Eine VM-Disk (ZFS) auf ${host} fällt aus`,

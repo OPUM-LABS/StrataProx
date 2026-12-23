@@ -124,6 +124,10 @@ export const health = {
     intro: 'What the checks find in this project, the most important first.',
     introChange: (name: string) =>
       `The change “${name}” is open: this is about the cluster as it will be.`,
+    now: 'Broken on the cluster right now',
+    nowText: (day: string) =>
+      `As read on ${day}. The score below is about the design and does not count these.`,
+    toOperation: 'To the page “Operation”',
     first: 'Begin here',
     firstText: 'Of all findings, this one has the worst consequences.',
     allClear: 'No critical findings and no warnings.',

@@ -9,6 +9,10 @@ export const cluster: Translation<typeof en> = {
       'Es bekommt seit August 2026 keine Updates mehr, auch keine Sicherheitskorrekturen. Neue Server mit Proxmox VE 9 planen.',
   },
   'quorum.site-loss': {
+    detailQdeviceSwitch: (letter) =>
+      `Das QDevice hängt nur an einem Switch, und der steht in Raum ${letter}: Fällt der Raum aus, fehlen seine Server und die Stimmen des QDevice, und dem anderen Raum fehlt die Mehrheit. Verbinde das QDevice mit einem Switch in jedem Raum.`,
+    detailSwitches: (letter, count) =>
+      `${count > 1 ? 'Beide Switches stehen' : 'Der einzige Switch steht'} in Raum ${letter}. Ohne ihn verlieren die Server im anderen Raum das Netz und einander, egal was die Stimmen sagen. Stell in jeden Raum einen Switch.`,
     label: 'Der Cluster übersteht den Verlust eines Raums',
     titleBoth: 'Der Verlust jedes Raums stoppt den Cluster',
     detailBothNoQdevice:
@@ -91,6 +95,12 @@ export const cluster: Translation<typeof en> = {
     titleTight: (use) => `Gast-RAM zu ${use} belegt`,
     detail: (reserved) =>
       `Jeder Server behält etwa ${reserved} für Proxmox VE, den ZFS-Cache und Ceph; der Rest steht den Gästen zur Verfügung. Mehr RAM oder weniger Gäste einplanen. Ballooning und KSM holen nur Speicher zurück, den Gäste nicht wirklich nutzen.`,
+  },
+  'compute.room-headroom': {
+    label: 'Die Gäste passen in einen Raum',
+    title: (letter) => `Ohne Raum ${letter} haben die Gäste keinen Platz`,
+    detail: (share) =>
+      `Die Server im anderen Raum bräuchten ${share} ihres RAM für alle Gäste, HA kann dort also nicht jeden starten. Plane mehr RAM oder weniger Gäste, oder leg fest, welche aus bleiben dürfen.`,
   },
   'compute.ha-headroom': {
     label: 'Gäste passen auch mit einem ausgefallenen Server',

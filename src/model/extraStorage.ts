@@ -257,6 +257,23 @@ export function planStorages(config: ProjectConfig): PlanStorage[] {
 }
 
 /** Whether the plan runs Ceph, as its main storage or as an extra one. */
+/**
+ * Whether the guests' ZFS disks are copied to another server. A plan does it; of a cluster that
+ * was read it may not be known, or not be so.
+ */
+export function zfsReplication(config: ProjectConfig): 'yes' | 'no' | 'unknown' {
+  const { replicated } = config.storage.zfs;
+  if (replicated !== undefined) return replicated ? 'yes' : 'no';
+  return config.meta.running && config.meta.unread?.includes('read.replication')
+    ? 'unknown'
+    : 'yes';
+}
+
+/** The guests' disks are only on the server they run on. */
+export const disksStay = (config: ProjectConfig): boolean =>
+  config.storage.primary === 'local' ||
+  (config.storage.primary === 'zfs-replication' && zfsReplication(config) === 'no');
+
 export const hasCeph = (config: ProjectConfig): boolean =>
   planStorages(config).some((p) => p.kind === 'ceph');
 

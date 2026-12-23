@@ -35,7 +35,7 @@ describe('gaps on a running cluster', () => {
   it('finds none on a cluster without any, and says so', () => {
     const { findings, passed } = check();
     expect(findings.filter((f) => f.live).map((f) => f.ruleId)).toEqual([]);
-    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(19);
+    expect(passed.filter((r) => r.id.startsWith('live.'))).toHaveLength(20);
   });
 
   it('finds servers on Proxmox VE 8, which is out of support', () => {

@@ -644,6 +644,11 @@ export const CephSchema = z.object({
   replicas: z.literal([2, 3]),
   /** Data the cluster must hold, in TB (guest disks incl. growth); 0 = not specified. */
   plannedDataTb: z.number().min(0).max(100_000),
+  /**
+   * Servers (1-based) with a monitor, where a cluster that was read differs from the plan: the
+   * first three (cephCapacity.ts `cephMonitors`).
+   */
+  mons: z.array(z.number().int().min(1).max(MAX_NODES)).max(MAX_NODES).optional(),
 });
 export type CephConfig = z.infer<typeof CephSchema>;
 
@@ -668,6 +673,11 @@ export const ZfsSchema = z.object({
   layout: z.enum(['mirror', 'raidz1', 'raidz2']),
   /** `system` (the boot disks): size of one boot disk, in TB; 0 = not specified. */
   systemDiskTb: z.number().min(0).max(100),
+  /**
+   * Whether the guests are copied to another server (`pvesr`); missing = as planned. Only a
+   * cluster that was read can say otherwise (extraStorage.ts `zfsReplication`).
+   */
+  replicated: z.boolean().optional(),
 });
 export type ZfsConfig = z.infer<typeof ZfsSchema>;
 

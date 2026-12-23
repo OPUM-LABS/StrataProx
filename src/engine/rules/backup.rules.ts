@@ -246,7 +246,7 @@ export const backupRules: Rule[] = [
           detail: t.backup['backup.short-retention'].keepAllDetail,
           inputs: { points: 0 },
         };
-      return span.days < 30
+      return span.days < 28
         ? {
             severity: 'warning',
             title: t.backup['backup.short-retention'].title,

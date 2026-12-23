@@ -711,6 +711,16 @@ class Importer {
       this.add('found', 'storage', t.replicas(name, pool.size), sizeTo);
     } else
       this.add(pool ? 'unclear' : 'missing', 'storage', t.replicasOther(name, c.replicas), sizeTo);
+    const names = this.ref.facts.cephCluster?.mons;
+    const mons = (names ?? [])
+      .map((m) => this.nodes.findIndex((n) => n.name === m) + 1)
+      .filter((n) => n > 0)
+      .sort((a, b) => a - b);
+    // The plan means the first three.
+    if (mons.length > 0 && mons.join() !== [1, 2, 3].slice(0, this.nodes.length).join()) {
+      c.mons = mons;
+      this.add('found', 'storage', t.monitors(names!.join(', ')), to);
+    }
     const stored = round(pool?.storedTb ?? 0, 1);
     if (stored > 0) {
       c.plannedDataTb = stored;
@@ -724,6 +734,19 @@ class Importer {
   private zfs(s: Section) {
     const { t } = this;
     const { zfs } = this.config.storage;
+    const jobs = this.ref.facts.replication;
+    if (this.nodes.length > 1) {
+      if (!jobs) this.notRead.push('read.replication');
+      else {
+        zfs.replicated = jobs.length > 0;
+        this.add(
+          'found',
+          'storage',
+          jobs.length > 0 ? t.replicated(jobs.length) : t.notReplicated,
+          { step: 'storage', field: 'storage.primary' },
+        );
+      }
+    }
     const name = (s.props.pool ?? '').split('/')[0]!;
     const pool = this.ref.pools.find((p) => p.name === name);
     const tb = pool && pool.diskBytes > 0 ? this.nominalTb(pool.diskBytes / 1e12) : 0;

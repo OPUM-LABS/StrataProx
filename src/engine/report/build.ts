@@ -550,11 +550,9 @@ function capacity({ config, plan, locale, running }: Context): Block[] {
 function reach(config: ProjectConfig, locale: Locale): string {
   const t = MESSAGES[locale].engine.report.backup;
   const { days } = retentionSpan(config.backup.retention);
-  const years = Math.round(days / 365);
+  // What always holds: how far it goes beyond that depends on the date.
   if (days < 60) return t.days(days);
-  return years > 0 && Math.abs(days / 365 - years) < 0.1 * years
-    ? t.years(years)
-    : t.months(Math.round(days / 30.4));
+  return days >= 365 ? t.years(Math.floor(days / 365)) : t.months(Math.floor(days / 30.4));
 }
 
 /** The same, for the picture; '' when nothing keeps them for a known time. */

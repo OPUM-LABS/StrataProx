@@ -73,7 +73,8 @@ describe('local disks as the main storage', () => {
     const c = local();
     const down = (x: ProjectConfig) =>
       simulateFailure(x, planNetwork(x), { kind: 'server', node: 1 });
-    expect(down(c).verdict).toBe('degraded');
+    // Its guests are down: that is not “everything keeps running”.
+    expect(down(c).verdict).toBe('outage');
     expect(
       down(c)
         .effects.map((e) => e.text)

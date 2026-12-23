@@ -459,6 +459,12 @@ export const wizard: Translation<typeof en> = {
       operations: 'Wer sich darum kümmert und wer von Ausfällen erfährt.',
     },
     outcome: {
+      survivesCephNot: 'Ein Serverausfall stoppt einen Teil der Daten in Ceph',
+      haLocal: 'HA kann nichts starten: Die Disks liegen nur auf einem Server',
+      haNoMajority: 'HA kann nicht handeln: Ohne einen Server fehlt die Mehrheit',
+      switchStops: 'Ein Switch-Ausfall stoppt Dienste',
+      offsiteBuilding: 'Eine zweite Kopie, aber im selben Gebäude',
+      offsiteRemote: 'Die Backups liegen an einem anderen Standort',
       roomUnknown: 'RAM und Kerne eintragen, um den Platz für Gäste zu sehen',
       roomRam: (gb, ha) =>
         `Platz für Gäste: ${gb} RAM${ha ? ', auch mit 1 ausgefallenen Server' : ''}`,
@@ -905,8 +911,12 @@ export const wizard: Translation<typeof en> = {
       monthly: 'Monatlich',
       yearly: 'Jährlich',
     },
-    span: (points, days) =>
-      `${points} Backups, ${days >= 730 ? `${Math.round(days / 365)} Jahre` : days >= 60 ? `${Math.round(days / 30)} Monate` : `${days} Tage`} zurück.`,
+    span: (points, days, most) => {
+      const months = (d: number) => Math.round(d / 30.4);
+      const [from, to] = most >= 60 ? [months(days), months(most)] : [days, most];
+      const range = from === to ? `${to}` : `${from} bis ${to}`;
+      return `${points} Backups. Das älteste ist je nach Datum ${range} ${most >= 60 ? (to === 1 ? 'Monat' : 'Monate') : to === 1 ? 'Tag' : 'Tage'} alt.`;
+    },
     keepAll: 'Nichts wird gelöscht: Jedes Backup bleibt, und der Datastore wächst ohne Ende.',
     encryptLabel: 'Backups verschlüsseln',
     encryptDescription:

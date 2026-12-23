@@ -22,6 +22,8 @@ function subnetProblem(p: SubnetProblem, name: (n: TrafficRole | 'oob') => strin
       return `${p.host} has the same address as the gateway (${p.gateway})`;
     case 'serversDontFit':
       return `not all servers fit in the subnet ${p.subnet} (${name(p.network)})`;
+    case 'sameAddress':
+      return `${p.a} and ${p.b} have the same address ${p.address}`;
   }
 }
 
@@ -108,6 +110,9 @@ export const network = {
       'One cable, port or NIC failure isolates the node, and all traffic (management, Corosync, storage, VMs) competes for the same link. Add at least a second NIC.',
   },
   'corosync.no-dedicated-link': {
+    titleShared: 'Corosync shares its ports',
+    detailShared: (others: string) =>
+      `With these ports, none is left for Corosync alone: every link shares its port with ${others}. When it is busy, Corosync’s messages are late, and with HA a server can then restart itself. Two more ports of 1 GbE are enough for it.`,
     label: 'Corosync can get its own link',
     title: 'No dedicated Corosync link',
     detailHaCeph:

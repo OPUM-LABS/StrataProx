@@ -28,6 +28,7 @@ import {
 import { storageCapacity } from '../storageCapacity.ts';
 import { DOCS, type Rule, type RuleHit } from './types.ts';
 import {
+  disksStay,
   hasCeph,
   holdsDisks,
   idProblem,
@@ -127,15 +128,18 @@ export const storageRules: Rule[] = [
     step: 'storage',
     field: 'storage.ceph.replicas',
     docs: DOCS.cephPools,
-    evaluate: ({ config, d, t }) =>
-      d.isHyperConverged && config.storage.ceph.replicas === 2
-        ? {
-            severity: 'critical',
-            title: t.storage['ceph.replicas'].title,
-            detail: t.storage['ceph.replicas'].detail,
-            inputs: { replicas: 2 },
-          }
-        : null,
+    evaluate: ({ config, d, live, t }) =>
+      // Of a pool with one copy the plan knows nothing: live.ceph-copies says it.
+      (live?.servers ?? []).some((s) => s.cephCluster?.pools?.some((p) => p.size < 2))
+        ? undefined
+        : d.isHyperConverged && config.storage.ceph.replicas === 2
+          ? {
+              severity: 'critical',
+              title: t.storage['ceph.replicas'].title,
+              detail: t.storage['ceph.replicas'].detail,
+              inputs: { replicas: 2 },
+            }
+          : null,
   },
   {
     id: 'ceph.capacity',
@@ -373,7 +377,10 @@ export const storageRules: Rule[] = [
     field: 'storage.primary',
     docs: DOCS.replicationSchedule,
     evaluate: ({ config, d, t }) =>
-      config.storage.primary === 'zfs-replication' && d.isCluster && config.cluster.haRequired
+      config.storage.primary === 'zfs-replication' &&
+      !disksStay(config) &&
+      d.isCluster &&
+      config.cluster.haRequired
         ? {
             severity: 'info',
             title: t.storage['storage.zfs-replication-rpo'].title,
@@ -389,7 +396,7 @@ export const storageRules: Rule[] = [
     field: 'storage.primary',
     docs: DOCS.replicationNetwork,
     evaluate: ({ config, d, t }) =>
-      config.storage.primary === 'zfs-replication' && d.nodeCount > 4
+      config.storage.primary === 'zfs-replication' && !disksStay(config) && d.nodeCount > 4
         ? {
             severity: 'warning',
             title: t.storage['storage.zfs-replication-scale'].title(d.nodeCount),
@@ -425,7 +432,7 @@ export const storageRules: Rule[] = [
     field: 'storage.primary',
     docs: DOCS.storageTypes,
     evaluate: ({ config, d, t }) =>
-      config.storage.primary === 'local' && d.isCluster && config.cluster.haRequired
+      disksStay(config) && d.isCluster && config.cluster.haRequired
         ? {
             severity: 'critical',
             title: t.storage['storage.local-ha'].title,
@@ -442,7 +449,7 @@ export const storageRules: Rule[] = [
     docs: DOCS.storageTypes,
     evaluate: ({ config, d, t }) =>
       // With HA, storage.local-ha says it.
-      config.storage.primary === 'local' && d.isCluster && !config.cluster.haRequired
+      disksStay(config) && d.isCluster && !config.cluster.haRequired
         ? {
             severity: 'info',
             title: t.storage['storage.local-single'].title,

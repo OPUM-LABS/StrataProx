@@ -289,7 +289,8 @@ export type SubnetProblem =
   | { code: 'overlap'; a: Network; b: Network }
   | { code: 'gatewayOutside'; gateway: string; subnet: string }
   | { code: 'gatewayIsServer'; gateway: string; host: string }
-  | { code: 'serversDontFit'; network: TrafficRole; subnet: string };
+  | { code: 'serversDontFit'; network: TrafficRole; subnet: string }
+  | { code: 'sameAddress'; address: string; a: string; b: string };
 
 export function subnetProblems(config: ProjectConfig, plan: NetworkPlan): SubnetProblem[] {
   const out: SubnetProblem[] = [];
@@ -310,6 +311,16 @@ export function subnetProblems(config: ProjectConfig, plan: NetworkPlan): Subnet
   for (const a of own)
     if (nodes.some((n) => !nodeIp(n, a.role, a.subnet)))
       out.push({ code: 'serversDontFit', network: a.role, subnet: networkCidr(a.subnet) });
+  for (const a of own) {
+    const by = new Map<string, string>();
+    for (const n of nodes) {
+      const ip = nodeIp(n, a.role, a.subnet);
+      if (!ip) continue;
+      const other = by.get(ip);
+      if (other) out.push({ code: 'sameAddress', address: ip, a: other, b: n.hostname });
+      else by.set(ip, n.hostname);
+    }
+  }
   const management = networkOf(plan, 'management');
   if (management) {
     if (!isHost(management.subnet, gateway))

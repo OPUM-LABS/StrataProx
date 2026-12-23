@@ -166,6 +166,10 @@ export const topology = {
     cutOffNode: 'cut off',
     noQuorumNode: 'no quorum',
     server: {
+      cephPartStops: (host: string, share: string, heals: boolean) =>
+        `About ${share} of the data in Ceph has a copy on ${host} and one more: with one copy left its I/O stops${heals ? ', until Ceph has made the missing copies again (after ten minutes at the earliest)' : ` until ${host} is back`}.`,
+      zfsUnknown: (host: string) =>
+        `Whether ${host}'s guests are copied to another server is not known. With replication, HA starts them from the last copy; without it, they stay down until ${host} is back.`,
       label: (host: string) => `${host} fails`,
       standalone: 'The only server is down: all guests stop until it is back.',
       quorumHolds: (votes: number, total: number, quorum: number) =>
@@ -202,6 +206,8 @@ export const topology = {
         `${host}'s mesh cables carry nothing; the others keep their direct cables.`,
     },
     site: {
+      cephPartStops: (site: string, share: string, gone: string) =>
+        `Ceph knows nothing of rooms: about ${share} of its data keeps fewer than two copies without ${site}, so its I/O stops${gone ? `, and ${gone} of it has no copy left at all until the room is back` : ''}.`,
       label: (letter: string) => `Room ${letter} fails`,
       name: (letter: string) => `Room ${letter}`,
       down: (site: string, hosts: string) => `${site} is down: ${hosts}.`,
@@ -232,6 +238,8 @@ export const topology = {
         `Only ${left} of ${total} Ceph monitors remain: Ceph loses its own quorum and all I/O stops.`,
     },
     disk: {
+      partStops:
+        'With two copies in all, the data on this disk has one left: its I/O stops until Ceph has made the copies again.',
       labelOsd: (host: string) => `An OSD on ${host} fails`,
       labelBoot: (host: string) => `A boot disk on ${host} fails`,
       labelZfs: (host: string) => `A VM disk (ZFS) on ${host} fails`,

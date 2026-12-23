@@ -21,6 +21,7 @@ export const DATASTORE_FILL = 0.8;
 
 /** Prune levels in the order PBS applies them, with the days between two kept backups. */
 const LEVELS: { key: keyof Retention; gapDays: number }[] = [
+  { key: 'last', gapDays: 1 },
   { key: 'daily', gapDays: 1 },
   { key: 'weekly', gapDays: 7 },
   { key: 'monthly', gapDays: 30 },
@@ -30,8 +31,10 @@ const LEVELS: { key: keyof Retention; gapDays: number }[] = [
 export interface RetentionSpan {
   /** Backups kept in all. */
   points: number;
-  /** How far back the oldest kept backup reaches, in days (0 = nothing is pruned). */
+  /** Age of the oldest one in days, at the time of the year when it is least (0 = never pruned). */
   days: number;
+  /** And when it is most: right before the next one of the coarsest level goes. */
+  most: number;
 }
 
 /** Backups kept and how far back they reach, with one backup a day. */
@@ -70,26 +73,65 @@ export function backupSize(config: ProjectConfig): BackupSize | null {
   return { dataTb, changeRatePct, storedTb, diskTb: storedTb / DATASTORE_FILL, span };
 }
 
-/** Walks the prune levels: points kept, days covered, and changed data in units of the data. */
+const DAY = 86_400_000;
+/** The last day before the week, month or year of a day (in days since 1970, UTC). */
+const before: Record<'weekly' | 'monthly' | 'yearly', (day: number) => number> = {
+  // 1970 began on a Thursday; weeks begin on Monday.
+  weekly: (day) => day - ((day + 3) % 7) - 1,
+  monthly: (day) => {
+    const d = new Date(day * DAY);
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / DAY - 1;
+  },
+  yearly: (day) => Date.UTC(new Date(day * DAY).getUTCFullYear(), 0, 1) / DAY - 1,
+};
+
+let lastAges: { key: string; ages: [number, number] } | null = null;
+/**
+ * The least and the greatest age of the oldest backup over a year. Every level goes on where the
+ * one before it ends, with the last backup of the week, month or year before: that can be the
+ * day before or nearly a whole period earlier.
+ */
+function ages(r: Retention): [number, number] {
+  const key = LEVELS.map((l) => r[l.key]).join();
+  if (lastAges?.key === key) return lastAges.ages;
+  let least = Infinity;
+  let most = 0;
+  const start = Date.UTC(2027, 0, 1) / DAY;
+  for (let now = start; now < start + 365; now++) {
+    let oldest = now - Math.max(0, r.last + r.daily - 1);
+    // Without a finer level the newest backup is the first one of this level.
+    let first = r.last + r.daily === 0;
+    for (const level of ['weekly', 'monthly', 'yearly'] as const)
+      for (let i = 0; i < r[level]; i++) {
+        if (first) first = false;
+        else oldest = before[level](oldest);
+      }
+    least = Math.min(least, now - oldest);
+    most = Math.max(most, now - oldest);
+  }
+  lastAges = { key, ages: [least, most] };
+  return lastAges.ages;
+}
+
+/**
+ * Walks the prune levels: points kept, days covered, and changed data in units of the data. The
+ * levels add up: Proxmox Backup Server skips a period that has a kept backup already without
+ * counting it, so 14 daily and 4 weekly ones are 18 backups
+ * (https://pbs.proxmox.com/docs/maintenance.html#pruning).
+ */
 function walk(r: Retention, rate: number): { span: RetentionSpan; changed: number } {
   let points = 0;
-  let days = 0;
   let changed = 0;
-  // keep-last counts as dailies when there is one backup a day.
-  const counts = { ...r, daily: Math.max(r.daily, r.last) };
   for (const { key, gapDays } of LEVELS) {
-    const n = counts[key];
+    const n = r[key];
     if (n === 0) continue;
-    // Backups of this level that a finer level already keeps.
-    const already = days > 0 ? Math.ceil(days / gapDays) : 0;
-    const extra = Math.max(0, n - already);
     // The very first backup kept is the full copy; every further one adds its changes.
-    const deltas = points === 0 ? extra - 1 : extra;
-    changed += Math.max(0, deltas) * (1 - (1 - rate) ** gapDays);
-    points += extra;
-    days = Math.max(days, n * gapDays);
+    const deltas = points === 0 ? n - 1 : n;
+    changed += deltas * (1 - (1 - rate) ** gapDays);
+    points += n;
   }
-  return { span: { points, days }, changed };
+  const [days, most] = points === 0 ? [0, 0] : ages(r);
+  return { span: { points, days, most }, changed };
 }
 
 /** The prune options for `prune-job create`, e.g. `--keep-daily 14 --keep-weekly 4`. */

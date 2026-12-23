@@ -13,11 +13,13 @@ import { guestLoad } from '../guestLoad.ts';
 import {
   allCompute,
   isTwoSites,
+  qdeviceFailsWith,
   qdeviceRoom,
   roomSite,
   serversAt,
   siteName,
   siteRoom,
+  switchRoom,
   coresPerServer,
 } from '../../model/derive.ts';
 import { DOCS, type Rule } from './types.ts';
@@ -47,13 +49,14 @@ export const clusterRules: Rule[] = [
     docs: DOCS.qdevice,
     evaluate: ({ config, d, t }) => {
       if (!isTwoSites(config)) return null;
-      // A QDevice in room C keeps its votes when a room fails; one in a server room goes too.
+      // A QDevice in room C keeps its votes when a room fails; one in a server room goes too, and
+      // so does one whose only switch stands there.
       const qdevice = d.hasQDevice ? qdeviceRoom(config) : null;
       const stops = ([0, 1] as const).filter(
         (s) =>
           d.expectedVotes -
             serversAt(config, s).length -
-            (qdevice === siteRoom(s) ? d.qdeviceVotes : 0) <
+            (qdeviceFailsWith(config, siteRoom(s)) ? d.qdeviceVotes : 0) <
           d.quorum,
       );
       const tt = t.cluster['quorum.site-loss'];
@@ -68,6 +71,20 @@ export const clusterRules: Rule[] = [
             qdevice: qdevice ?? 'none',
           },
         };
+      // Whatever the votes say, nobody could count them.
+      const switches = config.network.switch.redundantSwitches ? [0, 1] : [0];
+      const rooms = new Set(switches.map((i) => switchRoom(config, i)));
+      if (rooms.size === 1) {
+        const [room] = rooms;
+        const letter = siteName(config, roomSite(room!));
+        return {
+          severity: config.cluster.haRequired ? 'warning' : 'info',
+          title: tt.titleOne(letter),
+          detail: tt.detailSwitches(letter, switches.length),
+          field: 'rooms.switches',
+          inputs: { a: -1, b: -1, qdevice: `switches in ${room!}` },
+        };
+      }
       if (stops.length === 1) {
         const letter = siteName(config, stops[0]!);
         return {
@@ -76,9 +93,11 @@ export const clusterRules: Rule[] = [
           detail:
             qdevice === siteRoom(stops[0]!)
               ? tt.detailQdeviceHere(letter)
-              : d.isEvenNodeCount
-                ? tt.detailOne(letter)
-                : tt.detailOneOdd(letter),
+              : qdeviceFailsWith(config, siteRoom(stops[0]!))
+                ? tt.detailQdeviceSwitch(letter)
+                : d.isEvenNodeCount
+                  ? tt.detailOne(letter)
+                  : tt.detailOneOdd(letter),
           inputs: {
             a: serversAt(config, 0).length,
             b: serversAt(config, 1).length,
@@ -282,6 +301,36 @@ export const clusterRules: Rule[] = [
           nodes: s.nodes,
           reserved: s.reservedGb,
         },
+      };
+    },
+  },
+  {
+    // Two rooms: the other one has to hold every guest.
+    id: 'compute.room-headroom',
+    category: 'operations',
+    step: 'cluster',
+    field: 'cluster.compute.plannedRamGb',
+    docs: DOCS.haRequirements,
+    evaluate: ({ config, t }) => {
+      if (!isTwoSites(config) || !config.cluster.haRequired) return null;
+      const s = computeSizing(config);
+      const planned = config.cluster.compute.plannedRamGb;
+      if (!s.ramKnown || planned === 0) return undefined;
+      const use = ([0, 1] as const).map((site) => {
+        const gone = serversAt(config, site);
+        const left = s.hosts
+          .filter((h) => !gone.includes(h.node))
+          .reduce((sum, h) => sum + h.guestGb, 0);
+        return { site, share: left > 0 ? planned / left : Infinity };
+      });
+      const worst = use[0]!.share >= use[1]!.share ? use[0]! : use[1]!;
+      if (worst.share <= 1) return null;
+      const r = t.cluster['compute.room-headroom'];
+      return {
+        severity: 'warning',
+        title: r.title(siteName(config, worst.site)),
+        detail: r.detail(Number.isFinite(worst.share) ? formatShare(worst.share) : '–'),
+        inputs: { planned, site: worst.site },
       };
     },
   },

@@ -12,7 +12,7 @@ import {
   type ServerRoom,
 } from './schema.ts';
 import { fullMeshInEffect } from './inactive.ts';
-import { hasCeph } from './extraStorage.ts';
+import { disksStay, hasCeph } from './extraStorage.ts';
 
 export const NIC_SPEED_GBPS: Record<NicSpeed, number> = {
   '1G': 1,
@@ -170,6 +170,21 @@ export const oobRoom = (config: ProjectConfig): ServerRoom => config.rooms.oob;
 /** The room of the QDevice. */
 export const qdeviceRoom = (config: ProjectConfig): QdeviceRoom => config.rooms.qdevice;
 /**
+ * Whether the votes of the QDevice are gone when this room fails: it stands there, or the only
+ * switch it hangs on does.
+ */
+export function qdeviceFailsWith(config: ProjectConfig, room: ServerRoom): boolean {
+  if (config.cluster.deployment !== 'cluster' || config.cluster.qdevice !== 'available')
+    return false;
+  if (qdeviceRoom(config) === room) return true;
+  const { qdeviceDualUplink, qdeviceUplink } = config.cluster;
+  if (!config.network.switch.redundantSwitches) return switchRoom(config, 0) === room;
+  return qdeviceDualUplink
+    ? switchRoom(config, 0) === room && switchRoom(config, 1) === room
+    : // Without a choice it hangs on switch A (engine/switchFailure.ts).
+      switchRoom(config, qdeviceUplink === 'b' ? 1 : 0) === room;
+}
+/**
  * The room of the backup server: a remote PBS stands offsite (room D); none for a PBS in a VM
  * (it runs on the servers) or without a backup.
  */
@@ -224,6 +239,11 @@ export interface Derived {
   quorum: number;
   /** Node failures the cluster survives while keeping quorum (QDevice assumed reachable). */
   toleratedNodeFailures: number;
+  /**
+   * Servers that can be down at once without the cluster or its storage standing still: the
+   * majority alone promises more than Ceph or a single replica can hold.
+   */
+  survives: number;
   /** HA needs a quorate cluster that can lose a node: ≥ 3 votes. */
   haCapable: boolean;
   totalNics: number;
@@ -264,6 +284,13 @@ export function derive(config: ProjectConfig): Derived {
   const quorum = Math.floor(expectedVotes / 2) + 1;
   const toleratedNodeFailures = isCluster ? Math.min(nodeCount - 1, expectedVotes - quorum) : 0;
 
+  // Ceph stops where fewer than two copies are left, and without a majority of its monitors.
+  const storageSurvives = hasCeph(config)
+    ? Math.min(config.storage.ceph.replicas - 2, nodeCount >= 3 ? 1 : 0)
+    : config.storage.primary === 'zfs-replication' && !disksStay(config)
+      ? 1
+      : toleratedNodeFailures;
+
   const nicSpeedsGbps = network.nicGroups
     .flatMap((g) => Array<number>(g.count).fill(NIC_SPEED_GBPS[g.speed]))
     .sort((a, b) => a - b);
@@ -277,6 +304,7 @@ export function derive(config: ProjectConfig): Derived {
     expectedVotes,
     quorum,
     toleratedNodeFailures,
+    survives: Math.min(toleratedNodeFailures, storageSurvives),
     haCapable: isCluster && expectedVotes >= 3 && toleratedNodeFailures >= 1,
     totalNics: nicSpeedsGbps.length,
     nicSpeedsGbps,

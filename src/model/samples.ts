@@ -177,7 +177,8 @@ export const SAMPLES: Sample[] = [
     (c) => {
       c.cluster.clusterName = 'pve-mesh';
       c.network.nicGroups = [
-        { count: 2, speed: '1G' },
+        // Two of them keep Corosync away from the guests.
+        { count: 4, speed: '1G' },
         { count: 2, speed: '25G' },
       ];
       c.storage.storageTopology = 'full-mesh';

@@ -8,14 +8,14 @@ import {
 import {
   extraRoom,
   isMetro,
-  qdeviceRoom,
+  qdeviceFailsWith,
   serversAt,
   siteRoom,
   storageRoom,
   switchRoom,
 } from '../model/derive.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
-import { cephCapacity } from './cephCapacity.ts';
+import { cephCapacity, cephLoss, cephMonitors } from './cephCapacity.ts';
 import type { FailureScenario } from './failures.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
@@ -153,13 +153,18 @@ function quorum(
   for (const node of range(n)) if (!down.includes(node)) lost.cutOff.push({ node, why: 'quorum' });
 }
 
-/** Ceph stops with fewer servers than min_size, or without a majority of its monitors. */
+/** Ceph stops where too few copies are left, with fewer servers than min_size, or without a majority of its monitors. */
 function cephStops(config: ProjectConfig, down: number[]): boolean {
   if (!hasCeph(config) || down.length === 0) return false;
   const cap = cephCapacity(config);
-  const mons = Math.min(3, cap.nodes);
-  const monsLeft = mons - down.filter((n) => n <= mons).length;
-  return cap.nodes - down.length < cap.minSize || monsLeft * 2 <= mons;
+  const mons = cephMonitors(config);
+  const monsLeft = mons.filter((n) => !down.includes(n)).length;
+  return (
+    cap.nodes - down.length < cap.minSize ||
+    monsLeft * 2 <= mons.length ||
+    // Part of the data is enough for every guest on it to hang.
+    cephLoss(cap.nodes, down.length, cap.size, cap.minSize).stopped > 0
+  );
 }
 
 /** The storage stops: every server left loses its way to it. */
@@ -267,8 +272,8 @@ export function lostParts(
       const down = serversAt(config, scenario.site);
       lost.sites.push(scenario.site);
       serversDown(config, plan, lost, down);
-      const qdeviceHere = plan.derived.hasQDevice && qdeviceRoom(config) === room;
-      quorum(config, plan, lost, down, qdeviceHere ? plan.derived.qdeviceVotes : 0);
+      const { qdeviceVotes } = plan.derived;
+      quorum(config, plan, lost, down, qdeviceFailsWith(config, room) ? qdeviceVotes : 0);
       const { storage } = config;
       if (isMetro(storage)) {
         // The array there; without a witness the other one stops too (no tie-breaker).

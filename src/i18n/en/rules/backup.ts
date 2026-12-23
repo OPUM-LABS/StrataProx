@@ -79,7 +79,7 @@ export const backup = {
     label: 'Retention reaches back far enough',
     title: 'Backups are kept for less than a month',
     detail: (days: number) =>
-      `The oldest backup is ${days} days old. Ransomware, deleted files and silent corruption are often noticed only after weeks; keep weekly and monthly backups as well.`,
+      `The oldest backup can be only ${days} days old. Ransomware, deleted files and silent corruption are often noticed only after weeks; keep weekly and monthly backups as well.`,
     keepAllTitle: 'Nothing is ever pruned',
     keepAllDetail:
       'With every keep option at 0, PBS keeps every backup and the datastore grows until it is full. Set a retention.',

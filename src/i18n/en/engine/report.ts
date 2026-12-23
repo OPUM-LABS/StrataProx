@@ -413,9 +413,9 @@ export const report = {
     },
     keepAll: 'All backups',
     reach: 'Goes back',
-    days: (d: number) => n(d, 'day'),
-    months: (m: number) => `about ${n(m, 'month')}`,
-    years: (y: number) => `about ${n(y, 'year')}`,
+    days: (d: number) => `at least ${n(d, 'day')}`,
+    months: (m: number) => `at least ${n(m, 'month')}`,
+    years: (y: number) => `at least ${n(y, 'year')}`,
     place: 'Stored on',
     places: {
       dedicated: 'A separate backup server',

@@ -72,7 +72,7 @@ export function summaryFacts(
             ? v.quorum(d.expectedVotes, d.hasQDevice, cluster.qdeviceAddress, d.quorum)
             : t.dash,
         ],
-        [L.toleratedFailures, v.nodeCount(d.toleratedNodeFailures)],
+        [L.toleratedFailures, v.nodeCount(d.survives)],
         ...computeFacts(config, locale),
         [L.pve, v.pve(config.meta.pveVersion, backup.repository === 'enterprise')],
         [L.subscriptions, subscriptions(config, locale, prices)],

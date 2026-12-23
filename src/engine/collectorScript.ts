@@ -468,6 +468,8 @@ trap 'rm -f "$TMP"' EXIT
   printf '"jobs":%s,' "$(only '^[a-z]+:|^[[:space:]]+(schedule|storage|enabled|all|vmid|exclude|pool|prune-backups|mode|node)[[:space:]]' /etc/pve/jobs.cfg)"
   # Jobs of old versions are kept here; only how many, as a line can hold a mail address.
   printf '"oldJobs":%s,' "$(grep -cE '^[^#]*vzdump' "$ROOT/etc/pve/vzdump.cron" 2>/dev/null || [ $? = 1 ] && true || echo null)"
+  # Without a single job there is no file: that is an answer too.
+  printf '"replication":%s,' "$(if [ -d "$ROOT/etc/pve" ] && [ ! -e "$ROOT/etc/pve/replication.cfg" ]; then echo '""'; else only '^local:|^[[:space:]]+(target|disable)[[:space:]]' /etc/pve/replication.cfg; fi)"
   printf '"datacenter":%s' "$(only '^migration:' /etc/pve/datacenter.cfg)"
   printf '},'
   printf '"guests":%s,' "$(json pvesh get /cluster/resources --type vm --output-format json)"

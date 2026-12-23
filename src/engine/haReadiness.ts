@@ -49,12 +49,12 @@ export function haReadiness(
     return {
       status: 'ready-with-warnings',
       label: t.readyWithWarnings.label,
-      detail: t.readyWithWarnings.detail(d.toleratedNodeFailures, warnings),
+      detail: t.readyWithWarnings.detail(d.survives, warnings),
     };
   }
   return {
     status: 'ready',
     label: t.ready.label,
-    detail: t.ready.detail(d.toleratedNodeFailures),
+    detail: t.ready.detail(d.survives),
   };
 }

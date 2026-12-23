@@ -1,10 +1,12 @@
 import {
   contentOf,
+  disksStay,
   hasCeph,
   holdsDisks,
   isLocal,
   planStorages,
   storageNodes,
+  zfsReplication,
 } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -13,6 +15,7 @@ import {
   extraRoom,
   isMetro,
   twoRoomsInUse,
+  qdeviceFailsWith,
   qdeviceRoom,
   serversAt,
   siteName,
@@ -22,7 +25,15 @@ import {
   nodeCompute,
 } from '../model/derive.ts';
 import type { ProjectConfig } from '../model/schema.ts';
-import { CEPH_FULL, CEPH_NEARFULL, cephCapacity, maxData, pct } from './cephCapacity.ts';
+import {
+  CEPH_FULL,
+  CEPH_NEARFULL,
+  cephCapacity,
+  cephLoss,
+  cephMonitors,
+  maxData,
+  pct,
+} from './cephCapacity.ts';
 import { RAM_TIGHT, VCPU_HIGH, computeSizing, formatRatio } from './computeSizing.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { lostParts, outsideExtras, type LostParts } from './lostParts.ts';
@@ -187,8 +198,8 @@ function serverEffects(
   else add('critical', t.server.quorumLost(votes, d.quorum, config.cluster.haRequired));
 
   // HA restarts the guests elsewhere, if they fit. Not from disks only this server has.
-  if (config.storage.primary === 'local' && storageNodes(config).includes(node))
-    add(config.cluster.haRequired ? 'critical' : 'warning', t.server.localDown(host));
+  if (disksStay(config) && storageNodes(config).includes(node))
+    add('critical', t.server.localDown(host));
   else if (quorate) {
     if (config.cluster.haRequired) {
       const s = computeSizing(config);
@@ -199,7 +210,8 @@ function serverEffects(
       else add('info', t.server.haRestarts(host, pct(use)));
       const cpu = s.vcpuRatioAfterFailure;
       if (cpu !== null && cpu > VCPU_HIGH) add('warning', t.server.vcpuHigh(formatRatio(cpu)));
-    } else add('warning', t.server.noHa(host));
+      // Its guests are down, whatever else runs on.
+    } else add('critical', t.server.noHa(host));
   }
 
   // Storage.
@@ -207,6 +219,9 @@ function serverEffects(
   if (hasCeph(config)) {
     const cap = cephCapacity(config);
     const leftHosts = cap.nodes - 1;
+    const { stopped } = cephLoss(cap.nodes, 1, cap.size, cap.minSize);
+    if (leftHosts >= cap.minSize && stopped > 0)
+      add('critical', t.server.cephPartStops(host, pct(stopped), leftHosts >= cap.size));
     if (leftHosts >= cap.size) {
       const caps = cap.hosts.map((h) => h.rawTb).toSpliced(node - 1, 1);
       const room = maxData(caps, cap.size);
@@ -215,20 +230,34 @@ function serverEffects(
         const fill = cap.plannedTb / room;
         add(fillSeverity(fill), t.server.cephFill(host, pct(fill)));
       }
-    } else if (leftHosts >= cap.minSize)
-      add('warning', t.server.cephDegraded(host, leftHosts, cap.size));
-    else add('critical', t.server.cephStops(leftHosts, cap.minSize));
-    // Monitors run on the first three servers.
-    if (node <= 3 && cap.nodes >= 3)
-      add('info', t.server.monsLeft(Math.min(3, cap.nodes) - 1, Math.min(3, cap.nodes)));
+    } else if (leftHosts >= cap.minSize) {
+      if (stopped === 0) add('warning', t.server.cephDegraded(host, leftHosts, cap.size));
+    } else add('critical', t.server.cephStops(leftHosts, cap.minSize));
+    monitorEffects(config, [node], locale).forEach((e) => effects.push(e));
   }
-  if (primary === 'zfs-replication' && config.cluster.haRequired && quorate)
-    add('warning', t.server.zfsReplica(host));
+  if (primary === 'zfs-replication' && config.cluster.haRequired && quorate) {
+    const copied = zfsReplication(config);
+    if (copied === 'yes') add('warning', t.server.zfsReplica(host));
+    else if (copied === 'unknown') add('warning', t.server.zfsUnknown(host));
+  }
   const local = localDiskExtras(config, [node]);
   if (local) add('warning', t.server.localExtra(local, host));
 
   if (plan.mesh) add('info', t.server.meshCut(host));
   return effects;
+}
+
+/** What the loss of these servers leaves of Ceph's monitors, which need a majority of their own. */
+function monitorEffects(config: ProjectConfig, lost: number[], locale: Locale): FailureEffect[] {
+  const t = MESSAGES[locale].engine.topology.failure;
+  const mons = cephMonitors(config);
+  const left = mons.filter((n) => !lost.includes(n)).length;
+  if (left === mons.length) return [];
+  return [
+    left * 2 > mons.length
+      ? { severity: 'info', text: t.server.monsLeft(left, mons.length) }
+      : { severity: 'critical', text: t.site.monsLost(left, mons.length) },
+  ];
 }
 
 /** Whether the VMs are on ZFS disks of their own, apart from the boot disks. */
@@ -265,6 +294,8 @@ function diskEffects(
   const cap = cephCapacity(config);
   const h = cap.hosts[node - 1]!;
   add('warning', t.disk.osdDown(host, h.osdsPerNode - 1, h.osdsPerNode));
+  // With as many copies as Ceph asks for, one less stops the data on this disk.
+  if (cap.size <= cap.minSize) add('critical', t.disk.partStops);
   if (cap.nodes > cap.size) {
     // Host failure domain with spare hosts: the copies are re-created anywhere else.
     const caps = cap.hosts.map((x) => x.rawTb);
@@ -363,9 +394,10 @@ function siteEffects(
   );
 
   // Quorum: a QDevice in another room keeps its votes; one in this room loses them too.
-  const qdeviceHere = d.hasQDevice && qdeviceRoom(config) === room;
-  if (qdeviceHere) add('warning', t.site.qdeviceDown(own));
-  const votes = d.expectedVotes - lost.length - (qdeviceHere ? d.qdeviceVotes : 0);
+  // The same for one whose only switch stands here; the switch's own effects say so.
+  if (d.hasQDevice && qdeviceRoom(config) === room) add('warning', t.site.qdeviceDown(own));
+  const votes =
+    d.expectedVotes - lost.length - (qdeviceFailsWith(config, room) ? d.qdeviceVotes : 0);
   const quorate = votes >= d.quorum;
   if (quorate) add('info', t.server.quorumHolds(votes, d.expectedVotes, d.quorum));
   else add('critical', t.server.quorumLost(votes, d.quorum, config.cluster.haRequired));
@@ -422,7 +454,7 @@ function siteEffects(
         const cpu = c.plannedVcpu / cores;
         if (cpu > VCPU_HIGH) add('warning', t.server.vcpuHigh(formatRatio(cpu)));
       }
-    } else add('warning', t.server.noHa(name));
+    } else add('critical', t.server.noHa(name));
   }
 
   // Extra NAS and SANs in the room stop; local ones go down with their servers.
@@ -440,17 +472,36 @@ function siteEffects(
   if (hasCeph(config) && lost.length) {
     const cap = cephCapacity(config);
     const leftHosts = cap.nodes - lost.length;
-    if (leftHosts >= cap.size) add('warning', t.site.cephRebuilds(name));
-    else if (leftHosts >= cap.minSize)
+    // Ceph spreads its copies over servers and knows nothing of rooms.
+    const { stopped, gone } = cephLoss(cap.nodes, lost.length, cap.size, cap.minSize);
+    if (leftHosts < cap.minSize) add('critical', t.server.cephStops(leftHosts, cap.minSize));
+    else if (stopped > 0)
+      add('critical', t.site.cephPartStops(name, pct(stopped), gone > 0 ? pct(gone) : ''));
+    if (leftHosts >= cap.size) {
+      add('warning', t.site.cephRebuilds(name));
+      const room = maxData(
+        cap.hosts.filter((h) => !lost.includes(h.node)).map((h) => h.rawTb),
+        cap.size,
+      );
+      if (cap.plannedTb !== null && room > 0) {
+        const fill = cap.plannedTb / room;
+        if (fill >= CEPH_NEARFULL) add(fillSeverity(fill), t.server.cephFill(name, pct(fill)));
+      }
+    } else if (leftHosts >= cap.minSize && stopped === 0)
       add('warning', t.server.cephDegraded(name, leftHosts, cap.size));
-    else add('critical', t.server.cephStops(leftHosts, cap.minSize));
-    const mons = Math.min(3, cap.nodes);
-    const monsLeft = mons - lost.filter((n) => n <= mons).length;
-    if (monsLeft * 2 > mons) add('info', t.server.monsLeft(monsLeft, mons));
-    else add('critical', t.site.monsLost(monsLeft, mons));
+    monitorEffects(config, lost, locale).forEach((e) => effects.push(e));
   }
-  if (storage.primary === 'zfs-replication' && config.cluster.haRequired && quorate && lost.length)
-    add('warning', t.server.zfsReplica(name));
+  if (disksStay(config) && lost.length) add('critical', t.server.localDown(name));
+  else if (
+    storage.primary === 'zfs-replication' &&
+    config.cluster.haRequired &&
+    quorate &&
+    lost.length
+  )
+    add(
+      'warning',
+      zfsReplication(config) === 'unknown' ? t.server.zfsUnknown(name) : t.server.zfsReplica(name),
+    );
   return effects;
 }
 

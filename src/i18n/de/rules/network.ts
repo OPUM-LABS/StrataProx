@@ -14,6 +14,8 @@ const subnetProblem: typeof en.subnetProblem = (p, name) => {
       return `${p.host} hat dieselbe Adresse wie das Gateway (${p.gateway})`;
     case 'serversDontFit':
       return `nicht alle Server passen ins Subnetz ${p.subnet} (${name(p.network)})`;
+    case 'sameAddress':
+      return `${p.a} und ${p.b} haben dieselbe Adresse ${p.address}`;
   }
 };
 
@@ -86,6 +88,9 @@ export const network: Translation<typeof en> = {
       'Ein defektes Kabel, ein Port- oder NIC-Ausfall isoliert den Knoten, und der gesamte Verkehr (Management, Corosync, Speicher, VMs) teilt sich denselben Link. Mindestens eine zweite NIC ergänzen.',
   },
   'corosync.no-dedicated-link': {
+    titleShared: 'Corosync teilt sich seine Ports',
+    detailShared: (others) =>
+      `Bei diesen Ports bleibt keiner für Corosync allein: Jeder Link teilt seinen Port mit ${others}. Ist der ausgelastet, kommen die Nachrichten von Corosync zu spät, und mit HA kann ein Server sich dann selbst neu starten. Zwei weitere Ports mit 1 GbE genügen.`,
     label: 'Corosync kann einen eigenen Link erhalten',
     title: 'Kein dedizierter Corosync-Link',
     detailHaCeph:

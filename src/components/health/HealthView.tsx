@@ -4,8 +4,12 @@ import { PENALTY, type Evaluation, type Finding } from '../../engine/rulesEngine
 import { stepOfRule } from '../../engine/rules/stepOfRule.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
+import { toHash } from '../../lib/hashNav.ts';
+import { problemsOf } from '../../lib/operation.ts';
 import { goToSection } from '../../lib/sections.ts';
 import { useProject } from '../../store/projectStore.ts';
+import { useClusterState } from '../operation/useOperation.ts';
+import { CheckLines } from '../output/CheckLines.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { FindingCard } from './FindingCard.tsx';
 import { FixedNote } from './FixedNote.tsx';
@@ -39,6 +43,8 @@ export function HealthView() {
     </ul>
   );
   const readAt = live.find((f) => f.readAt)?.readAt;
+  const cluster = useClusterState();
+  const wrong = problemsOf(cluster);
 
   return (
     <div className="flex flex-col gap-5">
@@ -51,6 +57,22 @@ export function HealthView() {
       </header>
 
       <FixedNote />
+      {/* The score is about the design; what is broken right now comes first. */}
+      {wrong.length > 0 && (
+        <FormSection
+          id="health-now"
+          title={h.withCount(p.now, wrong.length)}
+          description={p.nowText(new Date(cluster.readAt).toLocaleDateString(dates))}
+        >
+          <CheckLines lines={wrong} />
+          <a
+            href={toHash({ view: 'operation' })}
+            className="text-sm font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
+          >
+            {p.toOperation}
+          </a>
+        </FormSection>
+      )}
       <Score evaluation={evaluation} />
 
       {first ? (

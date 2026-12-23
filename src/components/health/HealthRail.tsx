@@ -1,5 +1,7 @@
 import { useEvaluation } from '../../engine/useEvaluation.ts';
 import { useT } from '../../i18n/index.ts';
+import { problemsOf } from '../../lib/operation.ts';
+import { useClusterState } from '../operation/useOperation.ts';
 import { JumpRail } from '../ui/JumpRail.tsx';
 import { healthParts } from './healthParts.ts';
 
@@ -11,12 +13,14 @@ export function HealthRail() {
   const evaluation = useEvaluation();
   const { first, live, areas, recommendations, accepted } = healthParts(evaluation);
   const { unknown, hidden, passed } = evaluation;
+  const wrong = problemsOf(useClusterState()).length;
   const part = (id: string, title: string, n: number) =>
     n > 0 ? [{ id, title: h.withCount(title, n) }] : [];
   return (
     <JumpRail
       label={p.parts}
       items={[
+        ...part('health-now', p.now, wrong),
         { id: 'health-score', title: h.score.caption },
         ...(first ? [{ id: 'health-first', title: p.first }] : []),
         ...part('health-unknown', p.unknown, unknown.length),

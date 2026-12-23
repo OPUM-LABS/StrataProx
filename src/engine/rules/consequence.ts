@@ -16,6 +16,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['backup.offsite-building', 'backup.short-retention', 'backup.datastore-size'],
     ...['live.guest-backup', 'live.guest-disks', 'live.folder-backup', 'live.backup-server'],
     ...['live.folder-optional', 'live.ssd-wear', 'live.ceph-health', 'power.no-ups'],
+    ...['live.ceph-copies'],
   ],
   /** Guests or the whole cluster stop. */
   outage: [
@@ -23,6 +24,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['quorum.even-no-qdevice', 'quorum.qdevice-odd', 'quorum.qdevice-room'],
     ...['quorum.qdevice-placement', 'quorum.qdevice-single-uplink'],
     ...['compute.ram-fit', 'compute.ha-headroom', 'compute.guest-fit', 'windows.after-failure'],
+    ...['compute.room-headroom', 'live.ceph-monitors', 'live.replication'],
     ...['spof.single-nic', 'spof.single-switch', 'spof.single-uplink', 'spof.nas'],
     ...['spof.boot-disk', 'corosync.no-dedicated-link', 'corosync.single-link'],
     ...['ceph.dedicated-network', 'ceph.capacity', 'ceph.osd-count', 'mesh.routing-mode'],

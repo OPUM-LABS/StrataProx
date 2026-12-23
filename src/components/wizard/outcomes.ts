@@ -1,5 +1,7 @@
 import { rackPlan } from '../../engine/rackPlan.ts';
+import { simulateFailure } from '../../engine/failures.ts';
 import { isTwoSites } from '../../model/derive.ts';
+import { disksStay } from '../../model/extraStorage.ts';
 import { corosyncAlone } from '../../engine/portPlan.ts';
 import { overfullSwitches, switchPortPlan } from '../../engine/switchPortPlan.ts';
 import { oobPlan } from '../../engine/oobPlan.ts';
@@ -32,8 +34,11 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
     ? [{ tone: 'neutral', text: o.singleServer }]
     : [
         {
-          tone: d.toleratedNodeFailures > 0 ? 'good' : 'warn',
-          text: o.survives(d.toleratedNodeFailures),
+          tone: d.survives > 0 ? 'good' : 'warn',
+          text:
+            d.survives === 0 && d.toleratedNodeFailures > 0
+              ? o.survivesCephNot
+              : o.survives(d.survives),
         },
         { tone: 'neutral', text: o.quorum(d.quorum, d.expectedVotes) },
         ...(d.isEvenNodeCount && !d.hasQDevice
@@ -44,7 +49,13 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
   const ha: Outcome[] = !cluster.haRequired
     ? [{ tone: 'neutral', text: o.noHa }]
     : d.isCluster
-      ? [{ tone: 'good', text: o.haRestart }]
+      ? [
+          disksStay(config)
+            ? { tone: 'warn', text: o.haLocal }
+            : d.toleratedNodeFailures === 0
+              ? { tone: 'warn', text: o.haNoMajority }
+              : { tone: 'good', text: o.haRestart },
+        ]
       : [{ tone: 'warn', text: o.haNeedsCluster }];
 
   const bonds = plan.links.filter((l) => l.kind === 'bond').length;
@@ -71,7 +82,12 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
   if (d.isCluster) {
     switches.push(
       network.switch.redundantSwitches
-        ? { tone: 'good', text: o.switchRedundant }
+        ? [0, 1].some(
+            (index) =>
+              simulateFailure(config, plan, { kind: 'switch', index }).verdict === 'outage',
+          )
+          ? { tone: 'warn', text: o.switchStops }
+          : { tone: 'good', text: o.switchRedundant }
         : { tone: 'warn', text: o.switchSingle },
     );
   }
@@ -129,8 +145,12 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
       : [
           ...(backup.solution !== 'veeam' ? [{ tone: 'good' as const, text: o.pbsDedup }] : []),
           backup.offsiteCopy
-            ? { tone: 'good' as const, text: o.offsite }
-            : { tone: 'warn' as const, text: o.noOffsite },
+            ? config.rooms.offsite === 'building'
+              ? { tone: 'neutral' as const, text: o.offsiteBuilding }
+              : { tone: 'good' as const, text: o.offsite }
+            : d.usesPbs && !d.usesVeeam && backup.pbsPlacement === 'remote'
+              ? { tone: 'good' as const, text: o.offsiteRemote }
+              : { tone: 'warn' as const, text: o.noOffsite },
         ];
 
   return {
@@ -214,7 +234,7 @@ export function railSummaries(
     storage.bootDisk
   ];
   return {
-    servers: join([r.servers(d.nodeCount), d.isCluster && r.survives(d.toleratedNodeFailures)]),
+    servers: join([r.servers(d.nodeCount), d.isCluster && r.survives(d.survives)]),
     cluster: join([
       d.isCluster && (cluster.haRequired ? r.ha : r.noHa),
       coresPerSocket > 0 && ramPerNodeGb > 0

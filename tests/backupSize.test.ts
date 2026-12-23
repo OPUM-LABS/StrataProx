@@ -21,18 +21,78 @@ const withBackup = (b: Partial<ProjectConfig['backup']>) => {
   c.backup = { ...c.backup, ...b };
   return c;
 };
+/** The prune of Proxmox Backup Server (`mark_selections` in pbs-datastore/src/prune.rs). */
+function pruned(list: Date[], r: Retention): Date[] {
+  const week = (d: Date) => {
+    const t = new Date(d);
+    t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+    const start = Date.UTC(t.getUTCFullYear(), 0, 1);
+    return `${t.getUTCFullYear()}-${Math.ceil(((t.getTime() - start) / 86_400_000 + 1) / 7)}`;
+  };
+  const period: Record<keyof Retention, (d: Date) => string> = {
+    last: (d) => d.toISOString(),
+    daily: (d) => d.toISOString().slice(0, 10),
+    weekly: week,
+    monthly: (d) => d.toISOString().slice(0, 7),
+    yearly: (d) => d.toISOString().slice(0, 4),
+  };
+  const kept = new Set<Date>();
+  const gone = new Set<Date>();
+  for (const level of ['last', 'daily', 'weekly', 'monthly', 'yearly'] as const) {
+    const covered = new Set([...kept].map(period[level]));
+    const taken = new Set<string>();
+    if (r[level] === 0) continue;
+    for (const d of list) {
+      const id = period[level](d);
+      if (kept.has(d) || gone.has(d) || covered.has(id)) continue;
+      if (taken.has(id)) gone.add(d);
+      else {
+        if (taken.size >= r[level]) break;
+        taken.add(id);
+        kept.add(d);
+      }
+    }
+  }
+  return list.filter((d) => kept.has(d));
+}
 const step = (c: ProjectConfig, id: string) =>
   generateChecklist(c, planNetwork(c)).find((s) => s.id === id);
 
 describe('retention span', () => {
   it('counts backups kept and how far back they reach', () => {
-    expect(retentionSpan(keep({ daily: 7 }))).toEqual({ points: 7, days: 7 });
-    // 14 dailies already cover two weeks: 2 of the 4 weeklies are new.
-    expect(retentionSpan(keep({ daily: 14, weekly: 4 }))).toEqual({ points: 16, days: 28 });
-    // The default: 14 + 2 weekly + 5 monthly (one month is covered) + 0 yearly (covered).
-    expect(retentionSpan(DEFAULT_RETENTION)).toEqual({ points: 21, days: 365 });
-    expect(retentionSpan(keep({ last: 3 }))).toEqual({ points: 3, days: 3 });
-    expect(retentionSpan(keep({}))).toEqual({ points: 0, days: 0 });
+    expect(retentionSpan(keep({ daily: 7 }))).toEqual({ points: 7, days: 6, most: 6 });
+    // The levels add up: the weeklies come after the dailies.
+    expect(retentionSpan(keep({ daily: 14, weekly: 4 }))).toEqual({
+      points: 18,
+      days: 35,
+      most: 41,
+    });
+    // Its yearly one can be the last day of the year before, or nearly a year older.
+    expect(retentionSpan(DEFAULT_RETENTION)).toMatchObject({ points: 25 });
+    expect(retentionSpan(keep({ last: 3, daily: 13 }))).toMatchObject({ points: 16, days: 15 });
+    expect(retentionSpan(keep({}))).toEqual({ points: 0, days: 0, most: 0 });
+  });
+
+  it('is what Proxmox Backup Server keeps, over four years of daily backups', () => {
+    for (const r of [
+      DEFAULT_RETENTION,
+      keep({ daily: 7, weekly: 4 }),
+      keep({ last: 3, daily: 7, monthly: 3 }),
+    ]) {
+      // prettier-ignore
+      const { points, days, most } = retentionSpan(r);
+      let list: Date[] = [];
+      for (let i = 0; i < 365 * 4; i++) {
+        const now = new Date(Date.UTC(2022, 0, 1, 21) + i * 86_400_000);
+        list = pruned([now, ...list], r);
+        if (i < 365 * 3) continue;
+        expect(list).toHaveLength(points);
+        const back = (list[0]!.getTime() - list.at(-1)!.getTime()) / 86_400_000;
+        expect(back).toBeGreaterThanOrEqual(days);
+        // The one kept of a month can be the last Sunday in it.
+        expect(back).toBeLessThanOrEqual(most + 7);
+      }
+    }
   });
 });
 
@@ -47,19 +107,19 @@ describe('datastore size (hand-worked)', () => {
   });
 
   it('weeklies add the change of a week, not seven days of it', () => {
-    // 7 dailies (span 7) + 4 weeklies of which 1 is covered: 3 × (1 − 0.98^7) = 3 × 0.131874.
+    // 7 dailies + 4 weeklies after them: 4 × (1 − 0.98^7) = 4 × 0.131874.
     const s = backupSize(
       withBackup({ dataTb: 10, changeRatePct: 2, retention: keep({ daily: 7, weekly: 4 }) }),
     )!;
-    expect(s.storedTb).toBeCloseTo(10 * (1 + 6 * 0.02 + 3 * (1 - 0.98 ** 7)), 6);
-    expect(s.storedTb).toBeCloseTo(15.156, 2);
+    expect(s.storedTb).toBeCloseTo(10 * (1 + 6 * 0.02 + 4 * (1 - 0.98 ** 7)), 6);
+    expect(s.storedTb).toBeCloseTo(16.475, 2);
   });
 
   it('the default retention on 10 TB at 2 %', () => {
-    // 13 × 0.02 + 2 × 0.131874 + 5 × 0.454516 = 0.26 + 0.263748 + 2.272581 = 2.796329.
+    // 13 × 0.02 + 4 × 0.131874 + 6 × 0.454516 + 0.99937 = 0.26 + 0.527496 + 2.727096 + 0.99937.
     const s = backupSize(withBackup({ dataTb: 10, changeRatePct: 2 }))!;
-    expect(s.storedTb).toBeCloseTo(37.963, 2);
-    expect(s.diskTb).toBeCloseTo(47.454, 2);
+    expect(s.storedTb).toBeCloseTo(55.14, 2);
+    expect(s.diskTb).toBeCloseTo(68.92, 2);
   });
 
   it('a change never counts more than the data itself', () => {
@@ -105,7 +165,7 @@ describe('generated backup steps', () => {
   });
 
   it('puts the estimate into the install step', () => {
-    expect(step(withBackup({ dataTb: 10 }), 'backup.pbs-install')!.detail).toContain('about 47 TB');
+    expect(step(withBackup({ dataTb: 10 }), 'backup.pbs-install')!.detail).toContain('about 69 TB');
     expect(step(withBackup({ dataTb: 0 }), 'backup.pbs-install')!.detail).toContain(
       'in the design',
     );
@@ -134,15 +194,15 @@ describe('backup rules', () => {
   });
 
   it('compares the estimate with the datastore when its size is given', () => {
-    // Default retention on 10 TB: 38 TB stored, 47.5 TB planned.
+    // Default retention on 10 TB: 55 TB stored, 69 TB planned.
     const at = (disk: number) =>
       evaluate(withBackup({ dataTb: 10, pbsDiskTb: disk })).findings.find(
         (f) => f.ruleId === 'backup.datastore-size',
       )?.severity;
     expect(at(0)).toBeUndefined();
-    expect(at(50)).toBeUndefined();
-    expect(at(40)).toBe('warning');
-    expect(at(30)).toBe('critical');
+    expect(at(70)).toBeUndefined();
+    expect(at(60)).toBe('warning');
+    expect(at(50)).toBe('critical');
   });
 
   it('still flags a missing offsite copy', () => {

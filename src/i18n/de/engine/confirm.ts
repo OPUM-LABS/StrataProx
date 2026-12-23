@@ -4,6 +4,10 @@ import type { Translation } from '../../types.ts';
 export const confirm: Translation<typeof en> = {
   unknown: 'Nicht bestätigt',
   questions: {
+    replication: {
+      label: 'Kopien der Gäste auf einem anderen Server',
+      question: 'Werden die Gäste auf einen anderen Server repliziert (Datacenter → Replication)?',
+    },
     switches: {
       label: 'Zweiter Netzwerk-Switch',
       question: 'Gibt es zwei Switches, und ist jeder Server mit beiden verbunden?',

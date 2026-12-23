@@ -401,9 +401,9 @@ describe('addresses and Corosync links on a running cluster (v1.9 item 7)', () =
   });
 
   it('takes a link out of corosync.conf before the servers lose it', () => {
-    const before = sample('mesh-3-node');
+    const before = sample('ceph-3-node');
     const target = structuredClone(before);
-    target.network.addressing.vlans.corosync1 = { ...before.network.addressing.vlans.corosync0! };
+    target.network.oneCorosyncLink = true;
     const ids = change(before, target).map((s) => s.id);
     expect(ids.indexOf('change.corosync.conf')).toBeLessThan(ids.indexOf('change.net.pve1'));
     const conf = change(before, target).find((s) => s.id === 'change.corosync.conf')!;

@@ -193,7 +193,7 @@ const HEAVY: ReadonlySet<TrafficRole> = new Set([
 ]);
 
 /** What can fill the ports of every Corosync link; empty when one of them is quiet. */
-function besideCorosync(plan: NetworkPlan): TrafficRole[] {
+export function besideCorosync(plan: NetworkPlan): TrafficRole[] {
   const rings = plan.assignments.flatMap((a) =>
     a.role === 'corosync0' || a.role === 'corosync1' ? [a.link] : [],
   );

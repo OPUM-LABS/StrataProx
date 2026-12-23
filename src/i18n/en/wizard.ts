@@ -463,6 +463,12 @@ export const wizard = {
       operations: 'Who looks after it, and who hears about failures.',
     },
     outcome: {
+      survivesCephNot: 'A server failure stops part of the data in Ceph',
+      haLocal: 'HA has nothing to start: the disks are on one server only',
+      haNoMajority: 'HA cannot act: without one server there is no majority',
+      switchStops: 'A switch failure stops services',
+      offsiteBuilding: 'A second copy, but in the same building',
+      offsiteRemote: 'The backups are at another site',
       roomUnknown: 'Enter RAM and cores to see the room for guests',
       roomRam: (gb: string, ha: boolean) =>
         `Room for guests: ${gb} RAM${ha ? ', even with 1 server down' : ''}`,
@@ -901,8 +907,12 @@ export const wizard = {
     oneJob: 'Plan one job for all guests',
     retention: 'Keep',
     keep: { last: 'Last', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' },
-    span: (points: number, days: number) =>
-      `${points} backups, reaching back ${days >= 730 ? `${Math.round(days / 365)} years` : days >= 60 ? `${Math.round(days / 30)} months` : `${days} days`}.`,
+    span: (points: number, days: number, most: number): string => {
+      const months = (d: number) => Math.round(d / 30.4);
+      const [from, to] = most >= 60 ? [months(days), months(most)] : [days, most];
+      const range = from === to ? `${to}` : `${from} to ${to}`;
+      return `${points} backups. The oldest is ${range} ${most >= 60 ? (to === 1 ? 'month' : 'months') : to === 1 ? 'day' : 'days'} old, depending on the date.`;
+    },
     keepAll: 'Nothing is pruned: every backup is kept and the datastore grows without end.',
     encryptLabel: 'Encrypt the backups',
     encryptDescription:

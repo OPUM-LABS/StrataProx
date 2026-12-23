@@ -122,6 +122,10 @@ export const health: Translation<typeof en> = {
     intro: 'Was die Prüfung in diesem Projekt findet, das Wichtigste zuerst.',
     introChange: (name) =>
       `Die Änderung „${name}“ ist offen: Hier geht es um den Cluster, wie er sein wird.`,
+    now: 'Im Cluster gerade kaputt',
+    nowText: (day) =>
+      `Ausgelesen am ${day}. Die Zahl unten gilt der Planung und zählt das nicht mit.`,
+    toOperation: 'Zur Seite „Betrieb“',
     first: 'Hier beginnen',
     firstText: 'Von allen Befunden hat dieser die schlimmsten Folgen.',
     allClear: 'Nichts Kritisches und keine Warnungen.',

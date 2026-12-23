@@ -1836,7 +1836,7 @@ export function buildTopology(
 
   const caption = [
     d.isCluster
-      ? t.captionCluster(d.nodeCount, d.expectedVotes, d.quorum, d.toleratedNodeFailures)
+      ? t.captionCluster(d.nodeCount, d.expectedVotes, d.quorum, d.survives)
       : t.captionStandalone,
     swCount === 2 ? t.redundantSwitches : t.singleSwitch,
   ].join(' · ');

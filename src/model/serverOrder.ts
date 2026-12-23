@@ -1,6 +1,6 @@
 import { ipToInt, parseCidr } from '../lib/ipv4.ts';
 import { hostName, numberedName, patternName } from './naming.ts';
-import type { ProjectConfig, RacksConfig } from './schema.ts';
+import type { ProjectConfig, RacksConfig, TrafficRole } from './schema.ts';
 
 /**
  * The order of the servers. A plan counts them from 1, and what belongs to one of them hangs on
@@ -88,6 +88,10 @@ export function renumberServers(config: ProjectConfig, order: readonly number[])
     ];
   if (cluster.compute.nodes) cluster.compute.nodes = turn(cluster.compute.nodes)!;
   if (storage.ceph.nodes) storage.ceph.nodes = turn(storage.ceph.nodes)!;
+  if (storage.ceph.mons)
+    storage.ceph.mons = storage.ceph.mons
+      .map((n) => order.indexOf(n) + 1 || n)
+      .sort((a, b) => a - b);
   for (const e of storage.extra)
     if (e.nodes) e.nodes = e.nodes.map((n) => order.indexOf(n) + 1 || n).sort((a, b) => a - b);
   if (network.nodePorts) network.nodePorts = turn(network.nodePorts)!;
@@ -128,6 +132,7 @@ export function withoutGoneServers(config: ProjectConfig): ProjectConfig {
   rooms.servers = rooms.servers.slice(0, count);
   if (cluster.compute.nodes) cluster.compute.nodes = keep(cluster.compute.nodes);
   if (storage.ceph.nodes) storage.ceph.nodes = keep(storage.ceph.nodes);
+  if (storage.ceph.mons) storage.ceph.mons = storage.ceph.mons.filter((n) => n <= count);
   if (network.nodePorts) network.nodePorts = keep(network.nodePorts);
   if (network.nodeNicNames) network.nodeNicNames = keep(network.nodeNicNames);
   network.naming.own = keep(network.naming.own);
@@ -172,12 +177,15 @@ export function withFreeServers(config: ProjectConfig, from: number): ProjectCon
     const others = Array.from({ length: count }, (_, i) => i + 1).filter((n) => n < node);
     const names = new Set(others.map((n) => hostName(next, n)));
     const { own, vlans } = next.network.addressing;
-    const subnet = vlans.management?.subnet;
+    // The number is the same in every network, so it has to be free in each of them.
     const ids = new Set(
-      others.map((n) => {
-        const ip = own?.[String(n)]?.management;
-        return ip && subnet ? ipToInt(ip) - parseCidr(subnet).network : hostIdOf(next, n);
-      }),
+      others.flatMap((n) => [
+        hostIdOf(next, n),
+        ...Object.entries(own?.[String(n)] ?? {}).flatMap(([role, ip]) => {
+          const subnet = vlans[role as TrafficRole]?.subnet;
+          return ip && subnet ? [ipToInt(ip) - parseCidr(subnet).network] : [];
+        }),
+      ]),
     );
     if (!names.has(hostName(next, node)) && !ids.has(hostIdOf(next, node))) continue;
     const { firstHostId } = next.network.addressing;

@@ -81,7 +81,7 @@ export const backup: Translation<typeof en> = {
     label: 'Aufbewahrung reicht weit genug zurück',
     title: 'Backups werden weniger als einen Monat aufbewahrt',
     detail: (days) =>
-      `Das älteste Backup ist ${days} Tage alt. Ransomware, gelöschte Dateien und stille Datenfehler fallen oft erst nach Wochen auf; auch wöchentliche und monatliche Backups aufbewahren.`,
+      `Das älteste Backup kann nur ${days} Tage alt sein. Ransomware, gelöschte Dateien und stille Datenfehler fallen oft erst nach Wochen auf; auch wöchentliche und monatliche Backups aufbewahren.`,
     keepAllTitle: 'Es wird nie etwas gelöscht',
     keepAllDetail:
       'Stehen alle Aufbewahrungswerte auf 0, behält der PBS jedes Backup, und der Datastore wächst, bis er voll ist. Eine Aufbewahrung festlegen.',
