@@ -37,6 +37,7 @@ export function OperationRail({ current }: { current: 'operation' | 'check' }) {
               ? [{ id: 'op-once', title: v.routines.once }]
               : []),
             { id: 'op-health', title: o.health },
+            { id: 'op-updates', title: t.guided.updates.section },
             ...(logged ? [{ id: 'op-log', title: o.log.title }] : []),
             ...(hasService
               ? [

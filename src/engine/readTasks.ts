@@ -8,6 +8,7 @@ import { backupServerLines } from './backupState.ts';
 import { allPass, backupLines } from './changeChecks.ts';
 import { computeSizing, RAM_TIGHT } from './computeSizing.ts';
 import { wearState } from './measuredWear.ts';
+import { allUpToDate } from './updateRound.ts';
 import { allNodes } from './networkRenderer.ts';
 
 /**
@@ -24,6 +25,7 @@ const WEEK_MS = 7 * 86_400_000;
 const JOBS_READ = 100;
 
 export const PROVABLE = [
+  'operate.updates',
   'operate.backup-check',
   'operate.pbs-check',
   'operate.ceph-health',
@@ -111,6 +113,7 @@ export function provenTasks(
   if (told.length < all.length) return [];
   if (told.some((f) => !(now - Date.parse(f.collectedAt) <= FRESH_MS))) return [];
   const proves: Record<Provable, () => boolean> = {
+    'operate.updates': () => allUpToDate(config, reads, now),
     'operate.backup-check': () => backupsWell(config, told, now, locale),
     'operate.pbs-check': () =>
       backupServer !== undefined &&

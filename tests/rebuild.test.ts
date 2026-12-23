@@ -5,6 +5,7 @@ import { readCollectorFile } from '../src/engine/collector.ts';
 import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { summarize, type DaySummary } from '../src/engine/readHistory.ts';
+import { startRound } from '../src/engine/updateRound.ts';
 import { nightsOf, rebuildFrom, suggestedNight } from '../src/engine/rebuild.ts';
 import { provenKeys } from '../src/engine/scriptSteps.ts';
 import { verifyServers } from '../src/engine/verifyServers.ts';
@@ -187,6 +188,7 @@ describe('a project in the store', () => {
       ready: {},
       followsBackup: '0123456789abcdef',
       backupServer: { collectedAt: AT, host: 'pbs', version: '4', datastores: [], jobs: [] },
+      updateRound: startRound(lost.config, lost.servers, NOW),
     };
     // A new part of a project belongs in here, and in `pickProjectData`.
     const parts = Object.keys(

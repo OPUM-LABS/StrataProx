@@ -1,6 +1,7 @@
 import { app as deApp } from './de/app.ts';
 import { common as deCommon } from './de/common.ts';
 import { guests as deGuests } from './de/guests.ts';
+import { guided as deGuided } from './de/guided.ts';
 import { health as deHealth } from './de/health.ts';
 import { engine as deEngine } from './de/engine/index.ts';
 import { output as deOutput } from './de/output.ts';
@@ -13,6 +14,7 @@ import { wizard as deWizard } from './de/wizard.ts';
 import { app } from './en/app.ts';
 import { common } from './en/common.ts';
 import { guests } from './en/guests.ts';
+import { guided } from './en/guided.ts';
 import { health } from './en/health.ts';
 import { engine } from './en/engine/index.ts';
 import { output } from './en/output.ts';
@@ -36,6 +38,7 @@ export const en = {
   engine,
   projects,
   guests,
+  guided,
   ups,
   service,
 };
@@ -52,6 +55,7 @@ export const de: Translation<Messages> = {
   engine: deEngine,
   projects: deProjects,
   guests: deGuests,
+  guided: deGuided,
   ups: deUps,
   service: deService,
 };

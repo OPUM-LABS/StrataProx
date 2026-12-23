@@ -2,6 +2,7 @@ import { CalendarCheck, CalendarClock, ChevronRight, Pencil, TriangleAlert } fro
 import { useState } from 'react';
 import { isProvable } from '../../engine/readTasks.ts';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { recordedBy, rememberRecordedBy } from '../../lib/recordedBy.ts';
 import { localDay, type Routine } from '../../lib/routines.ts';
 import { entryTexts } from '../../lib/taskLog.ts';
@@ -31,6 +32,7 @@ export function TaskList({ routines }: { routines: Routine[] }) {
 function Row({ routine }: { routine: Routine }) {
   const { step, every, last, due, state, entry } = routine;
   const v = useT().output.view;
+  const { guided } = useT();
   const o = useT().output.operation;
   const dates = useDateLocale();
   const locale = useLocale();
@@ -120,6 +122,14 @@ function Row({ routine }: { routine: Routine }) {
             <p className="text-sm wrap-anywhere whitespace-pre-line text-slate-600 dark:text-slate-400">
               <InlineCode text={step.detail} />
             </p>
+          )}
+          {step.id === 'operate.updates' && (
+            <a
+              href={toHash({ view: 'updates' })}
+              className="w-fit text-sm font-medium text-accent-700 underline underline-offset-2 dark:text-accent-400"
+            >
+              {guided.updates.start}
+            </a>
           )}
           <StepBody step={step} />
           {isProvable(step.id) && step.id !== 'operate.firewall-on' && (

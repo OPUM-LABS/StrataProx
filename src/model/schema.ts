@@ -1614,6 +1614,33 @@ export const TestResultSchema = z.object({
 });
 export type TestResult = z.infer<typeof TestResultSchema>;
 
+/** An open round of updates, server by server (engine/updateRound.ts). */
+export const UpdateRoundSchema = z.object({
+  startedAt: isoDate,
+  /** Server numbers in the order they are updated. */
+  order: z.array(z.number().int().min(1).max(MAX_NODES)).max(MAX_NODES),
+  done: z.record(NodeKeySchema, isoDate),
+  skipped: z.array(z.number().int()).max(MAX_NODES),
+  /** Where the server is whose turn it is, and since when. */
+  part: z.enum(['empty', 'update', 'check', 'back']),
+  since: isoDate,
+  /** The running guests as they were at the start: where they live, and how they make room. */
+  guests: z
+    .array(
+      z.object({
+        id: z.number().int().min(0),
+        name: z.string().max(256),
+        type: z.enum(['vm', 'container']),
+        node: z.string().max(253),
+        memoryGb: z.number().min(0),
+        how: z.enum(['ha', 'move', 'stop']),
+        to: z.string().max(253),
+      }),
+    )
+    .max(10_000),
+});
+export type UpdateRound = z.infer<typeof UpdateRoundSchema>;
+
 export const ProjectDataSchema = z.preprocess(
   upgradeProject,
   z.object({
@@ -1656,6 +1683,7 @@ export const ProjectDataSchema = z.preprocess(
       .optional(),
     /** What the backup server said about itself when it was last read. */
     backupServer: BackupServerFactsSchema.optional(),
+    updateRound: UpdateRoundSchema.optional(),
     /** What only a person can say about being ready for a loss, and when (engine/readiness.ts). */
     ready: z
       .object({

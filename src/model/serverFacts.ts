@@ -424,6 +424,27 @@ export const ServerFactsSchema = z.object({
     )
     .max(100)
     .optional(),
+  /** What a dry run of apt would do (engine/updateRound.ts); missing = not read. */
+  updates: z
+    .object({
+      /** When the server last looked for updates; '' = not told. */
+      looked: text(64),
+      /** apt could work it out; false = packages are broken. */
+      ok: z.boolean(),
+      total: z.number().int().min(0),
+      security: z.number().int().min(0),
+      /** A new kernel is among them. */
+      kernel: z.boolean(),
+      /** What it would remove. */
+      removes: z.array(text(128)).max(50),
+      /** The ones that matter most, security first. */
+      packages: z
+        .array(z.object({ name: text(128), to: text(128), security: z.boolean() }))
+        .max(40),
+      /** An installed kernel that runs after a restart only; '' = none. */
+      restart: text(64),
+    })
+    .optional(),
   /** Load of the guests on this server; missing = not read. */
   guestUsage: z.array(GuestUsageSchema).max(10_000).optional(),
   /** The backups its storages hold; missing = not read. */

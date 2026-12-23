@@ -30,6 +30,7 @@ import { ReadyPanel } from './ReadyPanel.tsx';
 import { TaskList } from './TaskList.tsx';
 import { TaskLogTable } from './TaskLogTable.tsx';
 import { Tasks } from './Tasks.tsx';
+import { UpdatesPanel } from './UpdatesPanel.tsx';
 import { useClusterState, useForecast, useRiskRoutines, useRoutines } from './useOperation.ts';
 
 /**
@@ -98,6 +99,7 @@ export function OperationView() {
               <Health />
             </div>
           </div>
+          <UpdatesPanel />
           <TaskLogTable />
           {hasService && <HistoryPanel />}
           {hasService && <MailPanel />}

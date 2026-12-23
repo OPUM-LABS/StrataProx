@@ -1,0 +1,327 @@
+import { MESSAGES } from '../i18n/messages.ts';
+import type { Locale } from '../i18n/types.ts';
+import { hasCeph } from '../model/extraStorage.ts';
+import type { ProjectConfig, ProjectData, UpdateRound } from '../model/schema.ts';
+import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
+import { operationOf, problemsOf, runningState } from '../lib/operation.ts';
+import { readGuests } from './guestLoad.ts';
+import { allNodes } from './networkRenderer.ts';
+import type { CheckLine } from './verifyServers.ts';
+
+/**
+ * Updates of a running cluster, one server after the other: its guests go to the others, it is
+ * updated and restarted, checked, and gets its guests back. StrataProx shows every command and
+ * runs none. Pure.
+ */
+
+type Servers = Record<string, ServerFacts>;
+export type RoundPart = UpdateRound['part'];
+export type RoundGuest = UpdateRound['guests'][number];
+
+/** What was read longer ago says little about now. */
+const FRESH_MS = 24 * 3_600_000;
+/** The servers look every day by themselves. */
+const LOOKED_MS = 4 * 86_400_000;
+/** Of the RAM of a server; the rest is for Proxmox VE itself, ZFS and Ceph. */
+const RAM_USABLE = 0.85;
+
+export interface ServerUpdates {
+  node: number;
+  host: string;
+  /** Null = the read does not tell. */
+  updates: NonNullable<ServerFacts['updates']> | null;
+}
+
+/** The servers of the cluster as it runs, with what waits on each. */
+export function serverUpdates(config: ProjectConfig, servers: Servers): ServerUpdates[] {
+  const reads = currentReads(servers);
+  return allNodes(config).map((n) => {
+    const facts = reads[String(n.index)];
+    return { node: n.index, host: facts?.host ?? n.hostname, updates: facts?.updates ?? null };
+  });
+}
+
+/** Nothing waits and nothing is left to restart. */
+export const isUpToDate = ({ updates: u }: ServerUpdates): boolean =>
+  !!u && u.ok && u.total === 0 && u.restart === '';
+
+/** Every server has everything, and has looked for more of late. */
+export const allUpToDate = (config: ProjectConfig, servers: Servers, now: number): boolean =>
+  serverUpdates(config, servers).every(
+    (s) =>
+      isUpToDate(s) && s.updates!.looked !== '' && now - Date.parse(s.updates!.looked) <= LOOKED_MS,
+  );
+
+// ------------------------------------------------------------------ the guests
+
+/** Bound to its server: a card, a USB device or a folder of it. */
+const staysThere = (g: LiveGuest) => (g.check?.devices ?? []).length > 0;
+
+/** Running guests that have to leave each server, and where each finds room. */
+export function guestsOfRound(
+  config: ProjectConfig,
+  servers: Servers,
+): { guests: RoundGuest[]; short: { host: string; gb: number }[] } {
+  const list = serverUpdates(config, servers);
+  const reads = currentReads(servers);
+  const running = (readGuests(config, servers)?.guests ?? []).filter((g) => g.running);
+  const copies = new Map<number, string>();
+  for (const f of Object.values(reads))
+    for (const r of f.replication ?? []) copies.set(r.guest, r.target);
+  const used = (host: string) =>
+    running.filter((g) => g.node === host).reduce((n, g) => n + g.memoryGb, 0);
+  const short: { host: string; gb: number }[] = [];
+  const guests = list.flatMap(({ host }) => {
+    const free = new Map(
+      list
+        .filter((s) => s.host !== host)
+        .map((s) => {
+          const ram = reads[String(s.node)]?.memGib;
+          return [s.host, ram ? ram * RAM_USABLE - used(s.host) : 0] as const;
+        }),
+    );
+    let missing = 0;
+    const mine = running
+      .filter((g) => g.node === host)
+      .sort((a, b) => b.memoryGb - a.memoryGb || a.id - b.id)
+      .map((g): RoundGuest => {
+        const base = { id: g.id, name: g.name, type: g.type, node: host, memoryGb: g.memoryGb };
+        if (free.size === 0 || staysThere(g)) return { ...base, how: 'stop', to: '' };
+        // A copy is there already, so only what changed since has to move.
+        const copy = copies.get(g.id);
+        const [roomy, room] = [...free].sort((a, b) => b[1] - a[1])[0]!;
+        const to = copy && (free.get(copy) ?? -1) >= g.memoryGb ? copy : roomy;
+        if (to === roomy && room < g.memoryGb) missing += g.memoryGb - Math.max(0, room);
+        free.set(to, free.get(to)! - g.memoryGb);
+        return g.check?.ha ? { ...base, how: 'ha', to: '' } : { ...base, how: 'move', to };
+      });
+    // Without the RAM of the others nothing can be said.
+    const known = list.every((s) => s.host === host || reads[String(s.node)]?.memGib);
+    if (missing > 0 && known) short.push({ host, gb: Math.ceil(missing) });
+    return mine;
+  });
+  return { guests, short };
+}
+
+// ------------------------------------------------------------------ before it starts
+
+const hasThirdVote = (config: ProjectConfig) => config.cluster.qdevice === 'available';
+
+/** What has to be well before a server may be missing. */
+export function beforeRound(
+  project: Pick<
+    ProjectData,
+    'config' | 'servers' | 'change' | 'asRuns' | 'checklistState' | 'backupServer'
+  >,
+  now: number,
+  locale: Locale,
+): CheckLine[] {
+  const t = MESSAGES[locale].guided.updates.before;
+  const { config } = runningState(project);
+  const reads = currentReads(project.servers);
+  const list = serverUpdates(config, project.servers);
+  const lines: CheckLine[] = [];
+  const add = (state: CheckLine['state'], text: string) => lines.push({ state, text });
+  const names = (some: ServerUpdates[]) => some.map((s) => s.host).join(', ');
+
+  const old = list.filter((s) => {
+    const at = reads[String(s.node)]?.collectedAt;
+    return !at || !(now - Date.parse(at) <= FRESH_MS);
+  });
+  if (old.length > 0) add('fail', t.oldRead(names(old)));
+  else add('pass', t.read);
+
+  const state = operationOf(project, now, locale);
+  const wrong = problemsOf(state);
+  lines.push(...wrong);
+  if (state.readAt && wrong.length === 0) add('pass', t.well);
+  if (
+    state.backups.some((l) => l.state !== 'pass') &&
+    !state.backups.some((l) => l.state === 'fail')
+  )
+    add('unknown', t.backupsUnknown);
+  if (project.change) add('fail', t.change);
+
+  const { short } = guestsOfRound(config, project.servers);
+  for (const s of short) add('fail', t.short(s.host, s.gb));
+  if (list.length > 1 && short.length === 0) add('pass', t.room);
+  if (list.length === 2 && !hasThirdVote(config)) add('fail', t.twoServers);
+
+  for (const s of list) {
+    const u = s.updates;
+    if (!u) continue;
+    if (!u.ok) add('fail', t.broken(s.host));
+    if (u.removes.includes('proxmox-ve')) add('fail', t.removesPve(s.host));
+    if (u.looked && now - Date.parse(u.looked) > LOOKED_MS) add('fail', t.looked(s.host));
+  }
+  const silent = list.filter((s) => reads[String(s.node)] && !s.updates);
+  if (silent.length > 0) add('unknown', t.silent(names(silent)));
+  return lines;
+}
+
+// ------------------------------------------------------------------ the round
+
+/** The server with the fewest guests first: when something goes wrong, it hits the least. */
+export function startRound(config: ProjectConfig, servers: Servers, now: Date): UpdateRound {
+  const { guests } = guestsOfRound(config, servers);
+  const count = (host: string) => guests.filter((g) => g.node === host).length;
+  const list = serverUpdates(config, servers);
+  const open = list
+    .filter((s) => !isUpToDate(s))
+    .sort((a, b) => count(a.host) - count(b.host) || a.node - b.node);
+  const order = (open.length > 0 ? open : list).map((s) => s.node);
+  const at = now.toISOString();
+  return {
+    startedAt: at,
+    order,
+    done: {},
+    skipped: [],
+    part: firstPart(config),
+    since: at,
+    guests,
+  };
+}
+
+const alone = (config: ProjectConfig) => allNodes(config).length === 1;
+/** A server on its own has nowhere to move its guests. */
+export const partsOf = (config: ProjectConfig): RoundPart[] =>
+  alone(config) ? ['update', 'check'] : ['empty', 'update', 'check', 'back'];
+const firstPart = (config: ProjectConfig) => partsOf(config)[0]!;
+
+/** The server it is the turn of; null = all are done or left out. */
+export const currentServer = (r: UpdateRound): number | null =>
+  r.order.find((n) => !r.done[String(n)] && !r.skipped.includes(n)) ?? null;
+
+/** The round after the part at hand is done. */
+export function nextPart(r: UpdateRound, config: ProjectConfig, now: Date): UpdateRound {
+  const node = currentServer(r);
+  if (node === null) return r;
+  const parts = partsOf(config);
+  const next = parts[parts.indexOf(r.part) + 1];
+  const since = now.toISOString();
+  return next
+    ? { ...r, part: next, since }
+    : { ...r, part: parts[0]!, since, done: { ...r.done, [String(node)]: since } };
+}
+
+export const skipServer = (r: UpdateRound, config: ProjectConfig, now: Date): UpdateRound => {
+  const node = currentServer(r);
+  if (node === null) return r;
+  return { ...r, skipped: [...r.skipped, node], part: firstPart(config), since: now.toISOString() };
+};
+
+// ------------------------------------------------------------------ the commands
+
+/** Commands, and the server they run on. */
+export interface Block {
+  on: string;
+  commands: string;
+}
+
+const tool = (g: RoundGuest) => (g.type === 'vm' ? 'qm' : 'pct');
+/** A shared storage needs no copy; else the disks go along. */
+const SHARED = new Set<ProjectConfig['storage']['primary']>([
+  'ceph',
+  'shared-block',
+  'shared-file',
+]);
+const migrate = (g: RoundGuest, to: string, config: ProjectConfig) =>
+  g.type === 'vm'
+    ? `qm migrate ${g.id} ${to} --online${SHARED.has(config.storage.primary) ? '' : ' --with-local-disks'}`
+    : `pct migrate ${g.id} ${to} --restart`;
+
+export const usesHa = (r: UpdateRound, config: ProjectConfig) =>
+  !alone(config) && (config.cluster.haRequired || r.guests.some((g) => g.how === 'ha'));
+
+/** Gets the running guests off the server. */
+export function emptyBlocks(r: UpdateRound, host: string, config: ProjectConfig): Block[] {
+  const mine = r.guests.filter((g) => g.node === host);
+  const lines = [
+    // First: HA must not try to move what cannot move.
+    ...mine.filter((g) => g.how === 'stop').map((g) => `${tool(g)} shutdown ${g.id}`),
+    ...(usesHa(r, config) ? [`ha-manager crm-command node-maintenance enable ${host}`] : []),
+    ...mine.filter((g) => g.how === 'move').map((g) => migrate(g, g.to, config)),
+  ];
+  return lines.length > 0 ? [{ on: host, commands: lines.join('\n') }] : [];
+}
+
+/** Brings them back; those that HA watches come by themselves. */
+export function backBlocks(r: UpdateRound, host: string, config: ProjectConfig): Block[] {
+  const mine = r.guests.filter((g) => g.node === host);
+  const here = [
+    ...(usesHa(r, config) ? [`ha-manager crm-command node-maintenance disable ${host}`] : []),
+    ...mine.filter((g) => g.how === 'stop').map((g) => `${tool(g)} start ${g.id}`),
+  ];
+  const from = [...new Set(mine.filter((g) => g.how === 'move').map((g) => g.to))].sort();
+  return [
+    ...(here.length > 0 ? [{ on: host, commands: here.join('\n') }] : []),
+    ...from.map((on) => ({
+      on,
+      commands: mine
+        .filter((g) => g.how === 'move' && g.to === on)
+        .map((g) => migrate(g, host, config))
+        .join('\n'),
+    })),
+  ];
+}
+
+export const UPDATE_COMMANDS = 'apt update\napt full-upgrade';
+
+/** Whether the server restarts: yes, no, or nobody knows before. */
+export const needsRestart = (u: ServerUpdates['updates']): boolean | null =>
+  u ? u.kernel || u.restart !== '' : null;
+
+export const checkCommands = (config: ProjectConfig): string =>
+  [
+    'pveversion',
+    'systemctl --failed',
+    ...(alone(config) ? [] : ['pvecm status']),
+    ...(hasCeph(config) ? ['ceph -s'] : []),
+  ].join('\n');
+
+/** How the server is after its update, from a read made since; Ceph's noout is wanted. */
+export function afterUpdate(
+  r: UpdateRound,
+  node: number,
+  config: ProjectConfig,
+  servers: Servers,
+  locale: Locale,
+): CheckLine[] {
+  const t = MESSAGES[locale].guided.updates.after;
+  const f = currentReads(servers)[String(node)];
+  if (!f || !(Date.parse(f.collectedAt) > Date.parse(r.since)))
+    return [{ state: 'unknown', text: t.notRead }];
+  const lines: CheckLine[] = [];
+  const say = (ok: boolean | null, yes: string, no: string, open: string) =>
+    lines.push(
+      ok === null
+        ? { state: 'unknown', text: open }
+        : { state: ok ? 'pass' : 'fail', text: ok ? yes : no },
+    );
+  const u = f.updates;
+  say(u ? u.ok && u.total === 0 : null, t.updated, t.left(u?.total ?? 0), t.updatesUnknown);
+  if (u) say(u.restart === '', t.restarted, t.restart(u.restart), '');
+  const failed = f.services?.filter((s) => s.state === 'failed').map((s) => s.name);
+  say(failed ? failed.length === 0 : null, t.services, t.failed((failed ?? []).join(', ')), t.servicesUnknown); // prettier-ignore
+  if (!alone(config)) say(f.live.quorate, t.quorate, t.notQuorate, t.quorumUnknown);
+  if (hasCeph(config)) {
+    const osds = f.cephCluster?.osds;
+    const down = osds?.filter((o) => o.in && !o.up).length;
+    say(down === undefined ? null : down === 0, t.osds, t.osdsDown(down ?? 0), t.cephUnknown);
+  }
+  return lines;
+}
+
+export const setNoout = (config: ProjectConfig) =>
+  !alone(config) && hasCeph(config) ? 'ceph osd set noout' : '';
+export const unsetNoout = (config: ProjectConfig) =>
+  !alone(config) && hasCeph(config) ? 'ceph osd unset noout\nceph -s' : '';
+
+/** Puts the cluster back when a round is given up in the middle. */
+export function giveUpBlocks(r: UpdateRound, config: ProjectConfig, servers: Servers): Block[] {
+  const node = currentServer(r);
+  const host = serverUpdates(config, servers).find((s) => s.node === node)?.host;
+  const blocks = host && !alone(config) ? backBlocks(r, host, config) : [];
+  const ceph = unsetNoout(config);
+  return [...blocks, ...(ceph ? [{ on: '', commands: ceph }] : [])];
+}

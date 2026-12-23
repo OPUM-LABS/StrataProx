@@ -306,6 +306,19 @@ STRATAPROX_FAKE_HOST=$target exec bash -c "\${@: -1}"`,
     );
     stub('id', 'echo 0');
     stub(
+      'apt-get',
+      `case "$*" in *-s*dist-upgrade) ;; *) echo "not a dry run: $*" >&2; exit 9 ;; esac
+echo "Calculating upgrade..."
+echo "Remv old-tool [1.0]"
+echo "Inst bash [5.2.15-2] (5.2.15-3 Debian:12.15/oldstable [amd64])"
+echo "Inst libc6 [2.36-9] (2.36-9+deb12u15 Debian-Security:12/oldstable-security [amd64]) [libc-bin:amd64 ]"
+echo "Inst proxmox-kernel-6.8.12-10-pve-signed (6.8.12-10 Proxmox:8.4/stable [amd64])"
+echo "Conf bash (5.2.15-3 Debian:12.15/oldstable [amd64])"`,
+    );
+    put('boot/vmlinuz-6.8.12-9-pve', '');
+    put('boot/vmlinuz-6.8.12-10-pve', '');
+    put('var/lib/apt/lists/partial/.keep', '');
+    stub(
       'sshd',
       'echo "port 22"; echo "permitrootlogin yes"; echo "passwordauthentication no"; echo "banner S3cret"',
     );

@@ -24,6 +24,7 @@ import {
   type Locale,
   type Messages,
 } from '../../i18n/index.ts';
+import { toHash } from '../../lib/hashNav.ts';
 import { APP_NAME } from '../../lib/appInfo.ts';
 import { downloadText } from '../../lib/download.ts';
 import { zodParser } from '../../lib/parsers.ts';
@@ -52,6 +53,7 @@ export type View =
   | 'operation'
   | 'check'
   | 'rebuild'
+  | 'updates'
   | 'guests'
   | 'compare'
   | 'import'
@@ -166,6 +168,14 @@ export function TopBar({
     },
     {
       ...text(
+        'updates',
+        (m) => m.guided.updates.title,
+        'upgrade patch apt security kernel reboot maintenance aktualisieren neustart wartung sicherheit',
+      ),
+      run: () => (window.location.hash = toHash({ view: 'updates' })),
+    },
+    {
+      ...text(
         'rebuild',
         (m) => m.projects.rebuild.title,
         'disaster attack ransomware fire restore recovery angriff brand katastrophe wiederherstellen ausfall',
@@ -264,7 +274,9 @@ export function TopBar({
 
   // Its deployment plan belongs to the Operation page.
   const shown =
-    view === 'check' || view === 'rebuild' || (running && view === 'output') ? 'operation' : view;
+    view === 'check' || view === 'rebuild' || view === 'updates' || (running && view === 'output')
+      ? 'operation'
+      : view;
   const tab = (
     v: 'operation' | 'wizard' | 'output' | 'docs' | 'guests' | 'change',
     label: string,

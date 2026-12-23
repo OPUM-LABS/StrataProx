@@ -169,6 +169,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const backups = readBackups(operations.backups);
   const stored = readStored(operations.stored);
   const guestUsage = readUsage(root.guestUsage);
+  const updates = readUpdates(operations.updates, str(system.kernel).trim());
   const firewall = readFirewall(operations.firewall);
   const zfs = readZfs(str(storage.zpoolStatus));
   const power = readPower(operations.power, str(root.collectedAt));
@@ -216,6 +217,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     ...(backups ? { backups } : {}),
     ...(stored && { stored }),
     ...(guestUsage && { guestUsage }),
+    ...(updates && { updates }),
     ...(firewall ? { firewall } : {}),
     ...(zfs ? { zfs } : {}),
     ...(typeof cluster.replication === 'string'
@@ -341,6 +343,45 @@ function readBackups(v: Json): ServerFacts['backups'] {
     })
     .sort((a, b) => b.end - a.end)
     .slice(0, 100);
+}
+
+const KERNEL = /^(proxmox-kernel|pve-kernel|linux-image)-/;
+/** What a cluster notices most when it changes. */
+const IMPORTANT = /^(pve-|proxmox-|qemu-|corosync|ceph|zfs|lxc|openssh|openssl)/;
+
+/** 6.8.12-10-pve is newer than 6.8.12-9-pve. */
+const byVersion = (a: string, b: string) =>
+  a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });
+
+function readUpdates(v: Json, runs: string): ServerFacts['updates'] {
+  const u = obj(v);
+  if (typeof u.plan !== 'string') return undefined;
+  const lines = u.plan.split('\n');
+  const packages = lines.flatMap((l) => {
+    // Inst bash [5.2.15-2] (5.2.15-3 Debian:12.15/oldstable [amd64])
+    const m = /^Inst (\S+) (?:\[[^\]]*\] )?\((\S+) (.*)\)/.exec(l);
+    return m ? [{ name: m[1]!, to: m[2]!, security: /-security\b/i.test(m[3]!) }] : [];
+  });
+  const rank = (p: (typeof packages)[number]) =>
+    (p.security ? 0 : 2) + (IMPORTANT.test(p.name) ? 0 : 1);
+  const kernels = str(u.kernels)
+    .split('\n')
+    .map((l) => l.trim().replace(/^vmlinuz-/, ''))
+    .filter(Boolean)
+    .sort(byVersion);
+  const newest = kernels.at(-1) ?? '';
+  const looked = num(u.looked);
+  return {
+    looked: looked ? new Date(looked * 1000).toISOString() : '',
+    ok: u.ok === true,
+    total: packages.length,
+    security: packages.filter((p) => p.security).length,
+    kernel: packages.some((p) => KERNEL.test(p.name)),
+    removes: lines.flatMap((l) => /^Remv (\S+)/.exec(l)?.[1] ?? []).slice(0, 50),
+    packages: [...packages].sort((a, b) => rank(a) - rank(b)).slice(0, 40),
+    // A pinned kernel is a choice.
+    restart: runs && newest && u.pinned !== true && byVersion(newest, runs) > 0 ? newest : '',
+  };
 }
 
 function readUsage(v: Json): ServerFacts['guestUsage'] {

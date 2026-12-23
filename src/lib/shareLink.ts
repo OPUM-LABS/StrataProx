@@ -117,6 +117,7 @@ export function sharedProject(
   delete data.ready;
   delete data.followsBackup;
   delete data.backupServer;
+  delete data.updateRound;
   // Their notes may say more than the plan does.
   delete data.testResults;
   delete data.routinesDone;

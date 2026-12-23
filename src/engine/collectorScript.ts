@@ -404,6 +404,21 @@ stored() {
   printf ']'
 }
 
+# Which updates wait here: a dry run of apt, which installs nothing and writes nothing, also not to
+# apt's own cache. When it last looked for them shows how much that says.
+updates() {
+  have apt-get || { echo null; return; }
+  local out ok=true
+  out=$(run apt-get -s -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= \\
+    -o Dir::Log::Planner=/dev/null dist-upgrade) || ok=false
+  printf '{"ok":%s,"looked":%s,' "$ok" \
+    "$(n=$(stat -c %Y "$ROOT/var/lib/apt/lists/partial" 2>/dev/null); echo "\${n:-null}")"
+  printf '"plan":%s,"kernels":%s,"pinned":%s}' \
+    "$(s "$(printf '%s\\n' "$out" | grep -E '^(Inst|Remv) ' | head -n 2000)")" \
+    "$(s "$(cd "$ROOT/boot" 2>/dev/null && ls -d vmlinuz-* 2>/dev/null)")" \
+    "$([ -s "$ROOT/etc/kernel/proxmox-boot-pin" ] && echo true || echo false)"
+}
+
 # How much the guests on this server used in the last 30 days, from the figures Proxmox VE records
 # anyway: only the highest values, no course of time.
 guest_usage() {
@@ -645,6 +660,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"timeSync":%s,' "$(text chronyc tracking)"
   printf '"certificate":%s,"logServers":%s,' "$(certificate)" "$(log_servers)"
   printf '"services":%s,"ups":%s,' "$(services)" "$(ups)"
+  printf '"updates":%s,' "$(updates)"
   printf '"stored":%s,"backupServer":%s,' "$(stored)" "$(backup_server)"
   printf '"backups":%s,"firewall":%s,"power":%s,' "$(backups)" "$(firewall)" "$(power)"
   printf '"bmc":%s' "$(bmc)"

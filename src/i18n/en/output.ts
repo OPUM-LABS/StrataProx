@@ -482,6 +482,8 @@ export const output = {
       `${host}: ZFS pool with a missing disk or errors: ${pools}`,
     /** What StrataProx looks at before it completes a task by itself. */
     proof: {
+      'operate.updates':
+        'no server has an update waiting or a restart open, and each has looked for updates in the last days',
       'operate.backup-check':
         'every guest is in a backup job, its last backup is less than two days old, and every job of the last seven days ended well',
       'operate.pbs-check':

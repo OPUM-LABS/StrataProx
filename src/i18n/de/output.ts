@@ -494,6 +494,8 @@ export const output: Translation<typeof en> = {
     zfsOk: 'Jeder ZFS-Pool ist online und ohne Fehler.',
     zfsBad: (host, pools) => `${host}: ZFS-Pool mit fehlender Disk oder Fehlern: ${pools}`,
     proof: {
+      'operate.updates':
+        'auf keinem Server ein Update wartet oder ein Neustart aussteht und jeder in den letzten Tagen nach Updates gesucht hat',
       'operate.backup-check':
         'Jeder Gast ist in einem Backup-Job, sein letztes Backup ist keine zwei Tage alt, und jeder Job der letzten sieben Tage endete gut',
       'operate.pbs-check':

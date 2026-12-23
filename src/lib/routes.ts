@@ -68,6 +68,8 @@ export type Route =
   | { view: 'operation' }
   /** A running cluster beside its design. */
   | { view: 'check' }
+  /** Installs updates, one server after the other. */
+  | { view: 'updates' }
   /** Makes a project that sets a lost cluster up again. */
   | { view: 'rebuild' }
   /** VMs and containers: all of them, the one with this ID (v1.28), or the guide. */
@@ -107,6 +109,7 @@ export function parseHash(hash: string): Route {
     view === 'operation' ||
     view === 'check' ||
     view === 'rebuild' ||
+    view === 'updates' ||
     view === 'import' ||
     view === 'ups' ||
     view === 'access' ||
@@ -135,6 +138,7 @@ export function toHash(route: Route): string {
     route.view === 'operation' ||
     route.view === 'check' ||
     route.view === 'rebuild' ||
+    route.view === 'updates' ||
     route.view === 'import' ||
     route.view === 'ups' ||
     route.view === 'access' ||

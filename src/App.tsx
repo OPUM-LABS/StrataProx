@@ -23,6 +23,7 @@ import { PlanRail } from './components/output/PlanRail.tsx';
 import { DocsRail } from './components/docs/DocsRail.tsx';
 import { DocsView } from './components/docs/DocsView.tsx';
 import { DesignCheckView } from './components/operation/DesignCheckView.tsx';
+import { UpdatesView } from './components/guided/UpdatesView.tsx';
 import { RebuildView } from './components/operation/RebuildView.tsx';
 import { OperationRail } from './components/operation/OperationRail.tsx';
 import { OperationView } from './components/operation/OperationView.tsx';
@@ -195,6 +196,7 @@ export default function App() {
     route.view === 'open' ||
     route.view === 'import' ||
     route.view === 'rebuild' ||
+    route.view === 'updates' ||
     route.view === 'deploy' ||
     route.view === 'access' ||
     route.view === 'ups';
@@ -393,6 +395,8 @@ export default function App() {
               <OperationView key={activeId} />
             ) : route.view === 'check' ? (
               <DesignCheckView key={activeId} />
+            ) : route.view === 'updates' ? (
+              <UpdatesView key={activeId} onBack={() => navigate({ view: 'operation' })} />
             ) : route.view === 'rebuild' ? (
               <RebuildView
                 key={activeId}
