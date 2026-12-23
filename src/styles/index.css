@@ -9,6 +9,19 @@
   }
 }
 
+/*
+ * What the browser draws itself (checkboxes, lists, date pickers, scrollbars) follows the theme of
+ * the app; without this it follows the one of the computer.
+ */
+:root {
+  color-scheme: light;
+}
+@media screen {
+  :root.dark {
+    color-scheme: dark;
+  }
+}
+
 @theme {
   --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
