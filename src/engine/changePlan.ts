@@ -30,7 +30,7 @@ import {
 import { configForNode } from '../model/nicNames.ts';
 import { movedLast, renumberServers } from '../model/serverOrder.ts';
 import type { WizardStep } from '../lib/routes.ts';
-import { CEPH_MIN_SIZE, osdLayout } from './cephCapacity.ts';
+import { CEPH_MIN_SIZE, osdLayout, cephRelease } from './cephCapacity.ts';
 import { METRICS_ID, MONITOR_USER, sendsMetrics } from './monitoring.ts';
 import { POWERDOWN_SCRIPT } from './power.ts';
 import { diffSettings, type SettingArea, type UnplannedSetting } from './settingsChange.ts';
@@ -1746,7 +1746,8 @@ export function buildChangePlan(
         syslogServer: now.syslogServer === was.syslogServer ? now.syslogServer : '',
         certificate: now.certificate === was.certificate ? now.certificate : 'self-signed',
       },
-      { ...ct['security.ssh'], ...ct['security.syslog'], ...ct['security.certificate'] },
+      // The last one wins: `check` stands behind the check of SSH.
+      { ...ct['security.syslog'], ...ct['security.certificate'], ...ct['security.ssh'] },
     );
     if (rows) {
       prepare.commands = switchPortTables(rows, ct['prep.switches'].ports);
@@ -2771,12 +2772,13 @@ export function buildChangePlan(
     const c = t.cephAdd;
     const names = hosts.map((h) => h.hostname);
     return step(`change.ceph.${names.join('-')}`, 'storage', c.title(names.join(', ')), c.detail, [
+      `ceph versions   ${c.release(cephRelease(target))}`,
       `ceph osd set norebalance   ${c.pause}`,
       ...hosts.flatMap((h) => {
         const layout = osdLayout(target, h.index);
         return [
           c.onHost(h.hostname),
-          `pveceph install --repository ${repo}`,
+          `pveceph install --version ${cephRelease(target)} --repository ${repo}`,
           ...(h.index <= 3 && monsBefore < h.index
             ? [`pveceph mon create   ${c.mon}`, `pveceph mgr create   ${c.mgr}`]
             : []),

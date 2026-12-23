@@ -1,3 +1,4 @@
+import { cephRelease } from './cephCapacity.ts';
 import { adjustedSteps } from './tasks.ts';
 import { prepareIsoCommands, renderAnswerFile } from './answerFile.ts';
 import { addressCsv } from './addressPlan.ts';
@@ -230,7 +231,7 @@ export function buildDeploymentPlan(
             if (config.meta.pveVersion === 9) {
               // deb822 files are files, not commands: show them as such.
               const ceph = hasCeph(config);
-              for (const f of pve9RepoFiles(ceph)) {
+              for (const f of pve9RepoFiles(ceph ? cephRelease(config) : null)) {
                 step.files.push({
                   name: f.path,
                   code: f.content,

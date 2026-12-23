@@ -1,7 +1,30 @@
 import { hostName } from '../model/naming.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
-import type { CephMedia, OsdLayout, ProjectConfig } from '../model/schema.ts';
+import { hasCeph } from '../model/extraStorage.ts';
+import type { CephMedia, CephRelease, OsdLayout, ProjectConfig } from '../model/schema.ts';
+import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
+
+/**
+ * The Ceph release of the plan: what the cluster runs, else what a new one gets. Proxmox VE 9
+ * installs Ceph 20 Tentacle, Proxmox VE 8 has Ceph 19 Squid.
+ */
+export const cephRelease = (config: ProjectConfig): CephRelease =>
+  config.storage.ceph.release ?? (config.meta.pveVersion === 9 ? 'tentacle' : 'squid');
+
+/** The design with the release its running servers have; the oldest, in the middle of an upgrade. */
+export function withCephRelease(
+  config: ProjectConfig,
+  servers: Record<string, ServerFacts>,
+): ProjectConfig {
+  const told = Object.values(currentReads(servers)).flatMap((f) => f.cephMajor ?? []);
+  const release = { 19: 'squid', 20: 'tentacle' }[Math.min(...told)] as CephRelease | undefined;
+  if (!hasCeph(config) || !release || config.storage.ceph.release === release) return config;
+  return {
+    ...config,
+    storage: { ...config.storage, ceph: { ...config.storage.ceph, release } },
+  };
+}
 
 /** Ceph defaults: `mon_osd_nearfull_ratio` and `mon_osd_full_ratio`. */
 export const CEPH_NEARFULL = 0.85;

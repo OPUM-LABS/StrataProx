@@ -146,7 +146,7 @@ export const clusterScript = {
       '! %s: its monitor is not in the quorum after 3 minutes. Check that the servers reach each other on the Ceph network, and see journalctl -u ceph-mon@%s there. Then run this script again.',
     cephNoQuorum:
       '! Ceph does not answer within 30 seconds: its monitors have no quorum. Check ceph -s and the logs of the monitors (journalctl -u ceph-mon@NAME), then run this script again.',
-    mgrExists: '= A manager runs',
+    mgrExists: '= %s has a manager already',
     diskGone:
       '! %s: disk %s (serial %s) not found. Read the server again and download this script again.',
     osdsEnough: '= %s: all %s planned OSDs exist, so no other disk is used',

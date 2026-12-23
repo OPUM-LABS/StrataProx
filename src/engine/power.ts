@@ -208,7 +208,9 @@ function script(
           `pct list | awk '$2 == "running" {print $1}' > ${CTS_FILE}`,
           '',
           `# ${t.script.stop}`,
-          'timeout 240 pvesh create "/nodes/$(hostname)/stopall" --timeout 180',
+          // Named, or it leaves out the guests under HA.
+          `IDS=$(cat ${VMS_FILE} ${CTS_FILE} | paste -sd, -)`,
+          '[ -z "$IDS" ] || timeout 240 pvesh create "/nodes/$(hostname)/stopall" --timeout 180 --vms "$IDS"',
           'i=0',
           'while [ "$i" -lt 18 ] && timeout 10 pvesh get /cluster/resources --type vm --output-format json | grep -q \'"status":"running"\'; do',
           '  sleep 10',

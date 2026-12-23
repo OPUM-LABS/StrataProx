@@ -80,17 +80,20 @@ esac`,
   stub(
     'pvesh',
     `case "$1" in
-  get) if [ "$2" != /cluster/options ]; then
+  get) if [ "\${3:-}" = --pending ]; then
+      [ -f "$S/unapplied" ] && echo '[{"state": "new"}]' || echo '[]'; exit 0; fi
+    if [ "$2" != /cluster/options ]; then
       printf '['; grep -F "$2 " "$S/objects" 2>/dev/null | cut -d' ' -f2- | paste -sd, - ; printf ']'; exit 0; fi
     printf '{"migration":%s,"ha":%s}' "$(cat "$S/migration" 2>/dev/null || echo null)" "$(cat "$S/ha" 2>/dev/null || echo null)" ;;
   create) log "$@"; path="$2"
+    case "$path" in /cluster/sdn/zones|/cluster/sdn/vnets) touch "$S/unapplied" ;; esac
     case "$path" in /cluster/notifications/endpoints/*)
       f="$STRATAPROX_ROOT/etc/pve/notifications.cfg"; mkdir -p "$(dirname "$f")"
       { [ -s "$f" ] && echo; echo "\${path##*/}: $4"; echo "	$5 $6" | tr -d -; } >> "$f" ;;
     esac
     shift 2; o=; while [ $# -gt 1 ]; do k="\${1#--}"; [ "$k" = subnet ] && k=cidr; o="$o,\\"$k\\":\\"$2\\""; shift 2; done
     echo "$path {\${o#,}}" >> "$S/objects" ;;
-  set) log "$@"
+  set) log "$@"; [ "$2" != /cluster/sdn ] || rm -f "$S/unapplied"
     case "\${4:-}" in
       secure,network=*) printf '{"type": "secure", "network": "%s"}' "\${4#*=}" > "$S/migration" ;;
       shutdown_policy=*) printf '{"shutdown_policy": "%s"}' "\${4#*=}" > "$S/ha" ;;
@@ -146,7 +149,7 @@ case "$1 \${2:-}" in
   "install "*) touch "$S/ceph-$H" ;;
   "init "*) touch "${root}/etc/pve/ceph.conf" ;;
   "mon create") echo "$H" >> "$S/mons" ;;
-  "mgr create") touch "$S/mgr" ;;
+  "mgr create") echo "$H" >> "$S/mgrs" ;;
   "osd create") echo "$H \${3#/dev/}" >> "$S/osds" ;;
   "pool create") echo "$3" >> "$S/pools" ;;
 esac`,
@@ -156,7 +159,8 @@ esac`,
     `case "$1 $2" in
   "mon dump") printf '{"mons":['; sep=; while read -r m; do printf '%s{"name":"%s"}' "$sep" "$m"; sep=,; done < <(cat "$S/mons" 2>/dev/null); printf ']}' ;;
   "quorum_status -f") printf '{"quorum_names":['; sep=; while read -r m; do grep -qx "$m" "$S/away" 2>/dev/null || { printf '%s"%s"' "$sep" "$m"; sep=,; }; done < <(cat "$S/mons" 2>/dev/null); printf ']}' ;;
-  "mgr stat") [ -f "$S/mgr" ] && echo '{"available": true}' || echo '{"available": false}' ;;
+  "mgr metadata") printf '['; sep=; while read -r m; do printf '%s{"name":"%s"}' "$sep" "$m"; sep=,; done < <(cat "$S/mgrs" 2>/dev/null); printf ']' ;;
+  "--version ") cat "$S/ceph-version" 2>/dev/null; true ;;
   "osd pool") cat "$S/pools" 2>/dev/null; true ;;
 esac`,
   );

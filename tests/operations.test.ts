@@ -173,7 +173,7 @@ describe('UPS', () => {
     const r = run(script(ups('ceph-3-node')), 'OB LB');
     expect(r.calls).toEqual([
       'pvesh set /cluster/options --ha shutdown_policy=freeze',
-      'pvesh create /nodes/pve1/stopall --timeout 180',
+      'pvesh create /nodes/pve1/stopall --timeout 180 --vms 100,200',
       'pvesh get /cluster/resources --type vm --output-format json',
       'ceph osd set noout',
       'shutdown -h now',

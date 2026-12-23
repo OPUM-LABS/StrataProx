@@ -79,6 +79,8 @@ export const change: Translation<typeof en> = {
     title: (hosts) => `${hosts} behutsam zu Ceph hinzufügen`,
     detail:
       'Zuerst jedes neue OSD anlegen, mit angehaltenem Umverteilen, dann Ceph die Daten einmal verschieben lassen. Während es verschiebt, geht der Disk-Verkehr der Gäste vor (mClock-Profil high_client_ops); danach gilt wieder die Vorgabe. Das Verschieben kann Stunden dauern; der Cluster bleibt die ganze Zeit nutzbar.',
+    release: (name) =>
+      `# muss ${name} melden; sonst unten nach --version die gemeldete Version einsetzen`,
     pause: '# noch keine Daten verschieben: zuerst jedes neue OSD anlegen',
     onHost: (host) => `# auf ${host}:`,
     mon: '# auch einen Monitor, da der Cluster weniger als drei hat',

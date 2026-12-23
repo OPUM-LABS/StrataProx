@@ -335,6 +335,8 @@ export const ServerFactsSchema = z.object({
     )
     .max(100)
     .optional(),
+  /** Major version of the Ceph this server has installed; missing = not read, or no Ceph. */
+  cephMajor: z.number().int().min(1).max(99).optional(),
   /** Ceph as the whole cluster sees it; missing = not read, or no Ceph. */
   cephCluster: z
     .object({

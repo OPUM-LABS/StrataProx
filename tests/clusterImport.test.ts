@@ -91,6 +91,8 @@ describe('import of a running cluster', () => {
       media: 'nvme',
       replicas: 3,
       plannedDataTb: 2.3,
+      // Not told by this read: the older one, as a new server can only go up from it.
+      release: 'squid',
     });
     expect(mainStorageId(config)).toBe('ceph_vms');
     // Another main storage gets the plan's own name again.

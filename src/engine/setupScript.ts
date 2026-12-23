@@ -1,3 +1,5 @@
+import { type CephRelease } from '../model/schema.ts';
+import { cephRelease } from './cephCapacity.ts';
 import { hasCeph } from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
@@ -29,7 +31,7 @@ const SOURCES = '/etc/apt/sources.list.d';
 const KEYRING = 'Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg';
 
 /** No-subscription repository files of Proxmox VE 9 (deb822), Ceph's only with Ceph. */
-export function pve9RepoFiles(ceph: boolean): { path: string; content: string }[] {
+export function pve9RepoFiles(ceph: CephRelease | null): { path: string; content: string }[] {
   const file = (name: string, uri: string, component: string) => ({
     path: `${SOURCES}/${name}`,
     content:
@@ -43,7 +45,7 @@ export function pve9RepoFiles(ceph: boolean): { path: string; content: string }[
   });
   return [
     file('proxmox.sources', 'pve', 'pve-no-subscription'),
-    ...(ceph ? [file('ceph.sources', 'ceph-squid', 'no-subscription')] : []),
+    ...(ceph ? [file('ceph.sources', `ceph-${ceph}`, 'no-subscription')] : []),
   ];
 }
 
@@ -267,12 +269,18 @@ export function renderSetupScript(
     const suite = pve === 9 ? 'trixie' : 'bookworm';
     out.push('BEFORE=${#PENDING[@]}');
     if (pve === 9) {
-      const [pveRepo, cephRepo] = pve9RepoFiles(ceph);
+      const [pveRepo, cephRepo] = pve9RepoFiles(ceph ? cephRelease(config) : null);
       out.push(
         ...heredoc(pveRepo!.path, pveRepo!.content),
         `disable_enterprise ${SOURCES}/pve-enterprise.sources`,
       );
-      if (cephRepo) out.push(...heredoc(cephRepo.path, cephRepo.content));
+      // A server that runs Ceph keeps its source: another release there would upgrade it.
+      if (cephRepo)
+        out.push(
+          'if ! dpkg -s ceph-mon >/dev/null 2>&1; then',
+          ...heredoc(cephRepo.path, cephRepo.content),
+          'fi',
+        );
       else out.push(`disable_enterprise ${SOURCES}/ceph.sources`);
     } else {
       out.push(
@@ -284,10 +292,12 @@ export function renderSetupScript(
       );
       if (ceph)
         out.push(
+          'if ! dpkg -s ceph-mon >/dev/null 2>&1; then',
           ...heredoc(
             `${SOURCES}/ceph.list`,
-            `deb http://download.proxmox.com/debian/ceph-squid ${suite} no-subscription`,
+            `deb http://download.proxmox.com/debian/ceph-${cephRelease(config)} ${suite} no-subscription`,
           ),
+          'fi',
         );
       else out.push(`disable_enterprise ${SOURCES}/ceph.list`);
     }

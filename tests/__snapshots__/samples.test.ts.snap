@@ -793,7 +793,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -1321,7 +1321,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -2017,6 +2017,10 @@ sdn() {
 sdn /cluster/sdn/zones zone main pvesh create /cluster/sdn/zones --zone main --type vlan --bridge vmbr0 --ipam pve
 sdn /cluster/sdn/vnets vnet vnet100 pvesh create /cluster/sdn/vnets --vnet vnet100 --zone main --tag 100 --alias 'VMs'
 sdn /cluster/sdn/vnets/vnet100/subnets cidr 10.10.100.0/24 pvesh create /cluster/sdn/vnets/vnet100/subnets --subnet 10.10.100.0/24 --type subnet
+# Also what an earlier run wrote and nobody applied yet.
+for list in /cluster/sdn/zones /cluster/sdn/vnets; do
+  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi
+done
 if [ "$SDN_NEW" -eq 1 ]; then
   if [ "$APPLY" -eq 0 ] || confirm 'Apply the network changes on all servers now?'; then
     run "$FIRST" pvesh set /cluster/sdn
@@ -3394,7 +3398,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -3967,7 +3971,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -4540,7 +4544,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -5243,6 +5247,10 @@ sdn() {
 sdn /cluster/sdn/zones zone main pvesh create /cluster/sdn/zones --zone main --type vlan --bridge vmbr0 --ipam pve
 sdn /cluster/sdn/vnets vnet vnet100 pvesh create /cluster/sdn/vnets --vnet vnet100 --zone main --tag 100 --alias 'VMs'
 sdn /cluster/sdn/vnets/vnet100/subnets cidr 10.10.100.0/24 pvesh create /cluster/sdn/vnets/vnet100/subnets --subnet 10.10.100.0/24 --type subnet
+# Also what an earlier run wrote and nobody applied yet.
+for list in /cluster/sdn/zones /cluster/sdn/vnets; do
+  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi
+done
 if [ "$SDN_NEW" -eq 1 ]; then
   if [ "$APPLY" -eq 0 ] || confirm 'Apply the network changes on all servers now?'; then
     run "$FIRST" pvesh set /cluster/sdn
@@ -5392,14 +5400,22 @@ if [ "\${#UNREACHABLE[@]}" -gt 0 ]; then
   # 3: it cannot go on before something else is done; the app shows it as waiting.
   exit 3
 fi
+# A server that has Ceph already says which release the others get.
+CEPH_RELEASE=tentacle
+for n in "\${NODES[@]}"; do
+  if on "$n" dpkg -s ceph-mon >/dev/null 2>&1; then
+    r="$(on "$n" ceph --version 2>/dev/null | awk '{ print $5 }')" || true
+    case "$r" in squid|tentacle) CEPH_RELEASE="$r" ;; esac
+  fi
+done
 for n in "\${NODES[@]}"; do
   if on "$n" dpkg -s ceph-mon >/dev/null 2>&1; then
     msg '= %s: Ceph is installed' "$n"
   else
     if [ -n "\${STRATAPROX_ASK:-}" ]; then
-      run "$n" bash -c 'yes | pveceph install --repository enterprise'
+      run "$n" bash -c 'yes | pveceph install --version '"$CEPH_RELEASE"' --repository enterprise'
     else
-      run "$n" pveceph install --repository enterprise
+      run "$n" pveceph install --version "$CEPH_RELEASE" --repository enterprise
     fi
   fi
 done
@@ -5434,11 +5450,15 @@ for n in pve1 pve2 pve3; do
     wait_mon "$n"
   fi
 done
-if have ceph && ceph mgr stat -f json 2>/dev/null | tr -d ' ' | grep -q '"available":true'; then
-  msg '= A manager runs'
-else
-  run "$FIRST" pveceph mgr create
-fi
+# A manager beside every monitor: one works, the others stand by.
+MGRS=" $(have ceph && timeout 30 ceph mgr metadata -f json 2>/dev/null | tr -d ' ' | grep -o '"name":"[^"]*"' | cut -d'"' -f4 | tr '\\n' ' ' || true)"
+for n in pve1 pve2 pve3; do
+  if [[ "$MGRS" == *" $n "* ]]; then
+    msg '= %s has a manager already' "$n"
+  else
+    run "$n" pveceph mgr create
+  fi
+done
 
 # --- Ceph OSDs and pool
 section 'Ceph OSDs and pool'
@@ -5588,7 +5608,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
 - [ ] **5. Install Ceph on all nodes** (script) — Or use the GUI wizard (Node → Ceph). Use the same repository type as for Proxmox VE.
 
   \`\`\`sh
-  pveceph install --repository enterprise   # on every node
+  pveceph install --version tentacle --repository enterprise   # on every node
   \`\`\`
 
 - [ ] **6. Initialise Ceph, create monitors and managers** (script) — Run init once. Create three monitors (on three different nodes) and at least two managers.
@@ -5950,7 +5970,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   apt update && apt full-upgrade
   reboot   # only when a new kernel was installed
   ha-manager crm-command node-maintenance disable pve1
-  ceph -s   # HEALTH_OK before the next server
+  ceph -s   # before the next server: all OSDs up, only the noout warning is left
   ceph osd unset noout   # once, after the last server
   \`\`\`
 
@@ -6433,13 +6453,15 @@ Components: pve-no-subscription
 Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
 STRATAPROX_EOF
 disable_enterprise /etc/apt/sources.list.d/pve-enterprise.sources
+if ! dpkg -s ceph-mon >/dev/null 2>&1; then
 put_file /etc/apt/sources.list.d/ceph.sources <<'STRATAPROX_EOF'
 Types: deb
-URIs: http://download.proxmox.com/debian/ceph-squid
+URIs: http://download.proxmox.com/debian/ceph-tentacle
 Suites: trixie
 Components: no-subscription
 Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
 STRATAPROX_EOF
+fi
 if [ "\${#PENDING[@]}" -gt "$BEFORE" ]; then run apt-get update; fi
 
 # --- Updates
@@ -6695,7 +6717,7 @@ fi
 
   \`\`\`
   Types: deb
-  URIs: http://download.proxmox.com/debian/ceph-squid
+  URIs: http://download.proxmox.com/debian/ceph-tentacle
   Suites: trixie
   Components: no-subscription
   Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
@@ -6719,7 +6741,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -7019,13 +7041,15 @@ Components: pve-no-subscription
 Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
 STRATAPROX_EOF
 disable_enterprise /etc/apt/sources.list.d/pve-enterprise.sources
+if ! dpkg -s ceph-mon >/dev/null 2>&1; then
 put_file /etc/apt/sources.list.d/ceph.sources <<'STRATAPROX_EOF'
 Types: deb
-URIs: http://download.proxmox.com/debian/ceph-squid
+URIs: http://download.proxmox.com/debian/ceph-tentacle
 Suites: trixie
 Components: no-subscription
 Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
 STRATAPROX_EOF
+fi
 if [ "\${#PENDING[@]}" -gt "$BEFORE" ]; then run apt-get update; fi
 
 # --- Updates
@@ -7281,7 +7305,7 @@ fi
 
   \`\`\`
   Types: deb
-  URIs: http://download.proxmox.com/debian/ceph-squid
+  URIs: http://download.proxmox.com/debian/ceph-tentacle
   Suites: trixie
   Components: no-subscription
   Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
@@ -7305,7 +7329,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -7605,13 +7629,15 @@ Components: pve-no-subscription
 Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
 STRATAPROX_EOF
 disable_enterprise /etc/apt/sources.list.d/pve-enterprise.sources
+if ! dpkg -s ceph-mon >/dev/null 2>&1; then
 put_file /etc/apt/sources.list.d/ceph.sources <<'STRATAPROX_EOF'
 Types: deb
-URIs: http://download.proxmox.com/debian/ceph-squid
+URIs: http://download.proxmox.com/debian/ceph-tentacle
 Suites: trixie
 Components: no-subscription
 Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
 STRATAPROX_EOF
+fi
 if [ "\${#PENDING[@]}" -gt "$BEFORE" ]; then run apt-get update; fi
 
 # --- Updates
@@ -7867,7 +7893,7 @@ fi
 
   \`\`\`
   Types: deb
-  URIs: http://download.proxmox.com/debian/ceph-squid
+  URIs: http://download.proxmox.com/debian/ceph-tentacle
   Suites: trixie
   Components: no-subscription
   Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
@@ -7891,7 +7917,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -8640,6 +8666,10 @@ sdn() {
 sdn /cluster/sdn/zones zone main pvesh create /cluster/sdn/zones --zone main --type vlan --bridge vmbr0 --ipam pve
 sdn /cluster/sdn/vnets vnet vnet100 pvesh create /cluster/sdn/vnets --vnet vnet100 --zone main --tag 100 --alias 'VMs'
 sdn /cluster/sdn/vnets/vnet100/subnets cidr 10.10.100.0/24 pvesh create /cluster/sdn/vnets/vnet100/subnets --subnet 10.10.100.0/24 --type subnet
+# Also what an earlier run wrote and nobody applied yet.
+for list in /cluster/sdn/zones /cluster/sdn/vnets; do
+  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi
+done
 if [ "$SDN_NEW" -eq 1 ]; then
   if [ "$APPLY" -eq 0 ] || confirm 'Apply the network changes on all servers now?'; then
     run "$FIRST" pvesh set /cluster/sdn
@@ -8790,14 +8820,22 @@ if [ "\${#UNREACHABLE[@]}" -gt 0 ]; then
   # 3: it cannot go on before something else is done; the app shows it as waiting.
   exit 3
 fi
+# A server that has Ceph already says which release the others get.
+CEPH_RELEASE=tentacle
+for n in "\${NODES[@]}"; do
+  if on "$n" dpkg -s ceph-mon >/dev/null 2>&1; then
+    r="$(on "$n" ceph --version 2>/dev/null | awk '{ print $5 }')" || true
+    case "$r" in squid|tentacle) CEPH_RELEASE="$r" ;; esac
+  fi
+done
 for n in "\${NODES[@]}"; do
   if on "$n" dpkg -s ceph-mon >/dev/null 2>&1; then
     msg '= %s: Ceph is installed' "$n"
   else
     if [ -n "\${STRATAPROX_ASK:-}" ]; then
-      run "$n" bash -c 'yes | pveceph install --repository no-subscription'
+      run "$n" bash -c 'yes | pveceph install --version '"$CEPH_RELEASE"' --repository no-subscription'
     else
-      run "$n" pveceph install --repository no-subscription
+      run "$n" pveceph install --version "$CEPH_RELEASE" --repository no-subscription
     fi
   fi
 done
@@ -8832,11 +8870,15 @@ for n in pve1 pve2 pve3; do
     wait_mon "$n"
   fi
 done
-if have ceph && ceph mgr stat -f json 2>/dev/null | tr -d ' ' | grep -q '"available":true'; then
-  msg '= A manager runs'
-else
-  run "$FIRST" pveceph mgr create
-fi
+# A manager beside every monitor: one works, the others stand by.
+MGRS=" $(have ceph && timeout 30 ceph mgr metadata -f json 2>/dev/null | tr -d ' ' | grep -o '"name":"[^"]*"' | cut -d'"' -f4 | tr '\\n' ' ' || true)"
+for n in pve1 pve2 pve3; do
+  if [[ "$MGRS" == *" $n "* ]]; then
+    msg '= %s has a manager already' "$n"
+  else
+    run "$n" pveceph mgr create
+  fi
+done
 
 # --- Ceph OSDs and pool
 section 'Ceph OSDs and pool'
@@ -9006,7 +9048,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
 - [ ] **6. Install Ceph on all nodes** (script) — Or use the GUI wizard (Node → Ceph). Use the same repository type as for Proxmox VE.
 
   \`\`\`sh
-  pveceph install --repository no-subscription   # on every node
+  pveceph install --version tentacle --repository no-subscription   # on every node
   \`\`\`
 
 - [ ] **7. Initialise Ceph, create monitors and managers** (script) — Run init once. Create three monitors (on three different nodes) and at least two managers.
@@ -9377,7 +9419,7 @@ _Keep it safe to run: one-time steps first, then routines with their interval. R
   apt update && apt full-upgrade
   reboot   # only when a new kernel was installed
   ha-manager crm-command node-maintenance disable pve1
-  ceph -s   # HEALTH_OK before the next server
+  ceph -s   # before the next server: all OSDs up, only the noout warning is left
   ceph osd unset noout   # once, after the last server
   \`\`\`
 
@@ -10138,7 +10180,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -10711,7 +10753,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -11284,7 +11326,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -11987,6 +12029,10 @@ sdn() {
 sdn /cluster/sdn/zones zone main pvesh create /cluster/sdn/zones --zone main --type vlan --bridge vmbr0 --ipam pve
 sdn /cluster/sdn/vnets vnet vnet100 pvesh create /cluster/sdn/vnets --vnet vnet100 --zone main --tag 100 --alias 'VMs'
 sdn /cluster/sdn/vnets/vnet100/subnets cidr 10.10.100.0/24 pvesh create /cluster/sdn/vnets/vnet100/subnets --subnet 10.10.100.0/24 --type subnet
+# Also what an earlier run wrote and nobody applied yet.
+for list in /cluster/sdn/zones /cluster/sdn/vnets; do
+  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi
+done
 if [ "$SDN_NEW" -eq 1 ]; then
   if [ "$APPLY" -eq 0 ] || confirm 'Apply the network changes on all servers now?'; then
     run "$FIRST" pvesh set /cluster/sdn
@@ -13285,7 +13331,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -13836,7 +13882,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -14387,7 +14433,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -15079,6 +15125,10 @@ sdn() {
 sdn /cluster/sdn/zones zone main pvesh create /cluster/sdn/zones --zone main --type vlan --bridge vmbr0 --ipam pve
 sdn /cluster/sdn/vnets vnet vnet100 pvesh create /cluster/sdn/vnets --vnet vnet100 --zone main --tag 100 --alias 'VMs'
 sdn /cluster/sdn/vnets/vnet100/subnets cidr 10.10.100.0/24 pvesh create /cluster/sdn/vnets/vnet100/subnets --subnet 10.10.100.0/24 --type subnet
+# Also what an earlier run wrote and nobody applied yet.
+for list in /cluster/sdn/zones /cluster/sdn/vnets; do
+  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi
+done
 if [ "$SDN_NEW" -eq 1 ]; then
   if [ "$APPLY" -eq 0 ] || confirm 'Apply the network changes on all servers now?'; then
     run "$FIRST" pvesh set /cluster/sdn
@@ -16627,7 +16677,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -17202,7 +17252,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -17777,7 +17827,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -18352,7 +18402,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -19077,6 +19127,10 @@ sdn() {
 sdn /cluster/sdn/zones zone main pvesh create /cluster/sdn/zones --zone main --type vlan --bridge vmbr0 --ipam pve
 sdn /cluster/sdn/vnets vnet vnet100 pvesh create /cluster/sdn/vnets --vnet vnet100 --zone main --tag 100 --alias 'VMs'
 sdn /cluster/sdn/vnets/vnet100/subnets cidr 10.10.100.0/24 pvesh create /cluster/sdn/vnets/vnet100/subnets --subnet 10.10.100.0/24 --type subnet
+# Also what an earlier run wrote and nobody applied yet.
+for list in /cluster/sdn/zones /cluster/sdn/vnets; do
+  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi
+done
 if [ "$SDN_NEW" -eq 1 ]; then
   if [ "$APPLY" -eq 0 ] || confirm 'Apply the network changes on all servers now?'; then
     run "$FIRST" pvesh set /cluster/sdn
@@ -19383,6 +19437,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
 - [ ] **10. Prefer the paths the array marks best (ALUA)** — On every node. Path groups by ALUA priority: I/O goes to the preferred array’s paths, the other array’s paths wait in a second group, and return when the preferred array is back. \`overrides\` takes precedence over the built-in settings for the array.
 
   \`\`\`sh
+  mkdir -p /etc/multipath/conf.d
   cat > /etc/multipath/conf.d/metro.conf <<'EOF'
   overrides {
       path_grouping_policy group_by_prio
@@ -20653,7 +20708,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -21228,7 +21283,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -21803,7 +21858,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -22378,7 +22433,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.
@@ -23103,6 +23158,10 @@ sdn() {
 sdn /cluster/sdn/zones zone main pvesh create /cluster/sdn/zones --zone main --type vlan --bridge vmbr0 --ipam pve
 sdn /cluster/sdn/vnets vnet vnet100 pvesh create /cluster/sdn/vnets --vnet vnet100 --zone main --tag 100 --alias 'VMs'
 sdn /cluster/sdn/vnets/vnet100/subnets cidr 10.10.100.0/24 pvesh create /cluster/sdn/vnets/vnet100/subnets --subnet 10.10.100.0/24 --type subnet
+# Also what an earlier run wrote and nobody applied yet.
+for list in /cluster/sdn/zones /cluster/sdn/vnets; do
+  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi
+done
 if [ "$SDN_NEW" -eq 1 ]; then
   if [ "$APPLY" -eq 0 ] || confirm 'Apply the network changes on all servers now?'; then
     run "$FIRST" pvesh set /cluster/sdn
@@ -24323,7 +24382,7 @@ fi
 
   \`\`\`sh
   pve-network-interface-pinning generate
-  # review /etc/systemd/network/*.link, then reboot
+  # review /usr/local/lib/systemd/network/*.link, then reboot
   \`\`\`
 
 - [ ] **6. Deploy /etc/network/interfaces** (script) — This server’s own file is below. Apply from the console or BMC, not over an SSH session on the interface being changed.

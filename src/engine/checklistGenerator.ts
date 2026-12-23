@@ -30,7 +30,7 @@ import type { Interval, ProjectConfig, SanProtocol } from '../model/schema.ts';
 import { RAM_TIGHT, computeSizing, formatGb } from './computeSizing.ts';
 import { planNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, roleIp, roleSubnet, type NodeInfo } from './networkRenderer.ts';
-import { cephCapacity, describeHosts, describeLayout } from './cephCapacity.ts';
+import { cephCapacity, describeHosts, describeLayout, cephRelease } from './cephCapacity.ts';
 import { describeZfs, zpoolCreate } from './storageCapacity.ts';
 import { SDN_ZONE_LABEL, renderSdnCommands } from './sdnGenerator.ts';
 import { failoverTests } from './failoverTests.ts';
@@ -597,7 +597,7 @@ const STEPS: StepDef[] = [
     build: (x) => ({
       title: x.t['storage.ceph-install'].title,
       detail: x.t['storage.ceph-install'].detail,
-      commands: `pveceph install --repository ${x.noSub ? 'no-subscription' : 'enterprise'}   ${x.t['storage.ceph-install'].onEveryNode}`,
+      commands: `pveceph install --version ${cephRelease(x.c)} --repository ${x.noSub ? 'no-subscription' : 'enterprise'}   ${x.t['storage.ceph-install'].onEveryNode}`,
     }),
   },
   {
@@ -920,7 +920,7 @@ const STEPS: StepDef[] = [
     build: ({ t }) => ({
       title: t['storage.metro-alua'].title,
       detail: t['storage.metro-alua'].detail,
-      commands: `cat > /etc/multipath/conf.d/metro.conf <<'EOF'\noverrides {\n    path_grouping_policy group_by_prio\n    prio alua\n    failback immediate\n}\nEOF\nmultipathd reconfigure\nmultipath -ll   ${t['storage.metro-alua'].groupsComment}`,
+      commands: `mkdir -p /etc/multipath/conf.d\ncat > /etc/multipath/conf.d/metro.conf <<'EOF'\noverrides {\n    path_grouping_policy group_by_prio\n    prio alua\n    failback immediate\n}\nEOF\nmultipathd reconfigure\nmultipath -ll   ${t['storage.metro-alua'].groupsComment}`,
     }),
   },
   {
@@ -1882,7 +1882,7 @@ function noSubRepoCommands(x: Ctx): string {
         '',
         '# /etc/apt/sources.list.d/ceph.sources',
         'Types: deb',
-        'URIs: http://download.proxmox.com/debian/ceph-squid',
+        `URIs: http://download.proxmox.com/debian/ceph-${cephRelease(x.c)}`,
         'Suites: trixie',
         'Components: no-subscription',
         'Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg',
@@ -1896,7 +1896,7 @@ function noSubRepoCommands(x: Ctx): string {
   ];
   if (x.ceph)
     lines.push(
-      'echo "deb http://download.proxmox.com/debian/ceph-squid bookworm no-subscription" > /etc/apt/sources.list.d/ceph.list',
+      `echo "deb http://download.proxmox.com/debian/ceph-${cephRelease(x.c)} bookworm no-subscription" > /etc/apt/sources.list.d/ceph.list`,
     );
   return lines.join('\n');
 }

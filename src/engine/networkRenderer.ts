@@ -136,7 +136,11 @@ export function renderInterfaces(
       .join(' · ');
     return text ? `# ${text}` : undefined;
   };
-  const mtuLine = (mtu: number) => (mtu !== 1500 ? `${INDENT}mtu ${mtu}` : undefined);
+  // Without a line of its own an interface takes the MTU of the one below it.
+  const mtuLine = (mtu: number, below = 1500) =>
+    mtu !== 1500 || below !== 1500 ? `${INDENT}mtu ${mtu}` : undefined;
+  const mtuOf = (iface: string) =>
+    [...plan.links, ...plan.bridges].find((i) => i.name === iface)?.mtu ?? 1500;
 
   out.push(
     stanza([
@@ -218,7 +222,7 @@ export function renderInterfaces(
         `${INDENT}bridge-fd 0`,
         br.vlanAware && `${INDENT}bridge-vlan-aware yes`,
         br.vlanAware && `${INDENT}bridge-vids 2-4094`,
-        mtuLine(br.mtu),
+        mtuLine(br.mtu, mtuOf(br.port)),
         // A reload takes the mesh address off `lo`; FRR puts it back when it starts. The check
         // before it keeps Proxmox VE 9 from waiting for itself at the start:
         // https://pve.proxmox.com/wiki/Full_Mesh_Network_for_Ceph_Server#Manual
@@ -239,7 +243,7 @@ export function renderInterfaces(
         `auto ${a.iface}`,
         `iface ${a.iface} inet static`,
         ...addressBlock(a.iface),
-        mtuLine(a.mtu),
+        mtuLine(a.mtu, mtuOf(a.iface.slice(0, a.iface.lastIndexOf('.')))),
       ]),
     );
   }

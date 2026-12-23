@@ -762,6 +762,7 @@ iface vmbr0.20 inet static
 auto bond1.21
 iface bond1.21 inet static
         address 10.10.21.11/24
+        mtu 1500
 
 # Ceph public · VLAN 30
 auto bond1.30
@@ -995,6 +996,7 @@ iface vmbr0.20 inet static
 auto bond1.21
 iface bond1.21 inet static
         address 10.10.21.11/24
+        mtu 1500
 
 # Storage · VLAN 32
 auto bond1.32

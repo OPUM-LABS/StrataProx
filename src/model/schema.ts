@@ -632,6 +632,9 @@ export const OsdLayoutSchema = z.object({
 });
 export type OsdLayout = z.infer<typeof OsdLayoutSchema>;
 
+export const CephReleaseSchema = z.enum(['squid', 'tentacle']);
+export type CephRelease = z.infer<typeof CephReleaseSchema>;
+
 /** Ceph OSD layout and pool settings, used by the capacity calculator. */
 export const CephSchema = z.object({
   ...OsdLayoutSchema.shape,
@@ -649,6 +652,8 @@ export const CephSchema = z.object({
    * first three (cephCapacity.ts `cephMonitors`).
    */
   mons: z.array(z.number().int().min(1).max(MAX_NODES)).max(MAX_NODES).optional(),
+  /** The release a running cluster has; missing = the one a new cluster gets (`cephRelease`). */
+  release: CephReleaseSchema.optional(),
 });
 export type CephConfig = z.infer<typeof CephSchema>;
 

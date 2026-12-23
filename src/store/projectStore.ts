@@ -1,3 +1,5 @@
+import { cephRelease, withCephRelease } from '../engine/cephCapacity.ts';
+import { hasCeph } from '../model/extraStorage.ts';
 import { withDeviceName } from '../model/naming.ts';
 import {
   cablesWithoutRow,
@@ -249,6 +251,22 @@ export interface ProjectState extends ProjectData {
   setFollows: (server: string | null) => void;
   resetProject: () => void;
   dismissRestoreError: () => void;
+}
+
+/** Ceph keeps its release through a change, also where Proxmox VE goes to the next version. */
+function cephStays(config: Config): Config {
+  if (!hasCeph(config)) return config;
+  const ceph = { ...config.storage.ceph, release: cephRelease(config) };
+  return { ...config, storage: { ...config.storage, ceph } };
+}
+
+function sameCeph(config: Config, before: Config): Config {
+  const { release } = before.storage.ceph;
+  if (!release || !hasCeph(config)) return config;
+  return {
+    ...config,
+    storage: { ...config.storage, ceph: { ...config.storage.ceph, release } },
+  };
 }
 
 /** Keeps deployment type and node count consistent whichever of the two was changed. */
@@ -817,11 +835,20 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
               ...(asRuns ? { asRuns: taken(asRuns) } : {}),
             });
           },
-          storeServer: (node, facts) =>
+          storeServer: (node, facts) => {
             setServers((all) => ({
               ...all,
               [String(node)]: keepPower(all[String(node)], facts),
-            })),
+            }));
+            // Which Ceph runs is a fact, and new servers have to get the same.
+            set(({ servers, config, asRuns, change }) => ({
+              config: withCephRelease(config, servers),
+              ...(asRuns && { asRuns: withCephRelease(asRuns, servers) }),
+              ...(change && {
+                change: { ...change, before: withCephRelease(change.before, servers) },
+              }),
+            }));
+          },
           forgetServer: (node) =>
             setServers((all) => {
               const servers = { ...all };
@@ -855,9 +882,10 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                     change: {
                       name: name.trim(),
                       startedAt: now().toISOString(),
-                      before: structuredClone((fromEdits && s.asRuns) || s.config),
+                      before: structuredClone(cephStays((fromEdits && s.asRuns) || s.config)),
                       ...(repair ? { repair } : {}),
                     },
+                    config: sameCeph(s.config, cephStays((fromEdits && s.asRuns) || s.config)),
                     asRuns: undefined,
                   },
             ),

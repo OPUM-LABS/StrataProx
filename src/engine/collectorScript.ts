@@ -456,6 +456,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"storageCfg":%s,"pveStorage":%s,' "$(file /etc/pve/storage.cfg)" "$(json pvesh get /storage --output-format json)"
   printf '"multipath":%s,' "$(text multipath -ll)"
   printf '"cephStatus":%s,"cephOsdTree":%s,' "$(ceph_json -s)" "$(ceph_json osd tree)"
+  printf '"cephVersion":%s,' "$(if [ -r "$ROOT/etc/pve/ceph.conf" ]; then text ceph --version; else echo null; fi)"
   printf '"cephConf":%s,' "$(only '^[[:space:]]*(public|cluster)[ _]network[[:space:]]*=' /etc/pve/ceph.conf)"
   printf '"cephPools":%s,"cephDf":%s' "$(ceph_json osd pool ls detail)" "$(ceph_json df)"
   printf '},'

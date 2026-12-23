@@ -150,7 +150,7 @@ export const clusterScript: Translation<typeof en> = {
       '! %s: Sein Monitor ist nach 3 Minuten nicht im Quorum. Prüfen, ob sich die Server im Ceph-Netz erreichen, und dort journalctl -u ceph-mon@%s ansehen. Dann dieses Skript erneut ausführen.',
     cephNoQuorum:
       '! Ceph antwortet nicht innerhalb von 30 Sekunden: Die Monitore haben kein Quorum. ceph -s und die Logs der Monitore prüfen (journalctl -u ceph-mon@NAME), dann dieses Skript erneut ausführen.',
-    mgrExists: '= Ein Manager läuft',
+    mgrExists: '= %s hat schon einen Manager',
     diskGone:
       '! %s: Disk %s (Seriennummer %s) nicht gefunden. Den Server neu einlesen und dieses Skript neu herunterladen.',
     osdsEnough: '= %s: alle %s geplanten OSDs sind da, darum bleibt jede andere Disk unberührt',

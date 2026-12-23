@@ -81,6 +81,8 @@ export const change = {
     title: (hosts: string) => `Add ${hosts} to Ceph, gently`,
     detail:
       'Create every new OSD first, with rebalancing paused, then let Ceph move data once. While it moves, the guests’ disk traffic comes first (mClock profile high_client_ops); afterwards the default comes back. Moving the data can take hours; the cluster stays usable all the while.',
+    release: (name: string) =>
+      `# must say ${name}; if not, put the release it names after --version below`,
     pause: '# no data moves yet: create every new OSD first',
     onHost: (host: string) => `# on ${host}:`,
     mon: '# a monitor too, as the cluster has fewer than three',

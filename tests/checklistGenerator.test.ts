@@ -58,7 +58,7 @@ describe('checklist generator', () => {
       cleanConfig({ backup: { repository: 'no-subscription' } }),
     ).find((s) => s.id === 'repos.configure')!;
     expect(repo9.commands).toContain('Suites: trixie');
-    expect(repo9.commands).toContain('ceph-squid');
+    expect(repo9.commands).toContain('debian/ceph-tentacle');
     const repo8 = generateChecklist(
       cleanConfig({ meta: { pveVersion: 8 }, backup: { repository: 'no-subscription' } }),
     ).find((s) => s.id === 'repos.configure')!;

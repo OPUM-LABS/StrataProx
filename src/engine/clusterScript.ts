@@ -21,7 +21,7 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { ServerDisk, ServerFacts } from '../model/serverFacts.ts';
-import { osdLayout } from './cephCapacity.ts';
+import { osdLayout, cephRelease } from './cephCapacity.ts';
 import { CLUSTER_FW_PATH, renderClusterFw } from './firewall.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import {
@@ -604,6 +604,10 @@ export function renderClusterScript(
         );
     }
     out.push(
+      '# Also what an earlier run wrote and nobody applied yet.',
+      'for list in /cluster/sdn/zones /cluster/sdn/vnets; do',
+      `  if pvesh get "$list" --pending 1 --output-format json 2>/dev/null | tr -d ' ' | grep -qE '"state":"(new|changed|deleted)"'; then SDN_NEW=1; fi`,
+      'done',
       'if [ "$SDN_NEW" -eq 1 ]; then',
       `  if [ "$APPLY" -eq 0 ] || confirm ${sq(m.askSdn)}; then`,
       '    run "$FIRST" pvesh set /cluster/sdn',
@@ -698,14 +702,22 @@ export function renderClusterScript(
       '  # 3: it cannot go on before something else is done; the app shows it as waiting.',
       '  exit 3',
       'fi',
+      '# A server that has Ceph already says which release the others get.',
+      `CEPH_RELEASE=${cephRelease(config)}`,
+      'for n in "${NODES[@]}"; do',
+      '  if on "$n" dpkg -s ceph-mon >/dev/null 2>&1; then',
+      `    r="$(on "$n" ceph --version 2>/dev/null | awk '{ print $5 }')" || true`,
+      '    case "$r" in squid|tentacle) CEPH_RELEASE="$r" ;; esac',
+      '  fi',
+      'done',
       'for n in "${NODES[@]}"; do',
       '  if on "$n" dpkg -s ceph-mon >/dev/null 2>&1; then',
       `    ${msg(m.cephInstalled, '"$n"')}`,
       '  else',
       '    if [ -n "${STRATAPROX_ASK:-}" ]; then',
-      `      run "$n" bash -c 'yes | pveceph install --repository ${repo}'`,
+      `      run "$n" bash -c 'yes | pveceph install --version '"$CEPH_RELEASE"' --repository ${repo}'`,
       '    else',
-      `      run "$n" pveceph install --repository ${repo}`,
+      `      run "$n" pveceph install --version "$CEPH_RELEASE" --repository ${repo}`,
       '    fi',
       '  fi',
       'done',
@@ -740,11 +752,15 @@ export function renderClusterScript(
       '    wait_mon "$n"',
       '  fi',
       'done',
-      `if have ceph && ceph mgr stat -f json 2>/dev/null | tr -d ' ' | grep -q '"available":true'; then`,
-      `  ${msg(m.mgrExists)}`,
-      'else',
-      '  run "$FIRST" pveceph mgr create',
-      'fi',
+      '# A manager beside every monitor: one works, the others stand by.',
+      `MGRS=" $(have ceph && timeout 30 ceph mgr metadata -f json 2>/dev/null | tr -d ' ' | grep -o '"name":"[^"]*"' | cut -d'"' -f4 | tr '\\n' ' ' || true)"`,
+      `for n in ${monNodes.join(' ')}; do`,
+      '  if [[ "$MGRS" == *" $n "* ]]; then',
+      `    ${msg(m.mgrExists, '"$n"')}`,
+      '  else',
+      '    run "$n" pveceph mgr create',
+      '  fi',
+      'done',
     );
 
     // ---------------------------------------------------------------- osds

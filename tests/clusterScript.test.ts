@@ -123,14 +123,16 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
       'pve1: pveum acl modify / --groups admins --roles Administrator',
       'pve1: pveum user add alice@pve --groups admins',
       'pve1: pveum user add bob@pve --groups admins',
-      'pve1: pveceph install --repository enterprise',
-      'pve2: pveceph install --repository enterprise',
-      'pve3: pveceph install --repository enterprise',
+      'pve1: pveceph install --version tentacle --repository enterprise',
+      'pve2: pveceph install --version tentacle --repository enterprise',
+      'pve3: pveceph install --version tentacle --repository enterprise',
       'pve1: pveceph init --network 10.10.30.0/24',
       'pve1: pveceph mon create',
       'pve2: pveceph mon create',
       'pve3: pveceph mon create',
       'pve1: pveceph mgr create',
+      'pve2: pveceph mgr create',
+      'pve3: pveceph mgr create',
       'pve1: pveceph osd create /dev/nvme0n1',
       'pve1: pveceph osd create /dev/nvme1n1',
       'pve2: pveceph osd create /dev/nvme0n1',
@@ -143,7 +145,42 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     const again = box.run(['--apply'], YES);
     expect(again.out).toContain('Nothing needed to change.');
     expect(again.out).toContain('= pve2: /dev/nvme1n1 is an OSD');
-    expect(box.log()).toHaveLength(26);
+    expect(box.log()).toHaveLength(28);
+  });
+
+  it('gives new servers the Ceph release the others run, and each monitor a manager', () => {
+    box = clusterSandbox(script(sample('ceph-3-node')));
+    box.run(['--apply']);
+    box.join('pve2', 'pve3');
+    // pve1 has Ceph Squid, a monitor and the only manager.
+    box.write('ceph-pve1', '');
+    box.write('ceph-version', 'ceph version 19.2.3 (0123abc) squid (stable)');
+    box.write('mons', 'pve1\n');
+    box.write('mgrs', 'pve1\n');
+    expect(box.run(['--apply'], YES).code).toBe(0);
+    const log = box.log();
+    expect(log.filter((l) => l.includes('pveceph install'))).toEqual([
+      'pve2: pveceph install --version squid --repository enterprise',
+      'pve3: pveceph install --version squid --repository enterprise',
+    ]);
+    expect(log.filter((l) => l.includes('mgr create'))).toEqual([
+      'pve2: pveceph mgr create',
+      'pve3: pveceph mgr create',
+    ]);
+  });
+
+  it('asks again about an SDN that was written but not applied', () => {
+    box = clusterSandbox(script(sample('ceph-3-node')));
+    box.run(['--apply']);
+    box.join('pve2', 'pve3');
+    const applied = () => box!.log().filter((l) => l.endsWith('pvesh set /cluster/sdn')).length;
+    const first = box.run(['--apply'], 'n\n' + YES);
+    expect(first.out).toMatch(/SDN/);
+    expect(applied()).toBe(0);
+    box.run(['--apply'], YES);
+    expect(applied()).toBe(1);
+    box.run(['--apply'], YES);
+    expect(applied()).toBe(1);
   });
 
   it('writes the day-2 setup: firewall switched off, admins, mail target; secrets left to do', () => {
@@ -312,8 +349,8 @@ describe('cluster & storage script', SCRIPT_TEST, () => {
     );
     expect(box.log().filter((l) => l.includes('osd create'))).toEqual([]);
     // No to the first disk, yes to the rest.
-    // (The first question is whether to apply the SDN, asked and declined above.)
-    box.run(['--apply'], 'n\n' + YES);
+    // (The first question is again whether to apply the SDN, as nobody has yet.)
+    box.run(['--apply'], 'y\nn\n' + YES);
     expect(box.log()).not.toContain('pve1: pveceph osd create /dev/nvme0n1');
     expect(box.log()).toContain('pve1: pveceph osd create /dev/nvme1n1');
     box.run(['--apply'], YES);
@@ -717,7 +754,7 @@ describe('cluster script in the app', SCRIPT_TEST, () => {
     );
     expect(r.out).toContain('--password *** ');
     expect(r.out).not.toContain('s3cr*t');
-    expect(box.log()).toContain('pve3: pveceph install --repository enterprise');
+    expect(box.log()).toContain('pve3: pveceph install --version tentacle --repository enterprise');
   });
 
   it('does not count the keys of StrataProx as those of an administrator', () => {

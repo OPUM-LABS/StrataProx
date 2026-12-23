@@ -218,7 +218,7 @@ export const checklist: Translation<typeof en> = {
       'Stabile Interface-Namen festlegen, damit sie zur generierten Konfiguration passen (nic0 … nicN, von der langsamsten zur schnellsten sortiert — Zuordnung vor dem Neustart prüfen). Alternativ die echten Namen im Schritt Netzwerk eingeben.',
     mapDetail:
       'Jeden Port identifizieren (`ip -br link`, `ethtool <if>`) und nic0 … nicN in der generierten Konfiguration durch die echten Namen ersetzen — oder diese im Schritt Netzwerk eingeben.',
-    pinComment: '# /etc/systemd/network/*.link prüfen, dann neu starten',
+    pinComment: '# /usr/local/lib/systemd/network/*.link prüfen, dann neu starten',
   },
   'network.deploy': {
     title: '/etc/network/interfaces auf jedem Knoten einspielen',
@@ -951,7 +951,7 @@ export const checklist: Translation<typeof en> = {
     eachServer: '# auf jedem Server der Reihe nach',
     nooutComment: '# einmal, vor dem ersten Server: kein Rebalancing während eines Neustarts',
     rebootComment: '# nur, wenn ein neuer Kernel installiert wurde',
-    healthComment: '# HEALTH_OK vor dem nächsten Server',
+    healthComment: '# vor dem nächsten Server: alle OSDs up, nur die noout-Warnung bleibt',
     unsetComment: '# einmal, nach dem letzten Server',
   },
   'operate.backup-check': {

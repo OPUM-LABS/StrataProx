@@ -1,3 +1,4 @@
+import { withCephRelease } from './cephCapacity.ts';
 import type { LiveGuest } from '../model/serverFacts.ts';
 import { jobGuests, jobsToKeep, readJob, readRetention } from './backupJobs.ts';
 import { withGuestLoad } from './guestLoad.ts';
@@ -703,6 +704,12 @@ class Importer {
       const without = this.nodes.filter((_, i) => !layouts[i]).map((n) => n.name);
       if (without.length > 0) this.add('unclear', 'storage', t.withoutOsds(without.join(', ')), to);
     }
+    // Without an answer the older one: a new server can go up from it, but not back down.
+    c.release = 'squid';
+    config.storage = withCephRelease(
+      config,
+      Object.fromEntries(setup.servers.map((x, i) => [String(i + 1), x.facts])),
+    ).storage;
     const name = s.props.pool ?? 'rbd';
     const pool = setup.ceph?.pools.find((p) => p.name === name);
     const sizeTo = { step: 'storage', field: 'storage.ceph.replicas' } as const;

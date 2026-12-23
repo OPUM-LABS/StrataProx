@@ -224,7 +224,7 @@ export const checklist = {
       'Pin stable interface names so they match the generated config (nic0 … nicN, ordered slowest to fastest — check the mapping before rebooting). Alternatively enter the real names in the Networking step.',
     mapDetail:
       'Identify each port (`ip -br link`, `ethtool <if>`) and replace nic0 … nicN in the generated config with the real names — or enter them in the Networking step.',
-    pinComment: '# review /etc/systemd/network/*.link, then reboot',
+    pinComment: '# review /usr/local/lib/systemd/network/*.link, then reboot',
   },
   'network.deploy': {
     title: 'Deploy /etc/network/interfaces on every node',
@@ -955,7 +955,7 @@ export const checklist = {
     eachServer: '# on each server in turn',
     nooutComment: '# once, before the first server: no rebalancing while one reboots',
     rebootComment: '# only when a new kernel was installed',
-    healthComment: '# HEALTH_OK before the next server',
+    healthComment: '# before the next server: all OSDs up, only the noout warning is left',
     unsetComment: '# once, after the last server',
   },
   'operate.backup-check': {

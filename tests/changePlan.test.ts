@@ -79,7 +79,8 @@ describe('change plan (v1.8 item 4)', () => {
     const ceph = plan(before, target).change.find((s) => s.id === 'change.ceph.pve4-pve5')!;
     const lines = ceph.commands!.split('\n');
     const at = (re: RegExp) => lines.findIndex((l) => re.test(l));
-    expect(at(/set norebalance/)).toBe(0);
+    expect(at(/^ceph versions/)).toBe(0);
+    expect(at(/set norebalance/)).toBe(1);
     expect(lines.filter((l) => l.startsWith('pveceph osd create'))).toHaveLength(2);
     expect(lines.filter((l) => l.startsWith('pveceph install'))).toHaveLength(2);
     expect(at(/mon create/)).toBe(-1);

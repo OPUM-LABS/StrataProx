@@ -143,6 +143,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const templates = readTemplates(root);
   const isos = readIsos(storage);
   const ceph = readCephCluster(storage);
+  const cephMajor = Number(/^ceph version (\d+)\./.exec(str(storage.cephVersion))?.[1] ?? 0);
   const ha = readHaProblems(str(cluster.ha));
   const backups = readBackups(operations.backups);
   const firewall = readFirewall(operations.firewall);
@@ -187,6 +188,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     ...(templates ? { templates } : {}),
     ...(isos ? { isos } : {}),
     ...(ceph ? { cephCluster: ceph } : {}),
+    ...(cephMajor ? { cephMajor } : {}),
     ...(ha ? { haProblems: ha } : {}),
     ...(backups ? { backups } : {}),
     ...(firewall ? { firewall } : {}),
