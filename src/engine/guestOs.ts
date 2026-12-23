@@ -78,6 +78,16 @@ function toldBy(live: LiveGuest, servers: Servers) {
   return undefined;
 }
 
+/**
+ * The guest agent is switched on and did not answer while the VM ran; null = not told, as for one
+ * that is off.
+ */
+export function agentSilent(live: LiveGuest, servers: Servers): boolean | null {
+  if (live.type !== 'vm' || !live.running || !live.check?.agent) return null;
+  const asked = Object.values(currentReads(servers)).find((f) => f.host === live.node);
+  return asked?.silentAgents ? asked.silentAgents.includes(live.id) : null;
+}
+
 /** By the beginning of an image or template: `debian-13`, `alpine-3.24-default_20261105`. */
 function supportOf(key: string): string | null {
   const [, family = '', version = ''] = /^([a-z]+)-(\d+(?:\.\d+)?)/.exec(key) ?? [];

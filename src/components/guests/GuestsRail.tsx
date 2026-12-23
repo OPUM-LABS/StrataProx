@@ -1,15 +1,26 @@
-import { BookOpen, Box, EqualNot, Info, Monitor, Plus, TriangleAlert } from 'lucide-react';
-import { guestStatus } from '../../engine/guestStatus.ts';
+import {
+  BookOpen,
+  Box,
+  EqualNot,
+  Info,
+  Monitor,
+  Plus,
+  Search,
+  TriangleAlert,
+  X,
+} from 'lucide-react';
+import { GUEST_VIEW, type GuestRow, guestRows, SEARCH_FROM } from '../../engine/guestStatus.ts';
 import { guestNotices } from '../../engine/guestList.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
 import { useLocale, useT } from '../../i18n/index.ts';
 import { toHash, useRoute } from '../../lib/hashNav.ts';
 import { canEdit } from '../../lib/service.ts';
-import { useMemo, type MouseEvent } from 'react';
-import type { Guest } from '../../model/guests.ts';
+import { useMemo, useState, type MouseEvent } from 'react';
 import { useProject } from '../../store/projectStore.ts';
+import { inputClass } from '../ui/Field.tsx';
 import { JumpRail } from '../ui/JumpRail.tsx';
 import { useGuestActions } from './useGuestActions.ts';
+import { useGuestRows } from './useGuestRows.ts';
 
 /** As in Proxmox VE: green runs. The shape tells it without the colour too. */
 const DOT = {
@@ -36,7 +47,7 @@ export function GuestsRail() {
   const locale = useLocale();
   const [route, navigate] = useRoute();
   const guide = route.view === 'guests' && route.guide === true;
-  const { live, open, create } = useGuestActions();
+  const { open, create } = useGuestActions();
   const id = route.view === 'guests' ? route.guest : undefined;
   const current = guests.some((g) => g.id === id) ? id : undefined;
   const link = (guest: number | undefined) => ({
@@ -48,14 +59,21 @@ export function GuestsRail() {
     },
     className: `${entry} ${look(guest === current && !guide)}`,
   });
-  const drafts = guests.filter((g) => g.draft);
+  const all = useGuestRows();
+  // What was searched belongs to its project.
+  const project = config.meta.createdAt;
+  const [typed, setTyped] = useState({ project, text: '' });
+  const tools = guests.length >= SEARCH_FROM;
+  const search = tools && typed.project === project ? typed.text : '';
+  const find = (text: string) => setTyped({ project, text });
+  const rows = search.trim() ? guestRows(all, { ...GUEST_VIEW, search }) : all;
+  const drafts = rows.filter((x) => x.guest.draft);
   const notices = useMemo(
     () =>
       new Map(guests.map((g) => [g.id, guestNotices(g, guests, config, plan, servers, locale)])),
     [guests, config, plan, servers, locale],
   );
-  const item = (g: Guest) => {
-    const { status, check: found } = guestStatus(g, live, locale);
+  const item = ({ guest: g, status, check: found }: GuestRow) => {
     // A draft need not be on the servers.
     const state =
       found && (found.live || !g.draft)
@@ -137,11 +155,53 @@ export function GuestsRail() {
             ))}
           </div>
         )}
+        {tools && (
+          <div className="relative mb-2 ml-3">
+            <Search
+              className="pointer-events-none absolute top-2 left-2 h-3.5 w-3.5 text-slate-500"
+              aria-hidden
+            />
+            <input
+              type="text"
+              role="searchbox"
+              autoComplete="off"
+              spellCheck={false}
+              aria-label={r.search}
+              placeholder={r.search}
+              value={search}
+              onChange={(e) => find(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') find('');
+                if (e.key === 'Enter' && search.trim() && rows[0]) open(rows[0].guest.id);
+              }}
+              className={`${inputClass} py-1! pr-7! pl-7! text-sm!`}
+            />
+            {search && (
+              <button
+                type="button"
+                aria-label={r.clear}
+                title={r.clear}
+                onClick={() => find('')}
+                className="absolute top-1.5 right-1.5 rounded-sm p-0.5 text-slate-600 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-slate-400 dark:hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            )}
+            <p
+              role="status"
+              className={
+                search.trim() ? 'mt-1 text-xs text-slate-600 dark:text-slate-400' : 'sr-only'
+              }
+            >
+              {search.trim() && (rows.length > 0 ? r.found(rows.length, guests.length) : r.nothing)}
+            </p>
+          </div>
+        )}
         <ul className="flex gap-1 overflow-x-auto lg:max-h-[45vh] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto">
           <li className="shrink-0">
             <a {...link(undefined)}>{r.all}</a>
           </li>
-          {guests.filter((g) => !g.draft).map(item)}
+          {rows.filter((x) => !x.guest.draft).map(item)}
           {drafts.length > 0 && (
             <li className="shrink-0 self-center px-3 py-1 text-xs font-semibold tracking-wide text-slate-600 uppercase lg:mt-2 lg:self-auto dark:text-slate-400">
               {r.drafts}

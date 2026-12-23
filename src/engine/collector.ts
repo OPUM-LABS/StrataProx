@@ -219,6 +219,10 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     ...(isos ? { isos } : {}),
     ...(containerTemplates ? { containerTemplates } : {}),
     ...(guestSystems ? { guestSystems } : {}),
+    // Files from before do not tell a silent agent from one that was not asked.
+    ...(guestSystems && root.silentAgents !== undefined
+      ? { silentAgents: readSilent(root.guestSystems) }
+      : {}),
     ...(ceph ? { cephCluster: ceph } : {}),
     ...(cephMajor ? { cephMajor } : {}),
     ...(ha ? { haProblems: ha } : {}),
@@ -488,6 +492,14 @@ function readSystems(v: Json): ServerFacts['guestSystems'] {
     .filter((s) => s.id > 0 && s.name)
     .slice(0, 10_000);
 }
+
+const readSilent = (v: Json): number[] =>
+  arr(v)
+    .map(obj)
+    .filter((s) => flag(s.silent))
+    .map((s) => num(s.id) ?? 0)
+    .filter((id) => id > 0)
+    .slice(0, 10_000);
 
 function readUsage(v: Json): ServerFacts['guestUsage'] {
   if (!Array.isArray(v)) return undefined;

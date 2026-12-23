@@ -20,7 +20,7 @@ import {
 } from './guestGuide.ts';
 import { DEFAULT_SYSTEM } from './containerSystems.ts';
 import { DEFAULT_IMAGE, TEMPLATE_IDS } from './guestImages.ts';
-import { endOfUpdates, isOver, monthOf } from './guestOs.ts';
+import { agentSilent, endOfUpdates, isOver, monthOf } from './guestOs.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 
 /** The guests saved in the project (PLAN.md v1.27): free IDs, totals and what collides. Pure. */
@@ -314,6 +314,7 @@ export function guestGaps(
     notes: [
       ...(check.backup === false && !veeam && !found.running ? [t.noBackup] : []),
       ...(check.agent === false ? [t.agent] : []),
+      ...(agentSilent(found, servers) ? [t.agentSilent] : []),
       ...(found.running && !check.onboot && !check.ha ? [t.autostart] : []),
       ...(check.cpu && OLD_CPU.test(check.cpu) ? [t.cpu(check.cpu)] : []),
       ...(size?.ram ? [t.ramLarge(num(String(size.ram.peakGb)), num(String(found.memoryGb)), num(String(size.ram.enoughGb)))] : []), // prettier-ignore

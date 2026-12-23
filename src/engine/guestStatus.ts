@@ -85,6 +85,9 @@ export function takeLiveValues(guest: Guest, live: LiveGuest): Guest {
 export const GUEST_SORTS = ['id', 'name', 'status', 'cores', 'memory', 'disk'] as const;
 export type GuestSort = (typeof GUEST_SORTS)[number];
 
+/** From this many guests on, searching is quicker than looking. */
+export const SEARCH_FROM = 6;
+
 export interface GuestView {
   search: string;
   /** '' = all. */

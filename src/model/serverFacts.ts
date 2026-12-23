@@ -466,6 +466,8 @@ export const ServerFactsSchema = z.object({
   guestUsage: z.array(GuestUsageSchema).max(10_000).optional(),
   /** Systems of the guests that ran on this server and gave an answer; missing = not read. */
   guestSystems: z.array(GuestSystemSchema).max(10_000).optional(),
+  /** VMs on it that run with the guest agent switched on, but got no answer; missing = not read. */
+  silentAgents: z.array(z.number().int().min(0)).max(10_000).optional(),
   /** The backups its storages hold; missing = not read. */
   stored: z.array(StoredBackupsSchema).max(64).optional(),
   /** Cards and USB devices a guest could get; missing = not read. */

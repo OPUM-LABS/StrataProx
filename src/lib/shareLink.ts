@@ -109,6 +109,7 @@ export function sharedProject(
                   guests: { ...f.guests, list: null },
                   templates: undefined,
                   guestSystems: undefined,
+                  silentAgents: undefined,
                   containerTemplates: undefined,
                 },
               ]),

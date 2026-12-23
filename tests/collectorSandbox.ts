@@ -144,6 +144,11 @@ export function runCollectorSandbox(
         'agent: 1\nlxc.mount.entry: /tank/media srv/media none rbind 0 0\ndescription: S3cret note\ncipassword: S3cret\nsshkeys: S3cret\nnet0: virtio=AA:00:00:00:00:01,bridge=web\nonboot: 1\nhostpci0: mapping=gpu,pcie=1\nusb0: host=10c4:ea60\nvirtiofs0: media,cache=auto\nscsi0: local-zfs:vm-100-disk-0,size=32G\n\n[before-update]\ndescription: S3cret\nsnaptime: 1700000000\nnet0: virtio=AA:00:00:00:00:01,bridge=old\nscsi0: old:vm-100-disk-0\n',
       );
       put('var/run/qemu-server/100.pid', `${process.pid}\n`);
+      // 102 has no agent in it, 103 one that cannot answer now, 104 is off.
+      for (const id of [102, 103, 104]) {
+        put(`etc/pve/nodes/pve1/qemu-server/${id}.conf`, 'agent: enabled=1\n');
+        if (id !== 104) put(`var/run/qemu-server/${id}.pid`, `${process.pid}\n`);
+      }
       for (const id of [200, 201])
         put(`etc/pve/nodes/pve1/lxc/${id}.conf`, `hostname: S3cret\nostype: debian\n`);
       put(
@@ -490,7 +495,12 @@ L`,
     // As `qm` prints the answer of the agent.
     stub(
       'qm',
-      `[ "$*" = "guest cmd 100 get-osinfo" ] || { echo "not asked for: $*" >&2; exit 9; }
+      `case "$*" in
+  "guest cmd 102 get-osinfo") echo "QEMU guest agent is not running" >&2; exit 255 ;;
+  "guest cmd 103 get-osinfo") echo "Agent error: The command guest-get-osinfo has been disabled" >&2; exit 255 ;;
+  "guest cmd 100 get-osinfo") echo "a warning" >&2 ;;
+  *) echo "not asked for: $*" >&2; exit 9 ;;
+esac
 echo '{"id":"mswindows","kernel-release":"20348","machine":"x86_64","name":"Microsoft Windows","pretty-name":"Windows Server 2022 Standard","version":"Microsoft Windows Server 2022","version-id":"2022"}'`,
     );
     stub('pve-firewall', '[ "$1" = status ] && echo "Status: enabled/running (pending changes)"');

@@ -25,7 +25,8 @@ a template that is already on your servers. A VM is made from a cloud image, a t
 exact one, such as “Debian 12”, of guests that run while the servers are read:
 
 - a container always
-- a VM only with the guest agent installed in it
+- a VM only with the guest agent installed in it; switching it on in Proxmox VE alone is not enough, and the health of
+  the cluster lists VMs whose agent does not answer
 
 Of the others only the kind set in Proxmox VE is known, such as “Linux”. Proxmox VE does not record which template a
 guest was made from; only a linked clone shows it. When a system gets no free security updates any more, the health of

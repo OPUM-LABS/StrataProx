@@ -180,6 +180,12 @@ export const live = {
     detail:
       'With the agent, backups catch the file systems in a clean state, the VM shuts down properly and Proxmox VE shows its addresses. Install it in the VM and turn it on in its options.',
   },
+  'live.agent-silent': {
+    label: 'The guest agents answer',
+    title: (n: number) => `Guest agent does not answer on ${n === 1 ? '1 VM' : `${n} VMs`}`,
+    detail:
+      'The agent is switched on in Proxmox VE, but gave no answer while the VM ran. So backups do not freeze its file systems, and shutting down can take longer. Install it inside the VM: `apt install qemu-guest-agent` on Debian, Ubuntu and Proxmox Backup Server, `virtio-win-guest-tools.exe` on Windows. If it still does not answer, shut the VM down completely and start it again. Without need for the agent, switch the option off.',
+  },
   'live.guest-eol': {
     label: 'The systems in the guests get security updates',
     title: (n: number) => `No more free security updates for ${guests(n)}`,

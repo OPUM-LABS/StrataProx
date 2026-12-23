@@ -19,6 +19,10 @@ export const guests: Translation<typeof en> = {
   rail: {
     guests: 'Gäste',
     all: 'Alle Gäste',
+    search: 'Gast suchen …',
+    clear: 'Suche leeren',
+    found: (n, all) => `${n} von ${all} Gästen`,
+    nothing: 'Kein Gast passt.',
     drafts: 'Entwürfe',
     warning: 'Warnung',
     note: 'Hinweis',
@@ -720,6 +724,8 @@ export const guests: Translation<typeof en> = {
       snapshots: (n, date) =>
         n === 1 ? `Alter Snapshot vom ${date}.` : `${n} Snapshots, der älteste vom ${date}.`,
       agent: 'Der Guest Agent ist aus.',
+      agentSilent:
+        'Der Guest Agent ist eingeschaltet, antwortet aber nicht: Installiere ihn in der VM.',
       unsupported: (system, month) =>
         `${system} bekommt seit ${month} keine kostenlosen Sicherheitsupdates mehr.`,
       autostart: 'Startet nicht mit dem Server.',

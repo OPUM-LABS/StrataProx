@@ -4,7 +4,7 @@ import type { LiveGuest, ServerFacts } from '../../model/serverFacts.ts';
 import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { measuredSsds, writesPerDay } from '../measuredWear.ts';
 import { mainWriters, writerShares } from '../ssdWriters.ts';
-import { endOfUpdates, isOver } from '../guestOs.ts';
+import { agentSilent, endOfUpdates, isOver } from '../guestOs.ts';
 import { hearsUps, upsProblem } from '../serverHealth.ts';
 import { worstHealth } from '../verifyServers.ts';
 import { DOCS, type Rule, type RuleContext, type RuleHit } from './types.ts';
@@ -21,7 +21,7 @@ export const OLD_CPU = /^(kvm|qemu)(32|64)$/;
 /** A finding about the guests that `has` picks; undefined when no guest tells. */
 function guestRule(
   { live, t }: RuleContext,
-  id: 'live.guest-backup' | 'live.guest-disks' | 'live.snapshots' | 'live.agent' | 'live.autostart' | 'live.guest-eol' | 'live.cpu-type' | 'live.folder-optional' | 'live.folder-pool' | 'live.old-copy' | 'live.backup-copy', // prettier-ignore
+  id: 'live.guest-backup' | 'live.guest-disks' | 'live.snapshots' | 'live.agent' | 'live.agent-silent' | 'live.autostart' | 'live.guest-eol' | 'live.cpu-type' | 'live.folder-optional' | 'live.folder-pool' | 'live.old-copy' | 'live.backup-copy', // prettier-ignore
   severity: RuleHit['severity'] | ((hit: LiveGuest[]) => RuleHit['severity']),
   has: (guest: LiveGuest) => boolean | null | undefined,
   /** Short: part of the fingerprint, so a change brings an accepted finding back. */
@@ -607,6 +607,17 @@ export const liveRules: Rule[] = [
       }),
   },
   {
+    id: 'live.agent-silent',
+    category: 'operations',
+    step: 'backup',
+    live: 'guests',
+    docs: DOCS.guestAgent,
+    evaluate: (ctx) => {
+      const servers = byNumber(ctx);
+      return guestRule(ctx, 'live.agent-silent', 'info', (g) => agentSilent(g, servers));
+    },
+  },
+  {
     id: 'live.guest-eol',
     category: 'operations',
     step: 'cluster',
@@ -615,7 +626,7 @@ export const liveRules: Rule[] = [
     evaluate: (ctx) => {
       const { live } = ctx;
       if (!live) return undefined;
-      const servers = Object.fromEntries(live.servers.map((s, i) => [i, s]));
+      const servers = byNumber(ctx);
       const ends = new Map(live.guests.map((g) => [g, endOfUpdates(g, servers)]));
       return guestRule(
         ctx,
@@ -657,6 +668,9 @@ export const liveRules: Rule[] = [
       }),
   },
 ];
+
+const byNumber = ({ live }: RuleContext) =>
+  Object.fromEntries((live?.servers ?? []).map((s, i) => [i, s]));
 
 /** The folders of the server in a container that runs; null = not told, or it is off. */
 const runningFolders = (g: LiveGuest) =>

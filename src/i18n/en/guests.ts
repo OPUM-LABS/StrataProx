@@ -18,6 +18,10 @@ export const guests = {
   rail: {
     guests: 'Guests',
     all: 'All guests',
+    search: 'Find a guest …',
+    clear: 'Clear the search',
+    found: (n: number, all: number) => `${n} of ${all} guests`,
+    nothing: 'No guest matches.',
     drafts: 'Drafts',
     warning: 'Warning',
     note: 'Note',
@@ -712,6 +716,7 @@ export const guests = {
       snapshots: (n: number, date: string) =>
         n === 1 ? `Old snapshot from ${date}.` : `${n} snapshots, the oldest from ${date}.`,
       agent: 'The guest agent is off.',
+      agentSilent: 'The guest agent is switched on, but does not answer: install it inside the VM.',
       unsupported: (system: string, month: string) =>
         `${system} has had no free security updates since ${month}.`,
       autostart: 'Does not start with the server.',

@@ -496,7 +496,8 @@ guest_usage() {
 
 # The operating system of the guests that run on this server: its ID, version and name. Of a
 # container from its file os-release, opened from here inside the container's own root, so that no
-# link leads out of it and nothing is run in it; of a VM as its guest agent tells.
+# link leads out of it and nothing is run in it; of a VM as its guest agent tells, or that the
+# agent is switched on and does not answer.
 guest_systems() {
   local f id pid n=0 end=$((SECONDS + 60)) running=()
   local tell='my ($id, $os, $version, $name) = @_; utf8::decode($_) for $os, $version, $name;
@@ -530,8 +531,11 @@ guest_systems() {
       sed '/^\\[/,$d' "$f" | grep -Eq '^agent:[[:space:]]*(.*enabled=)?(1|on|yes|true)(,|$)' || continue
       kill -0 "$(cat "$ROOT/var/run/qemu-server/$id.pid" 2>/dev/null)" 2>/dev/null || continue
       # A VM without the agent answers only after a few seconds, so eight at a time.
-      run qm guest cmd "$id" get-osinfo | perl -MJSON::PP -0777 -e 'sub tell_it { '"$tell"' }
-        my $d = eval { JSON::PP->new->decode(<STDIN> // "") }; exit unless ref $d eq "HASH";
+      # Its message tells one that does not answer from a question that failed for another reason.
+      run bash -c 'qm guest cmd "$1" get-osinfo 2>&1' _ "$id" | perl -MJSON::PP -0777 -e 'sub tell_it { '"$tell"' }
+        my $in = <STDIN> // ""; my ($json) = $in =~ /^(\\{.*\\})/ms;
+        my $d = eval { JSON::PP->new->decode($json // "") };
+        if (ref $d ne "HASH") { printf "{\\"id\\":%d,\\"silent\\":1}\\n", $ARGV[0] if $in =~ /guest agent is not running/i; exit }
         $d = $d->{result} if ref $d->{result} eq "HASH";
         tell_it($ARGV[0], $d->{id}, $d->{"version-id"}, $d->{"pretty-name"} // $d->{name}) if defined $d->{id}' "$id" &
       n=$((n + 1)); [ $((n % 8)) != 0 ] || wait
@@ -742,7 +746,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '},'
   printf '"guests":%s,' "$(json pvesh get /cluster/resources --type vm --output-format json)"
   printf '"guestUsage":%s,' "$(guest_usage)"
-  printf '"guestSystems":%s,' "$(guest_systems)"
+  printf '"guestSystems":%s,"silentAgents":1,' "$(guest_systems)"
   printf '"guestConfigs":%s,"guestDetails":1,' "$(guest_configs)"
   printf '"operations":{'
   printf '"sources":%s,' "$(files '/etc/apt/sources.list /etc/apt/sources.list.d/*')"

@@ -228,6 +228,50 @@ describe('security updates', () => {
   });
 });
 
+describe('a guest agent that does not answer', () => {
+  const silent = (more: Partial<Raw> = {}) =>
+    project((s) => {
+      s.silentAgents = 1;
+      s.guestSystems = s.system.hostname === 'pve1' ? [{ id: 100, silent: 1 }] : [];
+      Object.assign(s, more);
+    });
+  const found = (p: ReturnType<typeof project>) =>
+    evaluate(p.config, {}, undefined, 'en', p.servers).findings.find(
+      (f) => f.ruleId === 'live.agent-silent',
+    );
+  const notes = (p: ReturnType<typeof project>, id: number) =>
+    guestGaps(
+      p.guests!.find((g) => g.id === id)!,
+      p.config,
+      p.servers,
+    ).notes.join(' ');
+
+  it('is found and named on the page of the guest', () => {
+    const p = silent();
+    expect(named(found(p))).toBe('web (100)');
+    expect(notes(p, 100)).toContain('does not answer');
+    expect(notes(p, 101)).not.toContain('does not answer');
+    // It has no system to show for it.
+    expect(osOf(p, 100)).toMatchObject({ name: 'Linux', from: 'type' });
+  });
+
+  it('is not claimed for a VM that is off, has the agent off, or was read by an old collector', () => {
+    expect(found(silent({ silentAgents: undefined }))).toBeUndefined();
+    const off = project((s) => {
+      s.silentAgents = 1;
+      s.guestSystems = [{ id: 100, silent: 1 }];
+      s.guests.find((g: Raw) => g.vmid === 100).status = 'stopped';
+    });
+    expect(found(off)).toBeUndefined();
+    const without = project((s) => {
+      s.silentAgents = 1;
+      s.guestSystems = [{ id: 100, silent: 1 }];
+      s.guestConfigs = s.guestConfigs.replace('agent: 1\n', '');
+    });
+    expect(found(without)).toBeUndefined();
+  });
+});
+
 describe('the collector', () => {
   it('asks the running guests only, and brings nothing else along', SCRIPT_TEST, () => {
     const text = runCollectorSandbox(['--stdout'], { cluster: true });
@@ -238,6 +282,8 @@ describe('the collector', () => {
       { id: 200, os: 'debian', version: '12', name: 'Debian GNU/Linux 12 (bookworm)' },
       { id: 100, os: 'mswindows', version: '2022', name: 'Windows Server 2022 Standard' },
     ]);
+    // Another error than “not running” says nothing about the agent.
+    expect(item.parse.value.silentAgents).toEqual([102]);
     expect(item.parse.value.containerTemplates).toEqual([TEMPLATE]);
   });
 });

@@ -1,14 +1,13 @@
 import { ArrowDown, ArrowUp, Box, Copy, Monitor, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { guestDiskGb, guestNotices, guestSystem, guestTotals } from '../../engine/guestList.ts';
-import { guestOs } from '../../engine/guestOs.ts';
 import {
   GUEST_STATUS,
   GUEST_VIEW,
   guestRows,
   type GuestRow,
   type GuestSort,
-  guestStatus,
+  SEARCH_FROM,
   type GuestView,
 } from '../../engine/guestStatus.ts';
 import { useNetworkPlan } from '../../engine/useNetworkPlan.ts';
@@ -23,10 +22,8 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { GoneGuests } from './GoneGuests.tsx';
 import { GuestStatusTag } from './GuestStatusTag.tsx';
 import { useGuestActions } from './useGuestActions.ts';
+import { useGuestRows } from './useGuestRows.ts';
 import { useGuestWay } from './useGuestWay.ts';
-
-/** From this many guests on, searching is quicker than looking. */
-const SEARCH_FROM = 6;
 
 /** Search and order stay when a guest is opened and closed again, but not for another project. */
 let kept: { project: string; view: GuestView } | null = null;
@@ -42,7 +39,6 @@ export function GuestList() {
   const config = useProject((s) => s.config);
   const guests = useProject((s) => s.guests);
   const servers = useProject((s) => s.servers);
-  const { live } = useGuestActions();
   const plan = useNetworkPlan();
   const project = config.meta.createdAt;
   const [view, setView] = useState(() => (kept?.project === project ? kept.view : GUEST_VIEW));
@@ -51,18 +47,7 @@ export function GuestList() {
     keep(project, next);
     setView(next);
   };
-  const all = useMemo<GuestRow[]>(
-    () =>
-      guests.map((guest) => {
-        const status = guestStatus(guest, live, locale);
-        return {
-          guest,
-          ...status,
-          system: guestOs(guest, status.check?.live ?? null, servers).name,
-        };
-      }),
-    [guests, live, locale, servers],
-  );
+  const all = useGuestRows();
   const warnings = useMemo(
     () =>
       new Map(

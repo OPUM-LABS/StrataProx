@@ -72,6 +72,7 @@ const BY: Record<Consequence, readonly string[]> = {
     ...['quorum.large-cluster', 'network.oob-none', 'network.sdn-for-cluster', 'ceph.uneven'],
     ...['storage.zfs-replication-scale', 'storage.consumer-boot', 'mesh.corosync'],
     ...['operations.no-subscription', 'operations.gpu-ha', 'live.agent'],
+    ...['live.agent-silent'],
   ],
 };
 
