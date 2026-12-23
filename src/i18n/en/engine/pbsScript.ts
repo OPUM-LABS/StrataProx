@@ -22,6 +22,11 @@ export const pbsScript = {
   },
   copySecret: 'Copy the value above now: it is shown only this once. Then press Enter.',
   askSystemDisk: 'Create the datastore on the system disk anyway?',
+  askReuse: 'Use this datastore again, with all backups in it?',
+  askNewSecret:
+    'The token pve@pbs!cluster is there already. Make a new secret for it? Only if the cluster was set up anew: a running one could no longer back up.',
+  askPrune:
+    'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?',
   askPrimary: (known: string) => `Address of the first backup server${known ? ` [${known}]` : ''}:`,
   askFingerprint: 'Its fingerprint (the script shows it there at the end):',
   askSecret: 'Secret of the token sync@pbs!offsite:',
@@ -41,9 +46,16 @@ export const pbsScript = {
     reposWould: '> would add the free repository (pbs-no-subscription)',
     subscription:
       'No subscription key yet: the enterprise repository gives no updates without one. Later: run this script again.',
+    oldFound: '= There is a datastore at %s already. Guests with backups in it: %s.',
+    oldLeft:
+      'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.',
+    reuseFailed:
+      'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.',
+    pruneWaits:
+      '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.',
     notMounted: '! Nothing is mounted at %s: the backups would land on the system disk.',
     mountFirst:
-      'Create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.',
+      'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.',
     remoteWould: '> would ask for the first backup server and connect to it',
     remoteAdd: '> connecting to the first backup server %s',
     remoteLater: 'Address, fingerprint and secret are all needed. Run this script again with them.',

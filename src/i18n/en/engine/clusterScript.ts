@@ -53,12 +53,16 @@ export const clusterScript = {
     sdn: 'Apply the network changes: Datacenter → SDN → Apply.',
     fabric: 'The mesh: Datacenter → SDN → Apply, then run this script again for Ceph.',
     storage: (id: string) => `Storage ${id}: run this script again once you have its details.`,
+    oldKey:
+      'The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.',
     paperKey:
       'Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text',
     sshKeys: (ip: string) =>
       `SSH with keys only: from your computer run ssh-copy-id root@${ip}, try the login, then run this script again.`,
   },
   ask: {
+    oldKey:
+      'The old encryption key: paste it, from { to }, or in a terminal give the path of its file (empty = not at hand):',
     mailServer: 'Notifications: address of the mail server (empty = later):',
     mailTo: 'Notifications: who gets the mails (empty = later):',
     mailUser: 'Notifications: user name for the mail server (empty = it needs no login):',
@@ -111,6 +115,22 @@ export const clusterScript = {
       'Run %s on the backup server first: it shows the token secret and the fingerprint asked for here.',
     pbsLater: 'Encryption key and backup job follow once the backup server is connected.',
     keyExists: '= The encryption key exists',
+    oldLocked:
+      '= The backup server still has %s backups; %s of them are encrypted and need the key of before.',
+    oldUnknown:
+      '! pbs1 does not tell which backups it has. No key is made: a new one could not read old backups.',
+    oldKeyWould: '> would ask for the old encryption key and check that it fits',
+    oldKeyBad:
+      '! This is no encryption key. It starts with { and ends with }, and has "data" in it.',
+    oldKeyLocked:
+      '! This key has a password, which Proxmox VE cannot enter. Take it off on any computer with proxmox-backup-client: proxmox-backup-client key change-passphrase <FILE> --kdf none',
+    oldKeyOther: '! This key does not fit: its fingerprint is %s…, the backups need %s…',
+    oldKeyUsed: '= The old key fits and is in use: the old backups can be restored.',
+    oldKeySeveral:
+      '! The backups were made with several keys. Those of the other keys need theirs when they are restored.',
+    askNewKey:
+      '%s encrypted backups cannot be read without their old key. Make a new key all the same, for the new backups?',
+    jobWaits: '! No backup job yet: it waits for the encryption key.',
     jobExists: '= A backup job to pbs1 exists',
     noCertificate:
       '! %s: no certificate found. Copy /root/<full host name>.pem and .key there, then run this script again.',

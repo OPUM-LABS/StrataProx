@@ -521,7 +521,7 @@ export const checklist = {
     detail:
       'Install from the PBS ISO, configure its repositories like PVE, and create a datastore on fast, preferably SSD-backed storage.',
     detailScript:
-      'Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest.',
+      'Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. A disk that still has old backups is only mounted at `/mnt/datastore/store1`, not created anew: that would erase them.',
     size: (disk: string, stored: string, data: string, rate: string) =>
       `Size the datastore for about ${disk} TB: the kept backups hold up to ${stored} TB for ${data} TB of data at ${rate} % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).`,
     sizeUnknown:
@@ -539,7 +539,7 @@ export const checklist = {
   'backup.encryption': {
     title: 'Encrypt the backups, and keep the key outside the cluster',
     detail:
-      'Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster.',
+      'Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster. If the cluster was lost and is set up again, use the old key instead of a new one: `pvesm set pbs1 --encryption-key <file>`.',
     autogenComment: '# before the first backup',
     paperComment: '# print it and file it',
   },

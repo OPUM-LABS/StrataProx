@@ -54,12 +54,16 @@ export const clusterScript: Translation<typeof en> = {
       'Das Mesh: Rechenzentrum → SDN → Anwenden, dann dieses Skript für Ceph erneut ausführen.',
     storage: (id) =>
       `Speicher ${id}: dieses Skript erneut ausführen, sobald die Angaben vorliegen.`,
+    oldKey:
+      'Die verschlüsselten Backups brauchen ihren alten Schlüssel: Such den Ausdruck oder die Datei, dann dieses Skript erneut ausführen. Bis dahin gibt es keinen Backup-Job, und von den alten Backups geht nichts verloren.',
     paperKey:
       'Den Schlüssel ausdrucken und ausserhalb des Clusters aufbewahren; ohne ihn ist kein Backup lesbar: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text',
     sshKeys: (ip) =>
       `SSH nur mit Schlüsseln: auf dem eigenen Computer ssh-copy-id root@${ip} ausführen, die Anmeldung testen, dann dieses Skript erneut ausführen.`,
   },
   ask: {
+    oldKey:
+      'Der alte Schlüssel der Backups: einfügen, von { bis }, oder im Terminal den Pfad seiner Datei angeben (leer = nicht zur Hand):',
     mailServer: 'Benachrichtigungen: Adresse des Mailservers (leer = später):',
     mailTo: 'Benachrichtigungen: Wer bekommt die Mails (leer = später):',
     mailUser: 'Benachrichtigungen: Benutzername für den Mailserver (leer = ohne Anmeldung):',
@@ -115,6 +119,24 @@ export const clusterScript: Translation<typeof en> = {
       'Zuerst %s auf dem Backup-Server ausführen: Es zeigt das Token-Secret und den Fingerprint, nach denen hier gefragt wird.',
     pbsLater: 'Schlüssel und Backup-Job folgen, wenn der Backup-Server verbunden ist.',
     keyExists: '= Der Schlüssel besteht',
+    oldLocked:
+      '= Auf dem Backup-Server sind noch %s Backups; %s davon sind verschlüsselt und brauchen den Schlüssel von früher.',
+    oldUnknown:
+      '! pbs1 sagt nicht, welche Backups es hat. Es wird kein Schlüssel erstellt: Ein neuer könnte alte Backups nicht lesen.',
+    oldKeyWould: '> würde nach dem alten Schlüssel fragen und prüfen, ob er passt',
+    oldKeyBad:
+      '! Das ist kein Schlüssel. Er beginnt mit { und endet mit }, und darin steht "data".',
+    oldKeyLocked:
+      '! Dieser Schlüssel hat ein Passwort, das Proxmox VE nicht eingeben kann. Entfern es auf einem Computer mit proxmox-backup-client: proxmox-backup-client key change-passphrase <FILE> --kdf none',
+    oldKeyOther:
+      '! Dieser Schlüssel passt nicht: Sein Fingerprint ist %s…, die Backups brauchen %s…',
+    oldKeyUsed:
+      '= Der alte Schlüssel passt und wird benutzt: Die alten Backups lassen sich zurückholen.',
+    oldKeySeveral:
+      '! Die Backups haben verschiedene Schlüssel. Die mit einem anderen brauchen ihren, wenn du sie zurückholst.',
+    askNewKey:
+      '%s verschlüsselte Backups sind ohne ihren alten Schlüssel nicht lesbar. Trotzdem einen neuen erstellen, für die neuen Backups?',
+    jobWaits: '! Noch kein Backup-Job: Er wartet auf den Schlüssel.',
     jobExists: '= Ein Backup-Job auf pbs1 besteht',
     noCertificate:
       '! %s: kein Zertifikat gefunden. /root/<voller Hostname>.pem und .key dorthin kopieren, dann dieses Skript erneut ausführen.',

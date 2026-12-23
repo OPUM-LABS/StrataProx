@@ -20,6 +20,10 @@ export const PBS_CLUSTER_TOKEN = 'pve@pbs!cluster';
  * nothing is mounted at the datastore's path it asks before using the system disk. Token
  * secrets are shown once by Proxmox Backup Server and not stored by the script.
  *
+ * After a loss the disk with the old backups can still be there. A datastore found at the path is
+ * used again, never made anew, and pruning waits until someone says that all guests are back: new
+ * backups of the same guest IDs would push the old ones out.
+ *
  * Run by the StrataProx app (STRATAPROX_ASK, PLAN.md v2.0 item 5) it asks in the app, and it
  * shows no token secret: it keeps the cluster's one in the run's `hand-over` file, which the app
  * takes once and hands to the cluster script. The read-only token for the offsite copy is left
@@ -47,6 +51,8 @@ export function deployableBackup(
 
 const STORE_PATH = '/mnt/datastore/store1';
 const PBM = 'proxmox-backup-manager';
+/** There while the backups of before a rebuild must not be pruned. */
+const KEEP_OLD = '/etc/proxmox-backup/strataprox-keep-old';
 
 export function renderPbsScript(
   config: ProjectConfig,
@@ -67,6 +73,11 @@ export function renderPbsScript(
       .filter((l) => l.startsWith(`${PBM} `))
       .map((l) => l.replace(/\s{3}#.*$/, ''));
 
+  /** Before the command of the prune job: not while old backups must stay. */
+  const pruneWaits = [
+    `elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm ${sq(t.askPrune)}; }; }; then`,
+    `  ${msg(m.pruneWaits)}`,
+  ];
   /** A step's command behind the check whether its result exists. */
   const guarded = (line: string): string[] => {
     const token = /^\S+ user generate-token (\S+) (\S+)/.exec(line);
@@ -84,6 +95,14 @@ export function renderPbsScript(
             ]
           : [`  ${msg(m.tokenByHand, sq(id), sq(line))}`];
       return [
+        ...(id === PBS_CLUSTER_TOKEN
+          ? [
+              '# A cluster that was set up anew does not know the secret of the token that is here.',
+              `if [ "$APPLY" -eq 1 ] && pbs_has 'user list-tokens ${token[1]}' '${token[2]}"' && confirm ${sq(t.askNewSecret)}; then`,
+              `  run ${PBM} user delete-token ${token[1]} ${token[2]}`,
+              'fi',
+            ]
+          : []),
         `if pbs_has 'user list-tokens ${token[1]}' '${token[2]}"'; then`,
         `  ${msg(m.tokenExists, sq(id))}`,
         'elif [ -n "${STRATAPROX_ASK:-}" ] && [ "$APPLY" -eq 1 ]; then',
@@ -115,6 +134,7 @@ export function renderPbsScript(
     return [
       `if pbs_has ${sq(list)} ${patterns.map(sq).join(' ')}; then`,
       `  ${msg(m.exists, sq(name))}`,
+      ...(line.includes(' prune-job create ') ? pruneWaits : []),
       'else',
       `  run ${line}`,
       'fi',
@@ -135,6 +155,7 @@ export function renderPbsScript(
     '',
     'APPLY=0 OFFSITE=0 CHANGES=0',
     'ROOT="${STRATAPROX_ROOT:-}"',
+    `STORE="$ROOT${STORE_PATH}" KEEP_OLD="$ROOT${KEEP_OLD}" REUSED=0`,
     '',
     'usage() {',
     `  cat <<'STRATAPROX_USAGE'`,
@@ -242,6 +263,18 @@ export function renderPbsScript(
     ...section(t.sections.datastore),
     `if pbs_has 'datastore list' '"name":"store1"'; then`,
     `  ${msg(m.exists, sq('datastore store1'))}`,
+    'elif [ -d "$STORE/.chunks" ]; then',
+    '  # Backups of before: one group for each guest, in every namespace.',
+    `  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"`,
+    `  ${msg(m.oldFound, '"$STORE"', '"$OLD"')}`,
+    `  if [ "$APPLY" -eq 1 ] && ! confirm ${sq(t.askReuse)}; then`,
+    `    ${msg(m.oldLeft)}`,
+    '    exit 0',
+    '  fi',
+    '  # First, so that pruning waits also when something stops this script right after.',
+    '  REUSED=1',
+    '  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi',
+    `  run ${commands('backup.pbs-install')[0]!} --reuse-datastore true || fail ${sq(m.reuseFailed)}`,
     'else',
     `  if ! mountpoint -q ${STORE_PATH}; then`,
     `    ${msg(m.notMounted, STORE_PATH)}`,
@@ -289,6 +322,8 @@ export function renderPbsScript(
       .flatMap(guarded),
     ...section(t.sections.jobs),
     ...commands('backup.pbs-maintenance').flatMap(guarded),
+    '# Pruning is on: nothing has to wait any more.',
+    `if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi`,
   );
   if (offsite)
     out.push(

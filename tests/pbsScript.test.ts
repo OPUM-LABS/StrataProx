@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildDeploymentPlan } from '../src/engine/deploymentPlan.ts';
 import { planNetwork } from '../src/engine/networkGenerator.ts';
 import { renderPbsScript } from '../src/engine/pbsScript.ts';
+import { stepsDoneIn } from '../src/engine/scriptSteps.ts';
 import { SAMPLES } from '../src/model/samples.ts';
 import type { ProjectConfig } from '../src/model/schema.ts';
 import { SCRIPT_TEST } from './helpers.ts';
@@ -59,6 +60,7 @@ case "$1 $2" in
   "datastore update") echo "{\\"gc-schedule\\": \\"$5\\"}" > "$S/gc" ;;
   *-job" create") echo "$1 {\\"id\\":\\"$3\\"}" ;;
   *" create") echo "$1 {\\"name\\":\\"$3\\"}" ;;
+  "user delete-token") grep -v "^token-$3 " "$S/db" > "$S/db.new"; mv "$S/db.new" "$S/db" ;;
 esac >> "$S/db"`,
   );
   writeFileSync(join(root, 'pbs.sh'), render(config)!.code);
@@ -140,8 +142,81 @@ describe('backup server script', SCRIPT_TEST, () => {
   it('does not put the datastore on the system disk unasked', () => {
     const s = server(sample(), false);
     const r = s.run(['--apply'], 'n\n');
-    expect(r.out).toContain('Create the disk first');
+    expect(r.out).toContain('create the disk first');
     expect(s.log()).toEqual([]);
+  });
+
+  describe('with the backups of before on its disk', () => {
+    const old = (config = sample()) => {
+      const s = server(config);
+      for (const g of ['vm/100', 'ct/200', 'ns/lab/vm/300']) {
+        mkdirSync(join(root, 'mnt/datastore/store1', g), { recursive: true });
+        writeFileSync(join(root, 'mnt/datastore/store1', g, 'owner'), 'pve@pbs!cluster\n');
+      }
+      mkdirSync(join(root, 'mnt/datastore/store1/.chunks'));
+      return s;
+    };
+    const mark = () => existsSync(join(root, 'etc/proxmox-backup/strataprox-keep-old'));
+
+    it('uses them again after asking, and prunes nothing until all guests are back', () => {
+      const s = old();
+      const dry = s.run([]);
+      expect(dry.out).toContain('Guests with backups in it: 3.');
+      expect(dry.out).toContain('! No old backup is deleted for now');
+      expect(dry.out).not.toContain('prune-job create');
+      expect(dry.out).toMatch(/would run: .*datastore create store1 .* --reuse-datastore true/);
+      expect([s.log(), mark()]).toEqual([[], false]);
+
+      const first = s.run(['--apply'], 'y\n');
+      expect(first.code).toBe(0);
+      expect(first.out).toContain('! No old backup is deleted for now');
+      const create = s.log().filter((l) => l.startsWith('datastore create'));
+      expect(create).toEqual([
+        'datastore create store1 /mnt/datastore/store1 --reuse-datastore true',
+      ]);
+      const pruned = () => s.log().some((l) => l.startsWith('prune-job'));
+      expect([pruned(), mark()]).toEqual([false, true]);
+      // Not a step that is done.
+      expect(stepsDoneIn('backup', first.out)).not.toContain('backup.pbs-maintenance');
+
+      // Asked again later: first about a new secret, then whether the guests are back.
+      s.run(['--apply'], 'n\nn\n');
+      expect([pruned(), mark()]).toEqual([false, true]);
+      const last = s.run(['--apply'], 'n\ny\n');
+      expect([pruned(), mark()]).toEqual([true, false]);
+      expect(stepsDoneIn('backup', last.out)).toContain('backup.pbs-maintenance');
+    });
+
+    it('changes nothing without a yes, or when it cannot use them', () => {
+      const s = old();
+      const no = s.run(['--apply'], 'n\n');
+      expect(no.out).toContain('Nothing was changed.');
+      expect([no.code, s.log(), mark()]).toEqual([0, [], false]);
+      const bin = join(root, 'bin/proxmox-backup-manager');
+      writeFileSync(
+        bin,
+        readFileSync(bin, 'utf8').replace(
+          'echo "$*" >>',
+          '[ "$1 $2" != "datastore create" ] || exit 1\necho "$*" >>',
+        ),
+        { mode: 0o755 },
+      );
+      const failed = s.run(['--apply'], 'y\n');
+      expect(failed.code).toBe(1);
+      expect(failed.out).toContain('Reuse existing datastore');
+      expect(s.log()).toEqual([]);
+    });
+  });
+
+  it('makes a new secret for the token only when someone says that the cluster is new', () => {
+    const s = server(sample());
+    s.run(['--apply']);
+    const made = () => s.log().filter((l) => l === 'user generate-token pve@pbs cluster').length;
+    s.run(['--apply'], 'n\n');
+    expect(made()).toBe(1);
+    s.run(['--apply'], 'y\n');
+    expect(s.log()).toContain('user delete-token pve@pbs cluster');
+    expect(made()).toBe(2);
   });
 
   it('pulls the copy on the offsite server without showing the secret', () => {

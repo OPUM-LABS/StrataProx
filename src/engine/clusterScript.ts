@@ -21,6 +21,7 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 import type { ServerDisk, ServerFacts } from '../model/serverFacts.ts';
+import { encryptionKeyLines, jobWaitsLines } from './oldKey.ts';
 import { osdLayout, cephRelease } from './cephCapacity.ts';
 import { CLUSTER_FW_PATH, renderClusterFw } from './firewall.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
@@ -972,18 +973,17 @@ export function renderClusterScript(
     if (autogen) {
       covers.push('backup.encryption');
       out.push(
-        '  if [ -e "${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; then',
-        `    ${msg(m.keyExists)}`,
-        '  else',
-        `    run "$FIRST" ${autogen.replace(/\s{3}#.*$/, '')}`,
-        `    LATER+=(${sq(t.later.paperKey)})`,
-        '  fi',
+        ...encryptionKeyLines(t, [
+          `run "$FIRST" ${autogen.replace(/\s{3}#.*$/, '')}`,
+          `LATER+=(${sq(t.later.paperKey)})`,
+        ]),
       );
     }
     const job = commandsOf('backup.job').find((l) => l.startsWith('pvesh create'))!;
     out.push(
       `  if json_has "$(pvesh get /cluster/backup --output-format json 2>/dev/null || true)" '"storage":"pbs1"'; then`,
       `    ${msg(m.jobExists)}`,
+      ...(autogen ? jobWaitsLines(t) : []),
       '  else',
       `    run "$FIRST" ${job.replace(/\s{3}#.*$/, '')}`,
       '  fi',

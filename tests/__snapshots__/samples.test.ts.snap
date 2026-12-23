@@ -1429,6 +1429,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
+STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -1548,11 +1549,23 @@ fi
 section 'Datastore'
 if pbs_has 'datastore list' '"name":"store1"'; then
   msg '= %s exists' 'datastore store1'
+elif [ -d "$STORE/.chunks" ]; then
+  # Backups of before: one group for each guest, in every namespace.
+  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+  msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
+  if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
+    msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
+    exit 0
+  fi
+  # First, so that pruning waits also when something stops this script right after.
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
 else
   if ! mountpoint -q /mnt/datastore/store1; then
     msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
       exit 0
     fi
   fi
@@ -1586,6 +1599,8 @@ else
 fi
 if pbs_has 'prune-job list' '"id":"keep"'; then
   msg '= %s exists' 'prune-job keep'
+elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
+  msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
 else
   run proxmox-backup-manager prune-job create keep --store store1 --schedule '07:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
 fi
@@ -1607,6 +1622,10 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
   msg '= %s exists' 'pve@pbs: DatastoreBackup'
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs'
+fi
+# A cluster that was set up anew does not know the secret of the token that is here.
+if [ "$APPLY" -eq 1 ] && pbs_has 'user list-tokens pve@pbs' 'cluster"' && confirm 'The token pve@pbs!cluster is there already. Make a new secret for it? Only if the cluster was set up anew: a running one could no longer back up.'; then
+  run proxmox-backup-manager user delete-token pve@pbs cluster
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
@@ -1631,6 +1650,8 @@ fi
 section 'Pruning, garbage collection and verification'
 if pbs_has 'prune-job list' '"id":"keep"'; then
   msg '= %s exists' 'prune-job keep'
+elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
+  msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
 else
   run proxmox-backup-manager prune-job create keep --store store1 --schedule '02:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
 fi
@@ -1644,6 +1665,8 @@ if pbs_has 'verify-job list' '"id":"verify"'; then
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
+# Pruning is on: nothing has to wait any more.
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Read-only access for the offsite copy
 section 'Read-only access for the offsite copy'
@@ -2208,14 +2231,98 @@ fi
 if [ "$APPLY" -eq 1 ] && ! storage_exists pbs1; then
   msg 'Encryption key and backup job follow once the backup server is connected.'
 else
-  if [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; then
-    msg '= The encryption key exists'
-  else
+key_exists() { [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; }
+# old_backups: how many backups pbs1 has, how many are encrypted, the fingerprints of their keys.
+old_backups() {
+  pvesh get "/nodes/$FIRST/storage/pbs1/content" --content backup --output-format json 2>/dev/null |
+    perl -MJSON::PP -0777 -e 'my $d = eval { decode_json(<STDIN> // "") };
+      exit 1 unless ref $d eq "ARRAY";
+      my @e = grep { $_->{encrypted} } @$d;
+      my %f = map { lc $_->{encrypted} => 1 } @e;
+      print join(" ", scalar @$d, scalar @e, grep { $_ ne "1" } sort keys %f), "\\n"'
+}
+# read_key: the key in stdin on one line, then its fingerprint. 3 = there is none, 4 = it has a password.
+read_key() {
+  perl -MJSON::PP -0777 -e 'my ($k) = (<STDIN> // "") =~ /(\\{.*\\})/s;
+    my $d = eval { decode_json($k // "") };
+    exit 3 unless ref $d eq "HASH" && $d->{data};
+    exit 4 if $d->{kdf};
+    print JSON::PP->new->canonical->encode($d), "\\n", lc($d->{fingerprint} // ""), "\\n"'
+}
+count() { printf '%s' "$2" | tr -dc "$1" | wc -c; }
+# use_old_key: asks for the key of OLD_PRINTS until one fits; fails when nobody has it.
+use_old_key() {
+  local text more got print code file
+  while :; do
+    KIND=secret ask 'The old encryption key: paste it, from { to }, or in a terminal give the path of its file (empty = not at hand):'
+    text="$ANSWER"
+    [ -n "$text" ] || return 1
+    if [ -z "\${STRATAPROX_ASK:-}" ]; then
+      # In a terminal a printed key arrives line by line, up to the bracket that closes it.
+      while { [[ "$text" == -----BEGIN* ]] && [[ "$text" != *'{'* ]]; } ||
+        [ "$(count '{' "$text")" -gt "$(count '}' "$text")" ]; do
+        read -r -s more || break
+        text+="$more"
+      done
+      # What comes after it, such as its QR code, is no answer to the next question.
+      if [ -t 0 ]; then while read -r -s -t 1 more; do :; done; fi
+      if [[ "$text" == /* ]] && [ -r "$text" ]; then text="$(cat "$text")"; fi
+    fi
+    code=0
+    got="$(printf '%s' "$text" | read_key)" || code=$?
+    if [ "$code" -eq 4 ]; then msg '! This key has a password, which Proxmox VE cannot enter. Take it off on any computer with proxmox-backup-client: proxmox-backup-client key change-passphrase <FILE> --kdf none'; continue; fi
+    if [ "$code" -ne 0 ]; then msg '! This is no encryption key. It starts with { and ends with }, and has "data" in it.'; continue; fi
+    # An old key may not know its own fingerprint; then nothing can be compared.
+    print="$(printf '%s\\n' "$got" | sed -n 2p)"
+    if [ -n "$print" ] && [ -n "$OLD_PRINTS" ] && [[ " $OLD_PRINTS " != *" $print "* ]]; then
+      msg '! This key does not fit: its fingerprint is %s…, the backups need %s…' "$(printf %.23s "$print")" "$(printf %.23s "$OLD_PRINTS")"
+      continue
+    fi
+    # /run is in memory.
+    file="$(umask 077; mktemp /run/strataprox-key.XXXXXX 2>/dev/null || mktemp)"
+    printf '%s\\n' "$got" | sed -n 1p >"$file"
+    code=0
+    run "$FIRST" pvesm set pbs1 --encryption-key "$file" || code=$?
+    rm -f "$file"
+    [ "$code" -eq 0 ] || return "$code"
+    msg '= The old key fits and is in use: the old backups can be restored.'
+    if [[ "$OLD_PRINTS" == *' '* ]]; then msg '! The backups were made with several keys. Those of the other keys need theirs when they are restored.'; fi
+    return 0
+  done
+}
+if key_exists; then
+  msg '= The encryption key exists'
+elif [ "$APPLY" -eq 0 ] && ! storage_exists pbs1; then
+  run "$FIRST" pvesm set pbs1 --encryption-key autogen
+  LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+else
+  OLD="$(old_backups)" || OLD=unknown
+  read -r OLD_ALL OLD_LOCKED OLD_PRINTS <<<"$OLD"
+  if [ "$OLD" = unknown ]; then
+    msg '! pbs1 does not tell which backups it has. No key is made: a new one could not read old backups.'
+    LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+  elif [ "$OLD_LOCKED" -eq 0 ]; then
     run "$FIRST" pvesm set pbs1 --encryption-key autogen
     LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+  else
+    msg '= The backup server still has %s backups; %s of them are encrypted and need the key of before.' "$OLD_ALL" "$OLD_LOCKED"
+    if [ "$APPLY" -eq 0 ]; then
+      CHANGES=$((CHANGES + 1))
+      msg '> would ask for the old encryption key and check that it fits'
+    elif ! use_old_key; then
+      if confirm '%s encrypted backups cannot be read without their old key. Make a new key all the same, for the new backups?' "$OLD_LOCKED"; then
+        run "$FIRST" pvesm set pbs1 --encryption-key autogen
+        LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+      else
+        LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+      fi
+    fi
   fi
+fi
   if json_has "$(pvesh get /cluster/backup --output-format json 2>/dev/null || true)" '"storage":"pbs1"'; then
     msg '= A backup job to pbs1 exists'
+  elif [ "$APPLY" -eq 1 ] && ! key_exists; then
+    msg '! No backup job yet: it waits for the encryption key.'
   else
     run "$FIRST" pvesh create /cluster/backup --schedule '21:00' --storage pbs1 --all 1 --mode snapshot --enabled 1 --notes-template '{{guestname}}'
   fi
@@ -2360,7 +2467,7 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
   ha-manager status
   \`\`\`
 
-- [ ] **12. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. Size the datastore for about 6.9 TB: the kept backups hold up to 5.5 TB for 1 TB of data at 2 % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).
+- [ ] **12. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. A disk that still has old backups is only mounted at \`/mnt/datastore/store1\`, not created anew: that would erase them. Size the datastore for about 6.9 TB: the kept backups hold up to 5.5 TB for 1 TB of data at 2 % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).
 
 - [ ] **13. Add PBS to the cluster** (script) — The cluster backs up with an API token that may only write backups to this datastore, never with root.
 
@@ -2376,7 +2483,7 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
   pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint <PBS-FINGERPRINT>   # asks for the token secret
   \`\`\`
 
-- [ ] **14. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster.
+- [ ] **14. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster. If the cluster was lost and is set up again, use the old key instead of a new one: \`pvesm set pbs1 --encryption-key <file>\`.
 
   \`\`\`sh
   pvesm set pbs1 --encryption-key autogen   # before the first backup
@@ -4684,6 +4791,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
+STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -4794,11 +4902,23 @@ fi
 section 'Datastore'
 if pbs_has 'datastore list' '"name":"store1"'; then
   msg '= %s exists' 'datastore store1'
+elif [ -d "$STORE/.chunks" ]; then
+  # Backups of before: one group for each guest, in every namespace.
+  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+  msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
+  if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
+    msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
+    exit 0
+  fi
+  # First, so that pruning waits also when something stops this script right after.
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
 else
   if ! mountpoint -q /mnt/datastore/store1; then
     msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
       exit 0
     fi
   fi
@@ -4832,6 +4952,8 @@ else
 fi
 if pbs_has 'prune-job list' '"id":"keep"'; then
   msg '= %s exists' 'prune-job keep'
+elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
+  msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
 else
   run proxmox-backup-manager prune-job create keep --store store1 --schedule '07:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
 fi
@@ -4853,6 +4975,10 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
   msg '= %s exists' 'pve@pbs: DatastoreBackup'
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs'
+fi
+# A cluster that was set up anew does not know the secret of the token that is here.
+if [ "$APPLY" -eq 1 ] && pbs_has 'user list-tokens pve@pbs' 'cluster"' && confirm 'The token pve@pbs!cluster is there already. Make a new secret for it? Only if the cluster was set up anew: a running one could no longer back up.'; then
+  run proxmox-backup-manager user delete-token pve@pbs cluster
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
@@ -4877,6 +5003,8 @@ fi
 section 'Pruning, garbage collection and verification'
 if pbs_has 'prune-job list' '"id":"keep"'; then
   msg '= %s exists' 'prune-job keep'
+elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
+  msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
 else
   run proxmox-backup-manager prune-job create keep --store store1 --schedule '02:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
 fi
@@ -4890,6 +5018,8 @@ if pbs_has 'verify-job list' '"id":"verify"'; then
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
+# Pruning is on: nothing has to wait any more.
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Read-only access for the offsite copy
 section 'Read-only access for the offsite copy'
@@ -5522,14 +5652,98 @@ fi
 if [ "$APPLY" -eq 1 ] && ! storage_exists pbs1; then
   msg 'Encryption key and backup job follow once the backup server is connected.'
 else
-  if [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; then
-    msg '= The encryption key exists'
-  else
+key_exists() { [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; }
+# old_backups: how many backups pbs1 has, how many are encrypted, the fingerprints of their keys.
+old_backups() {
+  pvesh get "/nodes/$FIRST/storage/pbs1/content" --content backup --output-format json 2>/dev/null |
+    perl -MJSON::PP -0777 -e 'my $d = eval { decode_json(<STDIN> // "") };
+      exit 1 unless ref $d eq "ARRAY";
+      my @e = grep { $_->{encrypted} } @$d;
+      my %f = map { lc $_->{encrypted} => 1 } @e;
+      print join(" ", scalar @$d, scalar @e, grep { $_ ne "1" } sort keys %f), "\\n"'
+}
+# read_key: the key in stdin on one line, then its fingerprint. 3 = there is none, 4 = it has a password.
+read_key() {
+  perl -MJSON::PP -0777 -e 'my ($k) = (<STDIN> // "") =~ /(\\{.*\\})/s;
+    my $d = eval { decode_json($k // "") };
+    exit 3 unless ref $d eq "HASH" && $d->{data};
+    exit 4 if $d->{kdf};
+    print JSON::PP->new->canonical->encode($d), "\\n", lc($d->{fingerprint} // ""), "\\n"'
+}
+count() { printf '%s' "$2" | tr -dc "$1" | wc -c; }
+# use_old_key: asks for the key of OLD_PRINTS until one fits; fails when nobody has it.
+use_old_key() {
+  local text more got print code file
+  while :; do
+    KIND=secret ask 'The old encryption key: paste it, from { to }, or in a terminal give the path of its file (empty = not at hand):'
+    text="$ANSWER"
+    [ -n "$text" ] || return 1
+    if [ -z "\${STRATAPROX_ASK:-}" ]; then
+      # In a terminal a printed key arrives line by line, up to the bracket that closes it.
+      while { [[ "$text" == -----BEGIN* ]] && [[ "$text" != *'{'* ]]; } ||
+        [ "$(count '{' "$text")" -gt "$(count '}' "$text")" ]; do
+        read -r -s more || break
+        text+="$more"
+      done
+      # What comes after it, such as its QR code, is no answer to the next question.
+      if [ -t 0 ]; then while read -r -s -t 1 more; do :; done; fi
+      if [[ "$text" == /* ]] && [ -r "$text" ]; then text="$(cat "$text")"; fi
+    fi
+    code=0
+    got="$(printf '%s' "$text" | read_key)" || code=$?
+    if [ "$code" -eq 4 ]; then msg '! This key has a password, which Proxmox VE cannot enter. Take it off on any computer with proxmox-backup-client: proxmox-backup-client key change-passphrase <FILE> --kdf none'; continue; fi
+    if [ "$code" -ne 0 ]; then msg '! This is no encryption key. It starts with { and ends with }, and has "data" in it.'; continue; fi
+    # An old key may not know its own fingerprint; then nothing can be compared.
+    print="$(printf '%s\\n' "$got" | sed -n 2p)"
+    if [ -n "$print" ] && [ -n "$OLD_PRINTS" ] && [[ " $OLD_PRINTS " != *" $print "* ]]; then
+      msg '! This key does not fit: its fingerprint is %s…, the backups need %s…' "$(printf %.23s "$print")" "$(printf %.23s "$OLD_PRINTS")"
+      continue
+    fi
+    # /run is in memory.
+    file="$(umask 077; mktemp /run/strataprox-key.XXXXXX 2>/dev/null || mktemp)"
+    printf '%s\\n' "$got" | sed -n 1p >"$file"
+    code=0
+    run "$FIRST" pvesm set pbs1 --encryption-key "$file" || code=$?
+    rm -f "$file"
+    [ "$code" -eq 0 ] || return "$code"
+    msg '= The old key fits and is in use: the old backups can be restored.'
+    if [[ "$OLD_PRINTS" == *' '* ]]; then msg '! The backups were made with several keys. Those of the other keys need theirs when they are restored.'; fi
+    return 0
+  done
+}
+if key_exists; then
+  msg '= The encryption key exists'
+elif [ "$APPLY" -eq 0 ] && ! storage_exists pbs1; then
+  run "$FIRST" pvesm set pbs1 --encryption-key autogen
+  LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+else
+  OLD="$(old_backups)" || OLD=unknown
+  read -r OLD_ALL OLD_LOCKED OLD_PRINTS <<<"$OLD"
+  if [ "$OLD" = unknown ]; then
+    msg '! pbs1 does not tell which backups it has. No key is made: a new one could not read old backups.'
+    LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+  elif [ "$OLD_LOCKED" -eq 0 ]; then
     run "$FIRST" pvesm set pbs1 --encryption-key autogen
     LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+  else
+    msg '= The backup server still has %s backups; %s of them are encrypted and need the key of before.' "$OLD_ALL" "$OLD_LOCKED"
+    if [ "$APPLY" -eq 0 ]; then
+      CHANGES=$((CHANGES + 1))
+      msg '> would ask for the old encryption key and check that it fits'
+    elif ! use_old_key; then
+      if confirm '%s encrypted backups cannot be read without their old key. Make a new key all the same, for the new backups?' "$OLD_LOCKED"; then
+        run "$FIRST" pvesm set pbs1 --encryption-key autogen
+        LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+      else
+        LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+      fi
+    fi
   fi
+fi
   if json_has "$(pvesh get /cluster/backup --output-format json 2>/dev/null || true)" '"storage":"pbs1"'; then
     msg '= A backup job to pbs1 exists'
+  elif [ "$APPLY" -eq 1 ] && ! key_exists; then
+    msg '! No backup job yet: it waits for the encryption key.'
   else
     run "$FIRST" pvesh create /cluster/backup --schedule '21:00' --storage pbs1 --all 1 --mode snapshot --enabled 1 --notes-template '{{guestname}}'
   fi
@@ -5644,7 +5858,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   ha-manager status
   \`\`\`
 
-- [ ] **10. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. Size the datastore for about 55 TB: the kept backups hold up to 44 TB for 8 TB of data at 2 % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).
+- [ ] **10. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. A disk that still has old backups is only mounted at \`/mnt/datastore/store1\`, not created anew: that would erase them. Size the datastore for about 55 TB: the kept backups hold up to 44 TB for 8 TB of data at 2 % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).
 
 - [ ] **11. Add PBS to the cluster** (script) — The cluster backs up with an API token that may only write backups to this datastore, never with root.
 
@@ -5660,7 +5874,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint <PBS-FINGERPRINT>   # asks for the token secret
   \`\`\`
 
-- [ ] **12. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster.
+- [ ] **12. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster. If the cluster was lost and is set up again, use the old key instead of a new one: \`pvesm set pbs1 --encryption-key <file>\`.
 
   \`\`\`sh
   pvesm set pbs1 --encryption-key autogen   # before the first backup
@@ -8051,6 +8265,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
+STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -8170,11 +8385,23 @@ fi
 section 'Datastore'
 if pbs_has 'datastore list' '"name":"store1"'; then
   msg '= %s exists' 'datastore store1'
+elif [ -d "$STORE/.chunks" ]; then
+  # Backups of before: one group for each guest, in every namespace.
+  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+  msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
+  if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
+    msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
+    exit 0
+  fi
+  # First, so that pruning waits also when something stops this script right after.
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
 else
   if ! mountpoint -q /mnt/datastore/store1; then
     msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
       exit 0
     fi
   fi
@@ -8208,6 +8435,8 @@ else
 fi
 if pbs_has 'prune-job list' '"id":"keep"'; then
   msg '= %s exists' 'prune-job keep'
+elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
+  msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
 else
   run proxmox-backup-manager prune-job create keep --store store1 --schedule '07:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
 fi
@@ -8229,6 +8458,10 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
   msg '= %s exists' 'pve@pbs: DatastoreBackup'
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs'
+fi
+# A cluster that was set up anew does not know the secret of the token that is here.
+if [ "$APPLY" -eq 1 ] && pbs_has 'user list-tokens pve@pbs' 'cluster"' && confirm 'The token pve@pbs!cluster is there already. Make a new secret for it? Only if the cluster was set up anew: a running one could no longer back up.'; then
+  run proxmox-backup-manager user delete-token pve@pbs cluster
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
@@ -8253,6 +8486,8 @@ fi
 section 'Pruning, garbage collection and verification'
 if pbs_has 'prune-job list' '"id":"keep"'; then
   msg '= %s exists' 'prune-job keep'
+elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
+  msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
 else
   run proxmox-backup-manager prune-job create keep --store store1 --schedule '02:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
 fi
@@ -8266,6 +8501,8 @@ if pbs_has 'verify-job list' '"id":"verify"'; then
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
+# Pruning is on: nothing has to wait any more.
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Read-only access for the offsite copy
 section 'Read-only access for the offsite copy'
@@ -8943,14 +9180,98 @@ fi
 if [ "$APPLY" -eq 1 ] && ! storage_exists pbs1; then
   msg 'Encryption key and backup job follow once the backup server is connected.'
 else
-  if [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; then
-    msg '= The encryption key exists'
-  else
+key_exists() { [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; }
+# old_backups: how many backups pbs1 has, how many are encrypted, the fingerprints of their keys.
+old_backups() {
+  pvesh get "/nodes/$FIRST/storage/pbs1/content" --content backup --output-format json 2>/dev/null |
+    perl -MJSON::PP -0777 -e 'my $d = eval { decode_json(<STDIN> // "") };
+      exit 1 unless ref $d eq "ARRAY";
+      my @e = grep { $_->{encrypted} } @$d;
+      my %f = map { lc $_->{encrypted} => 1 } @e;
+      print join(" ", scalar @$d, scalar @e, grep { $_ ne "1" } sort keys %f), "\\n"'
+}
+# read_key: the key in stdin on one line, then its fingerprint. 3 = there is none, 4 = it has a password.
+read_key() {
+  perl -MJSON::PP -0777 -e 'my ($k) = (<STDIN> // "") =~ /(\\{.*\\})/s;
+    my $d = eval { decode_json($k // "") };
+    exit 3 unless ref $d eq "HASH" && $d->{data};
+    exit 4 if $d->{kdf};
+    print JSON::PP->new->canonical->encode($d), "\\n", lc($d->{fingerprint} // ""), "\\n"'
+}
+count() { printf '%s' "$2" | tr -dc "$1" | wc -c; }
+# use_old_key: asks for the key of OLD_PRINTS until one fits; fails when nobody has it.
+use_old_key() {
+  local text more got print code file
+  while :; do
+    KIND=secret ask 'The old encryption key: paste it, from { to }, or in a terminal give the path of its file (empty = not at hand):'
+    text="$ANSWER"
+    [ -n "$text" ] || return 1
+    if [ -z "\${STRATAPROX_ASK:-}" ]; then
+      # In a terminal a printed key arrives line by line, up to the bracket that closes it.
+      while { [[ "$text" == -----BEGIN* ]] && [[ "$text" != *'{'* ]]; } ||
+        [ "$(count '{' "$text")" -gt "$(count '}' "$text")" ]; do
+        read -r -s more || break
+        text+="$more"
+      done
+      # What comes after it, such as its QR code, is no answer to the next question.
+      if [ -t 0 ]; then while read -r -s -t 1 more; do :; done; fi
+      if [[ "$text" == /* ]] && [ -r "$text" ]; then text="$(cat "$text")"; fi
+    fi
+    code=0
+    got="$(printf '%s' "$text" | read_key)" || code=$?
+    if [ "$code" -eq 4 ]; then msg '! This key has a password, which Proxmox VE cannot enter. Take it off on any computer with proxmox-backup-client: proxmox-backup-client key change-passphrase <FILE> --kdf none'; continue; fi
+    if [ "$code" -ne 0 ]; then msg '! This is no encryption key. It starts with { and ends with }, and has "data" in it.'; continue; fi
+    # An old key may not know its own fingerprint; then nothing can be compared.
+    print="$(printf '%s\\n' "$got" | sed -n 2p)"
+    if [ -n "$print" ] && [ -n "$OLD_PRINTS" ] && [[ " $OLD_PRINTS " != *" $print "* ]]; then
+      msg '! This key does not fit: its fingerprint is %s…, the backups need %s…' "$(printf %.23s "$print")" "$(printf %.23s "$OLD_PRINTS")"
+      continue
+    fi
+    # /run is in memory.
+    file="$(umask 077; mktemp /run/strataprox-key.XXXXXX 2>/dev/null || mktemp)"
+    printf '%s\\n' "$got" | sed -n 1p >"$file"
+    code=0
+    run "$FIRST" pvesm set pbs1 --encryption-key "$file" || code=$?
+    rm -f "$file"
+    [ "$code" -eq 0 ] || return "$code"
+    msg '= The old key fits and is in use: the old backups can be restored.'
+    if [[ "$OLD_PRINTS" == *' '* ]]; then msg '! The backups were made with several keys. Those of the other keys need theirs when they are restored.'; fi
+    return 0
+  done
+}
+if key_exists; then
+  msg '= The encryption key exists'
+elif [ "$APPLY" -eq 0 ] && ! storage_exists pbs1; then
+  run "$FIRST" pvesm set pbs1 --encryption-key autogen
+  LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+else
+  OLD="$(old_backups)" || OLD=unknown
+  read -r OLD_ALL OLD_LOCKED OLD_PRINTS <<<"$OLD"
+  if [ "$OLD" = unknown ]; then
+    msg '! pbs1 does not tell which backups it has. No key is made: a new one could not read old backups.'
+    LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+  elif [ "$OLD_LOCKED" -eq 0 ]; then
     run "$FIRST" pvesm set pbs1 --encryption-key autogen
     LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+  else
+    msg '= The backup server still has %s backups; %s of them are encrypted and need the key of before.' "$OLD_ALL" "$OLD_LOCKED"
+    if [ "$APPLY" -eq 0 ]; then
+      CHANGES=$((CHANGES + 1))
+      msg '> would ask for the old encryption key and check that it fits'
+    elif ! use_old_key; then
+      if confirm '%s encrypted backups cannot be read without their old key. Make a new key all the same, for the new backups?' "$OLD_LOCKED"; then
+        run "$FIRST" pvesm set pbs1 --encryption-key autogen
+        LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+      else
+        LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+      fi
+    fi
   fi
+fi
   if json_has "$(pvesh get /cluster/backup --output-format json 2>/dev/null || true)" '"storage":"pbs1"'; then
     msg '= A backup job to pbs1 exists'
+  elif [ "$APPLY" -eq 1 ] && ! key_exists; then
+    msg '! No backup job yet: it waits for the encryption key.'
   else
     run "$FIRST" pvesh create /cluster/backup --schedule '21:00' --storage pbs1 --all 1 --mode snapshot --enabled 1 --notes-template '{{guestname}}'
   fi
@@ -9085,7 +9406,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   ha-manager status
   \`\`\`
 
-- [ ] **11. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. Enter the data to back up in the design (Backup step) to get an estimate of the datastore size.
+- [ ] **11. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. A disk that still has old backups is only mounted at \`/mnt/datastore/store1\`, not created anew: that would erase them. Enter the data to back up in the design (Backup step) to get an estimate of the datastore size.
 
 - [ ] **12. Add PBS to the cluster** (script) — The cluster backs up with an API token that may only write backups to this datastore, never with root.
 
@@ -9101,7 +9422,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint <PBS-FINGERPRINT>   # asks for the token secret
   \`\`\`
 
-- [ ] **13. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster.
+- [ ] **13. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster. If the cluster was lost and is set up again, use the old key instead of a new one: \`pvesm set pbs1 --encryption-key <file>\`.
 
   \`\`\`sh
   pvesm set pbs1 --encryption-key autogen   # before the first backup
@@ -11467,6 +11788,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
+STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -11577,11 +11899,23 @@ fi
 section 'Datastore'
 if pbs_has 'datastore list' '"name":"store1"'; then
   msg '= %s exists' 'datastore store1'
+elif [ -d "$STORE/.chunks" ]; then
+  # Backups of before: one group for each guest, in every namespace.
+  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+  msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
+  if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
+    msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
+    exit 0
+  fi
+  # First, so that pruning waits also when something stops this script right after.
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
 else
   if ! mountpoint -q /mnt/datastore/store1; then
     msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
       exit 0
     fi
   fi
@@ -11615,6 +11949,8 @@ else
 fi
 if pbs_has 'prune-job list' '"id":"keep"'; then
   msg '= %s exists' 'prune-job keep'
+elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
+  msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
 else
   run proxmox-backup-manager prune-job create keep --store store1 --schedule '07:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
 fi
@@ -11636,6 +11972,10 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
   msg '= %s exists' 'pve@pbs: DatastoreBackup'
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs'
+fi
+# A cluster that was set up anew does not know the secret of the token that is here.
+if [ "$APPLY" -eq 1 ] && pbs_has 'user list-tokens pve@pbs' 'cluster"' && confirm 'The token pve@pbs!cluster is there already. Make a new secret for it? Only if the cluster was set up anew: a running one could no longer back up.'; then
+  run proxmox-backup-manager user delete-token pve@pbs cluster
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
@@ -11660,6 +12000,8 @@ fi
 section 'Pruning, garbage collection and verification'
 if pbs_has 'prune-job list' '"id":"keep"'; then
   msg '= %s exists' 'prune-job keep'
+elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
+  msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
 else
   run proxmox-backup-manager prune-job create keep --store store1 --schedule '02:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
 fi
@@ -11673,6 +12015,8 @@ if pbs_has 'verify-job list' '"id":"verify"'; then
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
+# Pruning is on: nothing has to wait any more.
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Read-only access for the offsite copy
 section 'Read-only access for the offsite copy'
@@ -12203,14 +12547,98 @@ fi
 if [ "$APPLY" -eq 1 ] && ! storage_exists pbs1; then
   msg 'Encryption key and backup job follow once the backup server is connected.'
 else
-  if [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; then
-    msg '= The encryption key exists'
-  else
+key_exists() { [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; }
+# old_backups: how many backups pbs1 has, how many are encrypted, the fingerprints of their keys.
+old_backups() {
+  pvesh get "/nodes/$FIRST/storage/pbs1/content" --content backup --output-format json 2>/dev/null |
+    perl -MJSON::PP -0777 -e 'my $d = eval { decode_json(<STDIN> // "") };
+      exit 1 unless ref $d eq "ARRAY";
+      my @e = grep { $_->{encrypted} } @$d;
+      my %f = map { lc $_->{encrypted} => 1 } @e;
+      print join(" ", scalar @$d, scalar @e, grep { $_ ne "1" } sort keys %f), "\\n"'
+}
+# read_key: the key in stdin on one line, then its fingerprint. 3 = there is none, 4 = it has a password.
+read_key() {
+  perl -MJSON::PP -0777 -e 'my ($k) = (<STDIN> // "") =~ /(\\{.*\\})/s;
+    my $d = eval { decode_json($k // "") };
+    exit 3 unless ref $d eq "HASH" && $d->{data};
+    exit 4 if $d->{kdf};
+    print JSON::PP->new->canonical->encode($d), "\\n", lc($d->{fingerprint} // ""), "\\n"'
+}
+count() { printf '%s' "$2" | tr -dc "$1" | wc -c; }
+# use_old_key: asks for the key of OLD_PRINTS until one fits; fails when nobody has it.
+use_old_key() {
+  local text more got print code file
+  while :; do
+    KIND=secret ask 'The old encryption key: paste it, from { to }, or in a terminal give the path of its file (empty = not at hand):'
+    text="$ANSWER"
+    [ -n "$text" ] || return 1
+    if [ -z "\${STRATAPROX_ASK:-}" ]; then
+      # In a terminal a printed key arrives line by line, up to the bracket that closes it.
+      while { [[ "$text" == -----BEGIN* ]] && [[ "$text" != *'{'* ]]; } ||
+        [ "$(count '{' "$text")" -gt "$(count '}' "$text")" ]; do
+        read -r -s more || break
+        text+="$more"
+      done
+      # What comes after it, such as its QR code, is no answer to the next question.
+      if [ -t 0 ]; then while read -r -s -t 1 more; do :; done; fi
+      if [[ "$text" == /* ]] && [ -r "$text" ]; then text="$(cat "$text")"; fi
+    fi
+    code=0
+    got="$(printf '%s' "$text" | read_key)" || code=$?
+    if [ "$code" -eq 4 ]; then msg '! This key has a password, which Proxmox VE cannot enter. Take it off on any computer with proxmox-backup-client: proxmox-backup-client key change-passphrase <FILE> --kdf none'; continue; fi
+    if [ "$code" -ne 0 ]; then msg '! This is no encryption key. It starts with { and ends with }, and has "data" in it.'; continue; fi
+    # An old key may not know its own fingerprint; then nothing can be compared.
+    print="$(printf '%s\\n' "$got" | sed -n 2p)"
+    if [ -n "$print" ] && [ -n "$OLD_PRINTS" ] && [[ " $OLD_PRINTS " != *" $print "* ]]; then
+      msg '! This key does not fit: its fingerprint is %s…, the backups need %s…' "$(printf %.23s "$print")" "$(printf %.23s "$OLD_PRINTS")"
+      continue
+    fi
+    # /run is in memory.
+    file="$(umask 077; mktemp /run/strataprox-key.XXXXXX 2>/dev/null || mktemp)"
+    printf '%s\\n' "$got" | sed -n 1p >"$file"
+    code=0
+    run "$FIRST" pvesm set pbs1 --encryption-key "$file" || code=$?
+    rm -f "$file"
+    [ "$code" -eq 0 ] || return "$code"
+    msg '= The old key fits and is in use: the old backups can be restored.'
+    if [[ "$OLD_PRINTS" == *' '* ]]; then msg '! The backups were made with several keys. Those of the other keys need theirs when they are restored.'; fi
+    return 0
+  done
+}
+if key_exists; then
+  msg '= The encryption key exists'
+elif [ "$APPLY" -eq 0 ] && ! storage_exists pbs1; then
+  run "$FIRST" pvesm set pbs1 --encryption-key autogen
+  LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+else
+  OLD="$(old_backups)" || OLD=unknown
+  read -r OLD_ALL OLD_LOCKED OLD_PRINTS <<<"$OLD"
+  if [ "$OLD" = unknown ]; then
+    msg '! pbs1 does not tell which backups it has. No key is made: a new one could not read old backups.'
+    LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+  elif [ "$OLD_LOCKED" -eq 0 ]; then
     run "$FIRST" pvesm set pbs1 --encryption-key autogen
     LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+  else
+    msg '= The backup server still has %s backups; %s of them are encrypted and need the key of before.' "$OLD_ALL" "$OLD_LOCKED"
+    if [ "$APPLY" -eq 0 ]; then
+      CHANGES=$((CHANGES + 1))
+      msg '> would ask for the old encryption key and check that it fits'
+    elif ! use_old_key; then
+      if confirm '%s encrypted backups cannot be read without their old key. Make a new key all the same, for the new backups?' "$OLD_LOCKED"; then
+        run "$FIRST" pvesm set pbs1 --encryption-key autogen
+        LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+      else
+        LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+      fi
+    fi
   fi
+fi
   if json_has "$(pvesh get /cluster/backup --output-format json 2>/dev/null || true)" '"storage":"pbs1"'; then
     msg '= A backup job to pbs1 exists'
+  elif [ "$APPLY" -eq 1 ] && ! key_exists; then
+    msg '! No backup job yet: it waits for the encryption key.'
   else
     run "$FIRST" pvesh create /cluster/backup --schedule '21:00' --storage pbs1 --all 1 --mode snapshot --enabled 1 --notes-template '{{guestname}}'
   fi
@@ -12306,7 +12734,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   ha-manager status
   \`\`\`
 
-- [ ] **8. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. Size the datastore for about 69 TB: the kept backups hold up to 55 TB for 10 TB of data at 2 % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).
+- [ ] **8. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. A disk that still has old backups is only mounted at \`/mnt/datastore/store1\`, not created anew: that would erase them. Size the datastore for about 69 TB: the kept backups hold up to 55 TB for 10 TB of data at 2 % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).
 
 - [ ] **9. Add PBS to the cluster** (script) — The cluster backs up with an API token that may only write backups to this datastore, never with root.
 
@@ -12322,7 +12750,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint <PBS-FINGERPRINT>   # asks for the token secret
   \`\`\`
 
-- [ ] **10. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster.
+- [ ] **10. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster. If the cluster was lost and is set up again, use the old key instead of a new one: \`pvesm set pbs1 --encryption-key <file>\`.
 
   \`\`\`sh
   pvesm set pbs1 --encryption-key autogen   # before the first backup
@@ -14563,6 +14991,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
+STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -14673,11 +15102,23 @@ fi
 section 'Datastore'
 if pbs_has 'datastore list' '"name":"store1"'; then
   msg '= %s exists' 'datastore store1'
+elif [ -d "$STORE/.chunks" ]; then
+  # Backups of before: one group for each guest, in every namespace.
+  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+  msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
+  if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
+    msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
+    exit 0
+  fi
+  # First, so that pruning waits also when something stops this script right after.
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
 else
   if ! mountpoint -q /mnt/datastore/store1; then
     msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
       exit 0
     fi
   fi
@@ -14711,6 +15152,8 @@ else
 fi
 if pbs_has 'prune-job list' '"id":"keep"'; then
   msg '= %s exists' 'prune-job keep'
+elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
+  msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
 else
   run proxmox-backup-manager prune-job create keep --store store1 --schedule '07:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
 fi
@@ -14732,6 +15175,10 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
   msg '= %s exists' 'pve@pbs: DatastoreBackup'
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs'
+fi
+# A cluster that was set up anew does not know the secret of the token that is here.
+if [ "$APPLY" -eq 1 ] && pbs_has 'user list-tokens pve@pbs' 'cluster"' && confirm 'The token pve@pbs!cluster is there already. Make a new secret for it? Only if the cluster was set up anew: a running one could no longer back up.'; then
+  run proxmox-backup-manager user delete-token pve@pbs cluster
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
@@ -14756,6 +15203,8 @@ fi
 section 'Pruning, garbage collection and verification'
 if pbs_has 'prune-job list' '"id":"keep"'; then
   msg '= %s exists' 'prune-job keep'
+elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
+  msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
 else
   run proxmox-backup-manager prune-job create keep --store store1 --schedule '02:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
 fi
@@ -14769,6 +15218,8 @@ if pbs_has 'verify-job list' '"id":"verify"'; then
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
+# Pruning is on: nothing has to wait any more.
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Read-only access for the offsite copy
 section 'Read-only access for the offsite copy'
@@ -15324,14 +15775,98 @@ fi
 if [ "$APPLY" -eq 1 ] && ! storage_exists pbs1; then
   msg 'Encryption key and backup job follow once the backup server is connected.'
 else
-  if [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; then
-    msg '= The encryption key exists'
-  else
+key_exists() { [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; }
+# old_backups: how many backups pbs1 has, how many are encrypted, the fingerprints of their keys.
+old_backups() {
+  pvesh get "/nodes/$FIRST/storage/pbs1/content" --content backup --output-format json 2>/dev/null |
+    perl -MJSON::PP -0777 -e 'my $d = eval { decode_json(<STDIN> // "") };
+      exit 1 unless ref $d eq "ARRAY";
+      my @e = grep { $_->{encrypted} } @$d;
+      my %f = map { lc $_->{encrypted} => 1 } @e;
+      print join(" ", scalar @$d, scalar @e, grep { $_ ne "1" } sort keys %f), "\\n"'
+}
+# read_key: the key in stdin on one line, then its fingerprint. 3 = there is none, 4 = it has a password.
+read_key() {
+  perl -MJSON::PP -0777 -e 'my ($k) = (<STDIN> // "") =~ /(\\{.*\\})/s;
+    my $d = eval { decode_json($k // "") };
+    exit 3 unless ref $d eq "HASH" && $d->{data};
+    exit 4 if $d->{kdf};
+    print JSON::PP->new->canonical->encode($d), "\\n", lc($d->{fingerprint} // ""), "\\n"'
+}
+count() { printf '%s' "$2" | tr -dc "$1" | wc -c; }
+# use_old_key: asks for the key of OLD_PRINTS until one fits; fails when nobody has it.
+use_old_key() {
+  local text more got print code file
+  while :; do
+    KIND=secret ask 'The old encryption key: paste it, from { to }, or in a terminal give the path of its file (empty = not at hand):'
+    text="$ANSWER"
+    [ -n "$text" ] || return 1
+    if [ -z "\${STRATAPROX_ASK:-}" ]; then
+      # In a terminal a printed key arrives line by line, up to the bracket that closes it.
+      while { [[ "$text" == -----BEGIN* ]] && [[ "$text" != *'{'* ]]; } ||
+        [ "$(count '{' "$text")" -gt "$(count '}' "$text")" ]; do
+        read -r -s more || break
+        text+="$more"
+      done
+      # What comes after it, such as its QR code, is no answer to the next question.
+      if [ -t 0 ]; then while read -r -s -t 1 more; do :; done; fi
+      if [[ "$text" == /* ]] && [ -r "$text" ]; then text="$(cat "$text")"; fi
+    fi
+    code=0
+    got="$(printf '%s' "$text" | read_key)" || code=$?
+    if [ "$code" -eq 4 ]; then msg '! This key has a password, which Proxmox VE cannot enter. Take it off on any computer with proxmox-backup-client: proxmox-backup-client key change-passphrase <FILE> --kdf none'; continue; fi
+    if [ "$code" -ne 0 ]; then msg '! This is no encryption key. It starts with { and ends with }, and has "data" in it.'; continue; fi
+    # An old key may not know its own fingerprint; then nothing can be compared.
+    print="$(printf '%s\\n' "$got" | sed -n 2p)"
+    if [ -n "$print" ] && [ -n "$OLD_PRINTS" ] && [[ " $OLD_PRINTS " != *" $print "* ]]; then
+      msg '! This key does not fit: its fingerprint is %s…, the backups need %s…' "$(printf %.23s "$print")" "$(printf %.23s "$OLD_PRINTS")"
+      continue
+    fi
+    # /run is in memory.
+    file="$(umask 077; mktemp /run/strataprox-key.XXXXXX 2>/dev/null || mktemp)"
+    printf '%s\\n' "$got" | sed -n 1p >"$file"
+    code=0
+    run "$FIRST" pvesm set pbs1 --encryption-key "$file" || code=$?
+    rm -f "$file"
+    [ "$code" -eq 0 ] || return "$code"
+    msg '= The old key fits and is in use: the old backups can be restored.'
+    if [[ "$OLD_PRINTS" == *' '* ]]; then msg '! The backups were made with several keys. Those of the other keys need theirs when they are restored.'; fi
+    return 0
+  done
+}
+if key_exists; then
+  msg '= The encryption key exists'
+elif [ "$APPLY" -eq 0 ] && ! storage_exists pbs1; then
+  run "$FIRST" pvesm set pbs1 --encryption-key autogen
+  LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+else
+  OLD="$(old_backups)" || OLD=unknown
+  read -r OLD_ALL OLD_LOCKED OLD_PRINTS <<<"$OLD"
+  if [ "$OLD" = unknown ]; then
+    msg '! pbs1 does not tell which backups it has. No key is made: a new one could not read old backups.'
+    LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+  elif [ "$OLD_LOCKED" -eq 0 ]; then
     run "$FIRST" pvesm set pbs1 --encryption-key autogen
     LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+  else
+    msg '= The backup server still has %s backups; %s of them are encrypted and need the key of before.' "$OLD_ALL" "$OLD_LOCKED"
+    if [ "$APPLY" -eq 0 ]; then
+      CHANGES=$((CHANGES + 1))
+      msg '> would ask for the old encryption key and check that it fits'
+    elif ! use_old_key; then
+      if confirm '%s encrypted backups cannot be read without their old key. Make a new key all the same, for the new backups?' "$OLD_LOCKED"; then
+        run "$FIRST" pvesm set pbs1 --encryption-key autogen
+        LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+      else
+        LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+      fi
+    fi
   fi
+fi
   if json_has "$(pvesh get /cluster/backup --output-format json 2>/dev/null || true)" '"storage":"pbs1"'; then
     msg '= A backup job to pbs1 exists'
+  elif [ "$APPLY" -eq 1 ] && ! key_exists; then
+    msg '! No backup job yet: it waits for the encryption key.'
   else
     run "$FIRST" pvesh create /cluster/backup --schedule '21:00' --storage pbs1 --all 1 --mode snapshot --enabled 1 --notes-template '{{guestname}}'
   fi
@@ -15454,7 +15989,7 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
   ha-manager status
   \`\`\`
 
-- [ ] **10. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. Size the datastore for about 41 TB: the kept backups hold up to 33 TB for 6 TB of data at 2 % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).
+- [ ] **10. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. A disk that still has old backups is only mounted at \`/mnt/datastore/store1\`, not created anew: that would erase them. Size the datastore for about 41 TB: the kept backups hold up to 33 TB for 6 TB of data at 2 % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).
 
 - [ ] **11. Add PBS to the cluster** (script) — The cluster backs up with an API token that may only write backups to this datastore, never with root.
 
@@ -15470,7 +16005,7 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
   pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint <PBS-FINGERPRINT>   # asks for the token secret
   \`\`\`
 
-- [ ] **12. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster.
+- [ ] **12. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster. If the cluster was lost and is set up again, use the old key instead of a new one: \`pvesm set pbs1 --encryption-key <file>\`.
 
   \`\`\`sh
   pvesm set pbs1 --encryption-key autogen   # before the first backup
@@ -18544,6 +19079,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
+STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -18654,11 +19190,23 @@ fi
 section 'Datastore'
 if pbs_has 'datastore list' '"name":"store1"'; then
   msg '= %s exists' 'datastore store1'
+elif [ -d "$STORE/.chunks" ]; then
+  # Backups of before: one group for each guest, in every namespace.
+  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+  msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
+  if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
+    msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
+    exit 0
+  fi
+  # First, so that pruning waits also when something stops this script right after.
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
 else
   if ! mountpoint -q /mnt/datastore/store1; then
     msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
       exit 0
     fi
   fi
@@ -18692,6 +19240,8 @@ else
 fi
 if pbs_has 'prune-job list' '"id":"keep"'; then
   msg '= %s exists' 'prune-job keep'
+elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
+  msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
 else
   run proxmox-backup-manager prune-job create keep --store store1 --schedule '07:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
 fi
@@ -18713,6 +19263,10 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
   msg '= %s exists' 'pve@pbs: DatastoreBackup'
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs'
+fi
+# A cluster that was set up anew does not know the secret of the token that is here.
+if [ "$APPLY" -eq 1 ] && pbs_has 'user list-tokens pve@pbs' 'cluster"' && confirm 'The token pve@pbs!cluster is there already. Make a new secret for it? Only if the cluster was set up anew: a running one could no longer back up.'; then
+  run proxmox-backup-manager user delete-token pve@pbs cluster
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
@@ -18737,6 +19291,8 @@ fi
 section 'Pruning, garbage collection and verification'
 if pbs_has 'prune-job list' '"id":"keep"'; then
   msg '= %s exists' 'prune-job keep'
+elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
+  msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
 else
   run proxmox-backup-manager prune-job create keep --store store1 --schedule '02:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
 fi
@@ -18750,6 +19306,8 @@ if pbs_has 'verify-job list' '"id":"verify"'; then
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
+# Pruning is on: nothing has to wait any more.
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Read-only access for the offsite copy
 section 'Read-only access for the offsite copy'
@@ -19285,14 +19843,98 @@ fi
 if [ "$APPLY" -eq 1 ] && ! storage_exists pbs1; then
   msg 'Encryption key and backup job follow once the backup server is connected.'
 else
-  if [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; then
-    msg '= The encryption key exists'
-  else
+key_exists() { [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; }
+# old_backups: how many backups pbs1 has, how many are encrypted, the fingerprints of their keys.
+old_backups() {
+  pvesh get "/nodes/$FIRST/storage/pbs1/content" --content backup --output-format json 2>/dev/null |
+    perl -MJSON::PP -0777 -e 'my $d = eval { decode_json(<STDIN> // "") };
+      exit 1 unless ref $d eq "ARRAY";
+      my @e = grep { $_->{encrypted} } @$d;
+      my %f = map { lc $_->{encrypted} => 1 } @e;
+      print join(" ", scalar @$d, scalar @e, grep { $_ ne "1" } sort keys %f), "\\n"'
+}
+# read_key: the key in stdin on one line, then its fingerprint. 3 = there is none, 4 = it has a password.
+read_key() {
+  perl -MJSON::PP -0777 -e 'my ($k) = (<STDIN> // "") =~ /(\\{.*\\})/s;
+    my $d = eval { decode_json($k // "") };
+    exit 3 unless ref $d eq "HASH" && $d->{data};
+    exit 4 if $d->{kdf};
+    print JSON::PP->new->canonical->encode($d), "\\n", lc($d->{fingerprint} // ""), "\\n"'
+}
+count() { printf '%s' "$2" | tr -dc "$1" | wc -c; }
+# use_old_key: asks for the key of OLD_PRINTS until one fits; fails when nobody has it.
+use_old_key() {
+  local text more got print code file
+  while :; do
+    KIND=secret ask 'The old encryption key: paste it, from { to }, or in a terminal give the path of its file (empty = not at hand):'
+    text="$ANSWER"
+    [ -n "$text" ] || return 1
+    if [ -z "\${STRATAPROX_ASK:-}" ]; then
+      # In a terminal a printed key arrives line by line, up to the bracket that closes it.
+      while { [[ "$text" == -----BEGIN* ]] && [[ "$text" != *'{'* ]]; } ||
+        [ "$(count '{' "$text")" -gt "$(count '}' "$text")" ]; do
+        read -r -s more || break
+        text+="$more"
+      done
+      # What comes after it, such as its QR code, is no answer to the next question.
+      if [ -t 0 ]; then while read -r -s -t 1 more; do :; done; fi
+      if [[ "$text" == /* ]] && [ -r "$text" ]; then text="$(cat "$text")"; fi
+    fi
+    code=0
+    got="$(printf '%s' "$text" | read_key)" || code=$?
+    if [ "$code" -eq 4 ]; then msg '! This key has a password, which Proxmox VE cannot enter. Take it off on any computer with proxmox-backup-client: proxmox-backup-client key change-passphrase <FILE> --kdf none'; continue; fi
+    if [ "$code" -ne 0 ]; then msg '! This is no encryption key. It starts with { and ends with }, and has "data" in it.'; continue; fi
+    # An old key may not know its own fingerprint; then nothing can be compared.
+    print="$(printf '%s\\n' "$got" | sed -n 2p)"
+    if [ -n "$print" ] && [ -n "$OLD_PRINTS" ] && [[ " $OLD_PRINTS " != *" $print "* ]]; then
+      msg '! This key does not fit: its fingerprint is %s…, the backups need %s…' "$(printf %.23s "$print")" "$(printf %.23s "$OLD_PRINTS")"
+      continue
+    fi
+    # /run is in memory.
+    file="$(umask 077; mktemp /run/strataprox-key.XXXXXX 2>/dev/null || mktemp)"
+    printf '%s\\n' "$got" | sed -n 1p >"$file"
+    code=0
+    run "$FIRST" pvesm set pbs1 --encryption-key "$file" || code=$?
+    rm -f "$file"
+    [ "$code" -eq 0 ] || return "$code"
+    msg '= The old key fits and is in use: the old backups can be restored.'
+    if [[ "$OLD_PRINTS" == *' '* ]]; then msg '! The backups were made with several keys. Those of the other keys need theirs when they are restored.'; fi
+    return 0
+  done
+}
+if key_exists; then
+  msg '= The encryption key exists'
+elif [ "$APPLY" -eq 0 ] && ! storage_exists pbs1; then
+  run "$FIRST" pvesm set pbs1 --encryption-key autogen
+  LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+else
+  OLD="$(old_backups)" || OLD=unknown
+  read -r OLD_ALL OLD_LOCKED OLD_PRINTS <<<"$OLD"
+  if [ "$OLD" = unknown ]; then
+    msg '! pbs1 does not tell which backups it has. No key is made: a new one could not read old backups.'
+    LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+  elif [ "$OLD_LOCKED" -eq 0 ]; then
     run "$FIRST" pvesm set pbs1 --encryption-key autogen
     LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+  else
+    msg '= The backup server still has %s backups; %s of them are encrypted and need the key of before.' "$OLD_ALL" "$OLD_LOCKED"
+    if [ "$APPLY" -eq 0 ]; then
+      CHANGES=$((CHANGES + 1))
+      msg '> would ask for the old encryption key and check that it fits'
+    elif ! use_old_key; then
+      if confirm '%s encrypted backups cannot be read without their old key. Make a new key all the same, for the new backups?' "$OLD_LOCKED"; then
+        run "$FIRST" pvesm set pbs1 --encryption-key autogen
+        LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+      else
+        LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+      fi
+    fi
   fi
+fi
   if json_has "$(pvesh get /cluster/backup --output-format json 2>/dev/null || true)" '"storage":"pbs1"'; then
     msg '= A backup job to pbs1 exists'
+  elif [ "$APPLY" -eq 1 ] && ! key_exists; then
+    msg '! No backup job yet: it waits for the encryption key.'
   else
     run "$FIRST" pvesh create /cluster/backup --schedule '21:00' --storage pbs1 --all 1 --mode snapshot --enabled 1 --notes-template '{{guestname}}'
   fi
@@ -19472,7 +20114,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
   ha-manager status
   \`\`\`
 
-- [ ] **14. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. Size the datastore for about 103 TB: the kept backups hold up to 83 TB for 15 TB of data at 2 % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).
+- [ ] **14. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. A disk that still has old backups is only mounted at \`/mnt/datastore/store1\`, not created anew: that would erase them. Size the datastore for about 103 TB: the kept backups hold up to 83 TB for 15 TB of data at 2 % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).
 
 - [ ] **15. Add PBS to the cluster** (script) — The cluster backs up with an API token that may only write backups to this datastore, never with root.
 
@@ -19488,7 +20130,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
   pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint <PBS-FINGERPRINT>   # asks for the token secret
   \`\`\`
 
-- [ ] **16. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster.
+- [ ] **16. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster. If the cluster was lost and is set up again, use the old key instead of a new one: \`pvesm set pbs1 --encryption-key <file>\`.
 
   \`\`\`sh
   pvesm set pbs1 --encryption-key autogen   # before the first backup
@@ -22575,6 +23217,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
+STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -22685,11 +23328,23 @@ fi
 section 'Datastore'
 if pbs_has 'datastore list' '"name":"store1"'; then
   msg '= %s exists' 'datastore store1'
+elif [ -d "$STORE/.chunks" ]; then
+  # Backups of before: one group for each guest, in every namespace.
+  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+  msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
+  if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
+    msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
+    exit 0
+  fi
+  # First, so that pruning waits also when something stops this script right after.
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
 else
   if ! mountpoint -q /mnt/datastore/store1; then
     msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
       exit 0
     fi
   fi
@@ -22723,6 +23378,8 @@ else
 fi
 if pbs_has 'prune-job list' '"id":"keep"'; then
   msg '= %s exists' 'prune-job keep'
+elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
+  msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
 else
   run proxmox-backup-manager prune-job create keep --store store1 --schedule '07:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
 fi
@@ -22744,6 +23401,10 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
   msg '= %s exists' 'pve@pbs: DatastoreBackup'
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs'
+fi
+# A cluster that was set up anew does not know the secret of the token that is here.
+if [ "$APPLY" -eq 1 ] && pbs_has 'user list-tokens pve@pbs' 'cluster"' && confirm 'The token pve@pbs!cluster is there already. Make a new secret for it? Only if the cluster was set up anew: a running one could no longer back up.'; then
+  run proxmox-backup-manager user delete-token pve@pbs cluster
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
@@ -22768,6 +23429,8 @@ fi
 section 'Pruning, garbage collection and verification'
 if pbs_has 'prune-job list' '"id":"keep"'; then
   msg '= %s exists' 'prune-job keep'
+elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
+  msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
 else
   run proxmox-backup-manager prune-job create keep --store store1 --schedule '02:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
 fi
@@ -22781,6 +23444,8 @@ if pbs_has 'verify-job list' '"id":"verify"'; then
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
+# Pruning is on: nothing has to wait any more.
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Read-only access for the offsite copy
 section 'Read-only access for the offsite copy'
@@ -23316,14 +23981,98 @@ fi
 if [ "$APPLY" -eq 1 ] && ! storage_exists pbs1; then
   msg 'Encryption key and backup job follow once the backup server is connected.'
 else
-  if [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; then
-    msg '= The encryption key exists'
-  else
+key_exists() { [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; }
+# old_backups: how many backups pbs1 has, how many are encrypted, the fingerprints of their keys.
+old_backups() {
+  pvesh get "/nodes/$FIRST/storage/pbs1/content" --content backup --output-format json 2>/dev/null |
+    perl -MJSON::PP -0777 -e 'my $d = eval { decode_json(<STDIN> // "") };
+      exit 1 unless ref $d eq "ARRAY";
+      my @e = grep { $_->{encrypted} } @$d;
+      my %f = map { lc $_->{encrypted} => 1 } @e;
+      print join(" ", scalar @$d, scalar @e, grep { $_ ne "1" } sort keys %f), "\\n"'
+}
+# read_key: the key in stdin on one line, then its fingerprint. 3 = there is none, 4 = it has a password.
+read_key() {
+  perl -MJSON::PP -0777 -e 'my ($k) = (<STDIN> // "") =~ /(\\{.*\\})/s;
+    my $d = eval { decode_json($k // "") };
+    exit 3 unless ref $d eq "HASH" && $d->{data};
+    exit 4 if $d->{kdf};
+    print JSON::PP->new->canonical->encode($d), "\\n", lc($d->{fingerprint} // ""), "\\n"'
+}
+count() { printf '%s' "$2" | tr -dc "$1" | wc -c; }
+# use_old_key: asks for the key of OLD_PRINTS until one fits; fails when nobody has it.
+use_old_key() {
+  local text more got print code file
+  while :; do
+    KIND=secret ask 'The old encryption key: paste it, from { to }, or in a terminal give the path of its file (empty = not at hand):'
+    text="$ANSWER"
+    [ -n "$text" ] || return 1
+    if [ -z "\${STRATAPROX_ASK:-}" ]; then
+      # In a terminal a printed key arrives line by line, up to the bracket that closes it.
+      while { [[ "$text" == -----BEGIN* ]] && [[ "$text" != *'{'* ]]; } ||
+        [ "$(count '{' "$text")" -gt "$(count '}' "$text")" ]; do
+        read -r -s more || break
+        text+="$more"
+      done
+      # What comes after it, such as its QR code, is no answer to the next question.
+      if [ -t 0 ]; then while read -r -s -t 1 more; do :; done; fi
+      if [[ "$text" == /* ]] && [ -r "$text" ]; then text="$(cat "$text")"; fi
+    fi
+    code=0
+    got="$(printf '%s' "$text" | read_key)" || code=$?
+    if [ "$code" -eq 4 ]; then msg '! This key has a password, which Proxmox VE cannot enter. Take it off on any computer with proxmox-backup-client: proxmox-backup-client key change-passphrase <FILE> --kdf none'; continue; fi
+    if [ "$code" -ne 0 ]; then msg '! This is no encryption key. It starts with { and ends with }, and has "data" in it.'; continue; fi
+    # An old key may not know its own fingerprint; then nothing can be compared.
+    print="$(printf '%s\\n' "$got" | sed -n 2p)"
+    if [ -n "$print" ] && [ -n "$OLD_PRINTS" ] && [[ " $OLD_PRINTS " != *" $print "* ]]; then
+      msg '! This key does not fit: its fingerprint is %s…, the backups need %s…' "$(printf %.23s "$print")" "$(printf %.23s "$OLD_PRINTS")"
+      continue
+    fi
+    # /run is in memory.
+    file="$(umask 077; mktemp /run/strataprox-key.XXXXXX 2>/dev/null || mktemp)"
+    printf '%s\\n' "$got" | sed -n 1p >"$file"
+    code=0
+    run "$FIRST" pvesm set pbs1 --encryption-key "$file" || code=$?
+    rm -f "$file"
+    [ "$code" -eq 0 ] || return "$code"
+    msg '= The old key fits and is in use: the old backups can be restored.'
+    if [[ "$OLD_PRINTS" == *' '* ]]; then msg '! The backups were made with several keys. Those of the other keys need theirs when they are restored.'; fi
+    return 0
+  done
+}
+if key_exists; then
+  msg '= The encryption key exists'
+elif [ "$APPLY" -eq 0 ] && ! storage_exists pbs1; then
+  run "$FIRST" pvesm set pbs1 --encryption-key autogen
+  LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+else
+  OLD="$(old_backups)" || OLD=unknown
+  read -r OLD_ALL OLD_LOCKED OLD_PRINTS <<<"$OLD"
+  if [ "$OLD" = unknown ]; then
+    msg '! pbs1 does not tell which backups it has. No key is made: a new one could not read old backups.'
+    LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+  elif [ "$OLD_LOCKED" -eq 0 ]; then
     run "$FIRST" pvesm set pbs1 --encryption-key autogen
     LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+  else
+    msg '= The backup server still has %s backups; %s of them are encrypted and need the key of before.' "$OLD_ALL" "$OLD_LOCKED"
+    if [ "$APPLY" -eq 0 ]; then
+      CHANGES=$((CHANGES + 1))
+      msg '> would ask for the old encryption key and check that it fits'
+    elif ! use_old_key; then
+      if confirm '%s encrypted backups cannot be read without their old key. Make a new key all the same, for the new backups?' "$OLD_LOCKED"; then
+        run "$FIRST" pvesm set pbs1 --encryption-key autogen
+        LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+      else
+        LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+      fi
+    fi
   fi
+fi
   if json_has "$(pvesh get /cluster/backup --output-format json 2>/dev/null || true)" '"storage":"pbs1"'; then
     msg '= A backup job to pbs1 exists'
+  elif [ "$APPLY" -eq 1 ] && ! key_exists; then
+    msg '! No backup job yet: it waits for the encryption key.'
   else
     run "$FIRST" pvesh create /cluster/backup --schedule '21:00' --storage pbs1 --all 1 --mode snapshot --enabled 1 --notes-template '{{guestname}}'
   fi
@@ -23453,7 +24202,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
   ha-manager status
   \`\`\`
 
-- [ ] **11. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. Size the datastore for about 83 TB: the kept backups hold up to 66 TB for 12 TB of data at 2 % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).
+- [ ] **11. Install Proxmox Backup Server (dedicated host)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. A disk that still has old backups is only mounted at \`/mnt/datastore/store1\`, not created anew: that would erase them. Size the datastore for about 83 TB: the kept backups hold up to 66 TB for 12 TB of data at 2 % change per day, and 20 % stay free for garbage collection (upper estimate: one backup a day, no compression counted).
 
 - [ ] **12. Add PBS to the cluster** (script) — The cluster backs up with an API token that may only write backups to this datastore, never with root.
 
@@ -23469,7 +24218,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
   pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint <PBS-FINGERPRINT>   # asks for the token secret
   \`\`\`
 
-- [ ] **13. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster.
+- [ ] **13. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster. If the cluster was lost and is set up again, use the old key instead of a new one: \`pvesm set pbs1 --encryption-key <file>\`.
 
   \`\`\`sh
   pvesm set pbs1 --encryption-key autogen   # before the first backup
@@ -24462,6 +25211,7 @@ set -euo pipefail
 
 APPLY=0 OFFSITE=0 CHANGES=0
 ROOT="\${STRATAPROX_ROOT:-}"
+STORE="$ROOT/mnt/datastore/store1" KEEP_OLD="$ROOT/etc/proxmox-backup/strataprox-keep-old" REUSED=0
 
 usage() {
   cat <<'STRATAPROX_USAGE'
@@ -24579,11 +25329,23 @@ fi
 section 'Datastore'
 if pbs_has 'datastore list' '"name":"store1"'; then
   msg '= %s exists' 'datastore store1'
+elif [ -d "$STORE/.chunks" ]; then
+  # Backups of before: one group for each guest, in every namespace.
+  OLD="$(find "$STORE" -name .chunks -prune -o -name owner -type f -print 2>/dev/null | wc -l | tr -d ' ')"
+  msg '= There is a datastore at %s already. Guests with backups in it: %s.' "$STORE" "$OLD"
+  if [ "$APPLY" -eq 1 ] && ! confirm 'Use this datastore again, with all backups in it?'; then
+    msg 'Nothing was changed. To start with an empty one: mount another disk there, then run this script again.'
+    exit 0
+  fi
+  # First, so that pruning waits also when something stops this script right after.
+  REUSED=1
+  if [ "$APPLY" -eq 1 ]; then mkdir -p "$(dirname "$KEEP_OLD")"; : >"$KEEP_OLD"; fi
+  run proxmox-backup-manager datastore create store1 /mnt/datastore/store1 --reuse-datastore true || fail 'The datastore could not be used again. Add it in the web interface: Add Datastore, name store1, tick “Reuse existing datastore” under Advanced. Then run this script again. The backups are still there.'
 else
   if ! mountpoint -q /mnt/datastore/store1; then
     msg '! Nothing is mounted at %s: the backups would land on the system disk.' /mnt/datastore/store1
     if [ "$APPLY" -eq 1 ] && ! confirm 'Create the datastore on the system disk anyway?'; then
-      msg 'Create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
+      msg 'Is there a disk with old backups? Mount it at /mnt/datastore/store1 and do not create it anew: that would erase them. Otherwise create the disk first: web interface → Administration → Storage/Disks → Directory or ZFS, name store1. Then run this script again.'
       exit 0
     fi
   fi
@@ -24601,6 +25363,10 @@ if pbs_has 'acl list' '"path":"/datastore/store1"' '"roleid":"DatastoreBackup"' 
   msg '= %s exists' 'pve@pbs: DatastoreBackup'
 else
   run proxmox-backup-manager acl update /datastore/store1 DatastoreBackup --auth-id 'pve@pbs'
+fi
+# A cluster that was set up anew does not know the secret of the token that is here.
+if [ "$APPLY" -eq 1 ] && pbs_has 'user list-tokens pve@pbs' 'cluster"' && confirm 'The token pve@pbs!cluster is there already. Make a new secret for it? Only if the cluster was set up anew: a running one could no longer back up.'; then
+  run proxmox-backup-manager user delete-token pve@pbs cluster
 fi
 if pbs_has 'user list-tokens pve@pbs' 'cluster"'; then
   msg '= Token %s exists. If its secret is lost: delete the token in the web interface and run this script again.' 'pve@pbs!cluster'
@@ -24625,6 +25391,8 @@ fi
 section 'Pruning, garbage collection and verification'
 if pbs_has 'prune-job list' '"id":"keep"'; then
   msg '= %s exists' 'prune-job keep'
+elif [ "$REUSED" -eq 1 ] || { [ -e "$KEEP_OLD" ] && { [ "$APPLY" -eq 0 ] || ! confirm 'Pruning waits because of the old backups. Are all guests restored and running, so that old backups may be deleted again as planned?'; }; }; then
+  msg '! No old backup is deleted for now: pruning waits until all guests are restored. Then run this script again.'
 else
   run proxmox-backup-manager prune-job create keep --store store1 --schedule '02:00' --keep-daily 14 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1
 fi
@@ -24638,6 +25406,8 @@ if pbs_has 'verify-job list' '"id":"verify"'; then
 else
   run proxmox-backup-manager verify-job create verify --store store1 --schedule 'sat 05:00' --ignore-verified true --outdated-after 30
 fi
+# Pruning is on: nothing has to wait any more.
+if [ "$APPLY" -eq 1 ] && [ -e "$KEEP_OLD" ] && pbs_has 'prune-job list' '"id":"keep"'; then rm -f "$KEEP_OLD"; fi
 
 # --- Result
 section 'Result'
@@ -24986,14 +25756,98 @@ fi
 if [ "$APPLY" -eq 1 ] && ! storage_exists pbs1; then
   msg 'Encryption key and backup job follow once the backup server is connected.'
 else
-  if [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; then
-    msg '= The encryption key exists'
-  else
+key_exists() { [ -e "\${STRATAPROX_ROOT:-}/etc/pve/priv/storage/pbs1.enc" ]; }
+# old_backups: how many backups pbs1 has, how many are encrypted, the fingerprints of their keys.
+old_backups() {
+  pvesh get "/nodes/$FIRST/storage/pbs1/content" --content backup --output-format json 2>/dev/null |
+    perl -MJSON::PP -0777 -e 'my $d = eval { decode_json(<STDIN> // "") };
+      exit 1 unless ref $d eq "ARRAY";
+      my @e = grep { $_->{encrypted} } @$d;
+      my %f = map { lc $_->{encrypted} => 1 } @e;
+      print join(" ", scalar @$d, scalar @e, grep { $_ ne "1" } sort keys %f), "\\n"'
+}
+# read_key: the key in stdin on one line, then its fingerprint. 3 = there is none, 4 = it has a password.
+read_key() {
+  perl -MJSON::PP -0777 -e 'my ($k) = (<STDIN> // "") =~ /(\\{.*\\})/s;
+    my $d = eval { decode_json($k // "") };
+    exit 3 unless ref $d eq "HASH" && $d->{data};
+    exit 4 if $d->{kdf};
+    print JSON::PP->new->canonical->encode($d), "\\n", lc($d->{fingerprint} // ""), "\\n"'
+}
+count() { printf '%s' "$2" | tr -dc "$1" | wc -c; }
+# use_old_key: asks for the key of OLD_PRINTS until one fits; fails when nobody has it.
+use_old_key() {
+  local text more got print code file
+  while :; do
+    KIND=secret ask 'The old encryption key: paste it, from { to }, or in a terminal give the path of its file (empty = not at hand):'
+    text="$ANSWER"
+    [ -n "$text" ] || return 1
+    if [ -z "\${STRATAPROX_ASK:-}" ]; then
+      # In a terminal a printed key arrives line by line, up to the bracket that closes it.
+      while { [[ "$text" == -----BEGIN* ]] && [[ "$text" != *'{'* ]]; } ||
+        [ "$(count '{' "$text")" -gt "$(count '}' "$text")" ]; do
+        read -r -s more || break
+        text+="$more"
+      done
+      # What comes after it, such as its QR code, is no answer to the next question.
+      if [ -t 0 ]; then while read -r -s -t 1 more; do :; done; fi
+      if [[ "$text" == /* ]] && [ -r "$text" ]; then text="$(cat "$text")"; fi
+    fi
+    code=0
+    got="$(printf '%s' "$text" | read_key)" || code=$?
+    if [ "$code" -eq 4 ]; then msg '! This key has a password, which Proxmox VE cannot enter. Take it off on any computer with proxmox-backup-client: proxmox-backup-client key change-passphrase <FILE> --kdf none'; continue; fi
+    if [ "$code" -ne 0 ]; then msg '! This is no encryption key. It starts with { and ends with }, and has "data" in it.'; continue; fi
+    # An old key may not know its own fingerprint; then nothing can be compared.
+    print="$(printf '%s\\n' "$got" | sed -n 2p)"
+    if [ -n "$print" ] && [ -n "$OLD_PRINTS" ] && [[ " $OLD_PRINTS " != *" $print "* ]]; then
+      msg '! This key does not fit: its fingerprint is %s…, the backups need %s…' "$(printf %.23s "$print")" "$(printf %.23s "$OLD_PRINTS")"
+      continue
+    fi
+    # /run is in memory.
+    file="$(umask 077; mktemp /run/strataprox-key.XXXXXX 2>/dev/null || mktemp)"
+    printf '%s\\n' "$got" | sed -n 1p >"$file"
+    code=0
+    run "$FIRST" pvesm set pbs1 --encryption-key "$file" || code=$?
+    rm -f "$file"
+    [ "$code" -eq 0 ] || return "$code"
+    msg '= The old key fits and is in use: the old backups can be restored.'
+    if [[ "$OLD_PRINTS" == *' '* ]]; then msg '! The backups were made with several keys. Those of the other keys need theirs when they are restored.'; fi
+    return 0
+  done
+}
+if key_exists; then
+  msg '= The encryption key exists'
+elif [ "$APPLY" -eq 0 ] && ! storage_exists pbs1; then
+  run "$FIRST" pvesm set pbs1 --encryption-key autogen
+  LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+else
+  OLD="$(old_backups)" || OLD=unknown
+  read -r OLD_ALL OLD_LOCKED OLD_PRINTS <<<"$OLD"
+  if [ "$OLD" = unknown ]; then
+    msg '! pbs1 does not tell which backups it has. No key is made: a new one could not read old backups.'
+    LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+  elif [ "$OLD_LOCKED" -eq 0 ]; then
     run "$FIRST" pvesm set pbs1 --encryption-key autogen
     LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+  else
+    msg '= The backup server still has %s backups; %s of them are encrypted and need the key of before.' "$OLD_ALL" "$OLD_LOCKED"
+    if [ "$APPLY" -eq 0 ]; then
+      CHANGES=$((CHANGES + 1))
+      msg '> would ask for the old encryption key and check that it fits'
+    elif ! use_old_key; then
+      if confirm '%s encrypted backups cannot be read without their old key. Make a new key all the same, for the new backups?' "$OLD_LOCKED"; then
+        run "$FIRST" pvesm set pbs1 --encryption-key autogen
+        LATER+=('Print the encryption key and keep it outside the cluster; without it no backup can be read: proxmox-backup-client key paperkey /etc/pve/priv/storage/pbs1.enc --output-format text')
+      else
+        LATER+=('The encrypted backups need their old key: look for the printed key or its file, then run this script again. Until then there is no backup job, and nothing of the old backups is lost.')
+      fi
+    fi
   fi
+fi
   if json_has "$(pvesh get /cluster/backup --output-format json 2>/dev/null || true)" '"storage":"pbs1"'; then
     msg '= A backup job to pbs1 exists'
+  elif [ "$APPLY" -eq 1 ] && ! key_exists; then
+    msg '! No backup job yet: it waits for the encryption key.'
   else
     run "$FIRST" pvesh create /cluster/backup --schedule '21:00' --storage pbs1 --all 1 --mode snapshot --enabled 1 --notes-template '{{guestname}}'
   fi
@@ -25061,7 +25915,7 @@ msg 'Still by hand (see the plan): the second factor, and switching the firewall
   awk '$1 == "c_max" {printf "%.1f GiB\\n", $3 / 2^30}' /proc/spl/kstat/zfs/arcstats
   \`\`\`
 
-- [ ] **3. Install Proxmox Backup Server (remote site)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. Enter the data to back up in the design (Backup step) to get an estimate of the datastore size.
+- [ ] **3. Install Proxmox Backup Server (remote site)** — Install it from the PBS ISO. Then set up its data disks in the web interface (Administration → Storage / Disks, Directory or ZFS) with the name store1, on fast, preferably SSD-backed storage. The backup server script does the rest. A disk that still has old backups is only mounted at \`/mnt/datastore/store1\`, not created anew: that would erase them. Enter the data to back up in the design (Backup step) to get an estimate of the datastore size.
 
 - [ ] **4. Add PBS to the cluster** (script) — The cluster backs up with an API token that may only write backups to this datastore, never with root.
 
@@ -25077,7 +25931,7 @@ msg 'Still by hand (see the plan): the second factor, and switching the firewall
   pvesm add pbs pbs1 --server <PBS-IP> --datastore store1 --username 'pve@pbs!cluster' --password --fingerprint <PBS-FINGERPRINT>   # asks for the token secret
   \`\`\`
 
-- [ ] **5. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster.
+- [ ] **5. Encrypt the backups, and keep the key outside the cluster** (script) — Backups are encrypted on the servers before they leave, so neither the PBS nor the offsite copy can read them. Without the key nothing can be restored: print the paper key and keep it with a copy of the key file in the vault, away from the cluster. If the cluster was lost and is set up again, use the old key instead of a new one: \`pvesm set pbs1 --encryption-key <file>\`.
 
   \`\`\`sh
   pvesm set pbs1 --encryption-key autogen   # before the first backup

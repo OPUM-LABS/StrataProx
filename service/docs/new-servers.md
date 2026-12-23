@@ -38,15 +38,17 @@ What a script left out, such as a password or a disk that holds data, stays open
 
 ## Questions
 
-| What if …                                               | Answer                                                                                                                    |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| … the connection breaks, or StrataProx restarts?        | The script goes on by itself, and its questions wait on the page. After a restart, unlock the key.                        |
-| … a disk still holds data?                              | It is never used. “Choose disks to clear” shows the other disks of a server that StrataProx installed in this deployment. |
-| … I want to repeat a step?                              | On the server, under “Check or repeat a step”.                                                                            |
-| … a tick is wrong?                                      | Take it off. It stays off.                                                                                                |
-| … a server is gone while a script is marked as running? | You can still end the deployment.                                                                                         |
-| … a deployment is refused?                              | Another open one plans a server with the same name or address. End that one first.                                        |
-| … the project of a deployment is gone?                  | The Projects page lists it, to end it there.                                                                              |
+| What if …                                                                   | Answer                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| … the connection breaks, or StrataProx restarts?                            | The script goes on by itself, and its questions wait on the page. After a restart, unlock the key.                                                                                                         |
+| … a disk still holds data?                                                  | It is never used. “Choose disks to clear” shows the other disks of a server that StrataProx installed in this deployment.                                                                                  |
+| … I want to repeat a step?                                                  | On the server, under “Check or repeat a step”.                                                                                                                                                             |
+| … the cluster was lost, but the backup server still has its backups?        | They are kept. The backup server's script asks whether to use them again, and deletes no old backup until all guests are back. The cluster script asks for the old encryption key and checks that it fits. |
+| … the backup server was installed anew, but its disk still has the backups? | Mount the disk at `/mnt/datastore/store1` before you run the script. Do not create the disk anew in the web interface: that erases it.                                                                     |
+| … a tick is wrong?                                                          | Take it off. It stays off.                                                                                                                                                                                 |
+| … a server is gone while a script is marked as running?                     | You can still end the deployment.                                                                                                                                                                          |
+| … a deployment is refused?                                                  | Another open one plans a server with the same name or address. End that one first.                                                                                                                         |
+| … the project of a deployment is gone?                                      | The Projects page lists it, to end it there.                                                                                                                                                               |
 
 To remove StrataProx's access by hand, on the server:
 

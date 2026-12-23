@@ -76,6 +76,7 @@ function laterSteps(e: Engine, line: string): string[] {
   if (line === l.sdn) return ['features.sdn'];
   if (line === l.fabric) return ['network.mesh'];
   if (line === l.paperKey) return ['backup.encryption'];
+  if (line === l.oldKey) return ['backup.encryption', 'backup.job'];
   if (line.startsWith('pveum passwd ')) return ['security.admins'];
   if (line === l.notify || like(l.notifyFill) !== null) return ['alerts.target'];
   if (like(l.sshKeys) !== null) return ['security.ssh'];

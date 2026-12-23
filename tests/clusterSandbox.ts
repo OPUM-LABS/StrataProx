@@ -35,6 +35,8 @@ export interface ClusterSandbox {
   file: (path: string) => string | null;
   /** Puts a file under the fake root before a run. */
   put: (path: string, content: string) => void;
+  /** Where a file under the fake root really is. */
+  path: (path: string) => string;
   cleanup: () => void;
 }
 
@@ -82,6 +84,7 @@ esac`,
     `case "$1" in
   get) if [ "\${3:-}" = --pending ]; then
       [ -f "$S/unapplied" ] && echo '[{"state": "new"}]' || echo '[]'; exit 0; fi
+    case "$2" in */storage/pbs1/content) [ -e "$S/no-backups-list" ] && exit 1; cat "$S/backups" 2>/dev/null || echo '[]'; exit 0 ;; esac
     if [ "$2" != /cluster/options ]; then
       printf '['; grep -F "$2 " "$S/objects" 2>/dev/null | cut -d' ' -f2- | paste -sd, - ; printf ']'; exit 0; fi
     printf '{"migration":%s,"ha":%s}' "$(cat "$S/migration" 2>/dev/null || echo null)" "$(cat "$S/ha" 2>/dev/null || echo null)" ;;
@@ -132,7 +135,7 @@ STRATAPROX_FAKE_HOST=$host exec bash -c "\${@: -1}"`,
     `log "$@"
 case "$1" in
   add) printf '%s: %s\\n\\tcontent images\\n\\n' "$2" "$3" >> "${root}/etc/pve/storage.cfg" ;;
-  set) mkdir -p "${root}/etc/pve/priv/storage"; touch "${root}/etc/pve/priv/storage/$2.enc" ;;
+  set) mkdir -p "${root}/etc/pve/priv/storage"; if [ -r "$4" ]; then cp "$4" "${root}/etc/pve/priv/storage/$2.enc"; else echo new > "${root}/etc/pve/priv/storage/$2.enc"; fi ;;
 esac`,
   );
   stub(
@@ -207,6 +210,7 @@ esac`,
       mkdirSync(dirname(join(root, path)), { recursive: true });
       writeFileSync(join(root, path), content);
     },
+    path: (path) => join(root, path),
     cleanup: () => {
       if (existsSync(root)) rmSync(root, { recursive: true, force: true });
     },

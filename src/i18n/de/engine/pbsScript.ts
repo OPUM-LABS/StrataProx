@@ -22,6 +22,11 @@ export const pbsScript: Translation<typeof en> = {
   copySecret:
     'Den Wert oben jetzt kopieren: Er wird nur dieses eine Mal angezeigt. Dann Enter drücken.',
   askSystemDisk: 'Den Datastore trotzdem auf der System-Disk anlegen?',
+  askReuse: 'Diesen Datastore weiter benutzen, mit allen Backups darin?',
+  askNewSecret:
+    'Den Token pve@pbs!cluster gibt es schon. Ein neues Secret dafür erstellen? Nur, wenn der Cluster neu eingerichtet wurde: Ein laufender könnte nicht mehr sichern.',
+  askPrune:
+    'Das Aufräumen wartet wegen der alten Backups. Sind alle Gäste zurückgeholt und laufen, sodass alte Backups wieder wie geplant gelöscht werden dürfen?',
   askPrimary: (known) => `Adresse des ersten Backup-Servers${known ? ` [${known}]` : ''}:`,
   askFingerprint: 'Sein Fingerprint (das Skript zeigt ihn dort am Ende an):',
   askSecret: 'Secret des Tokens sync@pbs!offsite:',
@@ -41,9 +46,16 @@ export const pbsScript: Translation<typeof en> = {
     reposWould: '> würde die freie Paketquelle eintragen (pbs-no-subscription)',
     subscription:
       'Noch kein Subscription-Key: Ohne ihn gibt das Enterprise-Repository keine Updates. Später: dieses Skript erneut ausführen.',
+    oldFound: '= Unter %s ist schon ein Datastore. Gäste mit Backups darin: %s.',
+    oldLeft:
+      'Nichts wurde geändert. Für einen leeren: dort eine andere Disk einhängen, dann dieses Skript erneut ausführen.',
+    reuseFailed:
+      'Der Datastore liess sich nicht weiter benutzen. Füge ihn in der Weboberfläche hinzu: Add Datastore, Name store1, unter Advanced „Reuse existing datastore“ ankreuzen. Dann dieses Skript erneut ausführen. Die Backups sind noch da.',
+    pruneWaits:
+      '! Vorerst wird kein altes Backup gelöscht: Das Aufräumen wartet, bis alle Gäste zurückgeholt sind. Dann dieses Skript erneut ausführen.',
     notMounted: '! Unter %s ist nichts eingehängt: Die Backups kämen auf die System-Disk.',
     mountFirst:
-      'Zuerst die Disk einrichten: Weboberfläche → Administration → Storage/Disks → Verzeichnis oder ZFS, Name store1. Dann dieses Skript erneut ausführen.',
+      'Gibt es eine Disk mit alten Backups? Häng sie unter /mnt/datastore/store1 ein und richte sie nicht neu ein: Das würde sie löschen. Sonst zuerst die Disk einrichten: Weboberfläche → Administration → Storage/Disks → Verzeichnis oder ZFS, Name store1. Dann dieses Skript erneut ausführen.',
     remoteWould: '> würde nach dem ersten Backup-Server fragen und ihn verbinden',
     remoteAdd: '> verbinde mit dem ersten Backup-Server %s',
     remoteLater:
