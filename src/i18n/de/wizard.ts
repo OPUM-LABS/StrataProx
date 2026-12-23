@@ -160,7 +160,12 @@ export const wizard: Translation<typeof en> = {
     },
     apply: (n) => `${n} ${n === 1 ? 'Änderung' : 'Änderungen'} übernehmen`,
     applyAll: (n) => `Alle ${n} Server übernehmen`,
-    nothingToApply: 'Nichts zu übernehmen',
+    readAt: (time) => `Eingelesen am ${time}`,
+    kept: 'Der Plan sagt dasselbe. Das Projekt verwendet jetzt diesen Stand.',
+    useRead: 'Diesen Stand verwenden',
+    olderLeftOut:
+      'Ein älterer Stand dieses Servers wurde auch geladen. Dieser neuere bleibt bestehen.',
+    newerThere: 'Das Projekt hat schon einen neueren Stand dieses Servers.',
     applied: (host) => `Als ${host} übernommen.`,
     close: 'Schliessen',
   },
