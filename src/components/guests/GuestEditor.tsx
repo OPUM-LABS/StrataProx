@@ -43,7 +43,7 @@ import { GuestCreate, GuestCreated } from './GuestCreate.tsx';
 import { GuestKeyField } from './GuestKeyField.tsx';
 import { GuestNext } from './GuestNext.tsx';
 import { IsoPicker } from './IsoPicker.tsx';
-import { GuestMemory } from './GuestMemory.tsx';
+import { GuestNotes } from './GuestNotes.tsx';
 import { GuestSystem } from './GuestSystem.tsx';
 import { GuestTips } from './GuestTips.tsx';
 import { MoreDisks } from './MoreDisks.tsx';
@@ -158,12 +158,7 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
         onSave={(next) => editGuest(guest, next)}
       />
       <GuestCreated guest={guest} creating={creating} />
-      {onServers && check?.live && (
-        <>
-          <GuestSystem guest={guest} live={check.live} />
-          <GuestMemory live={check.live} readAt={live?.readAt ?? ''} />
-        </>
-      )}
+      {onServers && check?.live && <GuestSystem guest={guest} live={check.live} />}
       {guest.draft && check?.live && (
         <Banner tone="info" title={b.draftLive}>
           <span className="mt-2 block">
@@ -171,10 +166,11 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
           </span>
         </Banner>
       )}
-      {saved.warnings.map((p) => (
-        <Banner key={p} tone="warning" title={p} />
-      ))}
-      {saved.notes.length > 0 && <Banner tone="info" title={saved.notes.join(' ')} />}
+      <GuestNotes
+        notices={saved}
+        live={onServers ? check!.live : null}
+        readAt={live?.readAt ?? ''}
+      />
 
       <Fragment key={round}>
         <FormSection id="guest-settings" title={b.settings}>

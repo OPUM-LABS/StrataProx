@@ -69,6 +69,19 @@
   --color-emerald-900: #183c2a;
   --color-emerald-950: #0d2318;
 
+  /* One muted blue, for what is worth knowing and nothing to fix: the (i) and its box. */
+  --color-blue-50: #eff5fb;
+  --color-blue-100: #dbe8f4;
+  --color-blue-200: #b9d2e9;
+  --color-blue-300: #8fb6d9;
+  --color-blue-400: #6ba0ce;
+  --color-blue-500: #4583b9;
+  --color-blue-600: #33699a;
+  --color-blue-700: #29537b;
+  --color-blue-800: #21415f;
+  --color-blue-900: #1b344c;
+  --color-blue-950: #0f2031;
+
   /* Traffic colours of the topology and the port strip; same values as engine/trafficColors.ts. */
   --color-traffic-vm: #e57000;
   --color-traffic-management: #a0853a;

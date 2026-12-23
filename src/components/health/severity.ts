@@ -26,9 +26,9 @@ export const SEVERITY_STYLE: Record<
   info: {
     icon: Info,
     label: 'Recommendation',
-    text: 'text-slate-600 dark:text-slate-400',
-    border: 'border-l-slate-500',
-    chip: 'bg-slate-500/10 text-slate-700 dark:text-slate-300',
+    text: 'text-blue-600 dark:text-blue-400',
+    border: 'border-l-blue-500',
+    chip: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
   },
   accepted: {
     icon: ShieldCheck,

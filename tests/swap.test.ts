@@ -181,6 +181,15 @@ describe('processes killed for lack of memory', () => {
     }
   });
 
+  it('names the texts about memory, so the page can explain them in the same box', () => {
+    const recent = gaps(logged(kill('2026-12-17T14:10:00Z')));
+    expect(recent.memory).toHaveLength(1);
+    expect(recent.warnings).toContain(recent.memory![0]);
+    const old = gaps(logged(kill('2026-11-28T14:10:00Z')));
+    expect(old.notes).toContain(old.memory![0]);
+    expect(gaps(project()).memory).toEqual([]);
+  });
+
   it('says so when the log does not know the process any more', () => {
     expect(gaps(logged()).notes.join(' ')).toContain('no longer says which');
     const older = project({ killed: 1, guests: [DNS({ killed: 1 })] });

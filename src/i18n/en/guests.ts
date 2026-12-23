@@ -682,9 +682,8 @@ export const guests = {
     title: 'Why its memory ran out',
     top: 'Who used most at that moment',
     help: 'What helps',
-    killed: (process: string, time: string) => `Linux killed ${process} on ${time}.`,
-    killedWith: (process: string, used: string, limit: string, time: string) =>
-      `Linux killed ${process} on ${time}: it used ${used} of the ${limit} GB that were allowed.`,
+    used: (process: string, used: string, limit: string) =>
+      `${process} used ${used} of the ${limit} GB that were allowed.`,
     filledPrograms: (programs: string, files: string) =>
       `The memory was full of programs (${programs} GB), not of files in RAM (${files} GB).`,
     filledFiles: (programs: string, files: string) =>

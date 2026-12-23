@@ -2,7 +2,6 @@ import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import { currentReads, type LiveGuest, type ServerFacts } from '../model/serverFacts.ts';
 import { memoryFull } from './guestSizing.ts';
-import { timeOf } from './memoryTexts.ts';
 import { guestKills } from './swapState.ts';
 
 /**
@@ -81,11 +80,8 @@ export function memoryCause(
   if (kill) {
     const { usedGb, limitGb, programsGb, filesGb, limit, process } = kill;
     const ofLimit = usedGb !== undefined && limitGb ? usedGb / limitGb : 0;
-    facts.push(
-      usedGb !== undefined && limitGb
-        ? t.killedWith(process, num(usedGb), num(limitGb), timeOf(kill.at, locale))
-        : t.killed(process, timeOf(kill.at, locale)),
-    );
+    // Who was killed and when stands right above it (memoryTexts.ts).
+    if (usedGb !== undefined && limitGb) facts.push(t.used(process, num(usedGb), num(limitGb)));
     const files = limitGb && filesGb !== undefined && filesGb >= limitGb * FILES;
     if (programsGb !== undefined && filesGb !== undefined)
       facts.push((files ? t.filledFiles : t.filledPrograms)(num(programsGb), num(filesGb)));
@@ -106,5 +102,6 @@ export function memoryCause(
     tips.push(names.some((n) => /^jellyfin/i.test(n)) ? t.tips.jellyfin : t.tips.ffmpeg);
   if (live.type === 'container' && live.check?.swapMb === 0 && kill?.limit === 'guest')
     tips.push(t.tips.noSwap);
-  return { facts, top: kill?.top ?? [], tips };
+  const top = kill?.top ?? [];
+  return facts.length + tips.length + top.length > 0 ? { facts, top, tips } : null;
 }

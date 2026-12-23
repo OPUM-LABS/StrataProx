@@ -103,7 +103,7 @@ export function GuestsRail() {
               role="img"
               aria-label={`${warnings.length > 0 ? r.warning : r.note}: ${reasons.join(' ')}`}
               title={reasons.join('\n')}
-              className={`shrink-0 ${warnings.length > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-600 dark:text-slate-300'}`}
+              className={`shrink-0 ${warnings.length > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-blue-600 dark:text-blue-400'}`}
             >
               <Sign className="h-3.5 w-3.5" aria-hidden />
             </span>

@@ -4,7 +4,7 @@ import { useT } from '../../i18n/index.ts';
 
 type Tone = 'error' | 'warning' | 'success' | 'info';
 
-const TONES: Record<Tone, { box: string; Icon: typeof XCircle }> = {
+const TONES: Record<Tone, { box: string; Icon: typeof XCircle; icon?: string }> = {
   error: {
     box: 'border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200',
     Icon: XCircle,
@@ -14,8 +14,9 @@ const TONES: Record<Tone, { box: string; Icon: typeof XCircle }> = {
     Icon: AlertTriangle,
   },
   info: {
-    box: 'border-slate-300 bg-slate-50 text-slate-900 dark:border-slate-900 dark:bg-slate-950/60 dark:text-slate-200',
+    box: 'border-blue-300 bg-blue-50 text-blue-900 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200',
     Icon: Info,
+    icon: 'text-blue-600 dark:text-blue-400',
   },
   success: {
     box: 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
@@ -25,22 +26,22 @@ const TONES: Record<Tone, { box: string; Icon: typeof XCircle }> = {
 
 interface BannerProps {
   tone: Tone;
-  title: string;
+  title: ReactNode;
   children?: ReactNode;
   onDismiss?: () => void;
 }
 
 export function Banner({ tone, title, children, onDismiss }: BannerProps) {
-  const { box, Icon } = TONES[tone];
+  const { box, Icon, icon = '' } = TONES[tone];
   const t = useT();
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
       className={`flex gap-3 rounded-lg border px-4 py-3 text-sm ${box}`}
     >
-      <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${icon}`} aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{title}</p>
+        <div className="font-medium">{title}</div>
         {children && <div className="mt-1 opacity-90">{children}</div>}
       </div>
       {onDismiss && (

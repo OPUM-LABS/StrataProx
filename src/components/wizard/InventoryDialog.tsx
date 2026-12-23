@@ -15,7 +15,7 @@ import { ReadPanel } from '../service/ReadPanel.tsx';
 const LINE_ICON: Record<InventoryLine['kind'], { icon: typeof Check; className: string }> = {
   change: { icon: ArrowRight, className: 'text-accent-600 dark:text-accent-400' },
   same: { icon: Check, className: 'text-emerald-600 dark:text-emerald-400' },
-  note: { icon: Info, className: 'text-slate-500 dark:text-slate-400' },
+  note: { icon: Info, className: 'text-blue-600 dark:text-blue-400' },
 };
 
 /** "Read from servers" button with the collector dialog (PLAN.md v1.4 item 1). */

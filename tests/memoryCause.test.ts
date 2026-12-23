@@ -30,8 +30,7 @@ const tips = (more: Partial<Kill>) => cause([kill(more)])!.tips.join(' ');
 describe('why the memory of a guest ran out', () => {
   it('says who was killed, with how much, and what filled the memory', () => {
     const { facts } = cause([kill()])!;
-    expect(facts[0]).toContain('Linux killed Plex Transcoder on Dec 7, 2026');
-    expect(facts[0]).toContain('6.5 of the 14 GB');
+    expect(facts[0]).toBe('Plex Transcoder used 6.5 of the 14 GB that were allowed.');
     expect(facts[1]).toBe(
       'The memory was full of programs (13.3 GB), not of files in RAM (0.3 GB).',
     );
@@ -72,13 +71,12 @@ describe('why the memory of a guest ran out', () => {
     expect(cause([kill()], [at(1, 14), at(2, 2)])!.facts.join(' ')).not.toContain('always');
   });
 
-  it('is silent when nothing ran out, and short when the log tells little', () => {
+  it('is silent when nothing ran out, or when the log tells nothing more', () => {
     expect(memoryCause(live(), servers([]), READ)).toBeNull();
     // Counted, but no longer in the log.
     expect(memoryCause(live(), servers([], undefined, 1), READ)).toBeNull();
     const old = cause([{ at: at(7, 2), process: 'x', id: 200, type: 'container', limit: 'guest' }]);
-    expect(old).toMatchObject({ top: [], tips: [] });
-    expect(old!.facts).toHaveLength(1);
+    expect(old).toBeNull();
   });
 });
 

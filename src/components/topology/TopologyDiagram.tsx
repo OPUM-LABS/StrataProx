@@ -855,7 +855,7 @@ function Node({
 const SEVERITY_ICON: Record<Severity, { icon: typeof Info; className: string }> = {
   critical: { icon: CircleAlert, className: 'text-red-600 dark:text-red-400' },
   warning: { icon: TriangleAlert, className: 'text-amber-600 dark:text-amber-400' },
-  info: { icon: Info, className: 'text-slate-600 dark:text-slate-400' },
+  info: { icon: Info, className: 'text-blue-600 dark:text-blue-400' },
 };
 
 /** What the simulated switch failure does: the verdict, then each effect, worst first. */

@@ -691,9 +691,7 @@ export const guests: Translation<typeof en> = {
     title: 'Warum sein Speicher ausging',
     top: 'Wer in dem Moment am meisten brauchte',
     help: 'Was hilft',
-    killed: (process, time) => `Linux hat ${process} am ${time} beendet.`,
-    killedWith: (process, used, limit, time) =>
-      `Linux hat ${process} am ${time} beendet: Er brauchte ${used} der erlaubten ${limit} GB.`,
+    used: (process, used, limit) => `${process} brauchte ${used} der erlaubten ${limit} GB.`,
     filledPrograms: (programs, files) =>
       `Der Speicher war voll mit Programmen (${programs} GB), nicht mit Dateien im RAM (${files} GB).`,
     filledFiles: (programs, files) =>

@@ -307,15 +307,18 @@ export function guestGaps(
   const veeam = ['veeam', 'pbs+veeam'].includes(config.backup.solution);
   const old = check.snapshots && isOld(check.snapshots.oldest, live.readAt);
   const date = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(locale);
+  const wasFull = full && memoryText(full, found, locale);
+  const wasKilled = killed && killedText(killed, locale);
   return {
+    memory: [wasFull, wasKilled].filter((x) => x !== null),
     warnings: [
       ...(check.backup === false && !veeam && found.running ? [t.noBackup] : []),
       ...(check.backup !== false && check.noBackup.length > 0 && !veeam
         ? [t.disks(check.noBackup.join(', '))]
         : []),
       ...(size?.small?.includes('cpu') ? [t.cpuSmall] : []),
-      ...(full?.needsMore ? [memoryText(full, found, locale)] : []),
-      ...(killed?.recent ? [killedText(killed, locale)] : []),
+      ...(wasFull && full.needsMore ? [wasFull] : []),
+      ...(wasKilled && killed.recent ? [wasKilled] : []),
       ...(ends && isOver(ends.until, live.readAt)
         ? [t.unsupported(ends.name, monthOf(ends.until, locale))]
         : []),
@@ -328,8 +331,8 @@ export function guestGaps(
       ...(found.running && !check.onboot && !check.ha ? [t.autostart] : []),
       ...(check.cpu && OLD_CPU.test(check.cpu) ? [t.cpu(check.cpu)] : []),
       ...(size?.ram ? [t.ramLarge(num(String(size.ram.peakGb)), num(String(found.memoryGb)), num(String(size.ram.enoughGb)))] : []), // prettier-ignore
-      ...(full && !full.needsMore ? [memoryText(full, found, locale)] : []),
-      ...(killed && !killed.recent ? [killedText(killed, locale)] : []),
+      ...(wasFull && !full.needsMore ? [wasFull] : []),
+      ...(wasKilled && !killed.recent ? [wasKilled] : []),
       ...(swap && swap.usedGb >= 0.5 ? [t.swap(num(String(swap.usedGb)))] : []),
       ...(size?.cpu ? [t.cpuLarge(num(String(size.cpu.peak)), found.cores, size.cpu.enough)] : []),
     ],
@@ -341,6 +344,8 @@ export interface GuestNotices {
   warnings: string[];
   /** What a wanted choice costs, e.g. no live migration with a graphics card. */
   notes: string[];
+  /** Those of both about memory that ran out: the page explains them in the same box. */
+  memory?: string[];
 }
 
 /** Everything the page says about a guest, without what its commands say. */
@@ -355,6 +360,7 @@ export function savedNotices(
   const gaps = guestGaps(guest, config, servers, locale);
   const others = rivals(guest, guests, config, servers);
   return {
+    memory: gaps.memory ?? [],
     warnings: [...guestProblems(guest, others, config, plan, locale), ...gaps.warnings],
     notes: [...gaps.notes, ...(config.meta.running ? planLimits(guest, config, plan, locale) : [])],
   };
