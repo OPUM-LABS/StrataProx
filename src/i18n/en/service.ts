@@ -38,6 +38,10 @@ export const service = {
     failedAt: (at: string) => `Attempt of ${at} failed:`,
     outdated:
       'The collector on this server is not the one of this version, so some of what it could tell is missing.',
+    outdatedNow:
+      'Set it up again below, then you can read it here again. The nightly read goes on.',
+    outdatedAsk:
+      'An administrator has to set it up again, then you can read it here again. The nightly read goes on.',
     script: 'Allow reading',
     checking: 'Checking …',
     connectText:
@@ -48,6 +52,7 @@ export const service = {
     byHandText:
       'For servers where root may not sign in with a password. Copy the block into a root shell of the server; it leaves the same two things there. Its last line shows the fingerprint.',
     ranIt: 'The block ran there, connect',
+    ranItAgain: 'The block ran there, read again',
     repair: 'Set it up again',
     repairText:
       'Enter the root password of the server once. StrataProx puts the current collector and its key there, then reads it.',

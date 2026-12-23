@@ -310,6 +310,28 @@ export const SwapSchema = z.object({
     )
     .max(10_000),
 });
+const PeaksSchema = z.object({
+  /** Missing = the server has no swap. */
+  swap: z
+    .object({
+      usedGb: z.number().min(0),
+      totalGb: z.number().min(0),
+      /** The least in the same time: a swap that is always full did not fill up. */
+      lowGb: z.number().min(0),
+      /** RAM that was free at that moment. */
+      freeGb: z.number().min(0),
+      at: text(64),
+    })
+    .optional(),
+  /** When the least RAM was free. */
+  ram: z.object({ freeGb: z.number().min(0), totalGb: z.number().min(0), at: text(64) }),
+});
+/** The highest values Proxmox VE recorded before the read. */
+export const MemoryPeaksSchema = z.object({
+  day: PeaksSchema.optional(),
+  month: PeaksSchema.optional(),
+});
+export type MemoryPeaks = z.infer<typeof MemoryPeaksSchema>;
 export type SwapFacts = z.infer<typeof SwapSchema>;
 
 export const ServerFactsSchema = z.object({
@@ -498,6 +520,7 @@ export const ServerFactsSchema = z.object({
   guestUsage: z.array(GuestUsageSchema).max(10_000).optional(),
   /** Missing = not read. */
   swap: SwapSchema.optional(),
+  memoryPeaks: MemoryPeaksSchema.optional(),
   /** Systems of the guests that ran on this server and gave an answer; missing = not read. */
   guestSystems: z.array(GuestSystemSchema).max(10_000).optional(),
   /** VMs on it that run with the guest agent switched on, but got no answer; missing = not read. */

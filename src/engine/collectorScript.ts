@@ -565,6 +565,39 @@ guest_systems() {
   printf ']'
 }
 
+# When the swap of this server was fullest and its RAM shortest, in the last day and the last 30
+# days, from the figures Proxmox VE records every minute anyway.
+memory_peaks() {
+  perl -MRRDs -e 1 2>/dev/null || { echo null; return; }
+  perl -MRRDs -MJSON::PP -e 'my ($root, $host) = @ARGV; my %out; my $now = time;
+    my $db = "$root/var/lib/rrdcached/db"; my $sock = "$root/var/run/rrdcached.sock";
+    my ($file) = grep { -e $_ } "$db/pve-node-9.0/$host", "$db/pve2-node/$host";
+    if (!$file) { print "null"; exit }
+    # A little less than a day: the minutes are kept for no longer, and half hours would do instead.
+    for my $w (["day", 85800], ["month", 30 * 86400 - 3600]) {
+      my @a = ($file, "MAX", "--start", $now - $w->[1], "--end", $now);
+      my ($start, $step, $names, $data) = RRDs::fetch(@a, -S $sock ? ("--daemon", "unix:$sock") : ());
+      ($start, $step, $names, $data) = RRDs::fetch(@a) unless $data;
+      next unless $data;
+      my %at = map { $names->[$_] => $_ } 0 .. $#$names; my (%swap, %ram, $low, $n);
+      for my $i (0 .. $#$data) {
+        my %v = map { $_ => defined $at{$_} ? $data->[$i][$at{$_}] : undef } qw(memtotal memused arcsize swaptotal swapused);
+        next unless $v{memtotal} && defined $v{memused}; $n++;
+        # The cache of ZFS counts as used, but gives way when memory gets short.
+        my $free = $v{memtotal} - $v{memused} + ($v{arcsize} // 0);
+        $free = 0 if $free < 0; $free = $v{memtotal} if $free > $v{memtotal}; my $t = $start + $i * $step;
+        %ram = (free => $free, total => $v{memtotal}, at => $t) if !%ram || $free < $ram{free};
+        next unless $v{swaptotal} && defined $v{swapused};
+        $low = $v{swapused} if !defined $low || $v{swapused} < $low;
+        %swap = (used => $v{swapused}, total => $v{swaptotal}, at => $t, free => $free) if !%swap || $v{swapused} > $swap{used};
+      }
+      next unless $n; $swap{low} = $low if %swap;
+      for my $h (\\%swap, \\%ram) { $_ = sprintf("%.0f", $_) + 0 for values %$h }
+      $out{$w->[0]} = { ram => \\%ram, (%swap ? (swap => \\%swap) : ()) };
+    }
+    print JSON::PP->new->utf8->canonical->encode(\\%out)' "$ROOT" "$HOST" 2>/dev/null || echo null
+}
+
 # A Proxmox Backup Server about itself: room in its datastores, and its jobs with how they ended.
 # Without notes, names of users and addresses of other servers.
 backup_server() {
@@ -720,7 +753,7 @@ trap 'rm -f "$TMP"' EXIT
   printf '"pveversion":%s,"kernel":%s,' "$(text pveversion)" "$(text uname -r)"
   printf '"dmi":%s,"cpu":%s,' "$(dmi)" "$(json lscpu -J)"
   printf '"meminfo":%s,' "$(file /proc/meminfo)"
-  printf '"swap":%s,' "$(swap_use)"
+  printf '"swap":%s,"memoryPeaks":%s,' "$(swap_use)" "$(memory_peaks)"
   printf '"uptime":%s,' "$(s "$(cut -d' ' -f1 "$ROOT/proc/uptime" 2>/dev/null)")"
   printf '"uefi":%s,' "$(bool test -d "$SYS/firmware/efi")"
   printf '"secureBoot":%s,' "$(text mokutil --sb-state)"

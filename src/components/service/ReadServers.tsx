@@ -274,7 +274,9 @@ function ServerRow({
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="primary"
-            disabled={s.reading}
+            disabled={s.reading || s.outdated}
+            aria-describedby={s.outdated ? `${s.id}-outdated` : undefined}
+            title={s.outdated ? (isAdmin ? t.outdatedNow : t.outdatedAsk) : undefined}
             icon={<RefreshCw className={`h-4 w-4 ${s.reading ? 'animate-spin' : ''}`} />}
             onClick={onRead}
           >
@@ -301,7 +303,11 @@ function ServerRow({
       {s.last && s.last.failed > 0 && (
         <p className="text-sm text-amber-800 dark:text-amber-300">{t.someFailed(s.last.failed)}</p>
       )}
-      {s.outdated && <p className="text-sm text-amber-800 dark:text-amber-300">{t.outdated}</p>}
+      {s.outdated && (
+        <p id={`${s.id}-outdated`} className="text-sm text-amber-800 dark:text-amber-300">
+          {t.outdated} {isAdmin ? t.outdatedNow : t.outdatedAsk}
+        </p>
+      )}
       {isAdmin && !s.reading && broken && (
         <div className="flex flex-col gap-3 rounded-md border border-slate-200 p-3 dark:border-slate-800">
           <PasswordForm
@@ -315,7 +321,14 @@ function ServerRow({
           >
             <p className="text-sm">{t.repairText}</p>
           </PasswordForm>
-          <ByHand publicKey={publicKey} />
+          <ByHand publicKey={publicKey}>
+            {/* Only a read tells which collector is there now. */}
+            {s.outdated && (
+              <div>
+                <Button onClick={onRead}>{t.ranItAgain}</Button>
+              </div>
+            )}
+          </ByHand>
           {s.error?.kind === 'denied' && <p className={muted}>{t.deniedWhy}</p>}
         </div>
       )}

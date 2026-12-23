@@ -101,10 +101,14 @@ export const live: Translation<typeof en> = {
   'live.swap': {
     label: 'Der Swap der Server hat Platz',
     title: (n) => `Swap fast voll auf ${n === 1 ? '1 Server' : `${n} Servern`}`,
+    wasTitle: (n) => `Swap war fast voll auf ${n === 1 ? '1 Server' : `${n} Servern`}`,
+    mixedTitle: (n) => `Swap ist oder war fast voll auf ${n} Servern`,
+    was: (percent, time) => `${percent} % voll am ${time}`,
+    now: (used, total) => `${used} von ${total} GB beim Einlesen`,
     used: (used, total) => `${used} von ${total} GB`,
     by: (name, used) => `${name} ${used} GB`,
     detail:
-      'Die Liste zeigt, wer am meisten davon nutzt; Container und VMs teilen sich den Swap ihres Servers. Solange RAM frei ist, kostet das nur Tempo. Wird auch der RAM knapp, beendet Linux Prozesse, auch in Gästen, die nichts dafür können. Ein Container bleibt mit Swap 0 auf seiner Seite davon weg, sofern er genug RAM hat. Was einmal im Swap liegt, bleibt dort, bis es wieder gebraucht wird; ein voller Swap kann also auch von einer früheren Spitze kommen.',
+      'Die Liste zeigt, wer am meisten davon nutzt; Container und VMs teilen sich den Swap ihres Servers. Solange RAM frei ist, kostet das nur Tempo. Wird auch der RAM knapp, beendet Linux Prozesse, auch in Gästen, die nichts dafür können. Ein Container bleibt mit Swap 0 auf seiner Seite davon weg, sofern er genug RAM hat. Was einmal im Swap liegt, bleibt dort, bis es wieder gebraucht wird; ein voller Swap kann also auch von einer früheren Spitze kommen. Die Zeiten stammen aus dem, was Proxmox VE in den letzten 30 Tagen aufgezeichnet hat: Sieh in seinem Protokoll und seinen Diagrammen nach, was dann lief.',
     eager: (good) =>
       `Diese Server lagern ausserdem früh aus: Linux schafft so Platz für zwischengespeicherte Dateien. Proxmox empfiehlt für Server eine Swappiness von ${good}: \`sysctl -w vm.swappiness=${good}\`; mit der Zeile \`vm.swappiness = ${good}\` in \`/etc/sysctl.d/99-swappiness.conf\` bleibt es nach einem Neustart so.`,
   },

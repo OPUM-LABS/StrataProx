@@ -84,6 +84,58 @@ describe('the swap of a server', () => {
   });
 });
 
+describe('a peak between two reads', () => {
+  const at = (iso: string) => Date.parse(iso) / 1000;
+  const span = (used: number, low = 0, free = 100) => ({
+    swap: { used: used * GB, total: 8 * GB, low: low * GB, free: free * GB, at: at('2026-12-18T20:40:00Z') }, // prettier-ignore
+    ram: { free: free * GB, total: 251 * GB, at: at('2026-12-18T21:00:00Z') },
+  });
+  const peaks = (day: object, month: object = day) =>
+    project({}, (s) => {
+      if (s.system.hostname === 'pve3') s.system.memoryPeaks = { day, month };
+    });
+
+  it('is a warning when the swap filled up within a day, with the time', () => {
+    const f = find(peaks(span(7.9)), 'live.swap')!;
+    expect(f).toMatchObject({ severity: 'warning', title: 'Swap was nearly full on 1 server' });
+    expect(named(f)).toMatch(/^pve3 \(99 % full on Dec 18, 2026.*1 of 8 GB when read\)$/);
+  });
+
+  it('is only worth knowing when it was always full, or weeks ago', () => {
+    expect(find(peaks(span(7.9, 7.5)), 'live.swap')!.severity).toBe('info');
+    expect(find(peaks(span(1), span(7.9)), 'live.swap')!.severity).toBe('info');
+    expect(find(peaks(span(3)), 'live.swap')).toBeUndefined();
+  });
+
+  it('is a warning too when RAM was short at that moment', () => {
+    expect(find(peaks(span(7.9, 7.5, 5)), 'live.swap')!.severity).toBe('warning');
+  });
+
+  it('gives an accepted risk back only when it gets worse, not every night', () => {
+    const later = { ...span(7.2), ram: span(7.2).ram };
+    later.swap.at += 86_400;
+    expect(find(peaks(later), 'live.swap')!.fingerprint).toBe(
+      find(peaks(span(7.9)), 'live.swap')!.fingerprint,
+    );
+  });
+
+  it('says what the swap is now while it is full', () => {
+    const p = project({ used: 7.5 }, (s) => {
+      if (s.system.hostname === 'pve3') s.system.memoryPeaks = { day: span(7.9) };
+    });
+    expect(find(p, 'live.swap')).toMatchObject({ severity: 'warning', title: 'Swap nearly full on 1 server' }); // prettier-ignore
+    expect(named(find(p, 'live.swap'))).toBe('pve3 (7.5 of 8 GB)');
+  });
+
+  it('is missing without records, and without swap only the RAM is told', () => {
+    expect(project().servers['3']!.memoryPeaks).toBeUndefined();
+    const { ram } = span(1);
+    expect(peaks({ ram }).servers['3']!.memoryPeaks!.day).toEqual({
+      ram: { freeGb: 100, totalGb: 251, at: '2026-12-18T21:00:00.000Z' },
+    });
+  });
+});
+
 describe('processes killed for lack of memory', () => {
   it('names the container, and what is left for the server', () => {
     const p = project({ killed: 5, guests: [DNS({ killed: 3 })] });

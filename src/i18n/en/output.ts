@@ -588,6 +588,17 @@ export const output = {
     wrong: (n: number) => (n === 1 ? '1 thing is wrong' : `${n} things are wrong`),
     health: 'Health of the cluster',
     healthText: 'From the last read of the servers. Reading changes nothing.',
+    memory: {
+      title: 'Swap and RAM at their worst',
+      text: 'What Proxmox VE recorded before the last read. The cache of ZFS counts as free, as it gives way.',
+      server: 'Server',
+      what: 'What',
+      swap: 'Most swap',
+      ram: 'Least free RAM',
+      day: 'In 24 hours',
+      month: 'In 30 days',
+      of: (n: string, total: string) => `${n} of ${total} GB`,
+    },
   },
   docs: {
     eyebrow: 'Documentation',

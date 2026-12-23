@@ -349,25 +349,39 @@ export const liveRules: Rule[] = [
     evaluate: (ctx) => {
       const read = swapOf(ctx);
       if (!read) return undefined;
-      const hit = read.filter((s) => s.full);
+      const hit = read.filter((s) => s.full || s.peak);
       if (hit.length === 0) return null;
       const x = ctx.t.live['live.swap'];
+      const now = hit.filter((s) => s.full).length;
       const num = (n: number) => MESSAGES[ctx.locale].common.num(String(n));
       const names = new Map(ctx.live?.guests.map((g) => [g.id, g.name]));
       const eager = hit.filter((s) => (s.swap.swappiness ?? 0) > GOOD_SWAPPINESS);
       return {
-        severity: hit.some((s) => s.short) ? 'warning' : 'info',
-        title: x.title(hit.length),
+        severity: hit.some((s) => s.short || s.filled) ? 'warning' : 'info',
+        title: (now === hit.length ? x.title : now > 0 ? x.mixedTitle : x.wasTitle)(hit.length),
         detail: eager.length > 0 ? `${x.detail} ${x.eager(GOOD_SWAPPINESS)}` : x.detail,
         items: hit.map((s) => ({
           name: s.host,
           note: [
-            x.used(num(s.swap.usedGb), num(s.swap.totalGb)),
+            ...(s.peak
+              ? [
+                  x.was(
+                    Math.round((s.peak.usedGb / s.peak.totalGb) * 100),
+                    new Date(s.peak.at).toLocaleString(ctx.locale, {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    }),
+                  ),
+                ]
+              : []),
+            s.peak
+              ? x.now(num(s.swap.usedGb), num(s.swap.totalGb))
+              : x.used(num(s.swap.usedGb), num(s.swap.totalGb)),
             ...s.top.map((g) => x.by(names.get(g.id) || String(g.id), num(g.usedGb))),
           ].join(', '),
         })),
         // Not the amounts, which change with every read.
-        inputs: { servers: hit.map((s) => `${s.host}${s.short ? '!' : ''}`).join(',') },
+        inputs: { servers: hit.map((s) => `${s.host}${s.short || s.filled ? '!' : ''}`).join(',') },
       };
     },
   },

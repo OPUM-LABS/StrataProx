@@ -601,6 +601,17 @@ export const output: Translation<typeof en> = {
     wrong: (n) => (n === 1 ? '1 Sache stimmt nicht' : `${n} Dinge stimmen nicht`),
     health: 'Gesundheit des Clusters',
     healthText: 'Vom letzten Lesen der Server. Das Lesen ändert nichts.',
+    memory: {
+      title: 'Swap und RAM im schlimmsten Moment',
+      text: 'Was Proxmox VE vor dem letzten Einlesen aufgezeichnet hat. Der Cache von ZFS zählt als frei, weil er Platz macht.',
+      server: 'Server',
+      what: 'Was',
+      swap: 'Meister Swap',
+      ram: 'Wenigster freier RAM',
+      day: 'In 24 Stunden',
+      month: 'In 30 Tagen',
+      of: (n, total) => `${n} von ${total} GB`,
+    },
   },
   docs: {
     eyebrow: 'Dokumentation',

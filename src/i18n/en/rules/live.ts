@@ -101,10 +101,14 @@ export const live = {
   'live.swap': {
     label: 'The swap of the servers has room',
     title: (n: number) => `Swap nearly full on ${n === 1 ? '1 server' : `${n} servers`}`,
+    wasTitle: (n: number) => `Swap was nearly full on ${n === 1 ? '1 server' : `${n} servers`}`,
+    mixedTitle: (n: number) => `Swap is or was nearly full on ${n} servers`,
+    was: (percent: number, time: string) => `${percent} % full on ${time}`,
+    now: (used: string, total: string) => `${used} of ${total} GB when read`,
     used: (used: string, total: string) => `${used} of ${total} GB`,
     by: (name: string, used: string) => `${name} ${used} GB`,
     detail:
-      'The list shows who uses most of it; containers and VMs all share the swap of their server. While RAM is free this only costs speed. When RAM gets short too, Linux kills processes, also in guests that did nothing wrong. A container can be kept out of it with a swap of 0 on its page, if it has enough RAM. What was moved to swap once stays there until it is used again, so a full swap can also come from an earlier peak.',
+      'The list shows who uses most of it; containers and VMs all share the swap of their server. While RAM is free this only costs speed. When RAM gets short too, Linux kills processes, also in guests that did nothing wrong. A container can be kept out of it with a swap of 0 on its page, if it has enough RAM. What was moved to swap once stays there until it is used again, so a full swap can also come from an earlier peak. The times come from what Proxmox VE recorded in the last 30 days: look in its log and graphs what ran then.',
     eager: (good: number) =>
       `These servers also swap early: Linux makes room for cached files that way. Proxmox recommends a swappiness of ${good} for servers: \`sysctl -w vm.swappiness=${good}\`; the line \`vm.swappiness = ${good}\` in \`/etc/sysctl.d/99-swappiness.conf\` keeps it after a restart.`,
   },

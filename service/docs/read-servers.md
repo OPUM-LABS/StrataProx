@@ -30,7 +30,9 @@ You can read the same servers as often as you like, with **“Read again”**. A
 Under the message, enter the root password and choose **“Set it up again”**. There is no need to remove the server, and
 its history stays. The key can be gone because the server or StrataProx was installed anew, or because a second
 StrataProx was connected to the same cluster: only the last one keeps its key. After an update of StrataProx the
-collector can be too old, as the key cannot replace it: it may only read.
+collector can be too old, as the key cannot replace it: it may only read. **“Read again”** is then locked until the
+server is set up again; the nightly read goes on. If you ran the block there yourself, choose **“The block ran there,
+read again”**.
 
 ## The backup server
 

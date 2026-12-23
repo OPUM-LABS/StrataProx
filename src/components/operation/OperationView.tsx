@@ -26,6 +26,7 @@ import { Banner } from '../ui/Banner.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FormSection } from '../ui/FormSection.tsx';
 import { AccessPanel } from './AccessPanel.tsx';
+import { MemoryTable } from './MemoryTable.tsx';
 import { MailPanel } from './MailPanel.tsx';
 import { ReadyPanel } from './ReadyPanel.tsx';
 import { RestoreTestPanel } from './RestoreTestPanel.tsx';
@@ -269,6 +270,7 @@ function Health() {
             <CheckLines lines={g.lines} />
           </div>
         ))}
+      <MemoryTable />
       <div aria-live="polite" className="empty:hidden">
         {failed.length > 0 && <CheckLines lines={failed} />}
       </div>

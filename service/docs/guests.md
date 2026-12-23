@@ -44,8 +44,10 @@ The health of the cluster says when
 - Linux killed processes because memory ran out, and in which container
 - the swap is on a ZFS volume, which can block the server
 
-These are the values at the time of the read. A short peak in between shows only in the killed processes, as Linux keeps
-counting them.
+StrataProx is no live monitoring: it reads once a night, or when you ask for it. What happened in between it takes from the
+figures Proxmox VE records every minute. So it also says when the swap was fullest and the RAM shortest in the last 24
+hours and 30 days, under **Operation → Health of the cluster**. A swap that filled up within the last day is also in the
+nightly email. To be told while it happens, use a monitoring tool beside it.
 
 <details>
 <summary>Technical details</summary>

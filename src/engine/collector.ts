@@ -168,6 +168,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
   const containerTemplates = readVolumes(storage.containerTemplates, TEMPLATE_VOLUME);
   const guestSystems = readSystems(root.guestSystems);
   const swap = readSwap(system.swap, str(system.meminfo));
+  const memoryPeaks = readPeaks(system.memoryPeaks);
   const ceph = readCephCluster(storage);
   const cephMajor = Number(/^ceph version (\d+)\./.exec(str(storage.cephVersion))?.[1] ?? 0);
   const ha = readHaProblems(str(cluster.ha));
@@ -220,6 +221,7 @@ function toFacts(root: Record<string, Json>): ServerFacts {
     ...(isos ? { isos } : {}),
     ...(containerTemplates ? { containerTemplates } : {}),
     ...(swap ? { swap } : {}),
+    ...(memoryPeaks ? { memoryPeaks } : {}),
     ...(guestSystems ? { guestSystems } : {}),
     // Files from before do not tell a silent agent from one that was not asked.
     ...(guestSystems && root.silentAgents !== undefined
@@ -525,6 +527,31 @@ function readSwap(v: Json, meminfo: string): ServerFacts['swap'] {
       .filter((g) => g.id > 0)
       .slice(0, 10_000),
   };
+}
+
+function readPeaks(v: Json): ServerFacts['memoryPeaks'] {
+  const gb = (x: Json) => Math.max(0, Math.round(((num(x) ?? 0) / 2 ** 30) * 100) / 100);
+  const time = (x: Json) => new Date((num(x) ?? 0) * 1000).toISOString();
+  const span = (x: Json) => {
+    const { swap, ram } = obj(x);
+    const s = obj(swap);
+    const r = obj(ram);
+    if (!num(r.at)) return undefined;
+    return {
+      ...(num(s.at) && num(s.total)
+        ? {
+            swap: {
+              ...{ usedGb: gb(s.used), totalGb: gb(s.total), lowGb: gb(s.low) },
+              ...{ freeGb: gb(s.free), at: time(s.at) },
+            },
+          }
+        : {}),
+      ram: { freeGb: gb(r.free), totalGb: gb(r.total), at: time(r.at) },
+    };
+  };
+  const day = span(obj(v).day);
+  const month = span(obj(v).month);
+  return day || month ? { ...(day && { day }), ...(month && { month }) } : undefined;
 }
 
 const readSilent = (v: Json): number[] =>

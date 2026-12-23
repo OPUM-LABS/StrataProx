@@ -37,6 +37,10 @@ export const service: Translation<typeof en> = {
     failedAt: (at) => `Versuch vom ${at} fehlgeschlagen:`,
     outdated:
       'Das Sammelskript auf diesem Server ist nicht das dieser Version. Ein Teil dessen, was es sagen könnte, fehlt deshalb.',
+    outdatedNow:
+      'Richte es unten neu ein, dann kannst du hier wieder auslesen. Das nächtliche Auslesen läuft weiter.',
+    outdatedAsk:
+      'Ein Administrator muss es neu einrichten, dann kannst du hier wieder auslesen. Das nächtliche Auslesen läuft weiter.',
     script: 'Auslesen erlauben',
     checking: 'Wird geprüft …',
     connectText:
@@ -47,6 +51,7 @@ export const service: Translation<typeof en> = {
     byHandText:
       'Für Server, auf denen sich root nicht mit einem Passwort anmelden darf. Kopier den Block in eine Root-Shell des Servers; er hinterlässt dort dieselben zwei Dinge. Seine letzte Zeile zeigt den Fingerabdruck.',
     ranIt: 'Der Block lief dort, verbinden',
+    ranItAgain: 'Der Block lief dort, neu auslesen',
     repair: 'Neu einrichten',
     repairText:
       'Gib einmal das Root-Passwort des Servers ein. StrataProx bringt das aktuelle Sammelskript und seinen Schlüssel dorthin und liest ihn dann aus.',
