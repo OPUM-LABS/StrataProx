@@ -13,6 +13,7 @@ import {
   GUEST_DEFAULTS,
   guestCommands,
   guestNetworks,
+  networkCalled,
   guestStorages,
 } from './guestGuide.ts';
 import { TEMPLATE_IDS } from './guestImages.ts';
@@ -200,7 +201,7 @@ function planLimits(
       )
       .map(t.storage),
     ...guestNetworkIds(guest)
-      .filter((id) => !networks.some((n) => n.id === id))
+      .filter((id) => !networkCalled(networks, id))
       .map(t.network),
   ];
 }

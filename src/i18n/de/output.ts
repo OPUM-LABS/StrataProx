@@ -398,6 +398,7 @@ export const output: Translation<typeof en> = {
       cephCluster: 'Ceph-Cluster-Netzwerk',
       management: 'Management',
       corosync: 'Corosync (dediziert)',
+      bridge: 'Weitere Bridge',
       unused: 'Nicht verwendet',
     },
     cablingTitle: (mode) => `Mesh-Verkabelung — ${mode}`,

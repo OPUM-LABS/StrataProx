@@ -34,6 +34,8 @@ export interface Iface {
   mtu: number;
   up: boolean;
   addrs: string[];
+  /** The comment somebody gave it in the web interface. */
+  note: string;
 }
 
 /** Where traffic of an interface leaves the server: a NIC or bond, and the VLAN on the wire. */
@@ -115,9 +117,23 @@ const cidrOrEmpty = (v: string) => {
   return /^\d+\.\d+\.\d+\.\d+\/\d+$/.test(c) ? networkCidr(c) : '';
 };
 
+/** Comments in /etc/network/interfaces, as Proxmox VE keeps them: after the lines of an interface. */
+function ifaceNotes(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  let name = '';
+  for (const line of text.split('\n').map((l) => l.trim())) {
+    if (line === '' || /^(auto|allow-|source|mapping)/.test(line)) name = '';
+    else if (line.startsWith('iface ')) name = line.split(/\s+/)[1] ?? '';
+    else if (name && line.startsWith('#') && !out.has(name))
+      out.set(name, line.slice(1).trim().slice(0, 64));
+  }
+  return out;
+}
+
 function readIfaces(root: Record<string, Json>, facts: ServerFacts): Map<string, Iface> {
   const known = new Map(facts.live.ifaces.map((i) => [i.name, i]));
   const out = new Map<string, Iface>();
+  const notes = ifaceNotes(`${str(obj(root.network).interfaces)}\n`);
   for (const l of arr(obj(root.network).links).map(obj)) {
     const base = known.get(str(l.ifname));
     if (!base) continue;
@@ -128,6 +144,7 @@ function readIfaces(root: Record<string, Json>, facts: ServerFacts): Map<string,
       vlan: base.kind === 'vlan' ? num(data.id) : null,
       bondMode: base.kind === 'bond' ? str(data.mode) : '',
       vlanAware: flag(data.vlan_filtering),
+      note: notes.get(base.name) ?? '',
     });
   }
   return out;

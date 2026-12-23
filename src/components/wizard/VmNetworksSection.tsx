@@ -11,6 +11,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { Segmented } from '../ui/Segmented.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
 import { ValidatedInput } from '../ui/ValidatedInput.tsx';
+import { MoreBridges } from './MoreBridges.tsx';
 import { SdnNetworks } from './SdnNetworks.tsx';
 
 const parseBridge = zodParser(BridgeNameSchema);
@@ -79,6 +80,7 @@ export function VmNetworksSection() {
           />
         )}
       </Field>
+      <MoreBridges />
       <Fold title={t.wizard.backup.vlanAwareLabel} text={aware ? n.bridgeAware : n.bridgePlain}>
         <Toggle
           field="backup.features.vlanAwareBridges"

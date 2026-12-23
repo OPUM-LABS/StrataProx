@@ -56,6 +56,7 @@ export const network: Translation<typeof en> = {
     nicPortOf: (nic, speed, bridge) => `# ${nic} (${speed}) — Port von ${bridge}`,
     bondPortOf: (mode, bridge) => `${mode}, Port von ${bridge}`,
     vmBridge: 'VM-Bridge',
+    moreBridge: 'Weitere Bridge',
     meshHeader: (mode, links) =>
       `# --- Full Mesh (${mode}) — ${links} ${plural(links, 'direkter Link', 'direkte Links')} zu den anderen Servern ---`,
     meshOpenFabric: (port, peer) =>

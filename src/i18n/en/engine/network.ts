@@ -66,6 +66,7 @@ export const network = {
       `# ${nic} (${speed}) — port of ${bridge}`,
     bondPortOf: (mode: string, bridge: string) => `${mode}, port of ${bridge}`,
     vmBridge: 'VM bridge',
+    moreBridge: 'Further bridge',
     meshHeader: (mode: string, links: number) =>
       `# --- Full mesh (${mode}) — ${links} direct link${links === 1 ? '' : 's'} to the other servers ---`,
     meshOpenFabric: (port: string, peer: number) =>

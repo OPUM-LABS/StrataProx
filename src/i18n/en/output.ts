@@ -386,6 +386,7 @@ export const output = {
       cephCluster: 'Ceph cluster network',
       management: 'Management',
       corosync: 'Corosync (dedicated)',
+      bridge: 'Further bridge',
       unused: 'Unused',
     } satisfies Record<LinkPurpose, string>,
     cablingTitle: (mode: string) => `Mesh cabling — ${mode}`,

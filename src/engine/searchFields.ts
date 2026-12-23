@@ -838,6 +838,12 @@ export const SEARCH_FIELDS: readonly SearchField[] = [
     words: 'vmbr0 vmbr1 bridge name rename umbenennen',
   },
   {
+    field: 'network.bridges',
+    step: 'network',
+    label: (t) => t.wizard.bridges.title,
+    words: 'vmbr1 vmbr2 wan dmz bridge internal intern firewall router second zweite',
+  },
+  {
     field: 'backup.features.vlanAwareBridges',
     step: 'network',
     label: (t) => t.wizard.backup.vlanAwareLabel,

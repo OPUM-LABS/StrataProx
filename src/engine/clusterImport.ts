@@ -1,5 +1,7 @@
 import { mainBridge } from './mainBridge.ts';
-import { BridgeNameSchema, DEFAULT_BRIDGE } from '../model/schema.ts';
+import { subnetFrom } from './moreBridges.ts';
+import { hostIdOf } from '../model/serverOrder.ts';
+import { BridgeNameSchema, DEFAULT_BRIDGE, MAX_MORE_BRIDGES } from '../model/schema.ts';
 import { BackupSchema } from '../model/schema.ts';
 import { withCephRelease } from './cephCapacity.ts';
 import type { LiveGuest } from '../model/serverFacts.ts';
@@ -58,6 +60,7 @@ import {
 } from '../model/schema.ts';
 import { natural } from './collector.ts';
 import {
+  type Iface,
   carrierOf,
   guestAddress,
   ifaceIn,
@@ -1005,36 +1008,56 @@ class Importer {
 
   /** The name of the guests' bridge, and the bridges the plan has no place for. */
   private bridges(main: string) {
-    const { ref, setup, t } = this;
+    const { setup, t } = this;
     const to = { step: 'network', field: 'network.bridge' } as const;
+    const more = { step: 'network', field: 'network.bridges' } as const;
     if (main !== DEFAULT_BRIDGE) {
       const fits = BridgeNameSchema.safeParse(main).success;
       if (fits) this.config.network.bridge = main;
       this.add(fits ? 'found' : 'unclear', 'network', (fits ? t.bridge : t.bridgeName)(main), to);
     }
+    const { config } = this;
+    const { network } = config;
     const vnets = new Set(setup.vnets.map((v) => v.id));
-    // Those with a network of the plan on their port are in it, only under the port's name.
-    const planned = new Set(
-      Object.values(this.config.network.addressing.vlans).flatMap((v) => {
-        const at = v.subnet ? ifaceIn(ref, v.subnet) : null;
-        return at ? [at.iface.name, carrierOf(ref.ifaces, at.iface.name)?.link.name] : [];
-      }),
-    );
-    const others = [...ref.ifaces.values()]
-      .filter((i) => i.kind === 'bridge' && i.name !== main && !vnets.has(i.name))
-      .filter(
-        (i) => ![i.name, carrierOf(ref.ifaces, i.name)?.link.name].some((n) => planned.has(n)),
-      )
-      .map((i) => {
-        const port = carrierOf(ref.ifaces, i.name)?.link.name;
-        return port ? `${i.name} (${port})` : i.name;
-      })
-      .sort(natural);
-    if (others.length > 0)
-      this.add('unclear', 'network', t.otherBridges(others.join(', ')), {
-        step: 'network',
-        field: 'network.portLayout',
-      });
+    // Those of every server, the reference first; on a VLAN interface the plan has no place.
+    const found = new Map<string, { fits: boolean; port: string; iface: Iface; subnet: string }>();
+    const strange: string[] = [];
+    const mgmt = Object.values(network.addressing.vlans).flatMap((v) => v.subnet || []);
+    for (const [i, n] of [this.nodes[this.refNode - 1]!, ...this.nodes].entries()) {
+      if (!n.setup) continue;
+      const node = i === 0 ? this.refNode : i;
+      for (const iface of n.setup.ifaces.values()) {
+        if (iface.kind !== 'bridge' || iface.name === main || vnets.has(iface.name)) continue;
+        const at = carrierOf(n.setup.ifaces, iface.name);
+        const address = iface.addrs[0];
+        // The plan has this network already, under what uses it.
+        const planned = !!address && mgmt.some((net) => containsIp(net, address.split('/')[0]!));
+        const subnet = planned ? '' : subnetFrom(address, hostIdOf(config, node));
+        if (address && !planned && !subnet) strange.push(`${n.name} ${address} (${iface.name})`);
+        const before = found.get(iface.name);
+        if (before) {
+          if (before.subnet !== subnet) before.subnet = '';
+          continue;
+        }
+        const fits = at?.vlan == null && BridgeNameSchema.safeParse(iface.name).success;
+        found.set(iface.name, { fits, port: at?.link.name ?? '', iface, subnet });
+      }
+    }
+    const label = ([name, { port, iface }]: [string, { port: string; iface: Iface }]) =>
+      `${name}${port ? ` (${port})` : ''}${iface.note ? ` “${iface.note}”` : ''}`;
+    const all = [...found].sort(([a], [b]) => natural(a, b));
+    const fit = all.filter(([, b]) => b.fits).slice(0, MAX_MORE_BRIDGES);
+    if (fit.length > 0) {
+      network.bridges = fit.map(([name, { iface, subnet }]) => ({
+        ...{ name, note: iface.note, vlanAware: iface.vlanAware, subnet },
+      }));
+      this.add('found', 'network', t.moreBridges(fit.map(label).join(', ')), more);
+    }
+    const left = all.filter((b) => !fit.includes(b));
+    if (left.length > 0)
+      this.add('unclear', 'network', t.otherBridges(left.map(label).join(', ')), more);
+    if (strange.length > 0)
+      this.add('unclear', 'network', t.bridgeAddresses([...new Set(strange)].join(', ')), more);
   }
 
   /** Takes over the SDN zone with the most networks; null without one. */
@@ -1140,12 +1163,14 @@ class Importer {
               : [i];
         const ports = members.flatMap((m) => refs.get(m.name) ?? []).sort(natural);
         const own = [...(roles.get(i.name) ?? [])];
+        const on = network.bridges?.some((b) => b.name === i.master) ? i.master : undefined;
         // A single port nobody uses stays unassigned; a bond is kept, as it is there.
-        if (ports.length === 0 || (i.kind === 'nic' && own.length === 0)) return [];
+        if (ports.length === 0 || (i.kind === 'nic' && own.length === 0 && !on)) return [];
         return [
           {
             ports,
             roles: own,
+            ...(on ? { bridge: on } : {}),
             ...(ports.length > 1
               ? {
                   bondMode:
@@ -1180,7 +1205,7 @@ class Importer {
         to,
       );
     const shape = (l: PortLink[]) =>
-      JSON.stringify(l.map((x) => [x.ports, [...x.roles].sort(), x.bondMode]).sort());
+      JSON.stringify(l.map((x) => [x.ports, [...x.roles].sort(), x.bondMode, x.bridge]).sort());
     // A server that uses its ports in another way keeps that too.
     this.nodes.forEach((n, i) => {
       const key = String(i + 1);

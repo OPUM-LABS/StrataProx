@@ -919,6 +919,8 @@ export const change: Translation<typeof en> = {
           return c.vlanAware
             ? 'VM-Bridges werden VLAN-aware'
             : 'VM-Bridges sind nicht mehr VLAN-aware';
+        case 'moreBridges':
+          return 'Weitere Bridges für Gäste';
         case 'gateway':
           return 'Standard-Gateway oder DNS-Server';
         case 'addresses':

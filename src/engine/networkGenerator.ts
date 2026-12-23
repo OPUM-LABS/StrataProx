@@ -56,7 +56,7 @@ export interface PlanNic {
 }
 
 export type LinkPurpose =
-  'frontend' | 'storage' | 'cephCluster' | 'management' | 'corosync' | 'unused';
+  'frontend' | 'storage' | 'cephCluster' | 'management' | 'corosync' | 'bridge' | 'unused';
 
 export interface Link {
   /** Interface carrying traffic: a NIC name (`nic0`) or bond (`bond0`). */
@@ -74,7 +74,10 @@ export interface Link {
 
 export interface Bridge {
   name: string;
+  /** '' = on no port, only inside the server. */
   port: string;
+  /** One beside the main bridge: what it is for, and the network the servers are in on it. */
+  more?: { note: string; subnet: string };
   vlanAware: boolean;
   mtu: number;
 }
@@ -229,6 +232,18 @@ export function planNetwork(
     });
   }
 
+  // Bridges beside it; on a port only where the assignment of the ports says so.
+  for (const b of network.bridges ?? []) {
+    const on = links.find((l) => l !== frontend && l.bridge === b.name);
+    bridges.push({
+      name: b.name,
+      port: on?.name ?? '',
+      more: { note: b.note, subnet: b.subnet },
+      vlanAware: b.vlanAware,
+      mtu: 1500,
+    });
+  }
+
   // --- 5. Role → link mapping --------------------------------------------------------
   const roleLinks = new Map<TrafficRole, Link | 'mesh'>();
   const fe = frontend as Link | undefined;
@@ -287,7 +302,7 @@ export function planNetwork(
     const turn = (r: TrafficRole) => (r === 'corosync1' ? 2 : sharing.has(r) ? 1 : 0);
     const roles = [...here].sort((a, b) => turn(a) - turn(b));
     const base = link.bridge ?? link.name;
-    const carriesVm = link.bridge !== undefined;
+    const carriesVm = link === frontend;
     const dedicated = roles.filter((r) => !sharing.has(r)).length === 1 && !carriesVm;
     const taken = new Map<string, TrafficRole>();
 
@@ -735,6 +750,7 @@ function manualLayout(ctx: LayoutContext, layout: PortLink[]): Layout {
   const meshPorts: PlanNic[] = [];
   const links: Link[] = [];
   let bondIndex = 0;
+  const onPort = new Set((config.network.bridges ?? []).map((b) => b.name));
   for (const def of layout) {
     const members = portsOf(def);
     if (members.length === 0) continue;
@@ -753,6 +769,12 @@ function manualLayout(ctx: LayoutContext, layout: PortLink[]): Layout {
       purposes: purposesOf(roles),
       mtu: 1500,
     };
+    // Another bridge than the main one, which has its own place.
+    if (def.bridge && !roles.includes('frontend') && onPort.has(def.bridge)) {
+      link.bridge = def.bridge;
+      link.purposes.push('bridge');
+      onPort.delete(def.bridge);
+    }
     links.push(link);
     for (const r of roles) placed[NETWORK_OF[r]] ??= link;
   }

@@ -24,7 +24,8 @@ export function bridgeOnServer(
   node: number,
   facts: ServerFacts,
 ): string | null {
-  const link = planForNode(config, node, planNetwork(config)).links.find((l) => l.bridge);
+  const plan = planForNode(config, node, planNetwork(config));
+  const link = plan.links.find((l) => l.name === plan.bridges[0]?.port);
   const ifaces = facts.live?.ifaces ?? [];
   const by = new Map(ifaces.map((i) => [i.name, i]));
   const bridgeOf = (port: string) => {

@@ -22,6 +22,7 @@ export const verify = {
     `${roles}: ${iface} runs over ${ports}, planned over ${planned}`,
   bridge: (name: string) => `Bridge ${name} for the guests`,
   bridgeMissing: (name: string) => `There is no bridge ${name} for the guests`,
+  moreBridges: (names: string) => `Not in the design: the bridges ${names}`,
   bridgeCalled: (there: string, planned: string) =>
     `The bridge for the guests is called ${there}, not ${planned}`,
   faster: (speed: string, planned: string) => `${speed}, faster than the ${planned} planned`,

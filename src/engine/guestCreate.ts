@@ -9,6 +9,7 @@ import {
   devicesFor,
   guestCommands,
   guestNetworks,
+  networkCalled,
   guestStorages,
   type GuestStep,
 } from './guestGuide.ts';
@@ -140,7 +141,7 @@ function checksFor(
   }
   const networks = guestNetworks(config, plan);
   const bridges = [guest.network, ...guest.nets.map((n) => n.network)].map(
-    (id) => (networks.find((n) => n.id === id) ?? networks[0]!).bridge,
+    (id) => (networkCalled(networks, id) ?? networks[0]!).bridge,
   );
   const { image, found, template } = chosenImage(guest, servers);
   const drivers = guest.kind === 'windows' ? driversOf(guest, servers) : undefined;

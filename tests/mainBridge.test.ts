@@ -66,7 +66,7 @@ describe('a cluster whose bridge is not called vmbr0', () => {
     expect(config.network.bridge).toBe('vmbr5');
     expect(guests.map((g) => g.network)).toEqual(['web', 'web', 'vmbr5']);
     expect(problems(r)).toEqual([]);
-    const own = guestNetworks(config, planNetwork(config)).at(-1)!;
+    const own = guestNetworks(config, planNetwork(config)).find((n) => n.id === 'vmbr5')!;
     expect(own).toMatchObject({ id: 'vmbr5', bridge: 'vmbr5', tag: null });
     expect(own.label).toContain('without a VNet');
     const back = parseProjectFile(serializeProject(r.project));
@@ -85,15 +85,26 @@ describe('a cluster whose bridge is not called vmbr0', () => {
     expect(run(raw).project.guests.at(-1)!.network).toBe('vmbr5 untagged');
   });
 
-  it('names the bridges it has no place for', () => {
-    const unclear = run(renamed(true))
-      .lines.filter((l) => l.state === 'unclear')
-      .map((l) => l.text)
-      .join('\n');
-    expect(unclear).toContain('vmbr2, vmbr99 (ens9)');
-    // It carries the management network, which is in the plan.
-    expect(unclear).not.toContain('vmbr1');
-    expect(unclear).not.toContain('web');
+  it('takes over the further bridges, with their ports and comments', () => {
+    const raw = renamed(true);
+    for (const r of raw)
+      r.network.interfaces = 'iface vmbr99 inet manual\n\tbridge-ports ens9\n#WAN\n\nauto vmbr2';
+    const { lines, project } = run(raw);
+    const { network } = project.config;
+    expect(network.bridges).toEqual([
+      { name: 'vmbr1', note: '', vlanAware: false, subnet: '' },
+      { name: 'vmbr2', note: '', vlanAware: false, subnet: '' },
+      { name: 'vmbr99', note: 'WAN', vlanAware: false, subnet: '' },
+    ]);
+    const texts = lines.map((l) => `${l.state}: ${l.text}`).join('\n');
+    expect(texts).toContain(
+      'found: Further bridges for guests: vmbr1 (eno1), vmbr2, vmbr99 (ens9) “WAN”',
+    );
+    const plan = planNetwork(project.config);
+    const links = new Map(plan.links.map((l) => [l.members[0]!.name, l]));
+    expect(links.get('ens9')).toMatchObject({ bridge: 'vmbr99', purposes: ['bridge'] });
+    // The management network is on the bridge it is on.
+    expect(plan.assignments.find((a) => a.role === 'management')!.iface).toBe('vmbr1');
   });
 
   it('has the name in the network file, the SDN commands and those for a guest', () => {

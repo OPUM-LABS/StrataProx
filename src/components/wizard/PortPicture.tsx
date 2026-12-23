@@ -281,14 +281,30 @@ export function PortPicture() {
                     </li>
                   );
                 })}
+                {c.link?.purposes.includes('bridge') && (
+                  <li className="flex items-center gap-2 px-2 py-1 text-xs font-medium">
+                    <span
+                      aria-hidden
+                      className="h-2.5 w-2.5 shrink-0 rounded-[2px] border-2 border-traffic-vm"
+                    />
+                    <span className="min-w-0 break-words">
+                      <span className="font-mono">{c.link.bridge}</span>
+                      <span className="block font-normal text-slate-600 dark:text-slate-400">
+                        {config.network.bridges?.find((b) => b.name === c.link?.bridge)?.note ||
+                          t.wizard.bridges.title}
+                      </span>
+                    </span>
+                  </li>
+                )}
                 {c.along.map((a) => (
                   <li key={a.role} className={`px-2 ${muted}`}>
                     {s.along(label[a.role], label[a.with])}
                   </li>
                 ))}
-                {c.networks.length + c.along.length === 0 && (
-                  <li className={`px-2 ${muted}`}>{s.free}</li>
-                )}
+                {c.networks.length + c.along.length === 0 &&
+                  !c.link?.purposes.includes('bridge') && (
+                    <li className={`px-2 ${muted}`}>{s.free}</li>
+                  )}
               </ul>
             </li>
           ))}

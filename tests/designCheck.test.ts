@@ -77,7 +77,7 @@ describe('an imported cluster beside its own design', () => {
     expect(sum.fits).toBe(true);
     const lines = verifyServers(design, planNetwork(design), read()).servers[0]!.lines;
     expect(lines.map((l) => l.text)).toContain(
-      'Management, Corosync link1: 192.168.10.11/24 on vmbr1, planned as eno1',
+      'Management, Corosync link1: 192.168.10.11/24 on vmbr1',
     );
   });
 

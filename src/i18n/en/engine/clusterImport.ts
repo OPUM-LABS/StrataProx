@@ -80,8 +80,11 @@ export const clusterImport = {
   bridgeName: (bridge: string) =>
     `The guests’ bridge is ${bridge}, a name the plan cannot take; there it is called vmbr0. Change that name in commands you copy.`,
   untagged: (bridge: string) => `${bridge} untagged`,
+  moreBridges: (list: string) => `Further bridges for guests: ${list}`,
   otherBridges: (list: string) =>
-    `Not in the plan, which knows only one bridge for guests: ${list}. A port on them looks free there, but is in use.`,
+    `Bridges on a VLAN interface, or with a name the plan cannot take: ${list}. They are not in it, and a port on them can look free there.`,
+  bridgeAddresses: (list: string) =>
+    `Addresses on further bridges that do not count up from server to server, so the plan does not hold them: ${list}`,
   sdn: (zone: string, type: string, vnets: string) =>
     `SDN zone “${zone}” (${type}) with the networks ${vnets}`,
   sdnLeft: (vnets: string) => `Not in the plan, which holds one SDN zone: ${vnets}`,

@@ -16,6 +16,7 @@ import { osdLayout } from './cephCapacity.ts';
 import { installedRamGb } from './collector.ts';
 import { nodeStepKey } from './deploymentPlan.ts';
 import { bridgeOnServer } from './mainBridge.ts';
+import { unplannedBridges } from './moreBridges.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, nodeCidr, nodeIp, roleIp, type NodeInfo } from './networkRenderer.ts';
 
@@ -41,7 +42,7 @@ export interface CheckLine {
   take?: Taken;
 }
 /** Parts of the design that can be set to what a server reports. */
-export type Taken = 'version' | 'hardware' | 'bootDisk' | 'repository' | 'bridge';
+export type Taken = 'version' | 'hardware' | 'bootDisk' | 'repository' | 'bridge' | 'moreBridges';
 /** What the design says and no read tells, or StrataProx does not look at. */
 export type NotCompared = 'bondMode' | 'ha' | 'sdn' | 'firewall' | 'backupJob' | 'mesh';
 export interface ServerCheck {
@@ -253,11 +254,8 @@ export function verifyServers(
         add(lines, step, 'fail', t.ifaceDown(i.name));
         continue;
       }
-      if (i.name === a.iface) {
-        add(lines, step, 'pass', t.address(label, cidr, a.iface));
-        continue;
-      }
-      // Called otherwise: what counts is the way it takes.
+      // What counts is the way it takes, whatever it is called.
+      const same = i.name === a.iface;
       const [has, wants] = [tagOf(i.name), tagOf(a.iface)];
       const under = cardsUnder(i.name);
       const cards = (plan.links.find((l) => l.name === a.link)?.members ?? [])
@@ -273,8 +271,9 @@ export function verifyServers(
           t.otherPorts(label, i.name, under.join(', '), cards.join(', ')),
           net,
         );
-      else add(lines, step, 'pass', t.addressAs(label, cidr, i.name, a.iface));
-      if (a.mtu === 9000 && i.mtu < 9000)
+      else
+        add(lines, step, 'pass', same ? t.address(label, cidr, i.name) : t.addressAs(label, cidr, i.name, a.iface)); // prettier-ignore
+      if (!same && a.mtu === 9000 && i.mtu < 9000)
         add(lines, key('network.mtu'), 'fail', t.mtuWrong(i.name, i.mtu, 9000), net);
     }
 
@@ -282,6 +281,11 @@ export function verifyServers(
     for (const b of plan.bridges) {
       const there = iface(b.name);
       if (there?.kind === 'bridge') add(lines, key('network.deploy'), 'pass', t.bridge(b.name));
+      else if (b.more)
+        add(lines, key('network.deploy'), 'fail', t.bridgeMissing(b.name), {
+          step: 'network',
+          field: 'network.bridges',
+        });
       else {
         const called = bridgeOnServer(config, node.index, f);
         const at = { step: 'network', field: 'network.bridge' } as const;
@@ -290,6 +294,19 @@ export function verifyServers(
         else add(lines, key('network.deploy'), 'fail', t.bridgeMissing(b.name), at);
       }
     }
+
+    // The main bridge under another name is told above.
+    const called = bridgeOnServer(config, node.index, f);
+    const more = unplannedBridges(config, f.live.ifaces).filter((i) => i.name !== called);
+    if (more.length > 0)
+      add(
+        lines,
+        null,
+        'fail',
+        t.moreBridges(more.map((i) => i.name).join(', ')),
+        { step: 'network', field: 'network.bridges' },
+        'moreBridges',
+      );
 
     // Ports and bonds: up, in the right bond, at the planned speed or faster.
     if (!named) add(lines, null, 'unknown', t.portsUnnamed);

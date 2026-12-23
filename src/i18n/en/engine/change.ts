@@ -925,6 +925,8 @@ export const change = {
           return c.vlanAware
             ? 'VM bridges become VLAN-aware'
             : 'VM bridges are no longer VLAN-aware';
+        case 'moreBridges':
+          return 'Further bridges for guests';
         case 'gateway':
           return 'Default gateway or DNS server';
         case 'addresses':

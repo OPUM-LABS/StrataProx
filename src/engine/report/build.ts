@@ -30,7 +30,7 @@ import { retentionSpan } from '../backupSize.ts';
 import { BOM_GROUPS, billOfMaterials, lineText } from '../billOfMaterials.ts';
 import { readGuests, serversRun } from '../guestLoad.ts';
 import { guestStatus } from '../guestStatus.ts';
-import { guestNetworks } from '../guestGuide.ts';
+import { guestNetworks, networkCalled } from '../guestGuide.ts';
 import { guestSystem, guestTotals, guestDiskGb, guestStorageIds } from '../guestList.ts';
 import { cephCapacity, formatTb } from '../cephCapacity.ts';
 import { plannedDataTb, storageCapacity } from '../storageCapacity.ts';
@@ -742,7 +742,7 @@ function guests({ project, config, plan, locale, level, running }: Context): Blo
     ];
 
   const names = (list: readonly Guest[]) => list.map((g) => g.name).join(', ');
-  const networks = new Map(guestNetworks(config, plan, locale).map((n) => [n.id, n.label]));
+  const networks = guestNetworks(config, plan, locale);
   const yes = (g: Guest, v: boolean) =>
     g.adopted ? '–' : v ? M.engine.report.yes : M.engine.report.no;
   const pools = saved.some((g) => g.pool);
@@ -752,7 +752,7 @@ function guests({ project, config, plan, locale, level, running }: Context): Blo
   const extras = saved.filter((g) => g.device !== 'none' || g.folders.length > 0);
   const adopted = saved.filter((g) => g.adopted);
   const disks = saved.flatMap((g) => g.disks.map((d) => ({ g, d })));
-  const network = (id: string) => networks.get(id) ?? (id || '–');
+  const network = (id: string) => networkCalled(networks, id)?.label ?? (id || '–');
   return [
     intro,
     table(

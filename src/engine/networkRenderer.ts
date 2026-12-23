@@ -8,6 +8,7 @@ import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import {
   planForNode,
+  type Bridge,
   type Link,
   type NetworkPlan,
   type RoleAssignment,
@@ -209,15 +210,22 @@ export function renderInterfaces(
     );
   }
 
-  // Bridges.
+  // Bridges. One beside the main one can have an address of its own, for no traffic of the plan.
+  const own = (br: Bridge) => {
+    const ip = br.more?.subnet && !primaryOn(br.name) ? hostIp(br.more.subnet, node.hostId) : null;
+    return ip && `${ip}/${br.more!.subnet.split('/')[1]}`;
+  };
   for (const br of plan.bridges) {
     out.push(
       stanza([
-        comment(br.name, t.vmBridge),
+        comment(
+          br.name,
+          br.more ? [t.moreBridge, br.more.note].filter(Boolean).join(': ') : t.vmBridge,
+        ),
         `auto ${br.name}`,
-        `iface ${br.name} inet ${method(br.name)}`,
-        ...addressBlock(br.name),
-        `${INDENT}bridge-ports ${br.port}`,
+        `iface ${br.name} inet ${own(br) ? 'static' : method(br.name)}`,
+        ...(own(br) ? [`${INDENT}address ${own(br)}`] : addressBlock(br.name)),
+        `${INDENT}bridge-ports ${br.port || 'none'}`,
         `${INDENT}bridge-stp off`,
         `${INDENT}bridge-fd 0`,
         br.vlanAware && `${INDENT}bridge-vlan-aware yes`,

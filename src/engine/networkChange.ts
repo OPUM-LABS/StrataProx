@@ -32,6 +32,8 @@ export type NetworkChange =
   | { area: 'ports' }
   /** The VM bridges become VLAN-aware, or stop being it. */
   | { area: 'bridges'; vlanAware: boolean }
+  /** Bridges beside the main one: added, removed or set in another way. */
+  | { area: 'moreBridges' }
   /** The default gateway or the DNS server. */
   | { area: 'gateway' }
   /** The servers' management addresses or domain. */
@@ -75,6 +77,7 @@ export function riskOf(change: NetworkChange): NetworkRisk {
     case 'mtu':
     case 'ports':
     case 'bridges':
+    case 'moreBridges':
     case 'gateway':
       return 'server';
   }
@@ -85,7 +88,10 @@ const layoutChanged = (c: ProjectConfig, layout: PortLink[] | undefined) =>
   !same(c.network.portLayout ?? null, layout ?? null) &&
   !samePorts(c, c.network.portLayout, layout);
 
-const vlanAware = (c: ProjectConfig) => planNetwork(c).bridges.some((b) => b.vlanAware);
+const vlanAware = (c: ProjectConfig) => planNetwork(c).bridges[0]?.vlanAware ?? false;
+/** The bridges beside the main one, without what they are for: that is only a note. */
+const others = (c: ProjectConfig) =>
+  (c.network.bridges ?? []).map(({ name, vlanAware: aware, subnet }) => [name, aware, subnet]);
 
 export function diffNetwork(before: ProjectConfig, after: ProjectConfig): NetworkDiff {
   const b = before.network;
@@ -163,6 +169,7 @@ export function diffNetwork(before: ProjectConfig, after: ProjectConfig): Networ
     vlanAware(before) !== vlanAware(after)
   )
     changes.push({ area: 'bridges', vlanAware: vlanAware(after) });
+  if (!same(others(before), others(after))) changes.push({ area: 'moreBridges' });
   if (changedWhereActive(before, after, 'network.jumboFramesStorage'))
     changes.push({ area: 'mtu', on: a.jumboFramesStorage });
 

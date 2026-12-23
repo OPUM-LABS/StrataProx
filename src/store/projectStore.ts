@@ -1,4 +1,13 @@
 import { guestsOnBridge, withBridge } from '../engine/mainBridge.ts';
+import {
+  addBridge,
+  changeBridge,
+  guestsRenamed,
+  moreBridges,
+  moveBridge,
+  removeBridge,
+} from '../engine/moreBridges.ts';
+import type { MoreBridge } from '../model/schema.ts';
 import type { ReadyDate } from '../engine/readiness.ts';
 import { cephRelease, withCephRelease } from '../engine/cephCapacity.ts';
 import { hasCeph } from '../model/extraStorage.ts';
@@ -118,6 +127,12 @@ export interface ProjectState extends ProjectData {
   updateReport: (patch: Partial<Config['report']>) => void;
   /** What the bridge of the guests is called. */
   setBridge: (name: string) => void;
+  /** Bridges beside it (engine/moreBridges.ts). */
+  addBridge: () => void;
+  changeBridge: (name: string, patch: Partial<MoreBridge>) => void;
+  /** On the ports with this one in them; null = on none. */
+  moveBridge: (name: string, port: string | null) => void;
+  removeBridge: (name: string) => void;
   updateNetwork: (
     patch: Partial<Omit<Config['network'], 'nicGroups' | 'switch' | 'addressing'>>,
   ) => void;
@@ -445,6 +460,15 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                   : {}),
               };
             }),
+          addBridge: () => setConfig(addBridge),
+          changeBridge: (name, patch) => {
+            setConfig((c) => changeBridge(c, name, patch));
+            const to = patch.name;
+            if (to && to !== name && moreBridges(get().config).some((b) => b.name === to))
+              set((s) => ({ guests: guestsRenamed(s.guests, name, to) }));
+          },
+          moveBridge: (name, port) => setConfig((c) => moveBridge(c, name, port)),
+          removeBridge: (name) => setConfig((c) => removeBridge(c, name)),
           updateSwitch: (patch) =>
             setConfig((c) => ({
               ...c,

@@ -773,6 +773,25 @@ export const wizard = {
       'Rails, power cables and power strips are not on the list: nobody has said whether there is a rack.',
     orderGo: 'Plan the rack',
   },
+  bridges: {
+    title: 'Further bridges',
+    text: 'For guests that need a network apart from the others, such as a firewall with the internet connection on a port of its own. Most clusters need none.',
+    add: 'Add a bridge',
+    name: 'Name',
+    taken: 'Another bridge or network has this name.',
+    note: 'What for',
+    notePlaceholder: 'e.g. WAN',
+    port: 'Port',
+    noPort: 'None, only inside each server',
+    subnet: 'Subnet of the servers on it',
+    subnetHint: 'Only if the servers have an address there. Empty = none.',
+    vlans: 'Passes on VLANs',
+    remove: (name: string) => `Remove the bridge ${name}`,
+    inUse: (name: string, guests: string) =>
+      `${guests} would be without a network. Remove the bridge ${name} all the same?`,
+    ownPorts: (hosts: string) =>
+      `${hosts}: ports of their own. Whether the bridge is on one there, only a read of the servers tells.`,
+  },
   portLayout: {
     title: 'Which port carries what',
     byApp: 'Arranged by StrataProx',

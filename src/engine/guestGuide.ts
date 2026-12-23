@@ -15,6 +15,7 @@ import type { Mapping, ServerFacts } from '../model/serverFacts.ts';
 import { chosenCommands, devicesRead, mappingsOf } from './deviceChoice.ts';
 import { chosenImage, driversOf } from './guestImages.ts';
 import { mainBridge } from './mainBridge.ts';
+import { moreBridges } from './moreBridges.ts';
 import { guestNetwork, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
 
@@ -91,6 +92,8 @@ export interface GuestNetwork {
   bridge: string;
   tag: number | null;
   gateway: string;
+  /** Guests can also be in any VLAN on it, as `vmbr1 VLAN 20`. */
+  vlans?: boolean;
 }
 
 /**
@@ -104,6 +107,11 @@ export function guestNetworks(
 ): GuestNetwork[] {
   const { stack, sdn } = config.network;
   const bridge = mainBridge(config);
+  const more = moreBridges(config).map((b): GuestNetwork => ({
+    id: b.name,
+    label: [b.name, b.note, b.subnet].filter(Boolean).join(' · '),
+    ...{ bridge: b.name, tag: null, gateway: '', vlans: b.vlanAware },
+  }));
   if (stack === 'sdn' && sdn.vnets.length > 0) {
     // The untagged network of the bridge, if the servers have an address in it.
     const on = plan.assignments.find((a) => a.hostAddressed && a.iface === bridge);
@@ -125,6 +133,7 @@ export function guestNetworks(
         tag: null,
         gateway: on?.subnet && containsIp(on.subnet, gateway) ? gateway : '',
       },
+      ...more,
     ];
   }
   const vm = guestNetwork(config);
@@ -136,7 +145,20 @@ export function guestNetworks(
       tag: vm?.id ?? null,
       gateway: '',
     },
+    ...more,
   ];
+}
+
+/** The network with this name, also a VLAN on a bridge that passes all of them on. */
+export function networkCalled(
+  networks: readonly GuestNetwork[],
+  id: string,
+): GuestNetwork | undefined {
+  const known = networks.find((n) => n.id === id);
+  if (known) return known;
+  const [, name, tag] = /^(\S+) VLAN (\d+)$/.exec(id) ?? [];
+  const on = networks.find((n) => n.vlans && n.id === name);
+  return on && { ...on, id, label: `${id} · ${on.label}`, tag: Number(tag), vlans: false };
 }
 
 /** Storages of the plan that hold guest disks. */
@@ -541,7 +563,7 @@ export function guestCommands(
   // Files in a directory are raw disks by default, which have no snapshots.
   const qcow2 = storage?.kind === 'local-dir' ? 'format=qcow2,' : '';
   const networks = guestNetworks(config, plan);
-  const net = networks.find((n) => n.id === spec.network) ?? networks[0]!;
+  const net = networkCalled(networks, spec.network) ?? networks[0]!;
   const tag = net.tag === null ? '' : `,tag=${net.tag}`;
   const memory = Math.round(spec.memoryGb * 1024);
   const cpu = cpuAdvice(config, servers).type;
@@ -561,7 +583,7 @@ export function guestCommands(
     return `--scsi${i + 1} ${id}:${d.sizeGb},${file}${thin(s) ? 'discard=on,' : ''}iothread=1,ssd=1${d.backup ? '' : ',backup=0'}`;
   });
   const moreNets = spec.nets.map((n, i) => {
-    const to = networks.find((x) => x.id === n.network) ?? networks[0]!;
+    const to = networkCalled(networks, n.network) ?? networks[0]!;
     const on = `bridge=${to.bridge}${to.tag === null ? '' : `,tag=${to.tag}`}`;
     return container
       ? `--net${i + 1} name=eth${i + 1},${on},ip=${n.address || 'dhcp'},firewall=1`

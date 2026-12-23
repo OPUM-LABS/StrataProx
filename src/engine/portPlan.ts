@@ -102,6 +102,7 @@ export function explicitLayout(
         role === 'vm' || own.has(role) || merged.has(role) ? (ROLE_OF[role] ?? []) : [],
       ),
       ...(mode ? { bondMode: mode } : {}),
+      ...(c.link.purposes.includes('bridge') ? { bridge: c.link.bridge! } : {}),
     };
   });
 }
@@ -163,12 +164,14 @@ export function movePort(c: ProjectConfig, ref: string, to: string | null): Port
   const last = from.ports.length === 1;
   const next = layout.flatMap((l): PortLink[] => {
     if (l === from) return last ? [] : [{ ...l, ports: l.ports.filter((p) => p !== ref) }];
+    const bridge = l.bridge ?? (last && !l.mesh ? from.bridge : undefined);
     if (l === target)
       return [
         {
           ...l,
           ports: [...l.ports, ref],
           roles: last && !l.mesh ? [...l.roles, ...from.roles] : l.roles,
+          ...(bridge ? { bridge } : {}),
         },
       ];
     return [l];

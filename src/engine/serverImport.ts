@@ -24,6 +24,7 @@ import {
 import { configForNode, namedNics } from '../model/nicNames.ts';
 import { hostName, namePattern, patternNumber, withPattern } from '../model/naming.ts';
 import { bridgeOnServer, withBridge } from './mainBridge.ts';
+import { withServerBridges } from './moreBridges.ts';
 import { nodeInfo } from './networkRenderer.ts';
 
 /**
@@ -355,6 +356,8 @@ export function takeFromServer(
   } else if (what === 'bridge') {
     const name = bridgeOnServer(config, node, facts);
     return name ? withBridge(next, name) : next;
+  } else if (what === 'moreBridges') {
+    return withServerBridges(next, node, facts);
   } else {
     const comp = computeOf(facts, sharing(config, node, known));
     const compute = next.cluster.compute.nodes?.[String(node)] ?? next.cluster.compute;

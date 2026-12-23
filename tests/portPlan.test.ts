@@ -268,7 +268,7 @@ describe('an assignment from before', () => {
       c,
       plan.links.map((l) => ({
         ports: l.members.map((m) => m.ref),
-        roles: l.purposes.flatMap((p) => (p === 'unused' ? [] : [p])),
+        roles: l.purposes.flatMap((p) => (p === 'unused' || p === 'bridge' ? [] : [p])),
       })),
     );
   };

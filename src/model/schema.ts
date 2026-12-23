@@ -468,8 +468,27 @@ export const PortLinkSchema = z.object({
   roles: z.array(PortRoleSchema).max(PORT_ROLES.length),
   bondMode: z.enum(['802.3ad', 'active-backup']).optional(),
   mesh: z.boolean().optional(),
+  /** One of `network.bridges` on these ports. */
+  bridge: BridgeNameSchema.optional(),
 });
 export type PortLink = z.infer<typeof PortLinkSchema>;
+
+/** A bridge for guests beside the main one (engine/moreBridges.ts). */
+export const MoreBridgeSchema = z.object({
+  name: BridgeNameSchema,
+  /** What it is for, e.g. “WAN”. */
+  note: z.string().trim().max(64, { error: 'At most 64 characters' }).default(''),
+  vlanAware: z.boolean().default(false),
+  /** The servers have an address on it, counted as in the other networks; '' = none. */
+  subnet: z
+    .union([
+      z.cidrv4({ error: 'Enter an IPv4 subnet in CIDR notation, e.g. 10.10.20.0/24' }),
+      z.literal(''),
+    ])
+    .default(''),
+});
+export type MoreBridge = z.infer<typeof MoreBridgeSchema>;
+export const MAX_MORE_BRIDGES = 16;
 
 /** Text of the order list: a model, an article, a reason. */
 const orderText = (max: number) => z.string().trim().max(max, { error: `At most ${max} characters` }); // prettier-ignore
@@ -538,6 +557,8 @@ export const NetworkSchema = z.object({
   stack: z.enum(['linux', 'sdn']),
   /** What the bridge of the guests is called; absent = vmbr0 (engine/mainBridge.ts). */
   bridge: BridgeNameSchema.optional(),
+  /** Bridges for guests beside it; the ports they are on are in the port assignment. */
+  bridges: z.array(MoreBridgeSchema).max(MAX_MORE_BRIDGES).optional(),
   /**
    * Per-node interface names that differ from `nicGroups[].names`, keyed by node number:
    * `[group][position]`, '' = use the default name. Nodes beyond the node count are ignored.

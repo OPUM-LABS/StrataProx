@@ -1,7 +1,12 @@
 import { allNodes } from '../engine/networkRenderer.ts';
 import { mainStorageId } from '../model/extraStorage.ts';
 import { createDefaultConfig } from '../model/defaults.ts';
-import { DEFAULT_NAMING, type ProjectConfig, type ProjectData } from '../model/schema.ts';
+import {
+  DEFAULT_NAMING,
+  type PortLink,
+  type ProjectConfig,
+  type ProjectData,
+} from '../model/schema.ts';
 
 const PLAIN = createDefaultConfig(new Date(0));
 const EXAMPLE = 'example.com';
@@ -32,6 +37,13 @@ export function configWithoutNames(config: ProjectConfig): ProjectConfig {
   const main = mainStorageId(config);
   delete storage.mainName;
   delete network.bridge;
+  const bridges = new Map((network.bridges ?? []).map((b, i) => [b.name, `vmbr${i + 1}`]));
+  const onBridge = (l: PortLink) => (l.bridge ? { ...l, bridge: bridges.get(l.bridge)! } : l);
+  if (network.bridges)
+    network.bridges = network.bridges.map((b) => ({ ...b, name: bridges.get(b.name)!, note: '' }));
+  if (network.portLayout) network.portLayout = network.portLayout.map(onBridge);
+  for (const own of Object.values(network.nodePorts ?? {}))
+    if (own.portLayout) own.portLayout = own.portLayout.map(onBridge);
   ids.set(main, mainStorageId(c));
   storage.extra = storage.extra.map((s, i) => {
     ids.set(s.id, `storage-${i + 1}`);

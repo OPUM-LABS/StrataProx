@@ -11,6 +11,7 @@ export const topology = {
     cephCluster: 'Ceph cluster',
     management: 'management',
     corosync: 'Corosync',
+    bridge: 'guests',
     unused: 'unused',
   },
   migration: 'migration',
