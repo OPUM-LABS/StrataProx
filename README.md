@@ -4,7 +4,7 @@
 
 # StrataProx
 
-**Plan a Proxmox VE cluster, check it, build it and look after it.**
+**Plan a Proxmox VE cluster, build it, look after it and find out what is wrong with it.**
 
 [![Tests](https://github.com/OPUM-LABS/StrataProx/actions/workflows/deploy.yml/badge.svg)](https://github.com/OPUM-LABS/StrataProx/actions/workflows/deploy.yml)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
@@ -24,17 +24,32 @@ account: it runs in your browser, and your projects stay there.
 
 ## What it does for you
 
-| Step         | What StrataProx does                                                                                                                                                |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Design**   | Seven steps from the servers to the backup, for one server or many: Ceph, ZFS replication, SAN or NAS, networks, VLANs and SDN.                                     |
-| **Check**    | More than 130 rules look for what goes wrong in practice, such as quorum, Corosync, Ceph and single points of failure. You can accept a risk with a written reason. |
-| **Build**    | Ready network files and scripts for every server. They show each change before they make it.                                                                        |
-| **Order**    | Every server, disk, cable and rack part as Excel or Word, for people without StrataProx.                                                                            |
-| **Document** | The plan as Word or PDF: an overview for a customer, a technical design, or an emergency sheet.                                                                     |
-| **Operate**  | Import a running cluster, compare it with the design, plan changes and keep track of routine tasks.                                                                 |
+| Step             | What StrataProx does                                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Design**       | Seven steps from the servers to the backup, for one server or many: Ceph, ZFS replication, SAN or NAS, networks, VLANs and SDN.                                     |
+| **Check**        | More than 130 rules look for what goes wrong in practice, such as quorum, Corosync, Ceph and single points of failure. You can accept a risk with a written reason. |
+| **Build**        | Ready network files and scripts for every server. They show each change before they make it.                                                                        |
+| **Order**        | Every server, disk, cable and rack part as Excel or Word, for people without StrataProx.                                                                            |
+| **Document**     | The plan as Word or PDF: an overview for a customer, a technical design, or an emergency sheet.                                                                     |
+| **Operate**      | Import a running cluster, compare it with the design, plan changes and keep track of routine tasks.                                                                 |
+| **Troubleshoot** | Finds out why something went wrong, for example which process filled the memory of a container and when, and says what helps.                                       |
 
 In English and German. After the first visit it also opens without a network, for example in the server
 room.
+
+## Why I made this
+
+I run my own Proxmox infrastructure, and I know the evenings spent finding out why something stopped. The
+answer is usually on the server already, spread over logs, graphs and settings. You only have to know where
+to look.
+
+Today, many people ask an AI for that. But not everyone can afford a good one, and not everyone wants to
+paste the logs of their network into it. So StrataProx puts that knowledge into rules anyone can use: it
+reads your servers, says what is wrong in plain words, explains why, and shows what helps. No subscription,
+no AI, and nothing about your network leaves your hands.
+
+It is built for more than a homelab: it plans clusters of many servers, sets them up step by step, and
+writes the documentation a company needs.
 
 ## See it
 
