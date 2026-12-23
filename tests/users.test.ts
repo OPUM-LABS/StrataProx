@@ -375,8 +375,20 @@ describe('the service itself', { timeout: 60_000 }, () => {
   it('asks for a name only once there are several, and shows the invitation page', async () => {
     const at = async (path: string) => (await ask('', 'GET', path)).body;
     expect(await at('/login')).toContain('type="hidden" name="username"');
-    await invite(await enterUnlocked(), 'Eva', 'editor');
-    expect(await at('/login')).not.toContain('type="hidden" name="username"');
+    const admin = await enterUnlocked();
+    const invitation = await invite(admin, 'Eva', 'editor');
+    // Who has not accepted yet cannot sign in, so nobody has to say who they are.
+    expect(await at('/login')).toContain('type="hidden" name="username"');
+    await accept('Eva', invitation);
+    const several = await at('/login');
+    expect(several).not.toContain('type="hidden" name="username"');
+    // The first account signs in without a name, as before.
+    expect(several).toContain('Leave this empty, or enter admin');
+    expect(several).not.toMatch(/<input name="username"[^>]* required/);
+    for (const name of ['', 'admin'])
+      expect(await login.signIn(HERE, proof(), name)).toHaveProperty('session');
+    login.removeUser(HERE, admin, 'Eva');
+    expect(await at('/login')).toContain('type="hidden" name="username"');
     expect(await at('/join')).toContain('Accept the invitation');
   });
 });

@@ -207,7 +207,8 @@ export class Login {
 
   /** The sign-in asks for a name only when there is more than one. */
   get several(): boolean {
-    return this.invited().length > 0;
+    // Who has not accepted an invitation yet cannot sign in there.
+    return this.invited().some((u) => !u.invite);
   }
 
   get exists(): boolean {

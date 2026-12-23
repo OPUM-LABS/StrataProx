@@ -41,6 +41,7 @@ header h1,header h2{margin:0}
 .steps .done{border-color:light-dark(#059669,#10b981)}
 .steps [aria-current]{border-color:#e57000;color:inherit;font-weight:600}
 .command{display:block;margin:4px 0 12px;padding:8px 10px;border-radius:3px;background:light-dark(#f4f4f5,#0d0d0f);font-size:13px;user-select:all}
+.hint{margin:-8px 0 14px;font-size:13px;color:light-dark(#52525b,#a1a1aa)}
 .where{font-size:13px;color:light-dark(#52525b,#a1a1aa)}
 details{margin-top:20px;font-size:13px}
 summary{cursor:pointer}
@@ -116,9 +117,9 @@ const codeField = (label: string, { focus = false, required = true } = {}) =>
 
 const hidden = (name: string, value: string) =>
   `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
-/** Asked for when more than one can sign in; empty stands for the first account. */
-const nameField = (label: string) =>
-  `<label>${label}<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" required autofocus></label>`;
+/** Asked for when more than one can sign in; empty stands for the first account, as `hint` says. */
+const nameField = (label: string, hint = '') =>
+  `<label>${label}<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40"${hint ? ' aria-describedby="name-hint"' : ' required'} autofocus></label>${hint && `<p id="name-hint" class="hint">${hint}</p>`}`;
 /** So that a password manager keeps the password under a name. */
 const USER = '<input type="hidden" name="username" value="admin" autocomplete="username">';
 
@@ -131,7 +132,7 @@ const commands = (locale: Locale, command: 'setup-code' | 'reset-login') => {
 
 export function loginPage(locale: Locale, several = false, error?: LoginError): string {
   const t = TEXTS[locale].page;
-  const fields = `${several ? nameField(t.nameFirst) : USER}
+  const fields = `${several ? nameField(t.name, t.nameFirst) : USER}
 <label>${t.password}<input name="password" type="password" autocomplete="current-password" required${several ? '' : ' autofocus'}></label>
 ${codeField(t.code, { required: false })}
 <details class="instead"><summary>${t.noCode}</summary><label>${t.recovery}<input name="recovery" class="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24"></label></details>`;

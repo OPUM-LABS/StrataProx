@@ -1032,7 +1032,7 @@ export const service: Translation<typeof en> = {
   },
   page: {
     name: 'Name',
-    nameFirst: 'Name (das erste Konto heisst admin)',
+    nameFirst: 'Hast du StrataProx selbst eingerichtet? Lass das leer oder gib admin ein.',
     lostInvited:
       'Wenn du eingeladen wurdest, bitte die Administration um eine neue Einladung. Für das erste Konto:',
     join: 'Einladung annehmen',

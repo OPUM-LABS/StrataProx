@@ -1018,7 +1018,7 @@ export const service = {
   },
   page: {
     name: 'Name',
-    nameFirst: 'Name (the first account is called admin)',
+    nameFirst: 'Did you set StrataProx up yourself? Leave this empty, or enter admin.',
     lostInvited:
       'If you were invited, ask an administrator to invite you again. For the first account:',
     join: 'Accept the invitation',

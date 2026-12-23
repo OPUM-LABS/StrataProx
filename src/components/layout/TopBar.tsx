@@ -7,7 +7,7 @@ import {
   FileText,
   GitCompareArrows,
   ListChecks,
-  KeyRound,
+  Settings,
   LogOut,
   Moon,
   Sun,
@@ -426,7 +426,7 @@ export function TopBar({
             <>
               <Button
                 variant="ghost"
-                icon={<KeyRound className="h-4 w-4" />}
+                icon={<Settings className="h-4 w-4" />}
                 onClick={onAccess}
                 aria-current={view === 'access' ? 'page' : undefined}
                 title={t.service.access.title}

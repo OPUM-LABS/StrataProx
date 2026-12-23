@@ -1,7 +1,7 @@
 # Login and protection
 
 The first login is on the [start page](../README.md#2-sign-in-for-the-first-time). Everything after it is
-on the page **Access** (the key in the top bar). Changing your own login asks for the password and a code
+on the page **Access** (the gear in the top bar). Changing your own login asks for the password and a code
 every time. For people and the certificate you are asked once: then they stay unlocked until nothing was
 changed for five minutes, or until you choose **Lock now**.
 
@@ -29,7 +29,8 @@ changed for five minutes, or until you choose **Lock now**.
 StrataProx then shows a link and a code to pass on. The code works once and for a week. With it the person
 chooses a password and sets up an authenticator, so you never know either of them.
 
-- **From then on the login asks for a name.** The account from the start is called `admin`.
+- **Once someone has accepted, the login asks for a name.** If you set StrataProx up yourself, leave it empty or
+  enter `admin`: your account from the start stays as it was.
 - **Someone lost phone or password:** choose **Invite again**. The old login no longer counts.
 - **Someone leaves:** choose **Remove**. They are signed out at once, and their projects stay.
 - **Every role sees every project.** There are no projects for some people only.
