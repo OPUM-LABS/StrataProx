@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isBuilt } from '../../engine/changePicture.ts';
 import { isDone, type PlanStep } from '../../engine/deploymentPlan.ts';
 import { useDateLocale, useT } from '../../i18n/index.ts';
 import type { TestResult } from '../../model/schema.ts';
@@ -16,6 +17,8 @@ export function TestRuns({ steps }: { steps: PlanStep[] }) {
   const dates = useDateLocale();
   const ticks = useProject((s) => s.checklistState);
   const results = useProject((s) => s.testResults) ?? {};
+  const config = useProject((s) => s.config);
+  const servers = useProject((s) => s.servers);
   if (steps.length === 0) return null;
   const passed = (s: PlanStep) => isDone(ticks, s.key);
   const failed = (s: PlanStep) => !passed(s) && results[s.key]?.result === 'failed';
@@ -23,11 +26,13 @@ export function TestRuns({ steps }: { steps: PlanStep[] }) {
   // Those not tried yet first, then the ones to repeat.
   const next = open.find((s) => !failed(s)) ?? open[0];
   const bad = steps.filter(failed).length;
+  const ready = isBuilt(config, servers, ticks) || open.length < steps.length;
   return (
     <FormSection
       id="plan-tests"
       title={t.title}
       description={t.text}
+      locked={ready ? undefined : t.notYet}
       done={open.length === 0}
       aside={
         <span>

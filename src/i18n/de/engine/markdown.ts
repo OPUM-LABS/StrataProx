@@ -87,7 +87,7 @@ export const markdown: Translation<typeof en> = {
     `Einrichtungsskript \`${file}\`: führt die mit (Skript) markierten Schritte aus. \`bash ${file}\` zeigt, was sich ändern würde, \`bash ${file} --apply\` nimmt die Änderungen vor.`,
   clusterScript: (file, host) =>
     `Cluster- und Speicher-Skript \`${file}\`, auf ${host} ausführen: führt die mit (Skript) markierten Schritte aus und fragt, was der Plan nicht weiss. Es darf beliebig oft laufen: Es macht mit dem Rest weiter.`,
-  check: 'Den Aufbau gegen den Plan prüfen',
+  check: 'Mit der Planung vergleichen',
   checkIntro:
     'Wenn der Aufbau fertig ist, dies auf einem Server ausführen und die geschriebene Datei in StrataProx laden (Prüfen): Es vergleicht jeden Server mit dem Plan.',
   kind: { script: '(Skript)', check: '(Prüfung)' },

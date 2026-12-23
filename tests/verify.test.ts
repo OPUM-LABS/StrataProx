@@ -172,8 +172,8 @@ describe('checking the setup against the plan', SCRIPT_TEST, () => {
     const r = check(config, servers);
     expect(fails(r)).toEqual(
       expect.arrayContaining([
-        expect.stringMatching(new RegExp(`${bonded.name} runs at 10 GbE, the plan 25 GbE`)),
-        expect.stringMatching(new RegExp(`${vlan.name} has none, the plan`)),
+        expect.stringMatching(new RegExp(`${bonded.name} runs at 10 GbE, planned 25 GbE`)),
+        expect.stringMatching(/no interface has /),
         `No answer from ${jumbo.target} with 9000-byte packets (check the MTU on the switch and on ${jumbo.target})`,
       ]),
     );
@@ -202,8 +202,8 @@ describe('checking the setup against the plan', SCRIPT_TEST, () => {
     servers['1']!.live.cephHealth = 'HEALTH_WARN';
     const r = check(config, servers);
     expect(r.cluster.filter((l) => l.state === 'fail').map((l) => l.text)).toEqual([
-      'Only 2 of 3 servers online',
-      '2 Corosync links are not connected',
+      'Not online: pve3',
+      '1 Corosync link is not connected',
       'Ceph: HEALTH_WARN',
     ]);
     expect(r.failing).toContain('cluster.verify');
@@ -236,7 +236,7 @@ describe('checking the setup against the plan', SCRIPT_TEST, () => {
     pools({ name: 'vm-zfs', known: true, health: 'ONLINE' });
     servers['3']!.live.storageStatus![1]!.active = false;
     expect(fails(check(config, servers))).toEqual(['Storage vm-zfs is not available']);
-    servers['3']!.live.storageStatus = [];
+    servers['3']!.live.storageStatus = [{ id: 'local', type: 'dir', active: true }];
     expect(fails(check(config, servers))).toContain('Storage vm-zfs is not set up');
 
     // An imported cluster with another name for it.

@@ -66,6 +66,8 @@ export type Route =
   | { view: 'docs' }
   /** The cluster in use: its health, what is due, routines. */
   | { view: 'operation' }
+  /** A running cluster beside its design. */
+  | { view: 'check' }
   /** VMs and containers: all of them, the one with this ID (v1.28), or the guide. */
   | { view: 'guests'; guest?: number; guide?: true }
   /** A change to the running cluster (v1.8 item 4). */
@@ -101,6 +103,7 @@ export function parseHash(hash: string): Route {
     view === 'projects' ||
     view === 'docs' ||
     view === 'operation' ||
+    view === 'check' ||
     view === 'import' ||
     view === 'ups' ||
     view === 'access' ||
@@ -127,6 +130,7 @@ export function toHash(route: Route): string {
     route.view === 'projects' ||
     route.view === 'docs' ||
     route.view === 'operation' ||
+    route.view === 'check' ||
     route.view === 'import' ||
     route.view === 'ups' ||
     route.view === 'access' ||

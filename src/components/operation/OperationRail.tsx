@@ -9,7 +9,7 @@ import { JumpRail } from '../ui/JumpRail.tsx';
  * The left column of the Operation page: its sections, and for an imported cluster the parts of
  * the deployment plan that it still needs, as the plan itself is not in the menu then.
  */
-export function OperationRail() {
+export function OperationRail({ current }: { current: 'operation' | 'check' }) {
   const t = useT();
   const o = t.output.operation;
   const v = t.output.view;
@@ -18,7 +18,7 @@ export function OperationRail() {
   const logged = useProject((s) => (s.taskLog?.length ?? 0) > 0);
   const more = [
     { route: { view: 'health' }, title: t.health.title },
-    { route: { view: 'output', tab: 'verify' }, title: o.against },
+    { route: { view: 'check' }, title: o.against },
     { route: { view: 'output', tab: 'export' }, title: o.export },
     { route: { view: 'output', tab: 'overview' }, title: t.app.topBar.deploymentPlan },
   ] as const;
@@ -26,6 +26,7 @@ export function OperationRail() {
     <div className="flex flex-col gap-3 lg:gap-5">
       <JumpRail
         label={o.sections}
+        page={toHash({ view: 'operation' })}
         items={[
           { id: 'op-today', title: o.today },
           { id: 'plan-routines', title: v.routines.title },
@@ -52,7 +53,8 @@ export function OperationRail() {
               <li key={m.title} className="shrink-0">
                 <a
                   href={toHash(m.route)}
-                  className="block rounded-lg px-3 py-1.5 text-sm whitespace-nowrap text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 lg:whitespace-normal dark:text-slate-400 dark:hover:bg-slate-900"
+                  aria-current={m.route.view === current ? 'page' : undefined}
+                  className="block rounded-lg px-3 py-1.5 text-sm whitespace-nowrap text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent-500 lg:whitespace-normal dark:text-slate-400 dark:hover:bg-slate-900 aria-[current=page]:bg-slate-100 aria-[current=page]:font-medium aria-[current=page]:text-slate-900 dark:aria-[current=page]:bg-slate-900 dark:aria-[current=page]:text-slate-100"
                 >
                   {m.title}
                 </a>

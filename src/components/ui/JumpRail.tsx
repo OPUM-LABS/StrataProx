@@ -1,3 +1,4 @@
+import { goToElement } from '../../lib/focusField.ts';
 import { scrollToElement } from '../../lib/scroll.ts';
 import { goToSection, openSectionOf } from '../../lib/sections.ts';
 
@@ -11,6 +12,7 @@ export function JumpRail({
   mark,
   lang,
   items,
+  page,
 }: {
   label: string;
   heading?: string;
@@ -19,6 +21,8 @@ export function JumpRail({
   /** Language of the items, when it can differ from the app's. */
   lang?: string;
   items: { id: string; title: string }[];
+  /** The page they are on, when this column stands beside other pages too. */
+  page?: string;
 }) {
   return (
     <nav aria-label={label} className="print:hidden">
@@ -44,6 +48,10 @@ export function JumpRail({
                 // The hash is the router's: scroll instead of navigating.
                 e.preventDefault();
                 const target = document.getElementById(c.id);
+                if (!target && page && window.location.hash !== page)
+                  return goToElement(page, [
+                    `#${CSS.escape(c.id)}, [data-section="${CSS.escape(c.id)}"]`,
+                  ]);
                 if (!target) return goToSection(c.id);
                 openSectionOf(target);
                 scrollToElement(target);

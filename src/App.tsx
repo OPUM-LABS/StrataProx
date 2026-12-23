@@ -22,6 +22,7 @@ import { OutputView } from './components/output/OutputView.tsx';
 import { PlanRail } from './components/output/PlanRail.tsx';
 import { DocsRail } from './components/docs/DocsRail.tsx';
 import { DocsView } from './components/docs/DocsView.tsx';
+import { DesignCheckView } from './components/operation/DesignCheckView.tsx';
 import { OperationRail } from './components/operation/OperationRail.tsx';
 import { OperationView } from './components/operation/OperationView.tsx';
 import { GuestsRail } from './components/guests/GuestsRail.tsx';
@@ -186,7 +187,11 @@ export default function App() {
 
   // The document needs the room, and the Operation page has the health of the cluster itself.
   const withHealth =
-    !fullWidth && route.view !== 'docs' && route.view !== 'operation' && route.view !== 'health';
+    !fullWidth &&
+    route.view !== 'docs' &&
+    route.view !== 'operation' &&
+    route.view !== 'check' &&
+    route.view !== 'health';
 
   const notice = !disclaimerSeen && (
     <Banner tone="warning" title={t.app.disclaimer.title}>
@@ -254,8 +259,8 @@ export default function App() {
                 <ChangeRail />
               ) : route.view === 'docs' ? (
                 <DocsRail />
-              ) : route.view === 'operation' ? (
-                <OperationRail />
+              ) : route.view === 'operation' || route.view === 'check' ? (
+                <OperationRail current={route.view} />
               ) : route.view === 'health' ? (
                 <HealthRail />
               ) : route.view === 'guests' ? (
@@ -369,6 +374,8 @@ export default function App() {
               <DocsView />
             ) : route.view === 'operation' ? (
               <OperationView key={activeId} />
+            ) : route.view === 'check' ? (
+              <DesignCheckView key={activeId} />
             ) : route.view === 'health' ? (
               <HealthView key={activeId} />
             ) : route.view === 'guests' ? (

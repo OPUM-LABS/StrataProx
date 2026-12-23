@@ -49,6 +49,7 @@ export type View =
   | 'output'
   | 'docs'
   | 'operation'
+  | 'check'
   | 'guests'
   | 'compare'
   | 'import'
@@ -241,7 +242,7 @@ export function TopBar({
   ];
 
   // Its deployment plan belongs to the Operation page.
-  const shown = running && view === 'output' ? 'operation' : view;
+  const shown = view === 'check' || (running && view === 'output') ? 'operation' : view;
   const tab = (
     v: 'operation' | 'wizard' | 'output' | 'docs' | 'guests' | 'change',
     label: string,

@@ -2559,7 +2559,7 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
 
 _Prove that failures are survived and backups restore._
 
-### Check the setup against the plan
+### Check against the design
 
 When the setup is done, run this on one server and load the file it writes in StrataProx (Verify): it compares every server with the plan.
 \`\`\`sh
@@ -5851,7 +5851,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
 
 _Prove that failures are survived and backups restore._
 
-### Check the setup against the plan
+### Check against the design
 
 When the setup is done, run this on one server and load the file it writes in StrataProx (Verify): it compares every server with the plan.
 \`\`\`sh
@@ -9269,7 +9269,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
 
 _Prove that failures are survived and backups restore._
 
-### Check the setup against the plan
+### Check against the design
 
 When the setup is done, run this on one server and load the file it writes in StrataProx (Verify): it compares every server with the plan.
 \`\`\`sh
@@ -12468,7 +12468,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
 
 _Prove that failures are survived and backups restore._
 
-### Check the setup against the plan
+### Check against the design
 
 When the setup is done, run this on one server and load the file it writes in StrataProx (Verify): it compares every server with the plan.
 \`\`\`sh
@@ -15607,7 +15607,7 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
 
 _Prove that failures are survived and backups restore._
 
-### Check the setup against the plan
+### Check against the design
 
 When the setup is done, run this on one server and load the file it writes in StrataProx (Verify): it compares every server with the plan.
 \`\`\`sh
@@ -19642,7 +19642,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
 
 _Prove that failures are survived and backups restore._
 
-### Check the setup against the plan
+### Check against the design
 
 When the setup is done, run this on one server and load the file it writes in StrataProx (Verify): it compares every server with the plan.
 \`\`\`sh
@@ -23605,7 +23605,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
 
 _Prove that failures are survived and backups restore._
 
-### Check the setup against the plan
+### Check against the design
 
 When the setup is done, run this on one server and load the file it writes in StrataProx (Verify): it compares every server with the plan.
 \`\`\`sh
@@ -25146,7 +25146,7 @@ msg 'Still by hand (see the plan): the second factor, and switching the firewall
 
 _Prove that failures are survived and backups restore._
 
-### Check the setup against the plan
+### Check against the design
 
 When the setup is done, run this on one server and load the file it writes in StrataProx (Verify): it compares every server with the plan.
 \`\`\`sh

@@ -11,6 +11,7 @@ import {
   ProjectConfigSchema,
   type ProjectConfig,
 } from '../model/schema.ts';
+import type { Taken } from './verifyServers.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { installedRamGb } from './collector.ts';
 import {
@@ -331,6 +332,32 @@ export function applyServer(
   if (comp.sockets) compute.socketsPerNode = comp.sockets;
   if (comp.ram) compute.ramPerNodeGb = comp.ram;
   if (facts.bootDisk) next.storage.bootDisk = facts.bootDisk;
+  return next;
+}
+
+/** The design with one part set to what this server reports, and nothing else touched. */
+export function takeFromServer(
+  config: ProjectConfig,
+  node: number,
+  facts: ServerFacts,
+  what: Taken,
+  known: Record<string, ServerFacts> = {},
+): ProjectConfig {
+  const next = structuredClone(config);
+  if (what === 'version') {
+    const major = Number(facts.pveVersion.split('.')[0]);
+    if (major === 8 || major === 9) next.meta.pveVersion = major;
+  } else if (what === 'bootDisk') {
+    if (facts.bootDisk) next.storage.bootDisk = facts.bootDisk;
+  } else if (what === 'repository') {
+    if (facts.repository) next.backup.repository = facts.repository;
+  } else {
+    const comp = computeOf(facts, sharing(config, node, known));
+    const compute = next.cluster.compute.nodes?.[String(node)] ?? next.cluster.compute;
+    if (comp.coresPerSocket) compute.coresPerSocket = comp.coresPerSocket;
+    if (comp.sockets) compute.socketsPerNode = comp.sockets;
+    if (comp.ram) compute.ramPerNodeGb = comp.ram;
+  }
   return next;
 }
 

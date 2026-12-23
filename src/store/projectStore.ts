@@ -27,7 +27,8 @@ import { without, withLog } from '../lib/taskLog.ts';
 import { withGuestLoad } from '../engine/guestLoad.ts';
 import { withFreeVlan, withOwnNetwork, withoutNetwork } from '../engine/networks.ts';
 import { keepPower } from '../engine/measuredPower.ts';
-import { applyServer } from '../engine/serverImport.ts';
+import { applyServer, takeFromServer } from '../engine/serverImport.ts';
+import type { Taken } from '../engine/verifyServers.ts';
 import type { Guest } from '../model/guests.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
 import { markSeen, planAgain } from '../engine/guestStatus.ts';
@@ -155,6 +156,8 @@ export interface ProjectState extends ProjectData {
   updateCeph: (patch: Partial<Omit<Config['storage']['ceph'], 'nodes'>>) => void;
   /** Applies a collected server to the plan and keeps its facts as server `node`. */
   applyServer: (node: number, facts: ServerFacts) => void;
+  /** Sets parts of the design to what the last read of these servers says. */
+  takeFromServers: (parts: { node: number; what: Taken }[]) => void;
   /** Keeps a later read of server `node` without changing the plan (the check after setup). */
   storeServer: (node: number, facts: ServerFacts) => void;
   /** Forgets the collected facts of server `node` (the plan stays as it is). */
@@ -794,6 +797,25 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
                 ...(asRuns && !change ? { asRuns: applyServer(asRuns, node, facts, servers) } : {}),
               });
             get().storeServer(node, facts);
+          },
+          takeFromServers: (parts) => {
+            const { change, asRuns, config, servers } = get();
+            // The state before a change stays as it was.
+            if (change) return;
+            const known = currentReads(servers);
+            const taken = (from: ProjectConfig) =>
+              parts.reduce((c, { node, what }) => {
+                const facts = known[String(node)];
+                return facts ? takeFromServer(c, node, facts, what, known) : c;
+              }, from);
+            const next = taken(config);
+            if (!ProjectConfigSchema.safeParse(next).success) return;
+            next.meta.updatedAt = now().toISOString();
+            set({
+              config: withGuestLoad(next, get().guests, servers),
+              // It says how the cluster is, so it is no edit that still has to be carried out.
+              ...(asRuns ? { asRuns: taken(asRuns) } : {}),
+            });
           },
           storeServer: (node, facts) =>
             setServers((all) => ({

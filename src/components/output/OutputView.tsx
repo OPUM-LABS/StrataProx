@@ -33,6 +33,7 @@ import { Segmented } from '../ui/Segmented.tsx';
 import { useProject } from '../../store/projectStore.ts';
 import { InventoryButton } from '../wizard/InventoryDialog.tsx';
 import { Banner } from '../ui/Banner.tsx';
+import { FormSection } from '../ui/FormSection.tsx';
 import { Button } from '../ui/Button.tsx';
 import { FoldAll } from '../ui/FoldAll.tsx';
 import { CheckPanel } from './CheckPanel.tsx';
@@ -463,7 +464,17 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
       )}
       {tab === 'verify' && (
         <>
-          <CheckPanel link={link} onServers={() => onTabChange('node')} />
+          {config.meta.running ? (
+            <FormSection id="plan-check" title={t.output.check.title}>
+              <div>
+                <Button onClick={() => (window.location.hash = toHash({ view: 'check' }))}>
+                  {t.output.check.toPage}
+                </Button>
+              </div>
+            </FormSection>
+          ) : (
+            <CheckPanel link={link} onServers={() => onTabChange('node')} />
+          )}
           <TestRuns steps={plan.verify.filter(isTest)} />
           <PlanSteps steps={plan.verify.filter((s) => !isTest(s))} />
         </>

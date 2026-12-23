@@ -2,30 +2,58 @@
 export const verify = {
   oldRead:
     'This read has no interface details (collector from before v1.5). Download the script again and read the servers once more.',
+  version: (v: string) => `Proxmox VE ${v}`,
+  versionWrong: (v: string, planned: string) => `Proxmox VE ${v}, planned ${planned}`,
+  coresUnknown: 'CPU not read',
+  cores: (n: number, planned: number) =>
+    n === planned ? `${n} CPU cores` : `${n} CPU cores, more than the ${planned} planned`,
+  coresFewer: (n: number, planned: number) => `${n} CPU cores, planned ${planned}`,
+  ramUnknown: 'RAM not read',
+  ram: (gb: number, planned: number) =>
+    gb === planned ? `${gb} GB RAM` : `${gb} GB RAM, more than the ${planned} GB planned`,
+  ramLess: (gb: number, planned: number) => `${gb} GB RAM, planned ${planned} GB`,
+  boot: (what: string) => `Boot disks: ${what}`,
+  bootWrong: (what: string, planned: string) => `Boot disks: ${what}, planned ${planned}`,
+  addressAs: (roles: string, ip: string, iface: string, planned: string) =>
+    `${roles}: ${ip} on ${iface}, planned as ${planned}`,
+  otherVlan: (roles: string, iface: string, vlan: string, planned: string) =>
+    `${roles}: ${iface} is in VLAN ${vlan}, planned ${planned}`,
+  otherPorts: (roles: string, iface: string, ports: string, planned: string) =>
+    `${roles}: ${iface} runs over ${ports}, planned over ${planned}`,
+  bridge: (name: string) => `Bridge ${name} for the guests`,
+  bridgeMissing: (name: string) => `There is no bridge ${name} for the guests`,
+  faster: (speed: string, planned: string) => `${speed}, faster than the ${planned} planned`,
+  osdsUnknown: 'Ceph disks not read',
+  osds: (n: number, planned: number) =>
+    n === planned
+      ? `${n} Ceph disks in use`
+      : `${n} Ceph disks in use, more than the ${planned} planned`,
+  osdsFewer: (n: number, planned: number) => `${n} Ceph disks in use, planned ${planned}`,
+  onlineUnknown: 'Which servers are online was not read',
+  offline: (hosts: string) => `Not online: ${hosts}`,
   address: (roles: string, ip: string, iface: string) => `${roles}: ${ip} on ${iface}`,
   addressMissing: (roles: string, ip: string) => `${roles}: no interface has ${ip}`,
-  ifaceMissing: (roles: string, iface: string) => `${roles}: interface ${iface} does not exist`,
   addressWrong: (roles: string, iface: string, planned: string, found: string) =>
-    `${roles}: ${iface} has ${found}, the plan ${planned}`,
+    `${roles}: ${iface} has ${found}, planned ${planned}`,
   none: 'none',
   ifaceDown: (iface: string) => `${iface} has its address but is down`,
   portsUnnamed:
-    'The plan has no port names, so ports and bonds are not checked. Read the servers (“Read from servers…” in the design) to take the names over.',
+    'The design has no port names, so ports and bonds are not checked. Read the servers (“Read from servers…” in the design) to take the names over.',
   bondMissing: (bond: string) => `${bond} does not exist or is no bond`,
   portMissing: (port: string) => `${port} does not exist`,
   notInBond: (port: string, bond: string) => `${port} is not in ${bond}`,
   portDown: (port: string) => `${port} has no link`,
   portSpeed: (port: string, actual: string, planned: string) =>
-    `${port} runs at ${actual}, the plan ${planned}`,
+    `${port} runs at ${actual}, planned ${planned}`,
   bondUp: (bond: string, ports: string, speed: string | null) =>
     `${bond}: ${ports} up${speed ? ` at ${speed}` : ' (speed not reported)'}`,
   portUp: (ports: string, speed: string | null) =>
     `${ports} up${speed ? ` at ${speed}` : ' (speed not reported)'}`,
   mtu: (iface: string, mtu: number) => `${iface}: MTU ${mtu}`,
   mtuWrong: (iface: string, mtu: number, planned: number) =>
-    `${iface}: MTU ${mtu}, the plan ${planned}`,
+    `${iface}: MTU ${mtu}, planned ${planned}`,
   noPings:
-    'No ping test in this read. Run the command above (with --peers) so the servers ping each other.',
+    'No ping test in this read. Read the servers again from this page, so they ping each other.',
   pingFailed: (target: string, mtu: number) =>
     mtu > 1500
       ? `No answer from ${target} with ${mtu}-byte packets (check the MTU on the switch and on ${target})`
@@ -36,7 +64,7 @@ export const verify = {
   timeOff: 'Time is not in sync (chronyc tracking)',
   repository: (repo: string) => `Repository pve-${repo}`,
   repositoryWrong: (planned: string, found: string | null) =>
-    `Repository: the plan pve-${planned}, the server ${found ? `pve-${found}` : 'none'}`,
+    `Repository: planned pve-${planned}, the server ${found ? `pve-${found}` : 'none'}`,
   storageUnknown: 'Storage status not read',
   poolMissing: (name: string) => `ZFS pool ${name} is missing`,
   poolHealthUnknown: (name: string) => `State of the ZFS pool ${name} not read`,
@@ -55,7 +83,6 @@ export const verify = {
   quorate: 'The cluster has quorum',
   notQuorate: 'The cluster has no quorum',
   allOnline: (n: number) => `All ${n} servers online`,
-  someOffline: (online: number, n: number) => `Only ${online} of ${n} servers online`,
   corosyncUnknown: 'Corosync links not read',
   corosyncOk: 'All Corosync links connected',
   corosyncDown: (n: number) =>

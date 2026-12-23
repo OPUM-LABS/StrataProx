@@ -1,0 +1,141 @@
+import { useMemo, type ReactNode } from 'react';
+import type { VerifyReport } from '../../engine/verifyServers.ts';
+import { useDateLocale, useT } from '../../i18n/index.ts';
+import { goToField } from '../../lib/focusField.ts';
+import { useProject } from '../../store/projectStore.ts';
+import { useNow } from '../operation/useOperation.ts';
+import { Banner } from '../ui/Banner.tsx';
+import { Button } from '../ui/Button.tsx';
+import { CheckLines } from './CheckLines.tsx';
+import { checkSummary, type Told } from './checkSummary.ts';
+
+/**
+ * What came out of the check, in three groups: what differs, what is not known, and what fits.
+ * Green only when everything could be checked and the read is recent.
+ */
+export function CheckResult({
+  report,
+  take = false,
+  children,
+}: {
+  report: VerifyReport;
+  /** Whether the design can take over what a server reports. */
+  take?: boolean;
+  children?: ReactNode;
+}) {
+  const c = useT().output.check;
+  const dates = useDateLocale();
+  const now = useNow();
+  const takeOver = useProject((s) => s.takeFromServers);
+  const sum = useMemo(() => checkSummary(report, now), [report, now]);
+  if (!sum.read) return null;
+  const { differs, unknown, unread, old, fits } = sum;
+  const open = unknown.length + unread.length;
+  const line = (l: Told) => (
+    <>
+      {l.hosts.length > 0 && <span className="font-mono text-xs">{l.hosts.join(', ')}: </span>}
+      {l.text}
+    </>
+  );
+  const link =
+    'cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400';
+  return (
+    <>
+      <div role="status">
+        <Banner
+          tone={differs.length > 0 ? 'warning' : fits ? 'success' : 'info'}
+          title={differs.length > 0 ? c.differs(differs.length) : fits ? c.fits : c.fitsSoFar(open)}
+        >
+          <p>
+            {c.asOf(new Date(report.oldest).toLocaleString(dates))}
+            {old && ` ${c.old}`}
+          </p>
+          {children}
+        </Banner>
+      </div>
+      {differs.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold">{c.groups.differs(differs.length)}</h3>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            {take ? c.howTake : c.howFix}
+          </p>
+          <ul className="flex flex-col divide-y divide-slate-200 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+            {differs.map((l) => (
+              <li
+                key={`${l.hosts.join()} ${l.text}`}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2 text-sm"
+              >
+                <span className="min-w-0 flex-1 basis-64 break-words">{line(l)}</span>
+                <span className="flex flex-wrap items-center gap-3">
+                  {l.go && (
+                    <button
+                      type="button"
+                      className={link}
+                      onClick={() => goToField(l.go!.step, l.go!.field)}
+                    >
+                      {c.toSetting}
+                    </button>
+                  )}
+                  {take && l.take && (
+                    <Button
+                      onClick={() => takeOver(l.nodes.map((node) => ({ node, what: l.take! })))}
+                    >
+                      {c.take}
+                    </Button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {open > 0 && (
+        <section className="flex flex-col gap-1">
+          <h3 className="text-sm font-semibold">{c.groups.unknown(open)}</h3>
+          <CheckLines
+            lines={[
+              ...(unread.length > 0
+                ? [{ state: 'unknown' as const, text: c.unread(unread.join(', ')) }]
+                : []),
+              ...unknown.map((l) => ({
+                state: l.state,
+                text: l.hosts.length > 0 ? `${l.hosts.join(', ')}: ${l.text}` : l.text,
+              })),
+            ]}
+          />
+        </section>
+      )}
+      <details className="text-sm">
+        <summary className="cursor-pointer font-medium">{c.groups.fits(sum.passes)}</summary>
+        <div className="mt-3 flex flex-col gap-4">
+          {[
+            { name: c.cluster, at: '', lines: report.cluster },
+            ...report.servers.map((s) => ({
+              name: s.node.hostname,
+              at: s.collectedAt,
+              lines: s.lines,
+            })),
+          ]
+            .map((p) => ({ ...p, lines: p.lines.filter((l) => l.state === 'pass') }))
+            .filter((p) => p.lines.length > 0)
+            .map((p) => (
+              <div key={p.name} className="flex flex-col gap-1">
+                <h4 className="text-sm font-medium">
+                  {p.name}
+                  {p.at && (
+                    <span className="ml-2 text-xs font-normal text-slate-600 dark:text-slate-400">
+                      {c.readAt(new Date(p.at).toLocaleString(dates))}
+                    </span>
+                  )}
+                </h4>
+                <CheckLines lines={p.lines} />
+              </div>
+            ))}
+        </div>
+      </details>
+      <p className="text-sm text-slate-600 dark:text-slate-400">
+        {c.notCompared(report.notCompared.map((x) => c.notComparedParts[x]).join(', '))}
+      </p>
+    </>
+  );
+}

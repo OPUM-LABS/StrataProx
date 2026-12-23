@@ -94,7 +94,7 @@ export const markdown = {
     `Setup script \`${file}\`: carries out the steps marked (script). Run \`bash ${file}\` to see what would change, \`bash ${file} --apply\` to make the changes.`,
   clusterScript: (file: string, host: string) =>
     `Cluster & storage script \`${file}\`, run on ${host}: carries out the steps marked (script) and asks for what the plan does not know. Run it as often as needed: it continues with what is left.`,
-  check: 'Check the setup against the plan',
+  check: 'Check against the design',
   checkIntro:
     'When the setup is done, run this on one server and load the file it writes in StrataProx (Verify): it compares every server with the plan.',
   kind: { script: '(script)', check: '(check)' },

@@ -10,7 +10,7 @@ import { useProject } from '../../store/projectStore.ts';
 const MINUTE = 60_000;
 
 /** The time, moving on while the page stays open, so that what falls due shows without a reload. */
-function useNow(): number {
+export function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 5 * MINUTE);

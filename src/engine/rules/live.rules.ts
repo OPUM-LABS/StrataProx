@@ -5,6 +5,7 @@ import { backupServerGuest, backupServersOf } from '../backupServer.ts';
 import { measuredSsds, writesPerDay } from '../measuredWear.ts';
 import { mainWriters, writerShares } from '../ssdWriters.ts';
 import { hearsUps, upsProblem } from '../serverHealth.ts';
+import { worstHealth } from '../verifyServers.ts';
 import { DOCS, type Rule, type RuleContext, type RuleHit } from './types.ts';
 
 /**
@@ -580,9 +581,7 @@ export const liveRules: Rule[] = [
     live: 'servers',
     docs: DOCS.cephRecommendations,
     evaluate: ({ live, t }) => {
-      // Every server tells of the same Ceph: the worst answer counts.
-      const all = live?.servers.flatMap((s) => s.live.cephHealth ?? []) ?? [];
-      const health = all.find((h) => h === 'HEALTH_ERR') ?? all.find((h) => h !== 'HEALTH_OK') ?? all[0]; // prettier-ignore
+      const health = worstHealth(live?.servers ?? []);
       if (!health) return undefined;
       return health === 'HEALTH_OK'
         ? null

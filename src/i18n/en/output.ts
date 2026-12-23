@@ -9,25 +9,51 @@ import type { OutputTab } from '../../lib/routes.ts';
 /** English texts — namespace "output". Keys are referenced as t.output.<key>. */
 export const output = {
   check: {
-    title: 'Check the setup against the plan',
+    title: 'Check against the design',
     intro:
       'When the setup is done, run this on one server as root. It reads every server again and pings each planned address at its MTU; it changes nothing. Load the file it writes here: you see what matches the plan, and the steps it proves are ticked.',
     introApp:
       'StrataProx reads every server again, pings each planned address at its MTU and compares it with the plan. It changes nothing, and ticks the steps it proves.',
-    fits: 'Everything matches the plan',
-    fitsSoFar: 'What was read so far matches the plan',
+    fits: 'Everything StrataProx can compare matches the design',
+    fitsSoFar: (n: number): string =>
+      n === 0
+        ? 'Nothing differed at the last read'
+        : n === 1
+          ? 'Nothing differs so far, 1 point is open'
+          : `Nothing differs so far, ${n} points are open`,
     differs: (n: number) =>
-      n === 1 ? '1 thing differs from the plan' : `${n} things differ from the plan`,
-    unread: (hosts: string) => `Not read yet: ${hosts}.`,
-    unknown: (n: number) =>
-      n === 1 ? '1 check could not be made.' : `${n} checks could not be made.`,
+      n === 1 ? '1 thing differs from the design' : `${n} things differ from the design`,
+    unread: (hosts: string) => `Not read yet: ${hosts}`,
+    asOf: (when: string) => `As of ${when}.`,
+    old: 'That is more than a day ago: read the servers again.',
+    groups: {
+      differs: (n: number) => `Differs (${n})`,
+      unknown: (n: number) => `Not known (${n})`,
+      fits: (n: number) => `Fits (${n})`,
+    },
+    howFix:
+      'If the server is wrong, correct it there and read it again. If the design is wrong, change the setting.',
+    howTake:
+      'Decide which side is right. If it is the server, take its value over into the design or change the setting. If it is the design, correct the server and read it again.',
+    toPage: 'Open the comparison',
+    toSetting: 'To the setting',
+    take: 'Take over into the design',
+    notCompared: (parts: string) =>
+      `StrataProx does not compare: ${parts}. Look at these yourself.`,
+    notComparedParts: {
+      bondMode: 'how the bonds share the load',
+      mesh: 'the routes of the mesh',
+      ha: 'the HA rules',
+      sdn: 'the SDN zones',
+      firewall: 'the firewall rules',
+      backupJob: 'the backup jobs',
+    },
     readAgain: 'Read the servers again',
     reading: 'Reading the servers …',
     locked: 'The key of the deployment is locked, so StrataProx cannot read the servers.',
     unlock: 'Unlock the key',
     notConnected: 'No server is connected yet.',
     unreachable: (hosts: string) => `Could not be read just now: ${hosts}.`,
-    all: (n: number) => (n === 1 ? 'The one check' : `All ${n} checks`),
     byHand: 'Read by hand instead',
     how: 'How to read the servers',
     state: { pass: 'passes', fail: 'fails', unknown: 'not checked' },
@@ -37,7 +63,6 @@ export const output = {
       `${host} is not one of the planned servers (by host name or number).`,
     cluster: 'Cluster',
     readAt: (when: string) => `read ${when}`,
-    notRead: 'not read yet',
     failing: (steps: string) => `Ticked, but not as planned any more: ${steps}`,
     tick: (n: number) => (n === 1 ? 'Tick 1 step that passes' : `Tick ${n} steps that pass`),
   },
@@ -129,6 +154,7 @@ export const output = {
       ticked: 'Passed',
       again: 'Fix the cause, then test again and record the new result.',
       clear: 'Delete the result',
+      notYet: 'First the cluster has to be built. Then you prove here that it survives failures.',
     },
     routines: {
       once: 'Once',
@@ -526,6 +552,17 @@ export const output = {
     sections: 'Sections of the operation',
     more: 'More about the cluster',
     against: 'Check against the design',
+    againstText:
+      'Whether the servers are set up as the design says. Everything StrataProx shows and plans builds on it.',
+    result: 'Result',
+    readServers: 'Read the servers',
+    readText:
+      'Reading changes nothing. The servers also ping each other, which shows whether large packets get through.',
+    duringChange: (name: string) => `A change is open: ${name}`,
+    withEdits: 'The design has edits that are not on the servers yet',
+    asItRuns:
+      'The servers are therefore compared with the cluster as it runs, not with the new design.',
+    toChange: 'To the change',
     export: 'Pass on & hand over',
     waiting: (n: number) => (n === 1 ? '1 thing to do' : `${n} things to do`),
     notBuilt: 'The cluster does not seem to be built yet',

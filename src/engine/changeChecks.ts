@@ -10,7 +10,7 @@ import type { ChangePlan } from './changePlan.ts';
 import type { PlanStep } from './deploymentPlan.ts';
 import { planNetwork } from './networkGenerator.ts';
 import { allNodes } from './networkRenderer.ts';
-import { verifyServers, type CheckLine } from './verifyServers.ts';
+import { brokenLinks, verifyServers, worstHealth, type CheckLine } from './verifyServers.ts';
 
 /**
  * What a read of the servers says about an open change: whether the cluster is healthy and backed
@@ -126,14 +126,14 @@ export function healthLines(
     if (off.length > 0)
       lines.push({ state: 'fail', text: t.offline(off.map((n) => n.hostname).join(', ')) });
     else if (online) lines.push({ state: 'pass', text: t.online(expected.length) });
-    const down = all.map((f) => f.live.corosyncDown);
-    if (down.includes(null)) lines.push({ state: 'unknown', text: t.linksUnknown });
+    const broken = brokenLinks(all);
     // Every link to a dead server is down.
-    else if (!dead && down.some((d) => d! > 0)) lines.push({ state: 'fail', text: t.linksDown });
+    if (broken && !dead) lines.push({ state: 'fail', text: t.linksDown });
+    else if (broken === null) lines.push({ state: 'unknown', text: t.linksUnknown });
     else if (!dead) lines.push({ state: 'pass', text: t.linksOk });
   }
   if (hasCeph(config)) {
-    const health = all.map((f) => f.live.cephHealth).find(Boolean);
+    const health = worstHealth(all);
     const problems = all.find((f) => f.cephCluster)?.cephCluster?.problems ?? [];
     const what = problems.length > 0 ? `: ${problems.join('; ')}` : '';
     if (!health) lines.push({ state: 'unknown', text: t.cephUnknown });

@@ -4,28 +4,55 @@ import type { Translation } from '../../types.ts';
 export const verify: Translation<typeof en> = {
   oldRead:
     'Diese Lesung enthält keine Interface-Details (Collector vor v1.5). Das Skript neu herunterladen und die Server nochmals lesen.',
+  version: (v) => `Proxmox VE ${v}`,
+  versionWrong: (v, planned) => `Proxmox VE ${v}, geplant ${planned}`,
+  coresUnknown: 'CPU nicht gelesen',
+  cores: (n, planned) =>
+    n === planned ? `${n} CPU-Kerne` : `${n} CPU-Kerne, mehr als die ${planned} geplanten`,
+  coresFewer: (n, planned) => `${n} CPU-Kerne, geplant ${planned}`,
+  ramUnknown: 'RAM nicht gelesen',
+  ram: (gb, planned) =>
+    gb === planned ? `${gb} GB RAM` : `${gb} GB RAM, mehr als die ${planned} GB geplanten`,
+  ramLess: (gb, planned) => `${gb} GB RAM, geplant ${planned} GB`,
+  boot: (what) => `Boot-Disks: ${what}`,
+  bootWrong: (what, planned) => `Boot-Disks: ${what}, geplant ${planned}`,
+  addressAs: (roles, ip, iface, planned) => `${roles}: ${ip} auf ${iface}, geplant als ${planned}`,
+  otherVlan: (roles, iface, vlan, planned) =>
+    `${roles}: ${iface} ist im VLAN ${vlan}, geplant ${planned}`,
+  otherPorts: (roles, iface, ports, planned) =>
+    `${roles}: ${iface} läuft über ${ports}, geplant über ${planned}`,
+  bridge: (name) => `Bridge ${name} für die Gäste`,
+  bridgeMissing: (name) => `Es gibt keine Bridge ${name} für die Gäste`,
+  faster: (speed, planned) => `${speed}, schneller als die geplanten ${planned}`,
+  osdsUnknown: 'Ceph-Disks nicht gelesen',
+  osds: (n, planned) =>
+    n === planned
+      ? `${n} Ceph-Disks in Betrieb`
+      : `${n} Ceph-Disks in Betrieb, mehr als die ${planned} geplanten`,
+  osdsFewer: (n, planned) => `${n} Ceph-Disks in Betrieb, geplant ${planned}`,
+  onlineUnknown: 'Welche Server online sind, wurde nicht gelesen',
+  offline: (hosts) => `Nicht online: ${hosts}`,
   address: (roles, ip, iface) => `${roles}: ${ip} auf ${iface}`,
   addressMissing: (roles, ip) => `${roles}: kein Interface hat ${ip}`,
-  ifaceMissing: (roles, iface) => `${roles}: Interface ${iface} gibt es nicht`,
   addressWrong: (roles, iface, planned, found) =>
-    `${roles}: ${iface} hat ${found}, der Plan ${planned}`,
+    `${roles}: ${iface} hat ${found}, geplant ${planned}`,
   none: 'keine',
   ifaceDown: (iface) => `${iface} hat seine Adresse, ist aber down`,
   portsUnnamed:
-    'Der Plan hat keine Port-Namen, daher werden Ports und Bonds nicht geprüft. Die Server einlesen („Von Servern lesen …“ in der Planung), um die Namen zu übernehmen.',
+    'Die Planung hat keine Port-Namen, daher werden Ports und Bonds nicht geprüft. Die Server einlesen („Von Servern lesen …“ in der Planung), um die Namen zu übernehmen.',
   bondMissing: (bond) => `${bond} gibt es nicht oder ist kein Bond`,
   portMissing: (port) => `${port} gibt es nicht`,
   notInBond: (port, bond) => `${port} ist nicht in ${bond}`,
   portDown: (port) => `${port} hat keinen Link`,
-  portSpeed: (port, actual, planned) => `${port} läuft mit ${actual}, der Plan ${planned}`,
+  portSpeed: (port, actual, planned) => `${port} läuft mit ${actual}, geplant ${planned}`,
   bondUp: (bond, ports, speed) =>
     `${bond}: ${ports} aktiv${speed ? ` mit ${speed}` : ' (Geschwindigkeit nicht gemeldet)'}`,
   portUp: (ports, speed) =>
     `${ports} aktiv${speed ? ` mit ${speed}` : ' (Geschwindigkeit nicht gemeldet)'}`,
   mtu: (iface, mtu) => `${iface}: MTU ${mtu}`,
-  mtuWrong: (iface, mtu, planned) => `${iface}: MTU ${mtu}, der Plan ${planned}`,
+  mtuWrong: (iface, mtu, planned) => `${iface}: MTU ${mtu}, geplant ${planned}`,
   noPings:
-    'Kein Ping-Test in dieser Lesung. Den Befehl oben (mit --peers) ausführen, damit sich die Server gegenseitig anpingen.',
+    'Kein Ping-Test in dieser Lesung. Lies die Server von dieser Seite aus erneut, dann pingen sie sich gegenseitig an.',
   pingFailed: (target, mtu) =>
     mtu > 1500
       ? `Keine Antwort von ${target} mit ${mtu}-Byte-Paketen (MTU am Switch und auf ${target} prüfen)`
@@ -36,7 +63,7 @@ export const verify: Translation<typeof en> = {
   timeOff: 'Die Zeit ist nicht synchron (chronyc tracking)',
   repository: (repo) => `Repository pve-${repo}`,
   repositoryWrong: (planned, found) =>
-    `Repository: der Plan pve-${planned}, der Server ${found ? `pve-${found}` : 'keines'}`,
+    `Repository: geplant pve-${planned}, der Server ${found ? `pve-${found}` : 'keines'}`,
   storageUnknown: 'Speicherstatus nicht gelesen',
   poolMissing: (name) => `ZFS-Pool ${name} fehlt`,
   poolHealthUnknown: (name) => `Zustand des ZFS-Pools ${name} nicht gelesen`,
@@ -54,7 +81,6 @@ export const verify: Translation<typeof en> = {
   quorate: 'Der Cluster hat Quorum',
   notQuorate: 'Der Cluster hat kein Quorum',
   allOnline: (n) => `Alle ${n} Server online`,
-  someOffline: (online, n) => `Nur ${online} von ${n} Servern online`,
   corosyncUnknown: 'Corosync-Links nicht gelesen',
   corosyncOk: 'Alle Corosync-Links verbunden',
   corosyncDown: (n) =>

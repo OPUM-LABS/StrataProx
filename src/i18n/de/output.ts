@@ -3,17 +3,44 @@ import type { Translation } from '../types.ts';
 
 export const output: Translation<typeof en> = {
   check: {
-    title: 'Den Aufbau gegen den Plan prüfen',
+    title: 'Mit der Planung vergleichen',
     intro:
       'Wenn der Aufbau fertig ist, dies auf einem Server als root ausführen. Es liest jeden Server erneut und pingt jede geplante Adresse mit ihrer MTU an; es ändert nichts. Die Datei, die es schreibt, hier laden: Du siehst, was dem Plan entspricht, und die belegten Schritte werden abgehakt.',
     introApp:
       'StrataProx liest jeden Server erneut, pingt jede geplante Adresse mit ihrer MTU an und vergleicht mit dem Plan. Es ändert nichts und hakt die Schritte ab, die das belegt.',
-    fits: 'Alles entspricht dem Plan',
-    fitsSoFar: 'Was bisher gelesen wurde, entspricht dem Plan',
-    differs: (n) => (n === 1 ? '1 Punkt weicht vom Plan ab' : `${n} Punkte weichen vom Plan ab`),
-    unread: (hosts) => `Noch nicht gelesen: ${hosts}.`,
-    unknown: (n) =>
-      n === 1 ? '1 Prüfung war nicht möglich.' : `${n} Prüfungen waren nicht möglich.`,
+    fits: 'Alles, was StrataProx vergleichen kann, entspricht der Planung',
+    fitsSoFar: (n): string =>
+      n === 0
+        ? 'Beim letzten Lesen wich nichts ab'
+        : n === 1
+          ? 'Bisher weicht nichts ab, 1 Punkt ist offen'
+          : `Bisher weicht nichts ab, ${n} Punkte sind offen`,
+    differs: (n) =>
+      n === 1 ? '1 Punkt weicht von der Planung ab' : `${n} Punkte weichen von der Planung ab`,
+    unread: (hosts) => `Noch nicht gelesen: ${hosts}`,
+    asOf: (when) => `Stand ${when}.`,
+    old: 'Das ist mehr als einen Tag her: Lies die Server erneut.',
+    groups: {
+      differs: (n) => `Weicht ab (${n})`,
+      unknown: (n) => `Nicht bekannt (${n})`,
+      fits: (n) => `Passt (${n})`,
+    },
+    howFix:
+      'Stimmt der Server nicht, korrigiere ihn dort und lies ihn erneut. Stimmt die Planung nicht, ändere die Einstellung.',
+    howTake:
+      'Entscheide, welche Seite recht hat. Ist es der Server, übernimm seinen Wert in die Planung oder ändere die Einstellung. Ist es die Planung, korrigiere den Server und lies ihn erneut.',
+    toPage: 'Den Vergleich öffnen',
+    toSetting: 'Zur Einstellung',
+    take: 'In die Planung übernehmen',
+    notCompared: (parts) => `Das vergleicht StrataProx nicht: ${parts}. Sieh hier selbst nach.`,
+    notComparedParts: {
+      bondMode: 'wie die Bonds die Last verteilen',
+      mesh: 'die Routen des Mesh',
+      ha: 'die HA-Regeln',
+      sdn: 'die SDN-Zonen',
+      firewall: 'die Firewall-Regeln',
+      backupJob: 'die Backup-Jobs',
+    },
     readAgain: 'Server erneut lesen',
     reading: 'Server werden gelesen …',
     locked:
@@ -21,7 +48,6 @@ export const output: Translation<typeof en> = {
     unlock: 'Schlüssel entsperren',
     notConnected: 'Noch ist kein Server verbunden.',
     unreachable: (hosts) => `Liess sich gerade nicht lesen: ${hosts}.`,
-    all: (n) => (n === 1 ? 'Die eine Prüfung' : `Alle ${n} Prüfungen`),
     byHand: 'Stattdessen von Hand lesen',
     how: 'So liest du die Server',
     state: { pass: 'bestanden', fail: 'nicht bestanden', unknown: 'nicht geprüft' },
@@ -29,7 +55,6 @@ export const output: Translation<typeof en> = {
     unmatched: (host) => `${host} ist keiner der geplanten Server (nach Hostname oder Nummer).`,
     cluster: 'Cluster',
     readAt: (when) => `gelesen ${when}`,
-    notRead: 'noch nicht gelesen',
     failing: (steps) => `Abgehakt, aber nicht mehr wie geplant: ${steps}`,
     tick: (n) => (n === 1 ? '1 bestandenen Schritt abhaken' : `${n} bestandene Schritte abhaken`),
   },
@@ -129,6 +154,8 @@ export const output: Translation<typeof en> = {
       ticked: 'Bestanden',
       again: 'Behebe die Ursache, dann teste nochmals und halte das neue Ergebnis fest.',
       clear: 'Ergebnis löschen',
+      notYet:
+        'Zuerst muss der Cluster gebaut sein. Dann belegst du hier, dass er Ausfälle übersteht.',
     },
     routines: {
       once: 'Einmalig',
@@ -536,6 +563,17 @@ export const output: Translation<typeof en> = {
     sections: 'Abschnitte des Betriebs',
     more: 'Mehr zum Cluster',
     against: 'Mit der Planung vergleichen',
+    againstText:
+      'Ob die Server so eingerichtet sind, wie es die Planung sagt. Darauf baut alles auf, was StrataProx zeigt und plant.',
+    result: 'Ergebnis',
+    readServers: 'Die Server lesen',
+    readText:
+      'Das Lesen ändert nichts. Die Server pingen sich auch gegenseitig an, das zeigt, ob grosse Pakete durchkommen.',
+    duringChange: (name) => `Eine Änderung ist offen: ${name}`,
+    withEdits: 'Die Planung enthält Änderungen, die noch nicht auf den Servern sind',
+    asItRuns:
+      'Die Server werden darum mit dem Cluster verglichen, wie er läuft, nicht mit der neuen Planung.',
+    toChange: 'Zur Änderung',
     export: 'Weitergabe & Übergabe',
     waiting: (n) => (n === 1 ? '1 Sache zu tun' : `${n} Dinge zu tun`),
     notBuilt: 'Der Cluster scheint noch nicht gebaut zu sein',

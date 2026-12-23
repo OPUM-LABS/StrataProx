@@ -1,17 +1,31 @@
-import { hasCeph, mainStorageId, ZFS_POOL } from '../model/extraStorage.ts';
+import type { WizardStep } from '../lib/routes.ts';
+import { nodeCompute } from '../model/derive.ts';
+import {
+  hasCeph,
+  mainStorageId,
+  planStorages,
+  storageNodes,
+  ZFS_POOL,
+  type PlanStorage,
+} from '../model/extraStorage.ts';
 import { MESSAGES } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, TrafficRole } from '../model/schema.ts';
 import { currentReads, type ServerFacts } from '../model/serverFacts.ts';
+import { osdLayout } from './cephCapacity.ts';
+import { installedRamGb } from './collector.ts';
 import { nodeStepKey } from './deploymentPlan.ts';
 import { planForNode, type NetworkPlan } from './networkGenerator.ts';
 import { allNodes, nodeCidr, nodeIp, roleIp, type NodeInfo } from './networkRenderer.ts';
 
 /**
- * Checks a read made after the setup against the plan (PLAN.md v1.5 item 3): addresses on
- * the planned interfaces, ports and bonds up at the planned speed, jumbo frames, pings
- * between the servers, time sync, repository, cluster, Ceph, ZFS and backup storage. Each group
- * of checks proves one plan step; a step passes when all its checks pass.
+ * Checks a read of the servers against the plan (PLAN.md v1.5 item 3): the version and the
+ * hardware, addresses on the planned ports, bonds up at the planned speed, jumbo frames, pings
+ * between the servers, time sync, repository, cluster, Ceph and every storage. Each group of
+ * checks proves one plan step; a step passes when all its checks pass.
+ *
+ * It asks what a server does, not what its interfaces are called: on a cluster that was built
+ * without StrataProx an address can be on `vmbr1` where the plan says `eno1`, over the same port.
  */
 
 export type CheckState = 'pass' | 'fail' | 'unknown';
@@ -20,7 +34,15 @@ export interface CheckLine {
   text: string;
   /** Names the matter when the text also counts, e.g. hours. */
   key?: string;
+  /** Where the design says how it should be. */
+  go?: { step: WizardStep; field?: string };
+  /** What the design can take over from the server. */
+  take?: Taken;
 }
+/** Parts of the design that can be set to what a server reports. */
+export type Taken = 'version' | 'hardware' | 'bootDisk' | 'repository';
+/** What the design says and no read tells, or StrataProx does not look at. */
+export type NotCompared = 'bondMode' | 'ha' | 'sdn' | 'firewall' | 'backupJob' | 'mesh';
 export interface ServerCheck {
   node: NodeInfo;
   /** When the server was read; '' = not read. */
@@ -34,6 +56,9 @@ export interface VerifyReport {
   passing: string[];
   /** Step keys with at least one failing check. */
   failing: string[];
+  notCompared: NotCompared[];
+  /** When the oldest of these reads was made; '' = none. */
+  oldest: string;
 }
 
 /** Every address the servers should answer on, with its MTU, for `--peers`. */
@@ -75,11 +100,20 @@ export function verifyServers(
   const gbe = (gbps: number) => `${num(String(gbps))} GbE`;
   const nodes = allNodes(config);
   const groups = new Map<string, CheckState[]>();
-  const add = (lines: CheckLine[], key: string | null, state: CheckState, text: string) => {
-    lines.push({ state, text });
+  const add = (
+    lines: CheckLine[],
+    key: string | null,
+    state: CheckState,
+    text: string,
+    go?: CheckLine['go'],
+    take?: Taken,
+  ) => {
+    const differs = state === 'fail';
+    lines.push({ state, text, ...(differs && go && { go }), ...(differs && take && { take }) });
     if (key) groups.set(key, [...(groups.get(key) ?? []), state]);
   };
 
+  const read = nodes.map((n) => servers[String(n.index)]).filter((f): f is ServerFacts => !!f);
   const serverChecks = nodes.map((node): ServerCheck => {
     const f = servers[String(node.index)];
     const lines: CheckLine[] = [];
@@ -93,6 +127,87 @@ export function verifyServers(
     const plan = planForNode(config, node.index, base);
     const iface = (name: string) => live.ifaces.find((i) => i.name === name);
     const nic = (name: string) => f.nics.find((n) => n.name === name);
+    /** The cards an interface runs over in the end. */
+    const cardsUnder = (name: string, depth = 0): string[] => {
+      const i = iface(name);
+      if (!i || depth > 5) return [];
+      if (i.kind === 'nic') return [name];
+      const base = name.includes('.') ? name.slice(0, name.lastIndexOf('.')) : '';
+      const below = base ? [base] : live.ifaces.filter((x) => x.master === name).map((x) => x.name);
+      return [...new Set(below.flatMap((x) => cardsUnder(x, depth + 1)))].sort();
+    };
+    const tagOf = (name: string) => /\.(\d+)$/.exec(name)?.[1] ?? null;
+    // `nicN` is the plan's placeholder, but also what Proxmox VE 9 calls pinned ports.
+    const named = plan.links.every((l) =>
+      l.members.every((m) => m.name !== m.slot || iface(m.name)?.kind === 'nic'),
+    );
+
+    // Every server has at least the storage `local`: an empty list was not read.
+    const storages = live.storageStatus?.length ? live.storageStatus : null;
+
+    // The machine itself.
+    const major = Number(f.pveVersion.split('.')[0]);
+    if (major) {
+      const right = major === config.meta.pveVersion;
+      add(
+        lines,
+        null,
+        right ? 'pass' : 'fail',
+        right
+          ? t.version(f.pveVersion)
+          : t.versionWrong(f.pveVersion, String(config.meta.pveVersion)),
+        undefined,
+        // Not while the servers differ from each other, as in the middle of an upgrade.
+        (major === 8 || major === 9) &&
+          read.every((r) => Number(r.pveVersion.split('.')[0]) === major)
+          ? 'version'
+          : undefined,
+      );
+    }
+    const planned = nodeCompute(config, node.index);
+    if (planned.cores > 0) {
+      const cores = f.cpu ? f.cpu.sockets * f.cpu.coresPerSocket : 0;
+      if (cores === 0) add(lines, null, 'unknown', t.coresUnknown);
+      else if (cores >= planned.cores) add(lines, null, 'pass', t.cores(cores, planned.cores));
+      else
+        add(
+          lines,
+          null,
+          'fail',
+          t.coresFewer(cores, planned.cores),
+          { step: 'cluster', field: 'cluster.compute.coresPerSocket' },
+          'hardware',
+        );
+    }
+    if (planned.ramPerNodeGb > 0) {
+      const ram = f.memGib ? installedRamGb(f.memGib) : 0;
+      if (ram === 0) add(lines, null, 'unknown', t.ramUnknown);
+      else if (ram >= planned.ramPerNodeGb)
+        add(lines, null, 'pass', t.ram(ram, planned.ramPerNodeGb));
+      else
+        add(
+          lines,
+          null,
+          'fail',
+          t.ramLess(ram, planned.ramPerNodeGb),
+          { step: 'cluster', field: 'cluster.compute.ramPerNodeGb' },
+          'hardware',
+        );
+    }
+    if (f.bootDisk) {
+      const disks = MESSAGES[locale].engine.inventory.bootDisks;
+      const right = f.bootDisk === config.storage.bootDisk;
+      add(
+        lines,
+        null,
+        right ? 'pass' : 'fail',
+        right
+          ? t.boot(disks[f.bootDisk])
+          : t.bootWrong(disks[f.bootDisk], disks[config.storage.bootDisk]),
+        { step: 'storage', field: 'storage.bootDisk' },
+        read.every((r) => r.bootDisk === f.bootDisk) ? 'bootDisk' : undefined,
+      );
+    }
 
     // Addresses on the planned interfaces.
     for (const a of plan.assignments) {
@@ -112,33 +227,77 @@ export function verifyServers(
       }
       const cidr = nodeCidr(node, a.role, a.subnet);
       if (!cidr) continue;
-      const i = iface(a.iface);
-      if (!i) add(lines, key('network.deploy'), 'fail', t.ifaceMissing(label, a.iface));
-      else if (!i.addrs.includes(cidr))
+      const step = key('network.deploy');
+      const net = { step: 'network' } as const;
+      const ip = cidr.split('/')[0]!;
+      const i = live.ifaces.find((x) => x.addrs.some((y) => y.split('/')[0] === ip));
+      if (!i) {
+        const there = iface(a.iface);
+        const has = there?.addrs.join(', ');
         add(
           lines,
-          key('network.deploy'),
+          step,
           'fail',
-          t.addressWrong(label, a.iface, cidr, i.addrs.join(', ') || t.none),
+          has ? t.addressWrong(label, a.iface, cidr, has) : t.addressMissing(label, cidr),
+          net,
         );
-      else if (!i.up) add(lines, key('network.deploy'), 'fail', t.ifaceDown(a.iface));
-      else add(lines, key('network.deploy'), 'pass', t.address(label, cidr, a.iface));
+        continue;
+      }
+      if (!i.addrs.includes(cidr)) {
+        const has = i.addrs.find((y) => y.split('/')[0] === ip)!;
+        add(lines, step, 'fail', t.addressWrong(label, i.name, cidr, has), net);
+        continue;
+      }
+      if (!i.up) {
+        add(lines, step, 'fail', t.ifaceDown(i.name));
+        continue;
+      }
+      if (i.name === a.iface) {
+        add(lines, step, 'pass', t.address(label, cidr, a.iface));
+        continue;
+      }
+      // Called otherwise: what counts is the way it takes.
+      const [has, wants] = [tagOf(i.name), tagOf(a.iface)];
+      const under = cardsUnder(i.name);
+      const cards = (plan.links.find((l) => l.name === a.link)?.members ?? [])
+        .map((m) => m.name)
+        .sort();
+      if (has !== wants)
+        add(lines, step, 'fail', t.otherVlan(label, i.name, has ?? t.none, wants ?? t.none), net);
+      else if (named && under.length > 0 && under.join() !== cards.join())
+        add(
+          lines,
+          step,
+          'fail',
+          t.otherPorts(label, i.name, under.join(', '), cards.join(', ')),
+          net,
+        );
+      else add(lines, step, 'pass', t.addressAs(label, cidr, i.name, a.iface));
+      if (a.mtu === 9000 && i.mtu < 9000)
+        add(lines, key('network.mtu'), 'fail', t.mtuWrong(i.name, i.mtu, 9000), net);
     }
 
-    // Ports and bonds: up, in the right bond, at the planned speed.
-    // `nicN` is the plan's placeholder, but also what Proxmox VE 9 calls pinned ports.
-    const named = plan.links.every((l) =>
-      l.members.every((m) => m.name !== m.slot || iface(m.name)?.kind === 'nic'),
-    );
+    // The bridge the guests hang on.
+    for (const b of plan.bridges) {
+      const there = iface(b.name);
+      if (there?.kind === 'bridge') add(lines, key('network.deploy'), 'pass', t.bridge(b.name));
+      else
+        add(lines, key('network.deploy'), 'fail', t.bridgeMissing(b.name), {
+          step: 'network',
+        });
+    }
+
+    // Ports and bonds: up, in the right bond, at the planned speed or faster.
     if (!named) add(lines, null, 'unknown', t.portsUnnamed);
     for (const l of named ? plan.links : []) {
       if (l.purposes.length === 1 && l.purposes[0] === 'unused') continue;
       const step = key(l.kind === 'bond' ? 'network.bonds' : 'network.deploy');
       const problems: string[] = [];
+      let fastest = l.gbps;
       if (l.kind === 'bond') {
         const b = iface(l.name);
         if (!b || b.kind !== 'bond') {
-          add(lines, step, 'fail', t.bondMissing(l.name));
+          add(lines, step, 'fail', t.bondMissing(l.name), { step: 'network' });
           continue;
         }
       }
@@ -149,13 +308,19 @@ export function verifyServers(
         else if (l.kind === 'bond' && port.master !== l.name)
           problems.push(t.notInBond(m.name, l.name));
         else if (!port.up) problems.push(t.portDown(m.name));
-        else if (speed !== null && speed !== l.gbps * 1000)
+        else if (speed !== null && speed < l.gbps * 1000)
           problems.push(t.portSpeed(m.name, gbe(speed / 1000), gbe(l.gbps)));
+        else if (speed !== null) fastest = Math.max(fastest, speed / 1000);
       }
       const names = l.members.map((m) => m.name).join(', ');
       // Virtual cards tell no speed: up, but not proven to run as planned.
       const told = l.members.every((m) => (nic(m.name)?.speedMbps ?? null) !== null);
-      const speed = told ? gbe(l.gbps) : null;
+      // Faster than planned is no fault.
+      const speed = !told
+        ? null
+        : fastest > l.gbps
+          ? t.faster(gbe(fastest), gbe(l.gbps))
+          : gbe(l.gbps);
       if (problems.length > 0) {
         // A single port is named in its own problem already.
         const single = l.kind === 'nic' && l.members.length === 1;
@@ -164,6 +329,7 @@ export function verifyServers(
           step,
           'fail',
           single ? problems.join('; ') : `${l.name}: ${problems.join('; ')}`,
+          { step: 'network' },
         );
       } else
         add(
@@ -210,10 +376,57 @@ export function verifyServers(
       );
     const repo = config.backup.repository;
     if (f.repository === repo) add(lines, key('repos.configure'), 'pass', t.repository(repo));
-    else add(lines, key('repos.configure'), 'fail', t.repositoryWrong(repo, f.repository));
+    else
+      add(
+        lines,
+        key('repos.configure'),
+        'fail',
+        t.repositoryWrong(repo, f.repository),
+        { step: 'cluster', field: 'backup.repository' },
+        f.repository && read.every((r) => r.repository === f.repository) ? 'repository' : undefined,
+      );
+
+    // Every storage the plan has on this server, as Proxmox VE sees it.
+    const { primary, zfs, bootDisk } = config.storage;
+    const zfsMain =
+      primary === 'zfs-replication' && (zfs.place === 'own' || bootDisk === 'zfs-mirror');
+    const stepOf = (p: PlanStorage): string | null =>
+      p.main
+        ? p.kind === 'ceph'
+          ? 'storage.ceph-osd'
+          : p.kind === 'shared-file'
+            ? 'storage.nas'
+            : p.kind === 'shared-block'
+              ? p.blockProtocol.startsWith('nvme')
+                ? 'storage.nvme-lvm'
+                : 'storage.shared-lvm'
+              : primary === 'local'
+                ? 'storage.local'
+                : null
+        : `storage.extra.${p.id}`;
+    for (const p of planStorages(config)) {
+      if (!storageNodes(config, p).includes(node.index) || (p.main && zfsMain)) continue;
+      const found = storages?.find((s) => s.id === p.id);
+      const go = { step: 'storage', field: p.main ? 'storage.primary' : 'storage.extra' } as const;
+      if (storages === null) add(lines, stepOf(p), 'unknown', t.storageUnknown);
+      else if (!found) add(lines, stepOf(p), 'fail', t.storageMissing(p.id), go);
+      else if (found.active) add(lines, stepOf(p), 'pass', t.storageActive(p.id));
+      else add(lines, stepOf(p), 'fail', t.storageInactive(p.id));
+    }
+    if (hasCeph(config)) {
+      const want = osdLayout(config, node.index).osdsPerNode;
+      const osds = read.find((r) => r.cephCluster)?.cephCluster?.osds;
+      const up = osds?.filter((o) => o.host === f.host && o.up && o.in).length;
+      if (up === undefined) add(lines, 'storage.ceph-osd', 'unknown', t.osdsUnknown);
+      else if (up >= want) add(lines, 'storage.ceph-osd', 'pass', t.osds(up, want));
+      else
+        add(lines, 'storage.ceph-osd', 'fail', t.osdsFewer(up, want), {
+          step: 'storage',
+          field: 'storage.ceph.osdsPerNode',
+        });
+    }
 
     // The ZFS pool of the guests, and its storage in Proxmox VE.
-    const { primary, zfs, bootDisk } = config.storage;
     if (primary === 'zfs-replication' && (zfs.place === 'own' || bootDisk === 'zfs-mirror')) {
       const step = 'storage.zfs-pools';
       const id = mainStorageId(config);
@@ -231,8 +444,8 @@ export function verifyServers(
             t.pool(ZFS_POOL, pool.health),
           );
       }
-      const storage = live.storageStatus?.find((s) => s.id === id);
-      if (live.storageStatus === null) add(lines, step, 'unknown', t.storageUnknown);
+      const storage = storages?.find((s) => s.id === id);
+      if (storages === null) add(lines, step, 'unknown', t.storageUnknown);
       else if (!storage) add(lines, step, 'fail', t.storageMissing(id));
       else
         add(
@@ -245,9 +458,8 @@ export function verifyServers(
 
     // Backup storage reachable from this server.
     if (config.backup.solution === 'pbs' || config.backup.solution === 'pbs+veeam') {
-      const pbs = (live.storageStatus ?? []).filter((s) => s.type === 'pbs');
-      if (live.storageStatus === null)
-        add(lines, 'backup.pbs-connect', 'unknown', t.storageUnknown);
+      const pbs = (storages ?? []).filter((s) => s.type === 'pbs');
+      if (storages === null) add(lines, 'backup.pbs-connect', 'unknown', t.storageUnknown);
       else if (pbs.length === 0) add(lines, 'backup.pbs-connect', 'fail', t.pbsMissing);
       else
         for (const s of pbs)
@@ -263,7 +475,6 @@ export function verifyServers(
 
   // Cluster-wide: membership, quorum, Corosync links, Ceph health.
   const cluster: CheckLine[] = [];
-  const read = nodes.map((n) => servers[String(n.index)]).filter((f): f is ServerFacts => !!f);
   if (nodes.length > 1 && read.length > 0) {
     const name = config.cluster.clusterName;
     const all = read.length === nodes.length;
@@ -279,33 +490,23 @@ export function verifyServers(
         t.clusterWrong(name, nodes.length, wrong.map((f) => f.host).join(', ')),
       );
     else add(cluster, 'cluster.verify', 'pass', t.clusterOk(name, nodes.length));
+    // What one server knows to be wrong counts, whatever another one did not tell.
     const quorum = read.map((f) => f.live.quorate);
-    if (quorum.includes(null)) add(cluster, 'cluster.verify', 'unknown', t.quorumUnknown);
-    else if (quorum.every(Boolean)) add(cluster, 'cluster.verify', 'pass', t.quorate);
-    else add(cluster, 'cluster.verify', 'fail', t.notQuorate);
-    const online = read.map((f) => f.live.online?.length ?? null);
-    if (online.every((o) => o === nodes.length))
-      add(cluster, 'cluster.verify', 'pass', t.allOnline(nodes.length));
-    else if (!online.includes(null))
-      add(
-        cluster,
-        'cluster.verify',
-        'fail',
-        t.someOffline(Math.min(...(online as number[])), nodes.length),
-      );
-    const down = read.map((f) => f.live.corosyncDown);
-    if (down.includes(null)) add(cluster, 'cluster.verify', 'unknown', t.corosyncUnknown);
-    else if (down.every((d) => d === 0)) add(cluster, 'cluster.verify', 'pass', t.corosyncOk);
-    else
-      add(
-        cluster,
-        'cluster.verify',
-        'fail',
-        t.corosyncDown((down as number[]).reduce((a, b) => a + b, 0)),
-      );
+    if (quorum.includes(false)) add(cluster, 'cluster.verify', 'fail', t.notQuorate);
+    else if (quorum.includes(null)) add(cluster, 'cluster.verify', 'unknown', t.quorumUnknown);
+    else add(cluster, 'cluster.verify', 'pass', t.quorate);
+    const lists = read.flatMap((f) => (f.live.online ? [f.live.online] : []));
+    const off = nodes.filter((n) => lists.some((l) => !l.includes(n.hostname)));
+    if (lists.length === 0) add(cluster, 'cluster.verify', 'unknown', t.onlineUnknown);
+    else if (off.length === 0) add(cluster, 'cluster.verify', 'pass', t.allOnline(nodes.length));
+    else add(cluster, 'cluster.verify', 'fail', t.offline(off.map((n) => n.hostname).join(', ')));
+    const broken = brokenLinks(read);
+    if (broken) add(cluster, 'cluster.verify', 'fail', t.corosyncDown(broken));
+    else if (broken === null) add(cluster, 'cluster.verify', 'unknown', t.corosyncUnknown);
+    else add(cluster, 'cluster.verify', 'pass', t.corosyncOk);
   }
   if (hasCeph(config) && read.length > 0) {
-    const health = read.map((f) => f.live.cephHealth).find((h) => h);
+    const health = worstHealth(read);
     if (!health) add(cluster, null, 'unknown', t.cephUnknown);
     else add(cluster, null, health === 'HEALTH_OK' ? 'pass' : 'fail', t.ceph(health));
   }
@@ -316,5 +517,34 @@ export function verifyServers(
     if (states.includes('fail')) failing.push(k);
     else if (states.every((s) => s === 'pass')) passing.push(k);
   }
-  return { servers: serverChecks, cluster, passing, failing };
+  const notCompared: NotCompared[] = [
+    ...(base.links.some((l) => l.kind === 'bond') ? (['bondMode'] as const) : []),
+    ...(base.mesh ? (['mesh'] as const) : []),
+    ...(config.cluster.haRequired ? (['ha'] as const) : []),
+    ...(config.network.stack === 'sdn' ? (['sdn'] as const) : []),
+    'firewall',
+    ...(config.backup.solution === 'none' ? [] : (['backupJob'] as const)),
+  ];
+  // The oldest one says how old the result is.
+  const oldest = read.map((f) => f.collectedAt).sort()[0] ?? '';
+  return { servers: serverChecks, cluster, passing, failing, notCompared, oldest };
+}
+
+/**
+ * Corosync links that are down, 0 = none, null = some server did not tell and no other one
+ * reports any. Both ends of a link count it.
+ */
+export function brokenLinks(read: readonly ServerFacts[]): number | null {
+  const down = read.map((f) => f.live.corosyncDown);
+  const told = down.filter((d): d is number => d !== null);
+  const sum = told.reduce((a, b) => a + b, 0);
+  if (sum > 0) return Math.max(Math.ceil(sum / 2), Math.ceil(Math.max(...told) / 2));
+  return told.length < down.length || down.length === 0 ? null : 0;
+}
+
+/** Ceph is one for all servers, so the worst answer counts; null = none was given. */
+export function worstHealth(read: readonly ServerFacts[]): string | null {
+  const all = read.flatMap((f) => f.live.cephHealth ?? []);
+  const rank = (h: string) => (h === 'HEALTH_OK' ? 0 : h === 'HEALTH_WARN' ? 1 : 2);
+  return [...all].sort((a, b) => rank(b) - rank(a))[0] ?? null;
 }
