@@ -13,7 +13,7 @@ import { FormSection } from '../ui/FormSection.tsx';
 import { InlineCode } from '../ui/InlineCode.tsx';
 import { StepCircle } from '../ui/StepGuide.tsx';
 
-/** What a new StrataProx itself needs once: at the top of “Access” until it is done or hidden. */
+/** What a new StrataProx itself needs once: at the top of “Settings” until it is done or hidden. */
 export function FirstSteps({
   state,
   onChanged,

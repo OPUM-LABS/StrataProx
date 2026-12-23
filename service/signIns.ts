@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { FIRST_USER, type AccessEvent, type SignInRecord } from '../src/lib/serviceTypes.ts';
 import { writePrivate } from './privateFile.ts';
 
-/** Where a request comes from, as the page “Access” shows it. */
+/** Where a request comes from, as the page “Settings” shows it. */
 export interface Who {
   address: string;
   /** `Firefox, macOS`; '' = unknown. */

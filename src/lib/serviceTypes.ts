@@ -628,7 +628,7 @@ export interface SignInRecord {
   about?: string;
 }
 
-/** What the page “Access” shows. */
+/** What the page “Settings” shows. */
 export interface AccessState {
   /** The newest first. */
   sessions: {

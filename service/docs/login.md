@@ -1,13 +1,13 @@
 # Login and protection
 
 The first login is on the [start page](../README.md#2-sign-in-for-the-first-time). Everything after it is
-on the page **Access** (the gear in the top bar). Changing your own login asks for the password and a code
+on the page **Settings** (the gear in the top bar). Changing your own login asks for the password and a code
 every time. For people and the certificate you are asked once: then they stay unlocked until nothing was
 changed for five minutes, or until you choose **Lock now**.
 
 ## First steps
 
-**Access** lists what a new StrataProx needs once:
+**Settings** lists what a new StrataProx needs once:
 
 1. **Recovery codes:** eight codes for the day the phone is lost. Print them or keep them in a password
    manager.
@@ -18,7 +18,7 @@ changed for five minutes, or until you choose **Lock now**.
 
 ## Several people
 
-**Access → People → Add someone** makes an account. You choose a name and what the person may do:
+**Settings → People → Add someone** makes an account. You choose a name and what the person may do:
 
 | Role          | May                                                                                                       |
 | ------------- | --------------------------------------------------------------------------------------------------------- |
@@ -38,7 +38,7 @@ chooses a password and sets up an authenticator, so you never know either of the
 ## Password or phone lost
 
 - **The phone is lost, but you have a recovery code:** use it at the login in place of the code, then set
-  up another authenticator under Access.
+  up another authenticator under Settings.
 - **You were invited:** ask an administrator to invite you again.
 - **Password of the first account lost, or no recovery code:** run this. It ends all sessions and shows a new
   setup code. The projects and the other accounts stay; until the new setup is done, nobody can sign in.
@@ -54,14 +54,14 @@ chooses a password and sets up an authenticator, so you never know either of the
 
 ## A certificate of your own
 
-Under **Access**, as PEM files. It counts at once.
+Under **Settings**, as PEM files. It counts at once.
 
 Or put `tls.crt` and `tls.key` into the data folder (`/var/lib/strataprox`, with Docker the volume
 `data`), readable by StrataProx. They are taken at the next start, and a renewed one within a day.
 
 ## Good to know
 
-- **Who signed in, and who tried,** is listed under Access, and kept in `sign-ins.json` in the data
+- **Who signed in, and who tried,** is listed under Settings, and kept in `sign-ins.json` in the data
   folder: time, address and browser, never what was typed. The versions of a project say who saved them.
 - **All sign-ins show the same address?** With Docker Desktop every browser shows up with the address of
   Docker's own network. Nothing is wrong, but StrataProx cannot tell computers apart, and five wrong

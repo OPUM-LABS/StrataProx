@@ -1,6 +1,6 @@
 import type { AccessState, CertificateProblem, LoginError, UserRole } from './serviceTypes.ts';
 
-/** Requests of the page “Access” (service/access.ts). */
+/** Requests of the page “Settings” (service/access.ts). */
 
 export type AccessProblem = LoginError | { error: CertificateProblem | 'signedOut' | 'offline' };
 

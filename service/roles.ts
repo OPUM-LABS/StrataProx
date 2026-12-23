@@ -27,6 +27,6 @@ export function mayAsk(role: UserRole, read: boolean, path: string): boolean {
   return role === 'editor' && EDIT.some((r) => r.test(path));
 }
 
-/** Of the page “Access”: the own login is everybody's, StrataProx itself is not. */
+/** Of the page “Settings”: the own login is everybody's, StrataProx itself is not. */
 export const ownAccess = (what: string): boolean =>
   ['', 'password', 'authenticator', 'authenticator/confirm', 'recovery', 'end'].includes(what);

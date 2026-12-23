@@ -15,7 +15,7 @@ const NEXT = 'another horse battery';
 const HERE: Who = { address: '192.0.2.10', browser: 'Firefox, macOS' };
 const THERE: Who = { address: '192.0.2.20', browser: 'Chrome, Windows' };
 
-describe('the page “Access”', { timeout: 60_000 }, () => {
+describe('the page “Settings”', { timeout: 60_000 }, () => {
   let dir = '';
   let now = 0;
   let login: Login;

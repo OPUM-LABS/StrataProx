@@ -37,7 +37,7 @@ docker compose logs strataprox              # shows the setup code
 2. Enter the setup code.
 3. Choose a password and scan the code with an authenticator app on your phone.
 
-Then open the page **Access** (the gear in the top bar). It lists what a new StrataProx needs once, such
+Then open the page **Settings** (the gear in the top bar). It lists what a new StrataProx needs once, such
 as recovery codes and a backup. [More about the login](docs/login.md)
 
 ## 3. What do you want to do?

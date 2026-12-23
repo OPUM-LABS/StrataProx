@@ -378,7 +378,7 @@ describe('the self-hosted service', TIMEOUT, () => {
     expect(await call(`/api/projects/${id}`)).toEqual([404, { error: 'notFound' }]);
   });
 
-  it('keeps the page “Access” behind the login, and leads there after a recovery code', async () => {
+  it('keeps the page “Settings” behind the login, and leads there after a recovery code', async () => {
     const paths = ['', '/password', '/authenticator', '/recovery', '/end'];
     for (const p of paths) {
       const headers = { accept: '*/*' };

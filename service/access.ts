@@ -20,7 +20,7 @@ export interface AccessContext {
 }
 
 /**
- * What the page “Access” asks for under `/api/access`, with a session. Every change of the login
+ * What the page “Settings” asks for under `/api/access`, with a session. Every change of the login
  * needs the password and a code once more, so an open browser alone is not enough. For people and
  * the certificate that is asked once: the session then stays unlocked until nothing was changed for
  * a while (login.ts). A wrong one is no 401: the session goes on.

@@ -48,7 +48,7 @@ export interface ServiceOptions {
   /** Creates VMs and containers; missing when the container may only read. */
   guests?: GuestCreator | null;
   mail?: NightMail | null;
-  /** What the page “Access” also shows; missing in tests. */
+  /** What the page “Settings” also shows; missing in tests. */
   certificates?: Certificates | null;
   settings?: ServiceSettings | null;
   log: (line: string) => void;

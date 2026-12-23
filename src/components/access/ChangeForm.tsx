@@ -3,7 +3,7 @@ import { useT } from '../../i18n/index.ts';
 import { Button } from '../ui/Button.tsx';
 import { useAccessError } from './useAccessError.ts';
 
-/** One change on the page “Access”: what it asks for, its button, and what went wrong. */
+/** One change on the page “Settings”: what it asks for, its button, and what went wrong. */
 export function ChangeForm({
   action,
   min,

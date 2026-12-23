@@ -795,8 +795,9 @@ export const service = {
   },
   /** The page about the login itself. */
   access: {
-    title: 'Access',
-    intro: 'Who can sign in to this StrataProx, who is signed in, and who tried.',
+    title: 'Settings',
+    intro:
+      'For StrataProx itself: your login, who else can sign in, the certificate and who is signed in. How a cluster is built is set in its project.',
     onlyService:
       'Only for StrataProx in your own network. Here on the public website there is no login.',
     unknownBrowser: 'Unknown browser',

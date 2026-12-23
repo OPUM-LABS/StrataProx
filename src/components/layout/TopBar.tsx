@@ -269,7 +269,7 @@ export function TopBar({
             ...text(
               'access',
               (m) => m.service.access.title,
-              'password passwort authenticator phone telefon 2fa totp recovery codes wiederherstellungscodes sessions sitzungen sign-ins anmeldungen login',
+              'access zugang people personen users benutzer certificate zertifikat password passwort authenticator phone telefon 2fa totp recovery codes wiederherstellungscodes sessions sitzungen sign-ins anmeldungen login',
             ),
             run: onAccess,
           },

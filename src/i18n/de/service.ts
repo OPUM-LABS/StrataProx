@@ -805,9 +805,9 @@ export const service: Translation<typeof en> = {
     },
   },
   access: {
-    title: 'Zugang',
+    title: 'Einstellungen',
     intro:
-      'Wer sich bei diesem StrataProx anmelden kann, wer angemeldet ist und wer es versucht hat.',
+      'Für StrataProx selbst: deine Anmeldung, wer sich sonst anmelden kann, das Zertifikat und wer angemeldet ist. Wie ein Cluster gebaut ist, stellst du in seinem Projekt ein.',
     onlyService:
       'Nur für StrataProx im eigenen Netzwerk. Hier auf der öffentlichen Website gibt es keine Anmeldung.',
     unknownBrowser: 'Unbekannter Browser',

@@ -276,7 +276,7 @@ export class Login {
     });
   }
 
-  /** What the page “Access” shows to the session of `token`: others only to an administrator. */
+  /** What the page “Settings” shows to the session of `token`: others only to an administrator. */
   access(
     token: string,
   ): Pick<AccessState, 'sessions' | 'recovery' | 'records' | 'me' | 'users' | 'unlocked'> {
