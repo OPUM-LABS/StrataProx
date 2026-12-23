@@ -250,6 +250,7 @@ export const health = {
     confirm: 'Accept risk',
   },
   score: {
+    notYet: 'Not rated yet: answer the first questions of the design.',
     ariaLabel: (score: number, verdict: string) => `Health ${score} of 100: ${verdict}`,
     caption: 'Health',
     of: (score: number) => `Health ${score} of 100`,

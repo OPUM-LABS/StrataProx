@@ -8,8 +8,12 @@ export const ups = {
   link: 'Set up and repair the UPS',
   back: 'Back',
   manual: 'NUT manual',
-  scriptNote:
-    'This cluster uses HA or Ceph. The cluster must then be told before the servers stop, and these commands do not do that. Choose the UPS in the design and use the files and the script from the deployment plan.',
+  byPlan: {
+    text: 'This cluster uses HA or Ceph, so it has to be told before the servers stop. These files are made for it and do that.',
+    choose:
+      'First choose the UPS in the design. Then the files and the script for this cluster stand here.',
+    go: 'Choose the UPS',
+  },
   choose: {
     title: 'Your UPS',
     read: 'Filled in from the servers you read. Check that it is right.',

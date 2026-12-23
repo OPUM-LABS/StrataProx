@@ -22,6 +22,12 @@ export const wizard: Translation<typeof en> = {
       'Großer Cluster: Corosync braucht eigene, redundante Links und sorgfältiges Tuning.',
     nodeCountHintOdd:
       'Eine ungerade Knotenanzahl (3, 5, 7 …) sichert eine klare Mehrheit ohne QDevice.',
+    suggested: {
+      one: 'Für einen Server schlägt StrataProx ZFS auf eigenen Disks vor, ohne HA.',
+      two: 'Für zwei Server schlägt StrataProx ZFS vor, das die Gäste auf den anderen Server kopiert, und ein QDevice für die entscheidende Stimme.',
+      more: 'Ab drei Servern schlägt StrataProx Ceph mit HA vor.',
+      follows: 'Das folgt der Anzahl Server, bis du etwas anderes wählst.',
+    },
     clusterName: 'Clustername',
     clusterNameHint: 'Max. 15 Zeichen; nach dem Erstellen nicht mehr änderbar.',
     haRequired: 'Hochverfügbarkeit (HA) erforderlich',
@@ -162,7 +168,8 @@ export const wizard: Translation<typeof en> = {
     model: 'Servermodell',
     modelHint: 'Für die Bestellliste. StrataProx prüft nicht, was hineinpasst.',
     modelExample: 'z. B. Hersteller und Modell',
-    description: 'Optional. Leer lassen, was du noch nicht kennst.',
+    description:
+      'Lass leer, was du noch nicht weisst: Es bleibt ein offener Punkt, bis du es angibst.',
     hardwareTitle: 'Hardware pro Server',
     loadTitle: 'Geplante Last (optional)',
     loadFrom: 'Woher kommt die Last?',
@@ -202,6 +209,7 @@ export const wizard: Translation<typeof en> = {
     },
     perYear: (price) => `${price} / Jahr`,
     free: 'Kostenlos',
+    ask: 'Wähle eine für die Server. „Keine“ ist auch eine Antwort: Dann nutzen sie das freie Repository.',
     costTitle: 'Kosten pro Jahr',
     pveLine: (servers, cpus, sockets, price) =>
       cpus === null
@@ -505,7 +513,7 @@ export const wizard: Translation<typeof en> = {
       switchPortsShort: (needed, free) => `Braucht ${needed} Ports, nur ${free} frei`,
       switchSingle: 'Ein Switch: alle Server hängen davon ab',
       noLacp: 'Bonds als Active-Backup (kein LACP)',
-      cephUsable: (tb) => `${tb} nutzbar`,
+      space: (plan, all) => `${plan} planbar (von ${all})`,
       cephCopies: (n) => `${n} Kopien jedes Blocks`,
       replicationLoss: 'HA kann die letzten Minuten Schreibzugriffe verlieren',
       replicationCopies: 'Kopiert alle paar Minuten auf einen anderen Server',
@@ -533,6 +541,10 @@ export const wizard: Translation<typeof en> = {
         hardware: {
           title: 'Gib CPU und RAM der Server an',
           text: 'Dann siehst du, wie viel darauf passt, auch nach einem Ausfall.',
+        },
+        subscription: {
+          title: 'Entscheide dich für eine Proxmox-Subscription',
+          text: 'Sie bringt die getesteten Pakete und Support. „Keine“ ist auch eine Antwort.',
         },
         mailto: {
           title: 'Gib an, wer die Meldungen bekommt',
@@ -592,7 +604,6 @@ export const wizard: Translation<typeof en> = {
       jumbo: 'grosse Pakete (MTU 9000)',
       vnets: (zone, n) => `${zone} · ${n === 1 ? '1 Netz' : `${n} Netze`}`,
       addresses: (subnet, gateway) => `${subnet} · Gateway ${gateway}`,
-      usable: (tb) => `${tb} nutzbar`,
       ownNetwork: 'hat eigene Ports',
       sharedNetwork: 'teilt die Ports der VMs',
       jobs: (n) => (n === 1 ? '1 Job' : `${n} Jobs`),
@@ -614,7 +625,6 @@ export const wizard: Translation<typeof en> = {
       survives: (n) => `übersteht ${n}`,
       ports: (n) => (n === 1 ? '1 Port' : `${n} Ports`),
       vlans: 'VLANs',
-      usable: (tb) => `${tb} nutzbar`,
       bootMirror: 'gespiegelter Boot',
       bootHwRaid: 'RAID-Boot',
       bootSingle: 'einzelne Boot-Disk',

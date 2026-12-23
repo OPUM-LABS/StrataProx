@@ -1,9 +1,10 @@
+import { spaceText } from './outcomes.ts';
 import { formatTb } from '../../engine/cephCapacity.ts';
 import type { NetworkPlan } from '../../engine/networkGenerator.ts';
 import { addressRange, allNodes } from '../../engine/networkRenderer.ts';
 import { networkRows } from '../../engine/networks.ts';
 import { rackPlan, usedUnits } from '../../engine/rackPlan.ts';
-import { mainSpace } from '../../engine/storageCapacity.ts';
+import { mainSpace, mainStorageLabel } from '../../engine/storageCapacity.ts';
 import type { Messages } from '../../i18n/index.ts';
 import { createDefaultConfig } from '../../model/defaults.ts';
 import { isHomelab, roomName, switchesActAsOne } from '../../model/derive.ts';
@@ -190,7 +191,7 @@ export function sectionInfos(
   const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' · ');
   const nodes = allNodes(config);
   const space = mainSpace(config);
-  const usable = space ? s.usable(num(formatTb(space.usableTb))) : s.notGiven;
+  const usable = space ? spaceText(space, t) : s.notGiven;
   const inB = [
     ...nodes.map((_, i) => config.rooms.servers[i] ?? 'a'),
     ...config.rooms.switches,
@@ -237,7 +238,7 @@ export function sectionInfos(
       nodes.length > 1 ? `${nodes[0]!.hostname} … ${nodes.at(-1)!.hostname}` : nodes[0]!.hostname,
       addressRange(config, plan, 'management') ?? '',
     ),
-    storage: t.common.labels.primaryStorage[storage.primary],
+    storage: mainStorageLabel(config, t),
     'ceph-capacity': usable,
     'storage-capacity': usable,
     'extra-storage': storage.extra.length > 0 ? storage.extra.map((x) => x.id).join(', ') : s.none,

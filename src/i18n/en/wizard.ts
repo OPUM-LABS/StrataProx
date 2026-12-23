@@ -23,6 +23,12 @@ export const wizard = {
     nodeCountHintLarge:
       'Large cluster: Corosync needs dedicated, redundant links and careful tuning.',
     nodeCountHintOdd: 'Odd node counts (3, 5, 7…) keep a clear majority without a QDevice.',
+    suggested: {
+      one: 'For one server StrataProx suggests ZFS on its own disks, without HA.',
+      two: 'For two servers StrataProx suggests ZFS that copies the guests to the other server, and a QDevice as tie-breaker.',
+      more: 'From three servers on StrataProx suggests Ceph with HA.',
+      follows: 'This follows the number of servers until you choose something else.',
+    },
     clusterName: 'Cluster name',
     clusterNameHint: 'Max. 15 characters; cannot be changed after creation.',
     haRequired: 'High Availability (HA) required',
@@ -165,7 +171,7 @@ export const wizard = {
     model: 'Server model',
     modelHint: 'For the order list. StrataProx does not check what fits into it.',
     modelExample: 'e.g. vendor and model',
-    description: 'Optional. Leave empty what you do not know yet.',
+    description: 'Leave empty what you do not know yet: it stays an open point until you do.',
     hardwareTitle: 'Hardware per server',
     loadTitle: 'Planned load (optional)',
     loadFrom: 'Where does the load come from?',
@@ -205,6 +211,7 @@ export const wizard = {
     },
     perYear: (price: string) => `${price} / year`,
     free: 'Free',
+    ask: 'Choose one for the servers. “None” is an answer too: then they use the free repository.',
     costTitle: 'Cost per year',
     /** `cpus` = per server; null = the servers differ, then `sockets` is all of them. */
     pveLine: (servers: number, cpus: number | null, sockets: number, price: string) =>
@@ -510,7 +517,7 @@ export const wizard = {
         `Needs ${needed} ports, only ${free} free`,
       switchSingle: 'One switch: all servers depend on it',
       noLacp: 'Bonds in active-backup (no LACP)',
-      cephUsable: (tb: string) => `${tb} usable`,
+      space: (plan: string, all: string) => `${plan} to use (of ${all})`,
       cephCopies: (n: number) => `${n} copies of every block`,
       replicationLoss: 'HA may lose the last minutes of writes',
       replicationCopies: 'Copies to another server every few minutes',
@@ -539,6 +546,10 @@ export const wizard = {
         hardware: {
           title: 'Enter CPU and RAM of the servers',
           text: 'Then you see how much fits, also after a failure.',
+        },
+        subscription: {
+          title: 'Decide on the Proxmox subscription',
+          text: 'It brings the tested packages and support. “None” is an answer too.',
         },
         mailto: {
           title: 'Enter who gets the notifications',
@@ -601,7 +612,6 @@ export const wizard = {
       jumbo: 'large packets (MTU 9000)',
       vnets: (zone: string, n: number) => `${zone} · ${n === 1 ? '1 network' : `${n} networks`}`,
       addresses: (subnet: string, gateway: string) => `${subnet} · gateway ${gateway}`,
-      usable: (tb: string) => `${tb} usable`,
       ownNetwork: 'has ports of its own',
       sharedNetwork: 'shares the ports of the VMs',
       jobs: (n: number) => (n === 1 ? '1 job' : `${n} jobs`),
@@ -623,7 +633,6 @@ export const wizard = {
       survives: (n: number) => `survives ${n}`,
       ports: (n: number) => (n === 1 ? '1 port' : `${n} ports`),
       vlans: 'VLANs',
-      usable: (tb: string) => `${tb} usable`,
       bootMirror: 'mirrored boot',
       bootHwRaid: 'RAID boot',
       bootSingle: 'single boot disk',

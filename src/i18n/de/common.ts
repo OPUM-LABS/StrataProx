@@ -108,6 +108,8 @@ export const common: Translation<typeof en> = {
       migration: 'Migration',
       backup: 'Backup',
     },
+    /** With one server there is nobody to replicate to. */
+    zfsAlone: 'Lokales ZFS',
     primaryStorage: {
       'zfs-replication': 'Lokales ZFS + Replikation',
       local: 'Lokale Disks',

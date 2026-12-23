@@ -1,4 +1,4 @@
-import { MESSAGES } from '../i18n/messages.ts';
+import { MESSAGES, type Messages } from '../i18n/messages.ts';
 import type { Locale } from '../i18n/types.ts';
 import type { ProjectConfig, ZfsConfig } from '../model/schema.ts';
 import { storageNodes } from '../model/extraStorage.ts';
@@ -106,6 +106,12 @@ export function mainSpace(
 ): Pick<StorageCapacity, 'usableTb' | 'recommendedTb' | 'plannedTb'> | null {
   return config.storage.primary === 'ceph' ? cephCapacity(config) : storageCapacity(config);
 }
+
+/** The main storage in words; a single server replicates to nobody. */
+export const mainStorageLabel = (config: ProjectConfig, m: Messages): string =>
+  config.storage.primary === 'zfs-replication' && config.cluster.deployment === 'standalone'
+    ? m.common.labels.zfsAlone
+    : m.common.labels.primaryStorage[config.storage.primary];
 
 /** `4 × 1.92 TB SATA/SAS SSD per server, mirrors`, or that the VMs are on the boot disks. */
 export function describeZfs(config: ProjectConfig, locale: Locale = 'en'): string {

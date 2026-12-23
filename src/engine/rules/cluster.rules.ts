@@ -112,7 +112,7 @@ export const clusterRules: Rule[] = [
     id: 'quorum.ha-single-node',
     category: 'quorum',
     step: 'cluster',
-    field: 'cluster.deployment',
+    field: 'cluster.haRequired',
     docs: DOCS.haRequirements,
     overridable: false,
     evaluate: ({ config, d, t }) =>

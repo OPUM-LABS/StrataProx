@@ -1,5 +1,6 @@
 import { cephRelease, withCephRelease } from '../engine/cephCapacity.ts';
 import { hasCeph } from '../model/extraStorage.ts';
+import { withSuggestions } from '../model/suggested.ts';
 import { withDeviceName } from '../model/naming.ts';
 import {
   cablesWithoutRow,
@@ -382,7 +383,9 @@ export function createProjectStore(storage?: StateStorage, now: () => Date = () 
           updateCluster: (patch) =>
             setConfig((c) => {
               const count = (x: Config) => (x.cluster.deployment === 'cluster' ? x.cluster.nodeCount : 1); // prettier-ignore
-              const next = { ...c, cluster: normalizeCluster(c.cluster, patch) };
+              const counted = { ...c, cluster: normalizeCluster(c.cluster, patch) };
+              // A change to servers that are there names every step itself.
+              const next = get().change ? counted : withSuggestions(counted, c);
               return count(next) > count(c) ? withFreeServers(next, count(c)) : next;
             }),
           updateCompute: (patch) =>

@@ -13,7 +13,7 @@ import { describeSdn } from './sdnGenerator.ts';
 import { cephCapacity, describeHosts, formatTb, pct } from './cephCapacity.ts';
 import { computeSizing, formatGb, formatRatio, formatShare, VCPU_NOTE } from './computeSizing.ts';
 import type { ExtraStorage, ProjectConfig } from '../model/schema.ts';
-import { describeZfs, storageCapacity } from './storageCapacity.ts';
+import { describeZfs, storageCapacity, mainStorageLabel } from './storageCapacity.ts';
 import { hasCeph, contentOf, planStorages, type PlanStorage } from '../model/extraStorage.ts';
 import type { NetworkPlan } from './networkGenerator.ts';
 import { storageNetwork } from './switchFailure.ts';
@@ -121,7 +121,7 @@ export function summaryFacts(
     {
       title: t.groups.storage,
       facts: [
-        [L.primary, labels.primaryStorage[storage.primary]],
+        [L.primary, mainStorageLabel(config, MESSAGES[locale])],
         ...(storage.primary === 'shared-block'
           ? ([
               [

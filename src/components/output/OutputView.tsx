@@ -28,6 +28,7 @@ import { deployableBackup } from '../../engine/pbsScript.ts';
 import { goToSection } from '../../lib/sections.ts';
 import { useLibraryIndex } from '../../store/projectLibrary.ts';
 import { PlanGuide, type GoToPlan } from './PlanGuide.tsx';
+import { useOpenItems } from '../wizard/useOpenItems.ts';
 import { usePlanTicks } from './usePlanTicks.ts';
 import { Segmented } from '../ui/Segmented.tsx';
 import { useProject } from '../../store/projectStore.ts';
@@ -115,6 +116,9 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   const t = useT();
   const isCluster = plan.nodes.length > 1;
   const total = planProgress(plan, state);
+  /** A running cluster was not built from this plan: it is only opened to build another one. */
+  const [second, setSecond] = useState(false);
+  const closed = config.meta.running === true && !second && RUNNING_TABS.includes(tab);
   const nodeIndex = Math.min(selected, plan.nodes.length);
   const guide = useMemo(() => qdeviceGuide(config, network), [config, network]);
   const suggestGuide =
@@ -166,6 +170,9 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
   }, [toMark, toCount, plan, setOutdated]);
 
   const failing = usePlanTicks(deployment);
+  /** One next step at a time: first the design, as long as nothing is set up. */
+  const unfinished = useOpenItems().length > 0;
+  const designFirst = unfinished && !deployment && total.done === 0;
   const go: GoToPlan = (to, section, node) => {
     if (node) setSelected(node);
     if (to === 'operate') window.location.hash = toHash({ view: 'operation' });
@@ -216,8 +223,8 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
     <div className="flex flex-col gap-5">
       <header>
         <p className="font-mono text-xs text-accent-700 dark:text-accent-400">
-          {t.output.view.eyebrow} · {config.meta.name} ·{' '}
-          {t.output.view.totalProgress(total.done, total.total)}
+          {t.output.view.eyebrow} · {config.meta.name}
+          {!config.meta.running && ` · ${t.output.view.totalProgress(total.done, total.total)}`}
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">{stage.title}</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{stage.intro}</p>
@@ -226,17 +233,25 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
       {config.meta.running && RUNNING_TABS.includes(tab) && (
         <Banner tone="warning" title={t.output.view.runningTitle(config.cluster.clusterName)}>
           <p>{t.output.view.runningText}</p>
-          <Button className="mt-2" onClick={onPlanChange}>
-            {t.output.view.runningChange}
-          </Button>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button variant="primary" onClick={onPlanChange}>
+              {t.output.view.runningChange}
+            </Button>
+            {closed && (
+              <Button onClick={() => setSecond(true)}>{t.output.view.runningSecond}</Button>
+            )}
+          </div>
         </Banner>
       )}
 
       {/* Once something is set up, its own notices say what a change means. */}
       {!config.meta.running &&
-        (tab === 'overview' || (WORK_TABS.includes(tab) && !deployment && total.done === 0)) && (
-          <DesignUnfinished />
-        )}
+        (tab === 'overview' ||
+          (WORK_TABS.includes(tab) &&
+            // There the start of the deployment names it.
+            !(tab === 'node' && fromApp) &&
+            !deployment &&
+            total.done === 0)) && <DesignUnfinished short={tab !== 'overview'} />}
 
       {canDeploy && !config.meta.running && modeMatters && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -254,9 +269,9 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
         </p>
       )}
 
-      {tab !== 'export' && <FoldAll />}
+      {tab !== 'export' && !closed && <FoldAll />}
 
-      {tab === 'overview' && (
+      {tab === 'overview' && !closed && (
         <>
           {canDeploy && !config.meta.running && (
             <Segmented
@@ -271,7 +286,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
               onChange={setDeployMode}
             />
           )}
-          {!config.meta.running && link.state !== undefined && (
+          {!config.meta.running && link.state !== undefined && !designFirst && (
             <PlanGuide fromApp={fromApp} guide={deploying} failing={failing} onGo={go} />
           )}
           {config.meta.running && due.length > 0 && (
@@ -290,7 +305,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           {suggestGuide && <QDeviceSuggestion />}
         </>
       )}
-      {tab === 'prepare' && (
+      {tab === 'prepare' && !closed && (
         <>
           <AlreadyDone steps={plan.alreadyDone.filter((d) => d.id === 'install.iso')} />
           <PrepareGroups
@@ -315,7 +330,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           />
         </>
       )}
-      {tab === 'node' && (
+      {tab === 'node' && !closed && (
         <>
           {fromApp && (
             <>
@@ -374,7 +389,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
           />
         </>
       )}
-      {tab === 'cluster' && (
+      {tab === 'cluster' && !closed && (
         <>
           {/* From the app, the list of the servers shows it. */}
           {!deployment && (
@@ -487,7 +502,7 @@ function Plan({ tab, onTabChange, onPlanChange }: OutputViewProps) {
         </>
       )}
 
-      {next && (
+      {next && !closed && (
         <div>
           <Button
             variant={tab === 'overview' ? 'primary' : 'secondary'}

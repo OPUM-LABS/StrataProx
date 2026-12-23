@@ -17,7 +17,8 @@ export interface SegmentedOption<T extends string> {
 
 interface SegmentedProps<T extends string> {
   label: string;
-  value: T;
+  /** null = nothing chosen yet. */
+  value: T | null;
   options: readonly SegmentedOption<T>[];
   onChange: (value: T) => void;
   /** `pills` = compact inline buttons; `cards` = larger tiles with descriptions. */

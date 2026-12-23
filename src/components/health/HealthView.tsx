@@ -1,3 +1,4 @@
+import { untouched } from '../../lib/untouched.ts';
 import { CheckCircle2, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PENALTY, type Evaluation, type Finding } from '../../engine/rulesEngine.ts';
@@ -164,6 +165,8 @@ export function HealthView() {
 function Score({ evaluation }: { evaluation: Evaluation }) {
   const { score: s, questions } = useT().health;
   const { counts, findings, score, unknown } = evaluation;
+  const fresh = useProject((p) => untouched(p.config));
+  const { notYet } = s;
   const accepted = findings
     .filter((f) => f.status === 'accepted')
     .reduce((sum, f) => sum + PENALTY[f.severity] / 2, 0);
@@ -180,7 +183,11 @@ function Score({ evaluation }: { evaluation: Evaluation }) {
       className="flex scroll-mt-[calc(var(--header-h,4rem)+1rem)] flex-wrap items-start gap-x-10 gap-y-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/60"
     >
       <div className="flex flex-col gap-3">
-        <ScoreRing score={score} hasCritical={counts.critical > 0} />
+        {fresh ? (
+          <p className="text-sm">{notYet}</p>
+        ) : (
+          <ScoreRing score={score} hasCritical={counts.critical > 0} />
+        )}
         <HealthCounts evaluation={evaluation} />
       </div>
       <div className="min-w-0 flex-1 basis-72 text-sm">

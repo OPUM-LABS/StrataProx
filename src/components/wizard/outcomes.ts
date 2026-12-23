@@ -6,7 +6,7 @@ import { corosyncAlone } from '../../engine/portPlan.ts';
 import { overfullSwitches, switchPortPlan } from '../../engine/switchPortPlan.ts';
 import { oobPlan } from '../../engine/oobPlan.ts';
 import { cephCapacity, formatTb } from '../../engine/cephCapacity.ts';
-import { mainSpace, storageCapacity } from '../../engine/storageCapacity.ts';
+import { mainSpace, mainStorageLabel, storageCapacity } from '../../engine/storageCapacity.ts';
 import {
   computeSizing,
   formatGb,
@@ -23,6 +23,16 @@ import type { ProjectConfig, TrafficRole } from '../../model/schema.ts';
 import type { Outcome } from '../ui/Outcomes.tsx';
 
 const STORAGE_ROLES: ReadonlySet<TrafficRole> = new Set(['storage', 'cephPublic', 'cephCluster']);
+
+/** The space to plan with, which leaves room for a failure, and all there is. */
+export const spaceText = (
+  { recommendedTb, usableTb }: { recommendedTb: number; usableTb: number },
+  t: Messages,
+): string =>
+  t.wizard.guide.outcome.space(
+    t.common.num(formatTb(recommendedTb)),
+    t.common.num(formatTb(usableTb)),
+  );
 
 /** What each wizard answer leads to, as outcome chips (pure; tested). */
 export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messages) {
@@ -114,11 +124,10 @@ export function stepOutcomes(config: ProjectConfig, plan: NetworkPlan, t: Messag
 
   const primary: Outcome[] = [];
   const space = storageCapacity(config);
-  if (space)
-    primary.push({ tone: 'good', text: o.cephUsable(t.common.num(formatTb(space.usableTb))) });
+  if (space) primary.push({ tone: 'good', text: spaceText(space, t) });
   if (storage.primary === 'ceph') {
     const cap = cephCapacity(config);
-    primary.push({ tone: 'good', text: o.cephUsable(t.common.num(formatTb(cap.usableTb))) });
+    primary.push({ tone: 'good', text: spaceText(cap, t) });
     primary.push({ tone: 'neutral', text: o.cephCopies(cap.size) });
   } else if (storage.primary === 'zfs-replication' && d.isCluster) {
     primary.push({ tone: 'neutral', text: o.replicationCopies });
@@ -247,8 +256,8 @@ export function railSummaries(
       network.switch.vlan8021q && r.vlans,
     ]),
     storage: join([
-      t.common.labels.primaryStorage[storage.primary],
-      space !== null && r.usable(t.common.num(formatTb(space.usableTb))),
+      mainStorageLabel(config, t),
+      space !== null && spaceText(space, t),
       space === null && boot,
     ]),
     backup:

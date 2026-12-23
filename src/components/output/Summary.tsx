@@ -1,3 +1,4 @@
+import { untouched } from '../../lib/untouched.ts';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -59,6 +60,8 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
     : checklistProgress(steps, checklistState);
   const t = useT();
 
+  const fresh = useProject((s) => untouched(s.config));
+  const { notYet } = t.health.score;
   const open = evaluation.findings.filter((f) => f.status === 'open' && f.severity !== 'info');
   const accepted = evaluation.findings.filter((f) => f.status === 'accepted');
 
@@ -67,7 +70,11 @@ export function Summary({ progress: given, onResetProgress }: SummaryProps = {})
       {/* Verdicts */}
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
-          <ScoreRing score={evaluation.score} hasCritical={evaluation.counts.critical > 0} />
+          {fresh ? (
+            <p className="text-sm">{notYet}</p>
+          ) : (
+            <ScoreRing score={evaluation.score} hasCritical={evaluation.counts.critical > 0} />
+          )}
         </Card>
         <Card>
           <div className="flex items-start gap-3">

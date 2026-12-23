@@ -32,6 +32,7 @@ const items = (c: ProjectConfig, read = 0) =>
 /** Everything a new design is asked for. */
 const answered = (): ProjectConfig => {
   const c = createDefaultConfig();
+  c.meta.confirmed = ['subscription'];
   Object.assign(c.cluster.compute, { coresPerSocket: 32, ramPerNodeGb: 256 });
   c.notifications.mailto = 'it@example.com';
   c.network.addressing.gateway = '192.0.2.1';

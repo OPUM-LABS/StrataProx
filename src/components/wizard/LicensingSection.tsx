@@ -1,3 +1,4 @@
+import { subscriptionOpen } from '../../engine/openItems.ts';
 import { ExternalLink } from 'lucide-react';
 import { useDateLocale, useLocale, useT } from '../../i18n/index.ts';
 import {
@@ -28,6 +29,8 @@ const CHOICES: readonly SubscriptionChoice[] = ['none', ...TIERS];
 export function LicensingSection() {
   const config = useProject((s) => s.config);
   const update = useProject((s) => s.updateBackup);
+  const confirm = useProject((s) => s.confirmDesign);
+  const asked = useProject((s) => subscriptionOpen(s.config));
   const locale = useLocale();
   const dates = useDateLocale();
   const t = useT();
@@ -87,19 +90,21 @@ export function LicensingSection() {
       question={t.wizard.guide.questions.licensing}
       description={l.description}
     >
+      {asked && <p className="text-sm font-medium">{l.ask}</p>}
       <Segmented
         field="backup.repository"
         label={l.pve(lic.sockets)}
         variant="cards"
         columns={3}
-        value={lic.pve.choice}
-        onChange={(c) =>
+        value={asked ? null : lic.pve.choice}
+        onChange={(c) => {
           update(
             c === 'none'
               ? { repository: 'no-subscription' }
               : { repository: 'enterprise', subscription: c },
-          )
-        }
+          );
+          confirm('subscription');
+        }}
         options={options(PVE_TERMS, (c) => pvePerYear(c, lic.sockets))}
       />
       {lic.pbs && (

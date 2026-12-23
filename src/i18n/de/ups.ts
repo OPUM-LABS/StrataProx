@@ -8,8 +8,12 @@ export const ups: Translation<typeof en> = {
   link: 'USV einrichten und reparieren',
   back: 'Zurück',
   manual: 'NUT-Handbuch',
-  scriptNote:
-    'Dieser Cluster nutzt HA oder Ceph. Dann muss der Cluster Bescheid wissen, bevor die Server stoppen, und das machen diese Befehle nicht. Wähle die USV in der Planung und nimm die Dateien und das Skript aus dem Bereitstellungsplan.',
+  byPlan: {
+    text: 'Dieser Cluster nutzt HA oder Ceph und muss deshalb vor dem Stoppen der Server Bescheid bekommen. Diese Dateien sind für ihn gemacht und tun das.',
+    choose:
+      'Wähle zuerst die USV in der Planung. Dann stehen hier die Dateien und das Skript für diesen Cluster.',
+    go: 'Die USV wählen',
+  },
   choose: {
     title: 'Deine USV',
     read: 'Ausgefüllt nach den eingelesenen Servern. Prüfe, ob es stimmt.',

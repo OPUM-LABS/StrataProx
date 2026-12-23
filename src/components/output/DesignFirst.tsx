@@ -31,11 +31,30 @@ export function OpenDesignList() {
 }
 
 /** Above the plan while the design is not finished: what is set up now would have to change. */
-export function DesignUnfinished() {
+export function DesignUnfinished({
+  short = false,
+}: {
+  /** The Overview has all of it. */ short?: boolean;
+}) {
   const t = useT();
   const u = t.output.view.unfinished;
   const open = useOpenItems();
   if (open.length === 0) return null;
+  if (short)
+    return (
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <span className="font-medium text-amber-800 dark:text-amber-300">
+          {u.title(open.length)}
+        </span>
+        <button
+          type="button"
+          onClick={() => goToOpenItem(open[0]!)}
+          className="cursor-pointer font-medium text-accent-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-accent-400"
+        >
+          {u.go}
+        </button>
+      </p>
+    );
   return (
     <Banner tone="warning" title={u.title(open.length)}>
       <p>{u.text}</p>

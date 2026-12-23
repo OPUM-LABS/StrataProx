@@ -23,7 +23,7 @@ describe('wizard outcomes', () => {
     expect(out.servers).toEqual(['good:Survives 1 server failure', 'neutral:Quorum 2 of 3 votes']);
     expect(out.ha).toEqual(['good:VMs restart on another server within ~2 min']);
     expect(out.ports).toContain('good:Corosync gets its own port');
-    expect(out.primary?.[0]).toMatch(/^good:[\d.]+ TB usable$/);
+    expect(out.primary?.[0]).toMatch(/^good:[\d.]+ TB to use \(of [\d.]+ TB\)$/);
     const rail = railSummaries(config, planNetwork(config), en);
     expect(rail.servers).toBe('3 servers · survives 1');
     expect(rail.cluster).toBe('HA · 32 cores · 384 GB RAM per server');

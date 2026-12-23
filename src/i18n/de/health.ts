@@ -246,6 +246,7 @@ export const health: Translation<typeof en> = {
     confirm: 'Risiko akzeptieren',
   },
   score: {
+    notYet: 'Noch nicht bewertet: Beantworte die ersten Fragen der Planung.',
     ariaLabel: (score, verdict) => `Gesundheit ${score} von 100: ${verdict}`,
     caption: 'Gesundheit',
     of: (score) => `Gesundheit ${score} von 100`,

@@ -1,3 +1,4 @@
+import { untouched } from '../../lib/untouched.ts';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import type { Finding } from '../../engine/rulesEngine.ts';
 import { useEvaluation } from '../../engine/useEvaluation.ts';
@@ -5,6 +6,7 @@ import { useT } from '../../i18n/index.ts';
 import { toHash, type Route } from '../../lib/hashNav.ts';
 import { PortStrip } from '../layout/PortStrip.tsx';
 import { FindingCard } from './FindingCard.tsx';
+import { useProject } from '../../store/projectStore.ts';
 import { FixedNote } from './FixedNote.tsx';
 import { HealthCounts } from './HealthCounts.tsx';
 import { ScoreRing } from './ScoreRing.tsx';
@@ -31,6 +33,8 @@ export function HealthSidebar({ route }: { route: Route }) {
   const { findings, counts, score } = evaluation;
   const { card, dialog } = useRisks();
   const here = concerning(findings, route);
+  const fresh = useProject((s) => untouched(s.config));
+  const { notYet } = t.score;
   const kind =
     route.view === 'wizard' ? 'step' : route.view === 'guests' ? 'guests' : ('most' as const);
   const problems = counts.critical + counts.warning;
@@ -44,7 +48,11 @@ export function HealthSidebar({ route }: { route: Route }) {
       </h2>
       <div className="flex max-h-[calc(100vh-9rem)] flex-col gap-4 overflow-y-auto px-4 py-4">
         <div className="flex flex-col gap-3">
-          <ScoreRing score={score} hasCritical={counts.critical > 0} />
+          {fresh ? (
+            <p className="text-sm">{notYet}</p>
+          ) : (
+            <ScoreRing score={score} hasCritical={counts.critical > 0} />
+          )}
           <HealthCounts evaluation={evaluation} />
           <AllFindings />
         </div>
@@ -97,6 +105,8 @@ export function HealthLine() {
   const evaluation = useEvaluation();
   const { counts, score } = evaluation;
   const { text, verdict } = scoreVerdict(score, counts.critical > 0);
+  const fresh = useProject((s) => untouched(s.config));
+  if (fresh) return null;
   const said = [
     counts.critical > 0 ? t.counts.critical(counts.critical) : '',
     counts.warning > 0 ? t.counts.warning(counts.warning) : '',

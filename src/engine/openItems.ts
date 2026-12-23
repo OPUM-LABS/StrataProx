@@ -3,6 +3,7 @@ import type { Finding } from './rules/types.ts';
 import { stepOfField } from '../lib/designSteps.ts';
 import type { WizardStep } from '../lib/routes.ts';
 import { createDefaultConfig } from '../model/defaults.ts';
+import { isHomelab } from '../model/derive.ts';
 import type { ProjectConfig } from '../model/schema.ts';
 
 /** What a step still needs: an open finding, an answer that is missing, or one to confirm. */
@@ -11,12 +12,19 @@ export type OpenItem =
   | { kind: 'missing'; step: WizardStep; id: MissingId; field: string }
   /** Still what a new project starts with, though it hardly ever fits. */
   | { kind: 'confirm'; step: WizardStep; id: 'addresses'; field: string };
-export type MissingId = 'inventory' | 'hardware' | 'mailto' | 'gotify';
+export type MissingId = 'inventory' | 'hardware' | 'mailto' | 'gotify' | 'subscription';
 
 const EXAMPLE = createDefaultConfig(new Date(0)).network.addressing;
 
 const RANK = { critical: 0, missing: 1, warning: 2, confirm: 3 };
 const rank = (i: OpenItem) => RANK[i.kind === 'finding' ? i.severity : i.kind];
+
+/** Nobody has said yet whether a production cluster gets a subscription; none is an answer too. */
+export const subscriptionOpen = (config: ProjectConfig): boolean =>
+  !config.meta.running &&
+  !isHomelab(config) &&
+  config.backup.repository === 'no-subscription' &&
+  !config.meta.confirmed?.includes('subscription');
 
 /** All that is open in the design, the most important first (pure; tested). */
 export function openItems(
@@ -42,6 +50,11 @@ export function openItems(
     out.push({
       ...{ kind: 'missing', step: 'cluster', id: 'hardware' },
       field: `cluster.compute.${coresPerSocket ? 'ramPerNodeGb' : 'coresPerSocket'}`,
+    });
+  if (subscriptionOpen(config))
+    out.push({
+      ...{ kind: 'missing', step: 'cluster', id: 'subscription' },
+      field: 'backup.repository',
     });
   if (notifications.channel === 'smtp' && !notifications.mailto)
     out.push({ kind: 'missing', step: 'operations', id: 'mailto', field: 'notifications.mailto' });

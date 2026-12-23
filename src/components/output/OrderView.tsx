@@ -75,12 +75,14 @@ export function OrderView() {
           {o.count(wanted.length)}
           {config.meta.running && ` ${o.running}`}
         </p>
-        <Button
-          icon={<ArrowDown className="h-4 w-4" aria-hidden />}
-          onClick={() => goToSection('order-document')}
-        >
-          {o.document}
-        </Button>
+        {wanted.length > 0 && (
+          <Button
+            icon={<ArrowDown className="h-4 w-4" aria-hidden />}
+            onClick={() => goToSection('order-document')}
+          >
+            {o.document}
+          </Button>
+        )}
       </div>
 
       {config.racks === undefined && !config.meta.running && !isHomelab(config) && (
@@ -121,7 +123,7 @@ export function OrderView() {
       )}
       {groups(rest)}
       <OwnParts />
-      <OrderDocumentSection lines={lines} />
+      {wanted.length > 0 && <OrderDocumentSection lines={lines} />}
       {there.length > 0 && (
         <Fold title={o.there(there.length)} text={o.thereText}>
           <Lines lines={there} />

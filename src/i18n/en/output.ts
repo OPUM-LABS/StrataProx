@@ -207,6 +207,7 @@ export const output = {
     runningText:
       'This project was imported from servers in use. The steps and scripts here set up new servers: on yours they would overwrite the network or form a cluster again. Use them to read, or for a second cluster built the same way. To change the running one, plan a change.',
     runningChange: 'Plan a change',
+    runningSecond: 'Use the plan for a second cluster',
     sections: 'Deployment plan stages',
     stages: {
       overview: { title: 'Overview', intro: 'What you are building, at a glance.' },

@@ -1,3 +1,4 @@
+import { isBuilt } from '../../engine/changePicture.ts';
 import { useDeploymentPlan } from '../../engine/useDeploymentPlan.ts';
 import { useT } from '../../i18n/index.ts';
 import { toHash } from '../../lib/hashNav.ts';
@@ -15,6 +16,7 @@ export function OperationRail({ current }: { current: 'operation' | 'check' }) {
   const v = t.output.view;
   const running = useProject((s) => s.config.meta.running === true);
   const plan = useDeploymentPlan();
+  const built = useProject((s) => isBuilt(s.config, s.servers, s.checklistState));
   const logged = useProject((s) => (s.taskLog?.length ?? 0) > 0);
   const more = [
     { route: { view: 'health' }, title: t.health.title },
@@ -24,25 +26,27 @@ export function OperationRail({ current }: { current: 'operation' | 'check' }) {
   ] as const;
   return (
     <div className="flex flex-col gap-3 lg:gap-5">
-      <JumpRail
-        label={o.sections}
-        page={toHash({ view: 'operation' })}
-        items={[
-          { id: 'op-today', title: o.today },
-          { id: 'plan-routines', title: v.routines.title },
-          ...(plan.operate.some((s) => !s.every && !s.own)
-            ? [{ id: 'op-once', title: v.routines.once }]
-            : []),
-          { id: 'op-health', title: o.health },
-          ...(logged ? [{ id: 'op-log', title: o.log.title }] : []),
-          ...(hasService
-            ? [
-                { id: 'history', title: t.service.history.title },
-                { id: 'op-mail', title: t.service.mail.title },
-              ]
-            : []),
-        ]}
-      />
+      {built && (
+        <JumpRail
+          label={o.sections}
+          page={toHash({ view: 'operation' })}
+          items={[
+            { id: 'op-today', title: o.today },
+            { id: 'plan-routines', title: v.routines.title },
+            ...(plan.operate.some((s) => !s.every && !s.own)
+              ? [{ id: 'op-once', title: v.routines.once }]
+              : []),
+            { id: 'op-health', title: o.health },
+            ...(logged ? [{ id: 'op-log', title: o.log.title }] : []),
+            ...(hasService
+              ? [
+                  { id: 'history', title: t.service.history.title },
+                  { id: 'op-mail', title: t.service.mail.title },
+                ]
+              : []),
+          ]}
+        />
+      )}
       {running && (
         <nav aria-label={o.more} className="print:hidden">
           <p className="mb-1 px-3 text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-400">

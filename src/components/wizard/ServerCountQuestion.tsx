@@ -1,5 +1,6 @@
 import { useT } from '../../i18n/index.ts';
 import { zodParser } from '../../lib/parsers.ts';
+import { followsCount } from '../../model/suggested.ts';
 import { ClusterSchema, MAX_NODES } from '../../model/schema.ts';
 import { useProject } from '../../store/projectStore.ts';
 import { Field } from '../ui/Field.tsx';
@@ -43,7 +44,13 @@ export function ServerCountQuestion() {
         <Field
           field="cluster.nodeCount"
           label={c.nodeCount}
-          hint={isCluster && cluster.nodeCount > 16 ? c.nodeCountHintLarge : c.nodeCountHintOdd}
+          hint={
+            !isCluster
+              ? undefined
+              : cluster.nodeCount > 16
+                ? c.nodeCountHintLarge
+                : c.nodeCountHintOdd
+          }
         >
           {(id, hint) => (
             <NumberStepper
@@ -76,6 +83,12 @@ export function ServerCountQuestion() {
         )}
       </div>
       <Outcomes items={outcomes.servers} />
+      {followsCount(config) && (
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          {c.suggested[!isCluster ? 'one' : cluster.nodeCount === 2 ? 'two' : 'more']}{' '}
+          {c.suggested.follows}
+        </p>
+      )}
       {isCluster && (
         <SubPanel title={t.common.termName.qdevice}>
           <PanelRow note={even ? c.qdeviceHintEven : c.qdeviceHintOdd(cluster.nodeCount - 1)}>

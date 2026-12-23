@@ -1,3 +1,4 @@
+import { untouched } from '../../lib/untouched.ts';
 import {
   ArrowRight,
   Check,
@@ -247,6 +248,8 @@ function Facts({ card }: { card: ProjectCard }) {
   return (
     <>
       <p className="wrap-anywhere">
+        {rail.servers}
+        <br />
         {rail.cluster}
         <br />
         {rail.storage}
@@ -267,14 +270,16 @@ function Facts({ card }: { card: ProjectCard }) {
         </p>
       ) : (
         <p>
-          {card.critical + card.warnings === 0
-            ? c.score(card.score)
-            : `${c.score(card.score)} · ${[
-                card.critical > 0 ? t.app.criticalCount(card.critical) : '',
-                card.warnings > 0 ? t.app.warningCount(card.warnings) : '',
-              ]
-                .filter(Boolean)
-                .join(', ')}`}
+          {untouched(card.config)
+            ? t.health.score.notYet
+            : card.critical + card.warnings === 0
+              ? c.score(card.score)
+              : `${c.score(card.score)} · ${[
+                  card.critical > 0 ? t.app.criticalCount(card.critical) : '',
+                  card.warnings > 0 ? t.app.warningCount(card.warnings) : '',
+                ]
+                  .filter(Boolean)
+                  .join(', ')}`}
         </p>
       )}
       {card.state === 'building' && total > 0 && (

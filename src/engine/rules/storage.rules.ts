@@ -43,8 +43,8 @@ export const storageRules: Rule[] = [
   {
     id: 'ceph.min-nodes',
     category: 'ceph',
-    step: 'cluster',
-    field: 'cluster.nodeCount',
+    step: 'storage',
+    field: 'storage.primary',
     docs: DOCS.cephRecommendations,
     evaluate: ({ d, t }) => {
       if (!d.isHyperConverged) return null;
@@ -54,7 +54,6 @@ export const storageRules: Rule[] = [
           title: t.storage['ceph.min-nodes'].titleTooFew(d.nodeCount),
           detail: t.storage['ceph.min-nodes'].detailTooFew,
           inputs: { nodes: d.nodeCount },
-          field: d.isCluster ? 'cluster.nodeCount' : 'cluster.deployment',
         };
       if (d.nodeCount === 3)
         return {

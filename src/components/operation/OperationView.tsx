@@ -70,30 +70,38 @@ export function OperationView() {
         </Banner>
       )}
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
-        <div className="flex min-w-0 flex-col gap-5">
-          <Today due={due} undated={rest.filter((r) => r.state === 'never').length} built={built} />
-          <Tasks routines={routines} rest={rest} risks={risks} />
-          {once.length > 0 && (
-            <section
-              id="op-once"
-              aria-labelledby="plan-once"
-              className="flex scroll-mt-[calc(var(--header-h,4rem)+1rem)] flex-col gap-4"
-            >
-              <h2 id="plan-once" className="text-lg font-semibold">
-                {t.output.view.routines.once}
-              </h2>
-              <PlanSteps steps={once} level={3} />
-            </section>
-          )}
-        </div>
-        <div className="flex min-w-0 flex-col gap-5">
-          <Health />
-        </div>
-      </div>
-      <TaskLogTable />
-      {hasService && <HistoryPanel />}
-      {hasService && <MailPanel />}
+      {built && (
+        <>
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
+            <div className="flex min-w-0 flex-col gap-5">
+              <Today
+                due={due}
+                undated={rest.filter((r) => r.state === 'never').length}
+                built={built}
+              />
+              <Tasks routines={routines} rest={rest} risks={risks} />
+              {once.length > 0 && (
+                <section
+                  id="op-once"
+                  aria-labelledby="plan-once"
+                  className="flex scroll-mt-[calc(var(--header-h,4rem)+1rem)] flex-col gap-4"
+                >
+                  <h2 id="plan-once" className="text-lg font-semibold">
+                    {t.output.view.routines.once}
+                  </h2>
+                  <PlanSteps steps={once} level={3} />
+                </section>
+              )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-5">
+              <Health />
+            </div>
+          </div>
+          <TaskLogTable />
+          {hasService && <HistoryPanel />}
+          {hasService && <MailPanel />}
+        </>
+      )}
     </div>
   );
 }

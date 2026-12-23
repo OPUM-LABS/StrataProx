@@ -208,6 +208,7 @@ export const output: Translation<typeof en> = {
     runningText:
       'Dieses Projekt wurde von Servern in Betrieb importiert. Die Schritte und Skripte hier richten neue Server ein: Auf deinen würden sie das Netzwerk überschreiben oder den Cluster neu bilden. Nutze sie zum Nachlesen oder für einen zweiten, gleich gebauten Cluster. Um den laufenden zu ändern, plane eine Änderung.',
     runningChange: 'Änderung planen',
+    runningSecond: 'Den Plan für einen zweiten Cluster nutzen',
     sections: 'Etappen des Bereitstellungsplans',
     stages: {
       overview: { title: 'Übersicht', intro: 'Was du aufbaust, auf einen Blick.' },

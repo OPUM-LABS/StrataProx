@@ -124,6 +124,8 @@ export const common = {
       migration: 'Migration',
       backup: 'Backup',
     } satisfies Record<TrafficRole, string>,
+    /** With one server there is nobody to replicate to. */
+    zfsAlone: 'Local ZFS',
     primaryStorage: {
       'zfs-replication': 'Local ZFS + Replication',
       local: 'Local disks',
