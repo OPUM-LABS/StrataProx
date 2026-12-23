@@ -277,6 +277,8 @@ export const GuestUsageSchema = z.object({
       days: z.number().int().min(0),
       /** The last time; missing = never. */
       at: text(64).optional(),
+      /** The highest moment of each day on which 90 % or more were in use. */
+      near: z.array(text(64)).max(40).optional(),
       /** The most it used after that. */
       sinceGb: z.number().min(0).optional(),
     })
@@ -331,6 +333,17 @@ export const SwapSchema = z.object({
         type: z.enum(['vm', 'container']).optional(),
         /** What was full: the guest, something with a limit of its own in it, or the server. */
         limit: z.enum(['guest', 'inside', 'server']),
+        /** What the process had. */
+        usedGb: z.number().min(0).optional(),
+        /** What was full, and with what: programs, or files in RAM (/tmp, /dev/shm). */
+        limitGb: z.number().min(0).optional(),
+        programsGb: z.number().min(0).optional(),
+        filesGb: z.number().min(0).optional(),
+        /** Who used most at that moment, all processes of a name together. */
+        top: z
+          .array(z.object({ name: text(64), usedGb: z.number().min(0) }))
+          .max(5)
+          .optional(),
       }),
     )
     .max(200)

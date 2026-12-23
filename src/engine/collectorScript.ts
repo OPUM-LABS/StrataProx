@@ -345,7 +345,8 @@ ups() {
 # of the kernel.
 swap_use() {
   [ -r "$ROOT/proc/swaps" ] || { echo null; return; }
-  { ! have journalctl || run journalctl -k -o short-unix --no-pager; } | grep -F 'oom-kill:' | tail -n 200 |
+  { ! have journalctl || run journalctl -k -o short-unix --no-pager; } |
+    grep -E 'oom-kill:|: memory: usage |: (anon|shmem) [0-9]+$|: \\[ *(pid|[0-9]+) *\\] |[Oo]ut of memory: Killed process ' | tail -n 50000 |
   perl -MJSON::PP -e 'my ($sys, $root, $log) = @ARGV; my %out = (guests => []);
     my $read = sub { open my $f, "<", $_[0] or return; local $/; <$f> };
     $out{devices} = [($read->("$root/proc/swaps") // "") =~ /^(\\/\\S+)/mg];
@@ -361,14 +362,26 @@ swap_use() {
     }
     # Whose limit it was: that of the guest, one inside of it such as a Docker container, or none,
     # as the whole server ran out.
+    # Before that line stand the limit, what filled it and the processes with their memory in pages.
+    my (%is, %by, $skip);
     while (<STDIN>) {
+      if (/: memory: usage (\\d+)kB, limit (\\d+)kB/) { %is = (limitBytes => $2 * 1024); %by = (); next }
+      if (/: (anon|shmem) (\\d+)$/) { $is{$1} = $2 + 0; next }
+      if (/: \\[ *pid *\\] +(.*)/) { my @c = split " ", $1; $skip = @c - 1; %by = (); next }
+      if (/: \\[ *\\d+\\] +(.*)/) {
+        my @c = split " ", $1, ($skip // 0) + 1; $by{$c[-1]} += $c[3] * 4096 if $skip && @c == $skip + 1 && $c[3] =~ /^\\d+$/; next }
+      if (/ut of memory: Killed process \\d+ \\(.*\\) total-vm:\\d+kB, anon-rss:(\\d+)kB, file-rss:\\d+kB, shmem-rss:(\\d+)kB/) {
+        $out{kills}[-1]{used} = ($1 + $2) * 1024 if $out{kills} && @{ $out{kills} }; next }
       my ($at, $rest) = /^(\\d+)\\.\\d+ .*?oom-kill:(.*)/ or next; my ($name) = $rest =~ /,task=(.*),pid=\\d+/ or next;
       my ($limit) = $rest =~ /,oom_memcg=([^,]*)/; my ($in) = $rest =~ /,task_memcg=([^,]*)/;
       my ($kind, $id) = ($limit // $in // "") =~ m{^/(lxc|qemu\\.slice)/(\\d+)};
       utf8::decode($name);
       push @{ $out{kills} }, { at => $at + 0, process => $name, (defined $id ? (id => $id + 0, type => $kind eq "lxc" ? "container" : "vm") : ()),
-        limit => !defined $limit ? "server" : $limit =~ m{^/lxc/\\d+(/ns)?$} || $limit =~ m{^/qemu\\.slice/\\d+\\.scope$} ? "guest" : "inside" };
+        limit => !defined $limit ? "server" : $limit =~ m{^/lxc/\\d+(/ns)?$} || $limit =~ m{^/qemu\\.slice/\\d+\\.scope$} ? "guest" : "inside",
+        (defined $limit ? %is : ()), top => [map { utf8::decode(my $p = $_); { name => $p, used => $by{$_} } } grep { defined } (sort { $by{$b} <=> $by{$a} } keys %by)[0 .. 4]] };
+      %is = (); %by = ();
     }
+    splice @{ $out{kills} }, 0, -200 if $out{kills} && @{ $out{kills} } > 200;
     $out{kills} //= [] if $log;
     print JSON::PP->new->utf8->canonical->encode(\\%out)' "$SYS" "$ROOT" "$(! have journalctl || echo 1)" 2>/dev/null || echo null
 }
@@ -520,17 +533,19 @@ guest_usage() {
         }
         # When its memory was full, on how many days, and the most it used after that. What was
         # before it got another size says nothing any more.
-        my ($full, %days, $since);
+        my ($full, %days, %near, $since);
         if (@mem) {
           my $size = $mem[-1][2]; @mem = grep { abs($_->[2] - $size) < 0.01 * $size } @mem;
           for (@mem) {
+            my $d = int($_->[0] / 86400);
+            $near{$d} = $_ if $_->[1] >= 0.9 * $size && (!$near{$d} || $_->[1] > $near{$d}[1]);
             if ($_->[1] >= 0.95 * $size) { $full = $_->[0]; $days{int($full / 86400)} = 1; $since = undef }
             elsif (!defined $since || $_->[1] > $since) { $since = $_->[1] }
           }
         }
         next unless $n; @cpu = sort { $a <=> $b } @cpu;
         $r{$cf} = { days => $n * $step / 86400, high => $cpu[int(0.95 * $#cpu)], top => $cpu[-1], mem => $mem // 0,
-          full => { days => scalar(keys %days), ($full ? (at => $full + 0, (defined $since ? (since => sprintf("%.0f", $since) + 0) : ())) : ()) } };
+          full => { days => scalar(keys %days), near => [map { $near{$_}[0] + 0 } sort { $a <=> $b } keys %near], ($full ? (at => $full + 0, (defined $since ? (since => sprintf("%.0f", $since) + 0) : ())) : ()) } };
       }
       my ($avg, $max) = @r{qw(AVERAGE MAX)}; $max //= $avg; next unless $avg;
       push @out, { id => $id + 0, days => sprintf("%.1f", $avg->{days}) + 0, cpuPeak => sprintf("%.2f", $max->{top}) + 0,

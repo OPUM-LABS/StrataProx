@@ -43,6 +43,7 @@ import { GuestCreate, GuestCreated } from './GuestCreate.tsx';
 import { GuestKeyField } from './GuestKeyField.tsx';
 import { GuestNext } from './GuestNext.tsx';
 import { IsoPicker } from './IsoPicker.tsx';
+import { GuestMemory } from './GuestMemory.tsx';
 import { GuestSystem } from './GuestSystem.tsx';
 import { GuestTips } from './GuestTips.tsx';
 import { MoreDisks } from './MoreDisks.tsx';
@@ -157,7 +158,12 @@ export function GuestEditor({ guest, creating }: { guest: Guest; creating: Guest
         onSave={(next) => editGuest(guest, next)}
       />
       <GuestCreated guest={guest} creating={creating} />
-      {onServers && check?.live && <GuestSystem guest={guest} live={check.live} />}
+      {onServers && check?.live && (
+        <>
+          <GuestSystem guest={guest} live={check.live} />
+          <GuestMemory live={check.live} readAt={live?.readAt ?? ''} />
+        </>
+      )}
       {guest.draft && check?.live && (
         <Banner tone="info" title={b.draftLive}>
           <span className="mt-2 block">

@@ -687,6 +687,39 @@ export const guests: Translation<typeof en> = {
     linked: (id, name) =>
       `Verknüpfter Klon der Vorlage ${id}${name ? ` (${name})` : ''}: Er braucht diese Vorlage, lösche sie also nicht.`,
   },
+  memory: {
+    title: 'Warum sein Speicher ausging',
+    top: 'Wer in dem Moment am meisten brauchte',
+    help: 'Was hilft',
+    killed: (process, time) => `Linux hat ${process} am ${time} beendet.`,
+    killedWith: (process, used, limit, time) =>
+      `Linux hat ${process} am ${time} beendet: Er brauchte ${used} der erlaubten ${limit} GB.`,
+    filledPrograms: (programs, files) =>
+      `Der Speicher war voll mit Programmen (${programs} GB), nicht mit Dateien im RAM (${files} GB).`,
+    filledFiles: (programs, files) =>
+      `Dateien im RAM belegten viel davon: ${files} GB, neben ${programs} GB von Programmen.`,
+    pattern: (from, to) =>
+      `Knapp wurde es immer zwischen ${from} und ${to}, an verschiedenen Tagen.`,
+    tips: {
+      server:
+        'Der ganze Server war voll, dieser Gast kann also unschuldig sein. Gib den Gästen zusammen weniger RAM oder verschiebe einen auf einen anderen Server.',
+      inside:
+        'Etwas darin hat eine eigene Grenze, etwa ein Docker-Container. `docker stats --no-stream` zeigt diese Grenzen; erhöhe diese, nicht den RAM des ganzen Gastes.',
+      files:
+        'Dateien in `/tmp` und `/dev/shm` liegen im RAM. `df -h /tmp /dev/shm` im Gast zeigt, wie viel; lass das Programm sie stattdessen auf eine Disk legen.',
+      alone: (process) =>
+        `${process} brauchte allein einen grossen Teil. Mehr RAM verzögert das vielleicht nur: Finde heraus, woran er arbeitete, und sieh nach, ob es ein Update gibt.`,
+      sum: 'Kein einzelnes Programm war schuld, sondern alle zusammen. Gib ihm mehr RAM oder lege einen der Dienste in einen eigenen Gast.',
+      job: 'Wahrscheinlich läuft dann ein Job, etwa ein Backup, ein Scan oder eine Wartung. Verschiebe ihn oder verteile mehrere Jobs über die Nacht.',
+      plex: 'Plex braucht seinen Transcoder auch für Arbeiten im Hintergrund. Sieh dir in seinen Einstellungen unter den geplanten Aufgaben die Zeiten und die ausführliche Medienanalyse an, und bei der Mediathek die Vorschaubilder für Videos. Schalte eines nach dem anderen aus, um die Ursache zu finden.',
+      jellyfin:
+        'Jellyfin braucht ffmpeg auch für Arbeiten im Hintergrund. Sieh dir in seinem Dashboard unter den geplanten Aufgaben die Trickplay-Bilder, die Kapitelbilder und den Scan nach Mediensegmenten an. Schalte eines nach dem anderen aus, um die Ursache zu finden.',
+      ffmpeg:
+        'ffmpeg wird von einem anderen Programm gestartet, etwa Jellyfin, Emby oder Frigate. Sieh dort nach, welcher Job dann lief.',
+      noSwap:
+        'Lass seinen Swap auf 0: So wurde nur etwas in diesem Gast beendet, und der Swap des Servers blieb frei.',
+    },
+  },
   table: {
     open: 'In Tabelle vergleichen',
     title: 'Gäste vergleichen',

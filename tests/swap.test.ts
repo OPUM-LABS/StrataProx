@@ -288,7 +288,7 @@ describe('the collector', () => {
         { id: 100, type: 'vm', usedGb: 2, limitGb: null, killed: 0 },
       ],
       kills: [
-        { at: '2025-12-17T19:33:21.000Z', process: 'Plex Transcoder', id: 200, type: 'container', limit: 'guest' }, // prettier-ignore
+        { at: '2025-12-17T19:33:21.000Z', process: 'Plex Transcoder', id: 200, type: 'container', limit: 'guest', usedGb: 6.54, limitGb: 14, programsGb: 13.33, filesGb: 0.27, top: [{ name: 'Plex Transcoder', usedGb: 6.54 }, { name: 'Plex Media Serv', usedGb: 0.57 }, { name: 'Plex Script Hos', usedGb: 0.05 }] }, // prettier-ignore
         { at: '2025-12-17T19:33:22.000Z', process: 'ffmpeg', id: 200, type: 'container', limit: 'inside' }, // prettier-ignore
         { at: '2025-12-17T19:33:23.000Z', process: 'kvm', id: 100, type: 'vm', limit: 'server' },
         { at: '2025-12-17T19:33:24.000Z', process: 'pvedaemon worke', limit: 'server' },

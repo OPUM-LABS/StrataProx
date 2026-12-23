@@ -513,7 +513,18 @@ L`,
       'journalctl',
       `[ "$1" = -k ] || exit 1; cat <<'L'
 1766000000.100000 pve1 kernel: S3cret other line
+1766000001.100000 pve1 kernel: memory: usage 14680064kB, limit 14680064kB, failcnt 29171
+1766000001.100000 pve1 kernel: anon 14315556864
+1766000001.100000 pve1 kernel: shmem 294658048
+1766000001.100000 pve1 kernel: Tasks state (memory values in pages):
+1766000001.100000 pve1 kernel: [  pid  ]   uid  tgid total_vm      rss rss_anon rss_file rss_shmem pgtables_bytes swapents oom_score_adj name
+1766000001.100000 pve1 kernel: [ 101498] 165534 101498   231084   149112   149107        4         1  1802240        0             0 Plex Media Serv
+1766000001.100000 pve1 kernel: [ 101545] 165534 101545    16288     8217     8213        4         0   151552        0             0 Plex Script Hos
+1766000001.100000 pve1 kernel: [ 101925] 165534 101925    14101     6025     6021        4         0   135168        0             0 Plex Script Hos
+1766000001.100000 pve1 kernel: [     77] 165534     77  6013273  1713835  1713831        4         0 14061568        0             0 Plex Transcoder
 1766000001.123456 pve1 kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=ns,mems_allowed=0,oom_memcg=/lxc/200,task_memcg=/lxc/200/ns/system.slice/x.service,task=Plex Transcoder,pid=77,uid=100997
+1766000001.200000 pve1 kernel: Memory cgroup out of memory: Killed process 77 (Plex Transcoder) total-vm:24053092kB, anon-rss:6855324kB, file-rss:16kB, shmem-rss:0kB, UID:165534 pgtables:13732kB oom_score_adj:0
+1766000001.300000 pve1 kernel: oom_reaper: reaped process 77 (S3cret), now anon-rss:0kB, file-rss:0kB, shmem-rss:0kB
 1766000002.123456 pve1 kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=docker-ab.scope,mems_allowed=0,oom_memcg=/lxc/200/ns/system.slice/docker-ab.scope,task_memcg=/lxc/200/ns/system.slice/docker-ab.scope,task=ffmpeg,pid=78,uid=100000
 1766000003.123456 pve1 kernel: oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=qemu.slice,mems_allowed=0,global_oom,task_memcg=/qemu.slice/100.scope,task=kvm,pid=79,uid=0
 1766000004.123456 pve1 kernel: oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,mems_allowed=0,global_oom,task_memcg=/system.slice/pvedaemon.service,task=pvedaemon worke,pid=80,uid=0

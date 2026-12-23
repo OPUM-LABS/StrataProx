@@ -541,9 +541,28 @@ function readKill(k: Record<string, Json>): NonNullable<NonNullable<ServerFacts[
       process: plainName(k.process, 64) || '?',
       ...(num(k.id) ? { id: num(k.id)!, type: k.type === 'vm' ? 'vm' : 'container' } : {}),
       limit,
+      ...gbOf('usedGb', k.used),
+      ...gbOf('limitGb', k.limitBytes),
+      ...gbOf('programsGb', k.anon),
+      ...gbOf('filesGb', k.shmem),
+      ...(Array.isArray(k.top) && k.top.length > 0
+        ? {
+            top: k.top
+              .map(obj)
+              .map((p) => ({
+                name: plainName(p.name, 64) || '?',
+                usedGb: gbOf('usedGb', p.used).usedGb ?? 0,
+              })) // prettier-ignore
+              .slice(0, 5),
+          }
+        : {}),
     },
   ];
 }
+const gbOf = <K extends string>(key: K, bytes: Json): { [k in K]?: number } =>
+  num(bytes) === null
+    ? {}
+    : ({ [key]: Math.max(0, Math.round((num(bytes)! / 2 ** 30) * 100) / 100) } as { [k in K]?: number }); // prettier-ignore
 
 function readPeaks(v: Json): ServerFacts['memoryPeaks'] {
   const gb = (x: Json) => Math.max(0, Math.round(((num(x) ?? 0) / 2 ** 30) * 100) / 100);
@@ -583,6 +602,14 @@ const isoOf = (seconds: Json) => new Date((num(seconds) ?? 0) * 1000).toISOStrin
 const readFull = (f: Record<string, Json>) => ({
   days: Math.max(0, Math.round(num(f.days) ?? 0)),
   ...(num(f.at) ? { at: isoOf(f.at) } : {}),
+  ...(Array.isArray(f.near)
+    ? {
+        near: f.near
+          .filter((x) => num(x))
+          .map(isoOf)
+          .slice(-40),
+      }
+    : {}),
   ...(num(f.since) === null
     ? {}
     : { sinceGb: Math.max(0, Math.round((num(f.since)! / 2 ** 30) * 100) / 100) }),

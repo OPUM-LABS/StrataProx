@@ -677,6 +677,40 @@ export const guests = {
     linked: (id: number, name: string) =>
       `Linked clone of template ${id}${name ? ` (${name})` : ''}: it needs that template, so do not delete it.`,
   },
+  /** Why the memory of a guest ran out (engine/memoryCause.ts). */
+  memory: {
+    title: 'Why its memory ran out',
+    top: 'Who used most at that moment',
+    help: 'What helps',
+    killed: (process: string, time: string) => `Linux killed ${process} on ${time}.`,
+    killedWith: (process: string, used: string, limit: string, time: string) =>
+      `Linux killed ${process} on ${time}: it used ${used} of the ${limit} GB that were allowed.`,
+    filledPrograms: (programs: string, files: string) =>
+      `The memory was full of programs (${programs} GB), not of files in RAM (${files} GB).`,
+    filledFiles: (programs: string, files: string) =>
+      `Files in RAM took much of it: ${files} GB, beside ${programs} GB of programs.`,
+    pattern: (from: string, to: string) =>
+      `It always came close between ${from} and ${to}, on different days.`,
+    tips: {
+      server:
+        'The whole server was full, so this guest may have done nothing wrong. Give the guests less RAM together, or move one to another server.',
+      inside:
+        'Something inside has a limit of its own, such as a Docker container. `docker stats --no-stream` shows these limits; raise that one, not the RAM of the whole guest.',
+      files:
+        'Files in `/tmp` and `/dev/shm` are kept in RAM. `df -h /tmp /dev/shm` in the guest shows how much; let the program put them on a disk instead.',
+      alone: (process: string) =>
+        `${process} alone used a large part. More RAM may only delay that: find out what it was working on, and look for an update of it.`,
+      sum: 'No single program was the cause, but all together. Give it more RAM, or move one of the services to a guest of its own.',
+      job: 'A job probably runs at that time, such as a backup, a scan or maintenance. Move it, or spread several jobs over the night.',
+      plex: 'Plex also uses its transcoder for work in the background. In its settings, look under “Scheduled Tasks” at the hours and at “Perform extensive media analysis”, and under “Library” at “Generate video preview thumbnails”. Switch off one at a time to find the cause.',
+      jellyfin:
+        'Jellyfin uses ffmpeg for work in the background too. In its dashboard under “Scheduled Tasks”, look at “Generate Trickplay Images”, “Extract Chapter Images” and “Media Segment Scan”. Switch off one at a time to find the cause.',
+      ffmpeg:
+        'ffmpeg is started by another program, such as Jellyfin, Emby or Frigate. Look there which job ran at that time.',
+      noSwap:
+        'Leave its swap at 0: that way only something in this guest stopped, and the swap of the server stayed free.',
+    },
+  },
   /** All guests side by side. */
   table: {
     open: 'Compare in a table',
