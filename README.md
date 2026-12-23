@@ -12,6 +12,8 @@
 
 **[Open StrataProx](https://opum-labs.github.io/StrataProx/)** · [Host it yourself](service/README.md) · [All features](#all-features)
 
+<a href="https://buymeacoffee.com/opum_labs"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="45"></a>
+
 <img src="docs/images/plan.webp" width="900" alt="The plan of a cluster of three servers with Ceph: health 100, ready for high availability, and a diagram of its servers, switches and networks">
 
 </div>

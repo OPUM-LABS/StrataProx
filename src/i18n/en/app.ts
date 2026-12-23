@@ -8,6 +8,7 @@ export const app = {
   skipToContent: 'Skip to content',
   footer: {
     madeBy: 'Made by',
+    coffee: 'Buy me a coffee',
     disclaimer:
       'StrataProx comes with no warranty. Check every generated command before you run it: you use the plans at your own risk.',
   },

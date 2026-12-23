@@ -3,6 +3,8 @@ export const APP_NAME = 'StrataProx';
 export const APP_AUTHOR = 'Michel Perrin';
 export const APP_ORG = '@OPUM-Labs';
 export const APP_ORG_URL = 'https://github.com/OPUM-LABS';
+/** A thank you, for those who want to. Only a link: their button would be an outside request. */
+export const COFFEE_URL = 'https://buymeacoffee.com/opum_labs';
 /** The public website: the same app, without a service behind it. */
 export const APP_SITE = { origin: 'https://opum-labs.github.io', pathname: '/StrataProx/' };
 /** How the installer gets addresses from StrataProx in Docker. */

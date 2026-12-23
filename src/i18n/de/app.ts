@@ -10,6 +10,7 @@ export const app: Translation<typeof en> = {
   skipToContent: 'Zum Inhalt springen',
   footer: {
     madeBy: 'Gemacht von',
+    coffee: 'Spendier mir einen Kaffee',
     disclaimer:
       'StrataProx kommt ohne Gewährleistung. Prüfe jeden erzeugten Befehl, bevor du ihn ausführst: du nutzt die Pläne auf eigenes Risiko.',
   },
