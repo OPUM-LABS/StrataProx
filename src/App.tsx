@@ -10,7 +10,7 @@ import { PageFileDrop } from './components/import/PageFileDrop.tsx';
 import type { CollectorText } from './components/wizard/CollectorInput.tsx';
 import { fileKind } from './engine/collector.ts';
 import { openProjectFile, type ImportOutcome } from './store/openProjectFile.ts';
-import { setImportSession, importSession } from './store/importSession.ts';
+import { importSession, setImportSession, useImportSession } from './store/importSession.ts';
 import { ChangeView } from './components/change/ChangeView.tsx';
 import { ImportClusterView } from './components/import/ImportClusterView.tsx';
 import { StartView } from './components/start/StartView.tsx';
@@ -46,6 +46,7 @@ import { StorageStep } from './components/wizard/StorageStep.tsx';
 import { setDeployMode } from './lib/deployMode.ts';
 import { UpsView } from './components/ups/UpsView.tsx';
 import { replaceRoute, useRoute, type WizardStep } from './lib/hashNav.ts';
+import { makesProject } from './lib/making.ts';
 import { homeOf, projectCard } from './lib/projectCard.ts';
 import { usePrintMode } from './lib/printing.ts';
 import { hasService, toLogin, useSignedOut } from './lib/service.ts';
@@ -79,6 +80,7 @@ export default function App() {
   const t = useT();
   const dateLocale = useDateLocale();
   const [route, navigate] = useRoute();
+  const imports = useImportSession();
   const { activeId, projects } = useLibraryIndex();
   const printing = usePrintMode();
   const signedOut = useSignedOut();
@@ -112,6 +114,12 @@ export default function App() {
     setLibraryError(r.ok ? null : r.error);
     return r;
   };
+  const making = makesProject(route, imports, activeId);
+  /** The page of the open project that fits how far it is. */
+  const showOpenProject = () => {
+    const data = pickProjectData(projectStore.getState());
+    navigate(homeOf(projectCard(data, new Date(), 'en').state));
+  };
   /** Collector files dropped where it is not clear what they are for. */
   const [dropped, setDropped] = useState<CollectorText[]>([]);
   const openProject = (text: string): boolean => {
@@ -136,9 +144,16 @@ export default function App() {
         ok: false,
         errors: unknown.map((f) => t.projects.importCluster.notOurs(f.source)),
       });
-    files.filter((f) => fileKind(f.text) === 'project').forEach((f) => openProject(f.text));
+    const opened = files
+      .filter((f) => fileKind(f.text) === 'project')
+      .map((f) => openProject(f.text))
+      .some(Boolean);
     const collected = files.filter((f) => fileKind(f.text) === 'collector');
-    if (collected.length === 0) return;
+    if (collected.length === 0) {
+      // Its own page, not the one that makes another project.
+      if (opened && making) showOpenProject();
+      return;
+    }
     if (route.view === 'import') toImport(collected);
     else setDropped(collected);
   };
@@ -165,10 +180,7 @@ export default function App() {
     if (rest.length > 0) {
       toImport(rest);
       navigate({ view: 'import' });
-    } else if (opened) {
-      const data = pickProjectData(projectStore.getState());
-      navigate(homeOf(projectCard(data, new Date(), 'en').state));
-    }
+    } else if (opened) showOpenProject();
   };
 
   const firstStep = STEP_META[0]!.id;
@@ -226,6 +238,8 @@ export default function App() {
         </a>
         <TopBar
           view={route.view}
+          making={making}
+          onOpenProject={first ? null : showOpenProject}
           onViewChange={(v) =>
             navigate(
               v === 'wizard'
@@ -431,7 +445,9 @@ export default function App() {
             ) : route.view === 'import' ? (
               <ImportClusterView
                 onCreate={openNew}
-                onProjectFile={openProject}
+                onProjectFile={(text) => {
+                  if (openProject(text)) showOpenProject();
+                }}
                 onFiles={toImport}
                 onOpenOperation={() => navigate({ view: 'operation' })}
                 onOpenWizard={() => navigate({ view: 'wizard', step: 'servers' })}

@@ -14,6 +14,8 @@ export const projects: Translation<typeof en> = {
       'Es plant Proxmox-VE-Cluster, richtet sie mit dir ein und kümmert sich um sie. Alles gehört zu einem Projekt; wähle, wie dein erstes beginnt.',
     question: 'Wähle einen Anfang',
     back: 'Alle Projekte',
+    notYet: 'noch nicht erstellt',
+    backTo: (name) => `Zurück zu „${name}“`,
     ways: {
       new: {
         title: 'Einen neuen Cluster',

@@ -2,6 +2,7 @@ import { useAttention } from '../operation/useOperation.ts';
 import { useEditAnswers, usePendingEdits } from '../change/usePendingEdits.ts';
 import {
   Activity,
+  ArrowLeft,
   Boxes,
   FileText,
   GitCompareArrows,
@@ -62,6 +63,13 @@ export type View =
 
 interface TopBarProps {
   view: View;
+  /**
+   * The page makes a new project, which is not there yet: nothing of the open one is shown, as
+   * it would look like the project in the making.
+   */
+  making: boolean;
+  /** Back to the open project, from a page that makes a new one; null = nobody has one yet. */
+  onOpenProject: (() => void) | null;
   onViewChange: (view: 'wizard' | 'output' | 'docs' | 'guests' | 'operation') => void;
   onOpenSamples: () => void;
   onLibraryResult: (result: LibraryResult) => void;
@@ -82,6 +90,8 @@ const parseName = zodParser(MetaSchema.shape.name);
 
 export function TopBar({
   view,
+  making,
+  onOpenProject,
   onViewChange,
   onOpenSamples,
   onLibraryResult,
@@ -299,39 +309,71 @@ export function TopBar({
         </div>
 
         <div className="flex min-w-72 flex-1 items-center gap-2">
-          <ProjectMenu onResult={onLibraryResult} onCreate={onCreate} />
-          <ValidatedInput
-            value={name}
-            parse={parseName}
-            onCommit={(n) => updateMeta({ name: n })}
-            ariaLabel={t.app.topBar.projectName}
-            className="w-full max-w-xs min-w-0"
+          <ProjectMenu
+            onResult={onLibraryResult}
+            onCreate={onCreate}
+            making={making}
+            onOpened={onOpenProject}
           />
-          <Segmented
-            label={t.app.topBar.pveVersion}
-            hideLabel
-            size="sm"
-            mono
-            value={String(pveVersion) as '9' | '8'}
-            options={[
-              { value: '9', label: 'PVE 9' },
-              { value: '8', label: 'PVE 8' },
-            ]}
-            onChange={(v) => updateMeta({ pveVersion: Number(v) as 8 | 9 })}
-          />
+          {making ? (
+            <p className="min-w-0 text-sm">
+              <span className="font-medium">{t.projects.start.title}</span>
+              <span className="text-slate-600 dark:text-slate-400">
+                {' · '}
+                {t.projects.start.notYet}
+              </span>
+            </p>
+          ) : (
+            <>
+              <ValidatedInput
+                value={name}
+                parse={parseName}
+                onCommit={(n) => updateMeta({ name: n })}
+                ariaLabel={t.app.topBar.projectName}
+                className="w-full max-w-xs min-w-0"
+              />
+              <Segmented
+                label={t.app.topBar.pveVersion}
+                hideLabel
+                size="sm"
+                mono
+                value={String(pveVersion) as '9' | '8'}
+                options={[
+                  { value: '9', label: 'PVE 9' },
+                  { value: '8', label: 'PVE 8' },
+                ]}
+                onChange={(v) => updateMeta({ pveVersion: Number(v) as 8 | 9 })}
+              />
+            </>
+          )}
         </div>
 
-        <div className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
-          {tab('wizard', t.app.topBar.wizard, Wand2)}
-          {tab('guests', t.guests.title, Boxes)}
-          {/* Nobody carries out the plan of a cluster that is there: it is under Operation then. */}
-          {!running && tab('output', t.app.topBar.deploymentPlan, ListChecks)}
-          {tab('operation', t.output.operation.title, Activity)}
-          {tab('change', t.app.topBar.change, GitCompareArrows)}
-          {tab('docs', t.app.topBar.documentation, FileText)}
-        </div>
+        {making ? (
+          onOpenProject && (
+            <Button
+              variant="ghost"
+              className="max-w-full min-w-0"
+              icon={<ArrowLeft className="h-4 w-4 shrink-0" aria-hidden />}
+              onClick={onOpenProject}
+            >
+              <span className="truncate">{t.projects.start.backTo(name)}</span>
+            </Button>
+          )
+        ) : (
+          <>
+            <div className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
+              {tab('wizard', t.app.topBar.wizard, Wand2)}
+              {tab('guests', t.guests.title, Boxes)}
+              {/* Nobody carries out the plan of a cluster that is there: it is under Operation then. */}
+              {!running && tab('output', t.app.topBar.deploymentPlan, ListChecks)}
+              {tab('operation', t.output.operation.title, Activity)}
+              {tab('change', t.app.topBar.change, GitCompareArrows)}
+              {tab('docs', t.app.topBar.documentation, FileText)}
+            </div>
 
-        <SearchButton actions={actions} />
+            <SearchButton actions={actions} />
+          </>
+        )}
         <div className="flex items-center gap-0.5">
           <div className="mx-1">
             <Segmented
@@ -376,7 +418,7 @@ export function TopBar({
           )}
         </div>
       </div>
-      {pending && view !== 'change' && (
+      {pending && !making && view !== 'change' && (
         // An edit of a running cluster: asked at once, before more edits hide what it was.
         <div className="border-t border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
           <p className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-1.5 text-sm sm:px-6">
@@ -401,7 +443,7 @@ export function TopBar({
           </p>
         </div>
       )}
-      {changeName && (
+      {changeName && !making && (
         // Stays in view on every page while a change is open: what the wizard edits now.
         <div className="border-t border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
           <p className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-1.5 text-sm sm:px-6">

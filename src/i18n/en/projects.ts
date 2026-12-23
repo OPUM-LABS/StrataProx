@@ -12,6 +12,9 @@ export const projects = {
       'It plans Proxmox VE clusters, sets them up with you and looks after them. Everything belongs to a project; choose how your first one starts.',
     question: 'Choose how to start',
     back: 'All projects',
+    /** After “New project” in the top bar. */
+    notYet: 'not created yet',
+    backTo: (name: string) => `Back to “${name}”`,
     ways: {
       new: {
         title: 'A new cluster',

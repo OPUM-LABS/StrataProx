@@ -20,10 +20,16 @@ const ITEM =
 export function ProjectMenu({
   onResult,
   onCreate,
+  making,
+  onOpened,
 }: {
   /** Called after the open project changed (to report a failure). */
   onResult: (result: LibraryResult) => void;
   onCreate: () => void;
+  /** A new project is in the making: none of these is the one on the page. */
+  making: boolean;
+  /** Shows the open project, from a page that makes a new one. */
+  onOpened: (() => void) | null;
 }) {
   const [open, setOpen] = useState(false);
   const index = useLibraryIndex();
@@ -94,15 +100,18 @@ export function ProjectMenu({
           </h2>
           <ul className="flex flex-col">
             {recent.map((e) => {
-              const active = e.id === index.activeId;
+              const isOpen = e.id === index.activeId;
+              const active = isOpen && !making;
               return (
                 <li key={e.id}>
                   <button
                     type="button"
                     aria-current={active ? 'true' : undefined}
                     onClick={() => {
-                      if (!active) onResult(projectLibrary().switchTo(e.id));
-                      close();
+                      const r = isOpen ? null : projectLibrary().switchTo(e.id);
+                      if (r) onResult(r);
+                      close(!making);
+                      if (making && r?.ok !== false) onOpened?.();
                     }}
                     className={`${ITEM} items-start! ${active ? 'font-medium' : ''}`}
                   >
