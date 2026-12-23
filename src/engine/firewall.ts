@@ -24,7 +24,11 @@ export interface FirewallPlan {
   /** True when the admin sources default to the management subnet. */
   adminDefault: boolean;
   ipsets: { name: string; comment: string; entries: { cidr: string; comment?: string }[] }[];
-  rules: { source: string; proto: 'tcp' | 'udp'; dport: string; comment: string }[];
+  rules: ({ source: string; comment: string } & (
+    | { proto: 'tcp' | 'udp'; dport: string }
+    /** A service Proxmox VE knows by name, for what has no port. */
+    | { macro: 'Ping' | 'OSPF' }
+  ))[];
 }
 
 export function firewallPlan(
@@ -114,6 +118,18 @@ export function firewallPlan(
       { source: '+ceph', proto: 'tcp', dport: '6800:7300', comment: t.rule.cephOsd },
     );
 
+  if (plan.mesh?.mode === 'frr-ospf')
+    rules.push({ source: '+ceph', macro: 'OSPF', comment: t.rule.ospf });
+  // Without them the servers do not answer each other, and every check of the network fails.
+  if (cluster) {
+    const storage = roleSubnet(plan, 'storage');
+    if (storage && !subnets('management', 'corosync0', 'corosync1', 'migration').includes(storage))
+      set('storage', t.ipset.storage, [{ cidr: storage }]);
+    for (const { name } of ipsets)
+      if (['nodes', 'corosync', 'migration', 'ceph', 'storage'].includes(name))
+        rules.push({ source: `+${name}`, macro: 'Ping', comment: t.rule.ping });
+  }
+
   const { system, server } = config.monitoring;
   if (system === 'agent' && server && set('monitoring', t.ipset.monitoring, [{ cidr: server }]))
     rules.push({ source: '+monitoring', proto: 'tcp', dport: '8006', comment: t.rule.monitoring });
@@ -146,6 +162,10 @@ export function renderClusterFw(
   }
   lines.push('[RULES]', '');
   for (const r of fw.rules)
-    lines.push(`IN ACCEPT -source ${r.source} -p ${r.proto} -dport ${r.dport} # ${r.comment}`);
+    lines.push(
+      'macro' in r
+        ? `IN ${r.macro}(ACCEPT) -source ${r.source} # ${r.comment}`
+        : `IN ACCEPT -source ${r.source} -p ${r.proto} -dport ${r.dport} # ${r.comment}`,
+    );
   return lines.join('\n') + '\n';
 }

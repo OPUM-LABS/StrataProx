@@ -243,6 +243,7 @@ export const checklist: Translation<typeof en> = {
     peerPlaceholder: '<Storage-IP des Gegenübers>',
   },
   'network.mesh': {
+    frrPackages: '# auf jedem Server, bevor die Fabric angewendet wird',
     titleFabric: 'Mesh als SDN-Fabric anlegen',
     titleFrr: 'FRR für das Mesh installieren und konfigurieren',
     detailFabric:

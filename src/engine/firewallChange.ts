@@ -16,16 +16,27 @@ function sections(code: string): Map<string, string[]> {
  * For a cluster that runs: its own file may hold more than StrataProx knows, so the plan must
  * never replace it as a whole. Pure.
  */
-export function firewallChanges(before: string, after: string): string {
+export function firewallChanges(
+  before: string,
+  after: string,
+  /**
+   * `new`: only what is let in, for before anything needs it. `old`: what goes, once nothing
+   * uses it any more, and other options, as each of them replaces one.
+   */
+  part?: 'new' | 'old',
+): string {
   const was = sections(before);
   const is = sections(after);
   return [...new Set([...was.keys(), ...is.keys()])]
     .flatMap((head) => {
       const old = was.get(head) ?? [];
       const now = is.get(head) ?? [];
+      const option = head === '[OPTIONS]';
       const lines = [
-        ...old.filter((l) => !now.includes(l)).map((l) => `- ${l}`),
-        ...now.filter((l) => !old.includes(l)).map((l) => `+ ${l}`),
+        ...(part === 'new' ? [] : old.filter((l) => !now.includes(l)).map((l) => `- ${l}`)),
+        ...(part === (option ? 'new' : 'old')
+          ? []
+          : now.filter((l) => !old.includes(l)).map((l) => `+ ${l}`)),
       ];
       return lines.length ? [[head, ...lines].join('\n')] : [];
     })

@@ -219,6 +219,13 @@ export function renderInterfaces(
         br.vlanAware && `${INDENT}bridge-vlan-aware yes`,
         br.vlanAware && `${INDENT}bridge-vids 2-4094`,
         mtuLine(br.mtu),
+        // A reload takes the mesh address off `lo`; FRR puts it back when it starts. The check
+        // before it keeps Proxmox VE 9 from waiting for itself at the start:
+        // https://pve.proxmox.com/wiki/Full_Mesh_Network_for_Ceph_Server#Manual
+        br === plan.bridges[0] &&
+          config.meta.pveVersion === 8 &&
+          plan.mesh?.mode.startsWith('frr') === true &&
+          `${INDENT}post-up /usr/bin/systemctl is-active --quiet frr.service && /usr/bin/systemctl restart frr.service || true`,
       ]),
     );
   }

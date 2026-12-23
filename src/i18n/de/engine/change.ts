@@ -75,6 +75,7 @@ export const change: Translation<typeof en> = {
     join: (first) => `# auf dem neuen Server; fragt nach dem root-Passwort von ${first}`,
   },
   cephAdd: {
+    mgr: '# auch ein Manager, damit ein anderer übernehmen kann',
     title: (hosts) => `${hosts} behutsam zu Ceph hinzufügen`,
     detail:
       'Zuerst jedes neue OSD anlegen, mit angehaltenem Umverteilen, dann Ceph die Daten einmal verschieben lassen. Während es verschiebt, geht der Disk-Verkehr der Gäste vor (mClock-Profil high_client_ops); danach gilt wieder die Vorgabe. Das Verschieben kann Stunden dauern; der Cluster bleibt die ganze Zeit nutzbar.',
@@ -222,10 +223,10 @@ export const change: Translation<typeof en> = {
     removeForNowDetail:
       'Server treten dem Cluster bei oder verlassen ihn. Mit eingerichtetem QDevice wird das nicht unterstützt: es zuerst entfernen und nach der Änderung der Mitglieder wieder einrichten (ein Schritt weiter unten).',
     removeTitle: 'Das QDevice entfernen',
-    removeDetail:
-      'Das Ziel hat kein QDevice: Mit einer ungeraden Zahl Server behält der Cluster sein Quorum ohne. Danach corosync-qnetd auf dem Zeugen-Host stoppen oder für einen anderen Cluster behalten.',
+    removeDetail: (odd) =>
+      `Das Ziel hat kein QDevice. ${odd ? 'Mit einer ungeraden Anzahl Server behält der Cluster seine Mehrheit auch ohne.' : 'Mit einer geraden Anzahl Server darf dann nicht mehr die Hälfte ausfallen: Was das heisst, sagt die Prüfung.'} Schalte danach corosync-qnetd auf dem Witness-Host ab oder behalte es für einen anderen Cluster.`,
     byHand:
-      'pvecm qdevice remove verweigert, solange ein Server aus ist, deshalb wird der Eintrag von Hand aus corosync.conf entfernt. Hat der Cluster zwei Server, fehlt danach die Mehrheit: Darum kümmert sich der nächste Schritt.',
+      'pvecm qdevice remove verweigert, solange ein Server aus ist, deshalb wird der Eintrag von Hand aus corosync.conf entfernt. Hat der Cluster zwei Server, fehlt dem verbliebenen die Mehrheit, sobald die Datei an ihrem Platz ist: Führ die nächste Zeile sofort aus.',
     byHandEdit:
       '# in quorum { }: den ganzen Block device { } löschen; config_version um eins erhöhen',
     byHandEvery: '# auf jedem Server, der noch läuft:',
@@ -239,6 +240,11 @@ export const change: Translation<typeof en> = {
     statusComment: '# Stimmen und Qdevice wie erwartet',
   },
   removeServer: {
+    monsNow:
+      '# welche Server einen Monitor haben: Drei müssen bleiben, wenn so viele Server Ceph haben',
+    monAdd:
+      '# wenn weniger blieben: auf einem Server, der bleibt und keinen hat, vor allem anderen',
+    monNew: '# ein Monitor anstelle des abgehenden',
     guestsTitle: (host) => `Jeden Gast von ${host} wegziehen`,
     guestsDetail: (host, ha, replication) =>
       `${ha ? `Der Wartungsmodus zieht die HA-Gäste von ${host} weg und hält neue fern; jeden anderen Gast von Hand migrieren.` : `Jeden Gast von ${host} migrieren.`}${replication ? ` Replikationsjobs von oder zu ${host} müssen auch weg: löschen und neue zu einem Server anlegen, der bleibt.` : ''} Erst weitermachen, wenn auf ${host} nichts mehr läuft.`,
@@ -267,7 +273,6 @@ export const change: Translation<typeof en> = {
     cleanupDetail: (host) =>
       `Der Cluster behält ein paar Spuren von ${host}: seinen Ordner in /etc/pve/nodes, seinen SSH-Host-Schlüssel und jeden Speicher, jede HA-Regel oder jeden Schlüssel, der ihn noch nennt. Entfernen, was die Suche zeigt, oder diese Speicher auf die bleibenden Server beschränken.`,
     cleanup: '# sein Konfigurationsordner',
-    hostKey: '# sein SSH-Host-Schlüssel, nach Name und Adresse',
     references: '# was ihn noch nennt',
   },
   osd: {
@@ -354,6 +359,7 @@ export const change: Translation<typeof en> = {
     open: (n) => (n === 1 ? '1 Schritt war nicht abgehakt' : `${n} Schritte waren nicht abgehakt`),
   },
   firewall: {
+    oldTitle: 'Nicht mehr nötige Firewall-Regeln entfernen',
     title: 'Die Firewall-Regeln anpassen',
     detail:
       'StrataProx hat die Firewall des Clusters nicht gelesen und nennt deshalb nur, was sich ändert: nie die ganze Datei durch eine aus einem Plan ersetzen. Gibt es die Datei nicht oder ist die Firewall aus, diesen Schritt überspringen. Bei eigenen Regeln dieselben Adressen überall dort ergänzen oder entfernen, wo die anderen Server stehen.',
@@ -362,6 +368,7 @@ export const change: Translation<typeof en> = {
     file: 'Was sich in /etc/pve/firewall/cluster.fw ändert',
   },
   hardware: {
+    off: '# dieser Server geht aus',
     title: (host) => `Die neuen Teile in ${host} einbauen`,
     detail: (host, parts, cluster) =>
       `${parts}. ${host} wird dafür ausgeschaltet${cluster ? ', deshalb ziehen seine Gäste zuerst um. Ein Server nach dem anderen: erst beginnen, wenn der vorherige zurück und gesund ist.' : ', und seine Gäste sind so lange aus.'}`,
@@ -380,6 +387,22 @@ export const change: Translation<typeof en> = {
     cardsCheck: '# die neuen Ports: Ihre Namen müssen die der Planung sein (Schritt Netzwerk)',
   },
   blocked: {
+    corosyncLinks: (links) =>
+      links > 1
+        ? 'Alle Corosync-Links bekommen gleichzeitig andere Adressen. Die Server würden einander verlieren, bevor alle die neuen kennen, und die Änderung erreichte sie nicht mehr.'
+        : 'Der einzige Corosync-Link bekommt andere Adressen. Die Server würden einander verlieren, bevor alle die neuen kennen, und die Änderung erreichte sie nicht mehr.',
+    keepNumbers:
+      'Lass die Adresse des ersten Servers, wie sie ist: Mit einer anderen ändern sich alle Adressen jedes Servers gleichzeitig, und dafür hat StrataProx keine sicheren Schritte.',
+    oneLink:
+      'Ändere jetzt das Netz des einen Links und lass den anderen, wie er ist. Schliess diese Änderung ab, dann ändere den anderen.',
+    secondLink:
+      'Füg zuerst einen zweiten Corosync-Link hinzu, als eigene Änderung. Ändere dann den ersten, während der zweite den Cluster zusammenhält.',
+    networkOverlap: (hosts) =>
+      `Das neue Netzwerk braucht Ports, die auf ${hosts} noch den alten Speicher oder den Cluster tragen. Beides geht nicht gleichzeitig, aber die Gäste brauchen das alte, bis sie umgezogen sind.`,
+    storageFirst:
+      'Mach zwei Änderungen daraus: zuerst den Speicher oder die Server, mit den Ports, wie sie sind; dann das Netzwerk.',
+    ownPorts:
+      'Oder verteile die Ports in der Planung von Hand (Schritt Netzwerk), sodass das alte Netz seine Ports behält.',
     title: 'Diese Änderung kann nicht funktionieren',
     cephCopies: (hosts, stays, size) =>
       `Ceph hält ${size} Kopien von allem, jede auf einem anderen Server. Ohne ${hosts} ${stays === 1 ? 'bleibt nur ein Server mit Ceph-Disks' : `bleiben nur ${stays} Server mit Ceph-Disks`}. Ceph würde nie wieder gesund, und nichts dürfte mehr ausfallen, ohne dass die Gäste stehen bleiben.`,
@@ -460,6 +483,17 @@ export const change: Translation<typeof en> = {
     updatecerts: '# der neue Host-Schlüssel des neu installierten Servers, für jeden Server',
   },
   upgrade: {
+    meshTitle: 'Das Full Mesh für Proxmox VE 9 vorbereiten',
+    meshDetail:
+      'Das Mesh wurde von Hand mit FRR eingerichtet. Zwei Dinge darin funktionieren mit Proxmox VE 9 nicht mehr: Die erste Änderung am SDN schaltet das Routing aus, und die alte Zeile, die FRR neu startet, blockiert den Start des Servers. Beides wird hier berichtigt, bevor der erste Server neu startet.',
+    meshDaemon: '# bleibt an, was immer das SDN schreibt',
+    meshBoot: '# startet FRR nur neu, wenn es läuft',
+    meshCheck: '# die geänderte Zeile, falls es eine gab, und die neue Datei',
+    linksBefore: '# Namen und MAC-Adressen der Netzwerkkarten',
+    linksAfter:
+      '# nur der Zustand darf sich unterscheiden: Heisst eine Karte anders, gehört das in /etc/network/interfaces',
+    console: '# mit offener Konsole (IPMI): Eine Netzwerkkarte kann einen anderen Namen bekommen',
+    cephNoout: '# nur die Warnung zu noout bleibt, bis nach dem letzten Server',
     readyTitle: 'Jeden Server für Proxmox VE 9 vorbereiten',
     readyDetail:
       'Jeder Server braucht Proxmox VE 8.4.1 oder neuer, Platz auf seiner Root-Disk und einen sauberen Bericht des Prüfprogramms; mit Ceph Ceph 19 Squid. In tmux über SSH oder an der Konsole (IPMI) arbeiten, nie in der Shell der Weboberfläche. Ein getestetes Backup jedes Gasts haben. Beheben, was das Prüfprogramm meldet, und es erneut ausführen, bis es keine Fehler mehr meldet.',
@@ -607,6 +641,10 @@ export const change: Translation<typeof en> = {
     },
   },
   update: {
+    jobId: '# die ID des vorhandenen Jobs',
+    keepKey: '# nur wenn die Backups verschlüsselt sind: Mit dem Eintrag geht auch der Schlüssel',
+    storageStays: '# die Adresse eines Eintrags ist fest; die Backups bleiben auf dem Server',
+    keyBack: '# nur wenn die Backups verschlüsselt sind',
     title: (title) => `Anpassen: ${title}`,
     detail: (detail) =>
       `Dieser Schritt ist im Ziel anders. Nur der Unterschied steht hier: die Zeilen, die jetzt auszuführen sind, und die nicht mehr geplanten als Kommentar; eine Datei steht ganz da. Was schon besteht, wird geändert (pvesh set oder in der GUI), nicht ein zweites Mal angelegt. Der Schritt wie geplant: ${detail}`,
@@ -709,6 +747,7 @@ export const change: Translation<typeof en> = {
     back: (host) => `# ${host} zurück, Quorate: Yes`,
   },
   addresses: {
+    restart: '# der Cluster nennt diesen Server ab jetzt mit der neuen Adresse',
     hosts: '# die neue /etc/hosts (unten) schreiben',
     updatecerts: '# sein Zertifikat und Host-Schlüssel für die neue Adresse, auf jedem Server',
     detail: (host) =>
@@ -722,8 +761,24 @@ export const change: Translation<typeof en> = {
       'Bevor der erste Server seine Adresse im alten Netz verliert. Ohne diesen Eintrag nutzen Migration und ZFS-Replikation das Management-Netz.',
     check: '# keine Zeile „migration:“ = das Management-Netz',
   },
+  meshOff: {
+    title: 'Das Routing des Full Mesh ausschalten',
+    detailFabric:
+      'Nichts nutzt das Mesh zwischen den Servern mehr. Seine SDN-Fabric geht, einmal für den ganzen Cluster; die Kabel können nach den nächsten Schritten weg.',
+    detailFrr:
+      'Nichts nutzt das Mesh zwischen den Servern mehr. FRR wird auf jedem Server ausgeschaltet; die Kabel können nach den nächsten Schritten weg.',
+    fabric: '# Datacenter → SDN → Fabrics: die Fabric „mesh“ löschen, dann SDN → Apply',
+    everyServer: '# auf jedem Server',
+  },
   corosync: {
-    haOffTitle: 'HA pausieren, während sich Corosync ändert',
+    whyCorosync: 'Die Corosync-Links ändern sich.',
+    whyNetwork: 'Jeder Server lädt sein Netzwerk neu.',
+    whyLonely:
+      'Ist einer von zwei Servern aus, hat der andere keine Mehrheit. HA würde ihn ebenfalls neu starten, mit allen Gästen darauf.',
+    whileOff: (other, host) => `# auf ${other}, sobald ${host} aus ist:`,
+    alone: (host) =>
+      `# ${host} ist aus, und einer von zweien hat keine Mehrheit; wird von selbst wieder normal, sobald ${host} zurück ist`,
+    haOffTitle: 'HA pausieren',
     haOffDetail:
       'Ein Server, der bei aktivem HA das Quorum verliert, startet sich nach etwa einer Minute selbst neu (Fencing). Das Stoppen der HA-Dienste auf jedem Server schaltet das ab; die Gäste laufen weiter, aber nichts wird anderswo neu gestartet, bis HA wieder läuft.',
     everyServerFirst: '# zuerst auf jedem Server:',
@@ -731,15 +786,13 @@ export const change: Translation<typeof en> = {
     haOnTitle: 'HA wieder starten',
     haOnDetail: 'Sobald jeder Link verbunden und der Cluster quorate ist.',
     confTitle: 'Die Corosync-Links in corosync.conf ändern',
-    confDetail: (steady) =>
-      `Der dokumentierte Weg: eine Kopie bearbeiten, ihre config_version um eins erhöhen und in einem Zug an ihren Platz verschieben; Corosync übernimmt die neue Datei auf jedem Server.${steady ? ' Ein Link behält durchgehend seine Adressen, der Cluster bleibt quorate.' : ' Jeder Link ändert sich: der Cluster verliert das Quorum, bis alle Server die neue Datei nutzen. Ist /etc/pve schreibgeschützt, erlaubt pvecm expected 1 diesem Server das Schreiben; danach Corosync auf jedem Server neu starten.'}`,
-    expected: '# nur wenn /etc/pve schreibgeschützt ist (kein Quorum)',
+    confDetail:
+      'Der dokumentierte Weg: Eine Kopie wird bearbeitet, ihre config_version um eins erhöht und in einem Zug an ihren Platz verschoben; Corosync übernimmt die neue Datei auf jedem Server. Ein Link behält durchgehend seine Adressen, so bleibt die Mehrheit erhalten.',
     edit: '# in der nodelist, pro Server:',
     nodeLine: (host, l0, l1) => `#   ${host}: ring0_addr: ${l0}${l1 ? `, ring1_addr: ${l1}` : ''}`,
     addInterface: '#   totem: interface { linknumber: 1 } hinzufügen',
     removeInterface: '#   totem: interface { linknumber: 1 } und jede ring1_addr entfernen',
     version: '#   totem: config_version eins höher als jetzt',
-    restart: '# auf jedem Server, einer nach dem anderen',
     links: '# auf jedem Server: jeder Link mit jedem anderen Server verbunden',
   },
   ports: {
@@ -764,6 +817,10 @@ export const change: Translation<typeof en> = {
       `Sobald jeder Server sein neues Netzwerk hat: von jedem Server ein Ping mit ${size} Bytes (MTU ${mtu} minus 28 Bytes Header), der nicht fragmentiert werden darf, zu jedem anderen Server in jedem Netz, das sich ändert. Jeder Ping muss antworten.${mtu > 1500 ? ' „Message too long“ oder keine Antwort heißt, ein Server oder Switch-Port hat noch die alte MTU.' : ''}`,
   },
   vlans: {
+    bridgesTitle: 'Die Gäste vom SDN auf die Bridges umziehen',
+    bridgesDetail:
+      'Die Server bleiben, wie sie sind: Ihre Bridges tragen schon jedes VLAN. Hänge die Netzwerkkarte jedes Gastes von seinem VNet an die Bridge, ein Gast nach dem anderen; sein Netz ist kurz weg. Danach gehen die VNets und die Zone.',
+    onVnet: (id) => `# Gäste im VNet ${id}`,
     trunkLine: (sw, host, port, bond, vlans) =>
       `# Switch ${sw}, ${port}${bond ? ` (${bond})` : ''} zu ${host}: VLAN ${vlans}`,
     switchAddTitle: 'Die neuen VLANs auf den Switch-Trunks hinzufügen',
@@ -795,6 +852,11 @@ export const change: Translation<typeof en> = {
     retag: '# pro Gast; gleiches Modell und gleiche MAC wie vorher: siehe qm config <VMID>',
   },
   network: {
+    stays: '# noch in Gebrauch: verschwindet am Ende der Änderung',
+    staysDetail:
+      'Die Datei enthält noch die alten Netze, da sie bis später in dieser Änderung gebraucht werden; ein Schritt am Ende nimmt sie heraus.',
+    lastTitle: (host) => `Alte Netze von ${host} entfernen`,
+    lastDetail: 'Nichts nutzt die alten Netze mehr, das ist also die endgültige Datei.',
     risk: {
       none: 'Ohne Unterbrechung',
       server: 'Ein Server nach dem anderen',

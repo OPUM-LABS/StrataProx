@@ -2064,6 +2064,9 @@ IN ACCEPT -source +nodes -p tcp -dport 22 # SSH between the servers
 IN ACCEPT -source +corosync -p udp -dport 5405:5412 # Corosync
 IN ACCEPT -source +migration -p tcp -dport 22 # migration (secure, over SSH)
 IN ACCEPT -source +migration -p tcp -dport 60000:60050 # migration
+IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
 STRATAPROX_FW
 
 # --- Admin users
@@ -2490,6 +2493,9 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
   IN ACCEPT -source +corosync -p udp -dport 5405:5412 # Corosync
   IN ACCEPT -source +migration -p tcp -dport 22 # migration (secure, over SSH)
   IN ACCEPT -source +migration -p tcp -dport 60000:60050 # migration
+  IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
   \`\`\`
 
 - [ ] **22. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password.
@@ -5292,6 +5298,10 @@ IN ACCEPT -source +migration -p tcp -dport 60000:60050 # migration
 IN ACCEPT -source +ceph -p tcp -dport 3300 # Ceph monitors (msgr2)
 IN ACCEPT -source +ceph -p tcp -dport 6789 # Ceph monitors (msgr1)
 IN ACCEPT -source +ceph -p tcp -dport 6800:7300 # Ceph OSDs and managers
+IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +ceph # Pings between the servers, for the checks
 STRATAPROX_FW
 
 # --- Admin users
@@ -5369,10 +5379,14 @@ fi
 # --- Ceph
 section 'Ceph'
 # Ceph needs its network between all servers first (a PVE 9 mesh: the SDN fabric).
-UNREACHABLE=()
-for ip in 10.10.30.12 10.10.30.13; do
-  ping -n -q -c 1 -W 2 "$ip" >/dev/null 2>&1 || UNREACHABLE+=("$ip")
-done
+ceph_net() {
+  UNREACHABLE=()
+  for ip in 10.10.30.12 10.10.30.13; do
+    ping -n -q -c 1 -W 2 "$ip" >/dev/null 2>&1 || UNREACHABLE+=("$ip")
+  done
+  [ "\${#UNREACHABLE[@]}" -eq 0 ]
+}
+ceph_net || true
 if [ "\${#UNREACHABLE[@]}" -gt 0 ]; then
   msg '! The Ceph network does not answer from here: %s. Fix the network on those servers first, then run this script again.' "\${UNREACHABLE[*]}"
   # 3: it cannot go on before something else is done; the app shows it as waiting.
@@ -5755,6 +5769,10 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   IN ACCEPT -source +ceph -p tcp -dport 3300 # Ceph monitors (msgr2)
   IN ACCEPT -source +ceph -p tcp -dport 6789 # Ceph monitors (msgr1)
   IN ACCEPT -source +ceph -p tcp -dport 6800:7300 # Ceph OSDs and managers
+  IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +ceph # Pings between the servers, for the checks
   \`\`\`
 
 - [ ] **20. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password.
@@ -8492,6 +8510,10 @@ else
   FABRIC_NEW=1
   run "$FIRST" pvesh create /cluster/sdn/fabrics/node/mesh --node_id pve3 --protocol openfabric --ip 10.10.30.13 --interfaces name=nic2 --interfaces name=nic3
 fi
+# FRR routes it; on some installations it is not there.
+for n in "\${NODES[@]}"; do
+  on "$n" dpkg -s frr-pythontools >/dev/null 2>&1 || run "$n" apt-get install -y frr frr-pythontools
+done
 if [ "$FABRIC_NEW" -eq 1 ] || ! mesh_up; then
   if [ "$APPLY" -eq 0 ] || confirm 'Switch on the mesh between the servers now? FRR then routes over the mesh ports.'; then
     run "$FIRST" pvesh set /cluster/sdn
@@ -8573,6 +8595,10 @@ IN ACCEPT -source +migration -p tcp -dport 60000:60050 # migration
 IN ACCEPT -source +ceph -p tcp -dport 3300 # Ceph monitors (msgr2)
 IN ACCEPT -source +ceph -p tcp -dport 6789 # Ceph monitors (msgr1)
 IN ACCEPT -source +ceph -p tcp -dport 6800:7300 # Ceph OSDs and managers
+IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +ceph # Pings between the servers, for the checks
 STRATAPROX_FW
 
 # --- Admin users
@@ -8650,10 +8676,15 @@ fi
 # --- Ceph
 section 'Ceph'
 # Ceph needs its network between all servers first (a PVE 9 mesh: the SDN fabric).
-UNREACHABLE=()
-for ip in 10.10.30.12 10.10.30.13; do
-  ping -n -q -c 1 -W 2 "$ip" >/dev/null 2>&1 || UNREACHABLE+=("$ip")
-done
+ceph_net() {
+  UNREACHABLE=()
+  for ip in 10.10.30.12 10.10.30.13; do
+    ping -n -q -c 1 -W 2 "$ip" >/dev/null 2>&1 || UNREACHABLE+=("$ip")
+  done
+  [ "\${#UNREACHABLE[@]}" -eq 0 ]
+}
+# The routes of a mesh take a moment after the network was reloaded.
+ceph_net || { [ "$APPLY" -eq 0 ] || for _ in $(seq 10); do sleep 3; ceph_net && break; done; } || true
 if [ "\${#UNREACHABLE[@]}" -gt 0 ]; then
   msg '! The Ceph mesh does not answer from here: %s. Set up the mesh routing first (the fabric step of the plan), then run this script again.' "\${UNREACHABLE[*]}"
   # 3: it cannot go on before something else is done; the app shows it as waiting.
@@ -8855,6 +8886,7 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
 - [ ] **5. Create the mesh as an SDN Fabric** (script) — Datacenter → SDN → Fabrics: add the fabric and all nodes with the settings listed in the plan, then Apply. Verify that every node reaches the others’ router IPs.
 
   \`\`\`sh
+  apt install frr frr-pythontools   # on every server, before the fabric is applied
   ping -c 3 10.10.30.12
   \`\`\`
 
@@ -9055,6 +9087,10 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   IN ACCEPT -source +ceph -p tcp -dport 3300 # Ceph monitors (msgr2)
   IN ACCEPT -source +ceph -p tcp -dport 6789 # Ceph monitors (msgr1)
   IN ACCEPT -source +ceph -p tcp -dport 6800:7300 # Ceph OSDs and managers
+  IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +ceph # Pings between the servers, for the checks
   \`\`\`
 
 - [ ] **21. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password.
@@ -11880,6 +11916,10 @@ policy_out: ACCEPT
 
 10.10.40.0/24
 
+[IPSET storage] # Storage network
+
+10.10.32.0/24
+
 [RULES]
 
 IN ACCEPT -source +management -p tcp -dport 8006 # web GUI and API from the admin sources
@@ -11889,6 +11929,10 @@ IN ACCEPT -source +nodes -p tcp -dport 22 # SSH between the servers
 IN ACCEPT -source +corosync -p udp -dport 5405:5412 # Corosync
 IN ACCEPT -source +migration -p tcp -dport 22 # migration (secure, over SSH)
 IN ACCEPT -source +migration -p tcp -dport 60000:60050 # migration
+IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +storage # Pings between the servers, for the checks
 STRATAPROX_FW
 
 # --- Admin users
@@ -12234,6 +12278,10 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
 
   10.10.40.0/24
 
+  [IPSET storage] # Storage network
+
+  10.10.32.0/24
+
   [RULES]
 
   IN ACCEPT -source +management -p tcp -dport 8006 # web GUI and API from the admin sources
@@ -12243,6 +12291,10 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the second factor,
   IN ACCEPT -source +corosync -p udp -dport 5405:5412 # Corosync
   IN ACCEPT -source +migration -p tcp -dport 22 # migration (secure, over SSH)
   IN ACCEPT -source +migration -p tcp -dport 60000:60050 # migration
+  IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +storage # Pings between the servers, for the checks
   \`\`\`
 
 - [ ] **18. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password.
@@ -14965,6 +15017,9 @@ IN ACCEPT -source +nodes -p tcp -dport 22 # SSH between the servers
 IN ACCEPT -source +corosync -p udp -dport 5405:5412 # Corosync
 IN ACCEPT -source +migration -p tcp -dport 22 # migration (secure, over SSH)
 IN ACCEPT -source +migration -p tcp -dport 60000:60050 # migration
+IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
 STRATAPROX_FW
 
 # --- Admin users
@@ -15376,6 +15431,9 @@ msg 'Still by hand (see the plan): HA resources and replication jobs for your VM
   IN ACCEPT -source +corosync -p udp -dport 5405:5412 # Corosync
   IN ACCEPT -source +migration -p tcp -dport 22 # migration (secure, over SSH)
   IN ACCEPT -source +migration -p tcp -dport 60000:60050 # migration
+  IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
   \`\`\`
 
 - [ ] **20. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password.
@@ -18949,6 +19007,10 @@ policy_out: ACCEPT
 
 10.10.40.0/24
 
+[IPSET storage] # Storage network
+
+10.10.32.0/24
+
 [RULES]
 
 IN ACCEPT -source +management -p tcp -dport 8006 # web GUI and API from the admin sources
@@ -18958,6 +19020,10 @@ IN ACCEPT -source +nodes -p tcp -dport 22 # SSH between the servers
 IN ACCEPT -source +corosync -p udp -dport 5405:5412 # Corosync
 IN ACCEPT -source +migration -p tcp -dport 22 # migration (secure, over SSH)
 IN ACCEPT -source +migration -p tcp -dport 60000:60050 # migration
+IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +storage # Pings between the servers, for the checks
 STRATAPROX_FW
 
 # --- Admin users
@@ -19370,6 +19436,10 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
 
   10.10.40.0/24
 
+  [IPSET storage] # Storage network
+
+  10.10.32.0/24
+
   [RULES]
 
   IN ACCEPT -source +management -p tcp -dport 8006 # web GUI and API from the admin sources
@@ -19379,6 +19449,10 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
   IN ACCEPT -source +corosync -p udp -dport 5405:5412 # Corosync
   IN ACCEPT -source +migration -p tcp -dport 22 # migration (secure, over SSH)
   IN ACCEPT -source +migration -p tcp -dport 60000:60050 # migration
+  IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +storage # Pings between the servers, for the checks
   \`\`\`
 
 - [ ] **24. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password.
@@ -22959,6 +23033,10 @@ policy_out: ACCEPT
 
 10.10.40.0/24
 
+[IPSET storage] # Storage network
+
+10.10.32.0/24
+
 [RULES]
 
 IN ACCEPT -source +management -p tcp -dport 8006 # web GUI and API from the admin sources
@@ -22968,6 +23046,10 @@ IN ACCEPT -source +nodes -p tcp -dport 22 # SSH between the servers
 IN ACCEPT -source +corosync -p udp -dport 5405:5412 # Corosync
 IN ACCEPT -source +migration -p tcp -dport 22 # migration (secure, over SSH)
 IN ACCEPT -source +migration -p tcp -dport 60000:60050 # migration
+IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
+IN Ping(ACCEPT) -source +storage # Pings between the servers, for the checks
 STRATAPROX_FW
 
 # --- Admin users
@@ -23333,6 +23415,10 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
 
   10.10.40.0/24
 
+  [IPSET storage] # Storage network
+
+  10.10.32.0/24
+
   [RULES]
 
   IN ACCEPT -source +management -p tcp -dport 8006 # web GUI and API from the admin sources
@@ -23342,6 +23428,10 @@ msg 'Still by hand (see the plan): HA resources for your VMs, the shared block s
   IN ACCEPT -source +corosync -p udp -dport 5405:5412 # Corosync
   IN ACCEPT -source +migration -p tcp -dport 22 # migration (secure, over SSH)
   IN ACCEPT -source +migration -p tcp -dport 60000:60050 # migration
+  IN Ping(ACCEPT) -source +nodes # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +corosync # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +migration # Pings between the servers, for the checks
+  IN Ping(ACCEPT) -source +storage # Pings between the servers, for the checks
   \`\`\`
 
 - [ ] **22. Allow SSH with keys only (every server)** (script) — First put the SSH key of every admin on the servers and test it; only then switch the passwords off, with a second session open. root stays allowed with a key, because the servers reach each other that way (migration, replication, consoles); the keys are shared in the cluster, so copying to one server is enough. If a login fails, the console of the server still takes the password.

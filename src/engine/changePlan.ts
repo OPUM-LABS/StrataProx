@@ -25,6 +25,7 @@ import {
   type NicSpeed,
   type ProjectConfig,
   type Repair,
+  type TrafficRole,
 } from '../model/schema.ts';
 import { configForNode } from '../model/nicNames.ts';
 import { movedLast, renumberServers } from '../model/serverOrder.ts';
@@ -43,7 +44,9 @@ import { evaluate, type Finding } from './rulesEngine.ts';
 import type { FailureScenario } from './failures.ts';
 import type { ServerFacts } from '../model/serverFacts.ts';
 import { changeNames, guestMoves, guestNames, usesHardware } from './changeNames.ts';
+import { changedCommands } from './changeUpdate.ts';
 import { firewallChanges } from './firewallChange.ts';
+import { networkStages, type NetworkStages } from './networkStages.ts';
 import { diffNetwork, type ClassifiedChange, type UnplannedNetwork } from './networkChange.ts';
 import {
   diffStorage,
@@ -115,7 +118,11 @@ export type ChangeBlocker =
   /** Fewer servers with Ceph disks than copies: Ceph would never be healthy again. */
   | { kind: 'ceph-copies'; hosts: string[]; stays: number; size: number }
   /** One of two servers with Ceph is dead: the monitors have no majority, Ceph stands still. */
-  | { kind: 'ceph-monitors'; host: string };
+  | { kind: 'ceph-monitors'; host: string }
+  /** Every Corosync link gets other addresses: the servers would lose each other. */
+  | { kind: 'corosync-links'; links: number; renumbered: boolean }
+  /** The new network needs the ports that still carry the old storage or the cluster. */
+  | { kind: 'network-overlap'; hosts: string[] };
 
 /** Phases whose changed steps are safe to apply on a running cluster, step by step. */
 const UPDATE_PHASES = new Set(['ha', 'backup', 'security', 'alerts', 'monitoring', 'power']);
@@ -139,6 +146,78 @@ function storageId(c: ProjectConfig, suffix: string | null): string {
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** A server's addresses on the Corosync links; null = no such link. */
+function corosyncLinks(p: NetworkPlan, n: NodeInfo): [string | null, string | null] {
+  const l0 = roleIp(p, 'corosync0', n) ?? roleIp(p, 'management', n);
+  const l1 = p.assignments.some((a) => a.role === 'corosync1') ? roleIp(p, 'corosync1', n) : null;
+  return [l0, l1];
+}
+
+/** The links of every server that stays, now and in the target; null = no cluster before and after. */
+function linkChange(before: ProjectConfig, target: ProjectConfig) {
+  if (!isCluster(before) || !isCluster(target)) return null;
+  const [wasPlan, nowPlan] = [planNetwork(before), planNetwork(target)];
+  const was = new Map(allNodes(before).map((m) => [m.index, m]));
+  const rows = allNodes(target)
+    .filter((n) => was.has(n.index))
+    .map((n) => ({
+      n,
+      was: corosyncLinks(wasPlan, was.get(n.index)!),
+      now: corosyncLinks(nowPlan, n),
+    }));
+  const count = (l: [string | null, string | null]) => l.filter((a) => a !== null).length;
+  return {
+    rows,
+    changed: rows.some((r) => !same(r.was, r.now)),
+    linksWas: count(rows[0]!.was),
+    linksNow: count(rows[0]!.now),
+    /** One link keeps its addresses on every server, so the cluster holds together. */
+    steady: [0, 1].some((k) => rows.every((r) => r.was[k] !== null && r.was[k] === r.now[k])),
+  };
+}
+
+/** The networks a server needs until the end of the change, although the target has none of it. */
+function neededUntilLast(before: ProjectConfig, target: ProjectConfig): TrafficRole[] {
+  const storageGoes = diffStorage(before, target).changes.some(
+    ({ change: c }) =>
+      ['primary', 'blockProtocol', 'fileProtocol'].includes(c.area) ||
+      (c.area === 'extra' && c.op === 'remove'),
+  );
+  return [
+    ...(storageGoes ? (['storage', 'cephPublic', 'cephCluster'] as const) : []),
+    ...(isCluster(before) && !isCluster(target)
+      ? (['corosync0', 'corosync1', 'migration'] as const)
+      : []),
+  ];
+}
+
+/** The two network files of every server that stays, by its number. */
+function stagesOf(
+  before: ProjectConfig,
+  target: ProjectConfig,
+  locale: Locale,
+): Map<number, NetworkStages> {
+  const keep = neededUntilLast(before, target);
+  const note = MESSAGES[locale].engine.change.network.stays;
+  const there = new Set(allNodes(before).map((n) => n.index));
+  return new Map(
+    allNodes(target)
+      .filter((n) => there.has(n.index))
+      .map((n) => {
+        const stages = networkStages(before, target, n.index, keep, locale, note);
+        // New cards under the names of the old ones: the same file, but it has to come up.
+        const again =
+          !stages.first && !stages.last && hardwareChange(before, target, n.index)?.cards.length;
+        return [
+          n.index,
+          again
+            ? { ...stages, first: renderInterfaces(target, planNetwork(target), n, locale) }
+            : stages,
+        ];
+      }),
+  );
+}
+
 /** The servers (1-based) with Ceph disks, as the main or an additional storage. */
 const cephNodes = (c: ProjectConfig): number[] => {
   const p = planStorages(c).find((s) => s.kind === 'ceph');
@@ -158,6 +237,19 @@ export function changeBlockers(
       ? [{ kind: 'ceph-monitors', host }]
       : [];
   }
+  const links = linkChange(before, target);
+  if (links?.changed && !links.steady)
+    return [
+      {
+        kind: 'corosync-links',
+        links: Math.min(links.linksWas, links.linksNow),
+        renumbered: before.network.addressing.firstHostId !== target.network.addressing.firstHostId,
+      },
+    ];
+  const stages = stagesOf(before, target, 'en');
+  const overlap = allNodes(target).filter((n) => stages.get(n.index)?.overlap);
+  if (overlap.length > 0)
+    return [{ kind: 'network-overlap', hosts: overlap.map((n) => n.hostname) }];
   const left = allNodes(target).length;
   const leaving = allNodes(before).filter((n) => n.index > left && had.includes(n.index));
   if (leaving.length === 0) return [];
@@ -401,6 +493,16 @@ export function blockerText(
       text: b.cephMonitors(blocker.host),
       ways: [b.repairHost(blocker.host), b.restoreMonitor, b.newCluster],
     };
+  if (blocker.kind === 'corosync-links')
+    return {
+      text: b.corosyncLinks(blocker.links),
+      ways: [
+        ...(blocker.renumbered ? [b.keepNumbers] : []),
+        blocker.links > 1 ? b.oneLink : b.secondLink,
+      ],
+    };
+  if (blocker.kind === 'network-overlap')
+    return { text: b.networkOverlap(blocker.hosts.join(', ')), ways: [b.storageFirst, b.ownPorts] };
   const { hosts, stays, size } = blocker;
   return {
     text: b.cephCopies(hosts.join(', '), stays, size),
@@ -447,11 +549,15 @@ function healthCommands(
   t: (typeof MESSAGES)['en']['engine']['change'],
   /** What the answers should be; not healthy when something has failed. */
   expect: { quorum: string; ceph: string; ha: string } = t.before.health,
+  /** HA is paused: it tells nothing then. */
+  paused = false,
 ) {
   return [
     ...(isCluster(c) ? [`pvecm status   ${expect.quorum}`] : []),
     ...(hasCeph(c) ? [`ceph -s   ${expect.ceph}`] : []),
-    ...(isCluster(c) && c.cluster.haRequired ? [`ha-manager status   ${expect.ha}`] : []),
+    ...(isCluster(c) && c.cluster.haRequired && !paused
+      ? [`ha-manager status   ${expect.ha}`]
+      : []),
   ];
 }
 
@@ -550,14 +656,59 @@ export function buildChangePlan(
   ];
 
   const ct = MESSAGES[locale].engine.checklist;
+  const hadQdevice = isCluster(before) && before.cluster.qdevice === 'available';
+  const wantsQdevice = isCluster(target) && target.cluster.qdevice === 'available';
+  const hadHa = isCluster(before) && before.cluster.haRequired;
+  // Servers join, leave or are replaced: a QDevice has to be off meanwhile.
+  const membership =
+    allNodes(before).length !== nodes.length ||
+    isCluster(before) !== isCluster(target) ||
+    change.repair?.kind === 'server';
+  /** Set up before anything is switched off, as its vote may be the one that counts then. */
+  const qdeviceEarly = wantsQdevice && !hadQdevice && !membership;
+  /** One of two servers off, and the other has no majority: HA would restart it as well. */
+  const lonely = isCluster(before) && allNodes(before).length === 2 && !hadQdevice && !qdeviceEarly;
+  const lonelyAfter = isCluster(target) && nodes.length === 2 && !wantsQdevice;
+  const otherOf = (host: string) => allNodes(before).find((n) => n.hostname !== host)!.hostname;
+  /** On the other one of two servers, while `host` is off. */
+  const holdOn = (host: string) => [
+    t.corosync.whileOff(otherOf(host), host),
+    `pvecm expected 1   ${t.corosync.alone(host)}`,
+  ];
+  /** HA paused and started again, around what would make it restart servers. */
+  const pause = (key: string, why: string) =>
+    step(
+      `change.${key}.ha-off`,
+      'cluster',
+      t.corosync.haOffTitle,
+      `${why} ${t.corosync.haOffDetail}`,
+      [
+        t.corosync.everyServerFirst,
+        'systemctl stop pve-ha-lrm',
+        t.corosync.thenEveryServer,
+        'systemctl stop pve-ha-crm',
+      ],
+    );
+  const resume = (key: string) =>
+    step(`change.${key}.ha-on`, 'cluster', t.corosync.haOnTitle, t.corosync.haOnDetail, [
+      t.corosync.everyServerFirst,
+      'systemctl start pve-ha-lrm',
+      t.corosync.thenEveryServer,
+      'systemctl start pve-ha-crm',
+      `ha-manager status   ${t.before.health.ha}`,
+    ]);
   // Steps by kind, put together in a safe order at the end.
   const upgrade: PlanStep[] = [];
   const create: PlanStep[] = [];
   const joins: PlanStep[] = [];
   const cephHosts: NodeInfo[] = [];
+  /** New Ceph disks come first, as the data of those that go needs the room. */
+  const newDisksFirst: PlanStep[] = [];
   const disks: PlanStep[] = [];
   const updates: PlanStep[] = [];
+  /** What is let in before anything new needs it, and what goes once nothing does. */
   const firewall: PlanStep[] = [];
+  const firewallLast: PlanStep[] = [];
   let qdevice: boolean | null = null;
   let sites: Extract<ChangeItem, { kind: 'sites' }> | null = null;
   const gone: NodeInfo[] = [];
@@ -601,7 +752,7 @@ export function buildChangePlan(
             ? t.osd.more(item.host, more, `${layout.osdSizeTb} TB`)
             : t.osd.fewer(item.host, -more);
         const r = t.removeServer;
-        disks.push(
+        (more > 0 && item.same ? newDisksFirst : disks).push(
           step(
             `change.osd.${item.host}`,
             'storage',
@@ -625,26 +776,29 @@ export function buildChangePlan(
       case 'update': {
         const s = targetSteps.get(item.stepId)!;
         if (item.stepId === 'security.firewall') {
-          const code = firewallChanges(
-            oldSteps.get(item.stepId)?.files[0]?.code ?? '',
-            s.files[0]?.code ?? '',
-          );
-          if (!code) break;
           const x = t.firewall;
-          const f = step('change.update.security.firewall', 'security', x.title, x.detail, [
-            `pve-firewall status   ${x.status}`,
-            `cat /etc/pve/firewall/cluster.fw   ${x.now}`,
-          ]);
-          f.files = [{ name: x.file, code, download: 'cluster.fw-changes.txt' }];
-          firewall.push(f);
+          const files = [oldSteps.get(item.stepId), s].map((y) => y?.files[0]?.code ?? '') as [
+            string,
+            string,
+          ];
+          for (const [part, list] of [
+            ['new', firewall],
+            ['old', firewallLast],
+          ] as const) {
+            const code = firewallChanges(...files, part);
+            if (!code) continue;
+            const id = `change.update.security.firewall${part === 'old' ? '-old' : ''}`;
+            const f = step(id, 'security', part === 'old' ? x.oldTitle : x.title, x.detail, [
+              `pve-firewall status   ${x.status}`,
+              `cat /etc/pve/firewall/cluster.fw   ${x.now}`,
+            ]);
+            f.files = [{ name: x.file, code, download: `cluster.fw-changes-${part}.txt` }];
+            list.push(f);
+          }
           break;
         }
-        const was = (oldSteps.get(item.stepId)?.commands ?? '').split('\n');
-        const is = (s.commands ?? '').split('\n');
-        const lines = [
-          ...is.filter((l) => l.trim() && !was.includes(l)),
-          ...was.filter((l) => l.trim() && !is.includes(l)).map((l) => t.update.removed(l)),
-        ];
+        const old = oldSteps.get(item.stepId)?.commands ?? '';
+        const lines = changedCommands(old, s.commands ?? '', t.update);
         updates.push({
           ...s,
           commands: lines.length ? lines.join('\n') : undefined,
@@ -667,17 +821,16 @@ export function buildChangePlan(
   const trunks = trunkSteps();
   const mtu = mtuSteps();
   const coro = corosyncSteps();
-  // A QDevice has to go before servers join or leave, and is set up again afterwards.
-  const membership =
-    create.length + joins.length + removes.length > 0 || change.repair?.kind === 'server';
-  const hadQdevice = isCluster(before) && before.cluster.qdevice === 'available';
-  const wantsQdevice = isCluster(target) && target.cluster.qdevice === 'available';
+  const stages = stagesOf(before, target, locale);
   const q = t.qdevice;
   // The command refuses while a server is off: then the entry goes by hand.
   const qdeviceByHand = [
     'cp /etc/pve/corosync.conf /etc/pve/corosync.conf.new',
     `nano /etc/pve/corosync.conf.new   ${q.byHandEdit}`,
     'mv /etc/pve/corosync.conf.new /etc/pve/corosync.conf',
+    ...(allNodes(before).length === 2
+      ? [`pvecm expected 1   ${t.corosync.alone(failedHost)}`]
+      : []),
     q.byHandEvery,
     'systemctl disable --now corosync-qdevice',
     'rm -rf /etc/corosync/qdevice',
@@ -691,7 +844,7 @@ export function buildChangePlan(
             'change.qdevice.remove',
             'cluster',
             wantsQdevice ? q.removeForNowTitle : q.removeTitle,
-            `${wantsQdevice ? q.removeForNowDetail : q.removeDetail}${deadServer ? ` ${q.byHand}` : ''}`,
+            `${wantsQdevice ? q.removeForNowDetail : q.removeDetail(nodes.length % 2 === 1)}${deadServer ? ` ${q.byHand}` : ''}`,
             deadServer
               ? qdeviceByHand
               : ['pvecm qdevice remove', `pvecm status   ${q.statusComment}`],
@@ -723,32 +876,25 @@ export function buildChangePlan(
   const repair = change.repair ? repairSteps(change.repair, qdeviceOff) : [];
   // Fewer copies first where the servers that stay could not hold all of them.
   const replicas = replicaSteps();
-  const copiesFirst =
-    gone.length > 0 &&
-    target.storage.ceph.replicas < before.storage.ceph.replicas &&
-    cephNodes(before).length - gone.length < before.storage.ceph.replicas;
-  // A new server must be let in by the firewall before it joins; an old one goes last.
-  const letIn = joins.length > 0;
+  // Fewer copies before anything is emptied: then less has to find room.
+  const copiesFirst = target.storage.ceph.replicas < before.storage.ceph.replicas;
+  const lastNetwork = networkSteps('last');
+  const siteWork = siteSteps();
   const changeSteps = [
     ...repair,
-    ...upgrade,
-    ...trunks.add,
-    ...mtu.switch,
-    ...coro.haOff,
-    ...(coro.first ? coro.conf : []),
-    ...migrationSteps('before'),
-    ...serverSteps(),
-    ...migrationSteps('after'),
-    ...(coro.first ? [] : coro.conf),
-    ...coro.haOn,
+    ...(qdeviceEarly ? qdeviceOn : []),
+    ...firewall,
+    ...runningSteps(),
     ...mtu.check,
     ...vlanSteps(),
-    ...trunks.remove,
+    // Setting it up again elsewhere follows right away when no server joins or leaves.
     ...(deadServer ? [] : qdeviceOff),
+    ...(membership || qdeviceEarly ? [] : qdeviceOn),
     ...create,
-    ...(letIn ? firewall : []),
     ...joins,
+    ...(create.length > 0 ? migrationSteps('created') : []),
     ...cephAdd,
+    ...newDisksFirst,
     ...(copiesFirst ? replicas : []),
     ...removes,
     ...disks,
@@ -761,25 +907,102 @@ export function buildChangePlan(
     ...moveSteps(),
     ...retireSteps(),
     ...extra.remove,
-    ...qdeviceOn,
-    ...siteSteps(),
-    ...(letIn ? [] : firewall),
+    ...(membership ? qdeviceOn : []),
+    ...(lonelyAfter && hadHa && siteWork.some((s) => s.id.startsWith('change.sites.move'))
+      ? [pause('sites', t.corosync.whyLonely), ...siteWork, resume('sites')]
+      : siteWork),
+    ...meshOff(),
+    // Nothing uses the old networks any more: they go from the servers, then from the switches.
+    ...(lastNetwork.length > 0 && hadHa && isCluster(target)
+      ? [pause('net-last', t.corosync.whyNetwork), ...lastNetwork, resume('net-last')]
+      : lastNetwork),
+    ...trunks.remove,
+    ...firewallLast,
     ...updates,
   ];
+
+  /**
+   * What the running servers go through one after the other: the upgrade, new parts, their new
+   * network and the Corosync links. HA is never in the way: where a server is switched off or
+   * gets other ports, its guests leave it first (maintenance mode, which needs HA running);
+   * where the network is only reloaded, or where one of two servers would be left without a
+   * majority, HA is paused instead.
+   */
+  function runningSteps(): PlanStep[] {
+    const network = networkSteps('first');
+    const hardware = hardwareSteps(network);
+    const servers = nodes.flatMap((n) => [
+      ...hardware.filter((s) => s.id === `change.hardware.${n.hostname}`),
+      ...network.filter((s) => s.id === `change.net.${n.hostname}`),
+    ]);
+    const work = [...migrationSteps('before'), ...servers, ...migrationSteps('after')];
+    const prepared = [...trunks.add, ...mtu.switch];
+    const around = (key: string, why: string, steps: PlanStep[]) =>
+      hadHa && steps.length > 0 ? [pause(key, why), ...steps, resume(key)] : steps;
+    const conf = (list: PlanStep[]) => around('corosync', t.corosync.whyCorosync, list);
+    if (lonely && upgrade.length + servers.length > 0)
+      return [
+        ...prepared,
+        ...around('lonely', t.corosync.whyLonely, [
+          ...(coro.first ? coro.conf : []),
+          ...upgrade,
+          ...work,
+          ...(coro.first ? [] : coro.conf),
+        ]),
+      ];
+    const paused = network.length > 0 && !emptied();
+    return [
+      ...upgrade,
+      ...prepared,
+      ...(paused
+        ? around('network', t.corosync.whyNetwork, [
+            ...(coro.first ? coro.conf : []),
+            ...work,
+            ...(coro.first ? [] : coro.conf),
+          ])
+        : [
+            ...(coro.first ? conf(coro.conf) : []),
+            ...work,
+            ...(coro.first ? [] : conf(coro.conf)),
+          ]),
+    ];
+  }
+
+  /** The routing of a full mesh that nothing uses any more. */
+  function meshOff(): PlanStep[] {
+    const mode = derive(before).isFullMesh ? planNetwork(before).mesh?.mode : undefined;
+    if (!mode?.startsWith('frr') || derive(target).isFullMesh) return [];
+    const x = t.meshOff;
+    const nine = target.meta.pveVersion === 9;
+    return [
+      step('change.mesh-off', 'network', x.title, nine ? x.detailFabric : x.detailFrr, [
+        nine ? x.fabric : `systemctl disable --now frr   ${x.everyServer}`,
+      ]),
+    ];
+  }
+
+  /** The guests leave a server before its network changes: its ports or parts change as well. */
+  function emptied(): boolean {
+    return (
+      diff.items.some((i) => i.kind === 'hardware') ||
+      nodes.some((n) => stages.get(n.index)?.first && switchSide(n.hostname, 'first').length > 0)
+    );
+  }
 
   /**
    * The cluster names the network for migration and replication: without an address in it, no
    * guest can move. A new one is named once every server has it, one that goes is no longer
    * named before the first server loses it.
    */
-  function migrationSteps(when: 'before' | 'after'): PlanStep[] {
-    if (!isCluster(before) || !isCluster(target)) return [];
+  function migrationSteps(when: 'before' | 'after' | 'created'): PlanStep[] {
+    if (!isCluster(target) || isCluster(before) === (when === 'created')) return [];
     const named = (p: NetworkPlan) => {
       const subnet = roleSubnet(p, 'migration');
       return subnet === roleSubnet(p, 'management') ? null : subnet;
     };
     const now = named(plan);
-    if (named(planNetwork(before)) === now || when !== (now ? 'after' : 'before')) return [];
+    if (when === 'created' ? !now : named(planNetwork(before)) === now) return [];
+    if (when !== 'created' && when !== (now ? 'after' : 'before')) return [];
     const x = t.migrationNetwork;
     return [
       step('change.migration-network', 'cluster', x.title, now ? x.newOne : x.management, [
@@ -791,21 +1014,12 @@ export function buildChangePlan(
     ];
   }
 
-  /** New parts, then the new network that needs them: one server after the other. */
-  function serverSteps(): PlanStep[] {
-    const network = networkSteps();
-    const hardware = hardwareSteps(network);
-    return nodes.flatMap((n) => [
-      ...hardware.filter((s) => s.id === `change.hardware.${n.hostname}`),
-      ...network.filter((s) => s.id === `change.net.${n.hostname}`),
-    ]);
-  }
-
   /** RAM, CPUs or network cards built into the servers that stay, each switched off for it. */
   function hardwareSteps(network: PlanStep[]): PlanStep[] {
     const x = t.hardware;
     const cluster = isCluster(before);
-    const ha = cluster && before.cluster.haRequired;
+    // Paused where one of two is left alone: then every guest is moved by hand.
+    const ha = hadHa && !lonely;
     return diff.items.flatMap((item) => {
       if (item.kind !== 'hardware') return [];
       const h = item.host;
@@ -833,14 +1047,16 @@ export function buildChangePlan(
             ...(osds ? [`ceph osd set noout   ${x.noout}`] : []),
             t.shared.onHost(h),
             `qm list; pct list   ${x.nothingRuns}`,
-            `shutdown -h now   ${x.shutdown}`,
+            ...(lonely
+              ? [`shutdown -h now   ${x.off}`, ...holdOn(h), t.shared.onHost(h), x.shutdown]
+              : [`shutdown -h now   ${x.shutdown}`]),
             ...(item.ram ? [`free -g   ${x.ramCheck(item.ram[1])}`] : []),
             ...(item.cores
               ? [`lscpu | grep -E 'Socket|Core'   ${x.coresCheck(item.cores[1])}`]
               : []),
             ...(item.cards.length ? [`ip -br link   ${x.cardsCheck}`] : []),
             ...(osds ? [`ceph osd unset noout   ${x.unsetNoout}`] : []),
-            ...healthCommands(before, t),
+            ...healthCommands(before, t, undefined, lonely),
             ...(ha && !goesOn ? [`ha-manager crm-command node-maintenance disable ${h}`] : []),
           ],
         ),
@@ -886,6 +1102,7 @@ export function buildChangePlan(
       case 'gpuOff':
         return step(id, 'features', x.gpuOff.title, x.gpuOff.detail, [
           "sed -i '/^vfio/d' /etc/modules",
+          'rm -f /etc/modules-load.d/strataprox-vfio.conf',
           'update-initramfs -u -k all',
           `reboot   ${x.gpuOff.reboot}`,
         ]);
@@ -1089,7 +1306,7 @@ export function buildChangePlan(
     if (!sites) return [];
     const x = t.sites;
     const out = isTwoSites(target) ? from('cluster.sites-latency', 'change.sites.latency') : [];
-    const ha = target.cluster.haRequired;
+    const ha = target.cluster.haRequired && !lonelyAfter;
     for (const m of sites.moves) {
       const letter = siteName(target, m.to);
       out.push(
@@ -1106,6 +1323,7 @@ export function buildChangePlan(
                 ]
               : [`qm migrate <VMID> <SERVER> --online   ${x.migrate(m.host)}`]),
             `shutdown -h now   ${x.shutdown(m.host, letter)}`,
+            ...(lonelyAfter ? holdOn(m.host) : []),
             `pvecm status   ${x.back(m.host)}`,
             ...(ha ? [`ha-manager crm-command node-maintenance disable ${m.host}`] : []),
           ],
@@ -1250,75 +1468,33 @@ export function buildChangePlan(
 
   /**
    * Corosync links (v1.9 item 7): when a server's link addresses change, corosync.conf is
-   * changed the documented way (a copy, config_version raised, moved into place). HA is
-   * paused meanwhile, so a server that briefly loses quorum is not fenced. New addresses
-   * exist on the servers before the file uses them; a link that goes leaves the file first.
+   * changed the documented way (a copy, config_version raised, moved into place). One link
+   * always keeps its addresses (changeBlockers). New addresses exist on the servers before the
+   * file uses them; a link that goes leaves the file first.
    */
-  function corosyncSteps(): {
-    haOff: PlanStep[];
-    conf: PlanStep[];
-    haOn: PlanStep[];
-    first: boolean;
-  } {
-    const none = { haOff: [], conf: [], haOn: [], first: false };
-    if (!isCluster(before) || !isCluster(target)) return none;
+  function corosyncSteps(): { conf: PlanStep[]; first: boolean } {
     const x = t.corosync;
-    const beforePlan = planNetwork(before);
-    const addrs = (p: NetworkPlan, n: NodeInfo) => {
-      const l0 = roleIp(p, 'corosync0', n) ?? roleIp(p, 'management', n);
-      const l1 = p.assignments.some((a) => a.role === 'corosync1')
-        ? roleIp(p, 'corosync1', n)
-        : null;
-      return [l0, l1] as const;
-    };
-    const was = new Map(allNodes(before).map((m) => [m.index, m]));
-    const rows = nodes
-      .filter((n) => was.has(n.index))
-      .map((n) => ({ n, was: addrs(beforePlan, was.get(n.index)!), now: addrs(plan, n) }));
-    if (rows.every((r) => same(r.was, r.now))) return none;
-
-    const linksWas = rows[0]!.was.filter((a) => a !== null).length;
-    const linksNow = rows[0]!.now.filter((a) => a !== null).length;
-    const steady = [0, 1].some((k) =>
-      rows.every((r) => r.was[k] !== null && r.was[k] === r.now[k]),
-    );
-    const ha = before.cluster.haRequired;
-    const conf = step('change.corosync.conf', 'cluster', x.confTitle, x.confDetail(steady), [
-      'cp /etc/pve/corosync.conf /etc/pve/corosync.conf.bak',
-      'cp /etc/pve/corosync.conf /etc/pve/corosync.conf.new',
-      ...(steady ? [] : [`pvecm expected 1   ${x.expected}`]),
-      `nano /etc/pve/corosync.conf.new   ${x.edit}`,
-      ...rows.map((r) => x.nodeLine(r.n.hostname, r.now[0] ?? '', r.now[1])),
-      ...(linksNow > linksWas ? [x.addInterface] : linksNow < linksWas ? [x.removeInterface] : []),
-      x.version,
-      'mv /etc/pve/corosync.conf.new /etc/pve/corosync.conf',
-      ...(steady ? [] : [`systemctl restart corosync   ${x.restart}`]),
-      `corosync-cfgtool -s   ${x.links}`,
-      `pvecm status   ${t.before.health.quorum}`,
-    ]);
+    const c = linkChange(before, target);
+    if (!c?.changed) return { conf: [], first: false };
+    const { linksWas, linksNow } = c;
     return {
-      haOff: ha
-        ? [
-            step('change.corosync.ha-off', 'cluster', x.haOffTitle, x.haOffDetail, [
-              x.everyServerFirst,
-              'systemctl stop pve-ha-lrm',
-              x.thenEveryServer,
-              'systemctl stop pve-ha-crm',
-            ]),
-          ]
-        : [],
-      conf: [conf],
-      haOn: ha
-        ? [
-            step('change.corosync.ha-on', 'cluster', x.haOnTitle, x.haOnDetail, [
-              x.everyServerFirst,
-              'systemctl start pve-ha-lrm',
-              x.thenEveryServer,
-              'systemctl start pve-ha-crm',
-              `ha-manager status   ${t.before.health.ha}`,
-            ]),
-          ]
-        : [],
+      conf: [
+        step('change.corosync.conf', 'cluster', x.confTitle, x.confDetail, [
+          'cp /etc/pve/corosync.conf /etc/pve/corosync.conf.bak',
+          'cp /etc/pve/corosync.conf /etc/pve/corosync.conf.new',
+          `nano /etc/pve/corosync.conf.new   ${x.edit}`,
+          ...c.rows.map((r) => x.nodeLine(r.n.hostname, r.now[0] ?? '', r.now[1])),
+          ...(linksNow > linksWas
+            ? [x.addInterface]
+            : linksNow < linksWas
+              ? [x.removeInterface]
+              : []),
+          x.version,
+          'mv /etc/pve/corosync.conf.new /etc/pve/corosync.conf',
+          `corosync-cfgtool -s   ${x.links}`,
+          `pvecm status   ${t.before.health.quorum}`,
+        ]),
+      ],
       first: linksNow < linksWas,
     };
   }
@@ -1384,6 +1560,33 @@ export function buildChangePlan(
       );
     }
 
+    // Back to bridges: the servers' files stay as they are, the guests and the SDN do not.
+    if (net.some((c) => c.area === 'stack' && c.to === 'linux')) {
+      const { zoneId, zoneType, vnets } = before.network.sdn;
+      const tag = (v: (typeof vnets)[number]) =>
+        zoneType === 'simple'
+          ? ''
+          : `,tag=${zoneType === 'vlan' ? v.tag : (guestNetwork(target).id ?? v.tag)}`;
+      out.push(
+        step('change.vnets', 'network', x.bridgesTitle, x.bridgesDetail, [
+          ...vnets.flatMap((v) => [
+            `grep -lE "bridge=${v.id}(,|$)" /etc/pve/nodes/*/qemu-server/*.conf /etc/pve/nodes/*/lxc/*.conf   ${x.onVnet(v.id)}`,
+            `qm set <VMID> --net0 virtio,bridge=vmbr0${tag(v)}   ${x.retag}`,
+          ]),
+          '',
+          ...vnets.flatMap((v) => [
+            ...(v.subnet
+              ? [`pvesh delete /cluster/sdn/vnets/${v.id}/subnets/${subnetId(zoneId, v.subnet)}`]
+              : []),
+            `grep -lE "bridge=${v.id}(,|$)" /etc/pve/nodes/*/qemu-server/*.conf /etc/pve/nodes/*/lxc/*.conf   ${x.unused}`,
+            `pvesh delete /cluster/sdn/vnets/${v.id}`,
+          ]),
+          `pvesh delete /cluster/sdn/zones/${zoneId}`,
+          `pvesh set /cluster/sdn   ${x.apply}`,
+        ]),
+      );
+    }
+
     // Without SDN: the guest VLAN of the plan gets another tag, or goes.
     const guest = net.find((c) => c.area === 'vlan' && c.role === 'vm' && c.op !== 'add');
     const oldTag = guestNetwork(before).id;
@@ -1408,106 +1611,110 @@ export function buildChangePlan(
   }
 
   /**
-   * The network of each server that stays, one server at a time (v1.9 item 3), when a change
-   * interrupts one server at a time: a copy of the file and a timer that puts it back unless
-   * the checks pass and it is stopped.
+   * The switch side of one server (v1.9 item 6): its ports whose LAG, untagged VLAN or MTU
+   * differ, as they must be after the change, and ports it no longer uses. Tagged VLANs alone
+   * have steps of their own, before and after (trunkSteps).
    */
-  function networkSteps(): PlanStep[] {
-    const perServer = diff.items.filter(
-      (i) =>
-        i.kind === 'network' &&
-        (i.risk === 'server' || i.change.area === 'addresses' || i.change.area === 'corosync'),
-    ) as Extract<ChangeItem, { kind: 'network' }>[];
-    const newAddresses = perServer.some((i) => i.change.area === 'addresses');
-    if (perServer.length === 0) return [];
-    const ports = perServer.some((i) => i.change.area === 'ports' || i.change.area === 'stack');
-    const ha = isCluster(before) && before.cluster.haRequired && ports;
-    const minutes = change.safetyMinutes ?? DEFAULT_SAFETY_MINUTES;
-    const keep = new Set(allNodes(before).map((n) => n.index));
-    const portsBefore = ports ? switchPortPlan(before, planNetwork(before)) : null;
-    const portsAfter = ports ? switchPortPlan(target, plan) : null;
-    const bondChanges = perServer.some((i) => i.change.area === 'ports');
-    return nodes
-      .filter((n) => keep.has(n.index))
-      .map((n) => {
-        const h = n.hostname;
-        const s = step(
-          `change.net.${h}`,
-          'network',
-          t.network.stepTitle(h),
-          t.network.stepDetail(h, minutes),
-          [
-            t.network.console(h),
-            ...(ha
-              ? [
-                  `ha-manager crm-command node-maintenance enable ${h}   ${t.removeServer.maintenance}`,
-                ]
-              : []),
-            ...safetyNet(minutes, t.network),
-            ...(newAddresses ? [t.addresses.hosts] : []),
-            t.network.writeFile,
-            ...(switchSide(h).length ? [t.ports.together, ...switchSide(h)] : []),
-            'ifreload -a',
-            ...(bondChanges ? bondChecks(n) : []),
-            `ping -c 3 ${target.network.addressing.gateway}   ${t.network.gateway}`,
-            ...healthCommands(target, t),
-            `systemctl stop ${NETBACK}.timer   ${t.network.keep}`,
-            ...(newAddresses ? [`pvecm updatecerts   ${t.addresses.updatecerts}`] : []),
-            ...(ha ? [`ha-manager crm-command node-maintenance disable ${h}`] : []),
-          ],
-        );
-        if (switchSide(h).length) s.detail += ` ${t.ports.detail(h)}`;
-        if (newAddresses) s.detail += ` ${t.addresses.detail(h)}`;
-        s.files = [
-          {
-            name: '/etc/network/interfaces',
-            code: renderInterfaces(target, plan, n, locale),
-            download: `interfaces.${h}`,
-          },
-          ...(newAddresses
-            ? [{ name: '/etc/hosts', code: renderHosts(target, plan, locale), download: 'hosts' }]
-            : []),
-        ];
-        return s;
-      });
-
-    /**
-     * The switch side of one server (v1.9 item 6): its ports whose LAG, VLANs or MTU differ,
-     * as they must be after the change, and ports it no longer uses.
-     */
-    function switchSide(host: string): string[] {
-      if (!portsBefore || !portsAfter) return [];
-      const rows = (p: SwitchPortPlan) =>
-        new Map(
-          p.switches.flatMap((sw) =>
-            sw.rows
-              .filter((r) => r.host === host)
-              .map((r) => [`${sw.letter}|${r.port}`, r] as const),
-          ),
-        );
-      const was = rows(portsBefore);
-      const now = rows(portsAfter);
-      const shape = (r: SwitchPortRow) => JSON.stringify([r.lag, r.untagged, r.tagged, r.mtu]);
-      const lines: string[] = [];
+  function switchSide(host: string, stage: 'first' | 'last'): string[] {
+    const portsBefore = switchPortPlan(before, planNetwork(before));
+    const portsAfter = switchPortPlan(target, plan);
+    if (!portsBefore || !portsAfter) return [];
+    const rows = (p: SwitchPortPlan) =>
+      new Map(
+        p.switches.flatMap((sw) =>
+          sw.rows.filter((r) => r.host === host).map((r) => [`${sw.letter}|${r.port}`, r] as const),
+        ),
+      );
+    const was = rows(portsBefore);
+    const now = rows(portsAfter);
+    const mtuOnly = diff.items.some((i) => i.kind === 'network' && i.change.area === 'mtu');
+    const shape = (r: SwitchPortRow) => JSON.stringify([r.lag, r.untagged, mtuOnly ? 0 : r.mtu]);
+    const index = nodes.find((n) => n.hostname === host)?.index ?? 0;
+    const { first: early, last: later } = stages.get(index) ?? {};
+    const lines: string[] = [];
+    if (stage === (early ? 'first' : 'last'))
       for (const [k, r] of now) {
         const old = was.get(k);
         if (old && shape(old) === shape(r)) continue;
         const sw = k.split('|')[0]!;
+        const tagged = [...new Set([...r.tagged, ...(early && later ? (old?.tagged ?? []) : [])])];
         lines.push(
           t.ports.line(
             sw,
             r.port,
             r.lag,
             r.untagged === null ? null : String(r.untagged),
-            r.tagged.join(', '),
+            tagged.join(', '),
             r.mtu,
           ),
         );
       }
+    if (stage === (later ? 'last' : 'first'))
       for (const [k, r] of was)
         if (!now.has(k)) lines.push(t.ports.unused(k.split('|')[0]!, r.port));
-      return lines;
-    }
+    return lines;
+  }
+
+  /**
+   * The network of each server that stays, one server at a time (v1.9 item 3): a copy of the
+   * file and a timer that puts it back unless the checks pass and it is stopped. `first`: what
+   * the target needs, next to what is still in use. `last`: the final file, once nothing uses
+   * the old networks any more (networkStages.ts).
+   */
+  function networkSteps(stage: 'first' | 'last'): PlanStep[] {
+    const network = diff.items.flatMap((i) => (i.kind === 'network' ? [i.change] : []));
+    const newAddresses = stage === 'first' && network.some((c) => c.area === 'addresses');
+    const minutes = change.safetyMinutes ?? DEFAULT_SAFETY_MINUTES;
+    const x = t.network;
+    return nodes.flatMap((n) => {
+      const h = n.hostname;
+      const file = stages.get(n.index)?.[stage] ?? null;
+      if (file === null) return [];
+      const side = switchSide(h, stage);
+      const away = stage === 'first' && hadHa && !lonely && emptied();
+      const s = step(
+        stage === 'first' ? `change.net.${h}` : `change.net-last.${h}`,
+        'network',
+        stage === 'first' ? x.stepTitle(h) : x.lastTitle(h),
+        x.stepDetail(h, minutes),
+        [
+          x.console(h),
+          ...(away
+            ? [
+                `ha-manager crm-command node-maintenance enable ${h}   ${t.removeServer.maintenance}`,
+              ]
+            : []),
+          ...safetyNet(minutes, x),
+          ...(newAddresses ? [t.addresses.hosts] : []),
+          x.writeFile,
+          ...(side.length ? [t.ports.together, ...side] : []),
+          'ifreload -a',
+          ...(side.length ? bondChecks(n) : []),
+          `ping -c 3 ${target.network.addressing.gateway}   ${x.gateway}`,
+          // The cluster and Ceph of the target may not be there yet.
+          ...healthCommands(stage === 'first' ? before : target, t, undefined, !away),
+          `systemctl stop ${NETBACK}.timer   ${x.keep}`,
+          ...(newAddresses
+            ? [
+                `systemctl restart pve-cluster && systemctl restart pvedaemon pveproxy   ${t.addresses.restart}`,
+                `pvecm updatecerts   ${t.addresses.updatecerts}`,
+              ]
+            : []),
+          ...(away ? [`ha-manager crm-command node-maintenance disable ${h}`] : []),
+        ],
+      );
+      if (stage === 'last') s.detail = `${x.lastDetail} ${s.detail}`;
+      else if (stages.get(n.index)?.last) s.detail += ` ${x.staysDetail}`;
+      if (side.length) s.detail += ` ${t.ports.detail(h)}`;
+      if (newAddresses) s.detail += ` ${t.addresses.detail(h)}`;
+      s.files = [
+        { name: '/etc/network/interfaces', code: file, download: `interfaces.${h}` },
+        ...(newAddresses
+          ? [{ name: '/etc/hosts', code: renderHosts(target, plan, locale), download: 'hosts' }]
+          : []),
+      ];
+      return [s];
+    });
 
     /** After the reload: each bond of the server, with its mode and every member up. */
     function bondChecks(n: NodeInfo): string[] {
@@ -1676,8 +1883,9 @@ export function buildChangePlan(
           ],
         ),
       );
+    // Until the new server is in the cluster, the one that stays is alone.
+    if (two && hadHa) out.push(pause('repair', t.corosync.whyLonely));
     out.push(...qdeviceOut);
-    const ip = roleIp(planNetwork(before), 'management', n);
     out.push(
       step(
         `change.repair.${h}.leave`,
@@ -1690,8 +1898,6 @@ export function buildChangePlan(
           `pvecm delnode ${h}   ${x.delnode}`,
           `pvecm status   ${t.removeServer.quorum}`,
           `rm -r /etc/pve/nodes/${h}   ${x.leftovers}`,
-          `ssh-keygen -f /etc/pve/priv/known_hosts -R ${h}   ${t.removeServer.hostKey}`,
-          ...(ip ? [`ssh-keygen -f /etc/pve/priv/known_hosts -R ${ip}`] : []),
         ],
       ),
       ...addSteps(n, stays).map((s) =>
@@ -1702,6 +1908,7 @@ export function buildChangePlan(
             }
           : s,
       ),
+      ...(two && hadHa ? [resume('repair')] : []),
       ...(cephBefore ? [cephStep([n], n.index <= 3 ? 0 : 3)] : []),
     );
     return out;
@@ -1715,8 +1922,9 @@ export function buildChangePlan(
   function upgradeSteps(): PlanStep[] {
     const u = t.upgrade;
     const cluster = isCluster(before);
-    const ha = cluster && before.cluster.haRequired;
+    const ha = hadHa && !lonely;
     const cephBefore = hasCeph(before);
+    const mesh = derive(before).isFullMesh ? planNetwork(before).mesh?.mode : undefined;
     const enterprise = repo === 'enterprise';
     const sources = (
       name: string,
@@ -1773,6 +1981,15 @@ export function buildChangePlan(
           'ceph osd unset noout',
         ]),
       );
+    if (mesh === 'frr-openfabric' || mesh === 'frr-ospf')
+      out.push(
+        step('change.upgrade.mesh', 'network', u.meshTitle, u.meshDetail, [
+          u.everyServer,
+          `echo '${mesh === 'frr-ospf' ? 'ospfd' : 'fabricd'}=yes' >> /etc/default/frr   ${u.meshDaemon}`,
+          `sed -i 's#post-up /usr/bin/systemctl restart frr.service$#post-up /usr/bin/systemctl is-active --quiet frr.service \\&\\& /usr/bin/systemctl restart frr.service || true#' /etc/network/interfaces   ${u.meshBoot}`,
+          `grep -n 'frr' /etc/network/interfaces /etc/default/frr   ${u.meshCheck}`,
+        ]),
+      );
     allNodes(before).forEach((n, i) => {
       const h = n.hostname;
       const s = step(`change.upgrade.${h}`, 'repos', u.serverTitle(h), u.serverDetail(h, cluster), [
@@ -1788,10 +2005,12 @@ export function buildChangePlan(
           : [`[ -d /sys/firmware/efi ] && apt install grub-efi-amd64   ${u.grub}`]),
         `apt dist-upgrade   ${u.prompts}`,
         `pve8to9   ${u.recheck}`,
-        'reboot',
+        `ip -br link > /root/links-before.txt   ${u.linksBefore}`,
+        ...(lonely ? [`reboot   ${u.console}`, ...holdOn(h)] : [`reboot   ${u.console}`]),
         u.afterReboot,
+        `ip -br link | diff /root/links-before.txt -   ${u.linksAfter}`,
         `pveversion   ${u.nine}`,
-        ...healthCommands(before, t),
+        ...healthCommands(before, t, { ...t.before.health, ceph: u.cephNoout }, lonely),
         ...(ha ? [`ha-manager crm-command node-maintenance disable ${h}`] : []),
       ]);
       s.files = pveFiles;
@@ -1841,7 +2060,6 @@ export function buildChangePlan(
     const r = t.removeServer;
     const ha = isCluster(before) && before.cluster.haRequired;
     const zfsRep = before.storage.primary === 'zfs-replication';
-    const beforePlan = planNetwork(before);
     const out: PlanStep[] = hosts.map((h) =>
       step(
         `change.remove.${h.hostname}.guests`,
@@ -1883,6 +2101,7 @@ export function buildChangePlan(
           r.cephTitle(names.join(', ')),
           r.cephDetail,
           [
+            ...(mons.length ? newMonitors(osdHosts) : []),
             `ceph osd df tree   ${r.fill(Number.isFinite(factor) ? factor.toFixed(2) : '∞')}`,
             ...names.map((n) => `ceph osd ls-tree ${n}   ${r.osdList}`),
             `ceph config set osd osd_mclock_profile high_client_ops   ${t.cephAdd.clientsFirst}`,
@@ -1908,7 +2127,7 @@ export function buildChangePlan(
     const stays = allNodes(target)[0]!.hostname;
     for (const [i, h] of hosts.entries()) {
       const two = allNodes(before).length - i === 2;
-      const ip = roleIp(beforePlan, 'management', h);
+      if (two && ha) out.push(pause('alone', t.corosync.whyLonely));
       out.push(
         step(
           `change.remove.${h.hostname}`,
@@ -1929,12 +2148,11 @@ export function buildChangePlan(
           r.cleanupDetail(h.hostname),
           [
             `rm -r /etc/pve/nodes/${h.hostname}   ${r.cleanup}`,
-            `ssh-keygen -f /etc/pve/priv/known_hosts -R ${h.hostname}   ${r.hostKey}`,
-            ...(ip ? [`ssh-keygen -f /etc/pve/priv/known_hosts -R ${ip}`] : []),
             `grep -n ${h.hostname} /etc/pve/storage.cfg /etc/pve/priv/authorized_keys /etc/pve/ha/*.cfg   ${r.references}`,
           ],
         ),
       );
+      if (two && ha) out.push(resume('alone'));
     }
     return out;
   }
@@ -2516,6 +2734,36 @@ export function buildChangePlan(
     return n.index <= 3 || before.meta.running === true || change.moved !== undefined;
   }
 
+  /**
+   * Another monitor and manager for each one that leaves: with two monitors left, the next
+   * failure of either stops all of Ceph.
+   */
+  function newMonitors(leaving: NodeInfo[]): string[] {
+    const r = t.removeServer;
+    const gone = new Set(leaving.map((h) => h.hostname));
+    const stay = allNodes(before).filter(
+      (n) => cephNodes(before).includes(n.index) && !gone.has(n.hostname),
+    );
+    const certain =
+      real.mons ??
+      (before.meta.running === true || change.moved !== undefined
+        ? null
+        : allNodes(before)
+            .slice(0, 3)
+            .map((n) => n.hostname));
+    if (stay.length === 0) return [];
+    if (!certain) return [`ceph mon stat   ${r.monsNow}`, `pveceph mon create   ${r.monAdd}`];
+    const have = stay.filter((n) => certain.includes(n.hostname)).length;
+    return stay
+      .filter((n) => !certain.includes(n.hostname))
+      .slice(0, Math.max(0, Math.min(3, stay.length) - have))
+      .flatMap((n) => [
+        t.cephAdd.onHost(n.hostname),
+        `pveceph mon create   ${r.monNew}`,
+        `pveceph mgr create   ${t.cephAdd.mgr}`,
+      ]);
+  }
+
   function cephStep(
     hosts: NodeInfo[],
     monsBefore = Math.min(allNodes(before).length, 3),
@@ -2529,7 +2777,9 @@ export function buildChangePlan(
         return [
           c.onHost(h.hostname),
           `pveceph install --repository ${repo}`,
-          ...(h.index <= 3 && monsBefore < h.index ? [`pveceph mon create   ${c.mon}`] : []),
+          ...(h.index <= 3 && monsBefore < h.index
+            ? [`pveceph mon create   ${c.mon}`, `pveceph mgr create   ${c.mgr}`]
+            : []),
           ...createOsds(
             h.index,
             layout.osdsPerNode,

@@ -13,7 +13,7 @@ const sample = (id: string): ProjectConfig => SAMPLES.find((s) => s.id === id)!.
 function allows(c: ProjectConfig, ip: string, proto: 'tcp' | 'udp', port: number): boolean {
   const fw = firewallPlan(c, planNetwork(c));
   return fw.rules.some((r) => {
-    if (r.proto !== proto) return false;
+    if ('macro' in r || r.proto !== proto) return false;
     const [lo, hi = lo] = r.dport.split(':').map(Number);
     if (port < lo! || port > hi!) return false;
     const set = fw.ipsets.find((s) => `+${s.name}` === r.source);

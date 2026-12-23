@@ -249,6 +249,7 @@ export const checklist = {
     peerPlaceholder: '<peer storage IP>',
   },
   'network.mesh': {
+    frrPackages: '# on every server, before the fabric is applied',
     titleFabric: 'Create the mesh as an SDN Fabric',
     titleFrr: 'Install and configure FRR for the mesh',
     detailFabric:

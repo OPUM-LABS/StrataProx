@@ -494,7 +494,7 @@ const STEPS: StepDef[] = [
         title: x.pve9 ? t.titleFabric : t.titleFrr,
         detail: x.pve9 ? t.detailFabric : t.detailFrr,
         commands: x.pve9
-          ? `ping -c 3 ${roleIp(x.plan, x.plan.mesh!.role, x.nodes[1] ?? x.first)}`
+          ? `apt install frr frr-pythontools   ${t.frrPackages}\nping -c 3 ${roleIp(x.plan, x.plan.mesh!.role, x.nodes[1] ?? x.first)}`
           : `apt install frr\n${t.frrComment}\nsystemctl restart frr\nvtysh -c '${x.plan.mesh!.mode === 'frr-openfabric' ? 'show openfabric topology' : 'show ip ospf neighbor'}'`,
       };
     },

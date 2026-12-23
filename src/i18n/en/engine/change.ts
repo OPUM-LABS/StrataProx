@@ -77,6 +77,7 @@ export const change = {
     join: (first: string) => `# on the new server; asks for the root password of ${first}`,
   },
   cephAdd: {
+    mgr: '# a manager too, so another one can take over',
     title: (hosts: string) => `Add ${hosts} to Ceph, gently`,
     detail:
       'Create every new OSD first, with rebalancing paused, then let Ceph move data once. While it moves, the guests’ disk traffic comes first (mClock profile high_client_ops); afterwards the default comes back. Moving the data can take hours; the cluster stays usable all the while.',
@@ -223,10 +224,10 @@ export const change = {
     removeForNowDetail:
       'Servers join or leave the cluster. With a QDevice set up that is not supported: remove it first, and set it up again once the membership has changed (a step below).',
     removeTitle: 'Remove the QDevice',
-    removeDetail:
-      'The target has no QDevice: with an odd number of servers the cluster keeps its quorum without it. Shut down the witness host’s corosync-qnetd afterwards, or keep it for another cluster.',
+    removeDetail: (odd: boolean): string =>
+      `The target has no QDevice. ${odd ? 'With an odd number of servers the cluster keeps its quorum without it.' : 'With an even number of servers half of them can then fail no more: the health check says what that means.'} Shut down the witness host’s corosync-qnetd afterwards, or keep it for another cluster.`,
     byHand:
-      'pvecm qdevice remove refuses while a server is off, so its entry is taken out of corosync.conf by hand. If the cluster has two servers, it has no majority afterwards: the next step deals with that.',
+      'pvecm qdevice remove refuses while a server is off, so its entry is taken out of corosync.conf by hand. If the cluster has two servers, the one left has no majority from the moment the file is in place: run the next line at once.',
     byHandEdit: '# in quorum { }: delete the whole device { } block; raise config_version by one',
     byHandEvery: '# on every server that still runs:',
     byHandStatus: '# every link connected to the servers that still run',
@@ -239,6 +240,9 @@ export const change = {
     statusComment: '# Votes and Qdevice as expected',
   },
   removeServer: {
+    monsNow: '# which servers run a monitor: three have to stay, if as many servers have Ceph',
+    monAdd: '# if fewer would stay: on a server that stays and has none, before anything else',
+    monNew: '# a monitor in place of the one that leaves',
     guestsTitle: (host: string) => `Move every guest off ${host}`,
     guestsDetail: (host: string, ha: boolean, replication: boolean) =>
       `${ha ? `Maintenance mode moves the HA guests off ${host} and keeps new ones away; migrate any other guest by hand.` : `Migrate every guest off ${host}.`}${replication ? ` Replication jobs to or from ${host} have to go too: delete them, and create new ones to a server that stays.` : ''} Go on only when ${host} runs nothing.`,
@@ -267,7 +271,6 @@ export const change = {
     cleanupDetail: (host: string) =>
       `The cluster keeps a few traces of ${host}: its folder in /etc/pve/nodes, its SSH host key, and any storage, HA rule or key that still names it. Remove what the search lists, or limit those storages to the servers that stay.`,
     cleanup: '# its configuration folder',
-    hostKey: '# its SSH host key, by name and address',
     references: '# what still names it',
   },
   osd: {
@@ -359,6 +362,7 @@ export const change = {
     open: (n: number) => (n === 1 ? '1 step was not ticked' : `${n} steps were not ticked`),
   },
   firewall: {
+    oldTitle: 'Take out the firewall rules nobody needs any more',
     title: 'Adjust the firewall rules',
     detail:
       'StrataProx has not read the firewall of the cluster, so it only lists what changes: never replace the whole file with one from a plan. If there is no such file, or the firewall is off, skip this step. With rules of your own, add or remove the same addresses wherever the other servers stand.',
@@ -367,6 +371,7 @@ export const change = {
     file: 'What changes in /etc/pve/firewall/cluster.fw',
   },
   hardware: {
+    off: '# this server goes off',
     title: (host: string) => `Build the new parts into ${host}`,
     detail: (host: string, parts: string, cluster: boolean) =>
       `${parts}. ${host} is switched off for it${cluster ? ', so its guests move away first. One server at a time: start only once the one before is back and healthy.' : ', and its guests are down meanwhile.'}`,
@@ -385,6 +390,22 @@ export const change = {
     cardsCheck: '# the new ports: their names must be those of the design (Networking step)',
   },
   blocked: {
+    corosyncLinks: (links: number): string =>
+      links > 1
+        ? 'Every Corosync link gets other addresses at once. The servers would lose each other before they all know the new ones, and the change could not reach them any more.'
+        : 'The only Corosync link gets other addresses. The servers would lose each other before they all know the new ones, and the change could not reach them any more.',
+    keepNumbers:
+      'Keep the address of the first server as it is: with another one, every address of every server changes at once, and StrataProx has no safe steps for that.',
+    oneLink:
+      'Change the network of one link now and leave the other as it is. Finish this change, then change the other one.',
+    secondLink:
+      'Add a second Corosync link first, as a change of its own. Then change the first one while the second holds the cluster together.',
+    networkOverlap: (hosts: string) =>
+      `The new network takes ports that still carry the old storage or the cluster on ${hosts}. Both cannot be there at the same time, but the guests need the old one until they have moved.`,
+    storageFirst:
+      'Make two changes of it: first the storage or the servers, with the ports as they are; then the network.',
+    ownPorts:
+      'Or arrange the ports by hand in the design (Networking step), so that the old network keeps its ports.',
     title: 'This change cannot work',
     cephCopies: (hosts: string, stays: number, size: number) =>
       `Ceph keeps ${size} copies of everything, each on another server. Without ${hosts}, only ${stays === 1 ? 'one server with Ceph disks is' : `${stays} servers with Ceph disks are`} left. Ceph would never become healthy again, and nothing could fail any more without stopping the guests.`,
@@ -465,6 +486,17 @@ export const change = {
     updatecerts: '# the new host key of the reinstalled server, for every server',
   },
   upgrade: {
+    meshTitle: 'Get the full mesh ready for Proxmox VE 9',
+    meshDetail:
+      'The mesh was set up by hand with FRR. Two things in it stop working with Proxmox VE 9: the first change to the SDN switches the routing off, and the old line that restarts FRR blocks the start of the server. Both are set right here, before the first server restarts.',
+    meshDaemon: '# stays on, whatever the SDN writes',
+    meshBoot: '# restarts FRR only while it runs',
+    meshCheck: '# the changed line, if there was one, and the new file',
+    linksBefore: '# names and MAC addresses of the network cards',
+    linksAfter:
+      '# only the state may differ: if a card has another name, put that into /etc/network/interfaces',
+    console: '# with the console open (IPMI): a network card can get another name',
+    cephNoout: '# only the warning about noout is left, until after the last server',
     readyTitle: 'Get every server ready for Proxmox VE 9',
     readyDetail:
       'Each server needs Proxmox VE 8.4.1 or later, room on its root disk and a clean report from the checker; with Ceph, Ceph 19 Squid. Work in tmux over SSH or on the console (IPMI), never in the shell of the web interface. Have a tested backup of every guest. Fix what the checker reports and run it again until it reports no failures.',
@@ -607,6 +639,10 @@ export const change = {
     },
   },
   update: {
+    jobId: '# the ID of the job that is there',
+    keepKey: '# only if the backups are encrypted: removing the entry deletes the key',
+    storageStays: '# the address of an entry cannot be changed; the backups stay on the server',
+    keyBack: '# only if the backups are encrypted',
     title: (title: string) => `Update: ${title}`,
     detail: (detail: string) =>
       `This step is different in the target. Only the difference is listed: the lines to run now, and the lines no longer planned as comments; a file is shown whole. Objects that exist already are changed (pvesh set, or in the GUI), not created a second time. The step as planned: ${detail}`,
@@ -709,6 +745,7 @@ export const change = {
     back: (host: string) => `# ${host} back, Quorate: Yes`,
   },
   addresses: {
+    restart: '# the cluster names this server by its new address from now on',
     hosts: '# write the new /etc/hosts (below)',
     updatecerts: '# its certificate and host key for the new address, on every server',
     detail: (host: string) =>
@@ -722,8 +759,24 @@ export const change = {
       'Before the first server loses its address in the old network. Without this entry, migration and ZFS replication use the management network.',
     check: '# no line “migration:” = the management network',
   },
+  meshOff: {
+    title: 'Switch off the routing of the full mesh',
+    detailFabric:
+      'Nothing uses the mesh between the servers any more. Its SDN fabric goes, once for the whole cluster; the cables can come out after the next steps.',
+    detailFrr:
+      'Nothing uses the mesh between the servers any more. FRR goes off on every server; the cables can come out after the next steps.',
+    fabric: '# Datacenter → SDN → Fabrics: delete the fabric “mesh”, then SDN → Apply',
+    everyServer: '# on every server',
+  },
   corosync: {
-    haOffTitle: 'Pause HA while Corosync changes',
+    whyCorosync: 'The Corosync links change.',
+    whyNetwork: 'Every server loads its network anew.',
+    whyLonely:
+      'With one of two servers off, the other one has no majority. HA would restart it, too, with every guest on it.',
+    whileOff: (other: string, host: string) => `# on ${other}, as soon as ${host} is off:`,
+    alone: (host: string) =>
+      `# ${host} is off, and one of two has no majority; back to normal by itself once ${host} is back`,
+    haOffTitle: 'Pause HA',
     haOffDetail:
       'A server that loses quorum while HA is active restarts itself (fencing) after about a minute. Stopping the HA services on every server disarms this; the guests keep running, but nothing is restarted elsewhere until HA runs again.',
     everyServerFirst: '# on every server first:',
@@ -731,16 +784,14 @@ export const change = {
     haOnTitle: 'Start HA again',
     haOnDetail: 'Once every link is connected and the cluster is quorate.',
     confTitle: 'Change the Corosync links in corosync.conf',
-    confDetail: (steady: boolean) =>
-      `The documented way: a copy is edited, its config_version raised by one, and moved into place in one go; Corosync takes the new file on every server.${steady ? ' One link keeps its addresses throughout, so the cluster stays quorate.' : ' Every link changes: the cluster loses quorum until all servers use the new file. If /etc/pve is read-only, pvecm expected 1 lets this server write it; then restart Corosync on every server.'}`,
-    expected: '# only if /etc/pve is read-only (no quorum)',
+    confDetail:
+      'The documented way: a copy is edited, its config_version raised by one, and moved into place in one go; Corosync takes the new file on every server. One link keeps its addresses throughout, so the cluster stays quorate.',
     edit: '# in the nodelist, per server:',
     nodeLine: (host: string, l0: string, l1: string | null) =>
       `#   ${host}: ring0_addr: ${l0}${l1 ? `, ring1_addr: ${l1}` : ''}`,
     addInterface: '#   totem: add interface { linknumber: 1 }',
     removeInterface: '#   totem: remove interface { linknumber: 1 }, and every ring1_addr',
     version: '#   totem: config_version one higher than now',
-    restart: '# on every server, one after the other',
     links: '# on every server: each link connected to every other server',
   },
   ports: {
@@ -772,6 +823,10 @@ export const change = {
       `Once every server has its new network: from each server, a ping of ${size} bytes (MTU ${mtu} less 28 bytes of headers) that must not be fragmented, to every other server on each network that changes. Every ping must answer.${mtu > 1500 ? ' “Message too long” or no answer means a server or switch port still has the old MTU.' : ''}`,
   },
   vlans: {
+    bridgesTitle: 'Move the guests from the SDN to the bridges',
+    bridgesDetail:
+      'The servers stay as they are: their bridges carry every VLAN already. Move the network device of each guest from its VNet to the bridge, one guest at a time; its network is gone for a moment. Then the VNets and the zone go.',
+    onVnet: (id: string) => `# guests on VNet ${id}`,
     trunkLine: (sw: string, host: string, port: string, bond: string, vlans: string) =>
       `# switch ${sw}, ${port}${bond ? ` (${bond})` : ''} to ${host}: VLAN ${vlans}`,
     switchAddTitle: 'Add the new VLANs on the switch trunks',
@@ -803,6 +858,11 @@ export const change = {
     retag: '# per guest; same model and MAC as before: see qm config <VMID>',
   },
   network: {
+    stays: '# still in use: goes at the end of the change',
+    staysDetail:
+      'The file still has the old networks in it, as they are in use until later in this change; a step at the end takes them out.',
+    lastTitle: (host: string) => `Take the old networks off ${host}`,
+    lastDetail: 'Nothing uses the old networks any more, so this is the final file.',
     risk: {
       none: 'No interruption',
       server: 'One server at a time',

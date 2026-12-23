@@ -9,6 +9,7 @@ export const firewall: Translation<typeof en> = {
     'Ausgeschaltet geschrieben (enable: 0): in der Etappe „Betreiben“ einschalten, mit offener Konsole.',
   ],
   ipset: {
+    storage: 'Speichernetz',
     monitoring: 'Monitoring-System',
     management: 'Admin-Quellen: GUI, SSH und Konsolen',
     nodes: 'Management-Adressen der Server',
@@ -17,6 +18,8 @@ export const firewall: Translation<typeof en> = {
     ceph: 'Ceph-Netze',
   },
   rule: {
+    ospf: 'OSPF zwischen den Servern (Full Mesh)',
+    ping: 'Pings zwischen den Servern, für die Prüfungen',
     ups: 'USV-Status zwischen den Servern (NUT)',
     monitoring: 'API für das Monitoring-System',
     gui: 'Web-GUI und API von den Admin-Quellen',

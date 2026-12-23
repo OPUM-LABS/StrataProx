@@ -115,13 +115,17 @@ describe('the network safety net (v1.9 item 3)', () => {
     const target = structuredClone(before);
     target.network.jumboFramesStorage = !before.network.jumboFramesStorage;
     const steps = change(before, target).change;
+    // A server that loses its network for long is not restarted by HA, which would also end
+    // the timer.
     expect(steps.map((s) => s.id)).toEqual([
+      'change.network.ha-off',
       'change.net.pve1',
       'change.net.pve2',
       'change.net.pve3',
+      'change.network.ha-on',
       'change.mtu.check',
     ]);
-    const pve2 = steps[1]!;
+    const pve2 = steps[2]!;
     const lines = pve2.commands!.split('\n');
     const at = (re: RegExp) => lines.findIndex((l) => re.test(l));
     expect(at(/^cp \/etc\/network\/interfaces /)).toBeLessThan(at(/^systemd-run /));
@@ -244,8 +248,8 @@ describe('new and removed VLANs and VNets (v1.9 item 4)', () => {
     before.network.stack = 'linux';
     const target = sample('ceph-3-node');
     const ids = change(before, target).map((s) => s.id);
-    expect(ids.at(-1)).toBe('change.vnets');
-    expect(ids.filter((id) => id.startsWith('change.net.'))).toHaveLength(3);
+    // The servers' own files stay the same, so none of them is touched.
+    expect(ids).toEqual(['change.vnets']);
     const vnets = change(before, target).find((s) => s.id === 'change.vnets')!.commands!;
     expect(vnets).toContain('pvesh create /cluster/sdn/zones');
     expect(vnets).toMatch(/qm set <VMID> --net0 virtio,bridge=vnet\d+/);
@@ -276,7 +280,7 @@ describe('new and removed VLANs and VNets (v1.9 item 4)', () => {
     target.network.addressing.vlans.migration = { ...m!, id: 77 };
     const ids = change(before, target).map((s) => s.id);
     expect(ids[0]).toBe('change.vlans.switch-add');
-    expect(ids.slice(1, 4)).toEqual(['change.net.pve1', 'change.net.pve2', 'change.net.pve3']);
+    expect(ids.slice(2, 5)).toEqual(['change.net.pve1', 'change.net.pve2', 'change.net.pve3']);
     expect(ids.at(-1)).toBe('change.vlans.switch-remove');
   });
 });
@@ -294,9 +298,11 @@ describe('MTU on a running cluster (v1.9 item 5)', () => {
     const steps = change(jumbo(false), jumbo(true));
     expect(steps.map((s) => s.id)).toEqual([
       'change.mtu.switch',
+      'change.network.ha-off',
       'change.net.pve1',
       'change.net.pve2',
       'change.net.pve3',
+      'change.network.ha-on',
       'change.mtu.check',
     ]);
     expect(steps[0]!.commands).toMatch(/to pve1: MTU 9216/);
@@ -313,9 +319,11 @@ describe('MTU on a running cluster (v1.9 item 5)', () => {
   it('lowers it: servers first, no switch step, and the check at 1500', () => {
     const steps = change(jumbo(true), jumbo(false));
     expect(steps.map((s) => s.id)).toEqual([
+      'change.network.ha-off',
       'change.net.pve1',
       'change.net.pve2',
       'change.net.pve3',
+      'change.network.ha-on',
       'change.mtu.check',
     ]);
     expect(steps.at(-1)!.commands).toContain('ping -M do -s 1472 -c 3 ');
@@ -376,9 +384,9 @@ describe('addresses and Corosync links on a running cluster (v1.9 item 7)', () =
     target.network.addressing.vlans.corosync1 = { id: 22, subnet: '10.10.22.0/24' };
     const ids = change(before, target).map((s) => s.id);
     const at = (id: string) => ids.indexOf(id);
-    expect(at('change.corosync.ha-off')).toBeLessThan(at('change.net.pve1'));
+    expect(at('change.network.ha-off')).toBeLessThan(at('change.net.pve1'));
     expect(at('change.net.pve3')).toBeLessThan(at('change.corosync.conf'));
-    expect(at('change.corosync.conf')).toBeLessThan(at('change.corosync.ha-on'));
+    expect(at('change.corosync.conf')).toBeLessThan(at('change.network.ha-on'));
     const conf = change(before, target).find((s) => s.id === 'change.corosync.conf')!;
     const lines = conf.commands!.split('\n');
     const line = (re: RegExp) => lines.findIndex((l) => re.test(l));
@@ -404,19 +412,21 @@ describe('addresses and Corosync links on a running cluster (v1.9 item 7)', () =
   });
 
   it('moves management addresses: hosts file, safety net, new certificates, every link', () => {
-    const before = sample('homelab-2-node');
+    const before = sample('ceph-3-node');
     const target = structuredClone(before);
-    target.network.addressing.firstHostId = 21;
+    target.network.addressing.vlans.management = {
+      ...target.network.addressing.vlans.management!,
+      subnet: '10.10.110.0/24',
+    };
+    target.network.addressing.gateway = '10.10.110.1';
     const steps = change(before, target);
     const pve1 = steps.find((s) => s.id === 'change.net.pve1')!;
     expect(pve1.files.map((f) => f.name)).toEqual(['/etc/network/interfaces', '/etc/hosts']);
-    expect(pve1.files[1]!.code).toContain('10.10.10.21');
+    expect(pve1.files[1]!.code).toContain('10.10.110.11');
+    // The cluster looks a server's name up once, when its file system starts.
+    expect(pve1.commands).toMatch(/^systemctl restart pve-cluster/m);
     expect(pve1.commands).toMatch(/^pvecm updatecerts/m);
     expect(pve1.detail).toMatch(/SSH session ends/);
-    // Every link moves: quorum is lost until all servers use the new file.
-    const conf = steps.find((s) => s.id === 'change.corosync.conf')!;
-    expect(conf.commands).toMatch(/^pvecm expected 1/m);
-    expect(conf.commands).toMatch(/^systemctl restart corosync/m);
     expect(steps.some((s) => s.id === 'change.update.security.firewall')).toBe(true);
   });
 });

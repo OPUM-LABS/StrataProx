@@ -362,6 +362,7 @@ iface vmbr0 inet static
         bridge-fd 0
         bridge-vlan-aware yes
         bridge-vids 2-4094
+        post-up /usr/bin/systemctl is-active --quiet frr.service && /usr/bin/systemctl restart frr.service || true
 
 # Corosync link0 · VLAN 20
 auto vmbr0.20

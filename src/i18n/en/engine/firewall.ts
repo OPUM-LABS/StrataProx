@@ -6,6 +6,7 @@ export const firewall = {
     'Written switched off (enable: 0): switch it on in the Operate stage, with a console open.',
   ],
   ipset: {
+    storage: 'Storage network',
     monitoring: 'monitoring system',
     management: 'admin sources: GUI, SSH and consoles',
     nodes: 'the servers’ management addresses',
@@ -14,6 +15,8 @@ export const firewall = {
     ceph: 'Ceph networks',
   },
   rule: {
+    ospf: 'OSPF between the servers (full mesh)',
+    ping: 'Pings between the servers, for the checks',
     ups: 'UPS status between the servers (NUT)',
     monitoring: 'API for the monitoring system',
     gui: 'web GUI and API from the admin sources',

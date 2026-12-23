@@ -141,7 +141,7 @@ describe('change plan (v1.8 item 4)', () => {
       'change.remove.ceph.pve4',
       'change.remove.pve4',
       'change.remove.pve4.cleanup',
-      'change.update.security.firewall',
+      'change.update.security.firewall-old',
     ]);
     const [guests, ceph, leave, cleanup] = p.change;
     expect(guests!.commands).toMatch(/^ha-manager crm-command node-maintenance enable pve4/);
@@ -160,7 +160,8 @@ describe('change plan (v1.8 item 4)', () => {
     expect(leave!.commands).toContain('pvecm delnode pve4');
     expect(leave!.commands).toMatch(/shut pve4 down, then on pve1/);
     expect(cleanup!.commands).toContain('rm -r /etc/pve/nodes/pve4');
-    expect(cleanup!.commands).toContain('ssh-keygen -f /etc/pve/priv/known_hosts -R 10.10.10.14');
+    // ssh-keygen cannot write there: /etc/pve knows no hard links.
+    expect(cleanup!.commands).not.toContain('ssh-keygen');
   });
 
   it('warns when the target loses quorum safety, and moves the monitor of a removed server', () => {
@@ -320,8 +321,11 @@ describe('upgrade from Proxmox VE 8 to 9 (v1.8 item 7)', () => {
     expect(lines[0]).toMatch(/^ha-manager crm-command node-maintenance enable pve1/);
     expect(at(/set noout/)).toBeGreaterThan(0);
     expect(at(/bookworm\/trixie/)).toBeLessThan(at(/^apt dist-upgrade/));
-    expect(at(/^apt dist-upgrade/)).toBeLessThan(at(/^reboot$/));
-    expect(at(/^reboot$/)).toBeLessThan(at(/^pvecm status/));
+    expect(at(/^apt dist-upgrade/)).toBeLessThan(at(/^reboot /));
+    expect(at(/^reboot /)).toBeLessThan(at(/^pvecm status/));
+    // A card can have another name afterwards, and noout is a warning of its own.
+    expect(at(/links-before/)).toBeLessThan(at(/^reboot /));
+    expect(lines[at(/^ceph -s/)]).toMatch(/noout/);
     expect(lines.at(-1)).toBe('ha-manager crm-command node-maintenance disable pve1');
     expect(pve1.files.map((f) => f.name)).toEqual([
       '/etc/apt/sources.list.d/pve-enterprise.sources',
@@ -331,7 +335,7 @@ describe('upgrade from Proxmox VE 8 to 9 (v1.8 item 7)', () => {
     expect(pve1.files[1]!.code).toContain('URIs: https://enterprise.proxmox.com/debian/ceph-squid');
     // noout once, for all servers; allowed again after the last one.
     const pve2 = p.change.find((s) => s.id === 'change.upgrade.pve2')!;
-    expect(pve2.commands).not.toContain('noout');
+    expect(pve2.commands).not.toContain('set noout');
     expect(p.change.find((s) => s.id === 'change.upgrade.after')!.commands).toContain(
       'ceph osd unset noout',
     );
@@ -436,19 +440,24 @@ describe('replace a failed disk or server (v1.8 item 8)', () => {
     const p = repair(sample('homelab-2-node'), { kind: 'server', node: 1 });
     const ids = p.change.map((s) => s.id);
     // Its vote is the majority until the guests run elsewhere.
-    expect(ids.slice(0, 4)).toEqual([
+    expect(ids.slice(0, 5)).toEqual([
       'change.repair.pve1.off',
       'change.repair.pve1.guests',
+      'change.repair.ha-off',
       'change.qdevice.remove',
       'change.repair.pve1.leave',
     ]);
     expect(ids.at(-1)).toBe('change.qdevice.setup');
     // `pvecm qdevice remove` refuses while a server is off.
-    const off = p.change[2]!.commands!;
+    const off = p.change[3]!.commands!;
     expect(off).not.toContain('pvecm qdevice remove');
     expect(off).toContain('mv /etc/pve/corosync.conf.new /etc/pve/corosync.conf');
     // One of two has no majority: Proxmox VE would refuse to delete the other.
-    const leave = lineOrder(p.change[3]!.commands!);
+    // It loses it as soon as the new file counts, and HA would restart it a minute later.
+    const alone = lineOrder(off);
+    expect(alone(/^pvecm expected 1/)).toBe(alone(/^mv /) + 1);
+    expect(ids.indexOf('change.repair.ha-on')).toBeGreaterThan(ids.indexOf('change.add.pve1'));
+    const leave = lineOrder(p.change[4]!.commands!);
     expect(leave(/^pvecm expected 1/)).toBeGreaterThan(-1);
     expect(leave(/^pvecm expected 1/)).toBeLessThan(leave(/^pvecm delnode/));
     expect(ids).not.toContain('change.repair.pve1.ceph');

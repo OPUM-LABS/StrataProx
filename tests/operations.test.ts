@@ -105,7 +105,8 @@ describe('UPS', () => {
   });
 
   it('opens the NUT port between the servers only for USB', () => {
-    const ports = (c: ProjectConfig) => firewallPlan(c, planNetwork(c)).rules.map((r) => r.dport);
+    const ports = (c: ProjectConfig) =>
+      firewallPlan(c, planNetwork(c)).rules.map((r) => ('macro' in r ? r.macro : r.dport));
     expect(ports(ups('ceph-3-node', { connection: 'usb' }))).toContain('3493');
     expect(ports(ups('ceph-3-node'))).not.toContain('3493');
   });

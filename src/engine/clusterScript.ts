@@ -555,6 +555,10 @@ export function renderClusterScript(
         'fi',
       );
     out.push(
+      '# FRR routes it; on some installations it is not there.',
+      'for n in "${NODES[@]}"; do',
+      '  on "$n" dpkg -s frr-pythontools >/dev/null 2>&1 || run "$n" apt-get install -y frr frr-pythontools',
+      'done',
       'if [ "$FABRIC_NEW" -eq 1 ] || ! mesh_up; then',
       `  if [ "$APPLY" -eq 0 ] || confirm ${sq(m.askFabric)}; then`,
       '    run "$FIRST" pvesh set /cluster/sdn',
@@ -676,10 +680,19 @@ export function renderClusterScript(
     out.push(
       ...section(t.sections.ceph),
       '# Ceph needs its network between all servers first (a PVE 9 mesh: the SDN fabric).',
-      'UNREACHABLE=()',
-      `for ip in ${cephPeers.join(' ')}; do`,
-      '  ping -n -q -c 1 -W 2 "$ip" >/dev/null 2>&1 || UNREACHABLE+=("$ip")',
-      'done',
+      'ceph_net() {',
+      '  UNREACHABLE=()',
+      `  for ip in ${cephPeers.join(' ')}; do`,
+      '    ping -n -q -c 1 -W 2 "$ip" >/dev/null 2>&1 || UNREACHABLE+=("$ip")',
+      '  done',
+      '  [ "${#UNREACHABLE[@]}" -eq 0 ]',
+      '}',
+      ...(plan.mesh
+        ? [
+            '# The routes of a mesh take a moment after the network was reloaded.',
+            'ceph_net || { [ "$APPLY" -eq 0 ] || for _ in $(seq 10); do sleep 3; ceph_net && break; done; } || true',
+          ]
+        : ['ceph_net || true']),
       'if [ "${#UNREACHABLE[@]}" -gt 0 ]; then',
       `  ${msg(plan.mesh ? m.cephNetDownMesh : m.cephNetDown, '"${UNREACHABLE[*]}"')}`,
       '  # 3: it cannot go on before something else is done; the app shows it as waiting.',
